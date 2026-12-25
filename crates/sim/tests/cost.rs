@@ -79,7 +79,7 @@ fn sixty_enemies_and_four_players() {
         each(events)
     );
     assert!(
-        *foes >= 60 && *bytes <= 80 + foes * 12,
+        *foes >= 60 && *bytes <= 80 + foes * 13,
         "{bytes} for {foes}"
     );
     // (Generous, for slow machines and builds that are not optimised.)

@@ -1,17 +1,18 @@
 //! One area while somebody is in it: its enemies, groups, gates and dangers.
 
-use std::collections::VecDeque;
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use knell_protocol::{
     Act, AreaState, BossInfo, EnemyId, EventState, HitKind, ServerMsg, Zone, ZoneKind,
 };
 
 use crate::content::{Area, Burden, Content, Mind, Spawn, Strike};
+use crate::errand::Going;
 use crate::fire::Fires;
 use crate::foe::{Around, Deed, Foe, Mate, Prey, RISE, Turns};
 use crate::geom::{Rng, V2, v2};
 use crate::ground::Flow;
-use crate::place::{Drift, Going, NOBODY};
+use crate::place::{Drift, NOBODY};
 use crate::tide::Depth;
 
 /// Groups appear so far outside of their zone: out of sight.
@@ -126,6 +127,14 @@ pub struct Run {
     pub events: Vec<Going>,
     /// Events that were won in this step.
     pub won: Vec<usize>,
+    /// What the story has brought so far, in all areas: `area/event`.
+    pub(crate) known: BTreeSet<String>,
+    /// Answers given in this step: event and option.
+    pub(crate) chosen: Vec<(usize, u8)>,
+    /// Players who are put elsewhere in this step.
+    pub(crate) shoved: Vec<(usize, V2)>,
+    /// So many times as much time for all that is counted.
+    pub patience: f32,
     /// Players here.
     pub(crate) crowd: usize,
     hazards: Vec<f32>,
@@ -171,12 +180,12 @@ impl Run {
             sparks: Vec::new(),
             root_in: def.roots.iter().map(|r| r.again * 0.4).collect(),
             nets: Vec::new(),
-            events: def
-                .events
-                .iter()
-                .map(|e| Going::new(e.points.len()))
-                .collect(),
+            events: def.events.iter().map(Going::new).collect(),
             won: Vec::new(),
+            known: BTreeSet::new(),
+            chosen: Vec::new(),
+            shoved: Vec::new(),
+            patience: 1.0,
             crowd: 1,
             hazards: def
                 .hazards
@@ -198,6 +207,25 @@ impl Run {
         run
     }
 
+    /// What was done here on another day, or in another area since: events of the story (`all`),
+    /// and groups that stay away (one bit for each).
+    pub fn remember(&mut self, c: &Content, all: &BTreeMap<String, u8>, quiet: u32) {
+        let def = &c.areas[self.area].def;
+        self.known = all.keys().cloned().collect();
+        for (g, e) in self.events.iter_mut().zip(&def.events) {
+            let key = format!("{}/{}", def.key, e.key);
+            if e.story && g.state != EventState::Done && all.contains_key(&key) {
+                *g = Going::done(e);
+            }
+        }
+        for (i, s) in self.stages.iter_mut().enumerate() {
+            if quiet >> i & 1 == 1 && *s == Stage::Waiting {
+                *s = Stage::Cleared;
+            }
+        }
+        self.gates(c);
+    }
+
     /// Goes on where another world has stopped (`World::go_on`).
     pub fn restore(&mut self, c: &Content, state: AreaState, foes: Vec<Foe>) {
         for (i, s) in self.stages.iter_mut().enumerate() {
@@ -217,7 +245,11 @@ impl Run {
     pub fn cleared(&self, key: &str, c: &Content) -> bool {
         let groups = &c.areas[self.area].def.groups;
         let i = groups.iter().position(|g| g.key == key);
-        i.is_some_and(|i| self.stages[i] == Stage::Cleared)
+        let event = || c.areas[self.area].def.event(key);
+        match i {
+            Some(i) => self.stages[i] == Stage::Cleared,
+            None => event().is_some_and(|i| self.events[i].state == EventState::Done),
+        }
     }
 
     pub fn state(&self, c: &Content) -> AreaState {
@@ -242,7 +274,7 @@ impl Run {
         }
     }
 
-    fn gates(&mut self, c: &Content) {
+    pub(crate) fn gates(&mut self, c: &Content) {
         let open = |g: &crate::content::GateDef| g.after.iter().all(|k| self.cleared(k, c));
         let gates = c.areas[self.area].def.gates.iter().enumerate();
         let ours = u32::MAX.checked_shl(gates.len() as u32).unwrap_or(0);
@@ -255,7 +287,7 @@ impl Run {
     }
 
     /// Everybody was down: what is not cleared begins anew.
-    pub fn reset(&mut self) {
+    pub fn reset(&mut self, c: &Content) {
         self.foes.clear();
         self.zones.clear();
         self.falling.clear();
@@ -264,13 +296,7 @@ impl Run {
         self.gust = None;
         self.clouds.clear();
         self.nets.clear();
-        for e in self
-            .events
-            .iter_mut()
-            .filter(|e| e.state != EventState::Done)
-        {
-            *e = Going::new(e.points.len());
-        }
+        self.errands_anew(&c.areas[self.area]);
         for s in &mut self.stages {
             if *s != Stage::Cleared {
                 *s = Stage::Waiting;
@@ -299,7 +325,7 @@ impl Run {
         self.drift(c, area, at, prey);
         self.pair_up(c);
         self.regrow(c, dt);
-        self.events(c, area, (at, dt), prey);
+        self.errands(c, area, (at, dt), prey);
         let level = self.level(area, at);
         self.find_ways(area, dt, prey, level);
         self.act(c, area, at, dt, prey);
@@ -767,6 +793,9 @@ impl Run {
         for i in order {
             let f = &mut self.foes[i];
             let d = &c.foes[f.def];
+            if f.friend {
+                continue;
+            }
             if !f.awake && f.act == Act::Idle {
                 let sees = |p: &Prey| {
                     let r = p.pos.dist(f.pos);

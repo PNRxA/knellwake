@@ -1,18 +1,16 @@
-//! What a place does by itself: water, clouds, roots, nets, events. (Fire and wind: `run.rs`.)
+//! What a place does by itself: water, clouds, roots, nets. (Fire and wind: `run.rs`, things to do:
+//! `errand.rs`.)
 
-use knell_protocol::{Act, EnemyId, EventState, PlayerId, ServerMsg};
+use knell_protocol::{Act, EnemyId, PlayerId, ServerMsg};
 
 use crate::cloud::{Cloud, CloudDef};
-use crate::content::{Area, Content, EventDef, Mind};
+use crate::content::{Area, Content, Mind};
 use crate::foe::{Foe, Prey};
 use crate::geom::{V2, on_segment, v2};
 use crate::run::{Run, Scope};
-use crate::tide::Depth;
 
 /// A group for all who belong to none: nobody has to kill them to get on.
 pub const NOBODY: usize = usize::MAX;
-/// Those who come against event `i` are of group `EVENT + i`.
-pub const EVENT: usize = 1000;
 /// So long a root takes to grow. The way is still open then.
 pub const GROWS: f32 = 1.7;
 /// Roots do not close on anybody nearer than this.
@@ -25,33 +23,6 @@ const BLOWS: f32 = 4.5;
 /// Those who seek are scattered for so long.
 const SCATTERED: u32 = 5000;
 const CLOUDS: usize = 24;
-
-/// An event of the area, as it stands.
-#[derive(Debug, Clone, Default)]
-pub struct Going {
-    pub state: EventState,
-    /// Of each place: how full it is, 0 to 1, and for how many seconds it stays full.
-    pub points: Vec<(f32, f32)>,
-    waves: usize,
-    /// Seconds until everybody is told again.
-    tell: f32,
-}
-
-impl Going {
-    pub fn new(points: usize) -> Self {
-        Self {
-            points: vec![(0.0, 0.0); points],
-            ..Self::default()
-        }
-    }
-    pub fn msg(&self, event: usize) -> ServerMsg {
-        ServerMsg::Event {
-            event: event as u8,
-            state: self.state,
-            points: self.points.iter().map(|p| (p.0 * 255.0) as u8).collect(),
-        }
-    }
-}
 
 impl Run {
     // ---- Water ---------------------------------------------------------------------------------
@@ -319,99 +290,6 @@ impl Run {
                     .push((Scope::Area, ServerMsg::Net { a: a.0, b: b.0 }));
                 // (The next pair another time.)
                 return;
-            }
-        }
-    }
-
-    // ---- Events --------------------------------------------------------------------------------
-
-    pub(crate) fn events(
-        &mut self,
-        c: &Content,
-        area: &Area,
-        (at, dt): (u32, f32),
-        prey: &[Option<Prey>; 8],
-    ) {
-        let level = self.level(area, at);
-        for (i, e) in area.def.events.iter().enumerate() {
-            if self.events[i].state == EventState::Done {
-                continue;
-            }
-            let near =
-                |p: &V2, r: f32| prey.iter().flatten().filter(|q| q.pos.dist(*p) < r).count();
-            let mut any = false;
-            for (p, at) in self.events[i].points.iter_mut().zip(&e.points) {
-                let wet = e.dry && area.waters.depth(*at, level) > Depth::Dry;
-                let n = if wet { 0 } else { near(at, e.radius) };
-                if e.hold > 0.0 && n > 0 {
-                    p.0 = (p.0 + n as f32 * dt / e.hold).min(1.0);
-                    p.1 = if p.0 >= 1.0 { e.keep } else { 0.0 };
-                } else if p.1 > 0.0 {
-                    p.1 -= dt;
-                    p.0 = if p.1 > 0.0 { 1.0 } else { 0.0 };
-                } else {
-                    p.0 = (p.0 - dt / e.keep).max(0.0);
-                }
-                any |= p.0 > 0.0;
-            }
-            let there: usize = e.points.iter().map(|p| near(p, 30.0)).max().unwrap_or(0);
-            let ev = &mut self.events[i];
-            ev.tell -= dt;
-            if ev.state == EventState::Waiting && any {
-                (ev.state, ev.waves, ev.tell) = (EventState::Running, 0, 0.0);
-            } else if ev.state == EventState::Running && there == 0 {
-                // Nobody cares any more.
-                ev.state = EventState::Waiting;
-                ev.points.iter_mut().for_each(|p| *p = (0.0, 0.0));
-                self.out.push((Scope::Area, ev.msg(i)));
-                self.foes.retain(|f| f.group != EVENT + i);
-                continue;
-            }
-            if ev.state != EventState::Running {
-                continue;
-            }
-            let full = ev.points.iter().all(|p| p.0 >= 0.999);
-            if full {
-                ev.state = EventState::Done;
-            }
-            if ev.tell <= 0.0 || full {
-                ev.tell = 0.3;
-                let m = ev.msg(i);
-                self.out.push((Scope::Area, m));
-            }
-            if full {
-                self.won.push(i);
-                self.foes
-                    .retain(|f| f.group != EVENT + i || f.awake && f.act == Act::Riding);
-                continue;
-            }
-            self.against(c, i, e, there);
-        }
-    }
-
-    /// Those who come to stop it.
-    fn against(&mut self, c: &Content, i: usize, e: &EventDef, there: usize) {
-        let alive = self.foes.iter().filter(|f| f.group == EVENT + i).count();
-        let n = self.events[i].waves;
-        if alive <= 2
-            && let Some(wave) = e.waves.get(n)
-        {
-            self.events[i].waves += 1;
-            self.spawn(c, EVENT + i, wave, there, true);
-        }
-    }
-
-    /// A bell was rung at `pos`. `peal`: by two at once.
-    pub(crate) fn rung(&mut self, area: &Area, pos: V2, peal: bool) {
-        for (e, ev) in area.def.events.iter().zip(&mut self.events) {
-            if e.toll <= 0.0 || ev.state == EventState::Done {
-                continue;
-            }
-            for (p, at) in ev.points.iter_mut().zip(&e.points) {
-                if at.dist(pos) < e.radius + 3.0 {
-                    p.0 = (p.0 + if peal { 1.0 } else { e.toll }).min(1.0);
-                    p.1 = if p.0 >= 1.0 { e.keep } else { 0.0 };
-                }
             }
         }
     }

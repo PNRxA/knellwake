@@ -86,11 +86,11 @@ mod tests {
     }
 
     #[test]
-    fn an_enemy_takes_twelve_bytes_whatever_it_does() {
-        assert_eq!(encode(&enemy(u16::MAX)).unwrap().len(), 12);
-        assert_eq!(encode(&enemy(0)).unwrap().len(), 12);
+    fn an_enemy_takes_thirteen_bytes_whatever_it_does() {
+        assert_eq!(encode(&enemy(u16::MAX)).unwrap().len(), 13);
+        assert_eq!(encode(&enemy(0)).unwrap().len(), 13);
         assert_eq!(encode(&state()).unwrap().len(), 16);
-        let back: EnemySnap = decode(&encode(&enemy(513)).unwrap(), 12).unwrap();
+        let back: EnemySnap = decode(&encode(&enemy(513)).unwrap(), 13).unwrap();
         assert_eq!(back, enemy(513));
         let back: PlayerState = decode(&encode(&state()).unwrap(), 16).unwrap();
         assert_eq!(back, state());

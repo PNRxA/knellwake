@@ -101,6 +101,8 @@ pub struct Foe {
     /// Which way it circles.
     pub(crate) side: f32,
     think: f32,
+    /// On the players' side (`errand.rs` moves it).
+    pub(crate) friend: bool,
     /// Can go straight to the target; can see it.
     walks: bool,
     sees: bool,
@@ -116,6 +118,8 @@ pub struct Prey {
     pub vel: V2,
     /// Is about to strike.
     pub strikes: bool,
+    /// Is dodging.
+    pub rolls: bool,
 }
 
 impl Prey {
@@ -250,6 +254,7 @@ impl Foe {
             walks: true,
             sees: true,
             boss: d.is_boss(),
+            friend: d.friend,
         }
     }
 
@@ -259,7 +264,13 @@ impl Foe {
 
     /// Can't be hit.
     pub fn untouchable(&self) -> bool {
-        matches!(self.act, Act::Hidden | Act::Change | Act::Riding) || self.dying.is_some()
+        self.friend
+            || matches!(self.act, Act::Hidden | Act::Change | Act::Riding)
+            || self.dying.is_some()
+    }
+
+    pub fn friend_of_players(&self) -> bool {
+        self.friend
     }
 
     /// Is no thing any more, but an enemy with its mind on the players.

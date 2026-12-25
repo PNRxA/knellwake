@@ -8,6 +8,7 @@
 mod bot;
 mod cloud;
 mod content;
+mod errand;
 mod fire;
 mod foe;
 pub mod geom;
@@ -35,7 +36,8 @@ pub use ground::{Flow, Ground};
 pub use growth::{open_nodes, points, sheltered};
 pub use hero::{Burning, Flying, Hero, Input, Out, Stats, stats};
 pub use mirror::{
-    BEHIND, Danger, Flash, FoeView, Friend, Furrow, Gust, Mirror, Shot, Threat, Tide, attack_def,
+    BEHIND, Danger, Errand, Flash, FoeView, Friend, Furrow, Gust, Mirror, Shot, Threat, Tide,
+    attack_def,
 };
 pub use save::{Place, SAVE_VERSION, Save, SaveError};
 pub use tide::{CURRENT, Depth, FOAM, SWIM, WADE};

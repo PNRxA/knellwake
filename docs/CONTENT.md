@@ -72,7 +72,7 @@ Animation: `act` says what a body does; `Windup` lasts `windup`, `Strike` `activ
 
 More keys of a kind: `flies` (no walls, no water), `tinder {secs, speed}` (can be set on fire: faster, sets fire to stubble and its like, and that is its end),
 `fall {secs, times}` (off balance it lies there for so long and takes so many times the damage),
-`leaps` (over railings and water), `swims` (water carries it nowhere, and it is fast there), `strands` (seconds the ebb throws it off balance for, away from stone), `thing` (belongs to the place or to somebody; a group is
+`leaps` (over railings and water), `swims` (water carries it nowhere, and it is fast there), `strands` (seconds the ebb throws it off balance for, away from stone), `friend` (on the players' side: nobody can hurt it), `thing` (belongs to the place or to somebody; a group is
 cleared without it), `stump {..}` (what it leaves instead of dying, and what grows from that again), `last` (an attack it does when it dies), `warded` (blows do only this part while one it has called lives), `net {..}`.
 
 ### Rowanfall
@@ -133,6 +133,8 @@ What a rule does sets off no other rule, except by killing. The tests refuse a n
 | `roots` | `{key, wall, foe, again}`: a passage that grows shut (never onto a player) and is cut open by killing `foe`; grows again after `again` seconds, or with 0 only when called |
 | `flames` | Places where a flame sets off clouds |
 | `events` | `points` with a `radius` have to be full all at the same time: by standing there (`hold` seconds for one; more are faster), or by Tolls (`toll`: the part each fills; a peal fills it). `keep`: how long a full one stays full. `dry`: only while the ground is. `waves` come against it. `loot`, `gold` for everybody there |
+| `events`, more | One thing each: `hold` or `toll` (above); `carry {to, secs}` (the thing lies at the first point; full hands, a dodge or a wound drops it, after `secs` it is back there; 0: no hurry); `lead {foe, to, near, ahead}` (a figure with `friend`: goes while somebody is within `near`; `ahead`: it knows the way and waits, else it follows; it cowers from enemies and never dies); `outrun {to, speed, wait}` (comes from the first point along the way to `to`; whoever is caught is put 7 m ahead for a tenth of their health); `defend` (seconds; `waves` come again and again; a point that is lost begins anew); `choose` (so many answers; the host decides) |
+| `events`: `story`, `after` | `story`: stays done, is saved with the character (`area/event`), counts in `after` of gates and exits like a group. `after`: events that have to be done before, here or `area/event`. **None can get stuck:** whatever goes wrong begins again close by. `crates/sim/tests/errands.rs` tries each kind alone, with four, with people coming and going, without the host, and done badly |
 | `hazards` | With `cloud` and `vents`: a cloud from one of these places. Else: something that comes down near players in `zone`, `every` so many seconds. Enemies are hurt by it, too. `sets_fire`; or `gust {metres, secs}`: wind that pushes everybody in the zone who has nothing solid within 2.6 m on the side it comes from |
 
 Doors should be 3 m wide or more: large enemies have to get through. The Cloister: lychgate (start) - arcade - garth, a square with a

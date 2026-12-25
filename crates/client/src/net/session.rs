@@ -495,6 +495,8 @@ impl Session {
         let realm = (self.mirror.tier, &known[..]);
         let mut world = World::go_on(self.content.clone(), self.seed, at, area, &snap, realm);
         world.open_ways(&hero.save.ways);
+        // (Doors that the story has opened here stay open. Ours goes on from the next start.)
+        world.keep_story(&self.mirror.story);
         // At the same place, and also down if we were.
         let pos = hero.pos;
         let me = world.join(hero.save.sheet.clone(), true, None);
@@ -531,7 +533,7 @@ impl Session {
 
 /// The first player in a world of our own.
 fn settle(mut world: World, hero: &Hero) -> Own {
-    world.open_ways(&hero.save.ways);
+    world.begin(&hero.save);
     // (There is room in an empty world.)
     let me = world
         .join(hero.save.sheet.clone(), true, None)

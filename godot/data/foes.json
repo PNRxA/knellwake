@@ -449,5 +449,15 @@
     "id": 40, "key": "candle", "name": "Candle", "role": "somebody stands up again if it is not snuffed", "thing": true,
     "radius": 0.35, "hp": 12, "poise": 999, "speed": 0, "turn": 1, "weight": 900,
     "xp": 0, "loot": 0, "sight": 1, "mind": [], "attacks": [ { "key": "none", "strike": { "ring": { "inner": 0, "radius": 0.1 } }, "range": [99, 99], "windup": 1, "recover": 1 } ]
+  },
+  {
+    "id": 48, "key": "novice_free", "name": "Novice", "role": "runs behind whoever has freed them", "friend": true, "thing": true,
+    "radius": 0.32, "hp": 100, "poise": 999, "speed": 4.4, "turn": 9, "weight": 2, "xp": 0, "loot": 0, "sight": 1,
+    "mind": [], "attacks": [ { "key": "none", "strike": { "ring": { "inner": 0, "radius": 0.1 } }, "range": [99, 99], "windup": 1, "recover": 1 } ]
+  },
+  {
+    "id": 49, "key": "grey_cloak", "name": "Somebody in Grey", "role": "walks ahead with a lantern", "friend": true, "thing": true,
+    "radius": 0.38, "hp": 100, "poise": 999, "speed": 3.6, "turn": 9, "weight": 2, "xp": 0, "loot": 0, "sight": 1,
+    "mind": [], "attacks": [ { "key": "none", "strike": { "ring": { "inner": 0, "radius": 0.1 } }, "range": [99, 99], "windup": 1, "recover": 1 } ]
   }
 ]

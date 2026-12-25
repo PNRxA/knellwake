@@ -101,6 +101,11 @@ pub enum ClientMsg {
         pos: Pos,
         kind: u8,
     },
+    /// The answer to the question an event of my area asks.
+    Choose {
+        event: u8,
+        option: u8,
+    },
     /// Goodbye: the seat is free at once.
     Leave,
 }
@@ -398,6 +403,21 @@ pub enum ServerMsg {
         event: u8,
         state: EventState,
         points: List<u8, 8>,
+    },
+    /// More about an event: who carries the thing (or where it lies), where the fire is, the one
+    /// who is led. `left`: tenths of a second there still are, 0 if nobody counts.
+    Errand {
+        event: u8,
+        by: Option<PlayerId>,
+        at: Pos,
+        left: u16,
+    },
+    /// Of the story of this world: area, event, and what was chosen (from 1 on; 0: nothing to
+    /// choose). All of it for who comes in, and each new one.
+    Story(List<(u8, u8, u8), 128>),
+    /// You are put here, because something has caught up with you: it costs a little health.
+    Shoved {
+        pos: Pos,
     },
     /// The last message.
     Bye(Bye),

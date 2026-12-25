@@ -107,6 +107,9 @@ pub struct FoeDef {
     pub warded: Option<f32>,
     /// Holds a net together with another of its kind.
     pub net: Option<NetDef>,
+    /// Belongs to the players: nobody can hurt it, and it hurts nobody.
+    #[serde(default)]
+    pub friend: bool,
     /// The ebb throws it off balance for so long if it is not on stone.
     #[serde(default)]
     pub strands: f32,
@@ -697,6 +700,13 @@ pub struct AreaDef {
     pub hazards: Vec<HazardDef>,
 }
 
+impl AreaDef {
+    /// Index of an event, by key.
+    pub fn event(&self, key: &str) -> Option<usize> {
+        self.events.iter().position(|e| e.key == key)
+    }
+}
+
 /// A thing on the ground, and the round (or long) place it takes there.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -795,8 +805,64 @@ pub struct EventDef {
     #[serde(default)]
     pub waves: Vec<Vec<Spawn>>,
     /// Things for each player who is there (as `loot` of an enemy), and gold.
+    #[serde(default)]
     pub loot: f32,
+    #[serde(default)]
     pub gold: u16,
+    /// Stays done, and is remembered with the character.
+    #[serde(default)]
+    pub story: bool,
+    /// Begins only after these: an event of this area, or `area/event`.
+    #[serde(default)]
+    pub after: Vec<String>,
+    /// Something lies at the first point and has to get to `to`.
+    pub carry: Option<CarryDef>,
+    /// Somebody at the first point has to get to `to`.
+    pub lead: Option<LeadDef>,
+    /// Something comes after everybody from the first point on, all the way to `to`.
+    pub outrun: Option<OutrunDef>,
+    /// The points are held against those who come, for so many seconds.
+    #[serde(default)]
+    pub defend: f32,
+    /// A question with so many answers, asked at the first point.
+    #[serde(default)]
+    pub choose: u8,
+}
+
+/// Whoever carries has no hand free. A dodge or a wound drops it; when time is up it is back
+/// where it was.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct CarryDef {
+    pub to: V2,
+    /// 0: there is no hurry.
+    #[serde(default)]
+    pub secs: f32,
+}
+
+/// Goes on foot, and never dies: with enemies close by it cowers, until they are gone and somebody
+/// is beside it.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LeadDef {
+    /// The kind of figure (`friend` in foes.json).
+    pub foe: String,
+    pub to: V2,
+    /// Goes only while somebody is as near as this.
+    pub near: f32,
+    /// It knows the way itself, and waits for those who follow. Else it stays behind them.
+    #[serde(default)]
+    pub ahead: bool,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OutrunDef {
+    pub to: V2,
+    /// m/s
+    pub speed: f32,
+    /// Seconds before it begins to move.
+    pub wait: f32,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -1023,7 +1089,6 @@ impl Content {
         for f in &self.foes {
             let k = &f.key;
             ensure(ids.insert(f.id, k).is_none(), format!("{k}: id used twice"))?;
-            ensure(f.id < 64, format!("{k}: id above 63"))?;
             ensure(
                 (1..=16).contains(&f.attacks.len()),
                 format!("{k}: 1 to 16 attacks"),
@@ -1098,7 +1163,8 @@ impl Content {
                 g.clearance(a.def.start, 0) > 0.6,
                 format!("{k}: starts in a wall"),
             )?;
-            let known = |x: &String| a.def.groups.iter().any(|g| g.key == *x);
+            let known =
+                |x: &String| a.def.groups.iter().any(|g| g.key == *x) || a.def.event(x).is_some();
             let mut needed = a
                 .def
                 .gates
@@ -1112,6 +1178,40 @@ impl Content {
             // Everything can be reached on foot once the gates are open.
             let flow = g.flow(a.def.start, u32::MAX, 2000.0);
             let reached = |p: V2| g.clearance(p, u32::MAX) > 0.35 && flow.distance(p).is_some();
+            for e in &a.def.events {
+                let k = format!("{k}/{}", e.key);
+                let to = e.carry.map(|c| c.to);
+                let to = to.or(e.lead.as_ref().map(|l| l.to));
+                let to = to.or(e.outrun.map(|o| o.to));
+                for p in e.points.iter().chain(&to) {
+                    ensure(reached(*p), format!("{k}: {p:?} is out of reach"))?;
+                }
+                if let Some(l) = &e.lead {
+                    let who = self.foe_index(&l.foe).map(|i| &self.foes[i]);
+                    ensure(
+                        who.is_some_and(|f| f.friend),
+                        format!("{k}: {} is no friend", l.foe),
+                    )?;
+                }
+                for x in &e.after {
+                    let (area, event) = x.split_once('/').unwrap_or((&a.def.key, x));
+                    let there = self.area_by_key(area).and_then(|a| a.def.event(event));
+                    ensure(
+                        there.is_some_and(|i| {
+                            self.area_by_key(area)
+                                .is_some_and(|a| a.def.events[i].story)
+                        }),
+                        format!("{k}: {x} is no part of the story"),
+                    )?;
+                }
+                let kinds = u8::from(e.carry.is_some())
+                    + u8::from(e.lead.is_some())
+                    + u8::from(e.outrun.is_some())
+                    + u8::from(e.defend > 0.0)
+                    + u8::from(e.choose > 0)
+                    + u8::from(e.hold > 0.0 || e.toll > 0.0);
+                ensure(kinds == 1, format!("{k}: is one thing to do, not {kinds}"))?;
+            }
             for gr in &a.def.groups {
                 let k = format!("{k}/{}", gr.key);
                 ensure(reached(gr.rest), format!("{k}: rest is out of reach"))?;

@@ -71,13 +71,15 @@ pub struct FoeView {
     pub face: f32,
     /// The newest word about it.
     pub snap: EnemySnap,
+    /// On our side: nobody can hurt it.
+    pub friend: bool,
     track: Track,
 }
 
 impl FoeView {
     /// Not under the ground, and no boss between two phases.
     pub fn can_be_hit(&self) -> bool {
-        !matches!(self.snap.act, Act::Hidden | Act::Change | Act::Riding)
+        !self.friend && !matches!(self.snap.act, Act::Hidden | Act::Change | Act::Riding)
     }
 }
 
@@ -162,6 +164,15 @@ pub struct Danger {
     pub(crate) next: f64,
 }
 
+/// More about an event: see [`ServerMsg::Errand`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Errand {
+    pub by: Option<PlayerId>,
+    pub at: V2,
+    /// Seconds there still are; 0 if nobody counts.
+    pub left: f32,
+}
+
 /// The tide of an area.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Tide {
@@ -198,6 +209,10 @@ pub struct Mirror {
     shift: f32,
     /// Events of the area by index, and how full their places are (0 to 1).
     pub events: Vec<(EventState, Vec<f32>)>,
+    /// More about some of them, by the same index.
+    pub errands: BTreeMap<u8, Errand>,
+    /// What is done of the story in this world: area and event, and what was chosen (from 1 on).
+    pub story: BTreeMap<(u8, u8), u8>,
     /// How hard the world is, and how far all of its areas are (this one: see `area`).
     pub tier: u8,
     pub realm: Vec<AreaState>,
@@ -230,6 +245,8 @@ impl Default for Mirror {
             pairs: Vec::new(),
             shift: 0.0,
             events: Vec::new(),
+            errands: BTreeMap::new(),
+            story: BTreeMap::new(),
             tier: 0,
             realm: Vec::new(),
             now: 0.0,
@@ -272,7 +289,7 @@ impl Mirror {
                 self.clock(*at);
                 self.enter(*area, zones);
             }
-            ServerMsg::Snapshot(s) => self.snapshot(s),
+            ServerMsg::Snapshot(s) => self.snapshot(c, s),
             ServerMsg::Joined(p) => self.friend(p.clone()),
             ServerMsg::Left { player, .. } => {
                 self.friends.remove(player);
@@ -340,6 +357,23 @@ impl Mirror {
                 }
                 let full = points.iter().map(|p| f32::from(*p) / 255.0).collect();
                 self.events[i] = (*state, full);
+            }
+            ServerMsg::Errand {
+                event,
+                by,
+                at,
+                left,
+            } => {
+                let new = Errand {
+                    by: *by,
+                    at: (*at).into(),
+                    left: f32::from(*left) / 10.0,
+                };
+                self.errands.insert(*event, new);
+            }
+            ServerMsg::Story(some) => {
+                self.story
+                    .extend(some.iter().map(|(a, e, v)| ((*a, *e), *v)));
             }
             ServerMsg::Gust { at, hazard, dir } => {
                 self.gust = Some(Gust {
@@ -453,6 +487,7 @@ impl Mirror {
         self.flashes.clear();
         self.pairs.clear();
         self.events.clear();
+        self.errands.clear();
         // (Each area counts its enemies for itself.)
         self.gone.clear();
         self.shift = 0.0;
@@ -494,7 +529,7 @@ impl Mirror {
         self.ahead = self.heard.iter().map(|h| h.1).reduce(f64::max);
     }
 
-    fn snapshot(&mut self, s: &Snapshot) {
+    fn snapshot(&mut self, c: &Content, s: &Snapshot) {
         let old = self.last.as_ref().is_some_and(|l| l.at >= s.at);
         if s.area != self.area.area || old {
             return;
@@ -514,6 +549,7 @@ impl Mirror {
                 pos,
                 face,
                 snap: *e,
+                friend: c.foe(e.kind).is_some_and(|d| d.friend),
                 track: Track::default(),
             });
             f.track.add(s.at, pos, face);
@@ -615,6 +651,38 @@ impl Mirror {
     pub fn level(&self, c: &Content) -> f32 {
         let area = c.area(self.area.area);
         area.map_or(0.0, |a| a.waters.level(self.now, self.shift))
+    }
+
+    /// Whether I have something in my hands, and so none free.
+    pub fn carries(&self) -> bool {
+        self.errands.iter().any(|(i, e)| {
+            let state = self.events.get(usize::from(*i)).map(|e| e.0);
+            e.by == Some(self.me) && state == Some(EventState::Running)
+        })
+    }
+
+    /// Whether this is done, in the story of this world.
+    pub fn has_done(&self, c: &Content, key: &str) -> bool {
+        key.split_once('/').is_some_and(|(area, event)| {
+            let a = c.area_by_key(area);
+            a.and_then(|a| a.def.event(event).map(|i| (a.def.id, i as u8)))
+                .is_some_and(|k| self.story.contains_key(&k))
+        })
+    }
+
+    /// Whether an event of this area can be begun now.
+    pub fn ready(&self, c: &Content, event: usize) -> bool {
+        let Some(area) = c.area(self.area.area) else {
+            return false;
+        };
+        let done = |i: usize| self.events.get(i).is_some_and(|e| e.0 == EventState::Done);
+        area.def.events.get(event).is_some_and(|e| {
+            !done(event)
+                && e.after.iter().all(|k| match area.def.event(k) {
+                    Some(i) => done(i),
+                    None => self.has_done(c, k),
+                })
+        })
     }
 
     /// The tide of this area, if it has one, as one picture.
