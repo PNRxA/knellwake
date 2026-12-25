@@ -128,7 +128,7 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 		return c1;
 	}
 	if (glass) { rc++; return pal(gr, gl * 0.8) * vec3(0.66, 0.76, 0.92); }
-	if (ground) { bool pool = wet > 1.5; lv = (pool ? lv * 0.8 : lv * 0.66) - dim * 0.5; if (moonlit) lv += pool ? 0.6 : 1.7 + lv * 0.28; lv += float(st) * (pool ? 0.45 : 0.98); }
+	if (ground) { bool pool = wet > 1.5; lv = (pool ? lv * 0.8 : lv * 0.66) - dim * 0.5; if (moonlit) lv += pool ? 0.6 : 1.7 + lv * 0.28; else if (mo > 0.2) lv += pool ? 0.2 : 0.75; lv += float(st) * (pool ? 0.45 : 0.98); }
 	else if (fig) { lv = lv * 0.90 + (cls < 1.5 ? 0.35 : 0.1) - dim * 0.9 + rim * 1.0 + float(st) * (dim > 0.5 ? 0.62 : 0.36); if (moonlit) lv += 0.5; if (inner > 0.0) lv = min(lv - 1.9, 1.2); }
 	else { lv = lv * 0.66 - dim * 0.7 + rim * 0.7 + float(st) * 0.8; if (moonlit) lv += 1.0; if (inner > 0.0) lv = min(lv - 1.6, 0.9); }
 	rc++; vec3 raw = pal(ramp, clamp(lv, 0.0, 6.9)), o = raw; lit = max(st, moonlit ? 1 : 0);

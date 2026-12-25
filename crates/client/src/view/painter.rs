@@ -604,7 +604,7 @@ impl Painter {
             for i in M..M + W {
                 let k = j * BW + i;
                 floor.extend(c.pixel(k));
-                floor.push(if lit[k] { 255 } else { 0 });
+                floor.push(lit[k]);
             }
         }
         Painted {
@@ -748,9 +748,9 @@ impl Painter {
             let (p, q) = (a.floor(), b.floor());
             let h = |k: u32| hash(s, p as i32, q as i32, k) as f32 / u32::MAX as f32;
             let (dx, dz) = (a - p - 0.3 - 0.4 * h(1), b - q - 0.3 - 0.4 * h(2));
-            dx.hypot(dz) < big - 0.30 + 0.30 * h(3)
+            h(4) > 0.28 && dx.hypot(dz) < big - 0.24 + 0.30 * h(3)
         };
-        blot(0.75, 0.42, seed) || blot(0.42, 0.30, seed + 100)
+        blot(1.45, 0.86, seed) || blot(0.90, 0.56, seed + 100)
     }
     /// A light of a church window: `u` -1..1 across, `v` 0..1 from its foot to its point.
     fn lancet(u: f32, v: f32, wide: f32, h: f32) -> bool {
@@ -889,7 +889,8 @@ impl Painter {
 
 impl Canvas<'_> {
     /// Where the moon reaches the floor, with worn edges.
-    fn moonlight(&self) -> Vec<bool> {
+    /// 255 in the light, 100 in the half light round it (only out of doors: a window draws a hard edge).
+    fn moonlight(&self) -> Vec<u8> {
         let mut m = self
             .p
             .cast((BW, BH), |i| self.x(i), |j| self.z(j), false)
@@ -908,7 +909,23 @@ impl Canvas<'_> {
         if m.iter().any(|x| *x) {
             clean(&mut m, 3, 1);
         }
-        m
+        const HALF: usize = 3;
+        let mut out: Vec<u8> = m.iter().map(|l| if *l { 255 } else { 0 }).collect();
+        if !self.p.layers.is_empty() && m.iter().any(|x| *x) {
+            for j in HALF..BH - HALF {
+                for i in HALF..BW - HALF {
+                    let k = j * BW + i;
+                    let near = || {
+                        let at = |d: usize| m[k - d] || m[k + d] || m[k - d * BW] || m[k + d * BW];
+                        at(1) || at(2) || m[k - HALF] || m[k + HALF]
+                    };
+                    if !m[k] && near() {
+                        out[k] = 100;
+                    }
+                }
+            }
+        }
+        out
     }
     fn pixel(&self, k: usize) -> [u8; 3] {
         let l = (self.lev[k].clamp(0.0, 6.9) * 32.0) as u8;

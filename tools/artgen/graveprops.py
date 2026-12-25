@@ -86,8 +86,12 @@ def lych(m):              # a roof on four posts over a way that runs left to ri
         for k in range(6):
             z=-3.6
             while z<3.55:
-                w=min(r.uniform(.28,.42),3.6-z); u=k/6; a=A([(1.25*(1-u)),2.34+.95*u]); b=A([(1.25*(1-u-.19)),2.34+.95*(u+.19)]); p=[(q*a[0],a[1]+.05,z+.01),(q*a[0],a[1]+.05,z+w-.01),(q*b[0],b[1],z+w-.01),(q*b[0],b[1],z+.01)]; m.add((A(p),A([[0,1,2],[0,2,3]])),'slate',bias=r.choice((-.5,.1,.5)),flat=True); z+=w
-    m.add(box((0,3.32,0),(.09,.07,3.65),bev=.2),'wall',bias=.9); m.add(slab([(-1.15,0),(1.15,0),(0,.88)],.05,(0,2.38,3.35)),'wood',bias=.2,flat=True); m.add(tube([(0,3.3,3.5),(0,3.85,3.5)],[.04,.03],5),'iron',bias=1.8); m.add(tube([(-.16,3.66,3.5),(.16,3.66,3.5)],[.03]*2,5),'iron',bias=1.8)
+                w=min(r.uniform(.28,.42),3.6-z); u=k/6
+                if -1.75-.22*((k*3+q)%4)<z<1.55+.2*((k*5+q)%4): z+=w; continue          # the middle has fallen in: one sees the way through
+                a=A([(1.25*(1-u)),2.34+.95*u]); b=A([(1.25*(1-u-.19)),2.34+.95*(u+.19)]); p=[(q*a[0],a[1]+.05,z+.01),(q*a[0],a[1]+.05,z+w-.01),(q*b[0],b[1],z+w-.01),(q*b[0],b[1],z+.01)]; m.add((A(p),A([[0,1,2],[0,2,3]])),'slate',bias=r.choice((-.5,.1,.5)),flat=True); z+=w
+    for z in (-1.5,-.75,0,.75,1.5): [m.add(tube([(q*1.22,2.36,z),(q*.04,3.26,z)],[.045,.04],5),'wood',bias=1.) for q in (1,-1) if (z,q)!=(.75,1)]
+    [m.add(box((r.uniform(-1.1,1.1),.03,r.uniform(-1.8,1.8)),(.15,.02,.12),(0,r.uniform(0,90),0)),'slate',bias=r.uniform(.2,1.2)) for _ in range(11)]
+    m.add(box((0,3.32,0),(.07,.06,3.65),bev=.2),'wood',bias=.9); m.add(slab([(-1.15,0),(1.15,0),(0,.88)],.05,(0,2.38,3.35)),'wood',bias=.2,flat=True); m.add(tube([(0,3.3,3.5),(0,3.85,3.5)],[.04,.03],5),'iron',bias=1.8); m.add(tube([(-.16,3.66,3.5),(.16,3.66,3.5)],[.03]*2,5),'iron',bias=1.8)
     m.add(tube([(0,2.45,2.4),(0,1.95,2.4)],[.012]*2,4),'iron',bias=1.4); m.add(box((0,1.78,2.4),(.09,.14,.09),bev=.4),'fire',bias=.6); m.add(ell((0,1.95,2.4),(.15,.06,.15)),'iron',bias=1.6)
 def gate_arch(m):         # a pointed arch between two piers, 6 m wide, a bell in it: the way out of the graveyard
     r=np.random.default_rng(430); o=[(-3.0*np.cos(t),2.7+1.75*np.sin(t)**.8) for t in np.linspace(.0,PI,19)]

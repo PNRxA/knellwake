@@ -279,6 +279,13 @@ impl Gate {
 }
 
 impl Area {
+    /// Puts a single thing somewhere, for looking at it.
+    pub fn show(&mut self, mesh: &str, at: V3, turn: f32) {
+        let mut n = self.assets.named(mesh, 13.0, 30);
+        let turn = Basis::from_axis_angle(V3::UP, turn.to_radians());
+        n.set_transform(Transform3D::new(turn, snap(at)));
+        self.root.add_child(&n);
+    }
     pub fn load(
         a: &Rc<Assets>,
         name: &str,

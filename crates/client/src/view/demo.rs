@@ -861,6 +861,21 @@ impl KnellDemo {
                 };
                 let id = v.spawn(Kind::Warden(Outfit::knight(0)), p, 0.6);
                 v.follow(id);
+                // `--things=oak:0:-4:20,milestone:2:1`: single things round the warden, for looking at them
+                if let Some(a) = v.area.as_mut() {
+                    for one in self
+                        .args
+                        .get("things")
+                        .into_iter()
+                        .flat_map(|t| t.split(','))
+                    {
+                        let mut q = one.split(':');
+                        let name = q.next().unwrap_or_default();
+                        let mut n = || q.next().and_then(|x| x.parse::<f32>().ok()).unwrap_or(0.0);
+                        let (x, z, turn) = (n(), n(), n());
+                        a.show(name, p + V3::new(x, 0.0, z), turn);
+                    }
+                }
             }
             _ => self.open_gallery(&mut v),
         }
