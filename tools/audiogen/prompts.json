@@ -1923,6 +1923,675 @@
    "volume_db": -9,
    "use": "a raft lifts off or settles",
    "prompt": "A big timber raft grinds off wet sand and floats, a deep wooden creak and lapping water. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "boxhound/idle": {
+   "seconds": 1.2,
+   "variants": 2,
+   "takes": 2,
+   "volume_db": -15,
+   "use": "now and then: trots",
+   "prompt": "A big dog made of a clipped hedge trots past, dense small leaves rustle in rhythm, twigs creak. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "boxhound/telegraph": {
+   "seconds": 0.6,
+   "variants": 3,
+   "takes": 5,
+   "volume_db": -3,
+   "use": "about to snap or pounce",
+   "prompt": "A deep dog growl through a mouth full of dry leaves, short and rising. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "boxhound/attack": {
+   "seconds": 0.5,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -6,
+   "use": "snaps",
+   "prompt": "Wooden jaws snap shut hard like garden shears, one bite in leaves. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "boxhound/pounce": {
+   "seconds": 0.8,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -5,
+   "use": "jumps, also over railings",
+   "prompt": "A heavy leafy bush lands after a leap, a rush of leaves and a soft heavy thud. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "boxhound/hurt": {
+   "seconds": 0.5,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -9,
+   "use": "takes a hit",
+   "prompt": "Hedge shears chop into a dense hedge, one crunchy cut. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "boxhound/death": {
+   "seconds": 0.9,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -6,
+   "use": "falls to a stump",
+   "prompt": "A clipped hedge collapses into a heap of twigs and leaves, dry crash. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "boxhound/grow": {
+   "seconds": 1.8,
+   "variants": 2,
+   "takes": 2,
+   "volume_db": -6,
+   "use": "the stump grows into a hound again: hit it",
+   "prompt": "Twigs sprout and grow very fast, stretching wood, crackling buds, leaves unfolding more and more. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "boxhound/stump": {
+   "seconds": 0.7,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -6,
+   "use": "the stump is destroyed",
+   "prompt": "An axe splits a small tree stump in one blow, a clean dry crack. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "trellis_crawler/idle": {
+   "seconds": 1.2,
+   "variants": 2,
+   "takes": 2,
+   "volume_db": -15,
+   "use": "now and then: runs along the wall",
+   "prompt": "Many small ivy hands scurry along a brick wall, dry leaves and quick little scratching. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "trellis_crawler/telegraph": {
+   "seconds": 0.6,
+   "variants": 3,
+   "takes": 5,
+   "volume_db": -3,
+   "use": "about to whip out of the wall",
+   "prompt": "Ivy ripped off a brick wall, a fast tearing of many small roots. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "trellis_crawler/attack": {
+   "seconds": 0.6,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -5,
+   "use": "whips",
+   "prompt": "A long wet vine cracks like a whip, one sharp lash. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "trellis_crawler/hurt": {
+   "seconds": 0.5,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -9,
+   "use": "takes a hit",
+   "prompt": "A knife slashes through a thick curtain of ivy leaves. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "trellis_crawler/death": {
+   "seconds": 1.3,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -6,
+   "use": "dies",
+   "prompt": "A big curtain of ivy falls off a wall and slumps on the floor, leaves and loose mortar. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "pitcher_monk/idle": {
+   "seconds": 1.6,
+   "variants": 2,
+   "takes": 2,
+   "volume_db": -14,
+   "use": "now and then",
+   "prompt": "A huge pitcher plant sways, thick liquid sloshes in its belly, a slow leathery creak. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "pitcher_monk/telegraph": {
+   "seconds": 0.7,
+   "variants": 3,
+   "takes": 5,
+   "volume_db": -3,
+   "use": "spit or slam follows",
+   "prompt": "A huge fleshy plant throat swallows air, a deep wet gulp that rises. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "pitcher_monk/attack": {
+   "seconds": 0.9,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -4,
+   "use": "slams",
+   "prompt": "A huge heavy water skin slams on a tiled floor, a fat wet slap and slosh. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "pitcher_monk/spit": {
+   "seconds": 0.9,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -5,
+   "use": "its spit lands",
+   "prompt": "A mouthful of thick slime spat out and splattering on tiles. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "pitcher_monk/drink": {
+   "seconds": 1.2,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -5,
+   "use": "drinks somebody who died near it, and grows",
+   "prompt": "A plant sucks in liquid greedily, slurping, its skin stretches tight like leather. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "pitcher_monk/swell": {
+   "seconds": 1.9,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": -2,
+   "use": "has drunk five: it bursts at the end of this sound, 1.9 s",
+   "prompt": "A big leather bag is filled far too full, stretching creaks rise higher and higher, bubbling under pressure, then cut. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "pitcher_monk/burst": {
+   "seconds": 1.4,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -1,
+   "use": "bursts",
+   "prompt": "A huge water filled skin bursts with a deep wet explosion, slime rains down. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "pitcher_monk/hurt": {
+   "seconds": 0.6,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -9,
+   "use": "takes a hit",
+   "prompt": "A blade stabs a thick fleshy plant, a juicy crunch. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "pitcher_monk/death": {
+   "seconds": 1.6,
+   "variants": 2,
+   "takes": 2,
+   "volume_db": -6,
+   "use": "dies",
+   "prompt": "A giant fleshy plant sags and deflates, liquid gurgles out, a long wet sigh. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "skepbearer/idle": {
+   "seconds": 1.5,
+   "variants": 2,
+   "takes": 2,
+   "volume_db": -15,
+   "use": "now and then",
+   "prompt": "A man breathes calmly inside a woven straw beehive, bees hum quietly around him. Dry close recording, silent background, no music, no words."
+  },
+  "skepbearer/telegraph": {
+   "seconds": 0.7,
+   "variants": 3,
+   "takes": 5,
+   "volume_db": -3,
+   "use": "bees or smoke follow",
+   "prompt": "A straw beehive knocked twice with knuckles, the bees inside roar up angrily. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "skepbearer/attack": {
+   "seconds": 0.9,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -6,
+   "use": "smokes the ground around him",
+   "prompt": "A bellows bee smoker puffs out thick smoke, a leathery squeeze and a soft hiss. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "skepbearer/bees": {
+   "seconds": 1.2,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -5,
+   "use": "sends the bees",
+   "prompt": "A swarm of bees bursts out of a hive, a sudden loud angry buzz flying off. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "skepbearer/hurt": {
+   "seconds": 0.6,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -9,
+   "use": "takes a hit",
+   "prompt": "A stick hits a straw beehive, a dull straw thump and a short muffled grunt inside. Dry close recording, silent background, no music, no words."
+  },
+  "skepbearer/death": {
+   "seconds": 1.6,
+   "variants": 2,
+   "takes": 2,
+   "volume_db": -6,
+   "use": "dies",
+   "prompt": "A man falls to his knees, a straw beehive rolls on tiles, bees scatter and fade away. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "shriekroot/idle": {
+   "seconds": 1.3,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -14,
+   "use": "potters about",
+   "prompt": "A tiny root creature toddles on tiles, small wooden footsteps, a soft babbling creak like a little child. Dry close recording, silent background, no music, no words."
+  },
+  "shriekroot/telegraph": {
+   "seconds": 0.7,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -2,
+   "use": "about to scream",
+   "prompt": "A very small wooden creature sucks in a long trembling breath, higher and higher. Dry close recording, silent background, no music, no words."
+  },
+  "shriekroot/attack": {
+   "seconds": 1.6,
+   "variants": 3,
+   "takes": 8,
+   "volume_db": -3,
+   "use": "the scream that throws everybody down: its death",
+   "prompt": "One long continuous piercing inhuman scream, very high and shrill, a screech that shakes and breaks off. Dry close recording, silent background, no music, no words."
+  },
+  "shriekroot/hurt": {
+   "seconds": 0.5,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -8,
+   "use": "takes a hit",
+   "prompt": "A small wooden creature whimpers once, a thin creaky squeak. Dry close recording, silent background, no music, no words."
+  },
+  "graftling/idle": {
+   "seconds": 0.9,
+   "variants": 2,
+   "takes": 2,
+   "volume_db": -16,
+   "use": "now and then",
+   "prompt": "A pale fleshy hand crawls quickly on fingertips over tiles, soft wet pattering. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "graftling/leap": {
+   "seconds": 0.7,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -5,
+   "use": "leaps onto another",
+   "prompt": "A small wet creature springs and lands on leaves, clinging with a quick squelch. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "graftling/mend": {
+   "seconds": 0.9,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": -8,
+   "use": "rides: mends the one it sits on",
+   "prompt": "Wet plant fibres knit together quickly, small sticky stretching clicks. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "graftling/telegraph": {
+   "seconds": 0.5,
+   "variants": 3,
+   "takes": 5,
+   "volume_db": -3,
+   "use": "knife raised",
+   "prompt": "A small pruning knife flicked open, a crisp steel click and slide. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "graftling/attack": {
+   "seconds": 0.5,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -7,
+   "use": "cuts",
+   "prompt": "A small sharp pruning knife slices a green stem, quick swish and snip. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "graftling/hurt": {
+   "seconds": 0.5,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -9,
+   "use": "takes a hit",
+   "prompt": "A thick raw stalk snaps, juicy and short, with a tiny squeal. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "graftling/death": {
+   "seconds": 1.0,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -7,
+   "use": "dies",
+   "prompt": "A small fleshy plant creature squeals, falls and withers with a dry crackle. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "root/grow": {
+   "seconds": 1.6,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -5,
+   "use": "a root grows across the passage",
+   "prompt": "A thick tree root pushes up through floor tiles, tiles crack, wood groans and winds tight. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "root/hurt": {
+   "seconds": 0.5,
+   "variants": 4,
+   "takes": 5,
+   "volume_db": -7,
+   "use": "cut at",
+   "prompt": "A blade hacks into a thick living root, a dull fibrous chop. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "root/death": {
+   "seconds": 1.1,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -5,
+   "use": "cut open: the way is free",
+   "prompt": "A thick living root splits and tears apart, fibres snap, it drops in pieces. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "heartroot/idle": {
+   "seconds": 1.4,
+   "variants": 2,
+   "takes": 2,
+   "volume_db": -10,
+   "use": "now and then, near it",
+   "prompt": "A huge heart beats once inside a hollow tree, a deep double thump with creaking wood. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "heartroot/telegraph": {
+   "seconds": 0.7,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -3,
+   "use": "thorns follow",
+   "prompt": "Thick wood tightens and creaks fast while sap bubbles up. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "heartroot/attack": {
+   "seconds": 0.8,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -4,
+   "use": "thorns shoot out of the ground",
+   "prompt": "A ring of big thorns bursts out of the ground, many wooden spikes at once. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "heartroot/hurt": {
+   "seconds": 0.6,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -8,
+   "use": "takes a hit",
+   "prompt": "An axe bites into a thick wet tree trunk, sap spurts. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "heartroot/death": {
+   "seconds": 2.0,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": -1,
+   "use": "dies: she is less protected",
+   "prompt": "A huge tree heart bursts, thick sap gushes, the wood groans in pain far through a hall. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mother_vetch/intro": {
+   "seconds": 4.5,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": -1,
+   "use": "the hall wakes",
+   "prompt": "The iron and glass of a huge palm house groan, an enormous tree trunk twists awake, roots drag over tiles, panes tremble, a deep wooden breath. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mother_vetch/idle": {
+   "seconds": 2.4,
+   "variants": 2,
+   "takes": 2,
+   "volume_db": -12,
+   "use": "now and then: from everywhere",
+   "prompt": "The wood of a giant old tree creaks slowly in a big glass hall, sap drips and runs inside it. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mother_vetch/telegraph": {
+   "seconds": 0.8,
+   "variants": 3,
+   "takes": 5,
+   "volume_db": -3,
+   "use": "lash, hand or embrace follows",
+   "prompt": "A giant branch bends back under huge tension, a loud fast tightening wooden creak. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mother_vetch/hand_loop": {
+   "seconds": 6,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": -5,
+   "use": "while the arm goes round, about 5 s",
+   "prompt": "A giant wooden arm drags steadily over a tiled floor, heavy grinding and rustling leaves, constant speed.",
+   "loop": true
+  },
+  "mother_vetch/attack": {
+   "seconds": 1.2,
+   "variants": 3,
+   "takes": 5,
+   "volume_db": -1,
+   "use": "lashes",
+   "prompt": "A tree sized vine lashes down across a tiled hall, an immense whip crack and breaking tiles. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mother_vetch/embrace": {
+   "seconds": 1.4,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -1,
+   "use": "closes her roots around the trunk",
+   "prompt": "Many thick roots slam together in a ring all at once, a huge wooden crunch. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mother_vetch/part": {
+   "seconds": 2.0,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -2,
+   "use": "roots part the hall into sectors",
+   "prompt": "Huge roots burst through the whole floor of a hall in long lines, tiles shatter one after another. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mother_vetch/breath": {
+   "seconds": 1.8,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -4,
+   "use": "breathes out spores",
+   "prompt": "A giant hollow tree breathes out, a long dusty airy sigh full of pollen. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mother_vetch/bloom": {
+   "seconds": 1.6,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -1,
+   "use": "the ground flowers in a ring, twice",
+   "prompt": "Hundreds of flowers burst out of the ground at once, a wet rushing pop spreading outward with a soft boom. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mother_vetch/exposed": {
+   "seconds": 2.4,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": 0,
+   "use": "all heartroots are dead: hit her now",
+   "prompt": "A gigantic tree sags and splits open, a long cracking groan, sap pours out, leaves rain down. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mother_vetch/hurt": {
+   "seconds": 0.8,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -9,
+   "use": "takes a hit while she is open",
+   "prompt": "An axe sinks deep into soft wet heartwood, a heavy thick chop. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mother_vetch/death": {
+   "seconds": 5.5,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": 0,
+   "use": "dies",
+   "prompt": "A gigantic tree cracks from the crown down, hundreds of glass panes burst and rain down, the trunk falls with a huge boom, last leaves settle in silence. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mother_vetch/src_hum": {
+   "seconds": 5,
+   "variants": 0,
+   "takes": 4,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A little girl alone in a big empty hall hums a slow simple lullaby in D minor, closed mouth, quiet, dreamy, a little out of breath. No words, no instruments."
+  },
+  "voice_a/src_cough": {
+   "seconds": 3,
+   "variants": 0,
+   "takes": 3,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A tired, brave woman of forty, a seasoned fighter with a low warm slightly rough voice, coughs three separate times in thick dust, each short, with a pause after each. Dry close recording, silent background, no music, no words."
+  },
+  "voice_b/src_cough": {
+   "seconds": 3,
+   "variants": 0,
+   "takes": 3,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A tired, brave man of forty, a seasoned fighter with a low warm slightly rough voice, coughs three separate times in thick dust, each short, with a pause after each. Dry close recording, silent background, no music, no words."
+  },
+  "hero/step_leaves": {
+   "seconds": 0.5,
+   "variants": 5,
+   "takes": 7,
+   "volume_db": -15,
+   "use": "footstep on leaves and moss",
+   "prompt": "A single boot footstep on wet leaves and moss over tiles, soft and short. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/glasshouse_loop": {
+   "seconds": 20,
+   "variants": 1,
+   "takes": 1,
+   "volume_db": -14,
+   "use": "ambience of area 4",
+   "prompt": "Inside a huge humid overgrown glasshouse, slow drops from broken panes, faint insects, leaves shifting, iron ticking in the sun, constant level, no music, no people, no birds.",
+   "loop": true
+  },
+  "world/spores_loop": {
+   "seconds": 6,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": -15,
+   "use": "inside or beside a cloud of spores",
+   "prompt": "A cloud of dry fine spores drifts and trickles, soft granular whispering dust, constant level.",
+   "loop": true
+  },
+  "world/spores_burn": {
+   "seconds": 0.9,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -3,
+   "use": "a cloud burns off with a flash",
+   "prompt": "A cloud of fine dust ignites in one quick bright whoomp and is gone. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/spores_scatter": {
+   "seconds": 1.0,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -8,
+   "use": "the Toll blows a cloud away",
+   "prompt": "A cloud of dry dust and tiny seeds is blown apart by a push of air. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/bees_loop": {
+   "seconds": 6,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": -9,
+   "use": "the bees that follow, louder the nearer",
+   "prompt": "A small swarm of angry bees flying close, steady dense buzz, constant level.",
+   "loop": true
+  },
+  "world/bees_scatter": {
+   "seconds": 1.0,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": -7,
+   "use": "the Toll scatters the bees",
+   "prompt": "A swarm of bees is blown apart, the buzz splits up and flies off in all directions. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/glass_fall": {
+   "seconds": 1.2,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -7,
+   "use": "a pane falls somewhere",
+   "prompt": "One old window pane falls and shatters on tiles in a big hall. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "elite/src_crack": {
+   "seconds": 1.6,
+   "variants": 0,
+   "takes": 4,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A heavy bronze bell cracks and breaks apart in one blow, metal pieces drop. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "elite/src_chain": {
+   "seconds": 1.0,
+   "variants": 0,
+   "takes": 3,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A small bronze bell on an iron chain swings once against a chest, dull clank and chain links. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "elite/candle_loop": {
+   "seconds": 5,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": -6,
+   "use": "the candle that stays: 5 s to snuff it",
+   "prompt": "A single candle burns unnaturally loud, nervous fluttering flame and a faint whispering breath, constant level.",
+   "loop": true
+  },
+  "elite/snuff": {
+   "seconds": 0.7,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -4,
+   "use": "the candle is snuffed",
+   "prompt": "A thick candle flame is snuffed out with wet fingers, a short sizzle and a soft puff of smoke. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "elite/stand_up": {
+   "seconds": 1.8,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -2,
+   "use": "nobody snuffed it: it stands up again",
+   "prompt": "A dead man's bones and joints crack back into place, he gets up, one deep gasp of air through a dry throat, a flame roars up. Dry close recording, silent background, no music, no words."
+  },
+  "event/src_great": {
+   "seconds": 9,
+   "variants": 0,
+   "takes": 4,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A gigantic ancient church bell, many tons of bronze, struck once with a great clapper, an immense deep note with a very long slow beating decay, recorded in the belfry."
+  },
+  "event/src_strain": {
+   "seconds": 3,
+   "variants": 0,
+   "takes": 4,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A gigantic bronze bell without a clapper strains on its old oak beam, heavy creaking wood, a deep dull metal groan that never becomes a note. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "event/brazier_light": {
+   "seconds": 1.3,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -4,
+   "use": "Three Fires: one burns",
+   "prompt": "An iron brazier full of dry wood catches fire at once, a big warm whoomp and lively crackle. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "event/brazier_out": {
+   "seconds": 1.2,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": -7,
+   "use": "Three Fires: one goes out",
+   "prompt": "The fire in an iron brazier dies down, a last flutter, hiss and settling coals. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "event/haul": {
+   "seconds": 1.8,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -6,
+   "use": "The Ferryman's Rope: while hauling, about every 2 s",
+   "prompt": "A thick wet rope pulled hard, it creaks under tension, a heavy wooden boat grinds a little over sand. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "event/boat_free": {
+   "seconds": 3.0,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": -2,
+   "use": "The Ferryman's Rope: the boat is free",
+   "prompt": "A heavy wooden boat breaks loose from sand, slides down with a long scrape and splashes into water, rocking. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "event/bud_open": {
+   "seconds": 1.6,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -5,
+   "use": "The Night Flower: a bud opens",
+   "prompt": "A giant flower bud opens slowly, soft moist petals unfold one after another with a tender rustle. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "event/bud_close": {
+   "seconds": 1.0,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": -9,
+   "use": "The Night Flower: a bud closes again",
+   "prompt": "A giant flower closes quickly, soft damp petals fold together. Dry close recording, one event, silent background, no music, no voice."
   }
  },
  "music": {
@@ -2829,6 +3498,321 @@
     "strength": "high"
    },
    "under_water": true
+  },
+  "music/glasshouse_explore": {
+   "seconds": 101.053,
+   "takes": 1,
+   "volume_db": -10,
+   "use": "The Vetch Glasshouse, no fight",
+   "bpm": 76,
+   "loop": true,
+   "key": "D minor",
+   "prompt": "Composition plan, 4 parts of 8 bars: humid overgrown glasshouse, green light through broken panes; curious, beautiful and poisonous; soft marimba and wooden kalimba patterns; bass clarinet low on D; creeping pizzicato strings; breathy flute",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor, bass on D",
+     "76 BPM, strict steady tempo, 4/4",
+     "humid overgrown glasshouse, green light through broken panes",
+     "curious, beautiful and poisonous",
+     "soft marimba and wooden kalimba patterns",
+     "bass clarinet low on D",
+     "creeping pizzicato strings",
+     "breathy flute"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "Green A",
+      "seconds": 25.263,
+      "styles": [
+       "full texture from the first second",
+       "marimba pattern and flute tune"
+      ]
+     },
+     {
+      "name": "Green B",
+      "seconds": 25.263,
+      "styles": [
+       "bass clarinet carries the tune"
+      ]
+     },
+     {
+      "name": "Green C",
+      "seconds": 25.263,
+      "styles": [
+       "thinner, lullaby on kalimba, uneasy held strings"
+      ]
+     },
+     {
+      "name": "Green A again",
+      "seconds": 25.263,
+      "styles": [
+       "the marimba pattern and flute tune of the beginning return",
+       "same texture as the beginning"
+      ]
+     }
+    ]
+   }
+  },
+  "music/glasshouse_combat": {
+   "seconds": 88.421,
+   "takes": 1,
+   "volume_db": -8,
+   "use": "The Vetch Glasshouse, fight: twice the tempo of glasshouse_explore, same key",
+   "bpm": 152,
+   "loop": true,
+   "key": "D minor",
+   "prompt": "Composition plan, 4 parts of 14 bars: creeping plants attack in a glasshouse; wooden percussion, log drums, clattering sticks; fast marimba ostinato on D; snarling bass clarinet and low strings; tense, nimble, overgrowing",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor, bass on D",
+     "152 BPM, strict steady tempo, 4/4",
+     "creeping plants attack in a glasshouse",
+     "wooden percussion, log drums, clattering sticks",
+     "fast marimba ostinato on D",
+     "snarling bass clarinet and low strings",
+     "tense, nimble, overgrowing"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "Thorn A",
+      "seconds": 22.105,
+      "styles": [
+       "full energy from the first second",
+       "marimba ostinato and log drums"
+      ]
+     },
+     {
+      "name": "Thorn B",
+      "seconds": 22.105,
+      "styles": [
+       "bass clarinet melody on top"
+      ]
+     },
+     {
+      "name": "Thorn C",
+      "seconds": 22.105,
+      "styles": [
+       "lower, stalking, pizzicato and drums only"
+      ]
+     },
+     {
+      "name": "Thorn A again",
+      "seconds": 22.105,
+      "styles": [
+       "the ostinato and drums of the beginning return",
+       "same energy as the beginning"
+      ]
+     }
+    ],
+    "like": "music/glasshouse_explore",
+    "strength": "medium"
+   }
+  },
+  "music/mother_vetch": {
+   "seconds": 60.0,
+   "takes": 1,
+   "volume_db": -8,
+   "use": "Mother Vetch, first stage",
+   "bpm": 112,
+   "loop": true,
+   "key": "D minor",
+   "min_loop": 0.7,
+   "prompt": "Composition plan, 2 parts of 14 bars: dark boss battle music; a giant tree in a palm house that never moves; log drums and creaking wood percussion; deep bowed basses on D; a lullaby melody turned threatening; slow and huge, a clock-like pulse; wordless child humming the lullaby",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor, bass on D",
+     "112 BPM, strict steady tempo, 4/4",
+     "dark boss battle music",
+     "a giant tree in a palm house that never moves",
+     "log drums and creaking wood percussion",
+     "deep bowed basses on D",
+     "a lullaby melody turned threatening",
+     "slow and huge, a clock-like pulse",
+     "wordless child humming the lullaby"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "Clock A",
+      "seconds": 30.0,
+      "styles": [
+       "full weight from the first second"
+      ]
+     },
+     {
+      "name": "Clock A again",
+      "seconds": 30.0,
+      "styles": [
+       "the same pulse and lullaby go on",
+       "same weight as the beginning"
+      ]
+     }
+    ]
+   }
+  },
+  "music/mother_vetch_phase2": {
+   "seconds": 60.0,
+   "takes": 1,
+   "volume_db": -7,
+   "use": "Mother Vetch, second stage: roots and spores, same key and tempo",
+   "bpm": 112,
+   "loop": true,
+   "key": "D minor",
+   "min_loop": 0.7,
+   "prompt": "Composition plan, 2 parts of 14 bars: dark boss battle music; a giant tree in a palm house that never moves; log drums and creaking wood percussion; deep bowed basses on D; a lullaby melody turned threatening; overgrowing, more and more voices; marimba ostinato in fast notes; low strings climb; wordless women's choir",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor, bass on D",
+     "112 BPM, strict steady tempo, 4/4",
+     "dark boss battle music",
+     "a giant tree in a palm house that never moves",
+     "log drums and creaking wood percussion",
+     "deep bowed basses on D",
+     "a lullaby melody turned threatening",
+     "overgrowing, more and more voices",
+     "marimba ostinato in fast notes",
+     "low strings climb",
+     "wordless women's choir"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "Roots A",
+      "seconds": 30.0,
+      "styles": [
+       "dense from the first second"
+      ]
+     },
+     {
+      "name": "Roots A again",
+      "seconds": 30.0,
+      "styles": [
+       "the same ostinato goes on, louder choir",
+       "same energy as the beginning"
+      ]
+     }
+    ],
+    "like": "music/mother_vetch",
+    "strength": "medium"
+   }
+  },
+  "music/mother_vetch_phase3": {
+   "seconds": 51.429,
+   "takes": 1,
+   "volume_db": -6,
+   "use": "Mother Vetch, last stage: the ground flowers, same key and tempo",
+   "bpm": 112,
+   "loop": true,
+   "key": "D minor",
+   "min_loop": 0.7,
+   "prompt": "Composition plan, 2 parts of 12 bars: dark boss battle music; a giant tree in a palm house that never moves; log drums and creaking wood percussion; deep bowed basses on D; a lullaby melody turned threatening; ecstatic, blooming, desperate; pounding drums in double time; full strings and choir sing the lullaby aloud; shrill flutes",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor, bass on D",
+     "112 BPM, strict steady tempo, 4/4",
+     "dark boss battle music",
+     "a giant tree in a palm house that never moves",
+     "log drums and creaking wood percussion",
+     "deep bowed basses on D",
+     "a lullaby melody turned threatening",
+     "ecstatic, blooming, desperate",
+     "pounding drums in double time",
+     "full strings and choir sing the lullaby aloud",
+     "shrill flutes"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "Bloom A",
+      "seconds": 25.714,
+      "styles": [
+       "full fury from the first second"
+      ]
+     },
+     {
+      "name": "Bloom A again",
+      "seconds": 25.714,
+      "styles": [
+       "the same fury goes on",
+       "same energy as the beginning"
+      ]
+     }
+    ],
+    "like": "music/mother_vetch",
+    "strength": "medium"
+   }
   }
  },
  "built": {
@@ -2948,6 +3932,78 @@
   "tidewife/call": {
    "use": "calls the water",
    "volume_db": -1
+  },
+  "voice_a/cough": {
+   "use": "warden, woman: breathes spores, not every time",
+   "volume_db": -7
+  },
+  "voice_b/cough": {
+   "use": "warden, man: breathes spores, not every time",
+   "volume_db": -7
+  },
+  "mother_vetch/hum": {
+   "use": "the hum of the hall: before she wakes, and in pauses of the fight",
+   "volume_db": -9
+  },
+  "mother_vetch/children": {
+   "use": "calls children and hearts",
+   "volume_db": -4
+  },
+  "elite/appear": {
+   "use": "an elite is near, once",
+   "volume_db": -7
+  },
+  "elite/echo": {
+   "use": "echoing: the second blow falls, together with the sound of the attack",
+   "volume_db": -5
+  },
+  "elite/bell_sway": {
+   "use": "bellbound: now and then as it walks",
+   "volume_db": -12
+  },
+  "elite/bell_ward": {
+   "use": "bellbound: a blow that should have staggered does not",
+   "volume_db": -8
+  },
+  "elite/bell_break": {
+   "use": "bellbound: a Toll has reached it, all fall",
+   "volume_db": 0
+  },
+  "event/begin": {
+   "use": "an event begins",
+   "volume_db": -5
+  },
+  "event/done": {
+   "use": "an event is won",
+   "volume_db": -1
+  },
+  "event/lost": {
+   "use": "an event is over without success",
+   "volume_db": -7
+  },
+  "event/mute_strain": {
+   "use": "the Mute Bell wants to sound and cannot: now and then while the event runs",
+   "volume_db": -5
+  },
+  "event/mute_answer_1": {
+   "use": "the first Toll beside it: it stirs",
+   "volume_db": -4
+  },
+  "event/mute_answer_2": {
+   "use": "the second Toll: it nearly sounds",
+   "volume_db": -2
+  },
+  "event/mute_answer_3": {
+   "use": "the third Toll: it rings",
+   "volume_db": 1
+  },
+  "event/mute_peal": {
+   "use": "a peal beside it: the great bell answers both wardens. Quieter than 0 dB for everything else while it lasts",
+   "volume_db": 3
+  },
+  "event/mute_silent": {
+   "use": "it falls silent again",
+   "volume_db": -6
   }
  }
 }

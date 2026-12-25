@@ -72,7 +72,7 @@ def first_beat(onset, bpm):
     return best[1] / 100 + 2048 / SR
 
 
-def find_loop(m, bpm=None, meter=4):
+def find_loop(m, bpm=None, meter=4, least=0.55):
     """(start, end) in seconds, a whole number of bars apart (any distance if bpm is None), where 3 s on both sides sound most alike."""
     chroma, bands, onset = features(m)
     c = chroma / (np.linalg.norm(chroma, axis=0) + 1e-9)
@@ -84,7 +84,7 @@ def find_loop(m, bpm=None, meter=4):
     db3 = lambda i: 10 * np.log10((power[min(len(m), (i + w) * HOP)] - power[i * HOP]) / w + 1e-9)  # noqa: E731 - 3 s from i
     top = []
     for s in range(w + 20, int(n * .35), 5):
-        for bars in range(int((n * .55) / bar), int((n - w - s) / bar) + 1):
+        for bars in range(int((n * least) / bar), int((n - w - s) / bar) + 1):
             e = int(round(s + bars * bar))
             if e + w >= n - 150:
                 continue
@@ -149,7 +149,7 @@ def build_track(name, spec, raw, out, target):
             s, e, like, attacks = find_loop((x + y).mean(1), spec["bpm"], spec.get("meter", 4))
             e = s + round((e - s) * spec["bpm"] / 240) * 240 / spec["bpm"]
         else:
-            s, e, like, attacks = find_loop(x.mean(1), a["bpm"] if steady else None, spec.get("meter", 4))
+            s, e, like, attacks = find_loop(x.mean(1), a["bpm"] if steady else None, spec.get("meter", 4), spec.get("min_loop", 0.55))
         if spec.get("under_water"):
             x = under_water(x, dsp.highpass(dsp.decode(os.path.join(raw, "world/tide_loop.1.mp3")), 200), spec["bpm"])
         lead = 0 if "loop_with" in spec else max(0, int(np.nonzero(np.abs(x).max(1) > 0.001)[0][0]) - 44)

@@ -14,23 +14,28 @@ from dsp import SR
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 AUDIO = os.path.join(ROOT, "godot", "assets", "audio")
-MAX_TOTAL_MB = 40
+MAX_TOTAL_MB = 90
 # (loudest 400 ms in LUFS, tolerance down): short clicks stay below when the limiter has done all it may.
 LOUD = {"hero": (-20, 4), "bell": (-17, 3), "gaunt": (-20, 4), "mourner": (-20, 4), "penitent": (-20, 4),
         "wheelbearer": (-17, 3), "world": (-22, 4), "ui": (-26, 4),
         "stookling": (-23, 4), "rook": (-23, 4), "hurdle_ram": (-20, 4), "gleaner": (-20, 4), "pressman": (-20, 4),
         "rookwife": (-20, 4), "tatterjack": (-20, 4), "old_harrow": (-17, 3),
         "voice_a": (-20, 2), "voice_b": (-20, 2), "pallbearer": (-20, 4), "candler": (-20, 4), "cockler": (-23, 4), "creelman": (-20, 4),
-        "netmender": (-20, 4), "grey_angler": (-20, 4), "shallow_twin": (-20, 4), "strandling": (-20, 4), "tidewife": (-17, 3)}
+        "netmender": (-20, 4), "grey_angler": (-20, 4), "shallow_twin": (-20, 4), "strandling": (-20, 4), "tidewife": (-17, 3),
+        "boxhound": (-20, 4), "trellis_crawler": (-20, 4), "pitcher_monk": (-20, 4), "skepbearer": (-20, 4), "shriekroot": (-20, 4),
+        "graftling": (-22, 4), "root": (-20, 4), "heartroot": (-20, 4), "mother_vetch": (-17, 3), "elite": (-19, 4), "event": (-17, 4)}
 BED, MUSIC = -26, -18
 LONGEST = {"hero": 2.7, "bell": 5.1, "gaunt": 2, "mourner": 2, "penitent": 2, "wheelbearer": 4.5, "world": 4.1, "ui": 1.1,
            "stookling": 1, "rook": 0.8, "hurdle_ram": 2, "gleaner": 2, "pressman": 2.3, "rookwife": 2, "tatterjack": 2, "old_harrow": 5,
            "voice_a": 1.6, "voice_b": 1.6, "pallbearer": 2.2, "candler": 2, "cockler": 1, "creelman": 2, "netmender": 2, "grey_angler": 1.5,
-           "shallow_twin": 2, "strandling": 2, "tidewife": 4.6}
+           "shallow_twin": 2, "strandling": 2, "tidewife": 4.6,
+           "boxhound": 2, "trellis_crawler": 2, "pitcher_monk": 2.2, "skepbearer": 2, "shriekroot": 2.6, "graftling": 1.2, "root": 1.8,
+           "heartroot": 3.6, "mother_vetch": 7, "elite": 3, "event": 11.1}
 # Who is met together: only their telegraphs have to be told apart.
 TOGETHER = [{"gaunt", "mourner", "penitent", "pallbearer", "candler"}, {"gaunt", "wheelbearer"},
             {"stookling", "hurdle_ram", "gleaner", "pressman", "rookwife", "rook", "tatterjack"}, {"stookling", "old_harrow"},
-            {"cockler", "creelman", "netmender", "grey_angler", "shallow_twin", "strandling"}]
+            {"cockler", "creelman", "netmender", "grey_angler", "shallow_twin", "strandling"},
+            {"boxhound", "trellis_crawler", "pitcher_monk", "skepbearer", "shriekroot", "graftling"}, {"mother_vetch", "heartroot", "shriekroot"}]
 TELEGRAPH_MAX_S, TELEGRAPH_AUDIBLE_S = 0.6, 0.06
 # The notes a tuned sound must ring (Hz), each within 15 cents.
 NOTES = {"bell/toll_weak": [587.33], "bell/toll_full": [587.33, 293.66], "bell/toll_peal": [587.33, 880.0, 293.66],
@@ -38,7 +43,9 @@ NOTES = {"bell/toll_weak": [587.33], "bell/toll_full": [587.33, 293.66], "bell/t
          "world/player_left": [293.66], "world/drop_relic": [587.33, 880.0, 293.66], "world/drop_rare": [1174.66, 1760.0],
          "bell/echo": [587.33], "hero/heal": [587.33], "hero/boost": [293.66, 440.0], "hero/cool": [1174.66], "ui/learn": [587.33, 880.0],
          "world/waypoint": [293.66, 587.33, 880.0], "world/travel": [293.66],
-         "world/tide_warn": [293.66, 587.33], "tidewife/call": [293.66]}
+         "world/tide_warn": [293.66, 587.33], "tidewife/call": [293.66],
+         "event/begin": [293.66, 440.0], "event/done": [293.66, 587.33, 880.0], "event/mute_answer_3": [146.83], "event/mute_peal": [146.83, 220.0, 293.66],
+         "mother_vetch/hum": [293.66]}
 
 
 def cents(x, hz):

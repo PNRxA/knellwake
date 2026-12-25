@@ -24,7 +24,9 @@ One-shots are mono, for playing at a place; music and world beds are stereo. Ogg
 | --- | --- | --- |
 | hero and all enemies not named below | -20 LUFS (loudest 400 ms) | one-shots |
 | stookling, rook, cockler: many at once | -23 LUFS (loudest 400 ms) | one-shots |
-| bell, wheelbearer, old_harrow, tidewife | -17 LUFS (loudest 400 ms) | one-shots |
+| graftling | -22 LUFS (loudest 400 ms) | one-shots |
+| elite | -19 LUFS (loudest 400 ms) | one-shots |
+| bell, event, wheelbearer, old_harrow, tidewife, mother_vetch | -17 LUFS (loudest 400 ms) | one-shots |
 | world | -22 LUFS (loudest 400 ms) | one-shots |
 | ui | -26 LUFS (loudest 400 ms) | one-shots |
 | loops that are not music | -26 LUFS integrated | `*_loop`, `hero/area_linger` |
@@ -33,7 +35,7 @@ One-shots are mono, for playing at a place; music and world beds are stereo. Ogg
 Very short clicks stay up to 4 dB below: their peaks may not go higher.
 
 ## The warden's voice
-`voice_a` is the woman, `voice_b` the man: the same six names, equally loud. The body is separate, in `hero/`, and is always played along.
+`voice_a` is the woman, `voice_b` the man: the same seven names, equally loud. The body is separate, in `hero/`, and is always played along.
 
 | Moment | Voice | Body |
 | --- | --- | --- |
@@ -42,6 +44,7 @@ Very short clicks stay up to 4 dB below: their peaks may not go higher.
 | dodge | `dodge` (3), breath only, about every third time | `hero/dodge` |
 | goes down | `downed` (2) | `hero/downed`: the fall, the bell clatters |
 | stands up again | `revive` (2) | `hero/revive`: the glow |
+| breathes spores | `cough` (3), at most every 2 s | none |
 | new level, peal | `cheer` (3) | `hero/level_up`, `bell/toll_peal` |
 
 `hero/hurt`, `hero/downed` and `hero/revive` no longer have a voice in them. No voice was cloned and no person named: each take is a new
@@ -86,6 +89,13 @@ those met together share more than 65 % of their energy by band. Keep them loude
 | Shallow Twin | flicked glass, 1.2 to 2.4 kHz |
 | Strandling | gurgle around 320 Hz |
 | The Tidewife | anchor chain runs out; `tidewife/spout_warn` for the spout |
+| Boxhound | growl through leaves, around 1.1 kHz |
+| Trellis-Crawler | ivy torn off a wall, around 2.2 kHz |
+| Pitcher Monk | deep wet gulp around 520 Hz |
+| Skepbearer | a knock on straw, then angry bees around 850 Hz |
+| Shriekroot | a small breath drawn in, around 3.6 kHz: the scream follows |
+| Graftling | two clicks of a knife around 8 kHz, light |
+| Heartroot, Mother Vetch | wood under tension, 1.4 and 1.8 kHz |
 
 ## Rowanfall: what is for what
 Every kind has `idle`, `telegraph`, `attack`, `hurt`, `death`. Beyond these:
@@ -120,6 +130,41 @@ Every kind has `idle`, `telegraph`, `attack`, `hurt`, `death`. Beyond these:
 | `world/tide_warn`, `tide_in`, `tide_out`, `tide_loop` | bell buoy 6 s before the turn; the foam arrives; the water leaves; quietly for the 12 s it moves |
 | `hero/step_sand`, `step_wade`, `world/current_loop`, `world/raft` | bare flats; shallows; deep water; a raft lifts off or settles |
 
+## The Vetch Glasshouse
+| Sound | Attack or moment |
+| --- | --- |
+| `boxhound/attack`, `pounce`, `death`, `grow`, `stump` | `snap`; `pounce`; falls to a stump; the last part of the 5 s in which the stump grows; the stump is destroyed (`boxstump`) |
+| `pitcher_monk/attack`, `spit`, `drink`, `swell`, `burst` | `slam`; `spit`; somebody dies near it; the wind-up of `burst` (1.9 s); `burst` |
+| `skepbearer/attack`, `bees`; `world/bees_loop`, `bees_scatter` | `smoke`; `bees`; the cloud that follows, louder the nearer; a Toll scatters it |
+| `shriekroot/attack` | `shriek`: this is also its death, there is no other |
+| `graftling/leap`, `mend` | onto another; now and then while it rides |
+| `root/grow`, `hurt`, `death` | the kind `root`: grows, is cut at, the way is free |
+| `heartroot/idle`, `attack`, `death` | heartbeat; `thorns`; one protection less |
+| `mother_vetch/hum` | before the fight from everywhere, and in pauses. It does not follow the beat of the music: turn that down |
+| `mother_vetch/attack`, `hand_loop`, `embrace` | `lash`; as long as `hand` or `hand_back` goes round; `embrace` |
+| `mother_vetch/part`, `breath`, `children`, `bloom` | `part`; `breath`; `children` and `hearts`; `inner` and `outer` |
+| `mother_vetch/exposed` | the last heartroot is dead |
+| `world/spores_loop`, `spores_burn`, `spores_scatter` | near a cloud; it burns off; the Toll blows it away |
+| `world/glass_fall`, `hero/step_leaves` | rarely, somewhere; feet on moss |
+
+## Elites and events, in every area
+| Sound | Moment |
+| --- | --- |
+| `elite/appear` | the first time one is near |
+| `elite/echo` | echoing: the second blow, with the attack's own sound a little quieter |
+| `elite/bell_sway`, `bell_ward`, `bell_break` | bellbound: walks; a blow throws nobody; a Toll reaches it and all fall |
+| `elite/candle_loop`, `snuff`, `stand_up` | candlebound: the candle that stays (louder towards the end); snuffed; it stands up again |
+| `event/begin`, `done`, `lost` | any event |
+| `event/mute_strain` | The Mute Bell: every 6 to 10 s while it runs |
+| `event/mute_answer_1`, `_2`, `_3` | the answer to each Toll, 0.4 s after it: a dead blow, half a note, the full bell |
+| `event/mute_peal` | the answer to a peal, 0.4 s after `bell/toll_peal`, 11 s: turn everything else down by about 8 dB meanwhile |
+| `event/mute_silent` | the time has run out |
+| `event/brazier_light`, `brazier_out` | Three Fires; `world/fire_loop` while one burns |
+| `event/haul`, `boat_free` | The Ferryman's Rope |
+| `event/bud_open`, `bud_close` | The Night Flower |
+
+The Mute Bell is the lowest bell of the game: its prime is D3 and its hum D2. When it rings, `event/done` is not needed.
+
 ## Skills and relics
 By what a rule does: `blast` `hero/after_blow` (when enemies die: `hero/burst`), `push` below 0 `hero/draw_in`, `grow` `hero/thorns_grow`, `bloom` `hero/bloom`,
 `bleed` `hero/bleed`, `shots` `hero/nails`, `spark` `hero/spark`, `chime` `bell/chime` (Echo: `bell/echo`), `heal` `hero/heal`, `boost` `hero/boost`, `cool` `hero/cool`.
@@ -137,6 +182,9 @@ instead of viols. They stay on D and A and hardly use the third, so the bells fi
 `saltmere_explore` and `saltmere_combat` are a pair at 60 and 120 BPM, in four, D minor. `tidewife` (low tide) and `tidewife_high` have the same length, tempo and
 loop points: start both at the same moment, one of them silent, and cross-fade them with the water, at any time. The second was generated after the first,
 then made dull, wide and swelling like surf by `music_loop.py`.
+
+`glasshouse_explore` and `glasshouse_combat` are a pair at 76 and 152 BPM. `mother_vetch`, `_phase2` and `_phase3` share 112 BPM: change on a beat. Their loops are
+short (43, 43 and 34 s), so change stage by stage rather than stay long in one.
 
 ## Licence
 Read on 2026-12-25. This is a reading of the terms, not legal advice. The account was on the paid Creator plan.
@@ -157,7 +205,7 @@ Also not verified: which terms applied to the account before that day, and wheth
 
 ## Limits
 The plan has 62 minutes of music a month and a fixed number of credits. `generate.py` stops 1,000 credits before the plan's end, so that nothing beyond it is ever
-charged. `measure.py` stops at 40 MB in all; music is three quarters of it, and `build.py` could make it smaller with a lower quality.
+charged. `measure.py` stops at 90 MB in all; music is three quarters of it.
 
 ## Credits
 `tools/audiogen/ledger.json` has every paid request. Sound effects report their price (11 credits a second). Music does not: its figures
