@@ -43,7 +43,8 @@ fn a_mirrored_piece_is_the_same_the_other_way_round() {
     assert_eq!(put.at(v2(2.0, 3.0)), v2(3.0, 4.0));
     assert_eq!(put.side(Side::East), Side::West);
     assert_eq!(put.side(Side::North), Side::North);
-    for p in pieces {
+    // (Places in a landscape have no ground of their own.)
+    for p in pieces.into_iter().filter(|p| p.land.is_none()) {
         let (area, art) = p.placed(&put).unwrap();
         assert_eq!(area["walk"].as_array().unwrap().len(), p.walk().len());
         for c in art["courts"].as_array().unwrap() {
@@ -108,4 +109,52 @@ fn dull_maps_are_found_out() {
 fn def_waves() -> Vec<Vec<knell_sim::Spawn>> {
     let text = r#"[[{ "foe": "gaunt", "n": 4, "at": [0, 0] }]]"#;
     serde_json::from_str(text).unwrap()
+}
+
+mod land {
+    use super::*;
+    use knell_maps::wild::{self, KINDS, Wild};
+
+    const GRAVEYARD: &str = include_str!("../../../godot/recipes/graveyard.json");
+
+    fn make(seed: u64) -> Result<(write::Made, wild::Laid), String> {
+        let pieces = Piece::read(PIECES).unwrap();
+        wild::make(&Wild::read(GRAVEYARD).unwrap(), &pieces, seed)
+    }
+
+    /// Wide ground with round ways in it, and everything on it can be got at.
+    #[test]
+    fn most_seeds_make_a_landscape() {
+        let mut good = 0;
+        for seed in 1..=10 {
+            let Ok((made, laid)) = make(seed) else {
+                continue;
+            };
+            let Ok(c) = Content::with_area(&write::text(&made.area)) else {
+                continue;
+            };
+            let a = c.area(12).unwrap();
+            let faults = check::ground(a);
+            // More ways than it takes to hang all places together: one can go round.
+            let round = laid.land.joined.len() + 1 - laid.land.places.len();
+            let free = laid.land.solid.iter().filter(|s| s.is_none()).count();
+            let part = free as f32 / laid.land.solid.len() as f32;
+            assert!((0.4..0.85).contains(&part), "{seed}: {part} is ground");
+            assert!(laid.way.len() > 150, "{seed}");
+            // Every hole has a kind that can be drawn.
+            for m in made.art["masses"].as_array().unwrap() {
+                let k = m["kind"].as_str().unwrap();
+                assert!(KINDS.contains(&k) || k == "rim", "{k}");
+            }
+            good += u32::from(faults.is_empty() && round >= 3);
+        }
+        assert!(good >= 6, "{good} of 10");
+    }
+
+    #[test]
+    fn a_seed_is_a_landscape() {
+        let text = |s| write::text(&make(s).unwrap().0.area);
+        assert_eq!(text(1), text(1));
+        assert_ne!(text(1), text(2));
+    }
 }

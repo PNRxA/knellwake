@@ -13,8 +13,8 @@ publish = false
 knell-protocol = { path = "crates/protocol" }
 knell-sim = { path = "crates/sim" }
 knell-server = { path = "crates/server", default-features = false }
-lilypad = { git = "https://github.com/PNRxA/lilypad", tag = "v0.1.6" }
-lilypad-server = { git = "https://github.com/PNRxA/lilypad", tag = "v0.1.6" }
+lilypad = { git = "https://github.com/PNRxA/lilypad", tag = "v0.2.0" }
+lilypad-server = { git = "https://github.com/PNRxA/lilypad", tag = "v0.2.0" }
 tokio = { version = "1", features = ["rt", "net", "sync", "time", "macros"] }
 tokio-tungstenite = "0.30"
 # TLS for `wss://` on the client: rustls with the bundled Mozilla roots and `ring`, as Lilypad has it.

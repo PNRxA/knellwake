@@ -682,6 +682,9 @@ pub struct AreaDef {
     pub roots: Vec<RootDef>,
     #[serde(default)]
     pub events: Vec<EventDef>,
+    /// Things to find, at most 128.
+    #[serde(default)]
+    pub finds: Vec<FindDef>,
     /// What grows on the ground.
     #[serde(default)]
     pub patches: Vec<PatchDef>,
@@ -829,6 +832,35 @@ pub struct EventDef {
     pub choose: u8,
 }
 
+/// Something that is there for whoever comes by.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct FindDef {
+    pub kind: FindKind,
+    pub at: V2,
+    /// Opens only after these: groups or events.
+    #[serde(default)]
+    pub after: Vec<String>,
+    /// Key of a text, for those who tell something.
+    #[serde(default)]
+    pub text: String,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum FindKind {
+    /// Things for everybody who is near. Opens for whoever stands there for a moment.
+    Chest,
+    /// Breaks at a blow beside it. A little gold, now and then a thing.
+    Pot,
+    /// Gold on the ground.
+    Gold,
+    /// Mends, and makes everybody near stronger for a while.
+    Shrine,
+    /// A few words: a letter, a stone, a body.
+    Note,
+}
+
 /// Whoever carries has no hand free. A dodge or a wound drops it; when time is up it is back
 /// where it was.
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -897,6 +929,13 @@ pub struct GroupDef {
     /// Not on the main way.
     #[serde(default)]
     pub side: bool,
+    /// How far they see before they are awake, as part of what their kind sees. Little: asleep, or
+    /// busy; one can go round them.
+    #[serde(default = "one")]
+    pub sight: f32,
+    /// They walk from place to place, and round again, until they see somebody.
+    #[serde(default)]
+    pub walks: Vec<V2>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -1151,6 +1190,7 @@ impl Content {
             let (k, g) = (&a.def.key, &a.ground);
             ensure(
                 a.def.groups.len() <= 32
+                    && a.def.finds.len() <= 128
                     && a.def.gates.len() + a.def.roots.len() <= 31
                     && a.def.roots.iter().all(|r| self.foe_index(&r.foe).is_some())
                     && a.def
@@ -1212,8 +1252,21 @@ impl Content {
                     + u8::from(e.hold > 0.0 || e.toll > 0.0);
                 ensure(kinds == 1, format!("{k}: is one thing to do, not {kinds}"))?;
             }
+            for f in &a.def.finds {
+                ensure(
+                    // (Near enough to open it.)
+                    reached(g.free(f.at, 0.5, u32::MAX))
+                        && g.free(f.at, 0.5, u32::MAX).dist(f.at) < 0.7
+                        && f.after.iter().all(known),
+                    format!("{k}: {:?} at {:?}", f.kind, f.at),
+                )?;
+            }
             for gr in &a.def.groups {
                 let k = format!("{k}/{}", gr.key);
+                ensure(
+                    gr.walks.iter().all(|p| reached(*p)),
+                    format!("{k}: walks out of reach"),
+                )?;
                 ensure(reached(gr.rest), format!("{k}: rest is out of reach"))?;
                 ensure(!gr.waves.is_empty(), format!("{k}: no waves"))?;
                 for s in gr.waves.iter().flatten() {

@@ -45,6 +45,7 @@ are remembered. **Pause**: do not call `update`; only while `session.state() == 
 | Nets | `mirror.nets(&content)`: from where to where |
 | Roots | An enemy (`foe` in `roots`) and a bit in `area.open`, after those of the gates. `Act::Rise`: it is growing, the way is still open |
 | Events | `mirror.events`: state, and how full each point is (0 to 1), in the order of the content |
+| Things to find | `area.def.finds`, and `mirror.found`: indices of those that are open, broken or taken. `ServerMsg::Found { by, done }` when it happens; what is in it comes as `Loot` and `Gold` |
 | Steps and errands | `mirror.ready(&content, i)`: can be begun now. `mirror.errands[&i]`: `by` (who carries it), `at` (the thing, or the front of what comes), `left` (seconds, 0: nobody counts). `mirror.carries()`: my hands are full. `mirror.story`: what is done in this world. Answer a question with `ClientMsg::Choose` (only the host's counts; show others what is being asked) |
 | Figures on our side | in `mirror.foes`, with `friend`: `Idle`, `Move`, `Stagger` (cowers). No health bar |
 | Elites | `snap.burden`: 0 none, 1 echoing (cracked bell mouth on the back), 2 bellbound (bell on a chain), 3 candlebound (candle on the head). `Act::Riding`: draw it on the back of whoever is beside it |

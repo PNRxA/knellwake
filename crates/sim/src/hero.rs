@@ -11,7 +11,7 @@ use knell_protocol::{
     Act, Angle, ClientMsg, EnemyId, HeroAct, Item, PlayerId, PlayerState, ServerMsg,
 };
 
-use crate::content::{AttackDef, Content, HeroDef, On, Slot, Stat, Strike, Where};
+use crate::content::{AttackDef, Content, FindKind, HeroDef, On, Slot, Stat, Strike, Where};
 use crate::geom::{Rng, V2, turn, v2};
 use crate::ground::Ground;
 use crate::loot;
@@ -24,6 +24,8 @@ const MERCY: f32 = 0.35;
 /// A button pressed so shortly before it is possible still counts.
 const EARLY: f32 = 0.35;
 const FLINCH: f32 = 0.22;
+/// A shrine strengthens those who are as near as this.
+const BLESSES: f32 = 9.0;
 /// States a second.
 const STATES: f32 = 15.0;
 
@@ -288,6 +290,7 @@ impl Hero {
                 out.push(Out::Shoved);
             }
             ServerMsg::Story(some) => self.goes_on(some, m),
+            ServerMsg::Found { by: Some(_), done } => self.blessed(done, m),
             ServerMsg::Welcome { pos, area, .. } | ServerMsg::Enter { pos, area, .. } => {
                 self.cleared = area.cleared;
                 self.save.been_at(area.area, area.ways);
@@ -333,6 +336,24 @@ impl Hero {
             _ => {}
         }
         out
+    }
+
+    /// Whoever is near when somebody wakes a shrine is stronger for a while.
+    fn blessed(&mut self, done: &[u8], m: &Mirror) {
+        let c = self.content.clone();
+        let Some(area) = c.area(m.area.area) else {
+            return;
+        };
+        let finds = done
+            .iter()
+            .filter_map(|i| area.def.finds.get(usize::from(*i)));
+        for f in finds.filter(|f| f.kind == FindKind::Shrine) {
+            if !self.downed && f.at.dist(self.pos) < BLESSES {
+                self.hp = (self.hp + self.stats.hp * 0.5).min(self.stats.hp);
+                self.bell = 100.0f32.max(self.bell);
+                self.boosts.push(Boost::blessing());
+            }
+        }
     }
 
     fn is_host(&self, m: &Mirror) -> bool {

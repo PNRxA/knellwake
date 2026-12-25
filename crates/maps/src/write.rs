@@ -14,11 +14,11 @@ pub struct Made {
     pub art: Value,
 }
 
-fn at(p: V2) -> Value {
+pub fn at(p: V2) -> Value {
     json!([short(p.x), short(p.z)])
 }
 
-fn short(v: f32) -> Value {
+pub fn short(v: f32) -> Value {
     let v: f64 = format!("{:.2}", round(v)).parse().unwrap_or(0.0);
     if v.fract() == 0.0 {
         json!(v as i64)
@@ -27,7 +27,7 @@ fn short(v: f32) -> Value {
     }
 }
 
-fn append(to: &mut Map<String, Value>, from: Map<String, Value>) {
+pub fn append(to: &mut Map<String, Value>, from: Map<String, Value>) {
     for (k, v) in from {
         let all = to.entry(k).or_insert_with(|| json!([]));
         if let (Some(all), Value::Array(v)) = (all.as_array_mut(), v) {

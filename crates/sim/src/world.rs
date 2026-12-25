@@ -8,7 +8,7 @@ use knell_protocol::{
     PlayerId, PlayerInfo, PlayerState, Reject, SNAPSHOT_HZ, ServerMsg, Sheet, Snapshot,
 };
 
-use crate::content::Content;
+use crate::content::{Content, FindKind};
 use crate::foe::{Foe, Prey};
 use crate::geom::{Rng, V2, mix};
 use crate::loot;
@@ -582,6 +582,10 @@ impl World {
                 .map(|(a, b)| ServerMsg::Net { a: *a, b: *b }),
         );
         all.extend(run.events.iter().enumerate().map(|(i, e)| e.msg(i)));
+        if run.found != 0 {
+            let done = (0..128u8).filter(|i| run.found >> i & 1 == 1).collect();
+            all.push(ServerMsg::Found { by: None, done });
+        }
         for (at, cells) in since {
             for some in cells.chunks(96) {
                 all.push(ServerMsg::Fire {
@@ -988,6 +992,45 @@ impl World {
         self.go(id, to, e.arrive);
     }
 
+    /// Player `seat` has found something. What is in it is for everybody near.
+    fn found(&mut self, area: usize, i: usize, seat: usize) {
+        let c = self.content.clone();
+        let f = &c.areas[area].def.finds[i];
+        let level = self.runs.get(&area).map_or(1, |r| r.level);
+        let luck = c.growth.tiers[self.tier].luck;
+        let m = ServerMsg::Found {
+            by: Some(PlayerId(seat as u8)),
+            done: [i as u8].into_iter().collect(),
+        };
+        self.send(self.everybody(Some(area)), m);
+        // How sure a thing is, and how much gold.
+        let (things, gold) = match f.kind {
+            FindKind::Chest => (1.5, 14.0),
+            FindKind::Pot => (0.04, 1.6),
+            FindKind::Gold => (0.0, 7.0),
+            FindKind::Shrine | FindKind::Note => return,
+        };
+        let mut all = Vec::new();
+        for p in self.seats.iter_mut().flatten().filter(|p| p.area == area) {
+            if p.pos.dist(f.at) > SHARE {
+                continue;
+            }
+            let id = p.info.id;
+            let amount = (gold * p.luck.range(0.6, 1.4) * f32::from(level).sqrt()).round() as u16;
+            let pos = p.luck.around(f.at, 0.9).into();
+            if f.kind != FindKind::Pot || p.luck.unit() < 0.4 {
+                all.push((id, ServerMsg::Gold { pos, amount }));
+            }
+            for item in loot::drops(&c.loot, (things, luck), level, &mut p.luck) {
+                let pos = p.luck.around(f.at, 1.2).into();
+                all.push((id, ServerMsg::Loot { pos, item }));
+            }
+        }
+        for (to, m) in all {
+            self.tell(to, m);
+        }
+    }
+
     /// Passes on what has happened in an area, and shares out what the dead leave.
     fn collect(&mut self, area: usize) {
         let Some(run) = self.runs.get_mut(&area) else {
@@ -997,6 +1040,7 @@ impl World {
         let won = std::mem::take(&mut run.won);
         let chosen = std::mem::take(&mut run.chosen);
         let shoved = std::mem::take(&mut run.shoved);
+        let gifts = std::mem::take(&mut run.gifts);
         for (scope, m) in out {
             let to = match scope {
                 Scope::Near(at) => self.near(area, at),
@@ -1015,6 +1059,9 @@ impl World {
             (p.pos, p.state.pos) = (pos, pos.into());
             let id = p.info.id;
             self.tell(id, ServerMsg::Shoved { pos: pos.into() });
+        }
+        for (i, seat) in gifts {
+            self.found(area, i, seat);
         }
         for (i, option) in chosen {
             self.goes_on(area, i, option + 1);

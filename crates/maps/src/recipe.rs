@@ -117,6 +117,7 @@ impl Place {
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct WayOut {
+    #[serde(alias = "place")]
     pub court: String,
     pub to: String,
     pub arrive: V2,

@@ -127,6 +127,14 @@ pub struct Run {
     pub events: Vec<Going>,
     /// Events that were won in this step.
     pub won: Vec<usize>,
+    /// Things that are open or taken, one bit for each.
+    pub found: u128,
+    /// For how long somebody has stood at one of them.
+    pub(crate) opening: BTreeMap<usize, f32>,
+    /// Those that were found in this step, and by whom.
+    pub(crate) gifts: Vec<(usize, usize)>,
+    /// To which of its places each group that walks is on its way.
+    pub(crate) legs: Vec<usize>,
     /// What the story has brought so far, in all areas: `area/event`.
     pub(crate) known: BTreeSet<String>,
     /// Answers given in this step: event and option.
@@ -182,6 +190,10 @@ impl Run {
             nets: Vec::new(),
             events: def.events.iter().map(Going::new).collect(),
             won: Vec::new(),
+            found: 0,
+            opening: BTreeMap::new(),
+            gifts: Vec::new(),
+            legs: vec![0; def.groups.len()],
             known: BTreeSet::new(),
             chosen: Vec::new(),
             shoved: Vec::new(),
@@ -317,6 +329,8 @@ impl Run {
         self.crowd = here.len();
         self.now = at;
         self.groups(c, dt, here);
+        self.rounds(c, area, dt);
+        self.finds(c, area, dt, prey);
         self.water(c, area, at);
         self.roots(c, area, dt, here);
         self.come_down(c, at, dt);
@@ -342,7 +356,12 @@ impl Run {
         let def = &c.areas[self.area].def;
         for (i, g) in def.groups.iter().enumerate() {
             let zone = v2(g.zone[0], g.zone[1]);
-            let near = here.iter().map(|p| p.dist(zone)).fold(f32::MAX, f32::min);
+            let to = |p: &V2| {
+                let walks = g.walks.iter().map(|w| w.dist(*p));
+                walks.fold(p.dist(zone), f32::min)
+            };
+            // (Those who walk are met anywhere on their round.)
+            let near = here.iter().map(to).fold(f32::MAX, f32::min);
             match self.stages[i] {
                 Stage::Cleared => {}
                 Stage::Waiting => {
@@ -366,7 +385,8 @@ impl Run {
                         self.stages[i] = Stage::Fighting(waves + 1);
                         self.spawn(c, i, &g.waves[waves], here.len(), true);
                     }
-                    if !awake && near < g.zone[2] {
+                    let close = here.iter().any(|p| p.dist(zone) < g.zone[2] * g.sight);
+                    if !awake && g.walks.is_empty() && close {
                         self.wake(i);
                     }
                     let far = |f: &Foe| here.iter().all(|p| p.dist(f.pos) > LOST.0);
@@ -796,10 +816,12 @@ impl Run {
             if f.friend {
                 continue;
             }
-            if !f.awake && f.act == Act::Idle {
+            if !f.awake && matches!(f.act, Act::Idle | Act::Move) {
+                let group = area.def.groups.get(f.group);
+                let sight = d.sight * group.map_or(1.0, |g| g.sight);
                 let sees = |p: &Prey| {
                     let r = p.pos.dist(f.pos);
-                    r < d.sight && area.ground.sees(f.pos, p.pos, self.open)
+                    r < sight && area.ground.sees(f.pos, p.pos, self.open)
                 };
                 if prey.iter().flatten().any(sees) {
                     seen.push(f.group);
