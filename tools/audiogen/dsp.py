@@ -97,6 +97,11 @@ def lowpass(x, hz):
     return signal.sosfilt(signal.butter(2, hz, "lowpass", fs=SR, output="sos"), x, axis=0)
 
 
+def smooth(power, w):
+    """Root of the mean of `power` over w samples around each one."""
+    return np.sqrt(np.maximum(signal.fftconvolve(power, np.ones(w) / w, "same"), 0))
+
+
 def low_shelf(x, hz, gain_db):
     """RBJ low shelf, slope 1."""
     a, w = 10 ** (gain_db / 40), 2 * np.pi * hz / SR

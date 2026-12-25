@@ -1,0 +1,14 @@
+{
+  "version": 1,
+  "save": {
+    "sheet": { "name": "Ada", "level": 4, "look": [3, 0, 0, 0, 0, 0, 0, 0] },
+    "xp": 57.0,
+    "worn": [{ "base": 1, "rarity": 2, "level": 3, "affixes": [{ "id": 1, "value": 4 }, { "id": 7, "value": 3 }, { "id": 2, "value": 6 }] }],
+    "pack": [
+      { "base": 20, "rarity": 0, "level": 1, "affixes": [] },
+      { "base": 50, "rarity": 3, "level": 4, "affixes": [{ "id": 3, "value": 9 }] }
+    ]
+  },
+  "played": 1234.5,
+  "felled": ["cloister"]
+}

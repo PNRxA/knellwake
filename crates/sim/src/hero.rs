@@ -892,9 +892,9 @@ impl Hero {
             damage,
             crit,
             skill: source
-                .filter(|s| s.number > 0)
-                .map(|s| usize::from(s.number) - 1),
-            burns: source.is_some_and(|s| s.times < 1.0),
+                .and_then(|s| s.number.checked_sub(1))
+                .map(usize::from),
+            burns: source.is_none_or(|s| s.times < 1.0),
         });
         out.push(Out::Send(ClientMsg::Hit {
             enemy,

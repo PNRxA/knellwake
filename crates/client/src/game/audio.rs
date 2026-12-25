@@ -11,7 +11,7 @@ use godot::prelude::*;
 
 use super::stage::Heard;
 use crate::logic::settings::{Settings, decibels};
-use crate::logic::sounds::{Chooser, Director, Group, Manifest, Mood, group};
+use crate::logic::sounds::{Chooser, Director, Group, Manifest, group};
 use crate::view::View;
 
 const BUSES: [(&str, Group); 4] = [
@@ -212,24 +212,23 @@ impl Audio {
         }
     }
 
-    pub fn step(&mut self, dt: f32, want: Mood) {
+    pub fn step(&mut self, dt: f32, want: &str) {
         self.time += f64::from(dt);
         if !self.begun {
             self.begun = true;
-            self.start(want.sound(), 0.0);
-            self.hold(want.sound(), 1.0, 1.0);
-            self.director.now = want;
+            self.start(want, 0.0);
+            self.hold(want, 1.0, 1.0);
+            self.director.now = want.to_owned();
         }
-        let now = self.director.now.sound();
+        let now = self.director.now.clone();
         let pos = self
             .loops
-            .get(now)
+            .get(&now)
             .map_or(0.0, |l| f64::from(l.node.get_playback_position()));
         if let Some(c) = self.director.step(dt, want, &self.m, pos) {
-            self.hold(now, 0.0, c.over);
-            let new = c.to.sound();
-            self.start(new, c.from);
-            self.hold(new, 1.0, c.over);
+            self.hold(&now, 0.0, c.over);
+            self.start(&c.to, c.from);
+            self.hold(&c.to, 1.0, c.over);
         }
         self.loops.retain(|_, l| {
             l.now += (l.to - l.now).clamp(-l.by * dt, l.by * dt);

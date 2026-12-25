@@ -21,15 +21,15 @@ together)
   for _ in $(seq 100); do [ -s "$T/pond" ] && break; sleep 0.1; done; [ -s "$T/pond" ] || { echo "no lilypad server"; exit 1; }
   export LILYPAD_SERVER; LILYPAD_SERVER=$(cat "$T/pond")
   export RES=${RES:-960x540} LP_NUM_THREADS=2
-  client() { setsid "$ROOT/scripts/play.sh" 600 "$T/$1.log" --smoke="$2" --quality=0 --limit=520 --seed="$3" --user="$T/$1" --code-file="$T/code" ${OUT:+--out=$OUT/$1} & PIDS+=($!); }
+  client() { setsid "$ROOT/scripts/play.sh" 600 "$T/$1.log" --smoke="$2" --quality=0 --limit=520 --seed="$3" --cloak="$4" --user="$T/$1" --code-file="$T/code" ${OUT:+--out=$OUT/$1} & PIDS+=($!); }
   heard() { for _ in $(seq 600); do grep -q "$2" "$T/$1.log" 2>/dev/null && return 0; sleep 0.5; done; echo "not heard in $1: $2"; keep; exit 1; }
   [ -n "$OUT" ] && mkdir -p "$OUT/ada" "$OUT/bryn" "$OUT/bryn_again"
-  client ada host 5; ADA=${PIDS[-1]}
-  client bryn join 9; BRYN=${PIDS[-1]}
+  client ada host 5 3; ADA=${PIDS[-1]}
+  client bryn join 9 2; BRYN=${PIDS[-1]}
   heard ada "a friend is here"; sleep 14
   echo "the guest is cut off"; kill -KILL -- "-$BRYN"
   heard ada "the friend is lost"
-  client bryn_again join 11; AGAIN=${PIDS[-1]}
+  client bryn_again join 11 1; AGAIN=${PIDS[-1]}
   wait "$ADA"; RA=$?; wait "$AGAIN"; RB=$?
   CODE=$(cat "$T/code"); keep
   # A code belongs into no log, with or without its dash.

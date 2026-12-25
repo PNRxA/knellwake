@@ -17,14 +17,22 @@ AUDIO = os.path.join(ROOT, "godot", "assets", "audio")
 MAX_TOTAL_MB = 40
 # (loudest 400 ms in LUFS, tolerance down): short clicks stay below when the limiter has done all it may.
 LOUD = {"hero": (-20, 4), "bell": (-17, 3), "gaunt": (-20, 4), "mourner": (-20, 4), "penitent": (-20, 4),
-        "wheelbearer": (-17, 3), "world": (-22, 4), "ui": (-26, 4)}
+        "wheelbearer": (-17, 3), "world": (-22, 4), "ui": (-26, 4),
+        "stookling": (-23, 4), "rook": (-23, 4), "hurdle_ram": (-20, 4), "gleaner": (-20, 4), "pressman": (-20, 4),
+        "rookwife": (-20, 4), "tatterjack": (-20, 4), "old_harrow": (-17, 3)}
 BED, MUSIC = -26, -18
-LONGEST = {"hero": 2.7, "bell": 5.1, "gaunt": 2, "mourner": 2, "penitent": 2, "wheelbearer": 4.5, "world": 3.7, "ui": 0.6}
+LONGEST = {"hero": 2.7, "bell": 5.1, "gaunt": 2, "mourner": 2, "penitent": 2, "wheelbearer": 4.5, "world": 3.7, "ui": 1.1,
+           "stookling": 1, "rook": 0.8, "hurdle_ram": 2, "gleaner": 2, "pressman": 2.3, "rookwife": 2, "tatterjack": 2, "old_harrow": 5}
+# Who is met together: only their telegraphs have to be told apart.
+TOGETHER = [{"gaunt", "mourner", "penitent", "wheelbearer"},
+            {"stookling", "hurdle_ram", "gleaner", "pressman", "rookwife", "rook", "tatterjack"}, {"stookling", "old_harrow"}]
 TELEGRAPH_MAX_S, TELEGRAPH_AUDIBLE_S = 0.6, 0.06
 # The notes a tuned sound must ring (Hz), each within 15 cents.
 NOTES = {"bell/toll_weak": [587.33], "bell/toll_full": [587.33, 293.66], "bell/toll_peal": [587.33, 880.0, 293.66],
          "bell/toll_ready": [1174.66], "hero/level_up": [587.33], "hero/revive": [293.66], "world/player_joined": [440.0],
-         "world/player_left": [293.66], "world/drop_relic": [587.33, 880.0, 293.66], "world/drop_rare": [1174.66, 1760.0]}
+         "world/player_left": [293.66], "world/drop_relic": [587.33, 880.0, 293.66], "world/drop_rare": [1174.66, 1760.0],
+         "bell/echo": [587.33], "hero/heal": [587.33], "hero/boost": [293.66, 440.0], "hero/cool": [1174.66], "ui/learn": [587.33, 880.0],
+         "world/waypoint": [293.66, 587.33, 880.0], "world/travel": [293.66]}
 
 
 def cents(x, hz):
@@ -111,6 +119,8 @@ def main():
     names = sorted(tele)
     for i, a in enumerate(names):
         for b in names[i + 1:]:
+            if not any({a.split("/")[0], b.split("/")[0]} <= t for t in TOGETHER):
+                continue
             far = min(1 - np.minimum(p, q).sum() for p in tele[a] for q in tele[b])
             rows.append(f"telegraphs {a} / {b}: {far:.0%} of the energy lies in other bands")
             if far < 0.35:

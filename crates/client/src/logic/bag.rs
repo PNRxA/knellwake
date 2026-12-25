@@ -163,6 +163,7 @@ mod tests {
     #[test]
     fn the_bag_has_an_end() {
         let c = Content::game().unwrap();
+        assert_eq!(c.growth.prices.pack, ROOM);
         let mut h = Hero::new(c, Save::default(), 1);
         let mut a = Around { things: vec![] };
         for i in 0..30 {

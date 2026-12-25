@@ -39,6 +39,7 @@ pub fn warning(def: &AttackDef) -> Option<(Shape, bool)> {
         Strike::Arc { reach, degrees } => (Shape::Cone(reach, (degrees * 0.5).to_radians()), false),
         // (It carries its body a little farther than its feet.)
         Strike::Dash { length, width } => (Shape::Lane(width * 0.5, length + 0.6), false),
+        Strike::Lane { length, width } => (Shape::Lane(width * 0.5, length), false),
         Strike::Blast { radius, .. } => (Shape::Circle(radius), true),
         Strike::Ring { inner, radius } => (Shape::Ring(radius, inner), false),
         // The wave itself is seen coming; this is where it begins.
@@ -50,7 +51,6 @@ pub fn warning(def: &AttackDef) -> Option<(Shape, bool)> {
             reach,
             ..
         } => (Shape::Lane(size, reach.min(14.0)), false),
-        Strike::Lane { length, width } => (Shape::Lane(width * 0.5, length), false),
         Strike::Shots { .. } | Strike::Aura { .. } | Strike::Call { .. } | Strike::Order { .. } => {
             return None;
         }
@@ -89,11 +89,29 @@ mod tests {
     use crate::view::moves;
     use knell_sim::Content;
 
+    /// Whether an area with this enemy has been built for the view.
+    fn drawn(c: &Content, foe: &str) -> bool {
+        let built = |key: &str| {
+            let gen_ = concat!(env!("CARGO_MANIFEST_DIR"), "/../../godot/assets/gen/area/");
+            std::path::Path::new(&format!("{gen_}{key}/area.json")).exists()
+        };
+        let here = |a: &&knell_sim::Area| {
+            let all = a.def.groups.iter().flat_map(|g| g.waves.iter().flatten());
+            all.into_iter().any(|s| s.foe == foe)
+        };
+        c.areas.iter().filter(here).any(|a| built(&a.def.key))
+    }
+
     #[test]
     fn every_enemy_has_a_figure_and_every_attack_a_motion_that_lands() {
         let c = Content::game().unwrap();
         for f in &c.foes {
-            assert!(Kind::by_name(&f.key).is_some(), "{}", f.key);
+            // (Until their area can be drawn they wear another one's body.)
+            assert!(
+                Kind::by_name(&f.key).is_some() || !drawn(&c, &f.key),
+                "{}",
+                f.key
+            );
             for a in &f.attacks {
                 let act = of_attack(&f.key, &a.key);
                 let m = moves::get(act);

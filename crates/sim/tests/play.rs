@@ -106,7 +106,7 @@ fn each_branch_of_the_tree_is_a_way_to_play() {
 #[test]
 fn a_careless_bot_falls_and_gets_there() {
     let mut downs = 0;
-    for seed in [41, 42] {
+    for seed in 41..46 {
         let branch = Some(Branch::Blade);
         let (secs, d) = play_through(Game {
             players: 1,
