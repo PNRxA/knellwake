@@ -88,9 +88,13 @@ impl<T> Outbox<T> {
         self.with(|i| i.snapshot = None);
     }
 
-    /// Nothing more comes; what is there is still sent.
+    /// Nothing more comes. The events that wait are still sent; a snapshot is not, or it would come
+    /// after the goodbye.
     pub fn close(&self) {
-        self.with(|i| i.closed = true);
+        self.with(|i| {
+            i.closed = true;
+            i.snapshot = None;
+        });
     }
 
     pub fn is_closed(&self) -> bool {
@@ -138,6 +142,7 @@ mod tests {
         o.snapshot(3);
         o.forget_snapshot();
         o.event(12);
+        o.snapshot(4);
         o.close();
         assert!(!o.event(13));
         assert_eq!(o.take(), Some(vec![12]));
