@@ -3,6 +3,7 @@
 mod audio;
 mod between;
 mod menus;
+mod players;
 pub mod poses;
 mod smoke;
 mod stage;
@@ -64,6 +65,9 @@ struct Run {
     down: f32,
     /// A waystone is in reach, and there is time for it.
     stone: bool,
+    /// Things one had at the beginning, and things sold since: nothing else may disappear.
+    began: usize,
+    sold: usize,
 }
 
 impl Run {
@@ -218,7 +222,10 @@ impl INode for KnellGame {
                 break;
             }
         }
+        // (Whoever presses everything also presses Quit. Their player sees to it.)
+        let again = g.smoke.as_ref().is_some_and(Smoke::plays_on);
         if g.quit
+            && !again
             && let Some(g) = self.game.take()
         {
             let code = g.smoke.as_ref().map_or(0, Smoke::verdict);
@@ -462,6 +469,9 @@ impl Game {
         self.seed = knell_sim::mix(&[self.seed, 7]);
         let mut hero = Hero::new(self.content.clone(), c.save, self.seed);
         hero.dress();
+        let s = &hero.save;
+        let began = s.worn.len() + s.pack.len() + s.stash.len();
+        (self.stage.found, self.stage.left) = (0, 0);
         let session = Session::alone(self.content.clone(), self.seed, &hero);
         self.run = Some(Run {
             hero,
@@ -477,6 +487,8 @@ impl Game {
             under: None,
             down: 0.0,
             stone: false,
+            began,
+            sold: 0,
         });
         self.settings.last = Some(slot);
         self.store();
@@ -627,6 +639,7 @@ impl Game {
                 if let Some(r) = &mut self.run
                     && r.hero.save.sell(&self.content, at).is_some()
                 {
+                    r.sold += 1;
                     r.save_in = Some(0.3);
                     self.audio.say(&self.view, "world/gold");
                 }

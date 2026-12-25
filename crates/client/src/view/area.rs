@@ -266,7 +266,7 @@ impl Area {
     }
 
     /// Candles, lamps and rain round the centre of the picture. half = half its width and depth in metres.
-    pub fn tick(&mut self, fx: &mut Fx, t: f32, centre: V3, half: (f32, f32), hero: Option<V3>) {
+    pub fn tick(&mut self, fx: &mut Fx, t: f32, centre: V3, half: (f32, f32), wardens: &[V3]) {
         for g in &mut self.gates {
             let to = if g.open { 1.0 } else { 0.0 };
             if g.at != to {
@@ -290,9 +290,11 @@ impl Area {
         for (i, w) in self.desc.wicks.iter().enumerate() {
             if near(w.0, w.2, 1.0) {
                 let y = w.1 + [0.16, 0.27, 0.40][usize::from(w.3.min(2))];
+                // A peal goes through the candles: they duck, and flare up behind it.
+                let (lean, push) = fx.swept(V3::new(w.0, 0.0, w.2));
                 fx.flame(
-                    V3::new(w.0, y - 0.02, w.2),
-                    8.0 + 2.0 * (flames * 1.3 + i as f32 * 2.1).sin(),
+                    V3::new(w.0, y - 0.02, w.2) + push * 0.12,
+                    (1.0 + lean) * 8.0 + 2.0 * (flames * 1.3 + i as f32 * 2.1).sin(),
                     1.9,
                     w.4,
                     fire,
@@ -353,7 +355,7 @@ impl Area {
         }
         // what stands between the camera and the hero turns to a grid
         for c in &mut self.covers {
-            let hide = hero.is_some_and(|h| {
+            let hide = wardens.iter().any(|h| {
                 h.x > c.x.0 - 0.25
                     && h.x < c.x.1 + 0.25
                     && h.z < c.z - 0.15

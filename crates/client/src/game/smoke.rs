@@ -12,6 +12,7 @@ use knell_sim::{Bot, Content, FoeDef, Hero, Input, Mirror};
 
 use super::Game;
 use super::menus::Screen;
+use super::players::{Player, Report, Who};
 use crate::logic::buttons::{Button, key};
 use crate::logic::saves::Place;
 use crate::net::State;
@@ -60,6 +61,12 @@ pub struct Smoke {
     cloak: u8,
     /// A dodge has been pressed in this frame.
     pressed: bool,
+    player: Player,
+    report: Report,
+    /// When this fight began.
+    since: f32,
+    /// What a good player would do now.
+    meant: Option<Input>,
     seen: BTreeSet<&'static str>,
 }
 
@@ -76,9 +83,12 @@ impl Smoke {
             "look" => Role::Look,
             _ => Role::Solo,
         };
+        let who = Who::by_name(args.get("player").map_or("", String::as_str));
         let mut bot = Bot::new(num("seed", 1.0) as u64);
         // (0: takes every blow.)
         bot.reaction = f64::from(num("reaction", 420.0));
+        bot.careless = who == Who::Careless;
+        bot.branch = Some(knell_sim::Branch::Blade);
         Self {
             steps: num("steps", 1.0) as usize,
             role,
@@ -113,8 +123,20 @@ impl Smoke {
             ring_in: f32::MAX,
             cloak: num("cloak", 0.0) as u8,
             pressed: false,
+            player: Player::new(who, num("seed", 1.0) as u64),
+            report: Report {
+                player: who.name(),
+                ..Default::default()
+            },
+            since: 0.0,
+            meant: None,
             seen: BTreeSet::new(),
         }
+    }
+
+    /// The program is not to end yet, though somebody has said so.
+    pub fn plays_on(&self) -> bool {
+        self.playing && self.done.is_none() && self.player.who == Who::Masher
     }
 
     pub fn picture(&mut self) -> Option<String> {
@@ -144,17 +166,20 @@ impl Smoke {
                 (f.pos - h.pos).unit()
             };
         }
-        Some(i)
+        // (Those who play by hand get this through the buttons.)
+        self.meant = Some(i);
+        (!self.player.by_hand()).then_some(i)
     }
 
     pub fn hurts(&mut self, amount: f32) {
+        self.report.first_fight.get_or_insert(self.t);
         self.hurt.0 += amount;
         self.hurt.1 += amount;
     }
 
     /// Whether it wants to take up what lies there.
     pub fn takes(&self) -> bool {
-        self.playing && (self.t * 4.0) as i32 % 2 == 0
+        self.playing && !self.player.by_hand() && (self.t * 4.0) as i32 % 2 == 0
     }
 
     /// Takes the picture of this moment, if it is wanted and has not been taken.
@@ -184,6 +209,24 @@ impl Smoke {
         match &how {
             Ok(s) => godot_print!("SMOKE ok: {s}"),
             Err(s) => godot_print!("SMOKE FAILED: {s}"),
+        }
+        self.report.result = match &how {
+            Ok(_) => "ok".into(),
+            Err(s) => s.clone(),
+        };
+        self.report.seconds = self.t;
+        if let Some(r) = &g.run {
+            let s = &r.hero.save;
+            self.report.level = s.sheet.level;
+            self.report.gold = s.gold;
+            self.report.things = s.pack.len() + s.worn.len() + s.stash.len();
+        }
+        if !self.out.is_empty() {
+            let path = format!("{}/report-{}.json", self.out, self.report.player);
+            let text = serde_json::to_string_pretty(&self.report).unwrap_or_default();
+            if std::fs::write(&path, text).is_err() {
+                godot_error!("the report could not be written");
+            }
         }
         self.done = Some(how);
         g.quit = true;
@@ -228,8 +271,42 @@ impl Smoke {
         }
         if !self.playing {
             self.walk_menus(g);
-        } else {
+            return;
+        }
+        let meant = self.meant.take();
+        let ok = self.player.before(g, meant, dt);
+        let ok = ok.and_then(|()| self.player.check(g, dt));
+        if let Err(s) = ok {
+            return self.end(g, Err(s));
+        }
+        // (The quitter is at the title now and then, the masher anywhere.)
+        if g.run.is_some() {
             self.watch(g, dt);
+            self.wear(g);
+        }
+    }
+
+    /// Between fights: spends points, puts on what is rarer.
+    fn wear(&mut self, g: &mut Game) {
+        let Some(r) = &mut g.run else { return };
+        let quiet = r.calm > 1.5 && !r.hero.downed;
+        if !quiet
+            || !matches!(
+                self.player.who,
+                Who::Good | Who::Pad | Who::Desk | Who::Quitter
+            )
+        {
+            return;
+        }
+        self.bot.learn(&g.content, &mut r.hero);
+        let c = g.content.clone();
+        let slot = |i: &knell_protocol::Item| knell_sim::loot::describe(&c.loot, i).map(|d| d.slot);
+        let better = r.hero.save.pack.iter().position(|i| {
+            let worn = slot(i).and_then(|s| crate::logic::bag::worn(&c, &r.hero, s));
+            worn.is_none_or(|w| (i.rarity, i.level) > (w.rarity, w.level))
+        });
+        if let Some(i) = better {
+            crate::logic::bag::put_on(&mut r.hero, i);
         }
     }
 
@@ -556,12 +633,28 @@ impl Smoke {
         self.picked = self.picked.max(h.save.pack.len());
         if h.downed && !self.was_down {
             self.downs += 1;
+            let area = g
+                .content
+                .area(m.area.area)
+                .map_or("", |a| a.def.key.as_str());
+            *self.report.deaths.entry(area.into()).or_default() += 1;
         }
         self.was_down = h.downed;
         self.least = self.least.min(h.hp / h.stats.hp);
         let groups = m.area.cleared.count_ones();
+        // (A world begun anew begins with nothing.)
+        self.groups = self.groups.min(groups);
         if groups > self.groups {
             self.groups = groups;
+            if let Some(a) = g.content.area(m.area.area) {
+                let last = |i: &usize| m.area.cleared >> i & 1 == 1;
+                let _ = last;
+                let name = format!("{} {groups}", a.def.key);
+                let least = (self.least * 100.0).round();
+                let secs = (self.t - self.since).round();
+                self.report.fights.push((name, secs, self.hurt.0, least));
+                self.since = self.t;
+            }
             godot_print!(
                 "SMOKE: fight {groups} over at {:.0} s: {:.0} damage taken, least health {:.0} %, {} times down so far",
                 self.t,
@@ -709,12 +802,19 @@ impl Smoke {
                 }
             }
             // Whoever dodges nothing must not get through unharmed, but has to come as far as the boss.
-            _ if self.bot.reaction <= 0.0 && self.downs >= 2 && self.groups >= 5 => {
+            _ if self.player.who == Who::Careless && self.downs >= 2 && self.groups >= 5 => {
                 let s = format!(
                     "dodges nothing: {:.0} damage taken, {} times down, {} fights won",
                     self.hurt.1, self.downs, self.groups
                 );
                 self.end(g, Ok(s));
+            }
+            _ if won && !self.player.done() => {
+                let s = format!(
+                    "cleared before all was tried: only {:?}",
+                    self.player.moments()
+                );
+                self.end(g, Err(s));
             }
             _ if won => {
                 let missing: Vec<_> = [
@@ -752,7 +852,7 @@ impl Smoke {
                     Err(format!("{left} bodies are left over; {s}"))
                 } else if self.hurt.1 <= 0.0 {
                     Err(format!("nothing has hurt in all this time; {s}"))
-                } else if self.picked == 0 {
+                } else if self.picked == 0 && self.player.who == Who::Good {
                     Err(format!("nothing was picked up; {s}"))
                 } else {
                     Ok(s)

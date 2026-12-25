@@ -473,6 +473,7 @@ impl Hero {
             self.help(dt, input, m, &mut out);
             self.walk(dt, input, m, ground, open);
             self.stay_out(dt, m, ground, open);
+            self.kneel_beside(dt, m, ground, open);
             self.strike(dt, m, ground, open, &mut out);
             self.suffer(dt, m, ground, open, &mut out);
             let [after, part] = content.hero.mend;
@@ -727,6 +728,24 @@ impl Hero {
             }
         }
         self.vel = (self.pos - before) * (1.0 / dt.max(1e-3));
+    }
+
+    /// Whoever helps kneels beside the friend, not on them, and looks at them.
+    fn kneel_beside(&mut self, dt: f32, m: &Mirror, ground: &Ground, open: u32) {
+        let friend = self.lifting.and_then(|l| m.friends.get(&l.0));
+        let Some(f) = friend else { return };
+        let off = self.pos - f.pos;
+        let gap = 0.95 - off.len();
+        if gap > 0.0 {
+            let way = if off.len() < 0.05 {
+                v2(1.0, 0.0)
+            } else {
+                off.unit()
+            };
+            let by = way * gap.min(3.0 * dt);
+            self.pos = ground.slide(self.pos, by, self.content.hero.radius, open);
+        }
+        self.face += turn(self.face, (f.pos - self.pos).angle()) * (dt * 10.0).min(1.0);
     }
 
     /// Nobody stands inside a boss. (Smaller ones make room by themselves.)

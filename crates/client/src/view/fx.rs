@@ -270,11 +270,19 @@ struct Nova {
     trail: f32,
 }
 struct Toll {
+    last: f32,
     p: V3,
     r: f32,
     t: f32,
     peal: bool,
     node: Gd<MeshInstance3D>,
+}
+impl Toll {
+    /// How far it has come: fast out of the bell, slower as it spreads.
+    fn front(&self) -> f32 {
+        let u = self.t / (0.62 + 0.05 * self.r);
+        self.r * (1.0 - (1.0 - u.min(1.0)).powf(1.9)) + (u - 1.0).max(0.0) * 1.5
+    }
 }
 struct Beam {
     id: u32,
@@ -1251,16 +1259,26 @@ impl Fx {
             .filter(|w| w.id == id)
             .for_each(|w| w.out = w.out.max(0.01));
     }
-    /// Create or move a ring of force on the floor: middle, outer radius, width (all of it: a burning patch), and whether it is the wardens' own. Call it every frame; without a call it is gone.
-    pub fn wave(&mut self, id: u32, p: V3, r: f32, width: f32, ours: bool) {
+    /// What the front of a peal does to a thing at `p` in this moment: how much a flame ducks (below 0) or flares, and the way it pushes.
+    pub fn swept(&self, p: V3) -> (f32, V3) {
+        let mut all = (0.0f32, V3::ZERO);
+        for t in self.tolls.iter().filter(|t| t.peal) {
+            let d = V3::new(p.x - t.p.x, 0.0, p.z - t.p.z);
+            let behind = t.front() - d.length();
+            if (-0.7..0.5).contains(&behind) {
+                all.0 = -0.7;
+                all.1 += d.normalized_or_zero();
+            } else if (0.5..3.0).contains(&behind) {
+                all.0 = all.0.max(0.9 * (1.0 - (behind - 0.5) / 2.5));
+            }
+        }
+        all
+    }
+    /// Create or move a ring of force on the floor: middle, outer radius, width (all of it: a burning patch), and its colour. Call it every frame; without a call it is gone.
+    pub fn wave(&mut self, id: u32, p: V3, r: f32, width: f32, ramp: u8) {
         if !self.waves.iter().any(|w| w.id == id) {
             let mat = self.warn_mat.clone();
             let mut node = self.floor_disc(&mat, p);
-            let ramp = if ours {
-                self.a.ramp.soul
-            } else {
-                self.a.ramp.ember
-            };
             for (k, v) in [
                 ("shape", 3.0),
                 ("ramp", f32::from(ramp)),
@@ -1420,6 +1438,7 @@ impl Fx {
         self.dust(p, 14, 0.6, 7.0, false);
         self.trauma = (self.trauma + if peal { 0.6 } else { 0.35 }).min(1.0);
         self.tolls.push(Toll {
+            last: 0.0,
             p,
             r,
             t: 0.0,
@@ -1841,12 +1860,39 @@ impl Fx {
         for i in 0..self.tolls.len() {
             let q = &mut self.tolls[i];
             q.t += dt;
-            // fast out of the bell, slower as it spreads
-            let dur = 0.62 + 0.05 * q.r;
-            let u = q.t / dur;
-            let front = q.r * (1.0 - (1.0 - u.min(1.0)).powf(1.9)) + (u - 1.0).max(0.0) * 1.5;
+            let u = q.t / (0.62 + 0.05 * q.r);
+            let front = q.front();
+            let was = std::mem::replace(&mut q.last, front);
             param(&mut q.node, "front", front);
             param(&mut q.node, "gone", ((u - 0.72) / 0.6).clamp(0.0, 1.0));
+            if q.peal && u < 1.15 {
+                // The wave has a body: grass and dust stand up in it, and lean the way it goes.
+                let (mid, grass) = (q.p, self.a.ramp.dust);
+                let gold = self.a.ramp.gold;
+                let n = ((front - was).max(0.0) * 26.0).min(60.0) as usize + 8;
+                for _ in 0..n {
+                    let a = self.rng.range(0.0, TAU);
+                    let o = V3::new(a.cos(), 0.0, a.sin());
+                    let at = mid + o * (front - self.rng.range(0.0, 1.3));
+                    let h = self.rng.range(0.25, 0.8) * (1.2 - u).max(0.2);
+                    let tip = at + V3::new(0.0, h, 0.0) + o * h;
+                    let ramp = if self.rng.below(3) == 0 { gold } else { grass };
+                    self.stroke(at, tip, 1.0, ramp, if self.soft { 2.6 } else { 4.4 });
+                }
+                if self.rng.unit() < dt * 30.0 {
+                    let a = self.rng.range(0.0, TAU);
+                    let at = mid + V3::new(a.cos(), 0.0, a.sin()) * front;
+                    self.dust(at, 2, 0.3, 2.0, true);
+                }
+                // Light travels with it, at eight places.
+                for k in 0..8 {
+                    let a = k as f32 * TAU / 8.0 + 0.4;
+                    let at = mid + V3::new(a.cos() * front, 0.6, a.sin() * front);
+                    let s = 2.2 * (1.15 - u) * if self.soft { 0.6 } else { 1.0 };
+                    self.light(at, 1.9, s, Hue::Candle, false);
+                }
+            }
+            let q = &self.tolls[i];
             let (p, r, s) = (q.p, front, if q.peal { 3.4 } else { 2.6 });
             let s = s
                 * (1.0 - (u / 1.3).clamp(0.0, 1.0))

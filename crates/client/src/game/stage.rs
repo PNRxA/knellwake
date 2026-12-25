@@ -91,6 +91,9 @@ pub struct Stage {
     glows: Vec<(V2, f32)>,
     zones: BTreeSet<(u32, i32, i32)>,
     pub loot: Around<u32>,
+    /// Things that have dropped in this world, and those that stayed behind with a place one has left.
+    pub found: u32,
+    pub left: u32,
     pub pings: Vec<Pointed>,
     pub sounds: Vec<Heard>,
     /// Things to say at the side.
@@ -172,6 +175,7 @@ impl Stage {
         self.pings.clear();
         (self.open, self.card, self.ways) = (None, None, None);
         if with_loot {
+            self.left += self.loot.things.len() as u32;
             for (_, _, beam) in std::mem::take(&mut self.loot.things) {
                 view.fx.loot_taken(beam);
             }
@@ -531,6 +535,7 @@ impl Stage {
                 let ground = c.area(m.area.area).map(|a| &a.ground);
                 let p = ground.map_or(p, |g| g.free(p, 0.4, m.area.open));
                 let beam = view.fx.loot(v3(p), tier(item));
+                self.found += 1;
                 self.loot.things.push((p, item.clone(), beam));
                 self.hear(sounds::of_drop(item.rarity), 1.0, Some(v3(p)));
             }
@@ -1084,7 +1089,8 @@ impl Stage {
             if let (Strike::Wave { radius, width }, true) = (&def.strike, secs <= 0.0) {
                 let part = (-secs / def.active).min(1.0);
                 let r = radius * part + width / 2.0;
-                view.fx.wave(u32::from(t.enemy.0), from, r, *width, false);
+                let ember = view.assets.ramp.ember;
+                view.fx.wave(u32::from(t.enemy.0), from, r, *width, ember);
             }
         }
         // Called off: the marks go out at once, and so does the pose.
@@ -1424,7 +1430,9 @@ impl Stage {
             .filter(|(_, w)| near(w.at))
         {
             let open = m.area.ways >> i & 1 == 1;
-            view.fx.wave(60_000 + i as u32, v3(w.at), 1.15, 0.10, open);
+            let ramp = &view.assets.ramp;
+            let ramp = if open { ramp.soul } else { ramp.dust };
+            view.fx.wave(60_000 + i as u32, v3(w.at), 1.15, 0.10, ramp);
             if open {
                 view.fx.steady.push((up(w.at, 0.7), 2.2, 1.5, Hue::Soul));
                 let soul = view.assets.ramp.soul;
@@ -1505,6 +1513,14 @@ impl Stage {
                 }
             }
             (x.act, x.since) = (act, s.since);
+            if f.info.downed {
+                // Who lies there: a ring in the colour of the cloak, and a light on them.
+                let r = &view.assets.ramp;
+                let ramp = [r.red, r.gold, r.ice, r.bone][usize::from(look)];
+                view.fx
+                    .wave(61_000 + u32::from(key.0), v3(f.pos), 1.05, 0.14, ramp);
+                view.fx.steady.push((up(f.pos, 1.0), 2.0, 1.4, Hue::White));
+            }
             if act == HeroAct::Help && view.figure(x.id).is_some_and(|f| f.act.is_none()) {
                 view.act(x.id, Act::Kneel, 1.0);
             }
@@ -1653,12 +1669,13 @@ fn keep(view: &mut View, id: Id, left: f32, after: f32) {
 
 /// Ground that burns: a hatched patch with small flames and a light of its own.
 fn burn(view: &mut View, id: u32, p: V2, r: f32, ours: bool, still: bool) {
-    view.fx.wave(id, v3(p), r, r, ours);
-    let ramp = if ours {
-        view.assets.ramp.soul
+    let ramps = &view.assets.ramp;
+    let (edge, ramp) = if ours {
+        (ramps.soul, ramps.soul)
     } else {
-        view.assets.ramp.fire
+        (ramps.ember, ramps.fire)
     };
+    view.fx.wave(id, v3(p), r, r, edge);
     let tick = if still {
         0.0
     } else {

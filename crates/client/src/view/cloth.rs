@@ -54,6 +54,8 @@ fn gust(p: V3, t: f32) -> f32 {
 }
 
 impl Cloth {
+    /// What always blows a little.
+    pub const AIR: V3 = V3::new(-0.8, 0.0, 0.3);
     pub fn new(lib: &Library, pose: &Pose) -> Self {
         let s = pose.scale;
         let width = |v: f32| (TOP + (BOTTOM - TOP) * v.powf(0.8)) * s;
@@ -103,7 +105,7 @@ impl Cloth {
             last: V3::ZERO,
             t: 0.0,
             rest: 0.0,
-            wind: V3::new(-0.8, 0.0, 0.3),
+            wind: Self::AIR,
         };
         c.reset(pose);
         c

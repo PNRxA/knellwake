@@ -612,6 +612,13 @@ impl View {
             events.extend(out.into_iter().map(|e| (*id, e)));
         }
         for f in self.figures.values_mut() {
+            // The front of a peal takes hold of bodies and cloaks as it passes.
+            let (lean, push) = self.fx.swept(f.pose.pos);
+            if lean != 0.0 && !f.dead {
+                f.pose
+                    .recoil(push, if f.kind.is_warden() { 1.6 } else { 9.0 } * dt);
+            }
+            f.blow(push * 9.0);
             f.draw(self.time, dt, snap, self.opts.reduced_flash);
         }
         for (id, e) in events {
@@ -691,14 +698,14 @@ impl View {
             self.size.0 as f32 / 2.0 / PPM,
             self.size.1 as f32 / 2.0 / (PPM * SP),
         );
+        let wardens: Vec<V3> = self
+            .figures
+            .values()
+            .filter(|f| f.kind.is_warden() && f.visible)
+            .map(|f| V3::new(f.pose.pos.x, 0.0, f.pose.pos.z))
+            .collect();
         if let Some(a) = &mut self.area {
-            a.tick(
-                &mut self.fx,
-                self.time,
-                self.centre,
-                half,
-                hero_pos.map(|p| V3::new(p.x, 0.0, p.z)),
-            );
+            a.tick(&mut self.fx, self.time, self.centre, half, &wardens);
         }
         if let Some(p) = hero_pos {
             self.fx

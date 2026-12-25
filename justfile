@@ -8,7 +8,8 @@ play *args: build
 build:
     cargo build -p knell-client
     mkdir -p godot/bin && cp {{lib}} godot/bin/
-    [ -d godot/.godot/imported ] || godot --headless --path godot --import
+    # (Godot 4.7.1 crashes at the end of the first import of a project with an extension; the work is done by then.)
+    [ -d godot/.godot/imported ] || godot --headless --path godot --import || godot --headless --path godot --import
 
 # What has to pass before a commit
 check:

@@ -521,6 +521,12 @@ impl Figure {
         // the drawing changes with the order, not up to a twelfth of a second later
         self.tick = -1;
     }
+    /// Wind on the cloak, beyond what always blows.
+    pub fn blow(&mut self, by: V3) {
+        if let Some(c) = &mut self.cape {
+            c.cloth.wind = Cloth::AIR + by;
+        }
+    }
     /// Go on with the running action at another speed, so that it keeps the time of the game.
     pub fn pace(&mut self, rate: f32) {
         if let Some((_, _, r)) = &mut self.act {

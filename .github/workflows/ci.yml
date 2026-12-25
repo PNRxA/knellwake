@@ -88,6 +88,8 @@ jobs:
           DIR=out/export/$(dirname ${{ matrix.exe }}); mkdir -p godot/bin "$DIR"
           cp "target/release/${{ matrix.lib }}" godot/bin/
           G=$(ls engine/Godot* | grep -v console | head -1); chmod +x "$G"
+          # (The first import crashes at its very end, see above.)
+          "$G" --headless --path godot --import || echo "first import ended with $?"
           "$G" --headless --path godot --import
           "$G" --headless --path godot --export-release ${{ matrix.preset }} ../out/export/${{ matrix.exe }}
           cp LICENSE LICENSE-AUDIO.md docs/PLAYING.md "$DIR/"

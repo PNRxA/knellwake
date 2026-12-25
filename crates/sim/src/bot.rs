@@ -37,8 +37,8 @@ impl Bot {
         }
     }
 
-    /// Between fights: spends points, and wears what is better. (`found`: what it has picked up.)
-    pub fn tidy(&mut self, c: &Content, h: &mut Hero, found: Vec<Item>) {
+    /// Spends all points, those of its own branch first.
+    pub fn learn(&mut self, c: &Content, h: &mut Hero) {
         while let Some(branch) = self.branch.filter(|_| h.save.free_points() > 0) {
             let mine = |n: &&crate::content::NodeDef| n.branch == branch;
             let node = open_nodes(c, &h.save.learned)
@@ -51,6 +51,11 @@ impl Bot {
                 break;
             }
         }
+    }
+
+    /// Between fights: spends points, and wears what is better. (`found`: what it has picked up.)
+    pub fn tidy(&mut self, c: &Content, h: &mut Hero, found: Vec<Item>) {
+        self.learn(c, h);
         for item in found {
             let worth = |s: Stats| {
                 s.power * (1.0 + s.crit) * s.hp / (1.0 - s.guard) * (1.0 + s.haste) + s.leech * 40.0
