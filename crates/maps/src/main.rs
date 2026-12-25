@@ -6,6 +6,7 @@
 use std::path::Path;
 use std::process::ExitCode;
 
+use knell_maps::check::{Party, Tried};
 use knell_maps::piece::Piece;
 use knell_maps::recipe::Recipe;
 use knell_maps::wild::{self, Wild};
@@ -85,31 +86,61 @@ fn one(r: &Kind, pieces: &[Piece], seed: u64, a: &Args) -> Result<Vec<Fault>, Fa
     }
     if faults.is_empty() {
         let mut least = 0.0;
-        for (players, thorough) in [(1, false), (1, true), (4, false)] {
-            let t = check::bots(&c, id, (players, thorough), seed, secs[1] * 3.0);
+        let tries = [
+            ("alone", 1, false, 0),
+            ("alone, everywhere", 1, true, 0),
+            ("four", 4, false, 0),
+            ("alone, 3 levels above", 1, false, 3),
+            ("alone, 2 levels below", 1, false, -2),
+        ];
+        for (who, players, thorough, above) in tries {
+            let party = Party {
+                players,
+                thorough,
+                above,
+            };
+            // (One fight is much like dice: the danger is the mean of three, all else is the first.)
+            let more = if a.seeds == 0 { 3 } else { 1 };
+            let mut all: Vec<Tried> = (0..more)
+                .map(|k| check::bots(&c, id, party, seed + k * 1000, secs[1] * 3.0))
+                .collect();
+            let part = |t: &Tried| t.lost / t.cleared.len().max(1) as f32 * 100.0;
+            let lost = all.iter().map(part).sum::<f32>() / all.len() as f32;
+            let downs: u32 = all.iter().map(|t| t.downs).sum();
+            if let Some(i) = all.iter().position(|t| !t.done) {
+                all.swap(0, i);
+            }
+            let t = all.swap_remove(0);
             println!(
-                "  {players}{}: {:.0} s, {} downs, lost {:.0} % of their health a pack, {} of {} packs, \
-                 {} of {} finds, most awake at once {}",
-                if thorough { ", everywhere" } else { "" },
+                "  {who}: {:.0} s, {} downs, lost {:.0} % of their health a pack, {} of {} packs, \
+                 {} of {} finds, most awake at once {}, level {} in the end",
                 t.secs,
-                t.downs,
-                t.lost / t.cleared.len().max(1) as f32 * 100.0,
+                downs,
+                lost,
                 t.cleared.len(),
                 area.def.groups.len(),
                 t.found,
                 area.def.finds.len(),
                 t.crowd,
+                t.level,
             );
             if !t.done {
-                faults.push(format!("{players} do not get through"));
-            } else if thorough {
+                faults.push(format!("{who}: does not get through"));
+            }
+            if above != 0 || players != 1 {
+                continue;
+            }
+            if t.level > area.def.level + 2 {
+                faults.push(format!("{who}: level {} in the end", t.level));
+            }
+            if thorough {
                 // (People are somewhere in between.)
                 let person = [least, t.secs].map(|s| s * pace::PERSON / 60.0);
                 println!(
                     "  a person, as a guess: {:.0} to {:.0} min",
                     person[0], person[1]
                 );
-            } else if players == 1 {
+            } else {
                 least = t.secs;
                 if !(secs[0]..=secs[1]).contains(&t.secs) {
                     faults.push(format!("{:.0} s is not {secs:?}", t.secs));

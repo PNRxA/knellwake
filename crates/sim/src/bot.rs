@@ -633,7 +633,7 @@ fn onward<'a>(c: &'a Content, m: &Mirror) -> Option<(u8, &'a crate::content::Exi
     let here = &c.area(m.area.area)?.def;
     let main = here.groups.iter().enumerate().filter(|(_, g)| !g.side);
     let all = main.fold(0u64, |b, (i, _)| b | 1 << i);
-    let harder = |to: &str| c.area_by_key(to).is_some_and(|a| a.def.level > here.level);
+    let harder = |to: &str| c.leads(to).is_some_and(|a| a.def.level > here.level);
     let mut exits = here.exits.iter().enumerate().filter(|(_, e)| harder(&e.to));
     let next = exits
         .next()

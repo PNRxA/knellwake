@@ -982,7 +982,8 @@ impl World {
         let Some(e) = c.areas[from].def.exits.get(exit) else {
             return;
         };
-        let Some(to) = c.areas.iter().position(|a| a.def.key == e.to) else {
+        let to = c.leads(&e.to).map(|a| a.def.id);
+        let Some(to) = c.areas.iter().position(|a| Some(a.def.id) == to) else {
             return;
         };
         let near = pos.dist(crate::geom::v2(e.at[0], e.at[1])) < e.at[2] + 1.5;
@@ -1099,7 +1100,7 @@ impl World {
             let xp = def.xp * size * crate::content::level_times(level) * tier.xp;
             // The last boss there is: the next tier is open.
             let last = c.areas[area].def.exits.iter().all(|e| {
-                let to = c.area_by_key(&e.to);
+                let to = c.leads(&e.to);
                 to.is_none_or(|t| t.def.level < c.areas[area].def.level)
             });
             if def.is_boss() && last && self.tier + 1 < c.growth.tiers.len() {
@@ -1111,6 +1112,12 @@ impl World {
             let mut drops = Vec::new();
             for p in self.seats.iter_mut().flatten().filter(|p| p.area == area) {
                 let near = p.pos.dist(d.foe.pos) < SHARE;
+                // (By the level of each: nobody gets far ahead by clearing everything, or by helping
+                // a friend.)
+                let long = c
+                    .long()
+                    .then(|| c.hero.xp.long.part(p.info.sheet.level, level));
+                let part = long.unwrap_or(1.0);
                 drops.push((
                     p.info.id,
                     ServerMsg::Death {
@@ -1119,7 +1126,7 @@ impl World {
                         kind: def.id,
                         pos: d.foe.pos.into(),
                         by: d.by.map(|b| PlayerId(b as u8)),
-                        xp: if near { xp.round() as u16 } else { 0 },
+                        xp: if near { (xp * part).round() as u16 } else { 0 },
                     },
                 ));
                 if near {

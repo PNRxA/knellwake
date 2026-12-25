@@ -186,6 +186,16 @@ pub fn rests(r: &Recipe) -> Vec<Fault> {
     faults
 }
 
+/// Who tries a map.
+#[derive(Debug, Clone, Copy)]
+pub struct Party {
+    pub players: usize,
+    /// They also go to every pack off the way.
+    pub thorough: bool,
+    /// Their level, compared with that of the map.
+    pub above: i8,
+}
+
 #[derive(Debug, Clone, Default)]
 pub struct Tried {
     /// Which group was cleared when, in seconds.
@@ -195,23 +205,24 @@ pub struct Tried {
     /// Part of their health that each lost, over all.
     pub lost: f32,
     pub done: bool,
+    /// Their level in the end.
+    pub level: u8,
     pub found: usize,
     /// Most enemies awake around one player at once.
     pub crowd: usize,
 }
 
-/// Bots of the level of this map play it, and look at what they see on their way. `thorough`: they
-/// also go to every pack off the way.
-pub fn bots(
-    c: &Arc<Content>,
-    area: u8,
-    (players, thorough): (usize, bool),
-    seed: u64,
-    most: f32,
-) -> Tried {
+/// Bots play the map, and look at what they see on their way.
+pub fn bots(c: &Arc<Content>, area: u8, party: Party, seed: u64, most: f32) -> Tried {
     let mut t = Table::with(c.clone(), seed);
     let mut rng = Rng::new(seed);
+    let Party {
+        players,
+        thorough,
+        above,
+    } = party;
     let level = c.area(area).map_or(1, |a| a.def.level);
+    let level = level.saturating_add_signed(above).max(1);
     for i in 0..players {
         let id = t.join(["Ada", "Bryn", "Cass", "Dorn"][i % 4]);
         let p = &mut t.players[i];
@@ -250,12 +261,6 @@ pub fn bots(
     let mut tried = Tried::default();
     while t.time - from < most && !tried.done {
         t.frame();
-        for p in &mut t.players {
-            // (One level a map: that is how the campaign is meant, and this map is only a part of it.)
-            if p.hero.save.sheet.level > level {
-                p.hero.save.xp = 0.0;
-            }
-        }
         let now = t.players[0].mirror.area.cleared;
         for i in 0..all {
             if now >> i & 1 == 1 && !tried.cleared.iter().any(|c| c.0 == i) {
@@ -265,6 +270,7 @@ pub fn bots(
         tried.done = now & main == main;
     }
     tried.secs = t.time - from;
+    tried.level = t.players[0].hero.save.sheet.level;
     tried.downs = t.players.iter().map(|p| p.downs).sum();
     tried.found = t.players[0].mirror.found.len();
     tried.crowd = t.players.iter().map(|p| p.crowd).max().unwrap_or(0);

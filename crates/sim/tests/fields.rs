@@ -670,8 +670,15 @@ fn three_attacks_can_be_escaped() {
             .flatten();
         let mut foes: Vec<&FoeDef> = groups
             .filter_map(|s| c.foe_index(&s.foe).map(|i| &c.foes[i]))
-            .filter(|f| !f.is_boss())
             .collect();
+        // And whom those call: helpers of bosses.
+        for f in foes.clone() {
+            for a in &f.attacks {
+                if let Strike::Call { foe, .. } = &a.strike {
+                    foes.extend(c.foes.iter().filter(|f| f.id == foe.0));
+                }
+            }
+        }
         foes.sort_by_key(|f| f.id);
         foes.dedup_by_key(|f| f.id);
         let all: Vec<(&FoeDef, usize)> = foes
@@ -680,7 +687,7 @@ fn three_attacks_can_be_escaped() {
             .filter(|(f, i)| f.attack(*i).damage > 0.0)
             .collect();
         let mut n = 0;
-        while n < 500 {
+        while n < 700 {
             let mut some = [0; 3].map(|_| {
                 let (f, i) = all[rng.below(all.len())];
                 let a = f.attack(i);
@@ -697,7 +704,9 @@ fn three_attacks_can_be_escaped() {
             let many = sum(|a| a.near) > 6 || sum(|a| a.far) > 3;
             some.sort_by(|a, b| a.at.total_cmp(&b.at));
             let apart = some.windows(2).all(|w| w[1].at - w[0].at >= 0.25);
-            if many || !apart {
+            // (A boss does one thing at a time.)
+            let bosses = some.iter().filter(|x| x.foe.is_boss()).count();
+            if many || !apart || bosses > 1 {
                 continue;
             }
             n += 1;

@@ -63,6 +63,9 @@ pub struct FoeDef {
     pub id: u8,
     pub key: String,
     pub name: String,
+    /// The part of the campaign it belongs to.
+    #[serde(default = "one_act")]
+    pub act: u8,
     /// For people who read this; what it does is in `mind` and `attacks`.
     pub role: String,
     pub radius: f32,
@@ -542,13 +545,41 @@ pub struct TollDef {
     pub charge_hurt: f32,
 }
 
-#[derive(Debug, Clone, Copy, Deserialize)]
+#[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Xp {
     /// From level 1 to 2; each further level takes `grow` times as much.
     pub first: f32,
     pub grow: f32,
     pub most_level: u8,
+    pub long: LongXp,
+}
+
+/// Experience in the long campaign: about one level for each map, whatever one leaves out or
+/// clears twice.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LongXp {
+    /// For one level, times what a level makes of enemies ([`level_times`]).
+    pub each: f32,
+    /// What counts of it for whoever is so many levels above the place: 0, 1, 2 and so on.
+    pub above: Vec<f32>,
+    /// For whoever is below it.
+    pub below: f32,
+}
+
+impl LongXp {
+    /// The part that counts for somebody of `level` in a place of level `place`.
+    pub fn part(&self, level: u8, place: u8) -> f32 {
+        if level < place {
+            return self.below;
+        }
+        let last = self.above.len().saturating_sub(1);
+        self.above
+            .get(usize::from(level - place).min(last))
+            .copied()
+            .unwrap_or(0.0)
+    }
 }
 
 // ---- Loot ----------------------------------------------------------------------------------
@@ -655,6 +686,8 @@ pub struct AreaDef {
     pub id: u8,
     pub key: String,
     pub name: String,
+    #[serde(default = "one_act")]
+    pub act: u8,
     pub level: u8,
     pub start: V2,
     /// Ground: the union of these.
@@ -983,6 +1016,10 @@ pub enum Burden {
     Candlebound = 3,
 }
 
+fn one_act() -> u8 {
+    1
+}
+
 fn one_u() -> u32 {
     1
 }
@@ -1051,8 +1088,32 @@ impl Content {
     }
 
     /// Reads and checks. (Tests bring their own files.)
+    /// The content of the game with the ways into acts open that are not in this release: for tests
+    /// and tools.
+    pub fn everything() -> Result<Arc<Content>, ContentError> {
+        let files = [FILES[0], FILES[1], FILES[2], FILES[3]];
+        let mut c = Self::parse(files, &FILES[4..])?;
+        c.growth.acts.iter_mut().for_each(|a| a.released = true);
+        Ok(Arc::new(c))
+    }
+
+    /// Whether this act is in this release.
+    pub fn released(&self, act: u8) -> bool {
+        self.growth.acts.iter().any(|a| a.act == act && a.released)
+    }
+
+    /// Whether the experience of the long campaign counts.
+    pub fn long(&self) -> bool {
+        self.growth.acts.first().is_some_and(|a| a.whole)
+    }
+
+    /// Where a way leads, if there is such an area and it is in this release.
+    pub fn leads(&self, to: &str) -> Option<&Area> {
+        self.area_by_key(to).filter(|a| self.released(a.def.act))
+    }
+
     /// The content of the game with one more area, or with this one in the place of the one that
-    /// has its key. For the map tool.
+    /// has its key; levels as in the long campaign. For the map tool.
     pub fn with_area(area: &str) -> Result<Arc<Content>, ContentError> {
         #[derive(Deserialize)]
         struct Key {
@@ -1065,7 +1126,11 @@ impl Content {
             Some(i) => areas[i] = area,
             None => areas.push(area),
         }
-        Self::parse([FILES[0], FILES[1], FILES[2], FILES[3]], &areas).map(Arc::new)
+        let mut c = Self::parse([FILES[0], FILES[1], FILES[2], FILES[3]], &areas)?;
+        for a in &mut c.growth.acts {
+            (a.released, a.whole) = (true, true);
+        }
+        Ok(Arc::new(c))
     }
 
     pub fn parse(

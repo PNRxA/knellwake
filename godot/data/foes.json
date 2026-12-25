@@ -95,7 +95,7 @@
     ]
   },
   {
-    "id": 10, "key": "stookling", "name": "Stookling", "role": "swarm",
+    "id": 10, "act": 2, "key": "stookling", "name": "Stookling", "role": "swarm",
     "radius": 0.3, "hp": 41, "poise": 16, "speed": 3.4, "turn": 9, "weight": 0.6,
     "xp": 7, "loot": 0.07, "sight": 12, "tinder": { "secs": 6, "speed": 1.55 },
     "mind": [ { "file": { "gap": 1.1 } }, { "circle": { "radius": 2.8, "speed": 0.7 } } ],
@@ -109,7 +109,7 @@
     ]
   },
   {
-    "id": 11, "key": "hurdle_ram", "name": "Hurdle Ram", "role": "lunger",
+    "id": 11, "act": 2, "key": "hurdle_ram", "name": "Hurdle Ram", "role": "lunger",
     "radius": 0.62, "hp": 180, "armour": 130, "poise": 60, "speed": 2.8, "turn": 3.4, "weight": 3,
     "xp": 28, "loot": 0.24, "sight": 14,
     "mind": [ { "circle": { "radius": 7.5, "speed": 0.55 } } ],
@@ -121,7 +121,7 @@
     ]
   },
   {
-    "id": 12, "key": "gleaner", "name": "Gleaner", "role": "zoner",
+    "id": 12, "act": 2, "key": "gleaner", "name": "Gleaner", "role": "zoner",
     "radius": 0.45, "hp": 174, "poise": 42, "speed": 2.7, "turn": 5, "weight": 1.2,
     "xp": 26, "loot": 0.22, "sight": 14, "fall": { "secs": 3.2, "times": 1.6 },
     "mind": [ { "keep": { "min": 3.6, "max": 6 } } ],
@@ -135,7 +135,7 @@
     ]
   },
   {
-    "id": 13, "key": "pressman", "name": "Pressman", "role": "bruiser",
+    "id": 13, "act": 2, "key": "pressman", "name": "Pressman", "role": "bruiser",
     "radius": 0.68, "hp": 324, "armour": 60, "poise": 58, "speed": 2.0, "turn": 3, "weight": 3.5,
     "xp": 40, "loot": 0.34, "sight": 13,
     "mind": [ { "circle": { "radius": 5, "speed": 0.4 } } ],
@@ -149,7 +149,7 @@
     ]
   },
   {
-    "id": 14, "key": "rookwife", "name": "Rookwife", "role": "support, shooter",
+    "id": 14, "act": 2, "key": "rookwife", "name": "Rookwife", "role": "support, shooter",
     "radius": 0.42, "hp": 162, "poise": 34, "speed": 2.9, "turn": 6, "weight": 1,
     "xp": 34, "loot": 0.28, "sight": 16,
     "mind": [ { "keep": { "min": 6, "max": 11 } }, { "tend": { "behind": 3.5 } } ],
@@ -163,7 +163,7 @@
     ]
   },
   {
-    "id": 15, "key": "rook", "name": "Rook", "role": "called by the Rookwife",
+    "id": 15, "act": 2, "key": "rook", "name": "Rook", "role": "called by the Rookwife",
     "radius": 0.3, "hp": 19, "poise": 4, "speed": 5.6, "turn": 12, "weight": 0.4, "flies": true,
     "xp": 1, "loot": 0, "sight": 16,
     "mind": [ { "circle": { "radius": 4.4, "speed": 0.8 } } ],
@@ -175,7 +175,7 @@
     ]
   },
   {
-    "id": 16, "key": "tatterjack", "name": "Tatterjack", "role": "ambusher",
+    "id": 16, "act": 2, "key": "tatterjack", "name": "Tatterjack", "role": "ambusher",
     "radius": 0.36, "hp": 168, "poise": 40, "speed": 4.3, "turn": 10, "weight": 0.8,
     "xp": 30, "loot": 0.26, "sight": 14, "tinder": { "secs": 9, "speed": 1.25 },
     "mind": [ { "pose": { "near": 3.4, "again": 7 } }, { "circle": { "radius": 4.2, "speed": 0.8 } }, { "flank": {} } ],
@@ -187,7 +187,7 @@
     ]
   },
   {
-    "id": 21, "key": "old_harrow", "name": "Old Harrow", "role": "boss",
+    "id": 21, "act": 2, "key": "old_harrow", "name": "Old Harrow", "role": "boss",
     "radius": 1.3, "hp": 6240, "armour": 380, "poise": 210, "speed": 3.3, "turn": 2.4, "weight": 14,
     "xp": 420, "loot": 3, "sight": 14, "fall": { "secs": 2.6, "times": 1.35 },
     "mind": [ { "stay": { "radius": 18 } } ],
@@ -218,7 +218,7 @@
     ]
   },
   {
-    "id": 22, "key": "cockler", "name": "Cockler", "role": "swarm out of the sand",
+    "id": 22, "act": 3, "key": "cockler", "name": "Cockler", "role": "swarm out of the sand",
     "radius": 0.36, "hp": 64, "poise": 14, "speed": 2.6, "turn": 8, "weight": 0.9,
     "xp": 8, "loot": 0.08, "sight": 12,
     "mind": [ { "burrow": { "again": 1.2, "speed": 5.2, "sand": true } }, { "circle": { "radius": 2.8, "speed": 0.5 } } ],
@@ -230,7 +230,7 @@
     ]
   },
   {
-    "id": 23, "key": "creelman", "name": "Creelman", "role": "trapper",
+    "id": 23, "act": 3, "key": "creelman", "name": "Creelman", "role": "trapper",
     "radius": 0.5, "hp": 231, "poise": 34, "speed": 3.4, "turn": 6, "weight": 1.8,
     "xp": 30, "loot": 0.26, "sight": 14,
     "mind": [ { "keep": { "min": 5, "max": 9 } } ],
@@ -242,7 +242,7 @@
     ]
   },
   {
-    "id": 24, "key": "creel", "name": "Creel", "role": "trap", "thing": true,
+    "id": 24, "act": 3, "key": "creel", "name": "Creel", "role": "trap", "thing": true,
     "radius": 0.4, "hp": 14, "poise": 999, "speed": 0, "turn": 20, "weight": 900,
     "xp": 0, "loot": 0, "sight": 3, "mind": [],
     "attacks": [
@@ -251,7 +251,7 @@
     ]
   },
   {
-    "id": 25, "key": "netmender", "name": "Netmender", "role": "pair with a net",
+    "id": 25, "act": 3, "key": "netmender", "name": "Netmender", "role": "pair with a net",
     "radius": 0.4, "hp": 182, "poise": 26, "speed": 3.6, "turn": 7, "weight": 1.1,
     "xp": 26, "loot": 0.22, "sight": 14, "net": { "length": 9, "width": 0.7, "damage": 7 },
     "mind": [ { "pair": { "apart": 5.4 } }, { "circle": { "radius": 6, "speed": 0.6 } } ],
@@ -261,7 +261,7 @@
     ]
   },
   {
-    "id": 26, "key": "grey_angler", "name": "Grey Angler", "role": "hunts what moves",
+    "id": 26, "act": 3, "key": "grey_angler", "name": "Grey Angler", "role": "hunts what moves",
     "radius": 0.42, "hp": 210, "poise": 32, "speed": 4.6, "turn": 9, "weight": 1.2,
     "xp": 30, "loot": 0.26, "sight": 15,
     "mind": [ { "heed": {} } ],
@@ -271,7 +271,7 @@
     ]
   },
   {
-    "id": 27, "key": "shallow_twin", "name": "Shallow Twin", "role": "answers",
+    "id": 27, "act": 3, "key": "shallow_twin", "name": "Shallow Twin", "role": "answers",
     "radius": 0.38, "hp": 238, "poise": 40, "speed": 5.4, "turn": 14, "weight": 1.2,
     "xp": 32, "loot": 0.28, "sight": 13,
     "mind": [ { "twin": { "near": 7 } } ],
@@ -281,7 +281,7 @@
     ]
   },
   {
-    "id": 28, "key": "strandling", "name": "Strandling", "role": "only in water",
+    "id": 28, "act": 3, "key": "strandling", "name": "Strandling", "role": "only in water",
     "radius": 0.45, "hp": 259, "poise": 44, "speed": 3.2, "turn": 6, "weight": 2, "swims": true, "fall": { "secs": 1.2, "times": 1.8 },
     "xp": 28, "loot": 0.24, "sight": 14,
     "mind": [ { "water": {} }, { "circle": { "radius": 4, "speed": 0.7 } } ],
@@ -293,7 +293,7 @@
     ]
   },
   {
-    "id": 29, "key": "tidewife", "name": "The Tidewife", "role": "boss",
+    "id": 29, "act": 3, "key": "tidewife", "name": "The Tidewife", "role": "boss",
     "radius": 1.3, "hp": 7560, "armour": 420, "poise": 240, "speed": 2.6, "turn": 2.6, "weight": 14, "swims": true, "strands": 4.5,
     "xp": 520, "loot": 3, "sight": 15, "fall": { "secs": 2.4, "times": 1.35 },
     "mind": [ { "stay": { "radius": 17 } } ],
@@ -326,7 +326,7 @@
     ]
   },
   {
-    "id": 30, "key": "boxhound", "name": "Boxhound", "role": "grows again",
+    "id": 30, "act": 4, "key": "boxhound", "name": "Boxhound", "role": "grows again",
     "radius": 0.42, "hp": 101, "poise": 18, "speed": 4.4, "turn": 8, "weight": 1, "leaps": true, "stump": { "foe": 31, "secs": 5, "health": 0.7 },
     "xp": 13, "loot": 0.12, "sight": 13, "tinder": { "secs": 5, "speed": 1.2 },
     "mind": [ { "circle": { "radius": 6, "speed": 0.95 } } ],
@@ -338,12 +338,12 @@
     ]
   },
   {
-    "id": 31, "key": "boxstump", "name": "Stump", "role": "becomes a Boxhound again", "thing": true,
+    "id": 31, "act": 4, "key": "boxstump", "name": "Stump", "role": "becomes a Boxhound again", "thing": true,
     "radius": 0.4, "hp": 24, "poise": 999, "speed": 0, "turn": 1, "weight": 900,
     "xp": 0, "loot": 0, "sight": 1, "mind": [], "attacks": [ { "key": "none", "strike": { "ring": { "inner": 0, "radius": 0.1 } }, "range": [99, 99], "windup": 1, "recover": 1 } ]
   },
   {
-    "id": 32, "key": "trellis_crawler", "name": "Trellis-Crawler", "role": "along the walls",
+    "id": 32, "act": 4, "key": "trellis_crawler", "name": "Trellis-Crawler", "role": "along the walls",
     "radius": 0.45, "hp": 189, "poise": 30, "speed": 5.4, "turn": 14, "weight": 2,
     "xp": 24, "loot": 0.22, "sight": 15, "tinder": { "secs": 7, "speed": 1.3 },
     "mind": [ { "hug": {} } ],
@@ -353,7 +353,7 @@
     ]
   },
   {
-    "id": 33, "key": "pitcher_monk", "name": "Pitcher Monk", "role": "feeds on the dead",
+    "id": 33, "act": 4, "key": "pitcher_monk", "name": "Pitcher Monk", "role": "feeds on the dead",
     "radius": 0.65, "hp": 322, "poise": 60, "speed": 0.9, "turn": 3, "weight": 5,
     "xp": 40, "loot": 0.34, "sight": 13,
     "mind": [ { "feed": { "radius": 8, "most": 5 } }, { "circle": { "radius": 3, "speed": 0.2 } } ],
@@ -367,7 +367,7 @@
     ]
   },
   {
-    "id": 34, "key": "skepbearer", "name": "Skepbearer", "role": "bees that follow",
+    "id": 34, "act": 4, "key": "skepbearer", "name": "Skepbearer", "role": "bees that follow",
     "radius": 0.45, "hp": 245, "poise": 34, "speed": 1.7, "turn": 5, "weight": 1.5,
     "xp": 32, "loot": 0.28, "sight": 15,
     "mind": [ { "keep": { "min": 4, "max": 12 } } ],
@@ -379,7 +379,7 @@
     ]
   },
   {
-    "id": 35, "key": "shriekroot", "name": "Shriekroot", "role": "its death is a weapon",
+    "id": 35, "act": 4, "key": "shriekroot", "name": "Shriekroot", "role": "its death is a weapon",
     "radius": 0.34, "hp": 40, "poise": 999, "speed": 1.6, "turn": 6, "weight": 0.7, "last": "shriek", "thing": true,
     "xp": 6, "loot": 0.05, "sight": 9,
     "mind": [ { "potter": {} } ],
@@ -389,7 +389,7 @@
     ]
   },
   {
-    "id": 36, "key": "graftling", "name": "Graftling", "role": "rides on others",
+    "id": 36, "act": 4, "key": "graftling", "name": "Graftling", "role": "rides on others",
     "radius": 0.32, "hp": 98, "poise": 12, "speed": 4.6, "turn": 12, "weight": 0.5, "leaps": true,
     "xp": 26, "loot": 0.24, "sight": 14, "fall": { "secs": 2.6, "times": 1.6 },
     "mind": [ { "ride": { "reach": 16 } }, { "circle": { "radius": 6, "speed": 0.8 } } ],
@@ -399,12 +399,12 @@
     ]
   },
   {
-    "id": 37, "key": "root", "name": "Root", "role": "shuts a passage", "thing": true,
+    "id": 37, "act": 4, "key": "root", "name": "Root", "role": "shuts a passage", "thing": true,
     "radius": 1.3, "hp": 133, "poise": 999, "speed": 0, "turn": 1, "weight": 900,
     "xp": 0, "loot": 0, "sight": 1, "mind": [], "attacks": [ { "key": "none", "strike": { "ring": { "inner": 0, "radius": 0.1 } }, "range": [99, 99], "windup": 1, "recover": 1 } ]
   },
   {
-    "id": 38, "key": "heartroot", "name": "Heartroot", "role": "keeps Mother Vetch from harm", "thing": true,
+    "id": 38, "act": 4, "key": "heartroot", "name": "Heartroot", "role": "keeps Mother Vetch from harm", "thing": true,
     "radius": 0.7, "hp": 266, "poise": 999, "speed": 0, "turn": 9, "weight": 900,
     "xp": 4, "loot": 0, "sight": 6, "mind": [],
     "attacks": [
@@ -413,7 +413,7 @@
     ]
   },
   {
-    "id": 39, "key": "mother_vetch", "name": "Mother Vetch", "role": "boss",
+    "id": 39, "act": 4, "key": "mother_vetch", "name": "Mother Vetch", "role": "boss",
     "radius": 2.2, "hp": 9030, "armour": 300, "poise": 260, "speed": 0, "turn": 1.6, "weight": 900, "warded": 0.18,
     "xp": 640, "loot": 3, "sight": 17, "fall": { "secs": 5, "times": 1.4 },
     "mind": [],

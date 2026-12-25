@@ -98,6 +98,14 @@ a wound by `charge_hurt`; full at 100. `mend`: seconds without a wound, and the 
 reuse one. Everybody rolls for themselves; `loot` of an enemy is the chance, 1 and more means so many things, the first of them at least hallowed.
 A **relic** is an item of the last rarity with a rule of its own (`effects`, see below).
 
+## Acts, and what is in this release
+
+`growth.json`, `acts`: `released` (its areas can be entered; the ways into others are shut, and the boss of the last open area opens the next tier) and `whole` (all of its maps are in the game). Areas and kinds have an `act` (1 if nothing is said). `content.released(act)` tells which figures and sounds have to be there.
+`Content::game()` is this release; `Content::everything()` has all ways open, for tests.
+
+**Experience.** Until act 1 is `whole`, levels come as in the short version (`xp.first`, `grow`). From then on `xp.long` counts: `each` for one level, times what the level makes of enemies, and by how far somebody is above the place: `above` [1, 0.6, 0.25, 0.08, 0.02], `below` 1.25. So one map is about one level, and whoever clears everything
+or helps a friend is at most two levels ahead (`nobody_runs_away_from_the_level_of_the_maps`; it counts with the graveyard as the measure of every map until the others are there). **Set `whole` for act 1 in the same commit that puts its maps into the game, never apart**: the four maps of now would leave people at level 5 in front of enemies of level 13.
+
 ## growth.json
 
 `tree`: 24 nodes in three branches (`blade`, `bell`, `rose`), one point for each level after the first. `after`: one of these has to be learned before. `at`: column and row in the picture.
