@@ -103,6 +103,8 @@
   "exits": [
     { "at": [63, -50, 1.6], "to": "rowanfall", "arrive": [-6, 7.5], "after": ["court"] }
   ],
+  "events": [ { "key": "mute_bell", "name": "The Mute Bell", "text": "The great bell wants to sound. Ring yours beside it, three times, or once together.", "points": [[69.4, -5]], "radius": 3, "toll": 0.45, "keep": 110, "loot": 2, "gold": 30,
+      "waves": [ [ { "foe": "gaunt", "n": 5, "at": [66, -10], "within": 3 } ], [ { "foe": "gaunt", "n": 6, "at": [62, -4], "within": 3 } ], [ { "foe": "mourner", "n": 2, "at": [68, -13], "within": 2 }, { "foe": "gaunt", "n": 4, "at": [70, 0], "within": 2 } ], [ { "foe": "gaunt", "n": 7, "at": [63, -8], "within": 4 } ] ] } ],
   "hazards": [
     { "key": "masonry", "zone": { "poly": [[52,-17],[74,-17],[74,4],[52,4]] }, "every": [3.5, 7], "radius": 1.5, "windup": 1.5, "damage": 22, "near": 3 }
   ]

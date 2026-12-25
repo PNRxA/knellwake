@@ -47,6 +47,7 @@ mod tests {
         EnemySnap {
             id: EnemyId(id),
             kind: 3,
+            burden: 2,
             pos: Pos::new(-41.5, 120.25),
             face: Angle(200),
             hp: 255,
@@ -221,7 +222,7 @@ mod tests {
             if !b.is_empty() {
                 // (The first byte is the kind of message: every one gets its share.)
                 if round % 4 == 0 {
-                    b[0] %= 36;
+                    b[0] %= 42;
                 }
                 for _ in 0..next() % 4 {
                     let i = next() as usize % b.len();

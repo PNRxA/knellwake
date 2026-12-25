@@ -2,6 +2,8 @@
 //! codec, as over a network.
 #![allow(dead_code)]
 
+pub mod field;
+
 use std::sync::Arc;
 
 use knell_protocol::*;

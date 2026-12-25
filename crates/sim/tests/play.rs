@@ -13,7 +13,7 @@ struct Game {
     branch: Option<Branch>,
 }
 
-/// Both areas, one after the other. How long it takes, and how often somebody went down.
+/// All areas, one after the other. How long it takes, and how often somebody went down.
 fn play_through(g: Game) -> (f32, u32) {
     let mut t = Table::new(g.seed);
     for i in 0..g.players {
@@ -24,7 +24,7 @@ fn play_through(g: Game) -> (f32, u32) {
     }
     let mut told = (0, 0);
     let last = t.content.areas.last().unwrap().def.id;
-    let done = t.run(2400.0, |t| {
+    let done = t.run(4000.0, |t| {
         let p = &t.players[0];
         let area = &p.mirror.area;
         let now = (area.area, area.cleared.count_ones());
@@ -40,11 +40,11 @@ fn play_through(g: Game) -> (f32, u32) {
         now == (last, all)
     });
     let p = &t.players[0];
-    let near: Vec<_> = p
-        .mirror
-        .foes
-        .values()
-        .map(|f| (f.snap.kind, f.snap.act, f.pos))
+    // (Those that are in the way.)
+    let foes = t.world.foes(told.0);
+    let near = foes.iter().filter(|f| f.group < 90 && f.awake);
+    let near: Vec<_> = near
+        .map(|f| (f.id, f.def, f.group, f.act, f.pos, f.target))
         .collect();
     assert!(
         done,
@@ -55,7 +55,7 @@ fn play_through(g: Game) -> (f32, u32) {
 }
 
 #[test]
-fn a_lone_bot_clears_both_areas() {
+fn a_lone_bot_clears_all_areas() {
     for (seed, reaction) in [(1, 420.0), (2, 420.0), (3, 180.0)] {
         let game = Game {
             players: 1,
@@ -140,13 +140,15 @@ fn many_worlds_and_all_tiers() {
         let mut t = Table::new(9);
         t.join("Ada");
         t.players[0].bot.branch = Some(branch);
+        let last = &t.content.areas.last().unwrap().def;
+        let end = (last.id, last.groups.len() as u32);
         for tier in 0..t.content.growth.tiers.len() as u8 {
             t.world.set_tier(tier);
             t.run(0.2, |_| false);
             let from = t.time;
             let done = t.run(4000.0, |t| {
                 let a = &t.players[0].mirror.area;
-                a.area == 2 && a.cleared.count_ones() == 6
+                (a.area, a.cleared.count_ones()) == end
             });
             let p = &t.players[0];
             println!(
@@ -166,11 +168,12 @@ fn many_worlds_and_all_tiers() {
 #[test]
 fn a_map_of_the_area() {
     let c = Content::game().unwrap();
-    for (a, (x, z)) in c
-        .areas
-        .iter()
-        .zip([(-12..80, -60..38), (-14..102, -84..46)])
-    {
+    for (a, (x, z)) in c.areas.iter().zip([
+        (-12..80, -60..38),
+        (-14..102, -84..46),
+        (-16..80, -96..16),
+        (-26..56, -108..10),
+    ]) {
         println!("{}", a.def.name);
         for z in z.step_by(2) {
             let line = x.clone().map(|x| {

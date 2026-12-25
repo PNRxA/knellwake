@@ -51,9 +51,14 @@ pub fn warning(def: &AttackDef) -> Option<(Shape, bool)> {
             ..
         } => (Shape::Lane(size, reach.min(14.0)), false),
         Strike::Lane { length, width } => (Shape::Lane(width * 0.5, length), false),
-        Strike::Shots { .. } | Strike::Aura { .. } | Strike::Call { .. } | Strike::Order { .. } => {
-            return None;
-        }
+        // Where the hand begins; from there it goes round.
+        Strike::Sweep { reach, width, .. } => (Shape::Lane(width * 0.5, reach), false),
+        Strike::Shots { .. }
+        | Strike::Aura { .. }
+        | Strike::Call { .. }
+        | Strike::Order { .. }
+        | Strike::Water { .. }
+        | Strike::Roots {} => return None,
     })
 }
 
@@ -107,6 +112,8 @@ mod tests {
                         | Strike::Aura { .. }
                         | Strike::Call { .. }
                         | Strike::Order { .. }
+                        | Strike::Water { .. }
+                        | Strike::Roots {}
                 );
                 assert!(warning(a).is_some() || seen, "{} {}", f.key, a.key);
                 // Whatever hurts is announced by a floor mark or by something one sees flying.
@@ -147,7 +154,13 @@ mod tests {
                             Shape::Lane(w, l) => (p.z.abs() - w).max(p.x - l).max(-p.x),
                             Shape::Ring(o, n) => (p.len() - o).max(n - p.len()),
                         };
-                        let hit = (0..=8).any(|k| {
+                        // (The mark is where a hand begins its round.)
+                        let whole = if matches!(a.strike, Strike::Sweep { .. }) {
+                            0
+                        } else {
+                            8
+                        };
+                        let hit = (0..=whole).any(|k| {
                             let t = a.active * k as f32 / 8.0;
                             let at: &[_] = if marks { &[v2(0.0, 0.0)] } else { &[] };
                             a.touches(v2(0.0, 0.0), v2(1.0, 0.0), at, t, p, r)
