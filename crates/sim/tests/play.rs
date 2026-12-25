@@ -5,6 +5,9 @@ mod common;
 use common::*;
 use knell_sim::*;
 
+/// Saltmere: the last act of the first release.
+const LAST: u8 = 3;
+
 struct Game {
     players: usize,
     seed: u64,
@@ -26,7 +29,7 @@ fn play_through(g: Game) -> (f32, u32) {
         t.world.set_ease(GENTLE);
     }
     let mut told = (0, 0);
-    let last = t.content.areas.last().unwrap().def.id;
+    let last = LAST;
     let done = t.run(4000.0, |t| {
         let p = &t.players[0];
         let area = &p.mirror.area;
@@ -137,7 +140,7 @@ struct Cost {
 fn costs(seeds: std::ops::Range<u64>, lapse: f32) -> Vec<Cost> {
     let c = Content::game().unwrap();
     let mut all: std::collections::BTreeMap<(u8, u32), Cost> = Default::default();
-    let last = c.areas.last().unwrap().def.id;
+    let last = LAST;
     let n = (seeds.end - seeds.start) as f32;
     for seed in seeds {
         let mut t = Table::new(seed);
@@ -169,7 +172,7 @@ fn costs(seeds: std::ops::Range<u64>, lapse: f32) -> Vec<Cost> {
                 (told, hurt, down, least) = (now, p.hurt, p.downs, 1.0);
             }
             // (Whoever never dodges may not get past the last boss, unless the world is gentle.)
-            now == (last, c.areas.last().unwrap().def.groups.len() as u32)
+            now == (last, c.area(LAST).unwrap().def.groups.len() as u32)
                 || lapse >= 1.0 && now.0 == last
         });
         assert!(done, "seed {seed} gets stuck at {told:?}");

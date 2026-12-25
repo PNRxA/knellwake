@@ -29,6 +29,8 @@ struct Loop {
     db: f32,
     /// 0 to 1, and where it goes, by so much a second.
     now: f32,
+    /// Of two that belong together, how much of this one (0 to 1).
+    mix: f32,
     to: f32,
     by: f32,
 }
@@ -47,6 +49,8 @@ pub struct Audio {
     /// How long the others are quieter, by how much; and where they are now, in decibels: all, and the music.
     hush: Option<(f64, Hush)>,
     down: (f32, f32),
+    /// Two pieces as long as each other that run side by side, and how much of the second is heard.
+    pub pair: Option<(&'static str, &'static str, f32)>,
     level: Vec<(&'static str, Group, f32)>,
     /// What has been played, for the smoke run.
     pub played: HashMap<String, u32>,
@@ -92,6 +96,7 @@ impl Audio {
             begun: false,
             hush: None,
             down: (0.0, 0.0),
+            pair: None,
             level: Vec::new(),
             played: HashMap::new(),
         })
@@ -254,6 +259,7 @@ impl Audio {
             node,
             db: s.volume_db,
             now: 0.0,
+            mix: 1.0,
             to: 0.0,
             by: 1.0,
         };
@@ -281,6 +287,26 @@ impl Audio {
             self.start(&c.to, c.from);
             self.hold(&c.to, 1.0, c.over);
         }
+        if let Some((one, two, part)) = self.pair
+            && self.loops.get(one).is_some_and(|l| l.to > 0.0)
+        {
+            if !self.loops.contains_key(two) {
+                let at = self.loops[one].node.get_playback_position();
+                let now = self.loops[one].now;
+                self.start(two, f64::from(at));
+                if let Some(l) = self.loops.get_mut(two) {
+                    l.now = now;
+                }
+            }
+            self.hold(two, 1.0, 1.0);
+            for (name, part) in [(one, 1.0 - part), (two, part)] {
+                if let Some(l) = self.loops.get_mut(name) {
+                    l.mix = part.clamp(0.0, 1.0);
+                }
+            }
+        } else {
+            self.hold("music/tidewife_high", 0.0, 1.0);
+        }
         self.loops.retain(|_, l| {
             l.now += (l.to - l.now).clamp(-l.by * dt, l.by * dt);
             if l.now <= 0.0 && l.to <= 0.0 {
@@ -288,7 +314,8 @@ impl Audio {
                 return false;
             }
             // (Equal power: no hole in the middle of a change.)
-            let v = (l.now * std::f32::consts::FRAC_PI_2).sin();
+            let v = (l.now * std::f32::consts::FRAC_PI_2).sin()
+                * (l.mix * std::f32::consts::FRAC_PI_2).sin();
             l.node.set_volume_db(l.db + 20.0 * v.max(1e-4).log10());
             true
         });

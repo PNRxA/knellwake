@@ -41,5 +41,5 @@ pub use mirror::{
     attack_def,
 };
 pub use save::{Place, SAVE_VERSION, Save, SaveError};
-pub use world::{GENTLE, HARD, NORMAL, Recipient, Seat, TICKS, WIPE, World};
 pub use tide::{CURRENT, Depth, FOAM, SWIM, WADE};
+pub use world::{GENTLE, HARD, NORMAL, Recipient, Seat, TICKS, WIPE, World};

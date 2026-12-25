@@ -27,12 +27,13 @@ pub struct Character {
 }
 
 impl Character {
-    pub fn new(name: &str, cloak: u8) -> Self {
+    /// `look`: the first byte of `Sheet::look` (`view::outfit`).
+    pub fn new(name: &str, look: u8) -> Self {
         let mut save = Save::default();
         let name = tidy_name(name);
         save.sheet.name = Text::new(if name.is_empty() { "Warden" } else { &name });
         save.sheet.level = 1;
-        save.sheet.look[0] = cloak & 3;
+        save.sheet.look[0] = look;
         Self {
             version: VERSION,
             save,

@@ -336,6 +336,16 @@ impl Assets {
         self.raw.borrow_mut().insert(name.into(), r.clone());
         r
     }
+    /// Forgets what nobody uses any more: after another map has been loaded.
+    pub fn sweep(&self) {
+        self.pieces
+            .borrow_mut()
+            .retain(|_, p| Rc::strong_count(p) > 1);
+        self.meshes
+            .borrow_mut()
+            .retain(|_, m| m.get_reference_count() > 1);
+        self.raw.borrow_mut().retain(|_, r| Rc::strong_count(r) > 1);
+    }
     pub fn mesh(&self, name: &str) -> Gd<ArrayMesh> {
         if let Some(m) = self.meshes.borrow().get(name) {
             return m.clone();

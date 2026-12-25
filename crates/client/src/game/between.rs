@@ -4,14 +4,15 @@ use knell_protocol::{AreaState, Item};
 use knell_sim::loot::describe;
 use knell_sim::{Content, Hero, Place, open_nodes};
 
-use super::menus::{Do, Facts, Screen, head, rarity_color, sheet, slot_icon};
+use super::menus::{Do, Facts, Screen, head, looks, rarity_color, sheet, slot_icon};
 use super::ui::Pen;
 use crate::logic::bag;
+use crate::logic::settings::Settings;
 use crate::net::State;
 use crate::view::hud::{BONE, BRASS, DIM, EDGE, Face, GOLD, GREEN, HOT, PALE, PANEL};
 
 /// What a waystone offers.
-pub const TABS: [&str; 4] = ["Travel", "Stash", "Smith", "Nights"];
+pub const TABS: [&str; 5] = ["Travel", "Stash", "Smith", "Nights", "Mirror"];
 /// Things on one page of the stash.
 const PAGE: usize = 24;
 const ROW: usize = 6;
@@ -43,10 +44,10 @@ pub fn tree(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
         return out.push(Do::Play);
     };
     let w = 456.0;
-    let x = head(p, "What the bell teaches", w);
+    let x = head(p, "Skills", w);
     let (free, learned) = (hero.save.free_points(), &hero.save.learned);
     let s = match free {
-        0 => "Every level brings a point".to_string(),
+        0 => "You get a point each level".to_string(),
         1 => "1 point to spend".to_string(),
         n => format!("{n} points to spend"),
     };
@@ -125,19 +126,19 @@ pub fn tree(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
         y += p.lines(dx + 9.0, y, dw - 18.0, &n.text, PALE) + 6.0;
         let (word, c) = match (has, open.contains(&n.id)) {
             (true, _) => ("Learned", GOLD),
-            (_, true) if free > 0 => ("Can be learned now", GREEN),
+            (_, true) if free > 0 => ("Available", GREEN),
             (_, true) => ("Needs a point", DIM),
-            _ => ("Needs one of those above it", DIM),
+            _ => ("Learn a skill above it first", DIM),
         };
         p.lines(dx + 9.0, y, dw - 18.0, word, c);
     }
     let price = hero.save.respec_price(f.content);
     let can = !learned.is_empty() && price <= hero.save.gold;
-    if p.button_if(dx, 202.0, dw, &format!("Forget all: {price} gold"), can) {
+    if p.button_if(dx, 202.0, dw, &format!("Reset skills: {price} gold"), can) {
         let gold = hero.save.gold;
         out.push(Do::Go(Screen::Ask {
-            question: "Forget everything?".into(),
-            warning: format!("The points come back. It costs {price} of your {gold} gold"),
+            question: "Reset all skills?".into(),
+            warning: format!("You get all points back. It costs {price} of your {gold} gold."),
             yes: Box::new(Do::Forget),
             back: Box::new(Screen::Tree),
         }));
@@ -151,6 +152,7 @@ pub fn tree(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
 pub fn stone(
     p: &mut Pen,
     f: &Facts,
+    set: &mut Settings,
     tab: &mut usize,
     page: &mut usize,
     pick: &mut Option<Place>,
@@ -165,19 +167,23 @@ pub fn stone(
     let gw = p.width(Face::Small, &gold);
     p.text(Face::Small, x + w - gw, 32.0, &gold, GOLD);
     for (i, t) in TABS.iter().enumerate() {
-        let bx = x + 115.0 * i as f32;
-        if p.button(bx, 44.0, 111.0, t) {
+        let bx = x + 92.0 * i as f32;
+        if p.tab(bx, 44.0, 88.0, t, *tab == i) {
             (*tab, *page, *pick) = (i, 0, None);
-        }
-        if *tab == i {
-            p.fill(bx, 62.0, 111.0, 2.0, GOLD, 1.0);
         }
     }
     match *tab {
         0 => travel(p, f, x, out),
         1 => stash(p, f, hero, x, page, out),
         2 => smith(p, f, hero, x, pick, out),
-        _ => nights(p, f, hero, x, out),
+        3 => nights(p, f, hero, x, out),
+        _ => {
+            let mut look = hero.save.sheet.look[0];
+            if looks(p, f, set, (x + 60.0, 76.0), &mut look) {
+                out.push(Do::Look(look));
+            }
+            p.hints(&[(p.accept(), "Choose"), (p.back(), "Close")]);
+        }
     }
     if p.ui.back {
         out.push(Do::Play);
@@ -200,7 +206,7 @@ fn travel(p: &mut Pen, f: &Facts, x: f32, out: &mut Vec<Do>) {
         y += 19.0;
     }
     if f.names.is_empty() {
-        let s = "Stones you have been at stay awake, in every world of yours.";
+        let s = "You can travel to any waystone you have found.";
         p.lines(x + 276.0, y + 10.0, 180.0, s, DIM);
     }
     p.hints(&[(p.accept(), "Go there"), (p.back(), "Close")]);
@@ -269,11 +275,7 @@ fn stash(p: &mut Pen, f: &Facts, hero: &Hero, x: f32, page: &mut usize, out: &mu
         let worth = format!("Sells for {} gold", s.worth(f.content, item));
         p.text(Face::Small, dx, y + 154.0, &worth, GOLD);
     }
-    p.hints(&[
-        (p.accept(), "Put there or here"),
-        ("X", "Sell"),
-        (p.back(), "Close"),
-    ]);
+    p.hints(&[(p.accept(), "Move"), ("X", "Sell"), (p.back(), "Close")]);
 }
 
 fn smith(p: &mut Pen, f: &Facts, hero: &Hero, x: f32, pick: &mut Option<Place>, out: &mut Vec<Do>) {
@@ -291,7 +293,7 @@ fn smith(p: &mut Pen, f: &Facts, hero: &Hero, x: f32, pick: &mut Option<Place>, 
     p.plate(dx, y - 14.0, 280.0, 166.0, EDGE);
     p.hints(&[(p.accept(), "Choose"), (p.back(), "Close")]);
     let Some((at, item)) = pick.and_then(|at| Some((at, s.item(at)?))) else {
-        let t = "The smith puts another virtue in place of one you choose. Which one it will be, nobody knows before. Choose a thing.";
+        let t = "The smith replaces one property of an item with a random new one. Choose an item.";
         p.lines(dx + 9.0, y + 2.0, 262.0, t, DIM);
         return;
     };
@@ -304,7 +306,7 @@ fn smith(p: &mut Pen, f: &Facts, hero: &Hero, x: f32, pick: &mut Option<Place>, 
         rarity_color(item.rarity),
     );
     let Some(price) = s.reroll_price(f.content, at) else {
-        let t = "It is as plain as it looks: there is nothing to replace.";
+        let t = "This item has no properties to replace.";
         p.lines(dx + 9.0, y + 20.0, 262.0, t, DIM);
         return;
     };
@@ -342,7 +344,7 @@ fn nights(p: &mut Pen, f: &Facts, hero: &Hero, x: f32, out: &mut Vec<Do>) {
         if p.button_if(x, y, 200.0, &word, open && own && !now) {
             out.push(Do::Go(Screen::Ask {
                 question: format!("Begin {}?", t.name),
-                warning: "The whole world begins anew, for everybody in it".into(),
+                warning: "The world starts over for everyone in it.".into(),
                 yes: Box::new(Do::Night(i)),
                 back: Box::new(Screen::Stone {
                     tab: 3,
@@ -352,9 +354,9 @@ fn nights(p: &mut Pen, f: &Facts, hero: &Hero, x: f32, out: &mut Vec<Do>) {
             }));
         }
         let s = match (i, open) {
-            (0, _) => "as one begins".to_string(),
-            (_, true) => format!("enemies {} levels higher, better finds", t.levels),
-            _ => "opens when the last bell rings".to_string(),
+            (0, _) => "where everyone starts".to_string(),
+            (_, true) => format!("enemies {} levels higher, better loot", t.levels),
+            _ => "unlocked by the final boss of the night before".to_string(),
         };
         p.text(
             Face::Small,
@@ -366,13 +368,7 @@ fn nights(p: &mut Pen, f: &Facts, hero: &Hero, x: f32, out: &mut Vec<Do>) {
         y += 21.0;
     }
     if !own {
-        p.lines(
-            x,
-            y + 12.0,
-            440.0,
-            "Only the host can choose the night.",
-            DIM,
-        );
+        p.lines(x, y + 12.0, 440.0, "Only the host can choose this.", DIM);
     }
     p.hints(&[(p.accept(), "Choose"), (p.back(), "Close")]);
 }

@@ -134,6 +134,10 @@ pub struct View {
     pub painters: Option<usize>,
     pub fx: Fx,
     pub time: f32,
+    /// Frames until what the last map needed is forgotten: its nodes go at the end of a frame.
+    stale: u8,
+    /// Stands in a menu, turned like this.
+    pub model: Option<(Id, f32)>,
     /// Time of `turntable`.
     turned: f32,
     pub area: Option<Area>,
@@ -238,6 +242,8 @@ impl View {
             opts,
             fx,
             time: 0.0,
+            stale: 0,
+            model: None,
             turned: 0.0,
             area: None,
             assets,
@@ -330,6 +336,7 @@ impl View {
         self.fx.ground = a.desc.walk.clone();
         self.fx.daylight(a.open_land());
         self.area = Some(a);
+        self.stale = 3;
         Ok(())
     }
     /// How high the sea stands, 0..=1, and whether it is about to turn (`Some(true)`: to rise). Every frame, where there is a tide.
@@ -765,6 +772,11 @@ impl View {
     }
 
     /// Only the followed figure goes on, turned to `yaw`: for a mirror while the world waits.
+    /// Whom a menu shows: the figure on its screen, else the followed one.
+    pub fn standing(&self) -> Option<V3> {
+        let model = self.model.and_then(|m| self.figures.get(&m.0));
+        model.map(|f| f.pose.pos).or_else(|| self.hero_at())
+    }
     pub fn turntable(&mut self, dt: f32, yaw: f32) {
         self.turned += dt;
         let (t, soft) = (self.turned, self.opts.reduced_flash);
@@ -781,6 +793,12 @@ impl View {
     pub fn advance(&mut self, dt: f32) {
         let dt = dt.min(0.1);
         self.time += dt;
+        if self.stale > 0 {
+            self.stale -= 1;
+            if self.stale == 0 {
+                self.assets.sweep();
+            }
+        }
         let creep = if self.slow > 0.0 { 0.3 } else { 1.0 };
         self.slow -= dt;
         let fx_dt = dt * creep;
@@ -790,7 +808,11 @@ impl View {
         let mut events = Vec::new();
         let wind = self.fx.wind();
         for (id, f) in &mut self.figures {
-            f.upright(false);
+            let shown = self.model.filter(|m| m.0 == *id);
+            f.upright(shown.is_some());
+            if let Some((_, yaw)) = shown {
+                f.pose.yaw = yaw;
+            }
             // The front of a peal takes hold of bodies and cloaks as it passes.
             let (lean, push) = self.fx.swept(f.pose.pos);
             if lean != 0.0 && !f.dead {

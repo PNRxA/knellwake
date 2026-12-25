@@ -16,7 +16,7 @@ trap end EXIT INT TERM
 keep() { [ -n "$OUT" ] && cp "$T"/*.log "$OUT/"; }
 case $WHAT in
 short) "$ROOT/scripts/play.sh" 400 "$T/short.log" --smoke=look --seed=5 --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
-sight) "$ROOT/scripts/play.sh" 900 "$T/sight.log" --smoke=tapes --tapes="$ROOT/crates/client/tests/tapes" --steps=6 --shots=${SHOTS:-none} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
+sight) "$ROOT/scripts/play.sh" 900 "$T/sight.log" --smoke=tapes --quality=${QUALITY:-2} --tapes="$ROOT/crates/client/tests/tapes" --steps=6 --shots=${SHOTS:-none} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
 killed)
   # The game is killed in the middle of a fight (kill -9), and begun again: the warden is as the file says.
   setsid "$ROOT/scripts/play.sh" 900 "$T/one.log" --smoke=solo --seed=5 --steps=6 --shots=none --user="$T/u" & PIDS+=($!); P=$!
@@ -32,7 +32,7 @@ tapes)
   "$ROOT/scripts/play.sh" 1500 "$T/tapes.log" --smoke=solo --seed=${SEED:-5} --steps=6 --shots=none --tapes="$ROOT/crates/client/tests/tapes" --user="$T/u"; RC=$?; keep; exit $RC ;;
 solo | hurt)
   P=good; [ "$WHAT" = hurt ] && P=careless
-  "$ROOT/scripts/play.sh" 1500 "$T/$WHAT.log" --smoke=solo --seed=5 --steps=6 --player=$P --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
+  "$ROOT/scripts/play.sh" 2700 "$T/$WHAT.log" --smoke=solo --seed=5 --steps=6 --player=$P ${ACTS:+--acts=all} ${SHOTS:+--shots=$SHOTS} --limit=1500 --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
 players)
   # Everybody in turn, those who play badly too; what they went through ends up in one table.
   [ -n "$OUT" ] || { OUT=$ROOT/out/players; mkdir -p "$OUT"; }

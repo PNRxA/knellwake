@@ -313,12 +313,16 @@ impl Smoke {
         }
         let near = m.foes.values().filter(|f| f.pos.dist(r.hero.pos) < 6.0);
         let near = near.filter(|f| f.can_be_hit()).count();
+        let stubble = g.content.area(m.area.area).map(|a| &a.stubble);
+        let fire = |c: &&u16| stubble.is_some_and(|s| s.at(**c).dist(r.hero.pos) < 5.0);
+        let hot = m.fires.keys().filter(fire).count();
         let area = m.area.area;
         let phase = m.area.boss.map_or(0, |b| b.phase);
         let name = match (area, phase) {
             (1, 0) if near >= 5 && m.area.cleared != 0 => "garth",
             (1, 1..) => "wheelbearer",
-            (2, 0) if near >= 4 && m.fires.len() > 12 => "stubble",
+            // (In the middle of it.)
+            (2, 0) if near >= 4 && hot > 8 => "stubble",
             (2, 2..) => "old_harrow",
             _ => return,
         };
@@ -338,7 +342,7 @@ impl Smoke {
         if self.t < 0.5 * (self.step as f32 + 2.0) {
             return;
         }
-        let all: Vec<String> = g.content.areas.iter().map(|a| a.def.key.clone()).collect();
+        let all = g.built.clone();
         let memory = || {
             // Of the whole program, as the system sees it (Linux only); with a renderer in software that is also the pictures.
             let all = std::fs::read_to_string("/proc/self/statm").unwrap_or_default();
@@ -643,8 +647,10 @@ impl Smoke {
                     _ => "Ada",
                 };
                 g.buttons.typed.extend(name.chars());
-                if let Screen::NewWarden { cloak, .. } = &mut g.screen {
-                    *cloak = self.cloak;
+                if let Screen::NewWarden { look, .. } = &mut g.screen {
+                    // (Not by chance here: the pictures are to be the same each time.)
+                    let o = crate::view::outfit::Outfit::plain(self.cloak);
+                    *look = o.on(self.cloak & 1, self.cloak, self.cloak).first();
                 }
             }
             6 if matches!(g.screen, Screen::NewWarden { .. }) => {
@@ -1163,11 +1169,15 @@ impl Smoke {
             .area(m.area.area)
             .map_or(0, |a| a.def.groups.len());
         let all = (1u32 << groups) - 1;
-        let last = g
-            .content
-            .areas
-            .last()
-            .is_some_and(|a| a.def.id == m.area.area);
+        // The last there is in this release.
+        let last = g.content.area(m.area.area).is_some_and(|a| {
+            let on = |e: &knell_sim::ExitDef| {
+                g.content
+                    .leads(&e.to)
+                    .is_some_and(|b| b.def.level > a.def.level && g.built.contains(&b.def.key))
+            };
+            !a.def.exits.iter().any(on)
+        });
         // Done here: on to the next area, as soon as the feast is over.
         self.onward -= dt;
         if self.onward <= 0.0

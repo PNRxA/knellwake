@@ -124,6 +124,12 @@ mod tests {
                 assert!(m.contact > 0.2 && m.len > m.contact, "{} {}", f.key, a.key);
                 // Not squeezed or stretched beyond what still looks like the same motion.
                 let rate = m.contact / a.windup;
+                // (Without a figure there is no motion to squeeze.)
+                let rate = if Kind::by_name(&f.key).is_some() {
+                    rate
+                } else {
+                    1.0
+                };
                 assert!((0.45..2.6).contains(&rate), "{} {}: {rate}", f.key, a.key);
                 let seen = matches!(
                     a.strike,

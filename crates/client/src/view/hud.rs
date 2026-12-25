@@ -184,6 +184,8 @@ pub struct Hud {
     pub banner: Option<(String, String, f32)>,
     /// What one can do here.
     pub prompt: Option<(String, String)>,
+    /// Something to do nearby: its name, what to do, how far it is (0 to 1).
+    pub task: Option<(String, String, f32)>,
     /// Level, and the part of the way to the next.
     pub level: (u8, f32),
     /// 0 to 1: red at the edges.
@@ -241,6 +243,7 @@ impl Hud {
             news: Vec::new(),
             banner: None,
             prompt: None,
+            task: None,
             level: (1, 0.0),
             alarm: 0.0,
             armour: 0.0,
@@ -606,6 +609,23 @@ impl Hud {
             let x = w - 12.0 - self.width(Face::Small, s);
             let y = h - 60.0 - 12.0 * i as f32;
             self.text(o, Face::Small, x, y, s, col(*c, a), true);
+        }
+        if let Some((name, what, part)) = &self.task {
+            let all = self.width(Face::Small, what).max(120.0) + 20.0;
+            let x = ((w - all) / 2.0).round();
+            self.fill(o, x, 8.0, all, 38.0, col(INK, 0.66));
+            self.centred(o, Face::Small, w / 2.0, 19.0, name, col(GOLD, 1.0));
+            self.centred(o, Face::Small, w / 2.0, 31.0, what, col(PALE, 1.0));
+            let (bx, bw) = ((w / 2.0 - 60.0).round(), 120.0);
+            self.fill(o, bx, 37.0, bw, 4.0, col(EDGE, 1.0));
+            self.fill(
+                o,
+                bx,
+                37.0,
+                (bw * part.clamp(0.0, 1.0)).round(),
+                4.0,
+                col(GOLD, 1.0),
+            );
         }
         if let Some((key, what)) = &self.prompt {
             let kw = self.width(Face::Small, key) + 8.0;

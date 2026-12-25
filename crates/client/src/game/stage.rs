@@ -6,7 +6,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::f32::consts::{FRAC_PI_2, TAU};
 
 use godot::prelude::*;
-use knell_protocol::{Act as Does, EnemyId, HeroAct, Item, PlayerId, ServerMsg, ZoneKind};
+use knell_protocol::{
+    Act as Does, EnemyId, EventState, HeroAct, Item, PlayerId, ServerMsg, ZoneKind,
+};
 use knell_sim::{Content, Hero, HeroDef, Mirror, Out, Strike, V2, attack_def};
 
 use super::poses;
@@ -55,6 +57,13 @@ struct Person {
     /// Seconds until the blow lands, seconds after it, time since it began.
     pace: Option<(f32, f32, f32)>,
     look: Outfit,
+}
+
+#[derive(Debug, Clone, Copy)]
+pub struct Sea {
+    pub level: f32,
+    turns: Option<bool>,
+    pub moves: bool,
 }
 
 struct Told {
@@ -124,6 +133,11 @@ pub struct Stage {
     /// Waystones that are awake, as last seen; the wind that has been told of.
     ways: Option<u32>,
     gust: Option<u32>,
+    /// The sea; events as last seen, the one that is near (name, what to do, how far), seconds until the mute bell strains.
+    pub sea: Option<Sea>,
+    tasks: Vec<EventState>,
+    pub task: Option<(String, String, f32)>,
+    strain: f32,
     /// How strong it blows, how many squares burn nearby, whether a boss does.
     pub wind: f32,
     pub blaze: f32,
@@ -199,6 +213,8 @@ impl Stage {
             view.fx.mend(f.2);
         }
         self.gust = None;
+        (self.sea, self.task) = (None, None);
+        self.tasks.clear();
         self.pings.clear();
         (self.open, self.card, self.ways) = (None, None, None);
         if with_loot {
@@ -391,7 +407,7 @@ impl Stage {
                 view.fx.glow(up(hero.pos, 1.2), 4.0, 2.4, Hue::Candle, 0.9);
                 hud.number(up(hero.pos, 2.4), &format!("Level {l}"), 1);
                 self.news
-                    .push((format!("Level {l}: stronger, and whole again"), GOLD));
+                    .push((format!("Level {l}: stronger and fully healed"), GOLD));
                 self.hear("hero/level_up", 1.0, None);
                 self.speak("cheer");
             }
@@ -400,7 +416,7 @@ impl Stage {
                 view.fx.twinkle(up(hero.pos, 1.0), 20, 0.9, soul);
                 view.fx.glow(up(hero.pos, 1.0), 3.0, 2.0, Hue::Soul, 0.6);
                 self.news
-                    .push(("Not yet. The bell holds you up, this once".into(), GOLD));
+                    .push(("Saved by the bell, this once".into(), GOLD));
                 self.hear("hero/revive", 1.0, None);
             }
             Out::Down => {
@@ -451,7 +467,7 @@ impl Stage {
                 self.enter(view, hero);
                 hud.banner = Some((
                     "You wake".into(),
-                    "What you have cleared stays quiet. The others are waiting.".into(),
+                    "Areas you have cleared stay cleared.".into(),
                     0.0,
                 ));
             }
@@ -648,7 +664,7 @@ impl Stage {
             ServerMsg::Hurt { player, .. } => {
                 if let Some(f) = self.friends.get(player) {
                     view.hit(f.id, Vector3::new(0.0, 0.0, 1.0), 0.6, false);
-                    let v = sounds::voice(f.look.cloak, 0);
+                    let v = sounds::voice(f.look.first(), 0);
                     let at = view.figure(f.id).map(|x| x.pose.pos);
                     if let Some(n) = self.throat.says(v, "hurt") {
                         self.hear(n, 1.0, at);
@@ -706,7 +722,7 @@ impl Stage {
                 self.cleared = a.cleared;
                 if new != 0 {
                     self.news
-                        .push(("Quiet again. Half your wounds close".into(), GREEN));
+                        .push(("All clear. You recover half your health".into(), GREEN));
                 }
             }
             ServerMsg::Gold { pos, amount } => {
@@ -719,7 +735,7 @@ impl Stage {
             }
             ServerMsg::No(why) => {
                 let s = match why {
-                    knell_protocol::No::Fighting => "Not while enemies are so near",
+                    knell_protocol::No::Fighting => "Not while enemies are near",
                     knell_protocol::No::Unknown => "Nobody has been there yet",
                     knell_protocol::No::Unable => "Not now",
                 };
@@ -728,7 +744,7 @@ impl Stage {
             }
             ServerMsg::TierOpen { .. } => {
                 self.news
-                    .push(("A harder night can be begun, at any waystone".into(), GREEN));
+                    .push(("You can start a harder night at any waystone".into(), GREEN));
                 self.hear("hero/level_up", 0.8, None);
             }
             ServerMsg::Joined(p) => {
@@ -777,6 +793,8 @@ impl Stage {
         self.sync_shots(view, c, hero, m, dt, still);
         self.sync_ground(view, c, hero, m, dt, still);
         self.sync_friends(view, c, m, dt);
+        self.sync_water(view, c, m);
+        self.sync_events(view, c, hero, m, dt);
         if self.open != Some(m.area.open) {
             let first = self.open.is_none();
             view.gates(m.area.open, first);
@@ -887,7 +905,9 @@ impl Stage {
             let Some(def) = c.foe(f.snap.kind) else {
                 continue;
             };
-            if f.snap.act == Does::Hidden {
+            // Under the sand one still sees where it lies.
+            let sand = def.key == "cockler";
+            if f.snap.act == Does::Hidden && !sand {
                 if let Some(b) = self.foes.remove(key) {
                     view.fx.dust(v3(f.pos), 14, 0.5, 3.0, true);
                     view.despawn(b.id);
@@ -930,6 +950,14 @@ impl Stage {
             b.since += dt;
             if b.act != f.snap.act {
                 let before = std::mem::replace(&mut b.act, f.snap.act);
+                if sand && before == Does::Hidden {
+                    view.act(b.id, Act::Emerge, 1.0);
+                    self.sounds.push(Heard {
+                        name: "cockler/rise".into(),
+                        pitch: 1.0,
+                        at: Some(v3(f.pos)),
+                    });
+                }
                 b.since = 0.0;
                 match f.snap.act {
                     Does::Stagger => {
@@ -984,7 +1012,7 @@ impl Stage {
                 .and_then(|x| x.act)
                 .is_some_and(|a| matches!(a.0, Act::Kindle | Act::WheelPhase));
             if let Some(x) = view.figure_mut(b.id) {
-                x.posed = f.snap.act == Does::Posed;
+                x.posed = f.snap.act == Does::Posed || sand && f.snap.act == Does::Hidden;
                 // (Whoever comes later finds him burning already.)
                 if f.snap.lit && !x.lit && !kindles {
                     x.ignite();
@@ -1011,6 +1039,28 @@ impl Stage {
             }
             view.place(b.id, p, yaw(f.face));
         }
+        // A reflection wears what one wears oneself.
+        if let Some(o) = self.wears {
+            for b in self.foes.values() {
+                let twin = view
+                    .figure(b.id)
+                    .is_some_and(|x| x.kind.is_reflection() && x.kind.outfit() != Some(o));
+                if twin {
+                    view.dress(b.id, o);
+                }
+            }
+        }
+        // Nets: whose, by where they are held.
+        let holds = |p: V2| {
+            let near = |f: &&knell_sim::FoeView| f.pos.dist(p) < 0.01;
+            let f = m.foes.values().find(near)?;
+            Some(self.foes.get(&f.snap.id)?.id)
+        };
+        let nets: Vec<_> = m
+            .nets(c)
+            .filter_map(|(a, b, _)| Some((holds(a)?, holds(b)?)))
+            .collect();
+        view.nets(&nets);
         self.burning_boss = m
             .foes
             .values()
@@ -1131,6 +1181,9 @@ impl Stage {
             }
             if secs <= 0.0 && !told.landed {
                 told.landed = true;
+                if let ("spouts", Strike::Blast { radius, .. }) = (def.key.as_str(), &def.strike) {
+                    t.marks.iter().for_each(|p| view.fx.spout(v3(*p), *radius));
+                }
                 let (_, lands) = sounds::of_attack(&foe.key, &def.key);
                 if let Some((s, p)) = lands {
                     self.hear(s, p, Some(from));
@@ -1410,6 +1463,111 @@ impl Stage {
         self.glows.retain(|g| g.1 > 0.0);
     }
 
+    /// The sea, where there is one: how high it stands, and that it is about to turn.
+    fn sync_water(&mut self, view: &mut View, c: &Content, m: &Mirror) {
+        let Some(t) = m.tide(c) else {
+            self.sea = None;
+            return;
+        };
+        view.tide(t.level, m.turns(c));
+        let was = self.sea.replace(Sea {
+            level: t.level,
+            turns: m.turns(c),
+            moves: false,
+        });
+        let Some(was) = was else { return };
+        let moves = (t.level - was.level).abs() > 1e-5;
+        self.sea = Some(Sea {
+            level: t.level,
+            turns: m.turns(c),
+            moves,
+        });
+        if was.turns.is_none() && m.turns(c).is_some() {
+            self.hear("world/tide_warn", 1.0, None);
+            let s = if t.rises {
+                "The tide is about to rise"
+            } else {
+                "The tide is about to fall"
+            };
+            self.news.push((s.into(), GOLD));
+        }
+        if moves && !was.moves {
+            let rises = t.level > was.level;
+            self.hear(
+                if rises {
+                    "world/tide_in"
+                } else {
+                    "world/tide_out"
+                },
+                1.0,
+                None,
+            );
+        }
+    }
+
+    /// Things to do that are no fight: rings at their places, how far they are, and a line about them for whoever is near.
+    fn sync_events(&mut self, view: &mut View, c: &Content, hero: &Hero, m: &Mirror, dt: f32) {
+        self.task = None;
+        let Some(area) = c.area(m.area.area) else {
+            return;
+        };
+        let mut now = Vec::new();
+        for (i, e) in area.def.events.iter().enumerate() {
+            let state = m.events.get(i).map_or(EventState::Waiting, |x| x.0);
+            let was = self.tasks.get(i).copied().unwrap_or(state);
+            now.push(state);
+            if was != state {
+                let (s, line) = match state {
+                    EventState::Running => ("event/begin", e.text.clone()),
+                    EventState::Done => ("event/done", format!("{}: done", e.name)),
+                    EventState::Waiting => {
+                        ("event/lost", format!("{}: you ran out of time", e.name))
+                    }
+                };
+                // (The great bell answers for itself.)
+                let bell = e.key == "mute_bell" && state == EventState::Done;
+                self.hear(if bell { "event/mute_peal" } else { s }, 1.0, None);
+                self.news.push((line, GOLD));
+            }
+            if state == EventState::Done || !m.ready(c, i) {
+                continue;
+            }
+            let full = m.events.get(i).map_or(&[][..], |x| &x.1);
+            let near = e.points.iter().any(|p| p.dist(hero.pos) < 13.0);
+            for (k, p) in e
+                .points
+                .iter()
+                .enumerate()
+                .filter(|(_, p)| p.dist(hero.pos) < 14.0)
+            {
+                let part = full.get(k).copied().unwrap_or(0.0);
+                let id = 62_000 + (i * 16 + k) as u32;
+                let gold = view.assets.ramp.gold;
+                view.fx.wave(id, v3(*p), e.radius, 0.10, gold);
+                if part > 0.02 {
+                    view.fx.wave(id + 1000, v3(*p), e.radius * part, 0.16, gold);
+                }
+                view.fx
+                    .steady
+                    .push((up(*p, 0.8), e.radius + 0.6, 0.8 + part, Hue::Candle));
+            }
+            if near && self.task.is_none() {
+                let n = e.points.len().max(1) as f32;
+                let part = full.iter().sum::<f32>() / n;
+                self.task = Some((e.name.clone(), e.text.clone(), part));
+            }
+            // The mute bell strains while it waits for its answer.
+            if e.key == "mute_bell" && state == EventState::Running {
+                self.strain -= dt;
+                if self.strain < 0.0 {
+                    self.strain = view.fx.rng.range(6.0, 10.0);
+                    self.hear("event/mute_strain", 1.0, e.points.first().map(|p| v3(*p)));
+                }
+            }
+        }
+        self.tasks = now;
+    }
+
     /// Burning stubble, torn ground, wind, and the stones one can travel from.
     fn sync_field(
         &mut self,
@@ -1489,7 +1647,7 @@ impl Stage {
                     let before = (-since).max(0.05);
                     view.fx.gust(v3(g.dir), before, blow.secs);
                     self.news
-                        .push(("The wind rises: get behind something solid".into(), GOLD));
+                        .push(("Strong wind is coming: take cover".into(), GOLD));
                     self.hear("world/gust_warn", 1.0, None);
                 }
             }
@@ -1518,7 +1676,7 @@ impl Stage {
         let new = m.area.ways & !self.ways.unwrap_or(m.area.ways);
         if new != 0 {
             self.news
-                .push(("A waystone wakes. One can come back here".into(), GREEN));
+                .push(("Waystone found. You can travel back here".into(), GREEN));
             self.hear("world/waypoint", 1.0, None);
         }
         self.ways = Some(m.area.ways);

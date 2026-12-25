@@ -26,7 +26,8 @@ pub enum Screen {
     NewWarden {
         slot: usize,
         name: String,
-        cloak: u8,
+        /// The first byte of `Sheet::look`.
+        look: u8,
     },
     Settings {
         tab: usize,
@@ -70,8 +71,10 @@ pub enum Do {
     Create {
         slot: usize,
         name: String,
-        cloak: u8,
+        look: u8,
     },
+    /// The warden looks like this from now on.
+    Look(u8),
     Remove(usize),
     /// Settings have changed.
     Apply,
@@ -130,7 +133,9 @@ pub fn draw(p: &mut Pen, s: &mut Screen, f: &Facts, set: &mut Settings) -> Vec<D
         Screen::None => {}
         Screen::Title => title(p, f, &mut out),
         Screen::Wardens => wardens(p, f, &mut out),
-        Screen::NewWarden { slot, name, cloak } => new_warden(p, f, *slot, name, cloak, &mut out),
+        Screen::NewWarden { slot, name, look } => {
+            new_warden(p, f, set, *slot, name, look, &mut out);
+        }
         Screen::Settings {
             tab,
             bind,
@@ -139,7 +144,7 @@ pub fn draw(p: &mut Pen, s: &mut Screen, f: &Facts, set: &mut Settings) -> Vec<D
         Screen::Pause => pause(p, f, &mut out),
         Screen::Bag { at } => bag_screen(p, f, at, set, &mut out),
         Screen::Tree => between::tree(p, f, &mut out),
-        Screen::Stone { tab, page, pick } => between::stone(p, f, tab, page, pick, &mut out),
+        Screen::Stone { tab, page, pick } => between::stone(p, f, set, tab, page, pick, &mut out),
         Screen::Invite { shown, copied } => invite(p, f, set, shown, copied, &mut out),
         Screen::Join { typed, from_title } => join(p, f, set, typed, *from_title, &mut out),
         Screen::Ask {
@@ -248,14 +253,12 @@ fn big(p: &mut Pen, x: f32, y: f32, s: &str) {
 }
 
 pub fn head(p: &mut Pen, s: &str, w: f32) -> f32 {
-    p.shade(0.58);
+    p.shade(0.5);
     let x = ((p.w - w) / 2.0).round();
+    // A calm ground for everything there is to read.
+    p.plate(x - 14.0, 12.0, w + 28.0, p.h - 40.0, EDGE);
     p.title(x, 34.0, s);
     x
-}
-
-fn cloak_name(c: u8) -> &'static str {
-    ["red", "gold", "ice", "bone"][usize::from(c & 3)]
 }
 
 fn wardens(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
@@ -278,7 +281,7 @@ fn wardens(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
                     out.push(Do::Go(Screen::NewWarden {
                         slot: i,
                         name,
-                        cloak: (i % 4) as u8,
+                        look: any_look(i as u8),
                     }));
                 }
             }
@@ -310,8 +313,8 @@ fn wardens(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
         && p.ui.other
     {
         out.push(Do::Go(Screen::Ask {
-            question: format!("Send {} away for ever?", &*c.save.sheet.name),
-            warning: format!("Level {}, with all they carry", c.save.sheet.level),
+            question: format!("Delete {}?", &*c.save.sheet.name),
+            warning: format!("Level {}, with everything they carry", c.save.sheet.level),
             yes: Box::new(Do::Remove(i)),
             back: Box::new(Screen::Wardens),
         }));
@@ -403,58 +406,121 @@ fn field(p: &mut Pen, x: f32, y: f32, w: f32, s: &str, empty: &str) {
     }
 }
 
+/// Colours for the swatches: about what one sees on the figure.
+const HAIR: [u32; 6] = [0x5e3d28, 0x24222c, 0x9c4020, 0x8c6438, 0xd4a862, 0xdadad2];
+const SKIN: [u32; 5] = [0xf0caa4, 0xdca67a, 0xb87c4e, 0x86532f, 0x573722];
+
+/// A row of swatches. `true`: another one has been chosen.
+fn swatches(p: &mut Pen, x: f32, y: f32, s: &str, all: &[u32], now: &mut u8) -> bool {
+    p.text(Face::Small, x, y + 11.0, s, DIM);
+    let old = *now;
+    for (i, c) in all.iter().enumerate() {
+        let cx = x + 44.0 + 27.0 * i as f32;
+        let h = p.spot(cx, y, 24.0, 17.0);
+        let on = usize::from(*now) == i;
+        p.plate(cx, y, 24.0, 17.0, if h.on { BONE } else { EDGE });
+        p.fill(cx + 3.0, y + 3.0, 18.0, 11.0, *c, 1.0);
+        if on {
+            p.fill(cx + 2.0, y + 18.0, 20.0, 2.0, GOLD, 1.0);
+        }
+        if h.hit {
+            *now = i as u8;
+            p.ui.sounds.push("ui/confirm");
+        }
+    }
+    old != *now
+}
+
+/// Body, hair, skin, cloak and voice, with the figure beside them. `look`: the first byte of `Sheet::look`.
+pub fn looks(
+    p: &mut Pen,
+    f: &Facts,
+    set: &mut Settings,
+    (x, y): (f32, f32),
+    look: &mut u8,
+) -> bool {
+    use crate::view::outfit::Outfit;
+    if let Some(at) = f.figure {
+        p.plate(x, y, 104.0, 176.0, EDGE);
+        p.picture(x + 1.0, y + 1.0, 102.0, 174.0, at, 2.0);
+    }
+    let (x, mut y) = (x + 116.0, y);
+    let o = Outfit::plain(*look);
+    let (mut body, mut hair, mut skin, mut cloak) = (o.body, o.hair, o.skin, o.cloak);
+    let mut new = false;
+    for (i, s) in ["Man", "Woman"].iter().enumerate() {
+        if p.tab(x + 82.0 * i as f32, y, 78.0, s, usize::from(body) == i) {
+            (body, new) = (i as u8, true);
+        }
+    }
+    y += 28.0;
+    new |= swatches(p, x, y, "Hair", &HAIR, &mut hair);
+    y += 26.0;
+    new |= swatches(p, x, y, "Skin", &SKIN, &mut skin);
+    y += 26.0;
+    new |= swatches(p, x, y, "Cloak", &CLOAKS, &mut cloak);
+    y += 28.0;
+    if new {
+        *look = Outfit::plain(cloak).on(body, hair, skin).first();
+    }
+    let mut v = usize::from(set.voice);
+    if p.choice(
+        x - 7.0,
+        y,
+        220.0,
+        "Voice",
+        &["automatic", "deeper", "higher"],
+        &mut v,
+    ) {
+        // (0 as the body, 1 the woman's, 2 the man's.)
+        set.voice = [0, 2, 1][v];
+    }
+    new
+}
+
 fn new_warden(
     p: &mut Pen,
     f: &Facts,
+    set: &mut Settings,
     slot: usize,
     typed: &mut String,
-    cloak: &mut u8,
+    look: &mut u8,
     out: &mut Vec<Do>,
 ) {
-    let w = 290.0;
-    let x = head(p, "A new warden", w);
+    let w = 336.0;
+    let x = head(p, "New warden", w);
     write(p, f, typed, 16);
     p.text(Face::Small, x, 60.0, "Name", DIM);
-    field(p, x, 66.0, w, typed, "Write a name");
-    let mut y = 100.0;
+    field(p, x, 66.0, w, typed, "Enter a name");
+    let mut y = 98.0;
     if p.ui.pad {
         y += letters(p, x, y, typed, false) + 6.0;
     }
     // (First in the order, so that Enter after the name is enough.)
     let ok = !tidy_name(typed).is_empty();
-    if p.button_if(x, y + 34.0, 140.0, "Take up the bell", ok) {
+    let by = (y + 156.0).min(p.h - 52.0);
+    if p.button_if(x + 116.0, by, 106.0, "Begin", ok) {
         out.push(Do::Create {
             slot,
             name: typed.clone(),
-            cloak: *cloak,
+            look: *look,
         });
     }
-
-    p.text(Face::Small, x, y + 10.0, "Cloak", DIM);
-    for c in 0..4u8 {
-        let cx = x + 46.0 + 58.0 * f32::from(c);
-        let h = p.spot(cx, y, 52.0, 17.0);
-        p.plate(cx, y, 52.0, 17.0, if h.on { GOLD } else { EDGE });
-        p.fill(cx + 4.0, y + 4.0, 9.0, 9.0, CLOAKS[usize::from(c)], 1.0);
-        p.text(
-            Face::Small,
-            cx + 17.0,
-            y + 11.0,
-            cloak_name(c),
-            if *cloak == c { BONE } else { DIM },
-        );
-        if *cloak == c {
-            p.fill(cx + 3.0, y + 18.0, 46.0, 1.0, GOLD, 1.0);
-        }
-        if h.hit {
-            *cloak = c;
-            p.ui.sounds.push("ui/confirm");
-        }
-    }
-    y += 34.0;
-    if p.button(x + 150.0, y, 140.0, "Back") || p.ui.back {
+    looks(p, f, set, (x, y), look);
+    if p.button(x + 230.0, by, 106.0, "Back") || p.ui.back {
         out.push(Do::Go(Screen::Wardens));
     }
+    p.hints(&[(accept(p), "Choose"), (back(p), "Back")]);
+}
+
+/// Nobody is the usual one: each new warden begins with another face.
+fn any_look(cloak: u8) -> u8 {
+    use crate::view::outfit::{BODIES, HAIRS, Outfit, SKINS};
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    let dice = knell_sim::mix(&[now.map_or(7, |t| t.as_nanos() as u64)]);
+    let of = |n: u8, shift: u32| ((dice >> shift) % u64::from(n)) as u8;
+    let o = Outfit::plain(cloak & 3);
+    o.on(of(BODIES, 8), of(HAIRS, 16), of(SKINS, 24)).first()
 }
 
 const TABS: [&str; 4] = ["Sound", "Picture", "Playing", "Buttons"];
@@ -471,32 +537,27 @@ fn settings(
     let x = head(p, "Settings", w);
     for (i, t) in TABS.iter().enumerate() {
         let bx = x + 101.0 * i as f32;
-        if p.button(bx, 48.0, 97.0, t) {
+        if p.tab(bx, 48.0, 97.0, t, *tab == i) {
             *tab = i;
         }
-        if *tab == i {
-            p.fill(bx, 66.0, 97.0, 2.0, GOLD, 1.0);
-        }
     }
+    // (The rows are narrower than the tabs: a word and its value belong together.)
+    let (x, w) = (x + 40.0, w - 80.0);
     let mut y = 76.0;
     let mut changed = false;
     let step = 17.0;
     match *tab {
         0 => {
             for (s, v) in [
-                ("Everything", &mut set.master),
+                ("Master volume", &mut set.master),
                 ("Music", &mut set.music),
-                ("Fighting", &mut set.effects),
-                ("Surroundings", &mut set.world),
+                ("Effects", &mut set.effects),
+                ("Ambience", &mut set.world),
                 ("Menus", &mut set.menu),
             ] {
                 changed |= p.slider(x, y, w, s, v);
                 y += step;
             }
-            let mut v = usize::from(set.voice);
-            let names = ["as the body", "first", "second"];
-            changed |= p.choice(x, y, w, "Your warden's voice", &names, &mut v);
-            set.voice = v as u8;
         }
         1 => {
             changed |= p.tick(x, y, w, "Fullscreen", &mut set.fullscreen);
@@ -520,60 +581,41 @@ fn settings(
                 &mut u,
             );
             set.ui = u as i8 - 1;
-            changed |= p.tick(
-                x,
-                y + step * 3.0,
-                w,
-                "Wait for the screen (vsync)",
-                &mut set.vsync,
-            );
+            changed |= p.tick(x, y + step * 3.0, w, "Vertical sync", &mut set.vsync);
             changed |= p.tick(
                 x,
                 y + step * 4.0,
                 w,
-                "Fewer flashes of light",
+                "Reduce flashing lights",
                 &mut set.reduced_flash,
             );
-            changed |= p.slider(
-                x,
-                y + step * 5.0,
-                w,
-                "Shaking of the picture",
-                &mut set.shake,
-            );
+            changed |= p.slider(x, y + step * 5.0, w, "Screen shake", &mut set.shake);
             changed |= p.tick(
                 x,
                 y + step * 6.0,
                 w,
-                "Pale line around your warden",
+                "Outline your warden",
                 &mut set.outline,
             );
             p.text(
                 Face::Small,
                 x + 7.0,
                 y + step * 7.0 + 14.0,
-                "Larger texts need a window of 1440 x 810 or more.",
+                "Larger text needs a window of at least 1440 x 810.",
                 DIM,
             );
         }
         2 => {
             let mut e = usize::from(set.ease);
-            changed |= p.choice(
-                x,
-                y,
-                w,
-                "The world is (gentle, normal, hard)",
-                &["gentle", "normal", "hard"],
-                &mut e,
-            );
+            changed |= p.choice(x, y, w, "Difficulty", &["gentle", "normal", "hard"], &mut e);
             set.ease = e as u8;
             let what = [
-                "Wounds are lighter, and once in every fight what would be the end is not.",
-                "Can be changed at any time, also in a fight. Nothing is lost by it.",
-                "Wounds are heavier. The nights at the waystone are something else: they change the enemies.",
+                "You take less damage, and once per fight you survive a deadly blow.",
+                "The way the game is meant to be played.",
+                "You take more damage.",
             ][e.min(2)];
             y += step + p.lines(x + 7.0, y + step + 10.0, w - 14.0, what, DIM) + 4.0;
-            changed |= p.tick(x, y, w, "Numbers for damage", &mut set.numbers);
+            changed |= p.tick(x, y, w, "Show damage numbers", &mut set.numbers);
             for (i, (s, v)) in [
                 (
                     "Hide my IP address when hosting (slower)",
@@ -589,7 +631,7 @@ fn settings(
             {
                 changed |= p.tick(x, y + step * (i as f32 + 1.0), w, s, v);
             }
-            p.lines(x + 7.0, y + step * 3.0 + 14.0, w - 14.0, "When hosting, your friends' addresses are hidden too. The online server sees the addresses of all players in any case. With friends, the world is as kind as its host has set it.", DIM);
+            p.lines(x + 7.0, y + step * 3.0 + 14.0, w - 14.0, "While you host, your friends' addresses are hidden too. The connection server always sees everyone's address. In a shared game the host's difficulty applies.", DIM);
         }
         _ => {
             let rows = Action::ALL.len().div_ceil(2);
@@ -623,7 +665,7 @@ fn settings(
                 }
             }
             let by = y + 15.0 * rows as f32 + 6.0;
-            if p.button(x, by, 150.0, "As they were at first") {
+            if p.button(x, by, 150.0, "Reset to defaults") {
                 set.keys = Bindings::default();
                 changed = true;
             }
@@ -645,14 +687,14 @@ fn settings(
 
 fn pause(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
     let w = 200.0;
-    let x = head(p, "The watch rests", w);
+    let x = head(p, "Paused", w);
     let alone = f.state == Some(State::Alone);
     let away = matches!(f.state, Some(State::Away { .. } | State::Reconnecting));
     let line = match &f.state {
-        Some(State::Alone) => "The world waits for you.",
-        Some(State::Hosting) => "Your friends play on meanwhile.",
-        Some(State::Reconnecting) => "The connection is lost. Trying again.",
-        _ => "You are in a friend's world. It goes on meanwhile.",
+        Some(State::Alone) => "The game is paused.",
+        Some(State::Hosting) => "Your friends are still playing.",
+        Some(State::Reconnecting) => "Connection lost. Reconnecting.",
+        _ => "You are in a friend's world. The game goes on.",
     };
     p.text(Face::Small, x, 52.0, line, DIM);
     let mut y = 64.0;
@@ -667,7 +709,7 @@ fn pause(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
     if b(p, "Bag") {
         out.push(Do::Go(Screen::Bag { at: 0 }));
     }
-    if f.at_ease && b(p, "What the bell teaches") {
+    if f.at_ease && b(p, "Skills") {
         out.push(Do::Go(Screen::Tree));
     }
     if f.online
@@ -692,7 +734,7 @@ fn pause(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
             from_title: false,
         }));
     }
-    if away && b(p, "Leave this world") {
+    if away && b(p, "Leave this game") {
         out.push(Do::Leave);
     }
     if b(p, "Settings") {
@@ -708,13 +750,7 @@ fn pause(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
     if b(p, "Quit") {
         out.push(Do::Quit);
     }
-    p.lines(
-        x,
-        y + 8.0,
-        w,
-        "Your warden is saved all the time. The cloister fills anew when you come back to it.",
-        DIM,
-    );
+    p.lines(x, y + 8.0, w, "Your progress is saved automatically.", DIM);
     p.hints(&[(accept(p), "Choose"), (back(p), "Go on")]);
 }
 
@@ -950,9 +986,9 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &Settings, out: &mut 
         Some((i, old)) => sheet(p, f, dx + 9.0, top + 6.0, dw - 16.0, i, old.as_ref()),
         None => {
             let t = if hero.save.pack.is_empty() {
-                "Nothing yet. What the dead drop lies in a column of light."
+                "Empty. Loot is marked by a column of light."
             } else {
-                "Point at something."
+                "Select an item to see its details."
             };
             p.lines(dx + 9.0, top + 18.0, dw - 18.0, t, DIM);
         }
@@ -979,7 +1015,7 @@ fn invite(
     let w = 330.0;
     let x = head(p, "Friends", w);
     let Some(h) = &f.hosting else {
-        let n = p.lines(x, 58.0, w, "Up to three friends can come into this world while you play. Nothing stops for it: they appear beside you, and leave when they like.", PALE);
+        let n = p.lines(x, 58.0, w, "Up to three friends can join you while you play. They appear beside you and can leave at any time.", PALE);
         let y = 58.0 + n + 6.0;
         if p.tick(
             x,
@@ -1010,7 +1046,10 @@ fn invite(
     };
     let (line, c) = match &h.line {
         Line::Starting => ("Opening ...".to_string(), DIM),
-        Line::Online => ("Open. Tell your friends this code:".to_string(), GREEN),
+        Line::Online => (
+            "Open. Share this code with your friends:".to_string(),
+            GREEN,
+        ),
         Line::Retrying(t) => (format!("Trying again: {}", t.0), HOT),
         Line::Failed(t) => (t.0.clone(), HOT),
     };
@@ -1054,7 +1093,7 @@ fn invite(
     }
     let mut at = by + 28.0;
     if h.guests.is_empty() {
-        p.text(Face::Small, x, at + 8.0, "Nobody has come yet.", DIM);
+        p.text(Face::Small, x, at + 8.0, "Nobody has joined yet.", DIM);
         at += 18.0;
     }
     for (id, direct, ping) in &h.guests {
@@ -1076,8 +1115,8 @@ fn invite(
         p.text(Face::Small, x + 120.0, at + 11.0, &way, DIM);
         if p.button(x + w - 80.0, at, 80.0, "Send away") {
             out.push(Do::Go(Screen::Ask {
-                question: format!("Send {name} away?"),
-                warning: "They can't come back. There will be a new code.".into(),
+                question: format!("Remove {name}?"),
+                warning: "They can't rejoin with the old code. You get a new one.".into(),
                 yes: Box::new(Do::Kick(*id)),
                 back: Box::new(Screen::Invite {
                     shown: false,
@@ -1087,7 +1126,7 @@ fn invite(
         }
         at += 21.0;
     }
-    if p.button(x, at + 6.0, 160.0, "Close the world") {
+    if p.button(x, at + 6.0, 160.0, "Stop hosting") {
         out.push(Do::StopHosting);
     }
     if p.button(x + 170.0, at + 6.0, 160.0, "Back") || p.ui.back {
@@ -1111,7 +1150,7 @@ fn join(
     if !f.joining {
         write(p, f, typed, 24);
     }
-    p.text(Face::Small, x, 58.0, "The code your friend tells you", DIM);
+    p.text(Face::Small, x, 58.0, "Your friend's code", DIM);
     field(p, x, 64.0, w, typed, "XXXX-XXXX");
     let mut y = 94.0;
     if p.ui.pad && !f.joining {
@@ -1124,7 +1163,7 @@ fn join(
             Face::Small,
             x,
             y + 11.0,
-            &format!("On the way {dots}"),
+            &format!("Connecting {dots}"),
             GREEN,
         );
         if p.button(x + 150.0, y, 140.0, "Stop") || p.ui.back {

@@ -36,7 +36,9 @@ use crate::logic::settings::Settings;
 use crate::logic::sounds::{self, Mood, piece};
 use crate::net::{self, Notice, Session, Show, State};
 use crate::view::hud::{DIM, GOLD, GREEN, HOT, Hud, INK, Label, Slot, col};
-use crate::view::{Options, Quality, View};
+use crate::view::lights::Hue;
+use crate::view::outfit::Outfit;
+use crate::view::{Kind, Options, Quality, View};
 use audio::Audio;
 use menus::{Do, Facts, Screen};
 use smoke::Smoke;
@@ -98,6 +100,8 @@ struct Game {
     run: Option<Run>,
     trouble: String,
     time: f32,
+    /// The figure on the screen for a new warden.
+    model: Option<crate::view::Id>,
     /// Time of the figure in the bag.
     turn: f32,
     seed: u64,
@@ -279,7 +283,14 @@ impl Game {
         if let Some(q) = args.get("quality").and_then(|q| q.parse().ok()) {
             settings.quality = q;
         }
+        let content = match args.get("acts") {
+            Some(_) => Content::everything().map_err(|e| e.to_string())?,
+            None => content,
+        };
         let built = |a: &knell_sim::Area| {
+            if !content.released(a.def.act) {
+                return None;
+            }
             let path = format!("res://assets/gen/area/{}/area.json", a.def.key);
             godot::classes::FileAccess::file_exists(&path).then(|| a.def.key.clone())
         };
@@ -313,6 +324,7 @@ impl Game {
             run: None,
             trouble: String::new(),
             time: 0.0,
+            model: None,
             turn: 0.0,
             seed,
             smoke,
@@ -505,7 +517,7 @@ impl Game {
 
     fn start(&mut self, slot: usize) {
         let Place::Taken(c) = self.saves.load(slot) else {
-            self.trouble = "This warden can't be read.".into();
+            self.trouble = "This character can't be loaded.".into();
             return;
         };
         self.seed = knell_sim::mix(&[self.seed, 7]);
@@ -561,7 +573,7 @@ impl Game {
             if let Err(e) = self.saves.store(r.slot, &r.character()) {
                 self.hud
                     .news
-                    .push((format!("Could not be saved: {e}"), HOT, 0.0));
+                    .push((format!("Saving failed: {e}"), HOT, 0.0));
             }
         }
     }
@@ -591,7 +603,7 @@ impl Game {
                     }
                 );
                 if first && !self.places.iter().any(|p| matches!(p, Place::Taken(_))) {
-                    self.trouble = "Make a warden first, then join your friend.".into();
+                    self.trouble = "Create a warden first, then join your friend.".into();
                     return self.go(Screen::Wardens);
                 }
                 if !matches!(&s, Screen::Invite { .. }) {
@@ -613,13 +625,20 @@ impl Game {
                 self.go(Screen::None);
             }
             Do::Start(i) => self.start(i),
-            Do::Create { slot, name, cloak } => {
-                if let Err(e) = self.saves.store(slot, &Character::new(&name, cloak)) {
-                    self.trouble = format!("Could not be saved: {e}");
+            Do::Create { slot, name, look } => {
+                if let Err(e) = self.saves.store(slot, &Character::new(&name, look)) {
+                    self.trouble = format!("Saving failed: {e}");
                     return self.go(Screen::Wardens);
                 }
                 self.places = self.saves.all();
                 self.start(slot);
+            }
+            Do::Look(l) => {
+                if let Some(r) = &mut self.run {
+                    r.hero.save.sheet.look[0] = l;
+                    r.save_in = Some(0.5);
+                }
+                self.store();
             }
             Do::Remove(i) => {
                 if let Err(e) = self.saves.remove(i) {
@@ -738,7 +757,7 @@ impl Game {
                 }
                 self.hud
                     .news
-                    .push(("The world is yours alone again".into(), DIM, 0.0));
+                    .push(("You are no longer hosting".into(), DIM, 0.0));
                 self.go(Screen::Pause);
             }
             Do::NewCode => {
@@ -849,9 +868,13 @@ impl Game {
             self.view.frame(at);
         }
         self.dress();
+        self.model();
         if !halted {
             self.view.advance(dt);
-        } else if matches!(self.screen, Screen::Bag { .. }) {
+        } else if matches!(
+            self.screen,
+            Screen::Bag { .. } | Screen::Stone { tab: 4, .. }
+        ) {
             // The warden in the bag turns slowly, facing us most of the time.
             self.turn += dt;
             let yaw = 0.35 + 0.95 * (self.turn * 0.8).sin();
@@ -866,6 +889,33 @@ impl Game {
         self.hud.advance(&self.view, dt);
         self.hear(dt);
         self.buttons.next();
+    }
+
+    /// Somebody stands before the title's church for as long as one chooses how a new warden looks.
+    fn model(&mut self) {
+        let Screen::NewWarden { look, .. } = &self.screen else {
+            if let Some(id) = self.model.take() {
+                self.view.despawn(id);
+                self.view.model = None;
+            }
+            return;
+        };
+        let outfit = Outfit::plain(*look);
+        let at = Vector3::new(30.0, 0.0, -5.2);
+        let id = *self
+            .model
+            .get_or_insert_with(|| self.view.spawn(Kind::Warden(outfit), at, 0.3));
+        if self
+            .view
+            .figure(id)
+            .is_some_and(|f| f.kind.outfit() != Some(outfit))
+        {
+            self.view.dress(id, outfit);
+        }
+        let yaw = 0.35 + 0.95 * (self.time * 0.8).sin();
+        self.view.model = Some((id, yaw));
+        let light = at + Vector3::new(0.3, 1.6, 1.4);
+        self.view.fx.steady.push((light, 3.2, 2.2, Hue::White));
     }
 
     /// Whatever is put on is seen at once, by oneself and by friends.
@@ -1057,8 +1107,8 @@ impl Game {
                         ServerMsg::Wake { .. } => {
                             r.falls += 1;
                             let own = !matches!(r.session.state(), State::Away { .. });
-                            if r.falls == 3 && own && self.settings.ease > 0 {
-                                let s = "Too hard? Settings, Playing: the world can be gentler, at once";
+                            if own && hints(r.falls, self.settings.ease) {
+                                let s = "Too hard? You can lower the difficulty in the settings at any time";
                                 self.stage.news.push((s.into(), GREEN));
                             }
                         }
@@ -1066,7 +1116,7 @@ impl Game {
                     }
                     if let ServerMsg::Left { player, why } = &msg {
                         let _ = (player, why);
-                        self.stage.news.push(("A friend has gone".into(), DIM));
+                        self.stage.news.push(("A friend has left".into(), DIM));
                     }
                     if let ServerMsg::Welcome { area, .. } | ServerMsg::Enter { area, .. } = &msg
                         && let Some(a) = c.area(area.area)
@@ -1107,10 +1157,8 @@ impl Game {
                             }
                             (format!("Could not join: {}", t.0), HOT)
                         }
-                        Notice::Reconnecting => {
-                            ("The connection is lost. Trying again ...".into(), HOT)
-                        }
-                        Notice::Reconnected => ("Connected again".into(), GREEN),
+                        Notice::Reconnecting => ("Connection lost. Reconnecting ...".into(), HOT),
+                        Notice::Reconnected => ("Reconnected".into(), GREEN),
                         Notice::Alone(t) => (format!("{} You go on alone.", t.0), HOT),
                     };
                     self.stage.news.push((text, color));
@@ -1144,7 +1192,7 @@ impl Game {
                 }
                 r.save_in = Some(0.5);
             } else {
-                self.stage.news.push(("The bag is full".into(), HOT));
+                self.stage.news.push(("Your bag is full".into(), HOT));
                 self.stage.hear("ui/error", 1.0, None);
             }
         }
@@ -1189,7 +1237,7 @@ impl Game {
         {
             self.stage
                 .news
-                .push(("Later: enemies are near".into(), HOT));
+                .push(("Not while enemies are near".into(), HOT));
             self.screen = Screen::None;
             self.ui.reset();
         }
@@ -1243,13 +1291,21 @@ impl Game {
             self.audio.say(&self.view, n);
         }
         let centre = self.run.as_ref().map_or(Vector3::ZERO, |r| v3(r.hero.pos));
+        let sea = self.stage.sea;
+        let depth = self
+            .run
+            .as_ref()
+            .map(|r| r.session.mirror.depth(&self.content, r.hero.pos));
         let area = self.run.as_ref().map(|r| r.session.mirror.area.area);
         let area = area
             .and_then(|a| self.content.area(a))
             .unwrap_or(&self.content.areas[0]);
         let stony = area.def.key == "cloister";
         for (p, wet) in std::mem::take(&mut self.view.steps) {
-            let name = match (stony, wet) {
+            let salt = sea.map(|_| depth != Some(knell_sim::Depth::Dry));
+            let name = match (stony, wet || salt == Some(true)) {
+                _ if salt == Some(true) => "hero/step_wade",
+                _ if salt == Some(false) => "hero/step_sand",
                 (true, _) => "hero/step_wet_stone",
                 (_, true) => "hero/step_water",
                 _ => "hero/step_grass",
@@ -1269,6 +1325,15 @@ impl Game {
             let name = format!("world/{}_loop", a.def.key);
             self.audio.hold(&name, on(here, 1.0), 2.0);
         }
+        self.audio.hold(
+            "world/tide_loop",
+            on(sea.is_some_and(|s| s.moves), 0.7),
+            1.5,
+        );
+        let deep = depth == Some(knell_sim::Depth::Deep) && sea.is_some();
+        self.audio.hold("world/current_loop", on(deep, 0.8), 0.8);
+        // The Tidewife's two pieces are one: which of them one hears is up to the water.
+        self.audio.pair = sea.map(|s| ("music/tidewife", "music/tidewife_high", s.level));
         let wind = self.stage.wind;
         self.audio.hold(
             "world/wind_loop",
@@ -1337,6 +1402,7 @@ impl Game {
         hud.arrows.clear();
         hud.mates.clear();
         (hud.boss, hud.card, hud.plate, hud.prompt) = (None, None, None, None);
+        hud.task = None;
         hud.gauges = self.run.is_some() && self.screen == Screen::None;
         let Some(r) = &self.run else { return };
         let (c, h, m) = (&self.content, &r.hero, &r.session.mirror);
@@ -1387,6 +1453,7 @@ impl Game {
         });
         hud.slots = slots;
         hud.mates = Stage::mates(m);
+        hud.task = self.stage.task.clone().filter(|_| m.area.boss.is_none());
         hud.arrows = self.stage.arrows(m);
         hud.labels = self.stage.labels(c, h, m);
         if let Some(b) = m.area.boss
@@ -1480,7 +1547,7 @@ impl Game {
                 })?;
                 let far = !self.built.contains(&e.to);
                 let s = if far {
-                    "The road beyond is not open yet"
+                    "The way on is not open yet"
                 } else {
                     "Go on"
                 };
@@ -1540,7 +1607,7 @@ impl Game {
             hero: run.map(|r| &r.hero),
             figure: self
                 .view
-                .hero_at()
+                .standing()
                 .map(|p| self.view.to_picture(p + Vector3::new(0.0, 0.95, 0.0))),
             state: run.map(|r| r.session.state()),
             hosting: run.and_then(|r| r.session.hosting()),
@@ -1597,6 +1664,11 @@ impl Game {
     }
 }
 
+/// Whether the game says that it can be made easier: at the third fall in the same fight, once.
+fn hints(falls: u32, ease: u8) -> bool {
+    falls == 3 && ease > 0
+}
+
 fn run_look(r: Option<&Run>) -> u8 {
     r.map_or(0, |r| r.hero.save.sheet.look[0])
 }
@@ -1607,5 +1679,17 @@ fn boss_line(key: &str) -> &'static str {
         "wheelbearer" => "bound to what broke him",
         "old_harrow" => "who ploughs what nobody will sow",
         _ => "",
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_hint_comes_once_in_a_fight_and_not_in_a_gentle_game() {
+        let said = |ease| (1..20).filter(|f| hints(*f, ease)).count();
+        assert_eq!((said(0), said(1), said(2)), (0, 1, 1));
+        assert!(hints(3, 1));
     }
 }
