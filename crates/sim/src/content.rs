@@ -13,7 +13,7 @@ use crate::ground::Ground;
 pub use crate::growth::*;
 pub use crate::tide::{FlatDef, RaftDef, TideDef, Waters};
 
-const FILES: [&str; 7] = [
+const FILES: [&str; 8] = [
     include_str!("../../../godot/data/foes.json"),
     include_str!("../../../godot/data/hero.json"),
     include_str!("../../../godot/data/loot.json"),
@@ -21,6 +21,7 @@ const FILES: [&str; 7] = [
     include_str!("../../../godot/data/cloister.json"),
     include_str!("../../../godot/data/rowanfall.json"),
     include_str!("../../../godot/data/saltmere.json"),
+    include_str!("../../../godot/data/glasshouse.json"),
 ];
 
 #[derive(Debug, thiserror::Error)]
