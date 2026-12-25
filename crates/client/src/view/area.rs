@@ -150,8 +150,16 @@ struct Things {
 impl Things {
     fn add(&mut self, a: &Assets, mesh: &str, sub: usize, at: Transform3D, h: f32) {
         // (Asking for it now also fetches it: later, on the way, there is no time for that.)
-        let half = a.mesh(mesh).get_aabb().size.x * 0.5 * at.basis.col_a().length();
+        let b = a.mesh(mesh).get_aabb();
+        let half = b.size.x * 0.5 * at.basis.col_a().length();
         let p = at.origin;
+        // whatever is taller than somebody and broader than a post gives way, whether the map says so or not
+        let top = (b.position.y + b.size.y) * at.basis.col_b().length();
+        let h = if p.y < 0.5 && top > 1.5 && half > 0.45 {
+            h.max(top * 0.96)
+        } else {
+            h
+        };
         let plot = ((p.x / PLOT).floor() as i32, (p.z / PLOT).floor() as i32);
         self.plots.entry(plot).or_default().push(self.all.len());
         self.all.push(Thing {
@@ -211,15 +219,15 @@ impl Things {
             }
         }
     }
-    /// What stands between the camera and a warden turns to a grid.
-    fn part(&mut self, wardens: &[V3]) {
+    /// What stands between the camera and somebody, or a warning on the floor, turns to a grid.
+    fn part(&mut self, seen: &[V3]) {
         let here = self.built.iter().filter_map(|p| self.plots.get(p));
         for i in here.flatten() {
             let t = &mut self.all[*i];
             let Some(n) = t.node.as_mut().filter(|_| t.h > 0.0) else {
                 continue;
             };
-            let hide = wardens.iter().any(|w| {
+            let hide = seen.iter().any(|w| {
                 w.x > t.x.0 - 0.25
                     && w.x < t.x.1 + 0.25
                     && w.z < t.z - 0.15
@@ -685,6 +693,7 @@ impl Area {
         centre: V3,
         half: (f32, f32),
         wardens: &[V3],
+        behind: &[V3],
     ) {
         let from = std::time::Instant::now();
         let g = &mut self.live;
@@ -807,7 +816,7 @@ impl Area {
             f.char(&fx.take_grown(), false);
             f.tick(if still { (tk / 4.0).floor() * 4.0 } else { tk }, self.gust);
         }
-        self.things.part(wardens);
+        self.things.part(behind);
         // crows let nobody come near
         for (p, birds) in &mut self.crows {
             if !birds.is_empty() && wardens.iter().any(|w| w.distance_to(*p) < 4.6) {

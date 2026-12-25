@@ -1018,7 +1018,7 @@ impl Figure {
             if let Some(mat) = m.get_material_override() {
                 g.set_material_override(&mat);
             }
-            for k in ["cls", "cloak", "trim"] {
+            for k in ["cls", "cloak", "trim", "hair", "skin"] {
                 let v = m.get_instance_shader_parameter(k);
                 if !v.is_nil() {
                     g.set_instance_shader_parameter(k, &v);

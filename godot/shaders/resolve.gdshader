@@ -47,12 +47,12 @@ vec3 toned(vec3 c, int kind, int st) {
 vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out float wet, out float zz, out int lit, inout int rc) {
 	ivec2 mx = ivec2(vs) - 1; rc++; vec3 c = texelFetch(scr, p, 0).rgb; float id = floor(c.r + 0.5); cls = floor(id / 64.0); float ramp = mod(id, 64.0) + 64.0 * floor(c.g / 8.0), lv = mod(c.g, 8.0); float bb = floor(c.b + 0.5), sub = floor(bb / 16.0), fl = mod(bb, 16.0);
 	rc++; float d0 = texelFetch(dep, p, 0).r; vec4 v = ip * vec4((vec2(p) + 0.5) / vs * 2.0 - 1.0, d0, 1.0); v.xyz /= v.w; bool thr = cls == 1.0 && sub == 127.0; if (thr) { v.z -= THROUGH; sub = 126.0; } float z = -v.z; zz = z; wp = (iv * vec4(v.xyz, 1.0)).xyz; wp.y /= YS; lit = 0;
-	bool ground = cls < 0.5; wet = ground ? floor(fl / 4.0) : 0.0; float open_ = ground ? mod(fl, 4.0) : 1.0; if (ground) fl = 0.0;
+	bool ground = cls < 0.5; wet = ground ? floor(fl / 4.0) : 0.0; float open_ = ground ? mod(fl, 4.0) : 1.0; if (ground) fl = 0.0; if (cls == 13.0 && fl == 4.0) fl = 0.0;      // (4: it gives way, see figure.gdshader)
 	bool line = false; float lramp = 0.0, lcls = 0.0, best = 1e9, inner = 0.0, rim = 0.0; bool glass = cls == 14.0; bool fx = cls == 10.0 || cls == 11.0 || glass; int near = 0;
 	if (!fx) {
 		ivec2 of[4] = { ivec2(-1, 0), ivec2(0, -1), ivec2(1, 0), ivec2(0, 1) };
 		for (int i = 0; i < 4; i++) {
-			ivec2 q = clamp(p + of[i], ivec2(0), mx); rc++; vec3 nc = texelFetch(scr, q, 0).rgb; float nid = floor(nc.r + 0.5), ng = floor(nid / 64.0), ns = floor((floor(nc.b + 0.5)) / 16.0); bool nt = ng == 1.0 && ns == 127.0; if (nt) { ns = 126.0; if (cls != 1.0) { near++; continue; } }
+			ivec2 q = clamp(p + of[i], ivec2(0), mx); rc++; vec3 nc = texelFetch(scr, q, 0).rgb; float nid = floor(nc.r + 0.5), ng = floor(nid / 64.0), ns = floor((floor(nc.b + 0.5)) / 16.0); bool nt = ng == 1.0 && ns == 127.0; if (nt) { ns = 126.0; if (cls != 1.0) { near++; continue; } } if (ng == 13.0 && mod(floor(nc.b + 0.5), 16.0) == 4.0) continue;
 			if (ng != cls || (ns != sub && !ground)) {
 				if (ng > 0.5 && ng != 10.0 && ng != 11.0 && ng != 14.0) { float zn = viewz(q, vs, ip, rc) + (nt ? THROUGH : 0.0); if ((zn < z - 0.02 || ground) && zn < best) { line = true; best = zn; lramp = mod(nid, 64.0) + 64.0 * floor(nc.g / 8.0); lcls = ng; } if (i < 2 && zn > z) rim += 0.5; }
 				else if (i < 2 && ng < 0.5) rim += 0.5;

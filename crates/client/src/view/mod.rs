@@ -925,10 +925,26 @@ impl View {
             .filter(|f| f.kind.is_warden() && f.visible)
             .map(|f| V3::new(f.pose.pos.x, 0.0, f.pose.pos.z))
             .collect();
+        // nothing may stand in front of these: whoever lives, friend or foe, and every warning
+        let near = |p: &V3| {
+            (p.x - self.centre.x).abs() < half.0 + 1.0 && (p.z - self.centre.z).abs() < half.1 + 2.0
+        };
+        let alive = self.figures.values().filter(|f| f.visible && !f.dead);
+        let mut behind: Vec<V3> = alive.map(|f| f.pose.pos).filter(near).collect();
+        for rim in self.fx.rims() {
+            behind.extend(rim.into_iter().step_by(5).filter(near));
+        }
         if let Some(a) = &mut self.area {
             let (d, k) = self.fx.wind();
             a.gust = Vector4::new(d.x, d.z, k, 1e4);
-            a.tick(&mut self.fx, (self.time, dt), self.centre, half, &wardens);
+            a.tick(
+                &mut self.fx,
+                (self.time, dt),
+                self.centre,
+                half,
+                &wardens,
+                &behind,
+            );
         }
         if let Some(p) = hero_pos {
             // deep under the ground one carries a lamp

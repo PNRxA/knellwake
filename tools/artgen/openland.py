@@ -230,8 +230,11 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
             if walkm(*q)>.6 and not paved(*q,.2) and free(q[0],q[1],1.1): put('ribbons',q[0],q[1],int(r.integers(-15,15)))
     # no picture without something to remember: wherever a way shows only ground for a screen's width, something lies beside it
     SMALL={'tuft','stones','gravelight','offering','lamp_hang','parapet','parapet_b','vault_low','shelf_low','thorn_low','candle_stand','lantern','post'}
-    LIE=dict(scriptorium=[('book_drift',1.2),('lectern_down',1.3),('book_drift',1.2),('pilgrim_pack',1.1)],undercroft=[('skull_heap',1.1),('bell_shard',.9),('skull_heap',1.1),('pilgrim_pack',1.1)]).get(name,[('fallen_tree',2.6),('camp',1.4),('broken_cart',1.8),('fallen_cross',1.3),('pilgrim_pack',1.1),('wall_stub',1.8),('ox_bones',1.5),('bell_shard',.9)])
-    if name=='belfry_court': LIE=[('bell_shard',.9),('wall_stub',1.8),('camp',1.4),('bell_shard',.9),('pilgrim_pack',1.1),('broken_cart',1.8)]
+    SIZE=dict(fallen_tree=2.6,camp=1.4,broken_cart=1.8,fallen_cross=1.3,pilgrim_pack=1.1,wall_stub=1.8,ox_bones=1.5,bell_shard=.9,habit_heap=1.6,garden_plot=1.4,angel_down=1.5,chalk_ring=1.3,table_laid=1.2,net_of_bells=1.2,book_drift=1.2,lectern_down=1.3,skull_heap=1.1)
+    # what happened there; each of them twice at the most
+    LIE=[(k_,SIZE[k_]) for k_ in dict(scriptorium='book_drift lectern_down chalk_ring pilgrim_pack habit_heap',undercroft='skull_heap chalk_ring bell_shard habit_heap net_of_bells pilgrim_pack angel_down',
+        belfry_court='net_of_bells angel_down wall_stub bell_shard habit_heap camp chalk_ring broken_cart pilgrim_pack',cloister='habit_heap garden_plot angel_down table_laid fallen_tree chalk_ring net_of_bells wall_stub broken_cart camp fallen_cross pilgrim_pack bell_shard',
+        almonry='table_laid garden_plot broken_cart pilgrim_pack fallen_tree wall_stub habit_heap camp fallen_cross net_of_bells ox_bones',graveyard='angel_down fallen_tree fallen_cross pilgrim_pack chalk_ring wall_stub camp broken_cart ox_bones bell_shard net_of_bells').get(name,'fallen_tree camp broken_cart fallen_cross pilgrim_pack wall_stub ox_bones bell_shard table_laid net_of_bells').split()]
     seen=[(q[1],q[2]) for q in place if q[0] not in SMALL and not q[0].startswith('grave_')]; lain=[]; stops=[]
     for a,b in zip(way,way[1:]): stops+=[a+(b-a)*u for u in np.arange(0,1,4/max(np.hypot(*(b-a)),4))]
     for P_ in ps: stops+=list(P_[::2])
@@ -256,7 +259,8 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
     for c in stops:
         if any(abs(c[0]-x)<6.0 and -4.9<z-c[1]<4.4 for x,z in seen): continue
         for _ in range(60):
-            a,q=r.uniform(0,6.28),r.uniform(1.5,4.2); x,z=c[0]+q*np.cos(a),c[1]+q*np.sin(a)*.8; k,R_=next((o for o in LIE[len(lain)%len(LIE):]+LIE if all(np.hypot(l[1]-x,l[2]-z)>42 for l in lain if l[0]==o[0])),LIE[len(lain)%len(LIE)])
+            a,q=r.uniform(0,6.28),r.uniform(1.5,4.2); x,z=c[0]+q*np.cos(a),c[1]+q*np.sin(a)*.8; k,R_=next((o for o in LIE[len(lain)%len(LIE):]+LIE if sum(l[0]==o[0] for l in lain)<2 and all(np.hypot(l[1]-x,l[2]-z)>42 for l in lain if l[0]==o[0])),(None,0))
+            if k is None: continue
             if any(np.hypot(l[1]-x,l[2]-z)<10.5 for l in lain): continue
             if min(walkm(x+dx*R_,z+dz*R_*.6) for dx in(-1,0,1) for dz in(-1,0,1))<.35 or not free(x,z,R_*.75): continue
             turn=int(r.integers(-24,25))+180*int(r.integers(2)); put(k,x,z,turn); lain.append((k,x,z,turn,R_)); seen.append((x,z)); taken.append((x,z,R_))
