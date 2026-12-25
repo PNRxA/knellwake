@@ -97,6 +97,15 @@ def lowpass(x, hz):
     return signal.sosfilt(signal.butter(2, hz, "lowpass", fs=SR, output="sos"), x, axis=0)
 
 
+def low_shelf(x, hz, gain_db):
+    """RBJ low shelf, slope 1."""
+    a, w = 10 ** (gain_db / 40), 2 * np.pi * hz / SR
+    c, k = np.cos(w), np.sin(w) * np.sqrt(2) * np.sqrt(a)
+    b = [a * (a + 1 - (a - 1) * c + k), 2 * a * (a - 1 - (a + 1) * c), a * (a + 1 - (a - 1) * c - k)]
+    d = [a + 1 + (a - 1) * c + k, -2 * (a - 1 + (a + 1) * c), a + 1 + (a - 1) * c - k]
+    return signal.lfilter(np.array(b) / d[0], np.array(d) / d[0], x, axis=0)
+
+
 def limit(x, ceiling_db):
     """Look-ahead limiter: 2 ms attack, 60 ms release."""
     c = 10 ** (ceiling_db / 20)

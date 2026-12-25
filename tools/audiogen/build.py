@@ -9,7 +9,7 @@ through: high-pass, trim, optional edits, loudness match (loudest 400 ms) with a
 fades, mono Ogg Vorbis. Beds and music are stereo, matched by integrated loudness, and their loop
 is baked into the file: play from 0 to the end, then go on from loop_start_s.
 """
-import json, os, sys
+import glob, json, os, sys
 import numpy as np
 import dsp
 from dsp import SR
@@ -26,7 +26,11 @@ TARGET = {"hero": -20, "bell": -17, "gaunt": -20, "mourner": -20, "penitent": -2
 D3, D4, D5, A5, D6, A6 = 146.83, 293.66, 587.33, 880.0, 1174.66, 1760.0
 
 
+used = []  # what the recipe at work has read, for the manifest
+
+
 def raw(name, take, channels=1):
+    used.append(name)
     return dsp.decode(os.path.join(RAW, f"{name}.{take}.mp3"), channels)
 
 
@@ -76,8 +80,8 @@ def damp(x, tau):
 
 
 # The hand bell. Clean strikes and the partial that is heard as their note.
-HAND = {2: 764.8, 3: 720.5, 4: 725.7}
-LOW = {2: 282.6, 3: 280.6}
+HAND = {2: 764.8, 3: 720.5, 4: 725.7, 6: 735.3, 8: 552.3, 10: 726.7}
+LOW = {2: 282.6, 3: 280.6, 4: 272.4, 5: 271.4}
 
 
 def hand(n, hz):
@@ -124,51 +128,51 @@ def singles(name, takes, **kw):
 
 
 RECIPES = {
-    "hero/step_wet_stone": singles("hero/step_wet_stone", (2, 3, 4, 6), max_s=0.3, hp=90),
+    "hero/step_wet_stone": singles("hero/step_wet_stone", (2, 3, 4, 7, 9, 10), max_s=0.3, hp=90),
     "hero/cloak": singles("hero/cloak", (1, 3, 4), hp=120),
-    "hero/dodge": singles("hero/dodge", (1, 2, 4), hp=90),
-    "hero/blade_1": singles("hero/blade_1", (1, 3), hp=180),
-    "hero/blade_2": singles("hero/blade_2", (1, 2), hp=140),
-    "hero/blade_3": singles("hero/blade_3", (2, 3), hp=100),
-    "hero/swing_heavy": singles("hero/swing_heavy", (2, 3), hp=70, head=-26),
-    "hero/hit_flesh": singles("hero/hit_flesh", (2, 3, 6, 7), max_s=0.28),
-    "hero/hit_bone": singles("hero/hit_bone", (1, 2, 3), head=-22, max_s=0.3, lp=9000),
-    "hero/hit_iron": singles("hero/hit_iron", (1, 2, 4), max_s=0.5),
-    "hero/crit": singles("hero/crit", (1, 3)),
+    "hero/dodge": singles("hero/dodge", (1, 2, 4, 6), hp=90),
+    "hero/blade_1": singles("hero/blade_1", (1, 3, 4, 6), hp=180),
+    "hero/blade_2": singles("hero/blade_2", (1, 2, 6, 8), hp=140),
+    "hero/blade_3": singles("hero/blade_3", (2, 3, 6), hp=100),
+    "hero/swing_heavy": singles("hero/swing_heavy", (2, 3, 4), hp=70, head=-26),
+    "hero/hit_flesh": singles("hero/hit_flesh", (2, 3, 6, 7, 9), max_s=0.28),
+    "hero/hit_bone": singles("hero/hit_bone", (1, 2, 3, 8), head=-22, max_s=0.3, lp=9000),
+    "hero/hit_iron": singles("hero/hit_iron", (1, 2, 4, 6, 8), max_s=0.5),
+    "hero/crit": singles("hero/crit", (1, 3, 4)),
     "hero/proj_charge": singles("hero/proj_charge", (2,), hp=90),
-    "hero/proj_shoot": singles("hero/proj_shoot", (1, 3), hp=80, head=-24),
-    "hero/proj_impact": singles("hero/proj_impact", (2, 3), head=-20),
+    "hero/proj_shoot": singles("hero/proj_shoot", (1, 3, 6), hp=80, head=-24),
+    "hero/proj_impact": singles("hero/proj_impact", (2, 4, 6), head=-20),
     "hero/area_cast": singles("hero/area_cast", (1,), head=-26),
     "hero/area_release": singles("hero/area_release", (2, 3), hp=40),
-    "hero/hurt": singles("hero/hurt", (1, 2, 4), head=-24),
+    "hero/hurt": singles("hero/hurt", (1, 2, 5, 6), head=-24),
     "hero/downed": singles("hero/downed", (1,)),
     "hero/revive": [lambda: cut(mix((0, -4, norm(take("hero/revive", 1, hp=120))), (0.25, -4, choir(2)),
                                     (0.35, -10, hand(2, D5))), 2.6, 1.0)],
     "hero/level_up": [lambda: cut(mix((0, 0, tuned("hero/level_up", 3, 585.9, D5)), (0, -8, hand(4, D5))), 2.5, 0.8)],
-    "bell/toll_weak": [lambda: weak(2, 2), lambda: weak(3, 3), lambda: weak(4, 4)],
-    "bell/toll_full": [lambda: full(2, 3), lambda: full(3, 2), lambda: full(4, 3)],
-    "bell/toll_peal": [lambda: peal(2, 4, 3), lambda: peal(4, 3, 2)],
+    "bell/toll_weak": [lambda: weak(2, 2), lambda: weak(10, 3), lambda: weak(4, 4), lambda: weak(8, 5)],
+    "bell/toll_full": [lambda: full(10, 4), lambda: full(6, 3), lambda: full(8, 5), lambda: full(4, 2)],
+    "bell/toll_peal": [lambda: peal(10, 8, 4), lambda: peal(6, 10, 5), lambda: peal(4, 2, 3)],
     "bell/toll_ready": [lambda: cut(hand(2, D6), 1.2, 0.6)],
     "gaunt/idle": singles("gaunt/idle", (1, 2), hp=90, level=0.4),
-    "gaunt/telegraph": singles("gaunt/telegraph", (2, 3), head=-20, max_s=0.4, lp=4500),
-    "gaunt/attack": singles("gaunt/attack", (1, 3), head=-24),
-    "gaunt/hurt": singles("gaunt/hurt", (1, 2), head=-24),
+    "gaunt/telegraph": singles("gaunt/telegraph", (2, 3, 4), head=-20, max_s=0.4, lp=4500),
+    "gaunt/attack": singles("gaunt/attack", (1, 3, 4), head=-24),
+    "gaunt/hurt": singles("gaunt/hurt", (1, 2, 4), head=-24),
     "gaunt/death": [lambda: mix((0, -4, norm(take("gaunt/src_breath", 1, hp=90, max_s=0.9))), (0.5, 0, norm(take("gaunt/death", 3)))),
                     lambda: mix((0, -4, norm(take("gaunt/src_breath", 2, hp=90, max_s=0.9))), (0.55, 0, norm(take("gaunt/death", 1))))],
     "mourner/idle": singles("mourner/idle", (1, 3), hp=120),
-    "mourner/telegraph": singles("mourner/telegraph", (1, 2), hp=700, head=-18, level=0.5, max_s=0.45),
-    "mourner/attack": singles("mourner/attack", (1, 3), hp=250, head=-18),
-    "mourner/hurt": singles("mourner/hurt", (2, 3), hp=150, head=-24),
+    "mourner/telegraph": singles("mourner/telegraph", (1, 2, 7), hp=700, head=-18, level=0.5, max_s=0.45),
+    "mourner/attack": singles("mourner/attack", (1, 3, 4), hp=250, head=-18),
+    "mourner/hurt": singles("mourner/hurt", (2, 3, 5), hp=150, head=-24),
     "mourner/death": singles("mourner/death", (2, 3), hp=120, head=-24),
     "penitent/idle": singles("penitent/idle", (1, 3), lp=6000),
-    "penitent/telegraph": singles("penitent/telegraph", (1, 2), lp=2500, head=-18, level=0.6, max_s=0.55),
-    "penitent/attack": singles("penitent/attack", (1, 2), head=-22),
-    "penitent/hurt": singles("penitent/hurt", (1, 3), head=-24),
+    "penitent/telegraph": singles("penitent/telegraph", (1, 2, 7), lp=2500, head=-18, level=0.6, max_s=0.55),
+    "penitent/attack": singles("penitent/attack", (1, 2, 5), head=-22),
+    "penitent/hurt": singles("penitent/hurt", (1, 3, 6), head=-24),
     "penitent/death": singles("penitent/death", (1, 3), head=-22, lp=9000),
     "wheelbearer/intro": singles("wheelbearer/intro", (2,), hp=40, level=0.2),
-    "wheelbearer/windup": singles("wheelbearer/windup", (1, 3), head=-20, level=0.4, lp=3000, max_s=0.55),
-    "wheelbearer/slam": singles("wheelbearer/slam", (1, 3), hp=35),
-    "wheelbearer/sweep": singles("wheelbearer/sweep", (1, 3), hp=45, head=-22),
+    "wheelbearer/windup": singles("wheelbearer/windup", (1, 3), head=-20, level=0.4, lp=1500, max_s=0.55),
+    "wheelbearer/slam": singles("wheelbearer/slam", (1, 3, 5), hp=35),
+    "wheelbearer/sweep": singles("wheelbearer/sweep", (1, 3, 6), hp=45, head=-22),
     "wheelbearer/phase": singles("wheelbearer/phase", (1,), hp=45),
     "wheelbearer/stagger": singles("wheelbearer/stagger", (1,), hp=45, head=-24),
     "wheelbearer/death": singles("wheelbearer/death", (3,), hp=40, level=0.25, fade=0.4),
@@ -176,7 +180,7 @@ RECIPES = {
     "world/door": singles("world/door", (1,)),
     "world/gate": singles("world/gate", (2,), hp=50),
     "world/chest": singles("world/chest", (1,), head=-24),
-    "world/gold": singles("world/gold", (1, 2, 4), head=-22, lp=6500, max_s=0.4),
+    "world/gold": singles("world/gold", (1, 2, 4, 6), head=-22, lp=6500, max_s=0.4),
     "world/drop_common": singles("world/drop_common", (2, 3), hp=80, max_s=0.25),
     "world/drop_magic": [lambda: cut(mix((0, 0, norm(take("world/drop_magic", 2))), (0.03, -9, hand(4, A6))), 0.8, 0.4),
                          lambda: cut(mix((0, 0, norm(take("world/drop_magic", 1))), (0.03, -9, hand(2, A6))), 0.8, 0.4)],
@@ -255,16 +259,11 @@ def main():
                 "credits": sum(e["credits"] or 0 for e in paid if e["name"] == name),
                 "prompt": spec.get("prompt"), **({"also_from": sorted(sources - {name})} if sources - {name} else {})}
 
-    # Prompts of the raw material that a recipe takes from elsewhere.
-    parts = {}
     for name, spec in {**book["sounds"], **book.get("built", {})}.items():
-        if name not in RECIPES and name not in LOOPS:
+        if (name not in RECIPES and name not in LOOPS) or not hit(name):
             continue
-        if not hit(name):
-            continue
-        for f in os.listdir(os.path.join(OUT, name.split("/")[0])) if os.path.isdir(os.path.join(OUT, name.split("/")[0])) else []:
-            if f.rsplit("_", 1)[0] == name.split("/")[1] or f == name.split("/")[1] + ".ogg":
-                os.remove(os.path.join(OUT, name.split("/")[0], f))
+        for f in glob.glob(os.path.join(OUT, name + ".ogg")) + glob.glob(os.path.join(OUT, name + "_[0-9][0-9].ogg")):
+            os.remove(f)
         used.clear()
         files, seconds = [], []
         if name in LOOPS:
@@ -284,7 +283,7 @@ def main():
         done[name] = entry(name, spec, files, seconds, set(used) | ({name} if name in LOOPS else set()), **more)
         print(name, *seconds)
     for name, spec in book["music"].items():
-        if not hit(name) or not os.path.exists(os.path.join(RAW, f"{name}.1.mp3")):
+        if not hit(name) :
             continue
         rel = name + ".ogg"
         info = build_track(name, spec, RAW, os.path.join(OUT, rel), TARGET["music"])
@@ -302,13 +301,6 @@ def main():
 
 PITCH = {"bell/toll_weak": "D5, sour (a second partial 80 cents sharp)", "bell/toll_full": "D5 over D4",
          "bell/toll_peal": "D5 and A5 over D3 and D4", "bell/toll_ready": "D6"}
-used = []
-_decode_raw = raw
-
-
-def raw(name, n, channels=1):  # noqa: F811 - notes what a recipe reads, for the manifest
-    used.append(name)
-    return _decode_raw(name, n, channels)
 
 
 if __name__ == "__main__":

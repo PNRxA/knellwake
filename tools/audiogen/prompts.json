@@ -2,8 +2,8 @@
  "sounds": {
   "hero/step_wet_stone": {
    "seconds": 0.5,
-   "variants": 4,
-   "takes": 6,
+   "variants": 6,
+   "takes": 10,
    "volume_db": -14,
    "use": "footstep on wet flagstones",
    "prompt": "A single leather boot footstep on a wet stone floor with a little water, soft and short. Dry close recording, one event, silent background, no music, no voice."
@@ -18,72 +18,72 @@
   },
   "hero/dodge": {
    "seconds": 0.7,
-   "variants": 3,
-   "takes": 4,
+   "variants": 4,
+   "takes": 8,
    "volume_db": -8,
    "use": "dodge roll with i-frames",
    "prompt": "A quick evasive dash: a rush of heavy cloth and air, then a light boot scuff on stone. Dry close recording, one event, silent background, no music, no voice."
   },
   "hero/blade_1": {
    "seconds": 0.5,
-   "variants": 2,
-   "takes": 3,
+   "variants": 4,
+   "takes": 8,
    "volume_db": -7,
    "use": "basic chain, first cut",
    "prompt": "A quick light sword swing through air, a thin fast steel whoosh, no impact. Dry close recording, one event, silent background, no music, no voice."
   },
   "hero/blade_2": {
    "seconds": 0.5,
-   "variants": 2,
-   "takes": 3,
+   "variants": 4,
+   "takes": 8,
    "volume_db": -7,
    "use": "basic chain, second cut",
    "prompt": "A medium sword swing through air, a fuller backhand whoosh, no impact. Dry close recording, one event, silent background, no music, no voice."
   },
   "hero/blade_3": {
    "seconds": 0.8,
-   "variants": 2,
-   "takes": 3,
+   "variants": 3,
+   "takes": 7,
    "volume_db": -5,
    "use": "basic chain, finisher",
    "prompt": "A strong finishing sword swing, a big deep whoosh with a short steel ring at the end, no impact. Dry close recording, one event, silent background, no music, no voice."
   },
   "hero/swing_heavy": {
    "seconds": 1.0,
-   "variants": 2,
-   "takes": 3,
+   "variants": 3,
+   "takes": 6,
    "volume_db": -4,
    "use": "heavy swing skill",
    "prompt": "A massive two-handed weapon heaved through air, a slow low powerful whoosh, no impact. Dry close recording, one event, silent background, no music, no voice."
   },
   "hero/hit_flesh": {
    "seconds": 0.5,
-   "variants": 4,
-   "takes": 7,
+   "variants": 5,
+   "takes": 12,
    "volume_db": -5,
    "use": "blow lands on flesh",
    "prompt": "A mallet smashing into a big side of raw beef, one loud deep wet meaty smack. Dry close recording, one event, silent background, no music, no voice."
   },
   "hero/hit_bone": {
    "seconds": 0.5,
-   "variants": 3,
-   "takes": 4,
+   "variants": 4,
+   "takes": 8,
    "volume_db": -5,
    "use": "blow lands on bone",
    "prompt": "A blade cracking dry old bone, a sharp brittle snap with a thump. Dry close recording, one event, silent background, no music, no voice."
   },
   "hero/hit_iron": {
    "seconds": 0.6,
-   "variants": 3,
-   "takes": 4,
+   "variants": 5,
+   "takes": 8,
    "volume_db": -6,
    "use": "blow lands on armour",
    "prompt": "A sword striking a rusted iron plate, a hard clank with a very short dull ring. Dry close recording, one event, silent background, no music, no voice."
   },
   "hero/crit": {
    "seconds": 0.8,
-   "variants": 2,
-   "takes": 3,
+   "variants": 3,
+   "takes": 6,
    "volume_db": -3,
    "use": "critical hit, on top of the hit sound",
    "prompt": "A devastating hit: a deep punchy thump with a sharp crack and a bright metal shear. Dry close recording, one event, silent background, no music, no voice."
@@ -98,16 +98,16 @@
   },
   "hero/proj_shoot": {
    "seconds": 0.6,
-   "variants": 2,
-   "takes": 3,
+   "variants": 3,
+   "takes": 6,
    "volume_db": -6,
    "use": "projectile skill, release",
    "prompt": "A burning bolt launched from a hand, a sharp fiery burst rushing away. Dry close recording, one event, silent background, no music, no voice."
   },
   "hero/proj_impact": {
    "seconds": 0.8,
-   "variants": 2,
-   "takes": 3,
+   "variants": 3,
+   "takes": 7,
    "volume_db": -5,
    "use": "projectile lands",
    "prompt": "A burning bolt hitting stone, a compact fiery bang with scattering embers. Dry close recording, one event, silent background, no music, no voice."
@@ -139,8 +139,8 @@
   },
   "hero/hurt": {
    "seconds": 0.6,
-   "variants": 3,
-   "takes": 4,
+   "variants": 4,
+   "takes": 7,
    "volume_db": -6,
    "use": "the hero is hit",
    "prompt": "A short breathy grunt of pain from an armoured fighter hit in the ribs, with a dull body thud. Dry close recording, silent background, no music, no words."
@@ -180,7 +180,7 @@
   "bell/src_full": {
    "seconds": 5,
    "variants": 0,
-   "takes": 5,
+   "takes": 11,
    "volume_db": 0,
    "use": "raw material",
    "prompt": "A large bronze church hand bell struck once with a wooden clapper, low warm full tone with a long clean ringing decay. Dry close recording, one event, silent background, no music, no voice."
@@ -188,7 +188,7 @@
   "bell/src_low": {
    "seconds": 6,
    "variants": 0,
-   "takes": 3,
+   "takes": 6,
    "volume_db": 0,
    "use": "raw material",
    "prompt": "A deep bronze church tower bell struck once, a solemn low hum tone with a very long decay. Dry close recording, one event, silent background, no music, no voice."
@@ -227,24 +227,24 @@
   },
   "gaunt/telegraph": {
    "seconds": 0.6,
-   "variants": 2,
-   "takes": 4,
+   "variants": 3,
+   "takes": 7,
    "volume_db": -3,
    "use": "club goes up: get out of reach",
    "prompt": "A rusty iron cage rattling hard in a sudden jerk, quick loose metal rattle. Dry close recording, one event, silent background, no music, no voice."
   },
   "gaunt/attack": {
    "seconds": 0.6,
-   "variants": 2,
-   "takes": 3,
+   "variants": 3,
+   "takes": 7,
    "volume_db": -6,
    "use": "club comes down",
    "prompt": "A heavy wooden club swung down hard, a thick whoosh ending in a blunt wooden thud on stone. Dry close recording, one event, silent background, no music, no voice."
   },
   "gaunt/hurt": {
    "seconds": 0.6,
-   "variants": 2,
-   "takes": 3,
+   "variants": 3,
+   "takes": 7,
    "volume_db": -9,
    "use": "takes a hit",
    "prompt": "A dead man grunts, a hoarse dry croak muffled inside an iron cage. Dry close recording, silent background, no music, no words."
@@ -275,24 +275,24 @@
   },
   "mourner/telegraph": {
    "seconds": 0.6,
-   "variants": 2,
-   "takes": 4,
+   "variants": 3,
+   "takes": 7,
    "volume_db": -3,
    "use": "sickle drawn back: a lunge follows",
    "prompt": "A thin sharp blade scraped fast along a whetstone, a high bright rising steel shing. Dry close recording, one event, silent background, no music, no voice."
   },
   "mourner/attack": {
    "seconds": 0.5,
-   "variants": 2,
-   "takes": 3,
+   "variants": 3,
+   "takes": 7,
    "volume_db": -6,
    "use": "sickle lunge",
    "prompt": "A fast curved sickle slash, a thin whistling cut through air with a cloth snap. Dry close recording, one event, silent background, no music, no voice."
   },
   "mourner/hurt": {
    "seconds": 0.6,
-   "variants": 2,
-   "takes": 3,
+   "variants": 3,
+   "takes": 7,
    "volume_db": -9,
    "use": "takes a hit",
    "prompt": "A short sharp ghostly female gasp of pain, breathy and hollow. Dry close recording, silent background, no music, no words."
@@ -315,24 +315,24 @@
   },
   "penitent/telegraph": {
    "seconds": 0.7,
-   "variants": 2,
-   "takes": 4,
+   "variants": 3,
+   "takes": 7,
    "volume_db": -3,
    "use": "halberd lowered: a long thrust or sweep follows",
    "prompt": "A low hollow iron groan, a massive rusted hinge straining, deep and grinding. Dry close recording, one event, silent background, no music, no voice."
   },
   "penitent/attack": {
    "seconds": 0.8,
-   "variants": 2,
-   "takes": 3,
+   "variants": 3,
+   "takes": 7,
    "volume_db": -5,
    "use": "halberd sweep",
    "prompt": "A huge halberd swept in a wide arc, a deep heavy whoosh with rattling armour plates. Dry close recording, one event, silent background, no music, no voice."
   },
   "penitent/hurt": {
    "seconds": 0.6,
-   "variants": 2,
-   "takes": 3,
+   "variants": 3,
+   "takes": 7,
    "volume_db": -9,
    "use": "takes a hit",
    "prompt": "A deep muffled grunt inside a closed iron helmet with a dent of plate metal. Dry close recording, silent background, no music, no words."
@@ -356,15 +356,15 @@
   "wheelbearer/windup": {
    "seconds": 0.8,
    "variants": 2,
-   "takes": 3,
+   "takes": 5,
    "volume_db": -3,
    "use": "telegraph of slam and sweep",
    "prompt": "A huge wooden wheel creaks sharply under strain, ropes stretching tight, a fast tense rising creak. Dry close recording, one event, silent background, no music, no voice."
   },
   "wheelbearer/slam": {
    "seconds": 1.8,
-   "variants": 2,
-   "takes": 3,
+   "variants": 3,
+   "takes": 6,
    "volume_db": 0,
    "use": "wheel slam lands",
    "prompt": "A gigantic iron-rimmed cartwheel slams on flagstones, a crushing deep boom, splitting stone and wood rattle. Dry close recording, one event, silent background, no music, no voice."
@@ -380,8 +380,8 @@
   },
   "wheelbearer/sweep": {
    "seconds": 1.2,
-   "variants": 2,
-   "takes": 3,
+   "variants": 3,
+   "takes": 6,
    "volume_db": -3,
    "use": "wide sweep",
    "prompt": "An enormous wooden wheel swung in a wide arc through air, a giant slow low whoosh with creaking wood. Dry close recording, one event, silent background, no music, no voice."
@@ -462,8 +462,8 @@
   },
   "world/gold": {
    "seconds": 0.7,
-   "variants": 3,
-   "takes": 4,
+   "variants": 4,
+   "takes": 7,
    "volume_db": -9,
    "use": "gold picked up",
    "prompt": "A small handful of gold coins dropped into a leather pouch, short warm clink. Dry close recording, one event, silent background, no music, no voice."
@@ -592,31 +592,231 @@
    "prompt": "Original instrumental video game music, instrumental only, no vocals with words. Slow, sorrowful and beautiful title theme. A solo viola carries a simple memorable singable melody over low cello drone and soft harmonium, joined by a quiet wordless choir and sparse deep frame drum. Key of D minor (D Aeolian), 66 BPM, strict steady tempo, 4/4, no key change. Full arrangement from the first second, even intensity throughout, no intro, no ending, no fade-out, so that it can loop. No bells and no chimes."
   },
   "music/cloister_explore": {
-   "seconds": 110,
-   "takes": 1,
+   "seconds": 160.0,
+   "takes": 2,
+   "pick": 2,
    "volume_db": -10,
    "use": "Saint Ebb's Cloister, no fight",
    "bpm": 72,
    "loop": true,
-   "prompt": "Original instrumental video game music, instrumental only, no vocals with words. Exploration theme for a ruined cloister on a rainy blue night with candle light. Sparse, lonely, watchful: plucked psaltery and low lute figures, bowed viol drone on D, breathy wooden flute phrases with room between them, very soft far low drum. Key of D minor (D Aeolian), 72 BPM, strict steady tempo, 4/4, no key change. Full arrangement from the first second, even intensity throughout, no intro, no ending, no fade-out, so that it can loop. No bells and no chimes."
+   "prompt": "Composition plan, 4 parts of 12 bars: dark medieval chamber music; ruined cloister on a rainy blue night; sparse, lonely, watchful; plucked psaltery and low lute; bowed viol drone on D; soft far low frame drum",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor, D Aeolian, rooted on D",
+     "72 BPM, strict steady tempo, 4/4",
+     "dark medieval chamber music",
+     "ruined cloister on a rainy blue night",
+     "sparse, lonely, watchful",
+     "plucked psaltery and low lute",
+     "bowed viol drone on D",
+     "soft far low frame drum"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "Theme A",
+      "seconds": 40.0,
+      "styles": [
+       "full texture from the first second",
+       "psaltery theme over the drone"
+      ]
+     },
+     {
+      "name": "Theme B",
+      "seconds": 40.0,
+      "styles": [
+       "breathy wooden flute phrases with room between them",
+       "lute arpeggios"
+      ]
+     },
+     {
+      "name": "Theme C",
+      "seconds": 40.0,
+      "styles": [
+       "darker and lower",
+       "soft harmonium swells",
+       "viol melody"
+      ]
+     },
+     {
+      "name": "Theme A again",
+      "seconds": 40.0,
+      "styles": [
+       "the psaltery theme of the beginning returns",
+       "same texture as the beginning"
+      ]
+     }
+    ]
+   },
+   "low_shelf_db": -9
   },
   "music/cloister_combat": {
-   "seconds": 100,
-   "takes": 1,
+   "seconds": 133.333,
+   "takes": 2,
+   "pick": 2,
    "volume_db": -8,
-   "use": "Saint Ebb's Cloister, fight",
+   "use": "Saint Ebb's Cloister, fight: twice the tempo of cloister_explore, same key",
    "bpm": 144,
    "loop": true,
-   "prompt": "Original instrumental video game music, instrumental only, no vocals with words. Combat theme for a ruined cloister on a rainy night. Tense and driving, not heroic: steady low frame drums and struck iron, urgent cello ostinato rooted on D, hurdy-gurdy drone, sharp viol stabs, short psaltery figure. Key of D minor (D Aeolian), 144 BPM, strict steady tempo, 4/4, no key change. Full arrangement from the first second, even intensity throughout, no intro, no ending, no fade-out, so that it can loop. No bells and no chimes."
+   "prompt": "Composition plan, 5 parts of 16 bars: dark medieval combat music; tense and driving, not heroic; steady low frame drums and struck iron; urgent low viol ostinato on D; hurdy-gurdy drone; short psaltery figures",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor, D Aeolian, rooted on D",
+     "144 BPM, strict steady tempo, 4/4",
+     "dark medieval combat music",
+     "tense and driving, not heroic",
+     "steady low frame drums and struck iron",
+     "urgent low viol ostinato on D",
+     "hurdy-gurdy drone",
+     "short psaltery figures"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "Fight A",
+      "seconds": 26.667,
+      "styles": [
+       "full energy from the first second",
+       "ostinato and drums"
+      ]
+     },
+     {
+      "name": "Fight B",
+      "seconds": 26.667,
+      "styles": [
+       "sharp viol stabs",
+       "psaltery theme in fast notes"
+      ]
+     },
+     {
+      "name": "Fight C",
+      "seconds": 26.667,
+      "styles": [
+       "lower and heavier drums",
+       "hurdy-gurdy melody"
+      ]
+     },
+     {
+      "name": "Fight D",
+      "seconds": 26.667,
+      "styles": [
+       "viols climb in pitch",
+       "rolling frame drums"
+      ]
+     },
+     {
+      "name": "Fight A again",
+      "seconds": 26.667,
+      "styles": [
+       "the ostinato and drums of the beginning return",
+       "same energy as the beginning"
+      ]
+     }
+    ],
+    "like": "music/cloister_explore",
+    "strength": "medium"
+   },
+   "low_shelf_db": -6
   },
   "music/wheelbearer": {
-   "seconds": 105,
-   "takes": 1,
+   "seconds": 116.364,
+   "takes": 2,
+   "pick": 2,
    "volume_db": -8,
-   "use": "Wheelbearer fight",
+   "use": "the Wheelbearer, first phase",
    "bpm": 132,
    "loop": true,
-   "prompt": "Original instrumental video game music, instrumental only, no vocals with words. Boss battle theme against a gigantic corpse bound to a cartwheel. Heavy, turning and relentless: pounding low drums like a rolling wheel, creaking wood and struck anvil percussion, deep low brass and cellos rooted on D, a harsh hurdy-gurdy melody, wordless low male choir. Key of D minor (D Aeolian), 132 BPM, strict steady tempo, 4/4, no key change. Full arrangement from the first second, even intensity throughout, no intro, no ending, no fade-out, so that it can loop. No bells and no chimes."
+   "prompt": "Composition plan, 4 parts of 16 bars: dark medieval boss battle music; gigantic corpse bound to a cartwheel; heavy, turning, relentless; pounding low drums like a rolling wheel; creaking wood and struck anvil percussion; deep low brass and cellos on D; harsh hurdy-gurdy",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor, D Aeolian, rooted on D",
+     "132 BPM, strict steady tempo, 4/4",
+     "dark medieval boss battle music",
+     "gigantic corpse bound to a cartwheel",
+     "heavy, turning, relentless",
+     "pounding low drums like a rolling wheel",
+     "creaking wood and struck anvil percussion",
+     "deep low brass and cellos on D",
+     "harsh hurdy-gurdy"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "Wheel A",
+      "seconds": 29.091,
+      "styles": [
+       "full weight from the first second",
+       "hurdy-gurdy melody"
+      ]
+     },
+     {
+      "name": "Wheel B",
+      "seconds": 29.091,
+      "styles": [
+       "low brass melody",
+       "wordless low male choir"
+      ]
+     },
+     {
+      "name": "Wheel C",
+      "seconds": 29.091,
+      "styles": [
+       "cello ostinato",
+       "sparser, menacing, drums keep turning"
+      ]
+     },
+     {
+      "name": "Wheel A again",
+      "seconds": 29.091,
+      "styles": [
+       "the hurdy-gurdy melody of the beginning returns",
+       "same weight as the beginning"
+      ]
+     }
+    ]
+   }
   },
   "music/victory": {
    "seconds": 8,
@@ -632,6 +832,83 @@
    "volume_db": -6,
    "use": "everybody is down",
    "prompt": "Original. Short defeat cue for a solemn dark fantasy: a solo viola falls slowly over a low cello drone in D minor and fades to silence. Instrumental only, clear quiet ending. No bells."
+  },
+  "music/wheelbearer_phase2": {
+   "seconds": 116.364,
+   "takes": 1,
+   "pick": 1,
+   "volume_db": -7,
+   "use": "the Wheelbearer, after the ropes break: same key and tempo",
+   "bpm": 132,
+   "loop": true,
+   "prompt": "Composition plan, 4 parts of 16 bars: dark medieval boss battle music; gigantic corpse bound to a cartwheel; heavy, turning, relentless; pounding low drums like a rolling wheel; creaking wood and struck anvil percussion; deep low brass and cellos on D; harsh hurdy-gurdy; frantic, unbound, at the edge of collapse; drums in double time",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor, D Aeolian, rooted on D",
+     "132 BPM, strict steady tempo, 4/4",
+     "dark medieval boss battle music",
+     "gigantic corpse bound to a cartwheel",
+     "heavy, turning, relentless",
+     "pounding low drums like a rolling wheel",
+     "creaking wood and struck anvil percussion",
+     "deep low brass and cellos on D",
+     "harsh hurdy-gurdy",
+     "frantic, unbound, at the edge of collapse",
+     "drums in double time"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "Broken A",
+      "seconds": 29.091,
+      "styles": [
+       "full fury from the first second",
+       "fast cello runs",
+       "hurdy-gurdy melody higher and wilder"
+      ]
+     },
+     {
+      "name": "Broken B",
+      "seconds": 29.091,
+      "styles": [
+       "wordless choir shouts",
+       "low brass stabs"
+      ]
+     },
+     {
+      "name": "Broken C",
+      "seconds": 29.091,
+      "styles": [
+       "anvil and drums in front",
+       "dissonant viol swells over D"
+      ]
+     },
+     {
+      "name": "Broken A again",
+      "seconds": 29.091,
+      "styles": [
+       "the fury of the beginning returns",
+       "same energy as the beginning"
+      ]
+     }
+    ],
+    "like": "music/wheelbearer",
+    "strength": "medium"
+   }
   }
  },
  "built": {

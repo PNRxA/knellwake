@@ -63,6 +63,15 @@ def tempo(onset, near):
     return float(best), float(max(score))
 
 
+def first_beat(onset, bpm):
+    """Seconds (to about 20 ms) from the start of the take to its first beat."""
+    beat, best = 6000 / bpm, (-1, 0)
+    for p in range(int(beat)):
+        i = np.round(np.arange(p, len(onset) - 1, beat)).astype(int)
+        best = max(best, (onset[i].sum(), p))
+    return best[1] / 100 + 2048 / SR
+
+
 def find_loop(m, bpm=None):
     """(start, end) in seconds, a whole number of bars apart (any distance if bpm is None), where 3 s on both sides sound most alike."""
     chroma, bands, onset = features(m)
@@ -103,11 +112,14 @@ def analyse(path, bpm=None):
     out = {"key": key(chroma), "tuning_cents": tuning(x.mean(1))}
     if bpm:
         out["bpm"], out["pulse"] = tempo(onset, bpm)
+        out["beat"] = first_beat(onset, out["bpm"])
     return x, out
 
 
 def build_track(name, spec, raw, out, target):
     x, a = analyse(os.path.join(raw, f"{name}.{spec.get('pick', 1)}.mp3"), spec.get("bpm"))
+    if spec.get("low_shelf_db"):  # a drone that small speakers cannot play would eat the loudness
+        x = dsp.low_shelf(x, 160, spec["low_shelf_db"])
     more = {"key": a["key"][0]}
     if spec.get("loop"):
         steady = a["pulse"] > 0.1  # a tune in free time has no bars to go by
@@ -119,7 +131,7 @@ def build_track(name, spec, raw, out, target):
         # Aligned material is alike but not the same: fades that add up to more than 1 keep its level.
         y[-k:] = y[-k:] * np.cos(t) + x[i - k:i] * np.sin(t)
         if steady:
-            more |= {"bpm": round(a["bpm"], 2), "loop_bars": round((j - i) / SR * a["bpm"] / 240, 2)}
+            more |= {"first_beat_s": round((a["beat"] - lead / SR) % (60 / a["bpm"]), 2), "bpm": round(a["bpm"], 2), "loop_bars": round((j - i) / SR * a["bpm"] / 240, 2)}
         more |= {"loop_start_s": round((i - lead) / SR, 5), "loop_end_s": round(len(y) / SR, 5)}
         body = y[i - lead:]
         gain = target - dsp.integrated(body)
@@ -130,5 +142,5 @@ def build_track(name, spec, raw, out, target):
     y = y * 10 ** (gain / 20)
     if dsp.true_peak(y) > -1.5:
         y = dsp.limit(y, -1.5)
-    dsp.encode(y, out, 4)
+    dsp.encode(y, out, 6)
     return {"seconds": round(len(y) / SR, 4), **more}

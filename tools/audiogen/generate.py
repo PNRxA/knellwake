@@ -41,11 +41,28 @@ def used():
         return json.load(r)["character_count"]
 
 
-def request(name, spec):
+def plan(p, songs):
+    """The chunks of a composition plan. `like` names an earlier track whose sound the first chunk follows."""
+    out = []
+    for i, c in enumerate(p["chunks"]):
+        out.append({"text": f"[{c['name']}]", "duration_ms": round(c["seconds"] * 1000),
+                    "positive_styles": p["styles"] + c["styles"], "negative_styles": p["avoid"]})
+        if i == 0 and "like" in p:
+            song, s = songs[p["like"]]
+            out[0] |= {"conditioning_ref": {"song_id": song, "range": {"start_ms": 0, "end_ms": round(min(s, 30) * 1000)}},
+                       "condition_strength": p["strength"]}
+    return out
+
+
+def request(name, spec, songs):
     if name.startswith("music/"):
         url = API + "music?output_format=mp3_48000_192"
-        body = {"prompt": spec["prompt"], "music_length_ms": int(spec["seconds"] * 1000),
-                "force_instrumental": True, "model_id": MUSIC_MODEL}
+        if "plan" in spec:
+            body = {"composition_plan": {"chunks": plan(spec["plan"], songs)}, "model_id": MUSIC_MODEL,
+                    "store_for_inpainting": True}
+        else:
+            body = {"prompt": spec["prompt"], "music_length_ms": int(spec["seconds"] * 1000),
+                    "force_instrumental": True, "model_id": MUSIC_MODEL}
     else:
         url = API + "sound-generation?output_format=mp3_44100_192"
         body = {"text": spec["prompt"], "duration_seconds": spec["seconds"], "model_id": SFX_MODEL,
@@ -53,7 +70,7 @@ def request(name, spec):
     req = urllib.request.Request(url, json.dumps(body).encode(), headers())
     with urllib.request.urlopen(req, timeout=600) as r:
         cost = r.headers.get("character-cost")
-        return r.read(), None if cost is None else int(cost), body["model_id"]
+        return r.read(), None if cost is None else int(cost), body["model_id"], r.headers.get("song-id")
 
 
 def main():
@@ -85,11 +102,12 @@ def main():
     if a.dry_run:
         return
     before = used()
+    songs = {e["name"]: (e["song_id"], e["seconds"]) for e in ledger if e.get("song_id")}
 
     def one(job):
         name, take, spec = job
         try:
-            data, cost, model = request(name, spec)
+            data, cost, model, song = request(name, spec, songs)
         except urllib.error.HTTPError as e:
             return f"{name}.{take}: HTTP {e.code} {e.read()[:300].decode(errors='replace')}"
         except OSError as e:
@@ -101,7 +119,8 @@ def main():
         with lock:
             ledger.append({"name": name, "take": take, "date": datetime.date.today().isoformat(),
                            "model": model, "seconds": spec["seconds"], "credits": est(spec["seconds"], name) if cost is None else cost,
-                           **({"estimated": True} if cost is None else {})})
+                           **({"estimated": True} if cost is None else {}),
+                           **({"song_id": song} if song else {})})
             with open(LEDGER, "w") as f:
                 f.write("[\n" + ",\n".join(json.dumps(e) for e in ledger) + "\n]\n")
         print(f"{name}.{take}: {cost} credits", flush=True)
