@@ -29,6 +29,41 @@ pub struct Ground {
     gates: Vec<[f32; 5]>,
 }
 
+/// Shapes by squares of the ground, so that one need not ask each of them.
+struct Near<'a> {
+    origin: V2,
+    squares: std::collections::HashMap<(i32, i32), Vec<&'a Shape>>,
+}
+
+impl<'a> Near<'a> {
+    const SQUARE: f32 = 4.0;
+
+    fn at(origin: V2, p: V2) -> (i32, i32) {
+        let q = (p - origin) * (1.0 / Self::SQUARE);
+        (q.x.floor() as i32, q.z.floor() as i32)
+    }
+
+    fn new(shapes: &'a [Shape], origin: V2) -> Self {
+        let mut squares = std::collections::HashMap::<_, Vec<_>>::new();
+        for s in shapes {
+            let (lo, hi) = s.bounds();
+            let e = v2(0.1, 0.1);
+            let (a, b) = (Self::at(origin, lo - e), Self::at(origin, hi + e));
+            for z in a.1..=b.1 {
+                for x in a.0..=b.0 {
+                    squares.entry((x, z)).or_default().push(s);
+                }
+            }
+        }
+        Self { origin, squares }
+    }
+
+    fn any(&self, p: V2) -> bool {
+        let all = self.squares.get(&Self::at(self.origin, p));
+        all.is_some_and(|all| all.iter().any(|s| s.contains(p)))
+    }
+}
+
 impl Ground {
     pub fn new(def: &AreaDef) -> Self {
         let mut solid = def.block.clone();
@@ -53,8 +88,8 @@ impl Ground {
         let size = hi - origin + v2(1.0, 1.0);
         let (w, h) = ((size.x / NODE) as usize + 2, (size.z / NODE) as usize + 2);
 
-        let open =
-            |p: V2| def.walk.iter().any(|s| s.contains(p)) && !block.iter().any(|s| s.contains(p));
+        let (walk, solid) = (Near::new(&def.walk, origin), Near::new(block, origin));
+        let open = |p: V2| walk.any(p) && !solid.any(p);
         let mut dist = vec![FAR; w * h];
         let reach = (FAR / NODE) as i32;
         // Every piece of an edge with ground on one side and none on the other is a wall.
@@ -75,9 +110,17 @@ impl Ground {
         for s in def.walk.iter().chain(block) {
             s.edge(0.1, &mut wall);
         }
+        // (With no wall between two nodes both are the same: only beside one has to look.)
+        let mut before = (0.0, false);
         for (i, d) in dist.iter_mut().enumerate() {
-            let p = origin + v2((i % w) as f32, (i / w) as f32) * NODE;
-            if !open(p) {
+            let alone = i % w == 0 || *d <= NODE || before.0 <= NODE;
+            let is = if alone {
+                open(origin + v2((i % w) as f32, (i / w) as f32) * NODE)
+            } else {
+                before.1
+            };
+            before = (*d, is);
+            if !is {
                 *d = -*d;
             }
         }

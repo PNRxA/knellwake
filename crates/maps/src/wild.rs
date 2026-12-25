@@ -25,6 +25,9 @@ pub struct Wild {
     pub key: String,
     pub name: String,
     pub level: u8,
+    /// As in an area.
+    #[serde(default = "even")]
+    pub danger: f32,
     pub pieces: String,
     pub seed: u64,
     /// Metres each way.
@@ -77,9 +80,19 @@ pub struct Road {
     pub off: [f32; 2],
     pub long: [f32; 2],
     pub gap: [f32; 2],
-    /// So many more pieces stand between the fields.
+    /// So many more pieces stand between the fields, turned by up to so much (radians).
     #[serde(default)]
     pub fields: usize,
+    #[serde(default = "skew")]
+    pub skew: f32,
+}
+
+fn even() -> f32 {
+    1.0
+}
+
+fn skew() -> f32 {
+    0.25
 }
 
 /// Half of what a hedge is thick.
@@ -138,7 +151,8 @@ fn hedges(
             break;
         }
         // (Fields lie more or less square to each other.)
-        let turn = std::f32::consts::FRAC_PI_2 * rng.below(2) as f32 + rng.range(-0.25, 0.25);
+        let turn =
+            std::f32::consts::FRAC_PI_2 * rng.below(2) as f32 + rng.range(-road.skew, road.skew);
         let from = open[rng.below(open.len())];
         let two = [
             from,
@@ -186,7 +200,7 @@ pub struct Pack {
     /// Off the way: whoever looks around meets them.
     #[serde(default)]
     pub off: bool,
-    /// In this place, at one of its spots.
+    /// In this place, at one of its spots: any, or this one (`abbey/2`).
     pub at: Option<String>,
     #[serde(default)]
     pub mood: Mood,
@@ -349,6 +363,7 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
         ("key", json!(r.key)),
         ("name", json!(r.name)),
         ("level", json!(r.level)),
+        ("danger", json!(r.danger)),
         ("start", at(start)),
         ("gates", json!(gates)),
         ("groups", json!([])),
@@ -403,7 +418,13 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
     if let Some(road) = &r.road {
         let of = |p: V2| {
             let mut all = land.places.iter().zip(&sites);
-            all.any(|(q, s)| q.by.dist(p) < s.piece.land.unwrap_or(10.0) * 0.6)
+            // (Nothing grows in a large one: it has walls of its own.)
+            let r = |s: &Site| {
+                s.piece
+                    .land
+                    .map_or(10.0, |r| if r > 20.0 { r } else { r * 0.6 })
+            };
+            all.any(|(q, s)| q.by.dist(p) < r(s))
         };
         let keep = |p: V2| !of(p) && ground.clearance(p, u32::MAX) > 2.4;
         let all = hedges(road, &way, (&trodden, &open), keep, &mut rng);
@@ -511,11 +532,18 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
     for i in order {
         let pack = &r.packs[i];
         let middle = if let Some(k) = &pack.at {
+            let (k, which) = match k.split_once('/') {
+                Some((k, n)) => (
+                    k,
+                    Some(n.parse::<usize>().map_err(|e| format!("{k}: {e}"))?),
+                ),
+                None => (k.as_str(), None),
+            };
             let j = r.places.iter().position(|p| p.key == *k);
             let j = j.ok_or(format!("{}: where is {k}?", pack.key))?;
             let all = &sites[j].piece.spots.fight;
             let [x, z, _] = *all
-                .get(rng.below(all.len().max(1)))
+                .get(which.unwrap_or_else(|| rng.below(all.len().max(1))))
                 .ok_or(format!("{k}: no place for a fight"))?;
             Some(land.places[j].at(v2(x, z)))
         } else if !pack.off {
@@ -664,12 +692,26 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
     ] {
         out.insert(k.into(), Value::Array(v));
     }
-    let all = r.hazards.iter().map(|h| {
+    let mut hazards = vec![];
+    for h in &r.hazards {
         let mut h = h.clone();
-        h.insert("zone".into(), whole.clone());
-        Value::Object(h)
-    });
-    out.insert("hazards".into(), all.collect());
+        // (In one place, or everywhere.)
+        let zone = match h.remove("place") {
+            Some(p) => {
+                let i = p.as_str().and_then(index);
+                let i = i.ok_or(format!("where is {p}?"))?;
+                let by = h.remove("by").unwrap_or(json!([0, 0]));
+                let by: V2 = serde_json::from_value(by).map_err(|e| e.to_string())?;
+                let r = h.remove("within").and_then(|r| r.as_f64()).unwrap_or(10.0);
+                let m = land.places[i].at(by);
+                json!({ "circle": [short(m.x), short(m.z), r] })
+            }
+            None => whole.clone(),
+        };
+        h.insert("zone".into(), zone);
+        hazards.push(Value::Object(h));
+    }
+    out.insert("hazards".into(), hazards.into());
 
     let mut looks = Map::new();
     looks.insert("title".into(), json!(r.name));

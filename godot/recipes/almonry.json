@@ -1,21 +1,53 @@
 {
-  "id": 11, "key": "almonry", "name": "The Almonry", "level": 2, "pieces": "act1", "seed": 1, "secs": [60, 260],
-  "passage": { "floor": "slab", "north": "arcade", "south": "parapet" },
-  "courts": [
-    { "key": "gate", "tags": ["almonry", "start"], "fire": true },
-    { "key": "alms", "tags": ["almonry", "yard"], "group": { "left": 2, "waves": [
-      [ { "foe": "gaunt", "n": 5, "within": 2.5, "place": "far" } ], [ { "foe": "gaunt", "n": 4, "within": 2, "place": "left", "buried": true } ] ] } },
-    { "key": "kitchen", "tags": ["almonry", "room"], "after": ["alms"], "group": { "new": ["mourner"], "left": 1, "waves": [
-      [ { "foe": "mourner", "n": 1, "place": "far" } ], [ { "foe": "gaunt", "n": 5, "within": 3, "place": "right" } ] ] } },
-    { "key": "steps", "tags": ["almonry", "quiet"], "after": ["kitchen"], "fire": true },
-    { "key": "yard", "tags": ["almonry", "yard"], "group": { "left": 3, "waves": [
-      [ { "foe": "gaunt", "n": 8, "within": 4, "buried": true } ], [ { "foe": "mourner", "n": 2, "within": 2, "place": "far" } ] ] } },
-    { "key": "hall", "tags": ["almonry", "room"], "after": ["yard"], "group": { "new": ["penitent"], "left": 1, "waves": [
-      [ { "foe": "penitent", "n": 1, "place": "far", "more": false } ], [ { "foe": "gaunt", "n": 6, "within": 3, "place": "near", "buried": true } ] ] } },
-    { "key": "oven", "tags": ["almonry", "end"], "after": ["hall"], "group": { "left": 4, "waves": [
-      [ { "foe": "gaunt", "n": 7, "within": 3 }, { "foe": "mourner", "n": 1, "place": "left" } ], [ { "foe": "penitent", "n": 1, "place": "far" }, { "foe": "mourner", "n": 1, "place": "right" } ] ] } },
-    { "key": "herbs", "tags": ["almonry", "side"], "from": "yard", "group": { "left": 0, "waves": [ [ { "foe": "mourner", "n": 2, "within": 2 } ] ] } }
+  "id": 11, "key": "almonry", "name": "The Almonry", "level": 2, "danger": 1.1, "pieces": "act1", "seed": 1, "secs": [130, 460],
+  "size": [196, 156],
+  "ground": ["earth", "cobble"],
+  "masses": { "building": 7, "ruin": 4, "thicket": 1, "graves": 0, "rock": 0, "water": 0 },
+  "places": [
+    { "key": "outer", "piece": "outer_gate", "near": [0.09, 0.82], "way": true, "fire": true },
+    { "key": "queue", "piece": "bread_queue", "near": [0.3, 0.68], "way": true },
+    { "key": "hall", "piece": "poor_hall", "near": [0.52, 0.8], "way": true, "fire": true },
+    { "key": "kitchens", "piece": "kitchens", "near": [0.44, 0.42], "way": true },
+    { "key": "oven", "piece": "oven_house", "near": [0.62, 0.2], "way": true, "fire": true },
+    { "key": "gate", "piece": "inner_gate", "near": [0.9, 0.42], "way": true, "fire": true },
+    { "key": "green", "piece": "wash_green", "near": [0.16, 0.4] },
+    { "key": "pantry", "piece": "pantry", "near": [0.25, 0.14] },
+    { "key": "herbs", "piece": "herb_beds" },
+    { "key": "brew", "piece": "brew_yard" }
   ],
-  "ways": [ { "court": "gate", "to": "gatehouse", "arrive": [0, 0] }, { "court": "oven", "to": "graveyard", "arrive": [0, 0], "after": ["oven"] } ],
-  "art": { "wetness": 0.02, "fog": { "inner": 3.2, "outer": 0.2, "amount": 1.0 }, "weather": { "rain": 46 } }
+  "packs": [
+    {"key": "gleaners", "mood": "asleep", "left": 2, "waves": [[{"foe": "gaunt", "n": 6, "within": 3}], [{"foe": "gaunt", "n": 3, "within": 3, "buried": true, "place": "behind"}]]},
+    {"key": "line", "at": "queue", "mood": "busy", "left": 3, "waves": [[{"foe": "gaunt", "n": 8, "within": 3.5}], [{"foe": "mourner", "n": 2, "within": 1.5, "place": "far"}]]},
+    {"key": "ringer", "left": 1, "waves": [[{"foe": "novice", "n": 1, "within": 0.5, "place": "far", "more": false}, {"foe": "gaunt", "n": 5, "within": 2.5}]], "new": ["novice"]},
+    {"key": "supper", "at": "hall", "mood": "asleep", "left": 4, "waves": [[{"foe": "gaunt", "n": 9, "within": 4.5}], [{"foe": "penitent", "n": 1, "within": 1, "place": "far"}, {"foe": "mourner", "n": 2, "within": 2, "place": "behind"}]]},
+    {"key": "round", "mood": "walks", "left": 0, "waves": [[{"foe": "gaunt", "n": 5, "within": 2}, {"foe": "mourner", "n": 2, "within": 1.5}]]},
+    {"key": "cooks", "at": "kitchens", "mood": "busy", "left": 2, "waves": [[{"foe": "mourner", "n": 3, "within": 2.5}, {"foe": "gaunt", "n": 4, "within": 3}], [{"foe": "gaunt", "n": 5, "within": 3.5, "buried": true}]]},
+    {"key": "stokers", "at": "oven", "left": 3, "new": ["candler"], "waves": [[{"foe": "candler", "n": 1, "within": 1, "place": "far", "more": false}, {"foe": "gaunt", "n": 7, "within": 3.5}], [{"foe": "penitent", "n": 1, "within": 1, "place": "left"}, {"foe": "mourner", "n": 2, "within": 2, "place": "right"}]]},
+    {"key": "porters", "mood": "walks", "left": 1, "waves": [[{"foe": "penitent", "n": 1, "within": 1}, {"foe": "gaunt", "n": 6, "within": 2.5}]]},
+    {"key": "two_bells", "left": 2, "waves": [[{"foe": "novice", "n": 2, "within": 1.5, "place": "far", "more": false}, {"foe": "mourner", "n": 3, "within": 2.5}]]},
+    {"key": "last", "at": "gate", "left": 5, "waves": [[{"foe": "gaunt", "n": 8, "within": 4}, {"foe": "penitent", "n": 1, "within": 1, "place": "far"}], [{"foe": "mourner", "n": 3, "within": 2, "place": "left"}, {"foe": "candler", "n": 1, "within": 1, "place": "far", "more": false}, {"foe": "gaunt", "n": 4, "within": 3, "buried": true}]]},
+    {"key": "linen", "at": "green", "off": true, "mood": "busy", "left": 2, "waves": [[{"foe": "mourner", "n": 4, "within": 4}], [{"foe": "gaunt", "n": 6, "within": 4, "buried": true}]]},
+    {"key": "larder", "at": "pantry", "off": true, "left": 2, "waves": [[{"foe": "gaunt", "n": 7, "within": 3}, {"foe": "penitent", "n": 1, "within": 1, "place": "far"}]]},
+    {"key": "gardeners", "at": "herbs", "off": true, "mood": "busy", "left": 2, "waves": [[{"foe": "gaunt", "n": 7, "within": 4}, {"foe": "mourner", "n": 1, "within": 1}]]},
+    {"key": "brewers", "at": "brew", "off": true, "mood": "asleep", "left": 4, "waves": [[{"foe": "gaunt", "n": 10, "within": 4}], [{"foe": "penitent", "n": 1, "within": 1, "place": "far"}]]},
+    {"key": "beggars", "off": true, "mood": "walks", "waves": [[{"foe": "gaunt", "n": 5, "within": 2}]]},
+    {"key": "lone", "off": true, "mood": "busy", "waves": [[{"foe": "penitent", "n": 1, "within": 0, "elite": true, "more": false}]]},
+    {"key": "sleepers", "off": true, "mood": "asleep", "left": 3, "waves": [[{"foe": "gaunt", "n": 9, "within": 4}, {"foe": "candler", "n": 1, "within": 1, "place": "far", "more": false}]]},
+    {"key": "widows", "off": true, "mood": "busy", "waves": [[{"foe": "mourner", "n": 4, "within": 2.5}]]}
+  ],
+  "events": [
+    { "key": "iron", "name": "act1/iron", "text": "act1/carry_it", "place": "oven", "radius": 2, "keep": 9999, "story": true, "gives": "gloves", "gold": 15, "carry": { "to": "gate", "secs": 50 } },
+    { "key": "novice", "side": true, "name": "act1/novice", "text": "act1/lead_him", "place": "pantry", "radius": 2.4, "keep": 9999, "story": true, "loot": 1, "gold": 15, "lead": { "foe": "novice_free", "to": "outer", "near": 8 } }
+  ],
+  "people": [
+    { "who": "osk", "place": "outer", "by": [-5, 0], "yaw": 40, "says": [ { "text": "act1/osk_almonry" }, { "text": "act1/osk_fell", "fallen": true } ] },
+    { "who": "tamsin", "place": "gate", "by": [-5.4, -2.6], "yaw": 90, "says": [ { "text": "act1/tamsin_meets" }, { "text": "act1/tamsin_iron", "after": ["last"] }, { "text": "act1/tamsin_gate", "after": ["iron"] } ] }
+  ],
+  "lights": { "mesh": "lantern", "r": 0.25 },
+  "road": { "kind": "cobble", "width": 4.5, "hedge": "yard_wall", "off": [6, 8.5], "long": [7, 15], "gap": [6, 12], "fields": 26 },
+  "strewn": [ { "mesh": "barrel", "r": 0.45, "n": 22 }, { "mesh": "tree_b", "r": 0.55, "n": 8 }, { "mesh": "cart", "r": 0.6, "to": [1.4, 0], "n": 6 }, { "mesh": "column", "r": 0.45, "n": 10 }, { "mesh": "wash_line", "r": 0.3, "n": 7 } ],
+  "finds": { "chest": 7, "shrine": 2, "note": 5, "gold": 9, "pot": 18 },
+  "notes": ["act1/alm_1", "act1/alm_2", "act1/alm_3", "act1/alm_4", "act1/alm_5"],
+  "ways": [ { "place": "outer", "to": "gatehouse", "arrive": [25, 25] }, { "place": "gate", "to": "graveyard", "arrive": [27, 135], "after": ["last", "iron"] } ],
+  "art": { "wetness": 0.02, "weather": { "rain": 46 } }
 }

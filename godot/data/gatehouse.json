@@ -30,14 +30,20 @@
   ],
   "groups": [],
   "people": [
-    {"who": "osk", "at": [17, -0.6], "yaw": 200, "says": [{"text": "act1/osk_room", "hint": "act1/hint_tree"}, {"text": "act1/osk_heal", "after": ["almonry/iron"]}]},
+    {"who": "osk", "at": [17, -0.6], "yaw": 200, "says": [{"text": "act1/osk_room", "hint": "act1/hint_tree"}, {"text": "act1/osk_heal", "after": ["almonry/iron"]}, {"text": "act1/osk_afraid", "after": ["scriptorium/book"]}]},
     {"who": "dog", "at": [12, -1.4], "yaw": 30, "after": ["lych_lane/dog"], "says": [{"text": "act1/dog_home"}]},
-    {"who": "tamsin", "at": [20, 16.6], "yaw": 180, "after": ["almonry/iron"], "does": "smith", "says": [{"text": "act1/tamsin_work"}]},
+    {"who": "tamsin", "at": [20, 16.6], "yaw": 180, "after": ["almonry/iron"], "does": "smith", "says": [{"text": "act1/tamsin_work"}, {"text": "act1/tamsin_spoon", "after": ["cloister/spoons"]}]},
     {"who": "penny", "at": [6, 15.4], "yaw": 120, "after": ["almonry/iron"], "does": "stash", "says": [{"text": "act1/penny"}]},
-    {"who": "maud", "at": [9.4, 4.4], "yaw": 180, "after": ["almonry/iron"], "says": [{"text": "act1/maud_meets"}]}
+    {"who": "maud", "at": [9.4, 4.4], "yaw": 180, "after": ["almonry/iron"], "says": [{"text": "act1/maud_meets"}, {"text": "act1/maud_end", "after": ["undercroft/wat=1"]}, {"text": "act1/maud_leave", "after": ["undercroft/wat=2"]}]},
+    {"who": "novice_1", "at": [10.4, 5.4], "yaw": 0, "after": ["almonry/novice"], "says": [{"text": "act1/novice_home"}, {"text": "act1/novices_home", "after": ["graveyard/novice"]}]},
+    {"who": "novice_2", "at": [12, 5.8], "yaw": 0, "after": ["graveyard/novice"], "says": [{"text": "act1/novice_home"}]},
+    {"who": "novice_3", "at": [13.6, 5.4], "yaw": 0, "after": ["cloister/novice"], "says": [{"text": "act1/novice_home"}]},
+    {"who": "novice_4", "at": [11.2, 6.6], "yaw": 0, "after": ["scriptorium/novice"], "says": [{"text": "act1/novice_home"}]},
+    {"who": "novice_5", "at": [12.8, 6.8], "yaw": 0, "after": ["undercroft/novice"], "says": [{"text": "act1/novice_home"}]},
+    {"who": "novice_6", "at": [14.4, 6.6], "yaw": 0, "after": ["belfry_court/novice"], "says": [{"text": "act1/novice_home"}]}
   ],
   "exits": [
-    {"at": [6, 27, 1.5], "to": "lych_lane", "arrive": [66, 22]},
-    {"at": [25, 20.5, 1.5], "to": "almonry", "arrive": [0, 0]}
+    {"at": [6, 27, 1.5], "to": "lych_lane", "arrive": [66, 20.5]},
+    {"at": [25, 20.5, 1.5], "to": "almonry", "arrive": [20, 132]}
   ]
 }

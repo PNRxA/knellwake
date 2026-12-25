@@ -1,5 +1,5 @@
 {
-  "id": 12, "key": "graveyard", "name": "The Sisters' Graveyard", "level": 3, "pieces": "act1", "seed": 6, "secs": [140, 420],
+  "id": 12, "key": "graveyard", "name": "The Sisters' Graveyard", "level": 3, "danger": 0.8, "pieces": "act1", "seed": 6, "secs": [140, 420],
   "size": [208, 164],
   "ground": ["grass", "earth"],
   "masses": { "graves": 4, "thicket": 4, "ruin": 2, "building": 2, "rock": 1, "water": 1 },
@@ -44,10 +44,17 @@
     {"key": "heap", "off": true, "left": 6, "waves": [[{"foe": "gaunt", "n": 8, "within": 3.5, "buried": true}, {"foe": "candler", "n": 1, "within": 1.5, "place": "far"}], [{"foe": "gaunt", "n": 6, "within": 3.5, "buried": true, "place": "behind"}, {"foe": "mourner", "n": 3, "within": 2}]]},
     {"key": "tomb", "at": "vault", "left": 3, "off": true, "waves": [[{"foe": "pallbearer", "n": 3, "within": 1.5}, {"foe": "candler", "n": 1, "within": 1.5, "place": "far"}], [{"foe": "gaunt", "n": 8, "within": 4, "buried": true}, {"foe": "penitent", "n": 2, "within": 2}]]}
   ],
+  "events": [
+    { "key": "novice", "side": true, "name": "act1/novice_g", "text": "act1/lead_him", "place": "yard", "radius": 2.4, "keep": 9999, "story": true, "loot": 1, "gold": 20, "lead": { "foe": "novice_free", "to": "chapel", "near": 8 } },
+    { "key": "loud", "side": true, "name": "act1/loud", "text": "act1/loud_do", "place": "vault", "radius": 5, "toll": 1, "keep": 9999, "story": true, "gives": "boots", "gold": 30 }
+  ],
+  "people": [
+    { "who": "osk", "place": "lych", "by": [-2, -4], "yaw": 40, "says": [ { "text": "act1/osk_graves" }, { "text": "act1/osk_fell", "fallen": true } ] }
+  ],
   "lights": { "mesh": "lantern", "r": 0.25 },
   "strewn": [ { "mesh": "tree", "r": 0.55, "n": 14 }, { "mesh": "tree_b", "r": 0.55, "n": 14 }, { "mesh": "grave0", "r": 0.4, "n": 16 }, { "mesh": "grave1", "r": 0.4, "n": 16 }, { "mesh": "grave2", "r": 0.4, "n": 14 }, { "mesh": "tomb", "r": 0.6, "to": [0.9, 0], "mid": true, "n": 8 } ],
   "finds": { "chest": 8, "shrine": 3, "note": 5, "gold": 9, "pot": 16 },
   "notes": ["act1/grave_1", "act1/grave_2", "act1/grave_3", "act1/grave_4", "act1/grave_5"],
-  "ways": [ { "place": "lych", "to": "almonry", "arrive": [0, 0] }, { "place": "gate", "to": "cloister", "arrive": [-6, 3], "after": ["last"] } ],
+  "ways": [ { "place": "lych", "to": "almonry", "arrive": [172, 68.9] }, { "place": "gate", "to": "cloister", "arrive": [23, 151], "after": ["last"] } ],
   "art": { "wetness": 0.02, "weather": { "rain": 40 } }
 }

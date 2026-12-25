@@ -14,7 +14,7 @@ pub struct Field {
 
 impl Field {
     pub fn new(area: u8, pos: V2) -> Self {
-        let c = Content::game().unwrap();
+        let c = super::courts();
         let mut w = World::new(c, 5);
         let me = w.join(Sheet::default(), true, None).unwrap();
         w.open_ways(&[(area, 7)]);

@@ -203,12 +203,19 @@ pub fn lay(sites: &[Site], size: V2, kinds: &[f32], seed: u64) -> Result<Land, F
             (land.solid[i], kept[i]) = (None, true);
         }
     }
+    // (Doors lead to ground that hangs together with the first place, not into some pocket.)
+    let start = (at[0].z / CELL) as usize * w + (at[0].x / CELL) as usize;
+    let mut main = vec![false; w * h];
+    for i in land.patch(start) {
+        main[i] = true;
+    }
     for (a, b) in &joined {
         if sites[*a].shut || sites[*b].shut {
             let (place, other) = if sites[*a].shut { (*a, *b) } else { (*b, *a) };
             door(
                 &mut land,
                 &mut kept,
+                &main,
                 sites[place].radius(),
                 (place, at[place]),
                 at[other],
@@ -317,7 +324,14 @@ fn join(
 }
 
 /// A straight way of 6 m through the masses around a place, along one axis, with a wall across it.
-fn door(land: &mut Land, kept: &mut [bool], r: f32, (place, at): (usize, V2), other: V2) {
+fn door(
+    land: &mut Land,
+    kept: &mut [bool],
+    main: &[bool],
+    r: f32,
+    (place, at): (usize, V2),
+    other: V2,
+) {
     let to = at - other;
     let dir = if to.x.abs() > to.z.abs() {
         v2(to.x.signum(), 0.0)
@@ -326,6 +340,16 @@ fn door(land: &mut Land, kept: &mut [bool], r: f32, (place, at): (usize, V2), ot
     };
     let side = dir.side();
     let m = at - dir * (r + 5.0);
+    // (As far as the next free ground.)
+    let free = |far: f32| {
+        [-2.0, 0.0, 2.0].iter().all(|s| {
+            let p = m - dir * far + side * *s;
+            let (x, z) = ((p.x / CELL) as usize, (p.z / CELL) as usize);
+            x < land.w && z < land.h && main[z * land.w + x]
+        })
+    };
+    let long = (6..30).map(|k| k as f32 * 2.0 - 7.0).find(|f| free(*f));
+    let long = long.unwrap_or(13.0) + 2.0;
     for (i, kept) in kept.iter_mut().enumerate() {
         let p = land.at(i);
         // A ring of masses all around, and the way through it.
@@ -334,7 +358,7 @@ fn door(land: &mut Land, kept: &mut [bool], r: f32, (place, at): (usize, V2), ot
             (land.solid[i], *kept) = (Some(0), true);
         }
         let q = p - m;
-        if (-13.0..=8.0).contains(&q.dot(dir)) && q.dot(side).abs() < 3.0 {
+        if (-long..=8.0).contains(&q.dot(dir)) && q.dot(side).abs() < 3.0 {
             (land.solid[i], *kept) = (None, true);
         }
     }

@@ -10,7 +10,7 @@ use knell_sim::*;
 
 #[test]
 fn sixty_enemies_and_four_players() {
-    let mut t = Table::new(1);
+    let mut t = small(1);
     for name in ["Ada", "Bryn", "Cass", "Dorn"] {
         t.join(name);
     }
