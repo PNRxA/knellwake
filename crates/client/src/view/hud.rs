@@ -275,6 +275,15 @@ impl Hud {
     /// The same in the colour of whoever struck.
     pub fn number_in(&mut self, p: V3, text: &str, tier: u8, color: u32) {
         let drift = ((self.numbers.len() * 37) % 11) as f32 / 5.0 - 1.0;
+        // Two at the same place stand above each other.
+        let mut p = p;
+        while self
+            .numbers
+            .iter()
+            .any(|n| n.t < 0.35 && (n.p - p).length() < 0.3)
+        {
+            p.y += 0.34;
+        }
         self.numbers.push(Number {
             p,
             text: text.into(),
@@ -814,7 +823,7 @@ impl Hud {
         self.fill(o, 0.0, y - 1.0, w, 1.0, col(BRASS, 1.0));
         self.fill(o, 0.0, y + bh, w, 1.0, col(BRASS, 1.0));
         let head =
-            view.to_picture(f.bone(super::clips::Bone::Head).origin + V3::new(0.0, 0.16, 0.0));
+            view.to_picture(f.bone(super::clips::Bone::Head).origin + V3::new(0.0, 0.02, 0.0));
         let (pw, zoom) = (252.0, 3.0);
         let src = Vector2::new(pw / zoom, bh / zoom);
         let at = (head - src * 0.5).floor();

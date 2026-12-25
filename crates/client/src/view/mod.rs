@@ -692,6 +692,7 @@ impl View {
         self.turned += dt;
         let (t, soft) = (self.turned, self.opts.reduced_flash);
         if let Some(f) = self.me.and_then(|m| self.figures.get_mut(&m)) {
+            f.upright(true);
             f.pose.yaw = yaw;
             f.blow(V3::ZERO);
             f.advance(dt.min(0.1), &mut Vec::new());
@@ -711,6 +712,7 @@ impl View {
         let mut events = Vec::new();
         let wind = self.fx.wind();
         for (id, f) in &mut self.figures {
+            f.upright(false);
             // The front of a peal takes hold of bodies and cloaks as it passes.
             let (lean, push) = self.fx.swept(f.pose.pos);
             if lean != 0.0 && !f.dead {

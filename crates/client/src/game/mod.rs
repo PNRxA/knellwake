@@ -1344,7 +1344,7 @@ impl Game {
             hud.card = self
                 .stage
                 .card
-                .map(|t| (id, d.name.clone(), "bound to what broke him".into(), t));
+                .map(|t| (id, d.name.clone(), boss_line(&d.key).into(), t));
         }
         if let Some(e) = r.under
             && let (Some(f), Some(id)) = (m.foes.get(&e), self.stage.figure_of(e))
@@ -1537,5 +1537,14 @@ impl Game {
                 radius: 0.0,
             },
         );
+    }
+}
+
+/// What stands under the name of a boss when he gets up.
+fn boss_line(key: &str) -> &'static str {
+    match key {
+        "wheelbearer" => "bound to what broke him",
+        "old_harrow" => "who ploughs what nobody will sow",
+        _ => "",
     }
 }

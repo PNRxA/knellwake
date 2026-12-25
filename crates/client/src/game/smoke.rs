@@ -71,6 +71,7 @@ pub struct Smoke {
     /// Seconds until it may ask to go through a door again.
     onward: f32,
     door: Option<knell_protocol::ClientMsg>,
+    naked: Option<crate::view::outfit::Outfit>,
 }
 
 const ENTER: Button = Button::Key(key::ENTER);
@@ -136,6 +137,7 @@ impl Smoke {
             seen: BTreeSet::new(),
             onward: 0.0,
             door: None,
+            naked: None,
         }
     }
 
@@ -500,8 +502,39 @@ impl Smoke {
             }
             2 => g.act(super::Do::Go(Screen::Bag { at: 0 })),
             3..=9 if n % 2 == 1 => self.press(g, Button::Key(key::RIGHT)),
-            11 => self.shot("bag"),
-            12..=15 => {
+            // Somebody who wears nothing yet, looks at three things and puts them on.
+            10 => {
+                if let Some(r) = &mut g.run {
+                    let s = &mut r.hero.save;
+                    let worn = std::mem::take(&mut s.worn);
+                    s.pack.splice(0..0, worn);
+                    s.pack.truncate(crate::logic::bag::ROOM);
+                }
+                self.wait = 0.6;
+            }
+            11 => {
+                self.shot("bag");
+                self.naked = g.stage.wears;
+            }
+            12 => {
+                // One thing for each place, by its number in `loot.json`.
+                for base in [2, 11, 21, 31, 41] {
+                    let Some(r) = &mut g.run else { break };
+                    let mut item = r.hero.save.pack[0].clone();
+                    (item.base, item.rarity, item.relic) = (base, 2, 0);
+                    item.affixes = Default::default();
+                    r.hero.save.pack.insert(0, item);
+                    g.act(super::Do::PutOn(0));
+                }
+                self.wait = 0.6;
+            }
+            13 => {
+                if g.stage.wears == self.naked {
+                    return self.end(g, Err("new clothes are not seen".into()));
+                }
+                self.shot("bag_dressed");
+            }
+            14..=15 => {
                 let tab = n - 12;
                 g.act(super::Do::Go(Screen::Settings {
                     tab,
@@ -511,11 +544,8 @@ impl Smoke {
             }
             _ => {}
         }
-        if (12..=15).contains(&n) {
+        if (14..=15).contains(&n) {
             self.wait = 0.2;
-        }
-        if (13..=16).contains(&n) {
-            // (Drawn in the frame before.)
         }
         match n {
             16 => {
@@ -761,13 +791,16 @@ impl Smoke {
             say("two_together");
         }
         let has = friend.is_some();
-        let here = usize::from(m.area.area);
         let groups = g
             .content
             .area(m.area.area)
             .map_or(0, |a| a.def.groups.len());
         let all = (1u32 << groups) - 1;
-        let last = here + 1 == g.content.areas.len();
+        let last = g
+            .content
+            .areas
+            .last()
+            .is_some_and(|a| a.def.id == m.area.area);
         // Done here: on to the next area, as soon as the feast is over.
         self.onward -= dt;
         if self.onward <= 0.0

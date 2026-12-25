@@ -1,4 +1,4 @@
-# Checks every push. "Run workflow" by hand also exports the game for Linux and Windows, starts it, and leaves it with the run for a
+# Checks every push. "Run workflow" by hand also exports the game for Linux, Windows and macOS, starts it, and leaves it with the run for a
 # week: no release, nothing is published anywhere else.
 name: CI
 
@@ -69,7 +69,12 @@ jobs:
         include:
           - { os: ubuntu-22.04, preset: Linux, lib: libknell_client.so, godot: linux.x86_64, template: linux_release.x86_64, exe: linux/knellwake }
           - { os: windows-latest, preset: Windows, lib: knell_client.dll, godot: win64.exe, template: windows_release_x86_64.exe, exe: windows/knellwake.exe }
+          # Both kinds of Mac in one; signed by nobody.
+          - { os: macos-15, preset: macOS, lib: libknell_client.dylib, godot: macos.universal, template: macos.zip, exe: macos/knellwake.zip }
     runs-on: ${{ matrix.os }}
+    env:
+      # The oldest macOS that the Rust standard library, Godot and Lilypad agree on.
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
@@ -78,6 +83,16 @@ jobs:
       - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal -c clippy -c rustfmt
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo build --locked --release -p knell-client
+        if: runner.os != 'macOS'
+      - name: Both kinds of Mac
+        if: runner.os == 'macOS'
+        run: |
+          rustup target add --toolchain "$RUSTUP_TOOLCHAIN" x86_64-apple-darwin aarch64-apple-darwin
+          for T in x86_64 aarch64; do cargo build --locked --release -p knell-client --target $T-apple-darwin; done
+          mkdir -p target/release
+          lipo -create -output target/release/${{ matrix.lib }} target/{x86_64,aarch64}-apple-darwin/release/${{ matrix.lib }}
+          lipo -info target/release/${{ matrix.lib }}
+          for A in x86_64 arm64; do otool -arch $A -l target/release/${{ matrix.lib }} | grep -A3 LC_BUILD_VERSION; done
       - name: Godot and its template
         run: |
           curl -fsSLo godot.zip "https://github.com/godotengine/godot/releases/download/$GODOT-stable/Godot_v$GODOT-stable_${{ matrix.godot }}.zip"
@@ -88,7 +103,9 @@ jobs:
         run: |
           DIR=out/export/$(dirname ${{ matrix.exe }}); mkdir -p godot/bin "$DIR"
           cp "target/release/${{ matrix.lib }}" godot/bin/
-          G=$(ls engine/Godot* | grep -v console | head -1); chmod +x "$G"
+          G=engine/Godot.app/Contents/MacOS/Godot
+          [ -e "$G" ] || G=$(ls engine/Godot* | grep -v console | head -1)
+          chmod +x "$G"
           # (The first import crashes at its very end, see above.)
           "$G" --headless --path godot --import || echo "first import ended with $?"
           "$G" --headless --path godot --import
@@ -105,6 +122,13 @@ jobs:
           mkdir -p out/user
           "out/export/${{ matrix.exe }}" --headless --audio-driver Dummy --log-file "$PWD/out/smoke.log" -- --smoke=look --user="$PWD/out/user" || { cat out/smoke.log; exit 1; }
           cat out/smoke.log
+          grep -q "SMOKE ok" out/smoke.log
+      - name: The exported game starts on this kind of Mac (without drawing)
+        if: runner.os == 'macOS'
+        run: |
+          mkdir -p out/user out/try && ditto -x -k "out/export/${{ matrix.exe }}" out/try
+          APP=$(ls -d out/try/*.app); codesign -dv "$APP" 2>&1 | head -5
+          "$APP"/Contents/MacOS/* --headless --audio-driver Dummy --log-file "$PWD/out/smoke.log" -- --smoke=look --user="$PWD/out/user" || { cat out/smoke.log; exit 1; }
           grep -q "SMOKE ok" out/smoke.log
       - uses: actions/upload-artifact@v4
         with:

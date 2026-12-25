@@ -36,8 +36,13 @@ class Remote(io.RawIOBase):
 
 
 version, names = sys.argv[1], sys.argv[2:]
-base = os.environ.get("APPDATA") if os.name == "nt" else os.path.expanduser("~/.local/share")
-out = os.path.join(base, "Godot" if os.name == "nt" else "godot", "export_templates", f"{version}.stable")
+if os.name == "nt":
+    base = os.path.join(os.environ["APPDATA"], "Godot")
+elif sys.platform == "darwin":
+    base = os.path.expanduser("~/Library/Application Support/Godot")
+else:
+    base = os.path.expanduser("~/.local/share/godot")
+out = os.path.join(base, "export_templates", f"{version}.stable")
 os.makedirs(out, exist_ok=True)
 url = f"https://github.com/godotengine/godot/releases/download/{version}-stable/Godot_v{version}-stable_export_templates.tpz"
 z = zipfile.ZipFile(io.BufferedReader(Remote(url), 1 << 22))

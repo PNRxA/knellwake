@@ -34,7 +34,7 @@ pub fn stat_name(s: Stat) -> (&'static str, bool) {
         Stat::Power => ("power", false),
         Stat::Might => ("damage", true),
         Stat::Health => ("health", false),
-        Stat::Guard => ("less damage taken", true),
+        Stat::Guard => ("guard", true),
         Stat::Speed => ("speed", true),
         Stat::Haste => ("shorter cooldowns", true),
         Stat::Crit => ("critical blows", true),
@@ -187,6 +187,6 @@ mod tests {
         assert!(d.iter().any(|x| x.0 == Stat::Health && x.1 > 0.0));
         assert!(d.iter().any(|x| x.0 == Stat::Guard && x.1 < 0.0));
         assert!(compare(&a, Some(&a)).is_empty());
-        assert_eq!(stat_line(Stat::Guard, -3.0), "-3% less damage taken");
+        assert_eq!(stat_line(Stat::Guard, -3.0), "-3% guard");
     }
 }

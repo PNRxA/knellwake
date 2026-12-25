@@ -17,7 +17,7 @@ check:
     cargo clippy --workspace --all-targets -- -D warnings
     cargo test --workspace
 
-# The real client plays itself: short, solo, hurt, together
+# The real client plays itself: short, solo, hurt, players, together
 smoke what="short" out="out/smoke": build
     cargo build -p knell-client --example pond
     scripts/smoke.sh {{what}} {{out}}
