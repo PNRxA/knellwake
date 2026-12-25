@@ -1,0 +1,2005 @@
+//! Effects, drawn anew each frame from small lists: stepped light, crescents in five key drawings, drawn sprites, strokes, flames, loose parts, spells.
+//! `soft` is the reduced-flash mode: the same shapes, but no white frames, lower peaks, light that swells instead of jumping, lightning that stands
+//! instead of flickering.
+
+use std::f32::consts::{PI, TAU};
+use std::rc::Rc;
+
+use godot::classes::geometry_instance_3d::ShadowCastingSetting;
+use godot::classes::{ArrayMesh, MeshInstance3D, MultiMesh, Node3D, ShaderMaterial};
+use godot::obj::NewAlloc;
+use godot::prelude::*;
+
+use super::assets::{Assets, material, param};
+use super::figure::Figure;
+use super::lights::{CP, Hue, Light, PPM, SP, YS};
+use super::moves::Cue;
+
+type V3 = Vector3;
+const FLOATS: usize = 20;
+/// Loose parts on the floor at one time; the oldest go first.
+const MAX_LOOSE: usize = 110;
+
+/// Position on the pixel grid of the camera; moves by less than half a pixel, height errors go along the floor.
+pub fn snap(p: V3) -> V3 {
+    let v = p.y * YS * CP - p.z * SP;
+    let e = (v * PPM).round() / PPM - v;
+    V3::new((p.x * PPM).round() / PPM, p.y, p.z - e / SP)
+}
+
+fn inside(polys: &[Vec<[f32; 2]>], p: V3) -> bool {
+    polys.iter().any(|q| {
+        let mut odd = false;
+        for i in 0..q.len() {
+            let ([ax, az], [bx, bz]) = (q[i], q[(i + 1) % q.len()]);
+            if (az > p.z) != (bz > p.z) && p.x < (bx - ax) * (p.z - az) / (bz - az) + ax {
+                odd = !odd;
+            }
+        }
+        odd
+    })
+}
+/// Turn a loose thing the short way until its thinnest side is up; returns that and the height of its middle.
+fn lie_down(b: Basis, half: V3) -> (Basis, f32) {
+    let axes = b.to_cols();
+    let k = if half.x <= half.y && half.x <= half.z {
+        0
+    } else {
+        1 + usize::from(half.z < half.y)
+    };
+    let up = if axes[k].y < 0.0 { V3::DOWN } else { V3::UP };
+    let turn = match axes[k].try_normalized() {
+        Some(a) if a.dot(up) < 0.9999 => {
+            Basis::from_quaternion(Quaternion::from_rotation_arc(a, up))
+        }
+        _ => Basis::IDENTITY,
+    };
+    (turn * b, [half.x, half.y, half.z][k].max(0.02))
+}
+
+pub struct Rng(u64);
+impl Rng {
+    pub fn new(seed: u64) -> Self {
+        Self(seed.wrapping_mul(0x9E37_79B9_7F4A_7C15) | 1)
+    }
+    pub fn unit(&mut self) -> f32 {
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 7;
+        self.0 ^= self.0 << 17;
+        ((self.0 >> 40) as f32) / 16_777_216.0
+    }
+    pub fn range(&mut self, a: f32, b: f32) -> f32 {
+        a + (b - a) * self.unit()
+    }
+    pub fn below(&mut self, n: usize) -> usize {
+        ((self.unit() * n as f32) as usize).min(n.saturating_sub(1))
+    }
+    fn ball(&mut self) -> V3 {
+        V3::new(
+            self.range(-1.0, 1.0),
+            self.range(-1.0, 1.0),
+            self.range(-1.0, 1.0),
+        )
+    }
+}
+
+struct Batch {
+    mm: Gd<MultiMesh>,
+    buf: Vec<f32>,
+    n: usize,
+    max: usize,
+}
+impl Batch {
+    fn push(&mut self, p: V3, sx: f32, sz: f32, color: [f32; 4], custom: [f32; 4]) {
+        if self.n >= self.max {
+            return;
+        }
+        let at = self.n * FLOATS;
+        self.buf[at..at + 12]
+            .copy_from_slice(&[sx, 0.0, 0.0, p.x, 0.0, 1.0, 0.0, p.y, 0.0, 0.0, sz, p.z]);
+        self.buf[at + 12..at + 16].copy_from_slice(&color);
+        self.buf[at + 16..at + 20].copy_from_slice(&custom);
+        self.n += 1;
+    }
+    fn flush(&mut self) {
+        if self.n > 0 {
+            self.mm.set_buffer(&PackedFloat32Array::from(&self.buf[..]));
+        }
+        self.mm.set_visible_instance_count(self.n as i32);
+        self.n = 0;
+    }
+}
+
+#[derive(Clone, Copy)]
+pub struct Look {
+    pub g: f32,
+    pub drag: f32,
+    /// shade level at the start and at the end
+    pub l0: f32,
+    pub l1: f32,
+    pub bounce: f32,
+    pub tail: f32,
+    pub delay: f32,
+    /// class of the drawing: 10 is above fog and light, 11 also gets no fog
+    pub cls: f32,
+    /// 2 shines, 0 is lit by the scene
+    pub flag: f32,
+}
+const LOOK: Look = Look {
+    g: 0.0,
+    drag: 0.0,
+    l0: 0.0,
+    l1: 0.0,
+    bounce: 0.0,
+    tail: 0.0,
+    delay: 0.0,
+    cls: 10.0,
+    flag: 2.0,
+};
+
+struct Part {
+    p: V3,
+    v: V3,
+    f: &'static str,
+    ramp: u8,
+    life: f32,
+    t: f32,
+    o: Look,
+    mirror: bool,
+}
+struct Stroke {
+    a: V3,
+    o: V3,
+    len: f32,
+    w: f32,
+    ramp: u8,
+    life: f32,
+    t: f32,
+}
+struct Slash {
+    node: Gd<MeshInstance3D>,
+    t: f32,
+    hold: f32,
+    x: V3,
+    y: V3,
+    p: V3,
+    rad: f32,
+    s: f32,
+    sweep: f32,
+    ramp: u8,
+    last: i32,
+    hot: bool,
+}
+struct Chunk {
+    node: Gd<MeshInstance3D>,
+    p: V3,
+    b: Basis,
+    v: V3,
+    w: V3,
+    r: f32,
+    t: f32,
+    rest: bool,
+    life: f32,
+    /// half extents of the mesh, scaled
+    half: V3,
+    fade: f32,
+    tick: i64,
+    trail: bool,
+}
+struct Glow {
+    p: V3,
+    r: f32,
+    s: f32,
+    hue: Hue,
+    t: f32,
+    life: f32,
+}
+struct Splat {
+    p: V3,
+    cell: u16,
+    from: f32,
+    mirror: bool,
+    ramp: u8,
+}
+struct Crack {
+    a: V3,
+    b: V3,
+    w: f32,
+    t0: f32,
+    hot: f32,
+    ramp: u8,
+}
+struct Bolt {
+    id: u32,
+    p: V3,
+    dir: V3,
+    hue: Hue,
+    ramp: u8,
+    size: f32,
+}
+struct Charge {
+    who: u32,
+    p: V3,
+    t: f32,
+    dur: f32,
+}
+/// The warning shapes a blow can have.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Shape {
+    Circle(f32),
+    /// reach, half angle in radians
+    Cone(f32, f32),
+    /// half width, length; starts at the position and runs forward
+    Lane(f32, f32),
+    /// outer and inner radius
+    Ring(f32, f32),
+}
+struct Warning {
+    id: u32,
+    node: Gd<MeshInstance3D>,
+    t: f32,
+    dur: f32,
+    out: f32,
+}
+struct Nova {
+    p: V3,
+    r: f32,
+    /// time since the cast began, and since it went off
+    cast: f32,
+    dur: f32,
+    fired: Option<f32>,
+    ring: Gd<MeshInstance3D>,
+    angel: Gd<MeshInstance3D>,
+    blades: Vec<Gd<MeshInstance3D>>,
+    trail: f32,
+}
+struct Toll {
+    p: V3,
+    r: f32,
+    t: f32,
+    peal: bool,
+    node: Gd<MeshInstance3D>,
+}
+struct Beam {
+    id: u32,
+    p: V3,
+    node: Gd<MeshInstance3D>,
+    t: f32,
+    gone: Option<f32>,
+    tier: u8,
+}
+struct Rolling {
+    id: u32,
+    node: Gd<MeshInstance3D>,
+    p: V3,
+    yaw: f32,
+    turned: f32,
+    lit: bool,
+    dust: f32,
+}
+
+/// What the effects have to know about the figures.
+#[derive(Clone, Copy)]
+pub struct Seen {
+    pub id: u32,
+    pub p: V3,
+    pub chest: V3,
+    pub r: f32,
+}
+
+pub struct Fx {
+    pub soft: bool,
+    pub t: f32,
+    pub lights: Vec<Light>,
+    /// 1 while a great spell burns
+    pub dim: f32,
+    dim_now: f32,
+    pub trauma: f32,
+    pub rng: Rng,
+    /// walkable polygons: loose parts stay inside
+    pub ground: Vec<Vec<[f32; 2]>>,
+    a: Rc<Assets>,
+    root: Gd<Node3D>,
+    sprites: Batch,
+    strokes_mm: Batch,
+    flames: Batch,
+    marks: Batch,
+    ticking: Vec<Gd<ShaderMaterial>>,
+    slash_mat: Gd<ShaderMaterial>,
+    ring_mat: Gd<ShaderMaterial>,
+    warn_mat: Gd<ShaderMaterial>,
+    toll_mat: Gd<ShaderMaterial>,
+    beam_mat: Gd<ShaderMaterial>,
+    pub mark_mat: Gd<ShaderMaterial>,
+    parts: Vec<Part>,
+    strokes: Vec<Stroke>,
+    slashes: Vec<Slash>,
+    chunks: Vec<Chunk>,
+    glows: Vec<Glow>,
+    splats: Vec<Splat>,
+    cracks: Vec<Crack>,
+    bolts: Vec<Bolt>,
+    charges: Vec<Charge>,
+    warnings: Vec<Warning>,
+    novas: Vec<Nova>,
+    tolls: Vec<Toll>,
+    beams: Vec<Beam>,
+    rolling: Vec<Rolling>,
+    next: u32,
+}
+
+impl Fx {
+    pub fn new(a: &Rc<Assets>, root: &Gd<Node3D>) -> Self {
+        let mut root = root.clone();
+        let sprite = material("sprite", &[("atlas", a.atlas.to_variant())]);
+        let stroke = material("stroke", &[]);
+        let flame = material("flame", &[]);
+        let mark_mat = material("ground", &[("mark", true.to_variant())]);
+        let mut batch = |n: usize, m: &Gd<ShaderMaterial>, flat: bool| {
+            let (node, mm) = if flat {
+                a.batch(&a.plane, m, n)
+            } else {
+                a.batch(&a.quad, m, n)
+            };
+            root.add_child(&node);
+            Batch {
+                mm,
+                buf: vec![0.0; n * FLOATS],
+                n: 0,
+                max: n,
+            }
+        };
+        let (sprites, strokes_mm) = (batch(3200, &sprite, false), batch(2400, &stroke, false));
+        let (flames, marks) = (batch(700, &flame, false), batch(260, &mark_mat, true));
+        let ring_mat = material("ring", &[("r_a", f32::from(a.ramp.soul).to_variant())]);
+        let (warn_mat, toll_mat, beam_mat) = (
+            material("telegraph", &[]),
+            material("toll", &[]),
+            material("beam", &[]),
+        );
+        Self {
+            soft: false,
+            t: 0.0,
+            lights: Vec::new(),
+            dim: 0.0,
+            dim_now: 0.0,
+            trauma: 0.0,
+            rng: Rng::new(77),
+            ground: vec![],
+            a: a.clone(),
+            root,
+            sprites,
+            strokes_mm,
+            flames,
+            marks,
+            ticking: vec![
+                sprite,
+                flame,
+                ring_mat.clone(),
+                warn_mat.clone(),
+                toll_mat.clone(),
+                beam_mat.clone(),
+            ],
+            slash_mat: material("slash", &[]),
+            ring_mat,
+            warn_mat,
+            toll_mat,
+            beam_mat,
+            mark_mat,
+            parts: vec![],
+            strokes: vec![],
+            slashes: vec![],
+            chunks: vec![],
+            glows: vec![],
+            splats: vec![],
+            cracks: vec![],
+            bolts: vec![],
+            charges: vec![],
+            warnings: vec![],
+            novas: vec![],
+            tolls: vec![],
+            beams: vec![],
+            rolling: vec![],
+            next: 1,
+        }
+    }
+
+    // --- immediate drawing: valid for one frame ----------------------------------------------------------------------------------------
+    #[allow(clippy::too_many_arguments)]
+    fn sprite(
+        &mut self,
+        p: V3,
+        cell: u16,
+        ramp: u8,
+        level: f32,
+        cls: f32,
+        flag: f32,
+        mirror: bool,
+        bias: f32,
+    ) {
+        let m = if mirror { 1.0 } else { 0.0 };
+        self.sprites.push(
+            p,
+            1.0,
+            1.0,
+            [0.0, 0.0, m, bias],
+            [f32::from(cell), f32::from(ramp), level, cls + flag * 0.25],
+        );
+    }
+    pub fn dot(&mut self, p: V3, big: bool, ramp: u8, level: f32, bias: f32) {
+        let c = if big {
+            self.a.sheet.dot2[0]
+        } else {
+            self.a.sheet.dot1[0]
+        };
+        self.sprite(p, c, ramp, level, 10.0, 2.0, false, bias);
+    }
+    pub fn stroke(&mut self, a: V3, b: V3, w: f32, ramp: u8, level: f32) {
+        let o = b - a;
+        self.strokes_mm.push(
+            a,
+            1.0,
+            1.0,
+            [
+                f32::from(ramp) / 255.0,
+                level / 8.0,
+                0.0,
+                (10.0 + 0.5 + 0.05) / 32.0,
+            ],
+            [o.x, o.y, o.z, w],
+        );
+    }
+    /// height and half width in pixels
+    pub fn flame(&mut self, p: V3, h: f32, w: f32, seed: f32, ramp: u8, level: f32) {
+        self.flames.push(
+            p,
+            1.0,
+            1.0,
+            [(level + 4.0) / 8.0, 0.0, 0.0, 0.0],
+            [h, w, seed, f32::from(ramp)],
+        );
+    }
+    pub fn light(&mut self, p: V3, r: f32, s: f32, hue: Hue, casts: bool) {
+        self.lights.push(Light {
+            p: [p.x, p.y, p.z],
+            r,
+            s,
+            hue,
+            casts,
+        });
+    }
+    /// Contact shadow: the floor itself, darker, under something. Half sizes in metres.
+    pub fn mark(&mut self, p: V3, rx: f32, rz: f32, depth: f32) {
+        self.marks.push(
+            V3::new(p.x, 0.004, p.z),
+            rx * 2.0,
+            rz * 2.0,
+            [0.0; 4],
+            [depth, 0.0, 0.0, 0.0],
+        );
+    }
+
+    // --- emitters ----------------------------------------------------------------------------------------------------------------------
+    fn cells(&self, f: &str) -> &[u16] {
+        let s = &self.a.sheet;
+        match f {
+            "dust" => &s.dust,
+            "dustS" => &s.dustS,
+            "dot1" => &s.dot1,
+            "dot2" => &s.dot2,
+            "dot3" => &s.dot3,
+            "twinkle" => &s.twinkle,
+            "hit" => &s.hit,
+            "splash" => &s.splash,
+            "ripple" => &s.ripple,
+            "shard" => &s.shard,
+            _ => &s.glow2,
+        }
+    }
+    fn part(&mut self, p: V3, v: V3, f: &'static str, ramp: u8, life: f32, o: Look) {
+        if self.parts.len() > 2600 {
+            return;
+        }
+        let mirror = self.rng.unit() < 0.5;
+        self.parts.push(Part {
+            p,
+            v,
+            f,
+            ramp,
+            life,
+            t: -o.delay,
+            o,
+            mirror,
+        });
+    }
+    pub fn sparks(&mut self, p: V3, dir: V3, n: usize, v: f32, ramp: u8, spread: f32) {
+        for i in 0..n {
+            let u = (dir + self.rng.ball() * spread + V3::new(0.0, 0.35, 0.0)).normalized_or_zero()
+                * (v * self.rng.range(0.35, 1.0));
+            let at = p + self.rng.ball() * 0.1;
+            let life = self.rng.range(0.18, 0.55);
+            let tail = self.rng.range(0.02, 0.05);
+            let o = Look {
+                g: 9.0,
+                drag: 2.0,
+                l0: 1.5,
+                l1: -3.0,
+                bounce: 0.35,
+                tail,
+                ..LOOK
+            };
+            self.part(
+                at,
+                u,
+                if i % 3 == 0 { "dot2" } else { "dot1" },
+                ramp,
+                life,
+                o,
+            );
+        }
+    }
+    pub fn dust(&mut self, p: V3, n: usize, r: f32, v: f32, big: bool) {
+        for i in 0..n {
+            let a = TAU * i as f32 / n as f32 + self.rng.range(-0.3, 0.3);
+            let o = V3::new(a.cos(), 0.0, a.sin() * 0.85);
+            let vel =
+                o * (v * self.rng.range(0.6, 1.1)) + V3::new(0.0, self.rng.range(0.1, 0.7), 0.0);
+            let life = self.rng.range(0.40, 0.70) * if big { 1.0 } else { 0.7 };
+            let l0 = self.rng.range(-0.4, 0.4);
+            let f = if big && i % 3 != 2 { "dust" } else { "dustS" };
+            self.part(
+                p + o * r + V3::new(0.0, 0.12, 0.0),
+                vel,
+                f,
+                self.a.ramp.dust,
+                life,
+                Look {
+                    drag: 5.0,
+                    l0,
+                    l1: 0.0,
+                    flag: 0.0,
+                    ..LOOK
+                },
+            );
+        }
+    }
+    pub fn blood(&mut self, p: V3, dir: V3, n: usize, v: f32) {
+        let ramp = self.a.ramp.gore;
+        for i in 0..n {
+            let u = (dir * 1.3 + self.rng.ball() * 0.55 + V3::new(0.0, 0.55, 0.0))
+                .normalized_or_zero()
+                * (v * self.rng.range(0.35, 1.0));
+            let at = p + self.rng.ball() * 0.08;
+            let life = self.rng.range(0.35, 0.8);
+            let tail = self.rng.range(0.02, 0.06);
+            let f = if i % 5 == 0 {
+                "dot3"
+            } else if i % 2 == 1 {
+                "dot2"
+            } else {
+                "dot1"
+            };
+            self.part(
+                at,
+                u,
+                f,
+                ramp,
+                life,
+                Look {
+                    g: 11.0,
+                    drag: 1.2,
+                    l0: 0.2,
+                    l1: -1.6,
+                    tail,
+                    ..LOOK
+                },
+            );
+        }
+        for i in 0..1 + n / 9 {
+            let b = self.rng.ball();
+            let at = V3::new(p.x, 0.02, p.z)
+                + dir * self.rng.range(0.3, 1.5)
+                + V3::new(b.x, 0.0, b.z) * 0.5;
+            let from = self.t + self.rng.range(0.05, 0.22);
+            let cell = self.a.sheet.splat[i % self.a.sheet.splat.len()];
+            self.splats.push(Splat {
+                p: snap(V3::new(at.x, 0.02, at.z)),
+                cell,
+                from,
+                mirror: dir.x < 0.0,
+                ramp,
+            });
+        }
+        // old stains go, they are a budget like everything else
+        let over = self.splats.len().saturating_sub(120);
+        self.splats.drain(..over);
+    }
+    pub fn twinkle(&mut self, p: V3, n: usize, r: f32, ramp: u8) {
+        for _ in 0..n {
+            let at = p + self.rng.ball() * r;
+            let v = V3::new(0.0, self.rng.range(0.0, 0.5), 0.0);
+            let o = Look {
+                delay: self.rng.range(0.0, 0.25),
+                l0: 0.5,
+                l1: 0.5,
+                ..LOOK
+            };
+            let life = self.rng.range(0.22, 0.34);
+            self.part(at, v, "twinkle", ramp, life, o);
+        }
+    }
+    pub fn rays(&mut self, p: V3, n: usize, r0: f32, r1: f32, w: f32, ramp: u8, life: f32) {
+        for i in 0..n {
+            let a = TAU * (i as f32 + self.rng.range(-0.3, 0.3)) / n as f32;
+            let o = V3::new(a.cos(), a.sin() / 0.85, 0.0);
+            let len = (r1 - r0) * self.rng.range(0.6, 1.0);
+            let s = Stroke {
+                a: p + o * r0,
+                o,
+                len,
+                w: w * self.rng.range(0.6, 1.0),
+                ramp,
+                life: life * self.rng.range(0.8, 1.2),
+                t: 0.0,
+            };
+            self.strokes.push(s);
+        }
+    }
+    pub fn glow(&mut self, p: V3, r: f32, s: f32, hue: Hue, life: f32) {
+        self.glows.push(Glow {
+            p,
+            r,
+            s,
+            hue,
+            t: 0.0,
+            life,
+        });
+    }
+    fn hit_star(&mut self, p: V3, ramp: u8) {
+        let l = if self.soft { -2.0 } else { 0.0 };
+        self.part(
+            p,
+            V3::ZERO,
+            "hit",
+            ramp,
+            0.17,
+            Look {
+                cls: 11.0,
+                l0: l,
+                l1: l,
+                ..LOOK
+            },
+        );
+    }
+    pub fn floor_cracks(&mut self, p: V3, n: usize, r: f32, hot: f32, ramp: u8) {
+        for i in 0..n {
+            let mut a = TAU * i as f32 / n as f32 + self.rng.range(-0.25, 0.25);
+            let mut q = p;
+            let l = r * self.rng.range(0.5, 1.0) / 4.0;
+            for k in 0..4 {
+                let o = V3::new(a.cos(), 0.0, a.sin()) * l;
+                self.cracks.push(Crack {
+                    a: q,
+                    b: q + o,
+                    w: 3.4 - 0.8 * k as f32,
+                    t0: self.t,
+                    hot,
+                    ramp,
+                });
+                q += o;
+                a += self.rng.range(-0.4, 0.4);
+            }
+        }
+        let over = self.cracks.len().saturating_sub(320);
+        self.cracks.drain(..over);
+    }
+
+    /// A crescent in the plane of `fwd` and across `up`.
+    #[allow(clippy::too_many_arguments)]
+    fn slash(
+        &mut self,
+        p: V3,
+        fwd: V3,
+        up: V3,
+        rad: f32,
+        dirn: f32,
+        sweep: f32,
+        thick: f32,
+        ramp: u8,
+        hot: bool,
+    ) {
+        let mut m = MeshInstance3D::new_alloc();
+        m.set_mesh(&self.a.quad);
+        m.set_material_override(&self.slash_mat);
+        m.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+        self.root.add_child(&m);
+        let y = fwd.normalized();
+        let z = (up - y * up.dot(y)).normalized();
+        let x = y.cross(z);
+        m.set_global_transform(Transform3D::new(
+            Basis::from_cols(x * rad * 2.0, y * rad * 2.0, z),
+            p,
+        ));
+        let seed = self.rng.range(0.0, 9.0);
+        for (k, v) in [
+            ("ramp", f32::from(ramp)),
+            ("sweep", sweep),
+            ("thick", thick),
+            ("dirn", dirn),
+            ("seed", seed),
+            ("key", 0.0),
+            ("cool", if self.soft { 1.0 } else { 0.0 }),
+        ] {
+            param(&mut m, k, v);
+        }
+        self.slashes.push(Slash {
+            node: m,
+            t: 0.0,
+            hold: 0.05,
+            x,
+            y,
+            p,
+            rad,
+            s: dirn,
+            sweep,
+            ramp,
+            last: -1,
+            hot,
+        });
+    }
+    /// Speed strokes and sparkles thrown off the head of the crescent.
+    fn dress_slash(&mut self, i: usize, k: usize) {
+        let s = &self.slashes[i];
+        let (p, x, y, sg, sweep, rad, ramp, hot) =
+            (s.p, s.x, s.y, s.s, s.sweep, s.rad, s.ramp, s.hot);
+        for n in 0..[5, 6, 4, 2, 0, 0][k.min(5)] {
+            let a = sweep
+                * ([0.05, 0.42, 0.48, 0.5, 0.5, 0.5][k.min(5)] - self.rng.range(0.0, 0.32))
+                * sg;
+            let q = x * a.sin() + y * a.cos();
+            let tan = (x * a.cos() - y * a.sin()) * sg;
+            let r = rad * self.rng.range(0.86, 1.12);
+            let st = Stroke {
+                a: p + q * r,
+                o: (tan + q * 0.25).normalized(),
+                len: self.rng.range(0.5, 1.1) * rad * 0.6,
+                w: self.rng.range(1.0, 2.4),
+                ramp,
+                life: self.rng.range(0.10, 0.17),
+                t: 0.0,
+            };
+            self.strokes.push(st);
+            if hot && n % 2 == 0 {
+                let v = tan * self.rng.range(1.5, 4.0);
+                let life = self.rng.range(0.2, 0.4);
+                self.part(
+                    p + q * r,
+                    v,
+                    if n % 4 == 0 { "twinkle" } else { "dot2" },
+                    ramp,
+                    life,
+                    Look {
+                        g: 3.0,
+                        drag: 3.0,
+                        l0: 1.0,
+                        l1: -1.5,
+                        ..LOOK
+                    },
+                );
+            }
+        }
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn chunk(
+        &mut self,
+        mesh: &Gd<ArrayMesh>,
+        x: Transform3D,
+        v: V3,
+        w: V3,
+        life: f32,
+        trail: bool,
+    ) {
+        if self.chunks.len() >= MAX_LOOSE {
+            let mut c = self.chunks.remove(0);
+            c.node.queue_free();
+        }
+        let mut n = self.a.thing(mesh, 12.0, self.chunks.len());
+        self.root.add_child(&n);
+        n.set_global_transform(x);
+        let half = mesh.get_aabb().size * 0.5 * x.basis.get_scale();
+        let r = half.x.min(half.y).min(half.z).max(0.03);
+        self.chunks.push(Chunk {
+            node: n,
+            p: x.origin,
+            b: x.basis,
+            v,
+            w,
+            r,
+            t: 0.0,
+            rest: false,
+            life,
+            half,
+            fade: 0.0,
+            tick: -1,
+            trail,
+        });
+    }
+    pub fn toss(&mut self, name: &str, p: V3, n: usize, v: f32, up: f32) {
+        let mesh = self.a.mesh(name);
+        for _ in 0..n {
+            let mut o = self.rng.ball();
+            o.y = 0.0;
+            let s = self.rng.range(0.75, 1.25);
+            let b = Basis::from_euler(EulerOrder::YXZ, self.rng.ball() * PI)
+                * Basis::from_scale(V3::splat(s));
+            let vel = o.normalized_or_zero() * (v * self.rng.range(0.4, 1.0))
+                + V3::new(0.0, up * self.rng.range(0.6, 1.1), 0.0);
+            let spin = self.rng.ball() * 14.0;
+            let life = self.rng.range(0.8, 1.9);
+            self.chunk(
+                &mesh,
+                Transform3D::new(b, p + o * 0.25),
+                vel,
+                spin,
+                life,
+                false,
+            );
+        }
+    }
+    /// The body comes apart where it stands.
+    pub fn burst(&mut self, f: &Figure, dir: V3, power: f32) {
+        let ps = self.a.pieces(f.mesh_name());
+        let c = f.center();
+        for q in ps.iter() {
+            let bone = f.gs[q.bone]
+                * self.a.lib.rest_g[q.bone].affine_inverse()
+                * Transform3D::new(Basis::IDENTITY, q.at);
+            let x = f.shown * bone;
+            let mut out = x.origin - c;
+            out.y *= 0.4;
+            let v = out.normalized_or_zero() * self.rng.range(0.8, 2.2)
+                + dir * (power * self.rng.range(0.7, 1.3))
+                + V3::new(0.0, self.rng.range(1.8, 4.4), 0.0);
+            let spin = self.rng.ball() * self.rng.range(3.0, 9.0);
+            let life = self.rng.range(1.6, 3.0);
+            self.chunk(&q.mesh, x, v, spin, life, true);
+        }
+        self.drop_weapon(f, dir * (power * 0.8));
+        self.toss("bone", c, 5, 3.0, 4.4);
+    }
+    pub fn drop_weapon(&mut self, f: &Figure, push: V3) {
+        if let Some((w, x)) = f.weapon() {
+            let v = push
+                + V3::new(
+                    self.rng.range(-1.0, 1.0),
+                    self.rng.range(3.0, 5.0),
+                    self.rng.range(-1.0, 1.0),
+                );
+            let spin = self.rng.ball() * 12.0;
+            self.chunk(&self.a.mesh(w), x, v, spin, 2.4, false);
+        }
+    }
+    /// The boss's wheel breaks in pieces.
+    pub fn break_wheel(&mut self, x: Transform3D) {
+        let c = x.origin;
+        self.toss("bone", c, 10, 5.0, 6.0);
+        self.toss("skull", c, 3, 4.0, 6.0);
+        self.toss("rock", c, 8, 5.0, 5.0);
+        let (ember, dust) = (self.a.ramp.ember, self.a.ramp.dust);
+        self.sparks(c, V3::UP, 50, 10.0, ember, 1.2);
+        self.rays(c, 12, 0.4, 2.8, 3.0, dust, 0.2);
+        let mesh = self.a.mesh("wheel");
+        let v = V3::new(self.rng.range(-1.5, 1.5), 5.5, -2.0);
+        self.chunk(&mesh, x, v, V3::new(2.0, 3.0, 5.0), 9.0, false);
+    }
+
+    fn lightning(&mut self, a: V3, b: V3, w: f32, ramp: u8, n: usize, amp: f32, level: f32) {
+        // drawn anew 15 times a second; reduced-flash: four times, and less bright
+        let rate = if self.soft { 4.0 } else { 15.0 };
+        let level = if self.soft { level - 1.5 } else { level };
+        let seed =
+            (self.t * rate).floor() as u64 * 7919 + (a.x * 91.0 + b.z * 37.0 + 5000.0).abs() as u64;
+        let mut r = Rng::new(seed + 11);
+        let mut p = a;
+        for i in 0..n {
+            let mut q = a.lerp(b, (i + 1) as f32 / n as f32);
+            if i + 1 < n {
+                q += V3::new(r.range(-1.0, 1.0), r.range(-1.0, 1.0), 0.0) * amp;
+            }
+            self.stroke(p, q, w, ramp, level);
+            self.stroke(q, p, w, ramp, level);
+            if i % 3 == 1 {
+                self.stroke(
+                    q,
+                    q + V3::new(r.range(-1.0, 1.0), r.range(-1.0, 0.6), 0.0) * (amp * 1.8),
+                    1.0,
+                    ramp,
+                    level - 1.0,
+                );
+            }
+            p = q;
+        }
+    }
+
+    // --- things the game asks for ------------------------------------------------------------------------------------------------------
+    /// Effect that belongs to a motion.
+    pub fn cue(&mut self, c: Cue, f: &Figure) {
+        let (p, yaw, k) = (f.shown.origin, f.pose.yaw, f.scale());
+        let p = V3::new(p.x, 0.0, p.z);
+        let fwd = V3::new(yaw.sin(), 0.0, yaw.cos());
+        let side = fwd.cross(V3::UP).normalized();
+        let ramp = self.a.ramp;
+        // the plane of a falling cut is turned a little towards the camera, or it would be a line
+        let chop = |lean: f32| {
+            let s = if side.dot(V3::new(0.0, 0.7, 0.7)) > 0.0 {
+                1.0
+            } else {
+                -1.0
+            };
+            let n = (side * s + V3::new(0.0, 0.22, lean)).normalized();
+            (n, if side.dot(n) > 0.0 { 1.0 } else { -1.0 })
+        };
+        match c {
+            Cue::Slash(s) => {
+                let up = (V3::new(0.0, 1.0, 0.45).normalized() + side * (0.28 * s)).normalized();
+                self.slash(
+                    p + V3::new(0.0, 1.0, 0.0) + fwd * 0.15,
+                    fwd,
+                    up,
+                    1.95,
+                    s,
+                    3.9,
+                    0.36,
+                    ramp.slash,
+                    true,
+                );
+                self.glow(
+                    p + fwd + V3::new(0.0, 0.9, 0.0),
+                    2.4,
+                    1.6,
+                    Hue::Candle,
+                    0.22,
+                );
+            }
+            Cue::Chop(r) => {
+                let (n, s) = chop(0.5);
+                let warden = f.kind.is_warden();
+                let col = if warden { ramp.slash } else { ramp.slashb };
+                self.slash(
+                    p + V3::new(0.0, 1.2 * k, 0.0) + fwd * (0.35 * k),
+                    (fwd * 0.75 + V3::new(0.0, 0.65, 0.0)).normalized(),
+                    n,
+                    r,
+                    s,
+                    4.2,
+                    0.42,
+                    col,
+                    warden,
+                );
+                if warden {
+                    self.glow(p + fwd, 2.9, 2.4, Hue::Candle, 0.35);
+                }
+            }
+            Cue::Swipe(s) => {
+                let up = (V3::new(0.0, 1.0, 0.45).normalized() + side * (0.35 * s)).normalized();
+                self.slash(
+                    p + V3::new(0.0, 1.05, 0.0) + fwd * 0.2,
+                    fwd,
+                    up,
+                    1.35,
+                    s,
+                    3.0,
+                    0.26,
+                    ramp.slashb,
+                    false,
+                );
+            }
+            Cue::Whirl => {
+                let up = V3::new(0.0, 1.0, 0.15).normalized();
+                let col = if f.lit { ramp.ember } else { ramp.slashb };
+                self.slash(
+                    p + V3::new(0.0, 1.55, 0.0),
+                    fwd,
+                    up,
+                    3.35,
+                    1.0,
+                    5.2,
+                    0.34,
+                    col,
+                    f.lit,
+                );
+                self.slash(
+                    p + V3::new(0.0, 1.35, 0.0),
+                    fwd,
+                    up,
+                    2.7,
+                    1.0,
+                    4.4,
+                    0.22,
+                    col,
+                    false,
+                );
+                if f.lit {
+                    self.glow(
+                        p + fwd * 1.5 + V3::new(0.0, 1.0, 0.0),
+                        4.0,
+                        2.6,
+                        Hue::Candle,
+                        0.4,
+                    );
+                }
+            }
+            Cue::Dust(s) => {
+                let foot = p + fwd * (0.2 * k);
+                self.dust(
+                    foot,
+                    5 + (6.0 * s) as usize,
+                    0.25 * k,
+                    1.6 + 2.6 * s,
+                    s > 0.5,
+                );
+            }
+            Cue::Quake => {
+                let g = p + fwd * (1.35 * k);
+                self.quake(g, 1.0, f.lit);
+            }
+            Cue::Ignite => {
+                let at = p + V3::new(0.0, 2.4 * k, 0.0);
+                self.sparks(at, V3::UP, 60, 9.0, ramp.ember, 1.6);
+                self.glow(at, 7.0, 3.6, Hue::Candle, 1.4);
+                self.rays(at, 14, 1.2, 3.6, 3.0, ramp.fire, 0.24);
+                self.floor_cracks(p, 9, 3.6, 1.0, ramp.ember);
+                self.trauma = (self.trauma + 0.6).min(1.0);
+            }
+        }
+    }
+    /// Something very heavy meets the floor.
+    pub fn quake(&mut self, g: V3, power: f32, hot: bool) {
+        let r = self.a.ramp;
+        self.dust(g, 16, 0.7, 8.0 * power, true);
+        self.rays(
+            g + V3::new(0.0, 0.3, 0.0),
+            12,
+            0.6,
+            3.2 * power,
+            3.4,
+            r.dust,
+            0.18,
+        );
+        self.toss("rock", g + V3::new(0.0, 0.2, 0.0), 9, 4.0, 6.0);
+        self.floor_cracks(g, 10, 3.0 * power, if hot { 1.2 } else { 0.2 }, r.ember);
+        if hot {
+            self.sparks(g + V3::new(0.0, 0.3, 0.0), V3::UP, 40, 9.0, r.ember, 1.2);
+            self.glow(g + V3::new(0.0, 0.7, 0.0), 4.6, 3.0, Hue::Candle, 0.6);
+        }
+        self.trauma = (self.trauma + 0.62 * power).min(1.0);
+    }
+    /// A blow lands. power 1 = light attack, 2 = heavy, 3 = finisher.
+    pub fn impact(&mut self, p: V3, dir: V3, power: f32, blood: bool) {
+        let r = self.a.ramp;
+        self.hit_star(p, r.slash);
+        let k = power.clamp(0.4, 3.0);
+        self.sparks(p, dir, (7.0 + 5.0 * k) as usize, 7.0 + k, r.slash, 0.7);
+        self.rays(
+            p,
+            (4.0 + 2.6 * k) as usize,
+            0.3,
+            1.0 + 0.6 * k,
+            1.8 + 0.5 * k,
+            r.slash,
+            0.14,
+        );
+        if blood {
+            self.blood(p, dir, (8.0 + 12.0 * k) as usize, 6.0 + k);
+        }
+        if power > 1.6 {
+            let g = V3::new(p.x, 0.0, p.z);
+            self.dust(g, 9, 0.5, 5.0, true);
+            self.toss("rock", g + V3::new(0.0, 0.2, 0.0), 5, 3.2, 5.0);
+            self.floor_cracks(g, 5 + k as usize, 1.0 + 0.5 * k, 0.6, r.ember);
+            self.glow(p, 3.2 + 0.6 * k, 3.2, Hue::Candle, 0.5);
+            self.glow(p, 2.6, 2.4, Hue::White, 0.30);
+        } else {
+            self.glow(p, 2.2, 1.6, Hue::Candle, 0.2);
+        }
+        self.trauma =
+            (self.trauma + [0.14, 0.45, 0.8][(k as usize).saturating_sub(1).min(2)]).min(1.0);
+    }
+    /// A blow stopped by a shield.
+    pub fn clang(&mut self, p: V3, dir: V3) {
+        let r = self.a.ramp;
+        self.sparks(p, -dir, 16, 8.0, r.steel, 0.9);
+        self.sparks(p, V3::UP, 6, 6.0, r.fire, 0.9);
+        self.rays(p, 7, 0.2, 1.0, 1.6, r.steel, 0.12);
+        self.trauma = (self.trauma + 0.1).min(1.0);
+    }
+    pub fn charge(&mut self, who: u32, p: V3, dur: f32) {
+        self.charges.retain(|c| c.who != who);
+        self.charges.push(Charge {
+            who,
+            p,
+            t: 0.0,
+            dur,
+        });
+    }
+    pub fn charge_at(&mut self, who: u32, p: V3) {
+        self.charges
+            .iter_mut()
+            .filter(|c| c.who == who)
+            .for_each(|c| c.p = p);
+    }
+    /// Create or move a flying spell. Foes' fire is red, the wardens' is green.
+    pub fn bolt(&mut self, id: u32, p: V3, dir: V3, hostile: bool) {
+        let ramp = if hostile {
+            self.a.ramp.ember
+        } else {
+            self.a.ramp.soul
+        };
+        let hue = if hostile { Hue::Crimson } else { Hue::Soul };
+        if let Some(b) = self.bolts.iter_mut().find(|b| b.id == id) {
+            (b.p, b.dir) = (p, dir);
+        } else {
+            self.bolts.push(Bolt {
+                id,
+                p,
+                dir,
+                hue,
+                ramp,
+                size: if hostile { 0.7 } else { 1.0 },
+            });
+        }
+    }
+    pub fn bolt_end(&mut self, id: u32, hit: bool) {
+        if let Some(i) = self.bolts.iter().position(|b| b.id == id) {
+            let b = self.bolts.swap_remove(i);
+            if hit {
+                self.hit_star(b.p, b.ramp);
+                self.sparks(b.p, b.dir, 22, 8.0, b.ramp, 0.7);
+                self.rays(b.p, 7, 0.2, 1.3, 2.0, b.ramp, 0.14);
+                self.glow(b.p, 3.8 * b.size, 3.0, b.hue, 0.35);
+                self.trauma = (self.trauma + 0.18).min(1.0);
+            }
+        }
+    }
+    pub fn warn(&mut self, shape: Shape, p: V3, yaw: f32, dur: f32) -> u32 {
+        let id = self.next;
+        self.next += 1;
+        let mut m = MeshInstance3D::new_alloc();
+        m.set_mesh(&self.a.plane);
+        m.set_material_override(&self.warn_mat);
+        m.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+        m.set_custom_aabb(Aabb::new(V3::splat(-20.0), V3::splat(40.0)));
+        self.root.add_child(&m);
+        let (k, sx, sz, arg, fwd) = match shape {
+            Shape::Circle(r) => (0.0, r, r, 0.0, 0.0),
+            Shape::Cone(r, a) => (1.0, r, r, a, 0.0),
+            Shape::Lane(w, l) => (2.0, w, l * 0.5, 0.0, l * 0.5),
+            Shape::Ring(r, i) => (3.0, r, r, i, 0.0),
+        };
+        let b = Basis::from_axis_angle(V3::UP, yaw);
+        m.set_global_transform(Transform3D::new(
+            b,
+            snap(V3::new(p.x, 0.012, p.z) + b * V3::new(0.0, 0.0, fwd)),
+        ));
+        param(&mut m, "shape", k);
+        param(&mut m, "arg", arg);
+        param(&mut m, "ramp", f32::from(self.a.ramp.ember));
+        m.set_instance_shader_parameter("size", &Vector2::new(sx, sz).to_variant());
+        self.warnings.push(Warning {
+            id,
+            node: m,
+            t: 0.0,
+            dur: dur.max(0.05),
+            out: 0.0,
+        });
+        id
+    }
+    pub fn unwarn(&mut self, id: u32) {
+        self.warnings
+            .iter_mut()
+            .filter(|w| w.id == id)
+            .for_each(|w| w.out = w.out.max(0.01));
+    }
+    fn spectre(&mut self, name: &str, sub: usize) -> Gd<MeshInstance3D> {
+        let mut m = self.a.named(name, 10.0 + (sub % 2) as f32, sub);
+        param(&mut m, "flag", 2.0);
+        m.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+        m.set_visible(false);
+        self.root.add_child(&m);
+        m
+    }
+    fn floor_disc(&mut self, mat: &Gd<ShaderMaterial>, p: V3) -> Gd<MeshInstance3D> {
+        let mut m = MeshInstance3D::new_alloc();
+        m.set_mesh(&self.a.plane);
+        m.set_material_override(mat);
+        m.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+        m.set_custom_aabb(Aabb::new(V3::splat(-20.0), V3::splat(40.0)));
+        self.root.add_child(&m);
+        m.set_global_position(snap(p + V3::new(0.0, 0.012, 0.0)));
+        m
+    }
+    /// The rose window draws itself on the floor for `dur` seconds, then goes off by itself.
+    pub fn nova(&mut self, p: V3, r: f32, dur: f32) {
+        let mat = self.ring_mat.clone();
+        let mut ring = self.floor_disc(&mat, p);
+        param(&mut ring, "R", r);
+        let angel = self.spectre("angel", 0);
+        let blades = (0..22).map(|i| self.spectre("blade", i + 1)).collect();
+        self.novas.push(Nova {
+            p,
+            r,
+            cast: 0.0,
+            dur,
+            fired: None,
+            ring,
+            angel,
+            blades,
+            trail: 0.0,
+        });
+    }
+    /// The ring of sound of the hand bell; `peal` when two wardens ring together.
+    pub fn toll(&mut self, p: V3, r: f32, peal: bool) {
+        let mat = self.toll_mat.clone();
+        let mut node = self.floor_disc(&mat, p);
+        for (k, v) in [
+            ("size", r + 0.4),
+            ("ramp", f32::from(self.a.ramp.gold)),
+            ("peal", f32::from(u8::from(peal))),
+            ("cool", f32::from(u8::from(self.soft))),
+        ] {
+            param(&mut node, k, v);
+        }
+        let gold = self.a.ramp.gold;
+        let up = p + V3::new(0.0, 1.9, 0.0);
+        self.rays(
+            up,
+            if peal { 14 } else { 8 },
+            0.25,
+            if peal { 2.2 } else { 1.3 },
+            2.0,
+            gold,
+            0.2,
+        );
+        self.twinkle(up, 8, 0.6, gold);
+        self.dust(p, 14, 0.6, 7.0, false);
+        self.trauma = (self.trauma + if peal { 0.6 } else { 0.35 }).min(1.0);
+        self.tolls.push(Toll {
+            p,
+            r,
+            t: 0.0,
+            peal,
+            node,
+        });
+    }
+    /// Loot on the floor, marked by a column of light. tier 0 plain, 1 rare, 2 of the bells.
+    pub fn loot(&mut self, p: V3, tier: u8) -> u32 {
+        let id = self.next;
+        self.next += 1;
+        let mut m = MeshInstance3D::new_alloc();
+        m.set_mesh(&self.a.quad);
+        m.set_material_override(&self.beam_mat);
+        m.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+        m.set_custom_aabb(Aabb::new(V3::splat(-4.0), V3::splat(8.0)));
+        self.root.add_child(&m);
+        m.set_global_position(snap(p + V3::new(0.0, 0.03, 0.0)));
+        let r = self.a.ramp;
+        let ramp = [r.bone, r.gold, r.soul][usize::from(tier.min(2))];
+        for (k, v) in [
+            ("ramp", f32::from(ramp)),
+            ("height", [1.3, 2.4, 3.4][usize::from(tier.min(2))]),
+            ("half_w", [3.0, 6.0, 9.0][usize::from(tier.min(2))]),
+            ("grow", 0.0),
+            ("seed", id as f32 % 7.0),
+        ] {
+            param(&mut m, k, v);
+        }
+        self.twinkle(p + V3::new(0.0, 0.3, 0.0), 6, 0.4, ramp);
+        self.beams.push(Beam {
+            id,
+            p,
+            node: m,
+            t: 0.0,
+            gone: None,
+            tier: tier.min(2),
+        });
+        id
+    }
+    pub fn loot_taken(&mut self, id: u32) {
+        let gold = self.a.ramp.gold;
+        if let Some(i) = self.beams.iter().position(|b| b.id == id) {
+            self.beams[i].gone = Some(0.0);
+            let p = self.beams[i].p;
+            self.twinkle(p + V3::new(0.0, 0.5, 0.0), 10, 0.5, gold);
+        }
+    }
+    /// The boss's wheel while it rolls on its own: create or move.
+    pub fn wheel(&mut self, id: u32, p: V3, yaw: f32, lit: bool) {
+        if !self.rolling.iter().any(|w| w.id == id) {
+            let node = self.a.named(
+                if lit { "wheel_lit" } else { "wheel" },
+                2.0,
+                60 + id as usize,
+            );
+            self.root.add_child(&node);
+            self.rolling.push(Rolling {
+                id,
+                node,
+                p,
+                yaw,
+                turned: 0.0,
+                lit,
+                dust: 0.0,
+            });
+        }
+        if let Some(w) = self.rolling.iter_mut().find(|w| w.id == id) {
+            let way = V3::new(yaw.sin(), 0.0, yaw.cos());
+            w.turned += (p - w.p).dot(way) / 1.27;
+            w.dust += (p - w.p).length();
+            (w.p, w.yaw) = (p, yaw);
+        }
+    }
+    pub fn wheel_end(&mut self, id: u32) {
+        if let Some(i) = self.rolling.iter().position(|w| w.id == id) {
+            self.rolling.swap_remove(i).node.queue_free();
+        }
+    }
+    pub fn step(&mut self, p: V3, wet: bool, heavy: bool) {
+        if wet {
+            self.part(
+                p + V3::new(0.0, 0.05, 0.0),
+                V3::ZERO,
+                "ripple",
+                self.a.ramp.rain,
+                0.30,
+                Look {
+                    flag: 0.0,
+                    l1: -2.0,
+                    ..LOOK
+                },
+            );
+            self.part(
+                p + V3::new(0.0, 0.10, 0.0),
+                V3::new(0.0, 0.3, 0.0),
+                "splash",
+                self.a.ramp.rain,
+                0.22,
+                LOOK,
+            );
+        } else if heavy {
+            self.dust(p, 5, 0.3, 1.8, false);
+        }
+    }
+
+    // --- every frame -------------------------------------------------------------------------------------------------------------------
+    pub fn advance(&mut self, dt: f32, seen: &[Seen]) {
+        self.t += dt;
+        let t = self.t;
+        self.step_chunks(dt);
+        // particles
+        let mut parts = std::mem::take(&mut self.parts);
+        for q in &mut parts {
+            q.t += dt;
+            if q.t < 0.0 {
+                continue;
+            }
+            q.v.y -= q.o.g * dt;
+            q.v *= (-q.o.drag * dt).exp();
+            q.p += q.v * dt;
+            if q.p.y < 0.03 && q.v.y < 0.0 {
+                q.p.y = 0.03;
+                q.v = V3::new(q.v.x * 0.5, -q.v.y * q.o.bounce, q.v.z * 0.5);
+            }
+            let u = q.t / q.life;
+            if u >= 1.0 {
+                continue;
+            }
+            let c = self.cells(q.f);
+            let cell = c[((u * c.len() as f32) as usize).min(c.len() - 1)];
+            let l = q.o.l0 + (q.o.l1 - q.o.l0) * u;
+            self.sprite(q.p, cell, q.ramp, l, q.o.cls, q.o.flag, q.mirror, 0.06);
+            if q.o.tail > 0.0 && q.v.length() > 2.5 {
+                self.stroke(q.p - q.v * q.o.tail, q.p, 1.0, q.ramp, 4.5 + l);
+            }
+        }
+        parts.retain(|q| q.t < q.life);
+        self.parts = parts;
+        for i in 0..self.splats.len() {
+            let s = &self.splats[i];
+            if t >= s.from {
+                let (p, c, r, m) = (s.p, s.cell, s.ramp, s.mirror);
+                self.sprite(p, c, r, 0.0, 22.0, 1.0, m, 0.02);
+            }
+        }
+        for i in 0..self.strokes.len() {
+            let s = &mut self.strokes[i];
+            s.t += dt;
+            let u = (s.t / s.life).clamp(0.0, 1.0);
+            let e = 1.0 - (1.0 - u).powf(2.5);
+            let tail = ((u - 0.25) / 0.75).max(0.0).powi(2);
+            let (a, b, w, r) = (
+                s.a + s.o * (s.len * tail),
+                s.a + s.o * (s.len * e),
+                s.w * (1.0 - 0.6 * u),
+                s.ramp,
+            );
+            self.stroke(a, b, w, r, if self.soft { 4.8 } else { 6.2 } - 2.6 * u);
+        }
+        self.strokes.retain(|s| s.t < s.life);
+        for i in 0..self.slashes.len() {
+            let s = &mut self.slashes[i];
+            s.t += dt;
+            let k = (s.t / s.hold) as i32;
+            s.node.set_visible(k < 5);
+            if k != s.last {
+                s.last = k;
+                param(&mut s.node, "key", k as f32);
+                self.dress_slash(i, k as usize);
+            }
+        }
+        self.slashes.retain_mut(|s| {
+            let on = s.t < s.hold * 6.0;
+            if !on {
+                s.node.queue_free();
+            }
+            on
+        });
+        let (peak, swell) = if self.soft { (0.6, 0.10) } else { (1.0, 0.0) };
+        for i in 0..self.glows.len() {
+            let g = &mut self.glows[i];
+            g.t += dt;
+            let life = g.life + swell;
+            let u = g.t / life;
+            if u < 1.0 {
+                let up = if swell > 0.0 {
+                    (g.t / swell).min(1.0)
+                } else {
+                    1.0
+                };
+                let (p, r, s, h) = (
+                    g.p,
+                    g.r * (0.75 + 0.35 * (u * 5.0).min(1.0)),
+                    g.s * (1.0 - u * u) * peak * up,
+                    g.hue,
+                );
+                self.light(p, r, s, h, true);
+            }
+        }
+        self.glows.retain(|g| g.t < g.life + swell);
+        for i in 0..self.cracks.len() {
+            let c = &self.cracks[i];
+            let hot = t - c.t0 < c.hot;
+            let (a, b, w) = (
+                c.a + V3::new(0.0, 0.02, 0.0),
+                c.b + V3::new(0.0, 0.02, 0.0),
+                c.w,
+            );
+            if hot {
+                self.stroke(b, a, w + 1.0, c.ramp, if self.soft { 4.2 } else { 5.6 });
+            } else {
+                self.stroke(b, a, (w * 0.55).max(1.0), self.a.ramp.ink, 0.0);
+            }
+        }
+        self.cracks.retain(|c| t - c.t0 < c.hot + 5.0);
+        self.tick_bolts(dt);
+        self.tick_floor(dt);
+        self.tick_novas(dt, seen);
+        self.tick_wheels();
+        // everything around a great spell sinks away; eased in the reduced-flash mode
+        let k = if self.soft {
+            1.0 - (-6.0 * dt).exp()
+        } else {
+            1.0
+        };
+        self.dim_now += (self.dim - self.dim_now) * k;
+        self.trauma = (self.trauma - dt * 1.5).max(0.0);
+    }
+    pub fn ramp_fire(&self) -> u8 {
+        self.a.ramp.fire
+    }
+    pub fn ramp_rain(&self) -> u8 {
+        self.a.ramp.rain
+    }
+    pub fn dim_now(&self) -> f32 {
+        self.dim_now
+    }
+
+    fn step_chunks(&mut self, dt: f32) {
+        let t = self.t;
+        let gore = self.a.ramp.gore;
+        let (mut drops, mut shades) = (Vec::new(), Vec::new());
+        let ground = std::mem::take(&mut self.ground);
+        for c in &mut self.chunks {
+            c.t += dt;
+            if !c.rest {
+                let n = (dt / 0.012).ceil().max(1.0);
+                let h = dt / n;
+                for _ in 0..n as usize {
+                    c.v.y -= 17.0 * h;
+                    let to = c.p + c.v * h;
+                    if !ground.is_empty() && inside(&ground, c.p) && !inside(&ground, to) {
+                        // walls throw things back into the court
+                        c.v = V3::new(-c.v.x * 0.35, c.v.y, -c.v.z * 0.35);
+                    } else {
+                        c.p = to;
+                    }
+                    if c.p.y < c.r && c.v.y < 0.0 {
+                        c.p.y = c.r;
+                        if c.v.y < -1.6 {
+                            c.v = V3::new(c.v.x * 0.62, -c.v.y * 0.42, c.v.z * 0.62);
+                            c.w *= 0.6;
+                        } else {
+                            c.rest = true;
+                            c.v = V3::ZERO;
+                            break;
+                        }
+                    }
+                }
+                if c.rest {
+                    (c.b, c.p.y) = lie_down(c.b, c.half);
+                    c.tick = -1;
+                } else {
+                    c.b = Basis::from_euler(EulerOrder::YXZ, c.w * dt) * c.b;
+                    if c.trail && c.t < 0.4 {
+                        drops.push((c.p, c.v * 0.25));
+                    }
+                }
+            }
+            if c.t > c.life {
+                c.fade += dt * 2.2;
+                param(&mut c.node, "fade", c.fade.clamp(0.001, 1.0));
+            }
+            let long = c.half.x.max(c.half.y).max(c.half.z);
+            let near = 1.0 - (c.p.y / 1.6).min(1.0);
+            if near > 0.05 && c.fade < 0.5 && long > 0.08 {
+                shades.push((c.p, long * near, (long * 0.55).max(c.r * 1.3) * near));
+            }
+            // drawn on the same grid as the figures, twice as often in the first moments
+            let k = (t * if c.t < 0.35 { 24.0 } else { 12.0 }) as i64;
+            if k != c.tick {
+                c.tick = k;
+                c.node
+                    .set_global_transform(Transform3D::new(c.b, snap(c.p)));
+            } else if !c.rest {
+                c.node.set_global_position(snap(c.p));
+            }
+        }
+        self.ground = ground;
+        self.chunks.retain_mut(|c| {
+            let on = c.fade < 1.0;
+            if !on {
+                c.node.queue_free();
+            }
+            on
+        });
+        for (p, rx, rz) in shades {
+            self.mark(p, rx, rz, 1.3);
+        }
+        for (i, (p, v)) in drops.into_iter().enumerate() {
+            if i % 2 == 0 {
+                self.part(
+                    p,
+                    v,
+                    "dot1",
+                    gore,
+                    0.3,
+                    Look {
+                        g: 9.0,
+                        l1: -1.5,
+                        ..LOOK
+                    },
+                );
+            }
+        }
+    }
+
+    fn tick_bolts(&mut self, dt: f32) {
+        let soul = self.a.ramp.soul;
+        for i in 0..self.charges.len() {
+            let c = &mut self.charges[i];
+            c.t += dt;
+            let (u, p) = ((c.t / c.dur).clamp(0.0, 1.0), c.p);
+            self.flame(
+                p - V3::new(0.0, 0.12, 0.0),
+                10.0 + 18.0 * u,
+                3.0 + 5.0 * u,
+                0.3,
+                soul,
+                0.0,
+            );
+            self.light(p, 1.6 + 2.0 * u, 1.0 + 2.0 * u, Hue::Soul, true);
+        }
+        self.charges.retain(|c| c.t < c.dur);
+        for i in 0..self.bolts.len() {
+            let b = &self.bolts[i];
+            let (p, d, r, h, s) = (b.p, b.dir, b.ramp, b.hue, b.size);
+            for k in 0..5 {
+                let k = k as f32;
+                self.flame(
+                    p - d * (0.22 * k * s) - V3::new(0.0, 0.15 * s, 0.0),
+                    (24.0 - 4.0 * k) * s,
+                    (7.0 - k) * s,
+                    k * 0.3,
+                    r,
+                    0.6 - 0.5 * k,
+                );
+            }
+            self.stroke(
+                p - d * (1.8 * s),
+                p,
+                5.0 * s,
+                r,
+                if self.soft { 5.0 } else { 6.5 },
+            );
+            self.light(p, 3.0 * s, 2.4, h, true);
+            if self.rng.unit() < dt * 40.0 {
+                let v = self.rng.ball() * 0.6 - d * 1.5;
+                self.part(
+                    p,
+                    v,
+                    "dot1",
+                    r,
+                    0.35,
+                    Look {
+                        g: 2.0,
+                        l0: 1.0,
+                        l1: -2.0,
+                        ..LOOK
+                    },
+                );
+            }
+        }
+    }
+
+    fn tick_floor(&mut self, dt: f32) {
+        for w in &mut self.warnings {
+            w.t += dt;
+            if w.t >= w.dur {
+                w.out = w.out.max(0.01);
+            }
+            if w.out > 0.0 {
+                w.out += dt * 7.0;
+            }
+            param(
+                &mut w.node,
+                "prog",
+                ((w.t / w.dur).min(1.0) * 24.0).floor() / 24.0,
+            );
+            param(&mut w.node, "gone", w.out.min(1.0));
+        }
+        self.warnings.retain_mut(|w| {
+            let on = w.out < 1.0;
+            if !on {
+                w.node.queue_free();
+            }
+            on
+        });
+        for i in 0..self.tolls.len() {
+            let q = &mut self.tolls[i];
+            q.t += dt;
+            // fast out of the bell, slower as it spreads
+            let dur = 0.62 + 0.05 * q.r;
+            let u = q.t / dur;
+            let front = q.r * (1.0 - (1.0 - u.min(1.0)).powf(1.9)) + (u - 1.0).max(0.0) * 1.5;
+            param(&mut q.node, "front", front);
+            param(&mut q.node, "gone", ((u - 0.72) / 0.6).clamp(0.0, 1.0));
+            let (p, r, s) = (q.p, front, if q.peal { 3.4 } else { 2.6 });
+            let s = s
+                * (1.0 - (u / 1.3).clamp(0.0, 1.0))
+                * if self.soft {
+                    0.6 * (q.t / 0.12).min(1.0)
+                } else {
+                    1.0
+                };
+            self.light(
+                p + V3::new(0.0, 1.2, 0.0),
+                (r * 0.9 + 1.0).min(7.0),
+                s,
+                Hue::White,
+                true,
+            );
+        }
+        self.tolls.retain_mut(|q| {
+            let on = q.t < (0.62 + 0.05 * q.r) * 1.34;
+            if !on {
+                q.node.queue_free();
+            }
+            on
+        });
+        for i in 0..self.beams.len() {
+            let b = &mut self.beams[i];
+            b.t += dt;
+            let mut g = ((b.t - 0.05) / 0.25).clamp(0.0, 1.0);
+            g = 1.0 - (1.0 - g).powi(3);
+            if let Some(o) = &mut b.gone {
+                *o += dt * 5.0;
+                g *= 1.0 - o.min(1.0);
+            }
+            param(&mut b.node, "grow", g.max(0.01));
+            let (p, tier) = (b.p, b.tier);
+            let hue = [Hue::White, Hue::Candle, Hue::Soul][usize::from(tier)];
+            self.light(
+                p + V3::new(0.0, 0.5, 0.0),
+                0.9 + 0.4 * f32::from(tier),
+                2.2 * g,
+                hue,
+                false,
+            );
+            self.sprite(
+                p + V3::new(0.0, 0.10, 0.0),
+                self.a.sheet.glow2[0],
+                self.a.ramp.gold,
+                0.8,
+                10.0,
+                2.0,
+                false,
+                0.08,
+            );
+            if self.rng.unit() < dt * (1.5 + f32::from(tier)) {
+                let at = p + V3::new(self.rng.range(-0.3, 0.3), self.rng.range(0.1, 0.5), 0.0);
+                let ramp =
+                    [self.a.ramp.bone, self.a.ramp.gold, self.a.ramp.soul][usize::from(tier)];
+                self.part(at, V3::new(0.0, 0.5, 0.0), "twinkle", ramp, 0.4, LOOK);
+            }
+        }
+        self.beams.retain_mut(|b| {
+            let on = b.gone.is_none_or(|g| g < 1.0);
+            if !on {
+                b.node.queue_free();
+            }
+            on
+        });
+    }
+
+    fn tick_wheels(&mut self) {
+        for i in 0..self.rolling.len() {
+            let w = &mut self.rolling[i];
+            let b = Basis::from_axis_angle(V3::UP, w.yaw + PI / 2.0)
+                * Basis::from_axis_angle(V3::new(0.0, 0.0, 1.0), -(w.turned * 12.0).round() / 12.0);
+            // the lean and the small jumps of something heavy on uneven stones
+            let hop = (w.turned * 3.3).sin().abs() * 0.05;
+            let c = V3::new(w.p.x, 1.30 + hop, w.p.z);
+            w.node.set_global_transform(Transform3D::new(
+                b * Basis::from_scale(V3::splat(1.55)),
+                snap(c),
+            ));
+            let (p, lit) = (w.p, w.lit);
+            let way = V3::new(w.yaw.sin(), 0.0, w.yaw.cos());
+            let due = w.dust > 0.45;
+            if due {
+                w.dust = 0.0;
+            }
+            self.mark(p, 0.30 + 0.7 * way.x.abs(), 0.30 + 0.7 * way.z.abs(), 2.0);
+            if due {
+                self.dust(p - way * 0.9, 3, 0.2, 1.8, true);
+                let (ramp, n) = if lit {
+                    (self.a.ramp.ember, 10)
+                } else {
+                    (self.a.ramp.fire, 5)
+                };
+                self.sparks(
+                    p - way * 0.4 + V3::new(0.0, 0.05, 0.0),
+                    -way,
+                    n,
+                    6.0,
+                    ramp,
+                    0.6,
+                );
+                self.trauma = self.trauma.max(0.22);
+            }
+            if lit {
+                self.light(c, 3.4, 2.8, Hue::Candle, true);
+                for k in 0..7 {
+                    let a = TAU * k as f32 / 7.0 + self.t * 2.0;
+                    let q = c + b * V3::new(a.cos(), a.sin(), 0.0) * 1.3;
+                    self.flame(q, 16.0, 4.0, k as f32 * 0.37, self.a.ramp.fire, 0.4);
+                }
+            }
+        }
+    }
+
+    fn tick_novas(&mut self, dt: f32, seen: &[Seen]) {
+        let mut all = std::mem::take(&mut self.novas);
+        let soul = self.a.ramp.soul;
+        let mut dim: f32 = 0.0;
+        for n in &mut all {
+            n.cast += dt;
+            let (g, big) = (n.p, n.r / 5.0);
+            let Some(u) = &mut n.fired else {
+                let u = (n.cast / (n.dur * 0.88)).clamp(0.0, 1.0);
+                param(&mut n.ring, "draw", (u * 24.0).floor() / 24.0);
+                param(&mut n.ring, "heat", 0.5 * u);
+                self.light(
+                    g + V3::new(0.0, 0.6, 0.0),
+                    (2.4 + 3.0 * u) * big,
+                    1.4 + 1.6 * u,
+                    Hue::Soul,
+                    true,
+                );
+                if n.cast > 0.3 * n.dur {
+                    dim = 1.0;
+                }
+                if n.cast >= n.dur {
+                    n.fired = Some(0.0);
+                    self.dust(g, 14, 1.0, 9.0, true);
+                    self.sparks(g + V3::new(0.0, 0.5, 0.0), V3::UP, 30, 11.0, soul, 1.2);
+                    self.toss("rock", g + V3::new(0.0, 0.2, 0.0), 5, 5.5, 6.0);
+                    self.floor_cracks(g, 7, 4.2 * big, 1.2, soul);
+                    self.trauma = (self.trauma + 0.75).min(1.0);
+                }
+                continue;
+            };
+            *u += dt;
+            let u = *u;
+            if u < 1.6 {
+                dim = 1.0;
+            }
+            let out = ((u - 1.15) / 0.5).clamp(0.0, 1.0);
+            let up = if self.soft {
+                (u / 0.2).min(1.0) * 0.75
+            } else {
+                1.0
+            };
+            for (k, v) in [
+                ("draw", 1.0),
+                ("heat", if self.soft { 0.3 } else { 1.0 }),
+                ("gone", out),
+            ] {
+                param(&mut n.ring, k, v);
+            }
+            self.light(
+                g + V3::new(0.0, 1.5, -0.2),
+                6.3 * big,
+                4.3 * (1.0 - out) * up,
+                Hue::Soul,
+                true,
+            );
+            self.light(
+                g + V3::new(-0.25, 1.6, -3.4 * big),
+                4.4 * big,
+                3.2 * (1.0 - out) * up,
+                Hue::Soul,
+                false,
+            );
+            self.light(
+                g + V3::new(0.0, 0.8, 0.0),
+                2.6,
+                2.6 * (1.0 - out) * up,
+                Hue::White,
+                false,
+            );
+            let q = (u * 15.0).floor() / 15.0;
+            for (i, m) in n.blades.iter_mut().enumerate() {
+                let outer = i < 14;
+                let a = if outer {
+                    TAU * (i as f32 + 0.5) / 14.0
+                } else {
+                    TAU * (i as f32 - 14.0) / 8.0
+                } + 0.05;
+                let r = if outer { 0.95 } else { 0.55 } * n.r;
+                let mut w = ((q - r * 0.014) / 0.08).clamp(0.0, 1.0);
+                let o = V3::new(a.cos(), 0.0, a.sin());
+                let at = g + o * r;
+                // nobody is hidden behind a blade
+                if seen.iter().any(|c| {
+                    (at.x - c.p.x).abs() < c.r + 0.35 && at.z - c.p.z > -0.2 && at.z - c.p.z < 2.2
+                }) {
+                    w = 0.0;
+                }
+                m.set_visible(w > 0.0 && out < 1.0);
+                param(m, "fade", -out);
+                let i = i as f32;
+                let sc = if outer { 1.05 } else { 0.72 } * (0.85 + 0.22 * (i * 2.7).sin());
+                let b = Basis::from_axis_angle(V3::new(0.0, 0.0, 1.0), -0.34 * o.x)
+                    * Basis::from_axis_angle(V3::RIGHT, 0.20 * o.z)
+                    * Basis::from_axis_angle(V3::UP, 0.35 * (i * 1.9).sin());
+                m.set_global_transform(Transform3D::new(
+                    b * Basis::from_scale(V3::new(1.55, 1.25, 1.4) * sc),
+                    snap(at + V3::new(0.0, -3.0 * sc * (1.0 - w), 0.0)),
+                ));
+                if w > 0.0 && out <= 0.0 {
+                    let h = 13.0 + 5.0 * (i * 2.0 + self.t * 7.0).sin();
+                    self.flame(at + V3::new(0.0, 0.0, 0.12), h, 4.0, i * 0.31, soul, -0.4);
+                }
+            }
+            let rise = 1.0 - (1.0 - (q / 0.16).clamp(0.0, 1.0)).powi(2);
+            n.angel.set_visible(u < 1.7);
+            param(&mut n.angel, "fade", -out);
+            let y = -3.8 + 3.85 * rise + 0.04 * (self.t * 5.0).sin();
+            n.angel.set_global_transform(Transform3D::new(
+                Basis::from_axis_angle(V3::UP, 0.06) * Basis::from_scale(V3::splat(0.90)),
+                snap(g + V3::new(-0.25, y, -3.55 * big)),
+            ));
+            if u < 0.9 {
+                for s in seen.iter().filter(|s| s.p.distance_to(g) < n.r + 1.0) {
+                    self.lightning(
+                        g + V3::new(0.25, 0.9, -0.1),
+                        s.chest,
+                        2.0,
+                        soul,
+                        8,
+                        0.26,
+                        6.4,
+                    );
+                }
+                let rate = if self.soft { 4.0 } else { 15.0 };
+                for i in 0..7 {
+                    let k = (i * 3 + (self.t * rate) as usize) % 14;
+                    let at = |k: usize| {
+                        let a = TAU * (k as f32 + 0.5) / 14.0 + 0.05;
+                        g + V3::new(a.cos() * n.r * 0.98, 1.25, a.sin() * n.r * 0.98)
+                    };
+                    self.lightning(at(k), at(k + 1), 1.0, soul, 5, 0.16, 5.4);
+                }
+            }
+            n.trail += dt;
+            while n.trail > 1.0 / 30.0 {
+                n.trail -= 1.0 / 30.0;
+                for i in 0..3 {
+                    let a = self.rng.range(0.0, TAU);
+                    let r = self.rng.range(0.8, 4.8) * big;
+                    let v = V3::new(0.0, self.rng.range(1.2, 3.2), 0.0);
+                    let life = self.rng.range(0.4, 0.9);
+                    self.part(
+                        g + V3::new(a.cos(), 0.0, a.sin()) * r,
+                        v,
+                        if i % 2 == 1 { "dot2" } else { "twinkle" },
+                        soul,
+                        life,
+                        Look {
+                            l0: 1.0,
+                            l1: -2.0,
+                            ..LOOK
+                        },
+                    );
+                }
+            }
+        }
+        all.retain_mut(|n| {
+            let on = n.fired.is_none_or(|u| u < 2.2);
+            if !on {
+                n.ring.queue_free();
+                n.angel.queue_free();
+                n.blades.iter_mut().for_each(|b| b.queue_free());
+            }
+            on
+        });
+        self.novas = all;
+        self.dim = dim;
+    }
+
+    /// Hand the lists to the renderer and forget them.
+    pub fn flush(&mut self) {
+        self.sprites.flush();
+        self.strokes_mm.flush();
+        self.flames.flush();
+        self.marks.flush();
+        let tick = (self.t * 12.0).floor().to_variant();
+        for m in &mut self.ticking {
+            m.set_shader_parameter("tick", &tick);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn loose_things_come_to_rest_flat() {
+        let half = V3::new(0.03, 0.8, 0.2); // a blade
+        let mut r = Rng::new(3);
+        for _ in 0..50 {
+            let b = Basis::from_euler(EulerOrder::YXZ, r.ball() * PI);
+            let (b, y) = lie_down(b, half);
+            assert!(b.to_cols()[1].y.abs() < 1e-3, "the long side is level");
+            assert!((y - 0.03).abs() < 1e-6);
+        }
+    }
+
+    #[test]
+    fn walls_are_known() {
+        let q = vec![vec![[0.0, 0.0], [4.0, 0.0], [4.0, 3.0], [0.0, 3.0]]];
+        assert!(inside(&q, V3::new(1.0, 0.0, 1.0)) && !inside(&q, V3::new(5.0, 0.0, 1.0)));
+    }
+}
