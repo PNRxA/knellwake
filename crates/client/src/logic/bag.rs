@@ -51,6 +51,17 @@ pub fn stat_line(s: Stat, v: f32) -> String {
     format!("{v:+.0}{} {name}", if percent { "%" } else { "" })
 }
 
+/// What one gains or loses, in words that can be read one way only: "1% less guard".
+pub fn change_line(s: Stat, v: f32) -> String {
+    let (name, percent) = stat_name(s);
+    let much = if v < 0.0 { "less" } else { "more" };
+    format!(
+        "{:.0}{} {much} {name}",
+        v.abs(),
+        if percent { "%" } else { "" }
+    )
+}
+
 /// What is worn in this place.
 pub fn worn(c: &Content, hero: &Hero, slot: Slot) -> Option<Item> {
     let here = |i: &&Item| describe(&c.loot, i).is_some_and(|d| d.slot == slot);
@@ -187,6 +198,8 @@ mod tests {
         assert!(d.iter().any(|x| x.0 == Stat::Health && x.1 > 0.0));
         assert!(d.iter().any(|x| x.0 == Stat::Guard && x.1 < 0.0));
         assert!(compare(&a, Some(&a)).is_empty());
-        assert_eq!(stat_line(Stat::Guard, -3.0), "-3% guard");
+        assert_eq!(stat_line(Stat::Guard, 3.0), "+3% guard");
+        assert_eq!(change_line(Stat::Guard, -3.0), "3% less guard");
+        assert_eq!(change_line(Stat::Health, 12.0), "12 more health");
     }
 }

@@ -789,7 +789,7 @@ pub fn sheet(
                 Face::Small,
                 x + 2.0,
                 at,
-                &bag::stat_line(s, v),
+                &bag::change_line(s, v),
                 if v > 0.0 { GREEN } else { HOT },
             );
             at += 11.0;

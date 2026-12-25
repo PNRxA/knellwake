@@ -143,6 +143,8 @@ pub struct KnellGame {
     game: Option<Game>,
     /// A picture to be saved, once it has been drawn: path, frames left.
     shot: Option<(String, u8)>,
+    /// Being looked at: frames left, the first of two pictures.
+    probe: Option<(u8, Option<Gd<godot::classes::Image>>)>,
     frames: u64,
     base: Base<Node>,
 }
@@ -199,6 +201,28 @@ impl INode for KnellGame {
                 godot_error!("no picture at {path}");
             }
         }
+        // Two pictures of one moment, for `logic::readable`.
+        if let Some((left, first)) = &mut self.probe {
+            if *left > 0 {
+                *left -= 1;
+                return;
+            }
+            let Some(g) = &mut self.game else { return };
+            let img = g.view.picture().and_then(|t| t.get_image());
+            if let Some(first) = first.take() {
+                g.view.review(false);
+                self.probe = None;
+                if let (Some(mut s), Some(mask)) = (g.smoke.take(), img) {
+                    s.probed(g, first, mask);
+                    g.smoke = Some(s);
+                }
+            } else {
+                g.view.review(true);
+                *left = 1;
+                *first = img;
+                return;
+            }
+        }
         let size = DisplayServer::singleton().window_get_size();
         let Some(g) = &mut self.game else { return };
         if size != g.window && size.x > 0 {
@@ -218,6 +242,11 @@ impl INode for KnellGame {
             if let Some(path) = g.smoke.as_mut().and_then(Smoke::picture) {
                 g.view.set_drawn(true);
                 self.shot = Some((path, 1));
+                break;
+            }
+            if g.smoke.as_mut().is_some_and(Smoke::wants_probe) {
+                g.view.set_drawn(true);
+                self.probe = Some((1, None));
                 break;
             }
             if g.quit {

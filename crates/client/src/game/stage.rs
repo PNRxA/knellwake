@@ -604,7 +604,7 @@ impl Stage {
                     }
                     3 => {
                         let at = from + (aim - from).at_most(c.hero.skills[2].range[1]);
-                        view.fx.nova(v3(at), 2.6, c.hero.skills[2].windup);
+                        view.fx.nova_of_friend(v3(at), 2.6, c.hero.skills[2].windup);
                         self.glows.push((at, 4.3));
                         self.hear("hero/area_cast", 1.0, Some(v3(at)));
                     }
@@ -1710,7 +1710,9 @@ fn burn(view: &mut View, id: u32, p: V2, r: f32, ours: bool, still: bool) {
     } else {
         (ramps.ember, ramps.fire)
     };
-    view.fx.wave(id, v3(p), r, r, edge);
+    // (Ours is a ring with a few flames: whatever happens inside is to be seen.)
+    view.fx
+        .wave(id, v3(p), r, if ours { 0.12 } else { r }, edge);
     let tick = if still {
         0.0
     } else {
@@ -1719,12 +1721,18 @@ fn burn(view: &mut View, id: u32, p: V2, r: f32, ours: bool, still: bool) {
     for i in 0..11 {
         let k = i as f32;
         let a = k * TAU * 0.381_966;
-        let q = p + V2::from_angle(a) * (r * 0.92 * ((k + 0.5) / 11.0).sqrt());
-        let h = 11.0 + 5.0 * (tick * 0.8 + k * 1.7).sin();
+        let out = if ours {
+            0.95
+        } else {
+            ((k + 0.5) / 11.0).sqrt() * 0.92
+        };
+        let q = p + V2::from_angle(a) * (r * out);
+        let h = if ours { 7.0 } else { 11.0 } + 5.0 * (tick * 0.8 + k * 1.7).sin();
         view.fx.flame(v3(q), h, 3.0, k * 0.37, ramp, 0.3);
     }
     let hue = if ours { Hue::Soul } else { Hue::Candle };
-    view.fx.steady.push((up(p, 0.7), r + 1.2, 1.9, hue));
+    let strong = if ours { 0.9 } else { 1.9 };
+    view.fx.steady.push((up(p, 0.7), r + 1.2, strong, hue));
 }
 
 /// How a thing shines on the floor.

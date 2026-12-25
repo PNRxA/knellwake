@@ -992,6 +992,23 @@ impl View {
             .set_shader_parameter("org", &self.org.to_variant());
     }
 
+    /// The two pictures of `logic::readable`: this one says what every pixel is.
+    pub fn review(&mut self, on: bool) {
+        self.resolve
+            .set_shader_parameter("review", &on.to_variant());
+    }
+    /// The rims of all warnings on the floor, as points in the picture.
+    pub fn rims(&self) -> Vec<Vec<(f32, f32)>> {
+        let of = |p: V3| {
+            let q = self.to_picture(p);
+            (q.x, q.y)
+        };
+        let all = self.fx.rims();
+        all.into_iter()
+            .map(|r| r.into_iter().map(of).collect())
+            .collect()
+    }
+
     // --- review ------------------------------------------------------------------------------------------------------------------------
     /// Show texture reads per pixel instead of the picture (white = 255).
     pub fn show_reads(&mut self, on: bool) {

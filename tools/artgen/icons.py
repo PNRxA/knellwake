@@ -46,6 +46,70 @@ a=new(); paint(a,(np.abs(x-10)<4+.22*(y-3))&(y>3)&(y<18),'U3'); paint(a,(np.abs(
 a=new(); paint(a,(np.abs(x-9)<4.4)&(y>7)&(y<17),'U3'); [paint(a,(np.abs(x-(5.6+2.3*k))<.95)&(y>2.6+abs(k-1.4))&(y<9),'U4') for k in range(4)]; paint(a,(np.abs((x-14.4)+(y-10)*.5)<1.5)&(y>7)&(y<13),'U4'); paint(a,(np.abs(x-9)<4.8)&(y>14.4)&(y<17.6),'A3'); I['gloves']=outline(a)
 a=new(); [(paint(a,(x>o)&(x<o+5)&(y>3+d)&(y<13+d),'U2'),paint(a,(x>o)&(x<o+8.4)&(y>=11.5+d)&(y<15.5+d),'U3'),paint(a,(x>o)&(x<o+5)&(y>3+d)&(y<5+d),'B3')) for o,d in ((8.5,-1),(2.5,2))]; I['boots']=outline(a)
 a=new(); r=np.hypot(x-10,y-8); paint(a,(np.abs(r-6.4)<.8)&(y<11),'M4'); paint(a,np.hypot((x-10)*1.1,y-14)<4,'A3'); paint(a,np.hypot((x-9)*1.1,y-13)<1.8,'A5'); paint(a,(np.abs(x-10)<.7)&(y>12)&(y<17),'K1'); I['charm']=outline(a)
+# the nodes of the tree: one each, named after the keys in godot/data/growth.json
+def disc(a,cx,cy,r,c): paint(a,np.hypot(x-cx,y-cy)<r,c)
+def ring(a,cx,cy,r,w,c,m=True): paint(a,(np.abs(np.hypot(x-cx,y-cy)-r)<w)&m,c)
+def line(a,x0,y0,x1,y1,w,c):
+    dx,dy=x1-x0,y1-y0; t=np.clip(((x-x0)*dx+(y-y0)*dy)/(dx*dx+dy*dy),0,1); paint(a,np.hypot(x-x0-t*dx,y-y0-t*dy)<w,c)
+def rays(a,cx,cy,r0,r1,n,w,c,o=0.):
+    for i in range(n): g=2*np.pi*i/n+o; line(a,cx+r0*np.cos(g),cy+r0*np.sin(g),cx+r1*np.cos(g),cy+r1*np.sin(g),w,c)
+def rose(a,cx,cy,r,q='R'):
+    for i in range(5): g=2*np.pi*i/5-1.57; disc(a,cx+r*.55*np.cos(g),cy+r*.55*np.sin(g),r*.55,q+'3')
+    disc(a,cx,cy,r*.55,q+'4'); disc(a,cx-r*.1,cy-r*.1,r*.25,q+'5')
+def ding(a,cx,cy,s,q='A'):       # a small bell
+    u=(y-cy+4*s)/(8*s); w=s*np.where(u<.75,1.3+2.6*np.clip(u,0,1)**.7,3.4+4.4*(u-.75)); m=(u>0)&(u<1)&(np.abs(x-cx)<w); paint(a,m,q+'2'); paint(a,m&(x<cx-.1*w),q+'3'); paint(a,m&(x<cx-.4*w)&(x>cx-.7*w),q+'5'); disc(a,cx,cy+4.4*s,1.1*s,q+'4'); disc(a,cx,cy-4.6*s,1.*s,q+'3')
+def sword(a,x0,y0,x1,y1,w=1.3):
+    line(a,x0,y0,x1,y1,w,'M3'); dx,dy=(x1-x0),(y1-y0); l=np.hypot(dx,dy); n=(-dy/l,dx/l); line(a,x0+n[0]*.5,y0+n[1]*.5,x1+n[0]*.3,y1+n[1]*.3,.6,'M5'); line(a,x0-n[0]*3,y0-n[1]*3,x0+n[0]*3,y0+n[1]*3,.8,'A3'); line(a,x0,y0,x0-dx/l*3,y0-dy/l*3,.9,'U3')
+def thorn(a,cx,by,h,c='S3'): m=(np.abs(x-cx-(by-y)*.12)<1.7*(1-(by-y)/h))&(y<by)&(y>by-h); paint(a,m,c); paint(a,m&(x<cx),'S5')
+def node(k,f): a=new(); f(a); I['n_'+k]=outline(a)
+def f(a): sword(a,5,15,16,4,1.7); rays(a,14,12,2,5,6,.55,'A5'); disc(a,14,12,1.3,'A6')
+node('ground_edge',f)
+def f(a): [line(a,3+4*i,16,7+4*i,4,.9,'M5' if i<3 else 'S4') for i in range(4)]
+node('fourth_stroke',f)
+def f(a): [line(a,4+3.4*i,4,4+3.4*i,16,.9,'M4') for i in range(4)]; line(a,2.5,14.5,17.5,5.5,1.2,'R4'); disc(a,17,9,1.2,'R5'); disc(a,17.4,12,.9,'R4')
+node('red_tally',f)
+def f(a): ring(a,12.5,10,5.6,1.1,'A3'); ring(a,12.5,10,5.6,.5,'A5'); line(a,1.5,10,12,10,1.1,'S4'); line(a,12.5,10,9,6.8,1,'S5'); line(a,12.5,10,9,13.2,1,'S5')
+node('step_inside',f)
+def f(a): r=np.hypot(x-10,(y-10)*1.2); t=np.arctan2(y-10,x-10); [paint(a,(np.abs(r-q)<1.15)&(np.abs(t-o)>.55),c) for q,o,c in ((8.4,0,'R4'),(4.6,3.0,'A5'))]; disc(a,10,10,1.4,'M5')
+node('second_swath',f)
+def f(a): ring(a,6,15,5,1.,'R4',y<14); ring(a,14,13,4.6,1.,'A5',y<13); disc(a,1.8,15.6,1.4,'M4'); line(a,18.4,12,18.4,17.5,1.1,'M5')
+node('long_stride',f)
+def f(a): line(a,6,18,12.5,3,.9,'U3'); r=np.hypot(x-9,y-11); m=(np.hypot(x-10.5,y-8.8)<7.2)&(np.hypot(x-12.8,y-10.8)>6.4)&(y<13)&(x<13); paint(a,m,'M4'); paint(a,m&(np.hypot(x-10.5,y-8.8)>6.2),'M5'); line(a,14,14.5,18,14.5,.6,'A5'); line(a,13,17,18,17,.6,'A5')
+node('reapers_measure',f)
+def f(a): rays(a,10,9.5,5,9.6,8,.8,'A4',.39); disc(a,10,8.6,4.9,'B4'); paint(a,(np.abs(x-10)<3)&(y>11)&(y<15.6),'B4'); disc(a,8,9,1.4,'K1'); disc(a,12,9,1.4,'K1'); [line(a,q,13.4,q,15.4,.4,'K1') for q in (8.6,10.1,11.6)]
+node('last_word',f)
+def f(a): sword(a,5,16,12,3,1.4); ding(a,14.6,12,1.05)
+node('ringing_steel',f)
+def f(a): ding(a,10,10,1.); [ring(a,10,10,q,.6,c,np.abs(y-10)<np.abs(x-10)*.8) for q,c in ((6.4,'A4'),(8.9,'A5'))]
+node('wide_note',f)
+def f(a): line(a,2.5,5,11,11,1.3,'S4'); line(a,2.2,7.2,4.6,3.4,1.1,'S5'); ring(a,13,12.6,4.6,.8,'A4'); disc(a,13,12.6,1.6,'A6')
+node('struck_nail',f)
+def f(a): ding(a,13.4,11.4,1.05,'S'); ding(a,7.4,9,1.25)
+node('echo',f)
+def f(a): m=(np.abs(x-10)<7*np.sqrt(np.clip((18.5-y)/12,0,1)))&(y>2.5); paint(a,m,'M2'); paint(a,m&(x<10),'M3'); q=np.abs(y-9.5-2.2*np.sin(x*.95))<1.1; paint(a,m&q,'A5')
+node('standing_wave',f)
+def f(a): ding(a,6,10,1.15); ding(a,14.2,10,1.15)
+node('open_throat',f)
+def f(a): m=(np.abs(x-10)<1+.72*np.abs(y-10))&(np.abs(y-10)<6.6); paint(a,m,'N3'); paint(a,m&(y>13),'A4'); paint(a,m&(y<10)&(y>6.4),'A5'); paint(a,(np.abs(x-10)<.6)&(y>9)&(y<15),'A5'); [paint(a,(np.abs(x-10)<6.4)&(np.abs(y-q)<1.1),'U3') for q in (2.8,17.2)]
+node('quickening',f)
+def f(a): rays(a,10,10,7,9.8,8,.8,'S5',.39); ding(a,10,9.6,1.5); line(a,9,7,11.4,10,.6,'K1'); line(a,11.4,10,9.6,13,.6,'K1')
+node('eighth_bell',f)
+def f(a): paint(a,np.hypot((x-10)/9,(y-15.6)/2.8)<1,'S1'); [thorn(a,q,16.4+o,h) for q,o,h in ((4.4,0,8),(10,1,13),(15.4,0,9))]
+node('thorn_bed',f)
+def f(a): m=(np.abs(x-10)<5)&(y>7)&(y<18)|(np.hypot(x-10,y-7.4)<5); paint(a,m,'N3'); paint(a,m&(x<7.4),'N4' if 'N4' in P else 'N3'); line(a,10,17,10,11,.7,'S3'); rose(a,10,9,3.6)
+node('grave_seed',f)
+def f(a): [(line(a,3.5,16.5,q,r,1.1,'S3'),line(a,3.5,16,q,r-.4,.5,'S5')) for q,r in ((8.4,3),(14.2,6),(17,12))]; disc(a,3.8,16.4,1.8,'S2')
+node('briar_nails',f)
+def f(a): rose(a,6.6,7,4.4); rose(a,13.6,13.4,4.6)
+node('second_bloom',f)
+def f(a): paint(a,(np.abs(x-10)<4+.22*(y-3))&(y>3)&(y<18),'U3'); paint(a,(np.abs(x-10)>4)&(np.abs(x-10)<8.2)&(y>3.4)&(y<11),'U2'); [line(a,4,5+4*i,16,8.4+4*i,.7,'S4') for i in range(3)]; [disc(a,q,r,.9,'S5') for q,r in ((6,3.6),(15.6,6),(5,11),(14,14))]
+node('bramble_coat',f)
+def f(a): r=np.hypot(x-9,y-11); m=(r<9)&(np.hypot(x-6.6,y-13)>7.6)&(x>4); paint(a,m,'M4'); paint(a,m&(r>7.8),'M5'); rose(a,7.4,13,4.4)
+node('red_harvest',f)
+def f(a): u=(y-2)/15; m=(np.abs(x-10)<5.4*np.sqrt(np.clip(u,0,1))*np.sqrt(np.clip(1.25-u,0,1))*1.35)&(u>0)&(u<1.05); paint(a,m,'S3'); paint(a,m&(x<8.6)&(y>8),'S5'); paint(a,(np.abs(x-10.6)<.9)&(y>8.6)&(y<15.4)|(np.abs(y-12)<.9)&(np.abs(x-10.6)<3.3),'WW')
+node('sap',f)
+def f(a): ring(a,10,10,8.6,.8,'S4'); [rose(a,10+4.3*np.cos(g),10+4.3*np.sin(g),3.5) for g in (-1.57,.52,2.62)]; disc(a,10,10,1.3,'S5')
+node('rose_garden',f)
 W=256; at=np.zeros((128,W,4),np.uint8); J={}; X0=1;Y0=1;h=0
 for n,a in I.items():
     if X0+a.shape[1]+1>W: X0=1;Y0+=h+1;h=0

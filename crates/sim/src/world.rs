@@ -920,6 +920,10 @@ impl World {
                     prey[i] = Some(Prey {
                         pos: p.pos,
                         face: p.state.face.radians(),
+                        vel: crate::geom::v2(
+                            f32::from(p.state.vel[0]) / 8.0,
+                            f32::from(p.state.vel[1]) / 8.0,
+                        ),
                     });
                 }
             }

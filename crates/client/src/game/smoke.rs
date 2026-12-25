@@ -6,6 +6,8 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+use godot::classes::Image;
+use godot::classes::image::{Format, Interpolation};
 use godot::prelude::*;
 use knell_protocol::{Act as Does, HeroAct};
 use knell_sim::{Bot, Content, FoeDef, Hero, Input, Mirror};
@@ -14,6 +16,7 @@ use super::Game;
 use super::menus::Screen;
 use super::players::{Player, Report, Who};
 use crate::logic::buttons::{Button, key};
+use crate::logic::readable::{self, Pixels};
 use crate::logic::saves::Place;
 use crate::net::State;
 
@@ -71,7 +74,27 @@ pub struct Smoke {
     /// Seconds until it may ask to go through a door again.
     onward: f32,
     door: Option<knell_protocol::ClientMsg>,
+    /// Seconds until the picture is looked at again; whether it is to be, now.
+    probe_in: f32,
+    probe: bool,
+    /// Every moment looked at.
+    sights: Vec<Moment>,
     naked: Option<crate::view::outfit::Outfit>,
+}
+
+/// How well one could see: parts of the warden's edge and of the warnings, and the picture if that was not well.
+struct Moment {
+    t: f32,
+    hero: f32,
+    rims: f32,
+    what: String,
+    picture: Option<Gd<Image>>,
+}
+
+impl Moment {
+    fn worse(&self) -> f32 {
+        self.hero.min(self.rims)
+    }
 }
 
 const ENTER: Button = Button::Key(key::ENTER);
@@ -92,6 +115,8 @@ impl Smoke {
         // (0: takes every blow.)
         bot.reaction = f64::from(num("reaction", 420.0));
         bot.careless = who == Who::Careless;
+        // (Plays well, but does not see everything: as in crates/sim/tests/play.rs.)
+        bot.lapse = num("lapse", 0.25);
         bot.branch = Some(knell_sim::Branch::Blade);
         Self {
             steps: num("steps", 1.0) as usize,
@@ -137,6 +162,9 @@ impl Smoke {
             seen: BTreeSet::new(),
             onward: 0.0,
             door: None,
+            probe_in: 0.0,
+            probe: false,
+            sights: Vec::new(),
             naked: None,
         }
     }
@@ -213,6 +241,9 @@ impl Smoke {
     }
 
     fn end(&mut self, g: &mut Game, how: Result<String, String>) {
+        if self.done.is_none() {
+            self.sight();
+        }
         match &how {
             Ok(s) => godot_print!("SMOKE ok: {s}"),
             Err(s) => godot_print!("SMOKE FAILED: {s}"),
@@ -237,6 +268,103 @@ impl Smoke {
         }
         self.done = Some(how);
         g.quit = true;
+    }
+
+    pub fn wants_probe(&mut self) -> bool {
+        std::mem::take(&mut self.probe)
+    }
+
+    /// How much of the own warden and of the warnings can be seen in this moment.
+    pub fn probed(&mut self, g: &Game, seen: Gd<Image>, mask: Gd<Image>) {
+        let pixels = |i: &Gd<Image>| {
+            let mut i = i.duplicate_resource();
+            i.convert(Format::RGB8);
+            Pixels {
+                w: i.get_width(),
+                h: i.get_height(),
+                rgb: i.get_data().to_vec(),
+            }
+        };
+        let (a, b) = (pixels(&seen), pixels(&mask));
+        let (all, told) = readable::hero(&a, &b);
+        let Some(r) = g.run.as_ref().filter(|_| all > 40) else {
+            return;
+        };
+        let hero = told as f32 / all as f32;
+        let rims: Vec<_> = g.view.rims().iter().map(|r| readable::rim(&b, r)).collect();
+        let rims = rims
+            .iter()
+            .filter(|r| r.all > 30 && r.seen + r.effects > 12);
+        let rim = rims.map(readable::Rim::share).fold(1.0, f32::min);
+        let m = &r.session.mirror;
+        let foes = m.threats.iter().filter_map(|t| {
+            let a = knell_sim::attack_def(&g.content, t.kind, t.attack)?;
+            Some(format!("{} {}", g.content.foe(t.kind)?.key, a.key))
+        });
+        let foes: BTreeSet<_> = foes.collect();
+        let what = format!("{:?} {:.1} s; {foes:?}", r.hero.act, r.hero.since);
+        let bad = hero < 0.75 || rim < 0.75;
+        self.sights.push(Moment {
+            t: self.t,
+            hero,
+            rims: rim,
+            what,
+            picture: bad.then_some(seen),
+        });
+        // Only the worst pictures are kept.
+        if self.sights.iter().filter(|s| s.picture.is_some()).count() > 24 {
+            let best = self.sights.iter_mut().filter(|s| s.picture.is_some());
+            let best = best.max_by(|a, b| a.worse().total_cmp(&b.worse()));
+            if let Some(s) = best {
+                s.picture = None;
+            }
+        }
+    }
+
+    /// Whether effects hide too much. (The average of all moments; single ones are in the report.)
+    fn blind(&self) -> bool {
+        let n = self.sights.len().max(1) as f32;
+        let of = |f: fn(&Moment) -> f32| self.sights.iter().map(f).sum::<f32>() / n;
+        !self.sights.is_empty() && (of(|s| s.hero) < 0.85 || of(|s| s.rims) < 0.92)
+    }
+
+    /// Sums up what has been seen, and writes the worst pictures.
+    fn sight(&mut self) {
+        let n = self.sights.len();
+        if n == 0 {
+            return;
+        }
+        let of = |f: fn(&Moment) -> f32| {
+            let mut all: Vec<f32> = self.sights.iter().map(f).collect();
+            all.sort_by(f32::total_cmp);
+            (all.iter().sum::<f32>() / n as f32, all[n / 20])
+        };
+        let (hero, rims) = (of(|s| s.hero), of(|s| s.rims));
+        godot_print!(
+            "SMOKE: looked at {n} moments: {:.0} % of the warden's edge stands out ({:.0} % in the worst twentieth), effects leave {:.0} % of the warnings ({:.0} %)",
+            hero.0 * 100.0,
+            hero.1 * 100.0,
+            rims.0 * 100.0,
+            rims.1 * 100.0
+        );
+        self.sights.sort_by(|a, b| a.worse().total_cmp(&b.worse()));
+        let s = &mut self.report.seen;
+        (s.moments, s.hero, s.hero_worst) = (n as u32, hero.0, hero.1);
+        (s.warnings, s.warnings_worst) = rims;
+        for (i, x) in self.sights.iter().take(12).enumerate() {
+            s.worst.push((x.t, x.hero, x.rims, x.what.clone()));
+            if let Some(img) = x.picture.as_ref().filter(|_| !self.out.is_empty()) {
+                let mut img = img.duplicate_resource();
+                let (w, h) = (img.get_width() * 2, img.get_height() * 2);
+                img.resize_ex(w, h)
+                    .interpolation(Interpolation::NEAREST)
+                    .done();
+                let path = format!("{}/worst_{}_{:02}.png", self.out, self.report.player, i + 1);
+                if img.save_png(&path) != godot::global::Error::OK {
+                    godot_error!("no picture at {path}");
+                }
+            }
+        }
     }
 
     /// A press has to change something in the frame it comes in.
@@ -509,6 +637,7 @@ impl Smoke {
                     let worn = std::mem::take(&mut s.worn);
                     s.pack.splice(0..0, worn);
                     s.pack.truncate(crate::logic::bag::ROOM);
+                    r.hero.dress();
                 }
                 self.wait = 0.6;
             }
@@ -701,6 +830,11 @@ impl Smoke {
                 self.downs
             );
             (self.hurt.0, self.least) = (0.0, 1.0);
+        }
+        self.probe_in -= dt;
+        if self.probe_in <= 0.0 && near > 0 && !h.downed && self.role == Role::Solo {
+            self.probe_in = 0.7;
+            self.probe = true;
         }
         let landed = matches!(h.act, HeroAct::Swing1 | HeroAct::Swing2 | HeroAct::Swing3)
             && (0.12..if self.steps > 1 { 0.16 } else { 0.34 }).contains(&h.since);
@@ -911,6 +1045,8 @@ impl Smoke {
                     Err(format!("{left} bodies are left over; {s}"))
                 } else if self.hurt.1 <= 0.0 {
                     Err(format!("nothing has hurt in all this time; {s}"))
+                } else if self.blind() {
+                    Err(format!("one can't see enough; {s}"))
                 } else if self.picked == 0 && self.player.who == Who::Good {
                     Err(format!("nothing was picked up; {s}"))
                 } else {

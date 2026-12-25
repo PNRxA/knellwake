@@ -70,6 +70,21 @@ pub struct Report {
     pub level: u8,
     pub things: usize,
     pub gold: u32,
+    pub seen: Sight,
+}
+
+/// How well one could see, over all moments that were looked at.
+#[derive(Debug, Default, Serialize)]
+pub struct Sight {
+    pub moments: u32,
+    /// Of the edge of the own warden, the part that stands out: on average, and in the worst twentieth of the moments.
+    pub hero: f32,
+    pub hero_worst: f32,
+    /// Of the rims of warnings, the part that no effect hides.
+    pub warnings: f32,
+    pub warnings_worst: f32,
+    /// The worst moments: second, hero, warnings, what was going on.
+    pub worst: Vec<(f32, f32, f32, String)>,
 }
 
 /// What somebody owns, to compare before and after.

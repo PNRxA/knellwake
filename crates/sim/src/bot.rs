@@ -22,6 +22,9 @@ pub struct Bot {
     pub branch: Option<Branch>,
     /// Never gets out of the way of anything.
     pub careless: bool,
+    /// How often it overlooks a blow, 0..1, when that is the only one; more often when there are several, as people do.
+    /// (Whoever sees everything is never hurt: there is a way out of every blow.)
+    pub lapse: f32,
 }
 
 impl Bot {
@@ -34,6 +37,7 @@ impl Bot {
             turn_in: 0.0,
             branch: None,
             careless: false,
+            lapse: 0.0,
         }
     }
 
@@ -159,6 +163,14 @@ impl Bot {
         (near && !h.downed).then_some(ClientMsg::Exit { exit })
     }
 
+    /// Whether this one is not noticed. Always the same answer for the same blow.
+    fn overlooks(&self, m: &Mirror, enemy: u16, at: u32) -> bool {
+        let others = m.threats.iter().filter(|t| !t.spent).count() + m.shots.len();
+        let part = self.lapse * (0.6 + 0.4 * others as f32);
+        let dice = crate::geom::mix(&[u64::from(enemy), u64::from(at)]) % 1000;
+        (dice as f32) < part.min(0.7) * 1000.0
+    }
+
     /// The way out of whatever is about to hit us.
     fn danger(&self, c: &Content, h: &Hero, m: &Mirror) -> Option<V2> {
         let r = c.hero.radius + 0.35;
@@ -167,7 +179,11 @@ impl Bot {
             let Some(d) = attack_def(c, t.kind, t.attack) else {
                 continue;
             };
-            if left > self.reaction || t.spent || t.until.is_some() {
+            if left > self.reaction
+                || t.spent
+                || t.until.is_some()
+                || self.overlooks(m, t.enemy.0, t.at)
+            {
                 continue;
             }
             // Anywhere on the way of a dash or wave.
@@ -204,6 +220,9 @@ impl Bot {
             let to = h.pos - s.pos(m.now);
             let ahead = to.dot(s.dir);
             let aside = to.cross(s.dir);
+            if self.overlooks(m, s.enemy.0, s.at) {
+                continue;
+            }
             if !s.spent && ahead > 0.0 && ahead < s.speed * 0.4 && aside.abs() < s.size + r {
                 return Some(s.dir.side() * if aside > 0.0 { -1.0 } else { 1.0 });
             }
