@@ -452,7 +452,8 @@ impl Canvas<'_> {
             for j in 0..BH {
                 for i in 0..BW {
                     let k = j * BW + i;
-                    earth[k] |= off_rect(r, self.x(i), self.z(j)) < 1.0
+                    let edge = 0.4 + (self.n2[k] - 0.5) * 2.4 + (self.n3[k] - 0.5) * 0.4;
+                    earth[k] |= off_rect(r, self.x(i), self.z(j)) < edge
                         && self.s[k] > 0.25 + (self.n2[k] - 0.5) * 1.6;
                 }
             }

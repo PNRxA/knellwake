@@ -14,6 +14,7 @@ use super::assets::{Assets, GEN, json, material, param, texture};
 use super::flora::Flora;
 use super::fx::{Fx, Rng, snap};
 use super::ground::Ground;
+use super::hens::Hen;
 use super::lights::{Hue, PPM};
 use super::painter::{Inks, Painter, Recipe};
 
@@ -103,6 +104,9 @@ pub struct Desc {
     /// what is mended step by step: mesh, x, z, yaw, there from so many steps on, and until so many
     #[serde(default)]
     grows: Vec<(String, f32, f32, f32, u8, u8)>,
+    /// hens: where they like to be, there from so many steps on
+    #[serde(default)]
+    hens: Vec<(f32, f32, u8)>,
     /// crows that sit on the way: middle, how many
     #[serde(default)]
     crows: Vec<(f32, f32, u8)>,
@@ -277,6 +281,7 @@ pub struct Area {
     pub bells: u8,
     /// what comes and goes with the steps of mending
     grown: Vec<(Gd<MeshInstance3D>, u8, u8)>,
+    hens: Vec<Hen>,
     /// walls of books that fall or have fallen
     fallen: Vec<Topple>,
 }
@@ -315,6 +320,9 @@ impl Area {
     pub fn mended(&mut self, steps: u8) {
         for (n, from, to) in &mut self.grown {
             n.set_visible((*from..*to).contains(&steps));
+        }
+        for h in &mut self.hens {
+            h.here = steps >= h.from;
         }
     }
     /// One candle for every place that has its bells back; the room grows brighter with each.
@@ -503,6 +511,10 @@ impl Area {
             root.add_child(&n);
             grown.push((n, *from, *to));
         }
+        let hens = desc.hens.iter().enumerate();
+        let hens = hens
+            .map(|(i, &(x, z, from))| Hen::new(a, &mut root, i, x, z, from))
+            .collect();
         let mut crows = Vec::new();
         for (x, z, n) in &desc.crows {
             let mut r = Rng::new((x * 100.0) as u64 ^ (((z * 100.0) as u64) << 20));
@@ -582,6 +594,7 @@ impl Area {
             bells: 0,
             fallen: vec![],
             grown,
+            hens,
         })
     }
     pub fn free(mut self) {
@@ -842,6 +855,9 @@ impl Area {
             f.tick(if still { (tk / 4.0).floor() * 4.0 } else { tk }, self.gust);
         }
         self.things.part(behind);
+        for h in &mut self.hens {
+            h.tick(t, dt, wardens);
+        }
         // crows let nobody come near
         for (p, birds) in &mut self.crows {
             if !birds.is_empty() && wardens.iter().any(|w| w.distance_to(*p) < 4.6) {

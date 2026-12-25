@@ -119,6 +119,61 @@ def harvest_wreath(m):    # over the hearth: a crown of ears, whole again
     [m.add(tube([(.52*np.cos(a),2.45+.52*np.sin(a),.24),(.60*np.cos(a+.18),2.45+.60*np.sin(a+.18),.30),(.56*np.cos(a+.36),2.45+.56*np.sin(a+.36),.26)],[.030,.065,.010],6),'leafgold' if k%3 else 'straw',bias=.6+.5*(k%2)) for k,a in enumerate(np.arange(0,2*PI,.17))]; [berries(m,(.52*np.cos(a),2.45+.52*np.sin(a),.32),6,.05) for a in np.arange(.4,6.2,.9)]; [m.add(tube([(x*.3,1.95,.32),(x*.8,1.72,.34),(x,1.45+.05*x,.32)],[.045,.055,.02],5,flat=.35),'red',bias=.4) for x in (-.24,.24)]
 def inn_window_d(m):      # the window of the gatehouse with the afternoon in it
     from homeprops import inn_wall; k=Model('k'); inn_wall(k,1); lay(m,k,ry(0),(0,0,0),floor=-9); m.add(box((0,1.52,-.022),(.60,.50,.010)),'leafgold',bias=1.2); [m.add(box((x,y,-.010),(.12,.10,.004)),'wax',bias=.6) for x,y in ((-.18,1.84),(.18,1.52),(.48,1.18),(-.48,1.52))]
+# --- the yard, as people come back to it
+def hen_(m,peck=False,c='orange'):    # russet or white, round, cross
+    pass; m.add(ell((0,.20,-.01),(.105,.105,.155),(-8,0,0)),c,bias=.9); [m.add(ell((q*.085,.21,-.02),(.035,.070,.115),(-10,0,0)),c,bias=.1) for q in (1,-1)]; [m.add(tube([(x,.24,-.12),(x*1.4,.34,-.20),(x*1.6,.37,-.27)],[.035,.040,.006],5,flat=.5),'char' if c!='wax' else 'wax',bias=1.2) for x in (-.04,0,.04)]
+    a=((0,.24,.10),(0,.20,.21),(0,.10,.27)) if peck else ((0,.24,.09),(0,.34,.14),(0,.40,.15)); m.add(tube(a,[.070,.048,.044],7),c,bias=1.3); h=a[2]; d=(0,-.05,.03) if peck else (0,0,.05); m.add(ell(h,(.044,.044,.050)),c,bias=1.6)
+    m.add(tube([tuple(A(h)+A(d)*.7),tuple(A(h)+A(d)*1.6)],[.016,.003],5),'gold',bias=1.); m.add(ell(tuple(A(h)+A((0,.02,.05) if peck else (0,.050,.0))),(.012,.026,.034)),'red',bias=1.); m.add(ell(tuple(A(h)+A(d)*.9+A((0,-.02,0))),(.012,.020,.012)),'red',bias=.6); [m.add(tube([(q*.045,.12,.0),(q*.045,.01,.01),(q*.05,.0,.05)],[.010,.008,.006],4),'gold',bias=.4) for q in (1,-1)]
+def hen(m,peck=False,c='orange'):
+    k=Model('k'); hen_(k,peck,c); lay(m,k,1.3*np.eye(3),(0,0,0),floor=-9)
+def hen_peck(m): hen(m,True)
+def hen_w(m): hen(m,False,'wax')
+def hen_w_peck(m): hen(m,True,'wax')
+def wash_line(m):         # 6 m between two posts: sheets, a shirt, five small stockings
+    r=RNG(1800); [bm(m,(x,-.05,0),(x*1.01,1.95,0),.050,1.) for x in (-3.,3.)]; f=lambda x:1.86-.20*(1-(x/3)**2); m.add(tube([(x,f(x),0) for x in np.linspace(-3,3,15)],[.011]*15,4),'sack',bias=1.6)
+    for x,w,h,c,b in ((-2.25,.52,1.05,'wax',.8),(-1.05,.42,.90,'plumcloth',1.2),(1.30,.55,1.10,'wax',.4),(2.42,.30,.62,'red',.6)):
+        P=[(u,v) for v in np.linspace(0,1,5) for u in np.linspace(-1,1,7)]; V=[(x+w*u*(1-.05*v),f(x+w*u)-h*v-.02*np.sin(3*u),.05*v*np.sin(u*4+x)+.10*v*v) for u,v in P]; F=[t for j in range(4) for i_ in range(6) for a in [j*7+i_] for t in ([a,a+7,a+1],[a+1,a+7,a+8],[a,a+1,a+7],[a+1,a+8,a+7])]; m.add((A(V),A(F)),c,bias=b)
+        [m.add(box((x+q*w*.8,f(x+q*w*.8)+.01,.01),(.012,.045,.02)),'wood',bias=2.2) for q in (-1,1)]
+    m.add(tube([(.10,f(.1),0),(.10,f(.1)-.30,.02),(.10,f(.1)-.62,.05)],[.17,.19,.21],9,flat=.35),'moss',bias=1.6); [m.add(tube([(.10+q*.15,f(.1)-.05,.0),(.10+q*.34,f(.1)-.36,.05)],[.065,.055],7),'moss',bias=1.2) for q in (1,-1)]
+    for k in range(5): x=-.48+.0*k+(-.02 if k<0 else 0)+.075*k-.02; m.add(tube([(x,f(x),0),(x,f(x)-.17,.01),(x+.045,f(x)-.20,.03)],[.026,.024,.016],6,flat=.6),['wax','red','wax','plumcloth','wax'][k],bias=1.)
+def yard_table(m):        # long, with two benches; in the first weeks nobody sits there
+    m.add(box((0,.72,0),(1.45,.040,.40),bev=.12),'wood',bias=.7); [m.add(box((x,.36,0),(.05,.36,.30),(0,0,q*8)),'wood',bias=.6) for x,q in ((-1.1,1),(1.1,-1))]
+    for z in (.78,-.78): m.add(box((0,.42,z),(1.30,.035,.13),bev=.15),'wood',bias=.6); [m.add(box((x,.20,z),(.04,.20,.10)),'wood',bias=.3) for x in (-1.0,1.0)]
+def table_feast(m):       # a cloth, jugs, a pie with one piece missing
+    m.add(box((.1,.765,0),(.95,.008,.30)),'wax',bias=.8); m.add(box((.1,.62,.405),(.95,.14,.008)),'wax',bias=.2); [m.add(box((-.75+.25*k,.62,.412),(.055,.14,.006)),'red',bias=.6) for k in range(8)]
+    m.add(tube([(.0,.775,.02),(.0,.83,.02)],[.15,.18],14),'bronze',bias=.6); m.add(ell((0,.835,.02),(.17,.045,.17)),'must',bias=1.); m.add(box((.09,.86,.12),(.05,.03,.05),(0,40,0)),'gore',bias=1.2)
+    for x,z,c in ((-.62,.05,'bronze'),(.62,-.10,'bronze')): m.add(tube([(x,.77,z),(x,.88,z),(x,1.02,z),(x,1.07,z)],[.07,.10,.06,.07],9),c,bias=1.)
+    [m.add(tube([(x,.77,z),(x,.87,z)],[.042,.048],8),'wood',bias=1.8) for x,z in ((-.95,.2),(-.4,-.2),(.35,.22),(.95,.15),(1.15,-.2))]; berries(m,(.32,.80,-.08),8,.05); twig(m,(-.35,.79,.15),(1,.1,.2),.26,4)
+def hen_house(m):         # on four legs, a ladder, a heart sawn into the door
+    m.add(box((0,.62,0),(.62,.30,.42),bev=.03),'wood',bias=.8); [m.add(box((-.52+.21*k,.62,.425),(.010,.29,.006)),'ink') for k in range(6)]; [bm(m,(x,-.02,z),(x,.40,z),.040,.4) for x in (-.55,.55) for z in (-.34,.34)]
+    for q in (1,-1): m.add(box((0,1.06,q*.25),(.76,.030,.36),(q*32,0,0),bev=.1),'red' if q>0 else 'leather',bias=.4)
+    [m.add(box((-.57+.23*k,1.075,.26),(.012,.028,.35),(32,0,0)),'gore',bias=.6) for k in range(6)]; m.add(box((-.22,.58,.43),(.13,.17,.010)),'ink',bias=.6); m.add(box((.04,.58,.445),(.13,.17,.012)),'wood',bias=1.8); m.add(ell((.02,.64,.46),(.022,.022,.006)),'ink'); m.add(ell((.055,.64,.46),(.022,.022,.006)),'ink'); m.add(box((-.22,.20,.72),(.11,.014,.36),(36,0,0)),'wood',bias=1.4); [m.add(box((-.22,.08+.085*k,.88-.115*k),(.11,.014,.014)),'wood',bias=2.2) for k in range(4)]; stalks(m,(-.22,.40,.36),.03,.13,.0,-.03,9,seed=51,ramp='straw',th=.012)
+def grindstone(m):        # a wheel in a trough, a crank, a seat worn smooth
+    [bm(m,(x,-.02,z),(x*.55,.62,z*.6),.040,.8) for x in (-.42,.42) for z in (-.22,.22)]; m.add(box((0,.60,0),(.46,.045,.17),bev=.1),'wood',bias=1.); k=Model('k'); k.add(tube([(0,-.055,0),(0,.055,0)],[.34,.34],20),'wall',bias=1.3); k.add(tube([(0,-.09,0),(0,.09,0)],[.05,.05],8),'iron',bias=1.4); lay(m,k,rx(90),(0,.70,0),floor=-9); m.add(tube([(0,.70,.08),(0,.70,.24),(.0,.88,.24),(.0,.88,.36)],[.018]*4,5),'iron',bias=1.6); m.add(box((.62,.46,0),(.15,.030,.13),bev=.3),'leather',bias=1.2); bm(m,(.62,-.02,0),(.62,.44,0),.04,.6)
+def flower_bed(m):        # asters round the foot of a tree
+    r=RNG(1830)
+    for i in range(70): a=r.uniform(0,6.28); q=r.uniform(.55,1.15); h=r.uniform(.16,.36); x,z=q*np.cos(a),q*np.sin(a)*.9; m.add(tube([(x,0,z),(x+.02,h,z)],[.010,.006],4),'moss',bias=1.); m.add(ell((x+.02,h+.012,z),(.052,.022,.048),nu=7,nv=5),['heather','plumcloth','wax','leafgold'][int(3.99*r.random())],bias=r.uniform(-.1,1.2))
+    [m.add(ell((1.30*np.cos(a),.05,1.18*np.sin(a)),(.13,.08,.10),(0,50*a,0),nu=7,nv=5),'wall',bias=r.uniform(.2,1.3)) for a in np.arange(0,6.2,.24)]
+def apple_crates(m):      # knee-high, three of them
+    r=RNG(1810)
+    for x,z,y,t in ((-.45,0,0,4),(.42,.06,0,-9),(-.02,.62,0,14)):
+        k=Model('k'); [k.add(box((0,.06+.13*j,q*.24),(.36,.050,.014)),'wood',bias=1.+.3*j) for j in range(2) for q in (1,-1)]; [k.add(box((q*.35,.06+.13*j,0),(.014,.050,.24)),'wood',bias=.8) for j in range(2) for q in (1,-1)]; [k.add(ell((r.uniform(-.28,.28),.24+r.uniform(-.02,.05),r.uniform(-.17,.17)),(.058,.055,.058),nu=8,nv=6),'apple' if r.random()<.7 else 'leafgold',bias=r.uniform(-.3,1.2)) for _ in range(26)]; lay(m,k,ry(t),(x,y,z),floor=-9)
+def flour_sacks(m): [(m.add(ell((x,.20,z),(.24,.22,.19),(0,t,0),pw=2.8),'sack',bias=b),m.add(tube([(x,.38,z),(x+.02,.46,z),(x+.03,.52,z)],[.09,.045,.09],8),'sack',bias=b+.6),band(m,(x+.02,.45,z),.05,'red',.012)) for x,z,t,b in ((-.42,0,5,1.2),(.12,-.08,-8,.8),(.56,.10,14,1.4))]
+def hopscotch(m):         # chalk on the stones, and the stone one throws
+    for k,(x,z) in enumerate(((0,0),(0,-.55),(-.30,-1.1),(.30,-1.1),(0,-1.65),(-.30,-2.2),(.30,-2.2),(0,-2.75))):
+        for a,b in (((-.27,-.25),(.27,-.25)),((.27,-.25),(.27,.25)),((.27,.25),(-.27,.25)),((-.27,.25),(-.27,-.25))): m.add(tube([(x+a[0],.012,z+a[1]),(x+(a[0]+b[0])/2+.01,.014,z+(a[1]+b[1])/2),(x+b[0],.012,z+b[1])],[.022]*3,4,flat=.4),'wax',bias=1.2)
+        m.add(tube([(x-.04,.012,z+.10),(x+.03+.02*(k%3),.012,z),(x-.03+.03*(k%2),.012,z-.10)],[.014]*3,4,flat=.4),'wax',bias=.6)
+    m.add(ell((.05,.03,-1.62),(.07,.03,.05)),'wall',bias=1.4)
+def playthings(m):        # a hoop and its stick, a doll of straw, a ball, a wooden horse on wheels
+    m.add(tube([(.34*np.sin(t),.025+.03*np.sin(t),.34*np.cos(t)) for t in np.linspace(0,2*PI,23)],[.018]*23,5),'wood',bias=2.); bm(m,(.2,.03,.42),(.72,.03,.18),.012,2.); m.add(ell((-.62,.10,.28),(.10,.10,.10)),'red',bias=.9); m.add(tube([(-.70,.11,.33),(-.62,.205,.30),(-.54,.11,.33)],[.012]*3,4),'wax',bias=1.)
+    m.add(ell((.78,.27,-.24),(.17,.10,.075)),'wax',bias=.8); m.add(tube([(.90,.32,-.24),(1.0,.45,-.24),(1.08,.43,-.24)],[.055,.045,.028],7),'wax',bias=1.); [m.add(tube([(x,.25,-.24+z),(x,.10,-.24+z)],[.022,.018],5),'wax',bias=.5) for x in (.67,.89) for z in (-.05,.05)]; [m.add(tube([(x,.055,-.24+z-.012),(x,.055,-.24+z+.012)],[.055,.055],9),'red',bias=.6) for x in (.65,.91) for z in (-.09,.09)]; m.add(box((.78,.10,-.24),(.17,.014,.07)),'wood',bias=1.6); m.add(tube([(.94,.42,-.24),(.88,.36,-.24),(.84,.33,-.24)],[.022,.030,.012],5),'must',bias=.6)
+    m.add(tube([(-.40,.05,-.34),(-.18,.06,-.30)],[.050,.075],8),'straw',bias=.6); m.add(ell((-.46,.07,-.35),(.055,.05,.05)),'straw',bias=1.4); m.add(tube([(-.33,.07,-.20),(-.35,.06,-.46)],[.018,.018],5),'straw',bias=1.); band(m,(-.40,.05,-.34),.05,'red',.014)
+def pumpkins(m):          # along a wall, one with a face, and it smiles
+    for k,(x,z,R,c) in enumerate(((-.60,0,.20,'orange'),(-.16,.05,.15,'leafgold'),(.24,-.02,.24,'orange'),(.70,.04,.14,'moss'))): [m.add(ell((x+R*.42*np.sin(a),R*.78,z+R*.42*np.cos(a)),(R*.62,R*.78,R*.62),nu=9,nv=7),c,bias=.4+.5*(j%2)) for j,a in enumerate(np.arange(0,6.2,PI/4))]; m.add(tube([(x,R*1.45,z),(x+.02,R*1.8,z+.01)],[.028,.018],5),'moss',bias=.6)
+    [m.add(slab([(-.035,-.02),(.035,-.02),(0,.04)],.01,(.24+q*.08,.23,.215)),'ink',flat=True) for q in (1,-1)]; m.add(tube([(.24+.12*np.sin(t),.155-.045*np.cos(t),.225) for t in np.linspace(-1.2,1.2,7)],[.016]*7,4),'ink')
+def cat_asleep(m): m.add(ell((0,.075,0),(.17,.085,.12)),'must',bias=.8); m.add(ell((.13,.085,.07),(.065,.055,.055)),'must',bias=1.3); [m.add(tube([(.13+q*.035,.13,.06),(.13+q*.045,.165,.055)],[.018,.003],4),'must',bias=1.) for q in (1,-1)]; m.add(tube([(-.14,.05,.04),(-.08,.045,.14),(.04,.04,.155)],[.030,.030,.022],6),'must',bias=.2); [m.add(tube([(x,.155,-.05),(x,.150,.06)],[.014,.010],4),'char',bias=.8) for x in (-.07,-.01,.05)]
+def bunting(m):           # small flags cut from old coats, 4.5 m
+    f=lambda u:A((-2.25+4.5*u,1.45-.34*4*u*(1-u),0)); m.add(tube([f(u) for u in np.linspace(0,1,13)],[.010]*13,4),'sack',bias=1.6); [m.add(slab([(-.10,0),(.10,0),(0,-.24)],.008,tuple(f(u)),bevel=0.),c,bias=1.,flat=True) for u,c in zip(np.linspace(.06,.94,12),['red','leafgold','plumcloth','wax','moss','leafred']*2)]; [bm(m,(x,.0,0),(x,1.48,0),.030,1.2) for x in (-2.25,2.25)]
 if __name__=='__main__':
-    P={k:v for k,v in globals().items() if callable(v) and k in 'field_gate stile milestone_field signpost vane_post shepherd_hut hay_rick yoke_rack drovers_fire salt_lick pollard hat cow_parsley ribbon_lost straw_blown inn_sign bar barrel_rack inn_table settle inn_hearth bread_oven writing_box stall thatch_pile beam_pile ladder_lean flower_tub roof_rafters roof_laths roof_thatch roof_old garland harvest_wreath inn_window_d'.split()}
+    P={k:v for k,v in globals().items() if callable(v) and k in 'field_gate stile milestone_field signpost vane_post shepherd_hut hay_rick yoke_rack drovers_fire salt_lick pollard hat cow_parsley ribbon_lost straw_blown inn_sign bar barrel_rack inn_table settle inn_hearth bread_oven writing_box stall thatch_pile beam_pile ladder_lean flower_tub roof_rafters roof_laths roof_thatch roof_old garland harvest_wreath inn_window_d hen hen_peck hen_w hen_w_peck wash_line yard_table table_feast hen_house grindstone flower_bed apple_crates flour_sacks hopscotch playthings pumpkins cat_asleep bunting'.split()}
     for n,b in P.items(): weapon(n,b)

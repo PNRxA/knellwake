@@ -30,6 +30,7 @@ pub mod figure;
 mod flora;
 pub mod fx;
 mod ground;
+mod hens;
 pub mod hud;
 pub mod lights;
 mod mirror;

@@ -87,7 +87,7 @@ def n2_(c): return [[round(float(x),2),round(float(z),2)] for x,z in c]
 def inn(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights,wicks,put,inpoly,cx,cz):
     """The Rowan Inn: a yard, a taproom and a barn that are open to the south, and a roof that is mended step by step (`grows`: from how many places on)"""
     r=np.random.default_rng(21); n2=lambda *v:[round(float(x),2) for x in v]; WX=W/land.PX; WZ=H/land.PZ; f=lambda x,z:float(at(sd,x,z))
-    YARD,TAP,BARN=(0,12,38,30),(4,-5,22,8),(24,-4,38,9); A['courts']=[dict(rect=list(YARD),floor='yard'),dict(rect=list(TAP),sun=.50)]; A['north']=A['south']=A['side']='none'
+    YARD,TAP,BARN=(0,12,38,30),(4,-5,22,8),(24,-4,38,9); A['courts']=[dict(rect=[9.5,12.4,31,24.6],floor='yard'),dict(rect=list(TAP),sun=.50)]; A['north']=A['south']=A['side']='none'
     A.setdefault('features',{})['paths']=[dict(via=[[-8,21],[0,21],[10,20],[13,16],[13,9]],w=1.6),dict(via=[[13,16],[20,23],[30,24],[38,24],[46,24]],w=1.8),dict(via=[[31,24],[31,9]],w=1.6)]
     D=land.build(A,geo,name,out,walk,[],shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights,wicks,put,inpoly,cx,cz); L=D['ground']['land']; L['feet']=[q for q in L['feet'] if not any(a<q[0]<c and b<q[1]<d for a,b,c,d in(TAP,BARN))]; L['floors']=[[*TAP,0],[11,8,15,12.2,0],[*BARN,1],[29,9,33,12.2,1]]
     hedge=lambda xa,za,xb,zb,h:L['hedges'].append(n2(xa,za,xb,zb,h)); shade=lambda xa,za,xb,zb,h:L['walls'].append(n2(xa,za,xb,zb,h))
@@ -113,4 +113,14 @@ def inn(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights,w
     for i in range(8):
         x=4+(i+.5)*w; old=i in(0,1,7); G.append(['roof_rafters',x,-5.1,0,0 if i in(2,6) else 1+i%2,99]) if not old else G.append(['roof_old',x,-5.1,0,0,6]); a=2+(i%3>0)+(i>4) if not old else 6; G.append(['roof_laths',x,-5.1,0,a if not old else 6,99]); G.append(['roof_thatch',x,-5.1,0,(4+(i>3)) if not old else 7-(i>1),99])
     for x,n in ((6.25,5),(19.75,6),(10.75,7),(15.25,7)): G.append(['garland',x,-4.72,0,n,99])      # along the wall: nothing hangs before those who walk there
+    # and the yard fills with the roof: what stands in it is low, what is tall stands in the garden between house and wall
+    for k,x,z,t,n,to in (('straw_blown',16.4,23.6,20,0,3),('straw_blown',26.2,18.4,-10,0,2),('fallen_cross_',0,0,0,0,0),('straw_blown',7.4,17.4,8,0,4),('straw_blown',30.4,26.6,40,0,3),
+        ('flour_sacks',12.4,28.3,8,1,99),('apple_crates',12.2,26.4,-14,2,99),('basket',14.0,27.6,0,2,99),('wash_line',20.4,10.0,2,2,99),('basket',23.2,10.9,0,2,99),
+        ('hopscotch',17.0,27.6,-24,4,99),('playthings',27.6,26.0,18,4,99),('pumpkins',18.6,12.35,0,5,99),('pumpkins',30.9,28.9,170,5,99),('apple_crates',35.6,27.9,30,5,99),('flour_sacks',28.0,14.6,-6,5,99),('cat_asleep',22.6,13.0,0,6,99),
+        ('flower_tub',4.6,16.2,0,6,99),('flower_tub',37.0,18.8,0,6,99),('bunting',3.0,11.3,0,7,99),('bunting',7.6,11.3,0,7,99),('bunting',17.6,11.3,0,7,99),('bunting',22.2,11.3,0,7,99),('bunting',26.6,11.3,0,7,99),('sheaf',1.4,26.6,12,3,99),('sheaf',1.2,27.3,-9,3,99),('sheaf',1.9,27.8,30,3,99)):
+        if to>n: G.append([k,x,z,t,n,to])
+    for p_ in geo.get('props',[]):
+        if p_['mesh']=='yard_table': G.append(['table_feast',*p_['at'],p_.get('yaw',0),3,99])
+    put('flower_bed',24,28); [put('ribbon_lost',x,z,t) for x,z,t in ((3.6,24.2,20),(33.2,27.0,-30))]; [put('cow_parsley',x,z,int(r.integers(360))) for x,z in ((.9,13.6),(1.2,29.2),(6.4,29.3),(19.4,29.4),(29.4,29.4),(37.2,20.4),(37.3,29.4),(.8,18.4))]
+    D['hens']=[[x,z,n] for x,z,n in ((15.0,22.6,1),(16.2,23.4,1),(14.2,24.0,1),(29.2,20.6,3),(30.3,21.4,3),(7.0,24.6,5),(8.1,25.2,5),(32.8,24.8,6))]
     G.append(['harvest_wreath',13,-4.35,0,7,99]); D['grows']=[[g[0],*n2(*g[1:4]),g[4],g[5]] for g in G]; return D
