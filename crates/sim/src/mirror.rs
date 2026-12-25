@@ -633,9 +633,8 @@ impl Mirror {
 
     /// What the damage of everything here is multiplied with.
     pub fn hits(&self, c: &Content) -> f32 {
-        let area = c.area(self.area.area);
-        let fierce = area.map_or(1.0, |a| a.def.fierce(self.area.cleared));
-        level_times(self.foe_level(c)) * self.tier_def(c).damage * fierce
+        let danger = c.area(self.area.area).map_or(1.0, |a| a.def.danger);
+        level_times(self.foe_level(c)) * self.tier_def(c).damage * danger
     }
 
     /// Whether the stubble at `p` burns and hurts.
@@ -691,11 +690,20 @@ impl Mirror {
             return false;
         };
         keys.iter().all(|k| {
+            let (k, answer) = crate::content::answer(k);
+            if let Some(n) = answer {
+                let there = match k.split_once('/') {
+                    Some((area, event)) => c.area_by_key(area).map(|a| (a, event)),
+                    None => Some((area, k)),
+                };
+                let at = there.and_then(|(a, e)| Some((a.def.id, a.def.event(e)? as u8)));
+                return at.is_some_and(|at| self.story.get(&at) == Some(&n));
+            }
             if let Some(i) = area.def.event(k) {
                 let e = self.events.get(i);
                 return e.is_some_and(|e| e.0 == EventState::Done);
             }
-            match area.def.groups.iter().position(|g| g.key == *k) {
+            match area.def.groups.iter().position(|g| g.key == k) {
                 Some(i) => self.area.cleared >> i & 1 == 1,
                 None => self.has_done(c, k),
             }

@@ -60,6 +60,10 @@ pub enum Screen {
         typed: String,
         from_title: bool,
     },
+    /// A question of the story, by number of the event.
+    Choice {
+        event: usize,
+    },
     Ask {
         question: String,
         warning: String,
@@ -94,6 +98,8 @@ pub enum Do {
     Sell(Slotted),
     Reroll(Slotted, usize),
     Travel(u8, u8),
+    /// The answer to the question of an event: event, option.
+    Answer(u8, u8),
     Follow(PlayerId),
     Night(u8),
     Host,
@@ -161,6 +167,7 @@ pub fn draw(p: &mut Pen, s: &mut Screen, f: &Facts, set: &mut Settings) -> Vec<D
         Screen::Stone { tab, page, pick } => between::stone(p, f, set, tab, page, pick, &mut out),
         Screen::Invite { shown, copied } => invite(p, f, set, shown, copied, &mut out),
         Screen::Join { typed, from_title } => join(p, f, set, typed, *from_title, &mut out),
+        Screen::Choice { event } => between::choice(p, f, *event, &mut out),
         Screen::Ask {
             question,
             warning,

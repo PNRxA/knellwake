@@ -28,6 +28,8 @@ pub struct Line {
     pub text: String,
     /// What to press, below it.
     pub hint: String,
+    /// What there is to do with them, `smith` or `stash`; else empty.
+    pub does: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -51,6 +53,8 @@ pub struct Came {
     pub opened: Option<(String, String)>,
     /// The press was for this.
     pub took: bool,
+    /// What the one who was asked does, if they have nothing new to say.
+    pub does: String,
 }
 
 /// Puts what is to be pressed into a hint: `{toll} rings your bell`.
@@ -119,7 +123,14 @@ impl Talk {
             Some(l) if free.as_ref().is_none_or(|w| *w == l.who) => Some(l),
             _ if press && !fight && free.is_none() => {
                 came.took = lines.iter().any(|l| near(&l));
-                lines.iter().filter(near).min_by(nearest)
+                let who = lines.iter().filter(near).min_by(nearest);
+                match who {
+                    Some(l) if !l.does.is_empty() => {
+                        came.does.clone_from(&l.does);
+                        None
+                    }
+                    l => l,
+                }
             }
             _ => None,
         };
@@ -159,6 +170,7 @@ mod tests {
             name: who.to_uppercase(),
             text: "You're breathing. Good.".into(),
             hint: String::new(),
+            does: String::new(),
         }
     }
 
@@ -246,6 +258,19 @@ mod tests {
         // He is not here any more: now it is her turn.
         s.go(0.9, &[b], false, false);
         assert_eq!(s.key(), Some(("t", false)));
+    }
+
+    #[test]
+    fn whoever_has_a_trade_works_when_asked_again() {
+        let mut s = Scene::new();
+        let mut smith = line("tamsin", "t", 0.0);
+        smith.does = "smith".into();
+        let all = [smith];
+        // First what she has to say, then the work.
+        assert!(s.go(1.0, &all, false, false).opened.is_some());
+        assert_eq!(s.go(1.0, &all, false, true).does, "");
+        let c = s.go(1.0, &all, false, true);
+        assert_eq!((c.took, &*c.does, s.key()), (true, "smith", None));
     }
 
     #[test]

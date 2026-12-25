@@ -54,6 +54,7 @@
     {"wall":[31,127,39.07,127.44,1.100000023841858]},
     {"wall":[109,207,120.36,208.28,1.100000023841858]}
   ],
+  "danger": 1.2000000476837158,
   "events": [
     {"gives":"hood","gold":6,"hold":2.5,"keep":9999,"key":"shrine_1","name":"act1/shrine_1","points":[[54,160]],"radius":2.2,"story":true,"text":"act1/light_it"},
     {"gold":10,"keep":9999,"key":"way_bell","loot":1,"name":"act1/way_bell","points":[[102,126]],"radius":9,"text":"act1/answer_it","toll":1},

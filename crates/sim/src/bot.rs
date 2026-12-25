@@ -47,6 +47,8 @@ pub struct Bot {
     plan: Option<(Now, Option<usize>)>,
     /// The same for the next step of the story.
     step: Option<(Now, Option<usize>)>,
+    /// Which place of that it is going to: not to and fro between two that are as near.
+    spot: Option<(usize, usize)>,
     /// How often it overlooks a blow, 0..1, when that is the only one; more often when there are several, as people do.
     /// (Whoever sees everything is never hurt: there is a way out of every blow.)
     pub lapse: f32,
@@ -71,6 +73,7 @@ impl Bot {
             answer: 0,
             plan: None,
             step: None,
+            spot: None,
             lapse: 0.0,
         }
     }
@@ -351,7 +354,9 @@ impl Bot {
     fn errand(&mut self, c: &Content, h: &Hero, m: &Mirror) -> Option<(V2, f32)> {
         let area = c.area(m.area.area)?;
         let events = area.def.events.iter().enumerate();
-        let open: Vec<_> = events.filter(|(i, e)| e.story && m.ready(c, *i)).collect();
+        let open: Vec<_> = events
+            .filter(|(i, e)| e.story && (!e.side || self.thorough) && m.ready(c, *i))
+            .collect();
         // (One flow for all, and only when something has changed.)
         let bits = open.iter().fold(0u32, |b, (i, _)| b | 1 << i);
         let now = (m.area.area, m.area.open, bits, 0);
@@ -379,10 +384,14 @@ impl Bot {
             });
         }
         if let Some(l) = &e.lead {
-            let who = m.foes.values().filter(|f| f.friend);
-            let who = who.min_by(|a, b| a.pos.dist(h.pos).total_cmp(&b.pos.dist(h.pos)));
-            let Some(f) = who else {
-                return Some((e.points[0], 1.0));
+            // (Where they were last, if they are out of sight.)
+            let last = m.errands.get(&(i as u8));
+            let last = last.map_or(e.points[0], |x| x.at);
+            let kind = c.foe_index(&l.foe).map(|k| c.foes[k].id);
+            let who = m.foes.values().filter(|f| Some(f.snap.kind) == kind);
+            let who = who.min_by(|a, b| a.pos.dist(last).total_cmp(&b.pos.dist(last)));
+            let Some(f) = who.filter(|f| f.pos.dist(last) < 20.0) else {
+                return Some((last, 1.0));
             };
             let off = f.pos.dist(h.pos);
             let waits = f.snap.act == Act::Stagger || off > l.near * 0.7;
@@ -400,12 +409,13 @@ impl Bot {
                 .any(|f| f.state.is_some() && f.pos.dist(*p) < e.radius)
         };
         let left = e.points.iter().enumerate();
-        let left = left
-            .filter(|(k, _)| e.defend > 0.0 || !full(*k))
-            .map(|(_, p)| p);
-        let near = |a: &&V2, b: &&V2| a.dist(h.pos).total_cmp(&b.dist(h.pos));
-        let free = left.clone().filter(|p| !taken(p)).min_by(near);
-        let p = free.or(left.min_by(near)).unwrap_or(&e.points[0]);
+        let left = left.filter(|(k, _)| e.defend > 0.0 || !full(*k));
+        let near = |a: &(usize, &V2), b: &(usize, &V2)| a.1.dist(h.pos).total_cmp(&b.1.dist(h.pos));
+        let free = left.clone().filter(|p| !taken(p.1));
+        let same = free.clone().find(|(k, _)| self.spot == Some((i, *k)));
+        let to = same.or(free.min_by(near)).or(left.min_by(near));
+        self.spot = to.map(|(k, _)| (i, k));
+        let p = to.map_or(&e.points[0], |t| t.1);
         Some((area.ground.free(*p, 0.5, m.area.open), e.radius * 0.6))
     }
 
@@ -436,6 +446,14 @@ impl Bot {
                 event: i as u8,
                 option: self.answer,
             });
+        }
+        // (Whoever looks at everything does what is to be done here first.)
+        let left = events
+            .iter()
+            .enumerate()
+            .any(|(i, e)| e.story && (!e.side || self.thorough) && m.ready(c, i));
+        if self.explore && left {
+            return None;
         }
         let (exit, e) = onward(c, m)?;
         let near = h.pos.dist(v2(e.at[0], e.at[1])) < e.at[2] + 0.8;
@@ -666,12 +684,14 @@ impl Bot {
     }
 }
 
-/// The exit to a harder area, if everything here is cleared.
+/// The exit to the next area of the campaign, if everything here is cleared.
 fn onward<'a>(c: &'a Content, m: &Mirror) -> Option<(u8, &'a crate::content::ExitDef)> {
     let here = &c.area(m.area.area)?.def;
     let main = here.groups.iter().enumerate().filter(|(_, g)| !g.side);
     let all = main.fold(0u64, |b, (i, _)| b | 1 << i);
-    let harder = |to: &str| c.leads(to).is_some_and(|a| a.def.level > here.level);
+    // (They are in the order in which one comes through them.)
+    let place = |key: &str| c.areas.iter().position(|a| a.def.key == key);
+    let harder = |to: &str| c.leads(to).is_some() && place(to) > place(&here.key);
     let mut exits = here.exits.iter().enumerate().filter(|(_, e)| harder(&e.to));
     let next = exits
         .next()

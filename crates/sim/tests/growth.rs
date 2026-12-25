@@ -7,12 +7,12 @@ use knell_protocol::*;
 use knell_sim::*;
 
 fn content() -> std::sync::Arc<Content> {
-    Content::game().unwrap()
+    courts()
 }
 
 /// The same fight, once more: what the character does in it, as text.
 fn fight(save: Save) -> String {
-    let mut t = Table::new(21);
+    let mut t = small(21);
     t.join("Ada");
     let p = &mut t.players[0];
     p.hero = Hero::new(t.content.clone(), save, 3);
@@ -461,7 +461,7 @@ fn odd_saves_are_put_right_or_left_alone() {
 /// of each: what its packs on the way are worth, and all of them.
 #[test]
 fn nobody_runs_away_from_the_level_of_the_maps() {
-    let c = Content::game().unwrap();
+    let c = courts();
     let text = include_str!("../../../godot/data/graveyard.json");
     let map = Content::with_area(text).unwrap();
     let def = &map.area_by_key("graveyard").unwrap().def;

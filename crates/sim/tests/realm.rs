@@ -19,7 +19,7 @@ fn go(t: &mut Table, i: usize, m: ClientMsg) {
 /// Two fight in the cloister while two others fight in Rowanfall.
 #[test]
 fn two_groups_of_friends_in_two_areas_at_once() {
-    let mut t = Table::new(6);
+    let mut t = small(6);
     for n in ["Ada", "Bryn", "Cass", "Dorn"] {
         t.join(n);
     }
@@ -74,7 +74,7 @@ fn two_groups_of_friends_in_two_areas_at_once() {
 
 #[test]
 fn areas_remember_what_was_done() {
-    let mut t = Table::new(8);
+    let mut t = small(8);
     t.join("Ada");
     t.run(60.0, |t| t.players[0].mirror.area.cleared.count_ones() == 2);
     t.run(20.0, |t| t.players[0].hero.at_ease(&t.players[0].mirror));
@@ -118,7 +118,7 @@ fn areas_remember_what_was_done() {
 
 #[test]
 fn nobody_leaves_in_the_middle_of_a_fight() {
-    let mut t = Table::new(8);
+    let mut t = small(8);
     t.join("Ada");
     t.players[0].passive = true;
     t.world.open_ways(&[(2, 1)]);
@@ -130,7 +130,7 @@ fn nobody_leaves_in_the_middle_of_a_fight() {
 
 #[test]
 fn a_harder_night_begins_anew_for_everybody() {
-    let mut t = Table::new(8);
+    let mut t = small(8);
     t.join("Ada");
     t.join("Bryn");
     t.world.open_ways(&[(2, 1)]);
@@ -170,7 +170,7 @@ fn the_last_boss_opens_the_next_night() {
         ("old_harrow", 2, 0),
         ("mother_vetch", 4, 1),
     ] {
-        let mut t = Table::new(8);
+        let mut t = small(8);
         t.join("Ada");
         t.world.open_ways(&[(area, 1)]);
         if area != 1 {

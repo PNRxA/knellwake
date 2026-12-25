@@ -14,6 +14,7 @@ use knell_sim::{Content, FindKind, Hero, HeroDef, Mirror, Out, Strike, V2, attac
 
 use super::poses;
 use crate::logic::bag::Around;
+use crate::logic::errands;
 use crate::logic::sounds::{self, Throat, Voice};
 use crate::logic::talk::Line;
 use crate::view::hud::{BONE, CLOAKS, GOLD, GREEN, HOT, Hud, Label, Mate, STRIKES};
@@ -1559,7 +1560,13 @@ impl Stage {
                         view.despawn(*id);
                     }
                     // (Somebody without a figure of their own is a hooded traveller.)
-                    let kind = Kind::by_name(&p.who).unwrap_or(Kind::Warden(Outfit::plain(3)));
+                    // (The novices at home are the ones that were freed.)
+                    let who = if p.who.starts_with("novice_") {
+                        "novice_free"
+                    } else {
+                        &p.who
+                    };
+                    let kind = Kind::by_name(who).unwrap_or(Kind::Warden(Outfit::plain(3)));
                     let id = view.spawn(kind, v3(p.at), p.yaw.to_radians());
                     self.people.insert(p.who.clone(), (id, p.at));
                     Some(id)
@@ -1574,6 +1581,7 @@ impl Stage {
                     name: said.who.clone(),
                     text: said.text.clone(),
                     hint: c.words(&s.hint).to_owned(),
+                    does: p.does.clone(),
                 });
             }
         }
@@ -1587,6 +1595,7 @@ impl Stage {
                     name: said.who.clone(),
                     text: said.text.clone(),
                     hint: String::new(),
+                    does: String::new(),
                 });
             }
         }
@@ -1714,6 +1723,53 @@ impl Stage {
         }
     }
 
+    /// Something that is carried, or somebody who is led: the thing itself, and where to.
+    fn sync_errand(
+        &mut self,
+        view: &mut View,
+        (i, e): (usize, &knell_sim::EventDef),
+        hero: &Hero,
+        m: &Mirror,
+        runs: bool,
+    ) {
+        let id = 62_500 + i as u32;
+        let to = e.carry.map(|d| d.to).or(e.lead.as_ref().map(|d| d.to));
+        let gold = view.assets.ramp.gold;
+        if let Some(to) = to.filter(|t| runs && t.dist(hero.pos) < 24.0) {
+            view.fx.wave(id, v3(to), 1.6, 0.12, gold);
+            view.fx.steady.push((up(to, 0.8), 2.6, 1.2, Hue::Candle));
+        }
+        let Some(carry) = &e.carry else { return };
+        let errand = m.errands.get(&(i as u8)).filter(|_| runs);
+        let by = errand.and_then(|x| x.by);
+        // (Before the breast of whoever has it, or on the ground.)
+        let at = match by {
+            Some(p) if p == m.me => up(hero.pos, 1.0),
+            Some(p) => m
+                .friends
+                .get(&p)
+                .map_or(v3(e.points[0]), |f| up(f.pos, 1.0)),
+            None => up(errand.map_or(e.points[0], |x| x.at), 0.1),
+        };
+        let key = 2000 + i;
+        let names: &[&str] = match e.key.as_str() {
+            "iron" => &["find_iron", "kettle"],
+            "dog" => &["find_bone", "bone"],
+            _ => &["find_note"],
+        };
+        let make = || (false, view.prop(names, at, 0.4).into_iter().collect());
+        for t in &mut self.finds.entry(key).or_insert_with(make).1 {
+            t.set_position(at);
+        }
+        if carry.secs > 0.0 {
+            // It glows, and less and less.
+            let left = errand.map_or(1.0, |x| (x.left / carry.secs).clamp(0.0, 1.0));
+            view.fx
+                .steady
+                .push((at, 1.0 + 2.0 * left, 0.4 + 1.6 * left, Hue::Candle));
+        }
+    }
+
     /// The figure of somebody who talks.
     pub fn person(&self, who: &str) -> Option<Id> {
         self.people.get(who).map(|p| p.0)
@@ -1721,7 +1777,13 @@ impl Stage {
 
     /// Things to do that are no fight: rings at their places, how far they are, and a line about them for whoever is near.
     fn sync_events(&mut self, view: &mut View, c: &Content, hero: &Hero, m: &Mirror, dt: f32) {
-        self.task = None;
+        self.task = errands::task(c, m, m.me, hero.pos).map(|t| {
+            let text = match t.left {
+                Some(s) => format!("{}. {} left", t.text, errands::clock(s)),
+                None => t.text,
+            };
+            (t.name, text, t.part)
+        });
         let Some(area) = c.area(m.area.area) else {
             return;
         };
@@ -1759,10 +1821,12 @@ impl Stage {
                 self.news.push((line, GOLD));
             }
             if state == EventState::Done || !m.ready(c, i) {
+                for mut t in self.finds.remove(&(2000 + i)).into_iter().flat_map(|f| f.1) {
+                    t.queue_free();
+                }
                 continue;
             }
             let full = m.events.get(i).map_or(&[][..], |x| &x.1);
-            let near = e.points.iter().any(|p| p.dist(hero.pos) < 13.0);
             for (k, p) in e
                 .points
                 .iter()
@@ -1780,12 +1844,7 @@ impl Stage {
                     .steady
                     .push((up(*p, 0.8), e.radius + 0.6, 0.8 + part, Hue::Candle));
             }
-            if near && self.task.is_none() {
-                let n = e.points.len().max(1) as f32;
-                let part = full.iter().sum::<f32>() / n;
-                let (name, text) = (c.words(&e.name), c.words(&e.text));
-                self.task = Some((name.to_owned(), text.to_owned(), part));
-            }
+            self.sync_errand(view, (i, e), hero, m, state == EventState::Running);
             // The mute bell strains while it waits for its answer.
             if e.key == "mute_bell" && state == EventState::Running {
                 self.strain -= dt;

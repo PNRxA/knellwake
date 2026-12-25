@@ -108,6 +108,8 @@ struct Game {
     trouble: String,
     time: f32,
     talk: Talk,
+    /// The event that would ask us something here.
+    question: Option<usize>,
     /// Drawn when the map is opened.
     chart: Option<between::Chart>,
     /// Whom one could ask to speak.
@@ -354,6 +356,7 @@ impl Game {
             trouble: String::new(),
             time: 0.0,
             talk: Talk::default(),
+            question: None,
             chart: None,
             asks: None,
             going: None,
@@ -770,6 +773,21 @@ impl Game {
                 if self.run.is_some() {
                     self.going = Some((0.0, ClientMsg::Travel { area, way }));
                     self.audio.say(&self.view, "world/travel");
+                }
+                self.go(Screen::None);
+            }
+            Do::Answer(event, option) => {
+                if let Some(r) = &mut self.run {
+                    r.session.say(ClientMsg::Choose { event, option });
+                    let area = r.session.mirror.area.area;
+                    let key = self.content.area(area);
+                    let key = key.and_then(|a| a.def.events.get(usize::from(event)));
+                    let s = match (key.map(|e| e.key.as_str()), option) {
+                        (Some("book"), 0) => "step/book_keep",
+                        (Some("book"), _) => "step/book_burn",
+                        _ => "ui/choice",
+                    };
+                    self.audio.say(&self.view, s);
                 }
                 self.go(Screen::None);
             }
@@ -1303,6 +1321,30 @@ impl Game {
             let from = lines.iter().find(|l| l.who == who).map(|l| up(l.at, 1.5));
             self.stage.hear(murmur, 1.0, from);
         }
+        // Somebody works for us, or the story asks.
+        let mut wants = match came.does.as_str() {
+            "smith" => Some(2),
+            "stash" => Some(1),
+            _ => None,
+        }
+        .map(|tab| Screen::Stone {
+            tab,
+            page: 0,
+            pick: None,
+        });
+        let m = &r.session.mirror;
+        self.question = c.area(m.area.area).and_then(|a| {
+            let events = a.def.events.iter().enumerate();
+            let near = |e: &knell_sim::EventDef| e.points[0].dist(r.hero.pos) < e.radius + 1.0;
+            let mut asks = events.filter(|(i, e)| e.choose > 0 && m.ready(&c, *i) && near(e));
+            asks.next().map(|(i, _)| i)
+        });
+        if let Some(event) = self.question.filter(|_| takes && free && !fight)
+            && self.smoke.is_none()
+        {
+            wants = Some(Screen::Choice { event });
+        }
+        let takes = takes && wants.is_none();
         let talks = self.talk.open.as_ref().map(|o| o.line.who.clone());
         self.stage.gestures(&mut self.view, talks.as_deref());
         self.asks = self.talk.asks(r.hero.pos, &lines, fight).cloned();
@@ -1350,7 +1392,9 @@ impl Game {
                     .get_or_insert((0.0, ClientMsg::Exit { exit: i as u8 }));
             }
         }
-        if opens {
+        if let Some(s) = wants {
+            self.go(s);
+        } else if opens {
             self.go(Screen::Stone {
                 tab: 0,
                 page: 0,
@@ -1711,6 +1755,14 @@ impl Game {
             Some((key_of(Action::Use), s.into()))
         } else if near.is_some() {
             Some((key_of(Action::Use), "Take it".into()))
+        } else if let Some(e) = self
+            .question
+            .and_then(|i| c.area(m.area.area)?.def.events.get(i))
+        {
+            Some((key_of(Action::Use), c.words(&e.text).to_owned()))
+        } else if let Some(l) = self.asks.as_ref().filter(|l| !l.does.is_empty()) {
+            let s = if l.does == "smith" { "smith" } else { "stash" };
+            Some((key_of(Action::Use), format!("{}: {s}", l.name)))
         } else if let Some(l) = &self.asks {
             let person = self.stage.person(&l.who).is_some();
             let s = match (person, l.name.is_empty()) {

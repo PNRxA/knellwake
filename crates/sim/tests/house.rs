@@ -394,7 +394,7 @@ fn a_candle_must_be_snuffed() {
 #[test]
 fn a_bell_can_be_rung_alone_or_together() {
     for hands in [1, 2] {
-        let mut w = World::new(Content::game().unwrap(), 5);
+        let mut w = World::new(common::courts(), 5);
         let all: Vec<_> = (0..hands)
             .map(|_| w.join(Sheet::default(), false, None).unwrap())
             .collect();
@@ -434,7 +434,7 @@ fn a_bell_can_be_rung_alone_or_together() {
 /// Three fires and four buds: one who runs is fast enough, whatever the order of the first.
 #[test]
 fn one_can_run_from_place_to_place() {
-    let c = Content::game().unwrap();
+    let c = common::courts();
     for (id, event) in [(2u8, 0usize), (4, 0)] {
         let area = c.area(id).unwrap();
         let e = &area.def.events[event];

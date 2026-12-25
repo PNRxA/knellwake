@@ -10,14 +10,15 @@ fn place() -> Table {
     let text = r#"{ "id": 99, "key": "trial", "name": "Trial", "level": 1, "start": [2, 0],
         "walk": [ { "poly": [[0,-14],[90,-14],[90,14],[0,14]] } ],
         "waypoints": [ { "key": "in", "at": [2, 0] }, { "key": "lamp", "at": [32, 0], "after": ["lamp"] } ],
-        "events": [ { "key": "lamp", "name": "act1/shrine_1", "text": "act1/light_it", "points": [[30, 0]], "radius": 2, "hold": 1, "keep": 999, "story": true, "gives": "hood" } ],
+        "events": [ { "key": "lamp", "name": "act1/shrine_1", "text": "act1/light_it", "points": [[30, 0]], "radius": 2, "hold": 1, "keep": 999, "story": true, "gives": "hood" }, { "key": "book", "name": "act1/book", "text": "act1/book_do", "options": ["act1/book_keep", "act1/book_burn"], "points": [[32, -2]], "radius": 2, "keep": 9, "story": true, "choose": 2 } ],
         "people": [
             { "who": "osk", "at": [28, 3], "says": [ { "text": "act1/osk_meets" }, { "text": "act1/osk_lit_1", "after": ["lamp"] }, { "text": "act1/osk_fell", "after": ["lamp"], "fallen": true } ] },
             { "who": "osk", "at": [60, 3], "after": ["lamp"], "says": [ { "text": "act1/osk_bell", "hint": "act1/hint_toll" } ] },
-            { "who": "dog", "at": [10, 3], "until": ["lamp"], "says": [ { "text": "act1/dog_1" } ] } ],
+            { "who": "dog", "at": [10, 3], "until": ["lamp"], "says": [ { "text": "act1/dog_1" } ] },
+            { "who": "monk", "at": [32, -4], "until": ["book=2"], "says": [ { "text": "act1/monk_book" }, { "text": "act1/osk_kept", "after": ["book=1"] } ] } ],
         "hums": [ { "at": [45, 0], "radius": 5, "charge": 60, "until": ["pack"] } ],
         "groups": [ { "key": "pack", "zone": [75, 0, 5], "rest": [70, 0], "pack": true, "waves": [[ { "foe": "gaunt", "at": [75, 0] } ]] } ] }"#;
-    let mut t = Table::with(Content::with_area(text).unwrap(), 3);
+    let mut t = Table::with(Content::alone(text).unwrap(), 3);
     t.world.open_ways(&[(99, 1)]);
     let id = t.join("Ada");
     t.world.handle(id, ClientMsg::Travel { area: 99, way: 0 });
@@ -52,7 +53,8 @@ fn people_say_what_is_due_and_are_never_in_two_places() {
     stand(&mut t, 30.0, 2.0);
     assert_eq!(says(&t, 28.0, "osk").unwrap().2, "act1/osk_lit_1");
     assert_eq!(says(&t, 60.0, "osk").unwrap().2, "act1/osk_bell");
-    assert_eq!(here(&t, 60.0).len(), 1, "one of him, and the dog is gone");
+    assert!(says(&t, 60.0, "dog").is_none(), "the dog is gone");
+    assert_eq!(here(&t, 60.0).iter().filter(|h| h.0 == "osk").count(), 1);
     let said = t.content.said("act1/osk_bell").unwrap();
     assert!(said.who == "Brother Osk" && !said.text.is_empty());
     // Words of older areas stand for themselves.
@@ -146,5 +148,21 @@ fn the_gatehouse_is_a_place_to_rest() {
         let near = |e: &ExitDef| v2(e.at[0], e.at[1]).dist(p.at) < e.at[2] + 1.0;
         assert!(!a.def.exits.iter().any(near), "{}", p.who);
         assert!(p.does.is_empty() || ["smith", "stash"].contains(&p.does.as_str()));
+    }
+}
+
+#[test]
+fn people_know_what_was_answered() {
+    for option in [0, 1] {
+        let mut t = place();
+        stand(&mut t, 32.0, 0.3);
+        t.world
+            .handle(PlayerId(0), ClientMsg::Choose { event: 1, option });
+        t.run(0.5, |_| false);
+        let monk = here(&t, 32.0).into_iter().find(|h| h.0 == "monk");
+        match option {
+            0 => assert_eq!(monk.unwrap().2, "act1/osk_kept"),
+            _ => assert!(monk.is_none()),
+        }
     }
 }

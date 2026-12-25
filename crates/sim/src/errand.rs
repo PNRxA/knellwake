@@ -96,6 +96,9 @@ fn near(prey: &Preys, p: V2, r: f32) -> usize {
     all.filter(|q| q.pos.dist(p) < r).count()
 }
 
+/// Points that are kept for so many seconds are kept however far away everybody is.
+const FOR_GOOD: f32 = 3600.0;
+
 impl Run {
     /// Whether an event can begin: everything it comes after is done.
     pub fn ready(&self, area: &Area, e: &EventDef) -> bool {
@@ -134,7 +137,10 @@ impl Run {
                 Self::fill(e, &mut g, dt, prey, dry)
             };
             // Nobody cares any more.
-            let carried = g.by.is_some() || e.lead.is_some() || e.outrun.is_some();
+            // (What was found stays found: `FOR_GOOD`. What rings goes on ringing for its time.)
+            let kept =
+                (e.keep >= FOR_GOOD || e.waves.is_empty()) && g.points.iter().any(|p| p.0 >= 1.0);
+            let carried = g.by.is_some() || e.lead.is_some() || e.outrun.is_some() || kept;
             if g.state == EventState::Running && there == 0 && !carried && !done {
                 g = Going::new(e);
                 self.foes.retain(|f| f.group != EVENT + i);
@@ -146,7 +152,13 @@ impl Run {
             if g.tell <= 0.0 && g.state == EventState::Running || g.state != before {
                 g.tell = TELL;
                 self.out.push((Scope::Area, g.msg(i)));
-                if e.carry.is_some() || e.outrun.is_some() || e.defend > 0.0 {
+                let counts = g.left > 0.0 || e.points.len() > 1 && e.keep < FOR_GOOD;
+                if counts
+                    || e.carry.is_some()
+                    || e.lead.is_some()
+                    || e.outrun.is_some()
+                    || e.defend > 0.0
+                {
                     self.out.push((Scope::Area, g.errand(i)));
                 }
             }
@@ -186,6 +198,13 @@ impl Run {
         if any && g.state == EventState::Waiting {
             g.state = EventState::Running;
         }
+        // Several that have to be full at once: how long the first of them still is.
+        g.left = if e.points.len() > 1 && e.keep < FOR_GOOD {
+            let full = g.points.iter().filter(|p| p.1 > 0.0).map(|p| p.1);
+            full.min_by(f32::total_cmp).unwrap_or(0.0)
+        } else {
+            0.0
+        };
         g.points.iter().all(|p| p.0 >= 0.999)
     }
 
@@ -321,7 +340,13 @@ impl Run {
         // (Who does not know the way goes after the nearest friend.)
         let goal = if d.ahead { None } else { nearest };
         let way = match goal {
-            Some(p) if area.ground.clear(pos, p, 0.3, self.open) => (p - pos).unit(),
+            Some(p)
+                if area
+                    .ground
+                    .clear(pos, p, c.foes[f.def].radius + 0.1, self.open) =>
+            {
+                (p - pos).unit()
+            }
             _ => g.way.as_ref().and_then(|w| w.next(pos)).unwrap_or_default(),
         };
         f.pos = area
@@ -488,9 +513,14 @@ impl Run {
 
     /// Everybody was down, or it is given up: it begins anew.
     pub(crate) fn errands_anew(&mut self, area: &Area) {
-        for (g, e) in self.events.iter_mut().zip(&area.def.events) {
-            if g.state != EventState::Done {
+        for (i, (g, e)) in self.events.iter_mut().zip(&area.def.events).enumerate() {
+            if !matches!(g.state, EventState::Done | EventState::Waiting) {
+                // (Whoever was led hides where they are.)
+                let at = e.lead.as_ref().map(|_| g.at);
                 *g = Going::new(e);
+                g.at = at.unwrap_or(g.at);
+                self.out.push((Scope::Area, g.msg(i)));
+                self.out.push((Scope::Area, g.errand(i)));
             }
         }
     }

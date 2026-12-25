@@ -535,7 +535,7 @@ impl Hero {
     pub fn at_ease(&self, m: &Mirror) -> bool {
         let near = |f: &crate::mirror::FoeView| {
             let calm = matches!(f.snap.act, Act::Idle | Act::Hidden | Act::Posed);
-            !calm && f.pos.dist(self.pos) < 14.0
+            !calm && !f.friend && f.pos.dist(self.pos) < 14.0
         };
         !self.downed && self.unhurt > 2.0 && !m.foes.values().any(near)
     }

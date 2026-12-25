@@ -6,7 +6,7 @@ use knell_maps::{check, join, pace, write};
 use knell_sim::{Content, v2};
 
 const PIECES: &str = include_str!("../../../godot/pieces/act1.json");
-const RECIPE: &str = include_str!("../../../godot/recipes/almonry.json");
+const RECIPE: &str = include_str!("data/rooms.json");
 
 fn made(seed: u64) -> String {
     let pieces = Piece::read(PIECES).unwrap();
@@ -156,5 +156,37 @@ mod land {
         let text = |s| write::text(&make(s).unwrap().0.area);
         assert_eq!(text(1), text(1));
         assert_ne!(text(1), text(2));
+    }
+
+    /// The files of the game are what the tool makes of the recipes: nobody has changed one alone.
+    #[test]
+    fn the_maps_are_made_of_their_recipes() {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../godot");
+        let read = |f: String| {
+            std::fs::read_to_string(format!("{dir}/{f}")).map_err(|e| format!("{f}: {e}"))
+        };
+        let mut n = 0;
+        for f in std::fs::read_dir(format!("{dir}/recipes")).unwrap() {
+            let name = f.unwrap().file_name().into_string().unwrap();
+            let key = name.trim_end_matches(".json");
+            let r = Wild::read(&read(format!("recipes/{name}")).unwrap()).unwrap();
+            let pieces = Piece::read(&read(format!("pieces/{}.json", r.pieces)).unwrap()).unwrap();
+            let (made, _) = wild::make(&r, &pieces, r.seed).unwrap();
+            let same = |a: String, b: &serde_json::Value| {
+                let a: serde_json::Value = serde_json::from_str(&a).unwrap();
+                let b: serde_json::Value = serde_json::from_str(&write::text(b)).unwrap();
+                a == b
+            };
+            assert!(
+                same(read(format!("data/{name}")).unwrap(), &made.area),
+                "{key}: knell-maps {key} --keep"
+            );
+            assert!(
+                same(read(format!("assets/areas/{name}")).unwrap(), &made.art),
+                "{key}: its looks"
+            );
+            n += 1;
+        }
+        assert!(n >= 7);
     }
 }

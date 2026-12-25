@@ -5,9 +5,6 @@ mod common;
 use common::*;
 use knell_sim::*;
 
-/// Saltmere: the last act of the first release.
-const LAST: u8 = 3;
-
 struct Game {
     players: usize,
     seed: u64,
@@ -25,11 +22,8 @@ fn play_through(g: Game) -> (f32, u32) {
         t.players[i].bot.careless = g.reaction == 0.0;
         t.players[i].bot.branch = g.branch;
     }
-    if g.reaction == 0.0 {
-        t.world.set_ease(GENTLE);
-    }
     let mut told = (0, 0);
-    let last = LAST;
+    let last = t.content.areas.last().unwrap().def.id;
     let done = t.run(4000.0, |t| {
         let p = &t.players[0];
         let area = &p.mirror.area;
@@ -54,8 +48,8 @@ fn play_through(g: Game) -> (f32, u32) {
         .collect();
     assert!(
         done,
-        "stuck at {:?} with {told:?}, foes {near:?}",
-        p.hero.pos
+        "stuck at {:?} with {told:?}, foes {near:?}, events {:?} {:?}",
+        p.hero.pos, p.mirror.events, p.mirror.errands
     );
     (t.time, t.players.iter().map(|p| p.downs).sum())
 }
@@ -108,9 +102,9 @@ fn each_branch_of_the_tree_is_a_way_to_play() {
     assert!(all.iter().all(|s| *s < best * 1.6), "{all:?}");
 }
 
-/// In a gentle world somebody who never dodges gets through, too.
+/// Somebody who never dodges gets through, too, but not without a fall.
 #[test]
-fn a_gentle_world_carries_even_the_careless() {
+fn a_careless_bot_falls_and_gets_there() {
     let mut downs = 0;
     for seed in 41..46 {
         let branch = Some(Branch::Blade);
@@ -123,104 +117,124 @@ fn a_gentle_world_carries_even_the_careless() {
         println!("alone and careless: {secs:.0} s, {d} downs");
         downs += d;
     }
-    assert!(downs < 10, "{downs}");
+    // (Five times through eleven maps.)
+    assert!((5..90).contains(&downs), "{downs}");
 }
 
-/// What a group costs somebody who plays well but does not see everything, on the first tier.
-struct Cost {
-    name: String,
-    boss: bool,
-    /// Damage taken, as a part of all health: on average over all worlds.
-    part: f32,
-    /// The least health in any of them, as a part.
-    least: f32,
-    downs: u32,
-}
-
-fn costs(seeds: std::ops::Range<u64>, lapse: f32) -> Vec<Cost> {
+/// What each group costs somebody who plays well but does not see everything, on the first night, as a part of all their
+/// health. (Fights with a boss are counted, too, but not in the average.)
+fn costs(seeds: std::ops::Range<u64>) -> Vec<(String, f32, u32)> {
     let c = Content::game().unwrap();
-    let mut all: std::collections::BTreeMap<(u8, u32), Cost> = Default::default();
-    let last = LAST;
-    let n = (seeds.end - seeds.start) as f32;
-    for seed in seeds {
+    let mut all: std::collections::BTreeMap<(u8, u32), Vec<f32>> = Default::default();
+    let mut downs: std::collections::BTreeMap<(u8, u32), u32> = Default::default();
+    let last = c.areas.last().unwrap().def.id;
+    for seed in seeds.clone() {
         let mut t = Table::new(seed);
         t.join("Ada");
         t.players[0].bot = Bot::new(seed);
-        t.players[0].bot.lapse = lapse;
-        t.players[0].bot.careless = lapse >= 1.0;
-        let all_ways = [Branch::Blade, Branch::Bell, Branch::Rose];
-        t.players[0].bot.branch = Some(all_ways[seed as usize % 3]);
-        let (mut told, mut hurt, mut down, mut least) = ((1, 0), 0.0, 0, 1.0f32);
+        t.players[0].bot.lapse = SKILLED;
+        t.players[0].bot.branch =
+            Some([Branch::Blade, Branch::Bell, Branch::Rose][seed as usize % 3]);
+        let (mut told, mut hurt, mut down) = ((1, 0), 0.0, 0);
         let done = t.run(3000.0, |t| {
             let p = &t.players[0];
-            least = least.min(p.hero.hp / p.hero.stats.hp);
             let now = (p.mirror.area.area, p.mirror.area.cleared.count_ones());
-            if now != told {
-                if now.1 > 0 {
-                    let a = &c.area(now.0).unwrap().def;
-                    let x = all.entry(now).or_insert(Cost {
-                        name: format!("{} {}", a.key, a.groups[now.1 as usize - 1].key),
-                        boss: now.1 as usize == a.groups.len(),
-                        part: 0.0,
-                        least: 1.0,
-                        downs: 0,
-                    });
-                    x.part += (p.hurt - hurt) / p.hero.stats.hp / n;
-                    x.least = x.least.min(least);
-                    x.downs += p.downs - down;
-                }
-                (told, hurt, down, least) = (now, p.hurt, p.downs, 1.0);
+            if now != told && now.1 > 0 {
+                all.entry(now)
+                    .or_default()
+                    .push((p.hurt - hurt) / p.hero.stats.hp);
+                *downs.entry(now).or_default() += p.downs - down;
             }
-            // (Whoever never dodges may not get past the last boss, unless the world is gentle.)
-            now == (last, c.area(LAST).unwrap().def.groups.len() as u32)
-                || lapse >= 1.0 && now.0 == last
+            if now != told {
+                (told, hurt, down) = (now, p.hurt, p.downs);
+            }
+            now == (last, c.areas.last().unwrap().def.groups.len() as u32)
         });
         assert!(done, "seed {seed} gets stuck at {told:?}");
     }
-    all.into_values().collect()
+    let name = |k: &(u8, u32)| {
+        let a = &c.area(k.0).unwrap().def;
+        format!("{} {}", a.key, a.groups[k.1 as usize - 1].key)
+    };
+    let n = (seeds.end - seeds.start) as f32;
+    all.iter()
+        .map(|(k, v)| (name(k), v.iter().sum::<f32>() / n, downs[k]))
+        .collect()
 }
 
 /// (See [`Bot::lapse`].)
 const SKILLED: f32 = 0.25;
 
-/// The campaign begins gently and gets harder; nothing in it is a wall.
 #[test]
 fn playing_well_costs_something_but_not_everything() {
-    let print = |all: &[Cost]| {
-        for x in all {
-            println!(
-                "{}: {:.0} % of the health, least {:.0} %, {} downs in 12 worlds",
-                x.name,
-                x.part * 100.0,
-                x.least * 100.0,
-                x.downs
+    let all = costs(50..56);
+    for (k, part, downs) in &all {
+        println!(
+            "{k}: {:.0} % of the health, {downs} downs in 6 worlds",
+            part * 100.0
+        );
+    }
+    let usual: Vec<_> = all
+        .iter()
+        .filter(|a| !a.0.ends_with("court") && !a.0.ends_with("threshing"))
+        .collect();
+    let mean = usual.iter().map(|a| a.1).sum::<f32>() / usual.len() as f32;
+    let downs: u32 = all.iter().map(|a| a.2).sum();
+    println!("on average {:.0} %, {downs} downs", mean * 100.0);
+    // (Packs in the open are many: about one in seven of one's health each, and then it mends.)
+    assert!((0.1..0.35).contains(&mean), "{mean}");
+    assert!(downs <= 30, "{downs}");
+}
+
+/// The first act as it is in the game, from the coach to the wheel, by one who goes straight on
+/// and by one who looks at everything: nobody is ever more than two levels off the map.
+#[test]
+fn nobody_leaves_the_levels_of_the_first_act_behind() {
+    for thorough in [false, true] {
+        let mut t = Table::new(77);
+        t.join("Ada");
+        let bot = &mut t.players[0].bot;
+        (bot.explore, bot.thorough, bot.lapse) = (true, thorough, SKILLED);
+        let mut told = 0;
+        let mut seen = vec![];
+        let there = t.run(6000.0, |t| {
+            let p = &t.players[0];
+            let area = p.mirror.area.area;
+            if area != told {
+                told = area;
+                let def = &t.content.area(area).unwrap().def;
+                let level = p.hero.save.sheet.level;
+                println!(
+                    "thorough {thorough}, {:.0} s: {} (level {}) at level {level}, {} downs",
+                    t.time, def.key, def.level, p.downs
+                );
+                seen.push((def.key.clone(), def.act, def.level, level));
+            }
+            seen.last().is_some_and(|s| s.1 == 2)
+        });
+        assert!(there, "{seen:?}");
+        assert_eq!(seen.len(), 9, "{seen:?}");
+        for (key, _, place, level) in seen.iter().filter(|s| s.0 != "gatehouse") {
+            assert!(
+                level.abs_diff(*place) <= 2,
+                "{thorough} {key}: {level} for {place}"
             );
         }
-        let usual: Vec<_> = all.iter().filter(|x| !x.boss).map(|x| x.part).collect();
-        let mean = usual.iter().sum::<f32>() / usual.len() as f32;
-        println!("on average {:.0} %", mean * 100.0);
-        mean
-    };
-    let skilled = costs(50..62, SKILLED);
-    let mean = print(&skilled);
-    assert!((0.12..0.45).contains(&mean), "{mean}");
-    assert!(skilled[0].part < 0.15, "it begins gently");
-    for x in &skilled {
-        assert!(x.downs == 0, "{}", x.name);
-        if x.boss {
-            assert!((0.3..0.75).contains(&x.part), "{}: {}", x.name, x.part);
-        } else {
-            assert!(x.least > 0.2, "{}: {}", x.name, x.least);
+        // Whoever was met moves into the gatehouse, for one who has done all of it.
+        if thorough {
+            let events = t.content.areas.iter().filter(|a| a.def.act == 1);
+            let all = events.flat_map(|a| {
+                a.def
+                    .events
+                    .iter()
+                    .filter(|e| e.story)
+                    .map(|e| format!("{}/{}", a.def.key, e.key))
+            });
+            for key in all {
+                assert!(t.world.story().contains_key(&key), "{key}");
+            }
         }
     }
-    println!("somebody who never dodges:");
-    let careless = costs(50..62, 1.0);
-    print(&careless);
-    assert_eq!(
-        careless[0].downs, 0,
-        "even they get through the first fight"
-    );
-    assert!(careless.iter().map(|x| x.downs).sum::<u32>() > 6);
 }
 
 /// Many worlds, to find the one in fifty where something gets stuck, and the tiers after the

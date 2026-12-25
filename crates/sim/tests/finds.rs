@@ -12,7 +12,7 @@ fn field(more: &str) -> Table {
         "walk": [ {{ "poly": [[0,-12],[80,-12],[80,12],[0,12]] }} ],
         "waypoints": [ {{ "key": "in", "at": [2, 0] }} ], {more} }}"#
     );
-    let mut t = Table::with(Content::with_area(&text).unwrap(), 3);
+    let mut t = Table::with(Content::alone(&text).unwrap(), 3);
     t.world.open_ways(&[(99, 1)]);
     for n in ["Ada", "Bryn"] {
         let id = t.join(n);
@@ -186,6 +186,6 @@ fn there_is_a_most_of_enemies_awake() {
         most = most.max(up);
         false
     });
-    // (Two players: 12 and 7 for each, and the pack that was the last to wake.)
-    assert!((20..=26 + 16).contains(&most), "{most}");
+    // (Two players: 12 and 7 for each, and the pack that was the last to wake with its second wave.)
+    assert!((20..=26 + 24).contains(&most), "{most}");
 }

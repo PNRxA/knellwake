@@ -366,6 +366,33 @@ pub fn map(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
     p.hints(&[(p.back(), "Close")]);
 }
 
+/// The story asks. (With friends the world goes on meanwhile, and the first answer counts.)
+pub fn choice(p: &mut Pen, f: &Facts, event: usize, out: &mut Vec<Do>) {
+    let area = f.mirror.and_then(|m| f.content.area(m.area.area));
+    let Some(e) = area.and_then(|a| a.def.events.get(event)) else {
+        return out.push(Do::Play);
+    };
+    if !f.mirror.is_some_and(|m| m.ready(f.content, event)) {
+        return out.push(Do::Play);
+    }
+    const WIDE: f32 = 300.0;
+    let x = head(p, f.content.words(&e.name), WIDE);
+    p.lines(x, 58.0, WIDE, f.content.words(&e.text), PALE);
+    for i in 0..e.choose {
+        let words = e.options.get(usize::from(i));
+        let words = words.map_or("...", |k| f.content.words(k));
+        if p.button(x, 78.0 + 24.0 * f32::from(i), WIDE, words) {
+            out.push(Do::Answer(event as u8, i));
+        }
+    }
+    let y = 90.0 + 24.0 * f32::from(e.choose);
+    if p.button(x, y, WIDE, "Not yet") || p.ui.back {
+        out.push(Do::Play);
+    }
+    p.lines(x, y + 34.0, WIDE, "This can't be undone.", DIM);
+    p.hints(&[(p.accept(), "Choose"), (p.back(), "Not yet")]);
+}
+
 /// What was said and read: the newest first, as many as fit on a page.
 pub fn diary(p: &mut Pen, f: &Facts, page: &mut usize, out: &mut Vec<Do>) {
     const WIDE: f32 = 400.0;

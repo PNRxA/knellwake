@@ -1,5 +1,5 @@
 {
-  "id": 4, "act": 4, "key": "glasshouse", "name": "The Vetch Glasshouse", "level": 13,
+  "id": 4, "act": 4, "key": "glasshouse", "name": "The Vetch Glasshouse", "level": 11,
   "start": [0, 4],
   "walk": [
     { "poly": [[-8,-8],[8,-8],[8,8],[-8,8]] }, { "poly": [[-3,-16],[3,-16],[3,-7],[-3,-7]] },

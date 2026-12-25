@@ -1,6 +1,6 @@
 # The campaign
 
-A plan. **First release: acts 1 to 3**, whole, 6 to 7.5 hours for a first playthrough. Acts 4 to 7 come as updates and are here only so that the story knows where it goes. Built so far is one map each of acts 1 to 4 (`cloister`, `rowanfall`, `saltmere`, `glasshouse`);
+A plan. **First release: acts 1 to 3**, whole, 6 to 7.5 hours for a first playthrough. Acts 4 to 7 come as updates and are here only so that the story knows where it goes. Built so far: **act 1 whole** (`MAPS.md`: seven maps and the gatehouse, all six steps, both mini-bosses), and one map each of acts 2 to 4 (`rowanfall`, `saltmere`, `glasshouse`);
 everything else is not made yet. The first six enemies, the boss and the event of each act: `CONTENT.md`. **H**: made by hand. **P**: put together from pieces by the map tool. Times are estimates from counting; only people playing can tell.
 
 | One act of the release | How much | Minutes |
@@ -42,6 +42,8 @@ Three people travel with you and live in each safe place: **Tamsin Vane**, smith
 4. *Choose* in the scriptorium: the book that says how the bells were cast. A dead monk begs you to burn it, Osk asks for it. (`book`: burnt or kept. It speaks again in act 5.)
 5. *Follow* a lantern through the undercroft. It goes on whether you fight or not, waits at corners, and is gone at the end: the first sight of the grey cloak.
 6. *Ring* the three frames of the court, all within 12 s, to bring the Wheelbearer down from the bell.
+
+As built: Tamsin waits at the almonry's inner gate and moves into the gatehouse afterwards; the frames have 150 s, not 12, since they stand far apart and each wayside bell there fills one's own; novices are in six maps and none has to be freed; of the side stories *Maud's Brother*, *Six Spoons*, *The Loud Grave* (a Toll in the vault), *The Bell Rope* and *The Hungry Dog* (fed once so far) are there; the Wine Cellar has no rolling barrels yet.
 
 **Side stories**: *Maud's Brother*: Wat is a Candler in the vault; end him, or leave him his light (`wat`). *Six Spoons*: a ghost in the refectory counts cutlery and is short of six; one is in Tamsin's bag. *The Loud Grave*: a Delver's hole that can only be closed from below. *The Bell Rope*: four lengths of rope mend a lift from the undercroft to the gatehouse. *The Hungry Dog*: give it something three
 times and it comes along; it barks before anything that is hidden.

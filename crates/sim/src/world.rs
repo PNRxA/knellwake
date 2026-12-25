@@ -1184,6 +1184,13 @@ impl World {
                         let pos = p.luck.around(d.foe.pos, 1.0).into();
                         drops.push((p.info.id, ServerMsg::Loot { pos, item }));
                     }
+                    let relic = def
+                        .relic
+                        .then(|| loot::roll(&c.loot, level, (loot::RELIC, 1.0), &mut p.luck));
+                    if let Some(item) = relic.flatten() {
+                        let pos = p.luck.around(d.foe.pos, 1.0).into();
+                        drops.push((p.info.id, ServerMsg::Loot { pos, item }));
+                    }
                 }
             }
             for (to, m) in drops {

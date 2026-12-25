@@ -12,7 +12,7 @@ fn field(groups: &str) -> Table {
         "walk": [ {{ "poly": [[0,-14],[90,-14],[90,14],[0,14]] }} ],
         "waypoints": [ {{ "key": "in", "at": [2, 0] }} ], "groups": [ {groups} ] }}"#
     );
-    let mut t = Table::with(Content::with_area(&text).unwrap(), 3);
+    let mut t = Table::with(Content::alone(&text).unwrap(), 3);
     t.world.open_ways(&[(99, 1)]);
     let id = t.join("Ada");
     t.world.handle(id, ClientMsg::Travel { area: 99, way: 0 });
@@ -264,10 +264,16 @@ fn bots_deal_with_all_of_them() {
 }
 
 fn arms(t: &Table) -> u8 {
+    let c = &t.content;
+    let mut all = t.world.foes(99).iter();
+    let f = all.find(|f| c.foes[f.def].arms.is_some());
+    let f = f.expect("the heap");
+    let n = c.foes[f.def].arms.unwrap().count(f.armour, f.armour_max);
+    // (What the picture shows, if it is in sight. It may be a moment behind.)
     let m = &t.players[0].mirror;
-    let heap = |f: &&FoeView| t.content.foe(f.snap.kind).is_some_and(|d| d.arms.is_some());
-    let f = m.foes.values().find(heap).expect("the heap");
-    m.arms(&t.content, f).expect("it has arms")
+    let seen = m.foes.values().find_map(|f| m.arms(c, f));
+    assert!(seen.is_none_or(|s| s.abs_diff(n) <= 2), "{seen:?} {n}");
+    n
 }
 
 /// Its arms are those who fall beside it; it throws them, and without any it runs.
@@ -477,6 +483,12 @@ fn bots_beat_both_mini_bosses() {
                 &foes[10..22]
             );
             assert!(done, "{foes}");
+            // The first relic is certain, for each of them.
+            if level == 6 {
+                t.run(1.0, |_| false);
+                let had = |p: &One| p.found.iter().any(|i| i.relic != 0);
+                assert!(t.players.iter().all(had));
+            }
         }
     }
 }

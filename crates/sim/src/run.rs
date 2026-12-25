@@ -633,8 +633,8 @@ impl Run {
 
     /// What the damage of enemies and dangers is multiplied with here.
     pub fn hits(&self, c: &Content) -> f32 {
-        let fierce = c.areas[self.area].def.fierce(self.done());
-        crate::content::level_times(self.level) * c.growth.tiers[self.tier].damage * fierce
+        let danger = c.areas[self.area].def.danger;
+        crate::content::level_times(self.level) * c.growth.tiers[self.tier].damage * danger
     }
 
     /// Sets fire to all stubble within `radius`.
