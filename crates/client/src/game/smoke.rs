@@ -285,10 +285,8 @@ impl Smoke {
                     },
                 );
                 self.pressed = true;
-                if self.role == Role::Solo {
-                    self.playing = true;
-                }
             }
+            16 if self.role == Role::Solo => self.playing = true,
             // The other roles go on through the menu.
             16 => self.press(g, ESC_OR_START[usize::from(self.pad)]),
             17 => {

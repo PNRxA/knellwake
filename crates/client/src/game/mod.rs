@@ -32,7 +32,7 @@ use crate::logic::bag;
 use crate::logic::buttons::{Action, Button, Buttons, key, name};
 use crate::logic::saves::{Character, Place, Saves};
 use crate::logic::settings::Settings;
-use crate::logic::sounds::Mood;
+use crate::logic::sounds::{Mood, piece};
 use crate::net::{self, Notice, Session, Show, State};
 use crate::view::hud::{DIM, GOLD, GREEN, HOT, Hud, INK, Label, Slot, col};
 use crate::view::{Options, Quality, View};
@@ -604,13 +604,14 @@ impl Game {
                     let ok = r.hero.learn(n);
                     r.save_in = Some(0.3);
                     self.audio
-                        .say(&self.view, if ok { "bell/toll_ready" } else { "ui/error" });
+                        .say(&self.view, if ok { "ui/learn" } else { "ui/error" });
                 }
             }
             Do::Forget => {
                 if let Some(r) = &mut self.run {
                     r.hero.forget();
                     r.save_in = Some(0.3);
+                    self.audio.say(&self.view, "ui/forget");
                 }
                 self.go(Screen::Tree);
             }
@@ -619,7 +620,7 @@ impl Game {
                     let ok = r.hero.save.stow(&self.content, at);
                     r.save_in = Some(0.3);
                     self.audio
-                        .say(&self.view, if ok { "ui/equip" } else { "ui/error" });
+                        .say(&self.view, if ok { "world/stash" } else { "ui/error" });
                 }
             }
             Do::Sell(at) => {
@@ -634,13 +635,14 @@ impl Game {
                 if let Some(r) = &mut self.run {
                     let ok = r.hero.reroll(at, i);
                     r.save_in = Some(0.3);
-                    let s = if ok { "hero/hit_iron" } else { "ui/error" };
+                    let s = if ok { "world/smith" } else { "ui/error" };
                     self.audio.say(&self.view, s);
                 }
             }
             Do::Travel(area, way) => {
                 if let Some(r) = &mut self.run {
                     r.session.say(ClientMsg::Travel { area, way });
+                    self.audio.say(&self.view, "world/travel");
                 }
                 self.go(Screen::None);
             }
@@ -1117,21 +1119,59 @@ impl Game {
             self.audio.say(&self.view, n);
         }
         let centre = self.run.as_ref().map_or(Vector3::ZERO, |r| v3(r.hero.pos));
+        let area = self.run.as_ref().map(|r| r.session.mirror.area.area);
+        let area = area
+            .and_then(|a| self.content.area(a))
+            .unwrap_or(&self.content.areas[0]);
+        let stony = area.def.key == "cloister";
         for (p, wet) in std::mem::take(&mut self.view.steps) {
-            self.stage.hear(
-                "hero/step_wet_stone",
-                if wet { 0.92 } else { 1.06 },
-                Some(p),
-            );
+            let name = match (stony, wet) {
+                (true, _) => "hero/step_wet_stone",
+                (_, true) => "hero/step_water",
+                _ => "hero/step_grass",
+            };
+            self.stage.hear(name, 1.0, Some(p));
         }
         for h in std::mem::take(&mut self.stage.sounds) {
             self.audio.play(&self.view, &h, centre);
         }
         let on = |b: bool, v: f32| if b { v } else { 0.0 };
         let run = self.run.as_ref();
-        self.audio.hold("world/rain_loop", 1.0, 2.0);
+        self.audio.hold("world/rain_loop", on(stony, 1.0), 2.0);
+        for a in &self.content.areas {
+            let here = run.is_some() && a.def.key == area.def.key;
+            let name = format!("world/{}_loop", a.def.key);
+            self.audio.hold(&name, on(here, 1.0), 2.0);
+        }
+        let wind = self.stage.wind;
+        self.audio.hold(
+            "world/wind_loop",
+            on(run.is_some() && !stony, 0.4 + 0.6 * wind),
+            0.6,
+        );
         self.audio
-            .hold("world/cloister_loop", on(run.is_some(), 1.0), 2.0);
+            .hold("world/fire_loop", (self.stage.blaze / 14.0).min(1.0), 0.4);
+        self.audio.hold(
+            "old_harrow/burn_loop",
+            on(self.stage.burning_boss, 1.0),
+            0.4,
+        );
+        // The brook, by how near its water is.
+        let water = run.map_or(0.0, |r| {
+            let to = |s: &knell_sim::geom::Shape| {
+                let (lo, hi) = s.bounds();
+                let p = r.hero.pos;
+                let at = V2 {
+                    x: p.x.clamp(lo.x, hi.x),
+                    z: p.z.clamp(lo.z, hi.z),
+                };
+                p.dist(at)
+            };
+            let near = area.def.water.iter().map(to).fold(99.0, f32::min);
+            (1.0 - near / 12.0).max(0.0)
+        });
+        self.audio
+            .hold("world/brook_loop", (water * 5.0).round() / 5.0, 0.8);
         let burns = run.is_some_and(|r| !r.hero.burning.is_empty());
         self.audio.hold("hero/area_linger", on(burns, 1.0), 0.3);
         self.audio.hold(
@@ -1139,8 +1179,17 @@ impl Game {
             on(self.stage.is_rolling(), 1.0),
             0.15,
         );
-        let mood = self.mood();
-        self.audio.step(dt, mood);
+        let spawns = area
+            .def
+            .groups
+            .iter()
+            .flat_map(|g| g.waves.iter().flatten());
+        let boss = spawns
+            .filter_map(|s| self.content.foes.iter().find(|f| f.key == s.foe))
+            .find(|f| f.is_boss())
+            .map_or("wheelbearer", |f| f.key.as_str());
+        let piece = piece(self.mood(), &area.def.key, boss);
+        self.audio.step(dt, &piece);
     }
 
     // ---- Gauges --------------------------------------------------------------------------------

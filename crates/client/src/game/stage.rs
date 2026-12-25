@@ -109,6 +109,10 @@ pub struct Stage {
     /// Waystones that are awake, as last seen; the wind that has been told of.
     ways: Option<u32>,
     gust: Option<u32>,
+    /// How strong it blows, how many squares burn nearby, whether a boss does.
+    pub wind: f32,
+    pub blaze: f32,
+    pub burning_boss: bool,
     dreads: f32,
     /// Hits of the blow that is landing, and seconds until the next counts as another.
     many: (u32, f32),
@@ -323,11 +327,11 @@ impl Stage {
                 view.fx.rays(up(*at, 0.5), 9, 0.2, *radius, 2.0, ramp, 0.16);
                 view.fx
                     .glow(up(*at, 0.7), radius + 0.6, 2.0, Hue::Candle, 0.25);
-                self.hear("hero/proj_impact", 0.85, Some(v3(*at)));
+                self.hear("hero/after_blow", 1.0, Some(v3(*at)));
             }
             Out::Chime { at, radius } => {
                 view.fx.toll(v3(*at), *radius, false);
-                self.hear("bell/toll_ready", 0.75, Some(v3(*at)));
+                self.hear("bell/chime", 1.0, Some(v3(*at)));
             }
             Out::Evaded => self.hear("hero/dodge", 1.3, None),
             Out::Dodge => {
@@ -612,7 +616,13 @@ impl Stage {
             ServerMsg::Phase { enemy, phase, .. } if *phase > 0 => {
                 if let Some(b) = self.foes.get(enemy) {
                     view.act(b.id, Act::WheelPhase, 1.0);
-                    self.hear("wheelbearer/phase", 1.0, None);
+                    let name = c.foe(b.kind).map_or("", |d| d.key.as_str());
+                    let name = match name {
+                        "old_harrow" if *phase > 1 => "old_harrow/ignite".to_string(),
+                        "old_harrow" => "old_harrow/idle".to_string(),
+                        n => format!("{n}/phase"),
+                    };
+                    self.hear(name, 1.0, None);
                 }
                 let line = if *phase == 1 {
                     "He calls those who lie below"
@@ -854,6 +864,21 @@ impl Stage {
                 match f.snap.act {
                     Does::Stagger => {
                         view.act(b.id, Act::Stagger, 0.8);
+                        if let Some(s) = sounds::of_fall(&def.key) {
+                            self.sounds.push(Heard {
+                                name: s.into(),
+                                pitch: 1.0,
+                                at: Some(v3(f.pos)),
+                            });
+                        }
+                    }
+                    _ if before == Does::Posed => {
+                        view.settle(b.id);
+                        self.sounds.push(Heard {
+                            name: "tatterjack/reveal".into(),
+                            pitch: 1.0,
+                            at: Some(v3(f.pos)),
+                        });
                     }
                     Does::Change if b.asleep => {
                         b.asleep = false;
@@ -861,7 +886,7 @@ impl Stage {
                         let (id, at) = (b.id, v3(f.pos));
                         view.pace(id, 2.6, 1.0);
                         self.sounds.push(Heard {
-                            name: "wheelbearer/intro".into(),
+                            name: format!("{}/intro", def.key),
                             pitch: 1.0,
                             at: None,
                         });
@@ -909,6 +934,10 @@ impl Stage {
             }
             view.place(b.id, p, yaw(f.face));
         }
+        self.burning_boss = m
+            .foes
+            .values()
+            .any(|f| f.snap.lit && c.foe(f.snap.kind).is_some_and(knell_sim::FoeDef::is_boss));
         // Heads turn to the nearest warden.
         let boss = self
             .foes
@@ -930,7 +959,8 @@ impl Stage {
             if !near.is_empty() {
                 let f = near[view.fx.rng.below(near.len())];
                 let key = c.foe(f.snap.kind).map_or("", |d| d.key.as_str());
-                let (s, p) = sounds::of_foe(key, "idle");
+                let posed = f.snap.act == Does::Posed;
+                let (s, p) = sounds::of_foe(key, if posed { "pose" } else { "idle" });
                 self.hear(s, p, Some(v3(f.pos)));
             }
         }
@@ -1301,12 +1331,14 @@ impl Stage {
         } else {
             (view.time * 12.0).floor()
         };
+        let before = std::mem::take(&mut self.blaze);
         for (i, (cell, at)) in m.fires.iter().enumerate() {
             let since = ((m.now - f64::from(*at)) / 1000.0) as f32;
             let p = area.stubble.at(*cell);
             if !(0.0..knell_sim::BURNS).contains(&since) || !near(p) {
                 continue;
             }
+            self.blaze += 1.0;
             // Small at first (it does not hurt yet), then high, then low.
             let size =
                 (since / knell_sim::CATCHES).min(1.0) * ((knell_sim::BURNS - since) / 0.7).min(1.0);
@@ -1322,6 +1354,10 @@ impl Stage {
                     .push((up(p, 0.8), 2.6 * size + 0.4, 2.0 * size, Hue::Candle));
             }
         }
+        if before == 0.0 && self.blaze > 0.0 {
+            self.hear("world/fire_start", 1.0, None);
+        }
+        self.wind = (self.wind - dt * 1.5).max(0.0);
         let ink = view.assets.ramp.ink;
         for f in m
             .furrows
@@ -1346,6 +1382,10 @@ impl Stage {
                 let strong = since >= 0.0;
                 let n = if strong { 60.0 } else { 16.0 } * dt * 8.0;
                 let n = n as usize + usize::from(view.fx.rng.unit() < n.fract());
+                if strong && self.wind < 1.0 {
+                    self.hear("world/gust", 1.0, None);
+                }
+                self.wind = if strong { 1.0 } else { 0.0 };
                 let pale = view.assets.ramp.dust;
                 for _ in 0..n {
                     let r = &mut view.fx.rng;
@@ -1372,8 +1412,7 @@ impl Stage {
                     self.gust = Some(g.at);
                     self.news
                         .push(("The wind rises: get behind something solid".into(), GOLD));
-                    self.hear("hero/cloak", 0.6, None);
-                    self.hear("world/rain_loop", 1.4, None);
+                    self.hear("world/gust_warn", 1.0, None);
                 }
             }
         }
@@ -1400,7 +1439,7 @@ impl Stage {
         if new != 0 {
             self.news
                 .push(("A waystone wakes. One can come back here".into(), GREEN));
-            self.hear("bell/toll_ready", 0.8, None);
+            self.hear("world/waypoint", 1.0, None);
         }
         self.ways = Some(m.area.ways);
     }

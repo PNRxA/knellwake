@@ -177,6 +177,8 @@ fn the_last_boss_opens_the_next_night() {
         if area == 1 {
             continue;
         }
+        // (He gets up first, and can't be hit until then.)
+        t.run(3.0, |_| false);
         for _ in 0..8 {
             let hit = ClientMsg::Hit {
                 enemy: b,
