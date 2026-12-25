@@ -1,0 +1,999 @@
+//! One figure on the stage: skinned body, weapons, cape. Poses are held on a grid of 12 drawings a second and 16 facings, the root moves every frame
+//! on the pixel grid.
+
+use std::f32::consts::{PI, TAU};
+use std::rc::Rc;
+
+use godot::classes::geometry_instance_3d::ShadowCastingSetting;
+use godot::classes::mesh::{ArrayType, PrimitiveType};
+use godot::classes::{ArrayMesh, MeshInstance3D, Node3D, RenderingServer};
+use godot::obj::{EngineEnum, NewAlloc, NewGd};
+use godot::prelude::*;
+
+use super::assets::{Assets, material, param};
+use super::clips::{BONES, Bone};
+use super::cloth::{Cloth, MESH_COLS, MESH_ROWS};
+use super::moves::{self, Act, Cue, Move};
+use super::pose::{DEG, Pose, Tracks, WheelPose};
+
+type V3 = Vector3;
+pub const HOLD_FPS: f32 = 12.0;
+
+/// Everybody who can stand on the stage.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
+pub enum Kind {
+    /// 0..=3: red, gold, ice, bone cloak
+    Warden(u8),
+    /// starved, in a cage helm; runs in packs and claws
+    Gaunt,
+    /// tall pointed shroud, sickle; glides
+    Mourner,
+    /// rusted plates, halberd; slow, long reach
+    Penitent,
+    /// wide hat, coffin lid as a shield, maul
+    Pallbearer,
+    /// a candle rack of a man; throws fire
+    Candler,
+    /// the boss
+    Wheelbearer,
+}
+
+impl Kind {
+    pub fn by_name(n: &str) -> Option<Self> {
+        Some(match n {
+            "warden" => Self::Warden(0),
+            "gaunt" => Self::Gaunt,
+            "mourner" => Self::Mourner,
+            "penitent" => Self::Penitent,
+            "pallbearer" => Self::Pallbearer,
+            "candler" => Self::Candler,
+            "wheelbearer" => Self::Wheelbearer,
+            _ => return None,
+        })
+    }
+    pub fn is_warden(self) -> bool {
+        matches!(self, Self::Warden(_))
+    }
+}
+
+struct Spec {
+    mesh: &'static str,
+    scale: f32,
+    idle: &'static str,
+    walk: &'static str,
+    run: &'static str,
+    /// ground speed at which the feet of the loops do not slide, body scale 1
+    stride: (f32, f32),
+    /// from here on the run is used
+    run_from: f32,
+    /// mesh, bone, base and tip along the blade
+    weapon: Option<(&'static str, f32, f32)>,
+    /// half width and depth of the body for light and marks
+    radius: f32,
+    /// rest position of the left eye; mirrored for the right one
+    eye: [f32; 3],
+    posture: &'static [(Bone, [f32; 3])],
+}
+
+fn spec(k: Kind) -> &'static Spec {
+    use Bone::{Chest, Head, LowerL, Spine, UpperL, UpperR};
+    match k {
+        Kind::Warden(_) => &Spec {
+            mesh: "hero",
+            scale: 1.06,
+            idle: "Sword_Idle",
+            walk: "Walk",
+            run: "Jog_Fwd",
+            stride: (1.45, 5.2),
+            run_from: 2.0,
+            weapon: Some(("sword", 0.25, 1.52)),
+            radius: 0.27,
+            eye: [0.0; 3],
+            posture: &[(Chest, [4.0, 0.0, 0.0])],
+        },
+        Kind::Gaunt => &Spec {
+            mesh: "gaunt",
+            scale: 1.0,
+            idle: "Zombie_Idle",
+            walk: "Zombie_Walk_Fwd",
+            run: "Jog_Fwd",
+            stride: (0.95, 5.2),
+            run_from: 2.6,
+            weapon: Some(("fclub", 0.2, 0.76)),
+            radius: 0.24,
+            eye: [0.052, 1.69, 0.20],
+            posture: &[(Chest, [14.0, 0.0, 0.0]), (Head, [-14.0, 0.0, 0.0])],
+        },
+        Kind::Mourner => &Spec {
+            mesh: "mourner",
+            scale: 1.05,
+            idle: "Zombie_Idle",
+            walk: "Walk_Formal",
+            run: "Walk_Formal",
+            stride: (1.35, 1.35),
+            run_from: 99.0,
+            weapon: Some(("sickle", 0.3, 0.9)),
+            radius: 0.27,
+            eye: [0.036, 1.665, 0.215],
+            posture: &[(Chest, [10.0, 0.0, 0.0]), (Head, [-6.0, 0.0, 8.0])],
+        },
+        Kind::Penitent => &Spec {
+            mesh: "penitent",
+            scale: 1.10,
+            idle: "Sword_Idle",
+            walk: "Walk",
+            run: "Jog_Fwd",
+            stride: (1.45, 5.2),
+            run_from: 3.0,
+            weapon: Some(("halberd", 0.5, 1.3)),
+            radius: 0.30,
+            eye: [0.05, 1.715, 0.19],
+            posture: &[(Chest, [8.0, 0.0, 0.0]), (Head, [-8.0, 0.0, 0.0])],
+        },
+        Kind::Pallbearer => &Spec {
+            mesh: "pallbearer",
+            scale: 1.16,
+            idle: "Idle_Shield",
+            walk: "Walk",
+            run: "Walk",
+            stride: (1.45, 1.45),
+            run_from: 99.0,
+            weapon: Some(("maul", 0.4, 0.8)),
+            radius: 0.36,
+            eye: [0.045, 1.66, 0.19],
+            posture: &[
+                (Spine, [8.0, 0.0, 0.0]),
+                (Head, [-6.0, 0.0, 0.0]),
+                (UpperL, [-46.0, 0.0, 6.0]),
+                (LowerL, [-34.0, -44.0, 0.0]),
+            ],
+        },
+        Kind::Candler => &Spec {
+            mesh: "candler",
+            scale: 1.08,
+            idle: "Idle_Lantern",
+            walk: "Walk_Formal",
+            run: "Walk_Formal",
+            stride: (1.35, 1.35),
+            run_from: 99.0,
+            weapon: Some(("snuffer", 0.5, 1.0)),
+            radius: 0.25,
+            eye: [0.0; 3],
+            posture: &[
+                (Chest, [12.0, 0.0, 0.0]),
+                (Head, [-4.0, 0.0, 0.0]),
+                (UpperR, [6.0, 0.0, 0.0]),
+            ],
+        },
+        Kind::Wheelbearer => &Spec {
+            mesh: "wheelbearer",
+            scale: 1.55,
+            idle: "Idle",
+            walk: "Walk",
+            run: "Walk",
+            stride: (1.45, 1.45),
+            run_from: 99.0,
+            weapon: None,
+            radius: 0.55,
+            eye: [0.075, 1.66, 0.33],
+            posture: &[
+                (Spine, [10.0, 0.0, 0.0]),
+                (Head, [-14.0, 0.0, 0.0]),
+                (UpperL, [0.0, 0.0, 12.0]),
+                (UpperR, [0.0, 0.0, -12.0]),
+            ],
+        },
+    }
+}
+
+/// How a body comes to rest on its back, on its face, on its side ...: angles in degrees about the axes of the lying body.
+pub struct Fall {
+    roll: f32,
+    flip: f32,
+    lift: f32,
+    limbs: &'static [(Bone, [f32; 3])],
+}
+#[rustfmt::skip]
+pub static FALLS: [Fall; 5] = {
+    use Bone::*;
+    [
+        Fall { roll: 0.0, flip: 0.0, lift: 0.0, limbs: &[(Chest, [0., 16., 14.]), (Head, [0., 35., 0.]), (UpperL, [0., 95., 0.]), (LowerL, [0., 55., 0.]), (UpperR, [0., -48., 0.]), (LowerR, [0., 70., 0.]), (ThighL, [-62., 12., 0.]), (CalfL, [98., 0., 0.]), (ThighR, [0., -24., 0.]), (CalfR, [0., 28., 0.])] },
+        Fall { roll: 180.0, flip: 0.0, lift: 0.13, limbs: &[(Chest, [0., -14., 0.]), (Head, [0., -28., 34.]), (UpperL, [0., 128., 0.]), (LowerL, [0., 48., 0.]), (UpperR, [0., -30., 0.]), (LowerR, [0., 34., 0.]), (ThighL, [0., 42., 0.]), (CalfL, [0., -78., 0.]), (ThighR, [0., -8., 0.]), (CalfR, [0., 14., 0.])] },
+        Fall { roll: 96.0, flip: 0.0, lift: 0.15, limbs: &[(Chest, [34., 0., -26.]), (Head, [26., 0., 0.]), (UpperL, [-70., 0., 0.]), (LowerL, [-60., 0., 0.]), (UpperR, [-112., 0., 0.]), (LowerR, [-38., 0., 0.]), (ThighL, [-78., 0., 0.]), (CalfL, [84., 0., 0.]), (ThighR, [-34., 0., 0.]), (CalfR, [62., 0., 0.])] },
+        Fall { roll: 180.0, flip: -360.0, lift: 0.13, limbs: &[(Chest, [0., 24., 0.]), (Head, [0., 20., -30.]), (UpperL, [0., 148., 0.]), (LowerL, [0., -34., 0.]), (UpperR, [0., -132., 0.]), (LowerR, [0., -52., 0.]), (ThighL, [0., 16., 0.]), (CalfL, [0., -12., 0.]), (ThighR, [0., -34., 0.]), (CalfR, [0., 82., 0.])] },
+        Fall { roll: -62.0, flip: 0.0, lift: 0.09, limbs: &[(Chest, [0., -12., 58.]), (Head, [0., -30., 0.]), (UpperL, [0., 116., 0.]), (LowerL, [0., 30., 0.]), (UpperR, [0., -86., 0.]), (LowerR, [0., -62., 0.]), (ThighL, [-52., 0., 0.]), (CalfL, [86., 0., 0.]), (ThighR, [-14., 0., 0.]), (CalfR, [36., 0., 0.])] },
+    ]
+};
+
+struct Flight {
+    vy: f32,
+    v: V3,
+    spin: f32,
+    t: f32,
+    dur: f32,
+    bounces: u8,
+    fall: &'static Fall,
+}
+
+struct Held {
+    node: Gd<MeshInstance3D>,
+    bone: Bone,
+    xf: Transform3D,
+    /// carried upright before the body: only the place follows the bone
+    upright: bool,
+    through: Option<Gd<MeshInstance3D>>,
+}
+
+pub enum Event {
+    Cue(Cue),
+    Step(V3, bool),
+    /// a thrown body hits the floor; force 0..1
+    Fell(f32),
+}
+
+pub struct Figure {
+    pub kind: Kind,
+    pub pose: Pose,
+    pub act: Option<(Act, f32, f32)>,
+    /// the body is no longer the game's: it lies, falls or burns up
+    pub dead: bool,
+    /// 0..1 eaten away; negative rate = green fire
+    pub fade: Option<(f32, f32)>,
+    pub freeze: f32,
+    pub shown: Transform3D,
+    pub gs: [Transform3D; BONES],
+    pub ghost: bool,
+    pub visible: bool,
+    /// the wheel's second phase
+    pub lit: bool,
+    pub name: String,
+    pub health: f32,
+    spec: &'static Spec,
+    assets: Rc<Assets>,
+    skeleton: Rid,
+    ghost_skeleton: Option<Rid>,
+    body: Gd<MeshInstance3D>,
+    held: Vec<Held>,
+    wheel: Option<Gd<MeshInstance3D>>,
+    cape: Option<Cape>,
+    /// second drawing of the local warden: a flat shape through whoever stands in front
+    through: Option<Gd<MeshInstance3D>>,
+    flight: Option<Flight>,
+    /// where the picture is, while the game's position runs ahead during a hit-stop
+    show_pos: V3,
+    lag: V3,
+    facing: f32,
+    flash: f32,
+    white: bool,
+    flash_on: f32,
+    tick: i64,
+    sub: usize,
+    loco: u8,
+    gait: f32,
+    held_root: Transform3D,
+    held_pos: V3,
+    held_yaw: f32,
+    acc: f32,
+}
+
+struct Cape {
+    node: Gd<MeshInstance3D>,
+    through: Option<Gd<MeshInstance3D>>,
+    mesh: Gd<ArrayMesh>,
+    cloth: Cloth,
+    uv: PackedVector2Array,
+    index: PackedInt32Array,
+}
+
+/// blade along +y, edge along +z, origin in the middle of the grip -> right hand
+fn grip() -> Transform3D {
+    Transform3D::from_cols(
+        V3::new(-1.0, 0.0, 0.0),
+        V3::new(0.0, 0.342, 0.940),
+        V3::new(0.0, 0.940, -0.342),
+        V3::new(-0.035, 0.1, 0.0),
+    )
+}
+
+impl Figure {
+    pub fn new(assets: &Rc<Assets>, kind: Kind, sub: usize, parent: &mut Gd<Node3D>) -> Self {
+        let spec = spec(kind);
+        let cls = match kind {
+            Kind::Warden(_) => 1.0,
+            Kind::Wheelbearer => 2.0,
+            _ => 3.0,
+        };
+        let lib = &assets.lib;
+        let mut pose = Pose::new(lib, spec.idle, spec.scale);
+        pose.offsets = spec
+            .posture
+            .iter()
+            .map(|(b, v)| (*b, V3::new(v[0], v[1], v[2]) * DEG))
+            .collect();
+        let mut body = assets.named(spec.mesh, cls, sub);
+        body.set_custom_aabb(Aabb::new(V3::splat(-4.0), V3::splat(8.0)));
+        parent.add_child(&body);
+        let mut rs = RenderingServer::singleton();
+        let skeleton = rs.skeleton_create();
+        rs.skeleton_allocate_data(skeleton, BONES as i32);
+        rs.instance_attach_skeleton(body.get_instance(), skeleton);
+        let mut held = Vec::new();
+        let mut hold = |name: &str, bone: Bone, xf: Transform3D| {
+            let node = assets.named(name, cls, sub);
+            parent.add_child(&node);
+            held.push(Held {
+                node,
+                bone,
+                xf,
+                upright: name == "lid",
+                through: None,
+            });
+        };
+        if let Some((w, _, _)) = spec.weapon {
+            hold(w, Bone::HandR, grip());
+        }
+        match kind {
+            Kind::Warden(_) => {
+                pose.grip = Some(grip() * V3::new(0.0, -0.18, 0.0));
+                pose.grip_axis = grip().basis.col_b();
+            }
+            Kind::Pallbearer => {
+                let b = Basis::from_euler(EulerOrder::YXZ, V3::new(-6.0, 22.0, -5.0) * DEG);
+                hold(
+                    "lid",
+                    Bone::HandL,
+                    Transform3D::new(b, V3::new(-0.10, -0.02, 0.10)),
+                );
+            }
+            _ => {}
+        }
+        let wheel = (kind == Kind::Wheelbearer).then(|| {
+            pose.wheel = Some(WheelPose::default());
+            let n = assets.named("wheel", cls, sub + 1);
+            parent.add_child(&n);
+            n
+        });
+        let cape = kind
+            .is_warden()
+            .then(|| Cape::new(assets, &pose, cls, sub, parent));
+        let mut f = Self {
+            kind,
+            pose,
+            act: None,
+            dead: false,
+            fade: None,
+            freeze: 0.0,
+            shown: Transform3D::IDENTITY,
+            gs: lib.rest_g,
+            ghost: false,
+            visible: true,
+            lit: false,
+            name: String::new(),
+            health: 1.0,
+            spec,
+            assets: assets.clone(),
+            skeleton,
+            ghost_skeleton: None,
+            body,
+            held,
+            wheel,
+            cape,
+            through: None,
+            flight: None,
+            show_pos: V3::ZERO,
+            lag: V3::ZERO,
+            facing: 0.0,
+            flash: 0.0,
+            white: false,
+            flash_on: 0.0,
+            tick: -1,
+            sub,
+            loco: 0,
+            gait: 0.0,
+            held_root: Transform3D::IDENTITY,
+            held_pos: V3::ZERO,
+            held_yaw: 0.0,
+            acc: 0.0,
+        };
+        if let Kind::Warden(c) = kind {
+            let r = &assets.ramp;
+            let ramp =
+                [-1.0, f32::from(r.gold), f32::from(r.ice), f32::from(r.bone)][usize::from(c & 3)];
+            f.each(|m| param(m, "cloak", ramp));
+        }
+        // crowds do not march in step
+        let from = (sub as f32 * 0.37) % 1.0;
+        let idle = lib.find(spec.idle);
+        f.pose.play(idle, 0.0, 1.0, from * lib.clips[idle].length);
+        f
+    }
+
+    pub fn free(mut self) {
+        self.each(|m| m.queue_free());
+        for mut g in self
+            .through
+            .take()
+            .into_iter()
+            .chain(self.cape.as_mut().and_then(|c| c.through.take()))
+            .chain(self.held.iter_mut().filter_map(|h| h.through.take()))
+        {
+            g.queue_free();
+        }
+        RenderingServer::singleton().free_rid(self.skeleton);
+        if let Some(g) = self.ghost_skeleton {
+            RenderingServer::singleton().free_rid(g);
+        }
+    }
+
+    fn each(&mut self, mut f: impl FnMut(&mut Gd<MeshInstance3D>)) {
+        f(&mut self.body);
+        self.held.iter_mut().for_each(|h| f(&mut h.node));
+        if let Some(w) = &mut self.wheel {
+            f(w);
+        }
+        if let Some(c) = &mut self.cape {
+            f(&mut c.node);
+        }
+    }
+    pub fn set(&mut self, name: &str, v: f32) {
+        self.each(|m| param(m, name, v));
+    }
+    pub fn show(&mut self, on: bool) {
+        self.visible = on;
+        self.each(|m| m.set_visible(on));
+        for g in self
+            .through
+            .iter_mut()
+            .chain(self.cape.as_mut().and_then(|c| c.through.as_mut()))
+            .chain(self.held.iter_mut().filter_map(|h| h.through.as_mut()))
+        {
+            g.set_visible(on);
+        }
+        self.tick = -1;
+    }
+    /// Make this the local warden: his shape shows through everybody who stands in front of him.
+    pub fn mark_local(&mut self, parent: &mut Gd<Node3D>) {
+        self.set("sub", 126.0);
+        let ghost = |m: &Gd<MeshInstance3D>, parent: &mut Gd<Node3D>| {
+            let mut g = MeshInstance3D::new_alloc();
+            if let Some(mesh) = m.get_mesh() {
+                g.set_mesh(&mesh);
+            }
+            if let Some(mat) = m.get_material_override() {
+                g.set_material_override(&mat);
+            }
+            for k in ["cls", "cloak"] {
+                let v = m.get_instance_shader_parameter(k);
+                if !v.is_nil() {
+                    g.set_instance_shader_parameter(k, &v);
+                }
+            }
+            param(&mut g, "flag", 0.0);
+            g.set_custom_aabb(m.get_custom_aabb());
+            g.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+            param(&mut g, "sub", 127.0);
+            param(&mut g, "through", 1.0);
+            parent.add_child(&g);
+            g
+        };
+        let g = ghost(&self.body, parent);
+        let mut rs = RenderingServer::singleton();
+        let sk = rs.skeleton_create();
+        rs.skeleton_allocate_data(sk, BONES as i32);
+        rs.instance_attach_skeleton(g.get_instance(), sk);
+        self.ghost_skeleton = Some(sk);
+        self.tick = -1;
+        self.through = Some(g);
+        for h in &mut self.held {
+            h.through = Some(ghost(&h.node, parent));
+        }
+        if let Some(c) = &mut self.cape {
+            c.through = Some(ghost(&c.node, parent));
+        }
+    }
+    pub fn sub(&self) -> usize {
+        self.sub
+    }
+    pub fn mesh_name(&self) -> &'static str {
+        self.spec.mesh
+    }
+    pub fn radius(&self) -> f32 {
+        self.spec.radius
+    }
+    pub fn scale(&self) -> f32 {
+        self.spec.scale
+    }
+
+    pub fn play(&mut self, act: Act, rate: f32) {
+        let m: &Move = moves::get(act);
+        let lib = &self.assets.lib;
+        self.pose.play_keys(lib.find(m.clip), m.keys, m.blend, rate);
+        self.pose.overlay(Tracks::Fixed(m.over), rate);
+        self.pose.grip_want = if m.two_hands { 1.0 } else { 0.0 };
+        self.pose.foot_lock = if m.plant { 1.0 } else { 0.0 };
+        self.act = Some((act, 0.0, rate));
+        // the drawing changes with the order, not up to a twelfth of a second later
+        self.tick = -1;
+    }
+    /// Cut an action short (a dodge out of a swing, a stagger).
+    pub fn stop(&mut self) {
+        self.act = None;
+        self.loco = 255;
+        self.pose.clear_overlay();
+        self.pose.grip_want = 1.0;
+        self.pose.foot_lock = 1.0;
+    }
+    /// Struck: `white` for one drawing, else only a shade lighter.
+    pub fn flash(&mut self, white: bool) {
+        self.flash = 0.06;
+        self.white = white;
+    }
+
+    /// Thrown through the air by a blow; the body is on its own from here.
+    pub fn throw(
+        &mut self,
+        dir: V3,
+        speed: f32,
+        up: f32,
+        spin: f32,
+        style: usize,
+        rnd: &mut impl FnMut(f32, f32) -> f32,
+    ) {
+        const G: f32 = 17.0;
+        let dur = 2.0 * up / G;
+        let fall = &FALLS[style % FALLS.len()];
+        self.act = None;
+        self.dead = true;
+        self.pose.foot_ik = false;
+        self.pose.grip_want = 0.0;
+        self.pose.look = None;
+        self.pose.yaw = (-dir.x).atan2(-dir.z);
+        let knock = self.assets.lib.find("Hit_Knockback");
+        let keys = vec![
+            (0.0, 0.0),
+            (dur * 0.35, 0.135),
+            (dur, 0.225),
+            (dur + 0.09, 0.40),
+            (dur + 0.5, 0.83),
+        ];
+        self.pose.play_keys(knock, keys, 0.05, 1.0);
+        use super::pose::{Ch, E};
+        let limbs = fall
+            .limbs
+            .iter()
+            .map(|(b, v)| {
+                let k = rnd(0.85, 1.15);
+                let v = V3::new(v[0] * k, v[1] * k + rnd(-7.0, 7.0), v[2] * k);
+                let mut fling = V3::new(0.0, v.y * 0.7, 0.0);
+                match b {
+                    Bone::UpperL | Bone::UpperR => fling.x -= 46.0,
+                    Bone::ThighL => fling.x -= 20.0,
+                    _ => {}
+                }
+                let a = |v: V3| [v.x, v.y, v.z];
+                let keys = vec![
+                    (0.0, [0.0; 3], E::Io),
+                    (dur * 0.45, a(fling), E::Out),
+                    (dur * 0.95, a(fling.lerp(v, 0.4)), E::Io),
+                    (dur + 0.07, a(v * 1.12), E::Out),
+                    (dur + 0.24, a(v * 0.94), E::Io),
+                    (dur + 0.42, a(v), E::Io),
+                ];
+                (Ch::Rot(*b), keys)
+            })
+            .collect();
+        self.pose.overlay(Tracks::Made(limbs), 1.0);
+        self.flight = Some(Flight {
+            vy: up,
+            v: dir * speed,
+            spin,
+            t: 0.0,
+            dur,
+            bounces: 0,
+            fall,
+        });
+        self.pose.air = 0.001;
+        self.tick = -1;
+    }
+    pub fn flying(&self) -> bool {
+        self.flight.is_some()
+    }
+
+    fn fly(&mut self, dt: f32, out: &mut Vec<Event>) {
+        let Some(f) = &mut self.flight else { return };
+        let p = &mut self.pose;
+        f.vy -= 17.0 * dt;
+        p.air += f.vy * dt;
+        f.t += dt;
+        p.pos += f.v * dt;
+        if p.air <= 0.001 {
+            f.v *= (-7.0 * dt).exp();
+        }
+        let u = (f.t / f.dur).clamp(0.0, 1.0);
+        let ur = (f.t / (f.dur + 0.10)).clamp(0.0, 1.0);
+        let ur = ur * ur * (3.0 - 2.0 * ur);
+        if f.bounces == 0 {
+            p.tilt = V3::new(
+                f.fall.flip * DEG * u - 0.35 * (u * PI).sin(),
+                f.spin * u,
+                0.0,
+            );
+        } else {
+            p.tilt.x = 0.0;
+        }
+        p.tilt.z = f.fall.roll * DEG * ur;
+        p.lift = f.fall.lift * ur;
+        if p.air <= 0.0 && f.vy < 0.0 {
+            p.air = 0.0;
+            f.bounces += 1;
+            out.push(Event::Fell((-f.vy / 8.0).clamp(0.1, 1.0)));
+            if f.bounces == 1 {
+                p.yaw += p.tilt.y;
+                p.tilt = V3::new(0.0, 0.0, p.tilt.z);
+            }
+            if f.bounces >= 2 || -f.vy < 1.5 {
+                f.vy = 0.0;
+                if f.t > f.dur + 0.10 || f.bounces >= 2 {
+                    p.tilt.z = f.fall.roll * DEG;
+                    p.lift = f.fall.lift;
+                    self.flight = None;
+                }
+            } else {
+                f.vy = -f.vy * 0.28;
+                f.v *= 0.55;
+            }
+        }
+    }
+
+    /// Chooses standing, walking or running from the speed the figure really has.
+    fn locomotion(&mut self) {
+        let lib = &self.assets.lib;
+        let s = self.spec;
+        let v = self.pose.speed_now();
+        let fwd = V3::new(self.pose.yaw.sin(), 0.0, self.pose.yaw.cos());
+        let back = self.pose.velocity().dot(fwd) < -0.3 * v;
+        let want = match self.loco {
+            0 | 255 if v > 0.30 => 1 + u8::from(v > s.run_from),
+            1 if v < 0.16 => 0,
+            1 if v > s.run_from * 1.05 => 2,
+            2 if v < 0.16 => 0,
+            2 if v < s.run_from * 0.85 => 1,
+            255 => 0,
+            x => x,
+        };
+        let (clip, stride) = match want {
+            0 => (s.idle, 0.0),
+            1 => (s.walk, s.stride.0),
+            _ => (s.run, s.stride.1),
+        };
+        let speed = if stride > 0.0 {
+            (v / (stride * s.scale)).clamp(0.35, 1.9)
+        } else {
+            1.0
+        };
+        if want != self.loco {
+            let i = lib.find(clip);
+            let from = if want == 0 {
+                0.0
+            } else {
+                (self.sub as f32 * 0.29) % 1.0 * lib.clips[i].length
+            };
+            self.pose
+                .play(i, if want == 0 { 0.22 } else { 0.14 }, speed, from);
+            self.loco = want;
+        }
+        self.pose.set_speed(if back { -speed } else { speed });
+        if self.kind == Kind::Wheelbearer {
+            // his weight goes from leg to leg, the torso drags behind
+            let ph = self.pose.phase(lib) * TAU;
+            let w = self.gait;
+            let bob = V3::new(
+                0.07 * (ph + 0.5).sin(),
+                -0.05 - 0.035 * (2.0 * ph).cos(),
+                0.0,
+            );
+            self.pose.hips_offset = bob * w;
+            let sway = |b: Bone, v: V3| (b, v * (w * DEG));
+            self.pose.offsets.truncate(s.posture.len());
+            self.pose.offsets.push(sway(
+                Bone::Hips,
+                V3::new(0.0, 7.0 * ph.sin(), 5.0 * (ph + 0.5).sin()),
+            ));
+            self.pose.offsets.push(sway(
+                Bone::Chest,
+                V3::new(
+                    10.0 + 4.0 * (2.0 * ph).sin(),
+                    -13.0 * (ph - 0.4).sin(),
+                    -8.0 * ph.sin(),
+                ),
+            ));
+        }
+    }
+
+    /// Advance by dt seconds of figure time.
+    pub fn advance(&mut self, mut dt: f32, out: &mut Vec<Event>) {
+        if self.flash > 0.0 {
+            self.flash -= dt;
+        }
+        if self.freeze > 0.0 {
+            self.freeze -= dt;
+            dt *= 0.03;
+        }
+        self.fly(dt, out);
+        let mut done = false;
+        if let Some((act, t, rate)) = &mut self.act {
+            let m = moves::get(*act);
+            let was = *t;
+            *t += dt * *rate;
+            out.extend(
+                m.cues
+                    .iter()
+                    .filter(|c| c.0 > was - 1e-6 && c.0 <= *t && !(was > 0.0 && c.0 == was))
+                    .map(|c| Event::Cue(c.1)),
+            );
+            done = *t >= m.len;
+        }
+        if done {
+            self.stop();
+        }
+        if self.act.is_none() && !self.dead {
+            self.locomotion();
+        }
+        let walking = self.act.is_none() && self.pose.speed_now() > 0.3;
+        self.gait += ((if walking { 1.0 } else { 0.0 }) - self.gait) * (1.0 - (-5.0 * dt).exp());
+        self.pose.sim(dt);
+        // capes need every step, the others only their drawings
+        self.acc += dt;
+        if let Some(c) = &mut self.cape {
+            self.pose.evaluate(&self.assets.lib, self.acc);
+            c.cloth.sim(&self.pose, self.acc);
+            self.acc = 0.0;
+        }
+        out.extend(
+            self.pose
+                .take_steps()
+                .into_iter()
+                .map(|(p, l)| Event::Step(p, l)),
+        );
+    }
+
+    /// Put the present drawing on the stage. `time` is the clock of the drawings.
+    pub fn draw(&mut self, time: f32, dt: f32, snap: impl Fn(V3) -> V3, soft: bool) {
+        if !self.visible {
+            return;
+        }
+        // the picture hangs during a hit-stop while the game goes on; afterwards it catches up
+        if self.freeze > 0.0 {
+            self.lag = self.show_pos - self.pose.pos;
+        } else {
+            self.lag *= (-24.0 * dt).exp();
+        }
+        if self.lag.length() > 2.5 {
+            self.lag = V3::ZERO;
+        }
+        self.show_pos = self.pose.pos + self.lag;
+        let now = (time * HOLD_FPS + 1e-3).floor() as i64;
+        let fresh = now != self.tick;
+        if fresh {
+            self.tick = now;
+            if self.cape.is_none() {
+                self.pose.evaluate(&self.assets.lib, self.acc);
+                self.acc = 0.0;
+            }
+            self.gs = self.pose.g;
+            self.held_root = self.pose.root();
+            self.held_pos = self.pose.pos;
+            self.held_yaw = self.pose.yaw;
+            // 16 facings, with a little reluctance to change
+            let st = TAU / 16.0;
+            let off = (self.pose.yaw - self.facing + PI).rem_euclid(TAU) - PI;
+            if off.abs() > st * 0.62 {
+                self.facing = (self.pose.yaw / st).round() * st;
+            }
+            let mut rs = RenderingServer::singleton();
+            for i in 0..BONES {
+                let x = self.gs[i] * self.assets.lib.rest_g[i].affine_inverse();
+                rs.skeleton_bone_set_transform(self.skeleton, i as i32, x);
+                if let Some(g) = self.ghost_skeleton {
+                    rs.skeleton_bone_set_transform(g, i as i32, x);
+                }
+            }
+        }
+        let turn = Basis::from_axis_angle(V3::UP, self.facing - self.held_yaw);
+        let mut arm = self.held_root.origin - self.held_pos;
+        let up = arm.y;
+        arm.y = 0.0;
+        let o = self.show_pos + turn * arm;
+        self.shown = Transform3D::new(turn * self.held_root.basis, snap(V3::new(o.x, up, o.z)));
+        self.body.set_global_transform(self.shown);
+        for h in &mut self.held {
+            let b = self.gs[h.bone as usize];
+            let x = if h.upright {
+                Transform3D::new(h.xf.basis, b.origin + h.xf.origin)
+            } else {
+                b * h.xf
+            };
+            h.node.set_global_transform(self.shown * x);
+            if let Some(g) = &mut h.through {
+                g.set_global_transform(self.shown * x);
+            }
+        }
+        if let (Some(w), Some(n)) = (self.pose.wheel, &mut self.wheel) {
+            n.set_visible(w.hold > -0.5);
+            if fresh {
+                let back = self.gs[Bone::Chest as usize]
+                    * self.assets.lib.rest_g[Bone::Chest as usize].affine_inverse()
+                    * Transform3D::new(
+                        Basis::from_axis_angle(V3::RIGHT, -22.0 * DEG),
+                        V3::new(0.0, 1.70, -0.38),
+                    );
+                let keyed =
+                    Transform3D::new(Basis::from_euler(EulerOrder::YXZ, w.rot * DEG), w.pos);
+                let k = w.hold.clamp(0.0, 1.0);
+                let b = back
+                    .basis
+                    .orthonormalized()
+                    .slerp(&keyed.basis.orthonormalized(), k);
+                n.set_meta(
+                    "rel",
+                    &Transform3D::new(b, back.origin.lerp(keyed.origin, k)).to_variant(),
+                );
+            }
+            let rel = n
+                .get_meta("rel")
+                .try_to::<Transform3D>()
+                .unwrap_or(Transform3D::IDENTITY);
+            n.set_global_transform(self.shown * rel);
+        }
+        if let Some(g) = &mut self.through {
+            g.set_global_transform(self.shown);
+        }
+        if let Some(c) = &mut self.cape {
+            if fresh {
+                c.redraw();
+            }
+            // the cloth lives in the world; it is moved along with the drawing it was made for
+            let x = self.shown * self.held_root.affine_inverse();
+            c.node.set_global_transform(x);
+            if let Some(g) = &mut c.through {
+                g.set_global_transform(x);
+            }
+        }
+        let on = if self.flash > 0.0 { 1.0 } else { 0.0 };
+        if on != self.flash_on {
+            self.flash_on = on;
+            let white = self.white && !soft && self.kind != Kind::Wheelbearer;
+            self.set("lift", on * 1.3);
+            self.set("flash", if white { on } else { 0.0 });
+        }
+        if let Some((f, rate)) = &mut self.fade {
+            *f += rate.abs() * dt;
+            let v = f.clamp(0.001, 1.0) * rate.signum();
+            self.set("fade", v);
+        }
+    }
+
+    /// World position of a point that is given in the rest pose, as drawn.
+    pub fn at(&self, bone: Bone, rest: V3) -> V3 {
+        self.shown
+            * (self.gs[bone as usize]
+                * (self.assets.lib.rest_g[bone as usize].affine_inverse() * rest))
+    }
+    pub fn bone(&self, b: Bone) -> Transform3D {
+        self.shown * self.gs[b as usize]
+    }
+    pub fn center(&self) -> V3 {
+        self.bone(Bone::Chest).origin
+    }
+    pub fn weapon_tip(&self) -> V3 {
+        let tip = self.spec.weapon.map_or(0.0, |w| w.2);
+        self.bone(Bone::HandR) * (grip() * V3::new(0.0, tip, 0.0))
+    }
+    pub fn weapon(&self) -> Option<(&'static str, Transform3D)> {
+        let h = self.held.first()?;
+        Some((self.spec.weapon?.0, h.node.get_global_transform()))
+    }
+    /// The wheel as it is drawn, for the moment it leaves the hands or breaks.
+    pub fn wheel_at(&self) -> Option<Transform3D> {
+        self.wheel.as_ref().map(|w| w.get_global_transform())
+    }
+    pub fn ignite(&mut self) {
+        self.lit = true;
+        if let Some(w) = &mut self.wheel {
+            w.set_mesh(&self.assets.mesh("wheel_lit"));
+        }
+    }
+    pub fn eyes(&self) -> Option<[(V3, V3); 2]> {
+        if self.spec.eye == [0.0; 3] {
+            return None;
+        }
+        let e = self.spec.eye;
+        let x = self.shown
+            * self.gs[Bone::Head as usize]
+            * self.assets.lib.rest_g[Bone::Head as usize].affine_inverse();
+        Some([1.0, -1.0].map(|q| {
+            (
+                x * V3::new(e[0] * q, e[1], e[2]),
+                (x.basis * V3::new(0.45 * q, 0.0, 1.0)).normalized(),
+            )
+        }))
+    }
+    pub fn look_at(&mut self, p: Option<V3>) {
+        self.pose.look = p;
+    }
+}
+
+impl Cape {
+    fn new(
+        assets: &Rc<Assets>,
+        pose: &Pose,
+        cls: f32,
+        sub: usize,
+        parent: &mut Gd<Node3D>,
+    ) -> Self {
+        let r = &assets.ramp;
+        let f = |x: u8| Variant::from(f32::from(x));
+        let mat = material(
+            "cape",
+            &[
+                ("r_out", f(r.cape)),
+                ("r_in", f(r.gore)),
+                ("r_trim", f(r.cape)),
+                ("r_white", f(r.white)),
+            ],
+        );
+        let mesh = ArrayMesh::new_gd();
+        let mut node = MeshInstance3D::new_alloc();
+        node.set_mesh(&mesh);
+        node.set_material_override(&mat);
+        node.set_custom_aabb(Aabb::new(V3::splat(-400.0), V3::splat(800.0)));
+        node.set_cast_shadows_setting(ShadowCastingSetting::ON);
+        param(&mut node, "cls", cls);
+        param(&mut node, "sub", (sub % 128) as f32);
+        param(&mut node, "flag", 0.0);
+        parent.add_child(&node);
+        let mut uv = PackedVector2Array::new();
+        let mut index = PackedInt32Array::new();
+        for j in 0..MESH_ROWS {
+            for i in 0..MESH_COLS {
+                uv.push(Vector2::new(
+                    i as f32 / (MESH_COLS - 1) as f32,
+                    j as f32 / (MESH_ROWS - 1) as f32,
+                ));
+                if i + 1 < MESH_COLS && j + 1 < MESH_ROWS {
+                    let a = (j * MESH_COLS + i) as i32;
+                    let c = MESH_COLS as i32;
+                    for k in [a, a + 1, a + c, a + 1, a + c + 1, a + c] {
+                        index.push(k);
+                    }
+                }
+            }
+        }
+        Self {
+            node,
+            through: None,
+            mesh,
+            cloth: Cloth::new(&assets.lib, pose),
+            uv,
+            index,
+        }
+    }
+    fn redraw(&mut self) {
+        let (v, n) = self.cloth.mesh();
+        let mut a = VarArray::new();
+        a.resize(ArrayType::MAX.ord() as usize, &Variant::nil());
+        a.set(
+            ArrayType::VERTEX.ord() as usize,
+            &PackedVector3Array::from(v).to_variant(),
+        );
+        a.set(
+            ArrayType::NORMAL.ord() as usize,
+            &PackedVector3Array::from(n).to_variant(),
+        );
+        a.set(ArrayType::TEX_UV.ord() as usize, &self.uv.to_variant());
+        a.set(ArrayType::INDEX.ord() as usize, &self.index.to_variant());
+        self.mesh.clear_surfaces();
+        self.mesh
+            .add_surface_from_arrays(PrimitiveType::TRIANGLES, &a);
+    }
+}

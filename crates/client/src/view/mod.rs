@@ -1,0 +1,851 @@
+//! Everything that is drawn. The look is described in `docs/STYLE.md`.
+//!
+//! The view knows no rules. The game tells it who stands where and what happens; the view moves limbs, cloth, light, blood and camera by itself.
+//!
+//! ```text
+//! let mut view = View::new(&parent, Options::default())?;      // adds its nodes under `parent`
+//! view.load_area("saint_ebb")?;
+//! let me = view.spawn(Kind::Warden(0), pos, yaw);
+//! view.follow(me);
+//! // every frame:
+//! view.place(me, pos, yaw);           // walking, running, standing follow from the motion
+//! view.advance(delta);
+//! // when something happens:
+//! let lands_in = view.act(me, Act::LightA, 1.0);               // trail, dust and footwork are part of the act
+//! view.hit(foe, dir, 1.0, true);                               // sparks, blood, flash, recoil, hit-stop, shake
+//! view.kill(foe, Death::Burst, dir, 2.0);                      // the body belongs to the view from here on
+//! let w = view.warn(Shape::Circle(2.4), at, yaw, 1.06);
+//! ```
+//!
+//! Positions are metres: x right, z down the screen, y up. Yaw 0 looks down the screen (+z), positive turns to the right (+x).
+
+pub mod area;
+pub mod assets;
+pub mod clips;
+pub mod cloth;
+pub mod demo;
+pub mod figure;
+pub mod fx;
+pub mod hud;
+pub mod lights;
+pub mod moves;
+pub mod pose;
+
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
+use godot::classes::environment::{AmbientSource, BgMode, ToneMapper};
+use godot::classes::image::Format;
+use godot::classes::rendering_server::{ShadowQuality, ViewportRenderInfo, ViewportRenderInfoType};
+use godot::classes::texture_rect::{ExpandMode, StretchMode};
+use godot::classes::{
+    Camera3D, CanvasLayer, ColorRect, DirectionalLight3D, Environment, Image, ImageTexture,
+    MeshInstance3D, Node3D, RenderingServer, ShaderMaterial, SubViewport, TextureRect,
+    WorldEnvironment, canvas_item, directional_light_3d, sub_viewport, viewport,
+};
+use godot::obj::{NewAlloc, NewGd};
+use godot::prelude::*;
+
+use area::Area;
+use assets::{Assets, material};
+use clips::Bone;
+pub use figure::Kind;
+use figure::{Event, Figure};
+pub use fx::Shape;
+use fx::{Fx, Seen, snap};
+use lights::{CP, Hue, PPM, SP, Tables, YS};
+pub use moves::Act;
+
+type V3 = Vector3;
+/// Spare pixels round the picture for the sub-pixel remainder of the camera.
+const EDGE: i32 = 4;
+const PITCH: f32 = -39.7918;
+/// The camera looks at the middle of the bodies, not at the feet.
+const LIFT: f32 = 1.05;
+
+pub type Id = u32;
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Quality {
+    /// no reflections, no shafts, small shadow map
+    Low,
+    /// shafts, reflections in standing water only in the sense of the full pass; see docs/STYLE.md
+    Medium,
+    #[default]
+    High,
+}
+
+#[derive(Clone, Copy, Debug)]
+pub struct Options {
+    pub quality: Quality,
+    /// No white frames, capped contrast steps, no flicker.
+    pub reduced_flash: bool,
+    /// 0..1
+    pub shake: f32,
+    /// A thin pale line round the local warden.
+    pub outline: bool,
+}
+impl Default for Options {
+    fn default() -> Self {
+        Self {
+            quality: Quality::High,
+            reduced_flash: false,
+            shake: 1.0,
+            outline: false,
+        }
+    }
+}
+
+/// How a body leaves the world.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum Death {
+    /// comes apart where it stands
+    Burst,
+    /// flies, bounces, lies in one of five ways, then burns up
+    Thrown,
+    /// falls on the spot and burns up
+    Fold,
+    /// eaten by green fire on the spot (spells)
+    Dissolve,
+    /// the boss on his knees: his own death, then the wheel breaks
+    Wheel,
+}
+
+/// Low-resolution size and whole-number magnification for a window: 640 x 360 or a little more, never less.
+pub fn fit(win: (i32, i32)) -> (i32, i32, i32) {
+    let k = (win.0 / 640).min(win.1 / 360).max(1);
+    let even = |a: i32| (a + k - 1) / k + ((a + k - 1) / k) % 2;
+    (even(win.0.max(640)), even(win.1.max(360)), k)
+}
+
+pub struct View {
+    pub opts: Options,
+    pub fx: Fx,
+    pub time: f32,
+    pub area: Option<Area>,
+    pub assets: Rc<Assets>,
+    figures: BTreeMap<Id, Figure>,
+    next: Id,
+    me: Option<Id>,
+    vp: Gd<SubViewport>,
+    stage: Gd<Node3D>,
+    cam: Gd<Camera3D>,
+    resolve: Gd<ShaderMaterial>,
+    screen: Gd<TextureRect>,
+    layer: Gd<CanvasLayer>,
+    tables: Tables,
+    tiles_tex: Option<Gd<ImageTexture>>,
+    lights_tex: Option<Gd<ImageTexture>>,
+    size: (i32, i32),
+    scale: i32,
+    /// camera: where it wants to be, where it is, speed
+    goal: V3,
+    look: V3,
+    vel: V3,
+    centre: V3,
+    /// world pixel in the upper left corner of the low-resolution picture
+    org: Vector2,
+    /// shift of the shown picture in window pixels
+    shift: Vector2,
+    slow: f32,
+    last_white: f32,
+    count: bool,
+    fades: Vec<(Id, f32)>,
+}
+
+impl View {
+    pub fn new(parent: &Gd<Node>, opts: Options) -> Result<Self, String> {
+        let assets = Assets::load()?;
+        let mut parent = parent.clone();
+        let mut vp = SubViewport::new_alloc();
+        vp.set_use_own_world_3d(true);
+        vp.set_update_mode(sub_viewport::UpdateMode::ALWAYS);
+        vp.set_msaa_3d(viewport::Msaa::DISABLED);
+        vp.set_screen_space_aa(viewport::ScreenSpaceAa::DISABLED);
+        vp.set_use_debanding(false);
+        parent.add_child(&vp);
+        let mut stage = Node3D::new_alloc();
+        vp.add_child(&stage);
+        RenderingServer::singleton()
+            .directional_soft_shadow_filter_set_quality(ShadowQuality::HARD);
+        let mut cam = Camera3D::new_alloc();
+        cam.set_projection(godot::classes::camera_3d::ProjectionType::ORTHOGONAL);
+        cam.set_near(0.05);
+        cam.set_far(44.0);
+        stage.add_child(&cam);
+        cam.set_current(true);
+        let mut env = Environment::new_gd();
+        env.set_background(BgMode::COLOR);
+        env.set_bg_color(Color::BLACK);
+        env.set_ambient_source(AmbientSource::DISABLED);
+        env.set_tonemapper(ToneMapper::LINEAR);
+        let mut we = WorldEnvironment::new_alloc();
+        we.set_environment(&env);
+        stage.add_child(&we);
+        let mut sun = DirectionalLight3D::new_alloc();
+        sun.set_shadow(true);
+        sun.set_shadow_mode(directional_light_3d::ShadowMode::ORTHOGONAL);
+        sun.set_param(godot::classes::light_3d::Param::SHADOW_MAX_DISTANCE, 44.0);
+        sun.set_param(godot::classes::light_3d::Param::SHADOW_BLUR, 0.0);
+        sun.set_param(godot::classes::light_3d::Param::SHADOW_BIAS, 0.02);
+        sun.set_param(godot::classes::light_3d::Param::SHADOW_NORMAL_BIAS, 0.2);
+        stage.add_child(&sun);
+        sun.look_at_from_position(V3::new(-0.42, 0.78, -0.46), V3::ZERO);
+        let mut resolve = material("resolve", &[("ramps", assets.ramps_tex.to_variant())]);
+        resolve.set_render_priority(100);
+        let mut q = MeshInstance3D::new_alloc();
+        q.set_mesh(&assets.quad);
+        q.set_material_override(&resolve);
+        q.set_extra_cull_margin(16000.0);
+        cam.add_child(&q);
+        q.set_position(V3::new(0.0, 0.0, -5.0));
+        let mut layer = CanvasLayer::new_alloc();
+        layer.set_layer(0);
+        parent.add_child(&layer);
+        let mut bg = ColorRect::new_alloc();
+        bg.set_color(Color::BLACK);
+        bg.set_size(Vector2::new(8000.0, 5000.0));
+        layer.add_child(&bg);
+        let mut screen = TextureRect::new_alloc();
+        if let Some(t) = vp.get_texture() {
+            screen.set_texture(&t);
+        }
+        screen.set_texture_filter(canvas_item::TextureFilter::NEAREST);
+        screen.set_expand_mode(ExpandMode::IGNORE_SIZE);
+        screen.set_stretch_mode(StretchMode::SCALE);
+        layer.add_child(&screen);
+        let fx = Fx::new(&assets, &stage);
+        let mut v = Self {
+            opts,
+            fx,
+            time: 0.0,
+            area: None,
+            assets,
+            figures: BTreeMap::new(),
+            next: 1,
+            me: None,
+            vp,
+            stage,
+            cam,
+            resolve,
+            screen,
+            layer,
+            tables: Tables::default(),
+            tiles_tex: None,
+            lights_tex: None,
+            size: (0, 0),
+            scale: 1,
+            goal: V3::ZERO,
+            look: V3::ZERO,
+            vel: V3::ZERO,
+            centre: V3::ZERO,
+            org: Vector2::ZERO,
+            shift: Vector2::ZERO,
+            slow: 0.0,
+            last_white: -1.0,
+            count: false,
+            fades: Vec::new(),
+        };
+        v.resize((1280, 720));
+        v.set_options(opts);
+        Ok(v)
+    }
+
+    // --- the stage ---------------------------------------------------------------------------------------------------------------------
+    /// Tell the view the size of the window, in real pixels.
+    pub fn resize(&mut self, win: (i32, i32)) {
+        let (w, h, k) = fit(win);
+        if (w, h) != self.size || k != self.scale {
+            self.size = (w, h);
+            self.scale = k;
+            self.vp.set_size(Vector2i::new(w + EDGE * 2, h + EDGE * 2));
+            self.cam.set_size((h + EDGE * 2) as f32 / PPM);
+            self.screen
+                .set_size(Vector2::new((w + EDGE * 2) as f32, (h + EDGE * 2) as f32) * k as f32);
+            self.tiles_tex = None;
+        }
+    }
+    /// Low-resolution size and magnification.
+    pub fn grid(&self) -> (i32, i32, i32) {
+        (self.size.0, self.size.1, self.scale)
+    }
+    pub fn set_options(&mut self, o: Options) {
+        self.opts = o;
+        self.fx.soft = o.reduced_flash;
+        let on = |b: bool| b.to_variant();
+        self.resolve
+            .set_shader_parameter("reflections", &on(o.quality == Quality::High));
+        self.resolve
+            .set_shader_parameter("shafts", &on(o.quality != Quality::Low));
+        self.resolve
+            .set_shader_parameter("hero_line", &on(o.outline));
+        let px = if o.quality == Quality::Low {
+            2048
+        } else {
+            4096
+        };
+        RenderingServer::singleton().directional_shadow_atlas_set_size(px, true);
+    }
+    pub fn load_area(&mut self, name: &str) -> Result<(), String> {
+        if let Some(a) = self.area.take() {
+            a.free();
+        }
+        let a = Area::load(
+            &self.assets,
+            name,
+            &mut self.stage,
+            &mut self.resolve,
+            &mut self.fx.mark_mat,
+        )?;
+        self.fx.ground = a.desc.walk.clone();
+        self.area = Some(a);
+        Ok(())
+    }
+    /// Stop drawing the world (menus, or fast-forward in the review scenes).
+    pub fn set_drawn(&mut self, on: bool) {
+        self.vp.set_update_mode(if on {
+            sub_viewport::UpdateMode::ALWAYS
+        } else {
+            sub_viewport::UpdateMode::DISABLED
+        });
+    }
+
+    // --- figures -----------------------------------------------------------------------------------------------------------------------
+    pub fn spawn(&mut self, kind: Kind, pos: V3, yaw: f32) -> Id {
+        let id = self.next;
+        self.next += 1;
+        // numbers that tell neighbours apart; 0..3 stay with the wardens
+        let mut f = Figure::new(
+            &self.assets,
+            kind,
+            (id as usize * 5 + 4) % 127,
+            &mut self.stage,
+        );
+        f.pose.pos = pos;
+        f.pose.yaw = yaw;
+        f.advance(0.0, &mut Vec::new());
+        self.figures.insert(id, f);
+        id
+    }
+    pub fn despawn(&mut self, id: Id) {
+        if let Some(f) = self.figures.remove(&id) {
+            f.free();
+        }
+        if self.me == Some(id) {
+            self.me = None;
+        }
+    }
+    pub fn figure(&self, id: Id) -> Option<&Figure> {
+        self.figures.get(&id)
+    }
+    pub fn figure_mut(&mut self, id: Id) -> Option<&mut Figure> {
+        self.figures.get_mut(&id)
+    }
+    /// The game's position for this frame. Ignored for bodies.
+    pub fn place(&mut self, id: Id, pos: V3, yaw: f32) {
+        if let Some(f) = self.figures.get_mut(&id).filter(|f| !f.dead) {
+            f.pose.pos = pos;
+            f.pose.yaw = yaw;
+        }
+    }
+    /// Start an action. Returns the seconds until its blow lands, so that game and picture agree.
+    pub fn act(&mut self, id: Id, act: Act, rate: f32) -> f32 {
+        if let Some(f) = self.figures.get_mut(&id).filter(|f| !f.dead) {
+            f.play(act, rate);
+        }
+        moves::get(act).contact / rate
+    }
+    /// Break off what the figure is doing.
+    pub fn settle(&mut self, id: Id) {
+        if let Some(f) = self.figures.get_mut(&id) {
+            f.stop();
+        }
+    }
+    /// The head follows another figure.
+    pub fn watch(&mut self, id: Id, other: Option<Id>) {
+        let p = other.and_then(|o| self.figures.get(&o)).map(|f| f.pose.pos);
+        if let Some(f) = self.figures.get_mut(&id) {
+            f.look_at(p);
+        }
+    }
+
+    // --- blows -------------------------------------------------------------------------------------------------------------------------
+    /// A blow lands on a figure. power: 1 light, 2 heavy, 3 finisher. `mine` = the local player struck or was struck: hit-stop and full shake.
+    pub fn hit(&mut self, id: Id, dir: V3, power: f32, mine: bool) {
+        let Some(f) = self.figures.get_mut(&id) else {
+            return;
+        };
+        let boss = f.kind == Kind::Wheelbearer;
+        // white is for one figure at a time; when a blow hits many, the others only light up
+        let white = self.time - self.last_white > 0.12;
+        if white {
+            self.last_white = self.time;
+        }
+        f.flash(white);
+        f.pose.recoil(dir, power * if boss { 0.4 } else { 1.0 });
+        let p = f.center() - dir * (0.25 * f.scale());
+        let had = self.fx.trauma;
+        self.fx.impact(p, dir, power, true);
+        if mine {
+            let stop = [0.05, 0.10, 0.18][((power as usize).max(1) - 1).min(2)];
+            self.hitstop(&[id], stop);
+        } else {
+            self.fx.trauma = had + (self.fx.trauma - had) * 0.3;
+        }
+    }
+    /// Freeze the local warden and these figures for a moment; effects creep on.
+    pub fn hitstop(&mut self, ids: &[Id], sec: f32) {
+        for id in ids.iter().copied().chain(self.me) {
+            if let Some(f) = self.figures.get_mut(&id) {
+                f.freeze = f.freeze.max(sec);
+            }
+        }
+        self.slow = self.slow.max(sec);
+    }
+    pub fn clang(&mut self, id: Id, dir: V3) {
+        if let Some(f) = self.figures.get_mut(&id) {
+            f.pose.recoil(dir, 0.6);
+            let p = f.center() - dir * 0.45;
+            self.fx.clang(p, dir);
+        }
+    }
+    /// The figure dies; the view owns what is left and clears it away. The id becomes invalid for the game.
+    pub fn kill(&mut self, id: Id, how: Death, dir: V3, power: f32) {
+        let Some(f) = self.figures.get_mut(&id).filter(|f| !f.dead) else {
+            return;
+        };
+        f.dead = true;
+        f.look_at(None);
+        match how {
+            Death::Burst => {
+                self.fx.burst(f, dir, power);
+                f.show(false);
+                self.fades.push((id, 0.0));
+            }
+            Death::Thrown => {
+                let r = &mut self.fx.rng;
+                let (style, spin) = (r.below(5), r.range(-0.9, 0.9));
+                let up = 3.6 + power * r.range(0.6, 1.2);
+                f.throw(dir, 2.2 + power * 1.7, up, spin, style, &mut |a, b| {
+                    r.range(a, b)
+                });
+                self.fades.push((id, 1.5));
+            }
+            Death::Fold => {
+                f.play(Act::Collapse, 1.0);
+                self.fades.push((id, 1.6));
+            }
+            Death::Dissolve => {
+                f.play(Act::Stagger, 0.6);
+                f.act = None;
+                f.fade = Some((0.0, -1.7));
+                let c = f.center();
+                let soul = self.assets.ramp.soul;
+                self.fx.sparks(c, V3::UP, 14, 5.0, soul, 1.0);
+                self.fades.push((id, 0.7));
+            }
+            Death::Wheel => {
+                if let Some(x) = f.wheel_at() {
+                    self.fx.break_wheel(x);
+                }
+                f.play(Act::WheelDeath, 1.0);
+                self.fades.push((id, 3.2));
+            }
+        }
+    }
+
+    // --- spells, warnings, loot ----------------------------------------------------------------------------------------------------------
+    pub fn warn(&mut self, shape: Shape, at: V3, yaw: f32, dur: f32) -> u32 {
+        self.fx.warn(shape, at, yaw, dur)
+    }
+    /// Gathers in the left hand for `dur` seconds.
+    pub fn charge(&mut self, id: Id, dur: f32) {
+        if let Some(f) = self.figures.get(&id) {
+            self.fx.charge(id, f.bone(Bone::HandL).origin, dur);
+        }
+    }
+    /// Where a spell leaves the hand.
+    pub fn muzzle(&self, id: Id) -> V3 {
+        self.figures.get(&id).map_or(V3::ZERO, |f| {
+            let hand = if f.kind == Kind::Candler {
+                Bone::HandR
+            } else {
+                Bone::HandL
+            };
+            f.bone(hand).origin
+        })
+    }
+
+    // --- camera ------------------------------------------------------------------------------------------------------------------------
+    /// The local warden: the camera follows, a soft light goes along, hit-stops count.
+    pub fn follow(&mut self, id: Id) {
+        self.me = Some(id);
+        if let Some(f) = self.figures.get_mut(&id) {
+            f.mark_local(&mut self.stage);
+            self.goal = f.pose.pos;
+            self.look = f.pose.pos;
+            self.vel = V3::ZERO;
+        }
+    }
+    /// What the camera should frame this frame (hero, or a point between hero and boss). Without a call it is the followed figure.
+    pub fn frame(&mut self, at: V3) {
+        self.goal = at;
+    }
+    /// Jump there without gliding (a door, a new area).
+    pub fn cut_to(&mut self, at: V3) {
+        (self.goal, self.look, self.vel) = (at, at, V3::ZERO);
+    }
+    pub fn shake(&mut self, trauma: f32) {
+        self.fx.trauma = (self.fx.trauma + trauma).min(1.0);
+    }
+    /// World -> window pixels, for text and bars. Moves with the picture, so nothing swims.
+    pub fn to_window(&self, p: V3) -> Vector2 {
+        let q = lights::project([p.x, p.y, p.z], [self.org.x, self.org.y]);
+        (Vector2::new(q[0].round(), q[1].round()) - Vector2::splat(EDGE as f32)) * self.scale as f32
+            + self.shift
+    }
+    /// Window pixels -> the point on the floor under them.
+    pub fn to_floor(&self, p: Vector2) -> V3 {
+        let q = (p - self.shift) / self.scale as f32 + Vector2::splat(EDGE as f32);
+        V3::new(
+            (q.x + self.org.x) / PPM,
+            0.0,
+            (q.y + self.org.y) / (PPM * SP),
+        )
+    }
+    /// The low-resolution picture itself, for portraits cut out of the living scene.
+    pub fn picture(&self) -> Option<Gd<godot::classes::ViewportTexture>> {
+        self.vp.get_texture()
+    }
+    /// Position in that picture.
+    pub fn to_picture(&self, p: V3) -> Vector2 {
+        let q = lights::project([p.x, p.y, p.z], [self.org.x, self.org.y]);
+        Vector2::new(q[0], q[1])
+    }
+
+    fn move_camera(&mut self, dt: f32) {
+        // critically damped: starts and stops softly, never overshoots
+        let w = 7.0;
+        let n = (dt / 0.008).ceil().max(1.0);
+        let h = dt / n;
+        for _ in 0..n as usize {
+            self.vel += ((self.goal - self.look) * (w * w) - self.vel * (2.0 * w)) * h;
+            self.look += self.vel * h;
+        }
+        let s = self.fx.trauma * self.fx.trauma * self.opts.shake;
+        let q = (self.time * 30.0).floor();
+        let fx = self.look.x * PPM + (q * 2.7).sin() * s * 5.0;
+        let fy = (LIFT * YS * CP - self.look.z * SP) * PPM + (q * 3.9 + 1.0).cos() * s * 5.0;
+        // whole pixels for the world, the rest moves the enlarged picture
+        let (ix, iy) = (fx.round(), fy.round());
+        let b = Basis::from_axis_angle(V3::RIGHT, PITCH.to_radians());
+        // the eye keeps its distance from the floor it looks at, wherever in the area that is
+        let away = 22.0 + (self.look.z * CP).round();
+        self.cam
+            .set_global_transform(Transform3D::new(b, b * V3::new(ix / PPM, iy / PPM, away)));
+        self.centre = V3::new(ix / PPM, 0.0, -iy / PPM / SP);
+        let (w, h) = (self.size.0 + EDGE * 2, self.size.1 + EDGE * 2);
+        self.org = Vector2::new(ix - w as f32 / 2.0, -iy - h as f32 / 2.0);
+        let k = self.scale as f32;
+        self.shift = (Vector2::new(ix - fx, fy - iy) * k).round();
+        self.screen
+            .set_position(self.shift - Vector2::splat(EDGE as f32) * k);
+    }
+
+    // --- every frame -------------------------------------------------------------------------------------------------------------------
+    pub fn advance(&mut self, dt: f32) {
+        let dt = dt.min(0.1);
+        self.time += dt;
+        let creep = if self.slow > 0.0 { 0.3 } else { 1.0 };
+        self.slow -= dt;
+        let fx_dt = dt * creep;
+        // limbs
+        let mut events = Vec::new();
+        for (id, f) in &mut self.figures {
+            let mut out = Vec::new();
+            f.advance(dt, &mut out);
+            events.extend(out.into_iter().map(|e| (*id, e)));
+        }
+        for f in self.figures.values_mut() {
+            f.draw(self.time, dt, snap, self.opts.reduced_flash);
+        }
+        for (id, e) in events {
+            let Some(f) = self.figures.get_mut(&id) else {
+                continue;
+            };
+            match e {
+                Event::Cue(moves::Cue::Ignite) => {
+                    f.ignite();
+                    self.fx.cue(moves::Cue::Ignite, f);
+                }
+                Event::Cue(c) => self.fx.cue(c, f),
+                Event::Step(p, _) => {
+                    let wet = self.area.as_ref().is_some_and(|a| a.wetness(p) == 2);
+                    let heavy = f.kind == Kind::Wheelbearer;
+                    self.fx.step(p, wet, heavy);
+                    if heavy {
+                        self.fx.trauma = self.fx.trauma.max(0.30);
+                    }
+                }
+                Event::Fell(k) => {
+                    let p = f.pose.pos;
+                    self.fx
+                        .dust(p, 4 + (6.0 * k) as usize, 0.3, 1.5 + 2.0 * k, k > 0.5);
+                }
+            }
+        }
+        // bodies burn up after a while
+        for (id, wait) in &mut self.fades {
+            let Some(f) = self.figures.get_mut(id) else {
+                continue;
+            };
+            if f.visible && !f.flying() {
+                *wait -= dt;
+                if *wait <= 0.0 && f.fade.is_none() {
+                    f.fade = Some((0.0, 1.1));
+                }
+            } else if !f.visible {
+                *wait -= 1.0;
+            }
+            if f.fade.is_some() && self.fx.rng.unit() < dt * 24.0 {
+                let r = &mut self.fx.rng;
+                let p =
+                    f.pose.pos + V3::new(r.range(-0.5, 0.5), r.range(0.0, 0.5), r.range(-0.3, 0.3));
+                let ramp = if f.fade.is_some_and(|x| x.1 < 0.0) {
+                    self.assets.ramp.soul
+                } else {
+                    self.assets.ramp.ember
+                };
+                self.fx.sparks(p, V3::UP, 1, 2.5, ramp, 0.4);
+            }
+        }
+        let gone: Vec<Id> = self
+            .fades
+            .iter()
+            .filter(|(id, w)| {
+                self.figures
+                    .get(id)
+                    .is_none_or(|f| f.fade.is_some_and(|x| x.0 >= 1.0) || (!f.visible && *w < -1.0))
+            })
+            .map(|x| x.0)
+            .collect();
+        for id in gone {
+            self.fades.retain(|x| x.0 != id);
+            self.despawn(id);
+        }
+        // where to look
+        let hero = self.me.and_then(|m| self.figures.get(&m));
+        let hero_pos = hero.map(|h| h.shown.origin);
+        self.move_camera(dt);
+        // light, effects
+        self.fx.lights.clear();
+        let half = (
+            self.size.0 as f32 / 2.0 / PPM,
+            self.size.1 as f32 / 2.0 / (PPM * SP),
+        );
+        if let Some(a) = &mut self.area {
+            a.tick(
+                &mut self.fx,
+                self.time,
+                self.centre,
+                half,
+                hero_pos.map(|p| V3::new(p.x, 0.0, p.z)),
+            );
+        }
+        if let Some(p) = hero_pos {
+            self.fx
+                .light(V3::new(p.x, 1.5, p.z + 0.55), 2.6, 1.25, Hue::Warden, true);
+        }
+        let mut seen = Vec::new();
+        let mut bodies = Vec::new();
+        for (id, f) in &self.figures {
+            if !f.visible {
+                continue;
+            }
+            let hips = f.bone(Bone::Hips).origin;
+            let up = (1.0 - f.pose.air * 0.5).clamp(0.25, 1.0);
+            let r = f.radius();
+            if f.fade.is_none_or(|x| x.0 < 0.5) {
+                let long = if f.dead && !f.flying() { 1.8 } else { 1.0 };
+                self.fx.mark(hips, r * 1.35 * up * long, r * 0.95 * up, 1.5);
+            }
+            if f.pose.air < 1.2 {
+                bodies.push(lights::Body {
+                    x: hips.x,
+                    z: hips.z,
+                    r,
+                    h: f.bone(Bone::Head).origin.y + 0.15,
+                });
+            }
+            if !f.dead {
+                seen.push(Seen {
+                    id: *id,
+                    p: f.pose.pos,
+                    chest: f.center(),
+                    r,
+                });
+            }
+            if !f.dead {
+                let ember = self.assets.ramp.ember;
+                let hot = f.act.is_some_and(|(a, t, _)| {
+                    let c = moves::get(a).contact;
+                    !f.kind.is_warden() && c > 0.5 && t < c
+                });
+                for (p, n) in f.eyes().into_iter().flatten() {
+                    if n.dot(V3::new(0.0, 0.45, 0.89)) > 0.12 {
+                        let big = f.kind == Kind::Wheelbearer || hot;
+                        self.fx
+                            .dot(p, big, ember, if hot { 1.8 } else { 1.0 }, 0.16);
+                    }
+                }
+                if f.kind == Kind::Candler {
+                    let fire = self.assets.ramp.fire;
+                    for (i, w) in self.assets.wicks.iter().enumerate() {
+                        let p = f.at(Bone::Head, V3::new(w[0], w[1], w[2]));
+                        let k = if hot { 1.5 } else { 1.0 };
+                        self.fx
+                            .flame(p, 8.0 * k, 1.9 * k, i as f32 * 0.31, fire, 0.6);
+                    }
+                    let h = f.bone(Bone::Head).origin;
+                    self.fx.light(
+                        h + V3::new(0.0, 0.3, 0.2),
+                        if hot { 2.3 } else { 1.6 },
+                        2.0,
+                        Hue::Candle,
+                        false,
+                    );
+                }
+                if f.kind == Kind::Wheelbearer
+                    && f.lit
+                    && let Some(x) = f
+                        .wheel_at()
+                        .filter(|_| f.pose.wheel.is_some_and(|w| w.hold > -0.5))
+                {
+                    self.fx.light(x.origin, 3.0, 2.4, Hue::Candle, true);
+                    for k in 0..8 {
+                        let a = std::f32::consts::TAU * k as f32 / 8.0;
+                        let p = x * V3::new(a.cos() * 0.86, a.sin() * 0.86, 0.0);
+                        self.fx
+                            .flame(p, 14.0, 3.6, k as f32 * 0.37, self.assets.ramp.fire, 0.3);
+                    }
+                }
+            }
+        }
+        for s in &seen {
+            let h = self.figures[&s.id].bone(Bone::HandL).origin;
+            self.fx.charge_at(s.id, h);
+        }
+        let foes: Vec<Seen> = seen
+            .into_iter()
+            .filter(|s| !self.figures[&s.id].kind.is_warden())
+            .collect();
+        self.fx.advance(fx_dt, &foes);
+        self.upload(&bodies);
+        self.fx.flush();
+    }
+
+    fn upload(&mut self, bodies: &[lights::Body]) {
+        let size = [
+            (self.size.0 + EDGE * 2) as usize,
+            (self.size.1 + EDGE * 2) as usize,
+        ];
+        self.tables
+            .build(size, [self.org.x, self.org.y], &self.fx.lights, bodies);
+        let t = &self.tables;
+        let bytes: Vec<u8> = t.lights.iter().flat_map(|f| f.to_le_bytes()).collect();
+        let put = |slot: &mut Option<Gd<ImageTexture>>,
+                   w: usize,
+                   h: usize,
+                   f: Format,
+                   data: &[u8],
+                   name: &str,
+                   m: &mut Gd<ShaderMaterial>| {
+            let Some(img) =
+                Image::create_from_data(w as i32, h as i32, false, f, &PackedByteArray::from(data))
+            else {
+                return;
+            };
+            if let Some(t) = slot {
+                t.update(&img);
+            } else if let Some(t) = ImageTexture::create_from_image(&img) {
+                m.set_shader_parameter(name, &t.to_variant());
+                *slot = Some(t);
+            }
+        };
+        put(
+            &mut self.tiles_tex,
+            t.across * 2,
+            t.down,
+            Format::RGBA8,
+            &t.tiles,
+            "tiles",
+            &mut self.resolve,
+        );
+        put(
+            &mut self.lights_tex,
+            lights::MAX_LIGHTS,
+            lights::ROWS,
+            Format::RGBAF,
+            &bytes,
+            "lights",
+            &mut self.resolve,
+        );
+        let dim = self.fx.dim_now();
+        for (k, v) in [
+            ("dim", dim),
+            ("moon", 1.0 - dim),
+            ("tick", (self.time * 12.0).floor()),
+        ] {
+            self.resolve.set_shader_parameter(k, &v.to_variant());
+        }
+        self.resolve
+            .set_shader_parameter("org", &self.org.to_variant());
+    }
+
+    // --- review ------------------------------------------------------------------------------------------------------------------------
+    /// Show texture reads per pixel instead of the picture (white = 255).
+    pub fn show_reads(&mut self, on: bool) {
+        self.count = on;
+        self.resolve.set_shader_parameter("count", &on.to_variant());
+    }
+    /// What the last frame cost: numbers, not times.
+    pub fn stats(&self) -> String {
+        let mut rs = RenderingServer::singleton();
+        let r = self.vp.get_viewport_rid();
+        let mut get =
+            |t: ViewportRenderInfoType, i: ViewportRenderInfo| rs.viewport_get_render_info(r, t, i);
+        use ViewportRenderInfo as I;
+        use ViewportRenderInfoType as T;
+        format!(
+            "figures {} | visible: {} objects, {} draw calls, {} triangles | shadow: {} objects, {} draw calls, {} triangles | lights {} (most in a tile {})",
+            self.figures.len(),
+            get(T::VISIBLE, I::OBJECTS_IN_FRAME),
+            get(T::VISIBLE, I::DRAW_CALLS_IN_FRAME),
+            get(T::VISIBLE, I::PRIMITIVES_IN_FRAME),
+            get(T::SHADOW, I::OBJECTS_IN_FRAME),
+            get(T::SHADOW, I::DRAW_CALLS_IN_FRAME),
+            get(T::SHADOW, I::PRIMITIVES_IN_FRAME),
+            self.tables.used,
+            self.tables.crowding,
+        )
+    }
+    pub fn layer(&self) -> Gd<CanvasLayer> {
+        self.layer.clone()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn whole_pixels_for_every_window() {
+        assert_eq!(fit((1280, 720)), (640, 360, 2));
+        assert_eq!(fit((1920, 1080)), (640, 360, 3));
+        assert_eq!(fit((2560, 1440)), (640, 360, 4));
+        assert_eq!(fit((1280, 800)), (640, 400, 2));
+        assert_eq!(fit((3440, 1440)), (860, 360, 4));
+        let (w, h, k) = fit((1366, 768));
+        assert!(w * k >= 1366 && h * k >= 768 && w % 2 == 0 && h % 2 == 0);
+    }
+}

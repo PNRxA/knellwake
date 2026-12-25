@@ -1,0 +1,16 @@
+// The world is written as data, not as colour. resolve.gdshader turns it into palette colours.
+//   R = class * 64 + ramp      class: 0 ground, 1 warden, 2 boss, 3 foe, 4 other bodies, 10 11 effects, 12 loose parts, 13 things that stand, 22 stains
+//   G = shade level 0..7
+//   B = flag + 16 * sub        flag: 2 = shines by itself; ground: 1 = the moon can reach it, + 4 * wetness (0 dry, 1 damp, 2 water)
+//                              sub 0..127 tells neighbours of one class apart, so that a line is drawn between them
+// YS stretches heights: figures read taller than the camera would show them.
+const float PPM = 46.0;     // low-resolution pixels per metre
+const float YS = 1.2;
+const float SP = 0.64;      // sine / cosine of the camera pitch
+const float CP = 0.768375;
+// The local warden is drawn a second time this far nearer to the eye, every other pixel; resolve.gdshader fills these to a flat red shape
+// wherever somebody stands in front of him (class 1, sub 127).
+const float THROUGH = 6.0;
+const vec3 SUN = vec3(-0.62, 0.62, 0.42);     // the drawing light: every figure is modelled from the top left
+vec3 pack(float cls, float sub, float ramp, float level, float flag) { return vec3(cls * 64.0 + floor(ramp + 0.5), clamp(level, 0.0, 7.0), flag + 16.0 * sub); }
+float hash1(vec2 p) { return fract(sin(dot(floor(p), vec2(127.1, 311.7))) * 43758.5453); }

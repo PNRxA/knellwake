@@ -1,5 +1,7 @@
 //! The game as a Godot extension. `logic/` is engine-free, `view/` draws, `game/` joins the two.
 
+pub mod view;
+
 // gdext's entry point is an `unsafe impl`; the lint exception stays in this module.
 #[allow(unsafe_code)]
 mod entry {

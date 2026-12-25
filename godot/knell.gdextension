@@ -1,0 +1,12 @@
+[configuration]
+entry_symbol = "gdext_rust_init"
+compatibility_minimum = 4.7
+reloadable = true
+
+[libraries]
+linux.debug.x86_64 = "res://bin/libknell_client.so"
+linux.release.x86_64 = "res://bin/libknell_client.so"
+windows.debug.x86_64 = "res://bin/knell_client.dll"
+windows.release.x86_64 = "res://bin/knell_client.dll"
+macos.debug = "res://bin/libknell_client.dylib"
+macos.release = "res://bin/libknell_client.dylib"

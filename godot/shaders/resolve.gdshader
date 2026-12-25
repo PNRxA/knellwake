@@ -1,0 +1,127 @@
+shader_type spatial;
+render_mode unshaded, cull_disabled, depth_test_disabled, depth_draw_never, fog_disabled, shadows_disabled;
+#include "common.gdshaderinc"
+// Last pass at the low resolution: data -> palette colours. Every tone is a flat step: moonlight through the window mask, pools of light with the figures'
+// shadows cut out of them, one-pixel lines, reflections in wet stone, shafts, fog in strips.
+// Lights come in 16 px tiles (view/lights.rs), at most 8 per tile and 8 shadow bodies per light, so the cost of a pixel does not grow with the area.
+uniform sampler2D scr : hint_screen_texture, filter_nearest, repeat_disable;
+uniform sampler2D dep : hint_depth_texture, filter_nearest, repeat_disable;
+uniform sampler2D nrm : hint_normal_roughness_texture, filter_nearest, repeat_disable;
+uniform sampler2D ramps : filter_nearest, repeat_disable;
+uniform sampler2D window_map : filter_nearest, repeat_disable;
+uniform sampler2D air : filter_linear, repeat_disable;     // RGB = light in the air above 0, 1.2, 2.4 m, A = fog
+uniform sampler2D tiles : filter_nearest, repeat_disable;  // two texels per tile: 8 light numbers, 255 = none
+uniform sampler2D lights : filter_nearest, repeat_disable; // column = light; row 0 xyz radius, row 1 strength kind bodies -, rows 2.. bodies xz radius height
+uniform vec4 rect;
+uniform vec3 moon_dir = vec3(-0.42, 0.78, -0.46);
+uniform vec3 moon_tint = vec3(0.66, 0.92, 1.08);
+uniform vec3 fog_color = vec3(0.150, 0.205, 0.290);
+uniform vec3 shaft_color = vec3(0.028, 0.050, 0.068);
+uniform float moon = 1.0;
+uniform float dim = 0.0;        // 1 while a great spell burns: everything it does not touch sinks away
+uniform float tick = 0.0;       // counts 12ths of a second
+uniform vec2 org;               // world pixel in the corner of the picture: patterns stick to the world, not to the glass
+uniform bool reflections = true;
+uniform bool shafts = true;
+uniform bool hero_line = false; // accessibility: a pale line round wardens
+uniform vec3 hero_shape = vec3(0.86, 0.16, 0.17); // flat colour of the local warden behind others
+uniform bool count = false;     // review: brightness = texture reads / 256
+float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash1(i), hash1(i + vec2(1, 0)), f.x), mix(hash1(i + vec2(0, 1)), hash1(i + vec2(1, 1)), f.x), f.y); }
+void vertex() { POSITION = vec4(VERTEX.xy * 2.0, 1.0, 1.0); }
+float viewz(ivec2 p, vec2 vs, mat4 ip, inout int rc) { rc++; float d = texelFetch(dep, p, 0).r; vec4 v = ip * vec4((vec2(p) + 0.5) / vs * 2.0 - 1.0, d, 1.0); return -v.z / v.w; }
+float bayer(ivec2 p) { int x = p.x & 3, y = p.y & 3; int b = ((x ^ y) & 1) * 8 + (y & 1) * 4 + (((x ^ y) >> 1) & 1) * 2 + ((y >> 1) & 1); return (float(b) + 0.5) / 16.0; }
+vec3 pal(float ramp, float level) { return texelFetch(ramps, ivec2(clamp(int(floor(level)) + 1, 1, 7), int(ramp)), 0).rgb; }
+float window(vec3 w) { vec2 g = w.xz - moon_dir.xz * (w.y / moon_dir.y); ivec2 sz = textureSize(window_map, 0); ivec2 q = ivec2(floor((g - rect.xy) / rect.zw * vec2(sz))); return texelFetch(window_map, clamp(q, ivec2(0), sz - 1), 0).r; }
+const vec3 TINT[7] = { vec3(1.0), vec3(1.0, 0.60, 0.25), vec3(0.25, 1.0, 0.66), vec3(1.0, 0.22, 0.22), vec3(1.0, 0.94, 0.86), vec3(0.74, 0.60, 1.0), vec3(1.0, 0.80, 0.55) };
+vec3 toned(vec3 c, int kind, int st) {
+	float l = dot(c, vec3(0.3, 0.59, 0.11)); float s = float(st);
+	float a = kind == 1 ? 0.34 + 0.14 * s : (kind == 4 || kind == 6 ? 0.42 : 0.41 + 0.14 * s);
+	return mix(c, TINT[kind] * (l * 1.16 + (kind >= 3 && kind < 5 ? 0.035 : 0.02) * s), a);
+}
+// colour of one pixel without reflections and air
+vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out float wet, out float zz, out int lit, inout int rc) {
+	ivec2 mx = ivec2(vs) - 1; rc++; vec3 c = texelFetch(scr, p, 0).rgb; float id = floor(c.r + 0.5); cls = floor(id / 64.0); float ramp = mod(id, 64.0), lv = c.g; float bb = floor(c.b + 0.5), sub = floor(bb / 16.0), fl = mod(bb, 16.0);
+	rc++; float d0 = texelFetch(dep, p, 0).r; vec4 v = ip * vec4((vec2(p) + 0.5) / vs * 2.0 - 1.0, d0, 1.0); v.xyz /= v.w; bool thr = cls == 1.0 && sub == 127.0; if (thr) { v.z -= THROUGH; sub = 126.0; } float z = -v.z; zz = z; wp = (iv * vec4(v.xyz, 1.0)).xyz; wp.y /= YS; lit = 0;
+	bool ground = cls < 0.5; wet = ground ? floor(fl / 4.0) : 0.0; float open_ = ground ? mod(fl, 4.0) : 1.0; if (ground) fl = 0.0;
+	bool line = false; float lramp = 0.0, lcls = 0.0, best = 1e9, inner = 0.0, rim = 0.0; bool fx = cls == 10.0 || cls == 11.0; int near = 0;
+	if (thr) { rc += 2; if (floor(texelFetch(scr, clamp(p + ivec2(-1, 0), ivec2(0), mx), 0).r / 64.0) != 1.0 && floor(texelFetch(scr, clamp(p + ivec2(1, 0), ivec2(0), mx), 0).r / 64.0) != 1.0) return hero_shape; }
+	if (!fx) {
+		ivec2 of[4] = { ivec2(-1, 0), ivec2(0, -1), ivec2(1, 0), ivec2(0, 1) };
+		for (int i = 0; i < 4; i++) {
+			ivec2 q = clamp(p + of[i], ivec2(0), mx); rc++; vec3 nc = texelFetch(scr, q, 0).rgb; float nid = floor(nc.r + 0.5), ng = floor(nid / 64.0), ns = floor((floor(nc.b + 0.5)) / 16.0); bool nt = ng == 1.0 && ns == 127.0; if (nt) { ns = 126.0; if (cls != 1.0) { near++; continue; } }
+			if (ng != cls || (ns != sub && !ground)) {
+				if (ng > 0.5 && ng != 10.0 && ng != 11.0) { float zn = viewz(q, vs, ip, rc) + (nt ? THROUGH : 0.0); if ((zn < z - 0.02 || ground) && zn < best) { line = true; best = zn; lramp = mod(nid, 64.0); lcls = ng; } if (i < 2 && zn > z) rim += 0.5; }
+				else if (i < 2 && ng < 0.5) rim += 0.5;
+			} else if (cls > 0.5 && cls < 21.5) { float zn = viewz(q, vs, ip, rc) + (nt ? THROUGH : 0.0); if (zn < z - (cls < 12.5 ? 0.10 : 0.22)) inner = 1.0; }
+		}
+	}
+	if (near > 0 && cls > 1.5 && !ground) return near > 2 ? hero_shape * 0.93 : vec3(0.98, 0.86, 0.66);
+	bool fig = cls > 0.5 && cls < 9.5; bool own = fl > 1.5 || line;
+	if (line && hero_line && lcls == 1.0) return vec3(0.96, 0.90, 0.74);
+	if (own) { rc++; lit = fl > 1.5 ? 9 : 0; return line ? texelFetch(ramps, ivec2(0, int(lramp)), 0).rgb : pal(ramp, lv); }
+	vec3 wn = vec3(0.0, 1.0, 0.0); if (!ground) { rc++; wn = normalize(mat3(iv) * (texelFetch(nrm, p, 0).rgb * 2.0 - 1.0)); }
+	// pools of light
+	float k[7] = { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 }; ivec2 tl = p / 16;
+	for (int h = 0; h < 2; h++) {
+		rc++; ivec4 li = ivec4(texelFetch(tiles, ivec2(tl.x * 2 + h, tl.y), 0) * 255.0 + 0.5); if (li.x == 255) break;
+		for (int j = 0; j < 4; j++) {
+			int i = li[j]; if (i == 255) break;
+			rc += 2; vec4 lp = texelFetch(lights, ivec2(i, 0), 0), lc = texelFetch(lights, ivec2(i, 1), 0);
+			vec3 d = lp.xyz - wp; float r = length(d * vec3(1.0, 0.8, 1.0)) / lp.w; if (r > 1.0) continue;
+			float s = lc.x * (1.0 - r * r) * (ground ? 1.0 : clamp(dot(wn, normalize(d)) * 0.75 + 0.38, 0.0, 1.0));
+			if (wp.y < 0.35) for (int b = 0; b < int(lc.z); b++) {        // figures cut wedges out of the pool
+				rc++; vec4 f = texelFetch(lights, ivec2(i, 2 + b), 0); vec2 ab = wp.xz - lp.xz; float t = dot(f.xy - lp.xz, ab) / max(dot(ab, ab), 1e-4); if (t < 0.12 || t > 0.985) continue;
+				float e = length(lp.xz + ab * t - f.xy); if (e < f.z * (0.75 + 0.9 * (1.0 - t)) && mix(lp.y, 0.0, t) < f.w && distance(wp.xz, f.xy) > f.z * 0.35) { s *= 0.12; break; }
+			}
+			k[int(lc.y)] += s;
+		}
+	}
+	ivec2 wpix = p + ivec2(org); float cut = ground ? bayer(wpix) * 0.24 + 0.38 : 0.5; int st = 0, kind = 0;
+	for (int i = 1; i < 7; i++) { int q = clamp(int(floor(k[i] + cut)), 0, i == 2 ? 4 : 3); if (q > st) { st = q; kind = i; } }
+	rc++; float mo = moon > 0.0 ? window(wp) * open_ * moon * (ground ? 1.0 : clamp(dot(wn, moon_dir) * 1.4 + 0.75, 0.0, 1.0)) : 0.0; bool moonlit = mo > 0.5;
+	if (ground) { bool pool = wet > 1.5; lv = (pool ? lv * 0.8 : lv * 0.66) - dim * 0.5; if (moonlit) lv += pool ? 0.6 : 1.7 + lv * 0.28; lv += float(st) * (pool ? 0.45 : 0.98); }
+	else if (fig) { lv = lv * 0.90 + (cls < 1.5 ? 0.35 : 0.1) - dim * 0.9 + rim * 1.0 + float(st) * (dim > 0.5 ? 0.62 : 0.36); if (moonlit) lv += 0.5; if (inner > 0.0) lv = min(lv - 1.9, 1.2); }
+	else { lv = lv * 0.66 - dim * 0.7 + rim * 0.7 + float(st) * 0.8; if (moonlit) lv += 1.0; if (inner > 0.0) lv = min(lv - 1.6, 0.9); }
+	rc++; vec3 raw = pal(ramp, clamp(lv, 0.0, 6.9)), o = raw; lit = max(st, moonlit ? 1 : 0);
+	if (st > 0) o = toned(o, kind, fig ? max(st - 1, 0) : st); else if (moonlit) o = mix(o, moon_tint * dot(o, vec3(0.38, 0.55, 0.15)), 0.40);
+	if (fig && st > 0) o = mix(o, raw, cls < 1.5 ? 0.70 : 0.45);
+	if (fig && dim > 0.5 && rim > 0.0) o = mix(o, vec3(0.57, 0.95, 0.64), 0.70);      // the spell draws a bright edge
+	return o;
+}
+void fragment() {
+	int rc = 0; ivec2 p = ivec2(FRAGCOORD.xy); vec3 wp; float cls, wet, z; int lit;
+	vec3 o = shade(p, VIEWPORT_SIZE, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, wp, cls, wet, z, lit, rc);
+	ivec2 w = p + ivec2(org); bool pool = wet > 1.5;
+	if (reflections && lit < 9 && wet > 0.5 && (pool || (w.y & 1) == 0)) {
+		// wet stone: march up the screen along the mirrored ray (heights are stretched by YS, so the mirror is exact in the stretched world)
+		float hr = hash1(vec2(floor(float(w.y) / 2.0), 3.0 + floor(tick / 3.0))); int jx = pool ? (hr > 0.62 ? 1 : (hr < 0.30 ? -1 : 0)) : 0;
+		float dash = hash1(vec2(floor(float(w.x) / 5.0 + hash1(vec2(float(w.y), 9.0)) * 7.0), float(w.y)));
+		if (pool || dash > 0.36) for (int k = 2; k < 132; k += (k < 40 ? 1 : 2)) {
+			ivec2 q = ivec2(p.x + jx, p.y - k); if (q.y < 0) break;
+			rc++; float g = floor(floor(texelFetch(scr, q, 0).r + 0.5) / 64.0); if (g < 0.5 || (!pool && g == 10.0)) continue;
+			float s = float(k) / (PPM * 2.0 * SP * CP); float ez = z + s * (CP * CP - SP * SP); float zq = viewz(q, VIEWPORT_SIZE, INV_PROJECTION_MATRIX, rc);
+			if (zq < ez + 0.12 && zq > ez - 0.75) {
+				vec3 w2; float c2, t2, z2; int l2; vec3 c = shade(q, VIEWPORT_SIZE, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, w2, c2, t2, z2, l2, rc);
+				if (pool) o = c * vec3(0.66, 0.74, 0.86) + vec3(0.01, 0.015, 0.03);
+				else if (dot(c, vec3(0.3, 0.59, 0.11)) > 0.46 && dim < 0.5 && dash > 0.36 + 0.006 * float(k)) o = mix(o, c, 0.55);
+				break;
+			}
+		}
+	}
+	if (cls != 10.0 && lit < 9) {
+		vec2 asz = vec2(1.0) / rect.zw;
+		if (shafts && moon > 0.0) {     // window light between the pixel and the eye, summed beforehand along the line of sight; two flat steps
+			rc++; vec4 a = texture(air, (vec2(wp.x, wp.z - wp.y * YS * CP / SP) - rect.xy) * asz); float y = wp.y / 1.2;
+			float s = y < 1.0 ? mix(a.r, a.g, clamp(y, 0.0, 1.0)) : (y < 2.0 ? mix(a.g, a.b, y - 1.0) : a.b * clamp(3.2 - y, 0.0, 1.0));
+			float e = s * moon + (bayer(w) - 0.5) * 0.035; o += shaft_color * (e > 0.27 ? 2.0 : (e > 0.13 ? 1.0 : 0.0));
+		}
+		if (wp.y < 1.1) {      // fog: long low strips with ragged ends, thick at the walls, none in the open middle
+			rc++; float far = texture(air, (wp.xz - rect.xy) * asz).a;
+			vec2 g = floor(wp.xz * vec2(PPM, PPM * SP)); vec2 m = vec2((g.x - floor(tick * 0.5)) / 96.0, (g.y - wp.y * 26.0) / 11.0); float n = vnoise(m) * 0.70 + vnoise(m * vec2(2.7, 1.7) + 7.0) * 0.30;
+			float q = n + far * 0.34 - 0.86 - wp.y * 0.34; int ms = q > 0.10 ? 2 : (q > 0.0 ? 1 : 0); if (ms == 0 && q > -0.02 && ((w.x + w.y) & 1) == 0) ms = 1;
+			if (ms > 0) o = mix(o, (fog_color + (lit > 0 ? o * 0.30 : vec3(0.0))) * (1.0 - 0.45 * dim), ms == 2 ? 0.50 : 0.28);
+		}
+	}
+	o = clamp(o, vec3(0.0), vec3(1.0)); if (count) o = vec3(min(float(rc), 255.0) / 255.0);
+	ALBEDO = mix(o / 12.92, pow((o + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), o));
+}
