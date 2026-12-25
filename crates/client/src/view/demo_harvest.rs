@@ -32,6 +32,10 @@ pub enum Cmd {
     WarnAt(Shape, f32),
     /// the ground heaves: radius
     Tremor(f32),
+    /// water shoots up there
+    Spout(f32, f32),
+    /// a ring runs out: how far, in how long, how wide
+    Wave(f32, f32, f32),
     /// tear a furrow from where it is to there
     Furrow(f32, f32, f32),
 }
@@ -48,6 +52,8 @@ pub struct Actor {
 pub struct Stage {
     pub actors: Vec<Actor>,
     pub look: V3,
+    /// rings on their way: middle, start, reach, seconds, width
+    waves: Vec<(V3, f32, f32, f32, f32)>,
     /// squares of stubble and when they catch
     fires: Vec<(f32, V3)>,
     /// somebody else holds the camera
@@ -98,6 +104,11 @@ impl Stage {
             v.fx.burn(f.1, 0.5, 4.0);
         }
         self.fires.retain(|f| f.0 > t);
+        self.waves.retain(|w| t - w.1 < w.3);
+        for (i, w) in self.waves.iter().enumerate() {
+            let r = w.4 + (w.2 - w.4) * (t - w.1) / w.3;
+            v.fx.wave(9000 + i as u32, w.0, r, w.4, false);
+        }
         for a in &mut self.actors {
             while a.script.first().is_some_and(|c| c.0 <= t) {
                 match a.script.remove(0).1 {
@@ -148,6 +159,8 @@ impl Stage {
                         let f = V3::new(a.yaw.sin(), 0.0, a.yaw.cos());
                         v.warn(s, a.p + f * d, a.yaw, 0.95);
                     }
+                    Cmd::Spout(x, z) => v.fx.spout(V3::new(x, 0.0, z), 1.9),
+                    Cmd::Wave(r, dur, w) => self.waves.push((a.p, t, r, dur, w)),
                     Cmd::Tremor(r) => v.fx.tremor(a.p, r, 1.3),
                     Cmd::Furrow(x, z, hot) => {
                         let b = V3::new(x, 0.0, z);
@@ -242,6 +255,34 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
         v.nets(&[(s.actors[3].id, s.actors[4].id)]);
         return s;
     }
+    if who == "warnings" {
+        // every shape of warning on this ground, with a hero and an enemy standing in them
+        let shapes = [
+            (Shape::Circle(1.6), -5.2, 1.4),
+            (Shape::Lane(0.7, 5.0), -2.8, -1.4),
+            (Shape::Cone(3.4, 1.2), 1.4, -1.2),
+            (Shape::Ring(2.6, 1.3), 5.2, 1.0),
+        ];
+        for (i, (shape, x, z)) in shapes.into_iter().enumerate() {
+            let p = c + V3::new(x, 0.0, z);
+            let cmd = vec![(0.2, Cmd::Warn(shape))];
+            let kind = [
+                Kind::Cockler,
+                Kind::GreyAngler,
+                Kind::Netmender,
+                Kind::Strandling,
+            ][i];
+            s.add(v, kind, p, [0.6, 1.1, 0.2, -0.6][i], cmd);
+        }
+        s.add(
+            v,
+            Kind::Warden(set(2)),
+            c + V3::new(1.6, 0.0, 0.9),
+            0.3,
+            vec![],
+        );
+        return s;
+    }
     let mut kind = Kind::by_name(who).unwrap_or(Kind::Stookling);
     if kind.is_reflection() {
         // `--set=2`: whose reflection it is; that warden stands beside it, or on it
@@ -304,6 +345,19 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
             if act == Act::Lob {
                 let e = c + way * 5.0;
                 script.push((0.4 + m.contact, Cmd::Cask(e.x, e.z)));
+            }
+            let lands = 0.4 + m.contact;
+            match act {
+                Act::Breaker => script.push((lands, Cmd::Wave(18.0, 2.0, 1.1))),
+                Act::Spouts => {
+                    for k in 0..8 {
+                        let a = k as f32 * 2.4 + 0.5;
+                        let r = 2.6 + 0.8 * k as f32;
+                        let q = c + V3::new(a.cos() * r, 0.0, a.sin() * r);
+                        script.push((lands, Cmd::Spout(q.x, q.z)));
+                    }
+                }
+                _ => {}
             }
             if act == Act::SendRooks {
                 script.push((0.4 + m.contact, Cmd::Flock(0)));

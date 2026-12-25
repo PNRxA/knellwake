@@ -730,6 +730,7 @@ impl View {
         self.slow -= dt;
         let fx_dt = dt * creep;
         self.fx.centre = self.centre;
+        self.fx.sea = self.area.as_ref().is_some_and(|a| a.has_sea());
         // limbs
         let mut events = Vec::new();
         let wind = self.fx.wind();

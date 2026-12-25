@@ -85,7 +85,104 @@ impl Net {
     }
 }
 
+/// A column of water that shoots up and falls down again.
+pub(super) struct Spout {
+    node: Gd<MeshInstance3D>,
+    p: V3,
+    r: f32,
+    t: f32,
+}
+/// seconds it stands
+const STANDS: f32 = 0.95;
+/// pieces of breaker that can be seen at once
+const PIECES: usize = 90;
+
+/// Where a piece of a mesh stands: middle, the way it looks, its stretch.
+fn stand(p: V3, yaw: f32, size: V3) -> Transform3D {
+    Transform3D::new(
+        Basis::from_axis_angle(V3::UP, yaw) * Basis::from_scale(size),
+        p,
+    )
+}
+
 impl Fx {
+    /// The sea shoots up here, where the Tidewife has struck: radius of what it hits.
+    pub fn spout(&mut self, p: V3, r: f32) {
+        let mut node = self.a.named("sea_spout", 11.0, 0);
+        param(&mut node, "flag", 2.0);
+        // (reduced flash: no brighter than the sea around it)
+        param(&mut node, "lift", if self.soft { -2.2 } else { 0.0 });
+        node.set_visible(false);
+        self.root.add_child(&node);
+        self.spouts.push(Spout { node, p, r, t: 0.0 });
+        self.splash(p, 20, r * 0.8, 5.0);
+        self.trauma = (self.trauma + 0.12).min(0.6);
+    }
+    pub(super) fn tick_spouts(&mut self, dt: f32) {
+        for s in &mut self.spouts {
+            s.t += dt;
+            // drawn like everything else, twelve times a second
+            let t = (s.t * 12.0).floor() / 12.0 + 0.04;
+            let u = t / STANDS;
+            // up at once, then it hangs, spreads and breaks down
+            let up = (u * 5.0).min(1.0);
+            let h = 3.6 * up * (1.0 - ((u - 0.35) / 0.65).clamp(0.0, 1.0).powi(2));
+            let wide = s.r * (0.95 + 0.5 * u);
+            s.node.set_visible(s.t < STANDS);
+            let turn = s.p.x * 3.0 + (t * 6.0).floor() * 0.5;
+            s.node
+                .set_global_transform(stand(s.p, turn, V3::new(wide, h.max(0.05), wide)));
+        }
+        self.spouts.retain_mut(|s| {
+            let on = s.t < STANDS;
+            if !on {
+                s.node.queue_free();
+            }
+            on
+        });
+        // pieces of breaker nobody asked for this time
+        for n in self.breaker.iter_mut().skip(self.breaking) {
+            n.set_visible(false);
+        }
+        self.breaking = 0;
+    }
+    /// The front of a breaker: a wall that curls over the way it runs.
+    pub(super) fn wall_of_water(&mut self, p: V3, r: f32, width: f32) {
+        let mid = r - width * 0.5;
+        let n = ((mid * std::f32::consts::TAU / 0.86).ceil() as usize).max(6);
+        let long = mid * std::f32::consts::TAU / n as f32 / 0.88;
+        let beat = (self.t * 12.0).floor();
+        // it grows out of the sea
+        let h = 1.05 * (r / 3.0).min(1.0);
+        for i in 0..n {
+            let a = i as f32 / n as f32 * std::f32::consts::TAU;
+            let d = V3::new(a.sin(), 0.0, a.cos());
+            let at = p + d * mid;
+            let off = at - self.centre;
+            if off.x.abs() > 8.6 || off.z.abs() > 9.0 || self.breaking >= PIECES {
+                continue;
+            }
+            if self.breaker.len() <= self.breaking {
+                // (all of one body: no line between the pieces)
+                let node = self.a.named("sea_wave", 12.0, 59);
+                self.root.add_child(&node);
+                self.breaker.push(node);
+            }
+            let tall = h * (0.92 + 0.08 * (a * 9.0 + beat * 0.6).sin());
+            let node = &mut self.breaker[self.breaking];
+            node.set_visible(true);
+            param(node, "lift", if self.soft { -1.8 } else { 0.0 });
+            node.set_global_transform(stand(at, a, V3::new(long, tall, width.max(0.9))));
+            self.breaking += 1;
+        }
+        if self.rng.unit() < 0.6 {
+            let a = self.rng.range(0.0, std::f32::consts::TAU);
+            let at = p + V3::new(a.sin(), 0.0, a.cos()) * (mid - width * 0.8);
+            if (at - self.centre).length() < 9.0 {
+                self.splash(at, 4, 0.4, 1.6);
+            }
+        }
+    }
     /// This frame a net hangs between these two hands. Call it every frame; without that it falls.
     pub fn net(&mut self, who: (u32, u32), a: V3, b: V3) {
         if let Some(n) = self

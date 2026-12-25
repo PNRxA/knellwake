@@ -350,6 +350,12 @@ pub struct Fx {
     struck: Vec<f32>,
     harvest: harvest::Harvest,
     nets: Vec<salt::Net>,
+    spouts: Vec<salt::Spout>,
+    /// pieces of the wall of water, and how many of them are used
+    breaker: Vec<Gd<MeshInstance3D>>,
+    breaking: usize,
+    /// open water lies around: waves are of water
+    pub sea: bool,
     /// middle of the picture on the ground
     pub centre: V3,
     /// earth and grass do not crack like stone
@@ -436,6 +442,10 @@ impl Fx {
             struck: vec![],
             harvest: harvest::Harvest::default(),
             nets: vec![],
+            spouts: vec![],
+            breaker: vec![],
+            breaking: 0,
+            sea: false,
             centre: V3::ZERO,
             soil: false,
             warnings: vec![],
@@ -1340,6 +1350,9 @@ impl Fx {
         // dust and stones are thrown up along the front
         let (from, p) = (w.r, w.p);
         w.r = r;
+        if self.sea && !ours {
+            return self.wall_of_water(p, r, width);
+        }
         let n = ((r - from).max(0.0) * r * 2.2).min(26.0);
         let n = n as usize + usize::from(self.rng.unit() < n.fract());
         for _ in 0..n {
@@ -1704,6 +1717,7 @@ impl Fx {
         self.tick_wheels();
         self.tick_harvest(dt);
         self.tick_nets(dt);
+        self.tick_spouts(dt);
         self.tick_falling(self.real);
         for (p, r, s, hue) in std::mem::take(&mut self.steady) {
             self.light(p, r, s, hue, false);

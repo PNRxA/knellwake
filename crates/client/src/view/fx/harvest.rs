@@ -373,6 +373,8 @@ impl Fx {
         let hot = f.lit;
         let col = match (hot, f.kind.of_the_sea()) {
             (true, _) => r.ember,
+            // (reduced flash: an arc as dull as the sea)
+            (_, true) if self.soft => r.drown,
             (_, true) => r.rain,
             _ => r.slashb,
         };

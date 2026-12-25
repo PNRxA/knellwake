@@ -104,7 +104,28 @@ def tw_buoy(m):          # the head: a bell buoy in its cage, a lamp above; orig
 def tw_arm_u(m): m.add(tube([(0,.08,0),(0,-.45,0),(0,-.98,0)],[.17,.13,.115],9),'wood',bias=1.2); band(m,(0,-.30,0),.145,'sack',.03); band(m,(0,-.38,0),.143,'sack',.03,bias=-.4); drip(m,(0,-.6,0),.12,6,.6,seed=4)
 def tw_arm_l(m): m.add(tube([(0,.04,0),(0,-.50,0),(0,-.96,0)],[.125,.110,.085],9),'wood',bias=1.4); m.add(ell((0,-1.06,.0),(.12,.15,.09)),'wood',bias=1.8); [m.add(tube([(.045*k,-1.14,.0),(.075*k,-1.34,.05),(.070*k,-1.46,.14)],[.036,.030,.008],5),'wood',bias=1.9) for k in (-1.5,-.5,.5,1.5)]
 def sea_link(m): m.add(tube([(0,.0,0),(.075,-.11,0),(0,-.24,0),(-.075,-.11,0),(0,0,0)],[.030]*5,5),'iron',bias=1.8)
+def sea_spout(m):        # a jet of water 1 m high: broad foot, narrow neck, a crown that fans out and falls back. The game stretches it
+    g=np.random.default_rng(6); Y0=[-.05,.12,.35,.60,.80,.93]; R0=[.34,.22,.165,.14,.12,.015]; rad=lambda y: np.interp(y,Y0,R0)
+    m.add(tube([(0,y,0) for y in Y0],R0,14),'drown',bias=1.3)
+    for i in range(11):      # streaks of white that run up it
+        a=2*PI*i/11+g.uniform(-.2,.2); y0=g.uniform(-.04,.25); y1=g.uniform(.6,.95); m.add(tube([(np.sin(a+t*.5)*rad(y)*1.02,y,np.cos(a+t*.5)*rad(y)*1.02) for t in np.linspace(0,1,6) for y in (y0+(y1-y0)*t,)],[.008,.022,.028,.026,.018,.004],5),'foam',bias=g.choice([.2,1.,1.6]))
+    for i in range(30):      # the crown: thin jets that fly up and out, each its own way, and drops beyond them
+        a=2.4*i; d=A([np.sin(a),0,np.cos(a)]); q=np.sqrt((i+.5)/30); L=.10+.42*q*g.uniform(.7,1.15); h=g.uniform(.84,1.16)-.22*q; w=g.uniform(.022,.050)*(1.2-.5*q); y0=g.uniform(.45,.75)
+        P=[d*rad(y0)*.8+(0,y0,0),d*(.10+L*.40)+(0,y0+(h-y0)*.62,0),d*(.10+L*.75)+(0,h,0),d*(.10+L)+(0,h-.02-.10*q,0)]; m.add(tube(P,[w*1.5,w*1.3,w,.004],5),['foam','drown','foam','ice'][i%4],bias=[1.4,2.2,.5,.6][i%4])
+        if i%2: e=P[-1]+d*g.uniform(.04,.14)+(0,g.uniform(-.10,.06),0); r=g.uniform(.014,.030); m.add(ell(e,(r*1.3,r*.6,r*1.3),nu=6,nv=5),'foam',bias=1.6)
+    n=30; m.add(tube([((.45+.035*np.sin(k*2.3))*np.sin(2*PI*k/n),.01,(.45+.035*np.sin(k*2.3))*np.cos(2*PI*k/n)) for k in range(n+1)],[.035+.018*np.sin(k*1.7) for k in range(n+1)],6),'foam',bias=.9)
+def sea_wave(m):         # a piece of breaker .92 m wide, 1 m high, that runs towards +z and curls over
+    x=np.linspace(-.48,.48,9); P=[(-.62,-.03),(-.40,.22),(-.18,.60),(.02,.90),(.24,1.0),(.42,.90),(.46,.74),(.33,.78),(.18,.66),(.10,.40),(.16,.14),(.34,-.03)]; V=[];F=[]; wob=lambda u: np.sin(u*PI/.48)          # (the same at both ends: the pieces join)
+    for u in x:
+        for z,y in P: V.append((u,y*(1+.04*wob(u)),z+.03*wob(u+.2)))
+    n=len(P)
+    for i in range(len(x)-1):
+        for k in range(n-1): a=i*n+k; F+=[[a,a+1,a+n],[a+1,a+n+1,a+n]]
+    m.add((A(V),A(F)),'drown',bias=.7); g=np.random.default_rng(3); X=np.linspace(-.50,.50,15); r=.055+.022*np.sin(X*PI/.25*1.0)
+    for z,y,k,b in ((.20,1.0,1.25,1.3),(.40,.92,1.0,.7),(.38,.0,.9,.8)): m.add(tube([(u,y*(1+.04*wob(u))+.012*np.sin(u*PI/.125),z+.03*wob(u+.2)) for u in X],r*k,7),'foam',bias=b)
+    for i in range(7): u=-.42+.14*i+g.uniform(-.03,.03); L=g.uniform(.10,.30); m.add(tube([(u,.90,.44),(u,.90-L*.6,.49),(u,.90-L,.47)],[.034,.026,.004],5),'foam',bias=[1.2,.3][i%2])
+    for i in range(6): u=-.40+.16*i; h=g.uniform(.45,.85); m.add(tube([(u,.04,-.56),(u+.03,h*.5,-.33),(u+.02,h,-.09)],[.004,.016,.004],4),'foam',bias=-.8)
 if __name__=='__main__':
-    P={k:v for k,v in list(globals().items()) if k[:3] in('ck_','cm_','cr_','nm_','ga_','sl_','tw_') or k in('sea_link','glass_arm')}
+    P={k:v for k,v in list(globals().items()) if k[:3] in('ck_','cm_','cr_','nm_','ga_','sl_','tw_') or k in('sea_link','glass_arm','sea_spout','sea_wave')}
     for n,f in P.items():
         if len(sys.argv)<2 or n.startswith(sys.argv[1]): weapon(n,f)
