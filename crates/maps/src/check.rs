@@ -80,7 +80,7 @@ pub fn ground(a: &Area) -> Vec<Fault> {
         }
     }
     // Ground where nothing happens, or that cannot be reached.
-    let mut places: Vec<(V2, f32)> = d.groups.iter().map(|g| (at(g.zone), g.zone[2])).collect();
+    let mut places: Vec<(V2, f32)> = d.groups.iter().map(|g| (at(g.zone), 0.0)).collect();
     places.extend(
         d.events
             .iter()
@@ -107,7 +107,7 @@ pub fn ground(a: &Area) -> Vec<Fault> {
     let all = cells(a)
         .filter(|p| g.clearance(*p, u32::MAX) > TIGHT)
         .count();
-    if dead.len() > 12.max(all / 100) {
+    if dead.len() > 12.max(all / 200) {
         faults.push(format!(
             "nothing happens on {} m2, as at {:?}",
             dead.len(),
@@ -248,15 +248,22 @@ pub fn bots(
     let main = main.fold(0u32, |b, (i, _)| b | 1 << i);
     let from = t.time;
     let mut tried = Tried::default();
-    tried.done = t.run(most, |t| {
+    while t.time - from < most && !tried.done {
+        t.frame();
+        for p in &mut t.players {
+            // (One level a map: that is how the campaign is meant, and this map is only a part of it.)
+            if p.hero.save.sheet.level > level {
+                p.hero.save.xp = 0.0;
+            }
+        }
         let now = t.players[0].mirror.area.cleared;
         for i in 0..all {
             if now >> i & 1 == 1 && !tried.cleared.iter().any(|c| c.0 == i) {
                 tried.cleared.push((i, t.time - from));
             }
         }
-        now & main == main
-    });
+        tried.done = now & main == main;
+    }
     tried.secs = t.time - from;
     tried.downs = t.players.iter().map(|p| p.downs).sum();
     tried.found = t.players[0].mirror.found.len();

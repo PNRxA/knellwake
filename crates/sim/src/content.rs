@@ -933,6 +933,9 @@ pub struct GroupDef {
     /// busy; one can go round them.
     #[serde(default = "one")]
     pub sight: f32,
+    /// They come together: gather out of reach first, then attack from two sides (`pack.rs`).
+    #[serde(default)]
+    pub pack: bool,
     /// They walk from place to place, and round again, until they see somebody.
     #[serde(default)]
     pub walks: Vec<V2>,

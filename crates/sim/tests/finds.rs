@@ -1,4 +1,4 @@
-//! Things that lie around, and packs that walk.
+//! The open: things that lie around, packs that walk, sleep and come together.
 
 mod common;
 
@@ -110,4 +110,82 @@ fn one_can_go_round_those_who_sleep() {
     };
     assert!(wakes(1.0));
     assert!(!wakes(0.35));
+}
+
+/// In the open they gather first, and some go round: when the first blow comes most of them are
+/// there, and not all on one side.
+#[test]
+fn a_pack_comes_together_and_from_more_than_one_side() {
+    let first = |pack: bool| {
+        let mut t = field(&format!(
+            r#""groups": [ {{ "key": "p", "zone": [44, 0, 7], "rest": [2, 0], "pack": {pack},
+                "waves": [[{{ "foe": "gaunt", "n": 7, "at": [46, 0], "within": 4 }}, {{ "foe": "mourner", "n": 3, "at": [47, 0], "within": 3 }}]] }} ]"#
+        ));
+        let me = v2(32.0, 0.0);
+        t.players[0].hero.pos = me;
+        t.players[1].hero.pos = v2(2.0, 0.0);
+        let blow = |t: &Table| {
+            let heard = &t.players[0].heard;
+            heard
+                .iter()
+                .any(|m| matches!(m, ServerMsg::Telegraph { .. }))
+        };
+        assert!(t.run(15.0, blow), "{pack}");
+        let foes = t.world.foes(99);
+        let near = foes.iter().filter(|f| f.pos.dist(me) < 9.5).count();
+        let side = |s: f32| foes.iter().filter(|f| (f.pos.z - me.z) * s > 2.5).count();
+        let behind = foes.iter().filter(|f| f.pos.x < me.x + 1.0).count();
+        (near, side(1.0).min(side(-1.0)), behind)
+    };
+    let (near, side, behind) = first(true);
+    assert!(
+        near >= 7 && side >= 2 && behind >= 1,
+        "{near} {side} {behind}"
+    );
+    println!(
+        "with a plan {near} {side} {behind}, without {:?}",
+        first(false)
+    );
+}
+
+/// Whoever is among them already does not see them walk away to gather.
+#[test]
+fn a_pack_that_is_run_into_does_not_wait() {
+    let mut t = field(
+        r#""groups": [ { "key": "p", "zone": [44, 0, 7], "rest": [2, 0], "pack": true, "sight": 0.2,
+            "waves": [[{ "foe": "gaunt", "n": 8, "at": [44, 0], "within": 3 }]] } ]"#,
+    );
+    t.players[0].hero.pos = v2(44.0, 0.0);
+    let from = t.time;
+    let blow = |t: &Table| {
+        let heard = &t.players[0].heard;
+        heard
+            .iter()
+            .any(|m| matches!(m, ServerMsg::Telegraph { .. }))
+    };
+    assert!(t.run(3.0, blow));
+    assert!(t.time - from < 2.2, "{}", t.time - from);
+}
+
+/// Not everybody wakes at once, however many there are.
+#[test]
+fn there_is_a_most_of_enemies_awake() {
+    let group = |i: usize| {
+        format!(
+            r#"{{ "key": "g{i}", "zone": [{x}, 0, 7], "rest": [2, 0], "pack": true, "left": 9,
+                "waves": [[{{ "foe": "gaunt", "n": 12, "at": [{x}, 0], "within": 4 }}], [{{ "foe": "gaunt", "n": 12, "at": [{x}, 0], "within": 4 }}]] }}"#,
+            x = 24 + i * 9
+        )
+    };
+    let all: Vec<String> = (0..5).map(group).collect();
+    let mut t = field(&format!(r#""groups": [ {} ]"#, all.join(",")));
+    t.players[0].hero.pos = v2(40.0, 0.0);
+    let mut most = 0;
+    t.run(20.0, |t| {
+        let up = t.world.foes(99).iter().filter(|f| f.awake).count();
+        most = most.max(up);
+        false
+    });
+    // (Two players: 12 and 7 for each, and the pack that was the last to wake.)
+    assert!((20..=26 + 16).contains(&most), "{most}");
 }

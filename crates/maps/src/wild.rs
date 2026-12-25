@@ -39,6 +39,8 @@ pub struct Wild {
     /// Keys of texts for the notes, in turn.
     #[serde(default)]
     pub notes: Vec<String>,
+    /// Stands beside the way every 24 m or so: a prop without `at`.
+    pub lights: Option<Map<String, Value>>,
     /// What stands around between the places: a prop as in an area, without `at`, and `n` of them.
     #[serde(default)]
     pub strewn: Vec<Map<String, Value>>,
@@ -301,6 +303,24 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
         .filter_map(|p| Some(v2(p[0].as_f64()? as f32, p[1].as_f64()? as f32)))
         .collect();
     let mut strewn: Vec<V2> = vec![];
+    // Lights along the way: one finds it without a map.
+    if let Some(l) = &r.lights {
+        for (k, p) in way.iter().enumerate().skip(16).step_by(34) {
+            let ahead = (way[(k + 4).min(way.len() - 1)] - *p).unit().side();
+            let side = if k % 68 < 34 { 2.3 } else { -2.3 };
+            let q = *p + ahead * side;
+            if ground.clearance(q, u32::MAX) < 1.7 || shut_in(&land, &sites, &r.places, q) {
+                continue;
+            }
+            strewn.push(q);
+            let mut one = l.clone();
+            one.insert("at".into(), at(q));
+            let all = out.entry("props").or_insert_with(|| json!([]));
+            if let Some(all) = all.as_array_mut() {
+                all.push(Value::Object(one));
+            }
+        }
+    }
     for s in &r.strewn {
         let mut s = s.clone();
         let n = s.remove("n").and_then(|n| n.as_u64()).unwrap_or(1);
@@ -354,11 +374,7 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
         free: free(1.9),
         taken: vec![],
     };
-    let shut = |p: V2| {
-        let all = r.places.iter().zip(&land.places).zip(&sites);
-        all.filter(|((d, _), _)| !d.after.is_empty())
-            .any(|((_, q), s)| q.by.dist(p) < s.piece.land.unwrap_or(10.0) + 6.0)
-    };
+    let shut = |p: V2| shut_in(&land, &sites, &r.places, p);
     let quiet = |p: V2| p.dist(start) > PEACE + 4.0 && fires.iter().all(|f| f.1.dist(p) > PEACE);
     let to_way = |p: V2| way.iter().map(|q| q.dist(p)).fold(f32::MAX, f32::min);
     let mut groups: Vec<(usize, Value)> = vec![];
@@ -419,10 +435,19 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
     let hidden = free(1.0);
     let reached = ground.flow(start, u32::MAX, 4000.0);
     let mut notes = r.notes.iter().cycle();
+    let mut busy: Vec<V2> = put.taken.clone();
+    busy.extend(fires.iter().map(|f| f.1));
     for kind in ["chest", "shrine", "note", "gold", "pot"] {
         let n = r.finds.get(kind).and_then(Value::as_u64).unwrap_or(0);
         for _ in 0..n {
-            let mut best = (0.0, None);
+            // Where there is nothing at all, first of all.
+            let empty = |p: &V2| busy.iter().map(|q| q.dist(*p)).fold(f32::MAX, f32::min);
+            let lonely = hidden.iter().filter(|p| !shut(**p));
+            let lonely = lonely.max_by(|a, b| empty(a).total_cmp(&empty(b)));
+            let mut best = match lonely.filter(|p| empty(p) > 19.0) {
+                Some(p) => (f32::MAX, Some(*p)),
+                None => (0.0, None),
+            };
             for _ in 0..160 {
                 let p = hidden[rng.below(hidden.len())];
                 let room = found.iter().map(|q| q.dist(p)).fold(60.0, f32::min);
@@ -441,6 +466,7 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
             }
             let Some(p) = best.1 else { continue };
             found.push(p);
+            busy.push(p);
             let mut f = json!({ "kind": kind, "at": at(p) });
             if kind == "note"
                 && let Some(t) = notes.next()
@@ -524,6 +550,14 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
     Ok((made, Laid { land, way }))
 }
 
+/// Whether this is inside of a place that is shut.
+fn shut_in(land: &Land, sites: &[Site], defs: &[PlaceDef], p: V2) -> bool {
+    let all = defs.iter().zip(&land.places).zip(sites);
+    all.into_iter()
+        .filter(|((d, _), _)| !d.after.is_empty())
+        .any(|((_, q), s)| q.by.dist(p) < s.piece.land.unwrap_or(10.0) + 6.0)
+}
+
 fn pack_at(
     pack: &Pack,
     middle: V2,
@@ -586,7 +620,7 @@ fn pack_at(
         "zone": [short(middle.x), short(middle.z), short(radius)],
         "rest": at(ground.free(rest.unwrap_or(start), 0.7, u32::MAX)),
         "left": pack.left, "ground": "open", "new": pack.new, "side": pack.off,
-        "sight": short(sight), "walks": walks, "waves": waves,
+        "sight": short(sight), "walks": walks, "pack": true, "waves": waves,
     })
 }
 

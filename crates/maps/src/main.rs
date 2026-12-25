@@ -88,12 +88,12 @@ fn one(r: &Kind, pieces: &[Piece], seed: u64, a: &Args) -> Result<Vec<Fault>, Fa
         for (players, thorough) in [(1, false), (1, true), (4, false)] {
             let t = check::bots(&c, id, (players, thorough), seed, secs[1] * 3.0);
             println!(
-                "  {players}{}: {:.0} s, {} downs, lost {:.1} times their health, {} of {} packs, \
+                "  {players}{}: {:.0} s, {} downs, lost {:.0} % of their health a pack, {} of {} packs, \
                  {} of {} finds, most awake at once {}",
                 if thorough { ", everywhere" } else { "" },
                 t.secs,
                 t.downs,
-                t.lost,
+                t.lost / t.cleared.len().max(1) as f32 * 100.0,
                 t.cleared.len(),
                 area.def.groups.len(),
                 t.found,
@@ -105,7 +105,10 @@ fn one(r: &Kind, pieces: &[Piece], seed: u64, a: &Args) -> Result<Vec<Fault>, Fa
             } else if thorough {
                 // (People are somewhere in between.)
                 let person = [least, t.secs].map(|s| s * pace::PERSON / 60.0);
-                println!("  a person: about {:.0} to {:.0} min", person[0], person[1]);
+                println!(
+                    "  a person, as a guess: {:.0} to {:.0} min",
+                    person[0], person[1]
+                );
             } else if players == 1 {
                 least = t.secs;
                 if !(secs[0]..=secs[1]).contains(&t.secs) {
