@@ -645,13 +645,10 @@ impl View {
     }
     /// Position in that picture.
     /// The middle of somebody's face in the world.
-    pub fn face_of(&self, id: Id) -> Option<talk::Head> {
+    pub fn face_of(&self, id: Id) -> Option<V3> {
         let f = self.figure(id)?;
         let up = V3::new(0.0, 0.06, 0.0);
-        Some(talk::Head {
-            at: f.bone(clips::Bone::Head).origin + if f.is_made() { V3::ZERO } else { up },
-            is_large: f.kind == Kind::Penny,
-        })
+        Some(f.bone(clips::Bone::Head).origin + if f.is_made() { V3::ZERO } else { up })
     }
     pub fn to_picture(&self, p: V3) -> Vector2 {
         let q = lights::project([p.x, p.y, p.z], [self.org.x, self.org.y]);

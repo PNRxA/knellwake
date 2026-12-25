@@ -1073,26 +1073,47 @@ impl Canvas<'_> {
                     }
                     (Kind::Water, _) => (ink.water, 1.6, 255),
                     (Kind::Stubble, d) => {
-                        // cut corn: rows of short stalks with bare earth between them, trodden down in places
-                        let row = gy.div_euclid(9);
-                        let up = gy.rem_euclid(9);
-                        let gx = gx + (hash(seed, row, 0, 47) % 7) as i32;
-                        let stalk = hash(seed, gx.div_euclid(4), row, 45) as f32 / u32::MAX as f32;
-                        let tall = 2 + (stalk * 3.9) as i32;
-                        let whole = self.n2[k] < 0.60 && d < -0.25;
-                        let land = 3.1 + (self.n1[k] - 0.5) * 3.4 + (self.n3[k] - 0.5) * 1.2;
-                        if whole && stalk > 0.16 && gx.rem_euclid(4) < 2 && up >= 5 - tall && up < 5
-                        {
-                            let tip = if up == 5 - tall { 1.3 } else { 0.0 };
-                            (
-                                ink.pale,
-                                2.5 + tip - f32::from(gx.rem_euclid(4) == 1) * 0.8,
-                                0,
-                            )
-                        } else if whole && up == 5 {
-                            (ink.earth, land - 1.0, 0)
-                        } else if !whole && grain(7, 2, 46) < 0.24 {
-                            (ink.pale, 2.2, 0)
+                        // cut corn. The rows follow the lie of the land, none is as far from the next as the last one was.
+                        let sway = ((self.n1[k] - 0.5) * 46.0 + gx as f32 * 0.035).floor() as i32;
+                        let y = gy + sway;
+                        let block = y.div_euclid(29);
+                        let (mut up, mut row, mut wide) = (y.rem_euclid(29), block * 3, 9);
+                        for h in [8, 11, 10] {
+                            wide = h;
+                            if up < h {
+                                break;
+                            }
+                            up -= h;
+                            row += 1;
+                        }
+                        let land = 3.2 + (self.n1[k] - 0.5) * 2.6 + (self.n3[k] - 0.5) * 1.3;
+                        // a hollow where the water stands, and the tracks of the last cart straight across
+                        let wet = self.n1[k] * 0.7 + self.n2[k] * 0.3;
+                        let cart = (gx as f32 * 0.46 - gy as f32 + (self.n1[k] - 0.5) * 60.0)
+                            .rem_euclid(330.0);
+                        let track = cart < 5.0 || (24.0..29.0).contains(&cart);
+                        let stalk = hash(seed, (gx + row * 5).div_euclid(4), row, 45) as f32
+                            / u32::MAX as f32;
+                        // where it stood thin, where it was trodden, where it stands well
+                        let thick = (self.n2[k] * 1.3 + self.n3[k] * 0.5 - 0.42).clamp(0.0, 0.92);
+                        let tall = 2 + (stalk * 17.0) as i32 % 4;
+                        let col = (gx + row * 5).rem_euclid(4);
+                        if wet < 0.40 {
+                            let deep = wet < 0.36;
+                            (ink.earth, if deep { 1.6 } else { land - 0.9 }, 128)
+                        } else if track {
+                            let edge = (4.0..5.0).contains(&cart) || cart > 28.0;
+                            (ink.earth, if edge { land + 1.2 } else { land - 1.5 }, 0)
+                        } else if d < -0.25 && stalk < thick && col < 2 && up < tall {
+                            let tip = if up == 0 { 1.4 } else { 0.0 };
+                            (ink.pale, 2.3 + tip - f32::from(col == 1) * 0.9, 0)
+                        } else if up == wide - 1 || up == wide - 2 {
+                            // the ridge between two rows
+                            (ink.earth, land + 0.7, 0)
+                        } else if grain(6, 2, 46) < 0.07 {
+                            (ink.pale, 2.0, 0)
+                        } else if self.rich[k] + self.n3[k] * 0.3 > 0.74 {
+                            self.meadow(k, (gx, gy), way, &lush, &grain)
                         } else {
                             (ink.earth, land, 0)
                         }
@@ -1115,14 +1136,14 @@ impl Canvas<'_> {
                         // an open place, not a way: hollows and backs in soft steps, clods, grass that comes in from the rim
                         if !laid && middle.is_none() {
                             let land = self.n1[k] * 0.55 + self.n2[k] * 0.30 + self.n3[k] * 0.22;
-                            l = 2.0 + ((land - 0.30) * 9.5).clamp(0.0, 4.4);
+                            l = 2.9 + ((land - 0.34) * 7.0).clamp(0.0, 3.0);
                             let g = grain(5, 3, 48);
                             if g < 0.07 {
                                 l += if gy.rem_euclid(3) == 0 { 1.5 } else { -0.8 };
                             }
-                            let green =
-                                self.n2[k] * 0.6 + self.rich[k] * 0.5 - (-d * 0.035).min(0.12);
-                            if green > 0.56 {
+                            // (grass in large quiet pieces that grow together towards the rim; bare only where feet go)
+                            let green = self.n1[k] * 0.62 + self.n2[k] * 0.20 + self.rich[k] * 0.35;
+                            if green + 0.16 - (-d * 0.030).min(0.17) > 0.545 {
                                 overgrown = true;
                             }
                         }

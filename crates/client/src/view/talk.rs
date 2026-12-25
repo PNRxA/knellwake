@@ -4,7 +4,7 @@
 use godot::prelude::*;
 
 use super::hud::{Face, Hud, Op, col};
-use super::{Id, View};
+use super::{Id, Kind, View};
 
 /// What is being said now. The game sets `Hud::talk`; `t` counts up while it stands.
 #[derive(Clone, Default)]
@@ -26,12 +26,6 @@ const DIM: u32 = 0xa1aba7;
 const PACE: f32 = 55.0;
 const FACE: (f32, f32) = (90.0, 72.0);
 const ZOOM: f32 = 3.0;
-
-/// Where a face is, and whether it needs more room than a person's.
-pub struct Head {
-    pub at: Vector3,
-    pub is_large: bool,
-}
 
 /// Breaks a text into lines no wider than `room`.
 fn lines(text: &str, room: f32, width: impl Fn(&str) -> f32) -> Vec<String> {
@@ -78,9 +72,13 @@ impl Hud {
         let mut left = x + 12.0;
         if let Some(head) = s.who.and_then(|id| view.face_of(id)) {
             // (a mule's head is a long one)
-            let zoom = if head.is_large { ZOOM - 1.0 } else { ZOOM };
+            let mule = s
+                .who
+                .and_then(|id| view.figure(id))
+                .is_some_and(|f| f.kind == Kind::Penny);
+            let zoom = if mule { ZOOM - 1.0 } else { ZOOM };
             let src = Vector2::new(FACE.0, bh) / zoom;
-            let at = (view.to_picture(head.at) - src * 0.5).floor();
+            let at = (view.to_picture(head) - src * 0.5).floor();
             let to = Rect2::new(Vector2::new(x, y), Vector2::new(FACE.0, bh));
             o.push(Op::Picture(self.scaled(to), Rect2::new(at, src)));
             self.fill(o, x - 1.0, y, 1.0, bh, col(BRASS, 1.0));

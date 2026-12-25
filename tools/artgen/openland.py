@@ -13,6 +13,7 @@ def rects(p):             # a stepped outline as few upright boxes: bands betwee
             else: out.append([x0,a,x1,b])
     return out
 def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
+    crows=[]
     # a shrine that has to be lit is dark: its candles come with the game
     lights[:]=[l for l in lights if not any(q['mesh']=='wayside_shrine' and np.hypot(l['p'][0]-q['at'][0],l['p'][2]-q['at'][1])<2 for q in geo.get('props',[]))]
     r=np.random.default_rng(zlib.crc32(name.encode())+int(A.get('seed',0))); roofs=[]; masses=A.get('masses',[])
@@ -59,9 +60,13 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
             if q[0]=='tree' and abs(q[1]-p['at'][0])<.1 and abs(q[2]-p['at'][1])<.1: q[0]='yew'; q[7]=2.6
     for p in place:                   # an oak where the game says a tree of that girth
         if p[0]=='tree' and any(q['mesh']=='tree' and q.get('r',0)>1 and abs(q['at'][0]-p[1])<.1 and abs(q['at'][1]-p[2])<.1 for q in geo.get('props',[])): p[0]='oak'; p[7]=4.5
+    for p in place:
+        if p[0]=='haycock': p[0]='haycock_wet'
     for h in A.get('hedges',[]):
         x0,z0,x1,z1,t=h['shape']['wall']; L=np.hypot(x1-x0,z1-z0); m=max(1,round(L/1.45)); yaw=round(float(np.degrees(np.arctan2(-(z1-z0),x1-x0))),1)
         for i in range(m): u=(i+.5)/m; put('hedge' if r.random()<.6 else 'hedge_b',x0+(x1-x0)*u,z0+(z1-z0)*u,yaw+int(r.integers(2))*180,round(L/m/1.45,3),round(r.uniform(.85,1.15),2),round(r.uniform(.9,1.05),2),.9)
+    for p in key('hay_field'):       # left behind when it began to rain, or when something else began
+        x,z=p['at']; q=-1 if p['mirrored'] else 1; put('oh_harrow',x+5.2*q,z+4.4,24*q,.8,.8,.8,.4); crows.append([round(x-3.5*q,2),round(z+3.0,2),7]); crows.append([round(x+2.5*q,2),round(z-6.0,2),5]); [put('sheaf_wet',x+a*q,z+b,int(r.integers(0,360))) for a,b in ((-5.5,-1.5),(-6.3,-.9),(6.4,-2.2))]
     for p in key('lych_foot'):
         x,z=p['at']; put('gatehouse_front',x,z-11,0,1,1,1,6.0); lights.append(dict(p=[x,3.0,round(z-9.6,2)],r=4.6,s=2.9,k=1,cast=1,flick=1)); [lights.append(dict(p=[x+q,1.6,z-8.6],r=3.4,s=2.2,k=1,cast=0,flick=1)) for q in (-2.6,2.6)]
     # everything else that is solid: thorn, with cypresses in it; a ruin has its walls along the edges and thorn within
@@ -109,7 +114,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
             P_=np.array(q['points']); d=np.hypot(P_[:,0]-x,P_[:,1]-z).min()
             if d<q['width']/2+2.6: return d<q['width']/2+.5
         return False
-    small=0; taken=[(q[1],q[2],.9) for q in place if q[0] in('grave0','grave1','grave2','tomb','statue_a','statue_b','tree','tree_b','yew','lantern','brazier','coffin','coffin_open','well','cart','column')]; crows=[]
+    small=0; taken=[(q[1],q[2],.9) for q in place if q[0] in('grave0','grave1','grave2','tomb','statue_a','statue_b','tree','tree_b','yew','lantern','brazier','coffin','coffin_open','well','cart','column')]
     free=lambda x,z,m:all((x-a)**2+(z-b)**2>(m+c)**2 for a,b,c in taken)
     # burying places: rows, more or less crooked, each with a habit of its own
     KIND=[['grave_s0','grave_s1','grave_s2','grave_s3','grave_s0','grave_broken'],['grave_kerb','grave_kerb','grave_s2','grave_fence','grave_s1'],['grave_cross','grave_cross','grave_wire','grave_sunk','mound'],['grave_sunk','grave_broken','grave_s3','grave_s1','slab_down'],['grave_fresh','grave_cross','grave_fresh','mound_b']]

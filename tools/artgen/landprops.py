@@ -110,9 +110,13 @@ def wreck(m):            # a hay cart that has lost a wheel
     k=Model('_'); k.skinned=False; wain(k); R_=rot((-14,0,-9))
     for v,n,u,b,w,f in zip(k.V,k.N,k.U,k.B,k.W,k.F): m.V.append(np.maximum(v@R_.T+A([0,.02,0]),[-9,.0,-9])); m.N.append(n@R_.T); m.U.append(u); m.B.append(b); m.W.append(w); m.F.append(f+m.n)
     m.n+=k.n; c=A([1.1,.05,1.15]); m.add(tube([c+(.45*np.sin(t),.03*np.sin(t),.45*np.cos(t)) for t in np.linspace(0,6.283,21)],[.05]*21,6),'wood',bias=1.4); [m.add(tube([c,c+(.45*np.sin(t),.03*np.sin(t),.45*np.cos(t))],[.026]*2,5),'wood',bias=1.0) for t in np.arange(0,6.2,.785)]
+def wet(f):               # the same after a week of rain, at night
+    def g(m): k=Model('k'); add=k.add; k.add=lambda shape,ramp,bone='pelvis',bias=0.,**o: add(shape,'wicker' if ramp in('straw','stubble') else ramp,bone,bias-1.3 if ramp in('straw','stubble') else bias-.4,**o); f(k); m.V+=k.V; m.N+=k.N; m.U+=k.U; m.B+=k.B; m.W+=k.W; m.F+=k.F; m.n=k.n
+    return g
 if __name__=='__main__':
     M=dict(dry=lambda m:drystone(m,-BAY/2,BAY/2,.95,1),dry_b=lambda m:drystone(m,-BAY/2,BAY/2,.95,2),dry_gap=lambda m:drystone(m,-BAY/2,BAY/2,.95,3,gap=.2),dry_low=lambda m:drystone(m,-BAY/2,BAY/2,.58,4),dry_low_b=lambda m:drystone(m,-BAY/2,BAY/2,.58,5),
      dry_side=lambda m:drystone(m,-BAY/2,BAY/2,.85,6,ax=1),dry_side_b=lambda m:drystone(m,-BAY/2,BAY/2,.85,7,ax=1),dry_post=post,hurdle=hurdle,rope=rope,ropepost=ropepost,barn=barn,barn_door=lambda m:barn(m,True))
     P=dict(gatepost=gatepost,rowan_a=lambda m:trunk(m,11),rowan_b=lambda m:trunk(m,23),rowan_dead=lambda m:trunk(m,35,True),stump=stump,haycock=haycock,cider_press=cider_press,cask_stack=cask_stack,trough=trough,wain=wain,cask=lambda m:cask(m,(0,0,0),ax='y'),ladder=ladder,swing=swing,shrine=shrine,flail=flail,fork=fork,sheaf=sheaf,wreck=wreck,basket=basket)
+    P.update(haycock_wet=wet(haycock),sheaf_wet=wet(sheaf))
     for n,b in M.items(): weapon(n,b,True)
     for n,b in P.items(): weapon(n,b)
