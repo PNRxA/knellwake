@@ -623,7 +623,9 @@ impl Hud {
         for (i, (s, c, t)) in self.news.iter().rev().take(7).enumerate() {
             let a = ((6.0 - t) / 1.0).clamp(0.0, 1.0);
             let x = w - 12.0 - self.width(Face::Small, s);
-            let y = h - 60.0 - 12.0 * i as f32;
+            // (Above the box of whoever talks.)
+            let low = if self.talk.is_some() { 146.0 } else { 60.0 };
+            let y = h - low - 12.0 * i as f32;
             self.text(o, Face::Small, x, y, s, col(*c, a), true);
         }
         if let Some((name, what, part)) = &self.task {

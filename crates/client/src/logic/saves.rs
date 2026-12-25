@@ -295,3 +295,28 @@ mod tests {
         std::fs::remove_dir_all(dir).ok();
     }
 }
+
+#[cfg(test)]
+mod long {
+    use knell_sim::{Content, Hero, Save};
+
+    /// Characters from before the long campaign keep their level, and what they have towards the next one is worth no
+    /// more than one level at once.
+    #[test]
+    fn a_character_of_the_old_table_stays_at_its_level() {
+        let c = Content::game().unwrap();
+        assert!(c.long(), "the experience of the long campaign counts");
+        let x = &c.hero.xp;
+        for level in 1..=x.most_level {
+            let mut save = Save::default();
+            save.sheet.level = level;
+            save.xp = (x.first * x.grow.powi(i32::from(level) - 1)).round() - 1.0;
+            let mut h = Hero::new(c.clone(), save, 1);
+            assert_eq!(h.save.sheet.level, level);
+            // (One more, and it is the next level at most.)
+            assert!(h.save.xp < h.needed(), "level {level}");
+            h.save.xp += 1.0;
+            assert!(h.save.xp <= h.needed(), "level {level}");
+        }
+    }
+}

@@ -67,6 +67,8 @@ pub struct Report {
     pub deaths: BTreeMap<String, u32>,
     /// Area and fight, seconds it took, damage taken, least health in percent.
     pub fights: Vec<(String, f32, f32, f32)>,
+    /// Areas in the order in which they were left, and the seconds spent there.
+    pub stays: Vec<(String, f32)>,
     pub level: u8,
     pub things: usize,
     pub gold: u32,

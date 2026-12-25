@@ -82,7 +82,7 @@ tapes)
   "$ROOT/scripts/play.sh" 1500 "$T/tapes.log" --smoke=solo --seed=${SEED:-5} --steps=6 --shots=none --tapes="$ROOT/crates/client/tests/tapes" --user="$T/u"; RC=$?; keep; exit $RC ;;
 solo | hurt)
   P=good; [ "$WHAT" = hurt ] && P=careless
-  "$ROOT/scripts/play.sh" 2700 "$T/$WHAT.log" --smoke=solo --seed=5 --steps=6 --player=$P ${ACTS:+--acts=all} ${DRAFT:+--draft=$DRAFT} ${SHOTS:+--shots=$SHOTS} --limit=1500 --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
+  "$ROOT/scripts/play.sh" ${WALL:-9000} "$T/$WHAT.log" --smoke=solo --seed=5 --steps=${STEPS:-6} --player=$P ${QUALITY:+--quality=$QUALITY} ${ACTS:+--acts=all} ${DRAFT:+--draft=$DRAFT} ${SHOTS:+--shots=$SHOTS} --limit=${LIMIT:-6000} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
 players)
   # Everybody in turn, those who play badly too; what they went through ends up in one table.
   [ -n "$OUT" ] || { OUT=$ROOT/out/players; mkdir -p "$OUT"; }

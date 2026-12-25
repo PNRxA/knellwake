@@ -98,6 +98,8 @@ pub struct Smoke {
     /// Together, and the host is taken away: seconds alone since, and the experience at that moment.
     left: Option<(f32, f32)>,
     waits_for_end: bool,
+    /// The area one is in, and since when.
+    stay: Option<(String, f32)>,
     /// Memory for pictures after a map, the first time.
     first: HashMap<String, f64>,
 }
@@ -196,6 +198,7 @@ impl Smoke {
             inputs: VecDeque::new(),
             broken: Broken::new(args.get("break"), args.get("die")),
             left: None,
+            stay: None,
             waits_for_end: args.contains_key("orphan"),
             first: HashMap::new(),
         }
@@ -1143,6 +1146,38 @@ impl Smoke {
             |f: &knell_sim::FoeView| g.content.foe(f.snap.kind).is_some_and(FoeDef::is_boss);
         let mut moments: Vec<String> = Vec::new();
         let mut say = |s: &str| moments.push(s.to_owned());
+        let key = g.content.area(m.area.area).map(|a| a.def.key.clone());
+        if let Some(key) = key.filter(|k| self.stay.as_ref().is_none_or(|s| s.0 != *k))
+            && let Some((was, since)) = self.stay.replace((key, self.t))
+        {
+            let secs = (self.t - since).round();
+            // (A guess, until people have played: PERSON in crates/maps/src/pace.rs.)
+            let person = secs * 2.6 / 60.0;
+            godot_print!("SMOKE: {was} took {secs:.0} s, a person perhaps {person:.0} min");
+            self.report.stays.push((was, secs));
+        }
+        if let Some((key, since)) = &self.stay
+            && self.t - since > 3.0
+        {
+            say(&format!("area_{key}"));
+        }
+        if let Some(t) = &g.hud.talk
+            && t.t > 1.8
+        {
+            say(if t.who.is_some() { "talk" } else { "note" });
+        }
+        if g.talk.open.as_ref().is_some_and(|o| o.small && o.t > 0.5) {
+            say("talk_in_fight");
+        }
+        if m.area.boss.is_none()
+            && let Some(f) = m.foes.values().find(|f| {
+                matches!(g.content.foe(f.snap.kind), Some(d) if d.key == "the_heap" || d.key == "choirmaster")
+            })
+            && f.pos.dist(h.pos) < 6.0
+            && let Some(d) = g.content.foe(f.snap.kind)
+        {
+            say(&d.key);
+        }
         if near >= 2 && landed {
             say("first_fight");
         }

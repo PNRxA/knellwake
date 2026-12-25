@@ -229,9 +229,20 @@ enum Want {
     Toll,
 }
 
+fn needed(c: &Content, level: u8) -> f32 {
+    let x = &c.hero.xp;
+    if c.long() {
+        return x.long.needed(level).round();
+    }
+    (x.first * x.grow.powi(i32::from(level) - 1)).round()
+}
+
 impl Hero {
     pub fn new(content: Arc<Content>, mut save: Save, seed: u64) -> Self {
         save.tidy(&content);
+        // (Another table than the one it was won by: never more than the next level at once.)
+        let most = needed(&content, save.sheet.level) - 1.0;
+        save.xp = save.xp.min(most.max(0.0));
         let stats = stats(&content, &save);
         let (kit, rules, _) = crate::growth::build(&content, &save);
         Self {
@@ -437,11 +448,7 @@ impl Hero {
 
     /// Experience from this level to the next.
     pub fn needed(&self) -> f32 {
-        let x = &self.content.hero.xp;
-        if self.content.long() {
-            return x.long.needed(self.save.sheet.level).round();
-        }
-        (x.first * x.grow.powi(i32::from(self.save.sheet.level) - 1)).round()
+        needed(&self.content, self.save.sheet.level)
     }
 
     /// Puts an item on; returns what it replaces.

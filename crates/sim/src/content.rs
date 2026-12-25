@@ -1298,7 +1298,13 @@ pub fn level_times(level: u8) -> f32 {
 impl Content {
     /// The content of the game.
     pub fn game() -> Result<Arc<Content>, ContentError> {
-        Self::parse([FILES[0], FILES[1], FILES[2], FILES[3]], &FILES[4..]).map(Arc::new)
+        let files = [FILES[0], FILES[1], FILES[2], FILES[3]];
+        // (What is built in cannot change any more: the tests check it, not everybody at every start.)
+        if cfg!(debug_assertions) {
+            Self::parse(files, &FILES[4..]).map(Arc::new)
+        } else {
+            Self::read(files, &FILES[4..]).map(Arc::new)
+        }
     }
 
     /// Reads and checks. (Tests bring their own files.)
@@ -1368,7 +1374,14 @@ impl Content {
         Ok(Arc::new(c))
     }
 
-    pub fn parse(
+    /// Reads and checks.
+    pub fn parse(files: [&str; 4], areas: &[&str]) -> Result<Content, ContentError> {
+        let c = Self::read(files, areas)?;
+        c.check().map_err(ContentError::Wrong)?;
+        Ok(c)
+    }
+
+    fn read(
         [foes, hero, loot, growth]: [&str; 4],
         areas: &[&str],
     ) -> Result<Content, ContentError> {
@@ -1386,18 +1399,23 @@ impl Content {
         let growth = serde_json::from_str(growth).map_err(|e| ContentError::Json("growth", e))?;
         let defs: Result<Vec<AreaDef>, _> = areas.iter().map(|a| serde_json::from_str(a)).collect();
         let defs = defs.map_err(|e| ContentError::Json("an area", e))?;
-        let areas = defs
-            .into_iter()
-            .map(|def| {
-                let ground = Ground::new(&def);
-                Area {
-                    waters: Waters::new(&def, &ground),
-                    ground,
-                    stubble: Stubble::new(&def),
-                    def,
-                }
-            })
-            .collect();
+        let area = |def: AreaDef| {
+            let ground = Ground::new(&def);
+            Area {
+                waters: Waters::new(&def, &ground),
+                ground,
+                stubble: Stubble::new(&def),
+                def,
+            }
+        };
+        // (Measuring the ground takes the longest: all areas at once.)
+        let areas = std::thread::scope(|s| {
+            let area = &area;
+            let all: Vec<_> = defs.into_iter().map(|d| s.spawn(move || area(d))).collect();
+            all.into_iter()
+                .map(|t| t.join().expect("an area is measured"))
+                .collect()
+        });
         let mut texts = BTreeMap::new();
         for (act, all) in TEXTS {
             let all: BTreeMap<String, Said> =
@@ -1413,7 +1431,6 @@ impl Content {
             areas,
             hash: mix(&[hash]) as u32,
         };
-        c.check().map_err(ContentError::Wrong)?;
         Ok(c)
     }
 

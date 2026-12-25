@@ -165,6 +165,8 @@ impl INode for KnellEars {
 pub struct KnellGame {
     heard: Heard,
     game: Option<Game>,
+    /// The content, while it is being read, and what the program was called with.
+    reading: Option<(Reading, HashMap<String, String>)>,
     /// A picture to be saved, once it has been drawn: path, frames left.
     shot: Option<(String, u8)>,
     /// Being looked at: frames left, the first of two pictures.
@@ -190,19 +192,32 @@ impl INode for KnellGame {
         let mut ears = KnellEars::new_alloc();
         ears.bind_mut().heard = self.heard.clone();
         self.base_mut().add_child(&ears);
-        let me = self.to_gd().upcast::<Node>();
-        match Game::new(&me, &args) {
-            Ok(g) => self.game = Some(g),
-            Err(e) => {
-                godot_error!("The game can't begin: {e}");
-                self.base().get_tree().quit_ex().exit_code(1).done();
-            }
-        }
+        // (Reading and measuring all maps takes a while: the window is there and answers meanwhile.)
+        self.reading = Some((read_content(&args), args));
     }
 
     fn process(&mut self, dt: f64) {
+        if let Some((reading, args)) = self.reading.take_if(|r| r.0.is_finished()) {
+            let me = self.to_gd().upcast::<Node>();
+            let content = reading.join();
+            let content = content.unwrap_or_else(|_| Err("reading the maps failed".into()));
+            match content.and_then(|c| Game::new(&me, &args, c)) {
+                Ok(g) => self.game = Some(g),
+                Err(e) => {
+                    godot_error!("The game can't begin: {e}");
+                    self.base().get_tree().quit_ex().exit_code(1).done();
+                }
+            }
+            return;
+        }
         for h in std::mem::take(&mut *self.heard.borrow_mut()) {
-            let Some(g) = &mut self.game else { return };
+            let Some(g) = &mut self.game else {
+                // (Closed before it has begun.)
+                if matches!(h, News::Close) {
+                    self.base().get_tree().quit();
+                }
+                return;
+            };
             match h {
                 News::Event(e) => g.event(e),
                 News::Close => g.quit = true,
@@ -291,9 +306,35 @@ impl INode for KnellGame {
     }
 }
 
+type Reading = std::thread::JoinHandle<Result<Arc<Content>, String>>;
+
+/// Reads the content on a thread of its own.
+fn read_content(args: &HashMap<String, String>) -> Reading {
+    // `--draft=lych_lane,gatehouse`: maps that are not in the game yet, one begins in the first.
+    let draft = args.get("draft").map(|names| {
+        let read = |n: &str| {
+            let path = format!("res://data/{n}.json");
+            godot::classes::FileAccess::get_file_as_string(&path).to_string()
+        };
+        names.split(',').map(read).collect::<Vec<String>>()
+    });
+    let all = args.contains_key("acts");
+    std::thread::spawn(move || {
+        let c = match draft {
+            Some(new) => Content::draft(&new),
+            None if all => Content::everything(),
+            None => Content::game(),
+        };
+        c.map_err(|e| e.to_string())
+    })
+}
+
 impl Game {
-    fn new(me: &Gd<Node>, args: &HashMap<String, String>) -> Result<Self, String> {
-        let content = Content::game().map_err(|e| e.to_string())?;
+    fn new(
+        me: &Gd<Node>,
+        args: &HashMap<String, String>,
+        content: Arc<Content>,
+    ) -> Result<Self, String> {
         let dir = match args.get("user") {
             Some(d) => PathBuf::from(d),
             None => PathBuf::from(Os::singleton().get_user_data_dir().to_string()),
@@ -302,22 +343,6 @@ impl Game {
         if let Some(q) = args.get("quality").and_then(|q| q.parse().ok()) {
             settings.quality = q;
         }
-        let content = match args.get("acts") {
-            Some(_) => Content::everything().map_err(|e| e.to_string())?,
-            None => content,
-        };
-        // `--draft=lych_lane,gatehouse`: maps that are not in the game yet, one begins in the first.
-        let content = match args.get("draft") {
-            Some(names) => {
-                let read = |n: &str| {
-                    let path = format!("res://data/{n}.json");
-                    godot::classes::FileAccess::get_file_as_string(&path).to_string()
-                };
-                let new: Vec<String> = names.split(',').map(read).collect();
-                Content::draft(&new).map_err(|e| e.to_string())?
-            }
-            None => content,
-        };
         let built = |a: &knell_sim::Area| {
             if !content.released(a.def.act) {
                 return None;
@@ -1253,7 +1278,15 @@ impl Game {
                         && let Some(a) = c.area(area.area)
                     {
                         let line = match a.def.key.as_str() {
+                            "lych_lane" => "Three shrines, and a light at the end.",
+                            "gatehouse" => "A fire, a kettle, a door that holds.",
+                            "almonry" => "Bread was given here once.",
+                            "graveyard" => "Nobody sleeps.",
+                            "scriptorium" => "Somebody is still writing.",
+                            "undercroft" => "Follow the lantern.",
+                            "belfry_court" => "Three frames, and one great wheel.",
                             "rowanfall" => "The harvest was never brought in.",
+                            "saltmere" => "Mind the tide.",
                             _ => "Its bell is silent.",
                         };
                         self.hud.banner = Some((a.def.name.clone(), line.into(), 0.0));
@@ -1377,7 +1410,11 @@ impl Game {
                 self.stage.hear("ui/error", 1.0, None);
             }
         }
-        if takes && let Some(a) = c.area(r.session.mirror.area.area) {
+        // (A bot takes whatever there is at every moment, and would go back and forth: it says itself when it wants through.)
+        if takes
+            && self.smoke.is_none()
+            && let Some(a) = c.area(r.session.mirror.area.area)
+        {
             let near = |e: &knell_sim::ExitDef| {
                 let at = V2 {
                     x: e.at[0],
