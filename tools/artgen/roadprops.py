@@ -111,8 +111,7 @@ def roof_thatch(m,old=False):
         for i in range(9): x=-1.0+.25*i; m.add(tube([on(x+r.normal(0,.02),u+.24,.10),on(x,u+.05,.17),on(x+r.normal(0,.03),u-.12-r.uniform(0,.05),.13)],[.13,.150,.105],6,flat=.7),c[(i+k)%3],bias=r.uniform(-.3,.7)); [m.add(tube([on(x+q*.07,u-.02,.24),on(x+q*.08+r.normal(0,.02),u-.19-r.uniform(0,.05),.17)],[.014,.005],4),c[0],bias=1.2) for q in (-1,0,1)]
     if not old: [m.add(tube([on(x,.93+.05*(q%2),.27) for q,x in enumerate(np.linspace(-1.13,1.13,11))],[.020]*11,5),'must',bias=1.) for _ in (0,)]; m.add(tube([on(-1.13,1.03,.16),on(0,1.03,.18),on(1.13,1.03,.16)],[.17]*3,8),'straw',bias=1.)
 def roof_old(m): roof_thatch(m,True); [m.add(ell(on(x,u,.26),(.20,.05,.14)),'moss',bias=.9) for x,u in ((-.6,.7),(.5,.3),(.2,.85))]
-def tie_beam(m): m.add(box((0,2.62,1.5),(.075,.085,6.6),bev=.12),'wood',bias=1.1); [m.add(box((0,2.42,z),(.055,.30,.055),(q*42,0,0),bev=.1),'wood',bias=.8) for z,q in ((-4.75,1),(7.75,-1))]
-def garland(m):           # rowan and ribbons from beam to beam, 4.5 m
+def garland(m):           # rowan and ribbons, hung along the wall, 4.5 m
     r=RNG(1784); f=lambda u:A((-2.25+4.5*u,2.55-.62*4*u*(1-u),0)); m.add(tube([f(u) for u in np.linspace(0,1,15)],[.016]*15,4),'moss',bias=.6)
     for u in np.linspace(.03,.97,22): p=f(u); m.add(tube([p,p+A((r.normal(0,.05),-.08,.05)),p+A((r.normal(0,.08),-.17,.03))],[.006,.040,.004],5,flat=.35),'leafred' if r.random()<.4 else 'moss',bias=r.uniform(.2,1.2)); r.random()<.55 and berries(m,p+A((0,-.07,.05)),4,.028,r)
     for u,c in ((.2,'red'),(.5,'wax'),(.8,'red')): p=f(u); m.add(tube([p,p+A((.03,-.20,.04)),p+A((-.02,-.42,.03))],[.02,.035,.012],5,flat=.35),c,bias=.4)
@@ -121,5 +120,5 @@ def harvest_wreath(m):    # over the hearth: a crown of ears, whole again
 def inn_window_d(m):      # the window of the gatehouse with the afternoon in it
     from homeprops import inn_wall; k=Model('k'); inn_wall(k,1); lay(m,k,ry(0),(0,0,0),floor=-9); m.add(box((0,1.52,-.022),(.60,.50,.010)),'leafgold',bias=1.2); [m.add(box((x,y,-.010),(.12,.10,.004)),'wax',bias=.6) for x,y in ((-.18,1.84),(.18,1.52),(.48,1.18),(-.48,1.52))]
 if __name__=='__main__':
-    P={k:v for k,v in globals().items() if callable(v) and k in 'field_gate stile milestone_field signpost vane_post shepherd_hut hay_rick yoke_rack drovers_fire salt_lick pollard hat cow_parsley ribbon_lost straw_blown inn_sign bar barrel_rack inn_table settle inn_hearth bread_oven writing_box stall thatch_pile beam_pile ladder_lean flower_tub roof_rafters roof_laths roof_thatch roof_old tie_beam garland harvest_wreath inn_window_d'.split()}
+    P={k:v for k,v in globals().items() if callable(v) and k in 'field_gate stile milestone_field signpost vane_post shepherd_hut hay_rick yoke_rack drovers_fire salt_lick pollard hat cow_parsley ribbon_lost straw_blown inn_sign bar barrel_rack inn_table settle inn_hearth bread_oven writing_box stall thatch_pile beam_pile ladder_lean flower_tub roof_rafters roof_laths roof_thatch roof_old garland harvest_wreath inn_window_d'.split()}
     for n,b in P.items(): weapon(n,b)

@@ -13,7 +13,7 @@ def build(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights
             if a[0]-.6<=x<=a[2]+.6 and a[1]-.6<=z<=a[3]+.6: return c
         return {}
     polys=lambda k:[np.round(np.array(shape(p['shape']),float),2).tolist() for p in geo.get('patches',[]) if p['kind']==k]
-    LAND=dict(cells={k:CELLS[k] for k in 'rowan birch bush berry grass tall reed fern heather thistle flower leaf stub apple'.split()},tones={k:RAMP[k] for k in 'grass earth stubble straw leafred leafgold red char stone water'.split()},stubble=polys('stubble'),
+    LAND=dict(cells={k:CELLS[k] for k in 'rowan birch bush berry grass tall reed fern heather thistle flower leaf stub apple'.split()},tones={k:RAMP[k] for k in 'grass earth stubble straw leafred leafgold red char stone water wood'.split()},stubble=polys('stubble'),
         water=[np.round(np.array(shape(p['poly'] if isinstance(p.get('poly'),dict) else p),float),2).tolist() for p in geo.get('water',[])],shallows=F.get('shallows',[]),fords=F.get('fords',[]),ways=[],yards=[],threshing=[],suns=[],trees=[],bare=[],hedges=[],walls=[],heaps=[],feet=[],swept=[],tufts=[])
     n2=lambda *v:[round(float(x),2) for x in v]
     tree=lambda kind,x,z,sc=1.:LAND['trees'].append(n2(x,z,sc)+[int(kind=='rowan_a')])

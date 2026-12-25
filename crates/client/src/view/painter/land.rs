@@ -38,6 +38,8 @@ pub struct Tones {
     char: u8,
     stone: u8,
     water: u8,
+    #[serde(default)]
+    wood: u8,
 }
 #[derive(Deserialize, Clone, Debug, Default)]
 pub struct Land {
@@ -46,6 +48,9 @@ pub struct Land {
     /// middle line and width
     #[serde(default)]
     ways: Vec<(Vec<[f32; 2]>, f32)>,
+    /// under a roof: x0 z0 x1 z1, 0 = boards, 1 = trodden straw
+    #[serde(default)]
+    floors: Vec<(f32, f32, f32, f32, u8)>,
     /// where herds have gone: middle line and width of a band of short dry grass
     #[serde(default)]
     droves: Vec<(Vec<[f32; 2]>, f32)>,
@@ -542,8 +547,60 @@ impl Canvas<'_> {
         }
         let wd = self.brook(l, sx, sz);
         self.fallen(l, sx, sz);
+        for f in &l.floors {
+            self.indoors(f, t);
+        }
         wd
     }
+    /// Boards that feet have worn pale, or straw on beaten earth.
+    fn indoors(&mut self, &(x0, z0, x1, z1, kind): &(f32, f32, f32, f32, u8), t: &Tones) {
+        const BOARD: i32 = 9;
+        let Some((xs, ys)) = self.part(x0, z0, x1, z1) else {
+            return;
+        };
+        let seed = self.p.recipe.seed;
+        for j in ys {
+            let gy = self.gy + j as i32;
+            let (row, down) = (gy.div_euclid(BOARD), gy.rem_euclid(BOARD));
+            let shift = (Dice::new(seed, row, 0, 470).unit() * 120.0) as i32;
+            for i in xs.clone() {
+                let k = j * BW + i;
+                let gx = self.gx + i as i32 + shift;
+                if kind == 1 {
+                    let straw = self.n3[k] * 0.6 + self.n2[k] * 0.7 > 0.68;
+                    let stalk = Dice::new(seed, gx.div_euclid(9), gy, 473).unit();
+                    self.ramp[k] = match straw {
+                        true if stalk > 0.82 => t.straw,
+                        true => t.stubble,
+                        _ => t.earth,
+                    };
+                    let lines = stalk * 2.0 - 1.0;
+                    self.lev[k] = if straw {
+                        (2.6 + lines + (self.n1[k] - 0.5) * 2.0).clamp(1.4, 4.4)
+                    } else {
+                        (2.6 + (self.n1[k] - 0.5) * 2.4).clamp(1.6, 3.8)
+                    };
+                    continue;
+                }
+                let (one, along) = (gx.div_euclid(120), gx.rem_euclid(120));
+                let mut d = Dice::new(seed, one, row, 471);
+                let tone = d.unit() * 1.3;
+                let grain = Dice::new(seed, gx.div_euclid(11), gy, 472).unit();
+                let nail = (along == 3 || along == 116) && (down == 3 || down == 6);
+                self.ramp[k] = t.wood;
+                self.lev[k] = if down == 0 || along == 0 {
+                    0.8
+                } else if nail {
+                    1.4
+                } else {
+                    let up = if down == 1 { 0.7 } else { 0.0 };
+                    let dark = if grain > 0.86 { 0.9 } else { 0.0 };
+                    (2.9 + tone + up - dark + (self.n1[k] - 0.5) * 1.4).clamp(1.8, 5.4)
+                };
+            }
+        }
+    }
+
     /// Metres to the nearest drove, negative on it.
     fn herds(&self, l: &Land) -> Vec<f32> {
         let near: Vec<Layer> = l

@@ -660,6 +660,12 @@ impl View {
             a.bells = places;
         }
     }
+    /// How far the roof of the Rowan Inn has been mended, 0..=7: beams, laths, thatch, a wreath.
+    pub fn mended(&mut self, steps: u8) {
+        if let Some(a) = &mut self.area {
+            a.mended(steps);
+        }
+    }
     /// A barrel that rolls towards `yaw`, every frame; it throws up water or dust by what lies under it. `Fx::barrel_end` takes it away.
     pub fn barrel(&mut self, id: u32, at: V3, yaw: f32) {
         let wet = self.area.as_ref().is_some_and(|a| a.wetness(at) == 2);

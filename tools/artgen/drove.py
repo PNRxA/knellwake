@@ -89,7 +89,7 @@ def inn(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights,w
     r=np.random.default_rng(21); n2=lambda *v:[round(float(x),2) for x in v]; WX=W/land.PX; WZ=H/land.PZ; f=lambda x,z:float(at(sd,x,z))
     YARD,TAP,BARN=(0,12,38,30),(4,-5,22,8),(24,-4,38,9); A['courts']=[dict(rect=list(YARD),floor='yard'),dict(rect=list(TAP),sun=.50)]; A['north']=A['south']=A['side']='none'
     A.setdefault('features',{})['paths']=[dict(via=[[-8,21],[0,21],[10,20],[13,16],[13,9]],w=1.6),dict(via=[[13,16],[20,23],[30,24],[38,24],[46,24]],w=1.8),dict(via=[[31,24],[31,9]],w=1.6)]
-    D=land.build(A,geo,name,out,walk,[],shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights,wicks,put,inpoly,cx,cz); L=D['ground']['land']; L['floors']=[[*TAP,0],[11,8,15,12.2,0],[*BARN,1],[29,9,33,12.2,1]]
+    D=land.build(A,geo,name,out,walk,[],shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights,wicks,put,inpoly,cx,cz); L=D['ground']['land']; L['feet']=[q for q in L['feet'] if not any(a<q[0]<c and b<q[1]<d for a,b,c,d in(TAP,BARN))]; L['floors']=[[*TAP,0],[11,8,15,12.2,0],[*BARN,1],[29,9,33,12.2,1]]
     hedge=lambda xa,za,xb,zb,h:L['hedges'].append(n2(xa,za,xb,zb,h)); shade=lambda xa,za,xb,zb,h:L['walls'].append(n2(xa,za,xb,zb,h))
     def row(ms,x0,x1,z,occl=0,**k): n=max(1,round((x1-x0)/BAY)); [put(ms[i%len(ms)],x0+(i+.5)*(x1-x0)/n,z,0,(x1-x0)/n/BAY,1,1,occl) for i in range(n)]
     def col(ms,x,z0,z1): n=max(1,round((z1-z0)/BAY)); [put(ms[i%len(ms)],x,z0+(i+.5)*(z1-z0)/n,0,1,1,(z1-z0)/n/BAY) for i in range(n)]
@@ -112,6 +112,5 @@ def inn(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights,w
     G=[]; w=18/8
     for i in range(8):
         x=4+(i+.5)*w; old=i in(0,1,7); G.append(['roof_rafters',x,-5.1,0,0 if i in(2,6) else 1+i%2,99]) if not old else G.append(['roof_old',x,-5.1,0,0,6]); a=2+(i%3>0)+(i>4) if not old else 6; G.append(['roof_laths',x,-5.1,0,a if not old else 6,99]); G.append(['roof_thatch',x,-5.1,0,(4+(i>3)) if not old else 7-(i>1),99])
-    for x,n in ((8.5,0),(13.,1),(17.5,2)): G.append(['tie_beam',x,0,0,n,99])
-    for x,z,n in ((10.75,1.0,6),(15.25,1.0,6),(10.75,5.,7),(15.25,5.,7)): G.append(['garland',x,z,0,n,99])
-    G.append(['harvest_wreath',13,-4.95,0,7,99]); D['grows']=[[g[0],*n2(*g[1:4]),g[4],g[5]] for g in G]; return D
+    for x,n in ((6.25,5),(19.75,6),(10.75,7),(15.25,7)): G.append(['garland',x,-4.72,0,n,99])      # along the wall: nothing hangs before those who walk there
+    G.append(['harvest_wreath',13,-4.35,0,7,99]); D['grows']=[[g[0],*n2(*g[1:4]),g[4],g[5]] for g in G]; return D

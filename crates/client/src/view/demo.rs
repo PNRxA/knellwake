@@ -881,6 +881,8 @@ impl KnellDemo {
                         let (x, z, turn) = (n(), n(), n());
                         if name == "bells" {
                             a.bells = x as u8;
+                        } else if name == "mended" {
+                            a.mended(x as u8);
                         } else {
                             a.show(name, p + V3::new(x, 0.0, z), turn);
                         }

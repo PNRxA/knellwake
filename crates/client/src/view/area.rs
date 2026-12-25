@@ -100,6 +100,9 @@ pub struct Desc {
     /// what lies on top of something: mesh, x y z, stretch, and from which height up it hides somebody behind it
     #[serde(default)]
     roofs: Vec<(String, [f32; 3], [f32; 3], f32)>,
+    /// what is mended step by step: mesh, x, z, yaw, there from so many steps on, and until so many
+    #[serde(default)]
+    grows: Vec<(String, f32, f32, f32, u8, u8)>,
     /// crows that sit on the way: middle, how many
     #[serde(default)]
     crows: Vec<(f32, f32, u8)>,
@@ -268,6 +271,8 @@ pub struct Area {
     sea: Option<Sea>,
     /// how many candles burn on the hearse in the gatehouse
     pub bells: u8,
+    /// what comes and goes with the steps of mending
+    grown: Vec<(Gd<MeshInstance3D>, u8, u8)>,
     /// walls of books that fall or have fallen
     fallen: Vec<Topple>,
 }
@@ -301,6 +306,12 @@ impl Area {
         let turn = Basis::from_axis_angle(V3::UP, turn.to_radians());
         n.set_transform(Transform3D::new(turn, snap(at)));
         self.root.add_child(&n);
+    }
+    /// So much of what is broken here has been mended.
+    pub fn mended(&mut self, steps: u8) {
+        for (n, from, to) in &mut self.grown {
+            n.set_visible((*from..*to).contains(&steps));
+        }
     }
     /// One candle for every place that has its bells back; the room grows brighter with each.
     fn hearse(&self, fx: &mut Fx, beat: f32) {
@@ -479,6 +490,15 @@ impl Area {
             let at = Transform3D::new(b, snap(V3::new(p[0], p[1], p[2])));
             things.add(a, mesh, 50 + i % 60, at, *h);
         }
+        let mut grown = Vec::new();
+        for (i, (mesh, x, z, yaw, from, to)) in desc.grows.iter().enumerate() {
+            let mut n = a.named(mesh, 13.0, 110 + i % 60);
+            let turn = Basis::from_axis_angle(V3::UP, yaw.to_radians());
+            n.set_transform(Transform3D::new(turn, snap(V3::new(*x, 0.0, *z))));
+            n.set_visible(*from == 0);
+            root.add_child(&n);
+            grown.push((n, *from, *to));
+        }
         let mut crows = Vec::new();
         for (x, z, n) in &desc.crows {
             let mut r = Rng::new((x * 100.0) as u64 ^ (((z * 100.0) as u64) << 20));
@@ -557,6 +577,7 @@ impl Area {
             sea,
             bells: 0,
             fallen: vec![],
+            grown,
         })
     }
     pub fn free(mut self) {
