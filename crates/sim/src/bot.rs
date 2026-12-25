@@ -251,6 +251,10 @@ impl Bot {
                 .or_else(|| left.iter().copied().find(|g| dry(g) && !shut(g)))
                 .or(left.first().copied());
             if let Some(g) = next {
+                // (It is there and sees nobody: whoever is left is farther away.)
+                if v2(g.zone[0], g.zone[1]).dist(h.pos) < 1.5 {
+                    self.sees = 26.0;
+                }
                 input.go = self.towards(c, h, m, v2(g.zone[0], g.zone[1]));
             } else if let Some((_, e)) = onward(c, m) {
                 input.go = self.towards(c, h, m, v2(e.at[0], e.at[1]));
@@ -274,8 +278,8 @@ impl Bot {
         // Somebody beats time: the bell is for the moment the hands go up.
         let times = m.foes.values().filter_map(|f| {
             let d = c.foe(f.snap.kind)?;
-            let up = d.beat.as_ref().filter(|_| f.pos.dist(h.pos) < 16.0)?;
-            let up = up.key == d.attack(f.snap.attack as usize).key && f.snap.act == Act::Windup;
+            d.beat.as_ref().filter(|_| f.pos.dist(h.pos) < 16.0)?;
+            let up = f.snap.act == Act::Windup && d.is_sign(d.attack(f.snap.attack as usize));
             Some(up && f.pos.dist(h.pos) < c.hero.toll.radius)
         });
         let now = times.max().unwrap_or(crowd >= few || tough);

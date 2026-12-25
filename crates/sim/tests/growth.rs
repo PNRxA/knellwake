@@ -484,7 +484,7 @@ fn nobody_runs_away_from_the_level_of_the_maps() {
             // (Pack after pack, as it comes.)
             for _ in 0..100 {
                 xp += worth(all) / 100.0 * level_times(place) * x.part(level, place);
-                let need = x.each * level_times(level);
+                let need = x.needed(level);
                 if xp >= need {
                     (level, xp) = (level + 1, xp - need);
                 }

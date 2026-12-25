@@ -434,7 +434,7 @@ impl Hero {
     pub fn needed(&self) -> f32 {
         let x = &self.content.hero.xp;
         if self.content.long() {
-            return (x.long.each * crate::content::level_times(self.save.sheet.level)).round();
+            return x.long.needed(self.save.sheet.level).round();
         }
         (x.first * x.grow.powi(i32::from(self.save.sheet.level) - 1)).round()
     }
@@ -517,6 +517,9 @@ impl Hero {
             let near = |p: &V2| p.dist(self.pos) < e.radius + 2.5;
             e.toll > 0.0 && e.points.iter().any(near) && m.ready(c, i)
         };
+        self.bell = self
+            .bell
+            .max((self.bell + m.hum(c, self.pos) * dt).min(100.0));
         // (Or whoever comes with an empty bell and finds nobody to fight could not go on.)
         if self.at_ease(m) && (0..area.def.events.len()).any(calls) {
             self.bell = (self.bell + 14.0 * dt).min(100.0);

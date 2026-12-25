@@ -13,7 +13,7 @@ use knell_protocol::{
 };
 
 use crate::cloud::Cloud;
-use crate::content::{AttackDef, Content, Strike, level_times};
+use crate::content::{AttackDef, Content, PersonDef, SayDef, Strike, level_times};
 use crate::geom::{V2, turn};
 use crate::ground::Ground;
 use crate::tide::Depth;
@@ -215,6 +215,8 @@ pub struct Mirror {
     pub found: BTreeSet<u8>,
     /// What is done of the story in this world: area and event, and what was chosen (from 1 on).
     pub story: BTreeMap<(u8, u8), u8>,
+    /// Whether we have been struck down in this area, and got up again.
+    pub fallen: bool,
     /// How hard the world is, and how far all of its areas are (this one: see `area`).
     pub tier: u8,
     pub realm: Vec<AreaState>,
@@ -250,6 +252,7 @@ impl Default for Mirror {
             errands: BTreeMap::new(),
             found: BTreeSet::new(),
             story: BTreeMap::new(),
+            fallen: false,
             tier: 0,
             realm: Vec::new(),
             now: 0.0,
@@ -463,6 +466,7 @@ impl Mirror {
             ServerMsg::Downed { player } => self.down(*player, true),
             ServerMsg::Lifted { player, .. } => self.down(*player, false),
             ServerMsg::Wake { .. } => {
+                self.fallen = true;
                 self.foes.clear();
                 self.threats.clear();
                 self.shots.clear();
@@ -480,6 +484,7 @@ impl Mirror {
     }
 
     fn enter(&mut self, area: AreaState, zones: &[Zone]) {
+        self.fallen &= self.area.area == area.area;
         self.area = area;
         self.foes.clear();
         self.threats.clear();
@@ -675,19 +680,58 @@ impl Mirror {
         })
     }
 
+    /// Whether all of these are done: groups or events of this area, or `area/event`.
+    pub fn all_done(&self, c: &Content, keys: &[String]) -> bool {
+        let Some(area) = c.area(self.area.area) else {
+            return false;
+        };
+        keys.iter().all(|k| {
+            if let Some(i) = area.def.event(k) {
+                let e = self.events.get(i);
+                return e.is_some_and(|e| e.0 == EventState::Done);
+            }
+            match area.def.groups.iter().position(|g| g.key == *k) {
+                Some(i) => self.area.cleared >> i & 1 == 1,
+                None => self.has_done(c, k),
+            }
+        })
+    }
+
+    fn any_done(&self, c: &Content, keys: &[String]) -> bool {
+        let one = |k: &String| self.all_done(c, std::slice::from_ref(k));
+        keys.iter().any(one)
+    }
+
+    /// Who is here just now for somebody at `at`, and what they have to say.
+    pub fn people<'a>(&self, c: &'a Content, at: V2) -> Vec<(&'a PersonDef, Option<&'a SayDef>)> {
+        let Some(area) = c.area(self.area.area) else {
+            return vec![];
+        };
+        let mut all: Vec<&PersonDef> = area.def.people.iter().collect();
+        all.retain(|p| self.all_done(c, &p.after) && !self.any_done(c, &p.until));
+        all.sort_by(|a, b| a.at.dist(at).total_cmp(&b.at.dist(at)));
+        let mut seen = BTreeSet::new();
+        all.retain(|p| seen.insert(&p.who));
+        let due = |s: &&SayDef| self.all_done(c, &s.after) && (!s.fallen || self.fallen);
+        let says = |p: &'a PersonDef| p.says.iter().rev().find(due);
+        all.into_iter().map(|p| (p, says(p))).collect()
+    }
+
+    /// How fast a bell fills by itself here: from 0 to 100 each second.
+    pub fn hum(&self, c: &Content, at: V2) -> f32 {
+        let hums = c.area(self.area.area).into_iter().flat_map(|a| &a.def.hums);
+        let near = hums.filter(|h| h.at.dist(at) < h.radius && !self.any_done(c, &h.until));
+        near.map(|h| h.charge).fold(0.0, f32::max)
+    }
+
     /// Whether an event of this area can be begun now.
     pub fn ready(&self, c: &Content, event: usize) -> bool {
         let Some(area) = c.area(self.area.area) else {
             return false;
         };
         let done = |i: usize| self.events.get(i).is_some_and(|e| e.0 == EventState::Done);
-        area.def.events.get(event).is_some_and(|e| {
-            !done(event)
-                && e.after.iter().all(|k| match area.def.event(k) {
-                    Some(i) => done(i),
-                    None => self.has_done(c, k),
-                })
-        })
+        let e = area.def.events.get(event);
+        e.is_some_and(|e| !done(event) && self.all_done(c, &e.after))
     }
 
     /// The tide of this area, if it has one, as one picture.

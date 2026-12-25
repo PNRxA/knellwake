@@ -1088,6 +1088,13 @@ impl World {
                     let pos = p.luck.around(*place, 1.5).into();
                     gifts.push((p.info.id, ServerMsg::Loot { pos, item }));
                 }
+                let sure = e.gives.and_then(|slot| {
+                    loot::roll_for(&c.loot, level, (1, tier.luck), Some(slot), &mut p.luck)
+                });
+                if let Some(item) = sure {
+                    let pos = p.luck.around(*place, 1.5).into();
+                    gifts.push((p.info.id, ServerMsg::Loot { pos, item }));
+                }
             }
             for (to, m) in gifts {
                 self.tell(to, m);

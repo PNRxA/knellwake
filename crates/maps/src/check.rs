@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use knell_protocol::{ClientMsg, Sheet, Text};
+use knell_protocol::{ClientMsg, EventState, Sheet, Text};
 use knell_sim::geom::Rng;
 use knell_sim::trial::Table;
 use knell_sim::{Area, Branch, CURRENT, Content, Depth, Save, V2, loot, v2};
@@ -267,7 +267,13 @@ pub fn bots(c: &Arc<Content>, area: u8, party: Party, seed: u64, most: f32) -> T
                 tried.cleared.push((i, t.time - from));
             }
         }
-        tried.done = now & main == main;
+        // (And the story of this place.)
+        let story = c.area(area).into_iter().flat_map(|a| a.def.events.iter());
+        let told = story.enumerate().filter(|(_, e)| e.story).all(|(i, _)| {
+            let e = t.players[0].mirror.events.get(i);
+            e.is_some_and(|e| e.0 == EventState::Done)
+        });
+        tried.done = now & main == main && told;
     }
     tried.secs = t.time - from;
     tried.level = t.players[0].hero.save.sheet.level;

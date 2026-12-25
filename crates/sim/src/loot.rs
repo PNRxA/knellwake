@@ -26,11 +26,25 @@ pub fn drops(d: &LootDef, (chance, luck): (f32, f32), level: u8, rng: &mut Rng) 
 }
 
 /// One item. `at_least`: index of the lowest rarity it may have.
-pub fn roll(d: &LootDef, level: u8, (at_least, luck): (usize, f32), rng: &mut Rng) -> Option<Item> {
-    let fits = |b: &BaseDef| if b.from_level <= level { 1.0 } else { 0.0 };
+pub fn roll(d: &LootDef, level: u8, rarity: (usize, f32), rng: &mut Rng) -> Option<Item> {
+    roll_for(d, level, rarity, None, rng)
+}
+
+/// The same, for this slot. (Then it is no relic: those choose their kind themselves.)
+pub fn roll_for(
+    d: &LootDef,
+    level: u8,
+    (at_least, luck): (usize, f32),
+    slot: Option<Slot>,
+    rng: &mut Rng,
+) -> Option<Item> {
+    let fits = |b: &BaseDef| {
+        let ok = b.from_level <= level && slot.is_none_or(|s| s == b.slot);
+        if ok { 1.0 } else { 0.0 }
+    };
     let mut base = &d.bases[rng.pick(d.bases.iter().map(fits))?];
     let weights = d.rarities.iter().enumerate().map(|(i, r)| match i {
-        _ if i < at_least => 0.0,
+        _ if i < at_least || i == RELIC && slot.is_some() => 0.0,
         0 | 1 => r.weight,
         _ => r.weight * luck,
     });
