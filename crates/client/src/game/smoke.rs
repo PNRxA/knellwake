@@ -6,8 +6,8 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 
-use godot::classes::Image;
 use godot::classes::image::{Format, Interpolation};
+use godot::classes::{Image, RenderingServer};
 use godot::prelude::*;
 use knell_protocol::{Act as Does, HeroAct};
 use knell_sim::{Bot, Content, FoeDef, Hero, Input, Mirror};
@@ -29,6 +29,8 @@ enum Role {
     Look,
     /// Plays recorded fights and measures how much one sees.
     Tapes,
+    /// Loads each map twice: how long, and how much memory.
+    Maps,
 }
 
 pub struct Smoke {
@@ -118,6 +120,7 @@ impl Smoke {
             "join" => Role::Join,
             "look" => Role::Look,
             "tapes" => Role::Tapes,
+            "maps" => Role::Maps,
             _ => Role::Solo,
         };
         let who = Who::by_name(args.get("player").map_or("", String::as_str));
@@ -327,6 +330,45 @@ impl Smoke {
         }
     }
 
+    fn load_maps(&mut self, g: &mut Game) {
+        // (Half a second between them, so that everything has been drawn and freed.)
+        if self.t < 0.5 * (self.step as f32 + 2.0) {
+            return;
+        }
+        let all: Vec<String> = g.content.areas.iter().map(|a| a.def.key.clone()).collect();
+        let memory = || {
+            // Of the whole program, as the system sees it (Linux only); with a renderer in software that is also the pictures.
+            let all = std::fs::read_to_string("/proc/self/statm").unwrap_or_default();
+            let pages: f64 = all
+                .split(' ')
+                .nth(1)
+                .and_then(|p| p.parse().ok())
+                .unwrap_or(0.0);
+            use godot::classes::rendering_server::RenderingInfo as I;
+            let video = RenderingServer::singleton().get_rendering_info(I::VIDEO_MEM_USED);
+            format!(
+                "{:.0} MB, {:.0} MB of it for the graphics card",
+                pages * 4096.0 / 1e6,
+                video as f64 / 1e6
+            )
+        };
+        if self.step > 0 {
+            godot_print!("SMOKE:   afterwards {}", memory());
+        }
+        if self.step >= all.len() * 3 {
+            return self.end(g, Ok(format!("{} maps loaded three times", all.len())));
+        }
+        let key = &all[self.step % all.len()];
+        let from = std::time::Instant::now();
+        let how = g.view.load_area(key);
+        let ms = from.elapsed().as_millis();
+        self.step += 1;
+        match how {
+            Ok(()) => godot_print!("SMOKE: {key}: {ms} ms"),
+            Err(e) => self.end(g, Err(e)),
+        }
+    }
+
     /// One recorded fight after the other.
     fn play_tapes(&mut self, g: &mut Game, dt: f32) {
         if self.step == 0 {
@@ -508,8 +550,10 @@ impl Smoke {
             );
             return self.end(g, Err(s));
         }
-        if self.role == Role::Tapes {
-            return self.play_tapes(g, dt);
+        match self.role {
+            Role::Tapes => return self.play_tapes(g, dt),
+            Role::Maps => return self.load_maps(g),
+            _ => {}
         }
         self.record(g);
         if self.wait > 0.0 {
