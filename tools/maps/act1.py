@@ -152,5 +152,53 @@ place("wall_gate",["graveyard","end"],14,{"fire":[-7,6],"fight":[[0,2,7]],"exit"
 place("vault",["graveyard","shut"],9,{"fire":[0,5],"fight":[[0,0,6]],"find":[[0,-5]],"event":[[0,-3]]},
   props=[coffin(-5,-3,10),coffin(-5,2,-6),coffin(5,-3,-8),coffin(5,2,6),brazier(-3,-6),brazier(3,-6)],
   ground=[("flagstone",{"circle":[0,0,9]})],lights=[(0,-6.6,8)])
+
+# ---- The lych lane: a road uphill between fields ---------------------------------------------------
+def shrine(x,z,yaw=0): return prop("wayside_shrine",x,z,.8,yaw)
+place("coach",["lane","start"],14,{"start":[-3,7],"fight":[[2,-1,4]],"event":[[0,0]],"find":[[8,4]]},
+  props=[prop("coach_wreck",-2,-1,1.3,14,[1.4,0],True),prop("dead_horse",4,-2.4,.7,-20),lantern(-6,2),grave(9,-8,1),tree(-10,-7,True),tree(10,8)],
+  ground=[("mud",{"wall":[0,14,0,-14,7]}),("mud",{"circle":[2,-1,5]})],features={"puddles":[[-3,3,1.7,.6],[4,2,1.2,.4]]},art=[["drum",1.6,2.6,30],["bones",6,-5]])
+place("road_shrine",["lane","shrine"],13,{"fire":[4,4],"fight":[[0,8,5]],"event":[[0,-2]],"find":[[-8,4]]},
+  props=[shrine(0,-4.4),lantern(-6,3),prop("milestone",7,-3,.4),tree(-8,-6,False,20)],
+  walls=[(-13,-8,-4,-8,.9),(4,-8,13,-8,.9)],
+  ground=[("grass",{"circle":[0,0,11]}),("cobble",{"circle":[0,-2,4.5]}),("mud",{"wall":[-13,6,13,2,5]})],lights=[(0,-3.6,7)])
+place("bell_oak",["lane","landmark"],16,{"fire":[-10,8],"fight":[[3,1,5]],"event":[[0,-4]],"find":[[-11,-6]]},
+  props=[prop("tree",0,-8,1.3),prop("wayside_bell",0,-5.4,.6),cart(-9,2,30),lantern(6,7),tree(10,-9,True,40)],
+  walls=[(-14,11,-3,12,.9),(6,12,14,10,.9)],
+  ground=[("grass",{"circle":[0,0,15]}),("earth",{"circle":[0,-4,8]}),("mud",{"wall":[0,16,0,2,4.5]})])
+place("ford",["lane","open"],15,{"fight":[[0,0,7]],"event":[[0,0]],"find":[[10,-8]]},
+  walls=[(-13,-5,-4,-5,.9),(4,5,13,5,.9)],
+  props=[cart(-7,3,-8),lantern(3,-4),lantern(-3,6),prop("tree_b",10,1,.6),tree(-11,8)],
+  ground=[("mud",{"wall":[-15,0,15,0,8]}),("mud",{"wall":[0,-15,0,15,5]})],features={"puddles":[[-9,0,2.6,.8],[-3,1,2,.6],[3,-1,2.4,.7],[9,0,2.6,.8]]},art=[["drum",7,-3,70]])
+place("farm",["lane","yard"],17,{"fire":[6,8],"fight":[[8,-6,5]],"event":[[-3,-2.4],[4,11]],"find":[[-11,-9]]},
+  masses=[("building",[(-10,-10),(2,-10),(2,-4),(-10,-4)])],
+  props=[prop("trough",7,2,.7,90),prop("haycock",11,-9,1.2),prop("haycock",12,-3,1.1),prop("gatepost",-3,12,.35),prop("gatepost",9,12,.35),cart(-9,4,-24),lantern(3.4,-3)],
+  walls=[(-14,12,-3,12,.8),(9,12,14,12,.8),(-14,0,-14,12,.8)],
+  ground=[("earth",{"circle":[0,2,11]}),("mud",{"wall":[4,16,2,-2,4]})],lights=[(-3,-3.8,7)],art=[["drum",1,-3,40],["bones",10,6]])
+place("well_shrine",["lane","shrine"],16,{"fire":[6,5],"fight":[[0,6,6]],"event":[[0,-2]],"find":[[-10,-7]]},
+  props=[shrine(0,-4.4),well(-6,1),tree(9,-7,False,60),tree(-10,7,True,10),tomb(8,-1,80),lantern(6,-6)],
+  walls=[(-12,-9,-4,-9,.9),(4,-9,12,-9,.9)],
+  ground=[("grass",{"circle":[0,0,14]}),("cobble",{"circle":[0,-1,5.5]})],features={"puddles":[[-6,3.4,1.6,.5]]},lights=[(0,-3.6,7)])
+place("gallows",["lane","landmark"],17,{"fire":[-10,9],"fight":[[0,2,8]],"event":[[0,0]],"find":[[0,-10]]},
+  props=[prop("gibbet",-4,-6,.5),prop("gibbet",4,-6,.5,180),prop("gibbet",0,-9,.5,90),grave(-9,-2,0),grave(-11,3,2),grave(9,-2,1),grave(11,3,0),prop("stump",7,7,.5)],
+  ground=[("grass",{"circle":[0,0,16]}),("earth",{"circle":[0,-4,7]})],art=[["bones",-2,-4],["bones",5,-3,50]])
+place("hill_shrine",["lane","shrine"],14,{"fire":[5,4],"fight":[[0,7,5]],"event":[[0,-2]],"find":[[9,-6]]},
+  props=[shrine(0,-4.4),tree(-9,-5,True,80),prop("milestone",-6,-2,.4),lantern(6,-4)],
+  walls=[(-11,-8,-3,-8,.9),(3,-8,11,-8,.9)],
+  ground=[("grass",{"circle":[0,0,12]}),("cobble",{"circle":[0,-2,4.5]})],lights=[(0,-3.6,7)],art=[["bread_heel",1.2,-3.4],["grey_thread",-.8,-3.9]])
+place("orchard",["lane","open"],16,{"fire":[0,10],"fight":[[0,0,7]],"event":[[0,0]],"find":[[11,9]]},
+  props=[tree(x,z,(x+z)%2==0,(x*7+z*13)%90) for x in(-9,-3,3,9) for z in(-8,-1,6) if (x,z) not in((3,-1),(-3,6))]+[prop("cart",12,2,.6,90,[1.4,0])],
+  ground=[("grass",{"circle":[0,0,16]})])
+place("hay_field",["lane","open"],17,{"fire":[9,9],"fight":[[0,0,8]],"event":[[0,0]],"find":[[-12,-9]]},
+  props=[prop("haycock",-8,-6,1.2),prop("haycock",7,-8,1.1),prop("haycock",10,3,1.2),prop("haycock",-9,6,1.1),prop("scarecrow",0,-4,.4)],
+  ground=[("stubble",{"circle":[0,0,16]})])
+place("charcoal",["lane","yard"],15,{"fire":[-6,7],"fight":[[4,2,6]],"event":[[0,0]],"find":[[8,-9]]},
+  masses=[("building",[(-9,-9),(-1,-9),(-1,-3),(-9,-3)])],
+  props=[prop("stump",5,-4,.5),prop("stump",8,-1,.5),brazier(0,2),coffin(9,7,80),cart(-8,1,60)],
+  ground=[("earth",{"circle":[0,0,13]})],art=[["drum",1,-6,80],["drum",1.2,-4.8,84]])
+place("lych_foot",["lane","end"],17,{"fire":[-9,9],"fight":[[0,1,9]],"exit":[[0,-10,1.8]],"event":[[0,-4]],"find":[[11,8]]},
+  walls=[(-16,-11,-3.2,-11,1.3),(3.2,-11,16,-11,1.3)],
+  props=[statue(-5,-8),statue(5,-8,True),brazier(-2.6,-8.6),brazier(2.6,-8.6),tomb(-10,-2,80),tomb(10,-2,100),tree(-13,6),cart(9,4,-160)],
+  ground=[("flagstone",{"circle":[0,-7,7]}),("cobble",{"wall":[0,-7,0,16,6]})],lights=[(-3,-9.8,8),(3,-9.8,8)])
 lines=",\n".join(json.dumps(p) for p in P)
 open(__file__.rsplit("/tools/",1)[0]+"/godot/pieces/act1.json","w").write("[\n"+lines+"\n]\n")

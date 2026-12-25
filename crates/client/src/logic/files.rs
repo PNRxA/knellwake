@@ -3,6 +3,9 @@
 use std::io::Write;
 use std::path::{Path, PathBuf};
 
+/// For the test that kills the game in the middle of writing: called when half of a file is there.
+pub static HALFWAY: std::sync::OnceLock<fn()> = std::sync::OnceLock::new();
+
 /// The file before the last one written, kept beside it.
 pub fn older(path: &Path) -> PathBuf {
     path.with_extension("bak")
@@ -15,7 +18,12 @@ pub fn write(path: &Path, text: &str) -> std::io::Result<()> {
     }
     let new = path.with_extension("tmp");
     let mut f = std::fs::File::create(&new)?;
-    f.write_all(text.as_bytes())?;
+    let (first, rest) = text.as_bytes().split_at(text.len() / 2);
+    f.write_all(first)?;
+    if let Some(f) = HALFWAY.get() {
+        f();
+    }
+    f.write_all(rest)?;
     f.sync_all()?;
     drop(f);
     if path.exists() {

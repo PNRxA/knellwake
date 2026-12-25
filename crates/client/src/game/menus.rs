@@ -41,6 +41,8 @@ pub enum Screen {
         at: usize,
     },
     Tree,
+    /// The area one is in, as far as one has seen it.
+    Map,
     /// What was said, the newest first.
     Diary {
         page: usize,
@@ -121,6 +123,10 @@ pub struct Facts<'a> {
     pub stones: Vec<(u8, u8, String)>,
     /// What was said or read, the oldest first: by whom (empty: what one saw), and the words.
     pub diary: Vec<(String, String)>,
+    pub chart: Option<&'a super::between::Chart>,
+    pub mirror: Option<&'a knell_sim::Mirror>,
+    /// What brings the story on.
+    pub next: Option<crate::logic::atlas::Next>,
     pub tier: u8,
     /// No enemy is after us: there is time for such things.
     pub at_ease: bool,
@@ -150,6 +156,7 @@ pub fn draw(p: &mut Pen, s: &mut Screen, f: &Facts, set: &mut Settings) -> Vec<D
         Screen::Pause => pause(p, f, &mut out),
         Screen::Bag { at } => bag_screen(p, f, at, set, &mut out),
         Screen::Tree => between::tree(p, f, &mut out),
+        Screen::Map => between::map(p, f, &mut out),
         Screen::Diary { page } => between::diary(p, f, page, &mut out),
         Screen::Stone { tab, page, pick } => between::stone(p, f, set, tab, page, pick, &mut out),
         Screen::Invite { shown, copied } => invite(p, f, set, shown, copied, &mut out),
@@ -718,6 +725,9 @@ fn pause(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
     }
     if f.at_ease && b(p, "Skills") {
         out.push(Do::Go(Screen::Tree));
+    }
+    if b(p, "Map") {
+        out.push(Do::Go(Screen::Map));
     }
     if b(p, "Diary") {
         out.push(Do::Go(Screen::Diary { page: 0 }));

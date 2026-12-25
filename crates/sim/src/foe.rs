@@ -691,7 +691,10 @@ impl Foe {
         if !heeds {
             self.turn = None;
         }
-        if heeds && self.turn.is_none() && self.pause <= 0.0 && turns.gap[t] <= 0.0 {
+        // (Those who strike on a beat do so all together.)
+        let gap =
+            |turns: &Turns| turns.gap[t] <= 0.0 || a.times.iter().any(|x| x.group == self.group);
+        if heeds && self.turn.is_none() && self.pause <= 0.0 && gap(turns) {
             let pick = self.next.take().or_else(|| self.choose(d, a, dist, rng));
             if let Some(i) = pick {
                 let at = d.attack(i);
@@ -711,9 +714,7 @@ impl Foe {
             let reach = dist <= at.range[1] + 0.35 && dist >= at.range[0] - 0.3;
             let (near, far) = (i32::from(at.near), i32::from(at.far));
             let room = turns.now[t].0 + near <= NEAR && turns.now[t].1 + far <= FAR;
-            // (Those who strike on a beat do so all together.)
-            let gap = turns.gap[t] <= 0.0 || self.time(a).is_some();
-            if reach && self.sees && faces && room && gap && self.in_time(d, a, i) {
+            if reach && self.sees && faces && room && gap(turns) && self.in_time(d, a, i) {
                 turns.now[t].0 += near;
                 turns.now[t].1 += far;
                 turns.gap[t] = GAP;

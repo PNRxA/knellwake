@@ -1,0 +1,43 @@
+{
+  "id": 13,
+  "key": "gatehouse",
+  "name": "The Gatehouse",
+  "act": 1,
+  "level": 1,
+  "start": [6, 24],
+  "walk": [
+    {"poly": [[0, 12], [26, 12], [26, 28], [0, 28]]},
+    {"poly": [[16, 7], [20, 7], [20, 13], [16, 13]]},
+    {"poly": [[5, -4], [24, -4], [24, 8], [5, 8]]}
+  ],
+  "block": [],
+  "props": [
+    {"mesh": "hearth", "at": [14, -3.2], "r": 0.7, "to": [1, 0], "mid": true},
+    {"mesh": "kettle", "at": [16.4, -2.4], "r": 0.3},
+    {"mesh": "trestle_table", "at": [9, 2], "r": 0.6, "to": [1.2, 0], "mid": true},
+    {"mesh": "pallet", "at": [22.4, -1.6], "r": 0.5, "yaw": 90, "to": [0.7, 0], "mid": true},
+    {"mesh": "pallet", "at": [22.4, 1.6], "r": 0.5, "yaw": 90, "to": [0.7, 0], "mid": true},
+    {"mesh": "cart", "at": [21, 25.4], "r": 0.6, "yaw": -10, "to": [1.4, 0]},
+    {"mesh": "well", "at": [13, 20], "r": 1.1},
+    {"mesh": "trough", "at": [4, 14.2], "r": 0.7},
+    {"mesh": "tree", "at": [24, 14.4], "r": 0.55},
+    {"mesh": "lantern", "at": [2.4, 21.6], "r": 0.25},
+    {"mesh": "lantern", "at": [15, 13.4], "r": 0.25},
+    {"mesh": "lantern", "at": [23.4, 18], "r": 0.25}
+  ],
+  "waypoints": [
+    {"key": "hearth", "at": [14.4, -0.6]}
+  ],
+  "groups": [],
+  "people": [
+    {"who": "osk", "at": [17, -0.6], "yaw": 200, "says": [{"text": "act1/osk_room", "hint": "act1/hint_tree"}, {"text": "act1/osk_heal", "after": ["almonry/iron"]}]},
+    {"who": "dog", "at": [12, -1.4], "yaw": 30, "after": ["lych_lane/dog"], "says": [{"text": "act1/dog_home"}]},
+    {"who": "tamsin", "at": [20, 16.6], "yaw": 180, "after": ["almonry/iron"], "does": "smith", "says": [{"text": "act1/tamsin_work"}]},
+    {"who": "penny", "at": [6, 15.4], "yaw": 120, "after": ["almonry/iron"], "does": "stash", "says": [{"text": "act1/penny"}]},
+    {"who": "maud", "at": [9.4, 4.4], "yaw": 180, "after": ["almonry/iron"], "says": [{"text": "act1/maud_meets"}]}
+  ],
+  "exits": [
+    {"at": [6, 27, 1.5], "to": "lych_lane", "arrive": [66, 22]},
+    {"at": [25, 20.5, 1.5], "to": "almonry", "arrive": [0, 0]}
+  ]
+}

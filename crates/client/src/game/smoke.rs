@@ -13,6 +13,7 @@ use knell_protocol::{Act as Does, HeroAct};
 use knell_sim::{Bot, Content, FoeDef, Hero, Input, Mirror};
 
 use super::Game;
+use super::broken::Broken;
 use super::menus::Screen;
 use super::players::{Player, Report, Who};
 use crate::logic::buttons::{Button, key};
@@ -93,20 +94,27 @@ pub struct Smoke {
     tapes: String,
     reels: Vec<String>,
     inputs: VecDeque<Input>,
+    broken: Broken,
+    /// Together, and the host is taken away: seconds alone since, and the experience at that moment.
+    left: Option<(f32, f32)>,
+    waits_for_end: bool,
+    /// Memory for pictures after a map, the first time.
+    first: HashMap<String, f64>,
 }
 
 /// How well one could see: parts of the warden's edge and of the warnings, and the picture if that was not well.
 struct Moment {
     t: f32,
     hero: f32,
-    rims: f32,
+    /// (None in this moment.)
+    rims: Option<f32>,
     what: String,
     picture: Option<Gd<Image>>,
 }
 
 impl Moment {
     fn worse(&self) -> f32 {
-        self.hero.min(self.rims)
+        self.hero.min(self.rims.unwrap_or(1.0))
     }
 }
 
@@ -186,6 +194,10 @@ impl Smoke {
             tapes: args.get("tapes").cloned().unwrap_or_default(),
             reels: Vec::new(),
             inputs: VecDeque::new(),
+            broken: Broken::new(args.get("break"), args.get("die")),
+            left: None,
+            waits_for_end: args.contains_key("orphan"),
+            first: HashMap::new(),
         }
     }
 
@@ -230,6 +242,9 @@ impl Smoke {
     }
 
     pub fn hurts(&mut self, amount: f32) {
+        if self.broken.is("unhurt") {
+            return;
+        }
         self.report.first_fight.get_or_insert(self.t);
         self.hurt.0 += amount;
         self.hurt.1 += amount;
@@ -368,6 +383,15 @@ impl Smoke {
         };
         if self.step > 0 {
             godot_print!("SMOKE:   afterwards {}", memory());
+            // What one map needs is the same each time.
+            use godot::classes::rendering_server::RenderingInfo as I;
+            let now = RenderingServer::singleton().get_rendering_info(I::TEXTURE_MEM_USED) as f64;
+            let key = &all[(self.step - 1) % all.len()];
+            let before = *self.first.entry(key.clone()).or_insert(now);
+            if now > before * 1.2 {
+                let s = format!("{key} needs {:.1} times as much as before", now / before);
+                return self.end(g, Err(s));
+            }
         }
         if self.step >= all.len() * 3 {
             return self.end(g, Ok(format!("{} maps loaded three times", all.len())));
@@ -375,6 +399,13 @@ impl Smoke {
         let key = &all[self.step % all.len()];
         let from = std::time::Instant::now();
         let how = g.view.load_area(key);
+        if self.broken.is("leak") {
+            // (Something that nobody gives back.)
+            let n = 1024 + 256 * self.step as i32;
+            let img = Image::create(n, n, false, Format::RGBA8);
+            let t = img.and_then(|i| godot::classes::ImageTexture::create_from_image(&i));
+            std::mem::forget(t);
+        }
         let ms = from.elapsed().as_millis();
         self.step += 1;
         match how {
@@ -437,7 +468,11 @@ impl Smoke {
         self.inputs = inputs;
         let session = crate::net::Session::replay(g.content.clone(), said, &hero);
         g.stage.clear(&mut g.view, true);
-        g.begin(0, hero, session, (0.0, vec![], vec![]));
+        g.begin(0, hero, session, (0.0, vec![], vec![], Default::default()));
+    }
+
+    pub fn is_broken(&self, what: &str) -> bool {
+        self.broken.is(what)
     }
 
     pub fn wants_probe(&mut self) -> bool {
@@ -465,7 +500,7 @@ impl Smoke {
         let rims = rims
             .iter()
             .filter(|r| r.all > 30 && r.seen + r.effects > 12);
-        let rim = rims.map(readable::Rim::share).fold(1.0, f32::min);
+        let rim = rims.map(readable::Rim::share).min_by(f32::total_cmp);
         let m = &r.session.mirror;
         let foes = m.threats.iter().filter_map(|t| {
             let a = knell_sim::attack_def(&g.content, t.kind, t.attack)?;
@@ -473,7 +508,7 @@ impl Smoke {
         });
         let foes: BTreeSet<_> = foes.collect();
         let what = format!("{:?} {:.1} s; {foes:?}", r.hero.act, r.hero.since);
-        let bad = hero < 0.75 || rim < 0.75;
+        let bad = hero < 0.75 || rim.is_some_and(|r| r < 0.75);
         self.sights.push(Moment {
             t: self.t,
             hero,
@@ -493,9 +528,15 @@ impl Smoke {
 
     /// Whether effects hide too much. (The average of all moments; single ones are in the report.)
     fn blind(&self) -> bool {
-        let n = self.sights.len().max(1) as f32;
-        let of = |f: fn(&Moment) -> f32| self.sights.iter().map(f).sum::<f32>() / n;
-        !self.sights.is_empty() && (of(|s| s.hero) < 0.85 || of(|s| s.rims) < 0.92)
+        let n = self.sights.len();
+        let rims: Vec<f32> = self.sights.iter().filter_map(|s| s.rims).collect();
+        // (Whoever has hardly looked has seen nothing: that is no proof.)
+        if n < 30 || rims.len() < 15 {
+            godot_print!("SMOKE: only {n} moments, {} with a warning", rims.len());
+            return true;
+        }
+        let hero = self.sights.iter().map(|s| s.hero).sum::<f32>() / n as f32;
+        hero < 0.85 || rims.iter().sum::<f32>() / (rims.len() as f32) < 0.92
     }
 
     /// Sums up what has been seen, and writes the worst pictures.
@@ -504,14 +545,18 @@ impl Smoke {
         if n == 0 {
             return;
         }
-        let of = |f: fn(&Moment) -> f32| {
-            let mut all: Vec<f32> = self.sights.iter().map(f).collect();
+        let of = |mut all: Vec<f32>| {
             all.sort_by(f32::total_cmp);
-            (all.iter().sum::<f32>() / n as f32, all[n / 20])
+            let n = all.len();
+            let worst = all.get(n / 20).copied().unwrap_or(1.0);
+            (all.iter().sum::<f32>() / n.max(1) as f32, worst)
         };
-        let (hero, rims) = (of(|s| s.hero), of(|s| s.rims));
+        let hero = of(self.sights.iter().map(|s| s.hero).collect());
+        let warned: Vec<f32> = self.sights.iter().filter_map(|s| s.rims).collect();
+        let with = warned.len();
+        let rims = of(warned);
         godot_print!(
-            "SMOKE: looked at {n} moments: {:.0} % of the warden's edge stands out ({:.0} % in the worst twentieth), effects leave {:.0} % of the warnings ({:.0} %)",
+            "SMOKE: looked at {n} moments, {with} with a warning: {:.0} % of the warden's edge stands out ({:.0} % in the worst twentieth), effects leave {:.0} % of the warnings ({:.0} %)",
             hero.0 * 100.0,
             hero.1 * 100.0,
             rims.0 * 100.0,
@@ -527,7 +572,8 @@ impl Smoke {
         (s.moments, s.hero, s.hero_worst) = (n as u32, hero.0, hero.1);
         (s.warnings, s.warnings_worst) = rims;
         for (i, x) in self.sights.iter().take(12).enumerate() {
-            s.worst.push((x.t, x.hero, x.rims, x.what.clone()));
+            s.worst
+                .push((x.t, x.hero, x.rims.unwrap_or(1.0), x.what.clone()));
             if let Some(img) = x.picture.as_ref().filter(|_| !self.out.is_empty()) {
                 let mut img = img.duplicate_resource();
                 let (w, h) = (img.get_width() * 2, img.get_height() * 2);
@@ -576,6 +622,8 @@ impl Smoke {
             );
             return self.end(g, Err(s));
         }
+        let fights = self.groups;
+        self.broken.step(g, dt, fights);
         match self.role {
             Role::Tapes => return self.play_tapes(g, dt),
             Role::Maps => return self.load_maps(g),
@@ -601,8 +649,9 @@ impl Smoke {
             if g.run.as_ref().is_some_and(|r| r.session.tape.is_some()) {
                 return;
             }
-            if let (Some(r), Some(msg)) = (&mut g.run, self.door.take()) {
-                r.session.say(msg);
+            if let Some(msg) = self.door.take() {
+                // (Through the dark, as everybody.)
+                g.going.get_or_insert((0.0, msg));
             }
             self.wear(g);
         }
@@ -685,14 +734,14 @@ impl Smoke {
             }
             15 => {
                 self.shot("start");
-                self.press(
-                    g,
-                    if self.pad {
-                        Button::Pad(0)
-                    } else {
-                        Button::Key(key::SPACE)
-                    },
-                );
+                let b = if self.pad {
+                    Button::Pad(0)
+                } else {
+                    Button::Key(key::SPACE)
+                };
+                if !self.is_broken("dodge") {
+                    self.press(g, b);
+                }
                 self.pressed = true;
             }
             16 if self.role == Role::Solo => self.playing = true,
@@ -952,7 +1001,23 @@ impl Smoke {
                 self.wait = 0.8;
             }
             39 => self.shot("behind_old_harrow"),
-            40 => self.end(g, Ok("the screens have been drawn".into())),
+            40 => g.act(super::Do::Go(Screen::Map)),
+            42 => self.shot("map"),
+            43 => {
+                if let Some(r) = &mut g.run {
+                    // (As if one had met everybody already.)
+                    r.heard = g.content.texts.keys().take(14).cloned().collect();
+                }
+                g.act(super::Do::Go(Screen::Diary { page: 0 }));
+            }
+            45 => self.shot("diary"),
+            46 => g.act(super::Do::Go(Screen::Stone {
+                tab: 4,
+                page: 0,
+                pick: None,
+            })),
+            48 => self.shot("stone_mirror"),
+            49 => self.end(g, Ok("the screens have been drawn".into())),
             _ => {}
         }
     }
@@ -1199,6 +1264,8 @@ impl Smoke {
         let bodies = g.view.bodies();
         let won = last && cleared == all && r.won < 2.0;
         let level = h.save.sheet.level;
+        let after = f32::from(level) * 1e6 + h.save.xp;
+        let alone = r.session.state() == State::Alone;
         for s in moments {
             self.shot(&s);
             if self.picture.is_some() {
@@ -1228,11 +1295,27 @@ impl Smoke {
                 }
                 self.together += if has { dt } else { 0.0 };
                 let enough = if self.role == Role::Host {
-                    self.friend[2] && self.together > 40.0
+                    // (And what friends are for has happened.)
+                    let all = ["peal", "friend down", "helped"];
+                    self.friend[2]
+                        && self.together > 40.0
+                        && all.iter().all(|s| self.seen.contains(s))
                 } else {
                     // (Until the host has had enough.)
-                    self.together > 90.0 || self.friend[1] && self.together > 8.0
+                    !self.waits_for_end
+                        && (self.together > 90.0 || self.friend[1] && self.together > 8.0)
                 };
+                if let Some((t, xp)) = &mut self.left {
+                    *t += dt;
+                    // The world goes on without the host, and there is still something to win in it.
+                    if *t > 20.0 && after > *xp {
+                        let s = format!("alone for {t:.0} s, and still winning");
+                        return self.end(g, Ok(s));
+                    }
+                } else if self.waits_for_end && self.friend[0] && alone {
+                    godot_print!("SMOKE: goes on alone");
+                    self.left = Some((0.0, after));
+                }
                 if enough {
                     let s = format!(
                         "together for {:.0} s, {:?}, seen: {:?}, up to {} enemies near",
@@ -1297,7 +1380,9 @@ impl Smoke {
                     Err(format!("nothing has hurt in all this time; {s}"))
                 } else if self.blind() {
                     Err(format!("one can't see enough; {s}"))
-                } else if self.picked == 0 && self.player.who == Who::Good {
+                } else if self.picked == 0
+                    && matches!(self.player.who, Who::Good | Who::Pad | Who::Desk)
+                {
                     Err(format!("nothing was picked up; {s}"))
                 } else {
                     Ok(s)

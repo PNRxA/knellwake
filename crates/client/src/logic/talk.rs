@@ -5,6 +5,9 @@ use std::collections::BTreeSet;
 
 use knell_sim::V2;
 
+/// Names of buttons that texts may ask for.
+pub const KEYS: [&str; 5] = ["toll", "tree", "use", "dodge", "strike"];
+
 /// So near a new line opens, and an old one can be asked for.
 const NEAR: f32 = 3.5;
 /// So far away it closes.
@@ -23,6 +26,8 @@ pub struct Line {
     /// Empty: a thing, or what one sees.
     pub name: String,
     pub text: String,
+    /// What to press, below it.
+    pub hint: String,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -46,6 +51,24 @@ pub struct Came {
     pub opened: Option<(String, String)>,
     /// The press was for this.
     pub took: bool,
+}
+
+/// Puts what is to be pressed into a hint: `{toll} rings your bell`.
+pub fn with_keys(hint: &str, key: impl Fn(&str) -> Option<String>) -> String {
+    let mut out = String::new();
+    let mut rest = hint;
+    while let Some((before, more)) = rest.split_once('{') {
+        out += before;
+        let Some((name, after)) = more.split_once('}') else {
+            return out + "{" + more;
+        };
+        match key(name) {
+            Some(k) => out += &k,
+            None => out += &format!("{{{name}}}"),
+        }
+        rest = after;
+    }
+    out + rest
 }
 
 /// Seconds that a text needs: slow readers are meant.
@@ -135,6 +158,7 @@ mod tests {
             key: key.into(),
             name: who.to_uppercase(),
             text: "You're breathing. Good.".into(),
+            hint: String::new(),
         }
     }
 
@@ -222,6 +246,23 @@ mod tests {
         // He is not here any more: now it is her turn.
         s.go(0.9, &[b], false, false);
         assert_eq!(s.key(), Some(("t", false)));
+    }
+
+    #[test]
+    fn hints_name_the_buttons_in_use() {
+        let key = |k: &str| (k == "toll").then(|| "Q".to_owned());
+        assert_eq!(
+            with_keys("{toll} rings your bell", key),
+            "Q rings your bell"
+        );
+        assert_eq!(with_keys("{what}: {toll}", key), "{what}: Q");
+        assert_eq!(with_keys("nothing {", key), "nothing {");
+        // Whatever the texts of the game ask for is known.
+        let c = knell_sim::Content::everything().unwrap();
+        for (k, s) in &c.texts {
+            let s = with_keys(&s.text, |n| KEYS.contains(&n).then(String::new));
+            assert!(!s.contains('{'), "{k}: {s}");
+        }
     }
 
     #[test]

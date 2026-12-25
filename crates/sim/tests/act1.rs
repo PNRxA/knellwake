@@ -351,7 +351,7 @@ fn all_strike_on_the_beat() {
     let (mut others, mut beats, mut holds) = (0, 0, 0);
     for (kind, attack, lands) in &said {
         match (kind, attack) {
-            (47, 0) => beats += 1,
+            (47, 0 | 3) => beats += 1,
             (47, 1) => holds += 1,
             // (His own blows fall in between.)
             (47, _) => continue,
@@ -359,9 +359,12 @@ fn all_strike_on_the_beat() {
         }
         assert!(off(*lands).abs() <= 70, "{kind}/{attack}: {}", off(*lands));
     }
-    println!("{others} blows, {beats} beats, {holds} held");
+    println!(
+        "{others} blows, {} of his own, {beats} beats, {holds} held",
+        said.iter().filter(|s| s.0 == 47 && s.1 == 2).count()
+    );
     assert!(others > 12 && beats >= 6 && holds >= 2);
-    let own = |s: &&(u8, u8, u32)| s.0 == 47 && s.1 > 1;
+    let own = |s: &&(u8, u8, u32)| s.0 == 47 && s.1 == 2;
     assert!(said.iter().filter(own).count() >= 2);
 }
 
@@ -383,8 +386,20 @@ fn a_toll_into_the_beat_brings_silence() {
             t.run(0.1, |_| false);
             let before: f32 = t.world.foes(99).iter().map(|f| f.hp).sum();
             toll(t);
+            // Each turns on another and hits them; nobody gets two.
+            t.run(0.2, |_| false);
+            let heard = t.players[0].heard.iter();
+            let pairs = heard.filter_map(|m| match m {
+                ServerMsg::Quarrel { by, enemy, .. } => Some((*by, *enemy)),
+                _ => None,
+            });
+            let pairs: Vec<_> = pairs.collect();
+            let struck: std::collections::BTreeSet<_> = pairs.iter().map(|p| p.1).collect();
+            assert!(pairs.len() >= 5 && struck.len() == pairs.len(), "{pairs:?}");
+            assert!(pairs.iter().all(|(by, enemy)| by != enemy && *by != m.0));
+            t.run(0.4, |_| false);
             let after: f32 = t.world.foes(99).iter().map(|f| f.hp).sum();
-            assert!(after < before * 0.97, "{before} {after}");
+            assert!(after < before * 0.95, "{before} {after}");
             rung = Some(t.players[0].mirror.now as u32);
         }
     });

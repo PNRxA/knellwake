@@ -5,15 +5,17 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::f32::consts::{FRAC_PI_2, TAU};
 
+use godot::classes::MeshInstance3D;
 use godot::prelude::*;
 use knell_protocol::{
     Act as Does, EnemyId, EventState, HeroAct, Item, PlayerId, ServerMsg, ZoneKind,
 };
-use knell_sim::{Content, Hero, HeroDef, Mirror, Out, Strike, V2, attack_def};
+use knell_sim::{Content, FindKind, Hero, HeroDef, Mirror, Out, Strike, V2, attack_def};
 
 use super::poses;
 use crate::logic::bag::Around;
 use crate::logic::sounds::{self, Throat, Voice};
+use crate::logic::talk::Line;
 use crate::view::hud::{BONE, CLOAKS, GOLD, GREEN, HOT, Hud, Label, Mate, STRIKES};
 use crate::view::lights::Hue;
 use crate::view::outfit::Outfit;
@@ -26,7 +28,7 @@ pub fn v3(p: V2) -> Vector3 {
 pub fn yaw(face: f32) -> f32 {
     FRAC_PI_2 - face
 }
-fn up(p: V2, y: f32) -> Vector3 {
+pub fn up(p: V2, y: f32) -> Vector3 {
     Vector3::new(p.x, y, p.z)
 }
 
@@ -95,6 +97,10 @@ pub struct Stage {
     pub me: Option<Id>,
     foes: BTreeMap<EnemyId, Body>,
     friends: BTreeMap<PlayerId, Person>,
+    /// Things that lie around, by number, as long as they are near: whether they are done, and what one sees of them.
+    finds: BTreeMap<usize, (bool, Vec<Gd<MeshInstance3D>>)>,
+    /// By kind: the figure, and where they stand.
+    people: BTreeMap<String, (Id, V2)>,
     told: BTreeMap<(EnemyId, u32), Told>,
     shots: BTreeMap<ShotKey, (u32, bool, V2)>,
     own_shots: BTreeMap<(usize, i32), (u32, V2)>,
@@ -182,6 +188,15 @@ impl Stage {
         }
         for f in std::mem::take(&mut self.friends).into_values() {
             view.despawn(f.id);
+        }
+        for mut m in std::mem::take(&mut self.finds)
+            .into_values()
+            .flat_map(|f| f.1)
+        {
+            m.queue_free();
+        }
+        for (id, _) in std::mem::take(&mut self.people).into_values() {
+            view.despawn(id);
         }
         for t in std::mem::take(&mut self.told).into_values() {
             t.marks.iter().for_each(|m| view.fx.unwarn(*m));
@@ -1505,6 +1520,166 @@ impl Stage {
         }
     }
 
+    /// Whoever lives here, and what each of them would say now. Notes speak, too: for whoever stands before them.
+    pub fn sync_people(&mut self, view: &mut View, c: &Content, at: V2, m: &Mirror) -> Vec<Line> {
+        self.sync_finds(view, c, at, m);
+        let here = m.people(c, at);
+        let gone: Vec<String> = self
+            .people
+            .keys()
+            .filter(|w| !here.iter().any(|(p, _)| p.who == **w))
+            .cloned()
+            .collect();
+        for w in gone {
+            if let Some((id, _)) = self.people.remove(&w) {
+                view.despawn(id);
+            }
+        }
+        let mut lines = Vec::new();
+        for (p, say) in here {
+            let id = match self.people.get(&p.who) {
+                // (The same one at another place: they are there, nobody sees them walk.)
+                Some((id, was)) if *was == p.at => Some(*id),
+                other => {
+                    if let Some((id, _)) = other {
+                        view.despawn(*id);
+                    }
+                    // (Somebody without a figure of their own is a hooded traveller.)
+                    let kind = Kind::by_name(&p.who).unwrap_or(Kind::Warden(Outfit::plain(3)));
+                    let id = view.spawn(kind, v3(p.at), p.yaw.to_radians());
+                    self.people.insert(p.who.clone(), (id, p.at));
+                    Some(id)
+                }
+            };
+            let said = say.and_then(|s| Some((s, c.said(&s.text)?)));
+            if let (Some(_), Some((s, said))) = (id, said) {
+                lines.push(Line {
+                    who: p.who.clone(),
+                    at: p.at,
+                    key: s.text.clone(),
+                    name: said.who.clone(),
+                    text: said.text.clone(),
+                    hint: c.words(&s.hint).to_owned(),
+                });
+            }
+        }
+        let finds = c.area(m.area.area).map_or(&[][..], |a| &a.def.finds);
+        for f in finds.iter().filter(|f| f.at.dist(at) < 8.0) {
+            if let Some(said) = c.said(&f.text) {
+                lines.push(Line {
+                    who: f.text.clone(),
+                    at: f.at,
+                    key: f.text.clone(),
+                    name: said.who.clone(),
+                    text: said.text.clone(),
+                    hint: String::new(),
+                });
+            }
+        }
+        lines
+    }
+
+    /// Chests, pots, gold, shrines and notes. Only those nearby are there at all: a map may have a hundred.
+    fn sync_finds(&mut self, view: &mut View, c: &Content, at: V2, m: &Mirror) {
+        const SEEN: f32 = 24.0;
+        let finds = c.area(m.area.area).map_or(&[][..], |a| &a.def.finds);
+        for (i, f) in finds.iter().enumerate() {
+            let done = m.found.contains(&(i as u8));
+            let far = f.at.dist(at);
+            let is = self.finds.get(&i).map(|x| x.0);
+            let keep = far < SEEN + if is.is_some() { 4.0 } else { 0.0 };
+            if is == Some(done) && keep || is.is_none() && !keep {
+                continue;
+            }
+            for mut old in self.finds.remove(&i).into_iter().flat_map(|x| x.1) {
+                old.queue_free();
+            }
+            if !keep {
+                continue;
+            }
+            let yaw = (i as f32 * 2.4).sin() * 0.5;
+            let names: &[&[&str]] = match (f.kind, done) {
+                (FindKind::Chest, false) => &[&["find_chest", "coffin"]],
+                (FindKind::Chest, true) => &[&["find_chest_open", "coffin_open"]],
+                (FindKind::Pot, false) => &[&["find_pot", "cask"]],
+                (FindKind::Gold, false) => &[&["find_gold", "offering"]],
+                (FindKind::Pot | FindKind::Gold, true) => &[],
+                (FindKind::Shrine, false) => &[&["wayside_shrine", "shrine"]],
+                (FindKind::Shrine, true) => &[&["wayside_shrine", "shrine"], &["shrine_flames"]],
+                (FindKind::Note, _) => &[&["find_note", "milestone"]],
+            };
+            let there = names.iter().filter_map(|n| view.prop(n, v3(f.at), yaw));
+            self.finds.insert(i, (done, there.collect()));
+            // It happened just now, before our eyes.
+            if done && is == Some(false) {
+                let p = up(f.at, 0.5);
+                let gold = view.assets.ramp.gold;
+                match f.kind {
+                    FindKind::Chest => {
+                        view.fx.twinkle(p, 16, 0.6, gold);
+                        self.hear("world/chest", 1.0, Some(p));
+                    }
+                    FindKind::Pot => {
+                        view.fx.toss("rock", p, 6, 2.5, 3.0);
+                        self.hear("thing/wall_break", 1.5, Some(p));
+                    }
+                    FindKind::Gold => view.fx.twinkle(p, 8, 0.4, gold),
+                    FindKind::Shrine => {
+                        view.fx.twinkle(up(f.at, 1.2), 24, 1.0, gold);
+                        self.hear("event/brazier_light", 1.0, Some(p));
+                        self.news
+                            .push(("You feel stronger for a while".into(), GREEN));
+                    }
+                    FindKind::Note => {}
+                }
+            }
+        }
+        // The shrines on the road, once they burn.
+        let area = c.area(m.area.area);
+        let events = area.map_or(&[][..], |a| &a.def.events);
+        for (i, e) in events.iter().enumerate() {
+            let on = m.events.get(i).map(|x| x.0) == Some(EventState::Done);
+            let props = area.map_or(&[][..], |a| &a.def.props);
+            let Some(p) = e.points.first().filter(|_| on) else {
+                continue;
+            };
+            let shrines = props.iter().filter(|s| s.mesh == "wayside_shrine");
+            let Some(s) = shrines
+                .filter(|s| s.at.dist(*p) < 4.0)
+                .min_by(|a, b| a.at.dist(*p).total_cmp(&b.at.dist(*p)))
+            else {
+                continue;
+            };
+            // (Numbers beyond those of the finds.)
+            let (key, near) = (1000 + i, s.at.dist(at) < SEEN + 4.0);
+            if near && !self.finds.contains_key(&key) {
+                let flames = view.prop(&["shrine_flames"], v3(s.at), s.yaw.to_radians());
+                self.finds.insert(key, (true, flames.into_iter().collect()));
+            } else if !near {
+                for mut old in self.finds.remove(&key).into_iter().flat_map(|x| x.1) {
+                    old.queue_free();
+                }
+            }
+            if near {
+                view.fx.steady.push((up(s.at, 1.2), 4.5, 1.3, Hue::Candle));
+            }
+        }
+        let alive = |x: (&usize, &(bool, Vec<Gd<MeshInstance3D>>))| (*x.0, x.1.0);
+        for (i, done) in self.finds.iter().map(alive) {
+            let Some(f) = finds.get(i) else { continue };
+            if done && f.kind == FindKind::Shrine {
+                view.fx.steady.push((up(f.at, 1.2), 3.0, 1.0, Hue::Candle));
+            } else if !done && f.kind == FindKind::Gold {
+                view.fx.steady.push((up(f.at, 0.4), 0.8, 0.5, Hue::Candle));
+            }
+        }
+    }
+
+    /// The figure of somebody who talks.
+    pub fn person(&self, who: &str) -> Option<Id> {
+        self.people.get(who).map(|p| p.0)
+    }
+
     /// Things to do that are no fight: rings at their places, how far they are, and a line about them for whoever is near.
     fn sync_events(&mut self, view: &mut View, c: &Content, hero: &Hero, m: &Mirror, dt: f32) {
         self.task = None;
@@ -1518,15 +1693,30 @@ impl Stage {
             now.push(state);
             if was != state {
                 let (s, line) = match state {
-                    EventState::Running => ("event/begin", e.text.clone()),
-                    EventState::Done => ("event/done", format!("{}: done", e.name)),
-                    EventState::Waiting => {
-                        ("event/lost", format!("{}: you ran out of time", e.name))
-                    }
+                    EventState::Running => ("event/begin", c.words(&e.text).to_owned()),
+                    EventState::Done => ("event/done", format!("{}: done", c.words(&e.name))),
+                    EventState::Waiting => (
+                        "event/lost",
+                        format!("{}: you ran out of time", c.words(&e.name)),
+                    ),
                 };
                 // (The great bell answers for itself.)
                 let bell = e.key == "mute_bell" && state == EventState::Done;
-                self.hear(if bell { "event/mute_peal" } else { s }, 1.0, None);
+                // (The shrines are three notes of one chord, in the order in which they are lit.)
+                let lit = |i: &usize| {
+                    let d = &area.def.events[*i];
+                    let on = m.events.get(*i).map(|x| x.0) == Some(EventState::Done);
+                    d.key.starts_with("shrine_") && on
+                };
+                let nth = (0..area.def.events.len()).filter(lit).count();
+                let s = if e.key.starts_with("shrine_") && state == EventState::Done {
+                    ["step/shrine_1", "step/shrine_2", "step/shrine_3"][nth.clamp(1, 3) - 1]
+                } else if bell {
+                    "event/mute_peal"
+                } else {
+                    s
+                };
+                self.hear(s, 1.0, None);
                 self.news.push((line, GOLD));
             }
             if state == EventState::Done || !m.ready(c, i) {
@@ -1554,7 +1744,8 @@ impl Stage {
             if near && self.task.is_none() {
                 let n = e.points.len().max(1) as f32;
                 let part = full.iter().sum::<f32>() / n;
-                self.task = Some((e.name.clone(), e.text.clone(), part));
+                let (name, text) = (c.words(&e.name), c.words(&e.text));
+                self.task = Some((name.to_owned(), text.to_owned(), part));
             }
             // The mute bell strains while it waits for its answer.
             if e.key == "mute_bell" && state == EventState::Running {

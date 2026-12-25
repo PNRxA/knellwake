@@ -1,11 +1,12 @@
 //! What one does between fights: the tree of skills, and at a waystone travelling, stash, smith and harder nights.
 
-use knell_protocol::{AreaState, Item};
+use knell_protocol::{AreaState, EventState, Item};
 use knell_sim::loot::describe;
-use knell_sim::{Content, Hero, Place, open_nodes};
+use knell_sim::{Area, Content, FindKind, Hero, Place, V2, open_nodes, v2};
 
 use super::menus::{Do, Facts, Screen, head, looks, rarity_color, sheet, slot_icon};
 use super::ui::Pen;
+use crate::logic::atlas::{self, Seen};
 use crate::logic::bag;
 use crate::logic::settings::Settings;
 use crate::net::State;
@@ -212,11 +213,168 @@ fn travel(p: &mut Pen, f: &Facts, x: f32, out: &mut Vec<Do>) {
     p.hints(&[(p.accept(), "Go there"), (p.back(), "Close")]);
 }
 
+/// The ground of an area as far as it has been seen, in strips of one height, ready to draw.
+pub struct Chart {
+    /// Pixels for a metre, and the place of the least corner.
+    k: f32,
+    lo: V2,
+    size: (f32, f32),
+    /// x, y, width; and whether it is water.
+    strips: Vec<(f32, f32, f32, bool)>,
+}
+
+const CHART: (f32, f32) = (440.0, 208.0);
+/// Height of a strip.
+const STRIP: f32 = 2.0;
+
+impl Chart {
+    pub fn new(a: &Area, seen: &Seen) -> Self {
+        let (lo, size) = atlas::bounds(a);
+        let k = (CHART.0 / size.x).min(CHART.1 / size.z).min(5.0);
+        let (w, h) = (size.x * k, size.z * k);
+        let mut strips: Vec<(f32, f32, f32, bool)> = Vec::new();
+        for y in 0..(h / STRIP) as i32 {
+            let mut on: Option<(f32, bool)> = None;
+            for x in 0..=(w / STRIP) as i32 {
+                let (px, py) = (x as f32 * STRIP, y as f32 * STRIP);
+                let p = v2(lo.x + (px + 1.0) / k, lo.z + (py + 1.0) / k);
+                let ground = px < w
+                    && atlas::has_seen(seen, a, p)
+                    && a.def.walk.iter().any(|s| s.contains(p))
+                    && !a.def.block.iter().any(|s| s.contains(p));
+                let now = ground.then(|| a.def.water.iter().any(|s| s.contains(p)));
+                if on.map(|o| o.1) != now {
+                    if let Some((from, wet)) = on {
+                        strips.push((from, py, px - from, wet));
+                    }
+                    on = now.map(|wet| (px, wet));
+                }
+            }
+        }
+        Self {
+            k,
+            lo,
+            size: (w, h),
+            strips,
+        }
+    }
+}
+
+/// Where one is, where one has been, and where it goes on.
+pub fn map(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
+    let (Some(chart), Some(m), Some(hero)) = (f.chart, f.mirror, f.hero) else {
+        return out.push(Do::Play);
+    };
+    let Some(a) = f.content.area(m.area.area) else {
+        return out.push(Do::Play);
+    };
+    let x = head(p, &a.def.name, CHART.0);
+    if let Some(n) = &f.next {
+        p.lines(x, 54.0, CHART.0, &n.words, GOLD);
+    }
+    let (ox, oy) = (
+        (x + (CHART.0 - chart.size.0) / 2.0).round(),
+        (68.0 + (CHART.1 - chart.size.1) / 2.0).round(),
+    );
+    for (sx, sy, w, wet) in &chart.strips {
+        p.fill(
+            ox + sx,
+            oy + sy,
+            *w,
+            STRIP,
+            if *wet { 0x35556e } else { 0x4a4f63 },
+            1.0,
+        );
+    }
+    let at = |q: V2| {
+        (
+            (ox + (q.x - chart.lo.x) * chart.k).round(),
+            (oy + (q.z - chart.lo.z) * chart.k).round(),
+        )
+    };
+    let seen = |q: V2| {
+        let (px, py) = ((q.x - chart.lo.x) * chart.k, (q.z - chart.lo.z) * chart.k);
+        let near = |s: &(f32, f32, f32, bool)| {
+            (s.1 - py).abs() < 6.0 && px > s.0 - 6.0 && px < s.0 + s.2 + 6.0
+        };
+        chart.strips.iter().any(near)
+    };
+    let dot = |p: &mut Pen, q: V2, r: f32, c: u32| {
+        let (dx, dy) = at(q);
+        p.fill(
+            dx - r - 1.0,
+            dy - r - 1.0,
+            2.0 * r + 2.0,
+            2.0 * r + 2.0,
+            0x0c0e1b,
+            1.0,
+        );
+        p.fill(dx - r, dy - r, 2.0 * r, 2.0 * r, c, 1.0);
+    };
+    for (i, w) in a.def.waypoints.iter().enumerate() {
+        if seen(w.at) {
+            dot(
+                p,
+                w.at,
+                2.0,
+                if m.area.ways >> i & 1 == 1 {
+                    GREEN
+                } else {
+                    DIM
+                },
+            );
+        }
+    }
+    for (i, e) in a.def.events.iter().enumerate() {
+        let Some(q) = e.points.first().filter(|q| seen(**q)) else {
+            continue;
+        };
+        let done = m.events.get(i).is_some_and(|e| e.0 == EventState::Done);
+        dot(p, *q, 2.0, if done { DIM } else { GOLD });
+    }
+    for (i, d) in a.def.finds.iter().enumerate() {
+        let lasting = matches!(d.kind, FindKind::Chest | FindKind::Shrine);
+        if lasting && seen(d.at) && !m.found.contains(&(i as u8)) {
+            dot(p, d.at, 1.0, BRASS);
+        }
+    }
+    // (Told by the sentence above, so it may be shown before one has been there.)
+    if let Some(q) = f.next.as_ref().and_then(|n| n.at) {
+        dot(p, q, 3.0, GOLD);
+    }
+    for q in m.friends.values().filter(|f| f.state.is_some()) {
+        dot(p, q.pos, 2.0, PALE);
+    }
+    dot(p, hero.pos, 3.0, BONE);
+    dot(p, hero.pos, 1.0, HOT);
+    // What the colours mean.
+    let mut lx = x;
+    for (c, s) in [
+        (BONE, "You"),
+        (PALE, "Friends"),
+        (GOLD, "To do"),
+        (GREEN, "Waystones"),
+        (BRASS, "Chests, shrines"),
+    ] {
+        p.fill(lx, 288.0, 5.0, 5.0, c, 1.0);
+        p.text(Face::Small, lx + 9.0, 295.0, s, DIM);
+        lx += 24.0 + p.width(Face::Small, s);
+    }
+    if p.ui.back {
+        out.push(Do::Play);
+    }
+    p.hints(&[(p.back(), "Close")]);
+}
+
 /// What was said and read: the newest first, as many as fit on a page.
 pub fn diary(p: &mut Pen, f: &Facts, page: &mut usize, out: &mut Vec<Do>) {
     const WIDE: f32 = 400.0;
-    const TALL: f32 = 216.0;
+    const TALL: f32 = 204.0;
     let x = head(p, "Diary", WIDE);
+    if let Some(n) = &f.next {
+        let s = format!("Next: {}", n.words);
+        p.lines(x, 54.0, WIDE, &s, GOLD);
+    }
     let row = |p: &Pen, (who, text): &(String, String)| {
         let lines = p.hud.wrap(Face::Small, text, WIDE).len() as f32;
         lines * 11.0 + if who.is_empty() { 0.0 } else { 12.0 } + 7.0
@@ -234,7 +392,7 @@ pub fn diary(p: &mut Pen, f: &Facts, page: &mut usize, out: &mut Vec<Do>) {
     }
     *page = (*page).min(starts.len() - 1);
     let end = starts.get(*page + 1).copied().unwrap_or(f.diary.len());
-    let mut y = 62.0;
+    let mut y = 74.0;
     for (who, text) in f.diary.iter().rev().take(end).skip(starts[*page]) {
         if !who.is_empty() {
             p.text(Face::Small, x, y, who, GOLD);
@@ -252,7 +410,7 @@ pub fn diary(p: &mut Pen, f: &Facts, page: &mut usize, out: &mut Vec<Do>) {
         );
     }
     if starts.len() > 1 {
-        let y = 62.0 + TALL + 6.0;
+        let y = 70.0 + TALL + 6.0;
         if p.button_if(x, y, 90.0, "Newer", *page > 0) {
             *page -= 1;
         }

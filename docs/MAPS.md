@@ -18,13 +18,15 @@ Only places with `after` have a single way in, with a gate: for bosses and steps
 | Key | |
 | --- | --- |
 | `size` | metres each way |
-| `places` | a piece with `land` (the radius it needs), by `tags` or `piece`. `near`: where about, 0 to 1 each way. `way`: it is on the way, in this order. `fire`, `after` |
+| `places` | a piece with `land` (the radius it needs), by `tags` or `piece`. `near`: where about, 0 to 1 each way. `way`: it is on the way, in this order. `fire`, `after`. `lit`: its fire burns only after these events |
 | `masses` | how much of `building`, `ruin`, `rock`, `thicket`, `graves`, `water` |
 | `packs` | in the order of the way, each with `waves` (and `place`, as below) and a `mood`: `awake`, `asleep` and `busy` (see 0.35 and 0.6 as far), `walks` (on a round). `off`: beside the way. `at`: in this place. At most 32 |
 | `finds` | how many `chest`, `shrine`, `note`, `gold`, `pot` |
 | `lights` | what stands beside the way every 24 m, so that one finds it without a map |
 | `strewn` | things that stand around between the places, `n` of each |
-| `events` | as in an area, with `place` instead of `points`, and names of places in `to` |
+| `road` | the main way becomes a road (`kind`, `width`) with pieces of `hedge` on both sides (`off` from its middle, `long`, `gap`: least and most metres) and `fields` more between the fields. No path is ever shut by one. In the looks: `hedges` (`kind`, `shape`) |
+| `people`, `hums` | as in an area, with `place` and `by` (metres from its middle) instead of `at` |
+| `events` | as in an area, with `place` instead of `points`, and names of places in `to` (`farm/1`: the second of its places for events) |
 | `ground` | the kind that covers all, and that of the trodden ways |
 
 The looks (`godot/assets/areas/<map>.json`) get: `masses` (each hole in the ground: `kind`, `shape`; `rim` is what grows in from the edge of the map), `ground` (`kind`, `shape`, later ones over earlier ones), `paths` (`kind`, `points`, `width`), `seed`, `pieces`.
@@ -32,6 +34,8 @@ The looks (`godot/assets/areas/<map>.json`) get: `masses` (each hole in the grou
 Bots play it three ways: one who only looks at what is seen on the way, one who goes to every pack, and four. A person is taken to be somewhere in between, 2.6 times as slow: **a guess, since nobody has played any of it**, so the length of a map is always given as a range (the graveyard: 8 to 20 minutes).
 
 How dangerous it is: the part of their health a bot loses for each pack that overlooks one blow in four (`Bot::lapse` 0.25), at the level of the map. Aim: about 10 % in the first map, 15 to 20 % in the graveyard, 30 % at the end of act 1. The mean of three runs, since one is much like dice. The tool always counts with the experience of the long campaign (`CONTENT.md`, "Acts"). It also sends bots three levels above the map (there should still be something to do) and two below (possible, but hard: in the graveyard 43 % a pack and 8 falls in three runs).
+
+**The Lych Lane** (`lych_lane`, seed 6, 152 x 224 m), the first map: danger 6 % a pack, bots 220 s when hurried and 375 s everywhere, a person perhaps 10 to 16 minutes. `crates/sim/tests/lane.rs` keeps what its first minutes promise: two Gaunts in sight at once, no words before the first blow, a full bell at the first Penitent, short lines.
 
 ## Pieces: `godot/pieces/<act>.json`
 

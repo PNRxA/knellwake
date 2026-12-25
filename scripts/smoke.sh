@@ -5,7 +5,8 @@
 #   scripts/smoke.sh players [outdir]    eight kinds of players, good and bad, one after the other; a table of how they fared
 #   scripts/smoke.sh sight [outdir]      recorded fights, always the same: how well one sees the warden and the warnings (the worst pictures into outdir)
 #   scripts/smoke.sh tapes               records them anew (after a change of the protocol)
-#   scripts/smoke.sh killed              the game is killed in a fight and begun again: nothing that was saved is lost
+#   scripts/smoke.sh killed              the game is killed at six moments and begun again: nothing is lost
+#   scripts/smoke.sh broken              breaks one thing after the other on purpose: each check has to notice
 #   scripts/smoke.sh short               title, menus, bag, settings: for CI
 #   scripts/smoke.sh together [outdir]   two clients through a Lilypad server on this computer; the guest is killed and comes back
 set -uo pipefail
@@ -25,21 +26,62 @@ case $WHAT in
 short) "$ROOT/scripts/play.sh" 400 "$T/short.log" --smoke=look --seed=5 --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
 sight) "$ROOT/scripts/play.sh" 900 "$T/sight.log" --smoke=tapes --quality=${QUALITY:-2} --tapes="$ROOT/crates/client/tests/tapes" --steps=6 --shots=${SHOTS:-none} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
 killed)
-  # The game is killed in the middle of a fight (kill -9), and begun again: the warden is as the file says.
-  setsid "$ROOT/scripts/play.sh" 900 "$T/one.log" --smoke=solo --seed=5 --steps=6 --shots=none --user="$T/u" & PIDS+=($!); P=$!
-  for _ in $(seq 1200); do grep -q "fight 3 over" "$T/one.log" 2>/dev/null && break; kill -0 $P 2>/dev/null || break; sleep 0.5; done; sleep 6
-  cut $P || { echo "the game was not killed"; exit 1; }; wait $P 2>/dev/null
-  WANT=$(python3 -c "
-import json,sys; s=json.load(open(sys.argv[1]))['save']
-print('level', s['sheet']['level'], 'with', len(s.get('worn',[]))+len(s.get('pack',[]))+len(s.get('stash',[])), 'things')" "$T/u/characters/warden-1.json") || exit 1
-  "$ROOT/scripts/play.sh" 400 "$T/two.log" --smoke=look --user="$T/u"; RC=$?; keep
-  echo "saved: $WANT"; grep -q "begins at $WANT" "$T/two.log" || { echo "that is not what it began with"; exit 1; }; exit $RC ;;
+  # The game is killed at five exact moments and once at any moment from outside, and begun again each time.
+  BAD=0
+  for W in ${WHEN:-saving picked bag maps boss fight}; do
+    U=$T/$W; ARGS=(--smoke=solo --seed=${SEED:-5} --steps=6 --shots=none --die=$W --user="$U" ${BREAK:+--break=$BREAK})
+    setsid "$ROOT/scripts/play.sh" 1500 "$T/$W.log" "${ARGS[@]}" >/dev/null & P=$!; PIDS+=($P)
+    if [ $W = fight ]; then
+      for _ in $(seq 1200); do grep -q "fight 3 over" "$T/$W.log" 2>/dev/null && break; kill -0 $P 2>/dev/null || break; sleep 0.5; done; sleep 6
+      cut $P || { echo "$W: the game was not killed"; BAD=1; continue; }; wait $P 2>/dev/null
+    else
+      wait $P; grep -q "SMOKE: dies $W" "$T/$W.log" || { echo "$W: this moment never came"; tail -3 "$T/$W.log"; BAD=1; continue; }
+      for _ in $(seq 50); do pgrep -s $P >/dev/null || break; sleep 0.1; done
+      pgrep -s $P >/dev/null && { echo "$W: something of the game goes on"; BAD=1; continue; }
+    fi
+    [ $W != saving ] || [ -s "$U/characters/warden-1.tmp" ] || { echo "$W: no half-written file is left"; BAD=1; }
+    cp "$U/characters/warden-1.json" "$T/$W.json" || { BAD=1; continue; }
+    "$ROOT/scripts/play.sh" 400 "$T/$W-2.log" --smoke=look --user="$U" >/dev/null || { echo "$W: the next run fails"; BAD=1; }
+    echo -n "$W: "; python3 "$ROOT/scripts/killed.py" "$T/$W.log" "$T/$W.json" "$T/$W-2.log" 2>&1 || BAD=1
+  done
+  keep; exit $BAD ;;
+broken)
+  # Checks for the checks: something is wrong on purpose, and the run has to fail, for that reason.
+  BAD=0
+  try() { # <name> <the words it has to fail with> <arguments ...>
+    local n=$1 words=$2; shift 2
+    [ -n "${ONLY:-}" ] && [[ " $ONLY " != *" $n "* ]] && return
+    "$ROOT/scripts/play.sh" 900 "$T/$n.log" --seed=5 --steps=6 --shots=none --user="$T/$n" "$@" >"$T/$n.txt" 2>&1; local rc=$?
+    if [ $rc = 0 ]; then echo "NOT NOTICED: $n"; BAD=1
+    elif ! grep -qE "$words" "$T/$n.log" "$T/$n.txt"; then echo "$n: failed for another reason ($rc):"; tail -3 "$T/$n.txt"; BAD=1
+    else echo "noticed: $n ($rc): $(grep -hoE "$words.{0,90}" "$T/$n.txt" "$T/$n.log" | head -1)"; fi
+  }
+  TAPES="$ROOT/crates/client/tests/tapes"; mkdir -p "$T/none"
+  try dodge "a dodge does not begin" --smoke=look --break=dodge
+  try clothes "new clothes are not seen" --smoke=look --break=clothes
+  try saves "no game has begun" --smoke=look --break=saves
+  try error "on purpose" --smoke=look --break=error
+  try panic "on purpose" --smoke=solo --break=panic --limit=60
+  try leak "times as much as before" --smoke=maps --break=leak
+  try sparks "one can't see enough" --smoke=tapes --tapes="$TAPES" --break=sparks
+  try cover "one can't see enough" --smoke=tapes --tapes="$TAPES" --break=cover
+  try no_tapes "no tapes in" --smoke=tapes --tapes="$T/none"
+  try slow "not done after" --smoke=solo --limit=25
+  try nan "the hero is out of order" --smoke=solo --break=nan
+  try lies "down for ten seconds" --smoke=solo --break=lies
+  try bag "things are missing" --smoke=solo --break=bag
+  try packrat "things are missing" --smoke=solo --player=packrat --break=bag
+  try pause "the world went on behind" --smoke=solo --player=idler --break=pause
+  try leaving "something was lost by leaving" --smoke=solo --player=quitter --break=leaving
+  try unhurt "nothing has hurt" --smoke=solo --break=unhurt
+  try mute "never heard" --smoke=solo --break=mute
+  keep; exit $BAD ;;
 tapes)
   mkdir -p "$ROOT/crates/client/tests/tapes"
   "$ROOT/scripts/play.sh" 1500 "$T/tapes.log" --smoke=solo --seed=${SEED:-5} --steps=6 --shots=none --tapes="$ROOT/crates/client/tests/tapes" --user="$T/u"; RC=$?; keep; exit $RC ;;
 solo | hurt)
   P=good; [ "$WHAT" = hurt ] && P=careless
-  "$ROOT/scripts/play.sh" 2700 "$T/$WHAT.log" --smoke=solo --seed=5 --steps=6 --player=$P ${ACTS:+--acts=all} ${SHOTS:+--shots=$SHOTS} --limit=1500 --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
+  "$ROOT/scripts/play.sh" 2700 "$T/$WHAT.log" --smoke=solo --seed=5 --steps=6 --player=$P ${ACTS:+--acts=all} ${DRAFT:+--draft=$DRAFT} ${SHOTS:+--shots=$SHOTS} --limit=1500 --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
 players)
   # Everybody in turn, those who play badly too; what they went through ends up in one table.
   [ -n "$OUT" ] || { OUT=$ROOT/out/players; mkdir -p "$OUT"; }
@@ -54,9 +96,20 @@ together)
   for _ in $(seq 100); do [ -s "$T/pond" ] && break; sleep 0.1; done; [ -s "$T/pond" ] || { echo "no lilypad server"; exit 1; }
   export LILYPAD_SERVER; LILYPAD_SERVER=$(cat "$T/pond")
   export RES=${RES:-960x540} LP_NUM_THREADS=2
-  client() { setsid "$ROOT/scripts/play.sh" 600 "$T/$1.log" --smoke="$2" --quality=0 --limit=520 --seed="$3" --cloak="$4" --user="$T/$1" --player="${PLAYER:-good}" --code-file="$T/code" ${OUT:+--out=$OUT/$1} & PIDS+=($!); }
+  client() { setsid "$ROOT/scripts/play.sh" 600 "$T/$1.log" --smoke="$2" --quality=0 --limit=520 --seed="$3" --cloak="$4" --user="$T/$1" --player="${PLAYER:-good}" --code-file="$T/code" ${MORE:-} ${OUT:+--out=$OUT/$1} & PIDS+=($!); }
   heard() { for _ in $(seq 600); do grep -q "$2" "$T/$1.log" 2>/dev/null && return 0; sleep 0.5; done; echo "not heard in $1: $2"; keep; exit 1; }
   [ -n "$OUT" ] && mkdir -p "$OUT/ada" "$OUT/bryn" "$OUT/bryn_again"
+  now() { date +%s%3N; }
+  if [ -n "${ORPHAN:-}" ]; then
+    # It is the host who is killed: the guest has to go on alone.
+    client ada host 5 3; ADA=${PIDS[-1]}; MORE=--orphan=1; client bryn join 9 2; BRYN=${PIDS[-1]}
+    heard ada "a friend is here"; heard bryn "a friend is here"; sleep 10; FROM=$(now)
+    cut "$ADA" || { echo "the host was not killed"; keep; exit 1; }
+    for _ in $(seq 1200); do grep -q "goes on alone" "$T/bryn.log" && break; sleep 0.05; done
+    grep -q "goes on alone" "$T/bryn.log" || { echo "the guest does not go on alone within a minute"; keep; exit 1; }
+    echo "the guest goes on alone $(($(now) - FROM)) ms after the host was killed"
+    wait "$BRYN"; RB=$?; keep; echo "guest $RB"; exit $RB
+  fi
   client ada host 5 3; ADA=${PIDS[-1]}
   PLAYER=quitter client bryn join 9 2; BRYN=${PIDS[-1]}
   heard ada "a friend is here"; sleep 14
@@ -69,5 +122,5 @@ together)
   # A code belongs into no log, with or without its dash.
   if grep -qiE "$CODE|${CODE//-/}" "$T"/*.log; then echo "the code is in a log"; exit 1; fi
   echo "host $RA, guest $RB"; [ $RA = 0 ] && [ $RB = 0 ] ;;
-*) sed -n 2,11p "$0"; exit 1 ;;
+*) sed -n 2,13p "$0"; exit 1 ;;
 esac

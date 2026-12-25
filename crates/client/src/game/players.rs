@@ -130,6 +130,10 @@ pub struct Player {
     think_in: f32,
     was: Option<(f32, V2)>,
     calm_again: f32,
+    /// How often a screen was open and the world stood still.
+    pauses: u32,
+    /// How often there was no room for a thing.
+    refused: u32,
 }
 
 /// Where the pointer goes to mean this place.
@@ -155,6 +159,8 @@ impl Player {
             think_in: 0.0,
             was: None,
             calm_again: 0.0,
+            pauses: 0,
+            refused: 0,
         }
     }
 
@@ -325,7 +331,15 @@ impl Player {
                             .pack
                             .extend(knell_sim::loot::roll(loot, 1, (0, 1.0), &mut rng));
                     }
-                    self.missing = 0;
+                    // (Put there by hand: that is the new beginning.)
+                    let s = &r.hero.save;
+                    let here =
+                        s.pack.len() + s.worn.len() + s.stash.len() + g.stage.loot.things.len();
+                    let known = r.began + g.stage.found as usize;
+                    let gone = r.sold + g.stage.left as usize;
+                    self.missing = known as i64 - gone as i64 - here as i64;
+                } else if g.stage.news.iter().any(|n| n.0 == "Your bag is full") {
+                    self.refused += 1;
                 }
             }
             _ => {}
@@ -361,6 +375,7 @@ impl Player {
                     self.was
                 ));
             }
+            self.pauses += 1;
             g.act(super::Do::Play);
             self.think_in = self.rng.range(2.0, 6.0);
         }
@@ -415,7 +430,12 @@ impl Player {
 
     /// Whether everything that belongs to the plan has been done.
     pub fn done(&self) -> bool {
-        self.who != Who::Quitter || self.moments.len() >= 3
+        match self.who {
+            Who::Quitter => self.moments.len() >= 3,
+            Who::Idler => self.pauses >= 5,
+            Who::Packrat => self.refused > 0,
+            _ => true,
+        }
     }
 
     pub fn moments(&self) -> &[&'static str] {
@@ -457,10 +477,6 @@ impl Player {
         let known = r.began + g.stage.found as usize;
         let gone = r.sold + g.stage.left as usize;
         let missing = known as i64 - gone as i64 - here as i64;
-        if self.who == Who::Packrat && self.missing == 0 && missing != 0 {
-            // (The bag was filled by hand: that is the new beginning.)
-            self.missing = missing;
-        }
         if missing != self.missing {
             return Err(format!(
                 "{} things are missing: {known} came, {gone} went, {here} are here",

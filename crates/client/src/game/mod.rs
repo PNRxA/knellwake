@@ -2,6 +2,7 @@
 
 mod audio;
 mod between;
+mod broken;
 mod menus;
 mod players;
 pub mod poses;
@@ -29,20 +30,22 @@ use knell_protocol::{Act as Does, ClientMsg, HeroAct, ServerMsg};
 use knell_sim::loot::describe;
 use knell_sim::{Content, FoeDef, Hero, Input, Out, Strike, V2};
 
+use crate::logic::atlas::{self, Seen};
 use crate::logic::bag;
 use crate::logic::buttons::{Action, Button, Buttons, key, name};
 use crate::logic::saves::{Character, Place, Saves};
 use crate::logic::settings::Settings;
 use crate::logic::sounds::{self, Mood, piece};
+use crate::logic::talk::{self, Line, Talk};
 use crate::net::{self, Notice, Session, Show, State};
-use crate::view::hud::{DIM, GOLD, GREEN, HOT, Hud, INK, Label, Slot, col};
+use crate::view::hud::{DIM, Face, GOLD, GREEN, HOT, Hud, INK, Label, Slot, col};
 use crate::view::lights::Hue;
 use crate::view::outfit::Outfit;
 use crate::view::{Kind, Options, Quality, View};
 use audio::Audio;
 use menus::{Do, Facts, Screen};
 use smoke::Smoke;
-use stage::{Stage, v3};
+use stage::{Stage, up, v3};
 use ui::{Pen, Ui};
 
 const SEATS: usize = 4;
@@ -55,6 +58,7 @@ struct Run {
     played: f64,
     felled: Vec<String>,
     heard: Vec<String>,
+    seen: Seen,
     /// Seconds until it is saved, if there is something new.
     save_in: Option<f32>,
     /// Seconds since the last enemy nearby.
@@ -82,6 +86,7 @@ impl Run {
         c.played = self.played;
         c.felled = self.felled.clone();
         c.heard = self.heard.clone();
+        c.seen = self.seen.clone();
         c
     }
 }
@@ -102,6 +107,11 @@ struct Game {
     run: Option<Run>,
     trouble: String,
     time: f32,
+    talk: Talk,
+    /// Drawn when the map is opened.
+    chart: Option<between::Chart>,
+    /// Whom one could ask to speak.
+    asks: Option<Line>,
     /// On the way to another map: seconds since, and what is said once it is dark.
     going: Option<(f32, ClientMsg)>,
     /// The figure on the screen for a new warden.
@@ -291,6 +301,18 @@ impl Game {
             Some(_) => Content::everything().map_err(|e| e.to_string())?,
             None => content,
         };
+        // `--draft=lych_lane,gatehouse`: maps that are not in the game yet, one begins in the first.
+        let content = match args.get("draft") {
+            Some(names) => {
+                let read = |n: &str| {
+                    let path = format!("res://data/{n}.json");
+                    godot::classes::FileAccess::get_file_as_string(&path).to_string()
+                };
+                let new: Vec<String> = names.split(',').map(read).collect();
+                Content::draft(&new).map_err(|e| e.to_string())?
+            }
+            None => content,
+        };
         let built = |a: &knell_sim::Area| {
             if !content.released(a.def.act) {
                 return None;
@@ -328,6 +350,9 @@ impl Game {
             run: None,
             trouble: String::new(),
             time: 0.0,
+            talk: Talk::default(),
+            chart: None,
+            asks: None,
             going: None,
             model: None,
             turn: 0.0,
@@ -517,6 +542,12 @@ impl Game {
             self.screen = s;
             self.ui.reset();
             self.buttons.eat();
+            if self.screen == Screen::Map {
+                self.chart = self.run.as_ref().and_then(|r| {
+                    let a = self.content.area(r.session.mirror.area.area)?;
+                    Some(between::Chart::new(a, &r.seen))
+                });
+            }
         }
     }
 
@@ -529,7 +560,7 @@ impl Game {
         let mut hero = Hero::new(self.content.clone(), c.save, self.seed);
         hero.dress();
         let session = Session::alone(self.content.clone(), self.seed, &hero);
-        self.begin(slot, hero, session, (c.played, c.felled, c.heard));
+        self.begin(slot, hero, session, (c.played, c.felled, c.heard, c.seen));
         self.settings.last = Some(slot);
         self.store();
         let a = &self.content.areas[0].def;
@@ -545,7 +576,7 @@ impl Game {
         slot: usize,
         hero: Hero,
         session: Session,
-        (played, felled, heard): (f64, Vec<String>, Vec<String>),
+        (played, felled, heard, seen): (f64, Vec<String>, Vec<String>, Seen),
     ) {
         let s = &hero.save;
         let began = s.worn.len() + s.pack.len() + s.stash.len();
@@ -557,6 +588,7 @@ impl Game {
             played,
             felled,
             heard,
+            seen,
             save_in: None,
             calm: 9.0,
             won: 0.0,
@@ -846,9 +878,12 @@ impl Game {
             let keys = &self.settings.keys;
             let menu = self.buttons.hits(keys, Action::Menu);
             let bag = self.buttons.hits(keys, Action::Bag);
+            let map = self.buttons.hits(keys, Action::Map);
             let to = match &self.screen {
                 Screen::None if menu => Some(Do::Go(Screen::Pause)),
                 Screen::None if bag => Some(Do::Go(Screen::Bag { at: 0 })),
+                Screen::None if map => Some(Do::Go(Screen::Map)),
+                Screen::Map if map => Some(Do::Play),
                 Screen::Bag { .. } if bag => Some(Do::Play),
                 Screen::Pause if menu && !self.ui.back => Some(Do::Play),
                 _ => None,
@@ -867,6 +902,15 @@ impl Game {
         let halted = alone && !joining && self.screen != Screen::None;
         if self.run.is_some() && !halted {
             self.play(dt);
+        }
+        // (Also while the world waits: what is put on, sold or thrown away in the bag is saved with the bag still open.)
+        if let Some(r) = &mut self.run
+            && let Some(t) = &mut r.save_in
+        {
+            *t -= dt;
+            if *t <= 0.0 {
+                self.save();
+            }
         }
         if self.run.is_none() {
             let t = self.time * 0.06;
@@ -900,7 +944,11 @@ impl Game {
 
     /// What this warden was told and has read. (A text that is not in the game any more is left out.)
     fn diary(&self) -> Vec<(String, String)> {
-        Vec::new()
+        let Some(r) = &self.run else {
+            return Vec::new();
+        };
+        let said = r.heard.iter().filter_map(|k| self.content.said(k));
+        said.map(|s| (s.who.clone(), s.text.clone())).collect()
     }
 
     /// Between two maps it is dark for a moment: the picture goes, the map is loaded, the picture comes.
@@ -955,6 +1003,9 @@ impl Game {
 
     /// Whatever is put on is seen at once, by oneself and by friends.
     fn dress(&mut self) {
+        if self.smoke.as_ref().is_some_and(|s| s.is_broken("clothes")) {
+            return;
+        }
         let Some(r) = &mut self.run else { return };
         let outfit = stage::outfit(&r.hero);
         let look = &mut r.hero.save.sheet.look;
@@ -1208,6 +1259,41 @@ impl Game {
                 }
             }
         }
+        if let Some(a) = c.area(r.session.mirror.area.area)
+            && atlas::look_around(&mut r.seen, a, r.hero.pos)
+        {
+            r.save_in.get_or_insert(8.0);
+        }
+        // Somebody talks, or there is something to read.
+        let lines = self
+            .stage
+            .sync_people(&mut self.view, &c, r.hero.pos, &r.session.mirror);
+        let heard: std::collections::BTreeSet<String> = r.heard.iter().cloned().collect();
+        let free = self.stage.loot.nearest(r.hero.pos).is_none() && !r.stone && !r.hero.downed;
+        let press = takes && free && self.smoke.is_none();
+        let fight = r.calm < 1.0;
+        let came = self
+            .talk
+            .step(dt, r.hero.pos, &lines, &heard, (fight, press));
+        let takes = takes && !came.took;
+        if let Some((key, who)) = came.opened {
+            // (The same key twice would be the same page twice.)
+            if !heard.contains(&key) {
+                r.heard.push(key);
+                r.save_in = Some(0.5);
+            }
+            let murmur = match who.as_str() {
+                "osk" | "tamsin" | "maud" | "novice" | "grey" => format!("people/{who}"),
+                "novice_free" => "people/novice".into(),
+                "grey_cloak" => "people/grey".into(),
+                "dog" => "dog/pant".into(),
+                "penny" => "penny/idle".into(),
+                _ => "ui/page".into(),
+            };
+            let from = lines.iter().find(|l| l.who == who).map(|l| up(l.at, 1.5));
+            self.stage.hear(murmur, 1.0, from);
+        }
+        self.asks = self.talk.asks(r.hero.pos, &lines, fight).cloned();
         let stone = c.area(r.session.mirror.area.area).is_some_and(|a| {
             let ways = r.session.mirror.area.ways;
             let near = |(i, w): (usize, &knell_sim::WayDef)| {
@@ -1297,12 +1383,6 @@ impl Game {
             b.2 = b.2.max(3.6);
         }
         r.won -= dt;
-        if let Some(t) = &mut r.save_in {
-            *t -= dt;
-            if *t <= 0.0 {
-                self.save();
-            }
-        }
     }
 
     fn mood(&self) -> Mood {
@@ -1532,9 +1612,49 @@ impl Game {
                 });
             }
         }
+        hud.talk = None;
         if self.screen != Screen::None {
             hud.labels.clear();
             return;
+        }
+        if let Some(o) = &self.talk.open {
+            let id = self.stage.person(&o.line.who);
+            if o.small {
+                // In a fight: over the head, as short as it is.
+                let wide = hud.wrap(Face::Small, &o.line.text, 170.0);
+                for (i, text) in wide.iter().enumerate() {
+                    let high = 2.3 + 0.36 * (wide.len() - 1 - i) as f32;
+                    hud.labels.push(Label {
+                        at: up(o.line.at, high),
+                        text: text.clone(),
+                        color: 0xf6ecca,
+                        bar: None,
+                        plate: true,
+                    });
+                }
+            } else {
+                let key = |k: &str| {
+                    Some(match k {
+                        "toll" => key_of(Action::Toll),
+                        "use" => key_of(Action::Use),
+                        "dodge" => key_of(Action::Dodge),
+                        "strike" => key_of(Action::Attack),
+                        "tree" => format!("{}, Skills", key_of(Action::Menu)),
+                        _ => return None,
+                    })
+                };
+                hud.talk = Some(crate::view::talk::Talk {
+                    who: id,
+                    name: o.line.name.clone(),
+                    text: o.line.text.clone(),
+                    hint: if o.line.hint.is_empty() {
+                        format!("{}: close", key_of(Action::Use))
+                    } else {
+                        talk::with_keys(&o.line.hint, key)
+                    },
+                    t: o.t,
+                });
+            }
         }
         let down = m
             .friends
@@ -1579,6 +1699,14 @@ impl Game {
             Some((key_of(Action::Use), s.into()))
         } else if near.is_some() {
             Some((key_of(Action::Use), "Take it".into()))
+        } else if let Some(l) = &self.asks {
+            let person = self.stage.person(&l.who).is_some();
+            let s = match (person, l.name.is_empty()) {
+                (true, false) => format!("Talk to {}", l.name),
+                (false, _) => "Read".into(),
+                _ => "Look".into(),
+            };
+            Some((key_of(Action::Use), s))
         } else {
             c.area(m.area.area).and_then(|a| {
                 let e = a.def.exits.iter().find(|e| {
@@ -1659,6 +1787,14 @@ impl Game {
                 between::stones(&self.content, &r.hero, realm, &self.built)
             }),
             diary: self.diary(),
+            chart: self.chart.as_ref(),
+            mirror: run.map(|r| &r.session.mirror),
+            next: run.and_then(|r| {
+                let m = &r.session.mirror;
+                atlas::next(&self.content, m, r.hero.pos, |k| {
+                    self.built.iter().any(|b| b == k)
+                })
+            }),
             tier: run.map_or(0, |r| r.session.mirror.tier),
             at_ease: run.is_some_and(|r| r.hero.at_ease(&r.session.mirror)),
             online: net::server_address(Some(&self.settings.lilypad)).is_some(),

@@ -6,6 +6,7 @@ use knell_protocol::Text;
 use knell_sim::Save;
 use serde::{Deserialize, Serialize};
 
+use super::atlas::Seen;
 use super::files;
 
 pub const SLOTS: usize = 6;
@@ -27,6 +28,9 @@ pub struct Character {
     /// What was said to them or read by them, by key of the text, in this order: the diary.
     #[serde(default)]
     pub heard: Vec<String>,
+    /// What they have seen of each area, for the map.
+    #[serde(default)]
+    pub seen: Seen,
 }
 
 impl Character {
@@ -43,6 +47,7 @@ impl Character {
             played: 0.0,
             felled: Vec::new(),
             heard: Vec::new(),
+            seen: Seen::new(),
         }
     }
 }

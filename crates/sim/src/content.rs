@@ -24,6 +24,9 @@ const FILES: [&str; 8] = [
     include_str!("../../../godot/data/glasshouse.json"),
 ];
 
+/// All that is said and read in an act. A key of it is written `act1/osk_meets`.
+const TEXTS: [(&str, &str); 1] = [("act1", include_str!("../../../godot/text/act1.json"))];
+
 #[derive(Debug, thiserror::Error)]
 pub enum ContentError {
     #[error("{0} cannot be read: {1}")]
@@ -34,6 +37,8 @@ pub enum ContentError {
 
 #[derive(Debug)]
 pub struct Content {
+    /// By key: `act1/osk_meets`.
+    pub texts: BTreeMap<String, Said>,
     pub foes: Vec<FoeDef>,
     pub hero: HeroDef,
     pub loot: LootDef,
@@ -169,11 +174,9 @@ pub struct OrbitDef {
 pub struct BeatDef {
     /// From beat to beat, by the clock of the world.
     pub secs: f32,
-    /// The attack that is the sign for a beat; it lands on it.
-    pub key: String,
-    /// Before each beat of this number it is this one instead.
-    pub each: u8,
-    pub holds: String,
+    /// The attacks that are the sign for a beat, one after the other; each lands on its beat. A call
+    /// that has nobody left to call is left out, for the first of them.
+    pub signs: Vec<String>,
     /// Seconds of silence after a Toll into the sign, and the part of their health the others lose.
     pub hushed: f32,
     pub part: f32,
@@ -480,6 +483,9 @@ pub enum Strike {
         most: u8,
         #[serde(default)]
         places: Vec<V2>,
+        /// They come from things of this kind (`PropDef::mesh`) that stand near, if there are any.
+        #[serde(default)]
+        stalls: String,
         /// They are not its own: they stay when it is gone.
         #[serde(default)]
         stays: bool,
@@ -659,6 +665,8 @@ pub struct Xp {
 pub struct LongXp {
     /// For one level, times what a level makes of enemies ([`level_times`]).
     pub each: f32,
+    /// The first levels take only this part of it.
+    pub early: Vec<f32>,
     /// What counts of it for whoever is so many levels above the place: 0, 1, 2 and so on.
     pub above: Vec<f32>,
     /// For whoever is below it.
@@ -666,6 +674,15 @@ pub struct LongXp {
 }
 
 impl LongXp {
+    /// What it takes to get from this level to the next.
+    pub fn needed(&self, level: u8) -> f32 {
+        let part = self
+            .early
+            .get(usize::from(level.max(1)) - 1)
+            .unwrap_or(&1.0);
+        self.each * level_times(level) * part
+    }
+
     /// The part that counts for somebody of `level` in a place of level `place`.
     pub fn part(&self, level: u8, place: u8) -> f32 {
         if level < place {
@@ -825,6 +842,10 @@ pub struct AreaDef {
     #[serde(default)]
     pub props: Vec<PropDef>,
     #[serde(default)]
+    pub people: Vec<PersonDef>,
+    #[serde(default)]
+    pub hums: Vec<HumDef>,
+    #[serde(default)]
     pub gates: Vec<GateDef>,
     pub groups: Vec<GroupDef>,
     #[serde(default)]
@@ -850,10 +871,72 @@ impl AreaDef {
 }
 
 impl AreaDef {
+    fn ways(&self) -> impl Iterator<Item = &Vec<String>> {
+        self.waypoints.iter().map(|w| &w.after)
+    }
+
     /// Index of an event, by key.
     pub fn event(&self, key: &str) -> Option<usize> {
         self.events.iter().position(|e| e.key == key)
     }
+}
+
+/// Somebody who is there and talks. The world knows nothing of them: they are in nobody's way, and
+/// nothing depends on them (`Mirror::people`).
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PersonDef {
+    /// The kind of figure. Of several of the same kind only the nearest is there.
+    pub who: String,
+    pub at: V2,
+    /// Degrees.
+    #[serde(default)]
+    pub yaw: f32,
+    /// There after these, until one of those: groups or events of this area, or `area/event`.
+    #[serde(default)]
+    pub after: Vec<String>,
+    #[serde(default)]
+    pub until: Vec<String>,
+    /// What there is to do with them: `smith`, `stash`.
+    #[serde(default)]
+    pub does: String,
+    /// They say the last of these that is due.
+    pub says: Vec<SayDef>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SayDef {
+    pub text: String,
+    /// What to press, as a text with `{toll}` and the like in it.
+    #[serde(default)]
+    pub hint: String,
+    #[serde(default)]
+    pub after: Vec<String>,
+    /// Only when we have been struck down here and got up again.
+    #[serde(default)]
+    pub fallen: bool,
+}
+
+/// Something said or read, and by whom (nobody: a thing, or what one sees).
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Said {
+    pub who: String,
+    pub text: String,
+}
+
+/// Fills the bells of all who are near.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct HumDef {
+    pub at: V2,
+    pub radius: f32,
+    /// Parts of a hundred each second.
+    pub charge: f32,
+    /// Until one of these is done.
+    #[serde(default)]
+    pub until: Vec<String>,
 }
 
 /// A thing on the ground, and the round (or long) place it takes there.
@@ -915,6 +998,9 @@ pub enum PatchKind {
 pub struct WayDef {
     pub key: String,
     pub at: V2,
+    /// It does not burn before this: groups or events of the area.
+    #[serde(default)]
+    pub after: Vec<String>,
 }
 
 /// Counts as a gate, after those in `gates`: open unless its root stands.
@@ -956,6 +1042,8 @@ pub struct EventDef {
     /// Things for each player who is there (as `loot` of an enemy), and gold.
     #[serde(default)]
     pub loot: f32,
+    /// Besides, a thing for this slot for certain.
+    pub gives: Option<Slot>,
     #[serde(default)]
     pub gold: u16,
     /// Stays done, and is remembered with the character.
@@ -1246,6 +1334,17 @@ impl Content {
         Ok(Arc::new(c))
     }
 
+    /// The game with areas before its first one that are made but not in the game yet: one begins there.
+    pub fn draft(new: &[String]) -> Result<Arc<Content>, ContentError> {
+        let mut areas: Vec<&str> = new.iter().map(String::as_str).collect();
+        areas.extend(&FILES[4..]);
+        let mut c = Self::parse([FILES[0], FILES[1], FILES[2], FILES[3]], &areas)?;
+        for a in &mut c.growth.acts {
+            a.released = true;
+        }
+        Ok(Arc::new(c))
+    }
+
     pub fn parse(
         [foes, hero, loot, growth]: [&str; 4],
         areas: &[&str],
@@ -1273,7 +1372,14 @@ impl Content {
                 def,
             })
             .collect();
+        let mut texts = BTreeMap::new();
+        for (act, all) in TEXTS {
+            let all: BTreeMap<String, Said> =
+                serde_json::from_str(all).map_err(|e| ContentError::Json("texts", e))?;
+            texts.extend(all.into_iter().map(|(k, v)| (format!("{act}/{k}"), v)));
+        }
         let c = Content {
+            texts,
             foes,
             hero,
             loot,
@@ -1299,6 +1405,16 @@ impl Content {
 
     pub fn area_by_key(&self, key: &str) -> Option<&Area> {
         self.areas.iter().find(|a| a.def.key == key)
+    }
+
+    /// What stands behind the key of a text. (Older areas have the words themselves in its place.)
+    pub fn said(&self, key: &str) -> Option<&Said> {
+        self.texts.get(key)
+    }
+
+    /// The words of an event's name or text.
+    pub fn words<'a>(&'a self, key: &'a str) -> &'a str {
+        self.said(key).map_or(key, |s| &s.text)
     }
 
     /// What the types can't say.
@@ -1359,7 +1475,7 @@ impl Content {
                     a.is_some_and(|a| a.weight == 0.0 && a.windup + 0.3 < b.secs)
                 };
                 ensure(
-                    sign(&b.key) && sign(&b.holds) && f.is_boss(),
+                    !b.signs.is_empty() && b.signs.iter().all(sign) && f.is_boss(),
                     format!("{k}: beat"),
                 )?;
             }
@@ -1405,6 +1521,7 @@ impl Content {
                 .gates
                 .iter()
                 .map(|g| &g.after)
+                .chain(a.def.ways())
                 .chain(a.def.exits.iter().map(|e| &e.after));
             ensure(
                 needed.all(|n| n.iter().all(known)),
@@ -1446,6 +1563,37 @@ impl Content {
                     + u8::from(e.choose > 0)
                     + u8::from(e.hold > 0.0 || e.toll > 0.0);
                 ensure(kinds == 1, format!("{k}: is one thing to do, not {kinds}"))?;
+            }
+            // (Whatever looks like a key is one.)
+            let there = |t: &String| !t.starts_with("act") || self.said(t).is_some();
+            let says = a.def.people.iter().flat_map(|p| &p.says);
+            let says = says.flat_map(|s| [&s.text, &s.hint]);
+            let of = a.def.events.iter().flat_map(|e| [&e.name, &e.text]);
+            let notes = a.def.finds.iter().map(|f| &f.text);
+            for t in says.chain(of).chain(notes) {
+                ensure(there(t), format!("{k}: no text {t}"))?;
+            }
+            for p in &a.def.people {
+                let k = format!("{k}/{}", p.who);
+                ensure(!p.says.is_empty(), format!("{k}: has nothing to say"))?;
+                ensure(
+                    reached(g.free(p.at, 0.5, u32::MAX)),
+                    format!("{k}: out of reach"),
+                )?;
+                let says = p.says.iter().flat_map(|s| &s.after);
+                for x in p.after.iter().chain(&p.until).chain(says) {
+                    // (An area that is not made yet: never, then.)
+                    let ok = match x.split_once('/') {
+                        Some((area, event)) => self
+                            .area_by_key(area)
+                            .is_none_or(|a| a.def.event(event).is_some()),
+                        None => known(x),
+                    };
+                    ensure(ok, format!("{k}: after what is {x}?"))?;
+                }
+            }
+            for h in &a.def.hums {
+                ensure(h.until.iter().all(known), format!("{k}: hums until?"))?;
             }
             for f in &a.def.finds {
                 ensure(

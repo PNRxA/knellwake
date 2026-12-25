@@ -435,6 +435,18 @@ impl View {
         }
     }
     /// Start an action. Returns the seconds until its blow lands, so that game and picture agree.
+    /// A thing on the ground, the first of these that is drawn; none if none of them is.
+    pub fn prop(&mut self, names: &[&str], at: V3, yaw: f32) -> Option<Gd<MeshInstance3D>> {
+        let there = |n: &&&str| {
+            godot::classes::FileAccess::file_exists(&format!("{}mesh/{n}.kmsh", assets::GEN))
+        };
+        let name = names.iter().find(there)?;
+        let mut m = self.assets.named(name, 20.0, 7);
+        self.stage.add_child(&m);
+        m.set_transform(Transform3D::new(Basis::from_axis_angle(V3::UP, yaw), at));
+        Some(m)
+    }
+
     pub fn act(&mut self, id: Id, act: Act, rate: f32) -> f32 {
         if let Some(f) = self.figures.get_mut(&id).filter(|f| !f.dead) {
             f.play(act, rate);
