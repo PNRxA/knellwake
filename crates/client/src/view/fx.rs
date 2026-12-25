@@ -901,7 +901,11 @@ impl Fx {
         if f.is_made() {
             return self.break_up(f, dir, power);
         }
-        let ps = self.a.pieces(f.mesh_name());
+        let names = f.mesh_names();
+        let ps: Vec<_> = names
+            .iter()
+            .flat_map(|n| self.a.pieces(n).to_vec())
+            .collect();
         let c = f.center();
         for q in ps.iter() {
             let bone = f.gs[q.bone]
@@ -929,7 +933,7 @@ impl Fx {
                     self.rng.range(-1.0, 1.0),
                 );
             let spin = self.rng.ball() * 12.0;
-            self.chunk(&self.a.mesh(w), x, v, spin, 2.4, false);
+            self.chunk(&self.a.mesh(&w), x, v, spin, 2.4, false);
         }
     }
     /// The boss's wheel breaks in pieces.
@@ -999,7 +1003,7 @@ impl Fx {
                     p + V3::new(0.0, 1.0, 0.0) + fwd * 0.15,
                     fwd,
                     up,
-                    1.95,
+                    1.95 * f.sweep(),
                     s,
                     3.9,
                     0.36,
@@ -1040,7 +1044,7 @@ impl Fx {
                     p + V3::new(0.0, 1.2 * k, 0.0) + fwd * (0.35 * k),
                     (fwd * 0.75 + V3::new(0.0, 0.65, 0.0)).normalized(),
                     n,
-                    r,
+                    r * f.sweep(),
                     s,
                     4.2,
                     0.42,

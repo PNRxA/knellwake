@@ -15,6 +15,7 @@ use super::beast::{Beast, Now, ROOKS};
 use super::clips::{BONES, Bone};
 use super::cloth::{CALM, Cloth, MESH_COLS, MESH_ROWS};
 use super::moves::{self, Act, Cue, Move};
+use super::outfit::Outfit;
 use super::pose::{DEG, Pose, Tracks, WheelPose};
 
 type V3 = Vector3;
@@ -23,8 +24,8 @@ pub const HOLD_FPS: f32 = 12.0;
 /// Everybody who can stand on the stage.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Kind {
-    /// 0..=3: red, gold, ice, bone cloak
-    Warden(u8),
+    /// a player's character; `View::dress` changes what a living one wears
+    Warden(Outfit),
     /// starved, in a cage helm; runs in packs and claws
     Gaunt,
     /// tall pointed shroud, sickle; glides
@@ -59,7 +60,7 @@ pub enum Kind {
 impl Kind {
     pub fn by_name(n: &str) -> Option<Self> {
         Some(match n {
-            "warden" => Self::Warden(0),
+            "warden" => Self::Warden(Outfit::knight(0)),
             "gaunt" => Self::Gaunt,
             "mourner" => Self::Mourner,
             "penitent" => Self::Penitent,
@@ -123,14 +124,14 @@ fn spec(k: Kind) -> &'static Spec {
     use Bone::{Chest, Head, LowerL, Spine, UpperL, UpperR};
     match k {
         Kind::Warden(_) => &Spec {
-            mesh: "hero",
+            mesh: "wear_coat_2",
             scale: 1.06,
             idle: "Sword_Idle",
             walk: "Walk",
             run: "Jog_Fwd",
             stride: (1.45, 5.2),
             run_from: 2.0,
-            weapon: Some(("sword", 0.25, 1.52)),
+            weapon: Some(("blade_2", 0.25, 1.52)),
             radius: 0.27,
             eye: [0.0; 3],
             posture: &[(Chest, [4.0, 0.0, 0.0])],
@@ -307,6 +308,12 @@ struct Flight {
     fall: &'static Fall,
 }
 
+/// Another skinned piece of the same body: hood, gloves, boots.
+struct Skin {
+    node: Gd<MeshInstance3D>,
+    through: Option<Gd<MeshInstance3D>>,
+}
+
 struct Held {
     node: Gd<MeshInstance3D>,
     bone: Bone,
@@ -354,6 +361,7 @@ pub struct Figure {
     ghost_skeleton: Option<Rid>,
     body: Gd<MeshInstance3D>,
     held: Vec<Held>,
+    skins: Vec<Skin>,
     wheel: Option<Gd<MeshInstance3D>>,
     cape: Option<Cape>,
     /// second drawing of the local warden: a flat shape through whoever stands in front
@@ -437,7 +445,10 @@ impl Figure {
             hold(p, Bone::Root, Transform3D::IDENTITY);
         }
         if let Some((w, _, _)) = spec.weapon {
-            hold(w, Bone::HandR, grip());
+            // a warden shows the flat of the blade at a slant: seen on edge every blade would be the same line
+            let slant = if kind.is_warden() { 42.0 } else { 0.0 };
+            let roll = Basis::from_axis_angle(V3::UP, slant * DEG);
+            hold(w, Bone::HandR, grip() * Transform3D::new(roll, V3::ZERO));
         }
         match kind {
             Kind::Warden(_) => {
@@ -488,6 +499,7 @@ impl Figure {
             ghost_skeleton: None,
             body,
             held,
+            skins: Vec::new(),
             wheel,
             cape,
             through: None,
@@ -507,17 +519,79 @@ impl Figure {
             held_yaw: 0.0,
             acc: 0.0,
         };
-        if let Kind::Warden(c) = kind {
-            let r = &assets.ramp;
-            let ramp =
-                [-1.0, f32::from(r.gold), f32::from(r.ice), f32::from(r.bone)][usize::from(c & 3)];
-            f.each(|m| param(m, "cloak", ramp));
+        if let Kind::Warden(o) = kind {
+            for _ in 0..3 {
+                let mut node = assets.named("wear_hood_0", cls, sub);
+                node.set_custom_aabb(Aabb::new(V3::splat(-4.0), V3::splat(8.0)));
+                parent.add_child(&node);
+                f.skins.push(Skin {
+                    node,
+                    through: None,
+                });
+            }
+            f.dress(o);
         }
         // crowds do not march in step
         let from = (sub as f32 * 0.37) % 1.0;
         let idle = lib.find(spec.idle);
         f.pose.play(idle, 0.0, 1.0, from * lib.clips[idle].length);
         f
+    }
+
+    /// Put on other things. The figure goes on with what it is doing.
+    pub fn dress(&mut self, o: Outfit) {
+        if !self.kind.is_warden() {
+            return;
+        }
+        self.kind = Kind::Warden(o);
+        let a = self.assets.clone();
+        let r = a.ramp;
+        let cloak = [-1.0, f32::from(r.gold), f32::from(r.ice), f32::from(r.bone)]
+            [usize::from(o.cloak & 3)];
+        // worn, kept, hallowed, ringing (it glows like the bell's own light), relic (like embers)
+        let trim = |rarity: u8| {
+            f32::from([r.bronze, r.steel, r.gold, r.soul, r.ember][usize::from(rarity.min(4))])
+        };
+        let mut rs = RenderingServer::singleton();
+        let mut put = |n: &mut Gd<MeshInstance3D>, mesh: &str, rarity: u8, bones: Option<Rid>| {
+            n.set_mesh(&a.mesh(mesh));
+            param(n, "cloak", cloak);
+            param(n, "trim", trim(rarity));
+            if let Some(b) = bones {
+                // the engine drops the bones together with the old mesh
+                rs.instance_attach_skeleton(n.get_instance(), Rid::Invalid);
+                rs.instance_attach_skeleton(n.get_instance(), b);
+            }
+        };
+        let (own, ghost) = (Some(self.skeleton), self.ghost_skeleton);
+        let mut nodes = vec![(&mut self.body, &mut self.through)];
+        nodes.extend(self.skins.iter_mut().map(|s| (&mut s.node, &mut s.through)));
+        for ((n, g), (mesh, rarity)) in nodes.into_iter().zip(o.body_meshes()) {
+            put(n, &mesh, rarity, own);
+            if let Some(g) = g {
+                put(g, &mesh, rarity, ghost);
+            }
+        }
+        if let Some(h) = self.held.first_mut() {
+            put(&mut h.node, &o.weapon_mesh(), o.wear[0].rarity, None);
+            if let Some(g) = &mut h.through {
+                put(g, &o.weapon_mesh(), o.wear[0].rarity, None);
+            }
+        }
+        if let Some(c) = &mut self.cape {
+            param(&mut c.node, "cloak", cloak);
+            if let Some(g) = &mut c.through {
+                param(g, "cloak", cloak);
+            }
+        }
+        self.tick = -1;
+    }
+    /// How far cuts are drawn, 1 = as made.
+    pub fn sweep(&self) -> f32 {
+        match self.kind {
+            Kind::Warden(o) => o.sweep(),
+            _ => 1.0,
+        }
     }
 
     pub fn free(mut self) {
@@ -528,6 +602,7 @@ impl Figure {
             .into_iter()
             .chain(self.cape.as_mut().and_then(|c| c.through.take()))
             .chain(self.held.iter_mut().filter_map(|h| h.through.take()))
+            .chain(self.skins.iter_mut().filter_map(|h| h.through.take()))
         {
             g.queue_free();
         }
@@ -540,6 +615,7 @@ impl Figure {
     fn each(&mut self, mut f: impl FnMut(&mut Gd<MeshInstance3D>)) {
         f(&mut self.body);
         self.held.iter_mut().for_each(|h| f(&mut h.node));
+        self.skins.iter_mut().for_each(|h| f(&mut h.node));
         if let Some(w) = &mut self.wheel {
             f(w);
         }
@@ -558,6 +634,7 @@ impl Figure {
             .iter_mut()
             .chain(self.cape.as_mut().and_then(|c| c.through.as_mut()))
             .chain(self.held.iter_mut().filter_map(|h| h.through.as_mut()))
+            .chain(self.skins.iter_mut().filter_map(|h| h.through.as_mut()))
         {
             g.set_visible(on);
         }
@@ -574,7 +651,7 @@ impl Figure {
             if let Some(mat) = m.get_material_override() {
                 g.set_material_override(&mat);
             }
-            for k in ["cls", "cloak"] {
+            for k in ["cls", "cloak", "trim"] {
                 let v = m.get_instance_shader_parameter(k);
                 if !v.is_nil() {
                     g.set_instance_shader_parameter(k, &v);
@@ -596,6 +673,11 @@ impl Figure {
         self.ghost_skeleton = Some(sk);
         self.tick = -1;
         self.through = Some(g);
+        for s in &mut self.skins {
+            let g = ghost(&s.node, parent);
+            rs.instance_attach_skeleton(g.get_instance(), sk);
+            s.through = Some(g);
+        }
         for h in &mut self.held {
             h.through = Some(ghost(&h.node, parent));
         }
@@ -606,8 +688,12 @@ impl Figure {
     pub fn sub(&self) -> usize {
         self.sub
     }
-    pub fn mesh_name(&self) -> &'static str {
-        self.spec.mesh
+    /// The skinned meshes that make up the body.
+    pub fn mesh_names(&self) -> Vec<String> {
+        match self.kind {
+            Kind::Warden(o) => o.body_meshes().map(|m| m.0).to_vec(),
+            _ => vec![self.spec.mesh.into()],
+        }
     }
     pub fn radius(&self) -> f32 {
         self.spec.radius
@@ -970,6 +1056,12 @@ impl Figure {
         } else {
             self.body.set_global_transform(self.shown);
         }
+        for s in &mut self.skins {
+            s.node.set_global_transform(self.shown);
+            if let Some(g) = &mut s.through {
+                g.set_global_transform(self.shown);
+            }
+        }
         for h in self.held.iter_mut().filter(|_| self.beast.is_none()) {
             let b = self.gs[h.bone as usize];
             let x = if h.upright {
@@ -1058,12 +1150,19 @@ impl Figure {
         self.bone(Bone::Chest).origin
     }
     pub fn weapon_tip(&self) -> V3 {
-        let tip = self.spec.weapon.map_or(0.0, |w| w.2);
+        let tip = match self.kind {
+            Kind::Warden(o) => o.blade().1,
+            _ => self.spec.weapon.map_or(0.0, |w| w.2),
+        };
         self.bone(Bone::HandR) * (grip() * V3::new(0.0, tip, 0.0))
     }
-    pub fn weapon(&self) -> Option<(&'static str, Transform3D)> {
+    pub fn weapon(&self) -> Option<(String, Transform3D)> {
         let h = self.held.first()?;
-        Some((self.spec.weapon?.0, h.node.get_global_transform()))
+        let name = match self.kind {
+            Kind::Warden(o) => o.weapon_mesh(),
+            _ => self.spec.weapon?.0.into(),
+        };
+        Some((name, h.node.get_global_transform()))
     }
     /// The wheel as it is drawn, for the moment it leaves the hands or breaks.
     pub fn wheel_at(&self) -> Option<Transform3D> {

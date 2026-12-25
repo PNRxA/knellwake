@@ -5,7 +5,7 @@
 //! ```text
 //! let mut view = View::new(&parent, Options::default())?;      // adds its nodes under `parent`
 //! view.load_area("cloister")?;
-//! let me = view.spawn(Kind::Warden(0), pos, yaw);
+//! let me = view.spawn(Kind::Warden(Outfit::plain(0)), pos, yaw);
 //! view.follow(me);
 //! // every frame:
 //! view.place(me, pos, yaw);           // walking, running, standing follow from the motion
@@ -32,6 +32,7 @@ pub mod fx;
 pub mod hud;
 pub mod lights;
 pub mod moves;
+pub mod outfit;
 pub mod pose;
 
 use std::collections::BTreeMap;
@@ -58,6 +59,7 @@ pub use fx::Shape;
 use fx::{Fx, Seen, snap};
 use lights::{CP, Hue, PPM, SP, Tables, YS};
 pub use moves::Act;
+pub use outfit::Outfit;
 
 type V3 = Vector3;
 /// Spare pixels round the picture for the sub-pixel remainder of the camera.
@@ -334,6 +336,12 @@ impl View {
         f.advance(0.0, &mut Vec::new());
         self.figures.insert(id, f);
         id
+    }
+    /// A warden puts on other things, whatever they are doing.
+    pub fn dress(&mut self, id: Id, o: Outfit) {
+        if let Some(f) = self.figures.get_mut(&id) {
+            f.dress(o);
+        }
     }
     pub fn despawn(&mut self, id: Id) {
         if let Some(f) = self.figures.remove(&id) {

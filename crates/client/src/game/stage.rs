@@ -14,6 +14,7 @@ use crate::logic::bag::Around;
 use crate::logic::sounds;
 use crate::view::hud::{BONE, CLOAKS, GOLD, GREEN, HOT, Hud, Label, Mate, STRIKES};
 use crate::view::lights::Hue;
+use crate::view::outfit::Outfit;
 use crate::view::{Act, Death, Id, Kind, View, moves};
 
 pub fn v3(p: V2) -> Vector3 {
@@ -177,7 +178,11 @@ impl Stage {
             view.despawn(id);
         }
         let id = view.spawn(
-            Kind::Warden(hero.save.sheet.look[0] & 3),
+            Kind::Warden(Outfit::of(
+                &hero.content().loot,
+                hero.save.sheet.look[0],
+                &hero.save.worn,
+            )),
             v3(hero.pos),
             yaw(hero.face),
         );
@@ -1236,7 +1241,11 @@ impl Stage {
                 view.despawn(x.id);
             }
             if !self.friends.contains_key(key) {
-                let id = view.spawn(Kind::Warden(look), v3(f.pos), yaw(f.face));
+                let id = view.spawn(
+                    Kind::Warden(Outfit::unpack(&f.info.sheet.look)),
+                    v3(f.pos),
+                    yaw(f.face),
+                );
                 view.fx
                     .twinkle(up(f.pos, 1.0), 14, 0.7, view.assets.ramp.gold);
                 let act = HeroAct::Idle;

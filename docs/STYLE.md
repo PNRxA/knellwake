@@ -25,6 +25,7 @@ The view knows no rules; it is told who stands where and what happens. Metres, x
 | `warn(Shape, at, yaw, s) -> id`, `fx.unwarn(id)` | circle, cone, lane, ring; the front reaches the rim when the blow lands |
 | `charge(id, s)`, `muzzle(id)`, `fx.bolt(id, p, dir, hostile)`, `fx.bolt_end(id, hit)` | projectiles; call `bolt` every frame |
 | `fx.nova(p, r, s)`, `fx.toll(p, r, peal)`, `fx.loot(p, tier) -> id`, `fx.loot_taken(id)` | spells, the Toll, loot beams |
+| `dress(id, Outfit)` | a warden changes what they wear |
 | `fx.wheel(id, p, yaw, lit)`, `fx.wheel_end(id)` | the boss's wheel on its own, between `Act::WheelRoll` and `Act::WheelCatch` |
 | `follow(id)`, `frame(point)`, `cut_to`, `shake` | camera; `frame` every frame to lead towards a threat |
 | `to_window(p)`, `to_floor(pixel)` | for text and for the mouse |
@@ -32,11 +33,39 @@ The view knows no rules; it is told who stands where and what happens. Metres, x
 
 `view::hud::Hud` draws text and gauges on the same grid: `health`, `toll`, `slots`, `boss`, `card`, `plate`, `tip`, `number()`. Dim is set by the nova itself.
 
-**Kinds**: `Warden(0..3)` (red, gold, ice, bone cloak), `Gaunt`, `Mourner`, `Penitent`, `Pallbearer`, `Candler`, `Wheelbearer`. Only wardens wear strong red.
+**Kinds**: `Warden(Outfit)` (see below), `Gaunt`, `Mourner`, `Penitent`, `Pallbearer`, `Candler`, `Wheelbearer`. Only wardens wear strong red.
 **Advice for the simulation**: give attackers *below* the hero about 0.7 m more distance than those beside him; whoever stands there covers him.
+
+## What a warden wears (`view::outfit`)
+`Outfit` = colour (0..=3: red, gold, ice, bone) and for weapon, hood, coat, gloves, boots a look and a rarity. It is plain data and knows nothing of the engine.
+
+| Call | What |
+| --- | --- |
+| `Outfit::of(&content.loot, colour, &save.worn)` | from the things worn |
+| `outfit.pack(&mut sheet.look)`, `Outfit::unpack(&sheet.look)` | the eight bytes friends receive; anything unknown becomes the plain look |
+| `spawn(Kind::Warden(outfit), pos, yaw)`, `view.dress(id, outfit)` | `dress` changes a living figure in the middle of whatever it does |
+| `Outfit::plain(c)`, `Outfit::knight(c)` | nothing worn; the warden of the title |
+
+Every base in `loot.json` that is worn where one can see it has a look of its own (a test asks for it). To add one: a mesh in `tools/artgen/outfits.py`, its key at the **end** of its list in `LOOKS`.
+Four skinned pieces (coat, hood, gloves, boots) share the hero's skeleton. Each owns its region of the body, so nothing lies under anything and nothing can poke through.
+They carry one class and number, so `resolve` draws them as one figure. Red cloth takes the player's colour; whatever is modelled in `gold` takes the trim of the rarity: bronze, steel, gold, the green of the bell, embers.
+Trails of the sword chain and the leap scale with the blade (`Outfit::sweep`); the whirl keeps the radius that really hits.
 
 ## Finding the hero
 Saturated red, a soft light of his own, and a second drawing of him nearer to the eye (every other pixel): where somebody covers him, `resolve` turns it into an outline with sparse dots.
+
+## Daylight and open country
+An area with `"palette": "ramps_day"` and `"land": true` (`rowanfall.json`) is built by `tools/artgen/land.py`: hedges, dry-stone walls, hurdles, ropes and barns as edges, a brook, stubble, paths, and every plant.
+- `resolve` has a branch for the sun: warm light, shade filled by a violet sky, no shafts, lamps at half strength. `window.kpng` is where the sun reaches the ground; crowns and walls throw their shade into it. The sun lamp takes the direction of `moon`.
+- Plants are drawn cards (`flora.bin`, 12 bytes each, about 500 000 in Rowanfall), in squares of 6 m that are put together when the picture first comes near (`view/flora.rs`). `foliage.gdshader` moves them and opens the crowns over the hero and up to seven others.
+- Warnings on the floor get a black, pale, black rim by day; ground next to a foe is drawn darker. Straw stands out from straw by that, and because the field is browner than the folk.
+- Effects (`view/fx/harvest.rs`): `fx.gust(dir, warn, secs)`; `fx.burn(p, half, secs) -> id` for each square that catches fire and `fx.regrow(id)` when stubble stands there again; `fx.slick(p, r, secs)`; `fx.lob("pm_cask", a, b, secs)`; `fx.furrow(a, b, half, secs, hot) -> id` and `fx.mend(id)`; `fx.tremor(p, r, secs)`.
+
+## Made things: figures without a skeleton (`view/beast.rs`)
+`Stookling`, `HurdleRam`, `Gleaner`, `Pressman`, `Rookwife`, `Rook`, `Tatterjack`, `OldHarrow` are stiff parts (`tools/artgen/beasts.py`) that one function per creature puts together for every drawing.
+Feet are placed by the distance walked, knees found by two-bone geometry. `Act::of(foe, attack)` names the motion for an attack of `foes.json`; the mark lands when `act` says so.
+States to set on the figure: `lit` through `ignite()` (burns; Old Harrow turns to charcoal), `posed` (Tatterjack among the scarecrows; his pail turns now and then), `flock` (rooks at home, 0..=7).
+They fall to pieces when killed; Old Harrow sinks down first (2.6 s).
 
 ## Area description
 `godot/assets/areas/<name>.json` -> `tools/artgen/area.py` -> `godot/assets/gen/area/<name>/`. After any change run the build; the floor map is not made at run time.
@@ -56,7 +85,8 @@ between a court and the one north of it. What can hide the hero (`occl`) turns i
 
 ## Reduced flash
 Wired through `Fx::soft`. No white figures, crescents and stars capped below white, light swells over 0.1 s to 60 %, lightning redrawn 4 times a second instead of 15, no candle flicker, dimming eased,
-half the shake. In both modes nothing flashes the whole screen and only one struck figure at a time turns white, for 0.06 s.
+half the shake. By day light swells even less.
+In both modes nothing flashes the whole screen and only one struck figure at a time turns white, for 0.06 s.
 
 ## Cost (counted, never timed: there is no GPU on the build machine, so no frame rate is known)
 Crowd scene, 40 enemies and a warden, 648 x 368:
@@ -67,11 +97,14 @@ Crowd scene, 40 enemies and a warden, 648 x 368:
 
 The prototype marched the shafts in 16 reads per pixel; they are summed at build time now and cost one.
 Draw calls 80 (visible) + 75 (shadow), triangles 390 000 + 406 000 as reported by the engine. The visible ones are drawn twice, by the depth/normal pre-pass and the colour pass.
+A warden is 6 meshes (4 pieces, weapon, cloak) where it used to be 3: four wardens cost 12 more draws in the picture, 12 more in the shadow map and 3 more for the second drawing of the local one,
+if the engine merges none of them. Six standing side by side took it from 60 objects to 53 draw calls, scenery included.
+Fight in the stubble (`harvest`, 29 figures, a day scene with plants): 70-88 draw calls + 65-78 in the shadow map, 266 000 + 283 000 triangles; plants are among them, two triangles a card.
 Passes: shadow map, depth + normals, colour, copy of the picture, resolve, tone mapping, enlargement (from how Godot's Forward+ works, not measured).
 At most 64 lights in the picture, 8 per 16 px tile, 8 shadow bodies per light. Skinned vertices are the likeliest limit on weak hardware: 3 000-5 000 per enemy, 16 000 for the boss.
 
 ## Tools
 - `tools/artgen/build.sh` rebuilds all generated art. Ramp numbers are baked into the meshes: after a change of the palette always run all of it, and add new ramps at the end.
-- `scripts/render.sh <scene> <outdir> [WxH] ...` renders `gallery crowd boss tour hud` without the game; options are in its head.
+- `scripts/render.sh <scene> <outdir> [WxH] ...` renders `gallery crowd boss tour hud beasts harvest harrow outfits` without the game; options are in its head.
 - `scripts/strip.sh` makes contact sheets; `scripts/measure.py crawl|flash|reads|colours` gives the numbers above.
 - `*.kpng` are PNG files under another name, so that Godot neither imports nor strips them. An export preset must include `*.kpng,*.kmsh,*.kanm,*.json` under `assets/gen`.
