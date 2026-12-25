@@ -198,10 +198,11 @@ impl Area {
                 earth: a.ramp.earth,
                 water: a.ramp.water,
             };
-            let g = Ground::new(Painter::new(r, &desc.walk, desc.rect, ink))?;
-            for m in [&mut mat, &mut *marks] {
+            let g = Ground::new(Painter::new(r, &desc.walk, desc.rect, desc.moon, ink))?;
+            for m in [&mut mat, &mut *marks, &mut *resolve] {
                 m.set_shader_parameter("squares", &g.texture.to_variant());
             }
+            resolve.set_shader_parameter("live_air", &g.air.to_variant());
             live = Some(g);
         } else {
             let map = texture(&format!("{dir}floor.kpng"));
@@ -210,7 +211,7 @@ impl Area {
                 m.set_shader_parameter("map", &map.to_variant());
             }
         }
-        for m in [&mut mat, &mut *marks] {
+        for m in [&mut mat, &mut *marks, &mut *resolve] {
             m.set_shader_parameter("live", &live.is_some().to_variant());
         }
         let mut g = MeshInstance3D::new_alloc();
@@ -231,11 +232,11 @@ impl Area {
         ] {
             resolve.set_shader_parameter(k, &v(x));
         }
-        resolve.set_shader_parameter(
-            "window_map",
-            &texture(&format!("{dir}window.kpng")).to_variant(),
-        );
-        resolve.set_shader_parameter("air", &texture(&format!("{dir}air.kpng")).to_variant());
+        if live.is_none() {
+            for (k, n) in [("window_map", "window"), ("air", "air")] {
+                resolve.set_shader_parameter(k, &texture(&format!("{dir}{n}.kpng")).to_variant());
+            }
+        }
         resolve.set_shader_parameter("day", &desc.day.to_variant());
         let ramps = desc.palette.as_ref().map_or(a.ramps_tex.clone(), |p| {
             texture(&format!("{GEN}tex/{p}.kpng"))

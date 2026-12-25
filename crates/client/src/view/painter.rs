@@ -38,6 +38,31 @@ pub struct Features {
     #[serde(default)]
     puddles: Vec<[f32; 4]>,
 }
+/// Light that falls through a row of lancets: middle of the row, upper edge, how many, width and height of one, metres on the floor.
+#[derive(Deserialize, Clone, Copy, Debug)]
+pub struct Window {
+    x: f32,
+    z: f32,
+    n: u32,
+    w: f32,
+    h: f32,
+}
+/// Where the fog begins and where it is thickest, metres from the edge of the ground.
+#[derive(Deserialize, Clone, Copy, Debug)]
+pub struct Fog {
+    inner: f32,
+    outer: f32,
+    amount: f32,
+}
+impl Default for Fog {
+    fn default() -> Self {
+        Self {
+            inner: 3.2,
+            outer: 0.2,
+            amount: 1.0,
+        }
+    }
+}
 /// What `area.json` says about the ground.
 #[derive(Deserialize, Clone, Debug, Default)]
 pub struct Recipe {
@@ -49,6 +74,10 @@ pub struct Recipe {
     /// puddles for each square metre
     #[serde(default)]
     wetness: f32,
+    #[serde(default)]
+    windows: Vec<Window>,
+    #[serde(default)]
+    fog: Fog,
 }
 
 /// Numbers of the ramps used here.
@@ -218,7 +247,21 @@ fn far(inside: &[bool], w: usize, h: usize, of: bool) -> Vec<f32> {
     d
 }
 
+/// One painted square.
+#[derive(Default, Clone)]
+pub struct Painted {
+    /// W x H: ramp, shade level * 32, wetness, 255 where the moon reaches the floor
+    pub floor: Vec<u8>,
+    /// AW x AH: light in the air above 0, 1.2 and 2.4 m, fog
+    pub air: Vec<u8>,
+}
+/// pixels of the air: half as many each way
+pub const AW: usize = W / 2;
+pub const AH: usize = H / 2;
+
 pub struct Painter {
+    /// towards the moon
+    moon: [f32; 3],
     recipe: Recipe,
     field: Field,
     ink: Inks,
@@ -333,8 +376,15 @@ fn clean(m: &mut [bool], k: usize, times: usize) {
 const KINDS: [&str; 4] = ["slab", "cobble", "garden", "ledger"];
 
 impl Painter {
-    pub fn new(recipe: Recipe, walk: &[Vec<[f32; 2]>], rect: [f32; 4], ink: Inks) -> Self {
+    pub fn new(
+        recipe: Recipe,
+        walk: &[Vec<[f32; 2]>],
+        rect: [f32; 4],
+        moon: [f32; 3],
+        ink: Inks,
+    ) -> Self {
         Self {
+            moon,
             field: Field::new(walk, rect),
             recipe,
             ink,
@@ -356,13 +406,113 @@ impl Painter {
             |c| if c.floor.is_empty() { "slab" } else { &c.floor },
         )
     }
-    /// The picture of one square: ramp, shade level * 32, wetness; W x H pixels.
-    pub fn paint(&self, sx: i32, sz: i32) -> Vec<u8> {
+    /// The picture of one square.
+    pub fn paint(&self, sx: i32, sz: i32) -> Painted {
         let c = self.canvas(sx, sz);
-        let mut out = Vec::with_capacity(W * H * 3);
+        let lit = c.moonlight();
+        let mut floor = Vec::with_capacity(W * H * 4);
         for j in M..M + H {
             for i in M..M + W {
-                out.extend(c.pixel(j * BW + i));
+                let k = j * BW + i;
+                floor.extend(c.pixel(k));
+                floor.push(if lit[k] { 255 } else { 0 });
+            }
+        }
+        Painted {
+            floor,
+            air: self.air(&c, sx, sz),
+        }
+    }
+    /// Whether light from a window falls on this spot of the floor.
+    fn through(&self, x: f32, z: f32) -> bool {
+        const SPRING: f32 = 0.58;
+        let lean = self.moon[0] / self.moon[2];
+        self.recipe.windows.iter().any(|w| {
+            (0..w.n).any(|i| {
+                let tall = i == w.n / 2 && w.n % 2 == 1;
+                let h = w.h * if tall { 1.1 } else { 0.92 };
+                let v = (z - w.z) / h;
+                if v <= 0.0 || v >= 1.0 {
+                    return false;
+                }
+                let x0 = w.x + (i as f32 - (w.n as f32 - 1.0) * 0.5) * w.w * 1.19;
+                let u = (x - x0 - (z - w.z) * lean) / (w.w * 0.5);
+                let a = u.abs();
+                let top = if v < SPRING {
+                    1.0
+                } else {
+                    (1.0 - ((v - SPRING) / (1.0 - SPRING)).powf(1.55))
+                        .max(0.0)
+                        .sqrt()
+                };
+                if a >= top {
+                    return false;
+                }
+                // the stonework of the window: a mullion that forks, a ring, iron bars
+                let mullion = a < 0.11 / w.w && v < 0.60;
+                let ring = (u.hypot((v - 0.70) / (0.5 * w.w / h)) - 0.42).abs() < 0.07;
+                let bars = ((v * 5.5).fract() - 0.5).abs() > 0.465 && v < 0.58;
+                let fork = ((v - 0.45) / 0.16).clamp(0.0, 1.0) * 0.5;
+                let fork = (a - fork).abs() < 0.05 && v > 0.48 && v < 0.62;
+                !(mullion || ring || bars || fork)
+            })
+        })
+    }
+    /// Light and fog in the air, summed along the line of sight.
+    fn air(&self, c: &Canvas, sx: i32, sz: i32) -> Vec<u8> {
+        const STEP: f32 = 0.16;
+        const STEPS: usize = 16;
+        let m = self.moon;
+        // how far the spot on the floor moves for each metre higher in the air
+        let (dx, dz) = (-m[0] / m[1], 0.768_375 * 1.2 / 0.64 - m[2] / m[1]);
+        let (px, pz) = (PX * 0.5, PZ * 0.5);
+        let far = 2.4 + STEP * STEPS as f32;
+        let (ex, ez) = (
+            (far * dx.abs() * px) as usize + 2,
+            (far * dz * pz) as usize + 2,
+        );
+        let (x0, z0) = (sx as f32 * WIDE, sz as f32 * DEEP);
+        let lean = m[0] / m[2];
+        let near = self.recipe.windows.iter().any(|w| {
+            let half = w.w * w.n as f32 * 0.6 + w.h * lean.abs() + far * dx.abs() + 1.0;
+            w.z < z0 + DEEP + far * dz
+                && w.z + w.h * 1.1 > z0
+                && w.x + half > x0
+                && w.x - half < x0 + WIDE
+        });
+        let (gw, gh) = (AW + 2 * ex, AH + ez);
+        let lit: Vec<bool> = if near {
+            (0..gw * gh)
+                .map(|k| {
+                    let x = x0 + ((k % gw) as f32 - ex as f32 + 0.5) / px;
+                    let z = z0 + ((k / gw) as f32 + 0.5) / pz;
+                    self.through(x, z)
+                })
+                .collect()
+        } else {
+            vec![]
+        };
+        let f = self.recipe.fog;
+        let mut out = Vec::with_capacity(AW * AH * 4);
+        for j in 0..AH {
+            for i in 0..AW {
+                for low in [0.0f32, 1.2, 2.4] {
+                    let mut all = 0.0;
+                    for n in (1..=STEPS).filter(|_| near) {
+                        let y = low + n as f32 * STEP;
+                        let a = (i as f32 + ex as f32 + y * dx * px).round() as usize;
+                        let b = (j as f32 + y * dz * pz).round() as usize;
+                        if b < gh && a < gw && lit[b * gw + a] {
+                            let w = ((5.2 - y) / 4.6).clamp(0.0, 1.0);
+                            all += w * w * (3.0 - 2.0 * w);
+                        }
+                    }
+                    out.push((all / STEPS as f32 * 255.0) as u8);
+                }
+                let s = c.s[(M + j * 2) * BW + M + i * 2];
+                let u = ((f.inner - s) / (f.inner - f.outer)).clamp(0.0, 1.0);
+                let u = u * u * (3.0 - 2.0 * u) * f.amount;
+                out.push((u.clamp(0.0, 1.0) * 255.0) as u8);
             }
         }
         out
@@ -411,6 +561,16 @@ impl Painter {
 }
 
 impl Canvas<'_> {
+    /// Where the moon reaches the floor, with worn edges.
+    fn moonlight(&self) -> Vec<bool> {
+        let mut m: Vec<bool> = (0..BW * BH)
+            .map(|k| self.n3[k] <= 0.80 && self.p.through(self.x(k % BW), self.z(k / BW)))
+            .collect();
+        if m.iter().any(|x| *x) {
+            clean(&mut m, 3, 1);
+        }
+        m
+    }
     fn pixel(&self, k: usize) -> [u8; 3] {
         let l = (self.lev[k].clamp(0.0, 6.9) * 32.0) as u8;
         [self.ramp[k], l, self.wet[k]]
@@ -1000,7 +1160,13 @@ mod tests {
             earth: 3,
             water: 4,
         };
-        Painter::new(recipe, &walk, [-16.0, -16.0, 32.0, 36.0], ink)
+        Painter::new(
+            recipe,
+            &walk,
+            [-16.0, -16.0, 32.0, 36.0],
+            [-0.42, 0.78, -0.46],
+            ink,
+        )
     }
 
     #[test]
@@ -1042,7 +1208,7 @@ mod tests {
                 assert_eq!(bad, 0, "{sx} {sz} and {dx} {dz} beyond");
             }
         }
-        assert_eq!(p.paint(0, 0), p.paint(0, 0));
+        assert_eq!(p.paint(0, 0).floor, p.paint(0, 0).floor);
     }
 
     /// `cargo test --release -- --ignored --nocapture how_long`
@@ -1068,6 +1234,7 @@ mod tests {
             recipe,
             &walk,
             serde_json::from_value(of("rect")).unwrap(),
+            serde_json::from_value(of("moon")).unwrap(),
             ink,
         );
         println!("distance field {:?}", t.elapsed());

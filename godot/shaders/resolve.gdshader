@@ -10,6 +10,7 @@ uniform sampler2D nrm : hint_normal_roughness_texture, filter_nearest, repeat_di
 uniform sampler2D ramps : filter_nearest, repeat_disable;
 uniform sampler2D window_map : filter_nearest, repeat_disable;
 uniform sampler2D air : filter_linear, repeat_disable;     // RGB = light in the air above 0, 1.2, 2.4 m, A = fog
+uniform bool live = false; uniform sampler2DArray squares : filter_nearest, repeat_disable; uniform sampler2D live_air : filter_linear, repeat_enable;   // the same, painted in the game (view/ground.rs)
 uniform sampler2D tiles : filter_nearest, repeat_disable;  // two texels per tile: 8 light numbers, 255 = none
 uniform sampler2D lights : filter_nearest, repeat_disable; // column = light; row 0 xyz radius, row 1 strength kind bodies -, rows 2.. bodies xz radius height
 uniform vec4 rect;
@@ -35,7 +36,8 @@ void vertex() { POSITION = vec4(VERTEX.xy * 2.0, 1.0, 1.0); }
 float viewz(ivec2 p, vec2 vs, mat4 ip, inout int rc) { rc++; float d = texelFetch(dep, p, 0).r; vec4 v = ip * vec4((vec2(p) + 0.5) / vs * 2.0 - 1.0, d, 1.0); return -v.z / v.w; }
 float bayer(ivec2 p) { int x = p.x & 3, y = p.y & 3; int b = ((x ^ y) & 1) * 8 + (y & 1) * 4 + (((x ^ y) >> 1) & 1) * 2 + ((y >> 1) & 1); return (float(b) + 0.5) / 16.0; }
 vec3 pal(float ramp, float level) { return texelFetch(ramps, ivec2(clamp(int(floor(level)) + 1, 1, 7), int(ramp)), 0).rgb; }
-float window(vec3 w) { vec2 g = w.xz - moon_dir.xz * (w.y / moon_dir.y); ivec2 sz = textureSize(window_map, 0); ivec2 q = ivec2(floor((g - rect.xy) / rect.zw * vec2(sz))); return texelFetch(window_map, clamp(q, ivec2(0), sz - 1), 0).r; }
+vec4 airy(vec2 g) { return live ? texture(live_air, g / vec2(48.0, 50.0)) : texture(air, (g - rect.xy) / rect.zw); }
+float window(vec3 w) { vec2 g = w.xz - moon_dir.xz * (w.y / moon_dir.y); if (live) { ivec2 p = ivec2(floor(g * vec2(PPM, PPM * SP) + 1e-3)), s = ivec2(floor(vec2(p) / vec2(276.0, 184.0))); return texelFetch(squares, ivec3(p - s * ivec2(276, 184), (s.x & 7) + (s.y & 7) * 8), 0).a; } ivec2 sz = textureSize(window_map, 0); ivec2 q = ivec2(floor((g - rect.xy) / rect.zw * vec2(sz))); return texelFetch(window_map, clamp(q, ivec2(0), sz - 1), 0).r; }
 const vec3 TINT[7] = { vec3(1.0), vec3(1.0, 0.60, 0.25), vec3(0.25, 1.0, 0.66), vec3(1.0, 0.22, 0.22), vec3(1.0, 0.94, 0.86), vec3(0.74, 0.60, 1.0), vec3(1.0, 0.80, 0.55) };
 vec3 toned(vec3 c, int kind, int st) {
 	float l = dot(c, vec3(0.3, 0.59, 0.11)); float s = float(st);
@@ -166,17 +168,16 @@ void fragment() {
 		}
 	}
 	if (cls != 10.0 && lit < 9) {
-		vec2 asz = vec2(1.0) / rect.zw;
 		if (shafts && moon > 0.0) {     // window light between the pixel and the eye, summed beforehand along the line of sight; two flat steps
-			rc++; vec4 a = texture(air, (vec2(wp.x, wp.z - wp.y * YS * CP / SP) - rect.xy) * asz); float y = wp.y / 1.2;
+			rc++; vec4 a = airy(vec2(wp.x, wp.z - wp.y * YS * CP / SP)); float y = wp.y / 1.2;
 			float s = y < 1.0 ? mix(a.r, a.g, clamp(y, 0.0, 1.0)) : (y < 2.0 ? mix(a.g, a.b, y - 1.0) : a.b * clamp(3.2 - y, 0.0, 1.0));
 			float e = s * moon + (bayer(w) - 0.5) * 0.035; o += shaft_color * (e > 0.27 ? 2.0 : (e > 0.13 ? 1.0 : 0.0));
 		}
 		if (day > 0.5) {       // the land fades into bright haze behind the edge
-			rc++; float far = texture(air, (wp.xz - rect.xy) * asz).a; float e = far + (bayer(w) - 0.5) * 0.10; o = mix(o, fog_color, e > 0.62 ? 0.42 : (e > 0.40 ? 0.26 : (e > 0.20 ? 0.12 : 0.0)));
+			rc++; float far = airy(wp.xz).a; float e = far + (bayer(w) - 0.5) * 0.10; o = mix(o, fog_color, e > 0.62 ? 0.42 : (e > 0.40 ? 0.26 : (e > 0.20 ? 0.12 : 0.0)));
 		}
 		if ((day < 0.5 || dawn > 0.5) && wp.y < 1.1) {      // fog: long low strips with ragged ends, thick at the walls, none in the open middle
-			rc++; float far = texture(air, (wp.xz - rect.xy) * asz).a;
+			rc++; float far = airy(wp.xz).a;
 			vec2 g = floor(wp.xz * vec2(PPM, PPM * SP)); vec2 m = vec2((g.x - floor(tick * 0.5)) / 96.0, (g.y - wp.y * 26.0) / 11.0); float n = vnoise(m) * 0.70 + vnoise(m * vec2(2.7, 1.7) + 7.0) * 0.30;
 			float q = n + far * 0.34 - 0.86 - wp.y * 0.34 - 0.05 * dawn; int ms = q > 0.10 ? 2 : (q > 0.0 ? 1 : 0); if (ms == 0 && q > -0.02 && ((w.x + w.y) & 1) == 0) ms = 1;
 			if (ms > 0) o = mix(o, (fog_color + (lit > 0 && dawn < 0.5 ? o * 0.30 : vec3(0.0))) * (1.0 - 0.45 * dim), (ms == 2 ? 0.50 : 0.28) * (1.0 - 0.35 * dawn));

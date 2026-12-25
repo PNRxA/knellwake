@@ -236,7 +236,7 @@ def build(path):
             y=y0+i*dy; w=np.clip((5.2-y)/4.6,0,1); w=w*w*(3-2*w); a=int(round(y*mvx*PX/2)); b=int(round(y*mvz*PZ/2)); s=np.zeros_like(G); s[:hh-b,:ww-a]=G[b:,a:]; air[...,c]+=s*w/16
     Sh=S[::2,::2]; f=A.get('fog',{}); lo,hi=f.get('inner',3.2),f.get('outer',.2); u=np.clip((lo-Sh)/(lo-hi),0,1); air[...,3]=u*u*(3-2*u)*f.get('amount',1.)
     Image.fromarray((np.clip(air,0,1)*255).astype(np.uint8)).save(out+'air.kpng','PNG',optimize=True)
-    finish(locals(),dict(ground=dict(seed=zlib.crc32(name.encode()),courts=[dict(rect=c['rect'],floor=c.get('floor','slab')) for c in courts],features={k:v for k,v in F.items()},wetness=A.get('wetness',.05))))
+    finish(locals(),dict(ground=dict(seed=zlib.crc32(name.encode()),courts=[dict(rect=c['rect'],floor=c.get('floor','slab')) for c in courts],features={k:v for k,v in F.items()},wetness=A.get('wetness',.05),windows=[dict(x=w['x'],z=w['z'],n=w.get('n',3),w=w.get('w',1.36),h=w.get('h',4.5)) for w in A.get('windows',[])],fog=dict(inner=lo,outer=hi,amount=f.get('amount',1.)))))
     if os.environ.get('PREVIEW_DIR'):
         ra=np.array(Image.open(D+'tex/ramps.kpng')); l=np.clip(np.where(go,lev+1.1,lev*.62),0,6.9); pv=ra[ramp,l.astype(int)+1]; pv[(np.abs(S)<.03)]=(255,0,0); Image.fromarray(pv).save(os.environ['PREVIEW_DIR']+f'/{name}.png')
 if __name__=='__main__':

@@ -5,10 +5,10 @@ use std::sync::mpsc::{Receiver, Sender, channel};
 use std::sync::{Arc, Mutex};
 
 use godot::classes::image::Format;
-use godot::classes::{Image, Texture2DArray};
+use godot::classes::{Image, ImageTexture, Texture2DArray};
 use godot::prelude::*;
 
-use super::painter::{DEEP, H, Painter, W, WIDE};
+use super::painter::{AH, AW, DEEP, H, Painted, Painter, W, WIDE};
 
 /// squares each way that are kept: 48 m by 50 m
 const N: i32 = 8;
@@ -18,11 +18,15 @@ type Square = (i32, i32);
 pub struct Ground {
     painter: Arc<Painter>,
     ask: Sender<Square>,
-    done: Receiver<(Square, Vec<u8>)>,
+    done: Receiver<(Square, Painted)>,
     asked: HashSet<Square>,
     /// what each layer holds
-    held: Vec<(Square, Vec<u8>)>,
+    held: Vec<(Square, Painted)>,
     pub texture: Gd<Texture2DArray>,
+    /// light and fog in the air of all of them; it goes round at the edges, so it can be read softly across the seams
+    pub air: Gd<ImageTexture>,
+    sky: Vec<u8>,
+    stale: bool,
 }
 
 fn layer(s: Square) -> usize {
@@ -31,7 +35,12 @@ fn layer(s: Square) -> usize {
 
 fn picture(b: &[u8]) -> Option<Gd<Image>> {
     let b = PackedByteArray::from(b);
-    Image::create_from_data(W as i32, H as i32, false, Format::RGB8, &b)
+    Image::create_from_data(W as i32, H as i32, false, Format::RGBA8, &b)
+}
+
+fn clouds(b: &[u8]) -> Option<Gd<Image>> {
+    let (w, h) = (AW as i32 * N, AH as i32 * N);
+    Image::create_from_data(w, h, false, Format::RGBA8, &PackedByteArray::from(b))
 }
 
 impl Ground {
@@ -54,28 +63,45 @@ impl Ground {
                 }
             });
         }
-        let empty = picture(&vec![0; W * H * 3]).ok_or("no picture for the ground")?;
+        let empty = picture(&vec![0; W * H * 4]).ok_or("no picture for the ground")?;
         let all: Array<Gd<Image>> = (0..N * N).map(|_| empty.clone()).collect();
         let mut texture = Texture2DArray::new_gd();
         texture.create_from_images(&all);
+        let sky = vec![0; AW * AH * 4 * (N * N) as usize];
+        let air = clouds(&sky)
+            .and_then(|i| ImageTexture::create_from_image(&i))
+            .ok_or("no picture for the air")?;
         Ok(Self {
             painter,
             ask,
             done,
             asked: HashSet::new(),
-            held: vec![(NOWHERE, vec![]); (N * N) as usize],
+            held: vec![(NOWHERE, Painted::default()); (N * N) as usize],
             texture,
+            air,
+            sky,
+            stale: true,
         })
     }
-    fn put(&mut self, s: Square, b: Vec<u8>) {
-        if let Some(i) = picture(&b) {
+    fn put(&mut self, s: Square, b: Painted) {
+        let (x, y) = (
+            s.0.rem_euclid(N) as usize * AW,
+            s.1.rem_euclid(N) as usize * AH,
+        );
+        for (j, row) in b.air.chunks_exact(AW * 4).enumerate() {
+            let at = ((y + j) * AW * N as usize + x) * 4;
+            self.sky[at..at + AW * 4].copy_from_slice(row);
+        }
+        self.stale = true;
+        if let Some(i) = picture(&b.floor) {
             self.texture.update_layer(&i, layer(s) as i32);
         }
         self.held[layer(s)] = (s, b);
     }
     /// The picture shows the ground round `c`, `half` metres each way.
     pub fn tick(&mut self, c: Vector3, half: (f32, f32)) {
-        const EDGE: f32 = 0.6;
+        // (Light falls slantwise: what lies a little beside the picture shines into it.)
+        const EDGE: f32 = 2.2;
         let a = Painter::square(c.x - half.0 - EDGE, c.z - half.1 - EDGE);
         let b = Painter::square(c.x + half.0 + EDGE, c.z + half.1 + EDGE);
         let ahead =
@@ -126,6 +152,11 @@ impl Ground {
         for (s, b) in done {
             self.put(s, b);
         }
+        if std::mem::take(&mut self.stale)
+            && let Some(i) = clouds(&self.sky)
+        {
+            self.air.update(&i);
+        }
     }
     /// 0 dry, 1 damp, 2 water, as far as it is known.
     pub fn wetness(&self, p: Vector3) -> u8 {
@@ -136,7 +167,8 @@ impl Ground {
         }
         let x = ((p.x / WIDE).rem_euclid(1.0) * W as f32) as usize;
         let y = ((p.z / DEEP).rem_euclid(1.0) * H as f32) as usize;
-        b.get((y.min(H - 1) * W + x.min(W - 1)) * 3 + 2)
+        b.floor
+            .get((y.min(H - 1) * W + x.min(W - 1)) * 4 + 2)
             .map_or(0, |w| (f32::from(*w) / 127.5).round() as u8)
     }
 }
