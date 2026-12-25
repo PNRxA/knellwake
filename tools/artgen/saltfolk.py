@@ -104,28 +104,44 @@ def tw_buoy(m):          # the head: a bell buoy in its cage, a lamp above; orig
 def tw_arm_u(m): m.add(tube([(0,.08,0),(0,-.45,0),(0,-.98,0)],[.17,.13,.115],9),'wood',bias=1.2); band(m,(0,-.30,0),.145,'sack',.03); band(m,(0,-.38,0),.143,'sack',.03,bias=-.4); drip(m,(0,-.6,0),.12,6,.6,seed=4)
 def tw_arm_l(m): m.add(tube([(0,.04,0),(0,-.50,0),(0,-.96,0)],[.125,.110,.085],9),'wood',bias=1.4); m.add(ell((0,-1.06,.0),(.12,.15,.09)),'wood',bias=1.8); [m.add(tube([(.045*k,-1.14,.0),(.075*k,-1.34,.05),(.070*k,-1.46,.14)],[.036,.030,.008],5),'wood',bias=1.9) for k in (-1.5,-.5,.5,1.5)]
 def sea_link(m): m.add(tube([(0,.0,0),(.075,-.11,0),(0,-.24,0),(-.075,-.11,0),(0,0,0)],[.030]*5,5),'iron',bias=1.8)
-def sea_spout(m):        # a jet of water 1 m high: broad foot, narrow neck, a crown that fans out and falls back. The game stretches it
-    g=np.random.default_rng(6); Y0=[-.05,.12,.35,.60,.80,.93]; R0=[.34,.22,.165,.14,.12,.015]; rad=lambda y: np.interp(y,Y0,R0)
-    m.add(tube([(0,y,0) for y in Y0],R0,14),'drown',bias=1.3)
-    for i in range(11):      # streaks of white that run up it
-        a=2*PI*i/11+g.uniform(-.2,.2); y0=g.uniform(-.04,.25); y1=g.uniform(.6,.95); m.add(tube([(np.sin(a+t*.5)*rad(y)*1.02,y,np.cos(a+t*.5)*rad(y)*1.02) for t in np.linspace(0,1,6) for y in (y0+(y1-y0)*t,)],[.008,.022,.028,.026,.018,.004],5),'foam',bias=g.choice([.2,1.,1.6]))
-    for i in range(30):      # the crown: thin jets that fly up and out, each its own way, and drops beyond them
-        a=2.4*i; d=A([np.sin(a),0,np.cos(a)]); q=np.sqrt((i+.5)/30); L=.10+.42*q*g.uniform(.7,1.15); h=g.uniform(.84,1.16)-.22*q; w=g.uniform(.022,.050)*(1.2-.5*q); y0=g.uniform(.45,.75)
-        P=[d*rad(y0)*.8+(0,y0,0),d*(.10+L*.40)+(0,y0+(h-y0)*.62,0),d*(.10+L*.75)+(0,h,0),d*(.10+L)+(0,h-.02-.10*q,0)]; m.add(tube(P,[w*1.5,w*1.3,w,.004],5),['foam','drown','foam','ice'][i%4],bias=[1.4,2.2,.5,.6][i%4])
-        if i%2: e=P[-1]+d*g.uniform(.04,.14)+(0,g.uniform(-.10,.06),0); r=g.uniform(.014,.030); m.add(ell(e,(r*1.3,r*.6,r*1.3),nu=6,nv=5),'foam',bias=1.6)
-    n=30; m.add(tube([((.45+.035*np.sin(k*2.3))*np.sin(2*PI*k/n),.01,(.45+.035*np.sin(k*2.3))*np.cos(2*PI*k/n)) for k in range(n+1)],[.035+.018*np.sin(k*1.7) for k in range(n+1)],6),'foam',bias=.9)
-def sea_wave(m):         # a piece of breaker .92 m wide, 1 m high, that runs towards +z and curls over
-    x=np.linspace(-.48,.48,9); P=[(-.62,-.03),(-.40,.22),(-.18,.60),(.02,.90),(.24,1.0),(.42,.90),(.46,.74),(.33,.78),(.18,.66),(.10,.40),(.16,.14),(.34,-.03)]; V=[];F=[]; wob=lambda u: np.sin(u*PI/.48)          # (the same at both ends: the pieces join)
-    for u in x:
-        for z,y in P: V.append((u,y*(1+.04*wob(u)),z+.03*wob(u+.2)))
-    n=len(P)
-    for i in range(len(x)-1):
-        for k in range(n-1): a=i*n+k; F+=[[a,a+1,a+n],[a+1,a+n+1,a+n]]
-    m.add((A(V),A(F)),'drown',bias=.7); g=np.random.default_rng(3); X=np.linspace(-.50,.50,15); r=.055+.022*np.sin(X*PI/.25*1.0)
-    for z,y,k,b in ((.20,1.0,1.25,1.3),(.40,.92,1.0,.7),(.38,.0,.9,.8)): m.add(tube([(u,y*(1+.04*wob(u))+.012*np.sin(u*PI/.125),z+.03*wob(u+.2)) for u in X],r*k,7),'foam',bias=b)
-    for i in range(7): u=-.42+.14*i+g.uniform(-.03,.03); L=g.uniform(.10,.30); m.add(tube([(u,.90,.44),(u,.90-L*.6,.49),(u,.90-L,.47)],[.034,.026,.004],5),'foam',bias=[1.2,.3][i%2])
-    for i in range(6): u=-.40+.16*i; h=g.uniform(.45,.85); m.add(tube([(u,.04,-.56),(u+.03,h*.5,-.33),(u+.02,h,-.09)],[.004,.016,.004],4),'foam',bias=-.8)
+def drop(m,c,r,b=1.4): m.add(ell(c,(r,r*.62,r),nu=8,nv=6),'foam',bias=b)          # (stretched upwards by the game: falling drops are long)
+def foot(m,r,n,seed,h=.022):       # foam that boils round the foot
+    g=np.random.default_rng(seed)
+    for k in range(n): a=2*PI*k/n+g.uniform(-.1,.1); q=r*g.uniform(.86,1.12); w=g.uniform(.045,.105); m.add(ell((q*np.sin(a),.0,q*np.cos(a)),(w,h*g.uniform(.4,.9),w*.8),nu=9,nv=6),'foam',bias=g.choice([.2,.8,1.3]))
+def jet(m,P,w,ramp='drown',bias=1.4):      # a strand of water with a round head
+    m.add(tube(P,[w*1.25,w*1.05,w*.9,w*.95][:len(P)] if len(P)<=4 else [w]*len(P),8),ramp,bias=bias); m.add(ell(P[-1],(w*1.02,w*.40,w*1.02),nu=9,nv=7),'foam',bias=1.2)
+def sea_spout_a(m):      # it rises: a dome that swells, first drops above it
+    g=np.random.default_rng(6); m.add(tube([(0,-.05,0),(0,.16,0),(0,.42,0),(0,.66,0),(0,.82,0),(0,.90,0)],[.36,.25,.20,.215,.15,.03],14),'drown',bias=1.2); m.add(ell((.02,.83,0),(.12,.06,.12)),'foam',bias=.9)
+    for i in range(8): a=2.4*i; d=A([np.sin(a),0,np.cos(a)]); h=g.uniform(.45,.78); jet(m,[d*.24+(0,.02,0),d*.21+(0,h*.5,0),d*.25+(0,h*.85,0),d*.31+(0,h,0)],g.uniform(.045,.075),bias=g.choice([.4,1.6]))
+    for i in range(12): a=2.4*i+.7; r=g.uniform(.10,.40); drop(m,(r*np.sin(a),g.uniform(.86,1.10)-.4*r,r*np.cos(a)),g.uniform(.018,.040))
+    foot(m,.42,13,1)
+def sea_spout_b(m):      # it stands: a thin neck, a ragged head with gaps in it, water comes down again outside
+    g=np.random.default_rng(9); m.add(tube([(0,-.05,0),(0,.14,0),(0,.40,0),(0,.64,0),(0,.78,0)],[.30,.17,.115,.12,.05],12),'drown',bias=1.1)
+    for i in range(7): a=2*PI*i/7+g.uniform(-.2,.2); m.add(tube([(.12*np.sin(a+t*.6)*(1.3-.4*t),.06+.62*t,.12*np.cos(a+t*.6)*(1.3-.4*t)) for t in np.linspace(0,1,5)],[.012,.030,.034,.026,.010],6),'foam',bias=g.choice([.3,1.2]))
+    for i in range(9):
+        a=2*PI*i/9+g.uniform(-.25,.25); d=A([np.sin(a),0,np.cos(a)]); L=g.uniform(.24,.44); h=g.uniform(.80,1.0); w=g.uniform(.045,.080)
+        jet(m,[d*.05+(0,.60,0),d*L*.45+(0,h*.92,0),d*L*.80+(0,h,0),d*L+(0,h-.07,0)],w,['drown','foam','drown'][i%3],[1.8,.6,.9][i%3])
+        for k in range(3): drop(m,d*(L+.03+.05*k)+(0,h-.20-.19*k*g.uniform(.8,1.3),0),w*g.uniform(.35,.6))
+    foot(m,.44,15,2); foot(m,.33,9,5,.05)
+def sea_spout_c(m):      # it falls: the neck has torn, lumps in the air, a low ring runs outwards
+    g=np.random.default_rng(12); m.add(tube([(0,-.05,0),(0,.07,0),(0,.19,0),(0,.27,0)],[.30,.17,.08,.015],12),'drown',bias=.9)
+    for c,r in (((.04,.52,.0),.12),((-.07,.68,.05),.085),((.09,.76,-.03),.06),((-.02,.88,.02),.045)): m.add(ell(c,(r,r*.75,r),nu=11,nv=8),'drown',bias=1.7); m.add(ell(A(c)+(-r*.3,r*.35,r*.2),(r*.6,r*.35,r*.6),nu=8,nv=6),'foam',bias=1.2)
+    for i in range(17): a=2*PI*i/17+g.uniform(-.15,.15); d=A([np.sin(a),0,np.cos(a)]); h=g.uniform(.05,.21); jet(m,[d*.38+(0,-.02,0),d*.47+(0,h*.7,0),d*.56+(0,h,0),d*g.uniform(.60,.72)+(0,h*.80,0)],g.uniform(.018,.042),['drown','foam'][i%2],[1.5,.5][i%2])
+    for i in range(26): a=2.4*i; r=.12+.42*np.sqrt(i/26); drop(m,(r*np.sin(a),g.uniform(.15,.95)*(1.15-r),r*np.cos(a)),g.uniform(.014,.036))
+    foot(m,.58,19,3)
+def sea_wave(m):         # a piece of breaker .92 m wide, 1 m high, that runs towards +z and curls over: dark at the foot, light shines through under the crest
+    x=np.linspace(-.48,.48,9); P=[(-.62,-.03),(-.40,.22),(-.18,.60),(.02,.90),(.24,1.0),(.42,.90),(.46,.74),(.33,.78),(.18,.66),(.10,.40),(.16,.14),(.34,-.03)]; n=len(P); wob=lambda u: np.sin(u*PI/.48)          # (the same at both ends: the pieces join)
+    V=A([(u,y*(1+.05*wob(u)),z+.05*wob(u+.2)) for u in x for z,y in P]); band=[-.3,.8,1.9,2.6,2.4,1.6,.2,.6,1.4,.4,-.5]
+    for k in range(n-1): m.add((V,A([f for i in range(len(x)-1) for f in ([i*n+k,i*n+k+1,(i+1)*n+k],[i*n+k+1,(i+1)*n+k+1,(i+1)*n+k])])),'drown',bias=band[k])
+    g=np.random.default_rng(3)
+    for i in range(13):  # the crest breaks up: lumps of foam of every size with gaps between them
+        u=-.46+.92*i/12+g.uniform(-.02,.02); r=g.uniform(.035,.095); t=g.uniform(-.06,.22)
+        if i%4!=1: m.add(ell((u,1.0+.05*wob(u)-t*.5,.22+t),(r,r*.62,r*1.1),nu=9,nv=7),'foam',bias=g.choice([.5,1.1,1.7]))
+        if i%2: drop(m,(u+.03,1.08+g.uniform(0,.16),.10+g.uniform(-.15,.35)),g.uniform(.014,.030))
+        drop(m,(u,.62*g.uniform(.3,1.1),.50+g.uniform(-.03,.12)),g.uniform(.016,.034))
+    for i in range(9): u=-.45+.9*i/8; w=g.uniform(.05,.10); m.add(ell((u,.01,.42+g.uniform(-.06,.10)),(w,.05,w*.9),nu=9,nv=6),'foam',bias=g.choice([.4,1.2]))
+    for i in range(5): u=-.36+.18*i; h=g.uniform(.5,.85); m.add(tube([(u,.06,-.55),(u+.03,h*.55,-.31),(u+.01,h,-.08)],[.006,.018,.006],5),'foam',bias=-.4)
 if __name__=='__main__':
-    P={k:v for k,v in list(globals().items()) if k[:3] in('ck_','cm_','cr_','nm_','ga_','sl_','tw_') or k in('sea_link','glass_arm','sea_spout','sea_wave')}
+    P={k:v for k,v in list(globals().items()) if k[:3] in('ck_','cm_','cr_','nm_','ga_','sl_','tw_') or k in('sea_link','glass_arm','sea_spout_a','sea_spout_b','sea_spout_c','sea_wave')}
     for n,f in P.items():
         if len(sys.argv)<2 or n.startswith(sys.argv[1]): weapon(n,f)

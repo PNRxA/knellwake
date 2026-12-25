@@ -108,7 +108,7 @@ fn stand(p: V3, yaw: f32, size: V3) -> Transform3D {
 impl Fx {
     /// The sea shoots up here, where the Tidewife has struck: radius of what it hits.
     pub fn spout(&mut self, p: V3, r: f32) {
-        let mut node = self.a.named("sea_spout", 11.0, 0);
+        let mut node = self.a.named("sea_spout_a", 11.0, 0);
         param(&mut node, "flag", 2.0);
         // (reduced flash: no brighter than the sea around it)
         param(&mut node, "lift", if self.soft { -2.2 } else { 0.0 });
@@ -124,12 +124,27 @@ impl Fx {
             // drawn like everything else, twelve times a second
             let t = (s.t * 12.0).floor() / 12.0 + 0.04;
             let u = t / STANDS;
-            // up at once, then it hangs, spreads and breaks down
-            let up = (u * 5.0).min(1.0);
-            let h = 3.6 * up * (1.0 - ((u - 0.35) / 0.65).clamp(0.0, 1.0).powi(2));
-            let wide = s.r * (0.95 + 0.5 * u);
+            // three drawings: it swells, stands, and tears off and falls
+            let (name, h, wide) = if u < 0.24 {
+                ("sea_spout_a", 3.4 * (u / 0.17).min(1.0), 0.95)
+            } else if u < 0.62 {
+                (
+                    "sea_spout_b",
+                    3.7 - 1.2 * (u - 0.24),
+                    1.05 + 0.3 * (u - 0.24),
+                )
+            } else {
+                let fall = (u - 0.62) / 0.38;
+                (
+                    "sea_spout_c",
+                    3.0 * (1.0 - fall * fall * 0.93),
+                    1.1 + 0.4 * fall,
+                )
+            };
+            let wide = s.r * wide;
+            s.node.set_mesh(&self.a.mesh(name));
             s.node.set_visible(s.t < STANDS);
-            let turn = s.p.x * 3.0 + (t * 6.0).floor() * 0.5;
+            let turn = s.p.x * 3.0 + s.p.z;
             s.node
                 .set_global_transform(stand(s.p, turn, V3::new(wide, h.max(0.05), wide)));
         }
@@ -163,15 +178,15 @@ impl Fx {
                 continue;
             }
             if self.breaker.len() <= self.breaking {
-                // (all of one body: no line between the pieces)
-                let node = self.a.named("sea_wave", 12.0, 59);
+                let node = self.a.named("sea_wave", 11.0, 0);
                 self.root.add_child(&node);
                 self.breaker.push(node);
             }
             let tall = h * (0.92 + 0.08 * (a * 9.0 + beat * 0.6).sin());
             let node = &mut self.breaker[self.breaking];
             node.set_visible(true);
-            param(node, "lift", if self.soft { -1.8 } else { 0.0 });
+            param(node, "flag", 2.0);
+            param(node, "lift", if self.soft { -3.2 } else { 0.0 });
             node.set_global_transform(stand(at, a, V3::new(long, tall, width.max(0.9))));
             self.breaking += 1;
         }
