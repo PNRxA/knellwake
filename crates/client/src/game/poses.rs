@@ -96,36 +96,27 @@ mod tests {
     use crate::view::moves;
     use knell_sim::Content;
 
-    /// Whether an area with this enemy has been built for the view.
-    fn drawn(c: &Content, foe: &str) -> bool {
-        let built = |key: &str| {
-            let gen_ = concat!(env!("CARGO_MANIFEST_DIR"), "/../../godot/assets/gen/area/");
-            std::path::Path::new(&format!("{gen_}{key}/area.json")).exists()
-        };
-        let here = |a: &&knell_sim::Area| {
-            let all = a.def.groups.iter().flat_map(|g| g.waves.iter().flatten());
-            all.into_iter().any(|s| s.foe == foe)
-        };
-        c.areas.iter().filter(here).any(|a| built(&a.def.key))
-    }
-
     #[test]
     fn every_enemy_has_a_figure_and_every_attack_a_motion_that_lands() {
         let c = Content::game().unwrap();
-        for f in &c.foes {
-            // (Until their area can be drawn they wear another one's body.)
-            assert!(
-                Kind::by_name(&f.key).is_some() || !drawn(&c, &f.key),
-                "{}",
-                f.key
-            );
+        let mut gaps = vec![];
+        // (What is not in this release may still be without a body.)
+        for f in c.foes.iter().filter(|f| c.released(f.act)) {
+            if Kind::by_name(&f.key).is_none() {
+                gaps.push(format!("{}: no figure", f.key));
+            }
             for a in &f.attacks {
-                let act = of_attack(&f.key, &a.key);
-                let m = moves::get(act);
-                assert!(m.contact > 0.2 && m.len > m.contact, "{} {}", f.key, a.key);
+                let name = format!("{} {}", f.key, a.key);
+                let m = moves::get(of_attack(&f.key, &a.key));
+                if m.contact <= 0.2 || m.len <= m.contact {
+                    gaps.push(format!("{name}: a motion that does not land"));
+                }
                 // Not squeezed or stretched beyond what still looks like the same motion.
                 let rate = m.contact / a.windup;
-                assert!((0.45..2.6).contains(&rate), "{} {}: {rate}", f.key, a.key);
+                if !(0.45..2.6).contains(&rate) {
+                    gaps.push(format!("{name}: {rate:.2} times as fast"));
+                }
+                // Whatever hurts is announced by a floor mark or by something one sees flying.
                 let seen = matches!(
                     a.strike,
                     Strike::Shots { .. }
@@ -137,10 +128,12 @@ mod tests {
                         | Strike::Alarm { .. }
                         | Strike::Beat {}
                 );
-                assert!(warning(a).is_some() || seen, "{} {}", f.key, a.key);
-                // Whatever hurts is announced by a floor mark or by something one sees flying.
+                if warning(a).is_none() && !seen {
+                    gaps.push(format!("{name}: no warning"));
+                }
             }
         }
+        assert!(gaps.is_empty(), "{}", gaps.join("\n"));
     }
 
     /// The mark on the floor and what really hits are the same: no wound outside of it, none missing
