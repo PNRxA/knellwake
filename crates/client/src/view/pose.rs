@@ -277,6 +277,15 @@ impl Pose {
         self.blend_t = 0.0;
         self.want_offsets = blend > 0.0;
     }
+    /// New rate for the running keys and what is laid over them.
+    pub fn pace(&mut self, rate: f32) {
+        if let Some((_, _, r)) = &mut self.warp {
+            *r = rate;
+        }
+        for o in self.over.iter_mut().filter(|o| o.out >= 1.0) {
+            o.rate = rate;
+        }
+    }
     pub fn set_speed(&mut self, speed: f32) {
         self.speed = speed;
     }
@@ -308,6 +317,10 @@ impl Pose {
             self.sv += V3::new(l.z, 0.0, -l.x) * 9.0 * power;
         }
     }
+    /// What the last blow still does to the body: pitch, -, roll in radians.
+    pub fn shock(&self) -> V3 {
+        self.s
+    }
     pub fn take_steps(&mut self) -> Vec<(V3, bool)> {
         std::mem::take(&mut self.steps)
     }
@@ -329,8 +342,12 @@ impl Pose {
         }
         self.over.retain(|o| o.out > 0.0);
         // slightly under-damped: overshoots once
-        self.sv += (-self.s * 210.0 - self.sv * 15.0) * dt;
-        self.s += self.sv * dt;
+        // (In small steps: at ten frames a second one large step would make it swing ever wider.)
+        let n = (dt / 0.012).ceil().max(1.0);
+        for _ in 0..n as usize {
+            self.sv += (-self.s * 210.0 - self.sv * 15.0) * (dt / n);
+            self.s += self.sv * (dt / n);
+        }
         if self.fresh {
             self.last_pos = self.pos;
             self.fresh = false;
@@ -680,6 +697,19 @@ mod tests {
         assert!(steps.iter().filter(|s| !s.1).count() >= 2);
     }
 
+    #[test]
+    fn a_slow_computer_does_not_tear_bodies_apart() {
+        let lib = library();
+        let mut p = Pose::new(&lib, "Idle", 1.0);
+        for i in 0..200 {
+            if i % 4 == 0 {
+                p.recoil(V3::new(1.0, 0.0, 0.3), 3.0);
+            }
+            p.sim(0.1);
+            p.evaluate(&lib, 0.1);
+            assert!(p.s.length() < 3.0, "{:?}", p.s);
+        }
+    }
     #[test]
     fn a_hand_reaches_the_wheel() {
         const T: &[Track] = &[

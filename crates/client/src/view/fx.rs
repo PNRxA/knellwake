@@ -15,7 +15,10 @@ use super::figure::Figure;
 use super::lights::{CP, Hue, Light, PPM, SP, YS};
 use super::moves::Cue;
 
+mod harvest;
+
 type V3 = Vector3;
+const PPM_F: f32 = PPM;
 const FLOATS: usize = 20;
 /// Loose parts on the floor at one time; the oldest go first.
 const MAX_LOOSE: usize = 110;
@@ -241,6 +244,22 @@ struct Warning {
     dur: f32,
     out: f32,
 }
+/// A ring that runs outwards over the floor.
+struct Wave {
+    id: u32,
+    node: Gd<MeshInstance3D>,
+    p: V3,
+    r: f32,
+    seen: bool,
+}
+/// Something that comes down from above.
+struct Falling {
+    node: Gd<MeshInstance3D>,
+    p: V3,
+    left: f32,
+    spin: V3,
+    hot: bool,
+}
 struct Nova {
     p: V3,
     r: f32,
@@ -288,6 +307,12 @@ pub struct Seen {
 }
 
 pub struct Fx {
+    /// Seconds of this frame without any slow motion: warnings keep the time of the world.
+    pub real: f32,
+    /// Lights for this frame only: place, radius, strength, hue.
+    pub steady: Vec<(V3, f32, f32, Hue)>,
+    waves: Vec<Wave>,
+    falling: Vec<Falling>,
     pub soft: bool,
     pub t: f32,
     pub lights: Vec<Light>,
@@ -320,6 +345,13 @@ pub struct Fx {
     cracks: Vec<Crack>,
     bolts: Vec<Bolt>,
     charges: Vec<Charge>,
+    /// times of the last impacts, for the reduced-flash budget
+    struck: Vec<f32>,
+    harvest: harvest::Harvest,
+    /// middle of the picture on the ground
+    pub centre: V3,
+    /// earth and grass do not crack like stone
+    pub soil: bool,
     warnings: Vec<Warning>,
     novas: Vec<Nova>,
     tolls: Vec<Toll>,
@@ -358,6 +390,10 @@ impl Fx {
             material("beam", &[]),
         );
         Self {
+            real: 0.0,
+            steady: Vec::new(),
+            waves: Vec::new(),
+            falling: Vec::new(),
             soft: false,
             t: 0.0,
             lights: Vec::new(),
@@ -395,6 +431,10 @@ impl Fx {
             cracks: vec![],
             bolts: vec![],
             charges: vec![],
+            struck: vec![],
+            harvest: harvest::Harvest::default(),
+            centre: V3::ZERO,
+            soil: false,
             warnings: vec![],
             novas: vec![],
             tolls: vec![],
@@ -433,6 +473,9 @@ impl Fx {
             self.a.sheet.dot1[0]
         };
         self.sprite(p, c, ramp, level, 10.0, 2.0, false, bias);
+    }
+    pub fn leaf(&mut self, p: V3, cell: u16, ramp: u8, level: f32, mirror: bool) {
+        self.sprite(p, cell, ramp, level, 10.0, 0.0, mirror, 0.0);
     }
     pub fn stroke(&mut self, a: V3, b: V3, w: f32, ramp: u8, level: f32) {
         let o = b - a;
@@ -522,7 +565,7 @@ impl Fx {
             let o = Look {
                 g: 9.0,
                 drag: 2.0,
-                l0: 1.5,
+                l0: if self.soft { 0.0 } else { 1.5 },
                 l1: -3.0,
                 bounce: 0.35,
                 tail,
@@ -595,7 +638,7 @@ impl Fx {
                 },
             );
         }
-        for i in 0..1 + n / 9 {
+        for i in 0..1 + n / 16 {
             let b = self.rng.ball();
             let at = V3::new(p.x, 0.02, p.z)
                 + dir * self.rng.range(0.3, 1.5)
@@ -611,7 +654,7 @@ impl Fx {
             });
         }
         // old stains go, they are a budget like everything else
-        let over = self.splats.len().saturating_sub(120);
+        let over = self.splats.len().saturating_sub(40);
         self.splats.drain(..over);
     }
     pub fn twinkle(&mut self, p: V3, n: usize, r: f32, ramp: u8) {
@@ -656,7 +699,7 @@ impl Fx {
         });
     }
     fn hit_star(&mut self, p: V3, ramp: u8) {
-        let l = if self.soft { -2.0 } else { 0.0 };
+        let l = if self.soft { -3.4 } else { 0.0 };
         self.part(
             p,
             V3::ZERO,
@@ -826,6 +869,12 @@ impl Fx {
         });
     }
     pub fn toss(&mut self, name: &str, p: V3, n: usize, v: f32, up: f32) {
+        // out in the open it is clods that fly, not stones
+        let name = if self.soil && name == "rock" {
+            "clod"
+        } else {
+            name
+        };
         let mesh = self.a.mesh(name);
         for _ in 0..n {
             let mut o = self.rng.ball();
@@ -849,6 +898,9 @@ impl Fx {
     }
     /// The body comes apart where it stands.
     pub fn burst(&mut self, f: &Figure, dir: V3, power: f32) {
+        if f.is_made() {
+            return self.break_up(f, dir, power);
+        }
         let ps = self.a.pieces(f.mesh_name());
         let c = f.center();
         for q in ps.iter() {
@@ -897,7 +949,7 @@ impl Fx {
     fn lightning(&mut self, a: V3, b: V3, w: f32, ramp: u8, n: usize, amp: f32, level: f32) {
         // drawn anew 15 times a second; reduced-flash: four times, and less bright
         let rate = if self.soft { 4.0 } else { 15.0 };
-        let level = if self.soft { level - 1.5 } else { level };
+        let level = if self.soft { level - 2.4 } else { level };
         let seed =
             (self.t * rate).floor() as u64 * 7919 + (a.x * 91.0 + b.z * 37.0 + 5000.0).abs() as u64;
         let mut r = Rng::new(seed + 11);
@@ -961,6 +1013,24 @@ impl Fx {
                     Hue::Candle,
                     0.22,
                 );
+            }
+            Cue::Mow(r) => {
+                let up = V3::new(0.0, 1.0, 0.25).normalized();
+                for (way, thick) in [(fwd, 0.30), (-fwd, 0.16)] {
+                    self.slash(
+                        p + V3::new(0.0, 0.95, 0.0),
+                        way,
+                        up,
+                        r,
+                        1.0,
+                        3.7,
+                        thick,
+                        ramp.slash,
+                        true,
+                    );
+                }
+                self.dust(p, 14, 1.2, 5.0, false);
+                self.glow(p + V3::new(0.0, 0.9, 0.0), 3.6, 2.0, Hue::Candle, 0.28);
             }
             Cue::Chop(r) => {
                 let (n, s) = chop(0.5);
@@ -1052,6 +1122,7 @@ impl Fx {
                 self.floor_cracks(p, 9, 3.6, 1.0, ramp.ember);
                 self.trauma = (self.trauma + 0.6).min(1.0);
             }
+            _ => self.made_cue(c, f),
         }
     }
     /// Something very heavy meets the floor.
@@ -1078,6 +1149,15 @@ impl Fx {
     /// A blow lands. power 1 = light attack, 2 = heavy, 3 = finisher.
     pub fn impact(&mut self, p: V3, dir: V3, power: f32, blood: bool) {
         let r = self.a.ramp;
+        if self.soft {
+            // a blow that lands on a whole crowd lights up only for the first three
+            self.struck.retain(|t| self.t - *t < 0.2);
+            self.struck.push(self.t);
+            if self.struck.len() > 3 {
+                self.blood(p, dir, 10, 6.0);
+                return;
+            }
+        }
         self.hit_star(p, r.slash);
         let k = power.clamp(0.4, 3.0);
         self.sparks(p, dir, (7.0 + 5.0 * k) as usize, 7.0 + k, r.slash, 0.7);
@@ -1107,6 +1187,12 @@ impl Fx {
             (self.trauma + [0.14, 0.45, 0.8][(k as usize).saturating_sub(1).min(2)]).min(1.0);
     }
     /// A blow stopped by a shield.
+    /// One more of many who are hit at once: a few sparks, no star, no light.
+    pub fn graze(&mut self, p: V3, dir: V3) {
+        let r = self.a.ramp;
+        self.sparks(p, dir, 3, 6.0, r.slash, 0.6);
+        self.blood(p, dir, 5, 5.0);
+    }
     pub fn clang(&mut self, p: V3, dir: V3) {
         let r = self.a.ramp;
         self.sparks(p, -dir, 16, 8.0, r.steel, 0.9);
@@ -1201,11 +1287,117 @@ impl Fx {
             .filter(|w| w.id == id)
             .for_each(|w| w.out = w.out.max(0.01));
     }
+    /// Create or move a ring of force on the floor: middle, outer radius, width (all of it: a burning patch), and whether it is the wardens' own. Call it every frame; without a call it is gone.
+    pub fn wave(&mut self, id: u32, p: V3, r: f32, width: f32, ours: bool) {
+        if !self.waves.iter().any(|w| w.id == id) {
+            let mat = self.warn_mat.clone();
+            let mut node = self.floor_disc(&mat, p);
+            let ramp = if ours {
+                self.a.ramp.soul
+            } else {
+                self.a.ramp.ember
+            };
+            for (k, v) in [
+                ("shape", 3.0),
+                ("ramp", f32::from(ramp)),
+                ("prog", 1.0),
+                ("gone", 0.0),
+            ] {
+                param(&mut node, k, v);
+            }
+            self.waves.push(Wave {
+                id,
+                node,
+                p,
+                r: 0.0,
+                seen: true,
+            });
+        }
+        let Some(w) = self.waves.iter_mut().find(|w| w.id == id) else {
+            return;
+        };
+        w.seen = true;
+        param(&mut w.node, "arg", (r - width).max(0.0));
+        w.node
+            .set_instance_shader_parameter("size", &Vector2::splat(r.max(0.1)).to_variant());
+        // dust and stones are thrown up along the front
+        let (from, p) = (w.r, w.p);
+        w.r = r;
+        let n = ((r - from).max(0.0) * r * 2.2).min(26.0);
+        let n = n as usize + usize::from(self.rng.unit() < n.fract());
+        for _ in 0..n {
+            let a = self.rng.range(0.0, std::f32::consts::TAU);
+            let at = p + V3::new(a.cos(), 0.0, a.sin()) * (r - width * 0.5);
+            if self.rng.unit() < 0.25 {
+                self.toss("rock", at, 1, 0.8, 4.0);
+            }
+            self.dust(at, 1, 0.2, 1.4, true);
+        }
+    }
+    /// Something falls from high above and is on the floor in `dur` seconds.
+    pub fn fall(&mut self, mesh: &str, p: V3, size: f32, dur: f32, hot: bool) {
+        let mut node = self.a.named(mesh, 13.0, 90 + self.falling.len() % 20);
+        self.root.add_child(&node);
+        node.set_visible(false);
+        node.set_scale(V3::splat(size));
+        // (A skull looks at you all the way down.)
+        let spin = if mesh == "skull" {
+            node.set_rotation(V3::new(-0.6, self.rng.range(-0.7, 0.7), 0.0));
+            V3::new(0.5, 0.0, self.rng.range(-1.5, 1.5))
+        } else {
+            self.rng.ball() * 7.0
+        };
+        self.falling.push(Falling {
+            node,
+            p,
+            left: dur,
+            spin,
+            hot,
+        });
+    }
+    fn tick_falling(&mut self, dt: f32) {
+        self.waves.retain_mut(|w| {
+            let on = std::mem::take(&mut w.seen);
+            if !on {
+                w.node.queue_free();
+            }
+            on
+        });
+        let ember = self.a.ramp.ember;
+        for mut f in std::mem::take(&mut self.falling) {
+            f.left -= dt;
+            if f.left <= 0.0 {
+                f.node.queue_free();
+                self.toss("rock", f.p + V3::new(0.0, 0.2, 0.0), 6, 2.6, 5.0);
+                self.dust(f.p, 9, 0.5, 4.5, true);
+                self.floor_cracks(f.p, 6, 1.3, if f.hot { 0.8 } else { 0.1 }, ember);
+                if f.hot {
+                    self.sparks(f.p + V3::new(0.0, 0.2, 0.0), V3::UP, 16, 6.0, ember, 1.0);
+                }
+                self.trauma = (self.trauma + 0.16).min(1.0);
+                continue;
+            }
+            // seen only for the last part of its way; the shadow on the floor grows before
+            let y = 26.0 * f.left * f.left.max(0.25);
+            f.node.set_visible(y < 11.0);
+            f.node
+                .set_global_position(snap(f.p + V3::new(0.0, y + 0.2, 0.0)));
+            let turn = f.node.get_rotation() + f.spin * dt;
+            f.node.set_rotation(turn);
+            let k = (1.2 - f.left).clamp(0.0, 1.0);
+            self.mark(f.p, 0.75 * k, 0.6 * k, 1.6);
+            if f.hot {
+                self.light(f.p + V3::new(0.0, y, 0.0), 2.0, 1.6, Hue::Candle, false);
+            }
+            self.falling.push(f);
+        }
+    }
     fn spectre(&mut self, name: &str, sub: usize) -> Gd<MeshInstance3D> {
         let mut m = self.a.named(name, 10.0 + (sub % 2) as f32, sub);
         param(&mut m, "flag", 2.0);
         m.set_cast_shadows_setting(ShadowCastingSetting::OFF);
         m.set_visible(false);
+        param(&mut m, "lift", if self.soft { -2.2 } else { 0.0 });
         self.root.add_child(&m);
         m
     }
@@ -1404,11 +1596,15 @@ impl Fx {
         }
         parts.retain(|q| q.t < q.life);
         self.parts = parts;
+        // stains sink into the floor
+        const STAIN: f32 = 9.0;
+        self.splats.retain(|s| t < s.from + STAIN);
         for i in 0..self.splats.len() {
             let s = &self.splats[i];
             if t >= s.from {
+                let age = ((t - s.from) / STAIN * 4.0).floor() * 0.7;
                 let (p, c, r, m) = (s.p, s.cell, s.ramp, s.mirror);
-                self.sprite(p, c, r, 0.0, 22.0, 1.0, m, 0.02);
+                self.sprite(p, c, r, -age, 22.0, 1.0, m, 0.02);
             }
         }
         for i in 0..self.strokes.len() {
@@ -1444,7 +1640,11 @@ impl Fx {
             }
             on
         });
-        let (peak, swell) = if self.soft { (0.6, 0.10) } else { (1.0, 0.0) };
+        let (peak, swell) = match (self.soft, self.soil) {
+            (true, true) => (0.34, 0.2),
+            (true, false) => (0.5, 0.16),
+            _ => (1.0, 0.0),
+        };
         for i in 0..self.glows.len() {
             let g = &mut self.glows[i];
             g.t += dt;
@@ -1476,7 +1676,7 @@ impl Fx {
             );
             if hot {
                 self.stroke(b, a, w + 1.0, c.ramp, if self.soft { 4.2 } else { 5.6 });
-            } else {
+            } else if !self.soil {
                 self.stroke(b, a, (w * 0.55).max(1.0), self.a.ramp.ink, 0.0);
             }
         }
@@ -1485,9 +1685,14 @@ impl Fx {
         self.tick_floor(dt);
         self.tick_novas(dt, seen);
         self.tick_wheels();
+        self.tick_harvest(dt);
+        self.tick_falling(self.real);
+        for (p, r, s, hue) in std::mem::take(&mut self.steady) {
+            self.light(p, r, s, hue, false);
+        }
         // everything around a great spell sinks away; eased in the reduced-flash mode
         let k = if self.soft {
-            1.0 - (-6.0 * dt).exp()
+            1.0 - (-3.0 * dt).exp()
         } else {
             1.0
         };
@@ -1652,8 +1857,9 @@ impl Fx {
     }
 
     fn tick_floor(&mut self, dt: f32) {
+        let real = self.real;
         for w in &mut self.warnings {
-            w.t += dt;
+            w.t += real;
             if w.t >= w.dur {
                 w.out = w.out.max(0.01);
             }
@@ -1816,7 +2022,7 @@ impl Fx {
                     Hue::Soul,
                     true,
                 );
-                if n.cast > 0.3 * n.dur {
+                if n.cast > 0.3 * n.dur && n.r >= 4.0 {
                     dim = 1.0;
                 }
                 if n.cast >= n.dur {
@@ -1829,17 +2035,21 @@ impl Fx {
                 }
                 continue;
             };
-            *u += dt;
+            // a small one is over sooner and hides nothing: it is used in the thick of a fight
+            let small = n.r < 4.0;
+            *u += dt * if small { 1.9 } else { 1.0 };
             let u = *u;
-            if u < 1.6 {
+            if u < 1.6 && !small {
                 dim = 1.0;
             }
             let out = ((u - 1.15) / 0.5).clamp(0.0, 1.0);
+            // reduced flash: the light swells for most of a second and the shapes grow instead of standing there at once
             let up = if self.soft {
-                (u / 0.2).min(1.0) * 0.75
+                (u / 0.7).min(1.0) * 0.55
             } else {
                 1.0
             };
+            let slow = if self.soft { 3.2 } else { 1.0 };
             for (k, v) in [
                 ("draw", 1.0),
                 ("heat", if self.soft { 0.3 } else { 1.0 }),
@@ -1877,7 +2087,7 @@ impl Fx {
                     TAU * (i as f32 - 14.0) / 8.0
                 } + 0.05;
                 let r = if outer { 0.95 } else { 0.55 } * n.r;
-                let mut w = ((q - r * 0.014) / 0.08).clamp(0.0, 1.0);
+                let mut w = ((q - r * 0.014 * slow) / (0.08 * slow)).clamp(0.0, 1.0);
                 let o = V3::new(a.cos(), 0.0, a.sin());
                 let at = g + o * r;
                 // nobody is hidden behind a blade
@@ -1886,10 +2096,15 @@ impl Fx {
                 }) {
                     w = 0.0;
                 }
+                if small && i % 2 == 1 {
+                    w = 0.0;
+                }
                 m.set_visible(w > 0.0 && out < 1.0);
                 param(m, "fade", -out);
                 let i = i as f32;
-                let sc = if outer { 1.05 } else { 0.72 } * (0.85 + 0.22 * (i * 2.7).sin());
+                let sc = if outer { 1.05 } else { 0.72 }
+                    * (0.85 + 0.22 * (i * 2.7).sin())
+                    * if small { 0.5 } else { 1.0 };
                 let b = Basis::from_axis_angle(V3::new(0.0, 0.0, 1.0), -0.34 * o.x)
                     * Basis::from_axis_angle(V3::RIGHT, 0.20 * o.z)
                     * Basis::from_axis_angle(V3::UP, 0.35 * (i * 1.9).sin());
@@ -1902,12 +2117,13 @@ impl Fx {
                     self.flame(at + V3::new(0.0, 0.0, 0.12), h, 4.0, i * 0.31, soul, -0.4);
                 }
             }
-            let rise = 1.0 - (1.0 - (q / 0.16).clamp(0.0, 1.0)).powi(2);
+            let rise = 1.0 - (1.0 - (q / (0.16 * slow)).clamp(0.0, 1.0)).powi(2);
             n.angel.set_visible(u < 1.7);
             param(&mut n.angel, "fade", -out);
             let y = -3.8 + 3.85 * rise + 0.04 * (self.t * 5.0).sin();
             n.angel.set_global_transform(Transform3D::new(
-                Basis::from_axis_angle(V3::UP, 0.06) * Basis::from_scale(V3::splat(0.90)),
+                Basis::from_axis_angle(V3::UP, 0.06)
+                    * Basis::from_scale(V3::splat(if small { 0.5 } else { 0.90 })),
                 snap(g + V3::new(-0.25, y, -3.55 * big)),
             ));
             if u < 0.9 {

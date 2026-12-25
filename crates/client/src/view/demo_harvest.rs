@@ -1,0 +1,343 @@
+//! Review scenes of Rowanfall: one figure and one motion (`beasts --who=gleaner --do=rake`), a fight in the orchard and stubble (`harvest`), the boss (`harrow`).
+//! Bodies follow a script; nobody decides anything here.
+
+use godot::prelude::*;
+
+use super::figure::Kind;
+use super::fx::Shape;
+use super::moves::{self, Act};
+use super::{Death, Id, View};
+
+type V3 = Vector3;
+
+#[derive(Clone, Copy, Debug)]
+pub enum Cmd {
+    Act(Act),
+    /// to a point, metres a second, looking where it goes
+    Go(f32, f32, f32),
+    /// look at a point
+    Face(f32, f32),
+    Lit,
+    Posed(bool),
+    Flock(usize),
+    /// power of the blow, from this side (x, z)
+    Hit(f32, f32, f32),
+    Kill(f32, f32),
+    /// throw a cask there
+    Cask(f32, f32),
+    Warn(Shape),
+    /// warning in front of it, metres ahead
+    WarnAt(Shape, f32),
+    /// the ground heaves: radius
+    Tremor(f32),
+    /// tear a furrow from where it is to there
+    Furrow(f32, f32, f32),
+}
+
+pub struct Actor {
+    pub id: Id,
+    pub p: V3,
+    yaw: f32,
+    go: Option<(V3, f32)>,
+    script: Vec<(f32, Cmd)>,
+}
+
+#[derive(Default)]
+pub struct Stage {
+    pub actors: Vec<Actor>,
+    pub look: V3,
+    /// squares of stubble and when they catch
+    fires: Vec<(f32, V3)>,
+    /// somebody else holds the camera
+    pub held: bool,
+    /// the camera goes with this actor
+    pub with: Option<(usize, f32)>,
+    /// between the hero and the first actor
+    pub lean: Option<f32>,
+}
+
+pub fn yaw(d: V3) -> f32 {
+    d.x.atan2(d.z)
+}
+
+impl Stage {
+    pub fn add(
+        &mut self,
+        v: &mut View,
+        kind: Kind,
+        p: V3,
+        yaw: f32,
+        script: Vec<(f32, Cmd)>,
+    ) -> usize {
+        let id = v.spawn(kind, p, yaw);
+        self.actors.push(Actor {
+            id,
+            p,
+            yaw,
+            go: None,
+            script,
+        });
+        self.actors.len() - 1
+    }
+    /// Fire spreads from here from square to square, faster with the wind.
+    pub fn fire(&mut self, from: V3) {
+        for x in -3..6 {
+            for z in -2..2 {
+                let (a, b) = (x as f32, z as f32);
+                let late = 0.4 + (a * if x < 0 { -1.1 } else { 0.55 }) + b.abs() * 0.5;
+                let q = V3::new((from.x + a).floor() + 0.5, 0.0, (from.z + b).floor() + 0.5);
+                self.fires
+                    .push((late + ((a * 3.7 + b * 1.9).sin() * 0.3).abs(), q));
+            }
+        }
+    }
+    pub fn step(&mut self, v: &mut View, t: f32, dt: f32) {
+        for f in self.fires.iter().filter(|f| f.0 <= t) {
+            v.fx.burn(f.1, 0.5, 4.0);
+        }
+        self.fires.retain(|f| f.0 > t);
+        for a in &mut self.actors {
+            while a.script.first().is_some_and(|c| c.0 <= t) {
+                match a.script.remove(0).1 {
+                    Cmd::Act(x) => {
+                        a.go = a.go.filter(|_| matches!(x, Act::Charge | Act::Plough));
+                        v.act(a.id, x, 1.0);
+                    }
+                    Cmd::Go(x, z, s) => {
+                        let to = V3::new(x, 0.0, z);
+                        a.yaw = yaw(to - a.p);
+                        a.go = Some((to, s));
+                    }
+                    Cmd::Face(x, z) => a.yaw = yaw(V3::new(x, 0.0, z) - a.p),
+                    Cmd::Lit => {
+                        if let Some(f) = v.figure_mut(a.id) {
+                            f.ignite();
+                        }
+                    }
+                    Cmd::Posed(on) => {
+                        if let Some(f) = v.figure_mut(a.id) {
+                            f.posed = on;
+                        }
+                    }
+                    Cmd::Flock(n) => {
+                        if let Some(f) = v.figure_mut(a.id) {
+                            f.flock = n;
+                        }
+                    }
+                    Cmd::Hit(p, x, z) => v.hit(a.id, V3::new(x, 0.0, z).normalized(), p, true),
+                    Cmd::Kill(x, z) => {
+                        v.kill(a.id, Death::Burst, V3::new(x, 0.0, z).normalized(), 2.0);
+                    }
+                    Cmd::Cask(x, z) => {
+                        let at = a.p + V3::new(0.0, 2.0, 0.0);
+                        v.fx.lob("pm_cask", at, V3::new(x, 0.0, z), 0.75);
+                    }
+                    Cmd::Warn(s) => {
+                        let at = match s {
+                            Shape::Lane(_, l) => {
+                                a.p + V3::new(a.yaw.sin(), 0.0, a.yaw.cos()) * (l * 0.0)
+                            }
+                            _ => a.p,
+                        };
+                        v.warn(s, at, a.yaw, 0.9);
+                    }
+                    Cmd::WarnAt(s, d) => {
+                        let f = V3::new(a.yaw.sin(), 0.0, a.yaw.cos());
+                        v.warn(s, a.p + f * d, a.yaw, 0.95);
+                    }
+                    Cmd::Tremor(r) => v.fx.tremor(a.p, r, 1.3),
+                    Cmd::Furrow(x, z, hot) => {
+                        let b = V3::new(x, 0.0, z);
+                        let d = (b - a.p).length();
+                        v.fx.furrow(a.p, b, 0.85, d / 10.0, hot);
+                    }
+                }
+            }
+            if let Some((to, s)) = a.go {
+                let d = to - a.p;
+                if d.length() < 0.05 {
+                    a.go = None;
+                } else {
+                    a.p += d.normalized() * (s * dt).min(d.length());
+                }
+            }
+            v.place(a.id, a.p, a.yaw);
+        }
+        if let Some((k, h)) = self.lean.zip(v.hero_at()) {
+            // hero and beast both in the picture
+            v.frame(h.lerp(self.actors[0].p, k) + V3::new(0.0, 0.0, -0.9));
+            return;
+        }
+        if self.held {
+            return;
+        }
+        let at = self
+            .with
+            .map_or(self.look, |(i, k)| self.look.lerp(self.actors[i].p, k));
+        v.frame(at);
+    }
+}
+
+fn key(kind: Kind) -> &'static str {
+    match kind {
+        Kind::Stookling => "stookling",
+        Kind::HurdleRam => "hurdle_ram",
+        Kind::Gleaner => "gleaner",
+        Kind::Pressman => "pressman",
+        Kind::Rookwife => "rookwife",
+        Kind::Rook => "rook",
+        Kind::Tatterjack => "tatterjack",
+        _ => "old_harrow",
+    }
+}
+
+/// `who` in the middle does `what` again and again; idle, walk, run, posed, lit, fall and the attacks by the names of the game.
+pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32) -> Stage {
+    let mut s = Stage {
+        look: c + V3::new(0.0, 0.0, -0.4),
+        ..Stage::default()
+    };
+    if who == "all" {
+        let all = [
+            (Kind::Stookling, -1.2, 1.9),
+            (Kind::Stookling, -0.2, 2.3),
+            (Kind::Stookling, 0.8, 1.8),
+            (Kind::HurdleRam, -4.6, 0.8),
+            (Kind::Gleaner, -2.6, -0.6),
+            (Kind::Pressman, 4.4, 1.2),
+            (Kind::Rookwife, 2.3, -0.2),
+            (Kind::Rook, 3.4, -1.8),
+            (Kind::Tatterjack, 0.0, -0.2),
+        ];
+        for (k, x, z) in all {
+            s.add(v, k, c + V3::new(x, 0.0, z), face, vec![]);
+        }
+        return s;
+    }
+    let kind = Kind::by_name(who).unwrap_or(Kind::Stookling);
+    let big = kind == Kind::OldHarrow;
+    let way = V3::new(face.sin(), 0.0, face.cos());
+    let mut script = Vec::new();
+    let speed = match (kind, what) {
+        (Kind::Stookling, _) => 3.1,
+        (Kind::HurdleRam, "run") => 7.0,
+        (Kind::OldHarrow, "run") => 9.0,
+        (Kind::Rook, _) => 4.0,
+        (Kind::Gleaner | Kind::OldHarrow, _) => 1.7,
+        _ => 1.5,
+    };
+    match what {
+        "idle" => {}
+        "posed" => script.push((0.0, Cmd::Posed(true))),
+        "lit" => script.push((0.0, Cmd::Lit)),
+        "away" => script.push((0.0, Cmd::Flock(0))),
+        "die" => script.push((0.6, Cmd::Kill(0.3, -1.0))),
+        "walk" | "run" => {
+            let e = c + way * 60.0;
+            script.push((0.0, Cmd::Go(e.x, e.z, speed)));
+        }
+        "kindle" => {
+            script.extend([(0.4, Cmd::Act(Act::Kindle)), (1.4, Cmd::Lit)]);
+        }
+        _ => {
+            let act = Act::of(key(kind), what).unwrap_or(Act::Hit);
+            let m = moves::get(act);
+            script.push((0.4, Cmd::Act(act)));
+            if matches!(act, Act::Charge | Act::Plough) {
+                let e = c + way * if big { 14.0 } else { 9.0 };
+                script.push((
+                    0.4 + m.contact,
+                    Cmd::Go(e.x, e.z, if big { 10.0 } else { 9.5 }),
+                ));
+                if big {
+                    script.push((0.41 + m.contact, Cmd::Furrow(e.x, e.z, 0.0)));
+                }
+            }
+            if act == Act::Lob {
+                let e = c + way * 5.0;
+                script.push((0.4 + m.contact, Cmd::Cask(e.x, e.z)));
+            }
+            if act == Act::SendRooks {
+                script.push((0.4 + m.contact, Cmd::Flock(0)));
+            }
+        }
+    }
+    let i = s.add(v, kind, c, face, script);
+    if matches!(what, "walk" | "run" | "charge" | "plough" | "fire_plough") {
+        s.with = Some((i, 1.0));
+    }
+    s
+}
+
+/// The scripted hero of the boss scene.
+#[derive(Clone, Copy)]
+pub enum Hero {
+    Go(f32, f32),
+    Roll(f32, f32),
+    Light,
+    Heavy,
+    Leap,
+}
+
+/// Old Harrow: plough, swing, stamp, fire, the burning plough, the end.
+pub fn harrow(v: &mut View, c: V3) -> (Stage, Vec<(f32, Hero)>) {
+    let mut s = Stage {
+        lean: Some(0.58),
+        ..Stage::default()
+    };
+    let at = |x: f32, z: f32| (c.x + x, c.z + z);
+    let go = |t: f32, x: f32, z: f32, s: f32| (t, Cmd::Go(at(x, z).0, at(x, z).1, s));
+    let (fx, fz) = at(-6.2, 3.6);
+    let script = vec![
+        go(0.0, 2.2, -1.6, 1.7),
+        (2.2, Cmd::Face(fx, fz)),
+        (2.3, Cmd::Act(Act::Plough)),
+        (2.35, Cmd::Warn(Shape::Lane(1.15, 12.0))),
+        (3.45, Cmd::Furrow(fx, fz, 0.0)),
+        go(3.45, -6.2, 3.6, 10.0),
+        (5.3, Cmd::Face(c.x - 1.0, c.z + 1.0)),
+        go(5.4, -3.4, 1.8, 1.8),
+        (7.2, Cmd::Act(Act::HarrowSwing)),
+        (7.2, Cmd::Warn(Shape::Cone(4.8, 2.0))),
+        (9.8, Cmd::Face(c.x + 1.0, c.z + 1.4)),
+        (9.9, Cmd::Act(Act::Rear)),
+        (9.9, Cmd::WarnAt(Shape::Circle(2.9), 2.3)),
+        (10.9, Cmd::Tremor(9.0)),
+        (12.6, Cmd::Hit(3.0, -1.0, -0.3)),
+        (13.0, Cmd::Act(Act::Kindle)),
+        (14.0, Cmd::Lit),
+        (16.2, Cmd::Face(c.x + 6.6, c.z + 0.2)),
+        (16.3, Cmd::Act(Act::Plough)),
+        (16.35, Cmd::Warn(Shape::Lane(1.15, 12.0))),
+        (17.45, Cmd::Furrow(at(6.6, 0.2).0, at(6.6, 0.2).1, 4.0)),
+        go(17.45, 6.6, 0.2, 10.0),
+        (19.2, Cmd::Face(c.x, c.z + 1.0)),
+        (19.8, Cmd::Hit(3.0, 1.0, 0.0)),
+        (20.6, Cmd::Hit(3.0, 1.0, 0.0)),
+        (20.62, Cmd::Kill(1.0, 0.0)),
+    ];
+    s.add(
+        v,
+        Kind::OldHarrow,
+        c + V3::new(5.4, 0.0, -3.4),
+        -0.9,
+        script,
+    );
+    let hero = vec![
+        (0.0, Hero::Go(-2.6, 1.8)),
+        (3.0, Hero::Roll(1.2, 2.4)),
+        (4.0, Hero::Go(-1.0, 2.4)),
+        (6.2, Hero::Go(-1.4, 2.6)),
+        (7.4, Hero::Roll(2.6, 1.2)),
+        (9.0, Hero::Go(0.2, 2.6)),
+        (10.2, Hero::Roll(1.8, 1.8)),
+        (11.4, Hero::Go(-0.2, 2.2)),
+        (12.2, Hero::Heavy),
+        (13.4, Hero::Go(1.6, 3.4)),
+        (16.9, Hero::Roll(0.4, 2.6)),
+        (18.2, Hero::Go(4.2, 1.4)),
+        (19.4, Hero::Light),
+        (20.1, Hero::Leap),
+    ];
+    (s, hero)
+}

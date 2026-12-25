@@ -8,6 +8,11 @@ from PIL import Image
 from scipy import ndimage as nd
 from kit import RAMP,HERE,D
 PX=46.; SP=.64; CP=.768375; YS=1.2; PZ=PX*SP; BAY=2.25
+def finish(v,extra):
+    """area.json: everything the client needs besides the pictures"""
+    A,geo,name,out,X0,Z0,WX,WZ,W,H,MOON,place,lights,wicks,walk,runs=(v[k] for k in 'A geo name out X0 Z0 WX WZ W H MOON place lights wicks walk runs'.split())
+    desc=dict(name=name,title=A.get('title',name),rect=[float(X0),float(Z0),WX,WZ],moon=MOON,look=A.get('look',{}),weather=A.get('weather',{}),place=place,lights=lights,wicks=wicks,walk=[p.tolist() for p in walk],props=[[p['mesh'],*p['at'],p.get('yaw',0),p.get('scale',1)] for p in geo.get('props',[])],gates=[g['wall'] for g in geo.get('gates',[])],walls=[[*map(lambda v:round(float(v),3),(*a,*b))] for a,b,_ in runs],spawns=A.get('spawns',geo.get('spawns',[])),**extra)
+    json.dump(desc,open(out+'area.json','w')); print(name,W,'x',H,'px',len(place),'modules',len(lights),'lights',len(wicks),'wicks',{f:os.path.getsize(out+f)//1024 for f in os.listdir(out)})
 def build(path):
     A=json.load(open(path)); name=os.path.splitext(os.path.basename(path))[0]; out=D+f'area/{name}/'; os.makedirs(out,exist_ok=True)
     geo=A.get('geometry',{})
@@ -57,11 +62,13 @@ def build(path):
                 if not f and s is not None:
                     if (j-s)*L/k>.35: runs.append((a+(b-a)*s/k,a+(b-a)*j/k,n))
                     s=None
+    if A.get('land'):        # open country has its own edges, floor and plants
+        import land; extra=land.build(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights,wicks,put,inpoly,cx,cz); return finish(locals(),extra)
     def bays(L): return max(1,int(round(L/BAY)))
     posts=set()
     for a,b,n in runs:
         c=(a+b)/2; L=np.hypot(*(b-a)); cc=court(*(c-n*.5)); r=np.random.default_rng(int(abs(a[0]*13+a[1]*7+b[0]))+5)
-        if n[1]<-.7:      # north
+        if n[1]<-.8:      # north
             xa,xb=sorted((a[0],b[0])); z=c[1]; far=at(sd,np.linspace(xa+.2,xb-.2,9),np.full(9,z-3.0)).max()>0 or at(sd,np.linspace(xa+.2,xb-.2,9),np.full(9,z-1.6)).max()>0
             st=cc.get('north','arcade'); st='ruin' if far and st!='parapet' else st; k=bays(xb-xa); w=(xb-xa)/k; brk=int(r.integers(1,k-2)) if k>=6 else -9
             for i in range(k):
@@ -74,12 +81,12 @@ def build(path):
                 if st=='glass' and (i%2==(k//2)%2 or k<3): lights.append(dict(p=[round(x,2),1.0,round(z+.9,2)],r=2.7,s=2.2,k=5,cast=1,flick=0))
                 if st in('arcade','glass','ossuary') and i and (i+int(a[0]))%2==0 and not(st=='glass'): cluster(xa+w*i,z+.05,int(r.integers(4,7)),.34)
             if st in('arcade','glass'): put('pier_end',xb,z-.42)
-        elif n[1]>.7:     # south
+        elif n[1]>.8:     # south
             xa,xb=sorted((a[0],b[0])); z=c[1]; st=cc.get('south','railing'); k=bays(xb-xa); w=(xb-xa)/k
             for i in range(k):
                 kind='railing' if st=='railing' else ('parapet_b' if r.random()<.25 else 'parapet'); put(kind,xa+w*(i+.5),z+.28,0,w/BAY,1,1,0)
             put('post',xb,z+.28)
-        elif abs(n[0])>.7:
+        elif abs(n[0])>.8:
             za,zb=sorted((a[1],b[1])); x=c[0]+np.sign(n[0])*.28; k=bays(zb-za); w=(zb-za)/k
             for i in range(k): put('sidewall' if r.random()<.6 else 'sidewall_b',x,za+w*(i+.5),0,1,1,w/BAY)
             put('post',x,zb)
@@ -193,7 +200,7 @@ def build(path):
     g=clean((moss_*.55+n3*.45+np.clip((2.0-S)/3.5,0,1)*.26)>.80,3,2)&inside; ramp[g]=RAMP['moss']; lev[g]=np.where(np.roll(g,1,0),1.8,3.0)[g]; wet[g]=0
     for c in courts:
         if c.get('floor')=='garden':
-            a=c['rect']; b=(slice(J(a[1]-1),J(a[3]+1)),slice(I(a[0]-1),I(a[2]+1))); s=(ramp[b]==RAMP['earth'])|(ramp[b]==RAMP['moss'])&(wet[b]==0); t_=clean(n2[b]+.35*n3[b]>.64,3,2); ramp[b][s]=RAMP['moss']; lev[b][s]=(np.where(t_,3.0,2.2)+np.where(t_&~np.roll(t_,1,0),1.1,0)+(n3[b]>.72)*.8)[s]
+            a=c['rect']; b=(slice(J(a[1]-1),J(a[3]+1)),slice(I(a[0]-1),I(a[2]+1))); s=((ramp[b]==RAMP['earth'])|(ramp[b]==RAMP['moss'])&(wet[b]==0))&(S[b]>-.5-1.5*n2[b]); t_=clean(n2[b]+.35*n3[b]>.64,3,2); ramp[b][s]=RAMP['moss']; lev[b][s]=(np.where(t_,3.0,2.2)+np.where(t_&~np.roll(t_,1,0),1.1,0)+(n3[b]>.72)*.8)[s]
     for _ in range(int(WX*WZ*3.6)):
         y,x=rng.integers(6,H-5),rng.integers(4,W-8)
         if (lev[y,x]<1. or ramp[y,x]==RAMP['moss']) and S[y,x]>-3.5:
@@ -227,8 +234,7 @@ def build(path):
             y=y0+i*dy; w=np.clip((5.2-y)/4.6,0,1); w=w*w*(3-2*w); a=int(round(y*mvx*PX/2)); b=int(round(y*mvz*PZ/2)); s=np.zeros_like(G); s[:hh-b,:ww-a]=G[b:,a:]; air[...,c]+=s*w/16
     Sh=S[::2,::2]; f=A.get('fog',{}); lo,hi=f.get('inner',3.2),f.get('outer',.2); u=np.clip((lo-Sh)/(lo-hi),0,1); air[...,3]=u*u*(3-2*u)*f.get('amount',1.)
     Image.fromarray((np.clip(air,0,1)*255).astype(np.uint8)).save(out+'air.kpng','PNG',optimize=True)
-    desc=dict(name=name,title=A.get('title',name),rect=[float(X0),float(Z0),WX,WZ],moon=MOON,look=A.get('look',{}),weather=A.get('weather',{}),place=place,lights=lights,wicks=wicks,walk=[p.tolist() for p in walk],props=[[p['mesh'],*p['at'],p.get('yaw',0),p.get('scale',1)] for p in geo.get('props',[])],gates=[g['wall'] for g in geo.get('gates',[])],walls=[[*map(lambda v:round(float(v),3),(*a,*b))] for a,b,_ in runs],spawns=A.get('spawns',geo.get('spawns',[])))
-    json.dump(desc,open(out+'area.json','w')); print(name,W,'x',H,'px',len(place),'modules',len(lights),'lights',len(wicks),'wicks',{f:os.path.getsize(out+f)//1024 for f in os.listdir(out)})
+    finish(locals(),{})
     if os.environ.get('PREVIEW_DIR'):
         ra=np.array(Image.open(D+'tex/ramps.kpng')); l=np.clip(np.where(go,lev+1.1,lev*.62),0,6.9); pv=ra[ramp,l.astype(int)+1]; pv[(np.abs(S)<.03)]=(255,0,0); Image.fromarray(pv).save(os.environ['PREVIEW_DIR']+f'/{name}.png')
 if __name__=='__main__':

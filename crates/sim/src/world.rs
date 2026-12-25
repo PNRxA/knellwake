@@ -25,7 +25,7 @@ const EARSHOT: f32 = 36.0;
 /// Loot and experience for whoever is as near as this.
 const SHARE: f32 = 40.0;
 /// Everybody has been down for so long: they wake at the last resting place.
-const WIPE: f32 = 3.0;
+pub const WIPE: f32 = 3.0;
 /// Nobody travels with an enemy as near as this.
 const PEACE: f32 = 13.0;
 /// How near one has to be to help a friend up.

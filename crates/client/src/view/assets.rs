@@ -36,7 +36,8 @@ macro_rules! ramps {
 }
 ramps!(
     red, gore, steel, white, ink, dust, fire, soul, slash, slashb, ember, gold, ice, bone, cape,
-    capeb, wax, rain, shroud, bronze, stone, water, glassb
+    capeb, wax, rain, shroud, bronze, stone, water, glassb, leafred, leafgold, straw, stubble,
+    wicker, apple, must, char, rook, earth, grass
 );
 
 macro_rules! sheet {
@@ -48,7 +49,8 @@ macro_rules! sheet {
     };
 }
 sheet!(
-    dust, dustS, dot1, dot2, dot3, twinkle, hit, splash, ripple, splat, shard, leaf, glow2
+    dust, dustS, dot1, dot2, dot3, twinkle, hit, splash, ripple, splat, shard, leaf, glow2, rook,
+    perch, straw, apple
 );
 
 #[derive(Deserialize)]
@@ -226,6 +228,8 @@ pub struct Assets {
     pub atlas: Gd<ImageTexture>,
     pub ramps_tex: Gd<ImageTexture>,
     pub wicks: Vec<[f32; 3]>,
+    /// used part of each cell of the sprite sheet: x0 y0 x1 y1
+    boxes: Vec<[f32; 4]>,
     figure: Gd<ShaderMaterial>,
     raw: RefCell<HashMap<String, Rc<Raw>>>,
     meshes: RefCell<HashMap<String, Gd<ArrayMesh>>>,
@@ -279,6 +283,7 @@ impl Assets {
             atlas: texture(&format!("{GEN}tex/atlas.kpng")),
             ramps_tex: texture(&format!("{GEN}tex/ramps.kpng")),
             wicks: json(&format!("{GEN}candler_wicks.json"))?,
+            boxes: json(&format!("{GEN}boxes.json"))?,
             figure: material(
                 "figure",
                 &[
@@ -326,6 +331,33 @@ impl Assets {
         let m = self.raw(name).mesh();
         self.meshes.borrow_mut().insert(name.into(), m.clone());
         m
+    }
+
+    /// A whole mesh round its own middle.
+    pub fn whole(&self, name: &str) -> Piece {
+        let key = format!("{name}+");
+        if let Some(p) = self.pieces.borrow().get(&key).and_then(|p| p.first()) {
+            return p.clone();
+        }
+        let raw = self.raw(name);
+        let (mut lo, mut hi) = (Vector3::splat(1e9), Vector3::splat(-1e9));
+        for q in &raw.v {
+            lo = lo.coord_min(*q);
+            hi = hi.coord_max(*q);
+        }
+        let at = (lo + hi) * 0.5;
+        let v: Vec<_> = raw.v.iter().map(|q| *q - at).collect();
+        let s = hi - lo;
+        let p = Piece {
+            mesh: Raw::arrays(&v, &raw.n, &raw.u, &raw.i, None),
+            bone: 0,
+            at,
+            r: s.x.min(s.y).min(s.z) * 0.5,
+        };
+        self.pieces
+            .borrow_mut()
+            .insert(key, Rc::new(vec![p.clone()]));
+        p
     }
 
     /// The loose parts of a figure; made once per kind.
@@ -419,6 +451,15 @@ impl Assets {
             Vector3::new(1000.0, 60.0, 1000.0),
         ));
         (mi, mm)
+    }
+    /// For the foliage shader, always 128 of them.
+    pub fn boxes(&self) -> PackedVector4Array {
+        (0..128)
+            .map(|i| {
+                let b = self.boxes.get(i).copied().unwrap_or_default();
+                Vector4::new(b[0], b[1], b[2], b[3])
+            })
+            .collect()
     }
     pub fn figure_material(&self) -> Gd<ShaderMaterial> {
         self.figure.clone()

@@ -18,6 +18,7 @@ uniform vec3 moon_tint = vec3(0.66, 0.92, 1.08);
 uniform vec3 fog_color = vec3(0.150, 0.205, 0.290);
 uniform vec3 shaft_color = vec3(0.028, 0.050, 0.068);
 uniform float moon = 1.0;
+uniform float day = 0.0;        // 1 = sunlight: long cool shade, warm light, no shafts; lamps count for little
 uniform float dim = 0.0;        // 1 while a great spell burns: everything it does not touch sinks away
 uniform float tick = 0.0;       // counts 12ths of a second
 uniform vec2 org;               // world pixel in the corner of the picture: patterns stick to the world, not to the glass
@@ -78,9 +79,27 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 			k[int(lc.y)] += s;
 		}
 	}
+	if (day > 0.5) for (int i = 0; i < 7; i++) k[i] *= i == 6 ? 0.0 : (i == 2 ? 0.8 : 0.5);
 	ivec2 wpix = p + ivec2(org); float cut = ground ? bayer(wpix) * 0.24 + 0.38 : 0.5; int st = 0, kind = 0;
 	for (int i = 1; i < 7; i++) { int q = clamp(int(floor(k[i] + cut)), 0, i == 2 ? 4 : 3); if (q > st) { st = q; kind = i; } }
 	rc++; float mo = moon > 0.0 ? window(wp) * open_ * moon * (ground ? 1.0 : clamp(dot(wn, moon_dir) * 1.4 + 0.75, 0.0, 1.0)) : 0.0; bool moonlit = mo > 0.5;
+	if (day > 0.5) {
+		bool leaf = cls > 22.5; if (leaf) moonlit = moon > 0.5; bool pool = wet > 1.5;
+		if (ground) {
+			lv = (moonlit ? lv + 0.35 : lv * 0.74 - 0.35) + float(st) * 0.8 - dim * 1.6;
+			// straw on straw: the ground next to a figure is a good step darker, a second line outside the black one
+			rc += 4; bool by = false; for (int i = 0; i < 4; i++) { ivec2 o2 = ivec2((i & 1) * 4 - 2, 0); if (i > 1) o2 = o2.yx; float nc = floor(floor(texelFetch(scr, clamp(p + o2, ivec2(0), mx), 0).r + 0.5) / 64.0); by = by || nc == 2.0 || nc == 3.0; }
+			if (by) lv = min(lv - 1.8, 2.2);
+		}
+		else if (fig) { lv = lv * 0.95 + (moonlit ? 0.35 + rim * 1.1 : -0.35 + rim * 0.5) + float(st) * 0.35 - dim * 1.0; if (inner > 0.0) lv = min(lv - 1.9, 1.2); }
+		else { lv = (leaf ? lv : lv * 0.92 + (moonlit ? 0.35 + rim * 0.8 : -0.55 + rim * 0.3)) + float(st) * 0.5 - dim * (leaf ? 2.2 : 1.4); if (inner > 0.0) lv = min(lv - 1.6, 0.9); }
+		rc++; vec3 c0 = pal(ramp, clamp(lv, 0.0, 6.9)), c1 = c0; float g = dot(c0, vec3(0.36, 0.52, 0.12)); lit = max(st, moonlit ? 1 : 0);
+		if (moonlit) c1 = mix(c0, moon_tint * g * 1.12, 0.16); else c1 = mix(c0, vec3(0.70, 0.74, 1.18) * g, fig ? 0.18 : 0.34);      // the sky fills the shade
+		if (st > 0) c1 = mix(c1, toned(c0, kind, st), 0.6);
+		if (dim > 0.0) c1 *= mix(vec3(1.0), vec3(0.62, 0.66, 0.86), dim);
+		if (fig && dim > 0.5 && rim > 0.0) c1 = mix(c1, vec3(0.57, 0.95, 0.64), 0.70);
+		return c1;
+	}
 	if (ground) { bool pool = wet > 1.5; lv = (pool ? lv * 0.8 : lv * 0.66) - dim * 0.5; if (moonlit) lv += pool ? 0.6 : 1.7 + lv * 0.28; lv += float(st) * (pool ? 0.45 : 0.98); }
 	else if (fig) { lv = lv * 0.90 + (cls < 1.5 ? 0.35 : 0.1) - dim * 0.9 + rim * 1.0 + float(st) * (dim > 0.5 ? 0.62 : 0.36); if (moonlit) lv += 0.5; if (inner > 0.0) lv = min(lv - 1.9, 1.2); }
 	else { lv = lv * 0.66 - dim * 0.7 + rim * 0.7 + float(st) * 0.8; if (moonlit) lv += 1.0; if (inner > 0.0) lv = min(lv - 1.6, 0.9); }
@@ -124,7 +143,9 @@ void fragment() {
 			float s = y < 1.0 ? mix(a.r, a.g, clamp(y, 0.0, 1.0)) : (y < 2.0 ? mix(a.g, a.b, y - 1.0) : a.b * clamp(3.2 - y, 0.0, 1.0));
 			float e = s * moon + (bayer(w) - 0.5) * 0.035; o += shaft_color * (e > 0.27 ? 2.0 : (e > 0.13 ? 1.0 : 0.0));
 		}
-		if (wp.y < 1.1) {      // fog: long low strips with ragged ends, thick at the walls, none in the open middle
+		if (day > 0.5) {       // the land fades into bright haze behind the edge
+			rc++; float far = texture(air, (wp.xz - rect.xy) * asz).a; float e = far + (bayer(w) - 0.5) * 0.10; o = mix(o, fog_color, e > 0.62 ? 0.42 : (e > 0.40 ? 0.26 : (e > 0.20 ? 0.12 : 0.0)));
+		} else if (wp.y < 1.1) {      // fog: long low strips with ragged ends, thick at the walls, none in the open middle
 			rc++; float far = texture(air, (wp.xz - rect.xy) * asz).a;
 			vec2 g = floor(wp.xz * vec2(PPM, PPM * SP)); vec2 m = vec2((g.x - floor(tick * 0.5)) / 96.0, (g.y - wp.y * 26.0) / 11.0); float n = vnoise(m) * 0.70 + vnoise(m * vec2(2.7, 1.7) + 7.0) * 0.30;
 			float q = n + far * 0.34 - 0.86 - wp.y * 0.34; int ms = q > 0.10 ? 2 : (q > 0.0 ? 1 : 0); if (ms == 0 && q > -0.02 && ((w.x + w.y) & 1) == 0) ms = 1;

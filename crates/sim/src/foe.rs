@@ -19,6 +19,8 @@ const GAP: f32 = 0.25;
 /// Seconds to get into reach once it is one's turn.
 const PATIENCE: f32 = 3.0;
 pub const RISE: f32 = 0.9;
+/// How long a boss takes to stand up when somebody comes.
+const GETS_UP: f32 = 2.7;
 const CHANGE: f32 = 1.6;
 /// How fast one is in torn ground.
 pub const FURROW: f32 = 0.6;
@@ -77,6 +79,7 @@ pub struct Foe {
     /// Can go straight to the target; can see it.
     walks: bool,
     sees: bool,
+    boss: bool,
 }
 
 /// A player, as enemies see them.
@@ -189,6 +192,7 @@ impl Foe {
             think: rng.range(0.0, 0.3),
             walks: true,
             sees: true,
+            boss: d.is_boss(),
         }
     }
 
@@ -217,6 +221,9 @@ impl Foe {
         self.awake = true;
         if self.act == Act::Hidden {
             self.until = self.since + rng.range(0.05, 1.3);
+        } else if self.boss {
+            // Gets up first, so that nobody is run over while still looking.
+            self.begin(Act::Change, GETS_UP);
         } else {
             self.begin(Act::Move, 0.0);
         }
@@ -729,6 +736,7 @@ impl Foe {
                     radius,
                     speed: part,
                 } if waits => {
+                    let radius = radius + below(prey.pos, self.pos);
                     if dist > radius + 1.2 || !self.sees {
                         goal = Some(prey.pos);
                     } else {
@@ -822,7 +830,7 @@ impl Foe {
             from(m.pos, d.radius + m.radius + 0.35, share);
         }
         for p in a.prey.iter().flatten() {
-            from(p.pos, d.radius + 0.5, 1.5);
+            from(p.pos, d.radius + 0.5 + below(p.pos, self.pos), 1.5);
         }
         push.at_most(4.0)
     }
@@ -841,6 +849,12 @@ impl Foe {
             };
         }
     }
+}
+
+/// Whoever stands below the player on the screen covers them, and keeps a little more distance.
+fn below(player: V2, me: V2) -> f32 {
+    let south = (me - player).unit().z.max(0.0);
+    0.7 * south * south
 }
 
 fn index(d: &FoeDef, key: &str) -> Option<usize> {

@@ -47,6 +47,9 @@ pub struct Cloth {
 }
 
 /// Cheap smooth noise in -1..1.
+/// The air when nothing blows.
+pub const CALM: V3 = V3::new(-0.8, 0.0, 0.3);
+
 fn gust(p: V3, t: f32) -> f32 {
     let a = (p.x * 1.7 + t * 2.3).sin() + (p.z * 2.1 - t * 1.7 + 1.3).sin();
     let b = (p.x * 3.9 - t * 5.1 + p.z * 2.7).sin() * 0.6;
@@ -103,7 +106,7 @@ impl Cloth {
             last: V3::ZERO,
             t: 0.0,
             rest: 0.0,
-            wind: V3::new(-0.8, 0.0, 0.3),
+            wind: CALM,
         };
         c.reset(pose);
         c

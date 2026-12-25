@@ -1,0 +1,351 @@
+//! Menus in the pixels of the game: drawn anew every frame, for mouse, keys and pad alike.
+
+use godot::prelude::*;
+
+use crate::logic::buttons::{Button, Buttons, key};
+use crate::view::hud::{BONE, BRASS, DIM, EDGE, Face, GOLD, Hud, INK, Op, PALE, PANEL, col};
+
+#[derive(Default)]
+pub struct Ui {
+    /// Number of the thing that has the focus.
+    pub focus: usize,
+    rects: Vec<Rect2>,
+    last: Vec<Rect2>,
+    mouse: Vector2,
+    moved: bool,
+    click: bool,
+    held: bool,
+    accept: bool,
+    pub back: bool,
+    pub other: bool,
+    go: (i32, i32),
+    /// Which thing is being dragged.
+    drag: Option<usize>,
+    repeat: f32,
+    dir: (i32, i32),
+    /// A text field has the focus: letters are letters.
+    pub writing: bool,
+    pub sounds: Vec<&'static str>,
+    pub t: f32,
+    pub pad: bool,
+}
+
+pub struct Pen<'a> {
+    pub ui: &'a mut Ui,
+    pub hud: &'a Hud,
+    pub o: Vec<Op>,
+    pub w: f32,
+    pub h: f32,
+}
+
+impl Ui {
+    /// A new screen: nothing of the old one counts.
+    pub fn reset(&mut self) {
+        (self.focus, self.drag, self.writing) = (0, None, false);
+        self.last.clear();
+        self.rects.clear();
+        self.accept = false;
+        self.click = false;
+    }
+
+    pub fn begin(&mut self, b: &Buttons, pixel: f32, dt: f32) {
+        self.t += dt;
+        self.pad = b.pad;
+        self.last = std::mem::take(&mut self.rects);
+        self.mouse = Vector2::new(b.mouse.0, b.mouse.1) / pixel;
+        self.moved = b.mouse_moved;
+        self.click = b.was(Button::Mouse(1));
+        self.held = b.is(Button::Mouse(1));
+        if !self.held {
+            self.drag = None;
+        }
+        let letters = !self.writing;
+        let k = |c: i32| b.is(Button::Key(c)) || b.was(Button::Key(c));
+        let l = |c: char| letters && k(c as i32);
+        let on = |b: bool| i32::from(b);
+        let p = |n: u8| b.is(Button::Pad(n));
+        let x = on(k(key::RIGHT) || l('D') || p(14) || b.is(Button::Axis(0, false)))
+            - on(k(key::LEFT) || l('A') || p(13) || b.is(Button::Axis(0, true)));
+        let y = on(k(key::DOWN) || l('S') || p(12) || b.is(Button::Axis(1, false)))
+            - on(k(key::UP) || l('W') || p(11) || b.is(Button::Axis(1, true)));
+        let dir = (x, y);
+        self.go = (0, 0);
+        if dir != self.dir {
+            (self.dir, self.repeat) = (dir, 0.38);
+            self.go = dir;
+        } else if dir != (0, 0) {
+            self.repeat -= dt;
+            if self.repeat <= 0.0 {
+                self.repeat = 0.09;
+                self.go = dir;
+            }
+        }
+        self.accept = b.was(Button::Key(key::ENTER))
+            || letters && b.was(Button::Key(key::SPACE))
+            || b.was(Button::Pad(0));
+        self.back = b.was(Button::Key(key::ESCAPE)) || b.was(Button::Pad(1));
+        self.other = b.was(Button::Pad(2))
+            || b.was(Button::Key(key::SPECIAL | 8))
+            || letters && b.was(Button::Key('X' as i32));
+        if self.go != (0, 0) && !self.last.is_empty() {
+            let before = self.focus;
+            self.walk();
+            if self.focus != before {
+                self.sounds.push("ui/move");
+            }
+        }
+    }
+
+    /// The nearest thing in the direction of the press. (Sideways steps are for sliders, too.)
+    fn walk(&mut self) {
+        let Some(from) = self.last.get(self.focus).copied() else {
+            self.focus = 0;
+            return;
+        };
+        let (dx, dy) = (self.go.0 as f32, self.go.1 as f32);
+        let c = from.center();
+        let best = self
+            .last
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| *i != self.focus);
+        let best = best.filter_map(|(i, r)| {
+            let d = r.center() - c;
+            let along = d.x * dx + d.y * dy;
+            // Things in the same row are not above each other.
+            let over = if dy != 0.0 {
+                (d.x.abs() - (r.size.x + from.size.x) / 2.0).max(0.0)
+            } else {
+                (d.y.abs() - (r.size.y + from.size.y) / 2.0).max(0.0) * 6.0
+            };
+            let side = if dy != 0.0 { d.x.abs() } else { d.y.abs() };
+            (along > 2.0).then_some((i, along + over * 2.5 + side * 0.3))
+        });
+        if let Some((i, _)) = best.min_by(|a, b| a.1.total_cmp(&b.1)) {
+            self.focus = i;
+        } else if dx == 0.0 {
+            // From the last to the first, and back.
+            let edge = self.last.iter().enumerate();
+            let far = edge.min_by(|a, b| (a.1.center().y * dy).total_cmp(&(b.1.center().y * dy)));
+            if let Some((i, r)) = far
+                && (r.center().y - c.y).abs() > 2.0
+            {
+                self.focus = i;
+            }
+        }
+    }
+}
+
+pub struct Hot {
+    pub on: bool,
+    pub hit: bool,
+    pub index: usize,
+}
+
+impl Pen<'_> {
+    pub fn fill(&mut self, x: f32, y: f32, w: f32, h: f32, c: u32, a: f32) {
+        self.hud.fill(&mut self.o, x, y, w, h, col(c, a));
+    }
+    pub fn shade(&mut self, a: f32) {
+        self.fill(0.0, 0.0, self.w, self.h, INK, a);
+    }
+    pub fn text(&mut self, f: Face, x: f32, y: f32, s: &str, c: u32) {
+        self.hud
+            .text(&mut self.o, f, x.round(), y.round(), s, col(c, 1.0), false);
+    }
+    pub fn centred(&mut self, f: Face, x: f32, y: f32, s: &str, c: u32) {
+        self.hud
+            .centred(&mut self.o, f, x.round(), y.round(), s, col(c, 1.0));
+    }
+    pub fn width(&self, f: Face, s: &str) -> f32 {
+        self.hud.width(f, s)
+    }
+    pub fn plate(&mut self, x: f32, y: f32, w: f32, h: f32, edge: u32) {
+        self.hud.plate(
+            &mut self.o,
+            x.round(),
+            y.round(),
+            w.round(),
+            h.round(),
+            edge,
+        );
+    }
+    pub fn icon(&mut self, n: &str, x: f32, y: f32) {
+        self.hud.icon(&mut self.o, n, x, y, 1.0, col(0xffffff, 1.0));
+    }
+    /// Text in lines of at most so many pixels. Returns the height.
+    pub fn lines(&mut self, x: f32, y: f32, w: f32, s: &str, c: u32) -> f32 {
+        let mut at = y;
+        let mut line = String::new();
+        for word in s.split(' ') {
+            let more = format!("{line}{}{word}", if line.is_empty() { "" } else { " " });
+            if self.width(Face::Small, &more) > w && !line.is_empty() {
+                self.text(Face::Small, x, at, &line, c);
+                at += 11.0;
+                line = word.into();
+            } else {
+                line = more;
+            }
+        }
+        self.text(Face::Small, x, at, &line, c);
+        at + 11.0 - y
+    }
+
+    /// Something that can have the focus.
+    pub fn spot(&mut self, x: f32, y: f32, w: f32, h: f32) -> Hot {
+        let r = Rect2::new(Vector2::new(x, y), Vector2::new(w, h));
+        let i = self.ui.rects.len();
+        self.ui.rects.push(r);
+        let over = r.contains_point(self.ui.mouse) && !self.ui.pad;
+        if over && self.ui.moved && self.ui.focus != i {
+            self.ui.focus = i;
+            self.ui.sounds.push("ui/move");
+        }
+        let on = self.ui.focus == i;
+        let hit = on && self.ui.accept || over && self.ui.click;
+        if hit {
+            self.ui.focus = i;
+        }
+        Hot { on, hit, index: i }
+    }
+
+    pub fn button(&mut self, x: f32, y: f32, w: f32, s: &str) -> bool {
+        self.button_if(x, y, w, s, true)
+    }
+    pub fn button_if(&mut self, x: f32, y: f32, w: f32, s: &str, can: bool) -> bool {
+        let h = self.spot(x, y, w, 17.0);
+        self.plate(x, y, w, 17.0, if h.on && can { GOLD } else { EDGE });
+        if h.on && can {
+            self.fill(x + 2.0, y + 2.0, w - 4.0, 13.0, BRASS, 0.55);
+        }
+        let c = match (can, h.on) {
+            (false, _) => 0x4a5468,
+            (_, true) => BONE,
+            _ => PALE,
+        };
+        let tw = self.width(Face::Small, s);
+        self.text(Face::Small, x + (w - tw) / 2.0, y + 11.0, s, c);
+        if h.hit {
+            self.ui
+                .sounds
+                .push(if can { "ui/confirm" } else { "ui/error" });
+        }
+        h.hit && can
+    }
+
+    /// A line of a list without a frame, for the title.
+    pub fn entry(&mut self, x: f32, y: f32, s: &str) -> bool {
+        let w = self.width(Face::Head, s);
+        let h = self.spot(x - 8.0, y - 13.0, w + 16.0, 18.0);
+        if h.on {
+            self.fill(x - 10.0, y - 12.0, w + 20.0, 16.0, INK, 0.45);
+            self.fill(x - 10.0, y - 12.0, 2.0, 16.0, GOLD, 1.0);
+        }
+        self.hud.text(
+            &mut self.o,
+            Face::Head,
+            x,
+            y,
+            s,
+            col(if h.on { BONE } else { DIM }, 1.0),
+            true,
+        );
+        if h.hit {
+            self.ui.sounds.push("ui/confirm");
+        }
+        h.hit
+    }
+
+    fn row(&mut self, x: f32, y: f32, w: f32, s: &str) -> Hot {
+        let h = self.spot(x, y, w, 15.0);
+        if h.on {
+            self.fill(x, y, w, 15.0, BRASS, 0.35);
+            self.fill(x, y, 2.0, 15.0, GOLD, 1.0);
+        }
+        self.text(
+            Face::Small,
+            x + 7.0,
+            y + 10.0,
+            s,
+            if h.on { BONE } else { PALE },
+        );
+        h
+    }
+
+    pub fn tick(&mut self, x: f32, y: f32, w: f32, s: &str, v: &mut bool) -> bool {
+        let h = self.row(x, y, w, s);
+        let bx = x + w - 18.0;
+        self.fill(bx, y + 3.0, 10.0, 10.0, EDGE, 1.0);
+        self.fill(bx + 1.0, y + 4.0, 8.0, 8.0, PANEL, 1.0);
+        if *v {
+            self.fill(bx + 2.0, y + 5.0, 6.0, 6.0, GOLD, 1.0);
+        }
+        if h.hit {
+            *v = !*v;
+            self.ui.sounds.push("ui/confirm");
+        }
+        h.hit
+    }
+
+    /// 0 to 1, in steps of a twentieth.
+    pub fn slider(&mut self, x: f32, y: f32, w: f32, s: &str, v: &mut f32) -> bool {
+        let h = self.row(x, y, w, s);
+        let (bx, bw) = (x + w - 132.0, 100.0);
+        let old = *v;
+        if h.hit && !self.ui.pad && self.ui.click {
+            self.ui.drag = Some(h.index);
+        }
+        if self.ui.drag == Some(h.index) {
+            *v = ((self.ui.mouse.x - bx) / bw).clamp(0.0, 1.0);
+        } else if h.on && self.ui.go.0 != 0 {
+            *v += 0.05 * self.ui.go.0 as f32;
+        }
+        *v = (v.clamp(0.0, 1.0) * 20.0).round() / 20.0;
+        self.fill(bx, y + 6.0, bw, 4.0, EDGE, 1.0);
+        self.fill(bx, y + 6.0, (bw * *v).round(), 4.0, GOLD, 1.0);
+        self.fill(bx + (bw * *v).round() - 2.0, y + 3.0, 4.0, 10.0, BONE, 1.0);
+        let n = format!("{:.0}", *v * 100.0);
+        self.text(Face::Small, bx + bw + 8.0, y + 10.0, &n, DIM);
+        old != *v
+    }
+
+    /// One of several words.
+    pub fn choice(&mut self, x: f32, y: f32, w: f32, s: &str, all: &[&str], i: &mut usize) -> bool {
+        let h = self.row(x, y, w, s);
+        let n = all.len();
+        let old = *i;
+        if h.hit {
+            *i = (*i + 1) % n;
+            self.ui.sounds.push("ui/confirm");
+        } else if h.on && self.ui.go.0 != 0 {
+            *i = (*i + n).saturating_add_signed(self.ui.go.0 as isize) % n;
+        }
+        let t = all[(*i).min(n - 1)];
+        let tw = self.width(Face::Small, t);
+        self.text(Face::Small, x + w - 74.0 - tw / 2.0, y + 10.0, t, GOLD);
+        if h.on {
+            self.text(Face::Small, x + w - 128.0, y + 10.0, "<", DIM);
+            self.text(Face::Small, x + w - 22.0, y + 10.0, ">", DIM);
+        }
+        old != *i
+    }
+
+    /// Names of buttons and what they do, along the lower edge.
+    pub fn hints(&mut self, all: &[(&str, &str)]) {
+        let mut x = 12.0;
+        let y = self.h - 18.0;
+        for (k, s) in all {
+            self.hud.key(&mut self.o, x, y, k);
+            x += self.width(Face::Small, k) + 12.0;
+            self.hud
+                .text(&mut self.o, Face::Small, x, y + 8.0, s, col(DIM, 1.0), true);
+            x += self.width(Face::Small, s) + 14.0;
+        }
+    }
+
+    pub fn title(&mut self, x: f32, y: f32, s: &str) {
+        self.text(Face::Title, x, y, s, BONE);
+        let w = self.width(Face::Title, s);
+        self.fill(x, y + 5.0, w + 24.0, 1.0, BRASS, 1.0);
+    }
+}
