@@ -864,7 +864,7 @@ impl Fx {
         life: f32,
         trail: bool,
     ) {
-        if self.chunks.len() >= MAX_LOOSE {
+        if self.chunks.len() >= MAX_LOOSE.min(self.budget / 5) {
             let mut c = self.chunks.remove(0);
             c.node.queue_free();
         }

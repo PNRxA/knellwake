@@ -24,7 +24,7 @@ killed)
   kill -KILL -- "-$P" 2>/dev/null; wait $P 2>/dev/null
   WANT=$(python3 -c "
 import json,sys; s=json.load(open(sys.argv[1]))['save']
-print('level', s['sheet']['level'], 'with', len(s.get('worn',[]))+len(s.get('pack',[]))+len(s.get('stash',[])), 'things')" "$T/u/characters/warden-0.json") || exit 1
+print('level', s['sheet']['level'], 'with', len(s.get('worn',[]))+len(s.get('pack',[]))+len(s.get('stash',[])), 'things')" "$T/u/characters/warden-1.json") || exit 1
   "$ROOT/scripts/play.sh" 400 "$T/two.log" --smoke=look --user="$T/u"; RC=$?; keep
   echo "saved: $WANT"; grep -q "begins at $WANT" "$T/two.log" || { echo "that is not what it began with"; exit 1; }; exit $RC ;;
 tapes)

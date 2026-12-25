@@ -87,6 +87,8 @@ pub struct Smoke {
     naked: Option<crate::view::outfit::Outfit>,
     /// Has left once while joining.
     fled: bool,
+    /// Most particles and loose pieces at once.
+    air: (usize, usize),
     /// Where tapes are, or are to go; those that are still to be played, or have been recorded; the inputs of the one that is on.
     tapes: String,
     reels: Vec<String>,
@@ -180,6 +182,7 @@ impl Smoke {
             sights: Vec::new(),
             naked: None,
             fled: false,
+            air: (0, 0),
             tapes: args.get("tapes").cloned().unwrap_or_default(),
             reels: Vec::new(),
             inputs: VecDeque::new(),
@@ -393,6 +396,13 @@ impl Smoke {
         }
         let Some(path) = self.reels.pop() else {
             let bad = self.blind();
+            let most = g.view.fx.budget;
+            if self.air.0 > most || self.air.1 > most / 5 {
+                return self.end(
+                    g,
+                    Err(format!("more in the air than {most}: {:?}", self.air)),
+                );
+            }
             let s = format!("{} moments of recorded fights looked at", self.sights.len());
             return self.end(
                 g,
@@ -497,6 +507,11 @@ impl Smoke {
             rims.1 * 100.0
         );
         self.sights.sort_by(|a, b| a.worse().total_cmp(&b.worse()));
+        godot_print!(
+            "SMOKE: at most {} particles and {} loose pieces at once",
+            self.air.0,
+            self.air.1
+        );
         let s = &mut self.report.seen;
         (s.moments, s.hero, s.hero_worst) = (n as u32, hero.0, hero.1);
         (s.warnings, s.warnings_worst) = rims;
@@ -876,6 +891,12 @@ impl Smoke {
                 from_title: false,
             })),
             21 => self.shot("settings_buttons"),
+            36 => g.act(super::Do::Go(Screen::Settings {
+                tab: 2,
+                bind: None,
+                from_title: false,
+            })),
+            37 => self.shot("settings_playing"),
             22 => {
                 if let Some(r) = &mut g.run {
                     r.hero.save.sheet.level = 9;
@@ -908,7 +929,17 @@ impl Smoke {
                 }));
             }
             35 => self.shot("join"),
-            36 => self.end(g, Ok("the screens have been drawn".into())),
+            // The largest of all stands before the warden: they are to be seen through him.
+            38 => {
+                g.act(super::Do::Play);
+                if let Some(p) = g.view.hero_at() {
+                    let at = p + Vector3::new(0.35, 0.0, 1.9);
+                    g.view.spawn(crate::view::Kind::OldHarrow, at, 0.4);
+                }
+                self.wait = 0.8;
+            }
+            39 => self.shot("behind_old_harrow"),
+            40 => self.end(g, Ok("the screens have been drawn".into())),
             _ => {}
         }
     }
@@ -973,6 +1004,8 @@ impl Smoke {
             .filter(|f| f.pos.dist(h.pos) < 6.0 && f.can_be_hit());
         let near = near.count();
         self.most = self.most.max(near);
+        let (parts, chunks) = g.view.fx.count();
+        self.air = (self.air.0.max(parts), self.air.1.max(chunks));
         self.kinds.extend(m.foes.values().map(|f| f.snap.kind));
         self.attacks
             .extend(m.threats.iter().map(|t| (t.kind, t.attack)));
@@ -1064,11 +1097,18 @@ impl Smoke {
         if h.downed {
             say("down");
         }
+        let fire = m
+            .fires
+            .keys()
+            .filter_map(|k| Some(g.content.area(m.area.area)?.stubble.at(*k)));
+        if near >= 2 && fire.filter(|p| p.dist(h.pos) < 5.5).count() > 6 {
+            say("stubble_burns");
+        }
         // (Covered by somebody large.)
         for f in m.foes.values() {
             let off = f.pos - h.pos;
             let large = g.content.foe(f.snap.kind).is_some_and(|d| d.radius > 0.9);
-            if large && (0.4..2.6).contains(&off.z) && off.x.abs() < 0.7 {
+            if large && (0.4..4.0).contains(&off.z) && off.x.abs() < 1.2 {
                 say(&format!("behind_{}", f.snap.kind));
             }
         }

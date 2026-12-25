@@ -562,8 +562,8 @@ fn settings(
                 x,
                 y,
                 w,
-                "The world is",
-                &["gentle", "as meant", "hard"],
+                "The world is (gentle, normal, hard)",
+                &["gentle", "normal", "hard"],
                 &mut e,
             );
             set.ease = e as u8;
