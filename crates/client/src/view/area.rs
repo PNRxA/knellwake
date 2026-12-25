@@ -160,6 +160,10 @@ impl Things {
         let top = (b.position.y + b.size.y) * at.basis.col_b().length();
         let h = if p.y < 0.5 && top > 1.5 && half > 0.45 {
             h.max(top * 0.96)
+        } else if h > 0.0 && p.y >= 0.5 {
+            // A roof rises away from us: it hides whoever stands behind its ridge, not behind its eaves.
+            let ridge = p.z + b.position.z * at.basis.col_c().length();
+            h.max((p.z - ridge + (p.y + top) * 1.2 + 0.35) / 1.44)
         } else {
             h
         };
@@ -231,10 +235,10 @@ impl Things {
                 continue;
             };
             let hide = seen.iter().any(|w| {
-                w.x > t.x.0 - 0.25
-                    && w.x < t.x.1 + 0.25
+                w.x > t.x.0 - 0.55
+                    && w.x < t.x.1 + 0.55
                     && w.z < t.z - 0.15
-                    && w.z > t.z - t.h * 1.44 + 0.35
+                    && w.z > t.z - t.h * 1.44 - 0.15
             });
             if hide != t.faded {
                 t.faded = hide;
