@@ -3,7 +3,8 @@
 **Nobody has listened to these files yet.** They were made, picked and checked by measurement and by looking at spectrograms.
 That finds a silent, clipped, late, mistuned or badly looped file. It does not find an ugly one, or one that sounds like
 something else than its name. Somebody has to play them all; most in doubt are the voices (`hurt`, `death`, `idle`,
-`wheelbearer/intro`, `phase`), `ui/bag_open` and `world/candle`; in Rowanfall the animal voices (`old_harrow`, `hurdle_ram`, `rook`),
+`wheelbearer/intro`, `phase`), `ui/bag_open` and `world/candle`; in act 1 the murmurs of `people`, `house/novices_loop`, the notes of the Choristers,
+`dog` and `penny`; in Rowanfall the animal voices (`old_harrow`, `hurdle_ram`, `rook`),
 `gleaner/topple`, `tatterjack/reveal`, `hero/bloom` and `world/smith` (the hiss of the quench may be missing).
 
 ## For the game
@@ -15,7 +16,8 @@ something else than its name. Somebody has to play them all; most in doubt are t
 | `volume_db` | suggested volume. Files are equally loud within a category, so this alone makes the mix |
 | `loop`, `loop_start_s`, `loop_end_s` | play from 0 to the end of the file (= `loop_end_s`), then go on from `loop_start_s` (Godot: `loop_offset`). The seam is baked in: no crossfade needed |
 | `key`, `bpm`, `meter`, `loop_bars`, `first_beat_s` | music only; `meter` is beats in a bar, 4 if missing. `first_beat_s` is an estimate (about 20 ms) and may be half a beat out in `cloister_explore` |
-| `pitch` | bells only |
+| `count_first_s`, `count_every_s` | `mini_boss` only: its strong beat, see below |
+| `pitch` | bells and other sounds that ring a note |
 | `prompt`, `date`, `credits`, `also_from` | where it came from. `credits` counts unused takes too; `also_from` names raw material, whose prompts are at the end of the file |
 
 One-shots are mono, for playing at a place; music and world beds are stereo. Ogg Vorbis, 44.1 kHz.
@@ -25,7 +27,10 @@ One-shots are mono, for playing at a place; music and world beds are stereo. Ogg
 | hero and all enemies not named below | -20 LUFS (loudest 400 ms) | one-shots |
 | stookling, rook, cockler: many at once | -23 LUFS (loudest 400 ms) | one-shots |
 | graftling | -22 LUFS (loudest 400 ms) | one-shots |
-| elite | -19 LUFS (loudest 400 ms) | one-shots |
+| elite, step, thing | -19 LUFS (loudest 400 ms) | one-shots |
+| the_heap, choirmaster | -18 LUFS (loudest 400 ms) | one-shots |
+| novice | -21 LUFS (loudest 400 ms) | one-shots |
+| people, dog, penny, house | -22 LUFS (loudest 400 ms) | one-shots |
 | bell, event, wheelbearer, old_harrow, tidewife, mother_vetch | -17 LUFS (loudest 400 ms) | one-shots |
 | world | -22 LUFS (loudest 400 ms) | one-shots |
 | ui | -26 LUFS (loudest 400 ms) | one-shots |
@@ -96,6 +101,13 @@ those met together share more than 65 % of their energy by band. Keep them loude
 | Shriekroot | a small breath drawn in, around 3.6 kHz: the scream follows |
 | Graftling | two clicks of a knife around 8 kHz, light |
 | Heartroot, Mother Vetch | wood under tension, 1.4 and 1.8 kHz |
+| Novice | a gasp around 1.1 kHz, then it runs; `novice/alarm` at the goal |
+| Delver | spade dragged over stone, around 3 kHz |
+| Scrivener | a quill screeches once, around 3.8 kHz |
+| Thurifer | chain gathered up, 6 kHz and more |
+| Chorister | breathes in, a dull vowel around 420 Hz |
+| The Heap | bones cock like a ratchet, below 1.2 kHz |
+| Choirmaster | the baton twice through the air, around 1 kHz |
 
 ## Rowanfall: what is for what
 Every kind has `idle`, `telegraph`, `attack`, `hurt`, `death`. Beyond these:
@@ -129,6 +141,54 @@ Every kind has `idle`, `telegraph`, `attack`, `hurt`, `death`. Beyond these:
 | `tidewife/spout_warn`, `spout`, `wave`, `call`, `stranded` | as named; `call` when she calls the water |
 | `world/tide_warn`, `tide_in`, `tide_out`, `tide_loop` | bell buoy 6 s before the turn; the foam arrives; the water leaves; quietly for the 12 s it moves |
 | `hero/step_sand`, `step_wade`, `world/current_loop`, `world/raft` | bare flats; shallows; deep water; a raft lifts off or settles |
+
+## Act 1: what keeps time and pitch
+All of it is in the common key and exact to the millisecond; `measure.py` checks both.
+
+| Sound | Notes and times |
+| --- | --- |
+| `chorister/note_1_loop`, `_2_`, `_3_` | **D4, F4, A4** (293.66, 349.23, 440.00 Hz): D minor. Loops of 3.000 s. Start all three at the same moment, each from its singer; silence one by volume, not by stopping, so that they stay together |
+| `chorister/attack` | the three variants are D4, F4, A4 in this order: choose by the singer, not by chance |
+| `choirmaster/downbeat` | the blow is on the first sample. Every **3.000 s** |
+| `choirmaster/upbeat` | taps at 0, 0.375 and 0.750 s; start it **1.125 s before** the blow, which is the fourth beat |
+| `choirmaster/fermata` | D3 D4 F4 A4, swells for exactly 2.000 s and breaks off. The next blow is silent |
+| `music/mini_boss` | 160 BPM: eight beats, two bars, are 3.000 s. Its strong beat is at 0.01 s and then every 3.000 s of the file. The loop is 72.000 s long, so this stays true for ever. To fit the Choirmaster to it, let the world's beat lead: start or shift the music so that `position mod 3` is 0.01 when he strikes |
+| `scrivener/letter_1` to `_8` | D4 E4 F4 G4 A4 Bb4 C5 D5, one every 0.2 s: the scale tells how near the end is. Then `scrivener/burst`, or `scrivener/wipe` if somebody stood on the last |
+| `thurifer/swing_loop` | one turn, 1.700 s. It passes in front at 0.85 s: start it so that this fits the picture |
+| `novice/alarm` | 1.400 s; stop it when he is caught |
+| `step/shrine_1` to `_3`, `step/frame_1` to `_3` | D4 F4 A4; D4 A4 D5. In the order in which they are lit or rung, whichever stands where |
+
+## Act 1: the rest
+| Sound | Moment |
+| --- | --- |
+| `delver/dig`, `dive` | `dig`; goes under the ground or comes up. `thing/grave_open` when a grave opens and each time somebody climbs out, `thing/grave_close` |
+| `scrivener/attack`, `thurifer/attack` | `blot`; `drop` |
+| `chorister/silenced` | a wound or a Toll: 4 s without its note |
+| `the_heap/throw`, `attack`, `embrace`, `gather` | `throw_arm` begins and lands; `embrace`; `gather` |
+| `the_heap/arm_on`, `small` | somebody fell near it; no arm is left |
+| `choirmaster/attack`, `broken` | `baton`; a Toll in the beat |
+| `people/tamsin`, `osk`, `maud`, `novice`, `grey` | one murmur when a text of theirs opens, not with each page |
+| `dog/found`, `bark`, `whine`, `eat`, `pant` | something hidden is near; the rest as named |
+| `penny/idle`, `bray`, `step`, `pack` | `pack` opens the stash; `bray` when it is full |
+| `house/hearth_loop`, `kettle_loop`, `anvil`, `novices_loop`, `gate_loop` | from their places in the gatehouse; `gate_loop` is the rain outside, everywhere. `kettle`, `pour`, `quench` now and then |
+| `step/iron_take`, `iron_loop`, `iron_cold` | the glowing iron: let the loop sink in pitch and loudness over the 50 s. `house/quench` when it arrives |
+| `step/freed`, `book_burn`, `book_keep`, `plea` | the novices; the choice of the book; the dead monk |
+| `step/lantern_loop`, `lantern_out` | from the lantern, so that one can follow it by ear; it is gone |
+| `step/frames_lost` | 12 s are over |
+| `thing/*` | coffins, barrels, the wall of books, graves, rope and lift, the walled cell, spoons, keys |
+| `ui/talk_open`, `page`, `talk_close`, `diary` | a text opens, goes on, closes; something new in the diary |
+| `ui/choice`, `step_done`, `side_done` | a choice is remembered; a step; a side story |
+
+| Map | Ambience | Music |
+| --- | --- | --- |
+| `lych_lane` | `world/lane_loop` | `cloister_explore` |
+| `gatehouse` | `house/gate_loop`, `house/hearth_loop` | `safe_place` |
+| `almonry` | `world/kitchen_loop` | `cloister_explore_2` |
+| `graveyard` | `world/graveyard_loop` | `undercroft_explore` |
+| `cloister` | `world/cloister_loop`, `world/rain_loop` | `cloister_explore` |
+| `scriptorium` | `world/scriptorium_loop` | `cloister_explore_2` |
+| `undercroft` | `world/undercroft_loop` | `undercroft_explore` |
+| `belfry_court` | `world/rain_loop` | `cloister_explore`, then `wheelbearer` |
 
 ## The Vetch Glasshouse
 | Sound | Attack or moment |
@@ -185,6 +245,9 @@ then made dull, wide and swelling like surf by `music_loop.py`.
 
 `glasshouse_explore` and `glasshouse_combat` are a pair at 76 and 152 BPM. `mother_vetch`, `_phase2` and `_phase3` share 112 BPM: change on a beat. Their loops are
 short (43, 43 and 34 s), so change stage by stage rather than stay long in one.
+
+`cloister_explore_2` and `undercroft_explore` have the tempo and key of `cloister_explore`, so `cloister_combat` answers all three on the beat. `safe_place` is for every safe
+place of the campaign; it is the only track in D major; the bells (D and A) fit it, but the notes with an F in them do not. `mini_boss` is for every mini-boss.
 
 ## Licence
 Read on 2026-12-25. This is a reading of the terms, not legal advice. The account was on the paid Creator plan.
