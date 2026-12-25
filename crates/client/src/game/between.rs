@@ -1,16 +1,18 @@
 //! What one does between fights: the tree of skills, and at a waystone travelling, stash, smith and harder nights.
 
+use godot::prelude::{Rect2, Vector2};
 use knell_protocol::{AreaState, EventState, Item};
 use knell_sim::loot::describe;
-use knell_sim::{Area, Content, FindKind, Hero, Place, V2, open_nodes, v2};
+use knell_sim::{Content, FindKind, Hero, Mirror, Place, V2, open_nodes, v2};
 
 use super::menus::{Do, Facts, Screen, head, looks, rarity_color, sheet, slot_icon};
 use super::ui::Pen;
-use crate::logic::atlas::{self, Seen};
+use crate::logic::atlas::{self, Next, Seen};
 use crate::logic::bag;
+use crate::logic::chart::Sheet;
 use crate::logic::settings::Settings;
 use crate::net::State;
-use crate::view::hud::{BONE, BRASS, DIM, EDGE, Face, GOLD, GREEN, HOT, PALE, PANEL};
+use crate::view::hud::{BONE, BRASS, DIM, EDGE, Face, GOLD, GREEN, HOT, Hud, Op, PALE, PANEL, col};
 
 /// What a waystone offers.
 pub const TABS: [&str; 5] = ["Travel", "Stash", "Smith", "Nights", "Mirror"];
@@ -180,7 +182,7 @@ pub fn stone(
         3 => nights(p, f, hero, x, out),
         _ => {
             let mut look = hero.save.sheet.look[0];
-            if looks(p, f, set, (x + 60.0, 76.0), &mut look) {
+            if looks(p, f, set, (x + 36.0, 76.0), &mut look) {
                 out.push(Do::Look(look));
             }
             p.hints(&[(p.accept(), "Choose"), (p.back(), "Close")]);
@@ -213,157 +215,340 @@ fn travel(p: &mut Pen, f: &Facts, x: f32, out: &mut Vec<Do>) {
     p.hints(&[(p.accept(), "Go there"), (p.back(), "Close")]);
 }
 
-/// The ground of an area as far as it has been seen, in strips of one height, ready to draw.
-pub struct Chart {
-    /// Pixels for a metre, and the place of the least corner.
-    k: f32,
-    lo: V2,
-    size: (f32, f32),
-    /// x, y, width; and whether it is water.
-    strips: Vec<(f32, f32, f32, bool)>,
+/// Something to write on the map.
+struct Mark {
+    at: V2,
+    kind: Sign,
+    name: String,
 }
 
-const CHART: (f32, f32) = (440.0, 208.0);
-/// Height of a strip.
-const STRIP: f32 = 2.0;
+#[derive(Clone, Copy, PartialEq)]
+enum Sign {
+    Stone,
+    Dark,
+    Chest,
+    Shrine,
+    Task,
+    Exit,
+    Friend,
+    Goal,
+    Me,
+}
 
-impl Chart {
-    pub fn new(a: &Area, seen: &Seen) -> Self {
-        let (lo, size) = atlas::bounds(a);
-        let k = (CHART.0 / size.x).min(CHART.1 / size.z).min(5.0);
-        let (w, h) = (size.x * k, size.z * k);
-        let mut strips: Vec<(f32, f32, f32, bool)> = Vec::new();
-        for y in 0..(h / STRIP) as i32 {
-            let mut on: Option<(f32, bool)> = None;
-            for x in 0..=(w / STRIP) as i32 {
-                let (px, py) = (x as f32 * STRIP, y as f32 * STRIP);
-                let p = v2(lo.x + (px + 1.0) / k, lo.z + (py + 1.0) / k);
-                let ground = px < w
-                    && atlas::has_seen(seen, a, p)
-                    && a.def.walk.iter().any(|s| s.contains(p))
-                    && !a.def.block.iter().any(|s| s.contains(p));
-                let now = ground.then(|| a.def.water.iter().any(|s| s.contains(p)));
-                if on.map(|o| o.1) != now {
-                    if let Some((from, wet)) = on {
-                        strips.push((from, py, px - from, wet));
-                    }
-                    on = now.map(|wet| (px, wet));
-                }
-            }
+const RED: u32 = 0xb8322c;
+const DARK: u32 = 0x352726;
+
+/// Each kind of sign has a shape of its own, not only a colour.
+fn sign(hud: &Hud, o: &mut Vec<Op>, x: f32, y: f32, kind: Sign) {
+    let mut rows = |rows: &[(f32, f32)], top: f32, c: u32| {
+        for (i, (from, wide)) in rows.iter().enumerate() {
+            hud.fill(o, x + from, y + top + i as f32, *wide, 1.0, col(c, 1.0));
         }
-        Self {
-            k,
-            lo,
-            size: (w, h),
-            strips,
+    };
+    // A diamond, larger in dark below it.
+    let diamond = |r: i32| -> Vec<(f32, f32)> {
+        let row = |i: i32| (-(r - i.abs()) as f32, 2.0 * (r - i.abs()) as f32 + 1.0);
+        (-r..=r).map(row).collect()
+    };
+    match kind {
+        Sign::Goal => {
+            rows(&diamond(6), -6.0, DARK);
+            rows(&diamond(5), -5.0, RED);
+            rows(&diamond(2), -2.0, BONE);
+        }
+        Sign::Task => {
+            rows(&diamond(4), -4.0, DARK);
+            rows(&diamond(3), -3.0, GOLD);
+        }
+        // A flame on a stone.
+        Sign::Stone | Sign::Dark => {
+            let c = if kind == Sign::Stone {
+                0x2f8f63
+            } else {
+                0x7a7266
+            };
+            rows(
+                &[
+                    (-1.0, 3.0),
+                    (-2.0, 5.0),
+                    (-2.0, 5.0),
+                    (-3.0, 7.0),
+                    (-3.0, 7.0),
+                ],
+                -5.0,
+                DARK,
+            );
+            rows(&[(0.0, 1.0), (-1.0, 3.0), (-1.0, 3.0)], -4.0, c);
+            rows(&[(-3.0, 7.0), (-3.0, 7.0)], 0.0, DARK);
+        }
+        Sign::Chest => {
+            rows(&[(-3.0, 7.0); 5], -2.0, DARK);
+            rows(&[(-2.0, 5.0)], -1.0, 0xa6683c);
+            rows(&[(-2.0, 5.0)], 1.0, 0xa6683c);
+        }
+        Sign::Shrine => {
+            rows(
+                &[
+                    (0.0, 1.0),
+                    (-1.0, 3.0),
+                    (-2.0, 5.0),
+                    (-1.0, 3.0),
+                    (-1.0, 3.0),
+                    (-2.0, 5.0),
+                ],
+                -3.0,
+                DARK,
+            );
+        }
+        // An arch.
+        Sign::Exit => {
+            rows(
+                &[
+                    (-1.0, 3.0),
+                    (-3.0, 7.0),
+                    (-3.0, 7.0),
+                    (-3.0, 7.0),
+                    (-3.0, 7.0),
+                    (-3.0, 7.0),
+                ],
+                -4.0,
+                DARK,
+            );
+            rows(
+                &[(-1.0, 3.0), (-1.0, 3.0), (-1.0, 3.0), (-1.0, 3.0)],
+                -2.0,
+                BONE,
+            );
+        }
+        Sign::Friend => {
+            rows(&diamond(3), -3.0, DARK);
+            rows(&diamond(2), -2.0, 0x8fc4e8);
+        }
+        Sign::Me => {
+            rows(&diamond(4), -4.0, DARK);
+            rows(&diamond(3), -3.0, BONE);
+            rows(&diamond(1), -1.0, RED);
         }
     }
 }
 
-/// Where one is, where one has been, and where it goes on.
+/// What is to be written on it: whatever has been seen, the friends, and where it goes on.
+fn marks(c: &Content, m: &Mirror, seen: &Seen, built: &[String], next: Option<&Next>) -> Vec<Mark> {
+    let Some(a) = c.area(m.area.area) else {
+        return Vec::new();
+    };
+    let known = |p: V2| atlas::has_seen(seen, a, p);
+    let mut all = Vec::new();
+    let mut put = |at, kind, name: String| all.push(Mark { at, kind, name });
+    for (i, d) in a.def.finds.iter().enumerate() {
+        if known(d.at) && !m.found.contains(&(i as u8)) {
+            match d.kind {
+                FindKind::Chest => put(d.at, Sign::Chest, String::new()),
+                FindKind::Shrine => put(d.at, Sign::Shrine, String::new()),
+                _ => {}
+            }
+        }
+    }
+    for (i, w) in a.def.waypoints.iter().enumerate() {
+        if known(w.at) {
+            let burns = m.area.ways >> i & 1 == 1;
+            let kind = if burns { Sign::Stone } else { Sign::Dark };
+            put(w.at, kind, stone_name(&w.key));
+        }
+    }
+    for (i, e) in a.def.events.iter().enumerate() {
+        let done = m.events.get(i).is_some_and(|e| e.0 == EventState::Done);
+        for q in e.points.iter().filter(|q| known(**q) && !done) {
+            put(*q, Sign::Task, c.words(&e.name).to_owned());
+        }
+    }
+    for e in &a.def.exits {
+        let at = v2(e.at[0], e.at[1]);
+        if known(at) && built.contains(&e.to) {
+            let to = c.area_by_key(&e.to).map_or("", |b| b.def.name.as_str());
+            put(at, Sign::Exit, format!("To {to}"));
+        }
+    }
+    // (Told in words above the map, so it may be shown before one has been there.)
+    if let Some(at) = next.and_then(|n| n.at) {
+        put(at, Sign::Goal, String::new());
+    }
+    for f in m.friends.values().filter(|f| f.state.is_some()) {
+        put(f.pos, Sign::Friend, f.info.sheet.name.to_string());
+    }
+    all
+}
+
+fn stone_name(key: &str) -> String {
+    let s = key.replace('_', " ");
+    let mut c = s.chars();
+    let first = c.next().map(|f| f.to_ascii_uppercase());
+    first.into_iter().chain(c).collect()
+}
+
+const MAP: (f32, f32) = (470.0, 226.0);
+
+/// Where one is, where one has been, and where it goes on. `Facts::pan`: how far the paper has been moved.
 pub fn map(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
-    let (Some(chart), Some(m), Some(hero)) = (f.chart, f.mirror, f.hero) else {
+    let (Some(m), Some(hero), Some(seen)) = (f.mirror, f.hero, f.seen) else {
         return out.push(Do::Play);
     };
     let Some(a) = f.content.area(m.area.area) else {
         return out.push(Do::Play);
     };
-    let x = head(p, &a.def.name, CHART.0);
+    let x = head(p, &a.def.name, MAP.0);
     if let Some(n) = &f.next {
-        p.lines(x, 54.0, CHART.0, &n.words, GOLD);
+        p.lines(x, 54.0, MAP.0, &n.words, GOLD);
     }
-    let (ox, oy) = (
-        (x + (CHART.0 - chart.size.0) / 2.0).round(),
-        (68.0 + (CHART.1 - chart.size.1) / 2.0).round(),
-    );
-    for (sx, sy, w, wet) in &chart.strips {
-        p.fill(
-            ox + sx,
-            oy + sy,
-            *w,
-            STRIP,
-            if *wet { 0x35556e } else { 0x4a4f63 },
-            1.0,
-        );
-    }
-    let at = |q: V2| {
-        (
-            (ox + (q.x - chart.lo.x) * chart.k).round(),
-            (oy + (q.z - chart.lo.z) * chart.k).round(),
-        )
-    };
-    let seen = |q: V2| {
-        let (px, py) = ((q.x - chart.lo.x) * chart.k, (q.z - chart.lo.z) * chart.k);
-        let near = |s: &(f32, f32, f32, bool)| {
-            (s.1 - py).abs() < 6.0 && px > s.0 - 6.0 && px < s.0 + s.2 + 6.0
-        };
-        chart.strips.iter().any(near)
-    };
-    let dot = |p: &mut Pen, q: V2, r: f32, c: u32| {
-        let (dx, dy) = at(q);
-        p.fill(
-            dx - r - 1.0,
-            dy - r - 1.0,
-            2.0 * r + 2.0,
-            2.0 * r + 2.0,
-            0x0c0e1b,
-            1.0,
-        );
-        p.fill(dx - r, dy - r, 2.0 * r, 2.0 * r, c, 1.0);
-    };
-    for (i, w) in a.def.waypoints.iter().enumerate() {
-        if seen(w.at) {
-            dot(
-                p,
-                w.at,
-                2.0,
-                if m.area.ways >> i & 1 == 1 {
-                    GREEN
-                } else {
-                    DIM
-                },
-            );
-        }
-    }
-    for (i, e) in a.def.events.iter().enumerate() {
-        let Some(q) = e.points.first().filter(|q| seen(**q)) else {
-            continue;
-        };
-        let done = m.events.get(i).is_some_and(|e| e.0 == EventState::Done);
-        dot(p, *q, 2.0, if done { DIM } else { GOLD });
-    }
-    for (i, d) in a.def.finds.iter().enumerate() {
-        let lasting = matches!(d.kind, FindKind::Chest | FindKind::Shrine);
-        if lasting && seen(d.at) && !m.found.contains(&(i as u8)) {
-            dot(p, d.at, 1.0, BRASS);
-        }
-    }
-    // (Told by the sentence above, so it may be shown before one has been there.)
-    if let Some(q) = f.next.as_ref().and_then(|n| n.at) {
-        dot(p, q, 3.0, GOLD);
-    }
-    for q in m.friends.values().filter(|f| f.state.is_some()) {
-        dot(p, q.pos, 2.0, PALE);
-    }
-    dot(p, hero.pos, 3.0, BONE);
-    dot(p, hero.pos, 1.0, HOT);
-    // What the colours mean.
-    let mut lx = x;
-    for (c, s) in [
-        (BONE, "You"),
-        (PALE, "Friends"),
-        (GOLD, "To do"),
-        (GREEN, "Waystones"),
-        (BRASS, "Chests, shrines"),
-    ] {
-        p.fill(lx, 288.0, 5.0, 5.0, c, 1.0);
-        p.text(Face::Small, lx + 9.0, 295.0, s, DIM);
-        lx += 24.0 + p.width(Face::Small, s);
-    }
+    let y = 64.0;
     if p.ui.back {
         out.push(Do::Play);
     }
-    p.hints(&[(p.back(), "Close")]);
+    p.hints(&[
+        (p.back(), "Close"),
+        (if p.ui.pad { "Stick" } else { "WASD" }, "Move the map"),
+    ]);
+    let Some(s) = f.chart else {
+        p.centred(
+            Face::Small,
+            x + MAP.0 / 2.0,
+            y + 100.0,
+            "The map is being drawn ...",
+            DIM,
+        );
+        return;
+    };
+    // The part of the paper that is on the table. A small area lies in the middle.
+    let mid = s.pixel(hero.pos + f.pan);
+    let part = |mid: f32, whole: usize, room: f32| {
+        let whole = whole as f32;
+        if whole <= room {
+            (0.0, whole, ((room - whole) / 2.0).round())
+        } else {
+            (
+                (mid - room / 2.0).clamp(0.0, whole - room).round(),
+                room,
+                0.0,
+            )
+        }
+    };
+    let (sx, w, dx) = part(mid.0, s.w, MAP.0);
+    let (sy, h, dy) = part(mid.1, s.h, MAP.1);
+    let to = Rect2::new(Vector2::new(x + dx, y + dy), Vector2::new(w, h));
+    let from = Rect2::new(Vector2::new(sx, sy), Vector2::new(w, h));
+    p.hud.chart(&mut p.o, to, from);
+    let at = |q: V2| {
+        let (px, py) = s.pixel(q);
+        ((x + dx + px - sx).round(), (y + dy + py - sy).round())
+    };
+    let inside = |(px, py): (f32, f32)| {
+        px > x + dx + 4.0 && py > y + dy + 6.0 && px < x + dx + w - 4.0 && py < y + dy + h - 4.0
+    };
+    let mut written: Vec<(f32, f32, f32)> = Vec::new();
+    for k in marks(f.content, m, seen, f.built, f.next.as_ref()) {
+        let (mut px, mut py) = at(k.at);
+        if !inside((px, py)) {
+            // (Where it goes on is shown at the edge, too.)
+            if k.kind != Sign::Goal {
+                continue;
+            }
+            px = px.clamp(x + dx + 8.0, x + dx + w - 8.0);
+            py = py.clamp(y + dy + 8.0, y + dy + h - 8.0);
+        }
+        sign(p.hud, &mut p.o, px, py, k.kind);
+        if k.name.is_empty() {
+            continue;
+        }
+        // The name beside it, or on the other side, or a line lower: never over another.
+        let wide = p.width(Face::Small, &k.name);
+        let right = x + dx + w - 4.0;
+        let tries = [
+            (px + 7.0, py + 4.0),
+            (px - 7.0 - wide, py + 4.0),
+            (px + 7.0, py + 14.0),
+            (px - wide / 2.0, py - 7.0),
+        ];
+        let free = |t: &&(f32, f32)| {
+            let over = |o: &(f32, f32, f32)| {
+                (o.1 - t.1).abs() < 10.0 && o.0 < t.0 + wide + 3.0 && t.0 < o.0 + o.2 + 3.0
+            };
+            t.0 > x + dx && t.0 + wide < right && !written.iter().any(over)
+        };
+        if let Some(t) = tries.iter().find(free) {
+            p.text(Face::Small, t.0, t.1, &k.name, BONE);
+            written.push((t.0, t.1, wide));
+        }
+    }
+    let me = at(hero.pos);
+    if inside(me) {
+        sign(p.hud, &mut p.o, me.0, me.1, Sign::Me);
+    }
+    // What the signs mean.
+    let mut lx = x;
+    for (k, s) in [
+        (Sign::Me, "You"),
+        (Sign::Goal, "Next step"),
+        (Sign::Task, "To do"),
+        (Sign::Stone, "Waystone"),
+        (Sign::Exit, "Way out"),
+        (Sign::Chest, "Chest"),
+        (Sign::Shrine, "Shrine"),
+    ] {
+        sign(p.hud, &mut p.o, lx + 6.0, 302.0, k);
+        p.text(Face::Small, lx + 15.0, 306.0, s, DIM);
+        lx += 25.0 + p.width(Face::Small, s);
+    }
+}
+
+/// The small one in the corner.
+pub fn corner_map(
+    hud: &Hud,
+    o: &mut Vec<Op>,
+    s: &Sheet,
+    (c, m, seen): (&Content, &Mirror, &Seen),
+    (built, next): (&[String], Option<&Next>),
+    (me, right): (V2, f32),
+) {
+    const SIZE: (f32, f32) = (104.0, 78.0);
+    let (x, y) = (right - SIZE.0 - 8.0, 8.0);
+    hud.fill(
+        o,
+        x - 2.0,
+        y - 2.0,
+        SIZE.0 + 4.0,
+        SIZE.1 + 4.0,
+        col(DARK, 1.0),
+    );
+    hud.fill(o, x, y, SIZE.0, SIZE.1, col(0x5d5240, 1.0));
+    let mid = s.pixel(me);
+    let (sx, sy) = (
+        (mid.0 - SIZE.0 / 2.0).round(),
+        (mid.1 - SIZE.1 / 2.0).round(),
+    );
+    // (What is beyond the paper stays blank.)
+    let (l, t) = (sx.max(0.0), sy.max(0.0));
+    let (r, b) = ((sx + SIZE.0).min(s.w as f32), (sy + SIZE.1).min(s.h as f32));
+    if r > l && b > t {
+        let size = Vector2::new(r - l, b - t);
+        let to = Rect2::new(Vector2::new(x + l - sx, y + t - sy), size);
+        hud.chart(o, to, Rect2::new(Vector2::new(l, t), size));
+    }
+    for k in marks(c, m, seen, built, next) {
+        let q = s.pixel(k.at);
+        let (px, py) = ((x + q.0 - sx).round(), (y + q.1 - sy).round());
+        let within =
+            |m: f32| px > x + m && py > y + m && px < x + SIZE.0 - m && py < y + SIZE.1 - m;
+        if within(6.0) {
+            sign(hud, o, px, py, k.kind);
+        } else if k.kind == Sign::Goal {
+            let (px, py) = (
+                px.clamp(x + 7.0, x + SIZE.0 - 7.0),
+                py.clamp(y + 7.0, y + SIZE.1 - 7.0),
+            );
+            sign(hud, o, px, py, k.kind);
+        }
+    }
+    sign(hud, o, x + SIZE.0 / 2.0, y + SIZE.1 / 2.0, Sign::Me);
 }
 
 /// The story asks. (With friends the world goes on meanwhile, and the first answer counts.)

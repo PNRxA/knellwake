@@ -33,6 +33,7 @@ use knell_sim::{Content, FoeDef, Hero, Input, Out, Strike, V2};
 use crate::logic::atlas::{self, Seen};
 use crate::logic::bag;
 use crate::logic::buttons::{Action, Button, Buttons, key, name};
+use crate::logic::chart::Sheet;
 use crate::logic::saves::{Character, Place, Saves};
 use crate::logic::settings::Settings;
 use crate::logic::sounds::{self, Mood, piece};
@@ -91,6 +92,19 @@ impl Run {
     }
 }
 
+/// The map of the area one is in.
+#[derive(Default)]
+struct Charts {
+    /// Which area it is of.
+    sheet: Option<(u8, Sheet)>,
+    /// It is being drawn, on a thread of its own.
+    job: Option<(u8, std::thread::JoinHandle<Sheet>)>,
+    /// How far it has been moved on the screen.
+    pan: V2,
+    /// More has been seen since it was last shown.
+    old: bool,
+}
+
 struct Game {
     content: Arc<Content>,
     dir: PathBuf,
@@ -110,8 +124,7 @@ struct Game {
     talk: Talk,
     /// The event that would ask us something here.
     question: Option<usize>,
-    /// Drawn when the map is opened.
-    chart: Option<between::Chart>,
+    chart: Charts,
     /// Whom one could ask to speak.
     asks: Option<Line>,
     /// On the way to another map: seconds since, and what is said once it is dark.
@@ -382,7 +395,7 @@ impl Game {
             time: 0.0,
             talk: Talk::default(),
             question: None,
-            chart: None,
+            chart: Charts::default(),
             asks: None,
             going: None,
             model: None,
@@ -548,12 +561,18 @@ impl Game {
 
     // ---- Coming and going ----------------------------------------------------------------------
 
+    /// What one sees behind the title: the first thing there is to do in the first area.
+    fn title_place(&self) -> Vector3 {
+        let a = &self.content.areas[0].def;
+        let first = a.events.first().and_then(|e| e.points.first());
+        v3(first.copied().unwrap_or(a.start))
+    }
+
     fn show_title(&mut self) {
         self.stage.clear(&mut self.view, true);
         if let Some(id) = self.stage.me.take() {
             self.view.despawn(id);
         }
-        // (The title stands before the church.)
         let first = &self.content.areas[0].def.key;
         let there = |a: &crate::view::area::Area| a.desc.name == *first;
         if !self.view.area.as_ref().is_some_and(there)
@@ -566,7 +585,7 @@ impl Game {
         self.go(Screen::Title);
         self.hud.banner = None;
         self.hud.news.clear();
-        self.view.cut_to(Vector3::new(30.0, 0.0, -7.4));
+        self.view.cut_to(self.title_place());
     }
 
     fn go(&mut self, s: Screen) {
@@ -574,12 +593,6 @@ impl Game {
             self.screen = s;
             self.ui.reset();
             self.buttons.eat();
-            if self.screen == Screen::Map {
-                self.chart = self.run.as_ref().and_then(|r| {
-                    let a = self.content.area(r.session.mirror.area.area)?;
-                    Some(between::Chart::new(a, &r.seen))
-                });
-            }
         }
     }
 
@@ -595,12 +608,10 @@ impl Game {
         self.begin(slot, hero, session, (c.played, c.felled, c.heard, c.seen));
         self.settings.last = Some(slot);
         self.store();
-        let a = &self.content.areas[0].def;
-        self.hud.banner = Some((
-            a.name.clone(),
-            "Its bell is silent. Find who holds it.".into(),
-            0.0,
-        ));
+        let at = self.run.as_ref().and_then(|r| r.hero.save.at);
+        let area = at.and_then(|at| self.content.area(at.0));
+        let a = &area.unwrap_or(&self.content.areas[0]).def;
+        self.hud.banner = Some((a.name.clone(), area_line(&a.key).into(), 0.0));
     }
 
     fn begin(
@@ -967,10 +978,12 @@ impl Game {
         }
         if self.run.is_none() {
             let t = self.time * 0.06;
-            let at = Vector3::new(30.0 + 3.0 * t.sin(), 0.0, -8.6 + 1.2 * (t * 1.7).cos());
+            let drift = Vector3::new(3.0 * t.sin(), 0.0, 1.2 * (t * 1.7).cos());
+            let at = self.title_place() + drift;
             self.view.frame(at);
         }
         self.fade(dt);
+        self.draw_map(dt);
         self.dress();
         self.model();
         if !halted {
@@ -1000,8 +1013,46 @@ impl Game {
         let Some(r) = &self.run else {
             return Vec::new();
         };
-        let said = r.heard.iter().filter_map(|k| self.content.said(k));
+        let said = crate::logic::talk::diary(&self.content, &r.heard);
         said.map(|s| (s.who.clone(), s.text.clone())).collect()
+    }
+
+    /// Keeps the map of this area: draws it aside, and shows more of it as more is seen.
+    fn draw_map(&mut self, dt: f32) {
+        let Some(r) = &self.run else { return };
+        let id = r.session.mirror.area.area;
+        let Some(a) = self.content.area(id) else {
+            return;
+        };
+        let ch = &mut self.chart;
+        if let Some((of, job)) = ch.job.take_if(|j| j.1.is_finished()) {
+            ch.sheet = job.join().ok().map(|s| (of, s));
+            ch.old = true;
+        }
+        if ch.sheet.as_ref().is_none_or(|s| s.0 != id) {
+            ch.sheet = None;
+            if ch.job.is_none() {
+                let path = format!("{}area/{}/area.json", crate::view::assets::GEN, a.def.key);
+                let plan = godot::classes::FileAccess::get_file_as_string(&path).to_string();
+                let c = self.content.clone();
+                let draw = move || Sheet::draw(c.area(id).expect("it is there"), &plan);
+                ch.job = Some((id, std::thread::spawn(draw)));
+            }
+        }
+        if let Some((_, s)) = ch.sheet.as_ref().filter(|_| std::mem::take(&mut ch.old)) {
+            self.hud.set_chart(s.w, s.h, &s.show(a, &r.seen));
+        }
+        if self.screen == Screen::Map {
+            let (x, z) = self.buttons.go(&self.settings.keys);
+            ch.pan += V2 { x, z } * (dt * 60.0);
+            // (Not farther than there is something.)
+            let (lo, size) = atlas::bounds(a);
+            let to = r.hero.pos + ch.pan;
+            ch.pan.x += to.x.clamp(lo.x, lo.x + size.x) - to.x;
+            ch.pan.z += to.z.clamp(lo.z, lo.z + size.z) - to.z;
+        } else {
+            ch.pan = V2::ZERO;
+        }
     }
 
     /// Between two maps it is dark for a moment: the picture goes, the map is loaded, the picture comes.
@@ -1037,7 +1088,7 @@ impl Game {
             return;
         };
         let outfit = Outfit::plain(*look);
-        let at = Vector3::new(30.0, 0.0, -5.2);
+        let at = self.title_place() + Vector3::new(0.0, 0.0, 2.6);
         let id = *self
             .model
             .get_or_insert_with(|| self.view.spawn(Kind::Warden(outfit), at, 0.3));
@@ -1241,6 +1292,14 @@ impl Game {
                             ));
                         }
                     }
+                    // The story, and how far an area is.
+                    match &msg {
+                        ServerMsg::Story(_) => r.save_in = Some(0.0),
+                        ServerMsg::Area(_) | ServerMsg::Enter { .. } => {
+                            r.save_in = Some(r.save_in.map_or(0.5, |t| t.min(0.5)));
+                        }
+                        _ => {}
+                    }
                     match &msg {
                         ServerMsg::Area(a) if a.cleared != self.stage.cleared => r.falls = 0,
                         ServerMsg::Wake { .. } => {
@@ -1277,18 +1336,7 @@ impl Game {
                     if let ServerMsg::Enter { area, .. } = &msg
                         && let Some(a) = c.area(area.area)
                     {
-                        let line = match a.def.key.as_str() {
-                            "lych_lane" => "Three shrines, and a light at the end.",
-                            "gatehouse" => "A fire, a kettle, a door that holds.",
-                            "almonry" => "Bread was given here once.",
-                            "graveyard" => "Nobody sleeps.",
-                            "scriptorium" => "Somebody is still writing.",
-                            "undercroft" => "Follow the lantern.",
-                            "belfry_court" => "Three frames, and one great wheel.",
-                            "rowanfall" => "The harvest was never brought in.",
-                            "saltmere" => "Mind the tide.",
-                            _ => "Its bell is silent.",
-                        };
+                        let line = area_line(&a.def.key);
                         self.hud.banner = Some((a.def.name.clone(), line.into(), 0.0));
                     }
                     self.stage
@@ -1323,6 +1371,7 @@ impl Game {
         if let Some(a) = c.area(r.session.mirror.area.area)
             && atlas::look_around(&mut r.seen, a, r.hero.pos)
         {
+            self.chart.old = true;
             r.save_in.get_or_insert(8.0);
         }
         // Somebody talks, or there is something to read.
@@ -1404,7 +1453,8 @@ impl Game {
                         .news
                         .push((d.name, menus::rarity_color(item.rarity)));
                 }
-                r.save_in = Some(0.5);
+                // (What is rare is safe at once, whatever happens next.)
+                r.save_in = Some(if item.rarity >= 2 { 0.0 } else { 0.5 });
             } else {
                 self.stage.news.push(("Your bag is full".into(), HOT));
                 self.stage.hear("ui/error", 1.0, None);
@@ -1605,7 +1655,10 @@ impl Game {
         for (s, c) in self.stage.news.drain(..) {
             hud.news.push((s, c, 0.0));
         }
-        hud.news.iter_mut().for_each(|n| n.2 += dt);
+        // (While somebody talks the news wait.)
+        if hud.talk.is_none() {
+            hud.news.iter_mut().for_each(|n| n.2 += dt);
+        }
         hud.news.retain(|n| n.2 < 6.0);
         if let Some(b) = &mut hud.banner {
             b.2 += dt;
@@ -1668,6 +1721,17 @@ impl Game {
         });
         hud.slots = slots;
         hud.mates = Stage::mates(m);
+        if let Some((_, s)) = self.chart.sheet.as_ref()
+            && self.settings.corner_map
+            && self.screen == Screen::None
+        {
+            let next = atlas::next(c, m, h.pos, |k| self.built.iter().any(|b| b == k));
+            let mut o = Vec::new();
+            let (of, to) = ((&**c, m, &r.seen), (&*self.built, next.as_ref()));
+            let right = hud.room(&self.view).0;
+            between::corner_map(hud, &mut o, s, of, to, (h.pos, right));
+            hud.over.append(&mut o);
+        }
         hud.task = self.stage.task.clone().filter(|_| m.area.boss.is_none());
         hud.arrows = self.stage.arrows(m);
         hud.labels = self.stage.labels(c, h, m);
@@ -1888,7 +1952,10 @@ impl Game {
                 between::stones(&self.content, &r.hero, realm, &self.built)
             }),
             diary: self.diary(),
-            chart: self.chart.as_ref(),
+            chart: self.chart.sheet.as_ref().map(|s| &s.1),
+            pan: self.chart.pan,
+            seen: run.map(|r| &r.seen),
+            built: &self.built,
             mirror: run.map(|r| &r.session.mirror),
             next: run.and_then(|r| {
                 let m = &r.session.mirror;
@@ -1951,6 +2018,22 @@ fn hints(falls: u32, ease: u8) -> bool {
 
 fn run_look(r: Option<&Run>) -> u8 {
     r.map_or(0, |r| r.hero.save.sheet.look[0])
+}
+
+/// What stands under the name of an area when one comes there.
+fn area_line(key: &str) -> &'static str {
+    match key {
+        "lych_lane" => "Three shrines, and a light at the end.",
+        "gatehouse" => "A fire, a kettle, a door that holds.",
+        "almonry" => "Bread was given here once.",
+        "graveyard" => "Nobody sleeps.",
+        "scriptorium" => "Somebody is still writing.",
+        "undercroft" => "Follow the lantern.",
+        "belfry_court" => "Three frames, and one great wheel.",
+        "rowanfall" => "The harvest was never brought in.",
+        "saltmere" => "Mind the tide.",
+        _ => "Its bell is silent.",
+    }
 }
 
 /// What stands under the name of a boss when he gets up.

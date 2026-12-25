@@ -1794,7 +1794,8 @@ impl Stage {
             now.push(state);
             if was != state {
                 let (s, line) = match state {
-                    EventState::Running => ("event/begin", c.words(&e.text).to_owned()),
+                    // (What there is to do stands at the top.)
+                    EventState::Running => ("event/begin", String::new()),
                     EventState::Done => ("event/done", format!("{}: done", c.words(&e.name))),
                     EventState::Waiting => (
                         "event/lost",
@@ -1818,7 +1819,9 @@ impl Stage {
                     s
                 };
                 self.hear(s, 1.0, None);
-                self.news.push((line, GOLD));
+                if !line.is_empty() {
+                    self.news.push((line, GOLD));
+                }
             }
             if state == EventState::Done || !m.ready(c, i) {
                 for mut t in self.finds.remove(&(2000 + i)).into_iter().flat_map(|f| f.1) {

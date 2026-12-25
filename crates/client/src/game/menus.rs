@@ -129,7 +129,11 @@ pub struct Facts<'a> {
     pub stones: Vec<(u8, u8, String)>,
     /// What was said or read, the oldest first: by whom (empty: what one saw), and the words.
     pub diary: Vec<(String, String)>,
-    pub chart: Option<&'a super::between::Chart>,
+    /// The map of the area, and how far one has moved it, in metres.
+    pub chart: Option<&'a crate::logic::chart::Sheet>,
+    pub pan: knell_sim::V2,
+    pub seen: Option<&'a crate::logic::atlas::Seen>,
+    pub built: &'a [String],
     pub mirror: Option<&'a knell_sim::Mirror>,
     /// What brings the story on.
     pub next: Option<crate::logic::atlas::Next>,
@@ -462,10 +466,11 @@ pub fn looks(
 ) -> bool {
     use crate::view::outfit::Outfit;
     if let Some(at) = f.figure {
-        p.plate(x, y, 104.0, 176.0, EDGE);
-        p.picture(x + 1.0, y + 1.0, 102.0, 174.0, at, 2.0);
+        // (The whole of them, with room for the cloak.)
+        p.plate(x, y, 152.0, 212.0, EDGE);
+        p.picture(x + 1.0, y + 1.0, 150.0, 210.0, at, 2.0);
     }
-    let (x, mut y) = (x + 116.0, y);
+    let (x, mut y) = (x + 164.0, y);
     let o = Outfit::plain(*look);
     let (mut body, mut hair, mut skin, mut cloak) = (o.body, o.hair, o.skin, o.cloak);
     let mut new = false;
@@ -508,7 +513,7 @@ fn new_warden(
     look: &mut u8,
     out: &mut Vec<Do>,
 ) {
-    let w = 336.0;
+    let w = 384.0;
     let x = head(p, "New warden", w);
     write(p, f, typed, 16);
     p.text(Face::Small, x, 60.0, "Name", DIM);
@@ -520,7 +525,7 @@ fn new_warden(
     // (First in the order, so that Enter after the name is enough.)
     let ok = !tidy_name(typed).is_empty();
     let by = (y + 156.0).min(p.h - 52.0);
-    if p.button_if(x + 116.0, by, 106.0, "Begin", ok) {
+    if p.button_if(x + 164.0, by, 106.0, "Begin", ok) {
         out.push(Do::Create {
             slot,
             name: typed.clone(),
@@ -528,7 +533,7 @@ fn new_warden(
         });
     }
     looks(p, f, set, (x, y), look);
-    if p.button(x + 230.0, by, 106.0, "Back") || p.ui.back {
+    if p.button(x + 278.0, by, 106.0, "Back") || p.ui.back {
         out.push(Do::Go(Screen::Wardens));
     }
     p.hints(&[(accept(p), "Choose"), (back(p), "Back")]);
@@ -637,6 +642,14 @@ fn settings(
             ][e.min(2)];
             y += step + p.lines(x + 7.0, y + step + 10.0, w - 14.0, what, DIM) + 4.0;
             changed |= p.tick(x, y, w, "Show damage numbers", &mut set.numbers);
+            y += step;
+            changed |= p.tick(
+                x,
+                y,
+                w,
+                "Show a small map in the corner",
+                &mut set.corner_map,
+            );
             for (i, (s, v)) in [
                 (
                     "Hide my IP address when hosting (slower)",

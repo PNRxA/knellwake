@@ -3,7 +3,7 @@
 
 use std::collections::BTreeSet;
 
-use knell_sim::V2;
+use knell_sim::{Content, Said, V2};
 
 /// Names of buttons that texts may ask for.
 pub const KEYS: [&str; 5] = ["toll", "tree", "use", "dodge", "strike"];
@@ -73,6 +73,21 @@ pub fn with_keys(hint: &str, key: impl Fn(&str) -> Option<String>) -> String {
         rest = after;
     }
     out + rest
+}
+
+/// What of all that is in the texts is said or read: not the names of things to do, their answers and the hints.
+fn is_told(c: &Content, key: &str) -> bool {
+    c.areas.iter().any(|a| {
+        let says = a.def.people.iter().flat_map(|p| &p.says).map(|s| &s.text);
+        let notes = a.def.finds.iter().map(|f| &f.text);
+        says.chain(notes).any(|t| t == key)
+    })
+}
+
+/// The pages of a diary, the oldest first. What is not in the game any more is left out.
+pub fn diary<'a>(c: &'a Content, heard: &'a [String]) -> impl Iterator<Item = &'a Said> {
+    let told = heard.iter().filter(|k| is_told(c, k));
+    told.filter_map(|k| c.said(k))
 }
 
 /// Seconds that a text needs: slow readers are meant.
@@ -271,6 +286,26 @@ mod tests {
         assert_eq!(s.go(1.0, &all, false, true).does, "");
         let c = s.go(1.0, &all, false, true);
         assert_eq!((c.took, &*c.does, s.key()), (true, "smith", None));
+    }
+
+    #[test]
+    fn only_what_was_said_or_read_is_in_the_diary() {
+        let c = Content::game().unwrap();
+        let all = |keys: &[&str]| {
+            let keys: Vec<String> = keys.iter().map(|k| (*k).to_owned()).collect();
+            diary(&c, &keys).count()
+        };
+        assert_eq!(all(&["act1/osk_meets", "act1/note_farm", "act1/dog_1"]), 3);
+        let not = [
+            "act1/book_keep",
+            "act1/book_burn",
+            "act1/book_do",
+            "act1/book",
+            "act1/light_it",
+            "act1/hint_toll",
+            "gone",
+        ];
+        assert_eq!(all(&not), 0);
     }
 
     #[test]

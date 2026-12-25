@@ -54,6 +54,19 @@ pub enum Op {
     Font(Rect2, Rect2, Color),
     Icon(Rect2, Rect2, Color),
     Picture(Rect2, Rect2),
+    Chart(Rect2, Rect2),
+}
+
+/// Seconds that a task is explained after each change.
+const TOLD: f32 = 7.0;
+
+/// Seconds until something can be used again, never less than a tenth: at none it is ready.
+fn seconds(left: f32) -> String {
+    if left >= 9.95 {
+        format!("{left:.0}")
+    } else {
+        format!("{:.1}", left.max(0.1))
+    }
 }
 
 /// The node that draws. Everything is set by `Hud`.
@@ -64,6 +77,7 @@ pub struct KnellCanvas {
     font: Option<Gd<ImageTexture>>,
     icons: Option<Gd<ImageTexture>>,
     picture: Option<Gd<ViewportTexture>>,
+    chart: Option<Gd<ImageTexture>>,
     base: Base<Node2D>,
 }
 #[godot_api]
@@ -71,6 +85,7 @@ impl INode2D for KnellCanvas {
     fn draw(&mut self) {
         let ops = std::mem::take(&mut self.ops);
         let (font, icons, pic) = (self.font.clone(), self.icons.clone(), self.picture.clone());
+        let chart = self.chart.clone();
         let mut b = self.base_mut();
         for o in ops {
             match o {
@@ -87,6 +102,11 @@ impl INode2D for KnellCanvas {
                 }
                 Op::Picture(d, s) => {
                     if let Some(t) = &pic {
+                        b.draw_texture_rect_region(t, d, s);
+                    }
+                }
+                Op::Chart(d, s) => {
+                    if let Some(t) = &chart {
                         b.draw_texture_rect_region(t, d, s);
                     }
                 }
@@ -195,6 +215,9 @@ pub struct Hud {
     pub pixel: i32,
     /// Drawn last, over everything: the menus.
     pub over: Vec<Op>,
+    /// What the task said last, and seconds since that changed.
+    task_was: String,
+    task_since: f32,
     /// 0 to 1: how far the picture has gone dark, between two maps.
     pub dark: f32,
     /// Whether the gauges are drawn at all.
@@ -253,6 +276,8 @@ impl Hud {
             armour: 0.0,
             pixel: 0,
             over: Vec::new(),
+            task_was: String::new(),
+            task_since: 0.0,
             dark: 0.0,
             gauges: true,
             boss: None,
@@ -271,6 +296,22 @@ impl Hud {
             k: 1.0,
             on: true,
         })
+    }
+    /// The map of the area: three bytes for each pixel.
+    pub fn set_chart(&mut self, w: usize, h: usize, rgb: &[u8]) {
+        use godot::classes::{Image, image::Format};
+        let rgb = PackedByteArray::from(rgb);
+        let img = Image::create_from_data(w as i32, h as i32, false, Format::RGB8, &rgb);
+        let Some(img) = img else { return };
+        let mut c = self.canvas.bind_mut();
+        match &mut c.chart {
+            Some(t) if t.get_width() == w as i32 && t.get_height() == h as i32 => t.update(&img),
+            t => *t = ImageTexture::create_from_image(&img),
+        }
+    }
+    /// A part of it: to here, from there, in its own pixels.
+    pub fn chart(&self, o: &mut Vec<Op>, to: Rect2, from: Rect2) {
+        o.push(Op::Chart(self.scaled(to), from));
     }
     pub fn visible(&mut self, on: bool) {
         self.on = on;
@@ -392,6 +433,19 @@ impl Hud {
     }
 
     pub fn advance(&mut self, view: &View, dt: f32) {
+        // (Numbers that run down are no news.)
+        let now = self.task.as_ref().map_or(String::new(), |t| {
+            let words = |s: &str| {
+                s.chars()
+                    .filter(|c| !c.is_ascii_digit())
+                    .collect::<String>()
+            };
+            t.0.clone() + &words(&t.1)
+        });
+        self.task_since += dt;
+        if now != self.task_was {
+            (self.task_was, self.task_since) = (now, 0.0);
+        }
         self.t += dt;
         if !self.on {
             self.numbers.clear();
@@ -620,26 +674,36 @@ impl Hud {
     }
 
     fn words(&self, o: &mut Vec<Op>, w: f32, h: f32) {
-        for (i, (s, c, t)) in self.news.iter().rev().take(7).enumerate() {
+        // (They wait until nobody talks any more.)
+        let shown = if self.talk.is_some() { 0 } else { 7 };
+        for (i, (s, c, t)) in self.news.iter().rev().take(shown).enumerate() {
             let a = ((6.0 - t) / 1.0).clamp(0.0, 1.0);
             let x = w - 12.0 - self.width(Face::Small, s);
-            // (Above the box of whoever talks.)
-            let low = if self.talk.is_some() { 146.0 } else { 60.0 };
-            let y = h - low - 12.0 * i as f32;
+            let y = h - 60.0 - 12.0 * i as f32;
             self.text(o, Face::Small, x, y, s, col(*c, a), true);
         }
         if let Some((name, what, part)) = &self.task {
-            let all = self.width(Face::Small, what).max(120.0) + 20.0;
+            // After a few seconds without a change only the name and how far it is.
+            let a = (TOLD - self.task_since).clamp(0.0, 1.0);
+            let wide = if a > 0.0 {
+                self.width(Face::Small, what)
+            } else {
+                0.0
+            };
+            let all = wide.max(120.0).max(self.width(Face::Small, name)) + 20.0;
             let x = ((w - all) / 2.0).round();
-            self.fill(o, x, 8.0, all, 38.0, col(INK, 0.66));
+            let bar = if a > 0.0 { 37.0 } else { 24.0 };
+            self.fill(o, x, 8.0, all, bar + 1.0, col(INK, 0.4 + 0.26 * a));
             self.centred(o, Face::Small, w / 2.0, 19.0, name, col(GOLD, 1.0));
-            self.centred(o, Face::Small, w / 2.0, 31.0, what, col(PALE, 1.0));
+            if a > 0.0 {
+                self.centred(o, Face::Small, w / 2.0, 31.0, what, col(PALE, a));
+            }
             let (bx, bw) = ((w / 2.0 - 60.0).round(), 120.0);
-            self.fill(o, bx, 37.0, bw, 4.0, col(EDGE, 1.0));
+            self.fill(o, bx, bar, bw, 4.0, col(EDGE, 1.0));
             self.fill(
                 o,
                 bx,
-                37.0,
+                bar,
                 (bw * part.clamp(0.0, 1.0)).round(),
                 4.0,
                 col(GOLD, 1.0),
@@ -788,18 +852,12 @@ impl Hud {
                 let c = (20.0 * s.cool).ceil();
                 self.fill(o, x + 2.0, y + 2.0, 20.0, c, col(INK, 0.72));
                 self.fill(o, x + 2.0, y + 1.0 + c, 20.0, 1.0, col(EDGE, 1.0));
-                self.centred(
-                    o,
-                    Face::Small,
-                    x + 12.0,
-                    y + 16.0,
-                    &if s.secs >= 9.95 {
-                        format!("{:.0}", s.secs)
-                    } else {
-                        format!("{:.1}", s.secs.max(0.1))
-                    },
-                    col(PALE, 1.0),
-                );
+                // (On a ground of its own: a line of the picture beside it was read as a minus.)
+                let left = seconds(s.secs);
+                let wide = self.width(Face::Small, &left) + 4.0;
+                let from = (x + 12.0 - wide / 2.0).round().max(x + 2.0);
+                self.fill(o, from, y + 7.0, wide.min(20.0), 11.0, col(INK, 1.0));
+                self.centred(o, Face::Small, x + 12.0, y + 16.0, &left, col(PALE, 1.0));
             }
             self.centred(o, Face::Small, x + 12.0, y + 32.0, &s.key, col(DIM, 1.0));
         }
@@ -1023,6 +1081,23 @@ mod tests {
             {
                 assert!(f.g.contains_key(&c.to_string()), "{n} has no {c:?}");
             }
+        }
+    }
+}
+
+#[cfg(test)]
+mod cooldown {
+    #[test]
+    fn a_cooldown_is_never_below_zero() {
+        for (left, words) in [
+            (-3.0, "0.1"),
+            (-0.0, "0.1"),
+            (0.3, "0.3"),
+            (9.94, "9.9"),
+            (9.96, "10"),
+            (12.4, "12"),
+        ] {
+            assert_eq!(super::seconds(left), words);
         }
     }
 }

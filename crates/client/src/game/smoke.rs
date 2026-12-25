@@ -1010,7 +1010,7 @@ impl Smoke {
             43 => {
                 if let Some(r) = &mut g.run {
                     // (As if one had met everybody already.)
-                    r.heard = g.content.texts.keys().take(14).cloned().collect();
+                    r.heard = g.content.texts.keys().cloned().collect();
                 }
                 g.act(super::Do::Go(Screen::Diary { page: 0 }));
             }

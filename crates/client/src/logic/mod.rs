@@ -3,6 +3,7 @@
 pub mod atlas;
 pub mod bag;
 pub mod buttons;
+pub mod chart;
 pub mod errands;
 pub mod files;
 pub mod readable;
