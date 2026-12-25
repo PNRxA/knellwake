@@ -157,7 +157,14 @@ impl Chooser {
     }
 
     /// `far`: metres from the listener. `None` if it is not worth playing.
-    pub fn pick(&mut self, m: &Manifest, name: &str, now: f64, far: f32, pitch: f32) -> Option<Play> {
+    pub fn pick(
+        &mut self,
+        m: &Manifest,
+        name: &str,
+        now: f64,
+        far: f32,
+        pitch: f32,
+    ) -> Option<Play> {
         let s = m.sounds.get(name)?;
         let rank = rank(name);
         if far > FAR && rank < 3 {

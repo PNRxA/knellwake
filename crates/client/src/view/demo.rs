@@ -1057,9 +1057,15 @@ impl KnellDemo {
                 ("bolt", (0.8 - t * 0.21).rem_euclid(1.0)),
                 ("nova", (0.95 - t * 0.12).max(0.0)),
                 ("roll", 0.0),
-                ("bell", 0.0),
             ]
-            .map(|(icon, cool)| Slot { icon, cool });
+            .map(|(icon, cool)| Slot {
+                icon,
+                cool,
+                secs: cool * 6.0,
+                key: "1".into(),
+            })
+            .to_vec();
+            h.hp = ((h.health * 240.0) as i32, 240);
             h.boss = self.boss.as_ref().filter(|_| t > 3.6).map(|b| {
                 (
                     b.id,

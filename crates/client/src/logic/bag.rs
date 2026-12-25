@@ -112,9 +112,7 @@ impl<T> Around<T> {
     /// The one that would be taken up now.
     pub fn nearest(&self, at: V2) -> Option<usize> {
         let near = self.things.iter().enumerate();
-        let near = near
-            .map(|(i, t)| (i, t.0.dist(at)))
-            .filter(|t| t.1 < REACH);
+        let near = near.map(|(i, t)| (i, t.0.dist(at))).filter(|t| t.1 < REACH);
         near.min_by(|a, b| a.1.total_cmp(&b.1)).map(|t| t.0)
     }
 

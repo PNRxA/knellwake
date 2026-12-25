@@ -1245,14 +1245,19 @@ impl Fx {
             .filter(|w| w.id == id)
             .for_each(|w| w.out = w.out.max(0.01));
     }
-    /// Create or move a ring of force on the floor: middle, outer radius, width. Call it every frame; without a call it is gone.
-    pub fn wave(&mut self, id: u32, p: V3, r: f32, width: f32) {
+    /// Create or move a ring of force on the floor: middle, outer radius, width (all of it: a burning patch), and whether it is the wardens' own. Call it every frame; without a call it is gone.
+    pub fn wave(&mut self, id: u32, p: V3, r: f32, width: f32, ours: bool) {
         if !self.waves.iter().any(|w| w.id == id) {
             let mat = self.warn_mat.clone();
             let mut node = self.floor_disc(&mat, p);
+            let ramp = if ours {
+                self.a.ramp.soul
+            } else {
+                self.a.ramp.ember
+            };
             for (k, v) in [
                 ("shape", 3.0),
-                ("ramp", f32::from(self.a.ramp.ember)),
+                ("ramp", f32::from(ramp)),
                 ("prog", 1.0),
                 ("gone", 0.0),
             ] {

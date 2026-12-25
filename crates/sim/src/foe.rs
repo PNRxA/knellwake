@@ -19,6 +19,8 @@ const GAP: f32 = 0.25;
 /// Seconds to get into reach once it is one's turn.
 const PATIENCE: f32 = 3.0;
 pub const RISE: f32 = 0.9;
+/// How long a boss takes to stand up when somebody comes.
+const GETS_UP: f32 = 2.7;
 const CHANGE: f32 = 1.6;
 
 #[derive(Debug, Clone)]
@@ -65,6 +67,7 @@ pub struct Foe {
     side: f32,
     think: f32,
     sees: bool,
+    boss: bool,
 }
 
 /// A player, as enemies see them.
@@ -162,6 +165,7 @@ impl Foe {
             side: if rng.unit() < 0.5 { -1.0 } else { 1.0 },
             think: rng.range(0.0, 0.3),
             sees: true,
+            boss: d.is_boss(),
         }
     }
 
@@ -182,6 +186,9 @@ impl Foe {
         self.awake = true;
         if self.act == Act::Hidden {
             self.until = self.since + rng.range(0.05, 1.3);
+        } else if self.boss {
+            // Gets up first, so that nobody is run over while still looking.
+            self.begin(Act::Change, GETS_UP);
         } else {
             self.begin(Act::Move, 0.0);
         }

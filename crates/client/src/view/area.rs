@@ -396,15 +396,23 @@ mod tests {
             assert_eq!(d.walk.len(), a.def.walk.len(), "{again}");
             for (p, w) in d.walk.iter().zip(&a.def.walk) {
                 if let knell_sim::geom::Shape::Poly(w) = w {
-                    let same = |(a, b): (&[f32; 2], &knell_sim::V2)| near(a[0], b.x) && near(a[1], b.z);
+                    let same =
+                        |(a, b): (&[f32; 2], &knell_sim::V2)| near(a[0], b.x) && near(a[1], b.z);
                     assert!(p.len() == w.len() && p.iter().zip(w).all(same), "{again}");
                 }
             }
             assert_eq!(d.props.len(), a.def.props.len(), "{again}");
             for (p, q) in d.props.iter().zip(&a.def.props) {
                 let same = p.0 == q.mesh && near(p.1, q.at.x) && near(p.2, q.at.z);
-                assert!(same && near(p.3, q.yaw) && near(p.4, q.scale), "{again}: {p:?}");
-                assert!(d.place.iter().any(|m| m.0 == p.0 && near(m.1, p.1) && near(m.2, p.2)));
+                assert!(
+                    same && near(p.3, q.yaw) && near(p.4, q.scale),
+                    "{again}: {p:?}"
+                );
+                assert!(
+                    d.place
+                        .iter()
+                        .any(|m| m.0 == p.0 && near(m.1, p.1) && near(m.2, p.2))
+                );
             }
             let gates: Vec<_> = a.def.gates.iter().map(|g| g.wall).collect();
             assert_eq!(d.gates, gates, "{again}");
@@ -413,7 +421,13 @@ mod tests {
             const LOW: [&str; 3] = ["drum", "bones", "tuft"];
             for m in d.place.iter().filter(|m| !LOW.contains(&&*m.0)) {
                 let room = a.ground.clearance(knell_sim::v2(m.1, m.2), u32::MAX);
-                assert!(room < 0.3, "{} at {}, {} blocks nobody ({room} m)", m.0, m.1, m.2);
+                assert!(
+                    room < 0.3,
+                    "{} at {}, {} blocks nobody ({room} m)",
+                    m.0,
+                    m.1,
+                    m.2
+                );
             }
             // And the other way round: whatever stops one inside of the ground can be seen.
             for b in &a.def.block {

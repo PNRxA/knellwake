@@ -119,6 +119,8 @@ pub fn fit(win: (i32, i32)) -> (i32, i32, i32) {
 }
 
 pub struct View {
+    /// Footfalls of the last frames, for the ear: where, and whether in water. The game takes them out.
+    pub steps: Vec<(V3, bool)>,
     pub opts: Options,
     pub fx: Fx,
     pub time: f32,
@@ -216,6 +218,7 @@ impl View {
         layer.add_child(&screen);
         let fx = Fx::new(&assets, &stage);
         let mut v = Self {
+            steps: Vec::new(),
             opts,
             fx,
             time: 0.0,
@@ -334,6 +337,18 @@ impl View {
         if self.me == Some(id) {
             self.me = None;
         }
+    }
+    /// Everybody leaves.
+    pub fn clear(&mut self) {
+        self.fades.clear();
+        for f in std::mem::take(&mut self.figures).into_values() {
+            f.free();
+        }
+        self.me = None;
+    }
+    /// How many bodies there are, the dying included.
+    pub fn bodies(&self) -> usize {
+        self.figures.len()
     }
     pub fn figure(&self, id: Id) -> Option<&Figure> {
         self.figures.get(&id)
@@ -603,6 +618,9 @@ impl View {
                 Event::Step(p, _) => {
                     let wet = self.area.as_ref().is_some_and(|a| a.wetness(p) == 2);
                     let heavy = f.kind == Kind::Wheelbearer;
+                    if f.kind.is_warden() && self.steps.len() < 8 {
+                        self.steps.push((p, wet));
+                    }
                     self.fx.step(p, wet, heavy);
                     if heavy {
                         self.fx.trauma = self.fx.trauma.max(0.30);

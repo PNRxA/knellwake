@@ -89,7 +89,11 @@ impl Settings {
             &mut self.menu,
             &mut self.shake,
         ] {
-            *v = if v.is_finite() { v.clamp(0.0, 1.0) } else { 0.8 };
+            *v = if v.is_finite() {
+                v.clamp(0.0, 1.0)
+            } else {
+                0.8
+            };
         }
         self.quality = self.quality.min(2);
         self.ui = self.ui.clamp(-1, 1);
