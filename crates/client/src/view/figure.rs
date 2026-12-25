@@ -895,7 +895,14 @@ impl Figure {
         if on != self.flash_on {
             self.flash_on = on;
             let white = self.white && !soft && self.kind != Kind::Wheelbearer;
-            self.set("lift", if on > 0.0 { 1.3 } else { rest });
+            self.set(
+                "lift",
+                if on > 0.0 {
+                    if soft { 0.4 } else { 1.3 }
+                } else {
+                    rest
+                },
+            );
             self.set("flash", if white { on } else { 0.0 });
         }
         if let Some((f, rate)) = &mut self.fade {
