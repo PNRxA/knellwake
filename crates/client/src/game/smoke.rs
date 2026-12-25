@@ -576,8 +576,26 @@ impl Smoke {
             godot_print!("SMOKE: only {n} moments, {} with a warning", rims.len());
             return true;
         }
-        let hero = self.sights.iter().map(|s| s.hero).sum::<f32>() / n as f32;
-        hero < 0.85 || rims.iter().sum::<f32>() / (rims.len() as f32) < 0.92
+        let mean = |all: &[f32]| all.iter().sum::<f32>() / all.len() as f32;
+        let hero: Vec<f32> = self.sights.iter().map(|s| s.hero).collect();
+        let mut bad = mean(&hero) < 0.85 || mean(&rims) < 0.92;
+        // It is the single moment that counts: whoever is struck has not seen that one.
+        let mut worst: Vec<&Moment> = self.sights.iter().filter(|s| s.rims.is_some()).collect();
+        worst.sort_by(|a, b| a.rims.unwrap_or(1.0).total_cmp(&b.rims.unwrap_or(1.0)));
+        let limit = worst[worst.len() / 20].rims.unwrap_or(1.0);
+        // (In a long run by chance; in the recorded fights it has to hold.)
+        if limit < 0.85 && self.role == Role::Tapes {
+            let x = worst[0];
+            godot_print!(
+                "SMOKE: in the worst twentieth only {:.0} % of the warnings are left (85 % is the limit); the worst: {:.0} % at {:.1} s, {}",
+                limit * 100.0,
+                x.rims.unwrap_or(1.0) * 100.0,
+                x.t,
+                x.what
+            );
+            bad = true;
+        }
+        bad
     }
 
     /// Sums up what has been seen, and writes the worst pictures.

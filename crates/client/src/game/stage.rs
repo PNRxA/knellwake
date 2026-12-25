@@ -1618,6 +1618,7 @@ impl Stage {
         Self::sync_walls(view, c, m);
         // (A candle in the gatehouse for each place of the act that lies behind us.)
         view.bells(m.behind(c, 1) as u8);
+        view.mended(m.behind(c, 2) as u8);
         let here = m.people(c, at);
         let gone: Vec<String> = self
             .people

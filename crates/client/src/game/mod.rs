@@ -1527,7 +1527,9 @@ impl Game {
             self.ui.reset();
         }
         // Is there a fight?
-        let up = |f: &&knell_sim::FoeView| !matches!(f.snap.act, Does::Idle | Does::Hidden);
+        let up = |f: &&knell_sim::FoeView| {
+            !matches!(f.snap.act, Does::Idle | Does::Hidden) && !f.is_calm() && !f.friend
+        };
         let near = r.session.mirror.foes.values().filter(up);
         let fight = near.filter(|f| f.pos.dist(r.hero.pos) < 14.0).count() > 0;
         r.calm = if fight { 0.0 } else { r.calm + dt };
@@ -1840,7 +1842,12 @@ impl Game {
                 .values()
                 .filter(|f| f.state.is_some() && !f.info.downed);
             let near = up.min_by(|a, b| a.pos.dist(h.pos).total_cmp(&b.pos.dist(h.pos)));
+            let part = m.lifts.get(&m.me).copied().unwrap_or(0.0);
             Some(match near {
+                Some(f) if part > 0.0 => (
+                    format!("{:.0} %", part * 100.0),
+                    format!("{} is helping you up", f.info.sheet.name),
+                ),
                 Some(f) => (
                     "You are down".into(),
                     format!(
@@ -2046,6 +2053,8 @@ fn area_line(key: &str) -> &'static str {
         "scriptorium" => "Somebody is still writing.",
         "undercroft" => "Follow the lantern.",
         "belfry_court" => "Three frames, and one great wheel.",
+        "drove_road" => "Cattle that nobody drives any more.",
+        "rowan_inn" => "Half a roof, and a full table.",
         "rowanfall" => "The harvest was never brought in.",
         "saltmere" => "Mind the tide.",
         _ => "Its bell is silent.",
