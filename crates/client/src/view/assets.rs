@@ -90,7 +90,9 @@ impl Raw {
             s
         };
         let v = take(h.nv * 6)?
-            .chunks_exact(6)
+            .as_chunks::<6>()
+            .0
+            .iter()
             .map(|c| {
                 let q = |i: usize| {
                     f32::from(u16::from_le_bytes([c[i * 2], c[i * 2 + 1]])) / 65535.0 * h.size[i]
@@ -100,7 +102,9 @@ impl Raw {
             })
             .collect();
         let n = take(h.nv * 3)?
-            .chunks_exact(3)
+            .as_chunks::<3>()
+            .0
+            .iter()
             .map(|c| {
                 let q = |i: usize| f32::from(c[i] as i8) / 127.0;
                 Vector3::new(q(0), q(1), q(2)).normalized_or_zero()
@@ -134,12 +138,16 @@ impl Raw {
         }
         let i: Vec<i32> = if h.nv < 65536 {
             take(h.ni * 2)?
-                .chunks_exact(2)
+                .as_chunks::<2>()
+                .0
+                .iter()
                 .map(|c| i32::from(u16::from_le_bytes([c[0], c[1]])))
                 .collect()
         } else {
             take(h.ni * 4)?
-                .chunks_exact(4)
+                .as_chunks::<4>()
+                .0
+                .iter()
                 .map(|c| i32::from_le_bytes([c[0], c[1], c[2], c[3]]))
                 .collect()
         };

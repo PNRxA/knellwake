@@ -10,6 +10,8 @@ pub struct Ui {
     /// Number of the thing that has the focus.
     pub focus: usize,
     rects: Vec<Rect2>,
+    /// What the things are called, in the same order. (For the smoke run, which reads the screen.)
+    pub names: Vec<String>,
     last: Vec<Rect2>,
     mouse: Vector2,
     moved: bool,
@@ -52,6 +54,7 @@ impl Ui {
         self.t += dt;
         self.pad = b.pad;
         self.last = std::mem::take(&mut self.rects);
+        self.names.clear();
         self.mouse = Vector2::new(b.mouse.0, b.mouse.1) / pixel;
         self.moved = b.mouse_moved;
         self.click = b.was(Button::Mouse(1));
@@ -196,6 +199,7 @@ impl Pen<'_> {
         let r = Rect2::new(Vector2::new(x, y), Vector2::new(w, h));
         let i = self.ui.rects.len();
         self.ui.rects.push(r);
+        self.ui.names.push(String::new());
         let over = r.contains_point(self.ui.mouse) && !self.ui.pad;
         if over && self.ui.moved && self.ui.focus != i {
             self.ui.focus = i;
@@ -214,6 +218,7 @@ impl Pen<'_> {
     }
     pub fn button_if(&mut self, x: f32, y: f32, w: f32, s: &str, can: bool) -> bool {
         let h = self.spot(x, y, w, 17.0);
+        self.ui.names[h.index] = s.into();
         self.plate(x, y, w, 17.0, if h.on && can { GOLD } else { EDGE });
         if h.on && can {
             self.fill(x + 2.0, y + 2.0, w - 4.0, 13.0, BRASS, 0.55);
@@ -237,6 +242,7 @@ impl Pen<'_> {
     pub fn entry(&mut self, x: f32, y: f32, s: &str) -> bool {
         let w = self.width(Face::Head, s);
         let h = self.spot(x - 8.0, y - 13.0, w + 16.0, 18.0);
+        self.ui.names[h.index] = s.into();
         if h.on {
             self.fill(x - 10.0, y - 12.0, w + 20.0, 16.0, INK, 0.45);
             self.fill(x - 10.0, y - 12.0, 2.0, 16.0, GOLD, 1.0);
@@ -341,6 +347,13 @@ impl Pen<'_> {
                 .text(&mut self.o, Face::Small, x, y + 8.0, s, col(DIM, 1.0), true);
             x += self.width(Face::Small, s) + 14.0;
         }
+    }
+
+    pub fn accept(&self) -> &'static str {
+        if self.ui.pad { "A" } else { "Enter" }
+    }
+    pub fn back(&self) -> &'static str {
+        if self.ui.pad { "B" } else { "Esc" }
     }
 
     pub fn title(&mut self, x: f32, y: f32, s: &str) {

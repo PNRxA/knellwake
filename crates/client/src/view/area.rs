@@ -390,6 +390,11 @@ mod tests {
         let c = knell_sim::Content::game().unwrap();
         for a in &c.areas {
             let path = format!("{gen_}area/{}/area.json", a.def.key);
+            if !std::path::Path::new(&path).exists() {
+                // (Not built yet: the game keeps the way there shut.)
+                assert_ne!(a.def.key, "cloister");
+                continue;
+            }
             let d: Desc = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
             let again = "run tools/artgen/area.py";
             let near = |x: f32, y: f32| (x - y).abs() < 1e-3;

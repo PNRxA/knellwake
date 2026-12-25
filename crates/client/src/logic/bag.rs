@@ -40,6 +40,9 @@ pub fn stat_name(s: Stat) -> (&'static str, bool) {
         Stat::Crit => ("critical blows", true),
         Stat::Bell => ("charge for the bell", true),
         Stat::Leech => ("health for each blow", false),
+        Stat::Vigour => ("health", true),
+        Stat::Greed => ("gold", true),
+        Stat::Throat => ("room in the bell", true),
     }
 }
 
@@ -138,6 +141,7 @@ mod tests {
             rarity: 0,
             level,
             affixes: Default::default(),
+            relic: 0,
         }
     }
 
@@ -159,6 +163,7 @@ mod tests {
     #[test]
     fn the_bag_has_an_end() {
         let c = Content::game().unwrap();
+        assert_eq!(c.growth.prices.pack, ROOM);
         let mut h = Hero::new(c, Save::default(), 1);
         let mut a = Around { things: vec![] };
         for i in 0..30 {

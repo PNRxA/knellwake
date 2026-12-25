@@ -9,7 +9,7 @@ use std::collections::{BTreeMap, VecDeque};
 
 use knell_protocol::{
     Act, Angle, AreaState, EnemyId, EnemySnap, PlayerId, PlayerInfo, PlayerState, ServerMsg,
-    Snapshot, Zone,
+    Snapshot, Zone, ZoneKind,
 };
 
 use crate::content::{AttackDef, Content, Strike, level_times};
@@ -102,6 +102,25 @@ pub struct Threat {
     pub dir: V2,
     pub marks: Vec<V2>,
     pub(crate) spent: bool,
+    /// Something has ended it before its time (a crash, a stumble), in ms.
+    pub until: Option<u32>,
+}
+
+/// A line of torn ground: one is slow there.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Furrow {
+    pub from: V2,
+    pub to: V2,
+    pub width: f32,
+}
+
+/// Wind, announced or blowing.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Gust {
+    pub at: u32,
+    /// Index into the hazards of the area: its zone, wind-up and strength.
+    pub hazard: u8,
+    pub dir: V2,
 }
 
 #[derive(Debug, Clone)]
@@ -142,6 +161,15 @@ pub struct Mirror {
     pub threats: Vec<Threat>,
     pub shots: Vec<Shot>,
     pub dangers: Vec<Danger>,
+    /// Pieces of stubble (`Stubble::at` says where) and when they caught fire, in ms. They burn for
+    /// `BURNS` seconds.
+    pub fires: BTreeMap<u16, u32>,
+    /// The last ones at the end.
+    pub furrows: VecDeque<Furrow>,
+    pub gust: Option<Gust>,
+    /// How hard the world is, and how far all of its areas are (this one: see `area`).
+    pub tier: u8,
+    pub realm: Vec<AreaState>,
     /// The world time that is shown, in ms.
     pub now: f64,
     /// How much farther the world's clock is than ours, in ms.
@@ -163,6 +191,11 @@ impl Default for Mirror {
             threats: Vec::new(),
             shots: Vec::new(),
             dangers: Vec::new(),
+            fires: BTreeMap::new(),
+            furrows: VecDeque::new(),
+            gust: None,
+            tier: 0,
+            realm: Vec::new(),
             now: 0.0,
             ahead: None,
             heard: VecDeque::new(),
@@ -218,6 +251,32 @@ impl Mirror {
                     (f.info.area, f.state, f.track) = (*area, None, Track::default());
                 }
             }
+            ServerMsg::Realm { tier, areas } => {
+                (self.tier, self.realm) = (*tier, areas.to_vec());
+            }
+            ServerMsg::Fire { at, cells } => {
+                self.fires.extend(cells.iter().map(|c| (*c, *at)));
+            }
+            ServerMsg::Furrow {
+                from, to, width, ..
+            } => {
+                let (from, to) = ((*from).into(), (*to).into());
+                self.furrows.push_back(Furrow {
+                    from,
+                    to,
+                    width: f32::from(*width) / 16.0,
+                });
+                if self.furrows.len() > crate::run::FURROWS {
+                    self.furrows.pop_front();
+                }
+            }
+            ServerMsg::Gust { at, hazard, dir } => {
+                self.gust = Some(Gust {
+                    at: *at,
+                    hazard: *hazard,
+                    dir: (*dir).into(),
+                });
+            }
             ServerMsg::Area(a) if a.area == self.area.area => self.area = *a,
             ServerMsg::Telegraph {
                 at,
@@ -240,9 +299,13 @@ impl Mirror {
                     dir: (*dir).into(),
                     marks: marks.iter().map(|m| (*m).into()).collect(),
                     spent: false,
+                    until: None,
                 });
             }
             ServerMsg::Cancel { at, enemy } => {
+                for t in self.threats.iter_mut().filter(|t| t.enemy == *enemy) {
+                    t.until = Some(*at);
+                }
                 self.threats.retain(|t| t.enemy != *enemy || t.lands <= *at);
             }
             ServerMsg::Shots {
@@ -295,6 +358,9 @@ impl Mirror {
                 self.threats.clear();
                 self.shots.clear();
                 self.dangers.clear();
+                self.fires.clear();
+                self.furrows.clear();
+                self.gust = None;
                 self.last = None;
             }
             _ => {}
@@ -306,6 +372,9 @@ impl Mirror {
         self.foes.clear();
         self.threats.clear();
         self.shots.clear();
+        self.fires.clear();
+        self.furrows.clear();
+        self.gust = None;
         self.dangers = zones
             .iter()
             .map(|z| Danger {
@@ -394,11 +463,13 @@ impl Mirror {
             let active = attack_def(c, t.kind, t.attack).map_or(0.0, |a| a.active);
             now < f64::from(t.lands) + f64::from(active) * 1000.0 + 50.0
         });
+        self.fires
+            .retain(|_, at| now < f64::from(*at) + f64::from(crate::fire::BURNS) * 1000.0);
         let ground = c.area(self.area.area).map(|a| &a.ground);
         let open = self.area.open;
         self.shots.retain(|s| {
             let p = s.pos(now);
-            let wall = |g: &Ground| g.clearance(p, open) < s.size * 0.3;
+            let wall = |g: &Ground| g.air(p, open) < s.size * 0.3;
             now < f64::from(s.at) || s.from.dist(p) < s.reach && !ground.is_some_and(wall)
         });
         self.dangers.retain(|d| {
@@ -417,12 +488,70 @@ impl Mirror {
         (snap.at.max(self.now.max(0.0) as u32), snap)
     }
 
+    /// The level of enemies here, with the tier.
+    pub fn level(&self, c: &Content) -> u8 {
+        let area = c.area(self.area.area).map_or(1, |a| a.def.level);
+        area.saturating_add(self.tier_def(c).levels)
+    }
+
+    pub fn tier_def<'a>(&self, c: &'a Content) -> &'a crate::content::TierDef {
+        let t = &c.growth.tiers;
+        &t[usize::from(self.tier).min(t.len() - 1)]
+    }
+
+    /// What the damage of everything here is multiplied with.
+    pub fn hits(&self, c: &Content) -> f32 {
+        level_times(self.level(c)) * self.tier_def(c).damage
+    }
+
+    /// Whether the stubble at `p` burns and hurts.
+    pub fn hot(&self, c: &Content, p: V2) -> bool {
+        let since = c.area(self.area.area).and_then(|a| a.stubble.cell(p));
+        let since = since.and_then(|c| self.fires.get(&c));
+        since.is_some_and(|t| self.now > f64::from(*t) + f64::from(crate::fire::CATCHES) * 1000.0)
+    }
+
+    /// The wind that blows at `p`, in metres a second.
+    pub fn wind(&self, c: &Content, p: V2) -> V2 {
+        let blows = || {
+            let (g, area) = (self.gust?, c.area(self.area.area)?);
+            let h = area.def.hazards.get(usize::from(g.hazard))?;
+            let (gust, since) = (
+                h.gust?,
+                (self.now - f64::from(g.at)) as f32 / 1000.0 - h.windup,
+            );
+            let open = self.area.open;
+            let now = since >= 0.0 && since < gust.secs && h.zone.contains(p);
+            let on = now && !crate::growth::sheltered(&area.ground, p, g.dir, open);
+            on.then(|| g.dir * (gust.metres / gust.secs))
+        };
+        blows().unwrap_or(V2::ZERO)
+    }
+
+    /// Whether the ground at `p` is torn, or slippery.
+    pub fn torn(&self, p: V2) -> bool {
+        let near = |f: &Furrow| crate::geom::on_segment(p, f.from, f.to).dist(p) < f.width / 2.0;
+        self.furrows.iter().any(near)
+    }
+
+    pub fn slick(&self, c: &Content, p: V2) -> bool {
+        self.dangers.iter().any(|d| {
+            let z = &d.zone;
+            let slick = match z.kind {
+                ZoneKind::Attack { kind, attack } => attack_def(c, kind, attack)
+                    .and_then(|a| a.leaves)
+                    .is_some_and(|l| l.slick),
+                ZoneKind::Hazard(_) => false,
+            };
+            slick && V2::from(z.pos).dist(p) < f32::from(z.radius) / 16.0
+        })
+    }
+
     /// Health that this attack of this enemy costs at the level of the area.
     pub fn damage(&self, c: &Content, enemy: EnemyId, kind: u8, attack: u8) -> f32 {
-        let level = c.area(self.area.area).map_or(1, |a| a.def.level);
         let elite = self.foes.get(&enemy).is_some_and(|f| f.snap.elite);
         let base = attack_def(c, kind, attack).map_or(0.0, |a| a.damage);
-        base * level_times(level) * if elite { 1.35 } else { 1.0 }
+        base * self.hits(c) * if elite { 1.35 } else { 1.0 }
     }
 }
 

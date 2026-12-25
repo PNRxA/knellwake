@@ -112,6 +112,15 @@ impl Own {
         }
     }
 
+    /// See `World::set_tier`.
+    pub fn set_tier(&mut self, tier: u8) {
+        match &mut self.place {
+            Place::Here(w) => w.set_tier(tier),
+            Place::Hub(h) => h.set_tier(tier),
+            Place::Lost => {}
+        }
+    }
+
     pub fn kick(&self, who: PlayerId) {
         if let Place::Hub(h) = &self.place {
             h.kick(who);

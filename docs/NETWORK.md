@@ -31,7 +31,7 @@ are remembered. **Pause**: do not call `update`; only while `session.state() == 
 
 | | |
 | --- | --- |
-| Own character | `hero.pos`, `face` (radians, 0 = +x, a quarter turn = +z), `act` and `since` (seconds), `aim`, `hp`/`stats.hp`, `bell` (0-100), `cooldowns`, `downed`, `lifting` |
+| Own character | `hero.pos`, `face` (radians, 0 = +x, a quarter turn = +z), `act` and `since` (seconds), `aim`, `hp`/`stats.hp`, `bell` (0-100), `cooldowns`, `ready(i)` and `stock` (some skills have two charges), `downed`, `lifting` |
 | Own shots, burning ground | `hero.flying`, `hero.burning` |
 | Enemies | `session.mirror.foes`: `pos`, `face`, and `snap` with `kind`, `act`, `attack`, `since` (1/50 s), `hp` (of 255), `armour` (of 127), `elite` |
 | Friends | `session.mirror.friends`: `info` (name, level, look, area, host, downed), `pos`, `face`, `state`. `state` is `None` while they are in another area or nothing has come yet: don't draw them |
@@ -39,6 +39,9 @@ are remembered. **Pause**: do not call `update`; only while `session.state() == 
 | Shots of enemies | `session.mirror.shots`: `pos(mirror.now)`, `size` |
 | Danger on the ground | `session.mirror.dangers`: `zone` (see `Zone`): announced until `at + windup`, burning until `+ life` |
 | Doors, cleared groups, boss | `session.mirror.area` (`AreaState`): bits by index into the gates and groups of the area. Boss health: `foes[boss.enemy].snap.hp` |
+| Fire | `session.mirror.fires`: piece of stubble -> when it caught fire (ms). `area.stubble.at(piece)` is its middle; burns for `BURNS` s, hurts after `CATCHES` s |
+| Furrows, wind | `mirror.furrows`; `mirror.gust` (announced from `at`, blows from `at + windup` of its hazard for `gust.secs`) |
+| How far the world is | `mirror.realm`: `AreaState` of every area somebody has been in, `mirror.tier` |
 | Walls | `content.area(id)?.def` (shapes) and `.ground` (`clearance`, `clear`, `slide`) |
 
 `mirror.now` is world time in ms, 100 ms behind the newest word (`BEHIND`). **Use it as the clock for everything that comes from the
@@ -57,6 +60,27 @@ frames. So: sparks from `Struck`, number from `Hit` (`by == mirror.me` is ours).
 Item names and values: `knell_sim::loot::describe`.
 
 `Joined`/`Left`/`Notice::Joined` do not stop anything: no pause, no loading, except that the guest changes to the host's place.
+
+Two rules about numbers: take the hero's skills from `hero.kit`, not from the content (the tree changes them), and the level of enemies from `mirror.level(&content)`.
+`Out::Burst` and `Out::Chime` are what tree and relics do. `Gold` is in the purse already. `No(why)`: travelling was refused. `TierOpen`: the next tier can be chosen.
+
+### Between fights
+
+`hero.at_ease(&session.mirror)` says whether there is time (ask it before opening these screens; the functions themselves do not).
+
+```rust
+let mut hero = Hero::new(content.clone(), Save::read(&content, &text)?, seed);   // SaveError::Newer: leave the file alone
+std::fs::write(.., hero.save.write());                  // write to a new file first, then rename
+hero.learn(node_id); hero.forget();                     // open_nodes(&content, &hero.save.learned), save.free_points(), save.respec_price(&content)
+hero.wear(item); hero.reroll(Place::Pack(i), affix);    // save.reroll_price(..): None if there is nothing to reroll
+hero.save.carry(&content, item); .stow(&content, Place::Pack(i)); .sell(&content, Place::Stash(i));
+session.say(ClientMsg::Travel { area, way });           // way: index into the waypoints; open ones: AreaState::ways in mirror.realm
+session.say(ClientMsg::Follow { friend });
+session.set_tier(tier, &hero);                          // only in our own world; begins it anew for everybody
+```
+
+After changing `hero.save.worn` or `.learned` by hand call `hero.dress()`. Waypoints one has been at are kept in the save and open again in the next world of one's own.
+Friends can be in different areas of one world at once; an area without anybody stands still, and remembers what was cleared.
 
 To say something that is not fighting: `session.say(ClientMsg::Chat(Text::new(..)))`, `Ping`, `Exit { exit }` (index in the area; the
 world checks distance and groups). After changing looks: `ClientMsg::Sheet(hero.save.sheet.clone())`.
@@ -93,7 +117,7 @@ Without a screen: `cargo run -p knell-client --example bot -- ADDRESS` joins as 
 * **Inviting** moves the running world into `knell_server::Hub`, which has one thread. The host's messages go through a queue in memory. The hub
   gives the world back in the end. So a host whose window hangs or is being dragged does not stop the others.
 * **A guest who loses the world**: `World::go_on` makes a world from the last snapshot: same place, same enemies with their ids, wounds and
-  armour, same gates. What it can't know: which wave a group was at (it takes the last), enemies more than 30 m away, zones on the ground.
+  armour, same gates, and what was done in the other areas. What it can't know: which wave a group was at (it takes the last), enemies more than 30 m away, zones on the ground.
 
 ### Times
 

@@ -335,7 +335,20 @@ impl Session {
         show
     }
 
-    /// For everything that is not decided by [`Hero`]: chat, pings, exits.
+    /// Begins the whole world anew at this tier, for everybody in it. Only in a world of our own,
+    /// and only up to what `hero.save.tier` says is open. `false`: not here, or not yet.
+    pub fn set_tier(&mut self, tier: u8, hero: &Hero) -> bool {
+        let Place::Own(own) = &mut self.place else {
+            return false;
+        };
+        let ok = tier <= hero.save.tier;
+        if ok {
+            own.set_tier(tier);
+        }
+        ok
+    }
+
+    /// For everything that is not decided by [`Hero`]: chat, pings, exits, travelling.
     pub fn say(&mut self, msg: ClientMsg) {
         match &mut self.place {
             Place::Own(o) => o.send(msg),
@@ -478,7 +491,10 @@ impl Session {
         let (at, snap) = self.mirror.last();
         self.seed = self.seed.wrapping_add(1);
         let area = self.mirror.area;
-        let mut world = World::go_on(self.content.clone(), self.seed, at, area, &snap);
+        let known = self.mirror.realm.clone();
+        let realm = (self.mirror.tier, &known[..]);
+        let mut world = World::go_on(self.content.clone(), self.seed, at, area, &snap, realm);
+        world.open_ways(&hero.save.ways);
         // At the same place, and also down if we were.
         let pos = hero.pos;
         let me = world.join(hero.save.sheet.clone(), true, None);
@@ -515,6 +531,7 @@ impl Session {
 
 /// The first player in a world of our own.
 fn settle(mut world: World, hero: &Hero) -> Own {
+    world.open_ways(&hero.save.ways);
     // (There is room in an empty world.)
     let me = world
         .join(hero.save.sheet.clone(), true, None)

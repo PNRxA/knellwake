@@ -1,0 +1,456 @@
+//! Tree, relics, smith, stash, tiers, saves.
+
+mod common;
+
+use common::*;
+use knell_protocol::*;
+use knell_sim::*;
+
+fn content() -> std::sync::Arc<Content> {
+    Content::game().unwrap()
+}
+
+/// The same fight, once more: what the character does in it, as text.
+fn fight(save: Save) -> String {
+    let mut t = Table::new(21);
+    t.join("Ada");
+    let p = &mut t.players[0];
+    p.hero = Hero::new(t.content.clone(), save, 3);
+    p.passive = true;
+    t.frame();
+    let mut log = String::new();
+    let script = [
+        (
+            0.2,
+            Input {
+                attack: true,
+                ..Default::default()
+            },
+        ),
+        (
+            2.5,
+            Input {
+                skill: Some(0),
+                attack: true,
+                ..Default::default()
+            },
+        ),
+        (
+            3.5,
+            Input {
+                skill: Some(1),
+                attack: true,
+                ..Default::default()
+            },
+        ),
+        (
+            5.6,
+            Input {
+                skill: Some(2),
+                attack: true,
+                ..Default::default()
+            },
+        ),
+        (
+            5.0,
+            Input {
+                toll: true,
+                attack: true,
+                ..Default::default()
+            },
+        ),
+        (
+            6.2,
+            Input {
+                skill: Some(3),
+                attack: true,
+                ..Default::default()
+            },
+        ),
+        (
+            7.5,
+            Input {
+                dodge: true,
+                attack: true,
+                ..Default::default()
+            },
+        ),
+        (
+            8.2,
+            Input {
+                skill: Some(2),
+                attack: true,
+                ..Default::default()
+            },
+        ),
+        (
+            9.4,
+            Input {
+                skill: Some(3),
+                attack: true,
+                ..Default::default()
+            },
+        ),
+        (
+            9.2,
+            Input {
+                skill: Some(0),
+                attack: true,
+                ..Default::default()
+            },
+        ),
+    ];
+    // A crowd that stands still for us to hit: gaunts in the mirror only.
+    let snap = |at: u32| {
+        let enemy = |i: u16| EnemySnap {
+            id: EnemyId(500 + i),
+            kind: 1,
+            pos: Pos::new(-4.8 + f32::from(i % 3) * 0.8, 6.0 + f32::from(i / 3) * 0.8),
+            face: Angle(128),
+            hp: 255,
+            act: Act::Move,
+            attack: 0,
+            since: 0,
+            armour: 0,
+            lit: false,
+            elite: false,
+        };
+        let enemies = (0..9).map(enemy).collect();
+        ServerMsg::Snapshot(Snapshot {
+            at,
+            area: 1,
+            players: List::default(),
+            enemies,
+        })
+    };
+    let c = t.content.clone();
+    let p = &mut t.players[0];
+    p.hero.pos = v2(-5.6, 6.8);
+    for frame in 0..60 * 13 {
+        let time = frame as f32 * FRAME;
+        p.mirror.take(&c, &snap(1000 + frame * 17));
+        p.mirror.step(&c, FRAME);
+        let mut input = Input {
+            attack: true,
+            aim: v2(-4.0, 6.8),
+            ..Default::default()
+        };
+        for (at, i) in &script {
+            if (time - at).abs() < FRAME / 2.0 {
+                input = Input {
+                    aim: input.aim,
+                    ..*i
+                };
+            }
+        }
+        let mut all = p.hero.step(FRAME, &input, &mut p.mirror);
+        // Now and then somebody dies by us, and something hits us (or would).
+        if frame % 100 == 50 {
+            let death = ServerMsg::Death {
+                at: 0,
+                enemy: EnemyId(9000 + frame as u16),
+                kind: 1,
+                pos: Pos::new(-4.0, 6.8),
+                by: Some(PlayerId(0)),
+                xp: 0,
+            };
+            all.extend(p.hero.take(&p.mirror, &death));
+        }
+        if matches!(frame, 200 | 455 | 640) {
+            p.mirror.take(
+                &c,
+                &ServerMsg::Telegraph {
+                    at: p.mirror.now as u32,
+                    windup: 50,
+                    enemy: EnemyId(500),
+                    kind: 13,
+                    attack: 2,
+                    from: p.hero.pos.into(),
+                    dir: Angle(0),
+                    marks: List::default(),
+                },
+            );
+        }
+        if frame == 290 {
+            p.hero.hp = p.hero.stats.hp * 0.3;
+            p.hero.bell = p.hero.bell.max(100.0);
+        }
+        for o in all {
+            if !matches!(o, Out::Send(ClientMsg::State(_))) {
+                log.push_str(&format!("{frame} {o:?}\n"));
+            }
+        }
+        if frame % 6 == 0 {
+            log.push_str(&format!(
+                "{:.0} {:.0} {:?}\n",
+                p.hero.hp, p.hero.bell, p.hero.stock
+            ));
+        }
+    }
+    log
+}
+
+fn with(learned: Vec<u8>, relic: Option<&RelicDef>, c: &Content) -> Save {
+    let mut s = Save {
+        learned,
+        ..Default::default()
+    };
+    s.sheet.level = 25;
+    if let Some(r) = relic {
+        let base = c.loot.bases.iter().find(|b| b.slot == r.slot).unwrap().id;
+        let affixes = List::default();
+        s.worn.push(Item {
+            base,
+            rarity: 4,
+            level: 1,
+            affixes,
+            relic: r.id,
+        });
+    }
+    s
+}
+
+/// None of them is a mere word: with each one the same fight goes differently.
+#[test]
+fn every_node_and_relic_changes_the_fight() {
+    let c = content();
+    assert_eq!(c.growth.tree.len(), 24);
+    assert!(c.loot.relics.len() >= 12);
+    let bare = fight(with(vec![], None, &c));
+    assert!(bare.lines().count() > 200 && bare == fight(with(vec![], None, &c)));
+    for n in &c.growth.tree {
+        // The way there, with and without the last step.
+        let mut way = vec![n.id];
+        while let Some(before) = c
+            .growth
+            .tree
+            .iter()
+            .find(|m| m.id == way[0])
+            .unwrap()
+            .after
+            .first()
+        {
+            way.insert(0, *before);
+        }
+        let with_it = fight(with(way.clone(), None, &c));
+        way.pop();
+        // (Not `assert_ne`: it would print both fights.)
+        assert!(
+            with_it != fight(with(way, None, &c)),
+            "{} does nothing",
+            n.key
+        );
+    }
+    for r in &c.loot.relics {
+        let mut plain = with(vec![], Some(r), &c);
+        plain.worn[0].relic = 0;
+        assert!(
+            fight(plain) != fight(with(vec![], Some(r), &c)),
+            "{} does nothing",
+            r.key
+        );
+    }
+    // How many of them do more than change numbers.
+    let new = |e: &Effect| matches!(e, Effect::When(_));
+    let nodes = c
+        .growth
+        .tree
+        .iter()
+        .filter(|n| n.effects.iter().any(new))
+        .count();
+    assert!(nodes >= 16, "{nodes}");
+}
+
+#[test]
+fn learning_takes_points_and_a_way_forgetting_takes_gold() {
+    let c = content();
+    let mut h = Hero::new(c.clone(), Save::default(), 1);
+    assert!(!h.learn(1), "no point at level 1");
+    h.save.sheet.level = 4;
+    assert!(!h.learn(4), "too far up");
+    assert!(h.learn(1) && !h.learn(1) && h.learn(3) && h.learn(4));
+    assert!(!h.learn(2), "three points, three nodes");
+    assert!(!h.forget(), "no gold");
+    h.save.gold = 80;
+    let crit = h.stats.crit;
+    assert!(h.forget() && h.save.gold == 5 && h.save.learned.is_empty());
+    assert!(h.stats.crit < crit && h.save.free_points() == 3);
+    assert!(!h.forget(), "nothing to forget");
+}
+
+#[test]
+fn a_second_charge_is_ready_at_once() {
+    let c = content();
+    let mut h = Hero::new(c.clone(), with(vec![21, 22, 24], None, &c), 1);
+    let mut m = Mirror::default();
+    m.take(
+        &c,
+        &ServerMsg::Welcome {
+            you: PlayerId(0),
+            at: 0,
+            pos: Pos::new(-6.0, 6.0),
+            area: AreaState {
+                area: 1,
+                ..Default::default()
+            },
+            players: List::default(),
+            zones: List::default(),
+        },
+    );
+    h.pos = v2(-6.0, 6.0);
+    assert_eq!(h.stock[2], 2);
+    let mut cast = |h: &mut Hero, secs: f32| {
+        let mut n = 0;
+        for i in 0..(secs / FRAME) as u32 {
+            let skill = (i % 30 == 0).then_some(2);
+            let input = Input {
+                skill,
+                ..Default::default()
+            };
+            m.step(&c, FRAME);
+            n += h
+                .step(FRAME, &input, &mut m)
+                .iter()
+                .filter(|o| **o == Out::Skill(2))
+                .count();
+        }
+        n
+    };
+    assert_eq!(cast(&mut h, 3.0), 2);
+    assert!(!h.ready(2) && h.cooldowns[2] > 0.0);
+    assert_eq!(cast(&mut h, 6.0), 1, "each comes back after its own time");
+}
+
+#[test]
+fn the_smith_replaces_one_affix_and_takes_gold() {
+    let c = content();
+    let mut rng = geom::Rng::new(5);
+    let item = loot::roll(&c.loot, 5, (2, 1.0), &mut rng).unwrap();
+    let n = item.affixes.len();
+    let mut s = Save {
+        gold: 10_000,
+        pack: vec![item.clone()],
+        ..Default::default()
+    };
+    let at = Place::Pack(0);
+    let price = s.reroll_price(&c, at).unwrap();
+    assert!(price > 0);
+    for i in 0..n {
+        let before = s.pack[0].clone();
+        assert!(s.reroll(&c, at, i, &mut rng));
+        let after = &s.pack[0];
+        assert_ne!(before.affixes[i].id, after.affixes[i].id);
+        for k in (0..n).filter(|k| *k != i) {
+            assert_eq!(before.affixes[k], after.affixes[k]);
+        }
+        let d = loot::describe(&c.loot, after).unwrap();
+        assert_eq!(d.stats.len(), n + 1);
+    }
+    assert_eq!(s.gold, 10_000 - price * n as u32);
+    assert!(!s.reroll(&c, at, n, &mut rng), "no such affix");
+    s.gold = price - 1;
+    assert!(!s.reroll(&c, at, 0, &mut rng));
+    assert_eq!(s.gold, price - 1);
+    let bare = Item {
+        affixes: List::default(),
+        rarity: 0,
+        ..item
+    };
+    s.pack.push(bare);
+    assert_eq!(s.reroll_price(&c, Place::Pack(1)), None);
+    // Into the stash, back, and sold.
+    assert!(s.stow(&c, Place::Pack(0)) && s.stash.len() == 1 && s.pack.len() == 1);
+    assert!(s.stow(&c, Place::Stash(0)) && s.stash.is_empty());
+    assert!(!s.stow(&c, Place::Stash(3)) && !s.stow(&c, Place::Worn(0)));
+    let gold = s.gold;
+    let got = s.sell(&c, Place::Pack(1)).unwrap();
+    assert!(got > 0 && s.gold == gold + got && s.pack.len() == 1);
+    // A full pack takes no more.
+    let one = s.pack[0].clone();
+    while s.carry(&c, one.clone()).is_ok() {}
+    assert_eq!(s.pack.len(), c.growth.prices.pack);
+    assert!(s.pack.len() < 100);
+}
+
+#[test]
+fn relics_are_found_and_more_of_them_at_night() {
+    let c = content();
+    let mut rng = geom::Rng::new(5);
+    let mut count = |luck| {
+        let mut n = 0;
+        for _ in 0..6000 {
+            let i = loot::roll(&c.loot, 10, (0, luck), &mut rng).unwrap();
+            assert_eq!(i.relic != 0, usize::from(i.rarity) == loot::RELIC);
+            if let Some(r) = c.loot.relics.iter().find(|r| r.id == i.relic) {
+                let d = loot::describe(&c.loot, &i).unwrap();
+                assert_eq!(
+                    (d.slot, &d.name, d.text.as_ref()),
+                    (r.slot, &r.name, Some(&r.text))
+                );
+                n += 1;
+            }
+        }
+        n
+    };
+    let (first, later) = (count(1.0), count(5.5));
+    assert!(
+        (90..220).contains(&first) && later > first * 2,
+        "{first} {later}"
+    );
+}
+
+/// A character of the first version, as it was written then. Never change this text.
+const VERSION_1: &str = r#"{
+  "sheet": { "name": "Ada", "level": 7, "look": [1, 0, 3, 0, 0, 0, 0, 0] },
+  "xp": 123.5,
+  "worn": [ { "base": 1, "rarity": 2, "level": 6, "affixes": [ { "id": 2, "value": 7 }, { "id": 7, "value": 3 }, { "id": 9, "value": 1 } ] } ],
+  "pack": [ { "base": 40, "rarity": 0, "level": 5, "affixes": [] } ]
+}"#;
+
+#[test]
+fn old_characters_live_on() {
+    let c = content();
+    let s = Save::read(&c, VERSION_1).unwrap();
+    assert_eq!((s.version, s.sheet.level, s.xp), (SAVE_VERSION, 7, 123.5));
+    assert_eq!((&*s.sheet.name, s.sheet.look[2], s.gold), ("Ada", 3, 140));
+    assert_eq!((s.worn.len(), s.worn[0].relic, s.pack.len()), (1, 0, 1));
+    assert_eq!((s.free_points(), s.tier, s.stash.len()), (6, 0, 0));
+    // More than one can carry now goes to the stash.
+    let one = r#"{ "base": 40, "rarity": 0, "level": 5, "affixes": [] }"#;
+    let many = VERSION_1.replace(one, &[one; 55].join(","));
+    let much = Save::read(&c, &many).unwrap();
+    assert_eq!((much.pack.len(), much.stash.len()), (24, 31));
+    // Written and read again it is the same.
+    assert_eq!(Save::read(&c, &s.write()).unwrap(), s);
+    // Also as a part of something larger, as the game keeps it.
+    let whole = format!("[7, {VERSION_1}]");
+    let (_, part): (u8, Save) = serde_json::from_str(&whole).unwrap();
+    assert_eq!(part, s);
+    let hero = Hero::new(c.clone(), s, 1);
+    assert!(hero.stats.power > 17.0);
+}
+
+#[test]
+fn odd_saves_are_put_right_or_left_alone() {
+    let c = content();
+    let newer =
+        r#"{ "version": 99, "sheet": { "name": "Ada", "level": 7, "look": [0,0,0,0,0,0,0,0] } }"#;
+    assert!(matches!(Save::read(&c, newer), Err(SaveError::Newer)));
+    assert!(matches!(
+        Save::read(&c, "{ half"),
+        Err(SaveError::Broken(_))
+    ));
+    assert!(matches!(Save::read(&c, "[]"), Err(SaveError::Broken(_))));
+    assert!(serde_json::from_str::<(u8, Save)>(&format!("[7, {newer}]")).is_err());
+    // Nodes that are gone, that hang in the air, or that are too many.
+    let mut s = Save {
+        learned: vec![1, 200, 8, 11, 12, 13],
+        tier: 250,
+        ..Default::default()
+    };
+    s.sheet.level = 4;
+    let back = Save::read(&c, &s.write()).unwrap();
+    assert_eq!((back.learned.len(), back.free_points()), (3, 0));
+    assert!(!back.learned.contains(&200) && !back.learned.contains(&8));
+    assert_eq!(usize::from(back.tier), c.growth.tiers.len() - 1);
+}

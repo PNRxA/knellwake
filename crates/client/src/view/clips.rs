@@ -149,14 +149,18 @@ impl Library {
                 .get(c.at..c.at + rots * 8 + c.frames * 12)
                 .ok_or("short clip data")?;
             let rot = raw[..rots * 8]
-                .chunks_exact(8)
+                .as_chunks::<8>()
+                .0
+                .iter()
                 .map(|b| {
                     let v = |i: usize| f32::from(i16::from_le_bytes([b[i * 2], b[i * 2 + 1]]));
                     Quaternion::new(v(0), v(1), v(2), v(3)).normalized()
                 })
                 .collect();
             let hip = raw[rots * 8..]
-                .chunks_exact(12)
+                .as_chunks::<12>()
+                .0
+                .iter()
                 .map(|b| {
                     let v = |i: usize| {
                         f32::from_le_bytes([b[i * 4], b[i * 4 + 1], b[i * 4 + 2], b[i * 4 + 3]])

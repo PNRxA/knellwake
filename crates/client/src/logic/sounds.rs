@@ -48,25 +48,44 @@ pub fn group(name: &str) -> Group {
     }
 }
 
-/// Enemies that have no sounds of their own yet borrow, and are pitched so that they can be told apart.
-fn borrow(kind: &str) -> (&str, f32) {
-    match kind {
+/// Enemies that have no sounds of their own yet borrow, pitched so that they can be told apart.
+fn borrow(kind: &str) -> Option<(&'static str, f32)> {
+    Some(match kind {
         "pallbearer" => ("penitent", 0.86),
         "candler" => ("mourner", 1.22),
-        k => (k, 1.0),
-    }
+        "stookling" => ("gaunt", 1.3),
+        "hurdle_ram" => ("penitent", 0.95),
+        "gleaner" => ("mourner", 1.1),
+        "pressman" => ("penitent", 0.76),
+        "rookwife" => ("mourner", 1.35),
+        "rook" => ("gaunt", 1.6),
+        "tatterjack" => ("mourner", 0.88),
+        "old_harrow" => ("wheelbearer", 0.88),
+        _ => return None,
+    })
 }
 
-/// `what`: telegraph, attack, hurt, death or idle. With the pitch it is to be played at.
-pub fn of_foe(kind: &str, what: &str) -> (String, f32) {
-    let (k, pitch) = borrow(kind);
-    let what = match (k, what) {
+/// The sound with this name, or what stands in for it, and the pitch that makes up for it.
+pub fn find(m: &Manifest, name: &str) -> Option<(String, f32)> {
+    if m.sounds.contains_key(name) {
+        return Some((name.to_owned(), 1.0));
+    }
+    let (kind, what) = name.split_once('/')?;
+    let (other, pitch) =
+        borrow(kind).unwrap_or((if kind == "wheelbearer" { kind } else { "" }, 1.0));
+    let what = match (other, what) {
         ("wheelbearer", "telegraph") => "windup",
         ("wheelbearer", "attack") => "sweep",
         ("wheelbearer", "hurt" | "idle") => "stagger",
         (_, w) => w,
     };
-    (format!("{k}/{what}"), pitch)
+    let name = format!("{other}/{what}");
+    m.sounds.contains_key(&name).then_some((name, pitch))
+}
+
+/// `what`: telegraph, attack, hurt, death or idle. With the pitch it is to be played at.
+pub fn of_foe(kind: &str, what: &str) -> (String, f32) {
+    (format!("{kind}/{what}"), 1.0)
 }
 
 /// What an attack sounds like when it is announced, and when it lands.
@@ -78,6 +97,12 @@ pub fn of_attack(kind: &str, attack: &str) -> ((String, f32), Option<(String, f3
         ("candler", "spill") => ("hero/area_release".to_owned(), 1.2),
         ("candler", "rekindle") => ("world/drop_magic".to_owned(), 0.8),
         ("wheelbearer", "stamp" | "stamp_twice" | "quake" | "skulls") => own("wheelbearer/slam"),
+        ("old_harrow", "stamp" | "stamp_hard" | "tremor" | "chaff") => {
+            ("old_harrow/slam".into(), 1.0)
+        }
+        ("old_harrow", "gather" | "blaze") => ("old_harrow/phase".into(), 1.12),
+        ("stookling", "flare") => ("hero/area_release".into(), 1.1),
+        ("pressman", "cask") => ("hero/proj_impact".into(), 0.75),
         ("wheelbearer", "summons") => ("wheelbearer/phase".to_owned(), 1.12),
         // (The wheel has a loop of its own.)
         ("wheelbearer", "roll") => return (warns, Some(own("wheelbearer/sweep"))),
@@ -165,6 +190,8 @@ impl Chooser {
         far: f32,
         pitch: f32,
     ) -> Option<Play> {
+        let (name, stands_in) = find(m, name)?;
+        let (name, pitch) = (name.as_str(), pitch * stands_in);
         let s = m.sounds.get(name)?;
         let rank = rank(name);
         if far > FAR && rank < 3 {
@@ -328,7 +355,7 @@ mod tests {
     #[test]
     fn everything_that_is_asked_for_is_there() {
         let (m, c) = (manifest(), Content::game().unwrap());
-        let has = |n: &str| assert!(m.sounds.contains_key(n), "{n}");
+        let has = |n: &str| assert!(find(&m, n).is_some(), "{n}");
         for f in &c.foes {
             for a in &f.attacks {
                 let (warns, lands) = of_attack(&f.key, &a.key);

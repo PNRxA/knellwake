@@ -305,10 +305,28 @@ impl Smoke {
         }
     }
 
+    /// Goes down the list to the button with this name and presses it. `true` when it has been pressed.
+    fn choose(&mut self, g: &mut Game, name: &str) -> bool {
+        let at = g.ui.names.get(g.ui.focus).is_some_and(|n| n == name);
+        if !at && !g.ui.names.iter().any(|n| n == name) {
+            let s = format!("no button \"{name}\" among {:?}", g.ui.names);
+            self.end(g, Err(s));
+            return false;
+        }
+        self.press(g, if at { ENTER } else { DOWN });
+        at
+    }
+
     fn open_world(&mut self, g: &mut Game, n: usize) {
         match n {
-            0 | 2 => self.press(g, DOWN),
-            4 => self.press(g, ENTER),
+            0..=5 if g.screen == Screen::Pause => {
+                // (On every second step, so that the key is up in between; until it is there.)
+                if self.choose(g, "Invite friends") {
+                    self.step = 18 + 5;
+                } else if self.done.is_none() {
+                    self.step = 18;
+                }
+            }
             6 if !matches!(g.screen, Screen::Invite { .. }) => {
                 self.end(g, Err("Invite is not where it should be".into()));
             }
@@ -349,8 +367,13 @@ impl Smoke {
 
     fn join_world(&mut self, g: &mut Game, n: usize) {
         match n {
-            0 | 2 | 4 => self.press(g, DOWN),
-            6 => self.press(g, ENTER),
+            0..=7 if g.screen == Screen::Pause => {
+                if self.choose(g, "Join a friend") {
+                    self.step = 18 + 7;
+                } else if self.done.is_none() {
+                    self.step = 18;
+                }
+            }
             8 if !matches!(g.screen, Screen::Join { .. }) => {
                 self.end(g, Err("Join is not where it should be".into()));
             }
@@ -383,7 +406,7 @@ impl Smoke {
                     let mut rng = knell_sim::geom::Rng::new(5);
                     let loot = &g.content.loot;
                     for i in 0..13 {
-                        let item = knell_sim::loot::roll(loot, 6, i % 4, &mut rng);
+                        let item = knell_sim::loot::roll(loot, 6, (i % 5, 1.0), &mut rng);
                         r.hero.save.pack.extend(item);
                     }
                     for i in [0, 1, 2, 5] {
@@ -433,14 +456,38 @@ impl Smoke {
             })),
             21 => self.shot("settings_buttons"),
             22 => {
+                if let Some(r) = &mut g.run {
+                    r.hero.save.sheet.level = 9;
+                    r.hero.save.gold = 640;
+                    for n in [1, 3, 5, 21, 22] {
+                        r.hero.learn(n);
+                    }
+                    let some = r.hero.save.pack.split_off(6);
+                    r.hero.save.stash.extend(some);
+                    r.hero.save.ways = vec![(1, 7)];
+                }
+                g.act(super::Do::Go(Screen::Tree));
+            }
+            23 | 24 => self.press(g, DOWN),
+            25 => self.shot("tree"),
+            26..=33 if n.is_multiple_of(2) => {
+                g.act(super::Do::Go(Screen::Stone {
+                    tab: (n - 26) / 2,
+                    page: 0,
+                    pick: Some(knell_sim::Place::Worn(0)),
+                }));
+            }
+            27..=33 => self
+                .shot(["stone_travel", "stone_stash", "stone_smith", "stone_nights"][(n - 27) / 2]),
+            34 => {
                 let typed = "7K3M-Q".into();
                 g.act(super::Do::Go(Screen::Join {
                     typed,
                     from_title: false,
                 }));
             }
-            23 => self.shot("join"),
-            24 => self.end(g, Ok("the screens have been drawn".into())),
+            35 => self.shot("join"),
+            36 => self.end(g, Ok("the screens have been drawn".into())),
             _ => {}
         }
     }
@@ -678,7 +725,7 @@ impl Smoke {
                     "gaunt/telegraph",
                     "penitent/telegraph",
                     "wheelbearer/intro",
-                    "wheelbearer/windup",
+                    "wheelbearer/telegraph",
                     "bell/toll_full",
                     "world/gate",
                     "music/cloister_explore",
