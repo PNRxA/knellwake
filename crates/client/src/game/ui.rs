@@ -173,6 +173,13 @@ impl Pen<'_> {
             edge,
         );
     }
+    /// A piece of the living picture around `mid`, so many times as large.
+    pub fn picture(&mut self, x: f32, y: f32, w: f32, h: f32, mid: Vector2, zoom: f32) {
+        let src = Vector2::new(w, h) / zoom;
+        let to = Rect2::new(Vector2::new(x, y), Vector2::new(w, h));
+        let from = Rect2::new((mid - src * 0.5).floor(), src);
+        self.o.push(Op::Picture(self.hud.scaled(to), from));
+    }
     pub fn icon(&mut self, n: &str, x: f32, y: f32) {
         self.hud.icon(&mut self.o, n, x, y, 1.0, col(0xffffff, 1.0));
     }

@@ -68,6 +68,9 @@ pub struct Smoke {
     /// What a good player would do now.
     meant: Option<Input>,
     seen: BTreeSet<&'static str>,
+    /// Seconds until it may ask to go through a door again.
+    onward: f32,
+    door: Option<knell_protocol::ClientMsg>,
 }
 
 const ENTER: Button = Button::Key(key::ENTER);
@@ -131,6 +134,8 @@ impl Smoke {
             since: 0.0,
             meant: None,
             seen: BTreeSet::new(),
+            onward: 0.0,
+            door: None,
         }
     }
 
@@ -282,6 +287,9 @@ impl Smoke {
         // (The quitter is at the title now and then, the masher anywhere.)
         if g.run.is_some() {
             self.watch(g, dt);
+            if let (Some(r), Some(msg)) = (&mut g.run, self.door.take()) {
+                r.session.say(msg);
+            }
             self.wear(g);
         }
     }
@@ -753,11 +761,26 @@ impl Smoke {
             say("two_together");
         }
         let has = friend.is_some();
-        let all = (1u32 << g.content.areas[0].def.groups.len()) - 1;
+        let here = usize::from(m.area.area);
+        let groups = g
+            .content
+            .area(m.area.area)
+            .map_or(0, |a| a.def.groups.len());
+        let all = (1u32 << groups) - 1;
+        let last = here + 1 == g.content.areas.len();
+        // Done here: on to the next area, as soon as the feast is over.
+        self.onward -= dt;
+        if self.onward <= 0.0
+            && r.won < 2.0
+            && let Some(msg) = self.bot.say(&g.content, h, m)
+        {
+            self.onward = 1.0;
+            self.door = Some(msg);
+        }
         let cleared = m.area.cleared;
         let alive = m.foes.len();
         let bodies = g.view.bodies();
-        let won = cleared == all && r.won < 2.0;
+        let won = last && cleared == all && r.won < 2.0;
         let level = h.save.sheet.level;
         for s in moments {
             self.shot(&s);
@@ -829,6 +852,9 @@ impl Smoke {
                     "music/cloister_explore",
                     "music/cloister_combat",
                     "music/wheelbearer",
+                    "old_harrow/stamp",
+                    "world/fire_start",
+                    "world/gust",
                     "music/victory",
                     "hero/step_wet_stone",
                 ]

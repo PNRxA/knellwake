@@ -785,6 +785,10 @@ impl Hud {
         );
     }
 
+    /// From the pixels of the interface to those of the window.
+    pub fn scaled(&self, r: Rect2) -> Rect2 {
+        Rect2::new(r.position * self.k, r.size * self.k)
+    }
     /// The boss looks at you: a strip of the living picture, three times as large, beside its name.
     #[allow(clippy::too_many_arguments)]
     fn introduce(

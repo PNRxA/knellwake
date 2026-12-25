@@ -51,6 +51,101 @@ pub enum Act {
     WheelCharge,
     WheelKneel,
     WheelDeath,
+    // Rowanfall (beast.rs moves these; here are only their times)
+    Peck,
+    Hop,
+    Flare,
+    Charge,
+    Crash,
+    Butt,
+    RakeIn,
+    StiltStab,
+    Ring,
+    Topple,
+    Lob,
+    Backhand,
+    Tread,
+    SendRooks,
+    CallRooks,
+    Scold,
+    Stoop,
+    Scythe,
+    Vault,
+    Plough,
+    Rear,
+    HarrowSwing,
+    Chaff,
+    Gather,
+    Blaze,
+    Kindle,
+    Stumble,
+    HarrowFall,
+}
+
+impl Act {
+    pub const BEASTS: [Act; 28] = [
+        Act::Peck,
+        Act::Hop,
+        Act::Flare,
+        Act::Charge,
+        Act::Crash,
+        Act::Butt,
+        Act::RakeIn,
+        Act::StiltStab,
+        Act::Ring,
+        Act::Topple,
+        Act::Lob,
+        Act::Backhand,
+        Act::Tread,
+        Act::SendRooks,
+        Act::CallRooks,
+        Act::Scold,
+        Act::Stoop,
+        Act::Scythe,
+        Act::Vault,
+        Act::Plough,
+        Act::Rear,
+        Act::HarrowSwing,
+        Act::Chaff,
+        Act::Gather,
+        Act::Blaze,
+        Act::Kindle,
+        Act::Stumble,
+        Act::HarrowFall,
+    ];
+    /// The motion for an attack as `godot/data/foes.json` names it (creatures of Rowanfall).
+    pub fn of(foe: &str, attack: &str) -> Option<Act> {
+        Some(match (foe, attack) {
+            ("stookling", "jab") => Act::Peck,
+            ("stookling", "hop") => Act::Hop,
+            ("stookling", "flare") => Act::Flare,
+            ("hurdle_ram", "charge") => Act::Charge,
+            ("hurdle_ram", "crash") => Act::Crash,
+            ("hurdle_ram", "butt") => Act::Butt,
+            ("gleaner", "rake") => Act::RakeIn,
+            ("gleaner", "stilt") => Act::StiltStab,
+            ("gleaner", "sweep") => Act::Ring,
+            ("gleaner", "fall") => Act::Topple,
+            ("pressman", "cask") => Act::Lob,
+            ("pressman", "swipe") => Act::Backhand,
+            ("pressman", "tread") => Act::Tread,
+            ("rookwife", "send") => Act::SendRooks,
+            ("rookwife", "call_home") => Act::CallRooks,
+            ("rookwife", "scold") => Act::Scold,
+            ("rook", "stoop") => Act::Stoop,
+            ("tatterjack", "scythe") => Act::Scythe,
+            ("tatterjack", "leap") => Act::Vault,
+            ("old_harrow", "plough") => Act::Plough,
+            ("old_harrow", "fire_plough") => Act::Plough,
+            ("old_harrow", "stamp" | "stamp_hard" | "tremor") => Act::Rear,
+            ("old_harrow", "swing") => Act::HarrowSwing,
+            ("old_harrow", "chaff") => Act::Chaff,
+            ("old_harrow", "gather") => Act::Gather,
+            ("old_harrow", "blaze") => Act::Blaze,
+            ("old_harrow", "stumble") => Act::Stumble,
+            _ => return None,
+        })
+    }
 }
 
 /// Effects that belong to the motion itself, so that every blow has its trail without the game asking.
@@ -71,6 +166,24 @@ pub enum Cue {
     Quake,
     /// second phase: the rim catches fire
     Ignite,
+    /// bits of straw fly from the figure: how many
+    Straw(u8),
+    /// must spurts out of the press
+    Juice(u8),
+    /// wide flat cut of a long blade: radius, height
+    Cut(f32, f32),
+    /// the same all the way round
+    Round(f32, f32),
+    /// a lane is struck: length
+    Lane(f32),
+    /// a heavy foot comes down: 0.4 a man's, 1 a horse's
+    Stamp(f32),
+    /// rooks fly up from her (or come home)
+    Rooks(bool),
+    /// a sheaf goes up in flames
+    Blast,
+    /// the horse catches fire
+    Kindle,
 }
 
 pub struct Move {
@@ -133,6 +246,34 @@ pub fn get(a: Act) -> &'static Move {
         Act::WheelCharge => &W_CHARGE,
         Act::WheelKneel => &W_KNEEL,
         Act::WheelDeath => &W_DEATH,
+        Act::Peck => &PECK,
+        Act::Hop => &HOP,
+        Act::Flare => &FLARE,
+        Act::Charge => &CHARGE,
+        Act::Crash => &CRASH,
+        Act::Butt => &BUTT,
+        Act::RakeIn => &RAKE_IN,
+        Act::StiltStab => &STILT,
+        Act::Ring => &RING,
+        Act::Topple => &TOPPLE,
+        Act::Lob => &LOB,
+        Act::Backhand => &BACKHAND,
+        Act::Tread => &TREAD,
+        Act::SendRooks => &SEND,
+        Act::CallRooks => &CALL,
+        Act::Scold => &SCOLD,
+        Act::Stoop => &STOOP,
+        Act::Scythe => &SCYTHE,
+        Act::Vault => &VAULT,
+        Act::Plough => &PLOUGH,
+        Act::Rear => &REAR,
+        Act::HarrowSwing => &SWING,
+        Act::Chaff => &CHAFF,
+        Act::Gather => &GATHER,
+        Act::Blaze => &BLAZE,
+        Act::Kindle => &KINDLE,
+        Act::Stumble => &STUMBLE,
+        Act::HarrowFall => &H_FALL,
     }
 }
 
@@ -147,6 +288,140 @@ const PLAIN: Move = Move {
     plant: true,
     cues: &[],
 };
+
+// --- Rowanfall: times and effects only ---------------------------------------------------------------------------------------------------
+const fn beast(contact: f32, len: f32, cues: &'static [(f32, Cue)]) -> Move {
+    Move {
+        clip: PLAIN.clip,
+        keys: PLAIN.keys,
+        over: PLAIN.over,
+        len,
+        contact,
+        blend: 0.0,
+        two_hands: false,
+        plant: false,
+        cues,
+    }
+}
+static PECK: Move = beast(0.5, 0.95, &[(0.5, Cue::Straw(4))]);
+static HOP: Move = beast(
+    0.7,
+    1.05,
+    &[
+        (0.46, Cue::Dust(0.2)),
+        (0.7, Cue::Dust(0.4)),
+        (0.7, Cue::Straw(6)),
+    ],
+);
+static FLARE: Move = beast(0.75, 0.80, &[(0.75, Cue::Blast)]);
+static CHARGE: Move = beast(
+    0.95,
+    1.95,
+    &[
+        (0.16, Cue::Dust(0.2)),
+        (0.48, Cue::Dust(0.2)),
+        (0.8, Cue::Dust(0.2)),
+        (0.95, Cue::Dust(0.8)),
+    ],
+);
+static CRASH: Move = beast(
+    0.0,
+    2.8,
+    &[
+        (0.0, Cue::Straw(16)),
+        (0.02, Cue::Dust(1.0)),
+        (0.34, Cue::Dust(0.4)),
+    ],
+);
+static BUTT: Move = beast(0.65, 1.25, &[(0.65, Cue::Swipe(1.0))]);
+static RAKE_IN: Move = beast(0.8, 1.95, &[(0.8, Cue::Lane(5.6))]);
+static STILT: Move = beast(0.7, 1.3, &[(0.7, Cue::Dust(0.6))]);
+static RING: Move = beast(1.25, 2.65, &[(1.27, Cue::Round(3.9, 0.55))]);
+static TOPPLE: Move = beast(0.0, 3.2, &[(0.52, Cue::Dust(1.0)), (0.54, Cue::Straw(9))]);
+static LOB: Move = beast(1.15, 2.05, &[(1.15, Cue::Dust(0.3))]);
+static BACKHAND: Move = beast(0.85, 1.55, &[(0.85, Cue::Swipe(-1.0))]);
+static TREAD: Move = beast(
+    1.15,
+    2.05,
+    &[(1.15, Cue::Stamp(0.45)), (1.15, Cue::Juice(16))],
+);
+static SEND: Move = beast(0.9, 1.8, &[(0.9, Cue::Rooks(true))]);
+static CALL: Move = beast(0.8, 1.2, &[(0.8, Cue::Rooks(false))]);
+static SCOLD: Move = beast(0.75, 1.95, &[]);
+static STOOP: Move = beast(0.55, 1.15, &[]);
+static SCYTHE: Move = beast(0.55, 1.35, &[(0.54, Cue::Cut(2.25, 1.15))]);
+static VAULT: Move = beast(
+    0.6,
+    1.1,
+    &[
+        (0.3, Cue::Dust(0.3)),
+        (0.6, Cue::Chop(1.9)),
+        (0.6, Cue::Dust(0.8)),
+    ],
+);
+static PLOUGH: Move = beast(
+    1.15,
+    2.75,
+    &[
+        (0.19, Cue::Dust(0.6)),
+        (0.57, Cue::Dust(0.6)),
+        (0.95, Cue::Dust(0.6)),
+        (1.15, Cue::Dust(1.0)),
+    ],
+);
+static REAR: Move = beast(1.0, 2.0, &[(1.0, Cue::Stamp(1.0)), (1.02, Cue::Straw(14))]);
+static SWING: Move = beast(
+    0.85,
+    2.35,
+    &[(0.86, Cue::Cut(4.4, 0.5)), (1.3, Cue::Dust(1.0))],
+);
+static CHAFF: Move = beast(
+    1.35,
+    2.15,
+    &[
+        (0.4, Cue::Straw(18)),
+        (0.9, Cue::Straw(18)),
+        (1.35, Cue::Straw(30)),
+    ],
+);
+static GATHER: Move = beast(1.3, 2.1, &[(0.5, Cue::Straw(12)), (1.3, Cue::Straw(18))]);
+static BLAZE: Move = beast(
+    1.15,
+    2.2,
+    &[
+        (0.19, Cue::Dust(0.6)),
+        (0.57, Cue::Dust(0.6)),
+        (1.15, Cue::Stamp(1.0)),
+    ],
+);
+static KINDLE: Move = beast(
+    1.0,
+    3.0,
+    &[
+        (0.45, Cue::Dust(1.0)),
+        (0.98, Cue::Kindle),
+        (2.35, Cue::Stamp(1.0)),
+    ],
+);
+static STUMBLE: Move = beast(
+    0.0,
+    3.0,
+    &[
+        (0.12, Cue::Dust(1.0)),
+        (0.2, Cue::Straw(20)),
+        (0.3, Cue::Dust(1.0)),
+    ],
+);
+static H_FALL: Move = beast(
+    0.0,
+    99.0,
+    &[
+        (0.4, Cue::Dust(1.0)),
+        (0.5, Cue::Straw(24)),
+        (1.6, Cue::Stamp(1.0)),
+        (1.62, Cue::Straw(40)),
+    ],
+);
 
 // --- wardens -------------------------------------------------------------------------------------------------------------------------
 static LIGHT_A: Move = Move {
@@ -1789,9 +2064,9 @@ const W_PHASE_MOVE: Move = Move {
             &[
                 (0.0, BACK_ROT, Io),
                 (0.75, BACK_ROT, Io),
-                k(1.55, -30.0, 0.0, 30.0, Out),
-                k(2.70, -30.0, 0.0, 200.0, Io),
-                k(3.10, -26.0, 0.0, 216.0, Io),
+                k(1.55, -6.0, 0.0, 30.0, Out),
+                k(2.70, -6.0, 0.0, 200.0, Io),
+                k(3.10, -12.0, 0.0, 216.0, Io),
                 (3.70, [-20.0, 0.0, 216.0], Io),
             ],
         ),

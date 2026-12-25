@@ -29,20 +29,7 @@ pub fn of_attack(foe: &str, attack: &str) -> Act {
         ("wheelbearer", "charge") => Act::WheelCharge,
         ("wheelbearer", "summons" | "skulls") => Act::WheelCall,
         ("wheelbearer", _) => Act::WheelSlam,
-        ("stookling", "hop") | ("hurdle_ram" | "pressman" | "old_harrow", "butt" | "swipe") => {
-            Act::Bash
-        }
-        ("stookling", "flare") => Act::Chant,
-        ("hurdle_ram", _) => Act::Bash,
-        ("gleaner", "sweep") | ("tatterjack", "scythe") => Act::Reap,
-        ("gleaner", "rake") | ("tatterjack", _) | ("rook", _) => Act::Thrust,
-        ("gleaner", _) | ("pressman", "tread") => Act::Heavy,
-        ("pressman", _) | ("rookwife", "scold") => Act::Fling,
-        ("rookwife", _) => Act::Chant,
-        ("old_harrow", "swing") => Act::Reap,
-        ("old_harrow", "chaff" | "gather" | "blaze") => Act::Chant,
-        ("old_harrow", _) => Act::Heavy,
-        _ => Act::Claw,
+        _ => Act::of(foe, attack).unwrap_or(Act::Claw),
     }
 }
 

@@ -9,11 +9,12 @@ instance uniform float flag = 0.0;
 instance uniform float fade = 0.0;      // 0..1 eaten away in 2 px blocks with a burning edge (negative: with a green one); 2 = every other pixel
 instance uniform float over = -1.0;     // ramp override (afterimages)
 instance uniform float lift = 0.0; instance uniform float through = 0.0;
+instance uniform float trim = -1.0;     // wardens: the ramp of what is 'gold' on the things they wear, by rarity
 instance uniform float cloak = -1.0;    // wardens: the ramp that replaces the red of the cloth
 uniform float ember_ramp = -5.0;
 uniform float soul_ramp = -5.0;
 uniform float fire_ramp = -5.0;
-uniform float flash_ramp = 30.0; uniform float red_ramp = -5.0; uniform float gore_ramp = -5.0; uniform float capeb_ramp = -5.0;
+uniform float flash_ramp = 30.0; uniform float red_ramp = -5.0; uniform float gore_ramp = -5.0; uniform float capeb_ramp = -5.0; uniform float gold_ramp = -5.0;
 varying flat float ramp; varying flat float bias; varying vec3 wn; varying vec2 wpx;
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; w.y *= YS;
@@ -22,6 +23,7 @@ void vertex() {
 	if (over >= 0.0) VERTEX.z -= 0.7;       // afterimages stay behind the figure
 	wn = normalize(mat3(MODEL_MATRIX) * NORMAL); NORMAL = normalize(mat3(VIEW_MATRIX) * wn);
 	ramp = UV.x; bias = UV.y;
+	if (trim >= 0.0 && abs(ramp - gold_ramp) < 0.5) ramp = trim; else
 	if (cloak >= 0.0) { if (abs(ramp - red_ramp) < 0.5) ramp = cloak; else if (abs(ramp - gore_ramp) < 0.5) { ramp = cloak; bias -= 1.6; } else if (abs(ramp - capeb_ramp) < 0.5) { ramp = cloak; bias -= 2.2; } }
 }
 void fragment() {
@@ -33,6 +35,7 @@ void fragment() {
 	float l = (fig ? 2.45 : 2.75) + (fig ? 2.75 : 2.2) * dot(n, normalize(SUN)) + bias + lift + 0.35 * n.y;
 	float r = over >= 0.0 ? over : ramp; float fg = flag;
 	if (abs(ramp - ember_ramp) < 0.5) { fg = 2.0; l = 2.6 + 1.9 * n.z + bias; } else if (abs(ramp - fire_ramp) < 0.5) { fg = 2.0; l = 1.6 + 1.6 * n.z + 0.8 * bias; }
+	if (trim >= 0.0 && abs(ramp - soul_ramp) < 0.5) { fg = 2.0; l = 3.2 + 1.8 * n.z + 0.5 * bias; }
 	if (edge) { r = fade < 0.0 ? soul_ramp : ember_ramp; l = 5.0; fg = 2.0; }
 	if (flash > 0.45) { r = flash_ramp; l = 4.0; fg = 2.0; }
 	NORMAL = normalize(NORMAL); ROUGHNESS = 1.0; ALBEDO = pack(cls, sub, r, l, fg);

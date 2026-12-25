@@ -96,6 +96,8 @@ struct Game {
     run: Option<Run>,
     trouble: String,
     time: f32,
+    /// Time of the figure in the bag.
+    turn: f32,
     seed: u64,
     smoke: Option<Smoke>,
     quit: bool,
@@ -280,6 +282,7 @@ impl Game {
             run: None,
             trouble: String::new(),
             time: 0.0,
+            turn: 0.0,
             seed,
             smoke,
             quit: false,
@@ -444,6 +447,14 @@ impl Game {
         self.stage.clear(&mut self.view, true);
         if let Some(id) = self.stage.me.take() {
             self.view.despawn(id);
+        }
+        // (The title stands before the church.)
+        let first = &self.content.areas[0].def.key;
+        let there = |a: &crate::view::area::Area| a.desc.name == *first;
+        if !self.view.area.as_ref().is_some_and(there)
+            && let Err(e) = self.view.load_area(first)
+        {
+            godot_error!("area: {e}");
         }
         self.view.gates(0, true);
         self.places = self.saves.all();
@@ -795,8 +806,14 @@ impl Game {
             let at = Vector3::new(30.0 + 3.0 * t.sin(), 0.0, -8.6 + 1.2 * (t * 1.7).cos());
             self.view.frame(at);
         }
+        self.dress();
         if !halted {
             self.view.advance(dt);
+        } else if matches!(self.screen, Screen::Bag { .. }) {
+            // The warden in the bag turns slowly, facing us most of the time.
+            self.turn += dt;
+            let yaw = 0.35 + 0.95 * (self.turn * 0.8).sin();
+            self.view.turntable(dt, yaw);
         }
         if let Some(mut s) = self.smoke.take() {
             s.after(self);
@@ -807,6 +824,26 @@ impl Game {
         self.hud.advance(&self.view, dt);
         self.hear(dt);
         self.buttons.next();
+    }
+
+    /// Whatever is put on is seen at once, by oneself and by friends.
+    fn dress(&mut self) {
+        let Some(r) = &mut self.run else { return };
+        let outfit = stage::outfit(&r.hero);
+        let look = &mut r.hero.save.sheet.look;
+        let before = *look;
+        outfit.pack(look);
+        let new = before != *look;
+        if self.stage.wears != Some(outfit) {
+            self.stage.wears = Some(outfit);
+            if let Some(me) = self.stage.me {
+                self.view.dress(me, outfit);
+            }
+        }
+        if new {
+            let sheet = r.hero.save.sheet.clone();
+            r.session.say(ClientMsg::Sheet(sheet));
+        }
     }
 
     fn input(&mut self) -> Input {
@@ -956,8 +993,18 @@ impl Game {
                             }
                             r.save_in = Some(0.5);
                             self.hud.banner = Some((
-                                "The first bell rings".into(),
-                                "The Wheelbearer has laid down his wheel".into(),
+                                if key == "rowanfall" {
+                                    "The second bell rings"
+                                } else {
+                                    "The first bell rings"
+                                }
+                                .into(),
+                                if key == "rowanfall" {
+                                    "Old Harrow lies down in his own furrow"
+                                } else {
+                                    "The Wheelbearer has laid down his wheel"
+                                }
+                                .into(),
                                 -2.2,
                             ));
                         }
@@ -976,6 +1023,15 @@ impl Game {
                         && let Err(e) = self.view.load_area(&a.def.key)
                     {
                         godot_error!("area: {e}");
+                    }
+                    if let ServerMsg::Enter { area, .. } = &msg
+                        && let Some(a) = c.area(area.area)
+                    {
+                        let line = match a.def.key.as_str() {
+                            "rowanfall" => "The harvest was never brought in.",
+                            _ => "Its bell is silent.",
+                        };
+                        self.hud.banner = Some((a.def.name.clone(), line.into(), 0.0));
                     }
                     self.stage
                         .world(&mut self.view, &mut self.hud, &c, &r.hero, m, &msg, numbers);
@@ -1425,6 +1481,10 @@ impl Game {
             content: &self.content,
             saves: &self.places,
             hero: run.map(|r| &r.hero),
+            figure: self
+                .view
+                .hero_at()
+                .map(|p| self.view.to_picture(p + Vector3::new(0.0, 0.95, 0.0))),
             state: run.map(|r| r.session.state()),
             hosting: run.and_then(|r| r.session.hosting()),
             names,
