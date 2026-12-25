@@ -1,0 +1,72 @@
+# Playing
+
+## Starting it
+Rust (stable), [Godot 4.7.1](https://godotengine.org) as `godot`, and [just](https://just.systems):
+
+```sh
+just play          # builds, imports the sounds the first time, and starts the game
+```
+
+Without `just`: `cargo build -p knell-client`, copy `target/debug/libknell_client.so` (`.dll`, `.dylib`) to `godot/bin/`,
+`godot --headless --path godot --import` once, then `godot --path godot`.
+
+## Buttons
+All can be changed under Settings, Buttons. The names on the screen are those of whatever you used last.
+
+| | Keyboard and mouse | Pad (Xbox names) |
+| --- | --- | --- |
+| Walk | W A S D | left stick |
+| Aim | mouse | right stick; without it the nearest enemy ahead is meant |
+| Attack: three blows, the third is heavy | left button, held | X |
+| Mown Field: a full turn, 3 m | right button | Y |
+| Coffin Nail: flies 13 m | 1 | RB |
+| Hallowed Ground: burns for 4 s where you point | 2 | LB |
+| Warden's Leap: 5.5 m through everybody | 3 | RT |
+| Dodge: nothing hurts for 0.28 s | space | A |
+| Toll the bell, when it is full | Q | LT |
+| Take, help a friend up (hold), go on | E | B |
+| Point at something | middle button | RS |
+| Bag / menu | Tab / Esc | Back / Start |
+
+## How a fight goes
+Red marks on the floor show where a blow lands, and when: it falls as the bright front reaches the edge. Walk out, or dodge
+through. A button pressed up to 0.18 s early still counts; a dodge breaks off your own blow.
+
+Blows charge the hand bell. The **Toll** throws everybody around you off balance and cracks armour: that is the way to open a
+Penitent, a Pallbearer and the boss. When two wardens toll within a second it is a **peal**: larger, stronger, and it lifts
+friends who are down.
+
+Health comes back when nothing has hurt you for 5 s, and half of it when a group is cleared. Whoever is down stays so until a
+friend helps, for as long as one of you stands. When nobody does, all wake after 3 s at the last quiet place, with everything
+they carry; what has been cleared stays so.
+
+Things lie in a column of light: white, gold, green for the rarest. Everybody sees only their own. The bag compares them with
+what you wear.
+
+## Friends
+Only if a [Lilypad](https://github.com/PNRxA/lilypad) server is set (`LILYPAD_SERVER` when building or starting, or `lilypad`
+in `settings.json`); otherwise the buttons are not there.
+
+* **Invite**: Menu, Invite friends, Open the world. The code is hidden until you ask for it, and can be copied without showing
+  it. Nothing stops: friends appear beside you.
+* **Join**: from the title or the menu. You play on in your own world until the way there stands.
+* "Hide my IP address (slower)" for hosting and for joining; hosting with it hides your friends' as well.
+* The host can send somebody away; then there is a new code.
+* If the connection breaks, the game tries again for a few seconds and then goes on alone from the same place.
+
+Alone, the world waits while a screen is open. With friends it does not.
+
+## Where things are saved
+In Godot's user folder for the game: `characters/warden-N.json`, `settings.json`, each with the version before it as `.bak`. A
+removed warden is only renamed. Wardens keep level, things and looks; the cloister fills anew each time.
+
+## Checking it
+```sh
+just check                    # formatting, clippy, tests
+just smoke                    # title, menus, bag, settings in the real client
+just smoke solo               # the real client clears the area, by a bot; pictures in out/smoke
+just smoke hurt               # the same by a bot that dodges nothing
+just smoke together           # two clients through a Lilypad server on this computer; the guest is killed and comes back
+```
+They need xvfb and a Vulkan driver; software is enough. Pictures of moments can be chosen with `--shots=boss_fight,loot`; the
+names are in `crates/client/src/game/smoke.rs`.

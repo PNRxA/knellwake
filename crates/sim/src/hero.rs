@@ -12,7 +12,7 @@ use knell_protocol::{
 };
 
 use crate::content::{AttackDef, Content, Slot, Stat, Strike, Where};
-use crate::geom::{Rng, V2, turn};
+use crate::geom::{Rng, V2, turn, v2};
 use crate::ground::Ground;
 use crate::loot;
 use crate::mirror::Mirror;
@@ -60,6 +60,10 @@ pub enum Out {
         pos: V2,
         damage: f32,
         crit: bool,
+        /// `None`: the chain.
+        skill: Option<usize>,
+        /// Not a blow, only burning ground.
+        burns: bool,
     },
     Hurt {
         amount: f32,
@@ -302,7 +306,12 @@ impl Hero {
         old
     }
 
-    fn dress(&mut self) {
+    pub fn content(&self) -> &Arc<Content> {
+        &self.content
+    }
+
+    /// After a change of what is worn.
+    pub fn dress(&mut self) {
         let part = self.hp / self.stats.hp;
         self.stats = stats(&self.content, self.save.sheet.level, &self.save.worn);
         self.hp = self.stats.hp * part;
@@ -342,6 +351,7 @@ impl Hero {
             self.start(input.attack, m, &mut out);
             self.help(dt, input, m, &mut out);
             self.walk(dt, input, ground, open);
+            self.stay_out(dt, m, ground, open);
             self.strike(dt, m, ground, open, &mut out);
             self.suffer(m, ground, open, &mut out);
             let [after, part] = content.hero.mend;
@@ -568,6 +578,27 @@ impl Hero {
         self.vel = (self.pos - before) * (1.0 / dt.max(1e-3));
     }
 
+    /// Nobody stands inside a boss. (Smaller ones make room by themselves.)
+    fn stay_out(&mut self, dt: f32, m: &Mirror, ground: &Ground, open: u32) {
+        for f in m.foes.values() {
+            let Some(d) = self.content.foe(f.snap.kind).filter(|d| d.is_boss()) else {
+                continue;
+            };
+            let off = self.pos - f.pos;
+            let gap = d.radius + self.content.hero.radius - off.len();
+            if gap > 0.0 {
+                let way = if off.len() < 0.01 {
+                    v2(0.0, 1.0)
+                } else {
+                    off.unit()
+                };
+                // (Shoved aside, not thrown: he may run into us.)
+                let by = way * gap.min(14.0 * dt);
+                self.pos = ground.slide(self.pos, by, self.content.hero.radius, open);
+            }
+        }
+    }
+
     /// Our own blow goes on, and lands on whom it touches.
     fn strike(&mut self, dt: f32, m: &Mirror, ground: &Ground, open: u32, out: &mut Vec<Out>) {
         let c = self.content.clone();
@@ -678,6 +709,8 @@ impl Hero {
             pos,
             damage,
             crit,
+            skill,
+            burns: times < 1.0,
         });
         out.push(Out::Send(ClientMsg::Hit {
             enemy,

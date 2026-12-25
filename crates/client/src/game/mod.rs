@@ -1,0 +1,1304 @@
+//! Joins everything: buttons go in, the session goes on, view, gauges and sounds show it. The node `KnellGame` is the whole game.
+
+mod audio;
+mod menus;
+pub mod poses;
+mod smoke;
+mod stage;
+mod ui;
+
+use std::cell::RefCell;
+use std::collections::HashMap;
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::Duration;
+
+use godot::classes::display_server::{VSyncMode, WindowMode};
+use godot::classes::input::MouseMode;
+use godot::classes::notify::NodeNotification;
+use godot::classes::{
+    DisplayServer, INode, InputEvent, InputEventJoypadButton, InputEventJoypadMotion,
+    InputEventKey, InputEventMouseButton, InputEventMouseMotion, Node, Os,
+};
+use godot::obj::{EngineEnum, NewAlloc};
+use godot::prelude::*;
+use knell_protocol::{Act as Does, ClientMsg, HeroAct, ServerMsg};
+use knell_sim::loot::describe;
+use knell_sim::{Content, FoeDef, Hero, Input, Out, Strike, V2};
+
+use crate::logic::bag;
+use crate::logic::buttons::{Action, Button, Buttons, key, name};
+use crate::logic::saves::{Character, Place, Saves};
+use crate::logic::settings::Settings;
+use crate::logic::sounds::Mood;
+use crate::net::{self, Notice, Session, Show, State};
+use crate::view::hud::{DIM, GOLD, GREEN, HOT, Hud, INK, Label, Slot, col};
+use crate::view::{Options, Quality, View};
+use audio::Audio;
+use menus::{Do, Facts, Screen};
+use smoke::Smoke;
+use stage::{Stage, v3};
+use ui::{Pen, Ui};
+
+const SEATS: usize = 4;
+
+/// A warden at play.
+struct Run {
+    hero: Hero,
+    session: Session,
+    slot: usize,
+    played: f64,
+    felled: Vec<String>,
+    /// Seconds until it is saved, if there is something new.
+    save_in: Option<f32>,
+    /// Seconds since the last enemy nearby.
+    calm: f32,
+    /// Seconds of victory left.
+    won: f32,
+    bell: bool,
+    weak: f32,
+    under: Option<knell_protocol::EnemyId>,
+    /// Seconds on the ground.
+    down: f32,
+}
+
+impl Run {
+    fn character(&self) -> Character {
+        let mut c = Character::new("", 0);
+        c.save = self.hero.save.clone();
+        c.played = self.played;
+        c.felled = self.felled.clone();
+        c
+    }
+}
+
+struct Game {
+    content: Arc<Content>,
+    dir: PathBuf,
+    settings: Settings,
+    saves: Saves,
+    places: Vec<Place>,
+    view: View,
+    hud: Hud,
+    stage: Stage,
+    audio: Audio,
+    ui: Ui,
+    buttons: Buttons,
+    screen: Screen,
+    run: Option<Run>,
+    trouble: String,
+    time: f32,
+    seed: u64,
+    smoke: Option<Smoke>,
+    quit: bool,
+    window: Vector2i,
+}
+
+enum News {
+    Event(Gd<InputEvent>),
+    Close,
+    Unfocused,
+}
+type Heard = Rc<RefCell<Vec<News>>>;
+
+/// Hears what the engine says. A node of its own: the engine sometimes speaks in the middle of a call from `KnellGame`.
+#[derive(GodotClass)]
+#[class(init, base = Node)]
+pub struct KnellEars {
+    heard: Heard,
+    base: Base<Node>,
+}
+
+#[godot_api]
+impl INode for KnellEars {
+    fn input(&mut self, e: Gd<InputEvent>) {
+        self.heard.borrow_mut().push(News::Event(e));
+    }
+    fn on_notification(&mut self, what: NodeNotification) {
+        let n = match what {
+            NodeNotification::WM_CLOSE_REQUEST => News::Close,
+            NodeNotification::APPLICATION_FOCUS_OUT => News::Unfocused,
+            _ => return,
+        };
+        self.heard.borrow_mut().push(n);
+    }
+}
+
+#[derive(GodotClass)]
+#[class(init, base = Node)]
+pub struct KnellGame {
+    heard: Heard,
+    game: Option<Game>,
+    /// A picture to be saved, once it has been drawn: path, frames left.
+    shot: Option<(String, u8)>,
+    frames: u64,
+    base: Base<Node>,
+}
+
+#[godot_api]
+impl INode for KnellGame {
+    fn ready(&mut self) {
+        let mut args = HashMap::new();
+        for a in Os::singleton().get_cmdline_user_args().as_slice() {
+            let a = a.to_string();
+            let a = a.trim_start_matches("--");
+            let (k, v) = a.split_once('=').unwrap_or((a, "1"));
+            args.insert(k.to_string(), v.to_string());
+        }
+        self.base().get_tree().set_auto_accept_quit(false);
+        if let Some(mut r) = self.base().get_viewport() {
+            r.set_disable_3d(true);
+        }
+        let mut ears = KnellEars::new_alloc();
+        ears.bind_mut().heard = self.heard.clone();
+        self.base_mut().add_child(&ears);
+        let me = self.to_gd().upcast::<Node>();
+        match Game::new(&me, &args) {
+            Ok(g) => self.game = Some(g),
+            Err(e) => {
+                godot_error!("The game can't begin: {e}");
+                self.base().get_tree().quit_ex().exit_code(1).done();
+            }
+        }
+    }
+
+    fn process(&mut self, dt: f64) {
+        for h in std::mem::take(&mut *self.heard.borrow_mut()) {
+            let Some(g) = &mut self.game else { return };
+            match h {
+                News::Event(e) => g.event(e),
+                News::Close => g.quit = true,
+                News::Unfocused => g.buttons.let_go(),
+            }
+        }
+        if let Some((path, left)) = &mut self.shot {
+            if *left > 0 {
+                *left -= 1;
+                return;
+            }
+            let path = std::mem::take(path);
+            self.shot = None;
+            let img = self
+                .base()
+                .get_viewport()
+                .and_then(|v| v.get_texture())
+                .and_then(|t| t.get_image());
+            if img.is_none_or(|i| i.save_png(&path) != godot::global::Error::OK) {
+                godot_error!("no picture at {path}");
+            }
+        }
+        let size = DisplayServer::singleton().window_get_size();
+        let Some(g) = &mut self.game else { return };
+        if size != g.window && size.x > 0 {
+            g.window = size;
+            g.view.resize((size.x, size.y));
+            g.apply();
+        }
+        let steps = g.smoke.as_ref().map_or(1, |s| s.steps);
+        let dt = if steps > 1 { 1.0 / 60.0 } else { dt as f32 };
+        if steps > 1 {
+            // Playing fast: only now and then a frame is drawn, and those that are wanted.
+            self.frames += 1;
+            g.view.set_drawn(self.frames.is_multiple_of(12));
+        }
+        for _ in 0..steps {
+            g.tick(dt);
+            if let Some(path) = g.smoke.as_mut().and_then(Smoke::picture) {
+                g.view.set_drawn(true);
+                self.shot = Some((path, 1));
+                break;
+            }
+            if g.quit {
+                break;
+            }
+        }
+        if g.quit
+            && let Some(g) = self.game.take()
+        {
+            let code = g.smoke.as_ref().map_or(0, Smoke::verdict);
+            g.end();
+            self.base().get_tree().quit_ex().exit_code(code).done();
+        }
+    }
+}
+
+impl Game {
+    fn new(me: &Gd<Node>, args: &HashMap<String, String>) -> Result<Self, String> {
+        let content = Content::game().map_err(|e| e.to_string())?;
+        let dir = match args.get("user") {
+            Some(d) => PathBuf::from(d),
+            None => PathBuf::from(Os::singleton().get_user_data_dir().to_string()),
+        };
+        let mut settings = Settings::load(&dir);
+        if let Some(q) = args.get("quality").and_then(|q| q.parse().ok()) {
+            settings.quality = q;
+        }
+        let mut view = View::new(me, Options::default())?;
+        view.load_area(&content.areas[0].def.key)?;
+        let hud = Hud::new(me, &view)?;
+        let audio = Audio::new(me)?;
+        let smoke = args.get("smoke").map(|role| Smoke::new(role, args));
+        let seed = args
+            .get("seed")
+            .and_then(|s| s.parse().ok())
+            .unwrap_or_else(|| {
+                let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+                now.map_or(1, |d| d.as_micros() as u64)
+            });
+        let saves = Saves::new(&dir);
+        let mut g = Self {
+            places: saves.all(),
+            saves,
+            content,
+            dir,
+            settings,
+            view,
+            hud,
+            stage: Stage::default(),
+            audio,
+            ui: Ui::default(),
+            buttons: Buttons::default(),
+            screen: Screen::Title,
+            run: None,
+            trouble: String::new(),
+            time: 0.0,
+            seed,
+            smoke,
+            quit: false,
+            window: Vector2i::ZERO,
+        };
+        g.show_title();
+        g.apply();
+        Ok(g)
+    }
+
+    // ---- Input ---------------------------------------------------------------------------------
+
+    fn event(&mut self, e: Gd<InputEvent>) {
+        if self.smoke.is_some() {
+            return;
+        }
+        let e = match e.try_cast::<InputEventMouseMotion>() {
+            Ok(m) => {
+                let p = m.get_position();
+                self.buttons.point(p.x, p.y);
+                return;
+            }
+            Err(e) => e,
+        };
+        let e = match e.try_cast::<InputEventMouseButton>() {
+            Ok(m) => {
+                let b = Button::Mouse(m.get_button_index().ord() as u8);
+                if m.is_pressed() {
+                    self.down(b)
+                } else {
+                    self.buttons.up(b)
+                }
+                return;
+            }
+            Err(e) => e,
+        };
+        let e = match e.try_cast::<InputEventKey>() {
+            Ok(k) => {
+                let code = k.get_physical_keycode().ord();
+                if k.is_pressed() {
+                    let c = k.get_unicode();
+                    if code == key::BACKSPACE {
+                        self.buttons.typed.push('\u{8}');
+                    } else if k.is_ctrl_pressed() && code == 'V' as i32 {
+                        self.paste();
+                    } else if let Some(c) =
+                        char::from_u32(c).filter(|c| !c.is_control() && !k.is_ctrl_pressed())
+                    {
+                        self.buttons.typed.push(c);
+                    }
+                    if !k.is_echo() {
+                        self.down(Button::Key(code));
+                    }
+                } else {
+                    self.buttons.up(Button::Key(code));
+                }
+                return;
+            }
+            Err(e) => e,
+        };
+        let e = match e.try_cast::<InputEventJoypadButton>() {
+            Ok(b) => {
+                let n = Button::Pad(b.get_button_index().ord().max(0) as u8);
+                if b.is_pressed() {
+                    self.down(n)
+                } else {
+                    self.buttons.up(n)
+                }
+                return;
+            }
+            Err(e) => e,
+        };
+        if let Ok(a) = e.try_cast::<InputEventJoypadMotion>() {
+            let before = self.buttons.pressed().len();
+            self.buttons
+                .axis(a.get_axis().ord().max(0) as u8, a.get_axis_value());
+            if let Some(b) = self.buttons.pressed().get(before).copied() {
+                self.bind(b);
+            }
+        }
+    }
+
+    fn down(&mut self, b: Button) {
+        self.buttons.down(b);
+        self.bind(b);
+    }
+
+    /// A screen may be waiting for a button.
+    fn bind(&mut self, b: Button) {
+        if let Screen::Settings { bind, .. } = &mut self.screen
+            && let Some(a) = bind.take()
+        {
+            // (Escape and Start always lead to the menu, or one could lock oneself out.)
+            let fixed = [Button::Key(key::ESCAPE), Button::Pad(6)];
+            if fixed.contains(&b) || a == Action::Menu {
+                self.audio.say(&self.view, "ui/error");
+            } else {
+                self.settings.keys.set(a, b);
+                self.audio.say(&self.view, "ui/equip");
+                self.store();
+            }
+            self.buttons.eat();
+        }
+    }
+
+    fn paste(&mut self) {
+        let s = DisplayServer::singleton().clipboard_get().to_string();
+        self.buttons
+            .typed
+            .extend(s.trim().chars().take(40).filter(|c| !c.is_control()));
+    }
+
+    // ---- Settings ------------------------------------------------------------------------------
+
+    fn apply(&mut self) {
+        let s = &self.settings;
+        self.view.set_options(Options {
+            quality: [Quality::Low, Quality::Medium, Quality::High][usize::from(s.quality.min(2))],
+            reduced_flash: s.reduced_flash,
+            shake: s.shake * if s.reduced_flash { 0.5 } else { 1.0 },
+            outline: s.outline,
+        });
+        let (_, _, k) = self.view.grid();
+        self.hud.pixel = s.ui_pixel((self.window.x, self.window.y), k);
+        self.audio.volumes(s);
+        if self.smoke.is_some() {
+            return;
+        }
+        let mut d = DisplayServer::singleton();
+        let full = d.window_get_mode() == WindowMode::FULLSCREEN;
+        if full != s.fullscreen {
+            d.window_set_mode(if s.fullscreen {
+                WindowMode::FULLSCREEN
+            } else {
+                WindowMode::WINDOWED
+            });
+        }
+        let sync = if s.vsync {
+            VSyncMode::ENABLED
+        } else {
+            VSyncMode::DISABLED
+        };
+        if d.window_get_vsync_mode() != sync {
+            d.window_set_vsync_mode(sync);
+        }
+    }
+
+    fn store(&mut self) {
+        if let Err(e) = self.settings.store(&self.dir) {
+            godot_warn!("the settings could not be saved: {e}");
+        }
+    }
+
+    fn server(&self) -> Option<String> {
+        net::server_address(Some(&self.settings.lilypad))
+    }
+
+    // ---- Coming and going ----------------------------------------------------------------------
+
+    fn show_title(&mut self) {
+        self.stage.clear(&mut self.view, true);
+        if let Some(id) = self.stage.me.take() {
+            self.view.despawn(id);
+        }
+        self.view.gates(0, true);
+        self.places = self.saves.all();
+        self.go(Screen::Title);
+        self.hud.banner = None;
+        self.hud.news.clear();
+        self.view.cut_to(Vector3::new(30.0, 0.0, -7.4));
+    }
+
+    fn go(&mut self, s: Screen) {
+        if s != self.screen {
+            self.screen = s;
+            self.ui.reset();
+            self.buttons.eat();
+        }
+    }
+
+    fn start(&mut self, slot: usize) {
+        let Place::Taken(c) = self.saves.load(slot) else {
+            self.trouble = "This warden can't be read.".into();
+            return;
+        };
+        self.seed = knell_sim::mix(&[self.seed, 7]);
+        let mut hero = Hero::new(self.content.clone(), c.save, self.seed);
+        hero.dress();
+        let session = Session::alone(self.content.clone(), self.seed, &hero);
+        self.run = Some(Run {
+            hero,
+            session,
+            slot,
+            played: c.played,
+            felled: c.felled,
+            save_in: None,
+            calm: 9.0,
+            won: 0.0,
+            bell: false,
+            weak: 0.0,
+            under: None,
+            down: 0.0,
+        });
+        self.settings.last = Some(slot);
+        self.store();
+        self.trouble.clear();
+        self.go(Screen::None);
+        let a = &self.content.areas[0].def;
+        self.hud.banner = Some((
+            a.name.clone(),
+            "Its bell is silent. Find who holds it.".into(),
+            0.0,
+        ));
+    }
+
+    fn save(&mut self) {
+        if let Some(r) = &mut self.run {
+            r.save_in = None;
+            if let Err(e) = self.saves.store(r.slot, &r.character()) {
+                self.hud
+                    .news
+                    .push((format!("Could not be saved: {e}"), HOT, 0.0));
+            }
+        }
+    }
+
+    fn leave_run(&mut self) {
+        self.save();
+        if let Some(r) = self.run.take() {
+            r.session.quit(Duration::from_millis(600));
+        }
+    }
+
+    fn end(mut self) {
+        self.leave_run();
+        self.store();
+        self.stage.clear(&mut self.view, true);
+        self.view.clear();
+    }
+
+    fn act(&mut self, d: Do) {
+        match d {
+            Do::Go(s) => {
+                let first = matches!(
+                    &s,
+                    Screen::Join {
+                        from_title: true,
+                        ..
+                    }
+                );
+                if first && !self.places.iter().any(|p| matches!(p, Place::Taken(_))) {
+                    self.trouble = "Make a warden first, then join your friend.".into();
+                    return self.go(Screen::Wardens);
+                }
+                if !matches!(&s, Screen::Invite { .. }) {
+                    self.trouble.clear();
+                }
+                if self.screen == Screen::None {
+                    let bag = matches!(s, Screen::Bag { .. });
+                    self.audio
+                        .say(&self.view, if bag { "ui/bag_open" } else { "ui/confirm" });
+                } else {
+                    self.audio.say(&self.view, "ui/back");
+                }
+                self.go(s);
+            }
+            Do::Play => {
+                let bag = matches!(self.screen, Screen::Bag { .. });
+                self.audio
+                    .say(&self.view, if bag { "ui/bag_close" } else { "ui/back" });
+                self.go(Screen::None);
+            }
+            Do::Start(i) => self.start(i),
+            Do::Create { slot, name, cloak } => {
+                if let Err(e) = self.saves.store(slot, &Character::new(&name, cloak)) {
+                    self.trouble = format!("Could not be saved: {e}");
+                    return self.go(Screen::Wardens);
+                }
+                self.places = self.saves.all();
+                self.start(slot);
+            }
+            Do::Remove(i) => {
+                if let Err(e) = self.saves.remove(i) {
+                    self.trouble = e;
+                }
+                self.places = self.saves.all();
+                self.go(Screen::Wardens);
+            }
+            Do::Apply => {
+                self.apply();
+                self.store();
+            }
+            Do::Store => self.store(),
+            Do::PutOn(i) => {
+                if let Some(r) = &mut self.run {
+                    let ok = bag::put_on(&mut r.hero, i);
+                    if ok {
+                        r.save_in = Some(0.5);
+                    }
+                    self.audio
+                        .say(&self.view, if ok { "ui/equip" } else { "ui/error" });
+                }
+            }
+            Do::TakeOff(s) => {
+                if let Some(r) = &mut self.run {
+                    let ok = bag::take_off(&mut r.hero, s);
+                    if ok {
+                        r.save_in = Some(0.5);
+                    }
+                    self.audio
+                        .say(&self.view, if ok { "ui/equip" } else { "ui/error" });
+                }
+            }
+            Do::Drop(i) => {
+                if let Some(r) = &mut self.run
+                    && i < r.hero.save.pack.len()
+                {
+                    let item = r.hero.save.pack.remove(i);
+                    let beam = self.view.fx.loot(v3(r.hero.pos), stage::tier(&item));
+                    self.stage.loot.things.push((r.hero.pos, item, beam));
+                    r.save_in = Some(0.5);
+                    self.audio.say(&self.view, "world/drop_common");
+                }
+            }
+            Do::Host => {
+                self.trouble.clear();
+                if let (Some(s), Some(r)) = (self.server(), &mut self.run)
+                    && let Err(e) = r.session.host(&s, SEATS, self.settings.hide_hosting)
+                {
+                    self.trouble = e.0;
+                }
+            }
+            Do::StopHosting => {
+                if let Some(r) = &mut self.run {
+                    r.session.stop_hosting();
+                }
+                self.hud
+                    .news
+                    .push(("The world is yours alone again".into(), DIM, 0.0));
+                self.go(Screen::Pause);
+            }
+            Do::NewCode => {
+                if let Some(Err(e)) = self.run.as_ref().map(|r| r.session.new_code()) {
+                    self.trouble = e.0;
+                }
+            }
+            Do::Copy(s) => DisplayServer::singleton().clipboard_set(&s),
+            Do::Kick(p) => {
+                self.trouble.clear();
+                if let Some(Err(e)) = self.run.as_mut().map(|r| r.session.kick(p)) {
+                    self.trouble = e.0;
+                }
+                self.go(Screen::Invite {
+                    shown: false,
+                    copied: 9.0,
+                });
+            }
+            Do::Join(code) => {
+                self.trouble.clear();
+                if self.run.is_none() {
+                    let taken = |i: &usize| matches!(self.places.get(*i), Some(Place::Taken(_)));
+                    let slot = self
+                        .settings
+                        .last
+                        .filter(taken)
+                        .or_else(|| (0..self.places.len()).find(taken));
+                    let keep = std::mem::take(&mut self.screen);
+                    if let Some(i) = slot {
+                        self.start(i);
+                    }
+                    self.hud.banner = None;
+                    self.screen = match keep {
+                        // (One is in one's own world now; from here "back" leads there.)
+                        Screen::Join { typed, .. } => Screen::Join {
+                            typed,
+                            from_title: false,
+                        },
+                        s => s,
+                    };
+                }
+                if let (Some(s), Some(r)) = (self.server(), &mut self.run)
+                    && let Err(e) = r.session.join_code(&s, &code, self.settings.hide_joining)
+                {
+                    self.trouble = e.0;
+                }
+            }
+            Do::CancelJoin => {
+                if let Some(r) = &mut self.run {
+                    r.session.cancel_joining();
+                }
+            }
+            Do::Leave => {
+                if let Some(r) = &mut self.run {
+                    r.session.leave(&mut r.hero);
+                }
+                self.go(Screen::None);
+            }
+            Do::ToTitle => {
+                self.leave_run();
+                self.show_title();
+            }
+            Do::Quit => self.quit = true,
+            Do::Paste => self.paste(),
+        }
+    }
+
+    // ---- Every frame ---------------------------------------------------------------------------
+
+    fn tick(&mut self, dt: f32) {
+        self.time += dt;
+        if let Some(mut s) = self.smoke.take() {
+            s.before(self, dt);
+            self.smoke = Some(s);
+        }
+        let k = self.hud.pixel_now().max(1.0);
+        self.ui.begin(&self.buttons, k, dt);
+        // The menu button and the bag work in the game and lead back to it.
+        if self.run.is_some() {
+            let keys = &self.settings.keys;
+            let menu = self.buttons.hits(keys, Action::Menu);
+            let bag = self.buttons.hits(keys, Action::Bag);
+            let to = match &self.screen {
+                Screen::None if menu => Some(Do::Go(Screen::Pause)),
+                Screen::None if bag => Some(Do::Go(Screen::Bag { at: 0 })),
+                Screen::Bag { .. } if bag => Some(Do::Play),
+                Screen::Pause if menu && !self.ui.back => Some(Do::Play),
+                _ => None,
+            };
+            if let Some(d) = to {
+                self.act(d);
+                self.ui.back = false;
+            }
+        }
+        let alone = self
+            .run
+            .as_ref()
+            .is_some_and(|r| r.session.state() == State::Alone);
+        let joining = self.run.as_ref().is_some_and(|r| r.session.is_joining());
+        // Alone the world waits while a screen is open. (Not while a way to a friend is being made.)
+        let halted = alone && !joining && self.screen != Screen::None;
+        if self.run.is_some() && !halted {
+            self.play(dt);
+        }
+        if self.run.is_none() {
+            let t = self.time * 0.06;
+            let at = Vector3::new(30.0 + 3.0 * t.sin(), 0.0, -8.6 + 1.2 * (t * 1.7).cos());
+            self.view.frame(at);
+        }
+        if !halted {
+            self.view.advance(dt);
+        }
+        if let Some(mut s) = self.smoke.take() {
+            s.after(self);
+            self.smoke = Some(s);
+        }
+        self.gauges(dt);
+        self.menus(dt);
+        self.hud.advance(&self.view, dt);
+        self.hear(dt);
+        self.buttons.next();
+    }
+
+    fn input(&mut self) -> Input {
+        let Some(r) = &mut self.run else {
+            return Input::default();
+        };
+        let (h, m) = (&r.hero, &r.session.mirror);
+        let mut i = Input {
+            aim: h.pos + V2::from_angle(h.face) * 3.0,
+            ..Default::default()
+        };
+        r.under = None;
+        if self.screen != Screen::None {
+            return i;
+        }
+        if let Some(s) = self.smoke.as_mut()
+            && let Some(i) = s.input(&self.content, h, m)
+        {
+            return i;
+        }
+        let keys = &self.settings.keys;
+        let b = &self.buttons;
+        let (x, z) = b.go(keys);
+        i.go = V2 { x, z };
+        if b.pad {
+            let dir = b.look().map(|(x, z)| V2 { x, z });
+            let ahead = dir.unwrap_or(if i.go.len() > 0.1 {
+                i.go
+            } else {
+                V2::from_angle(h.face)
+            });
+            // The stick points roughly; the nearest enemy that way is meant.
+            let wide = if dir.is_some() { 0.35 } else { 1.0 };
+            let meant = m
+                .foes
+                .iter()
+                .filter(|(_, f)| f.can_be_hit() && f.pos.dist(h.pos) < 8.0)
+                .map(|(e, f)| {
+                    (
+                        e,
+                        f,
+                        knell_sim::geom::turn(ahead.angle(), (f.pos - h.pos).angle()).abs(),
+                    )
+                })
+                .filter(|(_, f, off)| *off < wide || f.pos.dist(h.pos) < 1.4 && *off < 1.6)
+                .min_by(|a, b| {
+                    (a.1.pos.dist(h.pos) + a.2 * 2.0).total_cmp(&(b.1.pos.dist(h.pos) + b.2 * 2.0))
+                });
+            r.under = meant.map(|m| *m.0);
+            i.aim = meant.map_or(h.pos + ahead.unit() * 4.5, |m| m.1.pos);
+        } else {
+            let mouse = Vector2::new(b.mouse.0, b.mouse.1);
+            let k = self.view.grid().2 as f32;
+            // Whoever is under the pointer is meant, body and all, not the floor behind them.
+            let touch = |f: &knell_sim::FoeView| {
+                let feet = self.view.to_window(v3(f.pos));
+                let tall = if self.content.foe(f.snap.kind).is_some_and(FoeDef::is_boss) {
+                    92.0
+                } else {
+                    56.0
+                };
+                let d = (mouse - feet) / k;
+                (d.x.abs() < tall * 0.3 && d.y < 8.0 && d.y > -tall).then_some(d.x.abs())
+            };
+            let over = m.foes.iter().filter(|f| f.1.can_be_hit());
+            let over = over.filter_map(|(e, f)| Some((*e, f.pos, touch(f)?)));
+            let over = over.min_by(|a, b| a.2.total_cmp(&b.2));
+            r.under = over.map(|o| o.0);
+            let floor = self.view.to_floor(mouse);
+            let floor = V2 {
+                x: floor.x,
+                z: floor.z,
+            };
+            // Elsewhere one points past one's own chest, not past one's feet.
+            let chest = self.view.to_window(v3(h.pos) + Vector3::new(0.0, 0.9, 0.0));
+            let chest = self.view.to_floor(chest);
+            let dir = floor
+                - V2 {
+                    x: chest.x,
+                    z: chest.z,
+                };
+            let ground = b.hits(keys, Action::Skill3);
+            i.aim = match over {
+                Some(o) => o.1,
+                None if ground => floor,
+                None => h.pos + dir,
+            };
+        }
+        i.attack = b.holds(keys, Action::Attack);
+        let skills = [
+            Action::Skill1,
+            Action::Skill2,
+            Action::Skill3,
+            Action::Skill4,
+        ];
+        i.skill = skills.iter().position(|a| b.hits(keys, *a));
+        i.dodge = b.hits(keys, Action::Dodge);
+        i.toll = b.hits(keys, Action::Toll);
+        i.help = b.holds(keys, Action::Use);
+        if b.hits(keys, Action::Ping) {
+            let at = i.aim;
+            r.session.say(ClientMsg::Ping {
+                pos: at.into(),
+                kind: 0,
+            });
+        }
+        i
+    }
+
+    fn play(&mut self, dt: f32) {
+        let input = self.input();
+        let takes = self.screen == Screen::None
+            && (self.buttons.hits(&self.settings.keys, Action::Use)
+                || self.smoke.as_ref().is_some_and(Smoke::takes));
+        let numbers = self.settings.numbers;
+        let Some(r) = &mut self.run else { return };
+        r.played += f64::from(dt);
+        r.weak -= dt;
+        if input.toll && r.hero.bell < 100.0 && r.weak <= 0.0 && !r.hero.downed {
+            r.weak = 0.8;
+            self.stage.hear("bell/toll_weak", 1.0, None);
+        }
+        let c = self.content.clone();
+        for s in r.session.update(dt, &input, &mut r.hero) {
+            match s {
+                Show::Own(o) => {
+                    if matches!(o, Out::Level(_)) {
+                        r.save_in = Some(0.2);
+                    }
+                    if let (Out::Hurt { amount }, Some(s)) = (&o, &mut self.smoke) {
+                        s.hurts(*amount);
+                    }
+                    let m = &r.session.mirror;
+                    self.stage
+                        .own(&mut self.view, &mut self.hud, &c, &r.hero, m, &o, numbers);
+                }
+                Show::World(msg) => {
+                    let m = &r.session.mirror;
+                    if let ServerMsg::Death { kind, .. } = &msg {
+                        r.save_in.get_or_insert(6.0);
+                        if c.foe(*kind).is_some_and(FoeDef::is_boss) {
+                            r.won = 9.0;
+                            let a = c.area(m.area.area);
+                            let key = a.map_or("", |a| a.def.key.as_str());
+                            if !r.felled.iter().any(|f| f == key) {
+                                r.felled.push(key.to_owned());
+                            }
+                            r.save_in = Some(0.5);
+                            self.hud.banner = Some((
+                                "The first bell rings".into(),
+                                "The Wheelbearer has laid down his wheel".into(),
+                                -2.2,
+                            ));
+                        }
+                    }
+                    if let ServerMsg::Left { player, why } = &msg {
+                        let _ = (player, why);
+                        self.stage.news.push(("A friend has gone".into(), DIM));
+                    }
+                    if let ServerMsg::Welcome { area, .. } | ServerMsg::Enter { area, .. } = &msg
+                        && let Some(a) = c.area(area.area)
+                        && self
+                            .view
+                            .area
+                            .as_ref()
+                            .is_none_or(|v| v.desc.name != a.def.key)
+                        && let Err(e) = self.view.load_area(&a.def.key)
+                    {
+                        godot_error!("area: {e}");
+                    }
+                    self.stage
+                        .world(&mut self.view, &mut self.hud, &c, &r.hero, m, &msg, numbers);
+                }
+                Show::Notice(n) => {
+                    let (text, color) = match n {
+                        Notice::Joined => {
+                            if matches!(self.screen, Screen::Join { .. }) {
+                                self.screen = Screen::None;
+                                self.ui.reset();
+                            }
+                            ("You are in your friend's world".to_string(), GREEN)
+                        }
+                        Notice::CouldNotJoin(t) => {
+                            self.trouble = t.0.clone();
+                            if matches!(self.screen, Screen::Join { .. }) {
+                                continue;
+                            }
+                            (format!("Could not join: {}", t.0), HOT)
+                        }
+                        Notice::Reconnecting => {
+                            ("The connection is lost. Trying again ...".into(), HOT)
+                        }
+                        Notice::Reconnected => ("Connected again".into(), GREEN),
+                        Notice::Alone(t) => (format!("{} You go on alone.", t.0), HOT),
+                    };
+                    self.stage.news.push((text, color));
+                    // A world that goes on alone, or another one, is told by no message.
+                    self.stage.cleared = r.session.mirror.area.cleared;
+                }
+            }
+        }
+        if takes
+            && !r.hero.downed
+            && r.hero.lifting.is_none()
+            && let Some(i) = self.stage.loot.nearest(r.hero.pos)
+        {
+            if let Some((item, beam)) = self.stage.loot.take(i, &mut r.hero) {
+                self.view.fx.loot_taken(beam);
+                self.stage.hear("world/pickup", 1.0, None);
+                if let Some(d) = describe(&c.loot, &item) {
+                    self.stage
+                        .news
+                        .push((d.name, menus::rarity_color(item.rarity)));
+                }
+                r.save_in = Some(0.5);
+            } else {
+                self.stage.news.push(("The bag is full".into(), HOT));
+                self.stage.hear("ui/error", 1.0, None);
+            }
+        }
+        if takes && let Some(a) = c.area(r.session.mirror.area.area) {
+            let near = |e: &knell_sim::ExitDef| {
+                let at = V2 {
+                    x: e.at[0],
+                    z: e.at[1],
+                };
+                r.hero.pos.dist(at) < e.at[2] + 1.2
+            };
+            if let Some(i) = a.def.exits.iter().position(near)
+                && c.area_by_key(&a.def.exits[i].to).is_some()
+            {
+                r.session.say(ClientMsg::Exit { exit: i as u8 });
+            }
+        }
+        let full = r.hero.bell >= 100.0;
+        if full && !r.bell {
+            self.stage.hear("bell/toll_ready", 1.0, None);
+        }
+        r.bell = full;
+        let still = self.settings.reduced_flash;
+        self.stage
+            .sync(&mut self.view, &c, &r.hero, &r.session.mirror, dt, still);
+        let here = r.session.mirror.friends.values();
+        let cloak = r.hero.save.sheet.look[0];
+        let cloak = (here.count() > 0).then_some(cloak);
+        self.stage.numbers(&mut self.hud, dt, cloak);
+        r.down = if r.hero.downed { r.down + dt } else { 0.0 };
+        // Is there a fight?
+        let up = |f: &&knell_sim::FoeView| !matches!(f.snap.act, Does::Idle | Does::Hidden);
+        let near = r.session.mirror.foes.values().filter(up);
+        let fight = near.filter(|f| f.pos.dist(r.hero.pos) < 14.0).count() > 0;
+        r.calm = if fight { 0.0 } else { r.calm + dt };
+        // Large words make room for a fight.
+        if fight
+            && let Some(b) = &mut self.hud.banner
+            && b.2 > 0.0
+            && !matches!(b.0.as_str(), "A peal!")
+        {
+            b.2 = b.2.max(3.6);
+        }
+        r.won -= dt;
+        if let Some(t) = &mut r.save_in {
+            *t -= dt;
+            if *t <= 0.0 {
+                self.save();
+            }
+        }
+    }
+
+    fn mood(&self) -> Mood {
+        let Some(r) = &self.run else {
+            return Mood::Title;
+        };
+        let m = &r.session.mirror;
+        let friends_up = m
+            .friends
+            .values()
+            .any(|f| !f.info.downed && f.state.is_some());
+        if r.hero.downed && !friends_up {
+            return Mood::Defeat;
+        }
+        if r.won > 0.0 {
+            return Mood::Victory;
+        }
+        match m.area.boss {
+            Some(b) if b.phase > 0 => Mood::BossLate,
+            Some(_) => Mood::Boss,
+            None if r.calm < 1.0 => Mood::Combat,
+            None => Mood::Explore,
+        }
+    }
+
+    fn hear(&mut self, dt: f32) {
+        for n in std::mem::take(&mut self.ui.sounds) {
+            self.audio.say(&self.view, n);
+        }
+        let centre = self.run.as_ref().map_or(Vector3::ZERO, |r| v3(r.hero.pos));
+        for (p, wet) in std::mem::take(&mut self.view.steps) {
+            self.stage.hear(
+                "hero/step_wet_stone",
+                if wet { 0.92 } else { 1.06 },
+                Some(p),
+            );
+        }
+        for h in std::mem::take(&mut self.stage.sounds) {
+            self.audio.play(&self.view, &h, centre);
+        }
+        let on = |b: bool, v: f32| if b { v } else { 0.0 };
+        let run = self.run.as_ref();
+        self.audio.hold("world/rain_loop", 1.0, 2.0);
+        self.audio
+            .hold("world/cloister_loop", on(run.is_some(), 1.0), 2.0);
+        let burns = run.is_some_and(|r| !r.hero.burning.is_empty());
+        self.audio.hold("hero/area_linger", on(burns, 1.0), 0.3);
+        self.audio.hold(
+            "wheelbearer/roll_loop",
+            on(self.stage.is_rolling(), 1.0),
+            0.15,
+        );
+        let mood = self.mood();
+        self.audio.step(dt, mood);
+    }
+
+    // ---- Gauges --------------------------------------------------------------------------------
+
+    fn gauges(&mut self, dt: f32) {
+        let hud = &mut self.hud;
+        for (s, c) in self.stage.news.drain(..) {
+            hud.news.push((s, c, 0.0));
+        }
+        hud.news.iter_mut().for_each(|n| n.2 += dt);
+        hud.news.retain(|n| n.2 < 6.0);
+        if let Some(b) = &mut hud.banner {
+            b.2 += dt;
+            if b.2 > 4.2 {
+                hud.banner = None;
+            }
+        }
+        hud.labels.clear();
+        hud.arrows.clear();
+        hud.mates.clear();
+        (hud.boss, hud.card, hud.plate, hud.prompt) = (None, None, None, None);
+        hud.gauges = self.run.is_some() && self.screen == Screen::None;
+        let Some(r) = &self.run else { return };
+        let (c, h, m) = (&self.content, &r.hero, &r.session.mirror);
+        let pad = self.buttons.pad;
+        let key_of = |a: Action| self.settings.keys.of(a, pad).map_or(String::new(), name);
+        hud.health = h.hp / h.stats.hp;
+        hud.hp = (h.hp.ceil() as i32, h.stats.hp.round() as i32);
+        hud.toll = h.bell / 100.0;
+        hud.bell_key = key_of(Action::Toll);
+        hud.level = (h.save.sheet.level, h.save.xp / h.needed().max(1.0));
+        let low = ((0.35 - hud.health) / 0.35).clamp(0.0, 1.0);
+        hud.alarm = if h.downed { 1.0 } else { low };
+        let mut slots = vec![Slot {
+            icon: "slash",
+            cool: 0.0,
+            secs: 0.0,
+            key: key_of(Action::Attack),
+        }];
+        let skills = [
+            Action::Skill1,
+            Action::Skill2,
+            Action::Skill3,
+            Action::Skill4,
+        ];
+        for (i, a) in skills.into_iter().enumerate() {
+            let whole = c.hero.skills[i].cooldown * (1.0 - h.stats.haste);
+            slots.push(Slot {
+                icon: poses::SKILL_ICONS[i],
+                cool: (h.cooldowns[i] / whole.max(0.1)).clamp(0.0, 1.0),
+                secs: h.cooldowns[i],
+                key: key_of(a),
+            });
+        }
+        slots.push(Slot {
+            icon: "roll",
+            cool: (h.dodge_in / c.hero.dodge.cooldown).clamp(0.0, 1.0),
+            secs: h.dodge_in.max(0.0),
+            key: key_of(Action::Dodge),
+        });
+        hud.slots = slots;
+        hud.mates = Stage::mates(m);
+        hud.arrows = self.stage.arrows(m);
+        hud.labels = self.stage.labels(c, h, m);
+        if let Some(b) = m.area.boss
+            && let (Some(f), Some(id), Some(d)) = (
+                m.foes.get(&b.enemy),
+                self.stage.figure_of(b.enemy),
+                c.foe(b.kind),
+            )
+        {
+            hud.armour = f32::from(f.snap.armour) / 127.0;
+            hud.boss = Some((id, d.name.clone(), f32::from(f.snap.hp) / 255.0));
+            hud.card = self
+                .stage
+                .card
+                .map(|t| (id, d.name.clone(), "bound to what broke him".into(), t));
+        }
+        if let Some(e) = r.under
+            && let (Some(f), Some(id)) = (m.foes.get(&e), self.stage.figure_of(e))
+            && let Some(d) = c.foe(f.snap.kind).filter(|d| !d.is_boss() && !f.snap.elite)
+        {
+            hud.plate = Some((id, d.name.clone(), f32::from(f.snap.hp) / 255.0));
+        }
+        let near = self.stage.loot.nearest(h.pos);
+        for (i, (p, item, _)) in self.stage.loot.things.iter().enumerate() {
+            if p.dist(h.pos) < 6.0
+                && let Some(d) = describe(&c.loot, item)
+            {
+                hud.labels.push(Label {
+                    at: Vector3::new(p.x, 0.5, p.z),
+                    text: d.name,
+                    color: menus::rarity_color(item.rarity),
+                    bar: None,
+                    plate: near == Some(i),
+                });
+            }
+        }
+        if self.screen != Screen::None {
+            hud.labels.clear();
+            return;
+        }
+        let down = m
+            .friends
+            .values()
+            .find(|f| f.info.downed && f.state.is_some() && f.pos.dist(h.pos) < 2.2);
+        hud.prompt = if h.downed {
+            // The world waits for a friend as long as one of them stands; when nobody does, all wake soon.
+            let up = m
+                .friends
+                .values()
+                .filter(|f| f.state.is_some() && !f.info.downed);
+            let near = up.min_by(|a, b| a.pos.dist(h.pos).total_cmp(&b.pos.dist(h.pos)));
+            Some(match near {
+                Some(f) => (
+                    "You are down".into(),
+                    format!(
+                        "{} can help you up ({:.0} m away), or ring a peal. There is no hurry",
+                        f.info.sheet.name,
+                        f.pos.dist(h.pos)
+                    ),
+                ),
+                None => {
+                    let left = (knell_sim::WIPE - r.down).max(0.0).ceil();
+                    let who = if m.friends.is_empty() {
+                        "You wake"
+                    } else {
+                        "All are down. You wake together"
+                    };
+                    (
+                        format!("{left:.0}"),
+                        format!("{who} at the last quiet place, with everything you carry"),
+                    )
+                }
+            })
+        } else if let Some(f) = down {
+            Some((
+                key_of(Action::Use),
+                format!("Hold to help {} up", f.info.sheet.name),
+            ))
+        } else if near.is_some() {
+            Some((key_of(Action::Use), "Take it".into()))
+        } else {
+            c.area(m.area.area).and_then(|a| {
+                let e = a.def.exits.iter().find(|e| {
+                    h.pos.dist(V2 {
+                        x: e.at[0],
+                        z: e.at[1],
+                    }) < e.at[2] + 1.2
+                })?;
+                let far = c.area_by_key(&e.to).is_none();
+                let s = if far {
+                    "The road beyond is not open yet"
+                } else {
+                    "Go on"
+                };
+                Some((
+                    if far {
+                        "...".into()
+                    } else {
+                        key_of(Action::Use)
+                    },
+                    s.to_string(),
+                ))
+            })
+        };
+        // The pointer of the game: a small cross, lighter over an enemy.
+        if !pad && self.smoke.is_none() {
+            let k = hud.pixel_now().max(1.0);
+            let (x, y) = (
+                (self.buttons.mouse.0 / k).round(),
+                (self.buttons.mouse.1 / k).round(),
+            );
+            let c = if r.under.is_some() { HOT } else { 0xf6ecca };
+            let mut o = Vec::new();
+            for (dx, dy, w, h) in [
+                (-6.0, 0.0, 4.0, 1.0),
+                (3.0, 0.0, 4.0, 1.0),
+                (0.0, -6.0, 1.0, 4.0),
+                (0.0, 3.0, 1.0, 4.0),
+            ] {
+                hud.fill(
+                    &mut o,
+                    x + dx - 1.0,
+                    y + dy - 1.0,
+                    w + 2.0,
+                    h + 2.0,
+                    col(INK, 1.0),
+                );
+                hud.fill(&mut o, x + dx, y + dy, w, h, col(c, 1.0));
+            }
+            hud.over.append(&mut o);
+        }
+    }
+
+    fn menus(&mut self, _dt: f32) {
+        self.ui.writing = false;
+        let mut screen = std::mem::take(&mut self.screen);
+        let mut typed = std::mem::take(&mut self.buttons.typed);
+        let (w, h) = self.hud.room(&self.view);
+        let run = self.run.as_ref();
+        let names = run.map_or(Vec::new(), |r| {
+            let of = |f: &knell_sim::Friend| (f.info.id, f.info.sheet.name.to_string());
+            r.session.mirror.friends.values().map(of).collect()
+        });
+        let version = concat!("v", env!("CARGO_PKG_VERSION"));
+        let facts = Facts {
+            content: &self.content,
+            saves: &self.places,
+            hero: run.map(|r| &r.hero),
+            state: run.map(|r| r.session.state()),
+            hosting: run.and_then(|r| r.session.hosting()),
+            names,
+            online: net::server_address(Some(&self.settings.lilypad)).is_some(),
+            joining: run.is_some_and(|r| r.session.is_joining()),
+            trouble: &self.trouble,
+            typed: &typed,
+            version,
+        };
+        let mut pen = Pen {
+            ui: &mut self.ui,
+            hud: &self.hud,
+            o: Vec::new(),
+            w,
+            h,
+        };
+        let wanted = menus::draw(&mut pen, &mut screen, &facts, &mut self.settings);
+        let mut ops = pen.o;
+        drop(facts);
+        typed.clear();
+        self.screen = screen;
+        self.hud.over.append(&mut ops);
+        for d in wanted {
+            self.act(d);
+        }
+        // The system's pointer in menus, the game's own in the game.
+        if self.smoke.is_none() {
+            let playing = self.run.is_some() && self.screen == Screen::None;
+            let want = if playing || self.buttons.pad {
+                MouseMode::HIDDEN
+            } else {
+                MouseMode::VISIBLE
+            };
+            let mut i = godot::classes::Input::singleton();
+            if i.get_mouse_mode() != want {
+                i.set_mouse_mode(want);
+            }
+        }
+        let _ = (
+            GOLD,
+            HeroAct::Idle,
+            Strike::Ring {
+                inner: 0.0,
+                radius: 0.0,
+            },
+        );
+    }
+}

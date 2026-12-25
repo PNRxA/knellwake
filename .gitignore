@@ -4,3 +4,7 @@
 *.tmp
 __pycache__/
 /out/
+/godot/bin/
+/godot/.godot/
+*.import
+*.uid

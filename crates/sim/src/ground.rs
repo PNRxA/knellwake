@@ -37,9 +37,10 @@ impl Ground {
         let origin = lo - v2(1.0, 1.0);
         let size = hi - origin + v2(1.0, 1.0);
         let (w, h) = ((size.x / NODE) as usize + 2, (size.z / NODE) as usize + 2);
-        let open = |p: V2| {
-            def.walk.iter().any(|s| s.contains(p)) && !def.block.iter().any(|s| s.contains(p))
-        };
+        let mut block = def.block.clone();
+        block.extend(def.props.iter().map(crate::content::PropDef::body));
+        let open =
+            |p: V2| def.walk.iter().any(|s| s.contains(p)) && !block.iter().any(|s| s.contains(p));
         let mut dist = vec![FAR; w * h];
         let reach = (FAR / NODE) as i32;
         // Every piece of an edge with ground on one side and none on the other is a wall.
@@ -57,7 +58,7 @@ impl Ground {
                 }
             }
         };
-        for s in def.walk.iter().chain(&def.block) {
+        for s in def.walk.iter().chain(&block) {
             s.edge(0.1, &mut wall);
         }
         for (i, d) in dist.iter_mut().enumerate() {

@@ -1,0 +1,1088 @@
+//! Scripted, seeded, fixed-step scenes for looking at the view without the game: `gallery`, `crowd`, `boss`, `tour`, `hud`.
+//! They are the scenes in `godot/scenes/` and are rendered by `scripts/render.sh`. The little choreography in here is a stand-in, not a simulation.
+
+use std::collections::HashMap;
+
+use godot::classes::{DirAccess, INode, Node, Os};
+use godot::prelude::*;
+
+use super::fx::Rng;
+use super::hud::{Hud, Slot, Tip};
+use super::moves;
+use super::*;
+
+/// One actor of the stand-in choreography.
+struct Mob {
+    id: Id,
+    kind: Kind,
+    p: V3,
+    yaw: f32,
+    v: V3,
+    hp: f32,
+    /// seconds until the running action is over, and until its blow lands
+    busy: f32,
+    lands: f32,
+    wait: f32,
+    act: Option<Act>,
+}
+
+fn reach(k: Kind) -> f32 {
+    match k {
+        Kind::Penitent => 1.9,
+        Kind::Candler => 6.0,
+        Kind::Wheelbearer => 3.0,
+        _ => 1.35,
+    }
+}
+fn pace(k: Kind) -> f32 {
+    match k {
+        Kind::Gaunt => 3.3,
+        Kind::Mourner => 1.7,
+        Kind::Penitent => 1.5,
+        Kind::Pallbearer => 1.35,
+        Kind::Candler => 1.2,
+        _ => 1.6,
+    }
+}
+fn health(k: Kind) -> f32 {
+    match k {
+        Kind::Gaunt => 1.0,
+        Kind::Mourner | Kind::Candler => 2.0,
+        Kind::Wheelbearer => 1e9,
+        _ => 4.0,
+    }
+}
+fn flat(v: V3) -> V3 {
+    V3::new(v.x, 0.0, v.z).normalized_or_zero()
+}
+fn yaw_of(v: V3) -> f32 {
+    v.x.atan2(v.z)
+}
+
+/// What the scripted warden does next.
+#[derive(Clone, Copy, Debug)]
+enum Do {
+    Go(f32, f32),
+    Light,
+    Light2,
+    Heavy,
+    Leap,
+    Dash(f32, f32),
+    Roll(f32, f32),
+    Shoot(f32, f32),
+    Nova,
+    Toll,
+    Peal,
+}
+
+struct Shot {
+    id: u32,
+    p: V3,
+    d: V3,
+    v: f32,
+    left: f32,
+    hostile: bool,
+}
+
+struct Play {
+    rng: Rng,
+    hero: Mob,
+    mobs: Vec<Mob>,
+    script: Vec<(f32, Do)>,
+    goal: Option<V3>,
+    glide: Option<(V3, V3, f32, f32)>,
+    late: Vec<(f32, Late)>,
+    shots: Vec<Shot>,
+    calm: bool,
+    kills: u32,
+    numbers: Vec<(V3, String, u8)>,
+    next_shot: u32,
+    centre: V3,
+    /// the boss, who is not one of the crowd
+    giant: Option<V3>,
+}
+enum Late {
+    Strike { reach: f32, half: f32, power: f32 },
+    Loose(V3),
+    NovaGoes(V3, f32),
+    TollGoes(bool),
+    Loot(V3, u8),
+}
+
+impl Play {
+    fn new(view: &mut View, at: V3, script: Vec<(f32, Do)>) -> Self {
+        let id = view.spawn(Kind::Warden(0), at, 1.2);
+        view.follow(id);
+        Self {
+            rng: Rng::new(7),
+            hero: Mob {
+                id,
+                kind: Kind::Warden(0),
+                p: at,
+                yaw: 1.2,
+                v: V3::ZERO,
+                hp: 1e9,
+                busy: 0.0,
+                lands: 0.0,
+                wait: 0.0,
+                act: None,
+            },
+            mobs: vec![],
+            script,
+            goal: None,
+            glide: None,
+            late: vec![],
+            shots: vec![],
+            calm: false,
+            kills: 0,
+            numbers: vec![],
+            next_shot: 1,
+            centre: at,
+            giant: None,
+        }
+    }
+    fn add(&mut self, view: &mut View, kind: Kind, p: V3) {
+        let yaw = yaw_of(self.hero.p - p);
+        let id = view.spawn(kind, p, yaw);
+        let wait = self.rng.range(0.2, 2.6);
+        self.mobs.push(Mob {
+            id,
+            kind,
+            p,
+            yaw,
+            v: V3::ZERO,
+            hp: health(kind),
+            busy: 0.0,
+            lands: 0.0,
+            wait,
+            act: None,
+        });
+    }
+    fn nearest(&self, max: f32) -> Option<V3> {
+        self.mobs
+            .iter()
+            .filter(|m| m.hp > 0.0)
+            .map(|m| m.p)
+            .chain(self.giant)
+            .filter(|p| p.distance_to(self.hero.p) < max)
+            .min_by(|a, b| {
+                a.distance_to(self.hero.p)
+                    .total_cmp(&b.distance_to(self.hero.p))
+            })
+    }
+
+    fn command(&mut self, view: &mut View, t: f32, d: Do) {
+        let me = self.hero.id;
+        let here = self.hero.p;
+        let face = |s: &mut Self, max: f32| {
+            if let Some(p) = s.nearest(max) {
+                s.hero.yaw = yaw_of(p - s.hero.p);
+            }
+            V3::new(s.hero.yaw.sin(), 0.0, s.hero.yaw.cos())
+        };
+        let mut act = |s: &mut Self, a: Act, rate: f32| {
+            let c = view.act(me, a, rate);
+            s.hero.busy = moves::get(a).len / rate;
+            s.goal = None;
+            c
+        };
+        match d {
+            Do::Go(x, z) => self.goal = Some(self.centre + V3::new(x, 0.0, z)),
+            Do::Light | Do::Light2 | Do::Heavy => {
+                let f = face(self, 4.0);
+                let (a, r, h, p, step) = match d {
+                    Do::Light => (Act::LightA, 2.3, 1.2, 1.0, 0.7),
+                    Do::Light2 => (Act::LightB, 2.3, 1.2, 1.0, 0.7),
+                    _ => (Act::Heavy, 2.7, 1.0, 2.0, 1.0),
+                };
+                let c = act(self, a, 1.0);
+                self.glide = Some((here, here + f * step, 0.0, c));
+                self.late.push((
+                    t + c,
+                    Late::Strike {
+                        reach: r,
+                        half: h,
+                        power: p,
+                    },
+                ));
+            }
+            Do::Leap => {
+                let f = face(self, 7.0);
+                let to = self.nearest(7.0).unwrap_or(here + f * 3.0)
+                    - f * if self.giant.is_some() { 1.9 } else { 1.3 };
+                let c = act(self, Act::Leap, 1.0);
+                self.glide = Some((here, to, -0.19, c - 0.19));
+                self.late.push((
+                    t + c,
+                    Late::Strike {
+                        reach: 2.9,
+                        half: 3.2,
+                        power: 3.0,
+                    },
+                ));
+            }
+            Do::Dash(x, z) | Do::Roll(x, z) => {
+                let to = V3::new(x, 0.0, z);
+                let dash = matches!(d, Do::Dash(..));
+                self.hero.yaw = if dash { yaw_of(-to) } else { yaw_of(to) };
+                act(self, if dash { Act::Dash } else { Act::Roll }, 1.0);
+                self.glide = Some((here, here + to, 0.0, 0.45));
+            }
+            Do::Shoot(x, z) => {
+                let aim = self.nearest(9.0).map_or(V3::new(x, 0.0, z), |p| p - here);
+                self.hero.yaw = yaw_of(aim);
+                let c = act(self, Act::Shoot, 1.0);
+                view.charge(me, c);
+                self.late.push((t + c, Late::Loose(flat(aim))));
+            }
+            Do::Nova => {
+                let c = act(self, Act::Nova, 1.0);
+                view.fx.nova(here, 5.0, c);
+                self.late.push((t + c, Late::NovaGoes(here, 5.0)));
+            }
+            Do::Toll | Do::Peal => {
+                let c = act(self, Act::Toll, 1.0);
+                self.late
+                    .push((t + c, Late::TollGoes(matches!(d, Do::Peal))));
+            }
+        }
+    }
+
+    fn hurt(&mut self, view: &mut View, i: usize, dir: V3, power: f32, spell: bool, mine: bool) {
+        let m = &mut self.mobs[i];
+        if m.hp <= 0.0 {
+            return;
+        }
+        let shielded = m.kind == Kind::Pallbearer
+            && !spell
+            && dir.dot(V3::new(m.yaw.sin(), 0.0, m.yaw.cos())) < -0.5
+            && power < 2.0;
+        if shielded {
+            view.clang(m.id, dir);
+            m.v += dir * 1.5;
+            return;
+        }
+        m.hp -= power;
+        view.hit(m.id, dir, if spell { 1.0 } else { power }, mine);
+        let n = (power * self.rng.range(38.0, 52.0)) as i32;
+        self.numbers.push((
+            m.p + V3::new(0.0, 1.9, 0.0),
+            n.to_string(),
+            u8::from(power >= 2.0),
+        ));
+        if m.kind == Kind::Wheelbearer {
+            return;
+        }
+        if m.hp <= 0.0 {
+            let how = if spell {
+                if self.rng.unit() < 0.5 {
+                    Death::Dissolve
+                } else {
+                    Death::Burst
+                }
+            } else if power >= 2.0 {
+                if self.rng.unit() < 0.4 {
+                    Death::Burst
+                } else {
+                    Death::Thrown
+                }
+            } else if self.rng.unit() < 0.6 {
+                Death::Thrown
+            } else {
+                Death::Fold
+            };
+            view.kill(m.id, how, dir, power);
+            self.kills += 1;
+            if self.kills % 6 == 3 {
+                let tier = (self.kills / 6 % 3) as u8;
+                let p = m.p;
+                self.late.push((-1.0, Late::Loot(p, tier)));
+            }
+        } else {
+            view.act(m.id, if power > 1.5 { Act::Stagger } else { Act::Hit }, 1.0);
+            m.busy = 0.5;
+            m.lands = 0.0;
+            m.act = None;
+            m.v += dir * (2.0 + power);
+        }
+    }
+
+    fn step(&mut self, view: &mut View, t: f32, dt: f32) {
+        while self.script.first().is_some_and(|c| c.0 <= t) {
+            let c = self.script.remove(0);
+            self.command(view, t, c.1);
+        }
+        let due: Vec<Late> = {
+            let (a, b) = std::mem::take(&mut self.late)
+                .into_iter()
+                .partition(|l| l.0 <= t);
+            self.late = b;
+            let a: Vec<(f32, Late)> = a;
+            a.into_iter().map(|l| l.1).collect()
+        };
+        for l in due {
+            let here = self.hero.p;
+            let fwd = V3::new(self.hero.yaw.sin(), 0.0, self.hero.yaw.cos());
+            match l {
+                Late::Strike { reach, half, power } => {
+                    for i in 0..self.mobs.len() {
+                        let d = self.mobs[i].p - here;
+                        let big = if self.mobs[i].kind == Kind::Wheelbearer {
+                            0.9
+                        } else {
+                            0.0
+                        };
+                        if d.length() < reach + big && fwd.angle_to(d) < half {
+                            self.hurt(view, i, flat(d + fwd * 0.4), power, false, true);
+                        }
+                    }
+                    if power >= 2.0 {
+                        view.shake(0.25);
+                    }
+                }
+                Late::Loose(d) => {
+                    let p = view.muzzle(self.hero.id) + d * 0.3;
+                    let id = 1000 + self.next_shot;
+                    self.next_shot += 1;
+                    self.shots.push(Shot {
+                        id,
+                        p: V3::new(p.x, 1.1, p.z),
+                        d,
+                        v: 13.0,
+                        left: 0.9,
+                        hostile: false,
+                    });
+                    view.shake(0.12);
+                }
+                Late::NovaGoes(p, r) => {
+                    for i in 0..self.mobs.len() {
+                        let d = self.mobs[i].p - p;
+                        if d.length() < r {
+                            self.hurt(view, i, flat(d), 3.0, true, false);
+                        }
+                    }
+                }
+                Late::TollGoes(peal) => {
+                    let r = if peal { 7.5 } else { 5.0 };
+                    view.fx.toll(here, r, peal);
+                    for m in &mut self.mobs {
+                        let d = m.p - here;
+                        if d.length() < r && m.hp > 0.0 && m.kind != Kind::Wheelbearer {
+                            view.act(m.id, Act::Stagger, 0.8);
+                            (m.busy, m.lands, m.act) = (1.1, 0.0, None);
+                            m.v += flat(d) * 4.5;
+                        }
+                    }
+                }
+                Late::Loot(p, tier) => {
+                    view.fx.loot(p, tier);
+                }
+            }
+        }
+        // hero
+        let h = &mut self.hero;
+        h.busy -= dt;
+        if let Some((a, b, u, dur)) = &mut self.glide {
+            *u += dt;
+            let k = (*u / *dur).clamp(0.0, 1.0);
+            h.p = a.lerp(*b, 1.0 - (1.0 - k) * (1.0 - k));
+            if k >= 1.0 {
+                self.glide = None;
+            }
+        } else if let Some(g) = self.goal.filter(|_| h.busy <= 0.0) {
+            let d = g - h.p;
+            if d.length() < 0.12 {
+                self.goal = None;
+                h.v = V3::ZERO;
+            } else {
+                h.v = h.v.move_toward(flat(d) * 5.4, dt * 40.0);
+                h.p += h.v * dt;
+                let want = yaw_of(d);
+                let off = (want - h.yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
+                    - std::f32::consts::PI;
+                h.yaw += off * (1.0 - (-16.0 * dt).exp());
+            }
+        }
+        view.place(h.id, h.p, h.yaw);
+        let hero = (h.p, h.busy > 0.0);
+        // the crowd
+        let all: Vec<(V3, f32)> = self
+            .mobs
+            .iter()
+            .map(|m| (m.p, if m.hp > 0.0 { 1.0 } else { 0.0 }))
+            .collect();
+        let mut order: Vec<usize> = (0..all.len()).filter(|i| all[*i].1 > 0.0).collect();
+        order.sort_by(|a, b| {
+            all[*a]
+                .0
+                .distance_to(hero.0)
+                .total_cmp(&all[*b].0.distance_to(hero.0))
+        });
+        let mut ranks = vec![0usize; all.len()];
+        for (r, i) in order.into_iter().enumerate() {
+            ranks[i] = r;
+        }
+        let mut busy = self.mobs.iter().filter(|m| m.act.is_some()).count();
+        for (i, m) in self.mobs.iter_mut().enumerate() {
+            if m.hp <= 0.0 {
+                continue;
+            }
+            m.busy -= dt;
+            m.wait -= dt;
+            m.p += m.v * dt * if m.busy > 0.0 { 1.0 } else { 0.0 };
+            let to = hero.0 - m.p;
+            let dist = to.length();
+            if m.busy > 0.0 {
+                m.v *= (-6.0 * dt).exp();
+                if m.lands > 0.0 {
+                    m.lands -= dt;
+                    if m.lands <= 0.0 && m.kind == Kind::Candler {
+                        let p = view.muzzle(m.id);
+                        let id = 1000 + self.next_shot;
+                        self.next_shot += 1;
+                        self.shots.push(Shot {
+                            id,
+                            p: V3::new(p.x, 1.1, p.z),
+                            d: flat(to),
+                            v: 6.0,
+                            left: 1.6,
+                            hostile: true,
+                        });
+                    }
+                }
+            } else {
+                m.act = None;
+                let mut want = V3::ZERO;
+                let r = reach(m.kind) + 0.7 * (-flat(to).z).max(0.0);
+                if dist > r * 0.95 {
+                    want = flat(to) * pace(m.kind);
+                }
+                // a few press in, the others circle in a wider ring, as attack tokens in the simulation make them
+                let rank = ranks[i];
+                if rank >= 5 && m.kind != Kind::Candler {
+                    let ring = 2.9 + 0.36 * (rank as f32 - 5.0).sqrt();
+                    let round = V3::new(to.z, 0.0, -to.x).normalized_or_zero()
+                        * if i % 2 == 0 { 0.8 } else { -0.8 };
+                    if dist < ring {
+                        want = flat(to) * -1.4 + round;
+                    } else if dist < ring + 0.5 {
+                        want = round;
+                    }
+                } else if dist < r * 0.75 {
+                    want = flat(to) * -0.8;
+                }
+                for (k, (p, w)) in all.iter().enumerate() {
+                    let d = m.p - *p;
+                    let q = d.length();
+                    if k != i && q < 1.25 && q > 0.001 {
+                        want += d / q * ((1.25 - q) * 7.0 * w);
+                    }
+                }
+                m.v = m.v.lerp(want, 1.0 - (-7.0 * dt).exp());
+                m.p += m.v * dt;
+                // more room below him than beside him: whoever stands there covers him
+                let south = (-flat(to).z).max(0.0);
+                let room = 1.0 + 0.75 * south;
+                if dist < room {
+                    m.p -= flat(to) * ((room - dist) * (8.0 * dt).min(1.0));
+                }
+                let y = yaw_of(to);
+                let off = (y - m.yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
+                    - std::f32::consts::PI;
+                m.yaw += off * (1.0 - (-7.0 * dt).exp());
+                if !self.calm && dist < r + 0.25 && m.wait <= 0.0 && busy < 4 {
+                    let a = match m.kind {
+                        Kind::Gaunt => Act::Claw,
+                        Kind::Mourner => Act::Reap,
+                        Kind::Penitent => Act::Thrust,
+                        Kind::Pallbearer => Act::Bash,
+                        Kind::Candler => Act::Fling,
+                        _ => continue,
+                    };
+                    m.lands = view.act(m.id, a, 1.0);
+                    m.busy = moves::get(a).len;
+                    m.act = Some(a);
+                    m.wait = 1.5 + 0.13 * i as f32 % 2.0;
+                    m.v = flat(to) * 0.6;
+                    busy += 1;
+                    let at = m.p + flat(to) * 0.2;
+                    match m.kind {
+                        Kind::Penitent => {
+                            view.warn(Shape::Lane(0.45, 2.7), at, y, m.lands);
+                        }
+                        Kind::Pallbearer => {
+                            view.warn(Shape::Cone(1.9, 0.6), at, y, m.lands);
+                        }
+                        Kind::Candler => {
+                            view.warn(Shape::Circle(0.9), hero.0, 0.0, m.lands + 0.5);
+                        }
+                        _ => {}
+                    }
+                }
+            }
+            view.place(m.id, m.p, m.yaw);
+        }
+        // shots
+        let mut hits = Vec::new();
+        for s in &mut self.shots {
+            s.p += s.d * s.v * dt;
+            s.left -= dt;
+            if !s.hostile {
+                let hit = self.mobs.iter().position(|m| {
+                    m.hp > 0.0 && V3::new(m.p.x - s.p.x, 0.0, m.p.z - s.p.z).length() < 0.6
+                });
+                if let Some(i) = hit {
+                    hits.push((i, s.d));
+                    s.left = -1.0;
+                }
+            }
+            if s.left > 0.0 {
+                view.fx.bolt(s.id, s.p, s.d, s.hostile);
+            } else {
+                view.fx.bolt_end(s.id, true);
+            }
+        }
+        self.shots.retain(|s| s.left > 0.0);
+        for (i, d) in hits {
+            self.hurt(view, i, d, 2.5, true, false);
+        }
+    }
+}
+
+struct Boss {
+    id: Id,
+    p: V3,
+    yaw: f32,
+    script: Vec<(f32, BossDo)>,
+    walk: Option<V3>,
+    wheel: Option<(V3, f32, f32, f32)>,
+    slide: Option<(V3, V3, f32, f32)>,
+    lit: bool,
+}
+#[derive(Clone, Copy)]
+enum BossDo {
+    Act(Act, f32, f32),
+    Walk(f32, f32),
+    Card,
+    Strike,
+    Die,
+    FinisherCam,
+}
+
+#[derive(GodotClass)]
+#[class(init, base = Node)]
+pub struct KnellDemo {
+    /// gallery, crowd, boss, tour, hud
+    #[export]
+    show: GString,
+    view: Option<View>,
+    hud: Option<Hud>,
+    play: Option<Play>,
+    boss: Option<Boss>,
+    args: HashMap<String, String>,
+    t: f32,
+    frame: i64,
+    fps: f32,
+    saves: Vec<(i64, String)>,
+    out: String,
+    last: i64,
+    after: Option<String>,
+    card: f32,
+    base: Base<Node>,
+}
+
+#[godot_api]
+impl INode for KnellDemo {
+    fn ready(&mut self) {
+        for a in Os::singleton().get_cmdline_user_args().as_slice() {
+            let a = a.to_string();
+            let a = a.trim_start_matches("--").to_string();
+            let (k, v) = a.split_once('=').map_or((a.clone(), "1".into()), |(k, v)| {
+                (k.to_string(), v.to_string())
+            });
+            self.args.insert(k, v);
+        }
+        if let Err(e) = self.open() {
+            godot_error!("demo: {e}");
+            self.base().get_tree().quit_ex().exit_code(1).done();
+        }
+    }
+    fn process(&mut self, _dt: f64) {
+        if let Some(path) = self.after.take() {
+            self.save(&path);
+        }
+        if self.view.is_none() {
+            return;
+        }
+        // simulate up to the next picture that is wanted; only that one is drawn
+        let live = self.out.is_empty();
+        let target = if live {
+            self.frame + 1
+        } else {
+            self.saves.first().map_or(-1, |s| s.0)
+        };
+        if target < 0 || self.frame > self.last {
+            self.base().get_tree().quit();
+            self.view = None;
+            return;
+        }
+        while self.frame < target {
+            self.frame += 1;
+            self.t = self.frame as f32 / self.fps;
+            self.step(1.0 / self.fps);
+        }
+        if !live {
+            let (_, name) = self.saves.remove(0);
+            self.after = Some(format!("{}/{name}", self.out));
+            if self.args.contains_key("stats")
+                && self.frame % 15 == 0
+                && let Some(v) = &self.view
+            {
+                godot_print!("t={:.2} {}", self.t, v.stats());
+            }
+        }
+    }
+}
+
+impl KnellDemo {
+    fn num(&self, k: &str, or: f32) -> f32 {
+        self.args.get(k).and_then(|v| v.parse().ok()).unwrap_or(or)
+    }
+    fn save(&mut self, path: &str) {
+        let vp = self.base().get_viewport();
+        if let Some(img) = vp.and_then(|v| v.get_texture()).and_then(|t| t.get_image()) {
+            let e = if path.ends_with(".jpg") {
+                img.save_jpg(path)
+            } else {
+                img.save_png(path)
+            };
+            if e != godot::global::Error::OK {
+                godot_error!("cannot write {path}");
+            }
+        }
+        if let Some(v) = self
+            .view
+            .as_ref()
+            .filter(|_| self.args.contains_key("stats") && self.args.contains_key("times"))
+        {
+            godot_print!("{path}: {}", v.stats());
+        }
+    }
+
+    fn open(&mut self) -> Result<(), String> {
+        if let Some(s) = self.args.get("show") {
+            self.show = s.into();
+        }
+        self.fps = self.num("fps", 30.0);
+        self.out = self.args.get("out").cloned().unwrap_or_default();
+        let (from, to) = (self.num("from", 0.0), self.num("to", 12.0));
+        let f = |t: f32| (t * self.fps).round() as i64;
+        if let Some(ts) = self.args.get("times") {
+            self.saves = ts
+                .split(',')
+                .filter_map(|x| x.parse::<f32>().ok())
+                .map(|x| (f(x).max(1), format!("t{x:05.2}.png")))
+                .collect();
+        } else {
+            let a = f(from).max(1);
+            self.saves = (a..=f(to))
+                .map(|i| (i, format!("f{:06}.png", i - a)))
+                .collect();
+        }
+        self.last = self.saves.iter().map(|s| s.0).max().unwrap_or(0);
+        if self.out.is_empty() {
+            self.last = f(to);
+        } else {
+            DirAccess::make_dir_recursive_absolute(&self.out);
+        }
+        let mut opts = Options {
+            reduced_flash: self.args.contains_key("soft"),
+            outline: self.args.contains_key("outline"),
+            ..Options::default()
+        };
+        opts.quality = match self.args.get("quality").map(String::as_str) {
+            Some("low") => Quality::Low,
+            Some("medium") => Quality::Medium,
+            _ => Quality::High,
+        };
+        let me = self.to_gd().upcast::<Node>();
+        if let Some(mut r) = me.get_viewport() {
+            r.set_disable_3d(true);
+        }
+        let mut v = View::new(&me, opts)?;
+        let size = me
+            .get_viewport()
+            .map_or(Vector2::new(1280.0, 720.0), |r| r.get_visible_rect().size);
+        v.resize((size.x as i32, size.y as i32));
+        v.show_reads(self.args.contains_key("reads"));
+        let area = self
+            .args
+            .get("area")
+            .cloned()
+            .unwrap_or_else(|| "cloister".into());
+        v.load_area(&area)?;
+        if let Some(a) = v.area.as_mut().filter(|_| self.args.contains_key("pan")) {
+            a.desc.weather.rain = 0;
+        }
+        let mut hud = Hud::new(&me, &v)?;
+        let place = |v: &View, id: &str| {
+            v.area
+                .as_ref()
+                .and_then(|a| a.spawn(id))
+                .unwrap_or(V3::ZERO)
+        };
+        match self.show.to_string().as_str() {
+            "crowd" => self.open_crowd(&mut v, 40),
+            "boss" => self.open_boss(&mut v),
+            "tour" => {
+                let at = self.args.get("at").cloned().unwrap_or_default();
+                let mut c = at.split(',').filter_map(|x| x.parse::<f32>().ok());
+                let p = match (c.next(), c.next()) {
+                    (Some(x), Some(z)) => V3::new(x, 0.0, z),
+                    _ => place(&v, if at.is_empty() { "start" } else { &at }),
+                };
+                let id = v.spawn(Kind::Warden(0), p, 0.6);
+                v.follow(id);
+            }
+            _ => self.open_gallery(&mut v),
+        }
+        hud.visible(
+            matches!(self.show.to_string().as_str(), "hud" | "boss")
+                || self.args.contains_key("hud"),
+        );
+        self.hud = Some(hud);
+        self.view = Some(v);
+        Ok(())
+    }
+
+    fn open_gallery(&mut self, v: &mut View) {
+        let c = v
+            .area
+            .as_ref()
+            .and_then(|a| a.spawn("chapter"))
+            .unwrap_or(V3::ZERO);
+        let script = vec![
+            (0.0, Do::Go(-1.0, 0.4)),
+            (1.35, Do::Light),
+            (1.88, Do::Light2),
+            (2.45, Do::Heavy),
+            (3.65, Do::Dash(-2.6, 0.8)),
+            (4.3, Do::Shoot(1.0, 0.0)),
+            (5.0, Do::Shoot(1.0, 0.0)),
+            (5.7, Do::Go(-0.4, 0.4)),
+            (6.3, Do::Nova),
+            (8.3, Do::Roll(2.2, 0.9)),
+            (8.95, Do::Toll),
+            (10.1, Do::Leap),
+        ];
+        let mut p = Play::new(v, c + V3::new(-6.5, 0.0, 1.0), script);
+        p.centre = c;
+        for (k, x, z) in [
+            (Kind::Gaunt, 1.5, 0.2),
+            (Kind::Gaunt, 2.4, -1.4),
+            (Kind::Mourner, 3.0, -0.4),
+            (Kind::Penitent, 5.4, 1.0),
+            (Kind::Mourner, 6.0, -2.2),
+            (Kind::Gaunt, 7.4, 2.2),
+            (Kind::Gaunt, 7.0, 3.4),
+            (Kind::Pallbearer, 7.9, 0.4),
+            (Kind::Candler, 8.2, -2.0),
+            (Kind::Gaunt, -4.0, -5.2),
+            (Kind::Penitent, 0.0, 5.6),
+            (Kind::Mourner, -7.0, 3.0),
+        ] {
+            p.add(v, k, c + V3::new(x, 0.0, z));
+        }
+        self.play = Some(p);
+    }
+
+    fn open_crowd(&mut self, v: &mut View, n: usize) {
+        let c = v
+            .area
+            .as_ref()
+            .and_then(|a| a.spawn("boss"))
+            .unwrap_or(V3::ZERO)
+            + V3::new(-1.0, 0.0, 2.6);
+        let script = vec![
+            (0.2, Do::Go(-0.5, 0.6)),
+            (1.25, Do::Light),
+            (1.80, Do::Light2),
+            (2.40, Do::Heavy),
+            (3.60, Do::Dash(-2.4, -1.0)),
+            (4.15, Do::Peal),
+            (5.05, Do::Go(0.8, 1.2)),
+            (5.55, Do::Light),
+            (6.10, Do::Light2),
+            (6.75, Do::Roll(2.4, 0.6)),
+            (7.30, Do::Nova),
+            (9.10, Do::Go(-1.0, -0.6)),
+            (9.70, Do::Heavy),
+            (11.0, Do::Shoot(1.0, 0.0)),
+        ];
+        let mut p = Play::new(v, c + V3::new(-4.0, 0.0, 0.8), script);
+        p.centre = c;
+        let kinds = [
+            Kind::Gaunt,
+            Kind::Gaunt,
+            Kind::Mourner,
+            Kind::Gaunt,
+            Kind::Penitent,
+            Kind::Gaunt,
+            Kind::Pallbearer,
+            Kind::Mourner,
+            Kind::Gaunt,
+            Kind::Candler,
+        ];
+        for i in 0..n {
+            let a = i as f32 * 2.399;
+            let r = 2.6 + 4.4 * ((i as f32 + 0.5) / n as f32).sqrt();
+            p.add(
+                v,
+                kinds[i % kinds.len()],
+                c + V3::new(a.cos() * r + 0.8, 0.0, a.sin() * r * 0.78),
+            );
+        }
+        self.play = Some(p);
+    }
+
+    fn open_boss(&mut self, v: &mut View) {
+        let c = v
+            .area
+            .as_ref()
+            .and_then(|a| a.spawn("boss"))
+            .unwrap_or(V3::ZERO)
+            + V3::new(-0.5, 0.0, 2.2);
+        let script = vec![
+            (0.0, Do::Go(-2.9, 2.4)),
+            (4.6, Do::Go(-1.6, 1.2)),
+            (5.95, Do::Roll(-2.6, 0.5)),
+            (7.0, Do::Go(-2.0, 1.4)),
+            (7.6, Do::Light),
+            (8.15, Do::Light2),
+            (9.35, Do::Dash(-1.4, 1.9)),
+            (10.4, Do::Go(-3.4, 1.6)),
+            (11.9, Do::Roll(0.4, -2.2)),
+            (13.2, Do::Go(-3.2, 0.8)),
+            (17.6, Do::Go(-2.4, 1.6)),
+            (18.85, Do::Roll(-2.4, 0.8)),
+            (20.2, Do::Go(-2.2, 1.0)),
+            (22.6, Do::Leap),
+        ];
+        let mut p = Play::new(v, c + V3::new(-5.6, 0.0, 3.0), script);
+        p.centre = c;
+        let id = v.spawn(Kind::Wheelbearer, c + V3::new(0.6, 0.0, -1.0), 0.0);
+        if let Some(f) = v.figure_mut(id) {
+            f.name = "The Wheelbearer".into();
+        }
+        v.act(id, Act::WheelIntro, 1.0);
+        use BossDo as B;
+        self.boss = Some(Boss {
+            id,
+            p: c + V3::new(0.6, 0.0, -1.0),
+            yaw: 0.0,
+            script: vec![
+                (1.45, B::Card),
+                (4.45, B::Walk(0.2, -0.2)),
+                (5.2, B::Act(Act::WheelSlam, 1.0, 0.7)),
+                (8.35, B::Act(Act::WheelSweep, 1.0, 0.5)),
+                (10.9, B::Act(Act::WheelRoll, 1.0, 0.0)),
+                (13.9, B::Act(Act::WheelPhase, 1.0, 0.0)),
+                (18.0, B::Act(Act::WheelSlam, 1.12, 0.8)),
+                (20.7, B::Act(Act::WheelKneel, 1.0, 0.0)),
+                (22.4, B::FinisherCam),
+                (23.3, B::Strike),
+                (23.32, B::Die),
+            ],
+            walk: None,
+            wheel: None,
+            slide: None,
+            lit: false,
+        });
+        self.play = Some(p);
+    }
+
+    fn step(&mut self, dt: f32) {
+        let t = self.t;
+        let Some(view) = self.view.as_mut() else {
+            return;
+        };
+        if let Some(p) = &mut self.play {
+            p.giant = self.boss.as_ref().map(|b| b.p);
+            p.step(view, t, dt);
+            // the camera leads a little towards the thick of it
+            let near: Vec<V3> = p
+                .mobs
+                .iter()
+                .filter(|m| m.hp > 0.0 && m.p.distance_to(p.hero.p) < 7.0)
+                .map(|m| m.p)
+                .collect();
+            let mid = near.iter().fold(V3::ZERO, |a, b| a + *b) / near.len().max(1) as f32;
+            let at = if near.is_empty() {
+                p.hero.p
+            } else {
+                p.hero.p.lerp(mid, 0.25)
+            };
+            view.frame(at);
+        }
+        if let (Some(b), Some(p)) = (&mut self.boss, &mut self.play) {
+            while b.script.first().is_some_and(|c| c.0 <= t) {
+                match b.script.remove(0).1 {
+                    BossDo::Act(a, rate, step) => {
+                        b.walk = None;
+                        let to = flat(p.hero.p - b.p);
+                        if !matches!(a, Act::WheelPhase | Act::WheelKneel) {
+                            b.yaw = yaw_of(to);
+                        } else {
+                            b.yaw = -0.2;
+                        }
+                        let c = view.act(b.id, a, rate);
+                        b.slide = Some((b.p, b.p + to * step, -c * 0.75, c * 0.25));
+                        match a {
+                            Act::WheelSlam => {
+                                view.warn(Shape::Circle(2.0), b.p + to * (step + 2.1), 0.0, c);
+                            }
+                            Act::WheelSweep => {
+                                view.warn(Shape::Cone(3.6, 2.4), b.p + to * step, b.yaw, c);
+                            }
+                            Act::WheelRoll => {
+                                view.warn(Shape::Lane(0.75, 9.0), b.p + to * 1.4, b.yaw, c);
+                                b.wheel = Some((b.p + to * 1.7, b.yaw, -c, 0.0));
+                            }
+                            _ => {}
+                        }
+                        if a == Act::WheelPhase {
+                            b.lit = true;
+                        }
+                    }
+                    BossDo::Walk(x, z) => b.walk = Some(p.centre + V3::new(x, 0.0, z)),
+                    BossDo::Card => self.card = 3.0,
+                    BossDo::FinisherCam => {}
+                    BossDo::Strike => {
+                        let d = flat(b.p - p.hero.p);
+                        view.hit(b.id, d, 3.0, true);
+                    }
+                    BossDo::Die => {
+                        let d = flat(b.p - p.hero.p);
+                        view.kill(b.id, Death::Wheel, d, 3.0);
+                        view.fx.loot(b.p + V3::new(1.6, 0.0, 1.2), 2);
+                    }
+                }
+            }
+            if let Some(w) = b.walk {
+                let d = w - b.p;
+                if d.length() < 0.1 {
+                    b.walk = None;
+                } else {
+                    b.p += flat(d) * (1.9 * dt).min(d.length());
+                    b.yaw += (yaw_of(p.hero.p - b.p) - b.yaw) * (1.0 - (-4.0 * dt).exp());
+                }
+            }
+            if let Some((a, c, u, dur)) = &mut b.slide {
+                *u += dt;
+                b.p = a.lerp(*c, (*u / *dur).clamp(0.0, 1.0));
+                if *u >= *dur {
+                    b.slide = None;
+                }
+            }
+            if let Some((q, yaw, u, _)) = &mut b.wheel {
+                *u += dt;
+                if *u >= 0.0 {
+                    // out, a turn at the far end, and home
+                    let way = V3::new(yaw.sin(), 0.0, yaw.cos());
+                    let side = V3::new(way.z, 0.0, -way.x);
+                    let s = *u / 1.75;
+                    let far = 8.0 * (std::f32::consts::PI * s.min(1.0)).sin();
+                    let bow = 1.5 * (std::f32::consts::TAU * s.min(1.0)).sin();
+                    let at = *q + way * far + side * bow;
+                    let ds = 0.01;
+                    let s2 = s + ds;
+                    let nxt = *q
+                        + way * (8.0 * (std::f32::consts::PI * s2).sin())
+                        + side * (1.5 * (std::f32::consts::TAU * s2).sin());
+                    view.fx.wheel(1, at, yaw_of(nxt - at), b.lit);
+                    if s >= 1.0 {
+                        view.fx.wheel_end(1);
+                        b.wheel = None;
+                        view.act(b.id, Act::WheelCatch, 1.0);
+                    }
+                }
+            }
+            view.place(b.id, b.p, b.yaw);
+            let mix = if t < 4.3 {
+                0.72
+            } else if t > 20.7 {
+                0.6
+            } else {
+                0.42
+            };
+            view.frame(p.hero.p.lerp(b.p, mix));
+        }
+        if let Some(v) = self.args.get("pan").and_then(|v| v.parse::<f32>().ok()) {
+            // a slow glide for the crawl test: only the camera moves
+            let at = view
+                .area
+                .as_ref()
+                .and_then(|a| a.spawn("chapter"))
+                .unwrap_or(V3::ZERO);
+            view.cut_to(at + V3::new(v * t, 0.0, v * 0.6 * t));
+        }
+        view.advance(dt);
+        self.card -= dt;
+        if let Some(h) = &mut self.hud {
+            if let Some(p) = &mut self.play {
+                for (at, s, k) in p.numbers.drain(..) {
+                    h.number(at, &s, k);
+                }
+                h.kills = p.kills;
+                h.plate = p
+                    .mobs
+                    .iter()
+                    .filter(|m| m.hp > 0.0 && m.kind != Kind::Wheelbearer)
+                    .min_by(|a, b| {
+                        a.p.distance_to(p.hero.p)
+                            .total_cmp(&b.p.distance_to(p.hero.p))
+                    })
+                    .map(|m| {
+                        (
+                            m.id,
+                            format!("{:?}", m.kind),
+                            (m.hp / health(m.kind)).clamp(0.0, 1.0),
+                        )
+                    });
+            }
+            h.health = 0.72 + 0.02 * (t * 0.7).sin();
+            h.toll = (0.15 + t * 0.09) % 1.0;
+            h.slots = [
+                ("slash", 0.0),
+                ("bolt", (0.8 - t * 0.21).rem_euclid(1.0)),
+                ("nova", (0.95 - t * 0.12).max(0.0)),
+                ("roll", 0.0),
+            ]
+            .map(|(icon, cool)| Slot {
+                icon,
+                cool,
+                secs: cool * 6.0,
+                key: "1".into(),
+            })
+            .to_vec();
+            h.hp = ((h.health * 240.0) as i32, 240);
+            h.boss = self.boss.as_ref().filter(|_| t > 3.6).map(|b| {
+                (
+                    b.id,
+                    "The Wheelbearer".to_string(),
+                    (1.0 - (t - 6.0).max(0.0) / 17.4).clamp(0.0, 1.0),
+                )
+            });
+            h.card = self.boss.as_ref().filter(|_| self.card > 0.0).map(|b| {
+                (
+                    b.id,
+                    "The Wheelbearer".to_string(),
+                    "bound to what broke him".to_string(),
+                    3.0 - self.card,
+                )
+            });
+            h.tip = (self.show == "hud").then(Tip::sample);
+            h.advance(view, dt);
+        }
+    }
+}

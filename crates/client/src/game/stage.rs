@@ -1,0 +1,1440 @@
+//! Shows a session: who is there, what they do, what is announced, what lies around.
+//!
+//! Decides nothing. World things keep the time of `mirror.now`, the own warden the time of this frame.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::f32::consts::{FRAC_PI_2, TAU};
+
+use godot::prelude::*;
+use knell_protocol::{Act as Does, EnemyId, HeroAct, Item, PlayerId, ServerMsg, ZoneKind};
+use knell_sim::{Content, Hero, Mirror, Out, Strike, V2, attack_def};
+
+use super::poses;
+use crate::logic::bag::Around;
+use crate::logic::sounds;
+use crate::view::hud::{BONE, CLOAKS, GOLD, GREEN, HOT, Hud, Label, Mate, STRIKES};
+use crate::view::lights::Hue;
+use crate::view::{Act, Death, Id, Kind, View, moves};
+
+pub fn v3(p: V2) -> Vector3 {
+    Vector3::new(p.x, 0.0, p.z)
+}
+/// The simulation turns from +x towards +z, the view from +z towards +x.
+pub fn yaw(face: f32) -> f32 {
+    FRAC_PI_2 - face
+}
+fn up(p: V2, y: f32) -> Vector3 {
+    Vector3::new(p.x, y, p.z)
+}
+
+/// Something to hear: name, pitch, and where (`None`: everywhere).
+#[derive(Debug, Clone, PartialEq)]
+pub struct Heard {
+    pub name: String,
+    pub pitch: f32,
+    pub at: Option<Vector3>,
+}
+
+struct Body {
+    id: Id,
+    kind: u8,
+    act: Does,
+    /// Seconds since it does so.
+    since: f32,
+    /// The last blow: where it pushed, and how hard.
+    last: (Vector3, f32),
+    elite: bool,
+    asleep: bool,
+}
+
+struct Person {
+    id: Id,
+    act: HeroAct,
+    since: u8,
+    /// Seconds until the blow lands, seconds after it, time since it began.
+    pace: Option<(f32, f32, f32)>,
+    look: u8,
+}
+
+struct Told {
+    marks: Vec<u32>,
+    lands: f64,
+    landed: bool,
+}
+
+/// A friend's bolt. Only for the eye.
+struct Bolt {
+    id: u32,
+    pos: V2,
+    dir: V2,
+    left: f32,
+}
+
+pub struct Pointed {
+    pub at: V2,
+    pub by: PlayerId,
+    pub left: f32,
+}
+
+type ShotKey = (EnemyId, u32, i32);
+
+#[derive(Default)]
+pub struct Stage {
+    pub me: Option<Id>,
+    foes: BTreeMap<EnemyId, Body>,
+    friends: BTreeMap<PlayerId, Person>,
+    told: BTreeMap<(EnemyId, u32), Told>,
+    shots: BTreeMap<ShotKey, (u32, bool, V2)>,
+    own_shots: BTreeMap<(usize, i32), (u32, V2)>,
+    bolts: Vec<Bolt>,
+    /// Friends' hallowed ground: place, seconds left.
+    glows: Vec<(V2, f32)>,
+    zones: BTreeSet<(u32, i32, i32)>,
+    pub loot: Around<u32>,
+    pub pings: Vec<Pointed>,
+    pub sounds: Vec<Heard>,
+    /// Things to say at the side.
+    pub news: Vec<(String, u32)>,
+    pace: Option<(f32, f32, f32)>,
+    own_act: HeroAct,
+    rolling: Option<u32>,
+    /// The wheel on its way back: from where, seconds.
+    homing: Option<(Vector3, f32)>,
+    next: u32,
+    open: Option<u32>,
+    lead: Vector3,
+    /// Seconds since a boss got up, for its card.
+    pub card: Option<f32>,
+    pub cleared: u32,
+    dreads: f32,
+    /// Hits of the blow that is landing, and seconds until the next counts as another.
+    many: (u32, f32),
+    /// Numbers of one blow, shown together: where, how much, critical.
+    tally: Vec<(Vector3, u32, bool)>,
+    tally_in: f32,
+}
+
+impl Stage {
+    pub fn hear(&mut self, name: impl Into<String>, pitch: f32, at: Option<Vector3>) {
+        self.sounds.push(Heard {
+            name: name.into(),
+            pitch,
+            at,
+        });
+    }
+
+    pub fn is_rolling(&self) -> bool {
+        self.rolling.is_some() && self.homing.is_none()
+    }
+
+    fn id(&mut self) -> u32 {
+        self.next += 1;
+        5000 + self.next
+    }
+
+    /// Everything goes; a new world or area begins.
+    pub fn clear(&mut self, view: &mut View, with_loot: bool) {
+        for b in std::mem::take(&mut self.foes).into_values() {
+            view.despawn(b.id);
+        }
+        for f in std::mem::take(&mut self.friends).into_values() {
+            view.despawn(f.id);
+        }
+        for t in std::mem::take(&mut self.told).into_values() {
+            t.marks.iter().for_each(|m| view.fx.unwarn(*m));
+        }
+        for (key, wheel, _) in std::mem::take(&mut self.shots).into_values() {
+            if wheel {
+                view.fx.wheel_end(key);
+            } else {
+                view.fx.bolt_end(key, false);
+            }
+        }
+        for (key, _) in std::mem::take(&mut self.own_shots).into_values() {
+            view.fx.bolt_end(key, false);
+        }
+        for b in std::mem::take(&mut self.bolts) {
+            view.fx.bolt_end(b.id, false);
+        }
+        if let Some(w) = self.homing.take().and(self.rolling) {
+            view.fx.wheel_end(w);
+        }
+        self.rolling = None;
+        self.glows.clear();
+        self.zones.clear();
+        self.pings.clear();
+        (self.open, self.card) = (None, None);
+        if with_loot {
+            for (_, _, beam) in std::mem::take(&mut self.loot.things) {
+                view.fx.loot_taken(beam);
+            }
+        }
+    }
+
+    /// Puts the own warden there and looks at them.
+    pub fn enter(&mut self, view: &mut View, hero: &Hero) {
+        if let Some(id) = self.me.take() {
+            view.despawn(id);
+        }
+        let id = view.spawn(
+            Kind::Warden(hero.save.sheet.look[0] & 3),
+            v3(hero.pos),
+            yaw(hero.face),
+        );
+        view.follow(id);
+        view.cut_to(v3(hero.pos));
+        self.me = Some(id);
+        (self.pace, self.own_act) = (None, HeroAct::Idle);
+    }
+
+    // ---- What the own warden does --------------------------------------------------------------
+
+    pub fn own(
+        &mut self,
+        view: &mut View,
+        hud: &mut Hud,
+        c: &Content,
+        hero: &Hero,
+        m: &Mirror,
+        o: &Out,
+        numbers: bool,
+    ) {
+        let Some(me) = self.me else { return };
+        let here = v3(hero.pos);
+        match o {
+            Out::Send(_) => {}
+            Out::Swing(i) => {
+                self.begin_own(view, c, hero.act);
+                let name = ["hero/blade_1", "hero/blade_2", "hero/blade_3"][(*i).min(2)];
+                self.hear(name, 1.0, None);
+                if *i == 2 {
+                    self.hear("hero/cloak", 1.0, None);
+                }
+            }
+            Out::Skill(s) => {
+                self.begin_own(view, c, hero.act);
+                match s {
+                    1 => view.charge(me, c.hero.skills[1].windup),
+                    2 => {
+                        let far = (hero.aim - hero.pos).at_most(c.hero.skills[2].range[1]);
+                        let at = v3(hero.pos + far);
+                        view.fx.nova(at, 2.6, c.hero.skills[2].windup);
+                    }
+                    _ => {}
+                }
+                let name = [
+                    "hero/swing_heavy",
+                    "hero/proj_shoot",
+                    "hero/area_cast",
+                    "hero/swing_heavy",
+                ][(*s).min(3)];
+                self.hear(name, if *s == 0 { 0.9 } else { 1.0 }, None);
+            }
+            Out::Falls { skill, at, .. } => match skill {
+                Some(2) => self.hear("hero/area_release", 1.0, Some(v3(*at))),
+                Some(3) => self.hear("hero/cloak", 0.9, None),
+                _ => {}
+            },
+            Out::Struck {
+                enemy,
+                pos,
+                crit,
+                skill,
+                burns,
+                ..
+            } => {
+                let dir = v3(*pos - hero.pos).normalized_or_zero();
+                let foe = m.foes.get(enemy);
+                let kind = foe.map_or(0, |f| f.snap.kind);
+                let armoured = foe.is_some_and(|f| f.snap.armour > 0);
+                let turned = foe.is_some_and(|f| {
+                    let off = knell_sim::geom::turn(f.face, (hero.pos - f.pos).angle());
+                    f.snap.act == Does::Guard && off.abs() < 1.3
+                });
+                let power: f32 = match skill {
+                    _ if *burns => 0.3,
+                    None if hero.act == HeroAct::Swing3 => 2.0,
+                    None => 1.0,
+                    Some(3) => 2.6,
+                    Some(0) => 1.8,
+                    Some(_) => 1.5,
+                };
+                let power = power + if *crit { 0.6 } else { 0.0 };
+                let Some(b) = self.foes.get_mut(enemy) else {
+                    return;
+                };
+                b.last = (dir, power);
+                let id = b.id;
+                if *burns {
+                    if let Some(f) = view.figure_mut(id) {
+                        f.flash(false);
+                    }
+                    let at = up(*pos, 0.9);
+                    view.fx
+                        .sparks(at, Vector3::UP, 5, 3.0, view.assets.ramp.soul, 0.8);
+                    return;
+                }
+                self.many = if self.many.1 > 0.0 {
+                    (self.many.0 + 1, 0.12)
+                } else {
+                    (1, 0.12)
+                };
+                if self.many.0 > 2 {
+                    view.graze(id, dir, power);
+                    return;
+                }
+                if turned && skill.is_none() {
+                    view.clang(id, dir);
+                    view.hitstop(&[id], 0.04);
+                } else {
+                    view.hit(id, dir, power, true);
+                    if armoured {
+                        view.clang(id, dir);
+                    }
+                }
+                let at = Some(v3(*pos));
+                let name = c.foe(kind).map_or("", |f| f.key.as_str());
+                self.hear(sounds::of_blow(name, armoured, turned), 1.0, at);
+                if *crit {
+                    self.hear("hero/crit", 1.0, at);
+                }
+                if *skill == Some(1) {
+                    self.hear("hero/proj_impact", 1.0, at);
+                }
+            }
+            Out::Hurt { amount } => {
+                let heavy = *amount > hero.stats.hp * 0.12;
+                let dir = -Vector3::new(hero.face.cos(), 0.0, hero.face.sin());
+                view.hit(me, dir, if heavy { 1.6 } else { 0.7 }, heavy);
+                if numbers {
+                    hud.number(up(hero.pos, 2.0), &format!("-{amount:.0}"), 2);
+                }
+                self.hear("hero/hurt", 1.0, None);
+            }
+            Out::Evaded => self.hear("hero/dodge", 1.3, None),
+            Out::Dodge => {
+                self.begin_own(view, c, HeroAct::Dodge);
+                self.hear("hero/dodge", 1.0, None);
+            }
+            Out::Toll => {
+                self.begin_own(view, c, HeroAct::Toll);
+                view.fx.toll(here, c.hero.toll.radius, false);
+                self.hear("bell/toll_full", 1.0, None);
+            }
+            Out::Level(l) => {
+                let gold = view.assets.ramp.gold;
+                view.fx.twinkle(up(hero.pos, 1.0), 26, 1.1, gold);
+                view.fx
+                    .rays(up(hero.pos, 1.0), 12, 0.5, 2.2, 2.0, gold, 0.3);
+                view.fx.glow(up(hero.pos, 1.2), 4.0, 2.4, Hue::Candle, 0.9);
+                hud.number(up(hero.pos, 2.4), &format!("Level {l}"), 1);
+                self.news
+                    .push((format!("Level {l}: stronger, and whole again"), GOLD));
+                self.hear("hero/level_up", 1.0, None);
+            }
+            Out::Down => {
+                self.begin_own(view, c, HeroAct::Downed);
+                view.shake(0.6);
+                self.hear("hero/downed", 1.0, None);
+            }
+            Out::Up => {
+                view.act(me, Act::GetUp, 1.2);
+                self.pace = None;
+                self.own_act = HeroAct::Idle;
+                self.hear("hero/revive", 1.0, None);
+            }
+        }
+    }
+
+    fn begin_own(&mut self, view: &mut View, c: &Content, act: HeroAct) {
+        let Some(me) = self.me else { return };
+        if let Some((a, lands, after)) = poses::of_hero(&c.hero, act) {
+            view.act(me, a, moves::get(a).contact.max(0.05) / lands);
+            self.pace = Some((lands, after, 0.0));
+        }
+        self.own_act = act;
+    }
+
+    // ---- What the world says -------------------------------------------------------------------
+
+    pub fn world(
+        &mut self,
+        view: &mut View,
+        hud: &mut Hud,
+        c: &Content,
+        hero: &Hero,
+        m: &Mirror,
+        msg: &ServerMsg,
+        numbers: bool,
+    ) {
+        match msg {
+            ServerMsg::Welcome { .. } | ServerMsg::Enter { .. } => {
+                self.clear(view, true);
+                self.enter(view, hero);
+                self.cleared = m.area.cleared;
+            }
+            ServerMsg::Wake { .. } => {
+                self.clear(view, false);
+                self.enter(view, hero);
+                hud.banner = Some((
+                    "You wake".into(),
+                    "What you have cleared stays quiet. The others are waiting.".into(),
+                    0.0,
+                ));
+            }
+            ServerMsg::Hit {
+                enemy,
+                by,
+                damage,
+                kind,
+                ..
+            } => {
+                let Some(b) = self.foes.get(enemy) else {
+                    return;
+                };
+                let (id, foe) = (b.id, b.kind);
+                let Some(f) = m.foes.get(enemy) else { return };
+                if *by != m.me {
+                    let from = m.friends.get(by).map_or(f.pos, |x| x.pos);
+                    if numbers && let Some(x) = m.friends.get(by) {
+                        let c = STRIKES[usize::from(x.info.sheet.look[0] & 3)];
+                        hud.number_in(up(f.pos, 2.3), &damage.to_string(), 0, c);
+                    }
+                    let dir = v3(f.pos - from).normalized_or_zero();
+                    view.hit(id, dir, 1.0, false);
+                    let name = c.foe(foe).map_or("", |x| x.key.as_str());
+                    self.hear(
+                        sounds::of_blow(name, kind.armoured, kind.blocked),
+                        1.0,
+                        Some(v3(f.pos)),
+                    );
+                } else if numbers {
+                    let high = if view.figure(id).is_some_and(|x| x.scale() > 1.4) {
+                        2.6
+                    } else {
+                        1.9
+                    };
+                    if kind.blocked {
+                        hud.number(up(f.pos, high), &format!("{damage} blocked"), 0);
+                    } else {
+                        if self.tally.is_empty() {
+                            self.tally_in = 0.05;
+                        }
+                        self.tally
+                            .push((up(f.pos, high), u32::from(*damage), kind.crit));
+                    }
+                }
+                // Whoever is not busy flinches.
+                let busy = !matches!(
+                    f.snap.act,
+                    Does::Idle | Does::Move | Does::Guard | Does::Recover
+                );
+                let boss = c.foe(foe).is_some_and(knell_sim::FoeDef::is_boss);
+                if !busy && !boss && !kind.blocked && !kind.armoured {
+                    view.act(id, Act::Hit, 1.1);
+                    if self.next.is_multiple_of(3) {
+                        let name = c.foe(foe).map_or("", |x| x.key.as_str());
+                        let (s, p) = sounds::of_foe(name, "hurt");
+                        self.hear(s, p, Some(v3(f.pos)));
+                    }
+                    self.next += 1;
+                }
+            }
+            ServerMsg::Cracked { enemy, .. } => {
+                if let Some(id) = self.foes.get(enemy).map(|b| b.id)
+                    && let Some(p) = view.figure(id).map(|f| f.center())
+                {
+                    let steel = view.assets.ramp.steel;
+                    view.fx.sparks(p, Vector3::UP, 34, 9.0, steel, 1.6);
+                    view.fx.rays(p, 10, 0.4, 1.9, 2.4, steel, 0.18);
+                    view.fx.toss("rock", p, 7, 3.4, 4.5);
+                    hud.number(p + Vector3::new(0.0, 0.9, 0.0), "armour broken", 1);
+                    view.shake(0.3);
+                    self.hear("hero/hit_iron", 0.62, Some(p));
+                    self.hear("wheelbearer/stagger", 1.1, Some(p));
+                }
+            }
+            ServerMsg::Death {
+                enemy,
+                kind,
+                pos,
+                by,
+                xp,
+                ..
+            } => {
+                let at: V2 = (*pos).into();
+                let Some(b) = self.foes.remove(enemy) else {
+                    return;
+                };
+                let def = c.foe(*kind);
+                let boss = def.is_some_and(knell_sim::FoeDef::is_boss);
+                let (mut dir, power) = b.last;
+                if *by != Some(m.me) {
+                    let from = by.and_then(|p| m.friends.get(&p)).map(|f| f.pos);
+                    dir = from.map_or(dir, |f| v3(at - f).normalized_or_zero());
+                }
+                let dice = view.fx.rng.unit();
+                let how = if boss {
+                    Death::Wheel
+                } else if power >= 2.4 || power >= 1.7 && dice < 0.4 {
+                    Death::Burst
+                } else if power == 1.5 && dice < 0.6 {
+                    Death::Dissolve
+                } else if dice < 0.75 {
+                    Death::Thrown
+                } else {
+                    Death::Fold
+                };
+                view.kill(b.id, how, dir, power.max(0.8));
+                let (s, p) = sounds::of_foe(def.map_or("", |d| d.key.as_str()), "death");
+                self.hear(s, p, Some(v3(at)));
+                if *xp > 0 && numbers {
+                    hud.number(up(at, 1.3), &format!("+{xp} xp"), 0);
+                }
+                if boss {
+                    view.shake(1.0);
+                    self.card = None;
+                }
+            }
+            ServerMsg::Loot { pos, item } => {
+                let p: V2 = (*pos).into();
+                // Several things of one enemy lie beside each other.
+                let n = self
+                    .loot
+                    .things
+                    .iter()
+                    .filter(|t| t.0.dist(p) < 0.5)
+                    .count();
+                let p = p + V2::from_angle(n as f32 * 2.4) * (0.75 * (n as f32).sqrt());
+                let ground = c.area(m.area.area).map(|a| &a.ground);
+                let p = ground.map_or(p, |g| g.free(p, 0.4, m.area.open));
+                let beam = view.fx.loot(v3(p), tier(item));
+                self.loot.things.push((p, item.clone(), beam));
+                self.hear(sounds::of_drop(item.rarity), 1.0, Some(v3(p)));
+            }
+            ServerMsg::Toll { by, pos, .. } if *by != m.me => {
+                let p = v3((*pos).into());
+                view.fx.toll(p, c.hero.toll.radius, false);
+                self.hear("bell/toll_full", 1.0, Some(p));
+            }
+            ServerMsg::Peal {
+                by,
+                with,
+                pos,
+                other,
+                ..
+            } => {
+                for p in [pos, other] {
+                    view.fx.toll(v3((*p).into()), c.hero.toll.peal_radius, true);
+                }
+                self.hear("bell/toll_peal", 1.0, None);
+                let name = |p: &PlayerId| {
+                    let f = m.friends.get(p).map(|f| f.info.sheet.name.to_string());
+                    f.unwrap_or_else(|| "You".into())
+                };
+                let who = match (*by == m.me, *with == m.me) {
+                    (true, _) => format!("You and {} rang as one", name(with)),
+                    (_, true) => format!("You and {} rang as one", name(by)),
+                    _ => format!("{} and {} rang as one", name(by), name(with)),
+                };
+                hud.banner = Some(("A peal!".into(), who, 0.0));
+            }
+            ServerMsg::Cast {
+                by,
+                source,
+                pos,
+                aim,
+                ..
+            } => {
+                let (from, aim): (V2, V2) = ((*pos).into(), (*aim).into());
+                match source {
+                    2 => {
+                        let id = self.id();
+                        let left = 13.0;
+                        let dir = (aim - from).unit();
+                        self.bolts.push(Bolt {
+                            id,
+                            pos: from,
+                            dir,
+                            left,
+                        });
+                        self.hear("hero/proj_shoot", 1.0, Some(v3(from)));
+                    }
+                    3 => {
+                        let at = from + (aim - from).at_most(c.hero.skills[2].range[1]);
+                        view.fx.nova(v3(at), 2.6, c.hero.skills[2].windup);
+                        self.glows.push((at, 4.3));
+                        self.hear("hero/area_cast", 1.0, Some(v3(at)));
+                    }
+                    _ => {}
+                }
+                let _ = by;
+            }
+            ServerMsg::Hurt { player, .. } => {
+                if let Some(f) = self.friends.get(player) {
+                    view.hit(f.id, Vector3::new(0.0, 0.0, 1.0), 0.6, false);
+                }
+            }
+            ServerMsg::Downed { player } => {
+                if let Some(f) = m.friends.get(player) {
+                    self.news.push((
+                        format!("{} is down. Stand beside them and help", f.info.sheet.name),
+                        HOT,
+                    ));
+                    self.hear("hero/downed", 1.0, None);
+                }
+            }
+            ServerMsg::Lifted { player, .. } => {
+                if let Some(f) = self.friends.get_mut(player) {
+                    f.act = HeroAct::Idle;
+                    view.act(f.id, Act::GetUp, 1.2);
+                    self.hear("hero/revive", 1.0, None);
+                }
+            }
+            ServerMsg::Phase { enemy, phase, .. } if *phase > 0 => {
+                if let Some(b) = self.foes.get(enemy) {
+                    view.act(b.id, Act::WheelPhase, 1.0);
+                    self.hear("wheelbearer/phase", 1.0, None);
+                }
+                let line = if *phase == 1 {
+                    "He calls those who lie below"
+                } else {
+                    "The floor itself obeys the wheel"
+                };
+                self.news.push((line.into(), GOLD));
+            }
+            ServerMsg::Area(a) => {
+                let new = a.cleared & !self.cleared;
+                self.cleared = a.cleared;
+                if new != 0 {
+                    self.news
+                        .push(("Quiet again. Half your wounds close".into(), GREEN));
+                }
+            }
+            ServerMsg::Joined(p) => {
+                self.news
+                    .push((format!("{} has come", p.sheet.name), GREEN));
+                self.hear("world/player_joined", 1.0, None);
+            }
+            ServerMsg::Left { .. } => self.hear("world/player_left", 1.0, None),
+            ServerMsg::Ping { from, pos, .. } => {
+                let at: V2 = (*pos).into();
+                self.pings.retain(|p| p.by != *from);
+                self.pings.push(Pointed {
+                    at,
+                    by: *from,
+                    left: 5.0,
+                });
+                view.fx
+                    .rays(up(at, 0.3), 8, 0.2, 1.4, 2.0, view.assets.ramp.gold, 0.3);
+                self.hear("bell/toll_ready", 1.0, None);
+            }
+            ServerMsg::Chat { from, text } => {
+                let who = m
+                    .friends
+                    .get(from)
+                    .map_or("You".into(), |f| f.info.sheet.name.to_string());
+                self.news.push((format!("{who}: {}", &**text), BONE));
+            }
+            _ => {}
+        }
+    }
+
+    // ---- Every frame ---------------------------------------------------------------------------
+
+    pub fn sync(
+        &mut self,
+        view: &mut View,
+        c: &Content,
+        hero: &Hero,
+        m: &Mirror,
+        dt: f32,
+        still: bool,
+    ) {
+        self.sync_own(view, c, hero, m, dt);
+        self.sync_foes(view, c, hero, m, dt);
+        self.sync_threats(view, c, m, still);
+        self.sync_shots(view, c, hero, m, dt, still);
+        self.sync_ground(view, c, hero, m, dt, still);
+        self.sync_friends(view, c, m, dt);
+        if self.open != Some(m.area.open) {
+            let first = self.open.is_none();
+            view.gates(m.area.open, first);
+            if !first && let Some(a) = c.area(m.area.area) {
+                let new = m.area.open & !self.open.unwrap_or(0);
+                for (i, g) in a
+                    .def
+                    .gates
+                    .iter()
+                    .enumerate()
+                    .filter(|(i, _)| new >> i & 1 == 1)
+                {
+                    let _ = i;
+                    let [x0, z0, x1, z1, _] = g.wall;
+                    let at = Vector3::new((x0 + x1) / 2.0, 0.0, (z0 + z1) / 2.0);
+                    // (Heard from far away: it says that there is a way on.)
+                    let near = v3(hero.pos) + (at - v3(hero.pos)).limit_length(Some(9.0));
+                    self.hear("world/gate", 1.0, Some(near));
+                    self.news.push(("A gate opens".into(), GOLD));
+                }
+            }
+            self.open = Some(m.area.open);
+        }
+        for p in &mut self.pings {
+            p.left -= dt;
+        }
+        self.pings.retain(|p| p.left > 0.0);
+        if let Some(t) = &mut self.card {
+            *t += dt;
+            if *t > 3.0 {
+                self.card = None;
+            }
+        }
+        self.look_at(view, c, hero, m, dt);
+    }
+
+    /// One blow on many is one number: the sum, and how many it hit.
+    /// With friends about, everybody's numbers have the colour of their cloak.
+    pub fn numbers(&mut self, hud: &mut Hud, dt: f32, cloak: Option<u8>) {
+        self.many.1 -= dt;
+        self.tally_in -= dt;
+        if self.tally.is_empty() || self.tally_in > 0.0 {
+            return;
+        }
+        let all = std::mem::take(&mut self.tally);
+        if all.len() <= 2 {
+            for (p, n, crit) in all {
+                let own = if crit { GOLD } else { BONE };
+                let c = cloak.map_or(own, |c| STRIKES[usize::from(c & 3)]);
+                hud.number_in(p, &n.to_string(), u8::from(crit), c);
+            }
+            return;
+        }
+        let sum: u32 = all.iter().map(|a| a.1).sum();
+        let mid = all.iter().fold(Vector3::ZERO, |s, a| s + a.0) / all.len() as f32;
+        let c = cloak.map_or(GOLD, |c| STRIKES[usize::from(c & 3)]);
+        let at = mid + Vector3::new(0.0, 0.5, 0.0);
+        hud.number_in(at, &format!("{sum}  x{}", all.len()), 1, c);
+    }
+
+    fn sync_own(&mut self, view: &mut View, c: &Content, hero: &Hero, m: &Mirror, dt: f32) {
+        let Some(me) = self.me else { return };
+        view.place(me, v3(hero.pos), yaw(hero.face));
+        // What no message has told of: a flinch, kneeling, or that the hero is free again.
+        if hero.act != self.own_act {
+            match hero.act {
+                HeroAct::Idle | HeroAct::Run => {
+                    let ends = matches!(hero.act, HeroAct::Run) || self.own_act == HeroAct::Help;
+                    if ends {
+                        view.settle(me);
+                    }
+                    self.own_act = hero.act;
+                    self.pace = None;
+                }
+                HeroAct::Flinch | HeroAct::Help => self.begin_own(view, c, hero.act),
+                a => self.own_act = a,
+            }
+        }
+        if hero.act == HeroAct::Help && view.figure(me).is_some_and(|f| f.act.is_none()) {
+            view.act(me, Act::Kneel, 1.0);
+        }
+        if let Some((lands, after, t)) = &mut self.pace {
+            *t += dt;
+            keep(view, me, *lands - *t, *after);
+        }
+        let near = m.foes.values().filter(|f| f.can_be_hit());
+        let near = near.filter(|f| f.pos.dist(hero.pos) < 7.0);
+        let near = near.min_by(|a, b| a.pos.dist(hero.pos).total_cmp(&b.pos.dist(hero.pos)));
+        let near = near.and_then(|f| self.foes.get(&f.snap.id)).map(|b| b.id);
+        view.watch(me, near);
+    }
+
+    fn sync_foes(&mut self, view: &mut View, c: &Content, hero: &Hero, m: &Mirror, dt: f32) {
+        let gone: Vec<EnemyId> = self
+            .foes
+            .keys()
+            .filter(|k| !m.foes.contains_key(k))
+            .copied()
+            .collect();
+        for k in gone {
+            if let Some(b) = self.foes.remove(&k) {
+                view.despawn(b.id);
+            }
+        }
+        for (key, f) in &m.foes {
+            let Some(def) = c.foe(f.snap.kind) else {
+                continue;
+            };
+            if f.snap.act == Does::Hidden {
+                if let Some(b) = self.foes.remove(key) {
+                    view.fx.dust(v3(f.pos), 14, 0.5, 3.0, true);
+                    view.despawn(b.id);
+                }
+                continue;
+            }
+            if !self.foes.contains_key(key) {
+                let id = view.spawn(poses::kind(&def.key), v3(f.pos), yaw(f.face));
+                if f.snap.elite
+                    && let Some(x) = view.figure_mut(id)
+                {
+                    x.pose.scale *= 1.16;
+                }
+                let asleep = def.is_boss() && f.snap.act == Does::Idle;
+                if asleep {
+                    view.act(id, Act::WheelIntro, 1.0);
+                }
+                if f.snap.act == Does::Rise {
+                    view.fx.dust(v3(f.pos), 16, 0.4, 3.4, true);
+                    view.fx.toss("rock", v3(f.pos), 5, 1.6, 4.0);
+                    view.fx
+                        .floor_cracks(v3(f.pos), 5, 0.9, 0.0, view.assets.ramp.ember);
+                    let (s, p) = sounds::of_foe(&def.key, "idle");
+                    self.hear(s, p, Some(v3(f.pos)));
+                }
+                let body = Body {
+                    id,
+                    kind: f.snap.kind,
+                    act: f.snap.act,
+                    since: f32::from(f.snap.since) / 50.0,
+                    last: (Vector3::new(0.0, 0.0, -1.0), 1.0),
+                    elite: f.snap.elite,
+                    asleep,
+                };
+                self.foes.insert(*key, body);
+            }
+            let Some(b) = self.foes.get_mut(key) else {
+                continue;
+            };
+            b.since += dt;
+            if b.act != f.snap.act {
+                let before = std::mem::replace(&mut b.act, f.snap.act);
+                b.since = 0.0;
+                match f.snap.act {
+                    Does::Stagger => {
+                        view.act(b.id, Act::Stagger, 0.8);
+                    }
+                    Does::Change if b.asleep => {
+                        b.asleep = false;
+                        self.card = Some(0.0);
+                        let (id, at) = (b.id, v3(f.pos));
+                        view.pace(id, 2.6, 1.0);
+                        self.sounds.push(Heard {
+                            name: "wheelbearer/intro".into(),
+                            pitch: 1.0,
+                            at: None,
+                        });
+                        view.fx
+                            .glow(at + Vector3::new(0.0, 2.0, 1.0), 5.0, 2.0, Hue::White, 2.4);
+                        continue;
+                    }
+                    Does::Move | Does::Guard
+                        if before == Does::Stagger || before == Does::Change =>
+                    {
+                        view.settle(b.id);
+                    }
+                    _ => {}
+                }
+            }
+            if b.asleep {
+                view.pace(b.id, 0.0, 0.0);
+            }
+            let mut p = v3(f.pos);
+            if f.snap.act == Does::Rise {
+                // Out of the ground, quickly at first.
+                let u = (b.since / 0.85).clamp(0.0, 1.0);
+                p.y = -1.75 * (1.0 - u) * (1.0 - u);
+                if view.fx.rng.unit() < dt * 20.0 {
+                    view.fx.dust(v3(f.pos), 1, 0.4, 1.6, false);
+                }
+            }
+            view.place(b.id, p, yaw(f.face));
+        }
+        // Heads turn to the nearest warden.
+        let boss = self
+            .foes
+            .values()
+            .find(|b| c.foe(b.kind).is_some_and(knell_sim::FoeDef::is_boss));
+        if let Some(id) = boss.map(|b| b.id) {
+            view.watch(id, self.me);
+        }
+        // Somebody nearby moans now and then.
+        self.dreads -= dt;
+        if self.dreads < 0.0 {
+            self.dreads = view.fx.rng.range(2.5, 6.0);
+            let near: Vec<_> = m
+                .foes
+                .values()
+                .filter(|f| f.snap.act != Does::Hidden && f.pos.dist(hero.pos) < 13.0)
+                .filter(|f| c.foe(f.snap.kind).is_some_and(|d| !d.is_boss()))
+                .collect();
+            if !near.is_empty() {
+                let f = near[view.fx.rng.below(near.len())];
+                let key = c.foe(f.snap.kind).map_or("", |d| d.key.as_str());
+                let (s, p) = sounds::of_foe(key, "idle");
+                self.hear(s, p, Some(v3(f.pos)));
+            }
+        }
+    }
+
+    fn sync_threats(&mut self, view: &mut View, c: &Content, m: &Mirror, still: bool) {
+        let mut seen = BTreeSet::new();
+        for t in m.threats.iter().filter(|t| m.now >= f64::from(t.at)) {
+            let Some(def) = attack_def(c, t.kind, t.attack) else {
+                continue;
+            };
+            let Some(foe) = c.foe(t.kind) else { continue };
+            let key = (t.enemy, t.at);
+            seen.insert(key);
+            let secs = ((f64::from(t.lands) - m.now) / 1000.0) as f32;
+            let body = self.foes.get(&t.enemy).map(|b| b.id);
+            let turn = yaw(t.dir.angle());
+            let from = v3(t.from);
+            if !self.told.contains_key(&key) && secs > 0.0 {
+                if let Some(id) = body {
+                    if view.figure(id).is_some_and(|f| f.wheel_away()) {
+                        self.wheel_home(view, id);
+                    }
+                    view.act(id, poses::of_attack(&foe.key, &def.key), 1.0);
+                }
+                let mut marks = Vec::new();
+                if let Some((shape, at_marks)) = poses::warning(def) {
+                    if at_marks {
+                        for p in &t.marks {
+                            marks.push(view.warn(shape, v3(*p), 0.0, secs));
+                        }
+                    } else {
+                        marks.push(view.warn(shape, from, turn, secs));
+                    }
+                }
+                match def.strike {
+                    Strike::Blast { marks: n, .. } if n > 1 => {
+                        for p in &t.marks {
+                            view.fx.fall("skull", v3(*p), 3.4, secs, true);
+                        }
+                    }
+                    Strike::Shots { .. } | Strike::Aura { .. } if !foe.is_boss() => {
+                        if let Some(id) = body {
+                            view.charge(id, secs);
+                        }
+                    }
+                    // Where the spokes will fly: short lanes all around.
+                    Strike::Shots { count, degrees, .. } if count > 1 => {
+                        for i in 0..count {
+                            let n = f32::from(count);
+                            let off = degrees.to_radians() * (f32::from(i) / n);
+                            let shape = crate::view::Shape::Lane(0.3, 3.4);
+                            marks.push(view.warn(shape, from, turn + off, secs));
+                        }
+                    }
+                    _ => {}
+                }
+                let ((s, p), _) = sounds::of_attack(&foe.key, &def.key);
+                self.hear(s, p, Some(from));
+                self.told.insert(
+                    key,
+                    Told {
+                        marks,
+                        lands: f64::from(t.lands),
+                        landed: false,
+                    },
+                );
+            }
+            let Some(told) = self.told.get_mut(&key) else {
+                continue;
+            };
+            if let Some(id) = body {
+                keep(view, id, secs, def.active + def.recover);
+            }
+            if secs <= 0.0 && !told.landed {
+                told.landed = true;
+                let (_, lands) = sounds::of_attack(&foe.key, &def.key);
+                if let Some((s, p)) = lands {
+                    self.hear(s, p, Some(from));
+                }
+                match def.strike {
+                    Strike::Blast {
+                        radius, marks: n, ..
+                    } if n <= 1 => {
+                        for p in &t.marks {
+                            if radius > 2.0 {
+                                view.fx.quake(v3(*p), 0.8, true);
+                            } else {
+                                view.fx.dust(v3(*p), 8, 0.5, 3.4, radius > 1.5);
+                                view.fx.floor_cracks(
+                                    v3(*p),
+                                    4,
+                                    radius * 0.7,
+                                    0.0,
+                                    view.assets.ramp.ember,
+                                );
+                            }
+                        }
+                    }
+                    Strike::Wave { .. } => view.fx.quake(from, 1.1, true),
+                    Strike::Aura { radius, .. } => {
+                        let soul = view.assets.ramp.soul;
+                        for f in m.foes.values().filter(|f| f.pos.dist(t.from) < radius) {
+                            view.fx.twinkle(up(f.pos, 0.9), 9, 0.5, soul);
+                            view.fx.glow(up(f.pos, 1.0), 1.8, 1.6, Hue::Soul, 0.6);
+                        }
+                    }
+                    Strike::Shots { count, .. } if count > 2 && foe.is_boss() => {
+                        view.fx.sparks(
+                            up(t.from, 1.5),
+                            Vector3::UP,
+                            40,
+                            10.0,
+                            view.assets.ramp.ember,
+                            1.6,
+                        );
+                    }
+                    _ => {}
+                }
+            }
+            if let (Strike::Wave { radius, width }, true) = (def.strike, secs <= 0.0) {
+                let part = (-secs / def.active).min(1.0);
+                let r = radius * part + width / 2.0;
+                view.fx.wave(u32::from(t.enemy.0), from, r, width, false);
+            }
+        }
+        // Called off: the marks go out at once, and so does the pose.
+        let over: Vec<_> = self
+            .told
+            .keys()
+            .filter(|k| !seen.contains(k))
+            .copied()
+            .collect();
+        for k in over {
+            let Some(t) = self.told.remove(&k) else {
+                continue;
+            };
+            if !t.landed && m.now < t.lands {
+                t.marks.iter().for_each(|w| view.fx.unwarn(*w));
+                if let Some(b) = self.foes.get(&k.0).filter(|b| b.act != Does::Stagger) {
+                    view.settle(b.id);
+                }
+            }
+        }
+        let _ = still;
+    }
+
+    /// The wheel is back on the back at once: he needs it now.
+    fn wheel_home(&mut self, view: &mut View, id: Id) {
+        if self.homing.take().is_some()
+            && let Some(w) = self.rolling.take()
+        {
+            view.fx.wheel_end(w);
+        }
+        if let Some(f) = view.figure_mut(id) {
+            f.wheel_home();
+        }
+    }
+
+    fn sync_shots(
+        &mut self,
+        view: &mut View,
+        c: &Content,
+        hero: &Hero,
+        m: &Mirror,
+        dt: f32,
+        still: bool,
+    ) {
+        let mut seen = BTreeSet::new();
+        for s in m.shots.iter().filter(|s| m.now >= f64::from(s.at)) {
+            let key = (s.enemy, s.at, (s.dir.angle() * 100.0) as i32);
+            seen.insert(key);
+            let p = s.pos(m.now);
+            let wheel = s.size > 0.8;
+            let id = match self.shots.get(&key) {
+                Some(x) => x.0,
+                None => self.id(),
+            };
+            self.shots.insert(key, (id, wheel, p));
+            if wheel {
+                let lit = self
+                    .foes
+                    .get(&s.enemy)
+                    .and_then(|b| view.figure(b.id))
+                    .is_some_and(|f| f.lit);
+                view.fx.wheel(id, v3(p), yaw(s.dir.angle()), lit);
+                self.rolling = Some(id);
+                if view.fx.rng.unit() < dt * 40.0 {
+                    let ember = view.assets.ramp.ember;
+                    view.fx.sparks(v3(p), Vector3::UP, 2, 4.0, ember, 0.8);
+                }
+            } else {
+                view.fx.bolt(id, up(p, 1.05), v3(s.dir), true);
+            }
+        }
+        let over: Vec<_> = self
+            .shots
+            .keys()
+            .filter(|k| !seen.contains(k))
+            .copied()
+            .collect();
+        for k in over {
+            let Some((id, wheel, p)) = self.shots.remove(&k) else {
+                continue;
+            };
+            if wheel {
+                view.fx.dust(v3(p), 10, 0.6, 4.0, true);
+                if self.foes.contains_key(&k.0) {
+                    self.homing = Some((v3(p), 0.0));
+                } else {
+                    view.fx.wheel_end(id);
+                    self.rolling = None;
+                }
+            } else {
+                view.fx.bolt_end(id, true);
+            }
+        }
+        // The wheel leaps back to him through the air, where it hurts nobody.
+        if let Some((from, t)) = self.homing {
+            let boss = self
+                .foes
+                .values()
+                .find(|b| view.figure(b.id).is_some_and(|f| f.wheel_away()));
+            let boss = boss.and_then(|b| Some((b.id, view.figure(b.id)?.pose.pos)));
+            match (boss, self.rolling) {
+                (Some((id, to)), Some(w)) => {
+                    let u = ((t + dt) / 0.75).min(1.0);
+                    let p = from.lerp(to, u) + Vector3::new(0.0, 14.0 * u * (1.0 - u), 0.0);
+                    let way = to - from;
+                    view.fx.wheel(w, p, way.x.atan2(way.z), true);
+                    self.homing = Some((from, t + dt));
+                    if u >= 1.0 {
+                        view.fx.wheel_end(w);
+                        (self.homing, self.rolling) = (None, None);
+                        view.act(id, Act::WheelCatch, 1.1);
+                    }
+                }
+                (_, w) => {
+                    if let Some(w) = w {
+                        view.fx.wheel_end(w);
+                    }
+                    (self.homing, self.rolling) = (None, None);
+                }
+            }
+        }
+        // Our own, and our friends'.
+        let mut mine = BTreeSet::new();
+        for f in &hero.flying {
+            let key = (f.skill, (f.dir.angle() * 100.0) as i32);
+            mine.insert(key);
+            let id = match self.own_shots.get(&key) {
+                Some(x) => x.0,
+                None => self.id(),
+            };
+            self.own_shots.insert(key, (id, f.pos));
+            view.fx.bolt(id, up(f.pos, 1.1), v3(f.dir), false);
+        }
+        let over: Vec<_> = self
+            .own_shots
+            .keys()
+            .filter(|k| !mine.contains(k))
+            .copied()
+            .collect();
+        for k in over {
+            if let Some((id, _)) = self.own_shots.remove(&k) {
+                view.fx.bolt_end(id, true);
+            }
+        }
+        let ground = c.area(m.area.area).map(|a| &a.ground);
+        for b in &mut self.bolts {
+            b.pos += b.dir * (19.0 * dt);
+            b.left -= 19.0 * dt;
+            let wall = ground.is_some_and(|g| g.clearance(b.pos, m.area.open) < 0.0);
+            if wall {
+                b.left = 0.0;
+            }
+            if b.left > 0.0 {
+                view.fx.bolt(b.id, up(b.pos, 1.1), v3(b.dir), false);
+            } else {
+                view.fx.bolt_end(b.id, true);
+            }
+        }
+        self.bolts.retain(|b| b.left > 0.0);
+        let _ = still;
+    }
+
+    fn sync_ground(
+        &mut self,
+        view: &mut View,
+        c: &Content,
+        hero: &Hero,
+        m: &Mirror,
+        dt: f32,
+        still: bool,
+    ) {
+        let mut on = BTreeSet::new();
+        for d in &m.dangers {
+            let z = &d.zone;
+            let p: V2 = z.pos.into();
+            let (at, radius) = (f64::from(z.at), f32::from(z.radius) / 16.0);
+            let lands = at + f64::from(z.windup);
+            let key = (z.at, (p.x * 8.0) as i32, (p.z * 8.0) as i32);
+            if m.now < at {
+                continue;
+            }
+            on.insert(key);
+            let left = ((lands - m.now) / 1000.0) as f32;
+            let first = self.zones.insert(key);
+            if first && left > 0.0 {
+                view.warn(crate::view::Shape::Circle(radius), v3(p), 0.0, left);
+                if matches!(z.kind, ZoneKind::Hazard(_)) {
+                    view.fx.fall("rock", v3(p), 6.0, left, false);
+                    view.fx.dust(up(p, 5.0), 3, 0.6, 0.6, false);
+                    self.hear("world/door", 0.7, Some(v3(p)));
+                }
+            }
+            if left <= 0.0 && z.life > 0 {
+                let id = 20_000
+                    + (key.1.unsigned_abs() * 131 + key.2.unsigned_abs() * 7 + z.at) % 10_000;
+                burn(view, id, p, radius, false, still);
+            }
+        }
+        self.zones.retain(|k| on.contains(k));
+        for (i, b) in hero.burning.iter().enumerate() {
+            let r = c.hero.skills[b.skill].leaves.map_or(2.0, |l| l.radius);
+            burn(view, 40_000 + i as u32, b.pos, r, true, still);
+        }
+        for (i, g) in self.glows.iter_mut().enumerate() {
+            g.1 -= dt;
+            if g.1 < 4.0 {
+                burn(view, 41_000 + i as u32, g.0, 2.6, true, still);
+            }
+        }
+        self.glows.retain(|g| g.1 > 0.0);
+    }
+
+    fn sync_friends(&mut self, view: &mut View, c: &Content, m: &Mirror, dt: f32) {
+        let here = |p: &PlayerId| m.friends.get(p).is_some_and(|f| f.state.is_some());
+        let gone: Vec<PlayerId> = self.friends.keys().filter(|p| !here(p)).copied().collect();
+        for p in gone {
+            if let Some(f) = self.friends.remove(&p) {
+                if let Some(x) = view.figure(f.id) {
+                    let at = x.center();
+                    view.fx.twinkle(at, 12, 0.6, view.assets.ramp.gold);
+                }
+                view.despawn(f.id);
+            }
+        }
+        for (key, f) in &m.friends {
+            let Some(s) = &f.state else { continue };
+            let look = f.info.sheet.look[0] & 3;
+            if self.friends.get(key).is_some_and(|x| x.look != look)
+                && let Some(x) = self.friends.remove(key)
+            {
+                view.despawn(x.id);
+            }
+            if !self.friends.contains_key(key) {
+                let id = view.spawn(Kind::Warden(look), v3(f.pos), yaw(f.face));
+                view.fx
+                    .twinkle(up(f.pos, 1.0), 14, 0.7, view.assets.ramp.gold);
+                let act = HeroAct::Idle;
+                self.friends.insert(
+                    *key,
+                    Person {
+                        id,
+                        act,
+                        since: 0,
+                        pace: None,
+                        look,
+                    },
+                );
+            }
+            let Some(x) = self.friends.get_mut(key) else {
+                continue;
+            };
+            view.place(x.id, v3(f.pos), yaw(f.face));
+            let act = if f.info.downed {
+                HeroAct::Downed
+            } else {
+                s.act
+            };
+            let again = act == x.act && s.since < x.since;
+            if act != x.act || again && act != HeroAct::Downed {
+                match poses::of_hero(&c.hero, act) {
+                    Some((a, lands, after)) => {
+                        view.act(x.id, a, moves::get(a).contact.max(0.05) / lands);
+                        x.pace = Some((lands, after, 0.0));
+                    }
+                    None => {
+                        if act == HeroAct::Run || x.act == HeroAct::Help {
+                            view.settle(x.id);
+                        }
+                        x.pace = None;
+                    }
+                }
+            }
+            (x.act, x.since) = (act, s.since);
+            if act == HeroAct::Help && view.figure(x.id).is_some_and(|f| f.act.is_none()) {
+                view.act(x.id, Act::Kneel, 1.0);
+            }
+            if let Some((lands, after, t)) = &mut x.pace {
+                *t += dt;
+                keep(view, x.id, *lands - *t, *after);
+            }
+        }
+    }
+
+    /// The camera leads a little: to where one runs, aims, and to where the fight is.
+    fn look_at(&mut self, view: &mut View, c: &Content, hero: &Hero, m: &Mirror, dt: f32) {
+        let mut want = v3(hero.vel) * 0.16 + v3((hero.aim - hero.pos).at_most(6.0)) * 0.09;
+        let near = m
+            .foes
+            .values()
+            .filter(|f| f.can_be_hit() && f.pos.dist(hero.pos) < 9.0);
+        let (n, sum) = near.fold((0.0, Vector3::ZERO), |(n, s), f| {
+            let boss = c.foe(f.snap.kind).is_some_and(knell_sim::FoeDef::is_boss);
+            let w = if boss { 4.0 } else { 1.0 };
+            (n + w, s + v3(f.pos - hero.pos) * w)
+        });
+        if n > 0.0 {
+            want += sum / n * 0.22;
+        }
+        // While he gets up, one sees both.
+        if self.card.is_some()
+            && let Some(f) = m.area.boss.and_then(|b| m.foes.get(&b.enemy))
+        {
+            self.lead = self
+                .lead
+                .lerp(v3(f.pos - hero.pos) * 0.55, 1.0 - (-3.5 * dt).exp());
+            return view.frame(v3(hero.pos) + self.lead);
+        }
+        // Never so far that the hero is near the edge.
+        want = Vector3::new(want.x.clamp(-2.6, 2.6), 0.0, want.z.clamp(-2.2, 2.2));
+        self.lead = self.lead.lerp(want, 1.0 - (-3.5 * dt).exp());
+        view.frame(v3(hero.pos) + self.lead);
+    }
+
+    // ---- For the gauges ------------------------------------------------------------------------
+
+    /// The figure and state of an enemy, for its name plate.
+    pub fn figure_of(&self, e: EnemyId) -> Option<Id> {
+        self.foes.get(&e).map(|b| b.id)
+    }
+
+    pub fn labels(&self, c: &Content, hero: &Hero, m: &Mirror) -> Vec<Label> {
+        let mut all = Vec::new();
+        for (key, f) in &m.friends {
+            if !self.friends.contains_key(key) {
+                continue;
+            }
+            let color = CLOAKS[usize::from(f.info.sheet.look[0] & 3)];
+            let lifting = hero
+                .lifting
+                .filter(|l| l.0 == *key)
+                .map(|l| l.1 / c.hero.lift);
+            all.push(Label {
+                at: up(f.pos, if f.info.downed { 1.2 } else { 2.35 }),
+                text: f.info.sheet.name.to_string(),
+                color,
+                bar: lifting,
+                plate: false,
+            });
+        }
+        for (key, b) in self.foes.iter().filter(|b| b.1.elite) {
+            if let (Some(f), Some(d)) = (m.foes.get(key), c.foe(b.kind)) {
+                all.push(Label {
+                    at: up(f.pos, 2.5),
+                    text: format!("Sworn {}", d.name),
+                    color: GOLD,
+                    bar: Some(f32::from(f.snap.hp) / 255.0),
+                    plate: false,
+                });
+            }
+        }
+        for p in &self.pings {
+            let who = m.friends.get(&p.by).map(|f| f.info.sheet.name.to_string());
+            all.push(Label {
+                at: up(p.at, 0.6 + 0.12 * (p.left * 5.0).sin()),
+                text: who.unwrap_or_else(|| "Here".into()),
+                color: GOLD,
+                bar: None,
+                plate: true,
+            });
+        }
+        all
+    }
+
+    pub fn mates(m: &Mirror) -> Vec<Mate> {
+        let of = |f: &knell_sim::Friend| {
+            let s = f.state;
+            Mate {
+                name: f.info.sheet.name.to_string(),
+                level: f.info.sheet.level,
+                cloak: f.info.sheet.look[0] & 3,
+                health: s.map_or(0.0, |s| f32::from(s.hp) / f32::from(s.hp_max.max(1))),
+                down: f.info.downed,
+                away: s.is_none(),
+                bell: s.is_some_and(|s| s.bell >= 100),
+            }
+        };
+        m.friends.values().map(of).collect()
+    }
+
+    pub fn arrows(&self, m: &Mirror) -> Vec<(Vector3, u32, String)> {
+        let friends = m.friends.values().filter(|f| f.state.is_some());
+        let mut all: Vec<_> = friends
+            .map(|f| {
+                let color = CLOAKS[usize::from(f.info.sheet.look[0] & 3)];
+                let color = if f.info.downed { HOT } else { color };
+                (up(f.pos, 1.0), color, f.info.sheet.name.to_string())
+            })
+            .collect();
+        all.extend(
+            self.pings
+                .iter()
+                .map(|p| (up(p.at, 0.5), GOLD, "!".to_string())),
+        );
+        all
+    }
+}
+
+/// Keeps an action in time: it lands in `left` seconds, and what follows takes `after`.
+fn keep(view: &mut View, id: Id, left: f32, after: f32) {
+    let Some((act, _, _)) = view.figure(id).and_then(|f| f.act) else {
+        return;
+    };
+    let m = moves::get(act);
+    let rest = if m.len > 100.0 {
+        1.0
+    } else {
+        (m.len - m.contact) / after.max(0.15)
+    };
+    view.pace(id, left, rest.clamp(0.5, 3.0));
+}
+
+/// Ground that burns: a hatched patch with small flames and a light of its own.
+fn burn(view: &mut View, id: u32, p: V2, r: f32, ours: bool, still: bool) {
+    view.fx.wave(id, v3(p), r, r, ours);
+    let ramp = if ours {
+        view.assets.ramp.soul
+    } else {
+        view.assets.ramp.fire
+    };
+    let tick = if still {
+        0.0
+    } else {
+        (view.time * 12.0).floor()
+    };
+    for i in 0..11 {
+        let k = i as f32;
+        let a = k * TAU * 0.381_966;
+        let q = p + V2::from_angle(a) * (r * 0.92 * ((k + 0.5) / 11.0).sqrt());
+        let h = 11.0 + 5.0 * (tick * 0.8 + k * 1.7).sin();
+        view.fx.flame(v3(q), h, 3.0, k * 0.37, ramp, 0.3);
+    }
+    let hue = if ours { Hue::Soul } else { Hue::Candle };
+    view.fx.steady.push((up(p, 0.7), r + 1.2, 1.9, hue));
+}
+
+/// How a thing shines on the floor.
+pub fn tier(i: &Item) -> u8 {
+    match i.rarity {
+        0 | 1 => 0,
+        2 => 1,
+        _ => 2,
+    }
+}

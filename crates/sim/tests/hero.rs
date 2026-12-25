@@ -362,3 +362,52 @@ fn a_candler_shoots_burns_and_heals() {
     assert!(hp(&w) > before, "the others feel better");
     assert!(near > 3.5, "and it keeps away: {near}");
 }
+
+/// Nobody waits for the world: whatever is pressed has begun when the frame of the press is over.
+#[test]
+fn every_press_counts_in_the_same_frame() {
+    let one = |input: Input| {
+        let mut l = Lab::new();
+        l.h.bell = 100.0;
+        let out = l.run(FRAME * 1.5, input);
+        (l.h.act, l.h.pos.dist(HERE), out)
+    };
+    let aim = HERE + v2(3.0, 0.0);
+    let go = v2(0.0, 1.0);
+    let plain = Input {
+        aim,
+        ..Default::default()
+    };
+    let (act, far, _) = one(Input { go, ..plain });
+    assert!(act == HeroAct::Run && far > 0.05, "{far}");
+    let dodge = Input {
+        dodge: true,
+        go,
+        ..plain
+    };
+    let (act, far, out) = one(dodge);
+    assert!(act == HeroAct::Dodge && far > 0.1 && out.contains(&Out::Dodge));
+    let attack = Input {
+        attack: true,
+        ..plain
+    };
+    assert_eq!(one(attack).0, HeroAct::Swing1);
+    assert_eq!(
+        one(Input {
+            toll: true,
+            ..plain
+        })
+        .0,
+        HeroAct::Toll
+    );
+    let skills = [
+        HeroAct::Skill1,
+        HeroAct::Skill2,
+        HeroAct::Skill3,
+        HeroAct::Skill4,
+    ];
+    for (i, act) in skills.into_iter().enumerate() {
+        let skill = Some(i);
+        assert_eq!(one(Input { skill, ..plain }).0, act);
+    }
+}
