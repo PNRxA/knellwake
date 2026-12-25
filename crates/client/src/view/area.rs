@@ -105,6 +105,9 @@ pub struct Desc {
     /// rooms: x0 z0 x1 z1, no rain falls there
     #[serde(default)]
     dry: Vec<[f32; 4]>,
+    /// one sees as far as one's light
+    #[serde(default)]
+    pub dark: bool,
     lights: Vec<Lamp>,
     /// x, base height, z, size 0..2, phase
     wicks: Vec<(f32, f32, f32, u8, f32)>,
@@ -322,6 +325,8 @@ impl Area {
                 pale: a.ramp.bone,
                 dry: a.ramp.wheat,
                 wood: a.ramp.wood,
+                red: a.ramp.red,
+                gold: a.ramp.gold,
             };
             let (walk, rect, moon) = (desc.walk.clone(), desc.rect, desc.moon);
             let g = Ground::new(move || Painter::new(r, &walk, rect, moon, ink), threads)?;
@@ -364,6 +369,8 @@ impl Area {
             }
         }
         resolve.set_shader_parameter("day", &desc.day.to_variant());
+        let gloom = if desc.dark { 1.0f32 } else { 0.0 };
+        resolve.set_shader_parameter("gloom", &gloom.to_variant());
         let ramps = desc.palette.as_ref().map_or(a.ramps_tex.clone(), |p| {
             texture(&format!("{GEN}tex/{p}.kpng"))
         });

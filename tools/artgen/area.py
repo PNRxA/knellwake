@@ -104,9 +104,12 @@ def build(path):
     # --- walls within the ground, gate piers, things that stand in the way: from the game's own data
     for b in geo.get('block',[]):
         if 'wall' not in b: continue
-        x0,z0,x1,z1,t=b['wall']; L=np.hypot(x1-x0,z1-z0); k=bays(L); yaw=float(np.degrees(np.arctan2(-(z1-z0),x1-x0)))
+        x0,z0,x1,z1,t=b['wall']; free_wall=None
+        if wide: import openland; free_wall=openland.inner_wall(name,x0,z0,x1,z1,t); [put(*q) for q in free_wall or ()]
+        L=np.hypot(x1-x0,z1-z0); k=bays(L); yaw=float(np.degrees(np.arctan2(-(z1-z0),x1-x0)))
         for i in range(k):
             u=(i+.5)/k; x,z=x0+(x1-x0)*u,z0+(z1-z0)*u
+            if free_wall: continue
             if abs(x1-x0)<.1: put('sidewall_b' if i%2 else 'sidewall',x,z,0,t/.5,1,L/k/BAY)
             else: put('ruin_b' if i%2 else 'ruin',x,z,round(yaw,2),L/k/BAY,.8,1,1.3)
     for g in geo.get('gates',[]):

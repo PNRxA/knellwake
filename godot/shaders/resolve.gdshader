@@ -20,6 +20,7 @@ uniform vec3 fog_color = vec3(0.150, 0.205, 0.290);
 uniform vec3 shaft_color = vec3(0.028, 0.050, 0.068);
 uniform float moon = 1.0;
 uniform float day = 0.0;        // 1 = sunlight: long cool shade, warm light, no shafts; lamps count for little
+uniform float gloom = 0.0;      // 1 = deep under the ground: what no light reaches sinks away
 uniform float dim = 0.0;        // 1 while a great spell burns: everything it does not touch sinks away
 uniform float tick = 0.0;       // counts 12ths of a second
 uniform float dawn = 0.0;       // with day: light from a pale sky, open water shows that sky
@@ -128,11 +129,16 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 		return c1;
 	}
 	if (glass) { rc++; return pal(gr, gl * 0.8) * vec3(0.66, 0.76, 0.92); }
-	if (ground) { bool pool = wet > 1.5; lv = (pool ? lv * 0.8 : lv * 0.66) - dim * 0.5; if (moonlit) lv += pool ? 0.6 : 1.7 + lv * 0.28; else if (mo > 0.2) lv += pool ? 0.2 : 0.75; lv += float(st) * (pool ? 0.45 : 0.98); }
-	else if (fig) { lv = lv * 0.90 + (cls < 1.5 ? 0.35 : 0.1) - dim * 0.9 + rim * 1.0 + float(st) * (dim > 0.5 ? 0.62 : 0.36); if (moonlit) lv += 0.5; if (inner > 0.0) lv = min(lv - 1.9, 1.2); }
-	else { lv = lv * 0.66 - dim * 0.7 + rim * 0.7 + float(st) * 0.8; if (moonlit) lv += 1.0; if (inner > 0.0) lv = min(lv - 1.6, 0.9); }
+	if (ground) { bool pool = wet > 1.5; lv = (pool ? lv * 0.8 : lv * 0.66) - dim * 0.5; if (moonlit) lv += pool ? 0.6 : 1.7 + lv * 0.28; else if (mo > 0.2) lv += pool ? 0.2 : 0.75; lv += float(st) * (pool ? 0.45 : 0.98); if (st == 0) lv -= gloom * 1.5; }
+	else if (fig) { lv = lv * 0.90 + (cls < 1.5 ? 0.35 : 0.1) - dim * 0.9 + rim * 1.0 + float(st) * (dim > 0.5 ? 0.62 : 0.36); if (moonlit) lv += 0.5; if (st == 0) lv -= gloom * 1.0; if (inner > 0.0) lv = min(lv - 1.9, 1.2); }
+	else { lv = lv * 0.66 - dim * 0.7 + rim * 0.7 + float(st) * 0.8; if (moonlit) lv += 1.0; if (st == 0) lv -= gloom * 1.4; if (inner > 0.0) lv = min(lv - 1.6, 0.9); }
 	rc++; vec3 raw = pal(ramp, clamp(lv, 0.0, 6.9)), o = raw; lit = max(st, moonlit ? 1 : 0);
 	if (st > 0) o = toned(o, kind, fig ? min(max(st - 1, 0), kind == 2 ? 1 : 9) : st); else if (moonlit) o = mix(o, moon_tint * dot(o, vec3(0.38, 0.55, 0.15)), fig && (ramp == skin_ramps.x || ramp == skin_ramps.y) ? 0.10 : 0.40);      // (a face stays warm)
+	if (ground && wet > 1.5 && st > 0) {      // a lamp over standing water: the water keeps its colour, small waves carry the light in short dashes
+		ivec2 g = ivec2(floor(wp.xz * vec2(PPM, PPM * SP))); float r0 = float(g.y / 3), h = hash1(vec2(r0, 7.0)), x = mod(float(g.x) + h * 90.0 + floor(tick * 0.25) * (h > 0.5 ? 1.0 : -1.0), 34.0);
+		bool dash = g.y % 3 == 0 && x < 5.0 + 13.0 * hash1(vec2(r0, 3.0)) && hash1(vec2(r0, floor((float(g.x) + h * 90.0) / 34.0))) < 0.18 + 0.16 * float(st);
+		o = mix(raw * 1.25, o, 0.35); if (dash) o = mix(o, toned(vec3(0.62, 0.60, 0.50), kind, st), 0.22 + 0.16 * float(st));
+	}
 	if (fig && st > 0) o = mix(o, raw, cls < 1.5 ? 0.70 : 0.45);
 	if (fig && dim > 0.5 && rim > 0.0) o = mix(o, vec3(0.57, 0.95, 0.64), 0.70);      // the spell draws a bright edge
 	return o;
