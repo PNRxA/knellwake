@@ -11,7 +11,7 @@ PX=46.; SP=.64; CP=.768375; YS=1.2; PZ=PX*SP; BAY=2.25
 def finish(v,extra):
     """area.json: everything the client needs besides the pictures"""
     A,geo,name,out,X0,Z0,WX,WZ,W,H,MOON,place,lights,wicks,walk,runs=(v[k] for k in 'A geo name out X0 Z0 WX WZ W H MOON place lights wicks walk runs'.split())
-    desc=dict(name=name,title=A.get('title',name),rect=[float(X0),float(Z0),WX,WZ],moon=MOON,look=A.get('look',{}),weather=A.get('weather',{}),place=place,lights=lights,wicks=wicks,walk=[p.tolist() for p in walk],props=[[p['mesh'],*p['at'],p.get('yaw',0),p.get('scale',1)] for p in geo.get('props',[])],gates=[g['wall'] for g in geo.get('gates',[])],walls=[[*map(lambda v:round(float(v),3),(*a,*b))] for a,b,_ in runs],spawns=A.get('spawns',geo.get('spawns',[])),**extra)
+    desc=dict(name=name,title=A.get('title',name),rect=[float(X0),float(Z0),WX,WZ],moon=MOON,look=A.get('look',{}),weather=A.get('weather',{}),place=place,lights=lights,wicks=wicks,walk=[p.tolist() for p in walk],props=[[p['mesh'],*p['at'],p.get('yaw',0),p.get('scale',1)] for p in geo.get('props',[])],gates=[g['wall'] for g in geo.get('gates',[])],dry=[c['rect'] for c in A.get('courts',[]) if c.get('north')=='inn'],walls=[[*map(lambda v:round(float(v),3),(*a,*b))] for a,b,_ in runs],spawns=A.get('spawns',geo.get('spawns',[])),**extra)
     json.dump(desc,open(out+'area.json','w')); print(name,W,'x',H,'px',len(place),'modules',len(lights),'lights',len(wicks),'wicks',{f:os.path.getsize(out+f)//1024 for f in os.listdir(out)})
 def build(path):
     A=json.load(open(path)); name=os.path.splitext(os.path.basename(path))[0]; out=D+f'area/{name}/'; os.makedirs(out,exist_ok=True)
@@ -121,7 +121,9 @@ def build(path):
         if k=='brazier': lights.append(dict(p=[x,1.1,z+.1],r=3.0,s=3.1,k=1,cast=1,flick=1,flame=[x,1.08,z]))
     # --- authored things
     for p in A.get('props',[]): k,x,z=p[:3]; yaw=p[3] if len(p)>3 else 0; s=p[4] if len(p)>4 else 1; put(k,x,z,yaw,s,s,s,p[5] if len(p)>5 else {'pylon':3.6,'tree':4,'tree_b':4,'greatbell':2,'statue_a':3,'statue_b':3,'well':2}.get(k,0))
+    unlit=[q['at'] for q in geo.get('props',[]) if q['mesh']=='wayside_shrine']
     for l in A.get('lights',[]):
+        if 'candles' in l and any(np.hypot(l['candles'][0]-x,l['candles'][1]-z)<2 for x,z in unlit): continue
         if 'candles' in l: c=l['candles']; cluster(c[0],c[1],int(c[2]),c[3] if len(c)>3 else .35,c[4] if len(c)>4 else 0,l.get('line',False))
         elif 'lantern' in l:
             x,z,s=l['lantern']; put('lantern',x,z,0 if s>0 else 180); lights.append(dict(p=[round(x+.42*s,3),1.25,round(z+.1,3)],r=2.4,s=2.5,k=1,cast=1,flick=1))

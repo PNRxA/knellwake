@@ -83,6 +83,49 @@ def oak(m):               # alone in its field for four hundred years: a trunk l
                 c=t+r.normal(0,(.17,.09,.15)); a,b=r.uniform(0,PI,2); u=.085*A([np.cos(a),.35*np.sin(b),np.sin(a)]); v=.052*A([-np.sin(a),.5*np.cos(b),np.cos(a)])
                 m.add((A([c-u,c+v,c+u,c-v]),A([[0,1,2],[0,2,3]])),['leather','leafgold','leafred'][int(r.choice(3,p=[.66,.24,.10]))],bias=r.uniform(-1.5,.2) if r.random()<.8 else 1.,flat=True)
     m.add(ell((.10,1.45,.52),(.17,.30,.06)),'ink',bias=0); m.add(tube([(.10+.20*np.sin(t),1.45+.34*np.cos(t),.55) for t in np.linspace(0,2*PI,15)],[.055]*15,6),'bark',bias=.8); [m.add(ell((r.uniform(-.7,.7),r.uniform(.05,1.2),r.uniform(.42,.66)),(.18,.12,.06),nu=8,nv=5),'moss',bias=r.uniform(-1,.3)) for _ in range(9)]
+def hedge(m,v=0):         # nobody has cut it for years; 1.7 m of it along x
+    r=np.random.default_rng(660+v)
+    for i in range(9): x=-.78+.195*i; m.add(ell((x,.46+r.uniform(-.05,.08),r.uniform(-.10,.10)),(r.uniform(.24,.33),r.uniform(.46,.60),r.uniform(.36,.46)),(0,r.uniform(0,60),0),nu=9,nv=7),'moss',bias=r.uniform(-1.9,-.9))
+    for i in range(26): a=r.uniform(-1.2,1.2); m.add(ell((r.uniform(-.85,.85),.62+.42*np.cos(a),.40*np.sin(a)),(r.uniform(.07,.14),r.uniform(.04,.08),r.uniform(.06,.11)),(r.uniform(-30,30),0,r.uniform(-30,30)),nu=7,nv=5),'moss',bias=r.uniform(-.9,.5))
+    for i in range(7): x=r.uniform(-.8,.8); m.add(tube([(x,.85,r.uniform(-.1,.2)),(x+r.normal(0,.1),1.15,r.uniform(-.1,.2)),(x+r.normal(0,.2),1.15+r.uniform(.12,.35),r.uniform(-.1,.3))],[.022,.016,.003],4),'bark',bias=.9)
+    [m.add(ell((r.uniform(-.8,.8),r.uniform(.45,.95),.40+r.uniform(-.05,.05)),(.026,.028,.026),nu=6,nv=5),'red',bias=-.2) for _ in range(6 if v else 2)]
+def gatehouse_front(m):   # the goal of the whole road: an arch, a room over it, and light in its windows. 9 m wide, the way through goes to -z
+    r=np.random.default_rng(670); o=[(-1.9*np.cos(t),2.2+1.5*np.sin(t)**.85) for t in np.linspace(0,PI,17)]
+    hole=lambda x,y:abs(x)<1.95 and y<2.2+1.5*max(0,1-(x/1.95)**2)**.45
+    m.add(box((0,2.0,-.75),(4.4,2.0,.10)),'ink',bias=1.6); courses(m,r,-4.5,4.5,0,3.95,.0,.34,skip=hole,d=.30)
+    for k in range(16): (x0,y0),(x1,y1)=o[k],o[k+1]; a=np.degrees(np.arctan2(y1-y0,x1-x0)); L=np.hypot(x1-x0,y1-y0)/2; m.add(box(((x0+x1)/2,(y0+y1)/2,.10),(L-.01,.20,.34),(0,0,a),bev=.08),'wall',bias=r.choice((.6,1.,1.5)))
+    for q in (1,-1): m.add(box((q*4.35,1.9,.22),(.42,1.9,.42),bev=.08),'wall',bias=.3); m.add(box((q*4.35,3.86,.22),(.52,.12,.52),bev=.2),'wall',bias=1.3); m.add(box((q*2.12,1.1,.12),(.20,1.1,.38),bev=.08),'wall',bias=.8); [m.add(slab([(-.045,0),(0,-.05),(.045,0),(0,.17)],.015,(q*(1.66-.20*k),1.95+.06*k,-.5)),'iron',bias=2,flat=True) for k in range(4)]; [m.add(tube([(q*(1.66-.20*k),.05,-.5),(q*(1.66-.20*k),1.95+.06*k,-.5)],[.026]*2,5),'iron',bias=1.4) for k in range(4)]
+    m.add(box((0,4.08,.18),(4.65,.14,.55),bev=.12),'wood',bias=1.0); [m.add(box((x,3.98,.62),(.10,.10,.22),bev=.2),'wood',bias=1.5) for x in np.linspace(-4.2,4.2,10)]
+    m.add(box((0,5.15,.24),(4.45,.98,.10)),'sack',bias=-1.2)
+    for x in (-4.4,-2.9,-1.45,0.0,1.45,2.9,4.4): m.add(box((x,5.15,.36),(.10,1.0,.07),bev=.12),'wood',bias=.7)
+    for y in (4.35,6.05): m.add(box((0,y,.38),(4.5,.10,.08),bev=.12),'wood',bias=1.1)
+    for x,q in ((-3.65,1),(3.65,-1)): m.add(box((x,5.2,.35),(.07,1.02,.05),(0,0,q*38),bev=.1),'wood',bias=.4)
+    for x in (-2.18,-.72,.72,2.18): m.add(box((x,5.22,.35),(.48,.52,.02)),'fire',bias=1.0 if abs(x)<1 else .3); [m.add(box((x+d,5.22,.39),(.022,.52,.02)),'wood',bias=.2) for d in (-.16,.16)]; [m.add(box((x,y,.39),(.48,.022,.02)),'wood',bias=.2) for y in (5.05,5.39)]; m.add(box((x,4.66,.50),(.60,.05,.14),bev=.2),'wood',bias=1.6)
+    m.add(tube([(.55,4.72,.52),(.55,4.86,.52)],[.035,.03],7),'wax',bias=.8); m.add(ell((-.92,4.98,.40),(.17,.26,.03)),'ink',bias=1.2); m.add(ell((-.92,5.32,.40),(.10,.12,.03)),'ink',bias=1.2)      # somebody stands at the window
+    n=11
+    for k in range(n):
+        x=-4.9-(k%2)*.2
+        while x<4.9:
+            w=r.uniform(.30,.44); a,c=max(x,-4.9),min(x+w,4.9); u0,u1=k/n,(k+1.15)/n
+            if c-a>.05: m.add((A([(a+.01,6.02+1.75*u0,.92-1.75*u0),(c-.01,6.02+1.75*u0,.92-1.75*u0),(c-.01,6.0+1.75*u1,.92-1.75*u1),(a+.01,6.0+1.75*u1,.92-1.75*u1)]),A([[0,1,2],[0,2,3]])),'slate',bias=r.choice((-.5,.1,.5)),flat=True)
+            x+=w
+    m.add(box((0,7.78,-.86),(4.9,.09,.13),bev=.2),'wall',bias=1.2); m.add(box((3.2,7.7,-.4),(.36,.85,.34),bev=.06),'wall',bias=.4); m.add(box((3.2,8.56,-.4),(.44,.08,.42),bev=.2),'wall',bias=1.2)
+    m.add(tube([(0,3.62,.55),(0,3.30,.55)],[.014]*2,4),'iron',bias=1.6); m.add(tube([(0,3.32,.55),(0,3.26,.55),(0,2.96,.55),(0,2.90,.55)],[.05,.13,.11,.12],8),'fire',bias=1.2); m.add(tube([(0,3.38,.55),(0,3.25,.55)],[.02,.17],8),'iron',bias=1.4)
+    ivy(m,r,-3.9,4.0,.62,16,3.2,.7); ivy(m,r,3.7,3.6,.62,9,2.2,.5)
+def bread_heel(m): m.add(ell((0,.045,0),(.10,.055,.075)),'must',bias=.8); m.add(ell((.07,.05,.0),(.035,.045,.060)),'wax',bias=-.4); [m.add(ell((x,.012,z),(.014,.010,.014),nu=6,nv=5),'must',bias=1.4) for x,z in ((.16,.05),(.13,-.06),(.20,-.01))]
+def grey_thread(m): m.add(tube([(-.10,.70,.0),(-.02,.62,.05),(.03,.48,.04),(-.03,.36,.09),(.05,.22,.08),(.02,.08,.12)],[.012,.014,.012,.014,.012,.004],5),'shroud',bias=1.6); m.add(tube([(-.10,.70,0),(-.04,.71,.02),(.02,.66,.03)],[.034,.026,.010],5,flat=.4),'shroud',bias=.9)
+def bell_far(m):          # what one sees from the window: a tower in the rain, the great bell in it
+    m.add(box((0,3.2,0),(2.1,3.2,.6),bev=.02),'blueblack',bias=-1.0); [m.add(box((x,8.0,0),(.34,1.7,.6),bev=.04),'blueblack',bias=-.6) for x in (-1.75,1.75)]; m.add(box((0,6.45,0),(2.2,.14,.7)),'blueblack',bias=.2); m.add(slab([(-2.4,9.6),(2.4,9.6),(0,12.4)],.5,(0,0,0)),'blueblack',bias=-1.2,flat=True); m.add(tube([(0,9.5,0),(0,9.0,0),(0,8.6,0),(0,7.7,0),(0,7.2,0)],[.10,.55,.70,.85,1.15],18),'bronze',bias=-.6); m.add(tube([(0,12.4,0),(0,13.2,0)],[.06,.04],5),'iron',bias=.4)
+# --- what lies about and is worth bending down for: warm metal and pale paper, so that it can be seen from ten metres
+def chest_(m,open_):
+    m.add(box((0,.24,0),(.44,.20,.27),bev=.08),'wood',bias=1.5); [m.add(box((x,.24,.0),(.035,.215,.285),bev=.1),'bronze',bias=1.6) for x in (-.36,.36)]; m.add(box((0,.05,0),(.46,.05,.29),bev=.1),'wood',bias=.6); k=Model('k')
+    k.add(tube([(-.45,0,0),(.45,0,0)],[.275,.275],14,flat=.80),'wood',bias=1.9); [k.add(tube([(x-.035,0,0),(x+.035,0,0)],[.292,.292],14,flat=.80),'bronze',bias=1.8) for x in (-.36,.36)]; [k.V.__setitem__(i,np.maximum(v,[-9,-.01,-9])) for i,v in enumerate(k.V)]
+    if open_: lay(m,k,rot((-72,0,0)),(0,.60,-.30)); m.add(box((0,.42,0),(.38,.012,.21)),'ink',bias=1.)
+    else: lay(m,k,rot((0,0,0)),(0,.45,0)); m.add(box((0,.43,.285),(.075,.085,.03),bev=.2),'gold',bias=.6); m.add(ell((0,.42,.32),(.018,.028,.01)),'ink')
+def find_pot(m): m.add(tube([(0,0,0),(0,.10,0),(0,.28,0),(0,.42,0),(0,.48,0),(0,.53,0)],[.13,.21,.25,.15,.12,.155],13),'wicker',bias=-.3); m.add(tube([(0,.535,0),(0,.54,0)],[.115,.10],11),'ink',bias=1.); m.add(tube([(.247*np.sin(t),.30+.012*np.sin(6*t),.247*np.cos(t)) for t in np.linspace(0,2*PI,19)],[.016]*19,5),'red',bias=-.3); m.add(tube([(.14,.45,0),(.25,.42,0),(.24,.32,0)],[.022,.024,.02],6),'wicker',bias=.4)
+def find_gold(m):
+    r=np.random.default_rng(680); m.add(ell((0,.05,0),(.17,.10,.14)),'leather',bias=1.3); m.add(tube([(.12,.09,.05),(.19,.07,.08)],[.07,.075],8),'leather',bias=1.7); [m.add(tube([(x,.018,z),(x+r.uniform(-.008,.008),.036,z)],[.042,.042],9),'gold',bias=r.uniform(-.2,1.4)) for x,z in ((.25,.10),(.31,.03),(.22,.19),(.36,.15),(.30,.24),(.16,.22),(.42,.08))]
+def find_note(m): m.add(slab([(-.15,-.20),(.15,-.19),(.14,.20),(-.14,.19)],.008,(0,.05,0),(-78,18,0)),'wax',bias=.8,flat=True); [m.add(box((-.02+.02*i,.075+.010*i,.09-.055*i),(.085-.012*(i%2),.004,.008),(0,18,0)),'ink') for i in range(4)]; m.add(ell((.10,.07,.12),(.035,.018,.03)),'red',bias=.4); m.add(ell((.17,.05,-.10),(.10,.06,.08)),'wall',bias=1.)
 if __name__=='__main__':
-    P=dict(coach_wreck=coach_wreck,dead_horse=dead_horse,gibbet=gibbet,milestone=milestone,wayside_bell=wayside_bell,wayside_shrine=wayside_shrine,shrine_flames=shrine_flames,oak=oak)
+    P=dict(coach_wreck=coach_wreck,dead_horse=dead_horse,gibbet=gibbet,milestone=milestone,wayside_bell=wayside_bell,wayside_shrine=wayside_shrine,shrine_flames=shrine_flames,oak=oak,hedge=hedge,hedge_b=lambda m:hedge(m,1),gatehouse_front=gatehouse_front,bread_heel=bread_heel,grey_thread=grey_thread,bell_far=bell_far,find_chest=lambda m:chest_(m,False),find_chest_open=lambda m:chest_(m,True),find_pot=find_pot,find_gold=find_gold,find_note=find_note)
     for n,b in P.items(): weapon(n,b)

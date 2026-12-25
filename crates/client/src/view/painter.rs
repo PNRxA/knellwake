@@ -140,6 +140,7 @@ enum Kind {
     Water,
     Slab,
     Cobble,
+    Stubble,
 }
 impl Kind {
     fn named(s: &str) -> Self {
@@ -150,6 +151,7 @@ impl Kind {
             "water" => Self::Water,
             "flagstone" => Self::Slab,
             "cobble" => Self::Cobble,
+            "stubble" => Self::Stubble,
             _ => Self::Grass,
         }
     }
@@ -637,7 +639,7 @@ impl Painter {
                 let (ramp, l) = match on {
                     _ if self.field.at(x, z) < -0.4 => (ink.earth, 24),
                     Kind::Grass => (ink.moss, 64),
-                    Kind::Earth | Kind::Mud => (ink.earth, 72),
+                    Kind::Earth | Kind::Mud | Kind::Stubble => (ink.earth, 72),
                     Kind::Water => (ink.water, 51),
                     Kind::Slab | Kind::Cobble | Kind::Gravel => (ink.stone, 76),
                 };
@@ -800,13 +802,15 @@ impl Painter {
         // three heights; each step up the line of sight is the same grid, shifted
         let mut sum = [0; 3].map(|_| vec![0.0f32; AW * AH]);
         if let Some(lit) = &lit {
+            // out of doors it is only a gap in the clouds, not a window
+            let strong = if self.layers.is_empty() { 1.0 } else { 0.55 };
             for (low, sum) in [0.0f32, 1.2, 2.4].iter().zip(&mut sum) {
                 for n in 1..=STEPS {
                     let y = low + n as f32 * STEP;
                     let a = (ex as f32 + y * dx * px).round() as usize;
                     let b = (y * dz * pz).round() as usize;
                     let w = ((5.2 - y) / 4.6).clamp(0.0, 1.0);
-                    let w = w * w * (3.0 - 2.0 * w);
+                    let w = w * w * (3.0 - 2.0 * w) * strong;
                     for (j, row) in sum.chunks_exact_mut(AW).enumerate() {
                         let from = (j + b).min(gh - 1) * gw + a;
                         for (q, l) in row.iter_mut().zip(&lit[from..from + AW]) {
@@ -1034,12 +1038,14 @@ impl Canvas<'_> {
                     let top = o[p] + (o[p + 1] - o[p]) * fu;
                     let low = o[p + nw] + (o[p + nw + 1] - o[p + nw]) * fu;
                     let d = top + (low - top) * fv + ragged;
-                    if l.thick.is_some() && l.kind == Kind::Earth {
+                    // (a round place is a point with a thickness, not a way)
+                    let thick = l.thick.filter(|_| l.line.len() > 1);
+                    if thick.is_some() && l.kind == Kind::Earth {
                         way = way.min(d);
                     }
                     if d < 0.0 {
                         on = (l.kind, d);
-                        middle = l.thick.map(|t| d - ragged + t * 0.5);
+                        middle = thick.map(|t| d - ragged + t * 0.5);
                     }
                 }
                 let (gx, gy) = (self.gx + i as i32, self.gy + j as i32);
@@ -1066,6 +1072,31 @@ impl Canvas<'_> {
                         }
                     }
                     (Kind::Water, _) => (ink.water, 1.6, 255),
+                    (Kind::Stubble, d) => {
+                        // cut corn: rows of short stalks with bare earth between them, trodden down in places
+                        let row = gy.div_euclid(9);
+                        let up = gy.rem_euclid(9);
+                        let gx = gx + (hash(seed, row, 0, 47) % 7) as i32;
+                        let stalk = hash(seed, gx.div_euclid(4), row, 45) as f32 / u32::MAX as f32;
+                        let tall = 2 + (stalk * 3.9) as i32;
+                        let whole = self.n2[k] < 0.60 && d < -0.25;
+                        let land = 3.1 + (self.n1[k] - 0.5) * 3.4 + (self.n3[k] - 0.5) * 1.2;
+                        if whole && stalk > 0.16 && gx.rem_euclid(4) < 2 && up >= 5 - tall && up < 5
+                        {
+                            let tip = if up == 5 - tall { 1.3 } else { 0.0 };
+                            (
+                                ink.pale,
+                                2.5 + tip - f32::from(gx.rem_euclid(4) == 1) * 0.8,
+                                0,
+                            )
+                        } else if whole && up == 5 {
+                            (ink.earth, land - 1.0, 0)
+                        } else if !whole && grain(7, 2, 46) < 0.24 {
+                            (ink.pale, 2.2, 0)
+                        } else {
+                            (ink.earth, land, 0)
+                        }
+                    }
                     (Kind::Mud, d) => {
                         let l = 3.4 + (self.n3[k] - 0.5) * 2.2 + (self.n2[k] - 0.5) * 1.6;
                         (ink.earth, if d > -0.2 { l + 1.0 } else { l.max(2.3) }, 128)
@@ -1075,11 +1106,26 @@ impl Canvas<'_> {
                         let laid = matches!(kind, Kind::Slab | Kind::Cobble);
                         let mid = (-d / 0.9).clamp(0.0, 1.0);
                         let blot = if self.n2[k] > 0.55 { 0.5 } else { 0.0 };
+                        let mut overgrown = false;
                         let mut l = if laid {
                             1.0
                         } else {
                             2.5 + 1.2 * mid + blot + (self.n3[k] - 0.5) * 0.9
                         };
+                        // an open place, not a way: hollows and backs in soft steps, clods, grass that comes in from the rim
+                        if !laid && middle.is_none() {
+                            let land = self.n1[k] * 0.55 + self.n2[k] * 0.30 + self.n3[k] * 0.22;
+                            l = 2.0 + ((land - 0.30) * 9.5).clamp(0.0, 4.4);
+                            let g = grain(5, 3, 48);
+                            if g < 0.07 {
+                                l += if gy.rem_euclid(3) == 0 { 1.5 } else { -0.8 };
+                            }
+                            let green =
+                                self.n2[k] * 0.6 + self.rich[k] * 0.5 - (-d * 0.035).min(0.12);
+                            if green > 0.56 {
+                                overgrown = true;
+                            }
+                        }
                         // wheels have gone here for a hundred years
                         if let Some(m) = middle.filter(|_| !laid && self.n1[k] > 0.40) {
                             let rut = (m - 0.46 + (self.n3[k] - 0.5) * 0.14).abs();
@@ -1096,7 +1142,11 @@ impl Canvas<'_> {
                                 l = if up { 4.2 } else { 1.0 };
                             }
                         }
-                        (ink.earth, l, 0)
+                        if overgrown {
+                            self.meadow(k, (gx, gy), way, &lush, &grain)
+                        } else {
+                            (ink.earth, l, 0)
+                        }
                     }
                 };
                 self.ramp[k] = ramp;
@@ -1405,6 +1455,19 @@ impl Canvas<'_> {
         let mossy = r.unit();
         match kind {
             PLANK => {
+                // (a floor ends at its walls)
+                let inside = |x: f32| north || p.field.at(x, mz) > -0.25;
+                let (mut x, mut x1) = (x, x + w);
+                while x < x1 && !inside(x) {
+                    x += 0.1;
+                }
+                while x < x1 && !inside(x1) {
+                    x1 -= 0.1;
+                }
+                let w = x1 - x;
+                if w < 0.3 {
+                    return;
+                }
                 let to = [x + 0.012, z + 0.012, x + w - 0.012, z + h - 0.012];
                 if let Some(m) = self.block(to, 0.015, 0.008) {
                     let l = r.pick(&[2.2, 2.6, 2.6, 3.0, 3.4]);
@@ -1639,7 +1702,7 @@ impl Canvas<'_> {
         let ink = self.p.ink;
         // (Where one may grow is asked of the bare ground: what the neighbours have drawn must not decide it, they differ from square to square.)
         let bare: Vec<bool> = (0..BW * BH)
-            .map(|k| self.lev[k] < 1.0 || self.ramp[k] == ink.moss)
+            .map(|k| self.ramp[k] == ink.moss || (self.lev[k] < 1.0 && self.ramp[k] != ink.wood))
             .collect();
         for (a, b) in round(sx, sz) {
             let mut r = Dice::new(self.p.recipe.seed, a, b, 50);
@@ -1889,6 +1952,10 @@ impl Canvas<'_> {
         clean(&mut wa, 5, 3);
         for (w, s) in wa.iter_mut().zip(&self.s) {
             *w &= *s > -0.3;
+        }
+        for (w, r) in wa.iter_mut().zip(&self.ramp) {
+            // (boards stay dry)
+            *w &= *r != p.ink.wood;
         }
         for k in 0..BW * BH {
             if !wa[k] {

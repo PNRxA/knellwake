@@ -241,10 +241,9 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
     if who == "gatehouse" {
         // everybody where they belong of an evening
         let all = [
-            (Kind::Osk, -1.0, -2.3, 0.5),
-            (Kind::Tamsin, 4.9, -1.9, -0.5),
-            (Kind::Penny, -2.6, 1.9, 0.9),
-            (Kind::Dog, 0.9, -1.4, 0.3),
+            (Kind::Osk, 1.6, -1.6, -0.4),
+            (Kind::Tamsin, 4.6, 0.8, -0.8),
+            (Kind::Dog, -1.4, -0.7, 0.4),
             (Kind::Warden(set(dress)), 1.4, 0.9, 2.6),
         ];
         for (k, x, z, turn) in all {

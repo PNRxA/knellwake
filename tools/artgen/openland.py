@@ -13,6 +13,8 @@ def rects(p):             # a stepped outline as few upright boxes: bands betwee
             else: out.append([x0,a,x1,b])
     return out
 def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
+    # a shrine that has to be lit is dark: its candles come with the game
+    lights[:]=[l for l in lights if not any(q['mesh']=='wayside_shrine' and np.hypot(l['p'][0]-q['at'][0],l['p'][2]-q['at'][1])<2 for q in geo.get('props',[]))]
     r=np.random.default_rng(zlib.crc32(name.encode())+int(A.get('seed',0))); roofs=[]; masses=A.get('masses',[])
     poly=lambda m:np.array(m['shape']['poly'],float)
     def inside(p,x,z):
@@ -42,7 +44,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
         if k=='building':
             all_=rects(p); front=max(all_,key=lambda a:(a[3],a[2]-a[0]))
             for a in all_:
-                cx,cz=(a[0]+a[2])/2,a[3]; hut=near(cx,cz,'digger_hut',9); building(*a,'hut' if hut else 'crypt',door=not hut and a is front and a[2]-a[0]>=4,lit=1 if near(cx,cz,'mausoleum',12) else 0)
+                cx,cz=(a[0]+a[2])/2,a[3]; hut=any(near(cx,cz,k_,13) for k_ in('digger_hut','farm','charcoal')); building(*a,'hut' if hut else 'crypt',door=not hut and a is front and a[2]-a[0]>=4,lit=1 if near(cx,cz,'mausoleum',12) else 0)
                 if near(cx,cz,'mausoleum',12): lights.append(dict(p=[round(cx-(a[2]-a[0])/max(1,round((a[2]-a[0])/BAY))*0,2),1.0,round(cz+1.0,2)],r=3.4,s=2.6,k=1,cast=1,flick=1))
     for p in key('lost_chapel'):
         x,z=p['at']; n=7
@@ -55,6 +57,13 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
     for p in key('old_yew'):          # (the game has a tree in its middle)
         for q in place:
             if q[0]=='tree' and abs(q[1]-p['at'][0])<.1 and abs(q[2]-p['at'][1])<.1: q[0]='yew'; q[7]=2.6
+    for p in place:                   # an oak where the game says a tree of that girth
+        if p[0]=='tree' and any(q['mesh']=='tree' and q.get('r',0)>1 and abs(q['at'][0]-p[1])<.1 and abs(q['at'][1]-p[2])<.1 for q in geo.get('props',[])): p[0]='oak'; p[7]=4.5
+    for h in A.get('hedges',[]):
+        x0,z0,x1,z1,t=h['shape']['wall']; L=np.hypot(x1-x0,z1-z0); m=max(1,round(L/1.45)); yaw=round(float(np.degrees(np.arctan2(-(z1-z0),x1-x0))),1)
+        for i in range(m): u=(i+.5)/m; put('hedge' if r.random()<.6 else 'hedge_b',x0+(x1-x0)*u,z0+(z1-z0)*u,yaw+int(r.integers(2))*180,round(L/m/1.45,3),round(r.uniform(.85,1.15),2),round(r.uniform(.9,1.05),2),.9)
+    for p in key('lych_foot'):
+        x,z=p['at']; put('gatehouse_front',x,z-11,0,1,1,1,6.0); lights.append(dict(p=[x,3.0,round(z-9.6,2)],r=4.6,s=2.9,k=1,cast=1,flick=1)); [lights.append(dict(p=[x+q,1.6,z-8.6],r=3.4,s=2.2,k=1,cast=0,flick=1)) for q in (-2.6,2.6)]
     # everything else that is solid: thorn, with cypresses in it; a ruin has its walls along the edges and thorn within
     n=0; step=1.75
     for j,z in enumerate(np.arange(Z0+.5,Z0+WZ-.5,step*.86)):
@@ -105,7 +114,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
     # burying places: rows, more or less crooked, each with a habit of its own
     KIND=[['grave_s0','grave_s1','grave_s2','grave_s3','grave_s0','grave_broken'],['grave_kerb','grave_kerb','grave_s2','grave_fence','grave_s1'],['grave_cross','grave_cross','grave_wire','grave_sunk','mound'],['grave_sunk','grave_broken','grave_s3','grave_s1','slab_down'],['grave_fresh','grave_cross','grave_fresh','mound_b']]
     plots=[]; mounds=[]
-    for _ in range(int(WX*WZ/6)):
+    for _ in range(int(WX*WZ/6) if A.get('graves',name=='graveyard') else 0):
         x,z=X0+r.uniform(5,WX-5),Z0+r.uniform(5,WZ-5); w,d=r.uniform(2.6,6.2),r.uniform(1.8,4.6)
         if walkm(x,z)<1.2 or any(abs(x-a)<w+c+2.2 and abs(z-b)<d+e+2.0 for a,b,c,e in plots): continue
         plots.append((x,z,w,d)); kind=KIND[int(r.choice(5,p=[.32,.17,.24,.19,.08]))]; crook=r.uniform(.05,.42); turn=r.uniform(-9,9)
@@ -143,7 +152,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
         for q in [A['paths'][n]]:
             P_=ps[n]
             t=np.concatenate([[0],np.cumsum(np.hypot(*np.diff(P_,axis=0).T))]); side=1
-            for u in np.arange(4,t[-1]-2,6.6):
+            for u in np.arange(4,t[-1]-2,6.6 if name=='graveyard' else 15.):
                 k=min(max(int(np.searchsorted(t,u)),1),len(P_)-1); d=P_[k]-P_[k-1]; d=d/(np.hypot(*d)+1e-9); c=P_[k-1]+d*(u-t[k-1]); g=c+np.array([-d[1],d[0]])*side*(q['width']/2+.55); side=-side
                 if walkm(*g)<.3 or not free(g[0],g[1],.25): continue
                 put('gravelight',g[0],g[1],int(r.integers(0,360))); lights.append(dict(p=[round(float(g[0]),2),.45,round(float(g[1])+.12,2)],r=1.75,s=2.3,k=1,cast=0,flick=1)); lit+=1

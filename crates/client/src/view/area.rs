@@ -102,6 +102,9 @@ pub struct Desc {
     /// crows that sit on the way: middle, how many
     #[serde(default)]
     crows: Vec<(f32, f32, u8)>,
+    /// rooms: x0 z0 x1 z1, no rain falls there
+    #[serde(default)]
+    dry: Vec<[f32; 4]>,
     lights: Vec<Lamp>,
     /// x, base height, z, size 0..2, phase
     wicks: Vec<(f32, f32, f32, u8, f32)>,
@@ -751,6 +754,12 @@ impl Area {
             );
             let l = r.range(0.5, 2.4);
             if (p.x - centre.x).hypot((p.z - p.y - centre.z) * 1.3) < 3.3 {
+                continue;
+            }
+            // (where a drop is seen is not where it falls: its foot lies further south by what it is high)
+            let foot = p.z + p.y * 1.2;
+            let roof = |r: &[f32; 4]| p.x > r[0] && p.x < r[2] && foot > r[1] - 3.2 && p.z < r[3];
+            if self.desc.dry.iter().any(roof) {
                 continue;
             }
             fx.stroke(p, p + V3::new(-0.10, -0.62, 0.0), 1.0, fx.ramp_rain(), l);
