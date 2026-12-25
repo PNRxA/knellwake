@@ -468,6 +468,17 @@ fn escapes_at(
                         at: Where::Ahead(d),
                         ..
                     } => vec![start + toward * d],
+                    Strike::Blast {
+                        at: Where::Line,
+                        marks,
+                        spread,
+                        ..
+                    } => (0..marks)
+                        .map(|k| {
+                            let off = f32::from(k) - (f32::from(marks) - 1.0) / 2.0;
+                            aim + toward.side() * (off * spread)
+                        })
+                        .collect(),
                     Strike::Blast { .. } => vec![aim],
                     _ => vec![],
                 };
@@ -549,6 +560,8 @@ fn every_two_attacks_can_be_escaped() {
                 }
             }
         }
+        // And those of its act that have no place yet.
+        foes.extend(c.foes.iter().filter(|f| f.act == area.def.act));
         foes.sort_by_key(|f| f.id);
         foes.dedup_by_key(|f| f.id);
         let all: Vec<(&FoeDef, usize)> = foes
@@ -679,6 +692,8 @@ fn three_attacks_can_be_escaped() {
                 }
             }
         }
+        // And those of its act that have no place yet.
+        foes.extend(c.foes.iter().filter(|f| f.act == area.def.act));
         foes.sort_by_key(|f| f.id);
         foes.dedup_by_key(|f| f.id);
         let all: Vec<(&FoeDef, usize)> = foes

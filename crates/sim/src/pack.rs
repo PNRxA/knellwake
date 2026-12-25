@@ -1,9 +1,10 @@
 //! How a pack comes in the open: not one by one, but together. Those who wake first gather out of
 //! reach, on two sides, one or two run round to cut off the way back; then all come at once.
+//! And what else concerns a group as a whole: runners, holes they climb out of, choirs.
 
 use knell_protocol::{Act, ServerMsg};
 
-use crate::content::{Content, Mind};
+use crate::content::{Area, Content, Mind, Strike};
 use crate::foe::Prey;
 use crate::geom::V2;
 use crate::run::{Run, Scope, Stage};
@@ -146,5 +147,136 @@ impl Run {
             return release(self);
         }
         true
+    }
+}
+
+/// A runner is there when it is as near as this.
+const THERE: f32 = 4.0;
+/// One who has rung and is as far away as this is not seen again.
+const GONE: f32 = 26.0;
+/// How far it looks for somebody to wake.
+const LOOKS: f32 = 70.0;
+
+impl Run {
+    /// Those who run to wake others.
+    pub(crate) fn runners(&mut self, c: &Content, area: &Area, prey: &[Option<Prey>; 8]) {
+        self.runs
+            .retain(|id, _| self.foes.iter().any(|f| f.id == *id));
+        let middle = |g: usize| {
+            let z = area.def.groups[g].zone;
+            crate::geom::v2(z[0], z[1])
+        };
+        let mut away = vec![];
+        for i in 0..self.foes.len() {
+            let f = &self.foes[i];
+            let d = &c.foes[f.def];
+            let runs = f.has(d, |m| matches!(m, Mind::Runs {}));
+            if !runs || !f.awake || f.act != Act::Move {
+                continue;
+            }
+            let (id, pos, mine, rung) = (f.id, f.pos, f.group, f.filled > 0.0);
+            let sleeps = |g: usize| {
+                let up = self.foes.iter().any(|f| f.group == g && f.awake);
+                g != mine && self.stages[g] != Stage::Cleared && !up
+            };
+            let known = self.runs.get(&id).is_some_and(|e| sleeps(e.0));
+            if !known && !rung {
+                let near = (0..area.def.groups.len())
+                    .filter(|g| sleeps(*g) && middle(*g).dist(pos) < LOOKS)
+                    .min_by(|a, b| middle(*a).dist(pos).total_cmp(&middle(*b).dist(pos)));
+                match near {
+                    Some(g) => {
+                        let way = area.ground.flow(middle(g), self.open, LOOKS * 2.0);
+                        self.runs.insert(id, (g, way));
+                    }
+                    None => {
+                        self.runs.remove(&id);
+                        self.foes[i].filled = 1.0;
+                    }
+                }
+            }
+            let hunter = prey.iter().flatten().map(|p| p.pos);
+            let hunter = hunter.min_by(|a, b| a.dist(pos).total_cmp(&b.dist(pos)));
+            let f = &mut self.foes[i];
+            if rung {
+                // It has done what it could: nobody has to hunt it down to be done here.
+                f.group = crate::place::NOBODY;
+                if hunter.is_none_or(|h| h.dist(pos) > GONE) {
+                    away.push(id);
+                }
+            }
+            f.slot = match self.runs.get(&id).filter(|_| !rung) {
+                Some((_, way)) if way.distance(pos).is_some_and(|d| d < THERE) => {
+                    let mut all = d.attacks.iter();
+                    let alarm = all.position(|a| matches!(a.strike, Strike::Alarm { .. }));
+                    (f.order, f.filled) = (alarm.map(|k| (k, pos)), 1.0);
+                    None
+                }
+                Some((_, way)) => way.next(pos).map(|d| pos + d * 1.5),
+                // (Nobody left to wake: away.)
+                None => hunter.filter(|h| h.dist(pos) < 9.0).map(|h| {
+                    let off = pos + (pos - h).unit() * 3.0;
+                    area.ground.free(off, 0.5, self.open)
+                }),
+            };
+        }
+        self.foes.retain(|f| !away.contains(&f.id));
+    }
+
+    /// Somebody rings: all around wake, however many are awake already.
+    pub(crate) fn alarm(&mut self, c: &Content, pos: V2, radius: f32) {
+        self.out
+            .push((Scope::Area, ServerMsg::Called { pos: pos.into() }));
+        let groups = &c.areas[self.area].def.groups;
+        for (g, def) in groups.iter().enumerate() {
+            let middle = crate::geom::v2(def.zone[0], def.zone[1]);
+            if middle.dist(pos) > radius || self.stages[g] == Stage::Cleared {
+                continue;
+            }
+            if self.stages[g] == Stage::Waiting {
+                self.stages[g] = Stage::Fighting(1);
+                self.spawn(c, g, &def.waves[0], self.crowd, false);
+            }
+            self.wake(c, g);
+        }
+    }
+
+    /// Holes in the ground are closed by whoever stands in them.
+    pub(crate) fn holes(&mut self, c: &Content, dt: f32, prey: &[Option<Prey>; 8]) {
+        let mut shut = vec![];
+        for f in &mut self.foes {
+            let d = &c.foes[f.def];
+            if d.closes <= 0.0 {
+                continue;
+            }
+            let in_it = |p: &Prey| p.pos.dist(f.pos) < d.radius + 0.4;
+            let by = if prey.iter().flatten().any(in_it) {
+                dt
+            } else {
+                -dt
+            };
+            f.filled = (f.filled + by).max(0.0);
+            if f.filled > d.closes {
+                shut.push(f.id);
+            }
+        }
+        for id in shut {
+            if let Some(i) = self.foes.iter().position(|f| f.id == id) {
+                self.die(c, i, None);
+            }
+        }
+    }
+
+    /// Whether enough of them sing that nobody in the group of number `i` can die.
+    pub(crate) fn sung(&self, c: &Content, i: usize) -> bool {
+        let group = self.foes[i].group;
+        let (mut sing, mut needed) = (0, 0);
+        for f in self.foes.iter().filter(|f| f.group == group && f.awake) {
+            let d = &c.foes[f.def];
+            if d.choir > 0 && !matches!(f.act, Act::Stagger | Act::Rise | Act::Hidden) {
+                (sing, needed) = (sing + 1, d.choir);
+            }
+        }
+        group != crate::place::NOBODY && sing > 0 && sing >= needed
     }
 }

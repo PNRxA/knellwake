@@ -284,9 +284,20 @@ pub fn bots(c: &Arc<Content>, area: u8, party: Party, seed: u64, most: f32) -> T
             .values()
             .filter(|f| f.pos.dist(p.hero.pos) < 24.0);
         let foes: Vec<_> = foes.map(|f| (f.snap.kind, f.snap.act, f.pos)).collect();
+        let left: Vec<_> = groups()
+            .enumerate()
+            .filter(|(i, g)| p.mirror.area.cleared >> i & 1 == 0 && (!g.side || thorough))
+            .map(|(i, g)| {
+                let foes = t.world.foes(area).iter().filter(|f| f.group == i);
+                let foes: Vec<_> = foes
+                    .map(|f| (c.foes[f.def].key.as_str(), f.act, f.pos, f.awake))
+                    .collect();
+                (g.key.as_str(), v2(g.zone[0], g.zone[1]), foes)
+            })
+            .collect();
         eprintln!(
-            "a bot stands at {:?}, cleared {:b}, near it {foes:?}",
-            p.hero.pos, p.mirror.area.cleared
+            "a bot stands at {:?} (going {:?}, down: {}), near it {foes:?}; left: {left:?}",
+            p.hero.pos, p.hero.vel, p.hero.downed
         );
     }
     tried

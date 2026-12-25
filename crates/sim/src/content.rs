@@ -108,6 +108,19 @@ pub struct FoeDef {
     /// While one it has called lives, blows do only this part of their damage; when the last is
     /// gone it is off balance.
     pub warded: Option<f32>,
+    /// A hole in the ground: blows do nothing, but whoever stands in it for so long closes it, and
+    /// so does a Toll.
+    #[serde(default)]
+    pub closes: f32,
+    /// Something that goes round it all the time while it is on its feet.
+    pub orbit: Option<OrbitDef>,
+    /// While so many of its kind sing in its group, nobody of them dies.
+    #[serde(default)]
+    pub choir: u8,
+    /// Beats time for its group (`beat.rs`).
+    pub beat: Option<BeatDef>,
+    /// Its armour is arms, made of those who fall beside it.
+    pub arms: Option<ArmsDef>,
     /// Holds a net together with another of its kind.
     pub net: Option<NetDef>,
     /// Belongs to the players: nobody can hurt it, and it hurts nobody.
@@ -132,6 +145,61 @@ impl FoeDef {
 
     pub fn attack(&self, i: usize) -> &AttackDef {
         &self.attacks[i.min(self.attacks.len() - 1)]
+    }
+}
+
+/// Seconds from letter to letter.
+pub const LETTER: f32 = 0.2;
+
+/// Close to it one is safe, and farther away.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OrbitDef {
+    pub radius: f32,
+    pub size: f32,
+    /// Seconds for one turn.
+    pub secs: f32,
+    pub damage: f32,
+    pub push: f32,
+}
+
+/// All blows of its group land on the beat.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BeatDef {
+    /// From beat to beat, by the clock of the world.
+    pub secs: f32,
+    /// The attack that is the sign for a beat; it lands on it.
+    pub key: String,
+    /// Before each beat of this number it is this one instead.
+    pub each: u8,
+    pub holds: String,
+    /// Seconds of silence after a Toll into the sign, and the part of their health the others lose.
+    pub hushed: f32,
+    pub part: f32,
+}
+
+/// Each arm is an equal part of its armour. Attacks use them up ([`AttackDef::arms`]).
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ArmsDef {
+    pub most: u8,
+    /// So many at the beginning.
+    pub first: u8,
+    /// Whoever falls within this distance becomes one.
+    pub radius: f32,
+    /// Without any it runs away, so many times as fast, for so many seconds at least, and blows do
+    /// so many times their damage.
+    pub speed: f32,
+    pub secs: f32,
+    pub times: f32,
+}
+
+impl ArmsDef {
+    /// How many that are.
+    pub fn count(&self, armour: f32, most: f32) -> u8 {
+        let one = most / f32::from(self.most.max(1));
+        (armour / one - 0.02).ceil().max(0.0) as u8
     }
 }
 
@@ -222,6 +290,9 @@ pub enum Mind {
     Ride { reach: f32 },
     /// Walks about without any aim.
     Potter {},
+    /// Strikes nobody: runs to the next pack that is not awake and rings (its attack `alarm`). When
+    /// there is none it only keeps away.
+    Runs {},
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -310,6 +381,18 @@ pub struct AttackDef {
     pub downs: f32,
     /// Only at high (`true`) or low water.
     pub water: Option<bool>,
+    /// Whoever stands at the last of its places when that is written stops it.
+    #[serde(default)]
+    pub wiped: bool,
+    /// Arms it costs, or gives (negative), and how many it needs. One that gives some is only done
+    /// without any.
+    #[serde(default)]
+    pub arms: i8,
+    #[serde(default)]
+    pub needs: u8,
+    /// While it is announced, blows put off balance so many times as much.
+    #[serde(default = "one")]
+    pub soft: f32,
     /// A cloud goes out from where it comes down.
     pub cloud: Option<CloudDef>,
     /// Hero only: times it can be used more before it has to recover.
@@ -397,6 +480,9 @@ pub enum Strike {
         most: u8,
         #[serde(default)]
         places: Vec<V2>,
+        /// They are not its own: they stay when it is gone.
+        #[serde(default)]
+        stays: bool,
     },
     /// Those it has called do this attack now, towards it.
     Order {
@@ -414,6 +500,12 @@ pub enum Strike {
     },
     /// Roots of the area that only grow when they are called do so.
     Roots {},
+    /// Wakes every group within this distance.
+    Alarm {
+        radius: f32,
+    },
+    /// The sign for the others to strike (`BeatDef`).
+    Beat {},
 }
 
 fn eight() -> u8 {
@@ -433,6 +525,9 @@ pub enum Where {
     Target,
     /// `marks` places around the attacker, the first one at the target.
     Around,
+    /// `marks` places in a row through the target, `spread` apart, written one after the other
+    /// ([`LETTER`]).
+    Line,
 }
 
 impl AttackDef {
@@ -480,6 +575,8 @@ impl AttackDef {
             }
             Strike::Water { .. }
             | Strike::Roots {}
+            | Strike::Alarm { .. }
+            | Strike::Beat {}
             | Strike::Shots { .. }
             | Strike::Aura { .. }
             | Strike::Call { .. }
@@ -1239,6 +1336,20 @@ impl Content {
                 if let Strike::Shots { count, .. } = a.strike {
                     ensure((1..=24).contains(&count), format!("{k}/{}: shots", a.key))?;
                 }
+            }
+            if let Some(b) = &f.beat {
+                let sign = |k: &String| {
+                    let a = f.attacks.iter().find(|a| a.key == *k);
+                    a.is_some_and(|a| a.weight == 0.0 && a.windup + 0.3 < b.secs)
+                };
+                ensure(
+                    sign(&b.key) && sign(&b.holds) && f.is_boss(),
+                    format!("{k}: beat"),
+                )?;
+            }
+            if let Some(a) = &f.arms {
+                let ok = a.most > 0 && a.first <= a.most && f.armour > 0.0;
+                ensure(ok, format!("{k}: arms"))?;
             }
             for p in &f.phases {
                 let ok = !p.attacks.is_empty() && p.attacks.iter().chain(&p.first).all(known);

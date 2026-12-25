@@ -4,7 +4,7 @@
 use knell_protocol::{Act, ClientMsg, EventState, Item};
 
 use crate::content::{Branch, Content, FindKind, Strike};
-use crate::geom::{Rng, V2, v2};
+use crate::geom::{Rng, V2, turn, v2};
 use crate::ground::Flow;
 use crate::growth::open_nodes;
 use crate::hero::{Hero, Input, Stats};
@@ -152,6 +152,11 @@ impl Bot {
                 "root" if off > 3.4 => return None,
                 "creel" if off > 2.6 => return None,
                 "shriekroot" => return None,
+                // Whoever fetches others, and whoever keeps others from dying, comes first.
+                "novice" => off - 7.0,
+                "chorister" => off - 9.0,
+                "open_grave" if off > 12.0 => return None,
+                "open_grave" => off - 4.0,
                 _ if d.is_boss() && d.warded.is_some() && warded => off + 14.0,
                 _ => off,
             };
@@ -266,12 +271,24 @@ impl Bot {
             .clouds
             .iter()
             .any(|c| c.seeks.is_some() && c.holds(h.pos, m.now));
-        input.toll = h.bell >= 100.0 && (crowd >= few || tough || bees);
+        // Somebody beats time: the bell is for the moment the hands go up.
+        let times = m.foes.values().filter_map(|f| {
+            let d = c.foe(f.snap.kind)?;
+            let up = d.beat.as_ref().filter(|_| f.pos.dist(h.pos) < 16.0)?;
+            let up = up.key == d.attack(f.snap.attack as usize).key && f.snap.act == Act::Windup;
+            Some(up && f.pos.dist(h.pos) < c.hero.toll.radius)
+        });
+        let now = times.max().unwrap_or(crowd >= few || tough);
+        input.toll = h.bell >= 100.0 && (now || bees);
         if to.len() > reach {
             input.go = self.towards(c, h, m, foe.pos);
             if h.ready(1) && to.len() < 11.0 {
                 input.skill = Some(1);
             }
+        } else if c.foe(foe.snap.kind).is_some_and(|d| d.closes > 0.0) {
+            // Blows do nothing to a hole: into it.
+            input.go = to.at_most(1.0);
+            input.attack = crowd > 1;
         } else {
             input.attack = true;
             input.go = to.unit().side() * (self.side * 0.5);
@@ -503,6 +520,23 @@ impl Bot {
         if let Some(cloud) = m.clouds.iter().find(|c| c.holds(h.pos, m.now)) {
             let off = (h.pos - cloud.pos(m.now)).unit();
             return Some(if off == V2::ZERO { v2(1.0, 0.0) } else { off });
+        }
+        for f in m.foes.values() {
+            let Some((at, o)) = m.orbit(c, f) else {
+                continue;
+            };
+            // It comes by: inside of its ring if we are after somebody there, else out of it.
+            let off = h.pos - f.pos;
+            let ahead = turn((at - f.pos).angle(), off.angle()).rem_euclid(std::f32::consts::TAU);
+            let soon = ahead / std::f32::consts::TAU * o.secs < 0.45;
+            if (off.len() - o.radius).abs() < o.size + r && soon {
+                let far = if off.len() < o.radius + 0.4 {
+                    -1.0
+                } else {
+                    1.0
+                };
+                return Some(off.unit() * far);
+            }
         }
         for s in &m.shots {
             let to = h.pos - s.pos(m.now);

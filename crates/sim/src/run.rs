@@ -129,6 +129,8 @@ pub struct Run {
     pub won: Vec<usize>,
     /// Packs that have just woken.
     pub(crate) gathers: Vec<crate::pack::Gather>,
+    /// The ways of those who run to wake others, and to which group.
+    pub(crate) runs: BTreeMap<EnemyId, (usize, Flow)>,
     /// Groups that were called, and in how many seconds they come.
     pub(crate) called: Vec<(usize, f32)>,
     /// Things that are open or taken, one bit for each.
@@ -196,6 +198,7 @@ impl Run {
             won: Vec::new(),
             gathers: Vec::new(),
             called: Vec::new(),
+            runs: BTreeMap::new(),
             found: 0,
             opening: BTreeMap::new(),
             gifts: Vec::new(),
@@ -349,6 +352,8 @@ impl Run {
         let level = self.level(area, at);
         self.find_ways(area, dt, prey, level);
         self.packs(c, dt, prey);
+        self.runners(c, area, prey);
+        self.holes(c, dt, prey);
         self.act(c, area, at, dt, prey);
         let state = self.state(c);
         if state != self.told {
@@ -802,10 +807,12 @@ impl Run {
             f.count(&c.foes[f.def], &mut turns);
         }
         let level = self.level(area, at);
+        let times = self.times(c, at, dt);
         let furrows = self.furrows.make_contiguous();
 
         let around = Around {
             nets: &self.nets,
+            times: &times,
             waters: &area.waters,
             level,
             furrows,
@@ -992,6 +999,10 @@ impl Run {
                 self.out.push((Scope::Near(from), echo));
             }
         }
+        if let Some(arms) = d.arms.filter(|_| def.arms != 0) {
+            let it = self.foes.iter_mut().find(|f| f.id == id);
+            it.expect("found above").grows(arms.most, -def.arms);
+        }
         match &def.strike {
             &Strike::Shots { count, degrees, .. } => {
                 let n = f32::from(count);
@@ -1037,12 +1048,14 @@ impl Run {
             }
             Strike::Water { high } => self.call_water(area, at, *high),
             Strike::Roots {} => self.call_roots(c, area),
+            &Strike::Alarm { radius } => self.alarm(c, from, radius),
             Strike::Call {
                 foe,
                 count,
                 radius,
                 most,
                 places,
+                stays,
             } => {
                 let (foe, count, radius, most) = (*foe, *count, *radius, *most);
                 let count = count.min(most.saturating_add(count).saturating_sub(brood as u8));
@@ -1059,6 +1072,7 @@ impl Run {
                     let new = self.foes.last_mut().expect("just added");
                     new.awake = true;
                     new.owner = Some(id);
+                    new.stays = *stays;
                     // (What flies is in the air at once.)
                     if c.foes[kind].flies {
                         new.begin(Act::Move, 0.0);
@@ -1112,6 +1126,14 @@ impl Run {
         if f.untouchable() {
             return;
         }
+        if d.closes > 0.0 {
+            return;
+        }
+        if d.choir > 0 {
+            // (Struck on the mouth: that voice is gone for a while, before the blow counts.)
+            self.unbalance(c, at, i, 0.0);
+        }
+        let sung = self.sung(c, i);
         let warded = self.foes.iter().any(|w| w.owner == Some(id));
         let steady = b.by.is_some() && self.bellbound(self.foes[i].pos).is_some();
         let f = &mut self.foes[i];
@@ -1126,6 +1148,9 @@ impl Run {
         if f.act == Act::Posed {
             f.unmask();
         }
+        if let Some(arms) = d.arms.filter(|_| f.armour <= 0.0) {
+            damage *= arms.times;
+        }
         if let Some(part) = d.warded.filter(|_| warded) {
             damage *= part;
         }
@@ -1136,13 +1161,17 @@ impl Run {
             burst = f.armour <= 0.0;
             damage *= 0.4;
         }
-        let damage = damage.round().max(1.0);
+        let mut damage = damage.round().max(1.0);
+        if sung {
+            // (It is hurt, but does not die.)
+            damage = damage.min(f.hp - 1.0).max(0.0);
+        }
         f.hp -= damage;
         if let Some(by) = b.by {
             f.anger[by] += damage;
             let kind = HitKind {
                 crit: b.crit,
-                blocked: guard.is_some(),
+                blocked: guard.is_some() || sung && damage < 1.0,
                 armoured,
             };
             let said = damage.min(60_000.0) as u16;
@@ -1177,8 +1206,10 @@ impl Run {
             self.crack(c, at, i);
         } else if guard.is_none() && !(armoured && b.stagger < 25.0) {
             // (Armour holds against light blows.)
-            let firm = f.act == Act::Windup && d.attack(f.attack).firm;
-            if f.shake(d, b.stagger) && !firm && !steady {
+            let winds = f.act == Act::Windup;
+            let firm = winds && d.attack(f.attack).firm;
+            let soft = if winds { d.attack(f.attack).soft } else { 1.0 };
+            if f.shake(d, b.stagger * soft) && !firm && !steady {
                 self.unbalance(c, at, i, if d.is_boss() { 1.8 } else { 0.8 });
             }
         }
@@ -1188,11 +1219,15 @@ impl Run {
     pub(crate) fn unbalance(&mut self, c: &Content, at: u32, i: usize, secs: f32) {
         let f = &mut self.foes[i];
         let secs = secs.max(c.foes[f.def].fall.map_or(0.0, |f| f.secs));
+        let conducts = f.conducts(&c.foes[f.def]);
         if matches!(f.act, Act::Windup | Act::Strike) {
             let cancel = ServerMsg::Cancel { at, enemy: f.id };
             self.out.push((Scope::Near(f.pos), cancel));
         }
         f.stagger(secs);
+        if conducts {
+            self.stops(c, at, i);
+        }
     }
 
     /// Its armour is gone: a good moment for everybody.
@@ -1260,7 +1295,7 @@ impl Run {
         }
     }
 
-    fn die(&mut self, c: &Content, i: usize, by: Option<usize>) {
+    pub(crate) fn die(&mut self, c: &Content, i: usize, by: Option<usize>) {
         let foe = self.foes.remove(i);
         if !c.foes[foe.def].thing {
             self.feed(c, foe.pos);
@@ -1271,7 +1306,7 @@ impl Run {
         self.dead.push(Death { foe, by });
         self.wake(c, group);
         // Those it has called fall with it, and with a boss everybody.
-        let mine = |f: &Foe| boss && f.group == group || f.owner == Some(id);
+        let mine = |f: &Foe| boss && f.group == group || f.owner == Some(id) && !f.stays;
         while let Some(j) = self.foes.iter().position(mine) {
             self.die(c, j, None);
         }
@@ -1321,6 +1356,18 @@ impl Run {
             if f.untouchable() {
                 continue;
             }
+            if c.foes[f.def].closes > 0.0 {
+                self.die(c, i, None);
+                continue;
+            }
+            if f.conducts(&c.foes[f.def]) {
+                self.breaks(c, at, i);
+            }
+            // (Some may have fallen.)
+            let Some(i) = self.foes.iter().position(|f| f.id == id) else {
+                continue;
+            };
+            let f = &mut self.foes[i];
             let boss = c.foes[f.def].is_boss();
             let had = f.armour > 0.0;
             f.armour -= crack;

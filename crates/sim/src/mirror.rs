@@ -718,6 +718,30 @@ impl Mirror {
         area.map_or((1.0, V2::ZERO), |a| a.waters.takes(p, self.level(c)))
     }
 
+    /// How many arms this one has, if it is one of those.
+    pub fn arms(&self, c: &Content, f: &FoeView) -> Option<u8> {
+        let a = c.foe(f.snap.kind)?.arms?;
+        Some(a.count(f32::from(f.snap.armour) - 0.9, 126.0))
+    }
+
+    /// What goes round this one just now, and where it is: it hangs still when they are off balance
+    /// or have not woken.
+    pub fn orbit<'a>(
+        &self,
+        c: &'a Content,
+        f: &FoeView,
+    ) -> Option<(V2, &'a crate::content::OrbitDef)> {
+        let o = c.foe(f.snap.kind)?.orbit.as_ref()?;
+        let up = !matches!(
+            f.snap.act,
+            Act::Idle | Act::Stagger | Act::Rise | Act::Hidden
+        );
+        // (By the clock of the world: the same for all who look.)
+        let part = (self.now / 1000.0 / f64::from(o.secs) + f64::from(f.snap.id.0) * 0.37) % 1.0;
+        let at = V2::from_angle(part as f32 * std::f32::consts::TAU);
+        up.then(|| (f.pos + at * o.radius, o))
+    }
+
     /// Nets that are held just now: from where to where, and what they are like.
     pub fn nets<'a>(
         &'a self,

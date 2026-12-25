@@ -21,6 +21,8 @@ pub const FAR: i32 = 3;
 const COMING: i32 = 2;
 /// Seconds between the beginnings of two attacks on the same player, at least.
 const GAP: f32 = 0.25;
+/// Near enough to the last letter to wipe it out.
+const WIPES: f32 = 1.1;
 /// So much faster than they walk do they gather.
 const GATHERS: f32 = 1.7;
 /// How far ahead of a running target blows are aimed, as a part of the time until they land.
@@ -69,6 +71,10 @@ pub struct Foe {
     pub lit: Option<f32>,
     /// Who has called it.
     pub owner: Option<EnemyId>,
+    /// Does not end with that one.
+    pub stays: bool,
+    /// Seconds somebody has stood in it (a hole); 1 for a runner who has rung.
+    pub(crate) filled: f32,
     /// An attack it has been told to make, and where to.
     pub order: Option<(usize, V2)>,
     /// Where its dash has begun: what it has done on the way comes when it ends.
@@ -163,6 +169,8 @@ pub struct Around<'a> {
     pub furrows: &'a [(V2, V2, f32)],
     /// Who holds a net with whom.
     pub nets: &'a [(EnemyId, EnemyId)],
+    /// Groups that strike in time (`beat.rs`).
+    pub times: &'a [crate::beat::Time],
     pub waters: &'a Waters,
     pub level: f32,
     pub at: u32,
@@ -216,7 +224,10 @@ impl Foe {
             },
             hp: d.hp * size * hp,
             hp_max: d.hp * size * hp,
-            armour: d.armour * size,
+            armour: d.armour
+                * size
+                * d.arms
+                    .map_or(1.0, |a| f32::from(a.first) / f32::from(a.most.max(1))),
             armour_max: d.armour * size,
             act: Act::Idle,
             since: 0.0,
@@ -232,6 +243,8 @@ impl Foe {
             haste: 0.0,
             lit: None,
             owner: None,
+            stays: false,
+            filled: 0.0,
             order: None,
             dashed: None,
             burden: None,
@@ -364,6 +377,16 @@ impl Foe {
         self.begin(Act::Stagger, secs);
     }
 
+    /// More arms, or fewer: each is a part of its armour.
+    pub(crate) fn grows(&mut self, most: u8, by: i8) {
+        let one = self.armour_max / f32::from(most.max(1));
+        self.armour = (self.armour + one * f32::from(by)).clamp(0.0, self.armour_max);
+        // (Not a crumb of one.)
+        if self.armour < one * 0.05 {
+            self.armour = 0.0;
+        }
+    }
+
     /// The next phase begins now, if its health says so.
     pub fn next_phase(&mut self, d: &FoeDef) -> bool {
         let next = d.phases.get(self.phase + 1);
@@ -433,6 +456,16 @@ impl Foe {
                 // Steps up to where the blow comes from.
                 let left = (self.until - self.since).max(dt);
                 self.pos += (self.from - self.pos) * (dt / left).min(1.0);
+                if d.attack(self.attack).wiped
+                    && let Some(last) = self.marks.last()
+                {
+                    let written = self.marks.len() as f32 * crate::content::LETTER;
+                    let there = |p: &Prey| p.pos.dist(*last) < WIPES;
+                    let now = self.since >= written && self.since - dt < written;
+                    if now && a.prey.iter().flatten().any(there) {
+                        return out(Deed::Falls(1.6));
+                    }
+                }
                 if over {
                     self.pos = self.from;
                     self.begin(Act::Strike, d.attack(self.attack).active);
@@ -617,6 +650,14 @@ impl Foe {
         let to = prey.pos - self.pos;
         let dist = to.len();
         let quick = self.quick(d);
+        if d.arms.is_some() {
+            // For how long it has had none.
+            self.filled = if self.armour > 0.0 {
+                0.0
+            } else {
+                self.filled + a.dt
+            };
+        }
         if let Some(slot) = self.slot {
             // With the others, not alone. (At a run: whoever is still on the way is no danger.)
             self.turn = None;
@@ -636,7 +677,7 @@ impl Foe {
         // Is it our turn?
         if let Some((_, for_)) = &mut self.turn {
             *for_ += a.dt;
-            if *for_ > PATIENCE {
+            if *for_ > PATIENCE && a.times.iter().all(|t| t.group != self.group) {
                 self.turn = None;
                 self.pause = 0.8;
             }
@@ -665,7 +706,9 @@ impl Foe {
             let reach = dist <= at.range[1] + 0.35 && dist >= at.range[0] - 0.3;
             let (near, far) = (i32::from(at.near), i32::from(at.far));
             let room = turns.now[t].0 + near <= NEAR && turns.now[t].1 + far <= FAR;
-            if reach && self.sees && faces && room && turns.gap[t] <= 0.0 {
+            // (Those who strike on a beat do so all together.)
+            let gap = turns.gap[t] <= 0.0 || self.time(a).is_some();
+            if reach && self.sees && faces && room && gap && self.in_time(d, a, i) {
                 turns.now[t].0 += near;
                 turns.now[t].1 += far;
                 turns.gap[t] = GAP;
@@ -748,6 +791,13 @@ impl Foe {
             if !mine || self.cooldowns[i] > 0.0 || at.lit.is_some_and(|l| l != self.lit.is_some()) {
                 return 0.0;
             }
+            if let Some(arms) = &d.arms {
+                let has = arms.count(self.armour, self.armour_max);
+                let bare = has == 0 && self.filled > arms.secs;
+                if has < at.needs || at.arms < 0 && !bare {
+                    return 0.0;
+                }
+            }
             let fits = dist >= at.range[0] - 0.3 && dist <= at.range[1] + 0.35;
             // Those who chase may choose what they can reach by going closer.
             let close = !keeps && dist > at.range[1] && dist < 7.5;
@@ -808,6 +858,15 @@ impl Foe {
             match place {
                 Where::Ahead(m) => self.marks.push(self.from + self.dir * m),
                 Where::Target => self.marks.push(goal),
+                Where::Line => {
+                    // (Across the way to it, so that one can get out on both sides.)
+                    let along = self.dir.side() * if rng.unit() < 0.5 { 1.0 } else { -1.0 };
+                    let first = -(f32::from(marks) - 1.0) / 2.0;
+                    for k in 0..marks {
+                        self.marks
+                            .push(goal + along * ((first + f32::from(k)) * spread));
+                    }
+                }
                 Where::Around => {
                     self.marks.push(goal);
                     for _ in 1..marks {
