@@ -4,7 +4,7 @@
 //! the log), expects a friend who comes, is lost, and comes back. `--smoke=join --code-file=F`: joins. `--smoke=look`: pictures of
 //! the screens. Fixed steps and a fixed seed give the same pictures every time, as long as one plays alone.
 
-use std::collections::{BTreeSet, HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 
 use godot::classes::Image;
 use godot::classes::image::{Format, Interpolation};
@@ -19,6 +19,7 @@ use crate::logic::buttons::{Button, key};
 use crate::logic::readable::{self, Pixels};
 use crate::logic::saves::Place;
 use crate::net::State;
+use crate::net::tape::Tape;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Role {
@@ -26,6 +27,8 @@ enum Role {
     Host,
     Join,
     Look,
+    /// Plays recorded fights and measures how much one sees.
+    Tapes,
 }
 
 pub struct Smoke {
@@ -80,6 +83,12 @@ pub struct Smoke {
     /// Every moment looked at.
     sights: Vec<Moment>,
     naked: Option<crate::view::outfit::Outfit>,
+    /// Has left once while joining.
+    fled: bool,
+    /// Where tapes are, or are to go; those that are still to be played, or have been recorded; the inputs of the one that is on.
+    tapes: String,
+    reels: Vec<String>,
+    inputs: VecDeque<Input>,
 }
 
 /// How well one could see: parts of the warden's edge and of the warnings, and the picture if that was not well.
@@ -108,6 +117,7 @@ impl Smoke {
             "host" => Role::Host,
             "join" => Role::Join,
             "look" => Role::Look,
+            "tapes" => Role::Tapes,
             _ => Role::Solo,
         };
         let who = Who::by_name(args.get("player").map_or("", String::as_str));
@@ -166,6 +176,10 @@ impl Smoke {
             probe: false,
             sights: Vec::new(),
             naked: None,
+            fled: false,
+            tapes: args.get("tapes").cloned().unwrap_or_default(),
+            reels: Vec::new(),
+            inputs: VecDeque::new(),
         }
     }
 
@@ -183,6 +197,9 @@ impl Smoke {
     }
 
     pub fn input(&mut self, c: &Content, h: &Hero, m: &Mirror) -> Option<Input> {
+        if self.role == Role::Tapes {
+            return Some(self.inputs.pop_front().unwrap_or_default());
+        }
         let mut i = self.playing.then(|| self.bot.think(1.0 / 60.0, c, h, m))?;
         if self.ring_in < 1.2 {
             // (Nothing else in hand just before.)
@@ -268,6 +285,96 @@ impl Smoke {
         }
         self.done = Some(how);
         g.quit = true;
+    }
+
+    /// With `--tapes=<folder>`: writes down twelve seconds of each of three fights that are hard to read.
+    fn record(&mut self, g: &mut Game) {
+        const STEPS: usize = 12 * 60;
+        let Some(r) = g.run.as_mut().filter(|_| !self.tapes.is_empty()) else {
+            return;
+        };
+        let m = &r.session.mirror;
+        if let Some(t) = r.session.tape.take_if(|t| t.len() > STEPS) {
+            let name = self.reels.last().cloned().unwrap_or_default();
+            let how = t.bytes().and_then(|b| {
+                std::fs::write(format!("{}/{name}.tape", self.tapes), &b).map_err(|e| e.to_string())
+            });
+            match how {
+                Ok(()) => godot_print!("SMOKE: recorded {name}"),
+                Err(e) => godot_error!("{name}: {e}"),
+            }
+            return;
+        }
+        let near = m.foes.values().filter(|f| f.pos.dist(r.hero.pos) < 6.0);
+        let near = near.filter(|f| f.can_be_hit()).count();
+        let area = m.area.area;
+        let phase = m.area.boss.map_or(0, |b| b.phase);
+        let name = match (area, phase) {
+            (1, 0) if near >= 5 && m.area.cleared != 0 => "garth",
+            (1, 1..) => "wheelbearer",
+            (2, 0) if near >= 4 && m.fires.len() > 12 => "stubble",
+            (2, 2..) => "old_harrow",
+            _ => return,
+        };
+        if r.session.tape.is_none() && !r.hero.downed && !self.reels.iter().any(|n| n == name) {
+            match Tape::begin(&r.hero, m) {
+                Ok(t) => {
+                    r.session.tape = Some(t);
+                    self.reels.push(name.into());
+                }
+                Err(e) => godot_error!("{name}: {e}"),
+            }
+        }
+    }
+
+    /// One recorded fight after the other.
+    fn play_tapes(&mut self, g: &mut Game, dt: f32) {
+        if self.step == 0 {
+            if self.t < 1.0 {
+                return;
+            }
+            self.step = 1;
+            let all = std::fs::read_dir(&self.tapes)
+                .into_iter()
+                .flatten()
+                .flatten();
+            let all = all.map(|f| f.path().to_string_lossy().into_owned());
+            self.reels = all.filter(|p| p.ends_with(".tape")).collect();
+            self.reels.sort();
+            self.reels.reverse();
+            if self.reels.len() < 3 {
+                return self.end(g, Err(format!("no tapes in {}", self.tapes)));
+            }
+        }
+        if !self.inputs.is_empty() {
+            return self.watch(g, dt);
+        }
+        let Some(path) = self.reels.pop() else {
+            let bad = self.blind();
+            let s = format!("{} moments of recorded fights looked at", self.sights.len());
+            return self.end(
+                g,
+                if bad {
+                    Err(format!("one can't see enough; {s}"))
+                } else {
+                    Ok(s)
+                },
+            );
+        };
+        let tape = std::fs::read(&path).map_err(|e| e.to_string());
+        let tape = tape.and_then(|b| Tape::read(&b));
+        let tape = tape.and_then(|t| Ok((t.save()?, t)));
+        let (save, tape) = match tape {
+            Ok(t) => t,
+            Err(e) => return self.end(g, Err(format!("{path}: {e}"))),
+        };
+        let mut hero = Hero::new(g.content.clone(), save, 1);
+        tape.dress(&mut hero);
+        let (inputs, said) = tape.split();
+        self.inputs = inputs;
+        let session = crate::net::Session::replay(g.content.clone(), said, &hero);
+        g.stage.clear(&mut g.view, true);
+        g.begin(0, hero, session, (0.0, vec![]));
     }
 
     pub fn wants_probe(&mut self) -> bool {
@@ -401,6 +508,10 @@ impl Smoke {
             );
             return self.end(g, Err(s));
         }
+        if self.role == Role::Tapes {
+            return self.play_tapes(g, dt);
+        }
+        self.record(g);
         if self.wait > 0.0 {
             return;
         }
@@ -417,6 +528,9 @@ impl Smoke {
         // (The quitter is at the title now and then, the masher anywhere.)
         if g.run.is_some() {
             self.watch(g, dt);
+            if g.run.as_ref().is_some_and(|r| r.session.tape.is_some()) {
+                return;
+            }
             if let (Some(r), Some(msg)) = (&mut g.run, self.door.take()) {
                 r.session.say(msg);
             }
@@ -486,6 +600,14 @@ impl Smoke {
                 let saved = matches!(g.saves.load(0), Place::Taken(_));
                 if !saved {
                     return self.end(g, Err("the new warden was not saved".into()));
+                }
+                if let Some(r) = &g.run {
+                    let s = &r.hero.save;
+                    let things = s.pack.len() + s.worn.len() + s.stash.len();
+                    godot_print!(
+                        "SMOKE: begins at level {} with {things} things",
+                        s.sheet.level
+                    );
                 }
                 self.wait = 1.4;
             }
@@ -598,6 +720,19 @@ impl Smoke {
                 g.buttons.typed.extend(code.trim().chars());
             }
             10 => self.press(g, ENTER),
+            // The first time somebody changes their mind on the way: back to the title, and once more.
+            11 if self.player.who == Who::Quitter && !self.fled => {
+                self.fled = true;
+                if !g.run.as_ref().is_some_and(|r| r.session.is_joining()) {
+                    return self.end(g, Err("nobody is on the way".into()));
+                }
+                g.act(super::Do::ToTitle);
+                if g.run.is_some() || g.screen != Screen::Title {
+                    return self.end(g, Err("could not leave while joining".into()));
+                }
+                godot_print!("SMOKE: left while joining");
+                self.step = 2;
+            }
             11.. => {
                 let state = g.run.as_ref().map(|r| r.session.state());
                 if matches!(state, Some(State::Away { .. })) && g.screen == Screen::None {
@@ -832,8 +967,14 @@ impl Smoke {
             (self.hurt.0, self.least) = (0.0, 1.0);
         }
         self.probe_in -= dt;
-        if self.probe_in <= 0.0 && near > 0 && !h.downed && self.role == Role::Solo {
-            self.probe_in = 0.7;
+        let tape = self.role == Role::Tapes;
+        if self.probe_in <= 0.0
+            && near > 0
+            && !h.downed
+            && (tape || self.role == Role::Solo && self.player.who == Who::Good)
+            && r.session.tape.is_none()
+        {
+            self.probe_in = if tape { 0.2 } else { 0.7 };
             self.probe = true;
         }
         let landed = matches!(h.act, HeroAct::Swing1 | HeroAct::Swing2 | HeroAct::Swing3)
@@ -878,6 +1019,14 @@ impl Smoke {
         }
         if h.downed {
             say("down");
+        }
+        // (Covered by somebody large.)
+        for f in m.foes.values() {
+            let off = f.pos - h.pos;
+            let large = g.content.foe(f.snap.kind).is_some_and(|d| d.radius > 0.9);
+            if large && (0.4..2.6).contains(&off.z) && off.x.abs() < 0.7 {
+                say(&format!("behind_{}", f.snap.kind));
+            }
         }
         if !g.stage.loot.things.is_empty() && g.stage.loot.nearest(h.pos).is_some() {
             say("loot");

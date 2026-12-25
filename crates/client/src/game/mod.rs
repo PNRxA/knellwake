@@ -511,16 +511,34 @@ impl Game {
         self.seed = knell_sim::mix(&[self.seed, 7]);
         let mut hero = Hero::new(self.content.clone(), c.save, self.seed);
         hero.dress();
+        let session = Session::alone(self.content.clone(), self.seed, &hero);
+        self.begin(slot, hero, session, (c.played, c.felled));
+        self.settings.last = Some(slot);
+        self.store();
+        let a = &self.content.areas[0].def;
+        self.hud.banner = Some((
+            a.name.clone(),
+            "Its bell is silent. Find who holds it.".into(),
+            0.0,
+        ));
+    }
+
+    fn begin(
+        &mut self,
+        slot: usize,
+        hero: Hero,
+        session: Session,
+        (played, felled): (f64, Vec<String>),
+    ) {
         let s = &hero.save;
         let began = s.worn.len() + s.pack.len() + s.stash.len();
         (self.stage.found, self.stage.left) = (0, 0);
-        let session = Session::alone(self.content.clone(), self.seed, &hero);
         self.run = Some(Run {
             hero,
             session,
             slot,
-            played: c.played,
-            felled: c.felled,
+            played,
+            felled,
             save_in: None,
             calm: 9.0,
             won: 0.0,
@@ -533,16 +551,8 @@ impl Game {
             sold: 0,
             falls: 0,
         });
-        self.settings.last = Some(slot);
-        self.store();
         self.trouble.clear();
         self.go(Screen::None);
-        let a = &self.content.areas[0].def;
-        self.hud.banner = Some((
-            a.name.clone(),
-            "Its bell is silent. Find who holds it.".into(),
-            0.0,
-        ));
     }
 
     fn save(&mut self) {

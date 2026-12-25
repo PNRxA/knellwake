@@ -5,6 +5,7 @@
 
 pub mod link;
 mod session;
+pub mod tape;
 pub mod tunnel;
 mod ws;
 

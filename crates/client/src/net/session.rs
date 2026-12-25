@@ -11,6 +11,7 @@ use knell_server::Entrance;
 use knell_sim::{Content, Hero, Input, Mirror, Out, World};
 
 use crate::net::link::{Link, Own, Status, Why, WsLink};
+use crate::net::tape::Tape;
 use crate::net::tunnel::{Hosting, Joining, Line, Trouble, Tunnels, Way};
 
 /// A lost connection is tried again for so long; then one goes on alone.
@@ -124,6 +125,8 @@ pub struct Session {
     seed: u64,
     pub mirror: Mirror,
     notices: Vec<Notice>,
+    /// Being recorded.
+    pub tape: Option<Tape>,
 }
 
 impl Session {
@@ -140,7 +143,19 @@ impl Session {
             seed,
             mirror: Mirror::default(),
             notices: Vec::new(),
+            tape: None,
         }
+    }
+
+    /// Not a world, but what one once said, step by step.
+    pub fn replay(
+        content: Arc<Content>,
+        said: std::collections::VecDeque<Vec<ServerMsg>>,
+        hero: &Hero,
+    ) -> Self {
+        let mut s = Self::alone(content, 1, hero);
+        s.place = Place::Own(Own::tape(said));
+        s
     }
 
     /// Whether the world is ours: by how we got here, never by its address. A world behind
@@ -324,6 +339,9 @@ impl Session {
             Place::Own(o) => o.poll(dt),
             Place::Away(a) => a.link.poll(dt),
         };
+        if let Some(t) = &mut self.tape {
+            t.push(input, messages.clone());
+        }
         self.take(messages, hero, &mut show);
         self.mend(dt, hero, &mut show);
         self.try_to_join(hero, &mut show);
