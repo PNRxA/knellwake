@@ -117,7 +117,7 @@ fn seeded(seed: u32, x: f32, z: f32, k: u32) -> Dice {
     Dice::new(seed, (x * 100.0) as i32, (z * 100.0) as i32, k)
 }
 /// Metres to the edge of a rectangle, negative inside.
-fn off_rect(r: &[f32; 4], x: f32, z: f32) -> f32 {
+pub(super) fn off_rect(r: &[f32; 4], x: f32, z: f32) -> f32 {
     let (dx, dz) = ((r[0] - x).max(x - r[2]), (r[1] - z).max(z - r[3]));
     if dx > 0.0 && dz > 0.0 {
         dx.hypot(dz)

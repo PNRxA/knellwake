@@ -1,5 +1,5 @@
 """What a warden wears. Four skinned pieces cover the whole body, each its own region, so nothing lies under anything and nothing pokes through:
-hood (head, neck, mantle), coat (trunk, skirt, shoulders, upper arms, thighs), gloves (forearms, hands), boots (shins, feet); and the weapon.
+hood (head, neck, mantle; look 0 is the bare head), coat (trunk, skirt, shoulders, upper arms, thighs), gloves (forearms, hands), boots (shins, feet); and the weapon.
 Number 0 is what one has who wears nothing there. Red cloth takes the player's own colour, everything 'gold' the trim of the rarity.
 Tell them apart by the outline: tail of the hood, width of the shoulders, length of the coat, cuffs, tops of the boots, shape of the blade."""
 import numpy as np
@@ -49,8 +49,24 @@ def face(m): m.add(ell(H0+(0,-.005,.0),(.115,.145,.125)),'black','Head',-1); m.a
 def glint(m):
     for q in (1,-1): m.add(ell(H0+(q*.042,.012,.122),(.016,.011,.012)),'gold','Head',1.4)
 def mantle(m,w=1.,low=1.30,tear=(0,.05,.01,.08),bias=.1): cloth(m,[(1.62,.10,.10,-.0),(1.52,.20*w,.17,-.01),(1.42,.265*w,.205,-.02),(low,.285*w,.225,-.03)],'red',bias,w=lambda p:[('spine_03',1)],bone='spine_03',tear=tear)
-def hood_0():             # a short cowl, a cloth over nose and mouth
-    m=Model('wear_hood_0'); m.part='head'; person(m); mantle(m,.80,1.40,(0,.02,0,.03)); m.add(tube([H0+(0,-.165,.045),H0+(0,-.205,.055),H0+(0,-.26,.03)],[.090,.105,.09],9),'linen','Head',.6); fringe(m); plait(m,1,H0+(.130,-.13,.02),.50); hood(m,H0+(0,.012,-.035),(.150,.180,.160),'red',bias=.25,peak=.02,open_=(.02,-.30,.66)); m.save()
+PI=np.pi
+def hair():               # a full head of it, in locks that start at the crown; cut at the ears, or long down the back
+    r=np.random.default_rng(610); T=H0+(.022,.150,-.030); out=[]
+    n=17 if SECOND else 15
+    for i in range(n):
+        a=-PI+2*PI*(i+.5)/n; front=np.cos(a); x,z=np.sin(a),np.cos(a)
+        if front>.80: end=[(.100*x+.030,.150,.100),(.090*np.sign(x or 1)+.03*x,.108,.128)]                                             # swept off the brow, to both sides of the parting
+        elif front>.30: end=[(.128*x,.105,.100*z),(.140*x,.000 if not SECOND else -.030,.085*z)]
+        elif SECOND: end=[(.140*x,.080,.150*z-.010),(.150*x,-.080,.165*z-.012),(.135*x,-.240,.175*z-.030),(.110*x,-.365+.03*np.cos(3*a),.150*z-.060)]
+        else: end=[(.136*x,.070,.146*z-.006),(.142*x,-.040,.150*z-.006),(.118*x,-.120+.02*np.cos(5*a),.135*z-.006)]
+        k=len(end); w=[.036]+[.050]*(k-1)+[.012]; j=r.uniform(-.006,.006,3); out.append(([T]+[H0+A(e)+j for e in end],w,(.7,-.5,.2,-.9)[i%4]))
+    return out
+def hood_0():             # nobody has found a hood yet: the bare head, hair, the cloak round the shoulders with its hood thrown back
+    m=Model('wear_hood_0'); m.part='head'; person(m); mantle(m,.80,1.40,(0,.02,0,.03)); m.add(ell(H0+(0,.040,-.018),(.126,.128,.132)),'straw','Head',-.9)
+    for q in (1,-1): m.add(ell(H0+(q*.114,-.018,.012),(.018,.032,.024)),'skin','Head',-.1)
+    for P,w,b in hair(): m.add(tube(P,w,6),'straw','Head',b)
+    m.add(tube([(.150*np.sin(t),1.535+.010*np.cos(t),-.030+.125*np.cos(t)) for t in np.linspace(.9,2*PI-.9,13)],[.022,.040,.052,.062,.070,.076,.078,.076,.070,.062,.052,.040,.022],7),'red','spine_03',-.2)
+    plait(m,1,H0+(.118,-.10,.02),.42); m.save()
 def hood_1():             # wool hood: wide and soft, a long tail that hangs down the back
     m=Model('wear_hood_1'); m.part='head'; person(m); fringe(m); plait(m,1,H0+(.150,-.13,.03),.54,.064,1.12); mantle(m,1.12,1.24,(0,.03,.0,.05)); hood(m,H0+(0,.010,-.045),(.200,.178,.200),'red',bias=.25,peak=.0,open_=(.05,-.30,.70)); E=[(np.sin(a),np.cos(a)) for a in np.linspace(-2.2,2.2,15)]
     m.add(tube([H0+(x*.166,.012+.142*y,.082+.030*y) for x,y in E],[.030+.006*(i%2) for i in range(15)],6),'leather','Head',-1.6); m.add(tube([H0+(x*.136,.010+.112*y,.116+.030*y) for x,y in E],[.010]*15,5),'bronze','Head',1.2)

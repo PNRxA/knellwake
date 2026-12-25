@@ -879,7 +879,9 @@ impl KnellDemo {
                         let name = q.next().unwrap_or_default();
                         let mut n = || q.next().and_then(|x| x.parse::<f32>().ok()).unwrap_or(0.0);
                         let (x, z, turn) = (n(), n(), n());
-                        if name == "topple" {
+                        if name == "bells" {
+                            a.bells = x as u8;
+                        } else if name == "topple" {
                             a.topple(p + V3::new(x, 0.0, z), turn, 3, 1.2);
                         } else {
                             a.show(name, p + V3::new(x, 0.0, z), turn);
@@ -1285,6 +1287,26 @@ impl KnellDemo {
                 .and_then(|a| a.spawn("chapter"))
                 .unwrap_or_else(|| place_of(&self.args));
             view.cut_to(at + V3::new(v * t, 0.0, v * 0.6 * t));
+        }
+        // a barrel that rolls by and breaks: --roll
+        if self.args.contains_key("roll") {
+            let c = view.middle();
+            let at = c + V3::new(-4.6 + 4.6 * t, 0.0, 0.9 + 0.35 * t);
+            let yaw = 4.6f32.atan2(0.35);
+            if t < 1.75 {
+                view.barrel(1, at, yaw);
+            } else if t - dt < 1.75 {
+                view.fx.barrel_end(1, true);
+            }
+        }
+        // --stops=12:40,24:40: half a second at each place, to see what a road looks like
+        if let Some(all) = self.args.get("stops") {
+            let i = (t / 0.5) as usize;
+            let mut q = all.split(',').skip(i).take(1).flat_map(|p| p.split(':'));
+            let mut n = || q.next().and_then(|x| x.parse::<f32>().ok());
+            if let Some((x, z)) = n().zip(n()) {
+                view.cut_to(V3::new(x, 0.0, z));
+            }
         }
         // the sea to show: --tide=0.4, or --tide=run for a quick ebb and flood
         if let Some(a) = self.args.get("tide") {

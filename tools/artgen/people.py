@@ -29,8 +29,8 @@ def osk():                # broad, short of breath, spectacles, a ring of white 
     m.part='head'; h=H0+(0,-.015,.045); head(m,h,'skin',.3,(.022,.036,.158),('wax',.2),wide=1.13)
     m.add(ell(h+(0,-.118,.050),(.104,.062,.080)),'skin','Head',.4)                                                             # a second chin
     for a in np.linspace(1.15,2*PI-1.15,11): m.add(ell(h+(.128*np.sin(a),.030+.012*np.sin(5*a),-.012+.122*np.cos(a)),(.046,.050,.046),nu=8,nv=6),'wax','Head',-.2+.5*(np.sin(9*a)>0))
-    for q in (1,-1): m.add(ell(h+(q*.112,-.070,.040),(.022,.050,.032),nu=8,nv=6),'wax','Head',.1); m.add(tube([h+(q*.050+.036*np.sin(t),.006+.034*np.cos(t),.141) for t in np.linspace(0,2*PI,13)],[.008]*13,4),'gold','Head',1.0); m.add(tube([h+(q*.086,.010,.136),h+(q*.126,.014,.02)],[.006]*2,4),'gold','Head',.6)
-    m.add(tube([h+(-.014,.010,.146),h+(.014,.010,.146)],[.007]*2,4),'gold','Head',1.); m.add(tube([h+(-.034,-.092,.127),h+(0,-.086,.136),h+(.034,-.092,.127)],[.006,.007,.006],4),'leather','Head',.2)
+    for q in (1,-1): m.add(ell(h+(q*.112,-.070,.040),(.022,.050,.032),nu=8,nv=6),'wax','Head',.1); m.add(tube([h+(q*.050+.036*np.sin(t),.006+.034*np.cos(t),.141) for t in np.linspace(0,2*PI,13)],[.007]*13,4),'iron','Head',2.2); m.add(tube([h+(q*.086,.010,.136),h+(q*.126,.014,.02)],[.006]*2,4),'iron','Head',1.4)
+    m.add(tube([h+(-.014,.010,.146),h+(.014,.010,.146)],[.006]*2,4),'iron','Head',2.2); m.add(tube([h+(-.034,-.092,.127),h+(0,-.086,.136),h+(.034,-.092,.127)],[.006,.007,.006],4),'skin','Head',-2.2)
     m.add(tube([(.165*np.sin(t),1.505+.025*np.cos(t),-.035+.140*np.cos(t)) for t in np.linspace(.75,2*PI-.75,13)],[.030,.048,.060,.068,.074,.078,.080,.078,.074,.068,.060,.048,.030],7),'wicker','spine_03',-.9)      # the cowl lies on his shoulders
     m.save()
 def osk_staff(m):         # carried over the shoulder: in the hand its -y is up
