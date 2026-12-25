@@ -7,7 +7,7 @@
 
 Raw takes go to out/audiogen/raw/<name>.<take>.mp3 (not in git). Every paid request is written to
 ledger.json (in git): date, model, seconds, credits. The script stops before the ledger's total
-would pass --budget. Generation is not repeatable: the same prompt gives another take.
+would pass --budget, and before the account has fewer than KEEP credits left in its plan. Generation is not repeatable: the same prompt gives another take.
 
 Auth: no key is sent. In the project's cloud environment the network proxy adds it. Elsewhere set
 ELEVENLABS_API_KEY, which is sent as the xi-api-key header. Never commit a key.
@@ -25,6 +25,7 @@ SFX_MODEL, MUSIC_MODEL = "eleven_text_to_sound_v3", "music_v2_5"
 # Credits per second. Sound effects report what they cost in a header, which goes into the ledger; music does
 # not, so the ledger has this rate for it, marked "estimated" (measured on the account on 2026-12-25).
 RATE = {"sfx": 11, "music": 13.75}
+KEEP = 1000  # credits that stay on the account
 lock = Lock()
 
 
@@ -36,9 +37,10 @@ def headers():
 
 
 def used():
-    """Credits used on the account in this billing period."""
+    """Credits used on the account in this billing period, and how many the plan has."""
     with urllib.request.urlopen(urllib.request.Request(API + "user/subscription", headers=headers()), timeout=60) as r:
-        return json.load(r)["character_count"]
+        s = json.load(r)
+    return s["character_count"], s["character_limit"]
 
 
 def plan(p, songs):
@@ -101,7 +103,9 @@ def main():
         sys.exit("over budget: nothing sent")
     if a.dry_run:
         return
-    before = used()
+    before, limit = used()
+    if before + want > limit - KEEP:  # never beyond the plan: that could cost money
+        sys.exit(f"{limit - before} credits left on the account: nothing sent")
     songs = {e["name"]: (e["song_id"], e["seconds"]) for e in ledger if e.get("song_id")}
 
     def one(job):
@@ -129,7 +133,7 @@ def main():
     # Two at a time: the account is shared, and its plan allows few requests at once.
     with ThreadPoolExecutor(2) as pool:
         errors = [e for e in pool.map(one, jobs) if e]
-    print(f"account: {before} -> {used()} credits used this period")
+    print(f"account: {before} -> {used()[0]} credits used this period")
     if errors:
         sys.exit("FAILED:\n" + "\n".join(errors))
 

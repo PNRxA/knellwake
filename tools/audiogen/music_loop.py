@@ -80,6 +80,8 @@ def find_loop(m, bpm=None, meter=4):
     o = onset / (onset.std() + 1e-9)
     bar, w, n = 6000 * meter / bpm if bpm else 10, 300, c.shape[1]
     level = np.array([bands[:, i:i + 100].mean() for i in range(n)])
+    power = np.concatenate([[0], np.cumsum(m ** 2)])
+    db3 = lambda i: 10 * np.log10((power[min(len(m), (i + w) * HOP)] - power[i * HOP]) / w + 1e-9)  # noqa: E731 - 3 s from i
     top = []
     for s in range(w + 20, int(n * .35), 5):
         for bars in range(int((n * .55) / bar), int((n - w - s) / bar) + 1):
@@ -88,6 +90,7 @@ def find_loop(m, bpm=None, meter=4):
                 continue
             i, j = slice(s - w, s + w, 5), slice(e - w, e + w, 5)
             score = (c[:, i] * c[:, j]).sum(0).mean() - 0.35 * np.abs(b[:, i] - b[:, j]).mean() - 0.05 * abs(level[s] - level[e]) + 0.05 * (bpm is not None and bars % 4 == 0)
+            score -= 0.1 * max(0, abs(db3(s) - db3(e - w)) - 2.5)  # a jump in loudness is heard first of all
             top.append((score, s, e))
     top.sort(reverse=True)
     best = None
@@ -116,6 +119,22 @@ def analyse(path, bpm=None):
     return x, out
 
 
+def under_water(x, surf, bpm):
+    """The same battle from below: dull, wide, and swelling like surf once in two bars."""
+    rng = np.random.default_rng(3)
+    t = np.arange(int(2.4 * SR)) / SR
+    room = rng.standard_normal((len(t), 2)) * np.exp(-t / 0.55)[:, None]
+    room = dsp.lowpass(room / np.sqrt((room ** 2).sum(0)), 2500)
+    dull = dsp.lowpass(x, 1800)
+    wet = np.stack([signal.fftconvolve(dull[:, c], room[:, c])[:len(x)] for c in (0, 1)], 1)
+    swell = 0.5 - 0.5 * np.cos(2 * np.pi * np.arange(len(x)) / SR / (480 / bpm))
+    y = 0.62 * dull + 0.22 * x + 0.5 * wet
+    y *= (0.82 + 0.3 * swell)[:, None]
+    s = np.resize(surf, len(x)) * swell ** 2
+    s *= 0.16 * np.sqrt((y ** 2).mean()) / np.sqrt((s ** 2).mean()) * 2
+    return y + s[:, None]
+
+
 def build_track(name, spec, raw, out, target):
     x, a = analyse(os.path.join(raw, f"{name}.{spec.get('pick', 1)}.mp3"), spec.get("bpm"))
     if spec.get("low_shelf_db"):  # a drone that small speakers cannot play would eat the loudness
@@ -123,8 +142,17 @@ def build_track(name, spec, raw, out, target):
     more = {"key": spec.get("key", a["key"][0])}
     if spec.get("loop"):
         steady = a["pulse"] > 0.1  # a tune in free time has no bars to go by
-        s, e, like, attacks = find_loop(x.mean(1), a["bpm"] if steady else None, spec.get("meter", 4))
-        lead = max(0, int(np.nonzero(np.abs(x).max(1) > 0.001)[0][0]) - 44)
+        if "loop_with" in spec:  # both must loop at the same place: search in the sum of the two
+            y = dsp.decode(os.path.join(raw, spec["loop_with"] + ".1.mp3"), 2)
+            n = min(len(x), len(y))
+            x, y = x[:n], y[:n]
+            s, e, like, attacks = find_loop((x + y).mean(1), spec["bpm"], spec.get("meter", 4))
+            e = s + round((e - s) * spec["bpm"] / 240) * 240 / spec["bpm"]
+        else:
+            s, e, like, attacks = find_loop(x.mean(1), a["bpm"] if steady else None, spec.get("meter", 4))
+        if spec.get("under_water"):
+            x = under_water(x, dsp.highpass(dsp.decode(os.path.join(raw, "world/tide_loop.1.mp3")), 200), spec["bpm"])
+        lead = 0 if "loop_with" in spec else max(0, int(np.nonzero(np.abs(x).max(1) > 0.001)[0][0]) - 44)
         i, j, k = int(s * SR), int(e * SR), int(CROSSFADE * SR)
         t = np.linspace(0, np.pi / 2, k)[:, None]
         y = x[lead:j].copy()

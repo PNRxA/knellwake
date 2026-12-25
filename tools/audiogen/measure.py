@@ -19,20 +19,26 @@ MAX_TOTAL_MB = 40
 LOUD = {"hero": (-20, 4), "bell": (-17, 3), "gaunt": (-20, 4), "mourner": (-20, 4), "penitent": (-20, 4),
         "wheelbearer": (-17, 3), "world": (-22, 4), "ui": (-26, 4),
         "stookling": (-23, 4), "rook": (-23, 4), "hurdle_ram": (-20, 4), "gleaner": (-20, 4), "pressman": (-20, 4),
-        "rookwife": (-20, 4), "tatterjack": (-20, 4), "old_harrow": (-17, 3)}
+        "rookwife": (-20, 4), "tatterjack": (-20, 4), "old_harrow": (-17, 3),
+        "voice_a": (-20, 2), "voice_b": (-20, 2), "pallbearer": (-20, 4), "candler": (-20, 4), "cockler": (-23, 4), "creelman": (-20, 4),
+        "netmender": (-20, 4), "grey_angler": (-20, 4), "shallow_twin": (-20, 4), "strandling": (-20, 4), "tidewife": (-17, 3)}
 BED, MUSIC = -26, -18
-LONGEST = {"hero": 2.7, "bell": 5.1, "gaunt": 2, "mourner": 2, "penitent": 2, "wheelbearer": 4.5, "world": 3.7, "ui": 1.1,
-           "stookling": 1, "rook": 0.8, "hurdle_ram": 2, "gleaner": 2, "pressman": 2.3, "rookwife": 2, "tatterjack": 2, "old_harrow": 5}
+LONGEST = {"hero": 2.7, "bell": 5.1, "gaunt": 2, "mourner": 2, "penitent": 2, "wheelbearer": 4.5, "world": 4.1, "ui": 1.1,
+           "stookling": 1, "rook": 0.8, "hurdle_ram": 2, "gleaner": 2, "pressman": 2.3, "rookwife": 2, "tatterjack": 2, "old_harrow": 5,
+           "voice_a": 1.6, "voice_b": 1.6, "pallbearer": 2.2, "candler": 2, "cockler": 1, "creelman": 2, "netmender": 2, "grey_angler": 1.5,
+           "shallow_twin": 2, "strandling": 2, "tidewife": 4.6}
 # Who is met together: only their telegraphs have to be told apart.
-TOGETHER = [{"gaunt", "mourner", "penitent", "wheelbearer"},
-            {"stookling", "hurdle_ram", "gleaner", "pressman", "rookwife", "rook", "tatterjack"}, {"stookling", "old_harrow"}]
+TOGETHER = [{"gaunt", "mourner", "penitent", "pallbearer", "candler"}, {"gaunt", "wheelbearer"},
+            {"stookling", "hurdle_ram", "gleaner", "pressman", "rookwife", "rook", "tatterjack"}, {"stookling", "old_harrow"},
+            {"cockler", "creelman", "netmender", "grey_angler", "shallow_twin", "strandling"}]
 TELEGRAPH_MAX_S, TELEGRAPH_AUDIBLE_S = 0.6, 0.06
 # The notes a tuned sound must ring (Hz), each within 15 cents.
 NOTES = {"bell/toll_weak": [587.33], "bell/toll_full": [587.33, 293.66], "bell/toll_peal": [587.33, 880.0, 293.66],
          "bell/toll_ready": [1174.66], "hero/level_up": [587.33], "hero/revive": [293.66], "world/player_joined": [440.0],
          "world/player_left": [293.66], "world/drop_relic": [587.33, 880.0, 293.66], "world/drop_rare": [1174.66, 1760.0],
          "bell/echo": [587.33], "hero/heal": [587.33], "hero/boost": [293.66, 440.0], "hero/cool": [1174.66], "ui/learn": [587.33, 880.0],
-         "world/waypoint": [293.66, 587.33, 880.0], "world/travel": [293.66]}
+         "world/waypoint": [293.66, 587.33, 880.0], "world/travel": [293.66],
+         "world/tide_warn": [293.66, 587.33], "tidewife/call": [293.66]}
 
 
 def cents(x, hz):
