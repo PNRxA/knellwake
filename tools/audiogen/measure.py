@@ -108,7 +108,7 @@ def main():
                 bad.append(f"{name}: no file {res}")
                 continue
             total += os.path.getsize(path)
-            x = dsp.decode(path, 2 if music or cat == "world" and s["loop"] else 1)
+            x = dsp.decode(path, 2 if music or s["loop"] and (cat == "world" or name == "house/gate_loop") else 1)  # those are stereo
             no = lambda why: bad.append(f"{os.path.basename(path)} ({name}): {why}")  # noqa: E731
             d, pk = len(x) / SR, dsp.true_peak(x)
             if abs(d - s["seconds"][i]) > 0.0005:

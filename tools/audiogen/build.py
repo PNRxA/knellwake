@@ -754,7 +754,7 @@ LOOPS = {
     "house/hearth_loop": (1, 0.0, 10.0, 1.0, 70, 11),
     "house/kettle_loop": (1, 0.0, 6.0, 0.8, 200, 10),
     "house/novices_loop": (1, 0.0, 14.0, 1.0, 120, 10),
-    "house/gate_loop": (1, 0.5, 10.3, 1.5, 50, 20),
+    "house/gate_loop": (1, 0.5, 10.3, 1.5, 50, 12),
     "step/iron_loop": (1, 0.0, 5.0, 0.7, 300, 10),
     "step/lantern_loop": (1, 0.0, 6.0, 0.7, 100, 14),
     "thing/barrel_loop": (1, 0.0, 5.0, 0.6, 45, 10),
