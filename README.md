@@ -1,0 +1,16 @@
+# Knellwake
+
+A co-op action RPG in live 3D pixel art. The bells that kept the dead asleep have gone silent.
+
+**In early development; nothing is playable yet.**
+
+- Rust ([gdext](https://github.com/godot-rust/gdext)) + Godot 4.7
+- Friends drop in and out of a running game; solo needs no server
+
+Docs: [design](docs/DESIGN.md), [architecture](docs/ARCHITECTURE.md), [assets and sources](docs/ASSETS.md).
+
+## Licence
+
+Code, meshes, textures and shaders: [MIT](LICENSE). **Sounds and music are not covered by the MIT
+licence**: see [LICENSE-AUDIO.md](LICENSE-AUDIO.md). Third-party assets are listed in
+[docs/ASSETS.md](docs/ASSETS.md).

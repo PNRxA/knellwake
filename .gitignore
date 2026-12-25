@@ -1,0 +1,6 @@
+/target
+/dist
+.godot/
+*.tmp
+__pycache__/
+/out/
