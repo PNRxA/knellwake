@@ -309,7 +309,7 @@ mod tests {
     fn the_built_area_reads_back_and_names_known_meshes() {
         let gen_ = concat!(env!("CARGO_MANIFEST_DIR"), "/../../godot/assets/gen/");
         let d: Desc = serde_json::from_slice(
-            &std::fs::read(format!("{gen_}area/saint_ebb/area.json")).unwrap(),
+            &std::fs::read(format!("{gen_}area/cloister/area.json")).unwrap(),
         )
         .unwrap();
         assert!(d.spawns.len() >= 5 && d.walk.len() >= 5 && d.lights.len() > 40);

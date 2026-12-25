@@ -4,7 +4,7 @@
 //!
 //! ```text
 //! let mut view = View::new(&parent, Options::default())?;      // adds its nodes under `parent`
-//! view.load_area("saint_ebb")?;
+//! view.load_area("cloister")?;
 //! let me = view.spawn(Kind::Warden(0), pos, yaw);
 //! view.follow(me);
 //! // every frame:

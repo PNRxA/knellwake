@@ -465,6 +465,9 @@ pub struct AreaDef {
     /// Without these.
     #[serde(default)]
     pub block: Vec<Shape>,
+    /// What stands around. The picture is built from the same list (`tools/artgen/area.py`).
+    #[serde(default)]
+    pub props: Vec<PropDef>,
     #[serde(default)]
     pub gates: Vec<GateDef>,
     pub groups: Vec<GroupDef>,
@@ -472,6 +475,46 @@ pub struct AreaDef {
     pub exits: Vec<ExitDef>,
     #[serde(default)]
     pub hazards: Vec<HazardDef>,
+}
+
+/// A thing on the ground, and the round (or long) place it takes there.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct PropDef {
+    /// The model. Only the view knows what it looks like.
+    pub mesh: String,
+    pub at: V2,
+    /// Degrees.
+    #[serde(default)]
+    pub yaw: f32,
+    #[serde(default = "one")]
+    pub scale: f32,
+    /// Radius of the place it takes.
+    pub r: f32,
+    /// It goes on for so far, seen from the thing itself; with `mid` just as far to the other side.
+    #[serde(default)]
+    pub to: V2,
+    #[serde(default)]
+    pub mid: bool,
+}
+
+impl PropDef {
+    /// What one bumps into.
+    pub fn body(&self) -> Shape {
+        let (s, c) = self.yaw.to_radians().sin_cos();
+        // (Turned as the view turns it.)
+        let to = V2 {
+            x: self.to.x * c + self.to.z * s,
+            z: self.to.z * c - self.to.x * s,
+        };
+        let from = if self.mid { self.at - to } else { self.at };
+        let end = self.at + to;
+        if to == V2::ZERO {
+            Shape::Circle([self.at.x, self.at.z, self.r])
+        } else {
+            Shape::Wall([from.x, from.z, end.x, end.z, self.r * 2.0])
+        }
+    }
 }
 
 #[derive(Debug, Clone, Deserialize)]
