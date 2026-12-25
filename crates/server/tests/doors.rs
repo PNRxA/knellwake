@@ -274,3 +274,49 @@ async fn whoever_says_nothing_or_too_much() {
     });
     assert_eq!(end.await.unwrap(), 0);
 }
+
+/// Also when they are talking all the time just then.
+#[tokio::test]
+async fn everybody_hears_the_goodbye() {
+    for _ in 0..25 {
+        let options = Options::default();
+        let hub = Hub::start(world(), None, vec![guests()], options)
+            .map_err(|e| e.0)
+            .unwrap();
+        let (ws, ..) = enter(hub.addrs()[0], None).await;
+        let (mut sink, mut source) = ws.split();
+        let talk = async {
+            let state = encode(&ClientMsg::State(PlayerState::default())).unwrap();
+            while sink
+                .send(Message::Binary(state.clone().into()))
+                .await
+                .is_ok()
+            {
+                tokio::task::yield_now().await;
+            }
+            std::future::pending::<()>().await;
+        };
+        let stop = async {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            tokio::task::spawn_blocking(move || hub.stop())
+                .await
+                .unwrap();
+            std::future::pending::<()>().await;
+        };
+        let bye = async {
+            let mut last = None;
+            while let Some(Ok(m)) = source.next().await {
+                if let Message::Binary(b) = m {
+                    last = decode::<ServerMsg>(&b, MAX_SERVER_BYTES).ok();
+                }
+            }
+            last
+        };
+        let last = tokio::select! {
+            last = bye => last,
+            () = talk => None,
+            () = stop => None,
+        };
+        assert_eq!(last, Some(ServerMsg::Bye(Bye::Closing)));
+    }
+}

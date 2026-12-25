@@ -232,7 +232,9 @@ async fn play(
                     if !talk.try_take(Instant::now()) => {}
                 msg => {
                     if lobby.hub.send(Cmd::Msg { seat, msg }).await.is_err() {
-                        return false;
+                        // The hub has stopped. What it said last must still go out: `write` ends
+                        // when it has.
+                        std::future::pending::<()>().await;
                     }
                 }
             }

@@ -109,9 +109,8 @@ fn whoever_loses_the_world_goes_on_alone() {
     // The host closes the game.
     ada.session.quit(std::time::Duration::from_millis(400));
     until("Bryn is alone", &c, [&mut bryn], |[b]| b.session.is_own());
-    assert!(
-        matches!(&bryn.notices[..], [Notice::Joined, Notice::Alone(why)] if why.0.contains("closed"))
-    );
+    let said = matches!(&bryn.notices[..], [Notice::Joined, Notice::Alone(why)] if why.0.contains("closed"));
+    assert!(said, "{:?}", bryn.notices);
     assert!(bryn.hero.pos.dist(pos) < 4.0, "at the same place");
     for_secs(0.4, &c, [&mut bryn]);
     assert!(
