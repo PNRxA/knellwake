@@ -13,6 +13,8 @@ pub struct One {
     pub mirror: Mirror,
     pub bot: Bot,
     pub passive: bool,
+    /// What they do if a test says so, instead of their bot.
+    pub input: Option<Input>,
     pub downs: u32,
     pub hurt: f32,
     pub least: f32,
@@ -71,6 +73,7 @@ impl Table {
             mirror: Mirror::default(),
             bot: Bot::new(seed),
             passive: false,
+            input: None,
             downs: 0,
             hurt: 0.0,
             least: 1.0,
@@ -127,7 +130,9 @@ impl Table {
                     .filter(|f| !matches!(f.snap.act, Act::Idle | Act::Hidden))
                     .count(),
             );
-            let input = if p.passive {
+            let input = if let Some(i) = p.input.take() {
+                i
+            } else if p.passive {
                 Input::default()
             } else {
                 p.bot.think(FRAME, &self.content, &p.hero, &p.mirror)

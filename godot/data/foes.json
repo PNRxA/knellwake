@@ -537,5 +537,10 @@
       { "below": 1.0, "attacks": ["baton"] },
       { "below": 0.5, "attacks": ["baton"], "speed": 1.25, "pause": 0.6 }
     ]
+  },
+  {
+    "id": 51, "act": 1, "key": "wine_barrel", "name": "Wine Barrel", "role": "rolls the way it is struck, over friend and foe", "thing": true, "last": "roll",
+    "radius": 0.42, "hp": 1, "poise": 999, "speed": 0.01, "turn": 1, "weight": 4, "xp": 0, "loot": 0, "sight": 0.1, "mind": [],
+    "attacks": [ { "key": "roll", "strike": { "dash": { "length": 13, "width": 1.1 } }, "range": [99, 99], "windup": 0.35, "active": 1.4, "recover": 0.1, "damage": 28, "foes": 4, "push": 2.2, "ends": true, "crash": 0.1 } ]
   }
 ]

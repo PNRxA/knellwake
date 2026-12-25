@@ -674,7 +674,18 @@ fn three_attacks_can_be_escaped() {
     let mut rng = geom::Rng::new(77);
     let (mut tried, mut stuck) = (0, std::collections::BTreeMap::<String, u32>::new());
     let mut out = vec![];
-    for area in &c.areas {
+    let (mut waited, mut other) = (0, 0);
+    // (And once more in the graveyard, among its stones: how often is one cornered there?)
+    let yard = c.area_by_key("graveyard").unwrap();
+    let stones = yard
+        .def
+        .props
+        .iter()
+        .filter(|p| p.mesh.starts_with("grave_"));
+    let stones: Vec<V2> = stones.map(|p| p.at).collect();
+    let rounds = c.areas.iter().map(|a| (a, false)).chain([(yard, true)]);
+    let (mut among, mut cornered) = (0, 0);
+    for (area, narrow) in rounds {
         let groups = area
             .def
             .groups
@@ -725,25 +736,48 @@ fn three_attacks_can_be_escaped() {
                 continue;
             }
             n += 1;
+            let mut place = (AREA, v2(76.5, -62.0));
+            if narrow {
+                // (Beside a stone, where there is room to stand.)
+                let at = stones[rng.below(stones.len())];
+                let at = rng.around(at, 1.8);
+                let me = area.ground.free(at, c.hero.radius + 0.1, 0);
+                place = (area.def.id, me);
+            }
             let first = some[0].at.min(0.0);
             some.iter_mut().for_each(|x| x.at -= first);
             // Each time they see something new they may change their mind.
             let mut plan: Vec<(f32, V2, f32)> = vec![];
-            let ok = (0..3).all(|k| {
-                let known = &some[..=k];
-                let from = some[k].at + 0.3;
-                let way = answers().find(|(go, at)| {
+            let ok = (1..=3).all(|m| {
+                let began = act_out(&c, place, &some, &plan, m).1;
+                // (Somebody has waited until it was no use any more.)
+                let Some(last) = (began.len() == m).then(|| began[m - 1]) else {
+                    return true;
+                };
+                // (What the world has thought of comes first, and has to be true.)
+                let (last, go, dodge) = last;
+                let thought = [(go, dodge.unwrap_or(99.0))];
+                let way = thought.into_iter().chain(answers()).find(|(go, at)| {
                     let mut p = plan.clone();
-                    p.push((from, *go, *at));
-                    escapes(&c, known, &p)
+                    p.push((last + 0.3, *go, last + *at));
+                    !act_out(&c, place, &some, &p, m).0
                 });
+                other += usize::from(way.is_some_and(|w| w.0 != go));
                 way.is_some_and(|(go, at)| {
-                    plan.push((from, go, at));
+                    plan.push((last + 0.3, go, last + at));
                     true
                 })
             });
+            let (_, began, corner) = act_out(&c, place, &some, &plan, 3);
+            if narrow {
+                (among, cornered) = (among + 1, cornered + usize::from(corner));
+            } else {
+                assert!(!corner, "one blow alone on open ground");
+            }
+            waited += usize::from(began.len() < 3 || began[2].0 > some[2].at + 0.1);
             tried += 1;
-            if !ok {
+            // (Whoever is cornered by a single blow is hit by that: it is counted by itself.)
+            if !ok && !corner {
                 let name = |x: &Coming| format!("{}/{}", x.foe.key, x.foe.attack(x.attack).key);
                 for x in &some {
                     *stuck.entry(name(x)).or_default() += 1;
@@ -752,7 +786,165 @@ fn three_attacks_can_be_escaped() {
             }
         }
     }
-    println!("{} of {tried} have no way out: {stuck:?}", out.len());
-    // (Among so many there are some, less than one of a thousand: then it costs a wound.)
-    assert!(out.len() * 1000 < tried, "{out:#?}");
+    println!(
+        "{} of {tried} have no way out: {stuck:?}; in {waited} somebody had to wait, in {other} another way was better",
+        out.len()
+    );
+    println!("among stones: {cornered} of {among} cornered by a single blow");
+    assert!(out.is_empty(), "{out:#?}");
+    assert!(cornered * 50 < among, "{cornered} of {among}");
+    // (Or it would be dull.)
+    assert!(waited * 4 < tried, "{waited}");
+}
+
+/// When a blow began, and the way out of it: where to, and when to dodge.
+type Began = (f32, V2, Option<f32>);
+/// From, direction, places and time of one that has begun.
+type Begun = (V2, V2, Vec<V2>, f32);
+
+/// What becomes of these if the world decides when each may begin (`fair.rs`), and only the first
+/// `most` that do: whether whoever follows the plan is hurt, and when each has begun.
+fn act_out(
+    c: &std::sync::Arc<Content>,
+    (place, me): (u8, V2),
+    wants: &[Coming],
+    plan: &[(f32, V2, f32)],
+    most: usize,
+) -> (bool, Vec<Began>, bool) {
+    let mut h = Hero::new(c.clone(), Save::default(), 1);
+    let mut m = Mirror::default();
+    let area = AreaState {
+        area: place,
+        ..Default::default()
+    };
+    let hello = ServerMsg::Welcome {
+        you: PlayerId(0),
+        at: 1000,
+        pos: me.into(),
+        area,
+        players: List::default(),
+        zones: List::default(),
+    };
+    m.take(c, &hello);
+    h.take(&m, &hello);
+    m.step(c, 0.001);
+    let ground = &c.area(place).unwrap().ground;
+    let mut cornered = false;
+    let yard = fair::Yard {
+        hero: &c.hero,
+        ground,
+        open: 0,
+        react: fair::REACT,
+    };
+    let mut on: Vec<Option<Begun>> = vec![None; wants.len()];
+    let mut next: Vec<f32> = wants.iter().map(|x| x.at).collect();
+    let mut shot = vec![false; wants.len()];
+    let mut began = vec![];
+    let (mut time, mut end) = (0.0f32, 4.0f32);
+    while time < end {
+        for (k, x) in wants.iter().enumerate() {
+            let a = x.foe.attack(x.attack);
+            let (enemy, kind, attack) = (EnemyId(1 + k as u16), x.foe.id, x.attack as u8);
+            if on[k].is_none() && time >= next[k] && began.len() < most {
+                let start = h.pos - V2::from_angle(x.side) * x.dist;
+                let aim = h.pos + h.vel.at_most(5.0) * (a.windup * 0.45).min(0.4);
+                let dir = (aim - start).unit();
+                let marks: Vec<V2> = match a.strike {
+                    Strike::Blast {
+                        at: Where::Ahead(d),
+                        ..
+                    } => vec![start + dir * d],
+                    Strike::Blast {
+                        at: Where::Line,
+                        marks,
+                        spread,
+                        ..
+                    } => {
+                        let off = |k: u8| f32::from(k) - (f32::from(marks) - 1.0) / 2.0;
+                        let one = |k| aim + dir.side() * (off(k) * spread);
+                        (0..marks).map(one).collect()
+                    }
+                    Strike::Blast { .. } => vec![aim],
+                    _ => vec![],
+                };
+                let mut all = fair::Coming::of(a, start, dir, &marks, a.windup);
+                for (y, o) in wants.iter().zip(&on) {
+                    if let Some((from, dir, marks, at)) = o {
+                        let b = y.foe.attack(y.attack);
+                        let lands = at + b.windup - time;
+                        all.extend(fair::Coming::of(b, *from, *dir, marks, lands));
+                    }
+                }
+                let runner = fair::Runner {
+                    pos: h.pos,
+                    vel: h.vel,
+                    dodge_in: h.dodge_in.max(0.0),
+                    rolls: (h.act == HeroAct::Dodge).then(|| c.hero.dodge.cooldown - h.dodge_in),
+                    slow: 1.0,
+                };
+                let Some((go, dodge)) = yard.answer(&runner, &all) else {
+                    next[k] = time + 0.2;
+                    // (Not for ever.)
+                    let alone = fair::Coming::of(a, start, dir, &marks, a.windup);
+                    cornered |= !yard.way_out(&runner, &alone);
+                    if time > x.at + 3.0 {
+                        next[k] = f32::MAX;
+                    }
+                    continue;
+                };
+                began.push((time, go, dodge));
+                end = end.max(time + a.windup + a.active + 2.0);
+                let said = ServerMsg::Telegraph {
+                    at: m.now as u32,
+                    windup: (a.windup * 1000.0) as u16,
+                    enemy,
+                    kind,
+                    attack,
+                    from: start.into(),
+                    dir: Angle::new(dir.angle()),
+                    marks: marks.iter().map(|m| (*m).into()).collect(),
+                };
+                m.take(c, &said);
+                on[k] = Some((start, dir, marks, time));
+            }
+            if let (Some((from, dir, _, at)), false, Strike::Shots { count, degrees, .. }) =
+                (&on[k], shot[k], &a.strike)
+                && time >= at + a.windup
+            {
+                shot[k] = true;
+                let n = f32::from(*count);
+                let gap = if *degrees >= 360.0 {
+                    degrees / n
+                } else {
+                    degrees / (n - 1.0).max(1.0)
+                };
+                let first = -(gap * (n - 1.0) / 2.0);
+                let one =
+                    |i: u8| Angle::new(dir.angle() + (first + gap * f32::from(i)).to_radians());
+                let said = ServerMsg::Shots {
+                    at: m.now as u32,
+                    enemy,
+                    kind,
+                    attack,
+                    from: (*from).into(),
+                    dirs: (0..*count).map(one).collect(),
+                };
+                m.take(c, &said);
+            }
+        }
+        time += FRAME;
+        m.step(c, FRAME);
+        let now = plan.iter().rev().find(|p| time > p.0);
+        let (_, go, dodge) = now.copied().unwrap_or((0.0, V2::ZERO, 99.0));
+        let input = Input {
+            go,
+            dodge: time >= dodge && time < dodge + FRAME,
+            ..Default::default()
+        };
+        let did = h.step(FRAME, &input, &mut m);
+        if did.iter().any(|o| matches!(o, Out::Hurt { .. })) {
+            return (true, began, cornered);
+        }
+    }
+    (false, began, cornered)
 }

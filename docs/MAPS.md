@@ -25,6 +25,8 @@ Only places with `after` have a single way in, with a gate: for bosses and steps
 | `lights` | what stands beside the way every 24 m, so that one finds it without a map |
 | `strewn` | things that stand around between the places, `n` of each |
 | `road` | the main way becomes a road (`kind`, `width`) with pieces of `hedge` on both sides (`off` from its middle, `long`, `gap`: least and most metres) and `fields` more between the fields. No path is ever shut by one. In the looks: `hedges` (`kind`, `shape`) |
+| `topples` | walls that fall, as in an area, with `place` and `by`; in a mirrored place they fall to the other side |
+| (`godot/stones/<map>.json`) | many small things that stand close together, as the painter of the picture has put them (props with `mesh`, `at`, `r`): made solid. Two in a row with a narrow gap move together to a couple; whatever still leaves less than 1.25 m, or stands on a path, where one fights, rests, talks or finds something, is left out. For the recipe's own seed only. The graveyard keeps 610 of 913 |
 | `people`, `hums` | as in an area, with `place` and `by` (metres from its middle) instead of `at` |
 | `events` | as in an area, with `place` instead of `points`, and names of places in `to` (`farm/1`: the second of its places for events) |
 | `ground` | the kind that covers all, and that of the trodden ways |
@@ -41,15 +43,15 @@ How dangerous it is: the part of their health a bot loses for each pack that ove
 
 | Map, seed | Metres | Hurried, s | Everywhere, s | Lost a pack | Person, min |
 | --- | --- | --- | --- | --- | --- |
-| `lych_lane` 6 | 152 x 224 | 220 | 375 | 8 % | 10 to 16 |
-| `almonry` 1 | 196 x 156 | 174 | 432 | 14 % | 8 to 19 |
-| `graveyard` 6 | 208 x 164 | 225 | 531 | 18 % | 10 to 23 |
-| `cloister` 2 | 220 x 196 | 226 | 496 | 16 % | 10 to 21 |
-| `scriptorium` 4 | 180 x 150 | 228 | 433 | 26 % | 10 to 19 |
-| `undercroft` 3 | 196 x 164 | 229 | 483 | 17 % | 10 to 21 |
-| `belfry_court` 1 | 180 x 176 | 193 | 378 | 24 % | 8 to 16 |
+| `lych_lane` 6 | 152 x 224 | 236 | 385 | 7 % | 10 to 17 |
+| `almonry` 1 | 196 x 156 | 180 | 422 | 15 % | 8 to 18 |
+| `graveyard` 6 | 208 x 164 | 259 | 565 | 13 % | 11 to 24 |
+| `cloister` 2 | 220 x 196 | 225 | 509 | 16 % | 10 to 22 |
+| `scriptorium` 4 | 180 x 150 | 223 | 378 | 19 % | 10 to 16 |
+| `undercroft` 3 | 196 x 164 | 219 | 406 | 21 % | 9 to 18 |
+| `belfry_court` 1 | 180 x 176 | 248 | 413 | 23 % | 11 to 18 |
 
-One after the other (`nobody_leaves_the_levels_of_the_first_act_behind`): 1585 s hurried, 3098 s everywhere, about 70 to 135 minutes for a person; each map is entered at its own level or at most one off. `gatehouse` is made by hand (no enemies). The first cloister is the middle of the new one (piece `abbey`), its court is that of the belfry (`tools/maps/old`).
+(What is lost a pack is the mean of seven runs; one run differs from the next by several percent.) One after the other (`nobody_leaves_the_levels_of_the_first_act_behind`): about 1700 s hurried and 3200 s everywhere, 75 to 140 minutes for a person; each map is entered at its own level or at most one off. `gatehouse` is made by hand (no enemies). The first cloister is the middle of the new one (piece `abbey`), its court is that of the belfry (`tools/maps/old`).
 `lane.rs` keeps what the first minutes promise: two Gaunts in sight at once, no words before the first blow, a full bell at the first Penitent, short lines. The files of the game have to be what the recipes make (`the_maps_are_made_of_their_recipes`): change the recipe, then `--keep`.
 
 ## Pieces: `godot/pieces/<act>.json`

@@ -11,6 +11,7 @@ pub mod land;
 pub mod pace;
 pub mod piece;
 pub mod recipe;
+pub mod stones;
 pub mod wild;
 pub mod write;
 

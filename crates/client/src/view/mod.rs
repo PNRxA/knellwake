@@ -38,7 +38,7 @@ pub mod outfit;
 mod painter;
 pub mod pose;
 pub mod talk;
-mod topple;
+pub mod topple;
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -665,10 +665,10 @@ impl View {
         let wet = self.area.as_ref().is_some_and(|a| a.wetness(at) == 2);
         self.fx.barrel(id, at, yaw, wet);
     }
-    /// A wall of books, `many` parts of 2.25 m, creaks for `wait` seconds and falls on the 3.4 m in front of it.
-    pub fn topple(&mut self, at: V3, turn: f32, many: usize, wait: f32) {
+    /// The walls of books of the area, every frame, all of them in the same order: they stand, creak and fall, or lie.
+    pub fn walls(&mut self, all: &[topple::Wall]) {
         if let Some(a) = &mut self.area {
-            a.topple(at, turn, many, wait);
+            a.walls(all);
         }
     }
     pub fn shake(&mut self, trauma: f32) {

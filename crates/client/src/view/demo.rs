@@ -881,8 +881,6 @@ impl KnellDemo {
                         let (x, z, turn) = (n(), n(), n());
                         if name == "bells" {
                             a.bells = x as u8;
-                        } else if name == "topple" {
-                            a.topple(p + V3::new(x, 0.0, z), turn, 3, 1.2);
                         } else {
                             a.show(name, p + V3::new(x, 0.0, z), turn);
                         }
@@ -1287,6 +1285,27 @@ impl KnellDemo {
                 .and_then(|a| a.spawn("chapter"))
                 .unwrap_or_else(|| place_of(&self.args));
             view.cut_to(at + V3::new(v * t, 0.0, v * 0.6 * t));
+        }
+        // a wall of books behind the warden that comes down: --topple
+        if self.args.contains_key("topple") {
+            use super::topple::{State, Wall};
+            let left = 2.2 - t;
+            let wall = |x: f32, z: f32, turn: f32, many: usize, state: State| Wall {
+                at: view.middle() + V3::new(x, 0.0, z),
+                turn,
+                many,
+                state,
+            };
+            let state = match left {
+                l if l > 1.75 => State::Stands,
+                l if l > 0.0 => State::Falls { left },
+                _ => State::Lies,
+            };
+            let all = [
+                wall(0.5, -4.4, 0.0, 3, state),
+                wall(-4.8, 1.0, 90.0, 2, State::Lies),
+            ];
+            view.walls(&all);
         }
         // a barrel that rolls by and breaks: --roll
         if self.args.contains_key("roll") {

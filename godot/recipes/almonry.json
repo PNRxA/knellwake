@@ -1,5 +1,5 @@
 {
-  "id": 11, "key": "almonry", "name": "The Almonry", "level": 2, "danger": 1.1, "pieces": "act1", "seed": 1, "secs": [130, 460],
+  "id": 11, "key": "almonry", "name": "The Almonry", "level": 2, "danger": 1.05, "pieces": "act1", "seed": 1, "secs": [130, 460],
   "size": [196, 156],
   "ground": ["earth", "cobble"],
   "masses": { "building": 7, "ruin": 4, "thicket": 1, "graves": 0, "rock": 0, "water": 0 },

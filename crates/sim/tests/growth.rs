@@ -507,3 +507,44 @@ fn ways_into_later_acts_are_shut() {
     assert!(whole.leads("glasshouse").is_some());
     assert_eq!(c.hash, whole.hash);
 }
+
+/// How one keeps up with the enemies: how long one lasts and how hard one strikes, compared with
+/// enemies of the same level, for somebody who wears the best of what they find. After the first
+/// levels, in which empty slots are filled, that hardly changes: later maps need no ever larger
+/// `danger`.
+#[test]
+fn what_one_wears_keeps_pace_with_the_enemies() {
+    let c = courts();
+    let at = |level: u8| {
+        let (mut lasts, mut strikes) = (0.0, 0.0);
+        let n = 12;
+        for seed in 0..n {
+            let mut rng = geom::Rng::new(seed);
+            let mut save = Save::default();
+            save.sheet.level = level;
+            let mut h = Hero::new(c.clone(), save, seed);
+            let mut bot = Bot::new(seed);
+            bot.branch = Some(Branch::Blade);
+            // (About as much as lies on the way of the last two maps.)
+            for l in [level.saturating_sub(1).max(1), level] {
+                let bag = (0..18).filter_map(|_| loot::roll(&c.loot, l, (0, 1.0), &mut rng));
+                bot.tidy(&c, &mut h, bag.collect());
+            }
+            let (s, (damage, health)) = (&h.stats, c.foe_times(level));
+            lasts += s.hp / (1.0 - s.guard) / damage / n as f32;
+            strikes += s.power * (1.0 + s.crit) / (1.0 - s.haste * 0.5) / health / n as f32;
+        }
+        println!("level {level}: lasts {lasts:.0}, strikes {strikes:.1}");
+        (lasts, strikes)
+    };
+    let (lasts, strikes) = at(4);
+    for level in [6, 9, 13, 17, 21, 25] {
+        let now = at(level);
+        for (then, now) in [(lasts, now.0), (strikes, now.1)] {
+            assert!(
+                (now / then - 1.0).abs() < 0.2,
+                "level {level}: {then} {now}"
+            );
+        }
+    }
+}

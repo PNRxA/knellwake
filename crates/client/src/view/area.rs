@@ -1,6 +1,6 @@
 //! An area as `tools/artgen/area.py` built it: recipe of its ground, wall modules, props, lights, candles, rain. Any size; only what the picture shows costs anything.
 
-use super::topple::Topple;
+use super::topple::{Topple, Wall};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
@@ -322,9 +322,21 @@ impl Area {
             }
         }
     }
-    pub fn topple(&mut self, at: V3, turn: f32, many: usize, wait: f32) {
-        let new = Topple::new(&self.assets, &mut self.root, at, turn, many, wait);
-        self.fallen.push(new);
+    /// The walls of books that stand, fall and lie here now, all of them, always in the same order.
+    pub fn walls(&mut self, all: &[Wall]) {
+        let same = |t: &Topple, w: &Wall| t.wall.at == w.at && t.wall.many == w.many;
+        let as_before =
+            self.fallen.len() == all.len() && self.fallen.iter().zip(all).all(|(t, w)| same(t, w));
+        if !as_before {
+            self.fallen.drain(..).for_each(Topple::free);
+            for w in all {
+                let new = Topple::new(&self.assets, &mut self.root, *w);
+                self.fallen.push(new);
+            }
+        }
+        for (t, w) in self.fallen.iter_mut().zip(all) {
+            t.wall = *w;
+        }
     }
     pub fn load(
         a: &Rc<Assets>,
@@ -875,30 +887,8 @@ mod tests {
             top * size <= 0.62
         };
         // What one goes through or under: a gate, a lamp on a rope, a swing, ribbons on a line. The shrine marks a place to
-        // travel to; the game wants nothing solid there. Graves stand thick, and nobody is to get caught between them.
-        const PASSED: [&str; 14] = [
-            "gatehouse_front",
-            "lamp_hang",
-            "swing",
-            "ribbons",
-            "shrine",
-            "grave_s0",
-            "grave_s1",
-            "grave_s2",
-            "grave_s3",
-            "grave_cross",
-            "grave_wire",
-            "grave_fence",
-            "grave_kerb",
-            "grave_fresh",
-        ];
-        // Furniture that the simulation does not know yet; it has to become solid there.
-        const OWED: [(&str, &str); 4] = [
-            ("gatehouse", "anvil"),
-            ("gatehouse", "manger"),
-            ("gatehouse", "woodpile"),
-            ("gatehouse", "workbench"),
-        ];
+        // travel to; the game wants nothing solid there.
+        const PASSED: [&str; 5] = ["gatehouse_front", "lamp_hang", "swing", "ribbons", "shrine"];
         let mut ghosts = vec![];
         for a in &c.areas {
             let path = format!("{gen_}area/{}/area.json", a.def.key);
@@ -932,8 +922,7 @@ mod tests {
             // Nothing tall and solid stands where one can walk: everything drawn on open ground is
             // either known to the game or low enough to step over.
             for m in &d.place {
-                if low(&m.0, m.5) || PASSED.contains(&&*m.0) || OWED.contains(&(&*a.def.key, &*m.0))
-                {
+                if low(&m.0, m.5) || PASSED.contains(&&*m.0) {
                     continue;
                 }
                 let room = a.ground.clearance(knell_sim::v2(m.1, m.2), u32::MAX);
