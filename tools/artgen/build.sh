@@ -2,4 +2,4 @@
 # Rebuilds everything in godot/assets/gen (python3 with numpy, scipy, pillow, fonttools). Order matters: the palette names the ramps the others use.
 set -euo pipefail
 cd "$(dirname "$0")"; mkdir -p ../../godot/assets/gen/{mesh,tex,area}
-for f in palette sprites icons font anim figures outfits props graveprops laneprops homeprops landprops saltprops beasts saltfolk people area; do echo "== $f"; python3 -W ignore $f.py; done
+for f in palette sprites icons font anim figures outfits props graveprops laneprops homeprops landprops saltprops beasts saltfolk people choirfolk area; do echo "== $f"; python3 -W ignore $f.py; done

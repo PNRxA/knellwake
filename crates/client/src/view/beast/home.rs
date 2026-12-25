@@ -68,7 +68,7 @@ impl Beast {
         self.paws(n, hips.map(|(x, z)| v(x, 0.86, z)), 1.1, 1.0);
         self.hips = v(0.0, 0.9, -0.3);
         self.chest = v(0.0, 1.1, 0.3);
-        self.head = neck * v(0.0, 0.50, 0.42);
+        self.head = neck * v(0.0, 0.52, 0.50);
         self.hand = self.head;
         self.shocked(n, 0.0, 0.3);
     }

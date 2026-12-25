@@ -29,7 +29,9 @@ def inn_wall(m,v=0):      # plaster between black timbers; v 1 with a window, 2 
 def inn_side(m): m.add(box((0,.42,0),(.10,.42,BAY/2)),'sack',bias=-1.4); m.add(box((0,.86,0),(.14,.06,BAY/2),bev=.15),'wood',bias=1.4); m.add(box((0,.45,-BAY/2),(.13,.45,.10),bev=.12),'wood',bias=.8)
 def inn_rail(m):          # the south wall, cut so low that it hides nothing
     m.add(box((0,.13,0),(BAY/2,.13,.10)),'wood',bias=.0); m.add(box((0,.28,0),(BAY/2,.045,.14),bev=.2),'wood',bias=1.3)
-def hearth(m):            # field stones, a mantel beam, a kettle over the fire
+def hearth(m):            # stands 0.55 m behind the point the game gives it, against its wall
+    k=Model('k'); hearth_(k); [m.V.append(v-A([0,0,.55])) for v in k.V]; m.N+=k.N; m.U+=k.U; m.B+=k.B; m.W+=k.W; m.F+=k.F; m.n=k.n
+def hearth_(m):            # field stones, a mantel beam, a kettle over the fire
     r=np.random.default_rng(820); hole=lambda x,y:abs(x)<.62 and y<1.02-.5*max(0,abs(x)-.4); m.add(box((0,1.3,-.14),(1.06,1.3,.10)),'wall',bias=-1.4); courses(m,r,-1.06,1.06,0,1.30,.22,.22,skip=hole,d=.22); courses(m,r,-.80,.80,1.46,2.75,.10,.24,d=.22)
     m.add(box((0,.55,-.02),(.64,.55,.02)),'ink',bias=2.); m.add(ell((0,.35,.02),(.52,.42,.03)),'fire',bias=-1.6); m.add(box((0,1.38,.30),(1.20,.09,.28),bev=.15),'wood',bias=1.4); m.add(box((0,.04,.62),(1.05,.05,.36),bev=.1),'wall',bias=1.1)
     for x0,x1,z in ((-.42,.32,.16),(-.30,.44,.30),(-.36,.36,.23)): m.add(tube([(x0,.12+.2*(z-.16),z),(x1,.16+.2*(z-.16),z)],[.065,.055],7),'char',bias=.4); m.add(tube([(x0*.6,.17,z+.045),(x1*.6,.19,z+.045)],[.022,.018],5),'ember',bias=1.)
@@ -69,6 +71,6 @@ def manger(m):            # Penny's corner: straw, a rack
 def kettle_stool(m): stool(m); m.add(ell((0,.60,0),(.12,.10,.12)),'bronze',bias=1.); m.add(tube([(.10,.60,0),(.19,.66,0)],[.022,.016],5),'bronze',bias=1.4)
 if __name__=='__main__':
     M=dict(inn_wall=lambda m:inn_wall(m,0),inn_window=lambda m:inn_wall(m,1),inn_shelf=lambda m:inn_wall(m,2),inn_pegs=lambda m:inn_wall(m,3),inn_side=inn_side,inn_rail=inn_rail)
-    P=dict(hearth=hearth,table=table,bench=bench,stool=stool,bunk=bunk,anvil=anvil,workbench=workbench,rug=rug,woodpile=woodpile,herbs=herbs,trapdoor=trapdoor,manger=manger,kettle_stool=kettle_stool)
+    P=dict(hearth=hearth,table=table,bench=bench,stool=stool,bunk=bunk,anvil=anvil,workbench=workbench,rug=rug,trestle_table=table,pallet=bunk,kettle=kettle_stool,woodpile=woodpile,herbs=herbs,trapdoor=trapdoor,manger=manger,kettle_stool=kettle_stool)
     for n,b in M.items(): weapon(n,b,False)
     for n,b in P.items(): weapon(n,b)

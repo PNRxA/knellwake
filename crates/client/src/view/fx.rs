@@ -15,6 +15,7 @@ use super::figure::Figure;
 use super::lights::{CP, Hue, Light, PPM, SP, YS};
 use super::moves::Cue;
 
+mod choir;
 mod harvest;
 mod salt;
 
@@ -1365,6 +1366,11 @@ impl Fx {
             all.into_iter().map(|p| w.at * p).collect()
         })
         .collect()
+    }
+    /// Only to see that somebody notices.
+    pub fn unwarn_all(&mut self) {
+        let all: Vec<u32> = self.warnings.iter().map(|w| w.id).collect();
+        all.into_iter().for_each(|id| self.unwarn(id));
     }
     pub fn unwarn(&mut self, id: u32) {
         self.warnings

@@ -120,6 +120,8 @@ struct Game {
     turn: f32,
     seed: u64,
     smoke: Option<Smoke>,
+    /// There was one from the start.
+    tested: bool,
     quit: bool,
     window: Vector2i,
     /// Areas that can be drawn.
@@ -279,7 +281,8 @@ impl INode for KnellGame {
             && !again
             && let Some(g) = self.game.take()
         {
-            let code = g.smoke.as_ref().map_or(0, Smoke::verdict);
+            let gone = i32::from(g.tested);
+            let code = g.smoke.as_ref().map_or(gone, Smoke::verdict);
             g.end();
             self.base().get_tree().quit_ex().exit_code(code).done();
         }
@@ -357,6 +360,7 @@ impl Game {
             model: None,
             turn: 0.0,
             seed,
+            tested: smoke.is_some(),
             smoke,
             quit: false,
             window: Vector2i::ZERO,
@@ -867,6 +871,12 @@ impl Game {
 
     fn tick(&mut self, dt: f32) {
         self.time += dt;
+        if self.tested && self.smoke.is_none() {
+            // (Whoever checks the game fell over a mistake in the last frame, and is gone.)
+            godot_print!("SMOKE FAILED: the check itself is gone");
+            self.quit = true;
+            return;
+        }
         if let Some(mut s) = self.smoke.take() {
             s.before(self, dt);
             self.smoke = Some(s);
@@ -1293,6 +1303,8 @@ impl Game {
             let from = lines.iter().find(|l| l.who == who).map(|l| up(l.at, 1.5));
             self.stage.hear(murmur, 1.0, from);
         }
+        let talks = self.talk.open.as_ref().map(|o| o.line.who.clone());
+        self.stage.gestures(&mut self.view, talks.as_deref());
         self.asks = self.talk.asks(r.hero.pos, &lines, fight).cloned();
         let stone = c.area(r.session.mirror.area.area).is_some_and(|a| {
             let ways = r.session.mirror.area.ways;

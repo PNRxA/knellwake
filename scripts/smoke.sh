@@ -63,8 +63,9 @@ broken)
   try error "on purpose" --smoke=look --break=error
   try panic "on purpose" --smoke=solo --break=panic --limit=60
   try leak "times as much as before" --smoke=maps --break=leak
-  try sparks "one can't see enough" --smoke=tapes --tapes="$TAPES" --break=sparks
-  try cover "one can't see enough" --smoke=tapes --tapes="$TAPES" --break=cover
+  try wall "one can't see enough" --smoke=tapes --tapes="$TAPES" --break=wall
+  try air "more in the air" --smoke=tapes --tapes="$TAPES" --break=air
+  try unwarned "one can't see enough" --smoke=tapes --tapes="$TAPES" --break=unwarned
   try no_tapes "no tapes in" --smoke=tapes --tapes="$T/none"
   try slow "not done after" --smoke=solo --limit=25
   try nan "the hero is out of order" --smoke=solo --break=nan

@@ -740,6 +740,15 @@ impl Stage {
                         .push(("All clear. You recover half your health".into(), GREEN));
                 }
             }
+            // They hit each other: no mark on the floor, it is nothing to us.
+            ServerMsg::Quarrel { by, .. } => {
+                let kind = m.foes.get(by).and_then(|f| c.foe(f.snap.kind));
+                if let (Some(b), Some(k)) = (self.foes.get(by), kind)
+                    && let Some(a) = k.attacks.first()
+                {
+                    view.act(b.id, poses::of_attack(&k.key, &a.key), 1.0);
+                }
+            }
             ServerMsg::Gold { pos, amount } => {
                 let p: V2 = (*pos).into();
                 view.fx.twinkle(up(p, 0.4), 5, 0.4, view.assets.ramp.gold);
@@ -1032,6 +1041,10 @@ impl Stage {
                 if f.snap.lit && !x.lit && !kindles {
                     x.ignite();
                 }
+            }
+            if let Some(x) = view.figure_mut(b.id) {
+                x.swing = m.orbit(c, f).map(|o| up(o.0, 1.0));
+                x.arms = m.arms(c, f).map_or(x.arms, usize::from);
             }
             if def.key == "rookwife" {
                 let out = m.foes.values().filter(|o| {
@@ -1523,6 +1536,7 @@ impl Stage {
     /// Whoever lives here, and what each of them would say now. Notes speak, too: for whoever stands before them.
     pub fn sync_people(&mut self, view: &mut View, c: &Content, at: V2, m: &Mirror) -> Vec<Line> {
         self.sync_finds(view, c, at, m);
+        self.sync_clouds(view, m);
         let here = m.people(c, at);
         let gone: Vec<String> = self
             .people
@@ -1672,6 +1686,31 @@ impl Stage {
             } else if !done && f.kind == FindKind::Gold {
                 view.fx.steady.push((up(f.at, 0.4), 0.8, 0.5, Hue::Candle));
             }
+        }
+    }
+
+    /// Whoever talks moves their hands.
+    pub fn gestures(&self, view: &mut View, talks: Option<&str>) {
+        for (who, (id, _)) in &self.people {
+            if let Some(x) = view.figure_mut(*id) {
+                x.talking = talks == Some(who.as_str());
+            }
+        }
+    }
+
+    /// Smoke and swarms that drift, with the edge of where they hurt.
+    fn sync_clouds(&mut self, view: &mut View, m: &Mirror) {
+        for c in &m.clouds {
+            let at = c.pos(m.now);
+            let hurts = m.now >= f64::from(c.stunned);
+            let ramp = if hurts {
+                view.assets.ramp.ember
+            } else {
+                view.assets.ramp.dust
+            };
+            view.fx
+                .wave(64_000 + u32::from(c.id), v3(at), c.radius, 0.10, ramp);
+            view.fx.dust(up(at, 0.4), 2, c.radius * 0.6, 0.3, true);
         }
     }
 

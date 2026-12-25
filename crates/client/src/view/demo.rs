@@ -859,7 +859,13 @@ impl KnellDemo {
                     (Some(x), Some(z)) => V3::new(x, 0.0, z),
                     _ => place(&v, if at.is_empty() { "start" } else { &at }),
                 };
-                let id = v.spawn(Kind::Warden(Outfit::knight(0)), p, 0.6);
+                // `--plain`: in the clothes one begins with
+                let o = if self.args.contains_key("plain") {
+                    Outfit::plain(0)
+                } else {
+                    Outfit::knight(0)
+                };
+                let id = v.spawn(Kind::Warden(o), p, 0.6);
                 v.follow(id);
                 // `--things=oak:0:-4:20,milestone:2:1`: single things round the warden, for looking at them
                 if let Some(a) = v.area.as_mut() {
@@ -1362,6 +1368,9 @@ impl KnellDemo {
                     ("Penny", "(She looks at you as if you were late.)"),
                     ("A dog", "(It has decided about you.)"),
                 ][i.min(3)];
+                if let Some(f) = s.actors.get(i).and_then(|a| view.figure_mut(a.id)) {
+                    f.talking = true;
+                }
                 h.talk = Some(super::talk::Talk {
                     who: s.actors.get(i).map(|a| a.id),
                     name: name.into(),

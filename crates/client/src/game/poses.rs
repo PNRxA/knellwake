@@ -7,12 +7,7 @@ use crate::view::{Act, Kind, Shape};
 
 pub fn kind(key: &str) -> Kind {
     // (A kind without a figure would be a mistake of ours; the tests look for it.)
-    // (A friend must not look like an enemy.)
-    let traveller = Kind::Warden(crate::view::outfit::Outfit::plain(3));
-    Kind::by_name(key).unwrap_or(match key {
-        "novice_free" | "grey_cloak" => traveller,
-        _ => Kind::Gaunt,
-    })
+    Kind::by_name(key).unwrap_or(Kind::Gaunt)
 }
 
 /// How an enemy shows an attack.
@@ -107,9 +102,7 @@ mod tests {
         let mut gaps = vec![];
         // (What is not in this release may still be without a body.)
         for f in c.foes.iter().filter(|f| c.released(f.act)) {
-            // (Known gaps: the graphics are still to come. Until then a hooded traveller stands in, and a Gaunt for the candle.)
-            let known = ["candle", "novice_free", "grey_cloak"].contains(&f.key.as_str());
-            if Kind::by_name(&f.key).is_none() && !known {
+            if Kind::by_name(&f.key).is_none() {
                 gaps.push(format!("{}: no figure", f.key));
             }
             for a in &f.attacks {

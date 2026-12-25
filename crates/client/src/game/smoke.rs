@@ -438,8 +438,9 @@ impl Smoke {
         }
         let Some(path) = self.reels.pop() else {
             let bad = self.blind();
-            let most = g.view.fx.budget;
-            if self.air.0 > most || self.air.1 > most / 5 {
+            // (Not what the view thinks it may: what was agreed for low, medium and high.)
+            let most = [350, 650, 900][usize::from(g.settings.quality).min(2)];
+            if !bad && (self.air.0 > most || self.air.1 > most / 5) {
                 return self.end(
                     g,
                     Err(format!("more in the air than {most}: {:?}", self.air)),

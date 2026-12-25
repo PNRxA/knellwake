@@ -6,6 +6,7 @@
 
 use std::f32::consts::{PI, TAU};
 
+pub mod choir;
 mod home;
 mod salt;
 
@@ -42,6 +43,10 @@ pub struct Now {
     pub pull: Option<V3>,
     /// Rookwife: rooks at home, 0..=ROOKS
     pub flock: usize,
+    /// Thurifer: where his censer is, seen from him; none: it hangs still
+    pub swing: Option<V3>,
+    /// the Heap: how many arms it has
+    pub arms: usize,
 }
 
 pub const ROOKS: usize = 7;
@@ -188,6 +193,16 @@ impl Beast {
                 p
             }
             Kind::Penny | Kind::Dog => Self::home_parts(kind)?,
+            Kind::Novice
+            | Kind::Delver
+            | Kind::OpenGrave
+            | Kind::Scrivener
+            | Kind::Thurifer
+            | Kind::Chorister
+            | Kind::TheHeap
+            | Kind::Choirmaster
+            | Kind::Candle
+            | Kind::NoviceFree => Self::choir_parts(kind)?,
             _ => Self::salt_parts(kind)?,
         };
         let at = vec![None; parts.len()];
@@ -222,6 +237,10 @@ impl Beast {
             Kind::Tatterjack => 1.25,
             Kind::Cockler | Kind::Dog => 0.62,
             Kind::Penny => 1.1,
+            Kind::Novice | Kind::NoviceFree => 0.95,
+            Kind::Delver => 1.0,
+            Kind::Thurifer | Kind::Chorister => 0.8,
+            Kind::TheHeap => 1.5,
             Kind::Creelman => 1.1,
             Kind::Netmender => 1.3,
             Kind::GreyAngler => 1.9,
@@ -255,6 +274,11 @@ impl Beast {
                 | Kind::Strandling
                 | Kind::Creel
                 | Kind::Dog
+                | Kind::Novice
+                | Kind::Scrivener
+                | Kind::Thurifer
+                | Kind::Chorister
+                | Kind::Choirmaster
         )
     }
     /// The harrow follows like something heavy on a rope; `spin` = angle about the horse and height while he swings it.
@@ -334,6 +358,15 @@ impl Beast {
             Kind::Creel => self.creel(n),
             Kind::Penny => self.penny(n),
             Kind::Dog => self.dog(n),
+            Kind::Novice | Kind::NoviceFree => self.novice(n),
+            Kind::Delver => self.delver(n),
+            Kind::OpenGrave => self.grave(n),
+            Kind::Scrivener => self.scrivener(n),
+            Kind::Thurifer => self.thurifer(n),
+            Kind::Chorister => self.chorister(n),
+            Kind::TheHeap => self.heap(n),
+            Kind::Choirmaster => self.choirmaster(n),
+            Kind::Candle => self.candle(n),
             Kind::Netmender => self.netmender(n),
             Kind::GreyAngler => self.angler(n),
             Kind::Strandling => self.strandling(n),
@@ -1511,7 +1544,17 @@ impl Beast {
 mod tests {
     use super::*;
 
-    const ALL: [Kind; 17] = [
+    const ALL: [Kind; 27] = [
+        Kind::NoviceFree,
+        Kind::Novice,
+        Kind::Delver,
+        Kind::OpenGrave,
+        Kind::Scrivener,
+        Kind::Thurifer,
+        Kind::Chorister,
+        Kind::TheHeap,
+        Kind::Choirmaster,
+        Kind::Candle,
         Kind::Penny,
         Kind::Dog,
         Kind::Cockler,
@@ -1543,6 +1586,8 @@ mod tests {
             wet: 0.0,
             pull: None,
             flock: ROOKS,
+            swing: None,
+            arms: 4,
         }
     }
 

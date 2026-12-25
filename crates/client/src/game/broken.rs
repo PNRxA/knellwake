@@ -36,6 +36,7 @@ pub struct Broken {
     says_in: f32,
     things: usize,
     since: f32,
+    wall: Option<Gd<godot::classes::MeshInstance3D>>,
 }
 
 impl Broken {
@@ -83,7 +84,7 @@ impl Broken {
     fn wrong(&mut self, g: &mut Game) {
         let screen = g.screen != Screen::None;
         let Some(r) = g.run.as_mut() else { return };
-        let at = v3(r.hero.pos) + Vector3::new(0.0, 0.9, 0.0);
+        let at = v3(r.hero.pos);
         match self.what.as_str() {
             "bag" if r.save_in.is_none() && r.hero.save.pack.pop().is_some() => self.what.clear(),
             "nan" if self.t > 9.0 => r.hero.bell = f32::NAN,
@@ -92,10 +93,29 @@ impl Broken {
                 r.hero.act = HeroAct::Downed;
                 r.down = 0.0;
             }
-            // Sparks all over the warden.
-            "sparks" => g.view.fx.twinkle(at, 40, 0.7, g.view.assets.ramp.gold),
-            // And all over the warnings.
-            "cover" => g.view.fx.twinkle(at, 200, 3.5, g.view.assets.ramp.gold),
+            // Something large stands between us and the warden wherever they go, and nothing shows them through it.
+            "wall" => {
+                g.view.unline();
+                let front = at + Vector3::new(0.0, 0.0, 1.1);
+                if self.wall.is_none() {
+                    self.wall = g.view.prop(&["haycock"], front, 0.0);
+                }
+                if let Some(w) = &mut self.wall {
+                    w.set_transform(Transform3D::new(
+                        Basis::from_scale(Vector3::new(1.6, 1.6, 0.5)),
+                        front,
+                    ));
+                }
+            }
+            // Nobody is warned any more.
+            "unwarned" => g.view.fx.unwarn_all(),
+            // More than are allowed, but where they hide nothing.
+            "air" => {
+                g.view.fx.budget = 20_000;
+                let gold = g.view.assets.ramp.gold;
+                let far = at + Vector3::new(30.0, 0.0, 0.0);
+                g.view.fx.twinkle(far, 1500, 2.0, gold);
+            }
             // The world goes on behind a screen.
             "pause" if screen => r.hero.pos.x += 0.01,
             "mute" => {
