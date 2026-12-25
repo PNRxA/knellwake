@@ -1031,6 +1031,19 @@ impl Figure {
     }
 
     /// Chooses standing, walking or running from the speed the figure really has.
+    /// Stands upright for a mirror, or as in a fight again.
+    pub fn upright(&mut self, on: bool) {
+        const MIRROR: u8 = 9;
+        if on && self.loco != MIRROR {
+            let i = self.assets.lib.find("Idle");
+            self.act = None;
+            self.pose.play(i, 0.22, 1.0, 0.0);
+            self.pose.set_speed(1.0);
+            self.loco = MIRROR;
+        } else if !on && self.loco == MIRROR {
+            self.loco = 255;
+        }
+    }
     fn locomotion(&mut self) {
         if self.beast.is_some() {
             return;

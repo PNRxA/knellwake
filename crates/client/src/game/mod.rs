@@ -3,6 +3,7 @@
 mod audio;
 mod between;
 mod menus;
+mod players;
 pub mod poses;
 mod smoke;
 mod stage;
@@ -64,6 +65,9 @@ struct Run {
     down: f32,
     /// A waystone is in reach, and there is time for it.
     stone: bool,
+    /// Things one had at the beginning, and things sold since: nothing else may disappear.
+    began: usize,
+    sold: usize,
 }
 
 impl Run {
@@ -92,6 +96,8 @@ struct Game {
     run: Option<Run>,
     trouble: String,
     time: f32,
+    /// Time of the figure in the bag.
+    turn: f32,
     seed: u64,
     smoke: Option<Smoke>,
     quit: bool,
@@ -137,6 +143,8 @@ pub struct KnellGame {
     game: Option<Game>,
     /// A picture to be saved, once it has been drawn: path, frames left.
     shot: Option<(String, u8)>,
+    /// Being looked at: frames left, the first of two pictures.
+    probe: Option<(u8, Option<Gd<godot::classes::Image>>)>,
     frames: u64,
     base: Base<Node>,
 }
@@ -193,6 +201,28 @@ impl INode for KnellGame {
                 godot_error!("no picture at {path}");
             }
         }
+        // Two pictures of one moment, for `logic::readable`.
+        if let Some((left, first)) = &mut self.probe {
+            if *left > 0 {
+                *left -= 1;
+                return;
+            }
+            let Some(g) = &mut self.game else { return };
+            let img = g.view.picture().and_then(|t| t.get_image());
+            if let Some(first) = first.take() {
+                g.view.review(false);
+                self.probe = None;
+                if let (Some(mut s), Some(mask)) = (g.smoke.take(), img) {
+                    s.probed(g, first, mask);
+                    g.smoke = Some(s);
+                }
+            } else {
+                g.view.review(true);
+                *left = 1;
+                *first = img;
+                return;
+            }
+        }
         let size = DisplayServer::singleton().window_get_size();
         let Some(g) = &mut self.game else { return };
         if size != g.window && size.x > 0 {
@@ -214,11 +244,19 @@ impl INode for KnellGame {
                 self.shot = Some((path, 1));
                 break;
             }
+            if g.smoke.as_mut().is_some_and(Smoke::wants_probe) {
+                g.view.set_drawn(true);
+                self.probe = Some((1, None));
+                break;
+            }
             if g.quit {
                 break;
             }
         }
+        // (Whoever presses everything also presses Quit. Their player sees to it.)
+        let again = g.smoke.as_ref().is_some_and(Smoke::plays_on);
         if g.quit
+            && !again
             && let Some(g) = self.game.take()
         {
             let code = g.smoke.as_ref().map_or(0, Smoke::verdict);
@@ -273,6 +311,7 @@ impl Game {
             run: None,
             trouble: String::new(),
             time: 0.0,
+            turn: 0.0,
             seed,
             smoke,
             quit: false,
@@ -438,6 +477,14 @@ impl Game {
         if let Some(id) = self.stage.me.take() {
             self.view.despawn(id);
         }
+        // (The title stands before the church.)
+        let first = &self.content.areas[0].def.key;
+        let there = |a: &crate::view::area::Area| a.desc.name == *first;
+        if !self.view.area.as_ref().is_some_and(there)
+            && let Err(e) = self.view.load_area(first)
+        {
+            godot_error!("area: {e}");
+        }
         self.view.gates(0, true);
         self.places = self.saves.all();
         self.go(Screen::Title);
@@ -462,6 +509,9 @@ impl Game {
         self.seed = knell_sim::mix(&[self.seed, 7]);
         let mut hero = Hero::new(self.content.clone(), c.save, self.seed);
         hero.dress();
+        let s = &hero.save;
+        let began = s.worn.len() + s.pack.len() + s.stash.len();
+        (self.stage.found, self.stage.left) = (0, 0);
         let session = Session::alone(self.content.clone(), self.seed, &hero);
         self.run = Some(Run {
             hero,
@@ -477,6 +527,8 @@ impl Game {
             under: None,
             down: 0.0,
             stone: false,
+            began,
+            sold: 0,
         });
         self.settings.last = Some(slot);
         self.store();
@@ -627,6 +679,7 @@ impl Game {
                 if let Some(r) = &mut self.run
                     && r.hero.save.sell(&self.content, at).is_some()
                 {
+                    r.sold += 1;
                     r.save_in = Some(0.3);
                     self.audio.say(&self.view, "world/gold");
                 }
@@ -782,8 +835,14 @@ impl Game {
             let at = Vector3::new(30.0 + 3.0 * t.sin(), 0.0, -8.6 + 1.2 * (t * 1.7).cos());
             self.view.frame(at);
         }
+        self.dress();
         if !halted {
             self.view.advance(dt);
+        } else if matches!(self.screen, Screen::Bag { .. }) {
+            // The warden in the bag turns slowly, facing us most of the time.
+            self.turn += dt;
+            let yaw = 0.35 + 0.95 * (self.turn * 0.8).sin();
+            self.view.turntable(dt, yaw);
         }
         if let Some(mut s) = self.smoke.take() {
             s.after(self);
@@ -794,6 +853,26 @@ impl Game {
         self.hud.advance(&self.view, dt);
         self.hear(dt);
         self.buttons.next();
+    }
+
+    /// Whatever is put on is seen at once, by oneself and by friends.
+    fn dress(&mut self) {
+        let Some(r) = &mut self.run else { return };
+        let outfit = stage::outfit(&r.hero);
+        let look = &mut r.hero.save.sheet.look;
+        let before = *look;
+        outfit.pack(look);
+        let new = before != *look;
+        if self.stage.wears != Some(outfit) {
+            self.stage.wears = Some(outfit);
+            if let Some(me) = self.stage.me {
+                self.view.dress(me, outfit);
+            }
+        }
+        if new {
+            let sheet = r.hero.save.sheet.clone();
+            r.session.say(ClientMsg::Sheet(sheet));
+        }
     }
 
     fn input(&mut self) -> Input {
@@ -943,8 +1022,18 @@ impl Game {
                             }
                             r.save_in = Some(0.5);
                             self.hud.banner = Some((
-                                "The first bell rings".into(),
-                                "The Wheelbearer has laid down his wheel".into(),
+                                if key == "rowanfall" {
+                                    "The second bell rings"
+                                } else {
+                                    "The first bell rings"
+                                }
+                                .into(),
+                                if key == "rowanfall" {
+                                    "Old Harrow lies down in his own furrow"
+                                } else {
+                                    "The Wheelbearer has laid down his wheel"
+                                }
+                                .into(),
                                 -2.2,
                             ));
                         }
@@ -963,6 +1052,15 @@ impl Game {
                         && let Err(e) = self.view.load_area(&a.def.key)
                     {
                         godot_error!("area: {e}");
+                    }
+                    if let ServerMsg::Enter { area, .. } = &msg
+                        && let Some(a) = c.area(area.area)
+                    {
+                        let line = match a.def.key.as_str() {
+                            "rowanfall" => "The harvest was never brought in.",
+                            _ => "Its bell is silent.",
+                        };
+                        self.hud.banner = Some((a.def.name.clone(), line.into(), 0.0));
                     }
                     self.stage
                         .world(&mut self.view, &mut self.hud, &c, &r.hero, m, &msg, numbers);
@@ -1275,7 +1373,7 @@ impl Game {
             hud.card = self
                 .stage
                 .card
-                .map(|t| (id, d.name.clone(), "bound to what broke him".into(), t));
+                .map(|t| (id, d.name.clone(), boss_line(&d.key).into(), t));
         }
         if let Some(e) = r.under
             && let (Some(f), Some(id)) = (m.foes.get(&e), self.stage.figure_of(e))
@@ -1412,6 +1510,10 @@ impl Game {
             content: &self.content,
             saves: &self.places,
             hero: run.map(|r| &r.hero),
+            figure: self
+                .view
+                .hero_at()
+                .map(|p| self.view.to_picture(p + Vector3::new(0.0, 0.95, 0.0))),
             state: run.map(|r| r.session.state()),
             hosting: run.and_then(|r| r.session.hosting()),
             names,
@@ -1464,5 +1566,14 @@ impl Game {
                 radius: 0.0,
             },
         );
+    }
+}
+
+/// What stands under the name of a boss when he gets up.
+fn boss_line(key: &str) -> &'static str {
+    match key {
+        "wheelbearer" => "bound to what broke him",
+        "old_harrow" => "who ploughs what nobody will sow",
+        _ => "",
     }
 }

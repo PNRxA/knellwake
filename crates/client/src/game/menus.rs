@@ -104,6 +104,8 @@ pub struct Facts<'a> {
     pub content: &'a Content,
     pub saves: &'a [Place],
     pub hero: Option<&'a Hero>,
+    /// Where the own figure is in the living picture.
+    pub figure: Option<godot::prelude::Vector2>,
     pub state: Option<State>,
     pub hosting: Option<HostView>,
     /// Names of everybody here.
@@ -787,7 +789,7 @@ pub fn sheet(
                 Face::Small,
                 x + 2.0,
                 at,
-                &bag::stat_line(s, v),
+                &bag::change_line(s, v),
                 if v > 0.0 { GREEN } else { HOT },
             );
             at += 11.0;
@@ -802,9 +804,16 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &Settings, out: &mut 
         out.push(Do::Play);
         return;
     };
+    // Beside it stands who wears all this, if there is room.
+    let side = if p.w >= 580.0 { 100.0 } else { 0.0 };
     let w = 452.0;
-    let x = head(p, "Bag", w);
+    let left = head(p, "Bag", w + side);
+    let x = left + side;
     let top = 48.0;
+    if let Some(at) = f.figure.filter(|_| side > 0.0) {
+        p.plate(left, top, side - 8.0, 176.0, EDGE);
+        p.picture(left + 1.0, top + 1.0, side - 10.0, 174.0, at, 2.0);
+    }
     let cell = 27.0;
     // worn
     p.plate(x, top, 128.0, 176.0, EDGE);

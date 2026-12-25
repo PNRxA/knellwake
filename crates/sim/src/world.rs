@@ -13,6 +13,7 @@ use crate::foe::{Foe, Prey};
 use crate::geom::{Rng, V2, mix};
 use crate::loot;
 use crate::run::{Blow, Ring, Run, Scope};
+use crate::save::{Save, of_tier};
 
 /// Steps a second.
 pub const TICKS: u32 = 30;
@@ -79,6 +80,16 @@ pub struct World {
     tier: usize,
     /// Waypoints that were open before their area was entered (`Self::open_ways`).
     ways: BTreeMap<usize, u32>,
+    /// What has been done of the story (`area/event`), and what was chosen (from 1 on).
+    story: BTreeMap<String, u8>,
+    /// The same of other tiers, as it is saved.
+    stories: BTreeMap<String, u8>,
+    /// Groups that were cleared on another day, one bit for each. By tier and area.
+    quiet: BTreeMap<(u8, usize), u32>,
+    /// So many times as much time for steps where time is counted.
+    patience: f32,
+    /// Where the first players stand up, if not at the beginning.
+    wakes: Option<V2>,
     /// How far the world was when everybody was told.
     told: Vec<AreaState>,
     joined: u64,
@@ -99,6 +110,11 @@ impl World {
             start: 0,
             tier: 0,
             ways: BTreeMap::new(),
+            story: BTreeMap::new(),
+            stories: BTreeMap::new(),
+            quiet: BTreeMap::new(),
+            patience: 1.0,
+            wakes: None,
             told: Vec::new(),
             joined: 0,
             out: Vec::new(),
@@ -236,7 +252,9 @@ impl World {
         let rest = self
             .runs
             .get(&start)
-            .map_or(c.areas[start].def.start, |r| r.rest);
+            .map(|r| r.rest)
+            .or(self.wakes)
+            .unwrap_or(c.areas[start].def.start);
         let (area, near, downed) = back.or(friend).unwrap_or((start, rest, false));
         self.joined += 1;
         let run = self.run(area);
@@ -276,6 +294,10 @@ impl World {
             areas: self.realm(),
         };
         self.tell(id, realm);
+        if !self.story.is_empty() {
+            let story = self.story_msg(&self.story);
+            self.tell(id, story);
+        }
         self.tell_ground(id, area);
         if downed {
             self.tell(id, ServerMsg::Downed { player: id });
@@ -330,7 +352,7 @@ impl World {
     }
 
     /// All areas somebody has been in.
-    fn realm(&self) -> List<AreaState, 16> {
+    fn realm(&self) -> List<AreaState, 64> {
         let mut all: Vec<AreaState> = self.runs.values().map(|r| r.state(&self.content)).collect();
         for (i, ways) in self.ways.iter().filter(|w| !self.runs.contains_key(w.0)) {
             let area = self.content.areas[*i].def.id;
@@ -356,13 +378,17 @@ impl World {
         }
         self.tier = usize::from(tier).min(self.content.growth.tiers.len() - 1);
         self.runs.clear();
-        self.start = 0;
+        (self.start, self.wakes) = (0, None);
+        let stories = self.stories.clone();
+        self.open_story(&stories);
         let c = self.content.clone();
         let realm = ServerMsg::Realm {
             tier: self.tier as u8,
             areas: self.realm(),
         };
         self.send(self.everybody(None), realm);
+        let story = self.story_msg(&self.story);
+        self.send(self.everybody(None), story);
         for i in 0..MAX_PLAYERS {
             let Some(p) = &self.seats[i] else { continue };
             let (id, down) = (p.info.id, p.info.downed);
@@ -370,6 +396,111 @@ impl World {
             if down {
                 self.lift(id, None, |_| true);
             }
+        }
+    }
+
+    /// The world of whoever has this character: goes on where they were. Before anybody joins.
+    pub fn begin(&mut self, save: &Save) {
+        self.open_ways(&save.ways);
+        self.open_story(&save.story);
+        let c = self.content.clone();
+        let index = |id: u8| c.areas.iter().position(|a| a.def.id == id);
+        for (tier, area, bits) in &save.quiet {
+            if let Some(i) = index(*area) {
+                self.quiet.insert((*tier, i), *bits);
+            }
+        }
+        if let Some((area, way)) = save.at
+            && let Some(i) = index(area)
+            && let Some(w) = c.areas[i].def.waypoints.get(usize::from(way))
+        {
+            (self.start, self.wakes) = (i, Some(w.at));
+        }
+    }
+
+    /// What has been done of the story in this world, before now. Unknown parts are left out.
+    pub fn open_story(&mut self, story: &BTreeMap<String, u8>) {
+        self.stories = story.clone();
+        let mine = of_tier(story, self.tier as u8);
+        let known = mine.into_iter().filter(|(k, _)| self.part(k).is_some());
+        self.story = known.collect();
+    }
+
+    /// The story as a client knows it: for a world that goes on without its host. After `go_on`.
+    pub fn keep_story(&mut self, story: &BTreeMap<(u8, u8), u8>) {
+        let c = self.content.clone();
+        let name = |(k, v): (&(u8, u8), &u8)| {
+            let a = &c.area(k.0)?.def;
+            Some((
+                format!("{}/{}", a.key, a.events.get(usize::from(k.1))?.key),
+                *v,
+            ))
+        };
+        self.story = story.iter().filter_map(name).collect();
+        for r in self.runs.values_mut() {
+            r.remember(&c, &self.story, 0);
+        }
+    }
+
+    pub fn story(&self) -> &BTreeMap<String, u8> {
+        &self.story
+    }
+
+    /// So many times as much time for steps where time is counted (1: as it is meant).
+    pub fn set_patience(&mut self, times: f32) {
+        self.patience = if times.is_finite() {
+            times.clamp(1.0, 4.0)
+        } else {
+            1.0
+        };
+        let p = self.patience;
+        self.runs.values_mut().for_each(|r| r.patience = p);
+    }
+
+    /// Everything that was cleared here comes back, and events that are not of the story. For
+    /// whoever the world belongs to.
+    pub fn night(&mut self, area: u8) {
+        let Some(i) = self.content.areas.iter().position(|a| a.def.id == area) else {
+            return;
+        };
+        self.quiet.remove(&(self.tier as u8, i));
+        if self.seats.iter().flatten().any(|p| p.area == i) {
+            return;
+        }
+        if let Some(r) = self.runs.remove(&i) {
+            *self.ways.entry(i).or_default() |= r.ways;
+        }
+    }
+
+    /// Area id and index of the event of `area/event`.
+    fn part(&self, key: &str) -> Option<(u8, u8)> {
+        let (area, event) = key.split_once('/')?;
+        let a = &self.content.area_by_key(area)?.def;
+        Some((a.id, a.event(event)? as u8))
+    }
+
+    fn story_msg(&self, some: &BTreeMap<String, u8>) -> ServerMsg {
+        let all = some
+            .iter()
+            .filter_map(|(k, v)| self.part(k).map(|(a, e)| (a, e, *v)));
+        ServerMsg::Story(all.collect())
+    }
+
+    /// A part of the story is done.
+    fn goes_on(&mut self, area: usize, event: usize, chosen: u8) {
+        let def = &self.content.areas[area].def;
+        let key = format!("{}/{}", def.key, def.events[event].key);
+        if self.story.contains_key(&key) {
+            return;
+        }
+        self.story.insert(key.clone(), chosen);
+        self.stories
+            .insert(crate::save::tier_key(self.tier as u8, &key), chosen);
+        let m = self.story_msg(&BTreeMap::from([(key, chosen)]));
+        self.send(self.everybody(None), m);
+        let c = self.content.clone();
+        for r in self.runs.values_mut() {
+            r.remember(&c, &self.story, 0);
         }
     }
 
@@ -546,9 +677,13 @@ impl World {
         let seed = mix(&[self.seed, area as u64, self.tier as u64]);
         let (c, tier) = (&self.content, self.tier);
         let ways = self.ways.get(&area).copied().unwrap_or(0);
+        let quiet = self.quiet.get(&(tier as u8, area)).copied().unwrap_or(0);
+        let (story, patience) = (&self.story, self.patience);
         self.runs.entry(area).or_insert_with(|| {
             let mut run = Run::new(c, area, tier, seed);
             run.ways = ways;
+            run.patience = patience;
+            run.remember(c, story, quiet);
             run
         })
     }
@@ -650,7 +785,21 @@ impl World {
                     },
                 );
             }
+            ClientMsg::Choose { event, option } => {
+                // (Whoever the world belongs to; if nobody does, anybody.)
+                let hosted = self.players().any(|p| p.host);
+                let may = self.seats[seat]
+                    .as_ref()
+                    .is_some_and(|p| !p.info.downed && (p.info.host || !hosted));
+                if may && let Some(run) = self.runs.get_mut(&area) {
+                    run.choose(&c.areas[area], usize::from(event), option, here);
+                }
+                self.collect(area);
+            }
             ClientMsg::Hurt { amount } => {
+                if let Some(run) = self.runs.get_mut(&area) {
+                    run.hurt(seat);
+                }
                 self.send(others(self), ServerMsg::Hurt { player: id, amount });
             }
             ClientMsg::Toll {
@@ -846,6 +995,8 @@ impl World {
         };
         let (out, dead) = (std::mem::take(&mut run.out), std::mem::take(&mut run.dead));
         let won = std::mem::take(&mut run.won);
+        let chosen = std::mem::take(&mut run.chosen);
+        let shoved = std::mem::take(&mut run.shoved);
         for (scope, m) in out {
             let to = match scope {
                 Scope::Near(at) => self.near(area, at),
@@ -857,8 +1008,22 @@ impl World {
         let at = self.now();
         let level = self.runs.get(&area).map_or(1, |r| r.level);
         let tier = &c.growth.tiers[self.tier];
+        for (seat, pos) in shoved {
+            let Some(p) = self.seats[seat].as_mut() else {
+                continue;
+            };
+            (p.pos, p.state.pos) = (pos, pos.into());
+            let id = p.info.id;
+            self.tell(id, ServerMsg::Shoved { pos: pos.into() });
+        }
+        for (i, option) in chosen {
+            self.goes_on(area, i, option + 1);
+        }
         for i in won {
             let e = &c.areas[area].def.events[i];
+            if e.story {
+                self.goes_on(area, i, 0);
+            }
             let mut gifts = Vec::new();
             for p in self.seats.iter_mut().flatten().filter(|p| p.area == area) {
                 let place = e
@@ -972,6 +1137,7 @@ impl World {
                     prey[i] = Some(Prey {
                         vel: crate::geom::v2(f32::from(v[0]) / 8.0, f32::from(v[1]) / 8.0),
                         strikes: swings && p.state.since < 14,
+                        rolls: p.state.act == HeroAct::Dodge,
                         pos: p.pos,
                         face: p.state.face.radians(),
                     });
@@ -1007,7 +1173,7 @@ impl World {
         let c = self.content.clone();
         let at = self.now();
         let run = self.run(area);
-        run.reset();
+        run.reset(&c);
         let (rest, open) = (run.rest, run.open);
         for i in 0..MAX_PLAYERS {
             let Some(p) = self.seats[i].as_mut().filter(|p| p.area == area) else {

@@ -6,13 +6,17 @@
 
 use std::collections::{BTreeSet, HashMap, HashSet};
 
+use godot::classes::Image;
+use godot::classes::image::{Format, Interpolation};
 use godot::prelude::*;
 use knell_protocol::{Act as Does, HeroAct};
 use knell_sim::{Bot, Content, FoeDef, Hero, Input, Mirror};
 
 use super::Game;
 use super::menus::Screen;
+use super::players::{Player, Report, Who};
 use crate::logic::buttons::{Button, key};
+use crate::logic::readable::{self, Pixels};
 use crate::logic::saves::Place;
 use crate::net::State;
 
@@ -60,7 +64,37 @@ pub struct Smoke {
     cloak: u8,
     /// A dodge has been pressed in this frame.
     pressed: bool,
+    player: Player,
+    report: Report,
+    /// When this fight began.
+    since: f32,
+    /// What a good player would do now.
+    meant: Option<Input>,
     seen: BTreeSet<&'static str>,
+    /// Seconds until it may ask to go through a door again.
+    onward: f32,
+    door: Option<knell_protocol::ClientMsg>,
+    /// Seconds until the picture is looked at again; whether it is to be, now.
+    probe_in: f32,
+    probe: bool,
+    /// Every moment looked at.
+    sights: Vec<Moment>,
+    naked: Option<crate::view::outfit::Outfit>,
+}
+
+/// How well one could see: parts of the warden's edge and of the warnings, and the picture if that was not well.
+struct Moment {
+    t: f32,
+    hero: f32,
+    rims: f32,
+    what: String,
+    picture: Option<Gd<Image>>,
+}
+
+impl Moment {
+    fn worse(&self) -> f32 {
+        self.hero.min(self.rims)
+    }
 }
 
 const ENTER: Button = Button::Key(key::ENTER);
@@ -76,9 +110,14 @@ impl Smoke {
             "look" => Role::Look,
             _ => Role::Solo,
         };
+        let who = Who::by_name(args.get("player").map_or("", String::as_str));
         let mut bot = Bot::new(num("seed", 1.0) as u64);
         // (0: takes every blow.)
         bot.reaction = f64::from(num("reaction", 420.0));
+        bot.careless = who == Who::Careless;
+        // (Plays well, but does not see everything: as in crates/sim/tests/play.rs.)
+        bot.lapse = num("lapse", 0.25);
+        bot.branch = Some(knell_sim::Branch::Blade);
         Self {
             steps: num("steps", 1.0) as usize,
             role,
@@ -113,8 +152,26 @@ impl Smoke {
             ring_in: f32::MAX,
             cloak: num("cloak", 0.0) as u8,
             pressed: false,
+            player: Player::new(who, num("seed", 1.0) as u64),
+            report: Report {
+                player: who.name(),
+                ..Default::default()
+            },
+            since: 0.0,
+            meant: None,
             seen: BTreeSet::new(),
+            onward: 0.0,
+            door: None,
+            probe_in: 0.0,
+            probe: false,
+            sights: Vec::new(),
+            naked: None,
         }
+    }
+
+    /// The program is not to end yet, though somebody has said so.
+    pub fn plays_on(&self) -> bool {
+        self.playing && self.done.is_none() && self.player.who == Who::Masher
     }
 
     pub fn picture(&mut self) -> Option<String> {
@@ -144,17 +201,20 @@ impl Smoke {
                 (f.pos - h.pos).unit()
             };
         }
-        Some(i)
+        // (Those who play by hand get this through the buttons.)
+        self.meant = Some(i);
+        (!self.player.by_hand()).then_some(i)
     }
 
     pub fn hurts(&mut self, amount: f32) {
+        self.report.first_fight.get_or_insert(self.t);
         self.hurt.0 += amount;
         self.hurt.1 += amount;
     }
 
     /// Whether it wants to take up what lies there.
     pub fn takes(&self) -> bool {
-        self.playing && (self.t * 4.0) as i32 % 2 == 0
+        self.playing && !self.player.by_hand() && (self.t * 4.0) as i32 % 2 == 0
     }
 
     /// Takes the picture of this moment, if it is wanted and has not been taken.
@@ -181,12 +241,130 @@ impl Smoke {
     }
 
     fn end(&mut self, g: &mut Game, how: Result<String, String>) {
+        if self.done.is_none() {
+            self.sight();
+        }
         match &how {
             Ok(s) => godot_print!("SMOKE ok: {s}"),
             Err(s) => godot_print!("SMOKE FAILED: {s}"),
         }
+        self.report.result = match &how {
+            Ok(_) => "ok".into(),
+            Err(s) => s.clone(),
+        };
+        self.report.seconds = self.t;
+        if let Some(r) = &g.run {
+            let s = &r.hero.save;
+            self.report.level = s.sheet.level;
+            self.report.gold = s.gold;
+            self.report.things = s.pack.len() + s.worn.len() + s.stash.len();
+        }
+        if !self.out.is_empty() {
+            let path = format!("{}/report-{}.json", self.out, self.report.player);
+            let text = serde_json::to_string_pretty(&self.report).unwrap_or_default();
+            if std::fs::write(&path, text).is_err() {
+                godot_error!("the report could not be written");
+            }
+        }
         self.done = Some(how);
         g.quit = true;
+    }
+
+    pub fn wants_probe(&mut self) -> bool {
+        std::mem::take(&mut self.probe)
+    }
+
+    /// How much of the own warden and of the warnings can be seen in this moment.
+    pub fn probed(&mut self, g: &Game, seen: Gd<Image>, mask: Gd<Image>) {
+        let pixels = |i: &Gd<Image>| {
+            let mut i = i.duplicate_resource();
+            i.convert(Format::RGB8);
+            Pixels {
+                w: i.get_width(),
+                h: i.get_height(),
+                rgb: i.get_data().to_vec(),
+            }
+        };
+        let (a, b) = (pixels(&seen), pixels(&mask));
+        let (all, told) = readable::hero(&a, &b);
+        let Some(r) = g.run.as_ref().filter(|_| all > 40) else {
+            return;
+        };
+        let hero = told as f32 / all as f32;
+        let rims: Vec<_> = g.view.rims().iter().map(|r| readable::rim(&b, r)).collect();
+        let rims = rims
+            .iter()
+            .filter(|r| r.all > 30 && r.seen + r.effects > 12);
+        let rim = rims.map(readable::Rim::share).fold(1.0, f32::min);
+        let m = &r.session.mirror;
+        let foes = m.threats.iter().filter_map(|t| {
+            let a = knell_sim::attack_def(&g.content, t.kind, t.attack)?;
+            Some(format!("{} {}", g.content.foe(t.kind)?.key, a.key))
+        });
+        let foes: BTreeSet<_> = foes.collect();
+        let what = format!("{:?} {:.1} s; {foes:?}", r.hero.act, r.hero.since);
+        let bad = hero < 0.75 || rim < 0.75;
+        self.sights.push(Moment {
+            t: self.t,
+            hero,
+            rims: rim,
+            what,
+            picture: bad.then_some(seen),
+        });
+        // Only the worst pictures are kept.
+        if self.sights.iter().filter(|s| s.picture.is_some()).count() > 24 {
+            let best = self.sights.iter_mut().filter(|s| s.picture.is_some());
+            let best = best.max_by(|a, b| a.worse().total_cmp(&b.worse()));
+            if let Some(s) = best {
+                s.picture = None;
+            }
+        }
+    }
+
+    /// Whether effects hide too much. (The average of all moments; single ones are in the report.)
+    fn blind(&self) -> bool {
+        let n = self.sights.len().max(1) as f32;
+        let of = |f: fn(&Moment) -> f32| self.sights.iter().map(f).sum::<f32>() / n;
+        !self.sights.is_empty() && (of(|s| s.hero) < 0.85 || of(|s| s.rims) < 0.92)
+    }
+
+    /// Sums up what has been seen, and writes the worst pictures.
+    fn sight(&mut self) {
+        let n = self.sights.len();
+        if n == 0 {
+            return;
+        }
+        let of = |f: fn(&Moment) -> f32| {
+            let mut all: Vec<f32> = self.sights.iter().map(f).collect();
+            all.sort_by(f32::total_cmp);
+            (all.iter().sum::<f32>() / n as f32, all[n / 20])
+        };
+        let (hero, rims) = (of(|s| s.hero), of(|s| s.rims));
+        godot_print!(
+            "SMOKE: looked at {n} moments: {:.0} % of the warden's edge stands out ({:.0} % in the worst twentieth), effects leave {:.0} % of the warnings ({:.0} %)",
+            hero.0 * 100.0,
+            hero.1 * 100.0,
+            rims.0 * 100.0,
+            rims.1 * 100.0
+        );
+        self.sights.sort_by(|a, b| a.worse().total_cmp(&b.worse()));
+        let s = &mut self.report.seen;
+        (s.moments, s.hero, s.hero_worst) = (n as u32, hero.0, hero.1);
+        (s.warnings, s.warnings_worst) = rims;
+        for (i, x) in self.sights.iter().take(12).enumerate() {
+            s.worst.push((x.t, x.hero, x.rims, x.what.clone()));
+            if let Some(img) = x.picture.as_ref().filter(|_| !self.out.is_empty()) {
+                let mut img = img.duplicate_resource();
+                let (w, h) = (img.get_width() * 2, img.get_height() * 2);
+                img.resize_ex(w, h)
+                    .interpolation(Interpolation::NEAREST)
+                    .done();
+                let path = format!("{}/worst_{}_{:02}.png", self.out, self.report.player, i + 1);
+                if img.save_png(&path) != godot::global::Error::OK {
+                    godot_error!("no picture at {path}");
+                }
+            }
+        }
     }
 
     /// A press has to change something in the frame it comes in.
@@ -228,8 +406,45 @@ impl Smoke {
         }
         if !self.playing {
             self.walk_menus(g);
-        } else {
+            return;
+        }
+        let meant = self.meant.take();
+        let ok = self.player.before(g, meant, dt);
+        let ok = ok.and_then(|()| self.player.check(g, dt));
+        if let Err(s) = ok {
+            return self.end(g, Err(s));
+        }
+        // (The quitter is at the title now and then, the masher anywhere.)
+        if g.run.is_some() {
             self.watch(g, dt);
+            if let (Some(r), Some(msg)) = (&mut g.run, self.door.take()) {
+                r.session.say(msg);
+            }
+            self.wear(g);
+        }
+    }
+
+    /// Between fights: spends points, puts on what is rarer.
+    fn wear(&mut self, g: &mut Game) {
+        let Some(r) = &mut g.run else { return };
+        let quiet = r.calm > 1.5 && !r.hero.downed;
+        if !quiet
+            || !matches!(
+                self.player.who,
+                Who::Good | Who::Pad | Who::Desk | Who::Quitter
+            )
+        {
+            return;
+        }
+        self.bot.learn(&g.content, &mut r.hero);
+        let c = g.content.clone();
+        let slot = |i: &knell_protocol::Item| knell_sim::loot::describe(&c.loot, i).map(|d| d.slot);
+        let better = r.hero.save.pack.iter().position(|i| {
+            let worn = slot(i).and_then(|s| crate::logic::bag::worn(&c, &r.hero, s));
+            worn.is_none_or(|w| (i.rarity, i.level) > (w.rarity, w.level))
+        });
+        if let Some(i) = better {
+            crate::logic::bag::put_on(&mut r.hero, i);
         }
     }
 
@@ -415,8 +630,40 @@ impl Smoke {
             }
             2 => g.act(super::Do::Go(Screen::Bag { at: 0 })),
             3..=9 if n % 2 == 1 => self.press(g, Button::Key(key::RIGHT)),
-            11 => self.shot("bag"),
-            12..=15 => {
+            // Somebody who wears nothing yet, looks at three things and puts them on.
+            10 => {
+                if let Some(r) = &mut g.run {
+                    let s = &mut r.hero.save;
+                    let worn = std::mem::take(&mut s.worn);
+                    s.pack.splice(0..0, worn);
+                    s.pack.truncate(crate::logic::bag::ROOM);
+                    r.hero.dress();
+                }
+                self.wait = 0.6;
+            }
+            11 => {
+                self.shot("bag");
+                self.naked = g.stage.wears;
+            }
+            12 => {
+                // One thing for each place, by its number in `loot.json`.
+                for base in [2, 11, 21, 31, 41] {
+                    let Some(r) = &mut g.run else { break };
+                    let mut item = r.hero.save.pack[0].clone();
+                    (item.base, item.rarity, item.relic) = (base, 2, 0);
+                    item.affixes = Default::default();
+                    r.hero.save.pack.insert(0, item);
+                    g.act(super::Do::PutOn(0));
+                }
+                self.wait = 0.6;
+            }
+            13 => {
+                if g.stage.wears == self.naked {
+                    return self.end(g, Err("new clothes are not seen".into()));
+                }
+                self.shot("bag_dressed");
+            }
+            14..=15 => {
                 let tab = n - 12;
                 g.act(super::Do::Go(Screen::Settings {
                     tab,
@@ -426,11 +673,8 @@ impl Smoke {
             }
             _ => {}
         }
-        if (12..=15).contains(&n) {
+        if (14..=15).contains(&n) {
             self.wait = 0.2;
-        }
-        if (13..=16).contains(&n) {
-            // (Drawn in the frame before.)
         }
         match n {
             16 => {
@@ -556,12 +800,28 @@ impl Smoke {
         self.picked = self.picked.max(h.save.pack.len());
         if h.downed && !self.was_down {
             self.downs += 1;
+            let area = g
+                .content
+                .area(m.area.area)
+                .map_or("", |a| a.def.key.as_str());
+            *self.report.deaths.entry(area.into()).or_default() += 1;
         }
         self.was_down = h.downed;
         self.least = self.least.min(h.hp / h.stats.hp);
         let groups = m.area.cleared.count_ones();
+        // (A world begun anew begins with nothing.)
+        self.groups = self.groups.min(groups);
         if groups > self.groups {
             self.groups = groups;
+            if let Some(a) = g.content.area(m.area.area) {
+                let last = |i: &usize| m.area.cleared >> i & 1 == 1;
+                let _ = last;
+                let name = format!("{} {groups}", a.def.key);
+                let least = (self.least * 100.0).round();
+                let secs = (self.t - self.since).round();
+                self.report.fights.push((name, secs, self.hurt.0, least));
+                self.since = self.t;
+            }
             godot_print!(
                 "SMOKE: fight {groups} over at {:.0} s: {:.0} damage taken, least health {:.0} %, {} times down so far",
                 self.t,
@@ -570,6 +830,11 @@ impl Smoke {
                 self.downs
             );
             (self.hurt.0, self.least) = (0.0, 1.0);
+        }
+        self.probe_in -= dt;
+        if self.probe_in <= 0.0 && near > 0 && !h.downed && self.role == Role::Solo {
+            self.probe_in = 0.7;
+            self.probe = true;
         }
         let landed = matches!(h.act, HeroAct::Swing1 | HeroAct::Swing2 | HeroAct::Swing3)
             && (0.12..if self.steps > 1 { 0.16 } else { 0.34 }).contains(&h.since);
@@ -660,11 +925,29 @@ impl Smoke {
             say("two_together");
         }
         let has = friend.is_some();
-        let all = (1u32 << g.content.areas[0].def.groups.len()) - 1;
+        let groups = g
+            .content
+            .area(m.area.area)
+            .map_or(0, |a| a.def.groups.len());
+        let all = (1u32 << groups) - 1;
+        let last = g
+            .content
+            .areas
+            .last()
+            .is_some_and(|a| a.def.id == m.area.area);
+        // Done here: on to the next area, as soon as the feast is over.
+        self.onward -= dt;
+        if self.onward <= 0.0
+            && r.won < 2.0
+            && let Some(msg) = self.bot.say(&g.content, h, m)
+        {
+            self.onward = 1.0;
+            self.door = Some(msg);
+        }
         let cleared = m.area.cleared;
         let alive = m.foes.len();
         let bodies = g.view.bodies();
-        let won = cleared == all && r.won < 2.0;
+        let won = last && cleared == all && r.won < 2.0;
         let level = h.save.sheet.level;
         for s in moments {
             self.shot(&s);
@@ -709,12 +992,19 @@ impl Smoke {
                 }
             }
             // Whoever dodges nothing must not get through unharmed, but has to come as far as the boss.
-            _ if self.bot.reaction <= 0.0 && self.downs >= 2 && self.groups >= 5 => {
+            _ if self.player.who == Who::Careless && self.downs >= 2 && self.groups >= 5 => {
                 let s = format!(
                     "dodges nothing: {:.0} damage taken, {} times down, {} fights won",
                     self.hurt.1, self.downs, self.groups
                 );
                 self.end(g, Ok(s));
+            }
+            _ if won && !self.player.done() => {
+                let s = format!(
+                    "cleared before all was tried: only {:?}",
+                    self.player.moments()
+                );
+                self.end(g, Err(s));
             }
             _ if won => {
                 let missing: Vec<_> = [
@@ -729,6 +1019,9 @@ impl Smoke {
                     "music/cloister_explore",
                     "music/cloister_combat",
                     "music/wheelbearer",
+                    "old_harrow/stamp",
+                    "world/fire_start",
+                    "world/gust",
                     "music/victory",
                     "hero/step_wet_stone",
                 ]
@@ -752,7 +1045,9 @@ impl Smoke {
                     Err(format!("{left} bodies are left over; {s}"))
                 } else if self.hurt.1 <= 0.0 {
                     Err(format!("nothing has hurt in all this time; {s}"))
-                } else if self.picked == 0 {
+                } else if self.blind() {
+                    Err(format!("one can't see enough; {s}"))
+                } else if self.picked == 0 && self.player.who == Who::Good {
                     Err(format!("nothing was picked up; {s}"))
                 } else {
                     Ok(s)

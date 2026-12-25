@@ -1,7 +1,7 @@
 //! A simple player for tests, benchmarks and trying things out: goes from group to group, fights,
 //! steps out of the way of what it sees coming, helps friends up.
 
-use knell_protocol::{Act, ClientMsg, Item};
+use knell_protocol::{Act, ClientMsg, EventState, Item};
 
 use crate::content::{Branch, Content, Strike};
 use crate::geom::{Rng, V2, v2};
@@ -10,6 +10,9 @@ use crate::growth::open_nodes;
 use crate::hero::{Hero, Input, Stats};
 use crate::mirror::{Mirror, attack_def};
 use crate::tide::Depth;
+
+/// Area, open gates, cleared groups, water.
+type Now = (u8, u32, u32, u8);
 
 #[derive(Debug)]
 pub struct Bot {
@@ -28,6 +31,15 @@ pub struct Bot {
     water: u8,
     /// How far away it goes after somebody.
     sees: f32,
+    /// What it says when it is asked something.
+    pub answer: u8,
+    /// Where it goes next, and what was so when it chose that.
+    plan: Option<(Now, Option<usize>)>,
+    /// The same for the next step of the story.
+    step: Option<(Now, Option<usize>)>,
+    /// How often it overlooks a blow, 0..1, when that is the only one; more often when there are several, as people do.
+    /// (Whoever sees everything is never hurt: there is a way out of every blow.)
+    pub lapse: f32,
 }
 
 impl Bot {
@@ -42,11 +54,15 @@ impl Bot {
             careless: false,
             water: 0,
             sees: 16.0,
+            answer: 0,
+            plan: None,
+            step: None,
+            lapse: 0.0,
         }
     }
 
-    /// Between fights: spends points, and wears what is better. (`found`: what it has picked up.)
-    pub fn tidy(&mut self, c: &Content, h: &mut Hero, found: Vec<Item>) {
+    /// Spends all points, those of its own branch first.
+    pub fn learn(&mut self, c: &Content, h: &mut Hero) {
         while let Some(branch) = self.branch.filter(|_| h.save.free_points() > 0) {
             let mine = |n: &&crate::content::NodeDef| n.branch == branch;
             let node = open_nodes(c, &h.save.learned)
@@ -59,6 +75,11 @@ impl Bot {
                 break;
             }
         }
+    }
+
+    /// Between fights: spends points, and wears what is better. (`found`: what it has picked up.)
+    pub fn tidy(&mut self, c: &Content, h: &mut Hero, found: Vec<Item>) {
+        self.learn(c, h);
         for item in found {
             let worth = |s: Stats| {
                 s.power * (1.0 + s.crit) * s.hp / (1.0 - s.guard) * (1.0 + s.haste) + s.leech * 40.0
@@ -84,6 +105,12 @@ impl Bot {
         if self.turn_in < 0.0 {
             self.turn_in = self.rng.range(0.8, 2.5);
             self.side = -self.side;
+        }
+        // Full hands, or something behind us: nothing else counts.
+        if let Some(to) = self.hurry(c, m) {
+            input.go = self.towards(c, h, m, to);
+            input.aim = h.pos + input.go;
+            return input;
         }
         let level = m.level(c);
         let warded = m
@@ -154,7 +181,34 @@ impl Bot {
                 let last = area.def.groups.last().is_some_and(|l| l.key == g.key);
                 last && left.len() > 1
             };
-            let next = left.iter().find(|g| dry(g) && !shut(g)).or(left.first());
+            // (Which of them can be got to is only looked at when something has changed.)
+            let now = (
+                m.area.area,
+                m.area.open,
+                m.area.cleared,
+                (level * 8.0) as u8,
+            );
+            if self.plan.is_none_or(|(at, _)| at != now) {
+                let all = area.ground.flow(h.pos, m.area.open, 2000.0);
+                let to =
+                    |g: &&&crate::content::GroupDef| all.next(v2(g.zone[0], g.zone[1])).is_some();
+                let some = left.iter().find(|g| dry(g) && !shut(g) && to(g));
+                let some = some.and_then(|s| area.def.groups.iter().position(|g| g.key == s.key));
+                self.plan = Some((now, some));
+            }
+            let plan = self.plan.and_then(|p| p.1).map(|i| &area.def.groups[i]);
+            if plan.is_none()
+                && let Some((to, stay)) = self.errand(c, h, m)
+            {
+                if to.dist(h.pos) > stay {
+                    input.go = self.towards(c, h, m, to);
+                }
+                input.toll = to.dist(h.pos) < stay + 1.0 && self.rings(c, h, m);
+                return input;
+            }
+            let next = plan
+                .or_else(|| left.iter().copied().find(|g| dry(g) && !shut(g)))
+                .or(left.first().copied());
             if let Some(g) = next {
                 input.go = self.towards(c, h, m, v2(g.zone[0], g.zone[1]));
             } else if let Some((_, e)) = onward(c, m) {
@@ -199,11 +253,122 @@ impl Bot {
         input
     }
 
-    /// What it says to the world: on to the next area, once this one is done.
+    /// Where to, when something is in our hands or behind us.
+    fn hurry(&self, c: &Content, m: &Mirror) -> Option<V2> {
+        let events = &c.area(m.area.area)?.def.events;
+        let runs = |i: usize| m.events.get(i).is_some_and(|e| e.0 == EventState::Running);
+        let mine = |i: usize| {
+            m.errands
+                .get(&(i as u8))
+                .is_some_and(|e| e.by == Some(m.me))
+        };
+        events.iter().enumerate().find_map(|(i, e)| {
+            let carried = e.carry.filter(|_| runs(i) && mine(i)).map(|c| c.to);
+            carried.or(e.outrun.filter(|_| runs(i)).map(|o| o.to))
+        })
+    }
+
+    /// The next step of the story here: where to go, and how near is near enough.
+    fn errand(&mut self, c: &Content, h: &Hero, m: &Mirror) -> Option<(V2, f32)> {
+        let area = c.area(m.area.area)?;
+        let events = area.def.events.iter().enumerate();
+        let open: Vec<_> = events.filter(|(i, e)| e.story && m.ready(c, *i)).collect();
+        // (One flow for all, and only when something has changed.)
+        let bits = open.iter().fold(0u32, |b, (i, _)| b | 1 << i);
+        let now = (m.area.area, m.area.open, bits, 0);
+        if self.step.is_none_or(|(at, _)| at != now) {
+            let all = area.ground.flow(h.pos, m.area.open, 2000.0);
+            let to = |(_, e): &&(usize, &crate::content::EventDef)| {
+                all.next(area.ground.free(e.points[0], 0.5, m.area.open))
+                    .is_some()
+            };
+            self.step = Some((now, open.iter().find(to).map(|(i, _)| *i)));
+        }
+        let i = self.step.and_then(|s| s.1)?;
+        let e = &area.def.events[i];
+        let runs = m.events.get(i).filter(|g| g.0 == EventState::Running);
+        if e.carry.is_some() {
+            let more = m.errands.get(&(i as u8));
+            return Some(match more.filter(|x| runs.is_some() && x.by.is_some()) {
+                // (Beside whoever has it.)
+                Some(x) => (x.at, 3.0),
+                None => (
+                    more.filter(|_| runs.is_some())
+                        .map_or(e.points[0], |x| x.at),
+                    0.3,
+                ),
+            });
+        }
+        if let Some(l) = &e.lead {
+            let who = m.foes.values().filter(|f| f.friend);
+            let who = who.min_by(|a, b| a.pos.dist(h.pos).total_cmp(&b.pos.dist(h.pos)));
+            let Some(f) = who else {
+                return Some((e.points[0], 1.0));
+            };
+            let off = f.pos.dist(h.pos);
+            let waits = f.snap.act == Act::Stagger || off > l.near * 0.7;
+            return Some(if l.ahead || waits {
+                (f.pos, 1.5)
+            } else {
+                (l.to, e.radius * 0.5)
+            });
+        }
+        // (Not where somebody stands already.)
+        let full = |k: usize| runs.and_then(|g| g.1.get(k)).is_some_and(|p| *p >= 0.99);
+        let taken = |p: &V2| {
+            m.friends
+                .values()
+                .any(|f| f.state.is_some() && f.pos.dist(*p) < e.radius)
+        };
+        let left = e.points.iter().enumerate();
+        let left = left
+            .filter(|(k, _)| e.defend > 0.0 || !full(*k))
+            .map(|(_, p)| p);
+        let near = |a: &&V2, b: &&V2| a.dist(h.pos).total_cmp(&b.dist(h.pos));
+        let free = left.clone().filter(|p| !taken(p)).min_by(near);
+        let p = free.or(left.min_by(near)).unwrap_or(&e.points[0]);
+        Some((area.ground.free(*p, 0.5, m.area.open), e.radius * 0.6))
+    }
+
+    /// Whether a bell here wants an answer that has not been given.
+    fn rings(&self, c: &Content, h: &Hero, m: &Mirror) -> bool {
+        let Some(area) = c.area(m.area.area) else {
+            return false;
+        };
+        h.bell >= 100.0
+            && area.def.events.iter().enumerate().any(|(i, e)| {
+                let near = |(k, p): (usize, &V2)| {
+                    let full = m.events.get(i).and_then(|g| g.1.get(k));
+                    p.dist(h.pos) < e.radius + 1.0 && full.is_none_or(|f| *f < 0.99)
+                };
+                e.toll > 0.0 && m.ready(c, i) && e.points.iter().enumerate().any(near)
+            })
+    }
+
+    /// What it says to the world: an answer if it is asked, and on to the next area once this one
+    /// is done.
     pub fn say(&self, c: &Content, h: &Hero, m: &Mirror) -> Option<ClientMsg> {
+        let events = &c.area(m.area.area)?.def.events;
+        let asked = events.iter().enumerate().find(|(i, e)| {
+            e.choose > 0 && m.ready(c, *i) && e.points[0].dist(h.pos) < e.radius + 1.0
+        });
+        if let Some((i, _)) = asked {
+            return Some(ClientMsg::Choose {
+                event: i as u8,
+                option: self.answer,
+            });
+        }
         let (exit, e) = onward(c, m)?;
         let near = h.pos.dist(v2(e.at[0], e.at[1])) < e.at[2] + 0.8;
         (near && !h.downed).then_some(ClientMsg::Exit { exit })
+    }
+
+    /// Whether this one is not noticed. Always the same answer for the same blow.
+    fn overlooks(&self, m: &Mirror, enemy: u16, at: u32) -> bool {
+        let others = m.threats.iter().filter(|t| !t.spent).count() + m.shots.len();
+        let part = self.lapse * (0.6 + 0.4 * others as f32);
+        let dice = crate::geom::mix(&[u64::from(enemy), u64::from(at)]) % 1000;
+        (dice as f32) < part.min(0.7) * 1000.0
     }
 
     /// The way out of whatever is about to hit us.
@@ -214,7 +379,11 @@ impl Bot {
             let Some(d) = attack_def(c, t.kind, t.attack) else {
                 continue;
             };
-            if left > self.reaction || t.spent || t.until.is_some() {
+            if left > self.reaction
+                || t.spent
+                || t.until.is_some()
+                || self.overlooks(m, t.enemy.0, t.at)
+            {
                 continue;
             }
             // Anywhere on the way of a dash or wave.
@@ -281,6 +450,9 @@ impl Bot {
             let to = h.pos - s.pos(m.now);
             let ahead = to.dot(s.dir);
             let aside = to.cross(s.dir);
+            if self.overlooks(m, s.enemy.0, s.at) {
+                continue;
+            }
             if !s.spent && ahead > 0.0 && ahead < s.speed * 0.4 && aside.abs() < s.size + r {
                 return Some(s.dir.side() * if aside > 0.0 { -1.0 } else { 1.0 });
             }

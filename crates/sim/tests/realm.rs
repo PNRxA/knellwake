@@ -168,7 +168,7 @@ fn the_last_boss_opens_the_next_night() {
     for (boss, area, tier) in [
         ("wheelbearer", 1, 0),
         ("old_harrow", 2, 0),
-        ("tidewife", 3, 1),
+        ("mother_vetch", 4, 1),
     ] {
         let mut t = Table::new(8);
         t.join("Ada");

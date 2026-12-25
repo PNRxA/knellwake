@@ -34,7 +34,7 @@ A crowd would make authority hand-over between clients costly and fragile, and w
 passes them through sockets. **Inviting** friends attaches a hub to the world that is already running: the host notices nothing.
 A guest who loses the connection goes on alone in a world made from the last snapshot.
 
-Snapshots: 15 Hz, latest-wins, only entities near the player, quantised, target <= 12 bytes per enemy. Events: reliable, ordered.
+Snapshots: 15 Hz, latest-wins, only entities near the player, quantised, 13 bytes per enemy. Events: reliable, ordered.
 Remote things are shown ~100 ms in the past and interpolated. Enemy attacks are announced with their start time and wind-up, so
 that every client can show the telegraph for its full length.
 

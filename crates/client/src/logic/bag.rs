@@ -34,7 +34,7 @@ pub fn stat_name(s: Stat) -> (&'static str, bool) {
         Stat::Power => ("power", false),
         Stat::Might => ("damage", true),
         Stat::Health => ("health", false),
-        Stat::Guard => ("less damage taken", true),
+        Stat::Guard => ("guard", true),
         Stat::Speed => ("speed", true),
         Stat::Haste => ("shorter cooldowns", true),
         Stat::Crit => ("critical blows", true),
@@ -49,6 +49,17 @@ pub fn stat_name(s: Stat) -> (&'static str, bool) {
 pub fn stat_line(s: Stat, v: f32) -> String {
     let (name, percent) = stat_name(s);
     format!("{v:+.0}{} {name}", if percent { "%" } else { "" })
+}
+
+/// What one gains or loses, in words that can be read one way only: "1% less guard".
+pub fn change_line(s: Stat, v: f32) -> String {
+    let (name, percent) = stat_name(s);
+    let much = if v < 0.0 { "less" } else { "more" };
+    format!(
+        "{:.0}{} {much} {name}",
+        v.abs(),
+        if percent { "%" } else { "" }
+    )
 }
 
 /// What is worn in this place.
@@ -187,6 +198,8 @@ mod tests {
         assert!(d.iter().any(|x| x.0 == Stat::Health && x.1 > 0.0));
         assert!(d.iter().any(|x| x.0 == Stat::Guard && x.1 < 0.0));
         assert!(compare(&a, Some(&a)).is_empty());
-        assert_eq!(stat_line(Stat::Guard, -3.0), "-3% less damage taken");
+        assert_eq!(stat_line(Stat::Guard, 3.0), "+3% guard");
+        assert_eq!(change_line(Stat::Guard, -3.0), "3% less guard");
+        assert_eq!(change_line(Stat::Health, 12.0), "12 more health");
     }
 }

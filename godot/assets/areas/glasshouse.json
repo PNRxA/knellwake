@@ -1,0 +1,56 @@
+{
+ "title": "The Vetch Glasshouse",
+ "north": "glass",
+ "south": "iron_low",
+ "side": "glass_side",
+ "courts": [
+  {
+   "id": "seedlings",
+   "rect": [
+    -17,
+    -33,
+    17,
+    -15
+   ]
+  },
+  {
+   "id": "ferns",
+   "rect": [
+    -24,
+    -60,
+    10,
+    -40
+   ]
+  },
+  {
+   "id": "tank",
+   "rect": [
+    24,
+    -38,
+    49,
+    -13
+   ],
+   "north": "brick",
+   "south": "iron_low"
+  },
+  {
+   "id": "vines",
+   "rect": [
+    19,
+    -63,
+    54,
+    -45
+   ]
+  },
+  {
+   "id": "palm_house",
+   "rect": [
+    18,
+    -106,
+    54,
+    -70
+   ],
+   "north": "glass_high"
+  }
+ ]
+}

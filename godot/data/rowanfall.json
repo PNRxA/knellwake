@@ -60,34 +60,34 @@
     { "key": "threshing_gate", "wall": [73, -41, 80, -41, 0.6], "after": ["stubble", "cider"] }
   ],
   "groups": [
-    { "key": "windfall", "zone": [11, 3, 10], "rest": [8, 1], "left": 3,
+    { "key": "windfall", "zone": [11, 3, 10], "rest": [8, 1], "left": 7,
       "waves": [
-        [ { "foe": "stookling", "n": 9, "at": [14, 4], "within": 3.5 } ],
-        [ { "foe": "hurdle_ram", "n": 1, "at": [22, 11], "within": 1 }, { "foe": "stookling", "n": 5, "at": [20, -5], "within": 3 } ]
+        [ { "foe": "stookling", "n": 8, "at": [14, 4], "within": 3.5 }, { "foe": "hurdle_ram", "n": 1, "at": [18, 0], "within": 1 } ],
+        [ { "foe": "hurdle_ram", "n": 1, "at": [22, 11], "within": 1 }, { "foe": "stookling", "n": 6, "at": [20, -5], "within": 3 }, { "foe": "gleaner", "n": 1, "at": [12, 10], "within": 1 } ]
       ] },
-    { "key": "scarecrows", "zone": [24, -14, 11], "rest": [30, -10], "left": 3,
+    { "key": "scarecrows", "zone": [24, -14, 11], "rest": [30, -10], "left": 7,
       "waves": [
         [ { "foe": "tatterjack", "n": 1, "at": [20, -14], "posed": true, "more": false }, { "foe": "tatterjack", "n": 1, "at": [31, -17.5], "posed": true, "more": false },
           { "foe": "tatterjack", "n": 1, "at": [17, -20.5], "posed": true, "more": false }, { "foe": "stookling", "n": 9, "at": [24, -21], "within": 3 } ],
-        [ { "foe": "rookwife", "n": 1, "at": [37, -25], "within": 1, "more": false }, { "foe": "stookling", "n": 6, "at": [10, -23], "within": 2.5 } ]
+        [ { "foe": "rookwife", "n": 1, "at": [37, -25], "within": 1, "more": false }, { "foe": "stookling", "n": 6, "at": [10, -23], "within": 2.5 }, { "foe": "hurdle_ram", "n": 1, "at": [30, -10], "within": 1 } ]
       ] },
-    { "key": "fords", "zone": [48, -9, 10], "rest": [53, -14.5], "left": 2,
+    { "key": "fords", "zone": [48, -9, 10], "rest": [53, -14.5], "left": 5,
       "waves": [
         [ { "foe": "gleaner", "n": 1, "at": [52, -18.5], "more": false }, { "foe": "gleaner", "n": 1, "at": [52.5, -1.5], "more": false },
           { "foe": "stookling", "n": 8, "at": [54, -10], "within": 3 } ],
-        [ { "foe": "rookwife", "n": 1, "at": [59, -7], "within": 1, "more": false }, { "foe": "hurdle_ram", "n": 1, "at": [59, -15], "within": 1 } ]
+        [ { "foe": "rookwife", "n": 1, "at": [59, -7], "within": 1, "more": false }, { "foe": "hurdle_ram", "n": 1, "at": [59, -15], "within": 1 }, { "foe": "stookling", "n": 6, "at": [56, -10], "within": 3 } ]
       ] },
-    { "key": "stubble", "zone": [80, -20, 14], "rest": [75, -15], "left": 5,
+    { "key": "stubble", "zone": [80, -20, 14], "rest": [75, -15], "left": 8,
       "waves": [
         [ { "foe": "stookling", "n": 9, "at": [84, -20], "within": 5 }, { "foe": "stookling", "n": 3, "at": [88, -14], "within": 2, "lit": true },
           { "foe": "tatterjack", "n": 1, "at": [80, -13], "posed": true, "more": false }, { "foe": "gleaner", "n": 1, "at": [90, -26], "more": false } ],
         [ { "foe": "hurdle_ram", "n": 2, "at": [94, -5], "within": 2 }, { "foe": "rookwife", "n": 1, "at": [95, -28], "within": 1, "more": false }, { "foe": "stookling", "n": 6, "at": [68, -28], "within": 3 } ],
         [ { "foe": "gleaner", "n": 2, "at": [74, -26], "within": 2 }, { "foe": "stookling", "n": 6, "at": [86, -30], "within": 4 }, { "foe": "tatterjack", "n": 1, "at": [72, -8], "elite": true, "more": false } ]
       ] },
-    { "key": "cider", "zone": [76, 29, 12], "rest": [81, 18], "left": 3,
+    { "key": "cider", "zone": [76, 29, 12], "rest": [81, 18], "left": 7,
       "waves": [
         [ { "foe": "pressman", "n": 1, "at": [71, 35], "within": 1, "more": false }, { "foe": "pressman", "n": 1, "at": [87, 32], "within": 1 }, { "foe": "stookling", "n": 8, "at": [78, 27], "within": 4 } ],
-        [ { "foe": "hurdle_ram", "n": 2, "at": [62, 31], "within": 2 }, { "foe": "rookwife", "n": 1, "at": [90, 39], "within": 1, "more": false } ],
+        [ { "foe": "hurdle_ram", "n": 2, "at": [62, 31], "within": 2 }, { "foe": "rookwife", "n": 1, "at": [90, 39], "within": 1, "more": false }, { "foe": "stookling", "n": 6, "at": [72, 25], "within": 3 } ],
         [ { "foe": "pressman", "n": 1, "at": [80, 40], "within": 1, "elite": true, "more": false }, { "foe": "gleaner", "n": 1, "at": [61, 24], "within": 1 }, { "foe": "stookling", "n": 7, "at": [68, 40], "within": 3 } ]
       ] },
     { "key": "threshing", "zone": [76.5, -61, 13], "rest": [76.5, -38],

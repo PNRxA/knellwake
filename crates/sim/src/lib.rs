@@ -8,6 +8,7 @@
 mod bot;
 mod cloud;
 mod content;
+mod errand;
 mod fire;
 mod foe;
 pub mod geom;
@@ -22,19 +23,21 @@ mod powers;
 mod run;
 mod save;
 mod tide;
+pub mod trial;
 mod world;
 
 pub use bot::Bot;
 pub use cloud::Cloud;
 pub use content::*;
-pub use fire::{BURNS, CATCHES, FIRE_HURTS, Stubble};
+pub use fire::{BARE, BURNS, CATCHES, FIRE_HURTS, Stubble};
 pub use foe::{Foe, Prey};
 pub use geom::{V2, mix, v2};
 pub use ground::{Flow, Ground};
 pub use growth::{open_nodes, points, sheltered};
 pub use hero::{Burning, Flying, Hero, Input, Out, Stats, stats};
 pub use mirror::{
-    BEHIND, Danger, Flash, FoeView, Friend, Furrow, Gust, Mirror, Shot, Threat, Tide, attack_def,
+    BEHIND, Danger, Errand, Flash, FoeView, Friend, Furrow, Gust, Mirror, Shot, Threat, Tide,
+    attack_def,
 };
 pub use save::{Place, SAVE_VERSION, Save, SaveError};
 pub use tide::{CURRENT, Depth, FOAM, SWIM, WADE};

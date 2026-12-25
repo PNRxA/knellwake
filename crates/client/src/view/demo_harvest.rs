@@ -107,7 +107,7 @@ impl Stage {
         self.waves.retain(|w| t - w.1 < w.3);
         for (i, w) in self.waves.iter().enumerate() {
             let r = w.4 + (w.2 - w.4) * (t - w.1) / w.3;
-            v.fx.wave(9000 + i as u32, w.0, r, w.4, false);
+            v.fx.wave(9000 + i as u32, w.0, r, w.4, v.assets.ramp.ember);
         }
         for a in &mut self.actors {
             while a.script.first().is_some_and(|c| c.0 <= t) {

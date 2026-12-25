@@ -70,7 +70,7 @@ pub fn tree(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
         for before in nodes.iter().filter(|b| n.after.contains(&b.id)) {
             let (x0, y0) = at(before.at);
             let on = learned.contains(&before.id);
-            let c = if on { GOLD } else { 0x2a3348 };
+            let c = if on { GOLD } else { 0x55637f };
             // Down, across, down: never aslant.
             let (cx0, cx1, mid) = (x0 + 12.0, x1 + 12.0, y0 + 29.0);
             p.fill(cx0, y0 + 24.0, 1.0, mid - y0 - 23.0, c, 1.0);
@@ -91,18 +91,12 @@ pub fn tree(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
         let edge = match (has, can) {
             (true, _) => GOLD,
             (_, true) => GREEN,
-            _ => EDGE,
+            _ => 0x5a6a88,
         };
         p.plate(nx, ny, 24.0, 24.0, edge);
-        let mix = usize::from(n.at[0] + n.at[1]);
-        let icon = match (n.at[0] / 3, n.at[1]) {
-            (_, 4) | (1, _) => "bell",
-            (0, _) => ["slash", "mow", "weapon", "leap"][mix % 4],
-            _ => ["nova", "bolt"][mix % 2],
-        };
-        p.icon(icon, nx + 2.0, ny + 2.0);
+        p.icon(&format!("n_{}", n.key), nx + 2.0, ny + 2.0);
         if !has {
-            let veil = if can { 0.25 } else { 0.68 };
+            let veil = if can { 0.12 } else { 0.42 };
             p.fill(nx + 2.0, ny + 2.0, 20.0, 20.0, PANEL, veil);
         }
         if h.hit {
@@ -381,4 +375,21 @@ fn nights(p: &mut Pen, f: &Facts, hero: &Hero, x: f32, out: &mut Vec<Do>) {
         );
     }
     p.hints(&[(p.accept(), "Choose"), (p.back(), "Close")]);
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn every_node_has_a_picture_of_its_own() {
+        let c = knell_sim::Content::game().unwrap();
+        let all = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../godot/assets/gen/icons.json"
+        );
+        let all = std::fs::read_to_string(all).unwrap();
+        let all: serde_json::Value = serde_json::from_str(&all).unwrap();
+        for n in &c.growth.tree {
+            assert!(all.get(format!("n_{}", n.key)).is_some(), "{}", n.key);
+        }
+    }
 }

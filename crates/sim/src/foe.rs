@@ -14,10 +14,17 @@ use crate::tide::{Depth, Waters};
 
 /// How much one player is attacked at the same time (`AttackDef::near` and `far`): however many
 /// stand around them, a few strike and the others wait.
-pub const NEAR: i32 = 5;
-pub const FAR: i32 = 2;
+pub const NEAR: i32 = 6;
+pub const FAR: i32 = 3;
+/// So many times as much may be on its way to them: whoever has a turn has to get there first, and there is no lull while
+/// they walk.
+const COMING: i32 = 2;
 /// Seconds between the beginnings of two attacks on the same player, at least.
 const GAP: f32 = 0.25;
+/// How far ahead of a running target blows are aimed, as a part of the time until they land.
+const AHEAD: f32 = 0.45;
+/// So much faster than usual when it is one's turn.
+const RUSH: f32 = 1.4;
 /// Seconds to get into reach once it is one's turn.
 const PATIENCE: f32 = 3.0;
 pub const RISE: f32 = 0.9;
@@ -94,6 +101,8 @@ pub struct Foe {
     /// Which way it circles.
     pub(crate) side: f32,
     think: f32,
+    /// On the players' side (`errand.rs` moves it).
+    pub(crate) friend: bool,
     /// Can go straight to the target; can see it.
     walks: bool,
     sees: bool,
@@ -105,9 +114,19 @@ pub struct Foe {
 pub struct Prey {
     pub pos: V2,
     pub face: f32,
+    /// Metres a second.
     pub vel: V2,
     /// Is about to strike.
     pub strikes: bool,
+    /// Is dodging.
+    pub rolls: bool,
+}
+
+impl Prey {
+    /// Where one aims to hit somebody who runs on as they do now. Announced like every blow: who turns or dodges is not there.
+    fn soon(&self, windup: f32) -> V2 {
+        self.pos + self.vel.at_most(5.0) * (windup * AHEAD).min(0.4)
+    }
 }
 
 /// Another enemy, as it was at the beginning of the step.
@@ -151,6 +170,8 @@ pub struct Around<'a> {
 pub struct Turns {
     near: [i32; 8],
     far: [i32; 8],
+    /// Of these, those that have begun to strike.
+    now: [(i32, i32); 8],
     /// Seconds until the next attack on them may begin.
     pub gap: [f32; 8],
 }
@@ -233,6 +254,7 @@ impl Foe {
             walks: true,
             sees: true,
             boss: d.is_boss(),
+            friend: d.friend,
         }
     }
 
@@ -242,7 +264,13 @@ impl Foe {
 
     /// Can't be hit.
     pub fn untouchable(&self) -> bool {
-        matches!(self.act, Act::Hidden | Act::Change | Act::Riding) || self.dying.is_some()
+        self.friend
+            || matches!(self.act, Act::Hidden | Act::Change | Act::Riding)
+            || self.dying.is_some()
+    }
+
+    pub fn friend_of_players(&self) -> bool {
+        self.friend
     }
 
     /// Is no thing any more, but an enemy with its mind on the players.
@@ -355,6 +383,10 @@ impl Foe {
         if let (Some(t), Some(a)) = (self.target, busy.or(self.turn.map(|t| t.0))) {
             turns.near[t] += i32::from(d.attack(a).near);
             turns.far[t] += i32::from(d.attack(a).far);
+            if busy.is_some() {
+                turns.now[t].0 += i32::from(d.attack(a).near);
+                turns.now[t].1 += i32::from(d.attack(a).far);
+            }
         }
     }
 
@@ -432,7 +464,9 @@ impl Foe {
                     }
                     match at.then.as_ref().and_then(|k| index(d, k)) {
                         Some(next) if self.prey(a).is_some() => {
-                            let goal = self.prey(a).map_or(self.pos, |p| p.pos);
+                            let goal = self
+                                .prey(a)
+                                .map_or(self.pos, |p| p.soon(d.attack(next).windup));
                             self.announce(d, a, next, goal, rng, out);
                         }
                         _ => self.begin(Act::Recover, at.recover),
@@ -597,7 +631,7 @@ impl Foe {
             if let Some(i) = pick {
                 let at = d.attack(i);
                 let (near, far) = (i32::from(at.near), i32::from(at.far));
-                if turns.near[t] + near <= NEAR && turns.far[t] + far <= FAR {
+                if turns.near[t] + near <= NEAR * COMING && turns.far[t] + far <= FAR * COMING {
                     turns.near[t] += near;
                     turns.far[t] += far;
                     self.turn = Some((i, 0.0));
@@ -610,10 +644,14 @@ impl Foe {
             let at = d.attack(i);
             let faces = turn(self.face, to.angle()).abs() < 0.45;
             let reach = dist <= at.range[1] + 0.35 && dist >= at.range[0] - 0.3;
-            if reach && self.sees && faces && turns.gap[t] <= 0.0 {
+            let (near, far) = (i32::from(at.near), i32::from(at.far));
+            let room = turns.now[t].0 + near <= NEAR && turns.now[t].1 + far <= FAR;
+            if reach && self.sees && faces && room && turns.gap[t] <= 0.0 {
+                turns.now[t].0 += near;
+                turns.now[t].1 += far;
                 turns.gap[t] = GAP;
                 self.turn = None;
-                return self.announce(d, a, i, prey.pos, rng, out);
+                return self.announce(d, a, i, prey.soon(at.windup), rng, out);
             }
         }
         if self.poses(d, a) {
@@ -710,7 +748,7 @@ impl Foe {
                 * if fits {
                     1.0
                 } else if close {
-                    0.25
+                    0.7
                 } else {
                     0.0
                 }
@@ -764,7 +802,7 @@ impl Foe {
         let phase = d.phases.get(self.phase);
         let pause = phase.map_or(1.0, |p| p.pause);
         self.cooldowns[i] = at.cooldown * pause * rng.range(0.85, 1.25);
-        self.pause = pause * rng.range(0.15, 0.7);
+        self.pause = pause * rng.range(0.1, 0.4);
         self.waited = 0.0;
         self.begin(Act::Windup, at.windup);
         out(Deed::Say(ServerMsg::Telegraph {
@@ -788,6 +826,10 @@ impl Foe {
         let mut goal = None;
         let mut files = None;
         if let Some((i, _)) = self.turn {
+            // Whoever may strike comes at a run.
+            if !d.is_boss() {
+                speed *= RUSH;
+            }
             let [min, max] = d.attack(i).range;
             if dist > max - 0.1 || !self.sees {
                 goal = Some(prey.pos);

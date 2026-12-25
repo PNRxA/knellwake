@@ -28,6 +28,7 @@ uniform bool reflections = true;
 uniform bool shafts = true;
 uniform bool hero_line = false; // accessibility: a pale line round wardens
 uniform vec3 hero_shape = vec3(1.0, 0.36, 0.27); // line and dots of the local warden behind others
+uniform bool review = false;    // review: red = the local warden, covered or not; green = lines of a warning; blue = class / 32
 uniform bool count = false;     // review: brightness = texture reads / 256
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash1(i), hash1(i + vec2(1, 0)), f.x), mix(hash1(i + vec2(0, 1)), hash1(i + vec2(1, 1)), f.x), f.y); }
 void vertex() { POSITION = vec4(VERTEX.xy * 2.0, 1.0, 1.0); }
@@ -57,9 +58,20 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 			} else if (cls > 0.5 && cls < 21.5) { float zn = viewz(q, vs, ip, rc) + (nt ? THROUGH : 0.0); if (zn < z - (cls < 12.5 ? 0.10 : 0.22)) inner = 1.0; }
 		}
 	}
-	if (cls > 1.5 && cls < 9.5 && near < 3) {      // the outline of the local warden on whoever covers him
+	if (cls > 1.5 && !fx && near < 3) {      // the outline of the local warden on whoever or whatever covers him
 		int cor = 0; if (near == 0) { rc += 4; for (int i = 0; i < 4; i++) { vec3 nc = texelFetch(scr, clamp(p + ivec2((i & 1) * 2 - 1, (i & 2) - 1), ivec2(0), mx), 0).rgb; if (floor(nc.r / 64.0) == 1.0 && floor(floor(nc.b + 0.5) / 16.0) == 127.0) cor++; } }
 		if (near > 0 || cor > 1) return hero_shape;
+	}
+	if (fx) {      // the local warden against effects: a dark line where he is seen, a pale one where they cover him
+		int hid = 0, cor = 0; bool vis = false;
+		for (int i = 0; i < 4; i++) {
+			ivec2 o1 = i < 2 ? ivec2(i * 2 - 1, 0) : ivec2(0, i * 2 - 5); rc++; vec3 nc = texelFetch(scr, clamp(p + o1, ivec2(0), mx), 0).rgb; if (floor(nc.r / 64.0) != 1.0) continue;
+			if (floor(floor(nc.b + 0.5) / 16.0) != 127.0) { vis = true; continue; }
+			hid++; rc++; if (floor(texelFetch(scr, clamp(p + o1 * 2, ivec2(0), mx), 0).r / 64.0) == 1.0 && hid + int(vis) < 3) { vec3 n2 = texelFetch(scr, clamp(p + o1 * 2, ivec2(0), mx), 0).rgb; if (floor(floor(n2.b + 0.5) / 16.0) != 127.0) vis = true; }
+		}
+		if (hid == 0 && !vis) { rc += 4; for (int i = 0; i < 4; i++) { vec3 nc = texelFetch(scr, clamp(p + ivec2((i & 1) * 2 - 1, (i & 2) - 1), ivec2(0), mx), 0).rgb; if (floor(nc.r / 64.0) == 1.0 && floor(floor(nc.b + 0.5) / 16.0) == 127.0) cor++; } }
+		if (vis) return vec3(0.07, 0.05, 0.10);
+		if ((hid > 0 && hid < 3) || cor > 1) return vec3(1.0, 0.94, 0.80);
 	}
 	bool fig = cls > 0.5 && cls < 9.5; bool own = fl > 1.5 || line;
 	if (line && hero_line && lcls == 1.0) return vec3(0.96, 0.90, 0.74);
@@ -107,7 +119,7 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 		rc++; vec3 c0 = pal(ramp, clamp(lv, 0.0, 6.9)), c1 = c0; float g = dot(c0, vec3(0.36, 0.52, 0.12)); lit = max(st, moonlit ? 1 : 0);
 		if (dawn > 0.5) c1 = ground && pool ? c0 : mix(c0, (fig ? vec3(1.0, 0.93, 0.95) : vec3(1.02, 0.90, 0.96)) * g, fig ? 0.10 : 0.18);
 		else if (moonlit) c1 = mix(c0, moon_tint * g * 1.12, 0.16); else c1 = mix(c0, vec3(0.70, 0.74, 1.18) * g, fig ? (ramp == skin_ramps.x || ramp == skin_ramps.y ? 0.05 : 0.18) : 0.34);      // the sky fills the shade
-		if (st > 0) c1 = mix(c1, toned(c0, kind, st), 0.6);
+		if (st > 0) c1 = mix(c1, toned(c0, kind, fig && kind == 2 ? 1 : st), fig && kind == 2 ? 0.35 : 0.6);      // whoever stands in our light keeps his colours
 		if (glass) { rc++; c1 = mix(pal(gr, gl), c1, 0.30) * vec3(0.80, 0.84, 0.98); }
 		if (dim > 0.0) c1 *= mix(vec3(1.0), vec3(0.62, 0.66, 0.86), dim);
 		if (fig && dim > 0.5 && rim > 0.0) c1 = mix(c1, vec3(0.57, 0.95, 0.64), 0.70);
@@ -118,7 +130,7 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 	else if (fig) { lv = lv * 0.90 + (cls < 1.5 ? 0.35 : 0.1) - dim * 0.9 + rim * 1.0 + float(st) * (dim > 0.5 ? 0.62 : 0.36); if (moonlit) lv += 0.5; if (inner > 0.0) lv = min(lv - 1.9, 1.2); }
 	else { lv = lv * 0.66 - dim * 0.7 + rim * 0.7 + float(st) * 0.8; if (moonlit) lv += 1.0; if (inner > 0.0) lv = min(lv - 1.6, 0.9); }
 	rc++; vec3 raw = pal(ramp, clamp(lv, 0.0, 6.9)), o = raw; lit = max(st, moonlit ? 1 : 0);
-	if (st > 0) o = toned(o, kind, fig ? max(st - 1, 0) : st); else if (moonlit) o = mix(o, moon_tint * dot(o, vec3(0.38, 0.55, 0.15)), fig && (ramp == skin_ramps.x || ramp == skin_ramps.y) ? 0.10 : 0.40);      // (a face stays warm)
+	if (st > 0) o = toned(o, kind, fig ? min(max(st - 1, 0), kind == 2 ? 1 : 9) : st); else if (moonlit) o = mix(o, moon_tint * dot(o, vec3(0.38, 0.55, 0.15)), fig && (ramp == skin_ramps.x || ramp == skin_ramps.y) ? 0.10 : 0.40);      // (a face stays warm)
 	if (fig && st > 0) o = mix(o, raw, cls < 1.5 ? 0.70 : 0.45);
 	if (fig && dim > 0.5 && rim > 0.0) o = mix(o, vec3(0.57, 0.95, 0.64), 0.70);      // the spell draws a bright edge
 	return o;
@@ -131,6 +143,8 @@ void fragment() {
 		ivec2 l = max(p - ivec2(1, 0), ivec2(0)), r = min(p + ivec2(1, 0), ivec2(VIEWPORT_SIZE) - 1); rc += 2;
 		if (floor(texelFetch(scr, l, 0).r / 64.0) != 1.0 && floor(texelFetch(scr, r, 0).r / 64.0) != 1.0) { at = l; ivec2 g = p + ivec2(org); dot_ = (g.y & 1) == 0 && ((g.x + g.y) & 3) == 1; }
 	}
+	if (review) { rc++; float cl = floor(c0.r / 64.0), su = floor(floor(c0.b + 0.5) / 16.0); vec3 m = vec3(cl == 1.0 && su == 127.0 ? 1.0 : 0.0, cl == 10.0 && su == 1.0 ? 1.0 : 0.0, cl / 32.0); ALBEDO = mix(m / 12.92, pow((m + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), m)); }
+	else {
 	vec3 o = shade(at, VIEWPORT_SIZE, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, wp, cls, wet, z, lit, rc);
 	if (dot_) { o = hero_shape; lit = 9; }
 	ivec2 w = p + ivec2(org); bool pool = wet > 1.5;
@@ -170,4 +184,5 @@ void fragment() {
 	}
 	o = clamp(o, vec3(0.0), vec3(1.0)); if (count) o = vec3(min(float(rc), 255.0) / 255.0);
 	ALBEDO = mix(o / 12.92, pow((o + 0.055) / 1.055, vec3(2.4)), step(vec3(0.04045), o));
+	}
 }

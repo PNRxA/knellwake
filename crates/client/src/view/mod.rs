@@ -130,6 +130,8 @@ pub struct View {
     pub opts: Options,
     pub fx: Fx,
     pub time: f32,
+    /// Time of `turntable`.
+    turned: f32,
     pub area: Option<Area>,
     pub assets: Rc<Assets>,
     figures: BTreeMap<Id, Figure>,
@@ -232,6 +234,7 @@ impl View {
             opts,
             fx,
             time: 0.0,
+            turned: 0.0,
             area: None,
             assets,
             figures: BTreeMap::new(),
@@ -722,6 +725,19 @@ impl View {
         a.part(&at);
     }
 
+    /// Only the followed figure goes on, turned to `yaw`: for a mirror while the world waits.
+    pub fn turntable(&mut self, dt: f32, yaw: f32) {
+        self.turned += dt;
+        let (t, soft) = (self.turned, self.opts.reduced_flash);
+        if let Some(f) = self.me.and_then(|m| self.figures.get_mut(&m)) {
+            f.upright(true);
+            f.pose.yaw = yaw;
+            f.blow(V3::ZERO);
+            f.advance(dt.min(0.1), &mut Vec::new());
+            f.draw(t, dt, snap, soft);
+        }
+    }
+
     // --- every frame -------------------------------------------------------------------------------------------------------------------
     pub fn advance(&mut self, dt: f32) {
         let dt = dt.min(0.1);
@@ -735,7 +751,14 @@ impl View {
         let mut events = Vec::new();
         let wind = self.fx.wind();
         for (id, f) in &mut self.figures {
-            f.blow(wind.0 * (wind.1 * 11.0));
+            f.upright(false);
+            // The front of a peal takes hold of bodies and cloaks as it passes.
+            let (lean, push) = self.fx.swept(f.pose.pos);
+            if lean != 0.0 && !f.dead {
+                f.pose
+                    .recoil(push, if f.kind.is_warden() { 1.6 } else { 9.0 } * dt);
+            }
+            f.blow(wind.0 * (wind.1 * 11.0) + push * 9.0);
             let mut out = Vec::new();
             f.advance(dt, &mut out);
             events.extend(out.into_iter().map(|e| (*id, e)));
@@ -832,16 +855,16 @@ impl View {
             self.size.0 as f32 / 2.0 / PPM,
             self.size.1 as f32 / 2.0 / (PPM * SP),
         );
+        let wardens: Vec<V3> = self
+            .figures
+            .values()
+            .filter(|f| f.kind.is_warden() && f.visible)
+            .map(|f| V3::new(f.pose.pos.x, 0.0, f.pose.pos.z))
+            .collect();
         if let Some(a) = &mut self.area {
             let (d, k) = self.fx.wind();
             a.gust = Vector4::new(d.x, d.z, k, 1e4);
-            a.tick(
-                &mut self.fx,
-                self.time,
-                self.centre,
-                half,
-                hero_pos.map(|p| V3::new(p.x, 0.0, p.z)),
-            );
+            a.tick(&mut self.fx, self.time, self.centre, half, &wardens);
         }
         if let Some(p) = hero_pos {
             self.fx
@@ -1042,6 +1065,23 @@ impl View {
         }
         self.resolve
             .set_shader_parameter("org", &self.org.to_variant());
+    }
+
+    /// The two pictures of `logic::readable`: this one says what every pixel is.
+    pub fn review(&mut self, on: bool) {
+        self.resolve
+            .set_shader_parameter("review", &on.to_variant());
+    }
+    /// The rims of all warnings on the floor, as points in the picture.
+    pub fn rims(&self) -> Vec<Vec<(f32, f32)>> {
+        let of = |p: V3| {
+            let q = self.to_picture(p);
+            (q.x, q.y)
+        };
+        let all = self.fx.rims();
+        all.into_iter()
+            .map(|r| r.into_iter().map(of).collect())
+            .collect()
     }
 
     // --- review ------------------------------------------------------------------------------------------------------------------------

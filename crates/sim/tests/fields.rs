@@ -446,6 +446,7 @@ fn escapes_at(
     let ends = |x: &Coming| x.lands() + x.foe.attack(x.attack).active + 2.0;
     let end = coming.iter().map(ends).fold(0.0, f32::max);
     let mut from = vec![None; coming.len()];
+    let mut dirs = vec![0.0; coming.len()];
     let mut shot = vec![false; coming.len()];
     let mut time = 0.0;
     while time < end {
@@ -457,13 +458,17 @@ fn escapes_at(
             let toward = V2::from_angle(x.side);
             if from[k].is_none() && time >= x.at {
                 let start = h.pos - toward * x.dist;
+                // (They aim where somebody who runs will be.)
+                let aim = h.pos + h.vel.at_most(5.0) * (a.windup * 0.45).min(0.4);
+                let toward = (aim - start).unit();
+                dirs[k] = toward.angle();
                 from[k] = Some(start);
                 let marks: Vec<V2> = match a.strike {
                     Strike::Blast {
                         at: Where::Ahead(d),
                         ..
                     } => vec![start + toward * d],
-                    Strike::Blast { .. } => vec![h.pos],
+                    Strike::Blast { .. } => vec![aim],
                     _ => vec![],
                 };
                 m.take(
@@ -475,7 +480,7 @@ fn escapes_at(
                         kind,
                         attack,
                         from: start.into(),
-                        dir: Angle::new(x.side),
+                        dir: Angle::new(dirs[k]),
                         marks: marks.into_iter().map(Pos::from).collect(),
                     },
                 );
@@ -491,7 +496,7 @@ fn escapes_at(
                     degrees / (n - 1.0).max(1.0)
                 };
                 let first = -(gap * (n - 1.0) / 2.0);
-                let dir = |i: u8| Angle::new(x.side + (first + gap * f32::from(i)).to_radians());
+                let dir = |i: u8| Angle::new(dirs[k] + (first + gap * f32::from(i)).to_radians());
                 m.take(
                     c,
                     &ServerMsg::Shots {
@@ -555,7 +560,7 @@ fn every_two_attacks_can_be_escaped() {
             for (g, k) in &all[n..] {
                 let (a, b) = (f.attack(*i), g.attack(*k));
                 let boss = f.id == g.id && f.is_boss();
-                if boss || a.near + b.near > 5 || a.far + b.far > 2 {
+                if boss || a.near + b.near > 6 || a.far + b.far > 3 {
                     continue;
                 }
                 for apart in [0.0, 0.25, 0.5] {

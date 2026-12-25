@@ -45,6 +45,8 @@ are remembered. **Pause**: do not call `update`; only while `session.state() == 
 | Nets | `mirror.nets(&content)`: from where to where |
 | Roots | An enemy (`foe` in `roots`) and a bit in `area.open`, after those of the gates. `Act::Rise`: it is growing, the way is still open |
 | Events | `mirror.events`: state, and how full each point is (0 to 1), in the order of the content |
+| Steps and errands | `mirror.ready(&content, i)`: can be begun now. `mirror.errands[&i]`: `by` (who carries it), `at` (the thing, or the front of what comes), `left` (seconds, 0: nobody counts). `mirror.carries()`: my hands are full. `mirror.story`: what is done in this world. Answer a question with `ClientMsg::Choose` (only the host's counts; show others what is being asked) |
+| Figures on our side | in `mirror.foes`, with `friend`: `Idle`, `Move`, `Stagger` (cowers). No health bar |
 | Elites | `snap.burden`: 0 none, 1 echoing (cracked bell mouth on the back), 2 bellbound (bell on a chain), 3 candlebound (candle on the head). `Act::Riding`: draw it on the back of whoever is beside it |
 | Held fast | `hero.held` (seconds; a dodge frees) |
 | Furrows, wind | `mirror.furrows`; `mirror.gust` (announced from `at`, blows from `at + windup` of its hazard for `gust.secs`) |
@@ -70,6 +72,10 @@ Item names and values: `knell_sim::loot::describe`.
 
 Two rules about numbers: take the hero's skills from `hero.kit`, not from the content (the tree changes them), and the level of enemies from `mirror.foe_level(&content)` (**new name**; `mirror.level` is that of the water).
 `Out::Burst` and `Out::Chime` are what tree and relics do. `Gold` is in the purse already. `No(why)`: travelling was refused. `TierOpen`: the next tier can be chosen.
+
+`Shoved` and `Out::Shoved`: something has caught up with us and we were put ahead of it. `Story`: a part of the story is done.
+
+A world of one's own begins with `world.begin(&hero.save)` (the session does it): waypoints, story, quiet groups, and the fire where one rested last. `hero.save` keeps all of it by itself; **write it whenever `Story` or `Area` has come**. `World::set_patience(2.0)` is the setting "more time". `World::night(area)`: everything in a map one is not in comes back.
 
 ### Between fights
 
@@ -139,7 +145,7 @@ Without a screen: `cargo run -p knell-client --example bot -- ADDRESS` joins as 
 
 ### Wire format
 
-postcard, one message per binary frame. 12 bytes per enemy, 16 per player, 1/64 m, 1/256 turn. No floats. A client may send 512 bytes at
+postcard, one message per binary frame. 13 bytes per enemy, 16 per player, 1/64 m, 1/256 turn. No floats. A client may send 512 bytes at
 once, a server 4096; lists and texts have limits in their types (`List<T, N>`, `Text<N>`). `Hello` and `Rejected` start with bytes that never change, so that every version can be told
 who has to update. `PROTOCOL_VERSION` goes up with every change; `Content::hash` must be equal as well.
 

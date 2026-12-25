@@ -47,6 +47,8 @@ pub struct Input {
 /// What there is to show, and to send.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Out {
+    /// Something has caught up with us, and we were put ahead of it.
+    Shoved,
     Send(ClientMsg),
     /// The chain (0-2) or a skill (0-3) begins: `AttackDef` in `Content::hero`.
     Swing(usize),
@@ -278,6 +280,14 @@ impl Hero {
     pub fn take(&mut self, m: &Mirror, msg: &ServerMsg) -> Vec<Out> {
         let mut out = Vec::new();
         match msg {
+            ServerMsg::Shoved { pos } if !self.downed => {
+                self.place((*pos).into());
+                // (A lesson, no death.)
+                self.hp = (self.hp - self.stats.hp * 0.1).max(1.0);
+                self.mercy = 0.8;
+                out.push(Out::Shoved);
+            }
+            ServerMsg::Story(some) => self.goes_on(some, m),
             ServerMsg::Welcome { pos, area, .. } | ServerMsg::Enter { pos, area, .. } => {
                 self.cleared = area.cleared;
                 self.save.been_at(area.area, area.ways);
@@ -316,10 +326,51 @@ impl Hero {
                 }
                 self.cleared = a.cleared;
                 self.save.been_at(a.area, a.ways);
+                if self.is_host(m) {
+                    self.save.is_quiet(m.tier, a.area, a.cleared);
+                }
             }
             _ => {}
         }
         out
+    }
+
+    fn is_host(&self, m: &Mirror) -> bool {
+        !m.friends.values().any(|f| f.info.host)
+    }
+
+    /// The story of this world has gone on. In our own world it is ours; in a friend's only what
+    /// would have come next for us, and never against what we have chosen ourselves.
+    fn goes_on(&mut self, some: &[(u8, u8, u8)], m: &Mirror) {
+        let c = self.content.clone();
+        // (In any order: until nothing more fits.)
+        loop {
+            let before = self.save.story.len();
+            for (area, event, chosen) in some {
+                let Some(a) = c.area(*area) else { continue };
+                let Some(e) = a.def.events.get(usize::from(*event)) else {
+                    continue;
+                };
+                let has = |k: &String| {
+                    let k = if k.contains('/') {
+                        k.clone()
+                    } else {
+                        format!("{}/{k}", a.def.key)
+                    };
+                    self.save
+                        .story
+                        .contains_key(&crate::save::tier_key(m.tier, &k))
+                };
+                if self.is_host(m) || e.after.iter().all(has) {
+                    let key = format!("{}/{}", a.def.key, e.key);
+                    let key = crate::save::tier_key(m.tier, &key);
+                    self.save.story.entry(key).or_insert(*chosen);
+                }
+            }
+            if self.save.story.len() == before {
+                return;
+            }
+        }
     }
 
     fn place(&mut self, pos: V2) {
@@ -423,6 +474,28 @@ impl Hero {
         ok
     }
 
+    /// Fires are remembered, and a bell that wants an answer fills ours.
+    fn rest(&mut self, dt: f32, m: &Mirror, c: &Content) {
+        let Some(area) = c.area(m.area.area) else {
+            return;
+        };
+        let ways = area.def.waypoints.iter();
+        if let Some(i) = ways.clone().position(|w| w.at.dist(self.pos) < 3.0)
+            && self.is_host(m)
+        {
+            self.save.at = Some((m.area.area, i as u8));
+        }
+        let calls = |i: usize| {
+            let e = &area.def.events[i];
+            let near = |p: &V2| p.dist(self.pos) < e.radius + 2.5;
+            e.toll > 0.0 && e.points.iter().any(near) && m.ready(c, i)
+        };
+        // (Or whoever comes with an empty bell and finds nobody to fight could not go on.)
+        if self.at_ease(m) && (0..area.def.events.len()).any(calls) {
+            self.bell = (self.bell + 14.0 * dt).min(100.0);
+        }
+    }
+
     /// Whether there is time for all that, and for travelling: no enemy is after us.
     pub fn at_ease(&self, m: &Mirror) -> bool {
         let near = |f: &crate::mirror::FoeView| {
@@ -475,11 +548,25 @@ impl Hero {
             self.vel = V2::ZERO;
         } else {
             self.aim = input.aim;
-            self.want(dt, input);
-            self.start(input.attack, m, &mut out);
+            // (Full hands: nothing but to walk, and to dodge, which drops it.)
+            let full = m.carries();
+            if full {
+                self.blow = None;
+                let dodge = Input {
+                    dodge: input.dodge,
+                    ..Input::default()
+                };
+                self.want(dt, &dodge);
+                self.wants = self.wants.filter(|w| matches!(w.0, Want::Dodge));
+            } else {
+                self.want(dt, input);
+            }
+            self.start(input.attack && !full, m, &mut out);
+            self.rest(dt, m, &content);
             self.help(dt, input, m, &mut out);
             self.walk(dt, input, m, ground, open);
             self.stay_out(dt, m, ground, open);
+            self.kneel_beside(dt, m, ground, open);
             self.strike(dt, m, ground, open, &mut out);
             self.suffer(dt, m, ground, open, &mut out);
             let [after, part] = content.hero.mend;
@@ -742,6 +829,24 @@ impl Hero {
             }
         }
         self.vel = (self.pos - before) * (1.0 / dt.max(1e-3));
+    }
+
+    /// Whoever helps kneels beside the friend, not on them, and looks at them.
+    fn kneel_beside(&mut self, dt: f32, m: &Mirror, ground: &Ground, open: u32) {
+        let friend = self.lifting.and_then(|l| m.friends.get(&l.0));
+        let Some(f) = friend else { return };
+        let off = self.pos - f.pos;
+        let gap = 0.95 - off.len();
+        if gap > 0.0 {
+            let way = if off.len() < 0.05 {
+                v2(1.0, 0.0)
+            } else {
+                off.unit()
+            };
+            let by = way * gap.min(3.0 * dt);
+            self.pos = ground.slide(self.pos, by, self.content.hero.radius, open);
+        }
+        self.face += turn(self.face, (f.pos - self.pos).angle()) * (dt * 10.0).min(1.0);
     }
 
     /// Nobody stands inside a boss. (Smaller ones make room by themselves.)

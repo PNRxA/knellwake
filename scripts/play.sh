@@ -4,7 +4,7 @@
 set -uo pipefail
 MOST=$1; LOG=$2; shift 2; ROOT=$(cd "$(dirname "$0")/.." && pwd); LIB=${CARGO_TARGET_DIR:-$ROOT/target}/${PROFILE:-debug}/libknell_client.so
 for i in /usr/share/vulkan/icd.d/lvp_icd.json /usr/share/vulkan/icd.d/lvp_icd.x86_64.json; do [ -f $i ] && export VK_ICD_FILENAMES=${VK_ICD_FILENAMES:-$i}; done
-# GAME=out/export/linux/knellwake: the exported game instead of the project
+# GAME=out/export/linux/knellwake.x86_64: the exported game instead of the project
 if [ -n "${GAME:-}" ]; then RUN=("$(realpath "$GAME")"); else
   RUN=(godot --path "$ROOT/godot")
   mkdir -p "$ROOT/godot/bin" "$ROOT/godot/.godot"; cmp -s "$LIB" "$ROOT/godot/bin/libknell_client.so" || { cp "$LIB" "$ROOT/godot/bin/new.$$" && mv "$ROOT/godot/bin/new.$$" "$ROOT/godot/bin/libknell_client.so"; } || exit 1

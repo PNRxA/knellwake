@@ -15,7 +15,7 @@ pub const FIRE_HURTS: f32 = 5.0;
 /// Chance a second to go on to one neighbour.
 const SPREADS: f32 = 0.42;
 /// Bare for so long afterwards.
-const BARE: f32 = 40.0;
+pub const BARE: f32 = 40.0;
 
 /// Where stubble grows. The same on both sides, from the data.
 #[derive(Debug, Default)]

@@ -54,13 +54,15 @@ struct Person {
     since: u8,
     /// Seconds until the blow lands, seconds after it, time since it began.
     pace: Option<(f32, f32, f32)>,
-    look: u8,
+    look: Outfit,
 }
 
 struct Told {
     marks: Vec<u32>,
     lands: f64,
     landed: bool,
+    /// Something thrown leaves the hand so many seconds before it lands. 0: nothing is, or it has.
+    flies: f32,
 }
 
 /// A friend's bolt. Only for the eye.
@@ -91,7 +93,16 @@ pub struct Stage {
     /// Friends' hallowed ground: place, seconds left.
     glows: Vec<(V2, f32)>,
     zones: BTreeSet<(u32, i32, i32)>,
+    /// Puddles that are drawn; squares of stubble (picture, when it caught fire); furrows.
+    wet: BTreeSet<(u32, i32, i32)>,
+    burnt: BTreeMap<u16, (u32, u32)>,
+    furrows: Vec<(V2, V2, u32)>,
+    /// What the own warden wears, as it is drawn.
+    pub wears: Option<Outfit>,
     pub loot: Around<u32>,
+    /// Things that have dropped in this world, and those that stayed behind with a place one has left.
+    pub found: u32,
+    pub left: u32,
     pub pings: Vec<Pointed>,
     pub sounds: Vec<Heard>,
     /// Things to say at the side.
@@ -170,9 +181,18 @@ impl Stage {
         self.rolling = None;
         self.glows.clear();
         self.zones.clear();
+        self.wet.clear();
+        for (id, _) in std::mem::take(&mut self.burnt).into_values() {
+            view.fx.regrow(id);
+        }
+        for f in std::mem::take(&mut self.furrows) {
+            view.fx.mend(f.2);
+        }
+        self.gust = None;
         self.pings.clear();
         (self.open, self.card, self.ways) = (None, None, None);
         if with_loot {
+            self.left += self.loot.things.len() as u32;
             for (_, _, beam) in std::mem::take(&mut self.loot.things) {
                 view.fx.loot_taken(beam);
             }
@@ -184,15 +204,9 @@ impl Stage {
         if let Some(id) = self.me.take() {
             view.despawn(id);
         }
-        let id = view.spawn(
-            Kind::Warden(Outfit::of(
-                &hero.content().loot,
-                hero.save.sheet.look[0],
-                &hero.save.worn,
-            )),
-            v3(hero.pos),
-            yaw(hero.face),
-        );
+        let outfit = outfit(hero);
+        self.wears = Some(outfit);
+        let id = view.spawn(Kind::Warden(outfit), v3(hero.pos), yaw(hero.face));
         view.follow(id);
         view.cut_to(v3(hero.pos));
         self.me = Some(id);
@@ -215,6 +229,11 @@ impl Stage {
         let here = v3(hero.pos);
         match o {
             Out::Send(_) => {}
+            // (A place of its own for this is still to come.)
+            Out::Shoved => {
+                view.hit(me, Vector3::UP, 1.0, true);
+                self.hear("hero/hurt", 1.0, None);
+            }
             Out::Swing(i) => {
                 self.begin_own(view, &hero.kit, hero.act);
                 let name = ["hero/blade_1", "hero/blade_2", "hero/blade_3"][(*i).min(2)];
@@ -536,6 +555,7 @@ impl Stage {
                 let ground = c.area(m.area.area).map(|a| &a.ground);
                 let p = ground.map_or(p, |g| g.free(p, 0.4, m.area.open));
                 let beam = view.fx.loot(v3(p), tier(item));
+                self.found += 1;
                 self.loot.things.push((p, item.clone(), beam));
                 self.hear(sounds::of_drop(item.rarity), 1.0, Some(v3(p)));
             }
@@ -589,7 +609,7 @@ impl Stage {
                     }
                     3 => {
                         let at = from + (aim - from).at_most(c.hero.skills[2].range[1]);
-                        view.fx.nova(v3(at), 2.6, c.hero.skills[2].windup);
+                        view.fx.nova_of_friend(v3(at), 2.6, c.hero.skills[2].windup);
                         self.glows.push((at, 4.3));
                         self.hear("hero/area_cast", 1.0, Some(v3(at)));
                     }
@@ -620,7 +640,13 @@ impl Stage {
             }
             ServerMsg::Phase { enemy, phase, .. } if *phase > 0 => {
                 if let Some(b) = self.foes.get(enemy) {
-                    view.act(b.id, Act::WheelPhase, 1.0);
+                    let harrow = c.foe(b.kind).is_some_and(|d| d.key == "old_harrow");
+                    let act = match (harrow, phase) {
+                        (false, _) => Act::WheelPhase,
+                        (true, 1) => Act::Rear,
+                        (true, _) => Act::Kindle,
+                    };
+                    view.act(b.id, act, 1.0);
                     let name = c.foe(b.kind).map_or("", |d| d.key.as_str());
                     let name = match name {
                         "old_harrow" if *phase > 1 => "old_harrow/ignite".to_string(),
@@ -629,10 +655,12 @@ impl Stage {
                     };
                     self.hear(name, 1.0, None);
                 }
-                let line = if *phase == 1 {
-                    "He calls those who lie below"
-                } else {
-                    "The floor itself obeys the wheel"
+                let area = c.area(m.area.area).map_or("", |a| a.def.key.as_str());
+                let line = match (area, phase) {
+                    ("rowanfall", 1) => "What was bound in sheaves gets up for him",
+                    ("rowanfall", _) => "Old Harrow is alight. Keep off the stubble",
+                    (_, 1) => "He calls those who lie below",
+                    _ => "The floor itself obeys the wheel",
                 };
                 self.news.push((line.into(), GOLD));
             }
@@ -837,7 +865,7 @@ impl Stage {
                     x.pose.scale *= 1.16;
                 }
                 let asleep = def.is_boss() && f.snap.act == Does::Idle;
-                if asleep {
+                if asleep && def.key == "wheelbearer" {
                     view.act(id, Act::WheelIntro, 1.0);
                 }
                 if f.snap.act == Does::Rise {
@@ -889,7 +917,11 @@ impl Stage {
                         b.asleep = false;
                         self.card = Some(0.0);
                         let (id, at) = (b.id, v3(f.pos));
-                        view.pace(id, 2.6, 1.0);
+                        if def.key == "wheelbearer" {
+                            view.pace(id, 2.6, 1.0);
+                        } else {
+                            view.act(id, Act::Rear, 0.7);
+                        }
                         self.sounds.push(Heard {
                             name: format!("{}/intro", def.key),
                             pitch: 1.0,
@@ -910,23 +942,26 @@ impl Stage {
             if b.asleep {
                 view.pace(b.id, 0.0, 0.0);
             }
-            if f.snap.act == Does::Posed
-                && let Some(x) = view.figure_mut(b.id)
-            {
-                // As still as a thing.
-                x.freeze = 0.2;
-            }
-            if f.snap.lit {
-                let tick = (view.time * 12.0).floor();
-                for i in 0..5 {
-                    let k = i as f32;
-                    let q = f.pos + V2::from_angle(k * 1.257) * (def.radius * 0.8);
-                    let h = 14.0 + 5.0 * (tick * 0.9 + k * 1.9).sin();
-                    let fire = view.assets.ramp.fire;
-                    view.fx
-                        .flame(up(q, 0.5 + 0.18 * k), h, 3.4, k * 0.23, fire, 0.3);
+            let kindles = view
+                .figure(b.id)
+                .and_then(|x| x.act)
+                .is_some_and(|a| matches!(a.0, Act::Kindle | Act::WheelPhase));
+            if let Some(x) = view.figure_mut(b.id) {
+                x.posed = f.snap.act == Does::Posed;
+                // (Whoever comes later finds him burning already.)
+                if f.snap.lit && !x.lit && !kindles {
+                    x.ignite();
                 }
-                view.fx.steady.push((up(f.pos, 1.0), 2.4, 2.0, Hue::Candle));
+            }
+            if def.key == "rookwife" {
+                let out = m.foes.values().filter(|o| {
+                    c.foe(o.snap.kind).is_some_and(|d| d.key == "rook")
+                        && o.snap.act != Does::Hidden
+                });
+                let home = 7usize.saturating_sub(out.count());
+                if let Some(x) = view.figure_mut(b.id) {
+                    x.flock = home;
+                }
             }
             let mut p = v3(f.pos);
             if f.snap.act == Does::Rise {
@@ -1031,6 +1066,11 @@ impl Stage {
                         marks,
                         lands: f64::from(t.lands),
                         landed: false,
+                        flies: if foe.key == "pressman" && def.key == "cask" {
+                            0.75f32.min(secs * 0.6)
+                        } else {
+                            0.0
+                        },
                     },
                 );
             }
@@ -1038,7 +1078,19 @@ impl Stage {
                 continue;
             };
             if let Some(id) = body {
-                keep(view, id, secs, def.active + def.recover);
+                if told.flies > 0.0 && secs <= told.flies {
+                    if let Some(hand) = view.figure(id).map(|f| f.pose.pos)
+                        && let Some(to) = t.marks.first()
+                    {
+                        let from = hand + Vector3::new(0.0, 2.0, 0.0);
+                        view.fx.lob("pm_cask", from, v3(*to), secs);
+                    }
+                    told.flies = 0.0;
+                } else if told.flies > 0.0 {
+                    keep(view, id, secs - told.flies, told.flies + def.recover);
+                } else if foe.key != "pressman" || def.key != "cask" {
+                    keep(view, id, secs, def.active + def.recover);
+                }
             }
             if secs <= 0.0 && !told.landed {
                 told.landed = true;
@@ -1065,7 +1117,12 @@ impl Stage {
                             }
                         }
                     }
-                    Strike::Wave { .. } => view.fx.quake(from, 1.1, true),
+                    Strike::Wave { radius, .. } => {
+                        view.fx.quake(from, 1.1, true);
+                        if foe.key != "wheelbearer" {
+                            view.fx.tremor(from, *radius, def.active);
+                        }
+                    }
                     Strike::Aura { radius, .. } => {
                         let soul = view.assets.ramp.soul;
                         for f in m.foes.values().filter(|f| f.pos.dist(t.from) < *radius) {
@@ -1089,7 +1146,8 @@ impl Stage {
             if let (Strike::Wave { radius, width }, true) = (&def.strike, secs <= 0.0) {
                 let part = (-secs / def.active).min(1.0);
                 let r = radius * part + width / 2.0;
-                view.fx.wave(u32::from(t.enemy.0), from, r, *width, false);
+                let ember = view.assets.ramp.ember;
+                view.fx.wave(u32::from(t.enemy.0), from, r, *width, ember);
             }
         }
         // Called off: the marks go out at once, and so does the pose.
@@ -1286,12 +1344,10 @@ impl Stage {
                 .and_then(|a| a.leaves.as_ref())
                 .is_some_and(|l| l.slick));
             if left <= 0.0 && slick {
-                // Must on the ground: wet and dark, with a gleam now and then. It does not hurt.
-                view.fx.mark(v3(p), radius, radius * 0.95, 1.2);
-                if view.fx.rng.unit() < dt * 3.0 {
-                    let a = view.fx.rng.range(0.0, TAU);
-                    let q = p + V2::from_angle(a) * (radius * view.fx.rng.unit());
-                    view.fx.step(v3(q), true, false);
+                // Must on the ground: it does not hurt.
+                if self.wet.insert(key) {
+                    let secs = (f32::from(z.life) / 1000.0 + left).max(0.3);
+                    view.fx.slick(v3(p), radius, secs);
                 }
                 continue;
             }
@@ -1302,6 +1358,7 @@ impl Stage {
             }
         }
         self.zones.retain(|k| on.contains(k));
+        self.wet.retain(|k| on.contains(k));
         self.sync_field(view, c, hero, m, dt, still);
         for (i, b) in hero.burning.iter().enumerate() {
             let r = hero.kit.skills[b.skill].leaves.map_or(2.0, |l| l.radius);
@@ -1330,50 +1387,52 @@ impl Stage {
             return;
         };
         let near = |p: V2| (p.x - hero.pos.x).abs() < 10.0 && (p.z - hero.pos.z).abs() < 9.5;
-        let fire = view.assets.ramp.fire;
+        // (The fires of the waystones flicker.)
         let tick = if still {
             0.0
         } else {
             (view.time * 12.0).floor()
         };
         let before = std::mem::take(&mut self.blaze);
-        for (i, (cell, at)) in m.fires.iter().enumerate() {
+        for (cell, at) in &m.fires {
             let since = ((m.now - f64::from(*at)) / 1000.0) as f32;
-            let p = area.stubble.at(*cell);
-            if !(0.0..knell_sim::BURNS).contains(&since) || !near(p) {
+            if !(0.0..knell_sim::BURNS).contains(&since) {
                 continue;
             }
-            self.blaze += 1.0;
-            // Small at first (it does not hurt yet), then high, then low.
-            let size =
-                (since / knell_sim::CATCHES).min(1.0) * ((knell_sim::BURNS - since) / 0.7).min(1.0);
-            for j in 0..3 {
-                let k = (i * 3 + j) as f32;
-                let q = p + V2::from_angle(k * 2.4) * 0.38;
-                let h = (12.0 + 7.0 * (tick * 0.8 + k * 1.7).sin()) * size;
-                view.fx.flame(v3(q), h.max(2.0), 4.0, k * 0.37, fire, 0.3);
-            }
-            if cell % 5 == 0 {
-                view.fx
-                    .steady
-                    .push((up(p, 0.8), 2.6 * size + 0.4, 2.0 * size, Hue::Candle));
+            let p = area.stubble.at(*cell);
+            self.blaze += if near(p) { 1.0 } else { 0.0 };
+            if self.burnt.get(cell).is_none_or(|b| b.1 != *at) {
+                let id = view.fx.burn(v3(p), 0.5, knell_sim::BURNS - since);
+                if let Some(old) = self.burnt.insert(*cell, (id, *at)) {
+                    view.fx.mend(old.0);
+                }
             }
         }
+        self.burnt.retain(|_, (id, at)| {
+            let bare = m.now < f64::from(*at) + f64::from(knell_sim::BARE) * 1000.0;
+            if !bare {
+                view.fx.regrow(*id);
+            }
+            bare
+        });
         if before == 0.0 && self.blaze > 0.0 {
             self.hear("world/fire_start", 1.0, None);
         }
         self.wind = (self.wind - dt * 1.5).max(0.0);
-        let ink = view.assets.ramp.ink;
-        for f in m
-            .furrows
-            .iter()
-            .filter(|f| near((f.from + f.to) * 0.5) || near(f.from) || near(f.to))
-        {
-            let side = (f.to - f.from).unit().side();
-            for k in [-0.36, -0.12, 0.12, 0.36] {
-                let off = side * (f.width * k);
-                let (a, b) = (up(f.from + off, 0.02), up(f.to + off, 0.02));
-                view.fx.stroke(a, b, 3.0, ink, 0.0);
+        let there = |f: &(V2, V2, u32)| m.furrows.iter().any(|x| x.from == f.0 && x.to == f.1);
+        self.furrows.retain(|f| {
+            let stays = there(f);
+            if !stays {
+                view.fx.mend(f.2);
+            }
+            stays
+        });
+        for f in &m.furrows {
+            if !self.furrows.iter().any(|x| x.0 == f.from && x.1 == f.to) {
+                let glows = if self.burning_boss { 4.0 } else { 0.0 };
+                let (a, b) = (v3(f.from), v3(f.to));
+                let id = view.fx.furrow(a, b, f.width / 2.0, 0.9, glows);
+                self.furrows.push((f.from, f.to, id));
             }
         }
         if let Some((g, h)) = m
@@ -1383,38 +1442,15 @@ impl Stage {
         {
             let since = ((m.now - f64::from(g.at)) / 1000.0) as f32 - h.windup;
             if since < blow.secs {
-                // Few and slow while it is announced, then many and fast: always the way it will push.
                 let strong = since >= 0.0;
-                let n = if strong { 60.0 } else { 16.0 } * dt * 8.0;
-                let n = n as usize + usize::from(view.fx.rng.unit() < n.fract());
                 if strong && self.wind < 1.0 {
                     self.hear("world/gust", 1.0, None);
                 }
                 self.wind = if strong { 1.0 } else { 0.0 };
-                let pale = view.assets.ramp.dust;
-                for _ in 0..n {
-                    let r = &mut view.fx.rng;
-                    let at = hero.pos
-                        + V2 {
-                            x: r.range(-8.0, 8.0),
-                            z: r.range(-7.0, 7.0),
-                        };
-                    let y = r.range(0.2, 2.6);
-                    let l = if strong {
-                        r.range(1.2, 2.8)
-                    } else {
-                        r.range(0.3, 0.8)
-                    };
-                    view.fx.stroke(
-                        up(at, y),
-                        up(at + g.dir * l, y),
-                        1.0,
-                        pale,
-                        if strong { 4.0 } else { 2.6 },
-                    );
-                }
                 if self.gust != Some(g.at) {
                     self.gust = Some(g.at);
+                    let before = (-since).max(0.05);
+                    view.fx.gust(v3(g.dir), before, blow.secs);
                     self.news
                         .push(("The wind rises: get behind something solid".into(), GOLD));
                     self.hear("world/gust_warn", 1.0, None);
@@ -1429,7 +1465,9 @@ impl Stage {
             .filter(|(_, w)| near(w.at))
         {
             let open = m.area.ways >> i & 1 == 1;
-            view.fx.wave(60_000 + i as u32, v3(w.at), 1.15, 0.10, open);
+            let ramp = &view.assets.ramp;
+            let ramp = if open { ramp.soul } else { ramp.dust };
+            view.fx.wave(60_000 + i as u32, v3(w.at), 1.15, 0.10, ramp);
             if open {
                 view.fx.steady.push((up(w.at, 0.7), 2.2, 1.5, Hue::Soul));
                 let soul = view.assets.ramp.soul;
@@ -1463,18 +1501,13 @@ impl Stage {
         }
         for (key, f) in &m.friends {
             let Some(s) = &f.state else { continue };
-            let look = f.info.sheet.look[0] & 3;
-            if self.friends.get(key).is_some_and(|x| x.look != look)
-                && let Some(x) = self.friends.remove(key)
-            {
-                view.despawn(x.id);
+            let look = Outfit::unpack(&f.info.sheet.look);
+            if let Some(x) = self.friends.get_mut(key).filter(|x| x.look != look) {
+                x.look = look;
+                view.dress(x.id, look);
             }
             if !self.friends.contains_key(key) {
-                let id = view.spawn(
-                    Kind::Warden(Outfit::unpack(&f.info.sheet.look)),
-                    v3(f.pos),
-                    yaw(f.face),
-                );
+                let id = view.spawn(Kind::Warden(look), v3(f.pos), yaw(f.face));
                 view.fx
                     .twinkle(up(f.pos, 1.0), 14, 0.7, view.assets.ramp.gold);
                 let act = HeroAct::Idle;
@@ -1514,6 +1547,14 @@ impl Stage {
                 }
             }
             (x.act, x.since) = (act, s.since);
+            if f.info.downed {
+                // Who lies there: a ring in the colour of the cloak, and a light on them.
+                let r = &view.assets.ramp;
+                let ramp = [r.red, r.gold, r.ice, r.bone][usize::from(look.cloak & 3)];
+                view.fx
+                    .wave(61_000 + u32::from(key.0), v3(f.pos), 1.05, 0.14, ramp);
+                view.fx.steady.push((up(f.pos, 1.0), 2.0, 1.4, Hue::White));
+            }
             if act == HeroAct::Help && view.figure(x.id).is_some_and(|f| f.act.is_none()) {
                 view.act(x.id, Act::Kneel, 1.0);
             }
@@ -1647,6 +1688,12 @@ fn ground(kit: &HeroDef) -> f32 {
 }
 
 /// Keeps an action in time: it lands in `left` seconds, and what follows takes `after`.
+/// What the warden wears, as others see it.
+pub fn outfit(hero: &Hero) -> Outfit {
+    let save = &hero.save;
+    Outfit::of(&hero.content().loot, save.sheet.look[0], &save.worn)
+}
+
 fn keep(view: &mut View, id: Id, left: f32, after: f32) {
     let Some((act, _, _)) = view.figure(id).and_then(|f| f.act) else {
         return;
@@ -1662,12 +1709,15 @@ fn keep(view: &mut View, id: Id, left: f32, after: f32) {
 
 /// Ground that burns: a hatched patch with small flames and a light of its own.
 fn burn(view: &mut View, id: u32, p: V2, r: f32, ours: bool, still: bool) {
-    view.fx.wave(id, v3(p), r, r, ours);
-    let ramp = if ours {
-        view.assets.ramp.soul
+    let ramps = &view.assets.ramp;
+    let (edge, ramp) = if ours {
+        (ramps.soul, ramps.soul)
     } else {
-        view.assets.ramp.fire
+        (ramps.ember, ramps.fire)
     };
+    // (Ours is a ring with a few flames: whatever happens inside is to be seen.)
+    view.fx
+        .wave(id, v3(p), r, if ours { 0.12 } else { r }, edge);
     let tick = if still {
         0.0
     } else {
@@ -1676,12 +1726,18 @@ fn burn(view: &mut View, id: u32, p: V2, r: f32, ours: bool, still: bool) {
     for i in 0..11 {
         let k = i as f32;
         let a = k * TAU * 0.381_966;
-        let q = p + V2::from_angle(a) * (r * 0.92 * ((k + 0.5) / 11.0).sqrt());
-        let h = 11.0 + 5.0 * (tick * 0.8 + k * 1.7).sin();
+        let out = if ours {
+            0.95
+        } else {
+            ((k + 0.5) / 11.0).sqrt() * 0.92
+        };
+        let q = p + V2::from_angle(a) * (r * out);
+        let h = if ours { 7.0 } else { 11.0 } + 5.0 * (tick * 0.8 + k * 1.7).sin();
         view.fx.flame(v3(q), h, 3.0, k * 0.37, ramp, 0.3);
     }
     let hue = if ours { Hue::Soul } else { Hue::Candle };
-    view.fx.steady.push((up(p, 0.7), r + 1.2, 1.9, hue));
+    let strong = if ours { 0.9 } else { 1.9 };
+    view.fx.steady.push((up(p, 0.7), r + 1.2, strong, hue));
 }
 
 /// How a thing shines on the floor.
