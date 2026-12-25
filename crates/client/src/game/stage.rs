@@ -1079,6 +1079,33 @@ impl Stage {
                 }
             }
         }
+        // Whoever stands near enough of those who sing cannot die. (Which group they are of is not told: a short distance is
+        // the same, or nearly.)
+        let sings = |f: &&knell_sim::FoeView| {
+            let d = c.foe(f.snap.kind);
+            let silent = matches!(
+                f.snap.act,
+                Does::Stagger | Does::Rise | Does::Hidden | Does::Idle
+            );
+            d.is_some_and(|d| d.choir > 0) && !silent
+        };
+        let singers: Vec<_> = m.foes.values().filter(sings).collect();
+        let kept = |f: &&knell_sim::FoeView| {
+            let near = singers.iter().filter(|s| s.pos.dist(f.pos) < 14.0);
+            let needed = singers.first().and_then(|s| c.foe(s.snap.kind));
+            let up = !matches!(f.snap.act, Does::Idle | Does::Hidden) && !f.friend;
+            up && near.count() >= needed.map_or(usize::MAX, |d| usize::from(d.choir))
+        };
+        let ids = |all: Vec<&knell_sim::FoeView>| -> Vec<Id> {
+            let id = |f: &&knell_sim::FoeView| Some(self.foes.get(&f.snap.id)?.id);
+            all.iter().filter_map(id).collect()
+        };
+        let kept: Vec<_> = if singers.is_empty() {
+            Vec::new()
+        } else {
+            m.foes.values().filter(kept).collect()
+        };
+        view.choir(&ids(singers), &ids(kept));
         // Nets: whose, by where they are held.
         let holds = |p: V2| {
             let near = |f: &&knell_sim::FoeView| f.pos.dist(p) < 0.01;
@@ -1182,7 +1209,7 @@ impl Stage {
                         marks,
                         lands: f64::from(t.lands),
                         landed: false,
-                        flies: if foe.key == "pressman" && def.key == "cask" {
+                        flies: if matches!(def.key.as_str(), "cask" | "throw_arm") {
                             0.75f32.min(secs * 0.6)
                         } else {
                             0.0
@@ -1199,12 +1226,16 @@ impl Stage {
                         && let Some(to) = t.marks.first()
                     {
                         let from = hand + Vector3::new(0.0, 2.0, 0.0);
-                        view.fx.lob("pm_cask", from, v3(*to), secs);
+                        if def.key == "throw_arm" {
+                            view.fx.arm(from, v3(*to), secs);
+                        } else {
+                            view.fx.lob("pm_cask", from, v3(*to), secs);
+                        }
                     }
                     told.flies = 0.0;
                 } else if told.flies > 0.0 {
                     keep(view, id, secs - told.flies, told.flies + def.recover);
-                } else if foe.key != "pressman" || def.key != "cask" {
+                } else if !matches!(def.key.as_str(), "cask" | "throw_arm") {
                     keep(view, id, secs, def.active + def.recover);
                 }
             }
