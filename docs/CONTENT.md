@@ -191,6 +191,163 @@ into sectors that have to be cut open while spores fill them; in the end the gro
 
 **Things** (new meshes): `iron_column`, `planter`, `palm_tub`, `glass_table`, `watering_tank`, `spore_pod`, `railing_iron`, `root_wall` (is an enemy: 0 to 1 grown), `heartroot`, `stump_box`, `skep`.
 
+# The Cinder Kilns (area 5, design)
+
+Key `kilns`, level 17, exit from the Glasshouse. Nothing of this is in the data yet; numbers are where to begin.
+
+**Place.** The brickworks where the seven bells were cast. Black brick, ember orange from below, ash falling like slow snow, sky the colour of a bruise. Three round kilns, each with a ring gallery around it, joined by
+narrow brick bridges over the clay pit. **The floor is the area.** Between the brick ribs lies **crust**: slag that has skinned over the embers. It carries whoever keeps moving. Whoever stands on one plate (3 m) for 1.6 s
+in all sees it glow, hears it tick, and 0.9 s later it breaks. Falling costs a tenth of one's health and puts one back on the nearest brick; nobody is stuck and nobody dies of the fall. Enemies break it too and fall for good, unless they are light. A plate is whole again after
+18 s. Brick (dark, with a raised edge) always carries, and there is a way over brick alone to everywhere. Second hazard: **kiln doors** breathe out in turn (`every` 14 s, cone of 9 m, announced 1.4 s by a rising glow and by ash drawn *towards* the door).
+
+| Name, key | Silhouette | Movement | Tactic | What the player learns |
+| --- | --- | --- | --- | --- |
+| **Clinker** `clinker` | squat lump of fused slag with two thick arms, no head; glowing cracks when hot | hot: a fast rolling waddle; cold: one grinding step a second | goes **hot** (4 s) and **cold** (3 s) by turns; hot it takes full damage and one and a half times the push, cold a fifth of it, but then it hits hardest | Strike while the iron is hot, walk while it is cold |
+| **Bellowsman** `bellowsman` | wide man bent under a leather lung as big as himself, brass nozzle for a mouth | side steps, always so that crust or an edge lies behind you | draws a long breath (pulls you 3 m), then blows (pushes 6 m in a cone); no wound at all. Its breath heats every Clinker in it | Where you stand matters more than what hits you; stand before a wall |
+| **Emberfoot** `emberfoot` | a pair of small burning shoes and a wisp of child above them, often six in a row | walks **exactly the way you walked**, 2.5 s behind, wherever that led; no pathfinding of its own | burns what it touches. Where your trail crosses itself they run into each other and go out | Your own way is a weapon: draw loops |
+| **Hodman** `hodman` | tall, a hod of bricks over the shoulder, trowel, apron stiff with mortar | walks a wide arc, putting down a course of wall behind himself | **builds**: low walls (2.4 m, stop feet and shots, three at most) that shut you in with the others. A blow takes a wall down slowly, a Toll throws it over onto whoever stands behind it | Break out early, or let him build and then ring |
+| **Temperer** `temperer` | smith in seven aprons of scale, face behind a quenching mask; his plates show the colour of what they know | strides straight on, never fast, never stops | is **tempered** against whatever hit him last: the same blow, skill or Toll twice running does nothing but ring. Any other does all | Use everything you have |
+| **Fusekeeper** `fusekeeper` | thin, crouching, a reel of fuse for a belly, a spark held in tongs | keeps 8 to 12 m away and circles, paying out fuse | sets a **keg** near you and lights a fuse 9 m long (the spark runs 3 m/s). Whoever walks across the fuse, or strikes it, puts it out; the keg goes off among friend and foe | Look at the floor; cut it, or lead them to the keg |
+
+| Attacks | |
+| --- | --- |
+| Clinker | `slap` (hot; arc 1.8 m, 100 degrees, 0.6 s), `drop` (cold; falls forward: lane 2.6 x 1.4 m, 1.1 s, heavy). `quench`: turns cold, a puff of steam, no wound |
+| Bellowsman | `draw` (cone 7 m, 60 degrees, 1.0 s, pulls), then `blow` (cone 8 m, 60 degrees, 0.5 s after it, pushes); `nozzle` (arc 1.6 m, 0.6 s) when somebody is close |
+| Emberfoot | no windup: its trail is the announcement, drawn as small scorched prints ahead of it. Touch: a small wound every 0.5 s; one good blow ends it |
+| Hodman | `course` (wall, 1.0 s, marked on the floor), `trowel` (arc 1.9 m, 0.65 s), `brick` (one slow lob, circle 1.2 m, 1.0 s) |
+| Temperer | `hammer` (circle 1.7 m ahead, 0.9 s), `anvil` (ring of 3.2 m, 1.2 s, when surrounded) |
+| Fusekeeper | `keg` (blast 3.4 m when the spark arrives, 3 s or longer), `flick` (one spark, 8 m/s, 0.7 s) |
+
+**The Stoker** (`stoker`, boss; carries the fifth clapper as a poker): four metres of soot and muscle, arms to the ground, **his belly is a furnace with an iron door**, a coal shovel like a boat. Round kiln floor, 13 m: a hub and a rim of brick, crust between them, four **dampers** (iron wheels) on the
+rim, a coal heap in the north. **The fight is about how he is fed.** His heat is a gauge that everybody sees (the glow of his ribs, and the bar under his health). It falls by itself, and he goes to the heap to eat. *Cold*: slow, armoured, hits like a wall. *Hot*: quick, throws, but
+his armour is soft. *Overfed*: the door bursts open, he kneels 5 s and takes twice the damage, and the room is hot. Turning a damper (2 s of standing there, or one Toll) sends heat to him or takes it from him: so the players set the pace, and a good group feeds him on purpose.
+- *First* (all): `shovel` (arc 4.5 m, 130 degrees, 1.0 s), `stoke` (eats: heat up, 1.6 s, can be broken off by a Toll), `rake_out` (embers in a lane of 12 m that stay 4 s, 1.1 s).
+- *Second* (from 65 %): eats Clinkers whom he calls, one bite much heat; `slab` (tears up a plate and throws it: circle 2.6 m, 1.2 s; the hole stays 18 s); `chimney` (all four kiln doors one after another, the order shown by their glow).
+- *Third* (from 30 %): never quite cold again; `run` (dash of 11 m across the crust, which breaks behind him 0.8 s later); the rim is whole, the middle comes and goes. Never more than half of the crust is open at once.
+
+**Event** `last_firing`, *The Last Firing*: in the second kiln stands a small bell in its mould, half fired. It needs an even heat for 25 s: two bellows, 9 m apart, each raises its side, and both have to stay between two marks. Alone: run between them, the marks are wide enough. Together: one each. Clinkers come to the warmth.
+
+**Way through**: `yard` (clay carts, first crust with much brick) - `first_kiln` (ring gallery, Emberfeet) - bridge - `drying_lofts` (narrow lanes between racks of bricks, Hodmen) and `second_kiln` (kiln doors, the event), either first - `clay_pit` (wide, mostly crust, Fusekeepers) - `stoker_floor`, open when lofts, second kiln and pit are cleared.
+
+**Things** (new meshes): `brick_rack`, `clay_cart`, `kiln_dome` (background, 9 m), `kiln_door` (0 to 1 open), `crust_plate` (whole, ticking, broken), `iron_bridge_rail`, `damper_wheel`, `coal_heap`, `keg`, `fuse` (a strip on the floor), `brick_wall_low` (0 to 1 built; falling), `bell_mould`, `bellows_stand`, `chimney_stub`.
+**Sound.** Bed: a low furnace breath in D that swells before a door opens, ticking crust, ash. Telegraph bands: Clinker a stony crack at 500 Hz, Bellowsman an indrawn wheeze (noise, 1 to 3 kHz), Hodman a trowel's scrape at 4 kHz, Temperer an anvil at 1.2 kHz, Fusekeeper a hiss above 6 kHz, the Stoker a grate's groan below 400 Hz. A blow that a Temperer
+knows sounds like a dull ting: one has to *hear* that it did nothing. Music: `kilns_explore` 66 BPM, `kilns_combat` 132 BPM, D phrygian, hammers on iron; `stoker` 126 BPM.
+
+# Hartsnow Pass (area 6, design)
+
+Key `hartsnow`, level 21, exit from the Kilns.
+
+**Place.** The road over the mountain by which the dead were once carried down to Orrow Vale. White glare and blue shadow; wayside shrines up to the roof in snow, cairns with red rags, a hut, a frozen tarn. **The whiteout is the area.** Every 55 s, by the clock of the world, the horn of the wind sounds; 6 s later the snow closes for 16 s. Then one sees **5 m**; beyond that nothing but what glows,
+and the tracks in the snow, which stay 12 s. Never a blow out of the white: every mark on the floor is drawn through it, and an enemy that has never been in sight begins nothing. Fires hold it off: 8 m of clear air around a burning **brazier**; and a Toll tears a hole of 10 m into it for 4 s. Second hazard: **thin ice** (dark blue; the thick is white): one slides on all ice, and thin ice breaks where a
+heavy blow or somebody big comes down. The hole is cold water: one is carried to its edge in a second and walks 0.7 as fast for 3 s. It freezes again in 14 s.
+
+| Name, key | Silhouette | Movement | Tactic | What the player learns |
+| --- | --- | --- | --- | --- |
+| **Roped Pilgrim** `roped_pilgrim` | hooded, a bundle on the back, **a rope to the next**; always four in a line | the four move as one string: the first leads, the rest swing out behind like a whip | whatever pushes one pulls all; a dead one is an anchor the others have to drag. The last one swings in with a hook | Choose whom you kill: the middle one ties them down, the first one leaves them blind. Into the water with one, and all go |
+| **Lantern Widow** `lantern_widow` | very tall, bent, a lantern on a long pole hanging before a face that is only a shawl | in clear air she is far off and only walks away; in the white she comes to 7 m and waits | her light looks like a brazier or a friend's bell. Whoever comes within 2 m of it is wound into the shawl (held 1.2 s, a dodge frees) and struck | True lights stand still; **hers sways**. (Never only by colour) |
+| **Hallooer** `hallooer` | broad old man on a ledge with an alphorn twice his length | never leaves his ledge; one gets up there by a side path, or shoots | calls down **snow slides**: a lane of 5 m right across the ground, marked 2.2 s, sweeps everybody 9 m along, friend and foe, and lies there as a drift one has to wade | Read the slope; stand so that it takes the others |
+| **Skater** `skater` | long legs, one blade for a foot, arms on the back, head low; a scarf of ice | only on ice, on great smooth curves, very fast; cannot stop | does not aim at you: it **cuts a ring** around you. When the ring closes, all inside breaks and sinks | Leave the ring before it closes, or stand in its way: a blow from the front throws it |
+| **Rimeling** `rimeling` | a snowball with fingers, ten or more | hops, scatters when one runs at it, comes back | strikes nobody. **Clings**: each one on you slows by 8 % (at most five); at five one freezes for 1 s. A dodge shakes off all, fire melts them | Small things add up; don't waste your dodge |
+| **Hearthless** `hearthless` | naked, grey, hollow belly, hands spread before it as if to warm them | walks past you, straight to the nearest **fire** | cares for no player: it *eats fires*. While it warms itself (3 s) it can be struck freely; a brazier it has eaten is dark until somebody holds a burning one's flame to it | Not every enemy is after you; guard what you need |
+
+| Attacks | |
+| --- | --- |
+| Roped Pilgrim | `hook` (arc 2.0 m, 0.7 s), `crack` (the string swings: a sweep of 6 m and 120 degrees in 0.8 s, windup 1.1 s; not with fewer than three) |
+| Lantern Widow | `wind_in` (circle 2 m around the lantern, 0.8 s, holds), `pole` (lane 4.5 x 0.8 m, 0.8 s) |
+| Hallooer | `slide` (lane 5 m wide, 2.2 s), `breath` (cone 4 m, 0.7 s, pushes; only on his ledge) |
+| Skater | `ring` (radius 3.5 m in 2.6 s; the cut shows behind it as a bright line, the rest of the circle as dots), `pass` (dash 10 m, 0.8 s) |
+| Rimeling | `leap` (0.6 s, 2 m, no wound, clings) |
+| Hearthless | `swat` (ring of 1.8 m, 0.7 s, only if struck while it warms itself) |
+
+**The Ninth Hart** (`ninth_hart`, boss; the sixth clapper hangs in its throat): white, three metres at the shoulder, thin as in the last month of winter, **antlers of ice with nine tines**, a bell mouth where the throat should be. Eight harts drew the winter sledge that brought the dead over the pass; the ninth was the one that walked beside them. The frozen tarn, 15 m, thick ice at the rim
+and around three standing stones, thin in patches between; two braziers. **The fight is about finding it.** It has nine tines, and they are its armour: each time it is brought down one breaks.
+- *First* (all, clear air): `sweep` (antlers, arc 4 m, 160 degrees, 0.95 s), `toss` (circle 1.6 m ahead, 0.8 s, throws 5 m), `gallop` (dash 18 m, 1.2 s, breaks thin ice behind itself). Lured over ice it has broken before, it goes in and lies 4 s.
+- *Second* (from 66 %): it lowers its head and the white closes. **Nine harts** walk around you. Eight are snow: their blows are drawn paler, do nothing but push, and **leave no tracks**. Strike the true one and all fall apart; strike a wrong one and it bursts into Rimelings. A Toll shows for a moment who casts a shadow.
+- *Third* (from 33 %): white and clear by turns; its gallops leave floes, `stamp` (wave 14 m wide in reach, 1.3 s) tips them, and it calls with the bell in its throat: `lament` (three rings around it, one after another, 0.7 s apart, the middle stays free). It eats fire, too: whoever keeps one brazier alight keeps one place where it can be seen.
+
+**Event** `cold_watch`, *The Cold Watch*: three beacons on the pass want lighting. The flame has to be **carried** from the hut in a bowl, and goes out if its bearer dodges, falls or is struck; the wind slows them. Alone: by the sheltered way behind the shrines, when the air is clear. Together: one carries, the others keep the way. Each lit beacon stays lit and holds off the white for good.
+
+**Way through**: `hut` (fire, the flame bowl) - `lower_road` (Roped Pilgrims, first white) - `shrines` (narrow, Lantern Widows) - `ledges` (a wide slope under two Hallooers) and `tarn_shore` (first ice, Skaters), either first - `cairn_field` (braziers, Hearthless) - `tarn`, open when ledges, shore and cairns are cleared.
+
+**Things** (new meshes): `wayside_shrine`, `cairn_rag`, `snow_hut`, `brazier_iron` (lit, dark), `beacon`, `flame_bowl` (carried), `sledge_wreck`, `standing_stone`, `snow_drift` (0 to 1), `icicle_row`, `ice_plate` (thick, thin, broken), `rope` (between two figures), `prayer_flags`, `alphorn_ledge`.
+**Sound.** Bed: wind; in the white it drops to a muffled hush, one's own breath and steps, so that the ear feels closed in. The horn before it: A2, 3 s. Telegraph bands: Pilgrims a rope's creak at 700 Hz, Widow a lantern's squeak at 3 kHz, Hallooer the alphorn D3 to A3, Skater a singing blade at 5 kHz, Rimelings a dry crunch, Hearthless no telegraph but an indrawn shiver; the Hart a
+cracked bell under a stag's roar below 900 Hz. Music: `hartsnow_explore` 60 BPM, almost nothing, open fifths; `hartsnow_combat` 120 BPM, D dorian, low strings; `ninth_hart` 138 BPM.
+
+# The Undertower (area 7, design)
+
+Key `undertower`, level 25, exit from the Pass, behind the tarn: the hole in the ice is a stair.
+
+**Place.** Every bell tower of the vale throws a shadow, and here all seven have grown together: a belfry that hangs **downwards** into a violet nothing, gold where the ropes have worn it. One walks on the undersides of the floors; stars below. **The Stroke is the area.** The tower beats time: every 12 s it strikes, and four lamps in the floor count the last 4 s before it. At each stroke the **turning floors** (discs with bridges)
+go round by a quarter, 1.5 s, carrying whoever stands on them; the bridges then lead elsewhere. Nobody is crushed or thrown down: rails rise while it turns. Which way the next stroke turns is on the lamps: they light up in that direction. This last area **turns earlier lessons upside down**: whoever plays by habit does the wrong thing.
+
+| Name, key | Silhouette | Movement | Tactic | Which lesson it turns round |
+| --- | --- | --- | --- | --- |
+| **Averted** `averted` | thin, hands before its face, its back always bent away; a dozen at once | **flees from your gaze** (60 degrees where you aim), rushes in from where you don't look, at double speed | claws at backs. Seen, it cowers and takes twice the damage | *The Gaunts came at you.* These you must look at: turn, stand back to back |
+| **Mute** `mute` | a bell ringer with a sack over the head and a clapperless bell held out | follows your Toll like a scent; else stands and listens | **a Toll within 7 m of it is swallowed**, and its own bell charges with it: its next blow is your ring, against you. Without that it is weak | *The Toll answers everything.* Here silence does |
+| **Counterweight** `counterweight` | two hulking figures on the ends of one chain that runs up into the dark over a wheel | one down on the floor and slow, the other hanging 3 m up; whenever the lower is hurt it rises and the other comes down | **what one loses the other gains**, half of it. Only if both are below a fifth of their health do they fall, together | *Finish what you start.* Here one has to keep the balance |
+| **Belated** `belated` | a warden's outline in tarnished gold, blurred like a figure that moved in a photograph | walks where you were **4 s ago**, does what you did there | your own blows and skills, late, against you. It has no other | *The Twin answered at once.* This one plans with you: strike where you will not be in 4 s |
+| **Confessor** `confessor` | huge, folded in a cope of iron leaves like a closed flower; a lit candle inside | glides slowly, closed; opens only to strike | can be hurt **only while it strikes**: from the beginning of its windup until 0.5 s after the blow | *Step back from a windup.* Here one steps in |
+| **Winder** `winder` | long-armed, walks on its hands, with feet on a crank | sits on the axle of a turning floor and never leaves it | winds the floor **between** the strokes, and brings you to where the others wait. Walking against it, or a second player on the counter-crank, stops it; stopped, its spring breaks and it lies there | *The place was yours to choose.* Here it moves under you |
+
+| Attacks | |
+| --- | --- |
+| Averted | `claw` (arc 1.4 m, 0.5 s, only from outside your gaze; heard before: a quick breath) |
+| Mute | `nod` (arc 1.8 m, 0.8 s, weak), `stolen_toll` (ring of 6 m, 1.2 s, with your own sound backwards) |
+| Counterweight | `drop` (the upper one comes down: circle 2.4 m, 1.2 s), `chain` (sweep of 5 m, 200 degrees in 1.4 s, 1.0 s) |
+| Belated | your chain and skills with a windup of at least 0.6 s, at a third of your power, never more than two on the way at once |
+| Confessor | `absolve` (cone 5 m, 70 degrees, 1.1 s), `kneel` (ring of 3 m, 1.3 s), `leaves` (eight blades around, 7 m/s, 1.0 s) |
+| Winder | `wind` (the floor turns 60 degrees in 2 s, lamps show it 1 s before), `kick` (ring of 2 m, 0.7 s) |
+
+**The Ringer** (`ringer`, last boss): a warden like you, hood, hand bell, **a red cloak that has gone grey**, seven empty bell ropes tied around the waist, seven holes in the coat where the clappers hung. Not large: a head taller than you, and that is all. The lowest floor: a disc of 14 m over the void, seven great bells hanging around it mouth *upwards*. **The fight is a conversation.** Whatever they ring can be
+**answered**: a Toll within 0.5 s of their stroke (the ring on the floor closes on the moment) turns it back and throws them off balance for 4 s. A bell rung at any other time gives them strength. Wounds they get charge your bell faster than usual, so there is an answer about every 15 s; two wardens can take turns, and a peal as an answer counts twice.
+- *First* (all): `call` (a wave of 13 m, 1.4 s, to be answered or dodged), `clapper` (chain of three: arc 2.4 m, 0.7 / 0.5 / 0.8 s), `step` (is somewhere else at the next stroke; the lamps show where).
+- *Second* (from 70 %), *the seven strokes*: each stroke one of the great bells swings, and its keeper's rule holds until the next: **1** a wheel rolls along the rim; **2** furrows that trip *them*; **3** water to the knee, falling; **4** two roots part the floor; **5** the middle is crust; **6** the white closes to 6 m; **7** nothing but the Ringer, quick. The bell that comes next has already begun to
+  sway. Nothing new, and all of it to be used against them.
+- *Third* (from 25 %): they let the bell fall, and **all sound goes**: music, blows, steps, the tower; only the marks on the floor and the lamps remain. They fight with bare hands and what they know: `clapper` without a pause, `last_call` (three waves, one from each side and one from the middle, 0.9 s apart). There is nothing to answer in the silence, so the bell in your own hand fills by itself, slowly: when it is full,
+  ring. That Toll is the first sound, and it ends the fight.
+
+**Event** `eighth_rope`, *The Eighth Rope*: seven ropes hang around the third floor, an eighth without a bell in the middle. The tower plays four strokes, each with its lamp; pull the ropes in that order, 2 s each at most, three times, longer each time. Alone: remember. Together: share them out. Whoever is wrong hears it again and has the Averted at the door. The floors go on turning meanwhile.
+
+**Way through**: `stair` (one sees the whole tower upside down) - `first_floor` (one turning disc, Averted) - `rope_loft` (Mutes) and `gallery_of_shadows` (Belated, alone at first), either first - `third_floor` (three discs, Winders, the event) - `counting_room` (Confessor, Counterweight; the great clockwork) - `under_bell`, open when loft, gallery and counting room are cleared.
+
+**Things** (new meshes): `bell_upturned` (seven sizes, swinging 0 to 1), `bell_rope`, `rope_wheel`, `turning_floor` (disc, 6 and 9 m), `floor_lamp` (off, on, direction), `clockwork_wall` (background, moving), `rail_rising` (0 to 1), `crank`, `iron_leaves` (the Confessor's, 0 to 1 open), `hanging_stair`, `shadow_tower` (background), `star_below` (background).
+**Sound.** Bed: no wind; the tower's own hum, D1 with its fifth, and the ticking of the last 4 s, one tick a second, the stroke itself D2. Telegraph bands: Averted a quick breath at 4 kHz, Mute a cloth-dull knock at 300 Hz, Counterweight chain links at 2 kHz, Belated your own sounds, reversed, Confessor iron leaves opening at 900 Hz, Winder a ratchet at 1.5 kHz; the Ringer a clear bell a semitone too low, that is in
+tune again when it has been answered. Music: `undertower_explore` 60 BPM (three bars of four are exactly one stroke of 12 s), `undertower_combat` 120 BPM, `ringer` 120 BPM on the same bars; in the third phase none at all.
+
+# The ending (design)
+
+**What was wrong.** The bells never put the dead to rest. They held them: rung each evening, they kept Orrow Vale's dead under the ground and awake. The Ringer was a warden, the first who heard it, and cut the clappers out so that it would stop. Then the dead got up; and each clapper, lying where it had been thrown, drew somebody to itself who grew around it: the Wheelbearer's hub, Old Harrow's breast, the Tidewife's buoy,
+Mother Vetch's face, the Stoker's poker, the Hart's throat. The seventh is in the bell in your hand. That is why it could not be rung, and why it can be now: it has been learning from every blow.
+This is told in few lines and without a speech: by one sentence under the name of each area, by what bosses drop (`clapper_1` to `clapper_6`, shown at the belt of the figure), and by what the Ringer says between the phases, three lines in all: *"Do you know what they hear?"* / *"I took it out so they could sleep."* / *"Then ring it better than I did."*
+
+**The last peal** (about 70 s, can be broken off after 5 s; the player plays it, it is no film). The Ringer kneels and holds out a rope. The seven bells turn over, mouth down. Each clapper goes to its bell, in the order in which they were won, and at each lamp whoever plays gives a Toll: seven Tolls, each with the picture of its area above the tower for a moment, its enemies standing still, looking up, and lying down. A Toll that comes late is
+simply late; nobody can fail here. Friends share the seven; one after another is as good as all together. For the seventh one's own bell rings, and it is not cracked any more. Then it is quiet, and it stays quiet: morning over the Cloister, the first daylight of the game. The Ringer is not there. The grey cloak hangs on the lychgate, and is ours (a cloak colour, `look`). Names of those who played, the time, then the credits over the morning; then back to the Cloister, by day, without
+enemies, until somebody rings the bell at the lychgate.
+
+**What the tiers mean.** One peal lays one night to rest. The vale has buried its dead for a thousand years, in layers, and under those who sleep now lie older ones, who have heard the bells for longer. Ringing the bell at the lychgate goes down one layer: **it is the same vale, one night deeper.** So the tiers keep their names: *The Silence* (this story), *The Second Night*, *The Third Night*, *Dead of Night*, and *The Eighth Bell*: the one that hangs under the
+Undertower, that nobody has cast and that the eighth rope belongs to.
+- `TierOpen` comes from the Ringer's end alone (now: from whichever area is the last). Choosing a tier stays as it is; the way to choose it is the bell at the lychgate, and a list in the menu.
+- What changes with the tier besides numbers, one thing each, always shown on the screen when it is chosen: **second** burdens come twice as often, and one elite in each area is always there; **third** groups borrow one kind from the area before; **dead of night** bosses begin in their second phase; **the eighth bell** the Stroke of the Undertower is heard everywhere: every 12 s enemies in sight are quicker for 2 s, and so are you.
+- After the first peal the ending is short (the seventh Toll, the morning, 12 s), and the clappers at the belt count nights: bronze, silver, gold, black, and one that shines.
+- At the end of *The Eighth Bell* the Ringer lies down on the last floor and does not get up. Nothing deeper opens. One may go on as long as one likes.
+
+**What the rules need for it** (nothing here is built): an area flag `ends` with the list of seven strokes; `ServerMsg` for one Toll of the peal (who, which) so that friends see the same; a save field for the nights that were ended; the Cloister by day (another look of the same area, `groups` asleep). It must work alone, as host and as guest, and for somebody who joins in the middle: they see the peal from where it is.
+
+## New parts the last areas need (for whoever writes the rules)
+
+| Part | For | Near to what exists |
+| --- | --- | --- |
+| Plates that count how long somebody has stood on them | crust, thin ice | burning squares (`stubble`): bits per cell, one message per change |
+| Walls that enemies put up | Hodman | `roots`, but at places of their own |
+| A trail of each player for some seconds | Emberfoot, Belated | furrows; kept by the world |
+| A state that changes by itself, and damage by state | Clinker, Confessor | `lit`, `phases`, `guard` |
+| The last thing that hit it | Temperer | `ClientMsg::Hit.source` is there already and unused |
+| Sight on the client only, a clock like the tide's | the whiteout | `tide`: same clock, same `Mirror` call |
+| Several bodies on one string or chain | Pilgrims, Counterweight | `net` |
+| Floors that carry | turning floors | the hardest one: ground that moves. Build it as a few fixed positions with the way recomputed at each, and carry everybody in between |
+| Something one carries | flame bowl | none; a flag on the player that a dodge takes away |
+| Answering in time | the Ringer | the peal: two Tolls within a second |
+
 # Elites and events
 
 A rare elite carries one of three **burdens**, which change how it fights; each shows by a thing it wears:
@@ -207,6 +364,9 @@ One **event** in each area, not needed for anything, with good loot for everybod
 | Rowanfall | *Three Fires*: three braziers around the stubble field have to burn at once, and go out after a while | run | one each |
 | Saltmere | *The Ferryman's Rope*: a boat is stuck in the sand; haul while it is dry | two ebbs | the more hands the faster |
 | Glasshouse | *The Night Flower*: four buds open to whoever stands by them, and close again | run in the right order | one each |
+| Kilns (design) | *The Last Firing*: a bell in its mould needs even heat from two bellows | run between them | one each |
+| Hartsnow (design) | *The Cold Watch*: carry a flame to three beacons; a dodge puts it out | the sheltered way, in clear air | one carries, the others guard |
+| Undertower (design) | *The Eighth Rope*: pull the ropes in the order the tower has played | remember | share them out |
 
 ### What keeps it fair
 
