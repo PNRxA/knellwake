@@ -879,7 +879,11 @@ impl KnellDemo {
                         let name = q.next().unwrap_or_default();
                         let mut n = || q.next().and_then(|x| x.parse::<f32>().ok()).unwrap_or(0.0);
                         let (x, z, turn) = (n(), n(), n());
-                        a.show(name, p + V3::new(x, 0.0, z), turn);
+                        if name == "topple" {
+                            a.topple(p + V3::new(x, 0.0, z), turn, 3, 1.2);
+                        } else {
+                            a.show(name, p + V3::new(x, 0.0, z), turn);
+                        }
                     }
                 }
             }

@@ -38,6 +38,7 @@ pub mod outfit;
 mod painter;
 pub mod pose;
 pub mod talk;
+mod topple;
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -673,6 +674,12 @@ impl View {
     pub fn cut_to(&mut self, at: V3) {
         (self.goal, self.look, self.vel) = (at, at, V3::ZERO);
     }
+    /// A wall of books, `many` parts of 2.25 m, creaks for `wait` seconds and falls on the 3.4 m in front of it.
+    pub fn topple(&mut self, at: V3, turn: f32, many: usize, wait: f32) {
+        if let Some(a) = &mut self.area {
+            a.topple(at, turn, many, wait);
+        }
+    }
     pub fn shake(&mut self, trauma: f32) {
         self.fx.trauma = (self.fx.trauma + trauma).min(1.0);
     }
@@ -983,8 +990,20 @@ impl View {
             a.tick(&mut self.fx, (self.time, dt), self.centre, half, &wardens);
         }
         if let Some(p) = hero_pos {
-            self.fx
-                .light(V3::new(p.x, 1.5, p.z + 0.55), 2.6, 1.25, Hue::Warden, true);
+            // deep under the ground one carries a lamp
+            let dark = self.area.as_ref().is_some_and(|a| a.desc.dark);
+            let (far, strong, hue) = if dark {
+                (6.4, 2.6, Hue::Candle)
+            } else {
+                (2.6, 1.25, Hue::Warden)
+            };
+            // (held right above the head: it must not throw one's own shadow over what one wants to see)
+            let at = if dark {
+                V3::new(p.x, 2.0, p.z)
+            } else {
+                V3::new(p.x, 1.5, p.z + 0.55)
+            };
+            self.fx.light(at, far, strong, hue, true);
         }
         self.part_leaves(hero_pos);
         self.fires();

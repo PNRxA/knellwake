@@ -12,6 +12,23 @@ def rects(p):             # a stepped outline as few upright boxes: bands betwee
                 if o[0]==x0 and o[2]==x1 and o[3]==a: o[3]=b; break
             else: out.append([x0,a,x1,b])
     return out
+# Places with walls instead of thorn: what stands to the north (bays, some of them rarer), low to the south, at the sides, and where it would hide too much
+WALLED=dict(
+ almonry=dict(north=['house','house','house_lit','house','house_door','house_lit'],south='parapet',side='sidewall',low='ruin',high=2.9,roof='shingles',building='house'),
+ scriptorium=dict(north=['shelf','shelf','shelf_b','shelf','shelf_c'],south='shelf_low',side='shelf_side',low='shelf_low',high=3.3,glass=5),
+ undercroft=dict(north=['vault_wall','vault_wall','vault_wall_b','vault_wall','vault_wall_c'],south='vault_low',side='vault_side',low='vault_low',high=2.8),
+ belfry_court=dict(north=['far_wall'],south='parapet',side='sidewall',low='ruin',high=3.4))
+# what the same word means there: boards among the books, red tiles where one cooks
+FLOOR=dict(scriptorium=dict(flagstone='plank'),almonry=dict(flagstone='tile'),belfry_court=dict(flagstone='cobble'))
+SWAP=dict(scriptorium=dict(column='oak_post',lantern='candle_stand',tree='oak_post',tree_b='oak_post'),undercroft=dict(column='vault_pillar'),almonry=dict(column='oak_post'))
+def inner_wall(name,x0,z0,x1,z1,t):       # a wall that stands free on such a map: (mesh, x, z, yaw, sx, sy, sz, height) ...
+    L=np.hypot(x1-x0,z1-z0); n=max(1,round(L/BAY)); yaw=float(np.degrees(np.arctan2(-(z1-z0),x1-x0))); yaw=(yaw+90)%180-90; up=abs(yaw)>58; out=[]
+    if name=='scriptorium':
+        for i in range(n): u=(i+.5)/n; x,z=x0+(x1-x0)*u,z0+(z1-z0)*u; out.append(('shelf_side',x,z,round(yaw-90 if yaw>0 else yaw+90,1),1,1,L/n/BAY,2.2) if up else (['shelf','shelf_c','shelf'][i%3],x,z,round(yaw,1),L/n/BAY,.86,1,2.6))
+        if up: x,z=max(((x0,z0),(x1,z1)),key=lambda p:p[1]); out.append(('shelf_end',x,z+.05,0,1,1,1,2.2))
+        return out
+    if name=='almonry' and not up and abs(yaw)<4 and L>4: return [(['house','house_lit','house'][i%3],x0+(x1-x0)*(i+.5)/n,z0+.0,0,L/n/BAY,.80,1,2.2) for i in range(n)]
+    return None
 def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
     crows=[]
     # a shrine that has to be lit is dark: its candles come with the game
@@ -29,23 +46,25 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
             if p[:,0].min()<=x<=p[:,0].max() and p[:,1].min()<=z<=p[:,1].max() and inside(p,x,z): return k
         return 'rim'
     def building(x0,z0,x1,z1,style,door=False,lit=0):
-        w,d=x1-x0,z1-z0; k=max(1,round(w/BAY)); s=w/k/BAY; f=z1-.16; h=2.62 if style=='crypt' else 2.02; rise=min(.34*d,1.7); roof='shingles' if style=='hut' else 'slates'; mid=k//2-1 if door and k>1 else -9
+        w,d=x1-x0,z1-z0; k=max(1,round(w/BAY)); s=w/k/BAY; f=z1-.16; h=2.62 if style=='crypt' else 2.92 if style=='house' else 2.02; rise=min(.34*d,1.7); roof='shingles' if style=='hut' else 'slates'; mid=k//2-1 if door and k>1 else -9; roof='shingles' if style=='house' else roof
         for i in range(k):
             x=x0+(i+.5)*w/k
             if style=='crypt':
                 if i==mid: put('crypt_door',x0+(i+1)*w/k,f,0,s,1,1,3.2)
                 elif i!=mid+1 or mid<0: put('crypt_lit' if (i+lit)%3==1 and lit else 'crypt_wall_b' if r.random()<.3 else 'crypt_wall',x,f,0,s,1,1,2.4)
+            elif style=='house': put('house_door' if i==k//2 else 'house_lit' if i%2==0 else 'house',x,f,0,s,1,1,2.6); i%3==1 and roofs.append(['chimney',[round(x,3),round(h+rise*.55,3),round(z1-d*.30,3)],[1,1,1],3.2])
             else: put('hut_door' if i==k//2 else 'hut_wall' if i%2==0 else 'hut_plain',x,f,0,s,1,1,2.0)
             roofs.append([roof if r.random()<.7 or style=='hut' else 'slates_b',[round(x,3),h,round(z1+.12,3)],[round(s,3),round(rise,3),round(d/2+.12,3)],2.6]); roofs.append(['ridge',[round(x,3),round(h+rise*.96,3),round((z0+z1)/2,3)],[round(s,3),1,1],3.0])
         if style=='crypt': put('post',x0+.05,f+.05,0,1.2,1.9,1.2); put('post',x1-.05,f+.05,0,1.2,1.9,1.2)
     # places with a face of their own
     P={p['key']+('' if i==0 else str(i)):p for i,p in enumerate(A.get('pieces',[]))}; key=lambda k:[p for p in A.get('pieces',[]) if p['key']==k]
     near=lambda x,z,k,far:any(np.hypot(p['at'][0]-x,p['at'][1]-z)<far for p in key(k)); wins=[]
+    walled=WALLED.get(name); indoors=bool(A.get('indoors'))
     for k,p in solid:
-        if k=='building':
+        if k=='building' and not indoors:
             all_=rects(p); front=max(all_,key=lambda a:(a[3],a[2]-a[0]))
             for a in all_:
-                cx,cz=(a[0]+a[2])/2,a[3]; hut=any(near(cx,cz,k_,13) for k_ in('digger_hut','farm','charcoal')); building(*a,'hut' if hut else 'crypt',door=not hut and a is front and a[2]-a[0]>=4,lit=1 if near(cx,cz,'mausoleum',12) else 0)
+                cx,cz=(a[0]+a[2])/2,a[3]; hut=any(near(cx,cz,k_,13) for k_ in('digger_hut','farm','charcoal')); building(*a,'hut' if hut else (walled or {}).get('building','crypt'),door=not hut and a is front and a[2]-a[0]>=4,lit=1 if near(cx,cz,'mausoleum',12) else 0)
                 if near(cx,cz,'mausoleum',12): lights.append(dict(p=[round(cx-(a[2]-a[0])/max(1,round((a[2]-a[0])/BAY))*0,2),1.0,round(cz+1.0,2)],r=3.4,s=2.6,k=1,cast=1,flick=1))
     for p in key('lost_chapel'):
         x,z=p['at']; n=7
@@ -60,9 +79,12 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
             if q[0]=='tree' and abs(q[1]-p['at'][0])<.1 and abs(q[2]-p['at'][1])<.1: q[0]='yew'; q[7]=2.6
     for p in place:                   # an oak where the game says a tree of that girth
         if p[0]=='tree' and any(q['mesh']=='tree' and q.get('r',0)>1 and abs(q['at'][0]-p[1])<.1 and abs(q['at'][1]-p[2])<.1 for q in geo.get('props',[])): p[0]='oak'; p[7]=4.5
+    for p in place:                   # the same thing under a roof is made of something else
+        q=SWAP.get(name,{}).get(p[0])
+        if q: p[0]=q; p[7]={'oak_post':1.5,'vault_pillar':1.5}.get(q,0)
     for p in place:
         if p[0]=='haycock': p[0]='haycock_wet'
-    for h in A.get('hedges',[]):
+    for h in A.get('hedges',[]) if not walled or name=='almonry' else []:
         x0,z0,x1,z1,t=h['shape']['wall']; L=np.hypot(x1-x0,z1-z0); m=max(1,round(L/1.45)); yaw=round(float(np.degrees(np.arctan2(-(z1-z0),x1-x0))),1)
         for i in range(m): u=(i+.5)/m; put('hedge' if r.random()<.6 else 'hedge_b',x0+(x1-x0)*u,z0+(z1-z0)*u,yaw+int(r.integers(2))*180,round(L/m/1.45,3),round(r.uniform(.85,1.15),2),round(r.uniform(.9,1.05),2),.9)
     for p in key('hay_field'):       # left behind when it began to rain, or when something else began
@@ -76,7 +98,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
             x_,z_=x+r.uniform(-.32,.32),z+r.uniform(-.28,.28); d=float(at(sd,x_,z_))
             if not -5.6<d<-.42: continue
             k=what(x_,z_)
-            if k in('building','water','graves'): continue
+            if k in('building','water','graves') or walled and k!='thicket': continue
             if any(abs(x_-p['at'][0])<8.6 and -12.6<z_-p['at'][1]<-9.0 for p in key('lost_chapel')): continue
             south=float(at(sd,x_,z_-1.6))>0             # right in front of somebody who stands behind it: stay low
             if k=='ruin' and r.random()<.45:
@@ -98,8 +120,27 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
                 for i in range(m):
                     z=a[1]+(i+.5)*d/m
                     if float(at(sd,x+(.8 if x>a[0]+1 else -.8),z))>0 and r.random()<.75: put('sidewall' if r.random()<.5 else 'sidewall_b',x,z,0,1,1,round(d/m/BAY,3))
-    for i,p in enumerate(A.get('ground',[])):      # lamps show the way
-        pass
+    if walled:                       # every edge of the free ground gets its wall
+        free_=lambda x,z:float(at(sd,x,z))>0; edges=[]
+        rings=[np.array(q['poly'] if isinstance(q,dict) else q,float) for q in walk]+[p for k,p in solid if k not in('water','thicket') and not(k=='building' and not indoors)]
+        for q in rings:
+            for a,b in zip(q,np.roll(q,-1,0)):
+                L=np.hypot(*(b-a)); t=(b-a)/max(L,1e-6); c=(a+b)/2; m=np.array([t[1],-t[0]])
+                if L<.5 or free_(*(c+m*.5))==free_(*(c-m*.5)): continue
+                if free_(*(c+m*.5)): m=-m                       # points into the solid
+                edges.append((a,b,m,L))
+        for a,b,m,L in edges:
+            n_=max(1,round(L/BAY)); s=L/n_/BAY
+            for i in range(n_):
+                x,z=a+(b-a)*(i+.5)/n_; rr=int(r.integers(1000))
+                if m[1]<-.8:
+                    thin=any(free_(x,z-q) for q in(1.3,2.2,3.1))
+                    if thin: put(walled['low'],x,z-.22,0,s,.62 if walled['low']=='ruin' else 1,1,.9); continue
+                    if walled.get('glass') and n_>=3 and i==n_//2 and rr%10<6: put('glass',x,z-.25,0,s,1,1,4.4); lights.append(dict(p=[round(x,2),1.0,round(z+.9,2)],r=2.7,s=2.2,k=5,cast=1,flick=0)); wins.append(dict(x=round(x-.3,2),z=round(z+1.4,2),n=2,w=1.15,h=4.8)); continue
+                    put(walled['north'][rr%len(walled['north'])],x,z-.14,0,s,1,1,walled['high'])
+                    if walled.get('roof'): roofs.append([walled['roof'],[round(x,3),2.92,round(z-.02,3)],[round(s,3),1.35,2.1],3.2]); roofs.append(['ridge',[round(x,3),4.22,round(z-2.1,3)],[round(s,3),1,1],3.4]); rr%4==0 and roofs.append(['chimney',[round(x,3),3.5,round(z-1.3,3)],[1,1,1],3.6])
+                elif m[1]>.8: put(walled['south'],x,z+.24,0,s,1,1,0)
+                else: put(walled['side'],x+np.sign(m[0])*.26,z,0,1,.62 if walled['side']=='shelf_side' else 1,s,.6)
     walkm=lambda x,z:float(at(sd,x,z)); lay=[(q['kind'],q['shape']) for q in A['ground'][1:]]
     def paved(x,z,m=1.2):
         for k,q in lay:
@@ -134,7 +175,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
     # wild places between them: roots, stones, tufts
     for _ in range(int(WX*WZ/260)):
         gx,gz,R=X0+r.uniform(6,WX-6),Z0+r.uniform(6,WZ-6),r.uniform(2,5)
-        for _ in range(int(R*R*.40)):
+        for _ in range(0 if indoors else int(R*R*.40)):
             a,q=r.uniform(0,2*np.pi),R*np.sqrt(r.random()); x,z=gx+q*np.cos(a),gz+q*np.sin(a)*.8
             if walkm(x,z)<.5 or paved(x,z) or not free(x,z,.5): continue
             put(['tuft','tuft','tuft','stones'][int(r.integers(4))],x,z,int(r.integers(0,360)),round(r.uniform(.8,1.15),2),round(r.uniform(.8,1.15),2),round(r.uniform(.8,1.15),2)); small+=1
@@ -157,7 +198,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
         for q in [A['paths'][n]]:
             P_=ps[n]
             t=np.concatenate([[0],np.cumsum(np.hypot(*np.diff(P_,axis=0).T))]); side=1
-            for u in np.arange(4,t[-1]-2,6.6 if name=='graveyard' else 15.):
+            for u in np.arange(4,t[-1]-2,6.6 if name=='graveyard' else 15.) if not indoors else ():
                 k=min(max(int(np.searchsorted(t,u)),1),len(P_)-1); d=P_[k]-P_[k-1]; d=d/(np.hypot(*d)+1e-9); c=P_[k-1]+d*(u-t[k-1]); g=c+np.array([-d[1],d[0]])*side*(q['width']/2+.55); side=-side
                 if walkm(*g)<.3 or not free(g[0],g[1],.25): continue
                 put('gravelight',g[0],g[1],int(r.integers(0,360))); lights.append(dict(p=[round(float(g[0]),2),.45,round(float(g[1])+.12,2)],r=1.75,s=2.3,k=1,cast=0,flick=1)); lit+=1
@@ -166,13 +207,25 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
         for q in ((x-5.5,z+4.6),(x+5.5,z+5.0)):
             if walkm(*q)>.6 and not paved(*q,.2) and free(q[0],q[1],1.1): put('ribbons',q[0],q[1],int(r.integers(-15,15)))
     # moonlight comes through rents in the clouds, in slanting bundles, and through what is left of the trees
-    for _ in range(int(WX*WZ/60)):
+    if name=='scriptorium':          # lamps on long chains, where nothing else gives light
+        for _ in range(int(WX*WZ/14)):
+            x,z=X0+r.uniform(3,WX-3),Z0+r.uniform(3,WZ-3)
+            if walkm(x,z)<1.4 or any((x-l['p'][0])**2+((z-l['p'][2])*1.1)**2<6.4**2 for l in lights): continue
+            put('lamp_hang',x,z,0,1,1,1,0); lights.append(dict(p=[round(x,2),1.7,round(z,2)],r=4.0,s=2.7,k=1,cast=1,flick=1))
+    for q in place:                  # a candle on every desk
+        if q[0]=='candle_stand': lights.append(dict(p=[q[1],1.1,round(q[2]+.15,2)],r=2.6,s=2.6,k=1,cast=0,flick=1))
+        if q[0]=='writing_desk': lights.append(dict(p=[round(q[1]+.5,2),1.2,round(q[2]+.2,2)],r=2.0,s=2.5,k=1,cast=0,flick=1))
+        if q[0]=='house_lit': lights.append(dict(p=[round(q[1],2),1.0,round(q[2]+1.0,2)],r=2.7,s=2.4,k=1,cast=0,flick=0))
+        if q[0]=='great_oven': lights.append(dict(p=[q[1],.9,round(q[2]+1.3,2)],r=5.6,s=3.3,k=1,cast=1,flick=1))
+        if q[0]=='master_desk': lights.append(dict(p=[q[1],1.6,round(q[2]+.9,2)],r=5.0,s=3.0,k=1,cast=1,flick=1))
+    for _ in range(0 if indoors or name=='belfry_court' else int(WX*WZ/60)):
         x,z=X0+r.uniform(2,WX-2),Z0+r.uniform(0,WZ-6)
         if any((x-w['x'])**2+((z-w['z'])*1.2)**2<11.5**2 for w in wins): continue
-        big=r.random()<.35; wins.append(dict(x=round(x,2),z=round(z,2),n=int(r.integers(2,5)),w=round(r.uniform(2.0,3.2) if big else r.uniform(1.2,1.9),2),h=round(r.uniform(6,9.5) if big else r.uniform(3.6,6.2),2),kind='cloud'))
+        big=r.random()<(.75 if name=='belfry_court' else .35); wins.append(dict(x=round(x,2),z=round(z,2),n=int(r.integers(2,5)),w=round(r.uniform(2.0,3.2) if big else r.uniform(1.2,1.9),2),h=round(r.uniform(6,9.5) if big else r.uniform(3.6,6.2),2),kind='cloud'))
     for q in place:
         if q[0] in('tree','tree_b') and walkm(q[1],q[2])>-3: wins.append(dict(x=round(q[1]+2.0,2),z=round(q[2]+.2,2),n=1,w=4.6,h=4.4,kind='leaves'))
     print(len(plots),'burying places',lit,'lights on the way',len(crows),'flocks',len(wins),'rents')
     print(small,'small',len(mounds),'mounds',len(place),'things',len(roofs),'roof pieces')
-    g=dict(seed=int(A.get('seed',1)),features={k:v for k,v in A.get('features',{}).items()},wetness=A.get('wetness',.05),windows=wins,fog=dict(inner=1.0,outer=-1.8,amount=.9),ground=[dict(kind=q['kind'],shape=q['shape']) for q in A['ground']],paths=A.get('paths',[]),holes=[b['poly'] for b in geo.get('block',[]) if 'poly' in b],open=A.get('open',0.),mounds=mounds)
-    return dict(ground=g,roofs=roofs,crows=crows)
+    if name=='belfry_court': f=A.setdefault('features',{}); f['roses']=list(f.get('roses',[]))+[[p['at'][0],round(p['at'][1]+dz,2),R_] for k_,dz,R_ in(('frame_west',1.2,5.2),('frame_mid',1.2,6.4),('frame_east',1.2,5.2),('bell_foot',-1.5,7.5),('scaffold',1.,4.2)) for p in key(k_)]      # the court is laid in rounds of pale stone, one under every bell
+    g=dict(seed=int(A.get('seed',1)),features={k:v for k,v in A.get('features',{}).items()},wetness=A.get('wetness',.05),windows=wins,fog=dict(inner=1.0,outer=-1.8,amount=.9),ground=[dict(kind=FLOOR.get(name,{}).get(q['kind'],q['kind']),shape=q['shape']) for q in A['ground']],paths=A.get('paths',[]),holes=[b['poly'] for b in geo.get('block',[]) if 'poly' in b],open=A.get('open',.55 if name=='belfry_court' else 0.),flood=.44 if A.get('dark') else 0.,mounds=mounds,indoors=indoors)
+    return dict(ground=g,roofs=roofs,crows=crows,dark=bool(A.get('dark')))

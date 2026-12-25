@@ -1,19 +1,20 @@
-//! An area as `tools/artgen/area.py` built it: floor map, wall modules, props, lights, candles, rain. Any size; only what the picture shows costs anything.
+//! An area as `tools/artgen/area.py` built it: recipe of its ground, wall modules, props, lights, candles, rain. Any size; only what the picture shows costs anything.
 
+use super::topple::Topple;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
-use godot::classes::{Image, MeshInstance3D, Node3D, ShaderMaterial};
+use godot::classes::{MeshInstance3D, Node3D, ShaderMaterial};
 use godot::obj::NewAlloc;
 use godot::prelude::*;
 use serde::Deserialize;
 
-use super::assets::{Assets, GEN, bytes, json, material, param, texture, texture_and_image};
+use super::assets::{Assets, GEN, json, material, param, texture};
 use super::flora::Flora;
 use super::fx::{Fx, Rng, snap};
 use super::ground::Ground;
-use super::lights::{Hue, PPM, SP};
+use super::lights::{Hue, PPM};
 use super::painter::{Inks, Painter, Recipe};
 
 type V3 = Vector3;
@@ -68,7 +69,7 @@ pub struct Spawn {
 pub struct Desc {
     pub name: String,
     pub title: String,
-    /// x0 z0 width depth of the floor map, metres
+    /// x0 z0 width depth, metres
     pub rect: [f32; 4],
     pub moon: [f32; 3],
     #[serde(default)]
@@ -89,7 +90,7 @@ pub struct Desc {
     rafts: Vec<[f32; 5]>,
     /// squares of plants: corner x z, first card, number of cards
     #[serde(default)]
-    flora: Vec<(f32, f32, usize, usize)>,
+    plants: bool,
     #[serde(default)]
     pub weather: Weather,
     /// the ground is painted from this, not read from a picture
@@ -105,6 +106,9 @@ pub struct Desc {
     /// rooms: x0 z0 x1 z1, no rain falls there
     #[serde(default)]
     dry: Vec<[f32; 4]>,
+    /// one sees as far as one's light
+    #[serde(default)]
+    pub dark: bool,
     lights: Vec<Lamp>,
     /// x, base height, z, size 0..2, phase
     wicks: Vec<(f32, f32, f32, u8, f32)>,
@@ -242,9 +246,7 @@ pub struct Area {
     pub desc: Desc,
     gates: Vec<Gate>,
     root: Gd<Node3D>,
-    /// the painted picture of the whole ground, where there is one
-    floor: Option<Gd<Image>>,
-    live: Option<Ground>,
+    live: Ground,
     things: Things,
     /// flocks that still sit there, each with its birds
     crows: Vec<(V3, Vec<Gd<MeshInstance3D>>)>,
@@ -256,11 +258,12 @@ pub struct Area {
     /// direction, strength now, where its front is
     pub gust: Vector4,
     sea: Option<Sea>,
+    /// walls of books that fall or have fallen
+    fallen: Vec<Topple>,
 }
 
 /// The water of the area.
 struct Sea {
-    map: Gd<Image>,
     level: f32,
     /// how high it has been lately
     dry: f32,
@@ -289,6 +292,10 @@ impl Area {
         n.set_transform(Transform3D::new(turn, snap(at)));
         self.root.add_child(&n);
     }
+    pub fn topple(&mut self, at: V3, turn: f32, many: usize, wait: f32) {
+        let new = Topple::new(&self.assets, &mut self.root, at, turn, many, wait);
+        self.fallen.push(new);
+    }
     pub fn load(
         a: &Rc<Assets>,
         name: &str,
@@ -310,20 +317,12 @@ impl Area {
         for m in [&mut *marks, &mut *resolve] {
             m.set_shader_parameter("rect", &rect);
             // (These two stay from map to map, and would hold on to the pictures of the last one.)
-            for of_last in [
-                "map",
-                "squares",
-                "live_air",
-                "window_map",
-                "air",
-                "tide_map",
-            ] {
+            for of_last in ["squares", "live_air", "tides"] {
                 m.set_shader_parameter(of_last, &Variant::nil());
             }
         }
-        let mut live = None;
-        let mut floor = None;
-        if let Some(r) = desc.ground.clone() {
+        let live = {
+            let r = desc.ground.clone().ok_or("no ground in the area file")?;
             let ink = Inks {
                 stone: a.ramp.stone,
                 moss: a.ramp.moss,
@@ -333,24 +332,21 @@ impl Area {
                 pale: a.ramp.bone,
                 dry: a.ramp.wheat,
                 wood: a.ramp.wood,
+                red: a.ramp.red,
+                gold: a.ramp.gold,
             };
             let (walk, rect, moon) = (desc.walk.clone(), desc.rect, desc.moon);
-            let g = Ground::new(move || Painter::new(r, &walk, rect, moon, ink), threads)?;
+            let g = Ground::new(
+                move || Painter::new(r, &walk, rect, moon, ink),
+                threads,
+                desc.tide,
+            )?;
             for m in [&mut mat, &mut *marks, &mut *resolve] {
                 m.set_shader_parameter("squares", &g.texture.to_variant());
             }
             resolve.set_shader_parameter("live_air", &g.air.to_variant());
-            live = Some(g);
-        } else {
-            let (map, img) = texture_and_image(&format!("{dir}floor.kpng"));
-            floor = Some(img);
-            for m in [&mut mat, &mut *marks] {
-                m.set_shader_parameter("map", &map.to_variant());
-            }
-        }
-        for m in [&mut mat, &mut *marks, &mut *resolve] {
-            m.set_shader_parameter("live", &live.is_some().to_variant());
-        }
+            g
+        };
         let mut g = MeshInstance3D::new_alloc();
         g.set_mesh(&a.plane);
         g.set_material_override(&mat);
@@ -369,12 +365,9 @@ impl Area {
         ] {
             resolve.set_shader_parameter(k, &v(x));
         }
-        if live.is_none() {
-            for (k, n) in [("window_map", "window"), ("air", "air")] {
-                resolve.set_shader_parameter(k, &texture(&format!("{dir}{n}.kpng")).to_variant());
-            }
-        }
         resolve.set_shader_parameter("day", &desc.day.to_variant());
+        let gloom = if desc.dark { 1.0f32 } else { 0.0 };
+        resolve.set_shader_parameter("gloom", &gloom.to_variant());
         let ramps = desc.palette.as_ref().map_or(a.ramps_tex.clone(), |p| {
             texture(&format!("{GEN}tex/{p}.kpng"))
         });
@@ -396,9 +389,9 @@ impl Area {
             m.set_shader_parameter("sea", &desc.tide.to_variant());
         }
         let sea = if desc.tide {
-            let (t, img) = texture_and_image(&format!("{dir}tide.kpng"));
+            let t = live.tides.clone().ok_or("a sea without a shore")?;
             for m in [&mut mat, &mut *marks] {
-                m.set_shader_parameter("tide_map", &t.to_variant());
+                m.set_shader_parameter("tides", &t.to_variant());
                 m.set_shader_parameter("sky_ramp", &f32::from(a.ramp.sky).to_variant());
                 m.set_shader_parameter("foam_ramp", &f32::from(a.ramp.shell).to_variant());
             }
@@ -413,7 +406,6 @@ impl Area {
                 })
                 .collect();
             Some(Sea {
-                map: img,
                 level: 0.0,
                 dry: 0.0,
                 turning: 0.0,
@@ -423,10 +415,12 @@ impl Area {
         } else {
             None
         };
-        let flora = (!desc.flora.is_empty()).then(|| {
-            let data = bytes(&format!("{dir}flora.bin"));
-            Flora::new(a, data, r, &desc.flora, &root)
-        });
+        let flora = desc.plants.then(|| Flora::new(a, r, &root));
+        let mut live = live;
+        if desc.plants {
+            // (a crown is five metres up and hides what lies six further north)
+            live.tall = 6.5;
+        }
         let mut things = Things::default();
         for (i, (mesh, x, z, yaw, sx, sy, sz, h)) in desc.place.iter().enumerate() {
             let b = Basis::from_axis_angle(V3::UP, yaw.to_radians())
@@ -506,7 +500,6 @@ impl Area {
             gates,
             desc,
             root,
-            floor,
             live,
             crows,
             things,
@@ -516,6 +509,7 @@ impl Area {
             ground: mat,
             gust: Vector4::ZERO,
             sea,
+            fallen: vec![],
         })
     }
     pub fn free(mut self) {
@@ -534,7 +528,7 @@ impl Area {
 
     /// How many squares of the ground were seen before they were painted.
     pub fn late(&self) -> u32 {
-        self.live.as_ref().map_or(0, |g| g.late)
+        self.live.late
     }
     /// What the last frames have cost on the way, without jumps: middle, 99 of 100, slowest.
     pub fn took(&self) -> [f32; 3] {
@@ -560,15 +554,11 @@ impl Area {
         let Some(s) = &self.sea else {
             return (0.0, false);
         };
-        let r = self.desc.rect;
-        let (w, h) = (s.map.get_width(), s.map.get_height());
-        let x = ((p.x - r[0]) / r[2] * w as f32) as i32;
-        let y = ((p.z - r[1]) / r[3] * h as f32) as i32;
-        if x < 0 || y < 0 || x >= w || y >= h {
+        let Some(c) = self.live.tide(p) else {
             return (0.0, false);
-        }
-        let c = s.map.get_pixel(x, y);
-        if c.r > 0.985 || c.r * 1.02 >= s.level + 0.03 {
+        };
+        let [from, deep] = c.map(|v| f32::from(v) / 255.0);
+        if from > 0.985 || from * 1.02 >= s.level + 0.03 {
             return (0.0, false);
         }
         // on a raft that swims one stands dry
@@ -579,11 +569,11 @@ impl Area {
             return (0.0, false);
         }
         // a puddle on the causeway: wet feet, no more
-        if c.g > 0.99 && c.g < 0.998 {
+        if deep > 0.99 && deep < 0.998 {
             return (0.03, false);
         }
-        let over = (s.level - c.r).max(0.0);
-        if s.level >= c.g {
+        let over = (s.level - from).max(0.0);
+        if s.level >= deep {
             (0.62, true)
         } else {
             ((0.06 + over * 0.42).min(0.30), false)
@@ -645,17 +635,7 @@ impl Area {
         if self.depth(p).0 > 0.0 {
             return 2;
         }
-        if let Some(g) = &self.live {
-            return g.wetness(p);
-        }
-        let Some(floor) = &self.floor else { return 0 };
-        let r = self.desc.rect;
-        let x = ((p.x - r[0]) * PPM) as i32;
-        let y = ((p.z - r[1]) * PPM * SP) as i32;
-        if x < 0 || y < 0 || x >= floor.get_width() || y >= floor.get_height() {
-            return 0;
-        }
-        (floor.get_pixel(x, y).b * 2.0).round() as u8
+        self.live.wetness(p)
     }
 
     /// Candles, lamps and rain round the centre of the picture. half = half its width and depth in metres.
@@ -667,12 +647,11 @@ impl Area {
         half: (f32, f32),
         wardens: &[V3],
     ) {
-        if let Some(g) = &mut self.live {
-            let from = std::time::Instant::now();
-            g.tick(centre, half, dt);
-            if !g.jumped {
-                self.took.push([from.elapsed().as_secs_f32() * 1000.0, 0.0]);
-            }
+        let from = std::time::Instant::now();
+        let g = &mut self.live;
+        g.tick(centre, half, dt);
+        if !g.jumped {
+            self.took.push([from.elapsed().as_secs_f32() * 1000.0, 0.0]);
         }
         let from = std::time::Instant::now();
         self.things.near(&self.assets, &mut self.root, centre, half);
@@ -682,6 +661,9 @@ impl Area {
         // (the last half minute)
         if self.took.len() > 2000 {
             self.took.drain(..1000);
+        }
+        for f in &mut self.fallen {
+            f.tick(fx, dt);
         }
         for g in &mut self.gates {
             let to = if g.open { 1.0 } else { 0.0 };
@@ -780,7 +762,7 @@ impl Area {
         self.sea_tick(t, &mut fx.mark_mat);
         self.leaves(fx, t, centre, half);
         if let Some(f) = &mut self.flora {
-            f.near(&self.assets, centre, half);
+            f.near(&self.assets, &self.live, self.live.jumped);
             f.char(&fx.take_burnt(), true);
             f.char(&fx.take_grown(), false);
             f.tick(if still { (tk / 4.0).floor() * 4.0 } else { tk }, self.gust);
@@ -921,7 +903,7 @@ mod tests {
             }
         }
         assert!(d.spawns.len() >= 5 && d.walk.len() >= 5 && d.lights.len() > 40);
-        assert!(open.day > 0.5 && !open.flora.is_empty());
+        assert!(open.day > 0.5 && open.plants);
         for p in d.place.iter().chain(&open.place) {
             assert!(
                 std::path::Path::new(&format!("{gen_}mesh/{}.kmsh", p.0)).exists(),

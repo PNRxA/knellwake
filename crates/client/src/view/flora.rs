@@ -1,7 +1,9 @@
-//! Plants: a few hundred thousand drawn cards that never change. They lie in squares of 6 m; a square is put together when the picture first comes near it,
-//! and the engine leaves out those outside the picture. Wind and the opening over the hero happen in `foliage.gdshader`.
+//! Plants: drawn cards that come with the painted squares of the ground (`painter/land.rs`) and go with them.
+//! Wind and the opening over the hero happen in `foliage.gdshader`.
 
+use std::collections::HashMap;
 use std::rc::Rc;
+use std::sync::Arc;
 
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::image::Format;
@@ -13,18 +15,17 @@ use godot::obj::{NewAlloc, NewGd};
 use godot::prelude::*;
 
 use super::assets::{Assets, material};
+use super::ground::{Ground, Square};
+use super::painter::{DEEP, OVER, Painted, WIDE};
 
-/// Bytes of one card in `flora.bin`.
+/// Bytes of one card.
 const CARD: usize = 12;
-const SIDE: f32 = 6.0;
 /// Bodies that crowns open for.
 pub const CUTS: usize = 8;
 
 pub struct Flora {
-    data: Vec<u8>,
     rect: [f32; 4],
-    /// corner x z, first card, number of cards, built
-    squares: Vec<(f32, f32, usize, usize, bool)>,
+    beds: HashMap<Square, (Arc<Painted>, Option<Gd<MultiMeshInstance3D>>)>,
     root: Gd<Node3D>,
     mat: Gd<ShaderMaterial>,
     burnt: Gd<Image>,
@@ -54,13 +55,7 @@ fn unpack(c: &[u8], r: [f32; 4], out: &mut Vec<f32>) {
 }
 
 impl Flora {
-    pub fn new(
-        a: &Rc<Assets>,
-        data: Vec<u8>,
-        rect: [f32; 4],
-        squares: &[(f32, f32, usize, usize)],
-        root: &Gd<Node3D>,
-    ) -> Self {
+    pub fn new(a: &Rc<Assets>, rect: [f32; 4], root: &Gd<Node3D>) -> Self {
         let mut mat = material("foliage", &[("atlas", a.atlas.to_variant())]);
         mat.set_shader_parameter("box", &a.boxes().to_variant());
         let (w, h) = (rect[2].ceil() as i32, rect[3].ceil() as i32);
@@ -79,57 +74,58 @@ impl Flora {
         ] {
             mat.set_shader_parameter(k, &v);
         }
-        let squares = squares
-            .iter()
-            .filter(|s| (s.2 + s.3) * CARD <= data.len())
-            .map(|s| (s.0, s.1, s.2, s.3, false))
-            .collect();
         Self {
-            data,
             rect,
-            squares,
+            beds: HashMap::new(),
             root: root.clone(),
             mat,
             burnt,
             burnt_tex,
         }
     }
-    /// Build what comes near the picture.
-    pub fn near(&mut self, a: &Assets, centre: Vector3, half: (f32, f32)) {
-        for s in &mut self.squares {
-            // crowns reach up to 5 m, that is 6 m further south than what they hide
-            let dx = (s.0 + SIDE * 0.5 - centre.x).abs();
-            let dz = s.1 + SIDE * 0.5 - centre.z;
-            if s.4
-                || dx > half.0 + SIDE
-                || dz < -half.1 - SIDE
-                || dz > half.1 + SIDE + 7.0
-                || s.3 == 0
-            {
+    /// Plants what the painted ground brings with it and clears away what is far. One bed in a frame, or all of them if `all`.
+    pub fn near(&mut self, a: &Assets, ground: &Ground, all: bool) {
+        let now: Vec<(Square, &Arc<Painted>)> = ground.painted().collect();
+        self.beds.retain(|s, (was, node)| {
+            let there = now.iter().any(|(q, b)| q == s && Arc::ptr_eq(b, was));
+            if let Some(n) = node.as_mut().filter(|_| !there) {
+                n.queue_free();
+            }
+            there
+        });
+        for (s, b) in now {
+            if self.beds.contains_key(&s) {
                 continue;
             }
-            s.4 = true;
-            let mut buf = Vec::with_capacity(s.3 * 20);
-            for c in self.data[s.2 * CARD..(s.2 + s.3) * CARD].chunks_exact(CARD) {
-                unpack(c, self.rect, &mut buf);
+            let node = (!b.cards.is_empty()).then(|| self.bed(a, s, &b.cards));
+            self.beds.insert(s, (b.clone(), node));
+            if !all {
+                return;
             }
-            let mut mm = MultiMesh::new_gd();
-            mm.set_transform_format(TransformFormat::TRANSFORM_3D);
-            mm.set_use_colors(true);
-            mm.set_use_custom_data(true);
-            mm.set_mesh(&a.quad.clone().upcast::<Mesh>());
-            mm.set_instance_count(s.3 as i32);
-            mm.set_buffer(&PackedFloat32Array::from(&buf[..]));
-            let mut n = MultiMeshInstance3D::new_alloc();
-            n.set_multimesh(&mm);
-            n.set_material_override(&self.mat);
-            n.set_cast_shadows_setting(ShadowCastingSetting::OFF);
-            n.set_custom_aabb(Aabb::new(
-                Vector3::new(s.0 - 0.5, 0.0, s.1 - 0.7),
-                Vector3::new(SIDE + 1.0, 6.5, SIDE + 1.4),
-            ));
-            self.root.add_child(&n);
         }
+    }
+    fn bed(&mut self, a: &Assets, s: Square, cards: &[u8]) -> Gd<MultiMeshInstance3D> {
+        let (x, z) = (s.0 as f32 * WIDE - OVER, s.1 as f32 * DEEP - OVER);
+        let (w, d) = (WIDE + 2.0 * OVER, DEEP + 2.0 * OVER);
+        let many = cards.len() / CARD;
+        let mut buf = Vec::with_capacity(many * 20);
+        for c in cards.chunks_exact(CARD) {
+            unpack(c, [x, z, w, d], &mut buf);
+        }
+        let mut mm = MultiMesh::new_gd();
+        mm.set_transform_format(TransformFormat::TRANSFORM_3D);
+        mm.set_use_colors(true);
+        mm.set_use_custom_data(true);
+        mm.set_mesh(&a.quad.clone().upcast::<Mesh>());
+        mm.set_instance_count(many as i32);
+        mm.set_buffer(&PackedFloat32Array::from(&buf[..]));
+        let mut n = MultiMeshInstance3D::new_alloc();
+        n.set_multimesh(&mm);
+        n.set_material_override(&self.mat);
+        n.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+        n.set_custom_aabb(Aabb::new(Vector3::new(x, 0.0, z), Vector3::new(w, 6.5, d)));
+        self.root.add_child(&n);
+        n
     }
     /// What stood here is charred.
     pub fn char(&mut self, at: &[Vector3], black: bool) {

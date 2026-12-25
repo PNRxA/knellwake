@@ -8,13 +8,13 @@ use godot::classes::image::Format;
 use godot::classes::{Image, ImageTexture, Texture2DArray};
 use godot::prelude::*;
 
-use super::painter::{AH, AW, DEEP, H, Painted, Painter, W, WIDE};
+use super::painter::{AH, AW, DEEP, H, Painted, Painter, TH, TW, W, WIDE};
 
 /// squares each way that are in the texture: 48 m by 50 m
 const N: i32 = 8;
 /// Painted squares that are kept for coming back, a quarter of a megabyte each.
 const KEPT: usize = 220;
-type Square = (i32, i32);
+pub type Square = (i32, i32);
 
 #[derive(Default)]
 struct Desk {
@@ -184,8 +184,12 @@ pub struct Ground {
     was: Option<Vector3>,
     way: (f32, f32),
     pub texture: Gd<Texture2DArray>,
+    /// where the sea comes: from which level a place is under water, and from which it is deep
+    pub tides: Option<Gd<Texture2DArray>>,
     /// light and fog in the air of all of them; it goes round at the edges, so it can be read softly across the seams
     pub air: Gd<ImageTexture>,
+    /// how far to the south of the picture something may stand that still reaches into it
+    pub tall: f32,
     sky: Vec<u8>,
     stale: bool,
     /// this frame stood still to wait: a new area, a way stone
@@ -201,6 +205,13 @@ fn picture(b: &[u8]) -> Option<Gd<Image>> {
     let b = PackedByteArray::from(b);
     Image::create_from_data(W as i32, H as i32, false, Format::RGBA8, &b)
 }
+fn levels(b: &[u8]) -> Option<Gd<Image>> {
+    if b.is_empty() {
+        return None;
+    }
+    let b = PackedByteArray::from(b);
+    Image::create_from_data(TW as i32, TH as i32, false, Format::RG8, &b)
+}
 fn clouds(b: &[u8]) -> Option<Gd<Image>> {
     let (w, h) = (AW as i32 * N, AH as i32 * N);
     Image::create_from_data(w, h, false, Format::RGBA8, &PackedByteArray::from(b))
@@ -210,11 +221,19 @@ impl Ground {
     pub fn new(
         painter: impl FnOnce() -> Painter + Send + 'static,
         threads: Option<usize>,
+        sea: bool,
     ) -> Result<Self, String> {
         let empty = picture(&vec![0; W * H * 4]).ok_or("no picture for the ground")?;
         let all: Array<Gd<Image>> = (0..N * N).map(|_| empty.clone()).collect();
         let mut texture = Texture2DArray::new_gd();
         texture.create_from_images(&all);
+        let none = levels(&vec![0; TW * TH * 2]).ok_or("no picture for the tide")?;
+        let tides = sea.then(|| {
+            let all: Array<Gd<Image>> = (0..N * N).map(|_| none.clone()).collect();
+            let mut t = Texture2DArray::new_gd();
+            t.create_from_images(&all);
+            t
+        });
         let sky = vec![0; AW * AH * 4 * (N * N) as usize];
         let air = clouds(&sky)
             .and_then(|i| ImageTexture::create_from_image(&i))
@@ -225,8 +244,10 @@ impl Ground {
             was: None,
             way: (0.0, 0.0),
             texture,
+            tides,
             air,
             sky,
+            tall: 0.0,
             stale: true,
             jumped: false,
             late: 0,
@@ -244,6 +265,9 @@ impl Ground {
         self.stale = true;
         if let Some(i) = picture(&b.floor) {
             self.texture.update_layer(&i, layer(s) as i32);
+        }
+        if let Some((t, i)) = self.tides.as_mut().zip(levels(&b.tide)) {
+            t.update_layer(&i, layer(s) as i32);
         }
         self.held[layer(s)] = Slot {
             at: Some(s),
@@ -263,10 +287,15 @@ impl Ground {
             self.way.0 += (step.x / dt - self.way.0) * k;
             self.way.1 += (step.z / dt - self.way.1) * k;
         }
-        let (shown, next) = needed((c.x, c.z), half, self.way);
+        // (what is tall enters the picture before its foot does)
+        let (at, half) = (
+            (c.x, c.z + self.tall * 0.5),
+            (half.0, half.1 + self.tall * 0.5),
+        );
+        let (shown, next) = needed(at, half, self.way);
         if jump {
             self.way = (0.0, 0.0);
-            let there = arrival((c.x, c.z), half);
+            let there = arrival(at, half);
             self.studio.wait(&there);
             for s in &there {
                 if let Some(b) = self.studio.get(*s) {
@@ -303,6 +332,21 @@ impl Ground {
         {
             self.air.update(&i);
         }
+    }
+    /// The squares that are painted now, with what grows on them.
+    pub fn painted(&self) -> impl Iterator<Item = (Square, &Arc<Painted>)> {
+        let real = self.held.iter().filter(|h| !h.plain);
+        real.filter_map(|h| h.at.zip(h.painted.as_ref()))
+    }
+    /// The two levels of the tide there, 0..=255, as far as the place is known.
+    pub fn tide(&self, p: Vector3) -> Option<[u8; 2]> {
+        let s = Painter::square(p.x, p.z);
+        let h = &self.held[layer(s)];
+        let b = h.painted.as_ref().filter(|_| h.at == Some(s))?;
+        let x = ((p.x / WIDE).rem_euclid(1.0) * (TW - 2) as f32) as usize + 1;
+        let y = ((p.z / DEEP).rem_euclid(1.0) * (TH - 2) as f32) as usize + 1;
+        let k = (y.min(TH - 1) * TW + x.min(TW - 1)) * 2;
+        Some([*b.tide.get(k)?, *b.tide.get(k + 1)?])
     }
     /// 0 dry, 1 damp, 2 water, as far as it is known.
     pub fn wetness(&self, p: Vector3) -> u8 {
@@ -349,17 +393,41 @@ mod tests {
     /// the same on a busy machine. (`numbers_of_a_run` does it in real time, for a release.)
     #[test]
     fn somebody_runs_and_the_ground_is_there() {
+        walk("graveyard", &WAY, 0.0);
+        // (through the orchard, over the ford and across the stubble; crowns are asked for before their feet are seen)
+        let fields = [
+            (-5.0, 8.0),
+            (12.0, 2.0),
+            (45.0, -2.0),
+            (62.0, -16.0),
+            (75.0, -19.0),
+            (76.0, -60.0),
+        ];
+        walk("rowanfall", &fields, 6.5);
+        let sea = [
+            (0.0, 4.0),
+            (0.0, -36.0),
+            (24.0, -40.0),
+            (50.0, -39.0),
+            (50.0, 2.0),
+            (10.0, 4.0),
+        ];
+        walk("saltmere", &sea, 0.0);
+    }
+    fn walk(name: &str, way: &[(f32, f32)], tall: f32) {
         const SPEED: f32 = 12.0;
-        let p = Painter::of_area("graveyard");
+        let half = (HALF.0, HALF.1 + tall * 0.5);
+        let eye = |p: (f32, f32)| (p.0, p.1 + tall * 0.5);
+        let p = Painter::of_area(name);
         let begin = Instant::now();
         let mut done: HashMap<Square, f64> = HashMap::new();
-        for q in arrival(WAY[0], HALF) {
+        for q in arrival(eye(way[0]), half) {
             done.insert(q, 0.0);
         }
         let mut seen: HashMap<Square, bool> = HashMap::new();
         let (mut now, mut free, mut work) = (0.0f64, 0.0f64, 0.0f64);
-        let mut at = WAY[0];
-        for to in &WAY[1..] {
+        let mut at = way[0];
+        for to in &way[1..] {
             loop {
                 let (dx, dz) = (to.0 - at.0, to.1 - at.1);
                 let l = f32::hypot(dx, dz);
@@ -369,7 +437,7 @@ mod tests {
                 let v = (dx / l * SPEED, dz / l * SPEED);
                 at = (at.0 + v.0 / 60.0, at.1 + v.1 / 60.0);
                 now += 1.0 / 60.0;
-                let (shown, next) = needed(at, HALF, v);
+                let (shown, next) = needed(eye(at), half, v);
                 for q in &shown {
                     let ready = done.get(q).is_some_and(|t| *t <= now);
                     seen.entry(*q).or_insert(ready);
@@ -391,10 +459,12 @@ mod tests {
         }
         let late = seen.values().filter(|r| !**r).count();
         let (all, each) = (seen.len(), work / done.len() as f64 * 1000.0);
-        println!("{late} of {all} squares too late, {each:.1} ms of the processor for each");
+        println!(
+            "{name}: {late} of {all} squares too late, {each:.1} ms of the processor for each"
+        );
         assert!(
             late * 100 <= all,
-            "{late} of {all} squares, {each:.1} ms each"
+            "{name}: {late} of {all} squares, {each:.1} ms each"
         );
     }
 

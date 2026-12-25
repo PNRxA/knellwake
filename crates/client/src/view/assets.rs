@@ -239,26 +239,20 @@ pub struct Assets {
     pub wicks: Vec<[f32; 3]>,
     /// used part of each cell of the sprite sheet: x0 y0 x1 y1
     boxes: Vec<[f32; 4]>,
-    pub figure: Gd<ShaderMaterial>,
+    figure: Gd<ShaderMaterial>,
     raw: RefCell<HashMap<String, Rc<Raw>>>,
     meshes: RefCell<HashMap<String, Gd<ArrayMesh>>>,
     pieces: RefCell<HashMap<String, Rc<Vec<Piece>>>>,
 }
 
 pub fn texture(path: &str) -> Gd<ImageTexture> {
-    texture_and_image(path).0
-}
-
-/// (Asking a texture for its picture would fetch it back from the graphics card.)
-pub fn texture_and_image(path: &str) -> (Gd<ImageTexture>, Gd<Image>) {
     let mut img = Image::new_gd();
     let err = img.load_png_from_buffer(&PackedByteArray::from(bytes(path)));
     if err != godot::global::Error::OK {
         godot_error!("{path} is not a picture");
         img = Image::create(4, 4, false, godot::classes::image::Format::RGBA8).unwrap_or(img);
     }
-    let t = ImageTexture::create_from_image(&img).unwrap_or_else(ImageTexture::new_gd);
-    (t, img)
+    ImageTexture::create_from_image(&img).unwrap_or_else(ImageTexture::new_gd)
 }
 
 pub fn json<T: for<'a> Deserialize<'a>>(path: &str) -> Result<T, String> {
@@ -341,16 +335,6 @@ impl Assets {
         );
         self.raw.borrow_mut().insert(name.into(), r.clone());
         r
-    }
-    /// Forgets what nobody uses any more: after another map has been loaded.
-    pub fn sweep(&self) {
-        self.pieces
-            .borrow_mut()
-            .retain(|_, p| Rc::strong_count(p) > 1);
-        self.meshes
-            .borrow_mut()
-            .retain(|_, m| m.get_reference_count() > 1);
-        self.raw.borrow_mut().retain(|_, r| Rc::strong_count(r) > 1);
     }
     pub fn mesh(&self, name: &str) -> Gd<ArrayMesh> {
         if let Some(m) = self.meshes.borrow().get(name) {

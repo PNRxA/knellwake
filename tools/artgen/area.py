@@ -1,7 +1,7 @@
 """Area builder: godot/data/<name>.json (the ground, walls, gates and things the game walks around; metres, x right, z down the screen) and
 godot/assets/areas/<name>.json (what only the eye sees: floors, wall styles, windows, candles, puddles) ->
-godot/assets/gen/area/<name>/: floor.kpng (R ramp, G level*32, B wetness), window.kpng (where the moon reaches the floor), air.kpng (RGB light shafts summed from
-heights 0, 1.2, 2.4 m; A fog), area.json (module and prop transforms, lights, wicks, spawns). Format of the input: docs/STYLE.md, "Area description"."""
+godot/assets/gen/area/<name>/: area.json (module and prop transforms, lights, wicks, spawns, and the recipe from which the game paints the ground,
+view/painter.rs). Format of the input: docs/STYLE.md, "Area description"."""
 import os,sys,json,zlib
 import numpy as np
 from PIL import Image
@@ -21,7 +21,7 @@ def build(path):
     shape=lambda p:p if isinstance(p,list) else p['poly'] if 'poly' in p else [[p['circle'][0]+p['circle'][2]*np.sin(a),p['circle'][1]-p['circle'][2]*np.cos(a)] for a in np.linspace(0,2*np.pi,24,endpoint=False)]
     walk=[np.array(shape(p),float) for p in geo['walk']]; courts=A.get('courts',[]); MOON=A.get('moon',[-.42,.78,-.46]); rng=np.random.default_rng(zlib.crc32(name.encode()))
     allp=np.concatenate(walk); m=A.get('margin',[7.5,8.,7.5,6.]); X0=np.floor(allp[:,0].min()-m[0]); Z0=np.floor(allp[:,1].min()-m[1]); X1=allp[:,0].max()+m[2]; Z1=allp[:,1].max()+m[3]
-    W=int(np.ceil((X1-X0)*PX/2)*2); H=int(np.ceil((Z1-Z0)*PZ/2)*2); WX=W/PX; WZ=H/PZ; assert W<=16384 and H<=16384; wide=bool(A.get('ground'))      # open maps: the game paints the ground, no picture is made
+    W=int(np.ceil((X1-X0)*PX/2)*2); H=int(np.ceil((Z1-Z0)*PZ/2)*2); WX=W/PX; WZ=H/PZ; assert W<=16384 and H<=16384; wide=bool(A.get('ground') or A.get('land') or geo.get('tide'))      # open maps: the game paints the ground, no picture is made
     yy,xx=np.mgrid[0:1 if wide else H,0:1 if wide else W].astype(np.float32); X=X0+(xx+.5)/PX; Z=Z0+(yy+.5)/PZ
     # --- walkable ground as a mask of 0.1 m cells, and the distance to its edge (positive inside)
     q=.1; gx=int(WX/q)+1; gz=int(WZ/q)+1; cz,cx=np.mgrid[0:gz,0:gx]; cx=X0+(cx+.5)*q; cz=Z0+(cz+.5)*q
@@ -104,9 +104,12 @@ def build(path):
     # --- walls within the ground, gate piers, things that stand in the way: from the game's own data
     for b in geo.get('block',[]):
         if 'wall' not in b: continue
-        x0,z0,x1,z1,t=b['wall']; L=np.hypot(x1-x0,z1-z0); k=bays(L); yaw=float(np.degrees(np.arctan2(-(z1-z0),x1-x0)))
+        x0,z0,x1,z1,t=b['wall']; free_wall=None
+        if wide: import openland; free_wall=openland.inner_wall(name,x0,z0,x1,z1,t); [put(*q) for q in free_wall or ()]
+        L=np.hypot(x1-x0,z1-z0); k=bays(L); yaw=float(np.degrees(np.arctan2(-(z1-z0),x1-x0)))
         for i in range(k):
             u=(i+.5)/k; x,z=x0+(x1-x0)*u,z0+(z1-z0)*u
+            if free_wall: continue
             if abs(x1-x0)<.1: put('sidewall_b' if i%2 else 'sidewall',x,z,0,t/.5,1,L/k/BAY)
             else: put('ruin_b' if i%2 else 'ruin',x,z,round(yaw,2),L/k/BAY,.8,1,1.3)
     for g in geo.get('gates',[]):

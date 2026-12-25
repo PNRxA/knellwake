@@ -8,9 +8,7 @@ uniform sampler2D scr : hint_screen_texture, filter_nearest, repeat_disable;
 uniform sampler2D dep : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler2D nrm : hint_normal_roughness_texture, filter_nearest, repeat_disable;
 uniform sampler2D ramps : filter_nearest, repeat_disable;
-uniform sampler2D window_map : filter_nearest, repeat_disable;
-uniform sampler2D air : filter_linear, repeat_disable;     // RGB = light in the air above 0, 1.2, 2.4 m, A = fog
-uniform bool live = false; uniform sampler2DArray squares : filter_nearest, repeat_disable; uniform sampler2D live_air : filter_linear, repeat_enable;   // the same, painted in the game (view/ground.rs)
+uniform sampler2DArray squares : filter_nearest, repeat_disable; uniform sampler2D live_air : filter_linear, repeat_enable;   // the ground as it is painted in the game (view/ground.rs): A = lit by moon or sun; the air: RGB = light above 0, 1.2, 2.4 m, A = fog
 uniform sampler2D tiles : filter_nearest, repeat_disable;  // two texels per tile: 8 light numbers, 255 = none
 uniform sampler2D lights : filter_nearest, repeat_disable; // column = light; row 0 xyz radius, row 1 strength kind bodies -, rows 2.. bodies xz radius height
 uniform vec4 rect;
@@ -20,6 +18,7 @@ uniform vec3 fog_color = vec3(0.150, 0.205, 0.290);
 uniform vec3 shaft_color = vec3(0.028, 0.050, 0.068);
 uniform float moon = 1.0;
 uniform float day = 0.0;        // 1 = sunlight: long cool shade, warm light, no shafts; lamps count for little
+uniform float gloom = 0.0;      // 1 = deep under the ground: what no light reaches sinks away
 uniform float dim = 0.0;        // 1 while a great spell burns: everything it does not touch sinks away
 uniform float tick = 0.0;       // counts 12ths of a second
 uniform float dawn = 0.0;       // with day: light from a pale sky, open water shows that sky
@@ -37,8 +36,8 @@ void vertex() { POSITION = vec4(VERTEX.xy * 2.0, 1.0, 1.0); }
 float viewz(ivec2 p, vec2 vs, mat4 ip, inout int rc) { rc++; float d = texelFetch(dep, p, 0).r; vec4 v = ip * vec4((vec2(p) + 0.5) / vs * 2.0 - 1.0, d, 1.0); return -v.z / v.w; }
 float bayer(ivec2 p) { int x = p.x & 3, y = p.y & 3; int b = ((x ^ y) & 1) * 8 + (y & 1) * 4 + (((x ^ y) >> 1) & 1) * 2 + ((y >> 1) & 1); return (float(b) + 0.5) / 16.0; }
 vec3 pal(float ramp, float level) { return texelFetch(ramps, ivec2(clamp(int(floor(level)) + 1, 1, 7), int(ramp)), 0).rgb; }
-vec4 airy(vec2 g) { return live ? texture(live_air, g / vec2(48.0, 50.0)) : texture(air, (g - rect.xy) / rect.zw); }
-float window(vec3 w) { vec2 g = w.xz - moon_dir.xz * (w.y / moon_dir.y); if (live) { ivec2 p = ivec2(floor(g * vec2(PPM, PPM * SP) + 1e-3)), s = ivec2(floor(vec2(p) / vec2(276.0, 184.0))); return texelFetch(squares, ivec3(p - s * ivec2(276, 184), (s.x & 7) + (s.y & 7) * 8), 0).a; } ivec2 sz = textureSize(window_map, 0); ivec2 q = ivec2(floor((g - rect.xy) / rect.zw * vec2(sz))); return texelFetch(window_map, clamp(q, ivec2(0), sz - 1), 0).r; }
+vec4 airy(vec2 g) { return texture(live_air, g / vec2(48.0, 50.0)); }
+float window(vec3 w) { vec2 g = w.xz - moon_dir.xz * (w.y / moon_dir.y); ivec2 p = ivec2(floor(g * vec2(PPM, PPM * SP) + 1e-3)), s = ivec2(floor(vec2(p) / vec2(276.0, 184.0))); return texelFetch(squares, ivec3(p - s * ivec2(276, 184), (s.x & 7) + (s.y & 7) * 8), 0).a; }
 const vec3 TINT[7] = { vec3(1.0), vec3(1.0, 0.60, 0.25), vec3(0.25, 1.0, 0.66), vec3(1.0, 0.22, 0.22), vec3(1.0, 0.94, 0.86), vec3(0.74, 0.60, 1.0), vec3(1.0, 0.80, 0.55) };
 vec3 toned(vec3 c, int kind, int st) {
 	float l = dot(c, vec3(0.3, 0.59, 0.11)); float s = float(st);
@@ -130,11 +129,16 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 		return c1;
 	}
 	if (glass) { rc++; return pal(gr, gl * 0.8) * vec3(0.66, 0.76, 0.92); }
-	if (ground) { bool pool = wet > 1.5; lv = (pool ? lv * 0.8 : lv * 0.66) - dim * 0.5; if (moonlit) lv += pool ? 0.6 : 1.7 + lv * 0.28; else if (mo > 0.2) lv += pool ? 0.2 : 0.75; lv += float(st) * (pool ? 0.45 : 0.98); }
-	else if (fig) { lv = lv * 0.90 + (cls < 1.5 ? 0.35 : 0.1) - dim * 0.9 + rim * 1.0 + float(st) * (dim > 0.5 ? 0.62 : 0.36); if (moonlit) lv += 0.5; if (inner > 0.0) lv = min(lv - 1.9, 1.2); }
-	else { lv = lv * 0.66 - dim * 0.7 + rim * 0.7 + float(st) * 0.8; if (moonlit) lv += 1.0; if (inner > 0.0) lv = min(lv - 1.6, 0.9); }
+	if (ground) { bool pool = wet > 1.5; lv = (pool ? lv * 0.8 : lv * 0.66) - dim * 0.5; if (moonlit) lv += pool ? 0.6 : 1.7 + lv * 0.28; else if (mo > 0.2) lv += pool ? 0.2 : 0.75; lv += float(st) * (pool ? 0.45 : 0.98); if (st == 0) lv -= gloom * 1.5; }
+	else if (fig) { lv = lv * 0.90 + (cls < 1.5 ? 0.35 : 0.1) - dim * 0.9 + rim * 1.0 + float(st) * (dim > 0.5 ? 0.62 : 0.36); if (moonlit) lv += 0.5; if (st == 0) lv -= gloom * 1.0; if (inner > 0.0) lv = min(lv - 1.9, 1.2); }
+	else { lv = lv * 0.66 - dim * 0.7 + rim * 0.7 + float(st) * 0.8; if (moonlit) lv += 1.0; if (st == 0) lv -= gloom * 1.4; if (inner > 0.0) lv = min(lv - 1.6, 0.9); }
 	rc++; vec3 raw = pal(ramp, clamp(lv, 0.0, 6.9)), o = raw; lit = max(st, moonlit ? 1 : 0);
 	if (st > 0) o = toned(o, kind, fig ? min(max(st - 1, 0), kind == 2 ? 1 : 9) : st); else if (moonlit) o = mix(o, moon_tint * dot(o, vec3(0.38, 0.55, 0.15)), fig && (ramp == skin_ramps.x || ramp == skin_ramps.y) ? 0.10 : 0.40);      // (a face stays warm)
+	if (ground && wet > 1.5 && st > 0) {      // a lamp over standing water: the water keeps its colour, small waves carry the light in short dashes
+		ivec2 g = ivec2(floor(wp.xz * vec2(PPM, PPM * SP))); float r0 = float(g.y / 3), h = hash1(vec2(r0, 7.0)), x = mod(float(g.x) + h * 90.0 + floor(tick * 0.25) * (h > 0.5 ? 1.0 : -1.0), 34.0);
+		bool dash = g.y % 3 == 0 && x < 5.0 + 13.0 * hash1(vec2(r0, 3.0)) && hash1(vec2(r0, floor((float(g.x) + h * 90.0) / 34.0))) < 0.18 + 0.16 * float(st);
+		o = mix(raw * 1.25, o, 0.35); if (dash) o = mix(o, toned(vec3(0.62, 0.60, 0.50), kind, st), 0.22 + 0.16 * float(st));
+	}
 	if (fig && st > 0) o = mix(o, raw, cls < 1.5 ? 0.70 : 0.45);
 	if (fig && dim > 0.5 && rim > 0.0) o = mix(o, vec3(0.57, 0.95, 0.64), 0.70);      // the spell draws a bright edge
 	return o;
