@@ -35,11 +35,24 @@ are remembered. **Pause**: do not call `update`; only while `session.state() == 
 | Own shots, burning ground | `hero.flying`, `hero.burning` |
 | Enemies | `session.mirror.foes`: `pos`, `face`, and `snap` with `kind`, `act`, `attack`, `since` (1/50 s), `hp` (of 255), `armour` (of 127), `elite` |
 | Friends | `session.mirror.friends`: `info` (name, level, look, area, host, downed), `pos`, `face`, `state`. `state` is `None` while they are in another area or nothing has come yet: don't draw them |
-| Announced attacks | `session.mirror.threats`: `lands - at` is the whole wind-up, progress `(mirror.now - at) / (lands - at)`. Shape: `attack_def(&content, kind, attack)?.strike` from `from` along `dir`, blasts at `marks`. They disappear by themselves, also when called off |
+| Announced attacks | `session.mirror.threats`: `lands - at` is the whole wind-up, progress `(mirror.now - at) / (lands - at)`. Shape: `attack_def(&content, kind, attack)?.strike` from `from` along `dir`, blasts at `marks`. They disappear by themselves, also when called off. A `sweep` is a lane that begins along `dir` and turns by `degrees` during `active` |
 | Shots of enemies | `session.mirror.shots`: `pos(mirror.now)`, `size` |
 | Danger on the ground | `session.mirror.dangers`: `zone` (see `Zone`): announced until `at + windup`, burning until `+ life` |
 | Doors, cleared groups, boss | `session.mirror.area` (`AreaState`): bits by index into the gates and groups of the area. Boss health: `foes[boss.enemy].snap.hp` |
 | Fire | `session.mirror.fires`: piece of stubble -> when it caught fire (ms). `area.stubble.at(piece)` is its middle; burns for `BURNS` s, hurts after `CATCHES` s |
+| Tide | `mirror.tide(&content)`: `level` (0 lowest, 1 highest), `rises` and `turns_in` (seconds to the next turn, and which way). `None`: no tide here. `mirror.turns(&content)` is `Some` in the 6 s before a turn: the line of foam. `mirror.depth(&content, pos)`: `Dry`, `Wade`, `Deep`. What is under water at which level: `flats` and `rafts` of the area |
+| Clouds | `mirror.clouds`: `pos(mirror.now)`, `radius`, `seeks` (bees); `mirror.flashes`: where one has just gone off |
+| What goes round an enemy | `mirror.orbit(&content, foe)`: where it is now, and its size. `None`: it hangs still |
+| Lines of letters | a telegraph with eight marks (`Where::Line`): letter number i is written at `at + 200 ms * (i + 1)`. Show the last place from the beginning: that is where one can stop it |
+| Choir | while three with `choir` are neither `Stagger` nor `Rise`, blows on their group that would kill come back as `Hit` with `blocked` |
+| Nets | `mirror.nets(&content)`: from where to where |
+| Roots | An enemy (`foe` in `roots`) and a bit in `area.open`, after those of the gates. `Act::Rise`: it is growing, the way is still open |
+| Events | `mirror.events`: state, and how full each point is (0 to 1), in the order of the content |
+| Things to find | `area.def.finds`, and `mirror.found`: indices of those that are open, broken or taken. `ServerMsg::Found { by, done }` when it happens; what is in it comes as `Loot` and `Gold` |
+| Steps and errands | `mirror.ready(&content, i)`: can be begun now. `mirror.errands[&i]`: `by` (who carries it), `at` (the thing, or the front of what comes), `left` (seconds, 0: nobody counts). `mirror.carries()`: my hands are full. `mirror.story`: what is done in this world. Answer a question with `ClientMsg::Choose` (only the host's counts; show others what is being asked) |
+| Figures on our side | in `mirror.foes`, with `friend`: `Idle`, `Move`, `Stagger` (cowers). No health bar |
+| Elites | `snap.burden`: 0 none, 1 echoing (cracked bell mouth on the back), 2 bellbound (bell on a chain), 3 candlebound (candle on the head). `Act::Riding`: draw it on the back of whoever is beside it |
+| Held fast | `hero.held` (seconds; a dodge frees) |
 | Furrows, wind | `mirror.furrows`; `mirror.gust` (announced from `at`, blows from `at + windup` of its hazard for `gust.secs`) |
 | How far the world is | `mirror.realm`: `AreaState` of every area somebody has been in, `mirror.tier` |
 | Walls | `content.area(id)?.def` (shapes) and `.ground` (`clearance`, `clear`, `slide`) |
@@ -61,8 +74,12 @@ Item names and values: `knell_sim::loot::describe`.
 
 `Joined`/`Left`/`Notice::Joined` do not stop anything: no pause, no loading, except that the guest changes to the host's place.
 
-Two rules about numbers: take the hero's skills from `hero.kit`, not from the content (the tree changes them), and the level of enemies from `mirror.level(&content)`.
+Two rules about numbers: take the hero's skills from `hero.kit`, not from the content (the tree changes them), and the level of enemies from `mirror.foe_level(&content)` (**new name**; `mirror.level` is that of the water).
 `Out::Burst` and `Out::Chime` are what tree and relics do. `Gold` is in the purse already. `No(why)`: travelling was refused. `TierOpen`: the next tier can be chosen.
+
+`Shoved` and `Out::Shoved`: something has caught up with us and we were put ahead of it. `Story`: a part of the story is done.
+
+A world of one's own begins with `world.begin(&hero.save)` (the session does it): waypoints, story, quiet groups, and the fire where one rested last. `hero.save` keeps all of it by itself; **write it whenever `Story` or `Area` has come**. `World::set_patience(2.0)` is the setting "more time". `World::night(area)`: everything in a map one is not in comes back.
 
 ### Between fights
 
@@ -132,7 +149,7 @@ Without a screen: `cargo run -p knell-client --example bot -- ADDRESS` joins as 
 
 ### Wire format
 
-postcard, one message per binary frame. 12 bytes per enemy, 16 per player, 1/64 m, 1/256 turn. No floats. A client may send 512 bytes at
+postcard, one message per binary frame. 13 bytes per enemy, 16 per player, 1/64 m, 1/256 turn. No floats. A client may send 512 bytes at
 once, a server 4096; lists and texts have limits in their types (`List<T, N>`, `Text<N>`). `Hello` and `Rejected` start with bytes that never change, so that every version can be told
 who has to update. `PROTOCOL_VERSION` goes up with every change; `Content::hash` must be equal as well.
 

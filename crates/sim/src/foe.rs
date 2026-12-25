@@ -6,9 +6,11 @@
 
 use knell_protocol::{Act, Angle, EnemyId, EnemySnap, ServerMsg};
 
+use crate::content::Burden;
 use crate::content::{AttackDef, FoeDef, Mind, Strike, Where};
 use crate::geom::{Rng, V2, turn, v2};
 use crate::ground::{Flow, Ground};
+use crate::tide::{Depth, Waters};
 
 /// How much one player is attacked at the same time (`AttackDef::near` and `far`): however many
 /// stand around them, a few strike and the others wait.
@@ -19,6 +21,10 @@ pub const FAR: i32 = 3;
 const COMING: i32 = 2;
 /// Seconds between the beginnings of two attacks on the same player, at least.
 const GAP: f32 = 0.25;
+/// Near enough to the last letter to wipe it out.
+const WIPES: f32 = 1.1;
+/// So much faster than they walk do they gather.
+const GATHERS: f32 = 1.7;
 /// How far ahead of a running target blows are aimed, as a part of the time until they land.
 const AHEAD: f32 = 0.45;
 /// So much faster than usual when it is one's turn.
@@ -65,13 +71,33 @@ pub struct Foe {
     pub lit: Option<f32>,
     /// Who has called it.
     pub owner: Option<EnemyId>,
+    /// Does not end with that one.
+    pub stays: bool,
+    /// Seconds somebody has stood in it (a hole); 1 for a runner who has rung.
+    pub(crate) filled: f32,
     /// An attack it has been told to make, and where to.
     pub order: Option<(usize, V2)>,
     /// Where its dash has begun: what it has done on the way comes when it ends.
     pub dashed: Option<V2>,
+    pub burden: Option<Burden>,
+    /// It is a stump: becomes this kind (index) again after so many seconds, with this part of its
+    /// health.
+    pub becomes: Option<(usize, f32, f32)>,
+    /// Has died once already, and brings nothing more.
+    pub spent: bool,
+    /// Dead, but for its last attack; who has done it.
+    pub dying: Option<Option<usize>>,
+    /// Closes this passage of the area.
+    pub root: Option<usize>,
+    /// Whom it rides on.
+    pub host: Option<EnemyId>,
+    /// How many have died beside it.
+    pub fed: u8,
+    /// Where an odd habit wants to go.
+    pub(crate) aim: V2,
     /// Stagger it has taken, fading.
     off: f32,
-    home: V2,
+    pub(crate) home: V2,
     cooldowns: Vec<f32>,
     /// Which attack comes next, when it is our turn, and for how long it has been.
     turn: Option<(usize, f32)>,
@@ -81,8 +107,12 @@ pub struct Foe {
     pause: f32,
     next: Option<usize>,
     /// Which way it circles.
-    side: f32,
+    pub(crate) side: f32,
     think: f32,
+    /// Where it waits until its pack comes (`pack.rs`).
+    pub(crate) slot: Option<V2>,
+    /// On the players' side (`errand.rs` moves it).
+    pub(crate) friend: bool,
     /// Can go straight to the target; can see it.
     walks: bool,
     sees: bool,
@@ -96,6 +126,10 @@ pub struct Prey {
     pub face: f32,
     /// Metres a second.
     pub vel: V2,
+    /// Is about to strike.
+    pub strikes: bool,
+    /// Is dodging.
+    pub rolls: bool,
 }
 
 impl Prey {
@@ -117,6 +151,9 @@ pub struct Mate {
     pub group: usize,
     pub owner: Option<EnemyId>,
     pub pos: V2,
+    pub face: f32,
+    /// Could take a rider.
+    pub carries: bool,
     pub def: usize,
     pub radius: f32,
     pub weight: f32,
@@ -135,6 +172,10 @@ pub struct Around<'a> {
     pub mates: &'a [Mate],
     /// Torn ground, as lines and half widths.
     pub furrows: &'a [(V2, V2, f32)],
+    /// Who holds a net with whom.
+    pub nets: &'a [(EnemyId, EnemyId)],
+    pub waters: &'a Waters,
+    pub level: f32,
     pub at: u32,
     pub dt: f32,
 }
@@ -202,8 +243,18 @@ impl Foe {
             haste: 0.0,
             lit: None,
             owner: None,
+            stays: false,
+            filled: 0.0,
             order: None,
             dashed: None,
+            burden: None,
+            becomes: None,
+            spent: false,
+            dying: None,
+            root: None,
+            host: None,
+            fed: 0,
+            aim: V2::ZERO,
             off: 0.0,
             home: pos,
             cooldowns: d
@@ -220,6 +271,8 @@ impl Foe {
             walks: true,
             sees: true,
             boss: d.is_boss(),
+            friend: d.friend,
+            slot: None,
         }
     }
 
@@ -229,7 +282,13 @@ impl Foe {
 
     /// Can't be hit.
     pub fn untouchable(&self) -> bool {
-        matches!(self.act, Act::Hidden | Act::Change)
+        self.friend
+            || matches!(self.act, Act::Hidden | Act::Change | Act::Riding)
+            || self.dying.is_some()
+    }
+
+    pub fn friend_of_players(&self) -> bool {
+        self.friend
     }
 
     /// Is no thing any more, but an enemy with its mind on the players.
@@ -268,6 +327,7 @@ impl Foe {
         EnemySnap {
             id: self.id,
             kind: d.id,
+            burden: self.burden.map_or(0, |b| b as u8),
             pos: self.pos.into(),
             face: Angle::new(self.face),
             hp: part(self.hp, self.hp_max, 255.0).max(1),
@@ -313,7 +373,7 @@ impl Foe {
     pub fn stagger(&mut self, secs: f32) {
         self.dashed = None;
         self.turn = None;
-        self.next = None;
+        // (What a phase begins with is still to come.)
         self.begin(Act::Stagger, secs);
     }
 
@@ -369,10 +429,14 @@ impl Foe {
         for x in &mut self.anger {
             *x *= 1.0 - 0.15 * dt;
         }
+        if self.gasps(d, a) && self.act == Act::Stagger {
+            return;
+        }
         let over = self.until > 0.0 && self.since >= self.until;
         match self.act {
             Act::Idle => {}
             Act::Posed => self.wait(d, a),
+            Act::Riding => self.ride(a),
             Act::Hidden if !self.awake => {}
             Act::Hidden => self.burrow(d, a, quick),
             Act::Rise | Act::Stagger | Act::Recover | Act::Change if over => {
@@ -382,6 +446,16 @@ impl Foe {
                 // Steps up to where the blow comes from.
                 let left = (self.until - self.since).max(dt);
                 self.pos += (self.from - self.pos) * (dt / left).min(1.0);
+                if d.attack(self.attack).wiped
+                    && let Some(last) = self.marks.last()
+                {
+                    let written = self.marks.len() as f32 * crate::content::LETTER;
+                    let there = |p: &Prey| p.pos.dist(*last) < WIPES;
+                    let now = self.since >= written && self.since - dt < written;
+                    if now && a.prey.iter().flatten().any(there) {
+                        return out(Deed::Falls(1.6));
+                    }
+                }
                 if over {
                     self.pos = self.from;
                     self.begin(Act::Strike, d.attack(self.attack).active);
@@ -437,7 +511,7 @@ impl Foe {
     }
 
     /// How much faster than usual it is just now.
-    fn quick(&self, d: &FoeDef) -> f32 {
+    pub(crate) fn quick(&self, d: &FoeDef) -> f32 {
         let haste = if self.haste > 0.0 { 1.35 } else { 1.0 };
         let burns = d.tinder.filter(|_| self.lit.is_some());
         haste * burns.map_or(1.0, |t| t.speed)
@@ -446,10 +520,13 @@ impl Foe {
     /// As far as walls let it. (Those that fly know none.)
     fn goes(&self, d: &FoeDef, a: &Around, by: V2) -> V2 {
         if d.flies {
-            self.pos + by
-        } else {
-            a.ground.slide(self.pos, by, d.radius, a.open)
+            return self.pos + by;
         }
+        let to = a.ground.go(self.pos, by, d.radius, a.open, d.leaps);
+        // (Those who live in the water turn at the shore.)
+        let lives = self.has(d, |m| matches!(m, Mind::Water {}));
+        let leaves = lives && a.waters.depth(to, a.level) == Depth::Dry;
+        if leaves { self.pos } else { to }
     }
 
     /// Pretends to be a thing, until it is worth it.
@@ -492,12 +569,20 @@ impl Foe {
             self.begin(Act::Rise, RISE);
         } else {
             let way = self.way(a, p.pos) * (mind.unwrap_or(0.0) * quick * a.dt);
-            self.pos = a.ground.slide(self.pos, way, d.radius, a.open);
+            let next = a.ground.slide(self.pos, way, d.radius, a.open);
+            let sand = self.has(d, |m| matches!(m, Mind::Burrow { sand: true, .. }));
+            if sand && !a.waters.sand(next) {
+                // Stone: this is as far as it gets down there.
+                // (And it goes a bit on foot before it dives again.)
+                self.waited = 0.0;
+                return self.begin(Act::Rise, RISE);
+            }
+            self.pos = next;
         }
     }
 
     /// Which way leads to `goal`, which is where the target is.
-    fn way(&self, a: &Around, goal: V2) -> V2 {
+    pub(crate) fn way(&self, a: &Around, goal: V2) -> V2 {
         let straight = (goal - self.pos).unit();
         if self.walks {
             return straight;
@@ -520,8 +605,9 @@ impl Foe {
         let best = all.min_by(|x, y| score(x.0, x.1).total_cmp(&score(y.0, y.1)));
         self.target = best.map(|(i, _)| i);
         if let Some((_, p)) = best {
-            self.walks = d.flies || a.ground.clear(self.pos, p.pos, 0.3, a.open);
-            self.sees = self.walks || a.ground.sees(self.pos, p.pos, a.open);
+            let water = d.swims || a.waters.dry(self.pos, p.pos, a.level);
+            self.walks = d.flies || water && a.ground.clear(self.pos, p.pos, 0.3, a.open);
+            self.sees = d.flies || a.ground.sees(self.pos, p.pos, a.open);
         }
     }
 
@@ -554,6 +640,20 @@ impl Foe {
         let to = prey.pos - self.pos;
         let dist = to.len();
         let quick = self.quick(d);
+        if let Some(slot) = self.slot {
+            // With the others, not alone. (At a run: whoever is still on the way is no danger.)
+            self.turn = None;
+            let off = slot - self.pos;
+            let straight = d.flies || a.ground.clear(self.pos, slot, d.radius, a.open);
+            let way = if straight {
+                off.at_most(1.0)
+            } else {
+                self.way(a, prey.pos)
+            };
+            let vel = way * (d.speed * quick * GATHERS) + self.room(d, a);
+            self.pos = self.goes(d, a, vel * a.dt);
+            return self.turns_to(d, if off.len() < 2.0 { to } else { vel }, a.dt);
+        }
         self.pause -= a.dt * quick;
 
         // Is it our turn?
@@ -564,7 +664,11 @@ impl Foe {
                 self.pause = 0.8;
             }
         }
-        if self.turn.is_none() && self.pause <= 0.0 && turns.gap[t] <= 0.0 {
+        let heeds = self.heeds(d, &prey, dist) && !self.would_ride(d, a);
+        if !heeds {
+            self.turn = None;
+        }
+        if heeds && self.turn.is_none() && self.pause <= 0.0 && turns.gap[t] <= 0.0 {
             let pick = self.next.take().or_else(|| self.choose(d, a, dist, rng));
             if let Some(i) = pick {
                 let at = d.attack(i);
@@ -597,11 +701,33 @@ impl Foe {
             self.turn = None;
             return self.begin(Act::Posed, 0.0);
         }
-        if self.dives(d, dist) {
+        if self.dives(d, a, dist) {
             self.turn = None;
             return self.begin(Act::Hidden, 0.0);
         }
-        self.walk(d, a, prey, quick);
+        if d.speed <= 0.0 {
+            return self.turns_to(d, to, a.dt);
+        }
+        let (slow, carried) = if d.swims || d.flies {
+            let wet = d.swims && a.waters.depth(self.pos, a.level) > Depth::Dry;
+            (if wet { 1.6 } else { 1.0 }, V2::ZERO)
+        } else {
+            a.waters.takes(self.pos, a.level)
+        };
+        if carried != V2::ZERO {
+            self.pos = self.goes(d, a, carried * a.dt);
+        }
+        if self.turn.is_none()
+            && let Some(vel) = self.odd_way(d, a, &prey, rng)
+        {
+            if self.act == Act::Riding {
+                return;
+            }
+            let vel = vel * slow + self.room(d, a);
+            self.pos = self.goes(d, a, vel * a.dt);
+            return self.turns_to(d, if dist < 9.0 { to } else { vel }, a.dt);
+        }
+        self.walk(d, a, prey, quick * slow);
     }
 
     /// Whether nobody would notice if it were a thing again.
@@ -622,9 +748,11 @@ impl Foe {
     }
 
     /// Whether it goes under the ground now.
-    fn dives(&self, d: &FoeDef, dist: f32) -> bool {
+    fn dives(&self, d: &FoeDef, a: &Around, dist: f32) -> bool {
         d.mind.iter().any(|m| match m {
-            Mind::Burrow { again, .. } => self.waited > *again && dist > 3.0,
+            Mind::Burrow { again, sand, .. } => {
+                self.waited > *again && dist > 3.0 && (!sand || a.waters.sand(self.pos))
+            }
             _ => false,
         })
     }
@@ -637,6 +765,9 @@ impl Foe {
         let own = || a.mates.iter().filter(|m| m.owner == Some(self.id)).count();
         let weight = |(i, at): (usize, &AttackDef)| {
             let mine = phase.is_none_or(|p| p.attacks.contains(&at.key));
+            if at.water.is_some_and(|w| w != (a.level > 0.5)) {
+                return 0.0;
+            }
             if !mine || self.cooldowns[i] > 0.0 || at.lit.is_some_and(|l| l != self.lit.is_some()) {
                 return 0.0;
             }
@@ -644,7 +775,7 @@ impl Foe {
             // Those who chase may choose what they can reach by going closer.
             let close = !keeps && dist > at.range[1] && dist < 7.5;
             let sense = match at.strike {
-                Strike::Aura { radius, .. } => {
+                Strike::Aura { radius, .. } if radius > 0.0 => {
                     let near = mates().filter(|m| m.pos.dist(self.pos) < radius);
                     let (n, hurt) = near.fold((0, 0), |(n, h), m| (n + 1, h + i32::from(m.hurt)));
                     if hurt >= 1 && n >= 3 { 1.0 } else { 0.0 }
@@ -700,6 +831,15 @@ impl Foe {
             match place {
                 Where::Ahead(m) => self.marks.push(self.from + self.dir * m),
                 Where::Target => self.marks.push(goal),
+                Where::Line => {
+                    // (Across the way to it, so that one can get out on both sides.)
+                    let along = self.dir.side() * if rng.unit() < 0.5 { 1.0 } else { -1.0 };
+                    let first = -(f32::from(marks) - 1.0) / 2.0;
+                    for k in 0..marks {
+                        self.marks
+                            .push(goal + along * ((first + f32::from(k)) * spread));
+                    }
+                }
                 Where::Around => {
                     self.marks.push(goal);
                     for _ in 1..marks {
@@ -882,11 +1022,11 @@ impl Foe {
     }
 
     pub fn shift(&mut self, d: &FoeDef, ground: &Ground, open: u32, by: V2) {
-        if !matches!(self.act, Act::Windup | Act::Strike) {
+        if !matches!(self.act, Act::Windup | Act::Strike | Act::Riding) && d.speed > 0.0 {
             self.pos = if d.flies {
                 self.pos + by
             } else {
-                ground.slide(self.pos, by, d.radius, open)
+                ground.go(self.pos, by, d.radius, open, d.leaps)
             };
         }
     }

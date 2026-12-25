@@ -34,6 +34,18 @@ pub(crate) struct Boost {
     pub guard: f32,
 }
 
+impl Boost {
+    /// Of a shrine.
+    pub fn blessing() -> Self {
+        Self {
+            left: 45.0,
+            power: 0.2,
+            speed: 0.08,
+            guard: 0.1,
+        }
+    }
+}
+
 #[derive(Debug, Clone)]
 pub(crate) struct Bleed {
     enemy: EnemyId,

@@ -105,6 +105,7 @@ fn fight(save: Save) -> String {
         let enemy = |i: u16| EnemySnap {
             id: EnemyId(500 + i),
             kind: 1,
+            burden: 0,
             pos: Pos::new(-4.8 + f32::from(i % 3) * 0.8, 6.0 + f32::from(i / 3) * 0.8),
             face: Angle(128),
             hp: 255,
@@ -453,4 +454,56 @@ fn odd_saves_are_put_right_or_left_alone() {
     assert_eq!((back.learned.len(), back.free_points()), (3, 0));
     assert!(!back.learned.contains(&200) && !back.learned.contains(&8));
     assert_eq!(usize::from(back.tier), c.growth.tiers.len() - 1);
+}
+
+/// The maps of three acts by their level (docs/CAMPAIGN.md), walked by one who hurries and by one
+/// who clears everything. Until those maps are there this counts with the graveyard as the measure
+/// of each: what its packs on the way are worth, and all of them.
+#[test]
+fn nobody_runs_away_from_the_level_of_the_maps() {
+    let c = Content::game().unwrap();
+    let text = include_str!("../../../godot/data/graveyard.json");
+    let map = Content::with_area(text).unwrap();
+    let def = &map.area_by_key("graveyard").unwrap().def;
+    let worth = |all: bool| -> f32 {
+        let some = def.groups.iter().filter(|g| all || !g.side);
+        some.flat_map(|g| g.waves.iter().flatten())
+            .map(|s| {
+                let d = &map.foes[map.foe_index(&s.foe).unwrap()];
+                d.xp * s.n as f32 * if s.elite { 2.5 } else { 1.0 }
+            })
+            .sum()
+    };
+    let maps = [
+        1, 2, 3, 4, 5, 6, 8, 9, 10, 11, 12, 14, 15, 16, 17, 18, 19, 20, 22, 23, 24,
+    ];
+    let x = &c.hero.xp.long;
+    for (who, all) in [("in a hurry", false), ("thorough", true)] {
+        let (mut level, mut xp) = (1u8, 0.0);
+        for place in maps {
+            // (Pack after pack, as it comes.)
+            for _ in 0..100 {
+                xp += worth(all) / 100.0 * level_times(place) * x.part(level, place);
+                let need = x.each * level_times(level);
+                if xp >= need {
+                    (level, xp) = (level + 1, xp - need);
+                }
+            }
+            println!("{who}: level {level} after the map of level {place}");
+            let off = i32::from(level) - i32::from(place);
+            assert!((-1..=2).contains(&off), "{who}: {level} after {place}");
+        }
+        assert!((24..=26).contains(&level), "{who}: {level} at the end");
+    }
+}
+
+/// What is not in this release cannot be entered, and the last map that is opens the next tier.
+#[test]
+fn ways_into_later_acts_are_shut() {
+    let c = Content::game().unwrap();
+    assert!(c.released(1) && !c.released(4));
+    assert!(c.leads("rowanfall").is_some() && c.leads("glasshouse").is_none());
+    let whole = Content::everything().unwrap();
+    assert!(whole.leads("glasshouse").is_some());
+    assert_eq!(c.hash, whole.hash);
 }

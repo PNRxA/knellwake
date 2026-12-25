@@ -239,6 +239,11 @@ impl Stage {
         let here = v3(hero.pos);
         match o {
             Out::Send(_) => {}
+            // (A place of its own for this is still to come.)
+            Out::Shoved => {
+                view.hit(me, Vector3::UP, 1.0, true);
+                self.hear("hero/hurt", 1.0, None);
+            }
             Out::Swing(i) => {
                 self.begin_own(view, &hero.kit, hero.act);
                 let name = ["hero/blade_1", "hero/blade_2", "hero/blade_3"][(*i).min(2)];

@@ -43,6 +43,8 @@ numbered! {
         Change,
         /// Pretends to be a thing of the place. Can be hit, and hard.
         Posed,
+        /// On the back of another. Can't be hit.
+        Riding,
     }
 }
 
@@ -69,13 +71,15 @@ numbered! {
     }
 }
 
-/// One enemy in 12 bytes.
+/// One enemy in 13 bytes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(into = "[u8; 12]", from = "[u8; 12]")]
+#[serde(into = "[u8; 13]", from = "[u8; 13]")]
 pub struct EnemySnap {
     pub id: EnemyId,
     /// `id` in `foes.json`.
     pub kind: u8,
+    /// What makes an elite fight differently (`Burden` in knell-sim), 0: nothing.
+    pub burden: u8,
     pub pos: Pos,
     pub face: Angle,
     /// Health left, of 255. Never 0: the dead are not sent.
@@ -93,7 +97,7 @@ pub struct EnemySnap {
     pub elite: bool,
 }
 
-impl From<EnemySnap> for [u8; 12] {
+impl From<EnemySnap> for [u8; 13] {
     fn from(e: EnemySnap) -> Self {
         let [i, j] = e.id.0.to_le_bytes();
         let [a, b, c, d] = e.pos.into();
@@ -110,15 +114,17 @@ impl From<EnemySnap> for [u8; 12] {
             e.act as u8 | e.attack << 4,
             e.since,
             (e.armour.min(126) / 2) | (u8::from(e.lit) << 6) | (u8::from(e.elite) << 7),
+            e.burden,
         ]
     }
 }
 
-impl From<[u8; 12]> for EnemySnap {
-    fn from([i, j, kind, a, b, c, d, face, hp, act, since, armour]: [u8; 12]) -> Self {
+impl From<[u8; 13]> for EnemySnap {
+    fn from([i, j, kind, a, b, c, d, face, hp, act, since, armour, burden]: [u8; 13]) -> Self {
         Self {
             id: EnemyId(u16::from_le_bytes([i, j])),
             kind,
+            burden,
             pos: [a, b, c, d].into(),
             face: Angle(face),
             hp,

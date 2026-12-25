@@ -13,9 +13,24 @@ use crate::geom::V2;
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GrowthDef {
+    pub acts: Vec<ActDef>,
     pub tree: Vec<NodeDef>,
     pub tiers: Vec<TierDef>,
     pub prices: Prices,
+}
+
+/// A part of the campaign.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ActDef {
+    pub act: u8,
+    pub name: String,
+    /// In this release: its areas can be entered, and everything in it has to have a figure and
+    /// sounds. The ways into others are shut.
+    pub released: bool,
+    /// All of its maps are in the game, not only one of them. With the first act that is so, the
+    /// experience of the long campaign begins to count ([`crate::content::LongXp`]).
+    pub whole: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize)]
@@ -275,7 +290,12 @@ impl Change {
                 *degrees += self.degrees;
                 *size *= k;
             }
-            Strike::Call { .. } | Strike::Order { .. } => {}
+            Strike::Sweep { reach, .. } => *reach *= k,
+            Strike::Call { .. }
+            | Strike::Order { .. }
+            | Strike::Water { .. }
+            | Strike::Roots {}
+            | Strike::Alarm { .. } => {}
         }
         if let Some(l) = self.leaves {
             a.leaves = Some(l);

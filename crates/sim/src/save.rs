@@ -1,6 +1,8 @@
 //! What is kept of a character, and what can be done with it between fights: learning, forgetting,
 //! the smith, the stash. The client saves it; it goes into every world.
 
+use std::collections::BTreeMap;
+
 use knell_protocol::{Item, Sheet};
 use serde::de::Error;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
@@ -12,7 +14,7 @@ use crate::growth::{open_nodes, points};
 use crate::loot;
 
 /// Raise it with every change that an older game could not read, and add a step to [`migrate`].
-pub const SAVE_VERSION: u32 = 2;
+pub const SAVE_VERSION: u32 = 3;
 
 /// However it is read (also as a part of something else), one of an older version is brought up to
 /// date, and one of a newer version is an error.
@@ -32,6 +34,31 @@ pub struct Save {
     pub tier: u8,
     /// Waypoints one has been at: area and one bit for each.
     pub ways: Vec<(u8, u32)>,
+    /// What this character has done of the story: `area/event`, in harder tiers with the tier in
+    /// front (`1:area/event`); and what was chosen, from 1 on.
+    pub story: BTreeMap<String, u8>,
+    /// Groups that are cleared: tier, area, one bit for each.
+    pub quiet: Vec<(u8, u8, u32)>,
+    /// Where they rested last: area and waypoint.
+    pub at: Option<(u8, u8)>,
+}
+
+/// How a part of the story is called in a tier.
+pub fn tier_key(tier: u8, key: &str) -> String {
+    if tier == 0 {
+        key.into()
+    } else {
+        format!("{tier}:{key}")
+    }
+}
+
+/// The parts of one tier, without the tier in front.
+pub fn of_tier(all: &BTreeMap<String, u8>, tier: u8) -> BTreeMap<String, u8> {
+    let one = all.iter().filter_map(|(k, v)| {
+        let (t, k) = k.split_once(':').unwrap_or(("0", k));
+        (t.parse() == Ok(tier)).then(|| (k.to_string(), *v))
+    });
+    one.collect()
 }
 
 impl Serialize for Save {
@@ -66,6 +93,9 @@ impl Default for Save {
             stash: Vec::new(),
             tier: 0,
             ways: Vec::new(),
+            story: BTreeMap::new(),
+            quiet: Vec::new(),
+            at: None,
         }
     }
 }
@@ -117,6 +147,12 @@ fn migrate(v: &mut Value) -> Result<(), SaveError> {
             o.insert("stash".into(), rest.into());
         }
         o.insert("version".into(), 2.into());
+    }
+    // 2: had no story. It begins from the beginning, with everything they have.
+    if version < 3
+        && let Some(o) = v.as_object_mut()
+    {
+        o.insert("version".into(), 3.into());
     }
     Ok(())
 }
@@ -253,6 +289,15 @@ impl Save {
 
     pub fn respec_price(&self, c: &Content) -> u32 {
         (c.growth.prices.respec * self.learned.len() as f32) as u32
+    }
+
+    /// Remembers which groups are cleared.
+    pub fn is_quiet(&mut self, tier: u8, area: u8, cleared: u32) {
+        match self.quiet.iter_mut().find(|q| (q.0, q.1) == (tier, area)) {
+            Some(q) => q.2 = cleared,
+            None if cleared != 0 => self.quiet.push((tier, area, cleared)),
+            None => {}
+        }
     }
 
     /// Remembers waypoints.

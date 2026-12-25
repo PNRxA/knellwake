@@ -507,13 +507,11 @@ fn friends_can_be_in_different_areas() {
     assert!(
         matches!(out[0], (to, ServerMsg::Enter { area: AreaState { area: 2, .. }, .. }) if to.includes(ada))
     );
-    assert_eq!(
-        out[1].1,
-        ServerMsg::Moved {
+    assert!(out.iter().any(|m| m.1
+        == ServerMsg::Moved {
             player: ada,
             area: 2
-        }
-    );
+        }));
     w.step(0.1);
     for (to, m) in w.drain() {
         if let ServerMsg::Snapshot(s) = m {

@@ -5,16 +5,18 @@
 //! on both sides of that moment, and an attack is announced for its full time. What hits the own
 //! player is decided by the same clock: what one sees is what counts.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use knell_protocol::{
-    Act, Angle, AreaState, EnemyId, EnemySnap, PlayerId, PlayerInfo, PlayerState, ServerMsg,
-    Snapshot, Zone, ZoneKind,
+    Act, Angle, AreaState, EnemyId, EnemySnap, EventState, PlayerId, PlayerInfo, PlayerState,
+    ServerMsg, Snapshot, Zone, ZoneKind,
 };
 
+use crate::cloud::Cloud;
 use crate::content::{AttackDef, Content, Strike, level_times};
 use crate::geom::{V2, turn};
 use crate::ground::Ground;
+use crate::tide::Depth;
 
 /// How far behind the world everything is shown, in ms.
 pub const BEHIND: f64 = 100.0;
@@ -69,13 +71,15 @@ pub struct FoeView {
     pub face: f32,
     /// The newest word about it.
     pub snap: EnemySnap,
+    /// On our side: nobody can hurt it.
+    pub friend: bool,
     track: Track,
 }
 
 impl FoeView {
     /// Not under the ground, and no boss between two phases.
     pub fn can_be_hit(&self) -> bool {
-        !matches!(self.snap.act, Act::Hidden | Act::Change)
+        !self.friend && !matches!(self.snap.act, Act::Hidden | Act::Change | Act::Riding)
     }
 }
 
@@ -112,6 +116,15 @@ pub struct Furrow {
     pub from: V2,
     pub to: V2,
     pub width: f32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Flash {
+    pub at: u32,
+    pub pos: V2,
+    pub radius: f32,
+    pub damage: f32,
+    pub(crate) spent: bool,
 }
 
 /// Wind, announced or blowing.
@@ -151,6 +164,26 @@ pub struct Danger {
     pub(crate) next: f64,
 }
 
+/// More about an event: see [`ServerMsg::Errand`].
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Errand {
+    pub by: Option<PlayerId>,
+    pub at: V2,
+    /// Seconds there still are; 0 if nobody counts.
+    pub left: f32,
+}
+
+/// The tide of an area.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Tide {
+    /// 0: lowest, 1: highest.
+    pub level: f32,
+    /// Whether it rises at its next turn, or falls.
+    pub rises: bool,
+    /// Seconds until that begins. (Somebody may call the water earlier.)
+    pub turns_in: f32,
+}
+
 #[derive(Debug)]
 pub struct Mirror {
     pub me: PlayerId,
@@ -167,6 +200,21 @@ pub struct Mirror {
     /// The last ones at the end.
     pub furrows: VecDeque<Furrow>,
     pub gust: Option<Gust>,
+    pub clouds: Vec<Cloud>,
+    /// Clouds that have gone off: when, where, how large, health it costs. For a moment.
+    pub flashes: Vec<Flash>,
+    /// Who holds a net with whom ([`Mirror::nets`]).
+    pairs: Vec<(EnemyId, EnemyId)>,
+    /// Added to the clock of the tide, in seconds.
+    shift: f32,
+    /// Events of the area by index, and how full their places are (0 to 1).
+    pub events: Vec<(EventState, Vec<f32>)>,
+    /// More about some of them, by the same index.
+    pub errands: BTreeMap<u8, Errand>,
+    /// Things here that are open or taken, by index.
+    pub found: BTreeSet<u8>,
+    /// What is done of the story in this world: area and event, and what was chosen (from 1 on).
+    pub story: BTreeMap<(u8, u8), u8>,
     /// How hard the world is, and how far all of its areas are (this one: see `area`).
     pub tier: u8,
     /// How kind it is: [`crate::GENTLE`], [`crate::NORMAL`], [`crate::HARD`].
@@ -196,6 +244,14 @@ impl Default for Mirror {
             fires: BTreeMap::new(),
             furrows: VecDeque::new(),
             gust: None,
+            clouds: Vec::new(),
+            flashes: Vec::new(),
+            pairs: Vec::new(),
+            shift: 0.0,
+            events: Vec::new(),
+            errands: BTreeMap::new(),
+            found: BTreeSet::new(),
+            story: BTreeMap::new(),
             tier: 0,
             ease: crate::NORMAL,
             realm: Vec::new(),
@@ -239,7 +295,7 @@ impl Mirror {
                 self.clock(*at);
                 self.enter(*area, zones);
             }
-            ServerMsg::Snapshot(s) => self.snapshot(s),
+            ServerMsg::Snapshot(s) => self.snapshot(c, s),
             ServerMsg::Joined(p) => self.friend(p.clone()),
             ServerMsg::Left { player, .. } => {
                 self.friends.remove(player);
@@ -272,6 +328,59 @@ impl Mirror {
                 if self.furrows.len() > crate::run::FURROWS {
                     self.furrows.pop_front();
                 }
+            }
+            ServerMsg::Tide { shift } => self.shift = *shift as f32 / 1000.0,
+            ServerMsg::Cloud(new) => {
+                self.clouds.retain(|c| c.id != new.id);
+                self.clouds.push((*new).into());
+            }
+            ServerMsg::CloudGone { at, id, flash } => {
+                let Some(i) = self.clouds.iter().position(|c| c.id == *id) else {
+                    return;
+                };
+                let c = self.clouds.remove(i);
+                if *flash {
+                    let pos = c.pos(f64::from(*at));
+                    let (radius, damage) = (c.radius, c.flash);
+                    self.flashes.push(Flash {
+                        at: *at,
+                        pos,
+                        radius,
+                        damage,
+                        spent: false,
+                    });
+                }
+            }
+            ServerMsg::Net { a, b } => self.pairs.push((*a, *b)),
+            ServerMsg::Event {
+                event,
+                state,
+                points,
+            } => {
+                let i = usize::from(*event).min(31);
+                if self.events.len() <= i {
+                    self.events.resize(i + 1, (EventState::Waiting, Vec::new()));
+                }
+                let full = points.iter().map(|p| f32::from(*p) / 255.0).collect();
+                self.events[i] = (*state, full);
+            }
+            ServerMsg::Errand {
+                event,
+                by,
+                at,
+                left,
+            } => {
+                let new = Errand {
+                    by: *by,
+                    at: (*at).into(),
+                    left: f32::from(*left) / 10.0,
+                };
+                self.errands.insert(*event, new);
+            }
+            ServerMsg::Found { done, .. } => self.found.extend(done.iter()),
+            ServerMsg::Story(some) => {
+                self.story
+                    .extend(some.iter().map(|(a, e, v)| ((*a, *e), *v)));
             }
             ServerMsg::Gust { at, hazard, dir } => {
                 self.gust = Some(Gust {
@@ -364,6 +473,9 @@ impl Mirror {
                 self.fires.clear();
                 self.furrows.clear();
                 self.gust = None;
+                self.clouds.clear();
+                self.flashes.clear();
+                self.pairs.clear();
                 self.last = None;
             }
             _ => {}
@@ -378,6 +490,15 @@ impl Mirror {
         self.fires.clear();
         self.furrows.clear();
         self.gust = None;
+        self.clouds.clear();
+        self.flashes.clear();
+        self.pairs.clear();
+        self.events.clear();
+        self.errands.clear();
+        self.found.clear();
+        // (Each area counts its enemies for itself.)
+        self.gone.clear();
+        self.shift = 0.0;
         self.dangers = zones
             .iter()
             .map(|z| Danger {
@@ -416,7 +537,7 @@ impl Mirror {
         self.ahead = self.heard.iter().map(|h| h.1).reduce(f64::max);
     }
 
-    fn snapshot(&mut self, s: &Snapshot) {
+    fn snapshot(&mut self, c: &Content, s: &Snapshot) {
         let old = self.last.as_ref().is_some_and(|l| l.at >= s.at);
         if s.area != self.area.area || old {
             return;
@@ -436,6 +557,7 @@ impl Mirror {
                 pos,
                 face,
                 snap: *e,
+                friend: c.foe(e.kind).is_some_and(|d| d.friend),
                 track: Track::default(),
             });
             f.track.add(s.at, pos, face);
@@ -466,6 +588,8 @@ impl Mirror {
             let active = attack_def(c, t.kind, t.attack).map_or(0.0, |a| a.active);
             now < f64::from(t.lands) + f64::from(active) * 1000.0 + 50.0
         });
+        self.clouds.retain(|c| now < f64::from(c.until));
+        self.flashes.retain(|f| now < f64::from(f.at) + 250.0);
         self.fires
             .retain(|_, at| now < f64::from(*at) + f64::from(crate::fire::BURNS) * 1000.0);
         let ground = c.area(self.area.area).map(|a| &a.ground);
@@ -492,7 +616,7 @@ impl Mirror {
     }
 
     /// The level of enemies here, with the tier.
-    pub fn level(&self, c: &Content) -> u8 {
+    pub fn foe_level(&self, c: &Content) -> u8 {
         let area = c.area(self.area.area).map_or(1, |a| a.def.level);
         area.saturating_add(self.tier_def(c).levels)
     }
@@ -506,7 +630,7 @@ impl Mirror {
     pub fn hits(&self, c: &Content) -> f32 {
         let area = c.area(self.area.area);
         let fierce = area.map_or(1.0, |a| a.def.fierce(self.area.cleared));
-        level_times(self.level(c)) * self.tier_def(c).damage * fierce
+        level_times(self.foe_level(c)) * self.tier_def(c).damage * fierce
     }
 
     /// Whether the stubble at `p` burns and hurts.
@@ -531,6 +655,104 @@ impl Mirror {
             on.then(|| g.dir * (gust.metres / gust.secs))
         };
         blows().unwrap_or(V2::ZERO)
+    }
+
+    /// The level of the water, 0 to 1.
+    pub fn level(&self, c: &Content) -> f32 {
+        let area = c.area(self.area.area);
+        area.map_or(0.0, |a| a.waters.level(self.now, self.shift))
+    }
+
+    /// Whether I have something in my hands, and so none free.
+    pub fn carries(&self) -> bool {
+        self.errands.iter().any(|(i, e)| {
+            let state = self.events.get(usize::from(*i)).map(|e| e.0);
+            e.by == Some(self.me) && state == Some(EventState::Running)
+        })
+    }
+
+    /// Whether this is done, in the story of this world.
+    pub fn has_done(&self, c: &Content, key: &str) -> bool {
+        key.split_once('/').is_some_and(|(area, event)| {
+            let a = c.area_by_key(area);
+            a.and_then(|a| a.def.event(event).map(|i| (a.def.id, i as u8)))
+                .is_some_and(|k| self.story.contains_key(&k))
+        })
+    }
+
+    /// Whether an event of this area can be begun now.
+    pub fn ready(&self, c: &Content, event: usize) -> bool {
+        let Some(area) = c.area(self.area.area) else {
+            return false;
+        };
+        let done = |i: usize| self.events.get(i).is_some_and(|e| e.0 == EventState::Done);
+        area.def.events.get(event).is_some_and(|e| {
+            !done(event)
+                && e.after.iter().all(|k| match area.def.event(k) {
+                    Some(i) => done(i),
+                    None => self.has_done(c, k),
+                })
+        })
+    }
+
+    /// The tide of this area, if it has one, as one picture.
+    pub fn tide(&self, c: &Content) -> Option<Tide> {
+        let waters = &c.area(self.area.area)?.waters;
+        let (rises, turns_in) = waters.next(self.now, self.shift)?;
+        Some(Tide {
+            level: self.level(c),
+            rises,
+            turns_in,
+        })
+    }
+
+    /// Whether the water rises (`Some(true)`) or falls soon: what the foam shows.
+    pub fn turns(&self, c: &Content) -> Option<bool> {
+        c.area(self.area.area)
+            .and_then(|a| a.waters.turns(self.now, self.shift))
+    }
+
+    pub fn depth(&self, c: &Content, p: V2) -> Depth {
+        let area = c.area(self.area.area);
+        area.map_or(Depth::Dry, |a| a.waters.depth(p, self.level(c)))
+    }
+
+    /// What the water does to somebody at `p`: how fast they walk, and where it carries them.
+    pub(crate) fn takes(&self, c: &Content, p: V2) -> (f32, V2) {
+        let area = c.area(self.area.area);
+        area.map_or((1.0, V2::ZERO), |a| a.waters.takes(p, self.level(c)))
+    }
+
+    /// What goes round this one just now, and where it is: it hangs still when they are off balance
+    /// or have not woken.
+    pub fn orbit<'a>(
+        &self,
+        c: &'a Content,
+        f: &FoeView,
+    ) -> Option<(V2, &'a crate::content::OrbitDef)> {
+        let o = c.foe(f.snap.kind)?.orbit.as_ref()?;
+        let up = !matches!(
+            f.snap.act,
+            Act::Idle | Act::Stagger | Act::Rise | Act::Hidden
+        );
+        // (By the clock of the world: the same for all who look.)
+        let part = (self.now / 1000.0 / f64::from(o.secs) + f64::from(f.snap.id.0) * 0.37) % 1.0;
+        let at = V2::from_angle(part as f32 * std::f32::consts::TAU);
+        up.then(|| (f.pos + at * o.radius, o))
+    }
+
+    /// Nets that are held just now: from where to where, and what they are like.
+    pub fn nets<'a>(
+        &'a self,
+        c: &'a Content,
+    ) -> impl Iterator<Item = (V2, V2, &'a crate::content::NetDef)> {
+        self.pairs.iter().filter_map(|(a, b)| {
+            let (a, b) = (self.foes.get(a)?, self.foes.get(b)?);
+            let net = c.foe(a.snap.kind)?.net.as_ref()?;
+            let holds = |f: &FoeView| f.snap.act != Act::Stagger;
+            let held = holds(a) && holds(b) && a.pos.dist(b.pos) < net.length;
+            held.then_some((a.pos, b.pos, net))
+        })
     }
 
     /// Whether the ground at `p` is torn, or slippery.

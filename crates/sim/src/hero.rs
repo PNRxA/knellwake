@@ -11,7 +11,7 @@ use knell_protocol::{
     Act, Angle, ClientMsg, EnemyId, HeroAct, Item, PlayerId, PlayerState, ServerMsg,
 };
 
-use crate::content::{AttackDef, Content, HeroDef, On, Slot, Stat, Strike, Where};
+use crate::content::{AttackDef, Content, FindKind, HeroDef, On, Slot, Stat, Strike, Where};
 use crate::geom::{Rng, V2, turn, v2};
 use crate::ground::Ground;
 use crate::loot;
@@ -24,6 +24,8 @@ const MERCY: f32 = 0.35;
 /// A button pressed so shortly before it is possible still counts.
 const EARLY: f32 = 0.35;
 const FLINCH: f32 = 0.22;
+/// A shrine strengthens those who are as near as this.
+const BLESSES: f32 = 9.0;
 /// States a second.
 const STATES: f32 = 15.0;
 
@@ -47,6 +49,8 @@ pub struct Input {
 /// What there is to show, and to send.
 #[derive(Debug, Clone, PartialEq)]
 pub enum Out {
+    /// Something has caught up with us, and we were put ahead of it.
+    Shoved,
     Send(ClientMsg),
     /// The chain (0-2) or a skill (0-3) begins: `AttackDef` in `Content::hero`.
     Swing(usize),
@@ -170,12 +174,18 @@ pub struct Hero {
     pub kit: Arc<HeroDef>,
     pub(crate) powers: Vec<Power>,
     pub(crate) pending: Vec<Pending>,
+    /// Seconds until something that goes round can hit us again.
+    brushed: f32,
     pub(crate) boosts: Vec<Boost>,
     pub(crate) bleeds: Vec<Bleed>,
     /// How often each skill can be used at once, now.
     pub stock: [u8; 4],
     /// Until fire on the ground hurts again.
     scorch_in: f32,
+    /// Until clouds, nets and the like hurt again.
+    breath_in: f32,
+    /// Seconds one is still held fast. A dodge frees.
+    pub held: f32,
     pub save: Save,
     pub stats: Stats,
     pub pos: V2,
@@ -229,9 +239,12 @@ impl Hero {
             kit: Arc::new(kit),
             powers: rules.into_iter().map(Power::from).collect(),
             pending: Vec::new(),
+            brushed: 0.0,
             boosts: Vec::new(),
             bleeds: Vec::new(),
             scorch_in: 0.0,
+            breath_in: 0.0,
+            held: 0.0,
             save,
             pos: V2::ZERO,
             vel: V2::ZERO,
@@ -277,6 +290,15 @@ impl Hero {
     pub fn take(&mut self, m: &Mirror, msg: &ServerMsg) -> Vec<Out> {
         let mut out = Vec::new();
         match msg {
+            ServerMsg::Shoved { pos } if !self.downed => {
+                self.place((*pos).into());
+                // (A lesson, no death.)
+                self.hp = (self.hp - self.stats.hp * 0.1).max(1.0);
+                self.mercy = 0.8;
+                out.push(Out::Shoved);
+            }
+            ServerMsg::Story(some) => self.goes_on(some, m),
+            ServerMsg::Found { by: Some(_), done } => self.blessed(done, m),
             ServerMsg::Welcome { pos, area, .. } | ServerMsg::Enter { pos, area, .. } => {
                 self.cleared = area.cleared;
                 self.save.been_at(area.area, area.ways);
@@ -315,10 +337,69 @@ impl Hero {
                 }
                 self.cleared = a.cleared;
                 self.save.been_at(a.area, a.ways);
+                if self.is_host(m) {
+                    self.save.is_quiet(m.tier, a.area, a.cleared);
+                }
             }
             _ => {}
         }
         out
+    }
+
+    /// Whoever is near when somebody wakes a shrine is stronger for a while.
+    fn blessed(&mut self, done: &[u8], m: &Mirror) {
+        let c = self.content.clone();
+        let Some(area) = c.area(m.area.area) else {
+            return;
+        };
+        let finds = done
+            .iter()
+            .filter_map(|i| area.def.finds.get(usize::from(*i)));
+        for f in finds.filter(|f| f.kind == FindKind::Shrine) {
+            if !self.downed && f.at.dist(self.pos) < BLESSES {
+                self.hp = (self.hp + self.stats.hp * 0.5).min(self.stats.hp);
+                self.bell = 100.0f32.max(self.bell);
+                self.boosts.push(Boost::blessing());
+            }
+        }
+    }
+
+    fn is_host(&self, m: &Mirror) -> bool {
+        !m.friends.values().any(|f| f.info.host)
+    }
+
+    /// The story of this world has gone on. In our own world it is ours; in a friend's only what
+    /// would have come next for us, and never against what we have chosen ourselves.
+    fn goes_on(&mut self, some: &[(u8, u8, u8)], m: &Mirror) {
+        let c = self.content.clone();
+        // (In any order: until nothing more fits.)
+        loop {
+            let before = self.save.story.len();
+            for (area, event, chosen) in some {
+                let Some(a) = c.area(*area) else { continue };
+                let Some(e) = a.def.events.get(usize::from(*event)) else {
+                    continue;
+                };
+                let has = |k: &String| {
+                    let k = if k.contains('/') {
+                        k.clone()
+                    } else {
+                        format!("{}/{k}", a.def.key)
+                    };
+                    self.save
+                        .story
+                        .contains_key(&crate::save::tier_key(m.tier, &k))
+                };
+                if self.is_host(m) || e.after.iter().all(has) {
+                    let key = format!("{}/{}", a.def.key, e.key);
+                    let key = crate::save::tier_key(m.tier, &key);
+                    self.save.story.entry(key).or_insert(*chosen);
+                }
+            }
+            if self.save.story.len() == before {
+                return;
+            }
+        }
     }
 
     fn place(&mut self, pos: V2) {
@@ -357,6 +438,9 @@ impl Hero {
     /// Experience from this level to the next.
     pub fn needed(&self) -> f32 {
         let x = &self.content.hero.xp;
+        if self.content.long() {
+            return (x.long.each * crate::content::level_times(self.save.sheet.level)).round();
+        }
         (x.first * x.grow.powi(i32::from(self.save.sheet.level) - 1)).round()
     }
 
@@ -422,6 +506,28 @@ impl Hero {
         ok
     }
 
+    /// Fires are remembered, and a bell that wants an answer fills ours.
+    fn rest(&mut self, dt: f32, m: &Mirror, c: &Content) {
+        let Some(area) = c.area(m.area.area) else {
+            return;
+        };
+        let ways = area.def.waypoints.iter();
+        if let Some(i) = ways.clone().position(|w| w.at.dist(self.pos) < 3.0)
+            && self.is_host(m)
+        {
+            self.save.at = Some((m.area.area, i as u8));
+        }
+        let calls = |i: usize| {
+            let e = &area.def.events[i];
+            let near = |p: &V2| p.dist(self.pos) < e.radius + 2.5;
+            e.toll > 0.0 && e.points.iter().any(near) && m.ready(c, i)
+        };
+        // (Or whoever comes with an empty bell and finds nobody to fight could not go on.)
+        if self.at_ease(m) && (0..area.def.events.len()).any(calls) {
+            self.bell = (self.bell + 14.0 * dt).min(100.0);
+        }
+    }
+
     /// Whether there is time for all that, and for travelling: no enemy is after us.
     pub fn at_ease(&self, m: &Mirror) -> bool {
         let near = |f: &crate::mirror::FoeView| {
@@ -458,6 +564,7 @@ impl Hero {
         self.unhurt += dt;
         self.spare |= self.unhurt > 4.0 && self.at_ease(m);
         self.mercy -= dt;
+        self.held -= dt;
         self.dodge_in -= dt;
         self.chain_left -= dt;
         for i in 0..4 {
@@ -474,8 +581,21 @@ impl Hero {
             self.vel = V2::ZERO;
         } else {
             self.aim = input.aim;
-            self.want(dt, input);
-            self.start(input.attack, m, &mut out);
+            // (Full hands: nothing but to walk, and to dodge, which drops it.)
+            let full = m.carries();
+            if full {
+                self.blow = None;
+                let dodge = Input {
+                    dodge: input.dodge,
+                    ..Input::default()
+                };
+                self.want(dt, &dodge);
+                self.wants = self.wants.filter(|w| matches!(w.0, Want::Dodge));
+            } else {
+                self.want(dt, input);
+            }
+            self.start(input.attack && !full, m, &mut out);
+            self.rest(dt, m, &content);
             self.help(dt, input, m, &mut out);
             self.walk(dt, input, m, ground, open);
             self.stay_out(dt, m, ground, open);
@@ -566,6 +686,7 @@ impl Hero {
                     V2::from_angle(self.face)
                 };
                 self.dodging = Some((to, 0.0));
+                self.held = 0.0;
                 self.dodge_in = c.dodge.cooldown;
                 self.face = to.angle();
                 self.begin(HeroAct::Dodge);
@@ -672,6 +793,10 @@ impl Hero {
         if wind != V2::ZERO && self.dodging.is_none() {
             self.pos = ground.slide(self.pos, wind * dt, r, open);
         }
+        let (wet, carried) = m.takes(&content, self.pos);
+        if carried != V2::ZERO && self.dodging.is_none() {
+            self.pos = ground.slide(self.pos, carried * dt, r, open);
+        }
         let before = self.pos;
         if let Some((dir, t)) = &mut self.dodging {
             // Fast at first, and slower towards the end.
@@ -704,6 +829,9 @@ impl Hero {
             } else {
                 1.0
             };
+            let slow = slow * wet * if self.held > 0.0 { 0.0 } else { 1.0 };
+            let netted = m.nets(&content).any(|n| caught(&n, self.pos, r));
+            let slow = if netted { slow * 0.5 } else { slow };
             let slow = if m.torn(self.pos) {
                 slow * crate::foe::FURROW
             } else {
@@ -1001,6 +1129,7 @@ impl Hero {
         // (Kind to the player: a little thinner than the body.)
         let (pos, r) = (self.pos, c.hero.radius * 0.7);
         let mut wounds: Vec<(f32, V2)> = Vec::new();
+        let mut holds: f32 = 0.0;
         let mut evaded = false;
         let safe = self.safe();
         let mercy = self.mercy > 0.0;
@@ -1030,7 +1159,25 @@ impl Hero {
             let goes_on = def.active > 0.4;
             m.threats[i].spent = !(safe && goes_on);
             if !safe && damage > 0.0 {
+                holds = holds.max(def.holds);
                 wounds.push((damage, push));
+            }
+        }
+        self.brushed -= dt;
+        if self.brushed <= 0.0 {
+            let k = m.hits(&c);
+            let near = |f: &crate::mirror::FoeView| {
+                let (at, o) = m.orbit(&c, f)?;
+                let hit = at.dist(pos) < o.size + r;
+                hit.then(|| (o.damage * k, (pos - f.pos).unit() * o.push))
+            };
+            if let Some(w) = m.foes.values().find_map(near) {
+                self.brushed = 0.7;
+                if safe {
+                    evaded = true;
+                } else {
+                    wounds.push(w);
+                }
             }
         }
         for i in 0..m.shots.len() {
@@ -1066,6 +1213,43 @@ impl Hero {
                 burns += f32::from(z.damage);
             }
         }
+        self.breath_in -= dt;
+        if self.breath_in <= 0.0 {
+            let k = m.hits(&c);
+            // (Only the worst of several clouds.)
+            let clouds = m
+                .clouds
+                .iter()
+                .filter(|c| c.holds(pos, now))
+                .map(|c| c.damage);
+            let net = m
+                .nets(&c)
+                .filter(|n| caught(n, pos, r))
+                .map(|n| n.2.damage * k);
+            let worst = clouds.fold(0.0, f32::max) + net.fold(0.0, f32::max);
+            if worst > 0.0 {
+                self.breath_in = 0.5;
+                if safe {
+                    evaded = true;
+                } else {
+                    burns += worst;
+                }
+            }
+        }
+        for f in m
+            .flashes
+            .iter_mut()
+            .filter(|f| !f.spent && now >= f64::from(f.at))
+        {
+            if f.pos.dist(pos) < f.radius {
+                f.spent = true;
+                if safe {
+                    evaded = true;
+                } else {
+                    wounds.push((f.damage, (pos - f.pos).unit() * 0.8));
+                }
+            }
+        }
         self.scorch_in -= dt;
         if self.scorch_in <= 0.0 && m.hot(&c, pos) {
             self.scorch_in = 0.5;
@@ -1097,6 +1281,7 @@ impl Hero {
         out.push(Out::Hurt { amount: total });
         if amount > 0.0 {
             self.mercy = MERCY;
+            self.held = self.held.max(holds);
             self.pos = ground.slide(self.pos, push, c.hero.radius, open);
             let charge = c.hero.toll.charge_hurt;
             self.charge(charge);
@@ -1128,6 +1313,11 @@ impl Hero {
             out.push(Out::Send(ClientMsg::Downed));
         }
     }
+}
+
+/// Whether a net goes over somebody.
+fn caught(n: &(V2, V2, &crate::content::NetDef), p: V2, r: f32) -> bool {
+    crate::geom::on_segment(p, n.0, n.1).dist(p) < n.2.width / 2.0 + r
 }
 
 /// What a level, clothes and what was learned make.

@@ -100,7 +100,14 @@ async fn a_guest_is_never_the_host_also_not_when_the_host_is_gone() {
     // A world without a local player: nobody takes that place.
     let (world, _) = hub.stop();
     let mut world = world.unwrap();
-    assert_eq!(hear(&mut a).await, Some(ServerMsg::Bye(Bye::Closing)));
+    // (What is going on in the area comes first.)
+    let last = loop {
+        match hear(&mut a).await {
+            Some(ServerMsg::Event { .. }) => {}
+            m => break m,
+        }
+    };
+    assert_eq!(last, Some(ServerMsg::Bye(Bye::Closing)));
     assert_eq!(world.players().count(), 1, "the host is in it as before");
     world.leave(me, Gone::Left);
     let hub = Hub::start(world, None, vec![guests()], Options::default())

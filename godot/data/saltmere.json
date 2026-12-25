@@ -1,0 +1,55 @@
+{
+  "id": 3, "act": 3, "key": "saltmere", "name": "Saltmere", "level": 9,
+  "start": [0, 4],
+  "walk": [
+    { "poly": [[-14,-46],[-10,-50],[70,-50],[78,-42],[78,8],[72,14],[-8,14],[-14,8]] },
+    { "poly": [[47,-60],[53,-60],[53,-49],[47,-49]] },
+    { "poly": [[31,-86],[39,-94],[61,-94],[69,-86],[69,-67],[61,-59],[39,-59],[31,-67]] }
+  ],
+  "tide": { "low": 34, "rise": 12, "high": 34, "fall": 12 },
+  "flats": [
+    { "shape": { "poly": [[-14,-50],[78,-50],[78,14],[-14,14]] }, "wade": 0.25, "deep": 0.7,
+      "without": [
+        { "poly": [[-9,-3],[9,-3],[9,11],[-9,11]] }, { "poly": [[-3,-32],[3,-32],[3,-2],[-3,-2]] }, { "poly": [[-11,-48],[12,-48],[12,-31],[-11,-31]] },
+        { "poly": [[8,1],[41,1],[41,7],[8,7]] }, { "poly": [[40,-7],[62,-7],[62,12],[40,12]] }, { "poly": [[47,-29],[53,-29],[53,-6],[47,-6]] },
+        { "poly": [[37,-50],[64,-50],[64,-28],[37,-28]] }, { "poly": [[11,-43],[38,-43],[38,-37],[11,-37]] }, { "circle": [22, -17, 4] }, { "circle": [68, -20, 4] } ] },
+    { "shape": { "poly": [[21,-43.5],[28,-43.5],[28,-36.5],[21,-36.5]] }, "wade": -1, "deep": -1 },
+    { "shape": { "poly": [[31,-94],[69,-94],[69,-63],[31,-63]] }, "wade": 0.2, "deep": 9,
+      "without": [ { "circle": [41, -70, 3] }, { "circle": [59, -70, 3] }, { "circle": [41, -86, 3] }, { "circle": [59, -86, 3] } ] },
+    { "shape": { "poly": [[31,-94],[69,-94],[69,-64.5],[31,-64.5]] }, "wade": 0.65, "deep": 0.65,
+      "without": [ { "circle": [41, -70, 4.6] }, { "circle": [59, -70, 4.6] }, { "circle": [41, -86, 4.6] }, { "circle": [59, -86, 4.6] } ] }
+  ],
+  "rafts": [ { "shape": { "poly": [[20.5,-42.5],[28.5,-42.5],[28.5,-37.5],[20.5,-37.5]] }, "floats": 0.55 } ],
+  "block": [
+    { "wall": [12,-12,17,-12,0.7] }, { "wall": [28,-24,28,-18,0.7] }, { "wall": [-10,-14,-6,-14,0.7] }, { "wall": [58,-18,64,-18,0.7] }, { "wall": [32,-10,37,-10,0.7] }
+  ],
+  "props": [
+    { "mesh": "tide_bell", "at": [-7.5, -1.5], "r": 0.5 }, { "mesh": "mooring_post", "at": [8, 9.5], "r": 0.3 }, { "mesh": "eel_rack", "at": [-6.5, 8.8], "r": 0.5, "to": [1.2, 0], "mid": true },
+    { "mesh": "lamp_post", "at": [-2.4, -16], "r": 0.25 }, { "mesh": "lamp_post", "at": [2.4, -28], "r": 0.25 }, { "mesh": "lamp_post", "at": [24, 6.4], "r": 0.25 }, { "mesh": "lamp_post", "at": [47.6, -18], "r": 0.25 },
+    { "mesh": "boat_wreck", "at": [22, -18], "yaw": 25, "r": 1.1, "to": [2.0, 0], "mid": true }, { "mesh": "salt_pan", "at": [-6, -42], "r": 0.9 }, { "mesh": "eel_rack", "at": [7.5, -34], "r": 0.5, "to": [1.2, 0], "mid": true },
+    { "mesh": "mooring_post", "at": [20, -43], "r": 0.3 }, { "mesh": "mooring_post", "at": [29, -37], "r": 0.3 }, { "mesh": "salt_pan", "at": [56, 7], "r": 0.9 }, { "mesh": "boat_wreck", "at": [68, -21], "yaw": -30, "r": 1.1, "to": [2.0, 0], "mid": true },
+    { "mesh": "eel_rack", "at": [44, -2], "yaw": 90, "r": 0.5, "to": [1.2, 0], "mid": true }, { "mesh": "chapel_pillar", "at": [41, -31.5], "r": 0.6 }, { "mesh": "chapel_pillar", "at": [59.5, -31.5], "r": 0.6 },
+    { "mesh": "chapel_pillar", "at": [35, -76], "r": 0.7 }, { "mesh": "chapel_pillar", "at": [65, -76], "r": 0.7 }, { "mesh": "chapel_pillar", "at": [50, -91.5], "r": 0.7 }
+  ],
+  "waypoints": [ { "key": "landing", "at": [-3, 8] }, { "key": "saltern", "at": [2, -36] }, { "key": "chapel", "at": [50, -46.5] } ],
+  "gates": [ { "key": "chapel_gate", "wall": [47, -54, 53, -54, 0.6], "after": ["saltern", "quay", "nave"] } ],
+  "groups": [
+    { "key": "landing", "zone": [0, -12, 9], "rest": [0, 2], "left": 3,
+      "waves": [ [ { "foe": "cockler", "n": 7, "at": [2, -13], "within": 4 } ], [ { "foe": "grey_angler", "n": 1, "at": [10, -8], "more": false }, { "foe": "cockler", "n": 6, "at": [-7, -10], "within": 3, "buried": true } ] ] },
+    { "key": "saltern", "zone": [1, -39, 10], "rest": [1, -34], "left": 2,
+      "waves": [ [ { "foe": "creelman", "n": 1, "at": [6, -44], "more": false }, { "foe": "cockler", "n": 7, "at": [0, -40], "within": 4 } ],
+        [ { "foe": "shallow_twin", "n": 1, "at": [-4, -38], "within": 1 }, { "foe": "cockler", "n": 5, "at": [8, -36], "within": 2 } ], [ { "foe": "creelman", "n": 1, "at": [-8, -45], "within": 1 }, { "foe": "grey_angler", "n": 1, "at": [9, -46], "within": 1 } ] ] },
+    { "key": "quay", "zone": [51, 2, 10], "rest": [51, 4], "left": 2,
+      "waves": [ [ { "foe": "netmender", "n": 2, "at": [51, 0], "within": 2, "more": false }, { "foe": "cockler", "n": 6, "at": [46, 6], "within": 3 } ],
+        [ { "foe": "strandling", "n": 2, "at": [66, 2], "within": 2 }, { "foe": "shallow_twin", "n": 1, "at": [57, -4], "within": 1 } ] ] },
+    { "key": "sands", "zone": [22, -18, 11], "rest": [22, -14.5], "left": 3,
+      "waves": [ [ { "foe": "grey_angler", "n": 2, "at": [24, -11], "within": 3 }, { "foe": "cockler", "n": 8, "at": [18, -20], "within": 5, "buried": true } ], [ { "foe": "strandling", "n": 2, "at": [30, -28], "within": 2 }, { "foe": "creelman", "n": 1, "at": [16, -26], "within": 1 } ] ] },
+    { "key": "nave", "zone": [50, -39, 11], "rest": [50, -33], "left": 3,
+      "waves": [ [ { "foe": "netmender", "n": 2, "at": [50, -42], "within": 2 }, { "foe": "cockler", "n": 6, "at": [44, -36], "within": 3 }, { "foe": "creelman", "n": 1, "at": [61, -46], "within": 1, "more": false } ],
+        [ { "foe": "shallow_twin", "n": 2, "at": [56, -38], "within": 3 }, { "foe": "grey_angler", "n": 1, "at": [40, -46], "within": 1 } ], [ { "foe": "netmender", "n": 2, "at": [42, -40], "within": 1, "more": false }, { "foe": "cockler", "n": 7, "at": [58, -42], "within": 3 } ] ] },
+    { "key": "basin", "zone": [50, -77, 12], "rest": [50, -51.5], "waves": [ [ { "foe": "tidewife", "at": [50, -84], "more": false } ] ] }
+  ],
+  "exits": [ { "at": [-12.6, 5, 1.4], "to": "rowanfall", "arrive": [76.5, -77] }, { "at": [50, -92.6, 1.6], "to": "glasshouse", "arrive": [0, 5], "after": ["basin"] } ],
+  "events": [ { "key": "ferry", "name": "The Ferryman's Rope", "text": "Haul the boat out of the sand while it is dry.", "points": [[31, -31]], "radius": 3, "hold": 38, "keep": 260, "dry": true, "loot": 2.2, "gold": 60,
+      "waves": [ [ { "foe": "cockler", "n": 4, "at": [31, -27], "within": 4 } ], [ { "foe": "cockler", "n": 5, "at": [27, -28], "within": 3 } ], [ { "foe": "grey_angler", "n": 1, "at": [35, -26] }, { "foe": "cockler", "n": 3, "at": [31, -25], "within": 3 } ] ] } ]
+}
