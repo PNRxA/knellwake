@@ -32,7 +32,7 @@ void fragment() {
 	vec3 n = normalize(wn); bool fig = cls > 0.5 && cls < 9.5;
 	float l = (fig ? 2.45 : 2.75) + (fig ? 2.75 : 2.2) * dot(n, normalize(SUN)) + bias + lift + 0.35 * n.y;
 	float r = over >= 0.0 ? over : ramp; float fg = flag;
-	if (abs(ramp - ember_ramp) < 0.5) { fg = 2.0; l = 3.4 + 3.0 * n.z + bias; } else if (abs(ramp - fire_ramp) < 0.5) { fg = 2.0; l = 1.6 + 1.6 * n.z + 0.8 * bias; }
+	if (abs(ramp - ember_ramp) < 0.5) { fg = 2.0; l = 2.6 + 1.9 * n.z + bias; } else if (abs(ramp - fire_ramp) < 0.5) { fg = 2.0; l = 1.6 + 1.6 * n.z + 0.8 * bias; }
 	if (edge) { r = fade < 0.0 ? soul_ramp : ember_ramp; l = 5.0; fg = 2.0; }
 	if (flash > 0.45) { r = flash_ramp; l = 4.0; fg = 2.0; }
 	NORMAL = normalize(NORMAL); ROUGHNESS = 1.0; ALBEDO = pack(cls, sub, r, l, fg);

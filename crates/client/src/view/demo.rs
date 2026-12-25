@@ -448,7 +448,7 @@ impl Play {
             } else {
                 m.act = None;
                 let mut want = V3::ZERO;
-                let r = reach(m.kind);
+                let r = reach(m.kind) + 0.7 * (-flat(to).z).max(0.0);
                 if dist > r * 0.95 {
                     want = flat(to) * pace(m.kind);
                 }
@@ -475,8 +475,11 @@ impl Play {
                 }
                 m.v = m.v.lerp(want, 1.0 - (-7.0 * dt).exp());
                 m.p += m.v * dt;
-                if dist < 0.95 {
-                    m.p -= flat(to) * (0.95 - dist);
+                // more room below him than beside him: whoever stands there covers him
+                let south = (-flat(to).z).max(0.0);
+                let room = 1.0 + 0.75 * south;
+                if dist < room {
+                    m.p -= flat(to) * ((room - dist) * (8.0 * dt).min(1.0));
                 }
                 let y = yaw_of(to);
                 let off = (y - m.yaw + std::f32::consts::PI).rem_euclid(std::f32::consts::TAU)
@@ -873,8 +876,8 @@ impl KnellDemo {
             p: c + V3::new(0.6, 0.0, -1.0),
             yaw: 0.0,
             script: vec![
-                (0.9, B::Card),
-                (4.3, B::Walk(0.2, -0.2)),
+                (1.45, B::Card),
+                (4.45, B::Walk(0.2, -0.2)),
                 (5.2, B::Act(Act::WheelSlam, 1.0, 0.7)),
                 (8.35, B::Act(Act::WheelSweep, 1.0, 0.5)),
                 (10.9, B::Act(Act::WheelRoll, 1.0, 0.0)),

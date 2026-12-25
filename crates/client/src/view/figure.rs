@@ -594,6 +594,7 @@ impl Figure {
         });
         self.pose.air = 0.001;
         self.tick = -1;
+        self.set("lift", -0.9);
     }
     pub fn flying(&self) -> bool {
         self.flight.is_some()
@@ -780,6 +781,17 @@ impl Figure {
                 self.pose.evaluate(&self.assets.lib, self.acc);
                 self.acc = 0.0;
             }
+            if self.dead && !self.pose.foot_ik {
+                // a lying body rests on whatever part of it is lowest, not on the height the clip had in mind
+                self.pose.lift = 0.0;
+                let root = self.pose.root();
+                let low = [(Bone::Hips, 0.10), (Bone::Chest, 0.11), (Bone::Head, 0.12), (Bone::CalfL, 0.05), (Bone::CalfR, 0.05)]
+                    .into_iter()
+                    .map(|(b, r)| (root * self.pose.g[b as usize].origin).y - r * self.pose.scale)
+                    .fold(f32::MAX, f32::min);
+                let free = if self.flight.is_some() { self.pose.air } else { 0.0 };
+                self.pose.lift = (free - low) / self.pose.scale;
+            }
             self.gs = self.pose.g;
             self.held_root = self.pose.root();
             self.held_pos = self.pose.pos;
@@ -860,10 +872,11 @@ impl Figure {
             }
         }
         let on = if self.flash > 0.0 { 1.0 } else { 0.0 };
+        let rest = if self.dead { -0.9 } else { 0.0 };
         if on != self.flash_on {
             self.flash_on = on;
             let white = self.white && !soft && self.kind != Kind::Wheelbearer;
-            self.set("lift", on * 1.3);
+            self.set("lift", if on > 0.0 { 1.3 } else { rest });
             self.set("flash", if white { on } else { 0.0 });
         }
         if let Some((f, rate)) = &mut self.fade {

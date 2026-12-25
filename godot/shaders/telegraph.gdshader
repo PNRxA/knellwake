@@ -18,7 +18,7 @@ void fragment() {
 	vec2 p = floor(wpx + 0.01); float l = -1.0; float px = 1.0 / PPM; float zs = 1.0 / SP;
 	vec2 g = vec2(dFdx(d), dFdy(d)); float w = length(g) * 1.05;
 	if (d < w) l = 4.6; else if (d < w * 3.0 && d > w * 2.0) l = 2.4;
-	else if (u < prog) { if (mod(p.x + p.y * 2.0, 6.0) < 2.0) l = 2.6; if (u > prog - 0.09) l = mod(p.x + p.y, 2.0) < 1.0 ? 4.4 : 3.2; }
+	else if (u < prog) { if (mod(p.x + p.y * 2.0, 6.0) < 2.0) l = 2.6; if (u > prog - 0.11 / max(size.x, size.y)) l = mod(p.x + p.y, 2.0) < 1.0 ? 4.4 : 3.2; }
 	else if (mod(p.x + p.y * 2.0, 12.0) < 1.0) l = 1.6;
 	if (l < 0.0 || (gone > 0.0 && hash1(p / 2.0) < gone)) discard;
 	NORMAL = vec3(0.0, SP, CP); ALBEDO = pack(10.0, 0.0, ramp, l, 2.0);
