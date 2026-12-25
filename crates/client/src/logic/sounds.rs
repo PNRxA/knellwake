@@ -147,6 +147,10 @@ pub fn of_foe(kind: &str, what: &str) -> (String, f32) {
         ("candle", _) => "elite/candle_loop",
         ("open_grave", "death") => "thing/grave_close",
         ("open_grave", _) => "thing/grave_open",
+        // STAND-INS: these four have no sounds of their own yet.
+        ("drover", _) => return (format!("tatterjack/{what}"), 0.85),
+        ("strawbeast" | "ribbon_cow", _) => return (format!("stookling/{what}"), 0.75),
+        ("weathercock", _) => return (format!("gleaner/{what}"), 1.35),
         // (Struck, it creaks and begins to roll: the rolling is a loop of its own.)
         ("wine_barrel", "death" | "attack") => "thing/barrel_burst",
         ("wine_barrel", _) => "thing/coffin_open",
