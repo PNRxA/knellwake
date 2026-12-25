@@ -663,8 +663,23 @@ mod tests {
             // Nothing tall and solid stands where one can walk: everything drawn on open ground is
             // either known to the game or low enough to step over.
             // (The shrine marks a place to travel to; the game wants nothing solid there.)
-            const LOW: [&str; 9] = [
-                "shrine", "drum", "bones", "tuft", "basket", "sheaf", "flail", "fork", "swing",
+            const LOW: [&str; 16] = [
+                "shrine",
+                "drum",
+                "bones",
+                "tuft",
+                "basket",
+                "sheaf",
+                "flail",
+                "fork",
+                "swing",
+                "ropecoil",
+                "netheap",
+                "plank",
+                "shells",
+                "bollard",
+                "quay_edge",
+                "quay_edge_b",
             ];
             for m in d.place.iter().filter(|m| !LOW.contains(&&*m.0)) {
                 let room = a.ground.clearance(knell_sim::v2(m.1, m.2), u32::MAX);

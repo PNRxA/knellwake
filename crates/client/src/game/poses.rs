@@ -51,7 +51,6 @@ pub fn warning(def: &AttackDef) -> Option<(Shape, bool)> {
             reach,
             ..
         } => (Shape::Lane(size, reach.min(14.0)), false),
-        Strike::Lane { length, width } => (Shape::Lane(width * 0.5, length), false),
         // Where the hand begins; from there it goes round.
         Strike::Sweep { reach, width, .. } => (Shape::Lane(width * 0.5, reach), false),
         Strike::Shots { .. }
