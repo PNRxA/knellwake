@@ -1,0 +1,90 @@
+"""Those one meets and who stay: Brother Osk, Tamsin Vane, Penny the mule, the dog. Warm in colour and round in shape, so that nobody ever takes them for the dead."""
+import numpy as np
+from kit import *
+from figures import Y,H0,A,leg,cloth,skirtw,hood,weapon
+PI=np.pi; chest=lambda p:[('spine_03',1)]
+torso=lambda p:skirtw(p) if p[1]<.99 else [('spine_01' if p[1]<1.15 else 'spine_03',1)]
+def head(m,h,skin,b=.2,nose=(.017,.030,.150),brow=None,lips=None,wide=1.):
+    m.add(ell(h+(0,-.005,0),(.116*wide,.146,.128)),skin,'Head',b); m.add(ell(h+(0,-.095,.045),(.080*wide,.055,.075)),skin,'Head',b); m.add(tube([(0,1.42,-.02),(0,1.60,.01)],[.075,.066],9),skin,'neck_01',b-1.2)
+    m.add(tube([h+(0,.030,.120),h+(0,-.030,nose[2])],[nose[0]*.8,nose[1]],6),skin,'Head',b+.8)
+    for q in (1,-1):
+        m.add(ell(h+(q*.045,.010,.120),(.017,.017,.012)),'ink','Head'); m.add(ell(h+(q*.120*wide,-.015,-.005),(.022,.038,.028)),skin,'Head',b-.3)
+        if brow: m.add(tube([h+(q*.022,.050,.128),h+(q*.050,.058,.122),h+(q*.078,.046,.104)],[.010,.013,.007],5),brow[0],'Head',brow[1])
+    if lips: m.add(ell(h+(0,-.082,.116),(.030,.008,.012)),lips[0],'Head',lips[1])
+def limb_arms(m,up,fo,hand,r=(.070,.062,.056),bias=0,roll=None,skin_b=.3):
+    for q,S in ((1,'l'),(-1,'r')):
+        m.part='arm'+S; m.add(tube([(q*.15,Y,-.05),(q*.30,Y,-.062),(q*.47,Y,-.07)],[r[0],r[0],r[1]],9),up,'upperarm_'+S,bias); m.add(tube([(q*.45,Y,-.07),(q*.58,Y,-.068),(q*.74,Y,-.065)],[r[1],r[1]*.98,r[2]*.70],9),fo,'lowerarm_'+S,bias if fo==up else skin_b)
+        if roll: m.add(tube([(q*.44,Y,-.07),(q*.50,Y,-.07)],[r[1]*1.35]*2,9),roll,'lowerarm_'+S,bias+.9)
+        m.add(ell((q*.795,Y-.004,-.06),(.066,.036,.050)),hand,'hand_'+S,skin_b); m.add(tube([(q*.77,Y,-.02),(q*.81,Y-.01,.015)],[.022,.018],6),hand,'hand_'+S,skin_b+.3)
+def osk():                # broad, short of breath, spectacles, a ring of white hair; little bottles all round his girdle
+    m=Model('osk'); r=np.random.default_rng(700); leg(m,'leather','x','leather','leather',.075,.06,.072,bias=-.4,toe=.20); m.part='body'
+    cloth(m,[(1.53,.085,.085,-.02),(1.44,.205,.145,-.035),(1.28,.225,.190,.005),(1.10,.240,.222,.030),(.98,.232,.208,.015),(.60,.262,.235,-.01),(.17,.300,.275,-.02)],'wicker',-1.5,n=28,tear=(0,.02,.01,.04,.0,.03),w=torso)
+    for k in range(8): a=-2.7+.77*k; m.add(tube([(.232*np.sin(a),.97,.015+.208*np.cos(a)),(.268*np.sin(a),.60,-.01+.238*np.cos(a)),(.300*np.sin(a+.06),.22,-.02+.275*np.cos(a+.06))],[.006,.016,.020],5),'wicker','pelvis',-2.6 if k%2 else -.5,w=skirtw)
+    m.add(slab([(-.085,1.40),(.085,1.40),(.115,.36),(-.115,.36)],.012,(0,0,.262),(-2,0,0)),'linen','spine_01',-.2,flat=True)
+    m.add(tube([(.246*np.sin(t),1.02,.022+.218*np.cos(t)) for t in np.linspace(0,2*PI,21)],[.026]*21,6),'sack','pelvis',.8); m.add(tube([(.09,1.02,.25),(.11,.80,.27),(.10,.62,.27)],[.018,.018,.026],5),'sack','pelvis',1.)
+    for i,(a,c) in enumerate(((-1.25,'glassb'),(-.85,'soul'),(.62,'red'),(1.0,'gold'),(1.4,'glassb'))): p=A([.262*np.sin(a),.93,.022+.236*np.cos(a)]); m.add(tube([p+(0,.085,0),p+(0,.045,0),p+(0,.02,0),p-(0,.05,0),p-(0,.058,0)],[.014,.016,.036,.040,.030],8),c,'pelvis',.9 if c!='soul' else -.6); m.add(ell(p+(0,.092,0),(.020,.016,.020)),'leather','pelvis',1.6)
+    m.add(tube([(.17,1.47,.05),(.03,1.28,.215),(-.15,1.08,.21),(-.23,.98,.10)],[.024]*4,6),'leather','spine_03',1.3); m.add(box((-.285,.86,.03),(.070,.115,.125),(0,0,-6),bev=.25),'leather','pelvis',.9); m.add(box((-.300,.92,.03),(.066,.060,.130),(0,0,-6),bev=.25),'leather','pelvis',1.7)
+    for q,S in ((1,'l'),(-1,'r')):
+        m.part='arm'+S; m.add(tube([(q*.15,Y,-.05),(q*.32,Y,-.06),(q*.47,Y,-.07)],[.088,.082,.084],9),'wicker','upperarm_'+S,-1.4); m.add(tube([(q*.45,Y,-.07),(q*.58,Y-.015,-.07),(q*.68,Y-.04,-.07)],[.084,.100,.112],9),'wicker','lowerarm_'+S,-1.6); m.add(tube([(q*.60,Y,-.066),(q*.75,Y,-.065)],[.046,.036],7),'skin','lowerarm_'+S,.1); m.add(ell((q*.795,Y,-.06),(.064,.040,.052)),'skin','hand_'+S,.3)
+    m.part='head'; h=H0+(0,-.015,.045); head(m,h,'skin',.3,(.022,.036,.158),('wax',.2),wide=1.13)
+    m.add(ell(h+(0,-.118,.050),(.104,.062,.080)),'skin','Head',.4)                                                             # a second chin
+    for a in np.linspace(1.15,2*PI-1.15,11): m.add(ell(h+(.128*np.sin(a),.030+.012*np.sin(5*a),-.012+.122*np.cos(a)),(.046,.050,.046),nu=8,nv=6),'wax','Head',-.2+.5*(np.sin(9*a)>0))
+    for q in (1,-1): m.add(ell(h+(q*.112,-.070,.040),(.022,.050,.032),nu=8,nv=6),'wax','Head',.1); m.add(tube([h+(q*.050+.036*np.sin(t),.006+.034*np.cos(t),.141) for t in np.linspace(0,2*PI,13)],[.008]*13,4),'gold','Head',1.0); m.add(tube([h+(q*.086,.010,.136),h+(q*.126,.014,.02)],[.006]*2,4),'gold','Head',.6)
+    m.add(tube([h+(-.014,.010,.146),h+(.014,.010,.146)],[.007]*2,4),'gold','Head',1.); m.add(tube([h+(-.034,-.092,.127),h+(0,-.086,.136),h+(.034,-.092,.127)],[.006,.007,.006],4),'leather','Head',.2)
+    m.add(tube([(.165*np.sin(t),1.505+.025*np.cos(t),-.035+.140*np.cos(t)) for t in np.linspace(.75,2*PI-.75,13)],[.030,.048,.060,.068,.074,.078,.080,.078,.074,.068,.060,.048,.030],7),'wicker','spine_03',-.9)      # the cowl lies on his shoulders
+    m.save()
+def osk_staff(m):         # carried over the shoulder: in the hand its -y is up
+    k=Model('k'); staff(k)
+    for v,n,u,b,w,f in zip(k.V,k.N,k.U,k.B,k.W,k.F): m.V.append(v*[1,-1,-1]); m.N.append(n*[1,-1,-1]); m.U.append(u); m.B.append(b); m.W.append(w); m.F.append(f+m.n)
+    m.n+=k.n
+def staff(m):             # a stick with a crook, a lantern in it
+    m.add(tube([(0,-.42,0),(.01,-.2,.01),(-.01,.3,0),(0,.72,0),(.02,.92,.02),(.03,1.02,.10),(.03,1.00,.20),(.03,.93,.24)],[.024,.022,.022,.021,.021,.020,.018,.012],7),'wood',bias=1.5); c=A([.03,.76,.24]); m.add(tube([c+(0,.17,0),c+(0,.10,0)],[.008]*2,4),'iron',bias=1.6); m.add(tube([c+(0,.13,0),c+(0,.09,0),c+(0,.07,0)],[.015,.055,.075],8),'bronze',bias=1.8); m.add(tube([c+(0,.07,0),c+(0,-.07,0)],[.055,.055],8),'fire',bias=1.4); m.add(tube([c+(0,-.07,0),c+(0,-.10,0)],[.072,.066],8),'bronze',bias=1.4); [m.add(tube([c+(.062*np.sin(a),.07,.062*np.cos(a)),c+(.062*np.sin(a),-.07,.062*np.cos(a))],[.008]*2,4),'iron',bias=1.2) for a in np.linspace(.4,5.1,4)]
+def tamsin():             # wide shoulders, bare arms, a leather apron full of burns; what is cracked hangs from her belt
+    m=Model('tamsin'); r=np.random.default_rng(710); leg(m,'sack','x','leather','leather',.088,.080,.082,bias=-1.9,toe=.23)
+    for q,S in ((1,'l'),(-1,'r')): m.part='leg'+S; m.add(tube([(q*.105,.50,-.012),(q*.105,.42,-.02)],[.098,.092],9),'leather','calf_'+S,1.4)
+    m.part='body'; m.add(tube([(0,.90,-.02),(0,1.05,-.015),(0,1.22,0),(0,1.40,-.015),(0,1.52,-.02)],[.165,.142,.178,.200,.085],12,flat=.80),'plumcloth','spine_02',.1); m.add(ell((0,1.33,.050),(.180,.095,.110)),'plumcloth','spine_03',.3)
+    m.add(tube([(0,1.31,.052),(0,1.20,.045)],[.155,.146],11,flat=.86,up=(0,0,1)),'leather','spine_03',.9)
+    cloth(m,[(1.36,.120,.180,.0),(1.20,.150,.170,.0),(1.0,.172,.160,.0),(.78,.200,.185,.0),(.46,.215,.205,.01)],'leather',.8,n=12,open_=(-72,72),tear=(.03,0,.02,.0,.04,.01),w=torso)
+    [m.add(ell((x,y,z),(.022,.026,.010),nu=7,nv=5),'char','spine_01' if y>1 else 'pelvis',.4) for x,y,z in ((.05,1.12,.172),(-.08,.90,.182),(.09,.70,.186),(-.03,.60,.205))]
+    for q in (1,-1): m.add(tube([(q*.095,1.34,.17),(q*.115,1.49,.06),(q*.05,1.45,-.12),(-q*.10,1.10,-.14)],[.017]*4,5),'leather','spine_03',1.7)
+    m.add(tube([(.182*np.sin(t),1.0,-.005+.176*np.cos(t)) for t in np.linspace(0,2*PI,19)],[.024]*19,6),'leather','pelvis',2.); m.add(ell((0,1.0,.185),(.036,.032,.014),pw=3),'gold','pelvis',.8)
+    m.add(tube([(.205,1.03,.02),(.215,.64,.05)],[.018,.020],6),'wood','pelvis',1.9); m.add(box((.205,1.06,.02),(.040,.042,.100),(0,10,0),bev=.2),'iron','pelvis',2.0)            # hammer
+    for k,(a,c) in enumerate(((-1.0,'bronze'),(-1.45,'steel'),(-1.9,'gold'))): p=A([.200*np.sin(a),.90-.03*k,.19*np.cos(a)]); m.add(tube([p+(0,.09,0),p+(0,.05,0)],[.006]*2,4),'iron','pelvis',1.4); m.add(tube([p+(0,.055,0),p+(0,.03,0),p+(0,-.045,0),p+(0,-.055,0)],[.014,.034,.050,.056],9),c,'pelvis',1.2); m.add(tube([p+(.030,.0,.045),p+(.018,-.03,.052),p+(.028,-.055,.052)],[.005]*3,4),'ink','pelvis',0)
+    limb_arms(m,'plumcloth','skind','skind',(.082,.074,.070),.2,roll='plumcloth',skin_b=.5)
+    for q,S in ((1,'l'),(-1,'r')): m.part='arm'+S; m.add(tube([(q*.67,Y,-.066),(q*.74,Y,-.065)],[.056,.052],8),'leather','lowerarm_'+S,1.6)
+    m.part='head'; h=H0+(0,-.01,.035); head(m,h,'skind',.5,(.015,.026,.150),('ink',1.),('red',-.6)); m.add(ell(h+(0,-.110,.062),(.060,.036,.056)),'skind','Head',.6)
+    m.add(ell(h+(0,.055,-.030),(.136,.125,.130)),'black','Head',1.0); m.add(ell(h+(.02,.095,.055),(.118,.056,.070),(0,0,-8)),'black','Head',2.0); [m.add(tube([h+(x,.135,.075),h+(x*1.25+.02,.085,.128),h+(x*1.35+.02,.050,.128)],[.024,.022,.006],5),'black','Head',b+1.) for x,b in ((-.075,.6),(-.03,1.5),(.03,.9),(.075,1.7))]
+    m.add(tube([h+(.142*np.sin(t),.062+.020*np.cos(t),-.022+.142*np.cos(t)) for t in np.linspace(0,2*PI,19)],[.021]*19,6),'red','Head',.5); m.add(tube([h+(0,.05,-.165),h+(.05,-.03,-.21),h+(.04,-.12,-.20)],[.028,.026,.006],5,flat=.5),'red','Head',.8); m.add(ell(h+(0,.04,-.175),(.060,.058,.050)),'black','Head',1.6)
+    m.add(tube([h+(-.060,-.030,.108),h+(-.045,-.062,.112)],[.008,.006],4),'leather','Head',.8); [m.add(ell(h+(q*.128,-.055,.0),(.012,.016,.012),nu=6,nv=5),'gold','Head',1.4) for q in (1,-1)]
+    m.save()
+# --- Penny: heavy head, long ears, everybody's things on her back. Front is +z, she stands on y=0
+def pn_body(m):
+    b='bark'; m.add(ell((0,1.02,-.10),(.265,.275,.56),nu=18,nv=13),b,bias=.6); m.add(ell((0,1.05,-.50),(.255,.255,.27),nu=16,nv=11),b,bias=.7); m.add(ell((0,1.02,.32),(.235,.265,.25),nu=16,nv=11),b,bias=.6); m.add(ell((0,.86,-.08),(.225,.16,.46),nu=14,nv=9),'sack',bias=-.6)
+    m.add(ell((0,1.20,-.12),(.285,.13,.36),pw=2.8,nu=16,nv=9),'red',bias=.3); [m.add(tube([(.285*np.sin(t),1.13+.20*np.cos(t),z) for t in np.linspace(-1.5,1.5,11)],[.014]*11,5),'gold',bias=.6) for z in (.21,-.45)]
+    for q in (1,-1): m.add(box((q*.385,1.00,-.12),(.115,.185,.25),(0,0,q*5),bev=.25),'wicker',bias=-.8); m.add(box((q*.392,1.17,-.12),(.125,.035,.262),(0,0,q*5),bev=.3),'leather',bias=1.2); [m.add(tube([(q*.505,1.18,z),(q*.505,.90,z)],[.016]*2,5),'leather',bias=1.8) for z in (-.24,.0)]
+    m.add(tube([(-.33,1.42,-.10),(.33,1.42,-.10)],[.105,.105],10),'linen',bias=.7); [m.add(tube([(x,1.42+.112*np.cos(t),-.10+.112*np.sin(t)) for t in np.linspace(0,2*PI,13)],[.014]*13,5),'leather',bias=1.4) for x in (-.18,.18)]; m.add(tube([(.12,1.52,-.02),(.34,1.62,-.30)],[.020,.018],5),'wood',bias=1.6); m.add(ell((-.22,1.50,-.34),(.105,.085,.095)),'bronze',bias=1.3); m.add(tube([(-.22,1.58,-.34),(-.22,1.64,-.34)],[.03,.012],6),'bronze',bias=1.8)
+    m.add(tube([(.285*np.sin(t),1.02-.275*np.cos(t),.02) for t in np.linspace(-1.9,1.9,13)],[.020]*13,5),'leather',bias=1.4)
+def pn_head(m):           # turns at the withers (origin)
+    b='bark'; m.add(tube([(0,-.10,-.08),(0,.10,.10),(0,.33,.26),(0,.46,.34)],[.205,.165,.125,.115],11),b,bias=.6); m.add(tube([(0,.50,.30),(0,.45,.46),(0,.33,.62),(0,.25,.72)],[.115,.112,.082,.078],11),b,bias=.7); m.add(ell((0,.235,.745),(.082,.074,.070)),'sack',bias=.5)
+    for q in (1,-1):
+        m.add(tube([(q*.055,.56,.30),(q*.115,.74,.26),(q*.130,.92,.24),(q*.125,1.0,.25)],[.030,.050,.036,.005],7,flat=.55),b,bias=.9); m.add(tube([(q*.065,.62,.315),(q*.115,.74,.30),(q*.128,.88,.275)],[.012,.026,.008],5,flat=.4),'sack',bias=.3); m.add(ell((q*.098,.475,.455),(.018,.024,.026)),'ink'); m.add(tube([(q*.085,.515,.43),(q*.112,.505,.47)],[.012,.012],4),b,bias=-.8); m.add(ell((q*.040,.235,.806),(.014,.020,.012)),'ink')
+        m.add(tube([(q*.108,.52,.36),(q*.108,.40,.46),(q*.092,.28,.62)],[.010]*3,5),'red',bias=.2)
+    m.add(tube([(.092*np.sin(t),.305+.082*np.cos(t),.645+.02*np.cos(t)) for t in np.linspace(0,2*PI,13)],[.012]*13,5),'red',bias=.4); [m.add(tube([(0,.10+.075*i,-.06+.065*i),(.02*(-1)**i,.20+.075*i,-.10+.062*i)],[.034,.012],5,flat=.5),'char',bias=[.2,1.,.5][i%3]) for i in range(7)]; m.add(tube([(0,.60,.34),(.02,.60,.42),(-.01,.53,.49)],[.040,.034,.008],5),'char',bias=.9)
+    m.add(tube([(.19*np.sin(t),.0-.13*np.cos(t),.06+.10*np.cos(t)) for t in np.linspace(-1.6,1.6,9)],[.012]*9,5),'leather',bias=1.6); m.add(tube([(0,-.12,.18),(0,-.16,.19),(0,-.21,.19)],[.016,.042,.055],9),'gold',bias=1.2)
+def pn_leg(m,back=False):  # hangs from the hip (origin), 0.86 long
+    b='bark'; m.add(tube([(0,.04,0),(0,-.20,.02 if not back else .05),(0,-.42,-.01 if not back else -.06)],[.115,.088,.056],9),b,bias=.4); m.add(tube([(0,-.42,-.01 if not back else -.06),(0,-.62,-.01),(0,-.77,0)],[.055,.040,.042],8),b,bias=.2); m.add(tube([(0,-.76,0),(0,-.86,.02)],[.050,.066],9),'char',bias=1.2)
+def pn_tail(m): m.add(tube([(0,0,0),(0,-.12,-.07),(0,-.34,-.08)],[.028,.024,.026],6),'bark',bias=.4); m.add(tube([(0,-.32,-.08),(0,-.48,-.07),(0,-.66,-.05)],[.032,.052,.008],7),'char',bias=.6)
+# --- the dog: thin, wire-haired, one ear up and one down
+def dg_body(m):
+    r=np.random.default_rng(730); b='wicker'; q0=-1.5; m.add(ell((0,.385,.13),(.110,.130,.150)),b,bias=q0); m.add(tube([(0,.40,.10),(0,.40,-.08),(0,.41,-.22)],[.118,.092,.098],10),b,bias=q0); m.add(ell((0,.34,.19),(.070,.095,.090)),'sack',bias=-.2); m.add(ell((.02,.455,-.10),(.080,.055,.12)),'char',bias=1.2)
+    for i in range(34): a=r.uniform(-1.9,1.9); z=r.uniform(-.26,.20); P=A([.108*np.sin(a),.40+.108*np.cos(a),z]); m.add(tube([P,P+(.030*np.sin(a),.022*np.cos(a)-.012,-.05)],[.022,.003],4),b,bias=q0+r.choice((-.7,.3,1.1)))
+def dg_head(m):           # turns at the neck (origin at .47 up, .20 forward)
+    b='wicker'; q0=-1.4; m.add(tube([(0,-.09,-.06),(0,.0,.01),(0,.07,.05)],[.088,.080,.074],9),b,bias=q0); m.add(ell((0,.105,.085),(.092,.080,.092)),b,bias=q0+.2); m.add(tube([(0,.085,.13),(0,.068,.20),(0,.064,.245)],[.062,.050,.042],9),'sack',bias=-.1); m.add(ell((0,.090,.272),(.026,.020,.018)),'ink'); m.add(ell((.034,.13,.10),(.056,.052,.064)),'char',bias=1.1)
+    for q in (1,-1):
+        m.add(ell((q*.042,.128,.160),(.015,.016,.010)),'ink'); m.add(ell((q*.046,.136,.168),(.005,.005,.004),nu=6,nv=5),'white'); m.add(tube([(q*.022,.160,.150),(q*.055,.168,.150)],[.014,.010],5),'sack',bias=.5); [m.add(tube([(q*.030,.05,.22-.03*k),(q*(.045+.01*k),.005,.215-.03*k)],[.017,.003],4),'sack',bias=.4) for k in range(3)]
+    m.add(tube([(.062,.155,.06),(.092,.205,.06),(.120,.215,.085),(.135,.180,.11)],[.036,.036,.028,.005],7,flat=.5),'char',bias=1.4); m.add(tube([(-.066,.150,.06),(-.108,.150,.075),(-.128,.085,.09),(-.122,.035,.095)],[.034,.036,.032,.006],7,flat=.5),b,bias=q0-.5); m.add(tube([(0,.035,.262),(.012,-.005,.268)],[.016,.012],5),'red',bias=.9)
+def dg_leg(m): m.add(tube([(0,.03,0),(0,-.12,.012),(0,-.20,-.015)],[.054,.040,.028],7),'wicker',bias=-1.5); m.add(tube([(0,-.20,-.015),(0,-.31,0),(0,-.34,.025)],[.027,.022,.026],6),'sack',bias=-.6); m.add(ell((0,-.345,.022),(.025,.015,.036)),'sack',bias=-.2)
+def dg_tail(m): m.add(tube([(0,0,0),(0,.07,-.10),(0,.17,-.15),(0,.25,-.13)],[.026,.026,.034,.004],6),'wicker',bias=-1.3); [m.add(tube([(0,.07+.05*i,-.11-.015*i),(0,.03+.05*i,-.15-.02*i)],[.014,.003],4),'sack',bias=.3) for i in range(4)]
+if __name__=='__main__':
+    osk(); tamsin()
+    for n,b in dict(osk_staff=osk_staff,pn_body=pn_body,pn_head=pn_head,pn_leg=pn_leg,pn_leg_b=lambda m:pn_leg(m,True),pn_tail=pn_tail,dg_body=dg_body,dg_head=dg_head,dg_leg=dg_leg,dg_tail=dg_tail).items(): weapon(n,b)
