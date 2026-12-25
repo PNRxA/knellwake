@@ -991,6 +991,7 @@ impl Run {
                 dodge_in: (c.hero.dodge.cooldown - self.rolled[i].0).max(0.0),
                 rolls: p.rolls.then_some(self.rolled[i].0),
                 slow: area.waters.takes(p.pos, level).0,
+                busy: 0.0,
             });
         }
         all

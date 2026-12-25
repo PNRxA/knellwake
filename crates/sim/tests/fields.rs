@@ -876,6 +876,7 @@ fn act_out(
                     }
                 }
                 let runner = fair::Runner {
+                    busy: 0.0,
                     pos: h.pos,
                     vel: h.vel,
                     dodge_in: h.dodge_in.max(0.0),

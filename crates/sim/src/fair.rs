@@ -95,7 +95,7 @@ impl<'a> Coming<'a> {
         }
     }
 
-    fn ends(&self) -> f32 {
+    pub fn ends(&self) -> f32 {
         match self {
             Coming::Blow { def, lands, .. } => lands + def.active,
             Coming::Shot {
@@ -181,6 +181,8 @@ pub struct Runner {
     pub rolls: Option<f32>,
     /// How fast the ground lets them walk.
     pub slow: f32,
+    /// Seconds until a blow of their own lets them walk again. A dodge breaks it off at once.
+    pub busy: f32,
 }
 
 pub struct Yard<'a> {
@@ -225,7 +227,7 @@ impl Yard<'_> {
         };
         let coming: Vec<Coming> = coming.iter().filter(burns).cloned().collect();
         let gets = |go: V2, at: Option<f32>| {
-            let ok = self.gets_away(from, go, at, me.slow, &coming, end);
+            let ok = self.gets_away(from, go, at, me, &coming, end);
             ok.then_some((go, at))
         };
         // To stay is an answer as well; then to walk, and only then to dodge.
@@ -248,7 +250,7 @@ impl Yard<'_> {
         from: V2,
         go: V2,
         dodge: Option<f32>,
-        slow: f32,
+        me: &Runner,
         coming: &[Coming],
         end: f32,
     ) -> bool {
@@ -266,8 +268,10 @@ impl Yard<'_> {
             if go != V2::ZERO {
                 let by = if rolls {
                     d.length * (d.part(since + STEP) - d.part(since))
+                } else if since < 0.0 && t < me.busy {
+                    0.0
                 } else {
-                    self.hero.speed * slow * STEP
+                    self.hero.speed * me.slow * STEP
                 };
                 p = self.slide(p, go * by);
             }

@@ -547,6 +547,14 @@ impl Hero {
         (self.act, self.since) = (act, 0.0);
     }
 
+    /// Seconds until our own blow lets us walk again. (A dodge breaks it off at once.)
+    pub fn busy(&self) -> f32 {
+        self.blow.as_ref().map_or(0.0, |b| {
+            let d = self.def(&self.kit, b).def;
+            (d.windup + d.active.max(d.recover) - b.since).max(0.0)
+        })
+    }
+
     /// Nothing hits us now.
     pub fn safe(&self) -> bool {
         let d = &self.content.hero.dodge;
