@@ -4,6 +4,7 @@
   "effects": 0.9,
   "world": 0.7,
   "menu": 0.7,
+  "ease": 0,
   "voice": 1,
   "reduced_flash": true,
   "shake": 0.8,

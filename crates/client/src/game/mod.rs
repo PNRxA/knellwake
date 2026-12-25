@@ -68,6 +68,8 @@ struct Run {
     /// Things one had at the beginning, and things sold since: nothing else may disappear.
     began: usize,
     sold: usize,
+    /// How often all were down since the last group was cleared.
+    falls: u32,
 }
 
 impl Run {
@@ -529,6 +531,7 @@ impl Game {
             stone: false,
             began,
             sold: 0,
+            falls: 0,
         });
         self.settings.last = Some(slot);
         self.store();
@@ -989,6 +992,7 @@ impl Game {
                 || self.smoke.as_ref().is_some_and(Smoke::takes));
         let numbers = self.settings.numbers;
         let Some(r) = &mut self.run else { return };
+        r.session.set_ease(self.settings.ease);
         r.played += f64::from(dt);
         r.weak -= dt;
         if input.toll && r.hero.bell < 100.0 && r.weak <= 0.0 && !r.hero.downed {
@@ -1037,6 +1041,18 @@ impl Game {
                                 -2.2,
                             ));
                         }
+                    }
+                    match &msg {
+                        ServerMsg::Area(a) if a.cleared != self.stage.cleared => r.falls = 0,
+                        ServerMsg::Wake { .. } => {
+                            r.falls += 1;
+                            let own = !matches!(r.session.state(), State::Away { .. });
+                            if r.falls == 3 && own && self.settings.ease > 0 {
+                                let s = "Too hard? Settings, Playing: the world can be gentler, at once";
+                                self.stage.news.push((s.into(), GREEN));
+                            }
+                        }
+                        _ => {}
                     }
                     if let ServerMsg::Left { player, why } = &msg {
                         let _ = (player, why);

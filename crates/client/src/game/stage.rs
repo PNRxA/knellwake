@@ -390,6 +390,14 @@ impl Stage {
                 self.hear("hero/level_up", 1.0, None);
                 self.speak("cheer");
             }
+            Out::Spared => {
+                let soul = view.assets.ramp.soul;
+                view.fx.twinkle(up(hero.pos, 1.0), 20, 0.9, soul);
+                view.fx.glow(up(hero.pos, 1.0), 3.0, 2.0, Hue::Soul, 0.6);
+                self.news
+                    .push(("Not yet. The bell holds you up, this once".into(), GOLD));
+                self.hear("hero/revive", 1.0, None);
+            }
             Out::Down => {
                 self.begin_own(view, &hero.kit, HeroAct::Downed);
                 view.shake(0.6);

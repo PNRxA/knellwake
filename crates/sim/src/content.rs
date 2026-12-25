@@ -572,6 +572,22 @@ pub struct AreaDef {
     pub exits: Vec<ExitDef>,
     #[serde(default)]
     pub hazards: Vec<HazardDef>,
+    /// What the damage of everything here is multiplied with, at its first group and at its last: how the campaign gets harder.
+    #[serde(default = "even")]
+    pub fierce: [f32; 2],
+}
+
+fn even() -> [f32; 2] {
+    [1.0, 1.0]
+}
+
+impl AreaDef {
+    /// (By how many groups are done, so that everybody knows it.)
+    pub fn fierce(&self, cleared: u32) -> f32 {
+        let last = self.groups.len().saturating_sub(1).max(1) as f32;
+        let part = (cleared.count_ones() as f32 / last).min(1.0);
+        self.fierce[0] + (self.fierce[1] - self.fierce[0]) * part
+    }
 }
 
 /// A thing on the ground, and the round (or long) place it takes there.

@@ -16,6 +16,8 @@ pub struct Settings {
     pub effects: f32,
     pub world: f32,
     pub menu: f32,
+    /// How kind one's own world is: 0 gentle, 1 as meant, 2 hard.
+    pub ease: u8,
     /// Whose voice one's own warden has: 0 = goes with the body, 1 = the first, 2 = the second.
     pub voice: u8,
     pub reduced_flash: bool,
@@ -46,6 +48,7 @@ impl Default for Settings {
             effects: 0.9,
             world: 0.7,
             menu: 0.7,
+            ease: 1,
             voice: 0,
             reduced_flash: false,
             shake: 0.8,
@@ -119,6 +122,7 @@ impl Settings {
         }
         self.quality = self.quality.min(2);
         self.voice = self.voice.min(2);
+        self.ease = self.ease.min(2);
         self.ui = self.ui.clamp(-1, 1);
         self.keys.complete();
     }
@@ -179,7 +183,7 @@ mod tests {
         assert_eq!((s.master, s.music, s.voice, s.ui), (0.55, 0.15, 1, 1));
         assert!(s.reduced_flash && s.fullscreen && !s.vsync && !s.numbers);
         assert!(s.hide_hosting && s.hide_joining && s.outline);
-        assert_eq!((s.quality, s.last), (1, Some(2)));
+        assert_eq!((s.quality, s.last, s.ease), (1, Some(2), 0));
         assert_eq!(s.keys.desk[&Action::Dodge], Button::Key(86));
         // One field that a later version has changed beyond recognition.
         let odd = text.replacen("\"quality\": 1", "\"quality\": \"ultra\"", 1);

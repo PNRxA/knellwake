@@ -6,9 +6,9 @@
     "mind": [ { "pack": { "each": 0.05, "most": 0.35 } }, { "circle": { "radius": 2.3, "speed": 0.7 } } ],
     "attacks": [
       { "key": "club", "strike": { "arc": { "reach": 1.5, "degrees": 100 } }, "range": [0, 1.5], "near": 1,
-        "windup": 0.55, "recover": 0.7, "cooldown": 1.1, "damage": 20, "push": 0.4, "step": 0.5 },
+        "windup": 0.55, "recover": 0.7, "cooldown": 1.1, "damage": 16, "push": 0.4, "step": 0.5 },
       { "key": "fall", "strike": { "blast": { "radius": 1.1, "at": { "ahead": 1.3 } } }, "range": [0.8, 2.3], "near": 1, "weight": 0.4,
-        "windup": 0.95, "recover": 1.3, "cooldown": 5, "damage": 35, "push": 1, "step": 0.8 }
+        "windup": 0.95, "recover": 1.3, "cooldown": 5, "damage": 28, "push": 1, "step": 0.8 }
     ]
   },
   {
@@ -18,9 +18,9 @@
     "mind": [ { "circle": { "radius": 4.2, "speed": 0.9 } }, { "flank": {} } ],
     "attacks": [
       { "key": "glide", "strike": { "dash": { "length": 6.5, "width": 1.1 } }, "range": [3, 6.2], "near": 2,
-        "windup": 0.7, "active": 0.32, "recover": 0.95, "cooldown": 3.2, "damage": 38, "push": 0.8 },
+        "windup": 0.7, "active": 0.32, "recover": 0.95, "cooldown": 3.2, "damage": 30, "push": 0.8 },
       { "key": "reap", "strike": { "arc": { "reach": 1.9, "degrees": 210 } }, "range": [0, 1.8], "near": 1,
-        "windup": 0.5, "recover": 0.8, "cooldown": 2.4, "damage": 26, "push": 0.4 }
+        "windup": 0.5, "recover": 0.8, "cooldown": 2.4, "damage": 21, "push": 0.4 }
     ]
   },
   {
@@ -30,11 +30,11 @@
     "mind": [ { "circle": { "radius": 2.8, "speed": 0.5 } } ],
     "attacks": [
       { "key": "hew", "strike": { "arc": { "reach": 2.9, "degrees": 150 } }, "range": [0, 2.7], "near": 3, "firm": true,
-        "windup": 0.95, "recover": 1.2, "cooldown": 2.6, "damage": 55, "push": 2, "step": 0.6 },
+        "windup": 0.95, "recover": 1.2, "cooldown": 2.6, "damage": 44, "push": 2, "step": 0.6 },
       { "key": "thrust", "strike": { "dash": { "length": 3.6, "width": 0.9 } }, "range": [2, 4.2], "near": 2,
-        "windup": 0.75, "active": 0.2, "recover": 1.1, "cooldown": 3.4, "damage": 45, "push": 1.5 },
+        "windup": 0.75, "active": 0.2, "recover": 1.1, "cooldown": 3.4, "damage": 36, "push": 1.5 },
       { "key": "felling", "strike": { "blast": { "radius": 1.7, "at": { "ahead": 2.2 } } }, "range": [0, 3], "near": 3, "firm": true, "weight": 0.6,
-        "windup": 1.25, "recover": 1.6, "cooldown": 7, "damage": 80, "push": 2.4 }
+        "windup": 1.25, "recover": 1.6, "cooldown": 7, "damage": 63, "push": 2.4 }
     ]
   },
   {
@@ -44,9 +44,9 @@
     "mind": [ { "guard": { "degrees": 150, "through": 0.15 } }, { "circle": { "radius": 2.6, "speed": 0.4 } } ],
     "attacks": [
       { "key": "maul", "strike": { "blast": { "radius": 1.3, "at": { "ahead": 1.4 } } }, "range": [0, 1.9], "near": 2,
-        "windup": 0.9, "recover": 1.25, "cooldown": 2.8, "damage": 46, "push": 1.2 },
+        "windup": 0.9, "recover": 1.25, "cooldown": 2.8, "damage": 37, "push": 1.2 },
       { "key": "lid", "strike": { "dash": { "length": 3.2, "width": 1.5 } }, "range": [1.2, 3.4], "near": 2,
-        "windup": 0.6, "active": 0.28, "recover": 0.9, "cooldown": 5, "damage": 25, "push": 3.2 }
+        "windup": 0.6, "active": 0.28, "recover": 0.9, "cooldown": 5, "damage": 20, "push": 3.2 }
     ]
   },
   {
@@ -56,9 +56,9 @@
     "mind": [ { "keep": { "min": 5.5, "max": 10.5 } }, { "tend": { "behind": 3 } } ],
     "attacks": [
       { "key": "embers", "strike": { "shots": { "count": 3, "degrees": 36, "speed": 7.5, "size": 0.28, "reach": 15 } }, "range": [2, 11.5], "far": 1,
-        "windup": 0.8, "recover": 0.7, "cooldown": 3.2, "damage": 25, "push": 0.2 },
+        "windup": 0.8, "recover": 0.7, "cooldown": 3.2, "damage": 20, "push": 0.2 },
       { "key": "spill", "strike": { "blast": { "radius": 1.6, "at": "target" } }, "range": [2.5, 10], "far": 1, "weight": 0.7,
-        "windup": 1.2, "recover": 0.9, "cooldown": 8, "damage": 28, "leaves": { "radius": 1.6, "secs": 4.5, "damage": 6 } },
+        "windup": 1.2, "recover": 0.9, "cooldown": 8, "damage": 22, "leaves": { "radius": 1.6, "secs": 4.5, "damage": 6 } },
       { "key": "rekindle", "strike": { "aura": { "radius": 6.5, "heal": 0.16, "haste": 4 } }, "range": [0, 16], "weight": 1.4,
         "windup": 1.3, "recover": 0.8, "cooldown": 11 }
     ]
@@ -70,23 +70,23 @@
     "mind": [ { "stay": { "radius": 16 } } ],
     "attacks": [
       { "key": "yoke", "strike": { "arc": { "reach": 3.8, "degrees": 200 } }, "range": [0, 3.6], "firm": true,
-        "windup": 0.75, "recover": 0.55, "cooldown": 1.2, "damage": 34, "push": 2.5, "step": 0.8 },
+        "windup": 0.75, "recover": 0.55, "cooldown": 1.2, "damage": 27, "push": 2.5, "step": 0.8 },
       { "key": "stamp", "strike": { "blast": { "radius": 2.6, "at": { "ahead": 2.4 } } }, "range": [0, 4.4], "firm": true,
-        "windup": 0.95, "recover": 0.9, "cooldown": 3, "damage": 48, "push": 3 },
+        "windup": 0.95, "recover": 0.9, "cooldown": 3, "damage": 38, "push": 3 },
       { "key": "roll", "strike": { "shots": { "count": 1, "degrees": 0, "speed": 11, "size": 1.0, "reach": 26 } }, "range": [2.5, 18], "firm": true, "weight": 1.3,
-        "windup": 1.1, "recover": 1.2, "cooldown": 6, "damage": 46, "push": 3.5 },
+        "windup": 1.1, "recover": 1.2, "cooldown": 6, "damage": 37, "push": 3.5 },
       { "key": "charge", "strike": { "dash": { "length": 10, "width": 2.4 } }, "range": [2.5, 13], "firm": true, "weight": 1.2,
-        "windup": 1.0, "active": 0.7, "recover": 1.5, "cooldown": 7, "damage": 42, "push": 4 },
+        "windup": 1.0, "active": 0.7, "recover": 1.5, "cooldown": 7, "damage": 34, "push": 4 },
       { "key": "spokes", "strike": { "shots": { "count": 14, "degrees": 360, "speed": 6, "size": 0.3, "reach": 17 } }, "range": [0, 14], "firm": true,
-        "windup": 1.2, "recover": 1.1, "cooldown": 9, "damage": 19, "push": 0.6 },
+        "windup": 1.2, "recover": 1.1, "cooldown": 9, "damage": 15, "push": 0.6 },
       { "key": "skulls", "strike": { "blast": { "radius": 1.7, "at": "around", "marks": 7, "spread": 8 } }, "range": [0, 18], "firm": true,
-        "windup": 1.35, "recover": 0.9, "cooldown": 9, "damage": 30, "push": 1, "leaves": { "radius": 1.3, "secs": 3, "damage": 6 } },
+        "windup": 1.35, "recover": 0.9, "cooldown": 9, "damage": 24, "push": 1, "leaves": { "radius": 1.3, "secs": 3, "damage": 6 } },
       { "key": "quake", "strike": { "wave": { "radius": 13, "width": 1.3 } }, "range": [0, 11], "firm": true,
-        "windup": 1.3, "active": 1.5, "recover": 1.4, "cooldown": 11, "damage": 36, "push": 1.5 },
+        "windup": 1.3, "active": 1.5, "recover": 1.4, "cooldown": 11, "damage": 29, "push": 1.5 },
       { "key": "summons", "strike": { "call": { "foe": 1, "count": 5, "radius": 6 } }, "range": [0, 20], "firm": true, "weight": 0.8,
         "windup": 1.4, "recover": 0.8, "cooldown": 22 },
       { "key": "stamp_twice", "strike": { "blast": { "radius": 2.6, "at": { "ahead": 2.6 } } }, "range": [0, 5], "firm": true, "then": "stamp",
-        "windup": 0.9, "recover": 0.2, "cooldown": 8, "damage": 42, "push": 2, "step": 1.2 }
+        "windup": 0.9, "recover": 0.2, "cooldown": 8, "damage": 34, "push": 2, "step": 1.2 }
     ],
     "phases": [
       { "below": 1.0, "attacks": ["yoke", "stamp", "roll", "charge"] },
@@ -101,11 +101,11 @@
     "mind": [ { "file": { "gap": 1.1 } }, { "circle": { "radius": 2.8, "speed": 0.7 } } ],
     "attacks": [
       { "key": "jab", "strike": { "arc": { "reach": 1.3, "degrees": 90 } }, "range": [0, 1.3], "near": 1, "lit": false,
-        "windup": 0.5, "recover": 0.6, "cooldown": 1.3, "damage": 17, "push": 0.2, "step": 0.6 },
+        "windup": 0.5, "recover": 0.6, "cooldown": 1.3, "damage": 14, "push": 0.2, "step": 0.6 },
       { "key": "hop", "strike": { "blast": { "radius": 0.9, "at": "target" } }, "range": [1.2, 3], "near": 1, "weight": 0.5, "lit": false,
-        "windup": 0.7, "recover": 0.9, "cooldown": 4, "damage": 22, "push": 0.6, "step": 2.4 },
+        "windup": 0.7, "recover": 0.9, "cooldown": 4, "damage": 17, "push": 0.6, "step": 2.4 },
       { "key": "flare", "strike": { "ring": { "inner": 0, "radius": 1.7 } }, "range": [0, 1.5], "near": 1, "lit": true, "ends": true, "firm": true,
-        "windup": 0.75, "recover": 0.3, "cooldown": 0, "damage": 39, "push": 1.2, "leaves": { "radius": 1.3, "secs": 2.5, "damage": 5, "fire": true } }
+        "windup": 0.75, "recover": 0.3, "cooldown": 0, "damage": 31, "push": 1.2, "leaves": { "radius": 1.3, "secs": 2.5, "damage": 5, "fire": true } }
     ]
   },
   {
@@ -115,9 +115,9 @@
     "mind": [ { "circle": { "radius": 7.5, "speed": 0.55 } } ],
     "attacks": [
       { "key": "charge", "strike": { "dash": { "length": 14, "width": 1.4 } }, "range": [3.5, 13], "near": 2, "firm": true, "crash": 2.8,
-        "windup": 0.95, "active": 0.95, "recover": 1.1, "cooldown": 4, "damage": 46, "push": 3 },
+        "windup": 0.95, "active": 0.95, "recover": 1.1, "cooldown": 4, "damage": 37, "push": 3 },
       { "key": "butt", "strike": { "arc": { "reach": 1.9, "degrees": 110 } }, "range": [0, 1.9], "near": 2,
-        "windup": 0.65, "recover": 0.8, "cooldown": 2.2, "damage": 28, "push": 2.2, "step": 0.4 }
+        "windup": 0.65, "recover": 0.8, "cooldown": 2.2, "damage": 22, "push": 2.2, "step": 0.4 }
     ]
   },
   {
@@ -127,11 +127,11 @@
     "mind": [ { "keep": { "min": 3.6, "max": 6 } } ],
     "attacks": [
       { "key": "rake", "strike": { "lane": { "length": 6.6, "width": 1.1 } }, "range": [2.2, 6.4], "near": 2,
-        "windup": 0.8, "recover": 0.7, "cooldown": 3.2, "damage": 26, "push": -4.2 },
+        "windup": 0.8, "recover": 0.7, "cooldown": 3.2, "damage": 21, "push": -4.2 },
       { "key": "stilt", "strike": { "blast": { "radius": 1.25, "at": { "ahead": 1.2 } } }, "range": [0, 2.3], "near": 2, "weight": 2,
-        "windup": 0.7, "recover": 0.8, "cooldown": 1.8, "damage": 38, "push": 1.5 },
+        "windup": 0.7, "recover": 0.8, "cooldown": 1.8, "damage": 30, "push": 1.5 },
       { "key": "sweep", "strike": { "ring": { "inner": 2.6, "radius": 6 } }, "range": [2.4, 6], "near": 3, "weight": 0.6, "firm": true,
-        "windup": 1.25, "recover": 1.2, "cooldown": 9, "damage": 35, "push": 1 }
+        "windup": 1.25, "recover": 1.2, "cooldown": 9, "damage": 28, "push": 1 }
     ]
   },
   {
@@ -141,11 +141,11 @@
     "mind": [ { "circle": { "radius": 5, "speed": 0.4 } } ],
     "attacks": [
       { "key": "cask", "strike": { "blast": { "radius": 1.6, "at": "target" } }, "range": [3.4, 10], "far": 2,
-        "windup": 1.15, "recover": 0.8, "cooldown": 5, "damage": 39, "push": 1, "leaves": { "radius": 2.4, "secs": 9, "slick": true } },
+        "windup": 1.15, "recover": 0.8, "cooldown": 5, "damage": 31, "push": 1, "leaves": { "radius": 2.4, "secs": 9, "slick": true } },
       { "key": "swipe", "strike": { "arc": { "reach": 2.7, "degrees": 160 } }, "range": [0, 2.5], "near": 3,
-        "windup": 0.85, "recover": 1.0, "cooldown": 2.4, "damage": 45, "push": 2.4, "step": 0.5 },
+        "windup": 0.85, "recover": 1.0, "cooldown": 2.4, "damage": 36, "push": 2.4, "step": 0.5 },
       { "key": "tread", "strike": { "ring": { "inner": 0, "radius": 3.1 } }, "range": [0, 2.8], "near": 3, "firm": true, "weight": 0.7,
-        "windup": 1.15, "recover": 1.4, "cooldown": 7, "damage": 58, "push": 2 }
+        "windup": 1.15, "recover": 1.4, "cooldown": 7, "damage": 46, "push": 2 }
     ]
   },
   {
@@ -159,7 +159,7 @@
       { "key": "call_home", "strike": { "order": { "attack": "home" } }, "range": [0, 16], "weight": 1.5,
         "windup": 0.8, "recover": 0.8, "cooldown": 6 },
       { "key": "scold", "strike": { "shots": { "count": 3, "degrees": 40, "speed": 8, "size": 0.25, "reach": 14 } }, "range": [2, 12], "far": 1,
-        "windup": 0.75, "recover": 0.6, "cooldown": 3.5, "damage": 22 }
+        "windup": 0.75, "recover": 0.6, "cooldown": 3.5, "damage": 17 }
     ]
   },
   {
@@ -169,9 +169,9 @@
     "mind": [ { "circle": { "radius": 4.4, "speed": 0.8 } } ],
     "attacks": [
       { "key": "stoop", "strike": { "dash": { "length": 6, "width": 0.8 } }, "range": [2.5, 6], "near": 1,
-        "windup": 0.55, "active": 0.42, "recover": 0.7, "cooldown": 2.6, "damage": 17 },
+        "windup": 0.55, "active": 0.42, "recover": 0.7, "cooldown": 2.6, "damage": 14 },
       { "key": "home", "strike": { "dash": { "length": 10, "width": 0.9 } }, "weight": 0,
-        "windup": 0.6, "active": 0.7, "recover": 0.5, "damage": 22, "firm": true }
+        "windup": 0.6, "active": 0.7, "recover": 0.5, "damage": 17, "firm": true }
     ]
   },
   {
@@ -181,9 +181,9 @@
     "mind": [ { "pose": { "near": 3.4, "again": 7 } }, { "circle": { "radius": 4.2, "speed": 0.8 } }, { "flank": {} } ],
     "attacks": [
       { "key": "scythe", "strike": { "arc": { "reach": 2.4, "degrees": 200 } }, "range": [0, 2.2], "near": 2,
-        "windup": 0.55, "recover": 0.8, "cooldown": 2, "damage": 41, "push": 0.8, "step": 0.6 },
+        "windup": 0.55, "recover": 0.8, "cooldown": 2, "damage": 32, "push": 0.8, "step": 0.6 },
       { "key": "leap", "strike": { "dash": { "length": 5.4, "width": 1.5 } }, "range": [2.4, 5.2], "near": 2,
-        "windup": 0.6, "active": 0.32, "recover": 0.9, "cooldown": 3.6, "damage": 35, "push": 0.8 }
+        "windup": 0.6, "active": 0.32, "recover": 0.9, "cooldown": 3.6, "damage": 28, "push": 0.8 }
     ]
   },
   {
@@ -193,23 +193,23 @@
     "mind": [ { "stay": { "radius": 18 } } ],
     "attacks": [
       { "key": "plough", "strike": { "dash": { "length": 16, "width": 2.3 } }, "range": [3.5, 17], "firm": true, "weight": 1.6, "ploughs": 1.7, "trips": 3.0,
-        "windup": 1.15, "active": 1.2, "recover": 1.0, "cooldown": 5, "damage": 38, "push": 3.5 },
+        "windup": 1.15, "active": 1.2, "recover": 1.0, "cooldown": 5, "damage": 26, "push": 3.5 },
       { "key": "stamp", "strike": { "blast": { "radius": 2.9, "at": { "ahead": 2.3 } } }, "range": [0, 4.8], "firm": true,
-        "windup": 1.0, "recover": 0.9, "cooldown": 3, "damage": 43, "push": 2.5 },
+        "windup": 1.0, "recover": 0.9, "cooldown": 3, "damage": 29, "push": 2.5 },
       { "key": "stamp_hard", "strike": { "blast": { "radius": 2.9, "at": { "ahead": 2.3 } } }, "range": [0, 4.8], "firm": true, "then": "tremor",
-        "windup": 1.0, "recover": 0.2, "cooldown": 6, "damage": 43, "push": 2.5 },
+        "windup": 1.0, "recover": 0.2, "cooldown": 6, "damage": 29, "push": 2.5 },
       { "key": "tremor", "strike": { "wave": { "radius": 11, "width": 1.3 } }, "range": [0, 9], "firm": true, "weight": 0.5,
-        "windup": 0.7, "active": 1.3, "recover": 1.2, "cooldown": 10, "damage": 30, "push": 1.2 },
+        "windup": 0.7, "active": 1.3, "recover": 1.2, "cooldown": 10, "damage": 20, "push": 1.2 },
       { "key": "swing", "strike": { "arc": { "reach": 4.8, "degrees": 230 } }, "range": [0, 4.4], "firm": true,
-        "windup": 0.85, "recover": 0.7, "cooldown": 1.8, "damage": 31, "push": 2.5, "step": 0.6 },
+        "windup": 0.85, "recover": 0.7, "cooldown": 1.8, "damage": 21, "push": 2.5, "step": 0.6 },
       { "key": "chaff", "strike": { "blast": { "radius": 1.8, "at": "around", "marks": 8, "spread": 8 } }, "range": [0, 18], "firm": true,
-        "windup": 1.35, "recover": 0.8, "cooldown": 9, "damage": 26, "push": 1 },
+        "windup": 1.35, "recover": 0.8, "cooldown": 9, "damage": 18, "push": 1 },
       { "key": "gather", "strike": { "call": { "foe": 10, "count": 6, "radius": 7, "most": 4 } }, "range": [0, 20], "firm": true, "weight": 0.8,
         "windup": 1.3, "recover": 0.7, "cooldown": 20 },
       { "key": "fire_plough", "strike": { "dash": { "length": 16, "width": 2.3 } }, "range": [3.5, 17], "firm": true, "weight": 1.6, "ploughs": 1.7, "trips": 3.0,
-        "windup": 1.05, "active": 1.1, "recover": 0.9, "cooldown": 4.5, "damage": 38, "push": 3.5, "leaves": { "radius": 0.9, "secs": 4, "damage": 6, "fire": true } },
+        "windup": 1.05, "active": 1.1, "recover": 0.9, "cooldown": 4.5, "damage": 26, "push": 3.5, "leaves": { "radius": 0.9, "secs": 4, "damage": 6, "fire": true } },
       { "key": "blaze", "strike": { "shots": { "count": 12, "degrees": 360, "speed": 6.5, "size": 0.32, "reach": 18 } }, "range": [0, 15], "firm": true,
-        "windup": 1.15, "recover": 0.9, "cooldown": 8, "damage": 19, "push": 0.6 }
+        "windup": 1.15, "recover": 0.9, "cooldown": 8, "damage": 13, "push": 0.6 }
     ],
     "phases": [
       { "below": 1.0, "attacks": ["plough", "stamp", "swing"] },

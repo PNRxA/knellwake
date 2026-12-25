@@ -30,4 +30,4 @@ pub use growth::{open_nodes, points, sheltered};
 pub use hero::{Burning, Flying, Hero, Input, Out, Stats, stats};
 pub use mirror::{BEHIND, Danger, FoeView, Friend, Furrow, Gust, Mirror, Shot, Threat, attack_def};
 pub use save::{Place, SAVE_VERSION, Save, SaveError};
-pub use world::{Recipient, Seat, TICKS, WIPE, World};
+pub use world::{GENTLE, HARD, NORMAL, Recipient, Seat, TICKS, WIPE, World};

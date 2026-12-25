@@ -112,6 +112,15 @@ impl Own {
         }
     }
 
+    /// See `World::set_ease`.
+    pub fn set_ease(&mut self, ease: u8) {
+        match &mut self.place {
+            Place::Here(w) => w.set_ease(ease),
+            Place::Hub(h) => h.set_ease(ease),
+            Place::Lost => {}
+        }
+    }
+
     /// See `World::set_tier`.
     pub fn set_tier(&mut self, tier: u8) {
         match &mut self.place {

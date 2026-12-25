@@ -557,22 +557,39 @@ fn settings(
             );
         }
         2 => {
+            let mut e = usize::from(set.ease);
+            changed |= p.choice(
+                x,
+                y,
+                w,
+                "The world is",
+                &["gentle", "as meant", "hard"],
+                &mut e,
+            );
+            set.ease = e as u8;
+            let what = [
+                "Wounds are lighter, and once in every fight what would be the end is not.",
+                "Can be changed at any time, also in a fight. Nothing is lost by it.",
+                "Wounds are heavier. The nights at the waystone are something else: they change the enemies.",
+            ][e.min(2)];
+            y += step + p.lines(x + 7.0, y + step + 10.0, w - 14.0, what, DIM) + 4.0;
             changed |= p.tick(x, y, w, "Numbers for damage", &mut set.numbers);
-            changed |= p.tick(
-                x,
-                y + step,
-                w,
-                "Hide my IP address when hosting (slower)",
-                &mut set.hide_hosting,
-            );
-            changed |= p.tick(
-                x,
-                y + step * 2.0,
-                w,
-                "Hide my IP address when joining (slower)",
-                &mut set.hide_joining,
-            );
-            p.lines(x + 7.0, y + step * 3.0 + 14.0, w - 14.0, "When hosting, your friends' addresses are hidden too. The online server sees the addresses of all players in any case.", DIM);
+            for (i, (s, v)) in [
+                (
+                    "Hide my IP address when hosting (slower)",
+                    &mut set.hide_hosting,
+                ),
+                (
+                    "Hide my IP address when joining (slower)",
+                    &mut set.hide_joining,
+                ),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                changed |= p.tick(x, y + step * (i as f32 + 1.0), w, s, v);
+            }
+            p.lines(x + 7.0, y + step * 3.0 + 14.0, w - 14.0, "When hosting, your friends' addresses are hidden too. The online server sees the addresses of all players in any case. With friends, the world is as kind as its host has set it.", DIM);
         }
         _ => {
             let rows = Action::ALL.len().div_ceil(2);

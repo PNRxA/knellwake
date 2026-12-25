@@ -285,6 +285,11 @@ impl Fx {
             );
         }
     }
+    /// Whether the ground burns here.
+    pub fn on_fire(&self, p: V3) -> bool {
+        let here = |q: &Patch| (q.p.x - p.x).abs() < 0.7 && (q.p.z - p.z).abs() < 0.7;
+        self.harvest.patches.iter().any(|q| q.t < q.burn && here(q))
+    }
     /// One burning square: a ragged wall of flame towards whatever is still whole, low fire with gaps behind it.
     fn burning_square(&mut self, q: &Patch, squares: &HashSet<(i32, i32)>, dt: f32) {
         let u = (q.t * 2.5).min(1.0) * ((q.burn - q.t) * 1.2).min(1.0);
@@ -298,6 +303,11 @@ impl Fx {
             (n.rem_euclid(997)) as f32 / 997.0
         };
         let mut front = false;
+        // Where somebody fights the fire is thinner: they are to be seen.
+        let thin = self
+            .fighters
+            .iter()
+            .any(|f| f.distance_squared_to(q.p) < 7.0);
         for (d, (x, z)) in [(1, 0), (-1, 0), (0, 1), (0, -1)].into_iter().enumerate() {
             if squares.contains(&(cx + x, cz + z)) {
                 continue;
@@ -305,7 +315,7 @@ impl Fx {
             front = true;
             let n = V3::new(x as f32, 0.0, z as f32);
             let along = V3::new(n.z, 0.0, n.x);
-            for i in 0..4 {
+            for i in 0..if thin { 2 } else { 4 } {
                 let r = dice(d as i32 * 7 + i);
                 let place = n * (0.30 + 0.34 * r) + along * ((i as f32 + r) * 0.25 - 0.5);
                 // tongues of very different height; each leaps up in its own time
@@ -315,7 +325,7 @@ impl Fx {
             }
         }
         let low = u * (1.0 - 0.45 * (q.t / q.burn));
-        for i in 0..5 {
+        for i in 0..if thin { 2 } else { 5 } {
             let r = dice(40 + i);
             if r < 0.34 {
                 continue;
@@ -341,7 +351,15 @@ impl Fx {
             );
         }
         let r = self.a.ramp;
-        if self.rng.unit() < dt * if front { 2.4 } else { 0.7 } {
+        if self.rng.unit()
+            < dt * if thin {
+                0.3
+            } else if front {
+                1.6
+            } else {
+                0.4
+            }
+        {
             let look = Look {
                 drag: 0.35,
                 l0: 3.4,

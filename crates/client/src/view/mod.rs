@@ -291,6 +291,11 @@ impl View {
             .set_shader_parameter("shafts", &on(o.quality != Quality::Low));
         self.resolve
             .set_shader_parameter("hero_line", &on(o.outline));
+        self.fx.budget = match o.quality {
+            Quality::Low => 350,
+            Quality::Medium => 650,
+            Quality::High => 900,
+        };
         let px = if o.quality == Quality::Low {
             2048
         } else {
@@ -644,6 +649,15 @@ impl View {
             let s = *id as f32 * 0.31;
             let c = f.center();
             if f.kind == Kind::OldHarrow {
+                // While he gathers for the lanes of fire they are to be seen, not his own flames.
+                let gathers =
+                    matches!(f.act, Some((Act::Blaze, t, _)) if t < moves::get(Act::Blaze).contact);
+                if gathers {
+                    self.fx.blaze(c + V3::new(0.0, 0.9, 0.0), 0.4, 0.6, 5, s);
+                    self.fx
+                        .light(c + V3::new(0.0, 0.6, 0.8), 3.0, 1.4, Hue::Candle, true);
+                    continue;
+                }
                 let h = f.bone(Bone::Hips).origin;
                 self.fx.blaze(c + V3::new(0.0, 0.45, 0.0), 0.8, 1.05, 9, s);
                 self.fx
@@ -662,6 +676,25 @@ impl View {
                 self.fx.blaze(c, f.radius(), 0.55, 3, s);
                 self.fx.light(c, 2.4, 1.3, Hue::Candle, false);
             }
+        }
+    }
+    /// Whoever is larger than the warden and stands before them is half-drawn where he covers them.
+    fn veil(&mut self, hero: Option<V3>) {
+        let Some(h) = hero else { return };
+        // World pixels, as in the shader.
+        let at = |p: V3| Vector2::new(p.x, p.y * 1.2 * 0.768_375 - p.z * SP) * PPM;
+        let mid = at(h + V3::new(0.0, 0.9, 0.0));
+        let size = 34.0;
+        self.assets
+            .figure
+            .clone()
+            .set_shader_parameter("hole", &V3::new(mid.x, mid.y, size).to_variant());
+        let me = self.me;
+        for (id, f) in &mut self.figures {
+            let large = f.radius() > 0.55 || f.bone(Bone::Head).origin.y > 2.15;
+            let before = f.pose.pos.z > h.z - 0.2 && f.pose.pos.z < h.z + 5.0;
+            let near = (f.pose.pos.x - h.x).abs() < f.radius() + 1.3;
+            f.veil(Some(*id) != me && large && before && near);
         }
     }
     /// Crowns must not hide the hero nor whoever stands near them.
@@ -761,7 +794,13 @@ impl View {
                 continue;
             };
             if f.visible && !f.flying() {
-                *wait -= dt;
+                // (On burning ground nothing lies for long.)
+                *wait -= dt
+                    * if self.fx.on_fire(f.pose.pos) {
+                        5.0
+                    } else {
+                        1.0
+                    };
                 if *wait <= 0.0 && f.kind == Kind::OldHarrow {
                     self.fx.burst(f, V3::ZERO, 2.0);
                     self.fx.trauma = 1.0;
@@ -803,6 +842,7 @@ impl View {
         // where to look
         let hero = self.me.and_then(|m| self.figures.get(&m));
         let hero_pos = hero.map(|h| h.shown.origin);
+        self.veil(hero_pos);
         self.move_camera(dt);
         // light, effects
         self.fx.lights.clear();
@@ -838,7 +878,10 @@ impl View {
             let r = f.radius();
             if f.fade.is_none_or(|x| x.0 < 0.5) {
                 let long = if f.dead && !f.flying() { 1.8 } else { 1.0 };
-                self.fx.mark(hips, r * 1.35 * up * long, r * 0.95 * up, 1.5);
+                // (On straw and embers a figure needs a darker place to stand on.)
+                let deep = if self.fx.soil { 2.7 } else { 1.5 };
+                self.fx
+                    .mark(hips, r * 1.35 * up * long, r * 0.95 * up, deep);
             }
             if f.pose.air < 1.2 {
                 bodies.push(lights::Body {

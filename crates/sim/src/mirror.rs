@@ -169,6 +169,8 @@ pub struct Mirror {
     pub gust: Option<Gust>,
     /// How hard the world is, and how far all of its areas are (this one: see `area`).
     pub tier: u8,
+    /// How kind it is: [`crate::GENTLE`], [`crate::NORMAL`], [`crate::HARD`].
+    pub ease: u8,
     pub realm: Vec<AreaState>,
     /// The world time that is shown, in ms.
     pub now: f64,
@@ -195,6 +197,7 @@ impl Default for Mirror {
             furrows: VecDeque::new(),
             gust: None,
             tier: 0,
+            ease: crate::NORMAL,
             realm: Vec::new(),
             now: 0.0,
             ahead: None,
@@ -251,8 +254,8 @@ impl Mirror {
                     (f.info.area, f.state, f.track) = (*area, None, Track::default());
                 }
             }
-            ServerMsg::Realm { tier, areas } => {
-                (self.tier, self.realm) = (*tier, areas.to_vec());
+            ServerMsg::Realm { tier, ease, areas } => {
+                (self.tier, self.ease, self.realm) = (*tier, *ease, areas.to_vec());
             }
             ServerMsg::Fire { at, cells } => {
                 self.fires.extend(cells.iter().map(|c| (*c, *at)));
@@ -501,7 +504,9 @@ impl Mirror {
 
     /// What the damage of everything here is multiplied with.
     pub fn hits(&self, c: &Content) -> f32 {
-        level_times(self.level(c)) * self.tier_def(c).damage
+        let area = c.area(self.area.area);
+        let fierce = area.map_or(1.0, |a| a.def.fierce(self.area.cleared));
+        level_times(self.level(c)) * self.tier_def(c).damage * fierce
     }
 
     /// Whether the stubble at `p` burns and hurts.

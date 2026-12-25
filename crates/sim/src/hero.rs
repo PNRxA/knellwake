@@ -84,6 +84,8 @@ pub enum Out {
     Dodge,
     Toll,
     Level(u8),
+    /// A gentle world: that would have been the end, but for this once it is not.
+    Spared,
     Down,
     Up,
 }
@@ -200,6 +202,8 @@ pub struct Hero {
     dodging: Option<(V2, f32)>,
     mercy: f32,
     unhurt: f32,
+    /// In a gentle world the first blow of a fight that would have been the last is not.
+    spare: bool,
     /// Groups that were cleared, as last heard.
     cleared: u32,
     /// A skill or dodge that was asked for a little early.
@@ -249,6 +253,7 @@ impl Hero {
             dodging: None,
             mercy: 0.0,
             unhurt: 0.0,
+            spare: true,
             cleared: 0,
             wants: None,
             tell_in: 0.0,
@@ -451,6 +456,7 @@ impl Hero {
         let (ground, open) = (&area.ground, m.area.open);
         self.since += dt;
         self.unhurt += dt;
+        self.spare |= self.unhurt > 4.0 && self.at_ease(m);
         self.mercy -= dt;
         self.dodge_in -= dt;
         self.chain_left -= dt;
@@ -1079,8 +1085,9 @@ impl Hero {
             .filter(|_| !mercy)
             .max_by(|a, b| a.0.total_cmp(&b.0));
         let (amount, push) = worst.unwrap_or_default();
-        let total =
-            (amount + burns) * (1.0 - (self.stats.guard + self.boosted(|b| b.guard)).min(0.8));
+        let total = (amount + burns)
+            * crate::world::EASES[usize::from(m.ease.min(2))]
+            * (1.0 - (self.stats.guard + self.boosted(|b| b.guard)).min(0.8));
         if total <= 0.0 {
             return;
         }
@@ -1105,6 +1112,12 @@ impl Hero {
             out.push(Out::Send(ClientMsg::Hurt {
                 amount: total as u16,
             }));
+        }
+        if self.hp <= 0.0 && self.spare && m.ease == crate::GENTLE {
+            self.spare = false;
+            self.hp = self.stats.hp * 0.3;
+            self.mercy = 1.5;
+            out.push(Out::Spared);
         }
         if self.hp <= 0.0 {
             self.hp = 0.0;

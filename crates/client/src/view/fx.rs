@@ -326,6 +326,10 @@ pub struct Fx {
     waves: Vec<Wave>,
     falling: Vec<Falling>,
     pub soft: bool,
+    /// So many particles at once, at most; loose pieces a tenth of that.
+    pub budget: usize,
+    /// Where anybody stands who is alive.
+    fighters: Vec<V3>,
     pub t: f32,
     pub lights: Vec<Light>,
     /// 1 while a great spell burns
@@ -407,6 +411,8 @@ impl Fx {
             waves: Vec::new(),
             falling: Vec::new(),
             soft: false,
+            budget: 900,
+            fighters: vec![],
             t: 0.0,
             lights: Vec::new(),
             dim: 0.0,
@@ -552,7 +558,10 @@ impl Fx {
         }
     }
     fn part(&mut self, p: V3, v: V3, f: &'static str, ramp: u8, life: f32, o: Look) {
-        if self.parts.len() > 2600 {
+        // What only fills the air goes first when there is much.
+        let filler = f.starts_with("dust");
+        let most = if filler { self.budget / 3 } else { self.budget };
+        if self.parts.len() >= most {
             return;
         }
         let mirror = self.rng.unit() < 0.5;
@@ -888,6 +897,7 @@ impl Fx {
             name
         };
         let mesh = self.a.mesh(name);
+        let n = n.min((self.budget / 10).saturating_sub(self.chunks.len()));
         for _ in 0..n {
             let mut o = self.rng.ball();
             o.y = 0.0;
@@ -1174,6 +1184,14 @@ impl Fx {
                 return;
             }
         }
+        // On earth less flies up, and on burning ground there is enough in the air already.
+        let less = if self.on_fire(p) {
+            4
+        } else if self.soil {
+            2
+        } else {
+            1
+        };
         self.hit_star(p, r.slash);
         let k = power.clamp(0.4, 3.0);
         self.sparks(p, dir, (7.0 + 5.0 * k) as usize, 7.0 + k, r.slash, 0.7);
@@ -1191,8 +1209,8 @@ impl Fx {
         }
         if power > 1.6 {
             let g = V3::new(p.x, 0.0, p.z);
-            self.dust(g, 9, 0.5, 5.0, true);
-            self.toss("rock", g + V3::new(0.0, 0.2, 0.0), 5, 3.2, 5.0);
+            self.dust(g, 9 / less, 0.5, 5.0, true);
+            self.toss("rock", g + V3::new(0.0, 0.2, 0.0), 5 / less, 3.2, 5.0);
             self.floor_cracks(g, 5 + k as usize, 1.0 + 0.5 * k, 0.6, r.ember);
             self.glow(p, 3.2 + 0.6 * k, 3.2, Hue::Candle, 0.5);
             self.glow(p, 2.6, 2.4, Hue::White, 0.30);
@@ -1635,7 +1653,13 @@ impl Fx {
     }
 
     // --- every frame -------------------------------------------------------------------------------------------------------------------
+    /// Particles and loose pieces now.
+    pub fn count(&self) -> (usize, usize) {
+        (self.parts.len(), self.chunks.len())
+    }
     pub fn advance(&mut self, dt: f32, seen: &[Seen]) {
+        self.fighters.clear();
+        self.fighters.extend(seen.iter().map(|s| s.p));
         self.t += dt;
         let t = self.t;
         self.step_chunks(dt);

@@ -665,3 +665,57 @@ fn nonsense_does_no_harm() {
     w.step(-1.0);
     w.step(f32::INFINITY);
 }
+
+/// In a gentle world wounds are lighter, and the first blow of a fight that would be the last is not.
+#[test]
+fn a_gentle_world_gives_a_second_chance() {
+    let blow = |ease: u8, hp: f32| {
+        let mut t = Table::new(3);
+        t.join("Ada");
+        t.world.set_ease(ease);
+        t.run(0.3, |_| false);
+        let p = &mut t.players[0];
+        assert_eq!(p.mirror.ease, ease);
+        p.hero.hp = hp;
+        let mut outs = Vec::new();
+        for i in 0..2 {
+            let at = p.mirror.now as u32;
+            let zone = Zone {
+                at,
+                kind: ZoneKind::Hazard(0),
+                pos: p.hero.pos.into(),
+                radius: 32,
+                windup: 0,
+                life: 0,
+                damage: 100,
+            };
+            p.mirror.take(&t.content, &ServerMsg::Zone(zone));
+            for _ in 0..if i == 0 { 150 } else { 30 } {
+                p.mirror.step(&t.content, FRAME);
+                outs.extend(p.hero.step(FRAME, &Input::default(), &mut p.mirror));
+                // (Somebody is near all the time: it is one fight.)
+            }
+        }
+        (outs, p.hero.hp, p.hero.downed)
+    };
+    let hurt = |o: &[Out]| {
+        o.iter()
+            .find_map(|o| match o {
+                Out::Hurt { amount } => Some(*amount),
+                _ => None,
+            })
+            .unwrap()
+    };
+    let (gentle, normal, hard) = (blow(GENTLE, 900.0), blow(NORMAL, 900.0), blow(HARD, 900.0));
+    assert_eq!(
+        (hurt(&gentle.0), hurt(&normal.0), hurt(&hard.0)),
+        (60.0, 100.0, 135.0)
+    );
+    let (outs, _, down) = blow(GENTLE, 20.0);
+    assert!(
+        outs.iter().any(|o| matches!(o, Out::Spared)) && down,
+        "once, not twice"
+    );
+    let (outs, _, down) = blow(NORMAL, 20.0);
+    assert!(!outs.iter().any(|o| matches!(o, Out::Spared)) && down);
+}

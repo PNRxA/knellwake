@@ -238,7 +238,7 @@ pub struct Assets {
     pub wicks: Vec<[f32; 3]>,
     /// used part of each cell of the sprite sheet: x0 y0 x1 y1
     boxes: Vec<[f32; 4]>,
-    figure: Gd<ShaderMaterial>,
+    pub figure: Gd<ShaderMaterial>,
     raw: RefCell<HashMap<String, Rc<Raw>>>,
     meshes: RefCell<HashMap<String, Gd<ArrayMesh>>>,
     pieces: RefCell<HashMap<String, Rc<Vec<Piece>>>>,

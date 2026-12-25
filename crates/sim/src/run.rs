@@ -176,11 +176,15 @@ impl Run {
         i.is_some_and(|i| self.stages[i] == Stage::Cleared)
     }
 
+    /// The groups that are cleared, as bits.
+    fn done(&self) -> u32 {
+        let all = self.stages.iter().enumerate();
+        all.filter(|(_, s)| **s == Stage::Cleared)
+            .fold(0, |b, (i, _)| b | 1 << i)
+    }
+
     pub fn state(&self, c: &Content) -> AreaState {
-        let cleared = self.stages.iter().enumerate();
-        let cleared = cleared
-            .filter(|(_, s)| **s == Stage::Cleared)
-            .fold(0, |b, (i, _)| b | 1 << i);
+        let cleared = self.done();
         let boss = self
             .foes
             .iter()
@@ -472,7 +476,8 @@ impl Run {
 
     /// What the damage of enemies and dangers is multiplied with here.
     pub fn hits(&self, c: &Content) -> f32 {
-        crate::content::level_times(self.level) * c.growth.tiers[self.tier].damage
+        let fierce = c.areas[self.area].def.fierce(self.done());
+        crate::content::level_times(self.level) * c.growth.tiers[self.tier].damage * fierce
     }
 
     /// Sets fire to all stubble within `radius`.

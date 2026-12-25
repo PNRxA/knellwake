@@ -349,6 +349,8 @@ pub enum ServerMsg {
     /// changes anywhere.
     Realm {
         tier: u8,
+        /// How kind it is: 0 gentle, 1 as meant, 2 hard. The host's choice, for everybody.
+        ease: u8,
         areas: List<AreaState, 16>,
     },
     /// That is not possible now.

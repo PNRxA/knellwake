@@ -275,6 +275,16 @@ impl Hud {
     /// The same in the colour of whoever struck.
     pub fn number_in(&mut self, p: V3, text: &str, tier: u8, color: u32) {
         let drift = ((self.numbers.len() * 37) % 11) as f32 / 5.0 - 1.0;
+        // What hits the same body within a moment is one sum, not a stack.
+        let same =
+            |n: &&mut Number| n.t < 0.5 && n.color == color && (n.p - p).length() < 0.5 && tier < 2;
+        if let (Some(n), Ok(more)) = (self.numbers.iter_mut().find(same), text.parse::<u32>())
+            && let Ok(sum) = n.text.parse::<u32>()
+        {
+            n.text = (sum + more).to_string();
+            n.tier = n.tier.max(tier);
+            return;
+        }
         // Two at the same place stand above each other.
         let mut p = p;
         while self

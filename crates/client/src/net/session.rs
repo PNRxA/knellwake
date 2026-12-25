@@ -348,6 +348,15 @@ impl Session {
         ok
     }
 
+    /// Gentle, normal or hard, for our own world and whoever is in it. In somebody else's it is their choice.
+    pub fn set_ease(&mut self, ease: u8) {
+        if self.mirror.ease != ease
+            && let Place::Own(own) = &mut self.place
+        {
+            own.set_ease(ease);
+        }
+    }
+
     /// For everything that is not decided by [`Hero`]: chat, pings, exits, travelling.
     pub fn say(&mut self, msg: ClientMsg) {
         match &mut self.place {
