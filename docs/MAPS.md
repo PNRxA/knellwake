@@ -35,7 +35,22 @@ Bots play it three ways: one who only looks at what is seen on the way, one who 
 
 How dangerous it is: the part of their health a bot loses for each pack that overlooks one blow in four (`Bot::lapse` 0.25), at the level of the map. Aim: about 10 % in the first map, 15 to 20 % in the graveyard, 30 % at the end of act 1. The mean of three runs, since one is much like dice. The tool always counts with the experience of the long campaign (`CONTENT.md`, "Acts"). It also sends bots three levels above the map (there should still be something to do) and two below (possible, but hard: in the graveyard 43 % a pack and 8 falls in three runs).
 
-**The Lych Lane** (`lych_lane`, seed 6, 152 x 224 m), the first map: danger 6 % a pack, bots 220 s when hurried and 375 s everywhere, a person perhaps 10 to 16 minutes. `crates/sim/tests/lane.rs` keeps what its first minutes promise: two Gaunts in sight at once, no words before the first blow, a full bell at the first Penitent, short lines.
+`road.fields`, `road.skew`: more pieces between the fields, and how far they are turned from square. A pack `at` `abbey/2` is at the third spot of that place. `hazards` with `place`, `by`, `within`: only there. `danger`: as in an area.
+
+**The maps of act 1.** Bots with `lapse` 0.25; hurried: only what is on the way, everywhere: every pack and every side story. Minutes for a person are bots times 2.6, a guess.
+
+| Map, seed | Metres | Hurried, s | Everywhere, s | Lost a pack | Person, min |
+| --- | --- | --- | --- | --- | --- |
+| `lych_lane` 6 | 152 x 224 | 220 | 375 | 8 % | 10 to 16 |
+| `almonry` 1 | 196 x 156 | 174 | 432 | 14 % | 8 to 19 |
+| `graveyard` 6 | 208 x 164 | 225 | 531 | 18 % | 10 to 23 |
+| `cloister` 2 | 220 x 196 | 226 | 496 | 16 % | 10 to 21 |
+| `scriptorium` 4 | 180 x 150 | 228 | 433 | 26 % | 10 to 19 |
+| `undercroft` 3 | 196 x 164 | 229 | 483 | 17 % | 10 to 21 |
+| `belfry_court` 1 | 180 x 176 | 193 | 378 | 24 % | 8 to 16 |
+
+One after the other (`nobody_leaves_the_levels_of_the_first_act_behind`): 1585 s hurried, 3098 s everywhere, about 70 to 135 minutes for a person; each map is entered at its own level or at most one off. `gatehouse` is made by hand (no enemies). The first cloister is the middle of the new one (piece `abbey`), its court is that of the belfry (`tools/maps/old`).
+`lane.rs` keeps what the first minutes promise: two Gaunts in sight at once, no words before the first blow, a full bell at the first Penitent, short lines. The files of the game have to be what the recipes make (`the_maps_are_made_of_their_recipes`): change the recipe, then `--keep`.
 
 ## Pieces: `godot/pieces/<act>.json`
 

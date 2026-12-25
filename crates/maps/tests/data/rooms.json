@@ -1,0 +1,21 @@
+{
+  "id": 90, "key": "rooms", "name": "Rooms", "level": 2, "pieces": "act1", "seed": 1, "secs": [60, 260],
+  "passage": { "floor": "slab", "north": "arcade", "south": "parapet" },
+  "courts": [
+    { "key": "gate", "tags": ["almonry", "start"], "fire": true },
+    { "key": "alms", "tags": ["almonry", "yard"], "group": { "left": 2, "waves": [
+      [ { "foe": "gaunt", "n": 5, "within": 2.5, "place": "far" } ], [ { "foe": "gaunt", "n": 4, "within": 2, "place": "left", "buried": true } ] ] } },
+    { "key": "kitchen", "tags": ["almonry", "room"], "after": ["alms"], "group": { "new": ["mourner"], "left": 1, "waves": [
+      [ { "foe": "mourner", "n": 1, "place": "far" } ], [ { "foe": "gaunt", "n": 5, "within": 3, "place": "right" } ] ] } },
+    { "key": "steps", "tags": ["almonry", "quiet"], "after": ["kitchen"], "fire": true },
+    { "key": "yard", "tags": ["almonry", "yard"], "group": { "left": 3, "waves": [
+      [ { "foe": "gaunt", "n": 8, "within": 4, "buried": true } ], [ { "foe": "mourner", "n": 2, "within": 2, "place": "far" } ] ] } },
+    { "key": "hall", "tags": ["almonry", "room"], "after": ["yard"], "group": { "new": ["penitent"], "left": 1, "waves": [
+      [ { "foe": "penitent", "n": 1, "place": "far", "more": false } ], [ { "foe": "gaunt", "n": 6, "within": 3, "place": "near", "buried": true } ] ] } },
+    { "key": "oven", "tags": ["almonry", "end"], "after": ["hall"], "group": { "left": 4, "waves": [
+      [ { "foe": "gaunt", "n": 7, "within": 3 }, { "foe": "mourner", "n": 1, "place": "left" } ], [ { "foe": "penitent", "n": 1, "place": "far" }, { "foe": "mourner", "n": 1, "place": "right" } ] ] } },
+    { "key": "herbs", "tags": ["almonry", "side"], "from": "yard", "group": { "left": 0, "waves": [ [ { "foe": "mourner", "n": 2, "within": 2 } ] ] } }
+  ],
+  "ways": [ { "court": "gate", "to": "gatehouse", "arrive": [0, 0] }, { "court": "oven", "to": "graveyard", "arrive": [0, 0], "after": ["oven"] } ],
+  "art": { "wetness": 0.02, "fog": { "inner": 3.2, "outer": 0.2, "amount": 1.0 }, "weather": { "rain": 46 } }
+}

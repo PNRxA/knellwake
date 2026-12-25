@@ -18,7 +18,7 @@ fn sheet() -> Sheet {
 
 /// A quiet place near the beginning, and a world with one player in it.
 fn world() -> (World, PlayerId) {
-    let mut w = World::new(Content::game().unwrap(), 5);
+    let mut w = World::new(courts(), 5);
     let id = w.join(sheet(), true, None).unwrap();
     stand(&mut w, id, HERE);
     w.drain();
@@ -82,7 +82,7 @@ fn has(out: &[ServerMsg], f: impl Fn(&ServerMsg) -> bool) -> bool {
 #[test]
 fn the_same_seed_makes_the_same_world() {
     let play = |seed| {
-        let mut t = Table::new(seed);
+        let mut t = small(seed);
         t.join("Ada");
         let mut hash = 0u64;
         t.run(20.0, |_| false);
@@ -103,7 +103,7 @@ fn the_same_seed_makes_the_same_world() {
 /// Twenty-five gaunts around one player who does nothing: a few attack, one after the other.
 #[test]
 fn a_crowd_takes_turns() {
-    let mut t = Table::new(5);
+    let mut t = small(5);
     let ada = t.join("Ada");
     t.players[0].passive = true;
     for i in 0..25 {
@@ -324,7 +324,7 @@ fn enemies_get_stronger_with_every_friend_and_keep_their_wounds() {
 
 #[test]
 fn whoever_comes_later_stands_beside_a_friend_and_sees_the_same() {
-    let mut t = Table::new(9);
+    let mut t = small(9);
     t.join("Ada");
     t.run(16.0, |t| t.players[0].mirror.foes.len() > 4 && t.time > 9.0);
     t.join("Bryn");
@@ -362,8 +362,8 @@ fn far_away_things_are_not_sent() {
 
 #[test]
 fn everybody_has_loot_of_their_own() {
-    let c = Content::game().unwrap();
-    let mut t = Table::new(2);
+    let c = courts();
+    let mut t = small(2);
     t.join("Ada");
     t.join("Bryn");
     t.run(60.0, |_| false);
@@ -391,7 +391,7 @@ fn everybody_has_loot_of_their_own() {
 
 #[test]
 fn the_boss_changes_its_ways_as_it_weakens() {
-    let mut t = Table::new(11);
+    let mut t = small(11);
     t.join("Ada");
     let boss = t.world.put(1, "wheelbearer", v2(-3.0, 0.0)).unwrap();
     t.players[0].passive = true;
@@ -558,7 +558,7 @@ fn seats_are_limited_and_one_gets_ones_own_back() {
 /// The guest whose host is gone plays on alone: same enemies, same wounds, same gates.
 #[test]
 fn a_lost_world_goes_on() {
-    let mut t = Table::new(3);
+    let mut t = small(3);
     t.join("Ada");
     t.join("Bryn");
     t.run(120.0, |t| {

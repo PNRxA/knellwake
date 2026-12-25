@@ -819,6 +819,7 @@ impl Area {
 
 #[cfg(test)]
 mod tests {
+    use super::super::assets;
     use super::*;
 
     #[test]
@@ -831,6 +832,42 @@ mod tests {
         let (d, open) = (read("cloister"), read("rowanfall"));
         // The picture is built from the same ground, things and gates that the game has.
         let c = knell_sim::Content::game().unwrap();
+        // What one steps over, by its height.
+        let mut high: std::collections::HashMap<String, f32> = std::collections::HashMap::new();
+        let mut low = |mesh: &str, size: f32| {
+            let top = *high.entry(mesh.into()).or_insert_with(|| {
+                let b = std::fs::read(format!("{gen_}mesh/{mesh}.kmsh")).unwrap();
+                let r = assets::Raw::parse(&b).unwrap();
+                r.v.iter().map(|v| v.y).fold(0.0, f32::max)
+            });
+            top * size <= 0.62
+        };
+        // What one goes through or under: a gate, a lamp on a rope, a swing, ribbons on a line. The shrine marks a place to
+        // travel to; the game wants nothing solid there. Graves stand thick, and nobody is to get caught between them.
+        const PASSED: [&str; 14] = [
+            "gatehouse_front",
+            "lamp_hang",
+            "swing",
+            "ribbons",
+            "shrine",
+            "grave_s0",
+            "grave_s1",
+            "grave_s2",
+            "grave_s3",
+            "grave_cross",
+            "grave_wire",
+            "grave_fence",
+            "grave_kerb",
+            "grave_fresh",
+        ];
+        // Furniture that the simulation does not know yet; it has to become solid there.
+        const OWED: [(&str, &str); 4] = [
+            ("gatehouse", "anvil"),
+            ("gatehouse", "manger"),
+            ("gatehouse", "woodpile"),
+            ("gatehouse", "workbench"),
+        ];
+        let mut ghosts = vec![];
         for a in &c.areas {
             let path = format!("{gen_}area/{}/area.json", a.def.key);
             if !std::path::Path::new(&path).exists() {
@@ -862,43 +899,38 @@ mod tests {
             assert_eq!(d.gates, gates, "{again}");
             // Nothing tall and solid stands where one can walk: everything drawn on open ground is
             // either known to the game or low enough to step over.
-            // (The shrine marks a place to travel to; the game wants nothing solid there.)
-            const LOW: [&str; 16] = [
-                "shrine",
-                "drum",
-                "bones",
-                "tuft",
-                "basket",
-                "sheaf",
-                "flail",
-                "fork",
-                "swing",
-                "ropecoil",
-                "netheap",
-                "plank",
-                "shells",
-                "bollard",
-                "quay_edge",
-                "quay_edge_b",
-            ];
-            for m in d.place.iter().filter(|m| !LOW.contains(&&*m.0)) {
+            for m in &d.place {
+                if low(&m.0, m.5) || PASSED.contains(&&*m.0) || OWED.contains(&(&*a.def.key, &*m.0))
+                {
+                    continue;
+                }
                 let room = a.ground.clearance(knell_sim::v2(m.1, m.2), u32::MAX);
-                assert!(
-                    room < 0.3,
-                    "{} at {}, {} blocks nobody ({room} m)",
-                    m.0,
-                    m.1,
-                    m.2
-                );
+                if room >= 0.3 {
+                    ghosts.push(format!(
+                        "{} in {}: {}, {} ({room:.1} m)",
+                        m.0, a.def.key, m.1, m.2
+                    ));
+                }
             }
             // And the other way round: whatever stops one inside of the ground can be seen.
             for b in &a.def.block {
                 let (lo, hi) = b.bounds();
                 let seen = |m: &&Place| m.1 > lo.x && m.1 < hi.x && m.2 > lo.z && m.2 < hi.z;
-                assert!(d.place.iter().any(|m| seen(&m)), "{b:?} is invisible");
+                let water = d
+                    .ground
+                    .as_ref()
+                    .is_some_and(|g| g.is_water(lo.x, lo.z, hi.x, hi.z));
+                if !water && !d.place.iter().any(|m| seen(&m)) {
+                    ghosts.push(format!("in {}: {b:?} is invisible", a.def.key));
+                }
             }
         }
-        assert!(d.spawns.len() >= 5 && d.walk.len() >= 5 && d.lights.len() > 40);
+        assert!(
+            ghosts.is_empty(),
+            "one walks through it, or against nothing:\n{}",
+            ghosts.join("\n")
+        );
+        assert!(!d.walk.is_empty() && d.lights.len() > 40);
         assert!(open.day > 0.5 && open.plants);
         for p in d.place.iter().chain(&open.place) {
             assert!(

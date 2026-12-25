@@ -13,14 +13,22 @@ use knell_sim::*;
 const AREA: u8 = 99;
 /// A hall of 60 m with a gate in the middle that opens when `job` is done.
 fn hall(job: &str) -> Arc<Content> {
-    let text = format!(
+    Content::alone(&text(job)).unwrap()
+}
+
+fn text(job: &str) -> String {
+    let keep = if job.contains("\"keep\":") {
+        ""
+    } else {
+        r#""keep": 30, "#
+    };
+    format!(
         r#"{{ "id": 99, "key": "trial", "name": "Trial", "level": 1, "start": [2, 0],
         "walk": [ {{ "poly": [[0,-7],[60,-7],[60,7],[0,7]] }} ],
         "waypoints": [ {{ "key": "in", "at": [2, 0] }} ],
         "gates": [ {{ "key": "door", "wall": [40, -7.5, 40, 7.5, 0.6], "after": ["job"] }} ],
-        "groups": [], "events": [ {{ "key": "job", "name": "Job", "text": "Do it.", "story": true, "keep": 30, {job} }} ] }}"#
-    );
-    Content::with_area(&text).unwrap()
+        "groups": [], "events": [ {{ "key": "job", "name": "Job", "text": "Do it.", "story": true, {keep}{job} }} ] }}"#
+    )
 }
 
 const CARRY: &str = r#""points": [[8, 0]], "radius": 2, "carry": { "to": [34, 0], "secs": 30 }"#;
@@ -44,7 +52,11 @@ const ALL: [(&str, &str); 8] = [
 ];
 
 fn table(job: &str, players: usize) -> Table {
-    let mut t = Table::with(hall(job), 3);
+    table_in(hall(job), players)
+}
+
+fn table_in(c: Arc<Content>, players: usize) -> Table {
+    let mut t = Table::with(c, 3);
     t.world.open_ways(&[(AREA, 1)]);
     for i in 0..players {
         let id = t.join(["Ada", "Bryn", "Cass", "Dorn"][i]);
@@ -252,7 +264,7 @@ fn only_the_host_chooses_and_it_is_remembered() {
 /// A guest's own choices and own order are not touched by what happens at a friend's.
 #[test]
 fn a_friends_story_is_not_mine() {
-    let two = r#""choose": 2, "points": [[8, 0]], "radius": 2 },
+    let two = r#""keep": 9, "choose": 2, "points": [[8, 0]], "radius": 2 },
         { "key": "next", "name": "N", "text": "N.", "story": true, "keep": 9, "after": ["job"], "choose": 2, "points": [[12, 0]], "radius": 2 },
         { "key": "last", "name": "L", "text": "L.", "story": true, "keep": 9, "after": ["next"], "choose": 2, "points": [[16, 0]], "radius": 2"#;
     let c = hall(two);
@@ -284,7 +296,8 @@ fn a_friends_story_is_not_mine() {
 /// where one was last.
 #[test]
 fn a_world_goes_on_the_next_day() {
-    let mut t = table(LIGHT, 1);
+    // (With other areas to go to.)
+    let mut t = table_in(Content::with_area(&text(LIGHT)).unwrap(), 1);
     assert!(t.run(100.0, done));
     t.run(1.0, |_| false);
     let text = t.players[0].hero.save.write();
@@ -316,4 +329,55 @@ fn a_world_goes_on_the_next_day() {
     assert!(n.world.story().is_empty());
     n.world.set_tier(0);
     assert!(n.world.story().contains_key("trial/job"));
+}
+
+/// Things that lie far from each other: what one has found stays found.
+#[test]
+fn what_is_found_stays_found_however_far_one_goes() {
+    for (keep, waves) in [(9999, true), (20, false), (20, true)] {
+        let job = format!(
+            r#""points": [[4, 0], [8, 0]], "radius": 1, "hold": 0.3, "keep": {keep}, "waves": [{}]"#,
+            if waves {
+                r#"[{ "foe": "gaunt", "at": [30, 0] }]"#
+            } else {
+                ""
+            }
+        );
+        let mut t = table(&job, 1);
+        t.players[0].passive = true;
+        for x in [4.0, 59.0, 8.0] {
+            assert!(!done(&t), "{x}");
+            t.players[0].hero.pos = v2(x, 0.0);
+            t.run(1.0, |_| false);
+        }
+        assert_eq!(done(&t), keep == 9999 || !waves);
+    }
+}
+
+/// Everybody falls on the way: the one who was led hides there, and is not back at the beginning.
+#[test]
+fn whoever_was_led_waits_where_all_fell() {
+    let mut t = table(FREE, 1);
+    t.players[0].passive = true;
+    t.players[0].hero.pos = v2(8.0, 0.0);
+    t.run(1.0, |_| false);
+    for x in [12.0, 16.0, 20.0] {
+        t.players[0].hero.pos = v2(x, 0.0);
+        t.run(1.5, |_| false);
+    }
+    let who = |t: &Table| {
+        t.world
+            .foes(AREA)
+            .iter()
+            .find(|f| f.friend_of_players())
+            .map(|f| f.pos)
+    };
+    let at = who(&t).unwrap();
+    assert!(at.x > 14.0 && state(&t) == EventState::Running, "{at:?}");
+    t.world.handle(PlayerId(0), ClientMsg::Downed);
+    t.players[0].hero.downed = true;
+    assert!(t.run(6.0, |t| !t.players[0].hero.downed));
+    t.run(0.5, |_| false);
+    assert_eq!(state(&t), EventState::Waiting, "and we are told");
+    assert!(who(&t).unwrap().dist(at) < 1.0);
 }

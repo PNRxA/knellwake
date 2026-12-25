@@ -52,10 +52,13 @@ pub fn ground(a: &Area) -> Vec<Fault> {
         for (i, gate) in d.gates.iter().enumerate() {
             let done = |k: &String| {
                 let n = d.groups.iter().position(|g| g.key == *k);
-                n.is_some_and(|n| cleared[n])
+                // (An event is done where all of its places can be got to.)
+                let event = d.event(k).map(|e| &d.events[e]);
+                let there = |p: &V2| flow.next(g.free(*p, 0.5, open)).is_some();
+                n.is_some_and(|n| cleared[n]) || event.is_some_and(|e| e.points.iter().all(there))
             };
-            if gate.after.iter().all(done) {
-                open |= 1 << i;
+            if open >> i & 1 == 0 && gate.after.iter().all(done) {
+                (open, more) = (open | 1 << i, true);
             }
         }
         if !more {
@@ -269,7 +272,10 @@ pub fn bots(c: &Arc<Content>, area: u8, party: Party, seed: u64, most: f32) -> T
         }
         // (And the story of this place.)
         let story = c.area(area).into_iter().flat_map(|a| a.def.events.iter());
-        let told = story.enumerate().filter(|(_, e)| e.story).all(|(i, _)| {
+        let told = story
+            .enumerate()
+            .filter(|(_, e)| e.story && (!e.side || thorough));
+        let told = told.into_iter().all(|(i, _)| {
             let e = t.players[0].mirror.events.get(i);
             e.is_some_and(|e| e.0 == EventState::Done)
         });
@@ -302,8 +308,14 @@ pub fn bots(c: &Arc<Content>, area: u8, party: Party, seed: u64, most: f32) -> T
             })
             .collect();
         eprintln!(
-            "a bot stands at {:?} (going {:?}, down: {}), near it {foes:?}; left: {left:?}",
-            p.hero.pos, p.hero.vel, p.hero.downed
+            "a bot stands at {:?} (going {:?}, down: {}), near it {foes:?}; left: {left:?}; events {:?}",
+            p.hero.pos, p.hero.vel, p.hero.downed, p.mirror.events
+        );
+        let led = t.world.foes(area).iter().filter(|f| f.friend_of_players());
+        eprintln!(
+            "  {:?}, {:?}",
+            p.mirror.errands,
+            led.map(|f| (f.pos, f.act)).collect::<Vec<_>>()
         );
     }
     tried

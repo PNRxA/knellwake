@@ -1,0 +1,68 @@
+{
+  "id": 16,
+  "key": "belfry_court",
+  "name": "The Belfry Court",
+  "level": 7, "danger": 2.0,
+  "pieces": "act1",
+  "seed": 1,
+  "secs": [150, 600],
+  "size": [180, 176],
+  "ground": ["cobble", "flagstone"],
+  "masses": {"building": 4, "ruin": 5, "thicket": 0, "graves": 1, "rock": 0, "water": 1},
+  "places": [
+    {"key": "foot", "piece": "bell_foot", "near": [0.5, 0.93], "way": true, "fire": true},
+    {"key": "fallen", "piece": "fallen_bell", "near": [0.5, 0.68], "way": true},
+    {"key": "west", "piece": "frame_west", "near": [0.17, 0.55], "way": true},
+    {"key": "mid", "piece": "frame_mid", "near": [0.45, 0.42], "way": true, "fire": true},
+    {"key": "east", "piece": "frame_east", "near": [0.82, 0.55], "way": true},
+    {"key": "court", "piece": "court", "near": [0.5, 0.13], "after": ["frames"], "fire": false},
+    {"key": "yard", "piece": "ringers_yard", "near": [0.12, 0.88]},
+    {"key": "scaffold", "piece": "scaffold", "near": [0.88, 0.85]}
+  ],
+  "packs": [
+    {"key": "bearers", "left": 2, "waves": [[{"foe": "pallbearer", "n": 4, "within": 2}, {"foe": "candler", "n": 2, "within": 1, "place": "far"}], [{"foe": "gaunt", "n": 7, "within": 3.5, "buried": true}]]},
+    {"key": "under_bell", "at": "fallen", "mood": "busy", "left": 5, "waves": [[{"foe": "penitent", "n": 2, "within": 2}, {"foe": "gaunt", "n": 7, "within": 4}, {"foe": "novice", "n": 1, "within": 1, "place": "far", "more": false}], [{"foe": "mourner", "n": 5, "within": 3, "place": "behind"}]]},
+    {"key": "west", "new": ["censer and letters"], "at": "west", "left": 5, "waves": [[{"foe": "thurifer", "n": 1, "within": 1}, {"foe": "scrivener", "n": 2, "within": 2, "place": "far"}, {"foe": "gaunt", "n": 7, "within": 4}], [{"foe": "pallbearer", "n": 3, "within": 2, "place": "left"}]]},
+    {"key": "round", "mood": "walks", "left": 1, "waves": [[{"foe": "mourner", "n": 5, "within": 2}, {"foe": "candler", "n": 2, "within": 1.5}, {"foe": "penitent", "n": 1, "within": 1}]]},
+    {"key": "mid", "new": ["choir and iron"], "at": "mid", "left": 4, "waves": [[{"foe": "chorister", "n": 3, "within": 2, "place": "far", "more": false}, {"foe": "penitent", "n": 2, "within": 2}, {"foe": "gaunt", "n": 7, "within": 4}], [{"foe": "delver", "n": 2, "within": 2, "place": "far", "more": false}, {"foe": "mourner", "n": 4, "within": 2, "place": "behind"}]]},
+    {"key": "march", "mood": "walks", "left": 2, "waves": [[{"foe": "pallbearer", "n": 3, "within": 1.5}, {"foe": "thurifer", "n": 1, "within": 1}, {"foe": "gaunt", "n": 4, "within": 2}]]},
+    {"key": "east", "at": "east", "left": 4, "waves": [[{"foe": "scrivener", "n": 2, "within": 2, "place": "far"}, {"foe": "pallbearer", "n": 3, "within": 2}, {"foe": "candler", "n": 1, "within": 1, "place": "far"}], [{"foe": "thurifer", "n": 2, "within": 3}, {"foe": "gaunt", "n": 6, "within": 4}]]},
+    {"key": "everybody", "new": ["all at once"], "left": 6, "waves": [[{"foe": "gaunt", "n": 9, "within": 4}, {"foe": "mourner", "n": 3, "within": 2}, {"foe": "candler", "n": 2, "within": 1.5, "place": "far"}], [{"foe": "penitent", "n": 2, "within": 2, "place": "left"}, {"foe": "chorister", "n": 3, "within": 2, "place": "far", "more": false}, {"foe": "scrivener", "n": 1, "within": 1, "place": "far"}]]},
+    {"key": "ringers", "at": "yard", "off": true, "mood": "asleep", "left": 4, "waves": [[{"foe": "gaunt", "n": 11, "within": 4}, {"foe": "candler", "n": 1, "within": 1, "place": "far"}], [{"foe": "penitent", "n": 1, "within": 1, "elite": true, "more": false}]]},
+    {"key": "masons", "at": "scaffold", "off": true, "mood": "busy", "waves": [[{"foe": "pallbearer", "n": 4, "within": 3}, {"foe": "scrivener", "n": 1, "within": 1, "place": "far"}]]},
+    {"key": "strays", "off": true, "mood": "walks", "waves": [[{"foe": "gaunt", "n": 8, "within": 2.5}, {"foe": "mourner", "n": 2, "within": 2}]]},
+    {"key": "late", "off": true, "mood": "busy", "waves": [[{"foe": "mourner", "n": 7, "within": 3.5}]]},
+    {"key": "sleepers", "off": true, "mood": "asleep", "left": 3, "waves": [[{"foe": "gaunt", "n": 12, "within": 4}, {"foe": "delver", "n": 1, "within": 1, "place": "far", "more": false}]]},
+    {"key": "court", "new": ["wheelbearer"], "at": "court", "left": 0, "waves": [[{"foe": "wheelbearer", "n": 1, "within": 0, "more": false}]]}
+  ],
+  "events": [
+    {"key": "frames", "name": "act1/frames", "text": "act1/frames_do", "place": ["west", "mid", "east"], "radius": 4, "toll": 1, "keep": 150, "story": true, "loot": 1, "gold": 40},
+    {"key": "novice", "side": true, "name": "act1/novice_5", "text": "act1/lead_him", "place": "yard", "radius": 2.4, "keep": 9999, "story": true, "loot": 1, "gold": 40, "lead": {"foe": "novice_free", "to": "foot", "near": 8}}
+  ],
+  "people": [
+    {"who": "osk", "place": "foot", "by": [-4, 2], "yaw": 40, "says": [{"text": "act1/osk_belfry"}, {"text": "act1/osk_court", "after": ["frames"]}, {"text": "act1/osk_fell", "fallen": true}]}
+  ],
+  "hums": [
+    {"place": "west", "by": [0, -3], "radius": 6, "charge": 50, "until": ["frames"]},
+    {"place": "mid", "by": [0, -3], "radius": 6, "charge": 50, "until": ["frames"]},
+    {"place": "east", "by": [0, -3], "radius": 6, "charge": 50, "until": ["frames"]}
+  ],
+  "hazards": [
+    {"key": "masonry", "every": [6, 11], "radius": 1.5, "windup": 1.5, "damage": 26, "near": 6}
+  ],
+  "lights": {"mesh": "lantern", "r": 0.25},
+  "road": {"kind": "flagstone", "width": 5, "hedge": "low_wall", "off": [6, 8.5], "long": [6, 13], "gap": [8, 14], "fields": 10, "skew": 0.1},
+  "strewn": [
+    {"mesh": "column", "r": 0.45, "n": 18},
+    {"mesh": "statue_b", "r": 0.7, "n": 6},
+    {"mesh": "tomb", "r": 0.6, "to": [0.9, 0], "mid": true, "n": 6},
+    {"mesh": "rubble", "r": 0.7, "n": 14}
+  ],
+  "finds": {"chest": 7, "shrine": 3, "note": 4, "gold": 8, "pot": 14},
+  "notes": ["act1/be_1", "act1/be_2", "act1/be_3", "act1/be_4"],
+  "ways": [
+    {"place": "foot", "to": "undercroft", "arrive": [172, 19.5]},
+    {"place": "court", "to": "rowanfall", "arrive": [-6, 7.5], "after": ["court"]}
+  ],
+  "art": {"wetness": 0.04, "weather": {"rain": 70}}
+}

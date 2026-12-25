@@ -48,8 +48,8 @@ fn play_through(g: Game) -> (f32, u32) {
         .collect();
     assert!(
         done,
-        "stuck at {:?} with {told:?}, foes {near:?}",
-        p.hero.pos
+        "stuck at {:?} with {told:?}, foes {near:?}, events {:?} {:?}",
+        p.hero.pos, p.mirror.events, p.mirror.errands
     );
     (t.time, t.players.iter().map(|p| p.downs).sum())
 }
@@ -117,7 +117,8 @@ fn a_careless_bot_falls_and_gets_there() {
         println!("alone and careless: {secs:.0} s, {d} downs");
         downs += d;
     }
-    assert!((1..30).contains(&downs), "{downs}");
+    // (Five times through eleven maps.)
+    assert!((5..90).contains(&downs), "{downs}");
 }
 
 /// What each group costs somebody who plays well but does not see everything, on the first night, as a part of all their
@@ -180,8 +181,60 @@ fn playing_well_costs_something_but_not_everything() {
     let mean = usual.iter().map(|a| a.1).sum::<f32>() / usual.len() as f32;
     let downs: u32 = all.iter().map(|a| a.2).sum();
     println!("on average {:.0} %, {downs} downs", mean * 100.0);
-    assert!((0.25..0.75).contains(&mean), "{mean}");
-    assert!(downs <= 18, "{downs}");
+    // (Packs in the open are many: about one in seven of one's health each, and then it mends.)
+    assert!((0.1..0.35).contains(&mean), "{mean}");
+    assert!(downs <= 30, "{downs}");
+}
+
+/// The first act as it is in the game, from the coach to the wheel, by one who goes straight on
+/// and by one who looks at everything: nobody is ever more than two levels off the map.
+#[test]
+fn nobody_leaves_the_levels_of_the_first_act_behind() {
+    for thorough in [false, true] {
+        let mut t = Table::new(77);
+        t.join("Ada");
+        let bot = &mut t.players[0].bot;
+        (bot.explore, bot.thorough, bot.lapse) = (true, thorough, SKILLED);
+        let mut told = 0;
+        let mut seen = vec![];
+        let there = t.run(6000.0, |t| {
+            let p = &t.players[0];
+            let area = p.mirror.area.area;
+            if area != told {
+                told = area;
+                let def = &t.content.area(area).unwrap().def;
+                let level = p.hero.save.sheet.level;
+                println!(
+                    "thorough {thorough}, {:.0} s: {} (level {}) at level {level}, {} downs",
+                    t.time, def.key, def.level, p.downs
+                );
+                seen.push((def.key.clone(), def.act, def.level, level));
+            }
+            seen.last().is_some_and(|s| s.1 == 2)
+        });
+        assert!(there, "{seen:?}");
+        assert_eq!(seen.len(), 9, "{seen:?}");
+        for (key, _, place, level) in seen.iter().filter(|s| s.0 != "gatehouse") {
+            assert!(
+                level.abs_diff(*place) <= 2,
+                "{thorough} {key}: {level} for {place}"
+            );
+        }
+        // Whoever was met moves into the gatehouse, for one who has done all of it.
+        if thorough {
+            let events = t.content.areas.iter().filter(|a| a.def.act == 1);
+            let all = events.flat_map(|a| {
+                a.def
+                    .events
+                    .iter()
+                    .filter(|e| e.story)
+                    .map(|e| format!("{}/{}", a.def.key, e.key))
+            });
+            for key in all {
+                assert!(t.world.story().contains_key(&key), "{key}");
+            }
+        }
+    }
 }
 
 /// Many worlds, to find the one in fifty where something gets stuck, and the tiers after the

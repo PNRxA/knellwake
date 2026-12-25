@@ -1,0 +1,67 @@
+{
+  "id": 14,
+  "key": "scriptorium",
+  "name": "The Scriptorium",
+  "level": 5, "danger": 2.0,
+  "pieces": "act1",
+  "seed": 4,
+  "secs": [140, 560],
+  "size": [180, 150],
+  "ground": ["flagstone", "carpet"],
+  "masses": {"building": 7, "ruin": 1, "thicket": 0, "graves": 0, "rock": 0, "water": 0},
+  "places": [
+    {"key": "door", "piece": "book_door", "near": [0.5, 0.92], "way": true, "fire": true},
+    {"key": "shelves", "piece": "long_shelves", "near": [0.25, 0.7], "way": true},
+    {"key": "copy", "piece": "copy_hall", "near": [0.35, 0.35], "way": true, "fire": true},
+    {"key": "burnt", "piece": "burnt_stacks", "near": [0.62, 0.5], "way": true},
+    {"key": "desk", "piece": "master_desk", "near": [0.6, 0.12], "way": true, "fire": true},
+    {"key": "stair", "piece": "crypt_stair", "near": [0.91, 0.15], "way": true, "fire": true},
+    {"key": "maps", "piece": "map_room"},
+    {"key": "bindery", "piece": "bindery"},
+    {"key": "garden", "piece": "reading_garden"}
+  ],
+  "packs": [
+    {"key": "readers", "mood": "asleep", "left": 4, "waves": [[{"foe": "gaunt", "n": 8, "within": 3.5}], [{"foe": "mourner", "n": 3, "within": 2, "place": "behind"}]]},
+    {"key": "first_line", "new": ["scrivener"], "left": 2, "waves": [[{"foe": "scrivener", "n": 1, "within": 0.5, "place": "far", "more": false}, {"foe": "gaunt", "n": 7, "within": 3}]]},
+    {"key": "lane", "at": "shelves/0", "left": 5, "waves": [[{"foe": "scrivener", "n": 1, "within": 0.5, "place": "far"}, {"foe": "gaunt", "n": 8, "within": 3}], [{"foe": "mourner", "n": 3, "within": 2}]]},
+    {"key": "round", "mood": "walks", "left": 2, "waves": [[{"foe": "mourner", "n": 4, "within": 2}, {"foe": "candler", "n": 2, "within": 1.5}, {"foe": "novice", "n": 1, "within": 1, "place": "far", "more": false}]]},
+    {"key": "copyists", "at": "copy", "mood": "busy", "left": 5, "waves": [[{"foe": "scrivener", "n": 2, "within": 3, "place": "far"}, {"foe": "gaunt", "n": 7, "within": 4}], [{"foe": "candler", "n": 2, "within": 1.5, "place": "far"}, {"foe": "mourner", "n": 3, "within": 2, "place": "left"}]]},
+    {"key": "gallery", "left": 2, "waves": [[{"foe": "candler", "n": 2, "within": 1, "place": "left"}, {"foe": "candler", "n": 1, "within": 1, "place": "right"}, {"foe": "pallbearer", "n": 2, "within": 1.5}]]},
+    {"key": "ashes", "at": "burnt/0", "left": 5, "waves": [[{"foe": "pallbearer", "n": 3, "within": 2}, {"foe": "scrivener", "n": 1, "within": 0.5, "place": "far"}, {"foe": "gaunt", "n": 4, "within": 3}], [{"foe": "mourner", "n": 4, "within": 2, "place": "behind"}]]},
+    {"key": "porters", "mood": "walks", "left": 1, "waves": [[{"foe": "pallbearer", "n": 3, "within": 1.5}, {"foe": "candler", "n": 2, "within": 1.5}]]},
+    {"key": "masters", "at": "desk", "left": 5, "waves": [[{"foe": "penitent", "n": 2, "within": 2}, {"foe": "scrivener", "n": 2, "within": 2, "place": "far"}, {"foe": "gaunt", "n": 5, "within": 3}], [{"foe": "pallbearer", "n": 2, "within": 1.5, "place": "right"}, {"foe": "mourner", "n": 3, "within": 2, "place": "left"}]]},
+    {"key": "last", "at": "stair", "left": 4, "waves": [[{"foe": "pallbearer", "n": 3, "within": 2}, {"foe": "scrivener", "n": 2, "within": 2, "place": "far"}, {"foe": "candler", "n": 1, "within": 1, "place": "far"}], [{"foe": "mourner", "n": 5, "within": 3, "place": "behind"}, {"foe": "penitent", "n": 1, "within": 1}]]},
+    {"key": "binders", "at": "bindery", "off": true, "mood": "busy", "left": 4, "waves": [[{"foe": "gaunt", "n": 8, "within": 3.5}, {"foe": "candler", "n": 1, "within": 1, "place": "far"}], [{"foe": "penitent", "n": 1, "within": 1}, {"foe": "scrivener", "n": 1, "within": 1, "place": "far"}]]},
+    {"key": "globe", "at": "maps", "off": true, "mood": "busy", "waves": [[{"foe": "scrivener", "n": 2, "within": 3}, {"foe": "pallbearer", "n": 2, "within": 2}]]},
+    {"key": "roses", "at": "garden", "off": true, "mood": "busy", "left": 2, "waves": [[{"foe": "mourner", "n": 6, "within": 4}], [{"foe": "gaunt", "n": 7, "within": 4, "buried": true}]]},
+    {"key": "strays", "off": true, "mood": "walks", "left": 1, "waves": [[{"foe": "gaunt", "n": 7, "within": 2.5}, {"foe": "scrivener", "n": 1, "within": 1, "place": "far"}]]},
+    {"key": "sleepers", "off": true, "mood": "asleep", "left": 3, "waves": [[{"foe": "gaunt", "n": 11, "within": 4}, {"foe": "candler", "n": 1, "within": 1, "place": "far"}]]},
+    {"key": "lone", "off": true, "waves": [[{"foe": "penitent", "n": 1, "within": 0, "elite": true, "burden": "echoing", "more": false}, {"foe": "candler", "n": 1, "within": 1.5}]]}
+  ],
+  "events": [
+    {"key": "book", "name": "act1/book", "text": "act1/book_do", "place": "desk", "radius": 2.4, "keep": 9999, "story": true, "choose": 2, "options": ["act1/book_keep", "act1/book_burn"], "gives": "weapon", "gold": 20},
+    {"key": "novice", "side": true, "name": "act1/novice_3", "text": "act1/lead_him", "place": "bindery", "radius": 2.4, "keep": 9999, "story": true, "loot": 1, "gold": 30, "lead": {"foe": "novice_free", "to": "stair", "near": 8}}
+  ],
+  "people": [
+    {"who": "osk", "place": "door", "by": [-4, 2], "yaw": 40, "says": [{"text": "act1/osk_script"}, {"text": "act1/osk_fell", "fallen": true}]},
+    {"who": "osk", "place": "desk", "by": [4, -3], "yaw": 40, "says": [{"text": "act1/osk_book"}, {"text": "act1/osk_kept", "after": ["book=1"]}, {"text": "act1/osk_burnt", "after": ["book=2"]}]},
+    {"who": "dead_monk", "place": "desk", "by": [-4, -3.4], "yaw": 100, "until": ["book"], "says": [{"text": "act1/monk_book"}]}
+  ],
+  "hazards": [
+    {"key": "books", "place": "shelves", "within": 15, "every": [5, 9], "radius": 1.6, "windup": 1.6, "damage": 24, "near": 4}
+  ],
+  "lights": {"mesh": "lantern", "r": 0.25},
+  "road": {"kind": "carpet", "width": 3, "hedge": "book_shelf", "off": [3.8, 5.5], "long": [7, 15], "gap": [4, 8], "fields": 46, "skew": 0.02},
+  "strewn": [
+    {"mesh": "writing_desk", "r": 0.55, "to": [0.8, 0], "mid": true, "n": 14},
+    {"mesh": "book_pile", "r": 0.4, "n": 24},
+    {"mesh": "column", "r": 0.45, "n": 12}
+  ],
+  "finds": {"chest": 7, "shrine": 2, "note": 5, "gold": 8, "pot": 14},
+  "notes": ["act1/sc_1", "act1/sc_2", "act1/sc_3", "act1/sc_4", "act1/sc_5"],
+  "ways": [
+    {"place": "door", "to": "cloister", "arrive": [196, 27.5]},
+    {"place": "stair", "to": "undercroft", "arrive": [24, 19], "after": ["last", "book"]}
+  ],
+  "art": {"wetness": 0, "indoors": true, "fog": {"inner": 3.2, "outer": 0.2, "amount": 0.8}}
+}

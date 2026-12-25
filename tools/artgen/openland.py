@@ -14,6 +14,7 @@ def rects(p):             # a stepped outline as few upright boxes: bands betwee
     return out
 # Places with walls instead of thorn: what stands to the north (bays, some of them rarer), low to the south, at the sides, and where it would hide too much
 WALLED=dict(
+ cloister=dict(north=['bay','bay_l','bay','bay_ivy','bay'],south='parapet',side='sidewall',low='ruin',high=3.0),
  almonry=dict(north=['house','house','house_lit','house','house_door','house_lit'],south='parapet',side='sidewall',low='ruin',high=2.9,roof='shingles',building='house'),
  scriptorium=dict(north=['shelf','shelf','shelf_b','shelf','shelf_c'],south='shelf_low',side='shelf_side',low='shelf_low',high=3.3,glass=5),
  undercroft=dict(north=['vault_wall','vault_wall','vault_wall_b','vault_wall','vault_wall_c'],south='vault_low',side='vault_side',low='vault_low',high=2.8),
@@ -137,6 +138,14 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
                     thin=any(free_(x,z-q) for q in(1.3,2.2,3.1))
                     if thin: put(walled['low'],x,z-.22,0,s,.62 if walled['low']=='ruin' else 1,1,.9); continue
                     if walled.get('glass') and n_>=3 and i==n_//2 and rr%10<6: put('glass',x,z-.25,0,s,1,1,4.4); lights.append(dict(p=[round(x,2),1.0,round(z+.9,2)],r=2.7,s=2.2,k=5,cast=1,flick=0)); wins.append(dict(x=round(x-.3,2),z=round(z+1.4,2),n=2,w=1.15,h=4.8)); continue
+                    here=next((c.get('north') for c in A.get('courts',[]) if c['rect'][0]-1<x<c['rect'][2]+1 and abs(z-c['rect'][1])<1.5),None)      # the old courts keep the walls they had
+                    if here=='glass' and i%2: put('glass',x,z-.25,0,s,1,1,4.4); lights.append(dict(p=[round(x,2),1.0,round(z+.9,2)],r=2.7,s=2.2,k=5,cast=1,flick=0)); wins.append(dict(x=round(x-.3,2),z=round(z+1.4,2),n=2,w=1.15,h=4.8)); continue
+                    if here=='ruin': put('ruin' if rr%2 else 'ruin_b',x,z-.1,0,s,1,1,1.3); continue
+                    if here=='ossuary': put('ossuary' if i%2 else 'ossuary_b',x,z-.25,0,s,1,1,2.7); continue
+                    if name=='cloister':
+                        put(walled['north'][rr%len(walled['north'])],x,z-.42,0,s,1,1,3.0); free_(x,z-3.2) or put('rear_skulls' if rr%4==0 else 'rear',x,z-2.3,0,s)
+                        if i and i%3==0: cluster(x-s*BAY/2,z+.05,int(r.integers(4,7)),.34)
+                        continue
                     put(walled['north'][rr%len(walled['north'])],x,z-.14,0,s,1,1,walled['high'])
                     if walled.get('roof'): roofs.append([walled['roof'],[round(x,3),2.92,round(z-.02,3)],[round(s,3),1.35,2.1],3.2]); roofs.append(['ridge',[round(x,3),4.22,round(z-2.1,3)],[round(s,3),1,1],3.4]); rr%4==0 and roofs.append(['chimney',[round(x,3),3.5,round(z-1.3,3)],[1,1,1],3.6])
                 elif m[1]>.8: put(walled['south'],x,z+.24,0,s,1,1,0)
@@ -218,7 +227,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
         if q[0]=='house_lit': lights.append(dict(p=[round(q[1],2),1.0,round(q[2]+1.0,2)],r=2.7,s=2.4,k=1,cast=0,flick=0))
         if q[0]=='great_oven': lights.append(dict(p=[q[1],.9,round(q[2]+1.3,2)],r=5.6,s=3.3,k=1,cast=1,flick=1))
         if q[0]=='master_desk': lights.append(dict(p=[q[1],1.6,round(q[2]+.9,2)],r=5.0,s=3.0,k=1,cast=1,flick=1))
-    for _ in range(0 if indoors or name=='belfry_court' else int(WX*WZ/60)):
+    for _ in range(0 if indoors or name in('belfry_court','cloister') else int(WX*WZ/60)):
         x,z=X0+r.uniform(2,WX-2),Z0+r.uniform(0,WZ-6)
         if any((x-w['x'])**2+((z-w['z'])*1.2)**2<11.5**2 for w in wins): continue
         big=r.random()<(.75 if name=='belfry_court' else .35); wins.append(dict(x=round(x,2),z=round(z,2),n=int(r.integers(2,5)),w=round(r.uniform(2.0,3.2) if big else r.uniform(1.2,1.9),2),h=round(r.uniform(6,9.5) if big else r.uniform(3.6,6.2),2),kind='cloud'))
@@ -227,5 +236,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
     print(len(plots),'burying places',lit,'lights on the way',len(crows),'flocks',len(wins),'rents')
     print(small,'small',len(mounds),'mounds',len(place),'things',len(roofs),'roof pieces')
     if name=='belfry_court': f=A.setdefault('features',{}); f['roses']=list(f.get('roses',[]))+[[p['at'][0],round(p['at'][1]+dz,2),R_] for k_,dz,R_ in(('frame_west',1.2,5.2),('frame_mid',1.2,6.4),('frame_east',1.2,5.2),('bell_foot',-1.5,7.5),('scaffold',1.,4.2)) for p in key(k_)]      # the court is laid in rounds of pale stone, one under every bell
-    g=dict(seed=int(A.get('seed',1)),features={k:v for k,v in A.get('features',{}).items()},wetness=A.get('wetness',.05),windows=wins,fog=dict(inner=1.0,outer=-1.8,amount=.9),ground=[dict(kind=FLOOR.get(name,{}).get(q['kind'],q['kind']),shape=q['shape']) for q in A['ground']],paths=A.get('paths',[]),holes=[b['poly'] for b in geo.get('block',[]) if 'poly' in b],open=A.get('open',.55 if name=='belfry_court' else 0.),flood=.44 if A.get('dark') else 0.,mounds=mounds,indoors=indoors)
+    if name=='cloister': A['ground']=A['ground']+[dict(kind='cobble' if c.get('floor')=='cobble' else 'flagstone',shape=dict(poly=[[x0-.6,z0-.6],[x1+.6,z0-.6],[x1+.6,z1+.6],[x0-.6,z1+.6]])) for c in A.get('courts',[]) if c.get('floor')!='garden' for x0,z0,x1,z1 in [c['rect']]]      # the courts keep the floors they had
+    pools=[m['shape']['poly'] for m in masses if m['kind']=='water']; A['ground']=A['ground']+[dict(kind='water',shape=dict(poly=p)) for p in pools]      # still water: it stops one, but it is ground to be painted
+    g=dict(seed=int(A.get('seed',1)),features={k:v for k,v in A.get('features',{}).items()},wetness=A.get('wetness',.05),windows=wins,fog=dict(inner=1.0,outer=-1.8,amount=.9),ground=[dict(kind=FLOOR.get(name,{}).get(q['kind'],q['kind']),shape=q['shape']) for q in A['ground']],paths=A.get('paths',[]),holes=[b['poly'] for b in geo.get('block',[]) if 'poly' in b and b['poly'] not in pools],open=A.get('open',dict(belfry_court=.55,cloister=.34).get(name,0.)),flood=.44 if A.get('dark') else 0.,mounds=mounds,indoors=indoors)
     return dict(ground=g,roofs=roofs,crows=crows,dark=bool(A.get('dark')))

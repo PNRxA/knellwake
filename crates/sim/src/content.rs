@@ -13,12 +13,19 @@ use crate::ground::Ground;
 pub use crate::growth::*;
 pub use crate::tide::{FlatDef, RaftDef, TideDef, Waters};
 
-const FILES: [&str; 8] = [
+const FILES: [&str; 15] = [
     include_str!("../../../godot/data/foes.json"),
     include_str!("../../../godot/data/hero.json"),
     include_str!("../../../godot/data/loot.json"),
     include_str!("../../../godot/data/growth.json"),
+    include_str!("../../../godot/data/lych_lane.json"),
+    include_str!("../../../godot/data/gatehouse.json"),
+    include_str!("../../../godot/data/almonry.json"),
+    include_str!("../../../godot/data/graveyard.json"),
     include_str!("../../../godot/data/cloister.json"),
+    include_str!("../../../godot/data/scriptorium.json"),
+    include_str!("../../../godot/data/undercroft.json"),
+    include_str!("../../../godot/data/belfry_court.json"),
     include_str!("../../../godot/data/rowanfall.json"),
     include_str!("../../../godot/data/saltmere.json"),
     include_str!("../../../godot/data/glasshouse.json"),
@@ -124,6 +131,9 @@ pub struct FoeDef {
     pub choir: u8,
     /// Beats time for its group (`beat.rs`).
     pub beat: Option<BeatDef>,
+    /// Leaves a relic for everybody, for certain.
+    #[serde(default)]
+    pub relic: bool,
     /// Its armour is arms, made of those who fall beside it.
     pub arms: Option<ArmsDef>,
     /// Holds a net together with another of its kind.
@@ -803,6 +813,10 @@ pub struct AreaDef {
     #[serde(default = "one_act")]
     pub act: u8,
     pub level: u8,
+    /// How hard its enemies and dangers hit, compared with others of their level. (What one wears
+    /// grows faster than they do: the map tool measures it.)
+    #[serde(default = "one")]
+    pub danger: f32,
     pub start: V2,
     /// Ground: the union of these.
     pub walk: Vec<Shape>,
@@ -876,7 +890,8 @@ pub struct PersonDef {
     /// Degrees.
     #[serde(default)]
     pub yaw: f32,
-    /// There after these, until one of those: groups or events of this area, or `area/event`.
+    /// There after these, until one of those: groups or events of this area, or `area/event`; with
+    /// `=2` behind it, if the second answer was given there.
     #[serde(default)]
     pub after: Vec<String>,
     #[serde(default)]
@@ -908,6 +923,14 @@ pub struct SayDef {
 pub struct Said {
     pub who: String,
     pub text: String,
+}
+
+/// `book=2`: the event, and which answer it is about.
+pub(crate) fn answer(key: &str) -> (&str, Option<u8>) {
+    match key.split_once('=') {
+        Some((k, n)) => (k, n.parse().ok()),
+        None => (key, None),
+    }
 }
 
 /// Fills the bells of all who are near.
@@ -1033,6 +1056,9 @@ pub struct EventDef {
     /// Stays done, and is remembered with the character.
     #[serde(default)]
     pub story: bool,
+    /// Beside the way: no gate or exit asks for it.
+    #[serde(default)]
+    pub side: bool,
     /// Begins only after these: an event of this area, or `area/event`.
     #[serde(default)]
     pub after: Vec<String>,
@@ -1048,6 +1074,9 @@ pub struct EventDef {
     /// A question with so many answers, asked at the first point.
     #[serde(default)]
     pub choose: u8,
+    /// The answers, as texts.
+    #[serde(default)]
+    pub options: Vec<String>,
 }
 
 /// Something that is there for whoever comes by.
@@ -1318,6 +1347,16 @@ impl Content {
         Ok(Arc::new(c))
     }
 
+    /// Only this area, with the enemies and things of the game; levels as in the long campaign.
+    /// (For tests: nothing in it changes when the game gets another area.)
+    pub fn alone(area: &str) -> Result<Arc<Content>, ContentError> {
+        let mut c = Self::parse([FILES[0], FILES[1], FILES[2], FILES[3]], &[area])?;
+        for a in &mut c.growth.acts {
+            (a.released, a.whole) = (true, true);
+        }
+        Ok(Arc::new(c))
+    }
+
     pub fn parse(
         [foes, hero, loot, growth]: [&str; 4],
         areas: &[&str],
@@ -1338,11 +1377,14 @@ impl Content {
         let defs = defs.map_err(|e| ContentError::Json("an area", e))?;
         let areas = defs
             .into_iter()
-            .map(|def| Area {
-                waters: Waters::new(&def, &Ground::new(&def)),
-                ground: Ground::new(&def),
-                stubble: Stubble::new(&def),
-                def,
+            .map(|def| {
+                let ground = Ground::new(&def);
+                Area {
+                    waters: Waters::new(&def, &ground),
+                    ground,
+                    stubble: Stubble::new(&def),
+                    def,
+                }
             })
             .collect();
         let mut texts = BTreeMap::new();
@@ -1541,7 +1583,8 @@ impl Content {
             let there = |t: &String| !t.starts_with("act") || self.said(t).is_some();
             let says = a.def.people.iter().flat_map(|p| &p.says);
             let says = says.flat_map(|s| [&s.text, &s.hint]);
-            let of = a.def.events.iter().flat_map(|e| [&e.name, &e.text]);
+            let of = a.def.events.iter();
+            let of = of.flat_map(|e| [&e.name, &e.text].into_iter().chain(&e.options));
             let notes = a.def.finds.iter().map(|f| &f.text);
             for t in says.chain(of).chain(notes) {
                 ensure(there(t), format!("{k}: no text {t}"))?;
@@ -1555,12 +1598,18 @@ impl Content {
                 )?;
                 let says = p.says.iter().flat_map(|s| &s.after);
                 for x in p.after.iter().chain(&p.until).chain(says) {
+                    let (x, answer) = answer(x);
+                    if let Some(n) = answer {
+                        let of = a.def.event(x).map(|i| &a.def.events[i]);
+                        let ok = of.is_none_or(|e| (1..=e.choose).contains(&n));
+                        ensure(ok, format!("{k}: {x} has no answer {n}"))?;
+                    }
                     // (An area that is not made yet: never, then.)
                     let ok = match x.split_once('/') {
                         Some((area, event)) => self
                             .area_by_key(area)
                             .is_none_or(|a| a.def.event(event).is_some()),
-                        None => known(x),
+                        None => known(&x.to_string()),
                     };
                     ensure(ok, format!("{k}: after what is {x}?"))?;
                 }

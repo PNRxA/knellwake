@@ -10,7 +10,7 @@ use knell_sim::*;
 
 #[test]
 fn movement_is_smooth_and_attacks_are_announced_in_time_over_a_jittery_line() {
-    let c = Content::game().unwrap();
+    let c = courts();
     let mut w = World::new(c.clone(), 4);
     let sheet = Sheet {
         level: 1,
@@ -89,7 +89,7 @@ fn movement_is_smooth_and_attacks_are_announced_in_time_over_a_jittery_line() {
 
 #[test]
 fn after_a_pause_of_the_world_the_view_finds_back() {
-    let c = Content::game().unwrap();
+    let c = courts();
     let mut m = Mirror::default();
     let snap = |at| {
         ServerMsg::Snapshot(Snapshot {
