@@ -46,6 +46,12 @@ pub struct Land {
     /// middle line and width
     #[serde(default)]
     ways: Vec<(Vec<[f32; 2]>, f32)>,
+    /// where herds have gone: middle line and width of a band of short dry grass
+    #[serde(default)]
+    droves: Vec<(Vec<[f32; 2]>, f32)>,
+    /// narrow paths on them: cattle go one behind the other
+    #[serde(default)]
+    tracks: Vec<(Vec<[f32; 2]>, f32)>,
     #[serde(default)]
     yards: Vec<[f32; 4]>,
     #[serde(default)]
@@ -401,17 +407,42 @@ impl Canvas<'_> {
             let g = 2.9 + (self.n1[k] - 0.5) * 4.6 + (self.n2[k] - 0.5) * 2.0;
             self.lev[k] = (g + 0.5).floor().clamp(1.6, 4.6);
         }
+        let herd = self.herds(l);
+        for (k, d) in herd.iter().enumerate() {
+            // cropped, paler towards the middle, with bare patches worn into it
+            let on = -d + (self.n2[k] - 0.5) * 1.4 + (self.n3[k] - 0.5) * 0.4;
+            if on > 0.0 {
+                let up = (on * 0.6).min(0.9);
+                self.lev[k] = (self.lev[k] * 0.45 + 1.7 + up).round().clamp(2.0, 4.0);
+                if self.n3[k] > 0.72 && on > 0.35 {
+                    self.ramp[k] = t.stubble;
+                    self.lev[k] -= 0.6;
+                }
+            }
+        }
         // ways that somebody has trodden, and yards
         let ways: Vec<Layer> = l
             .ways
             .iter()
-            .filter(|w| touches(&w.0, 2.5))
+            .filter(|w| touches(&w.0, w.1 * 0.5 + 2.0))
             .map(|w| Layer::new("earth", w.0.clone(), Some(w.1)))
             .collect();
         let way = self.wide(|x, z| ways.iter().map(|w| w.off(x, z)).fold(9.0, f32::min));
         let mut earth: Vec<bool> = (0..n)
             .map(|k| way[k] < (self.n2[k] - 0.5) * 1.3 + (self.n3[k] - 0.5) * 0.5)
             .collect();
+        let paths: Vec<Layer> = l
+            .tracks
+            .iter()
+            .filter(|w| touches(&w.0, 2.0))
+            .map(|w| Layer::new("earth", w.0.clone(), Some(w.1)))
+            .collect();
+        if !paths.is_empty() {
+            let d = self.wide(|x, z| paths.iter().map(|w| w.off(x, z)).fold(9.0, f32::min));
+            for (k, e) in earth.iter_mut().enumerate() {
+                *e |= d[k] < (self.n2[k] - 0.5) * 0.55 + (self.n3[k] - 0.5) * 0.35 - 0.05;
+            }
+        }
         for r in &l.yards {
             for j in 0..BH {
                 for i in 0..BW {
@@ -513,6 +544,28 @@ impl Canvas<'_> {
         self.fallen(l, sx, sz);
         wd
     }
+    /// Metres to the nearest drove, negative on it.
+    fn herds(&self, l: &Land) -> Vec<f32> {
+        let near: Vec<Layer> = l
+            .droves
+            .iter()
+            .filter(|w| {
+                let of =
+                    |i: usize, s: f32| w.0.iter().map(|p| p[i] * s).fold(f32::MIN, f32::max) * s;
+                let more = w.1 * 0.5 + 2.0;
+                of(0, -1.0) - more < self.x(BW - 1)
+                    && of(0, 1.0) + more > self.x(0)
+                    && of(1, -1.0) - more < self.z(BH - 1)
+                    && of(1, 1.0) + more > self.z(0)
+            })
+            .map(|w| Layer::new("drove", w.0.clone(), Some(w.1)))
+            .collect();
+        if near.is_empty() {
+            return vec![9.0; BW * BH];
+        }
+        self.wide(|x, z| near.iter().map(|w| w.off(x, z)).fold(9.0, f32::min))
+    }
+
     /// The turf hangs over the edge of the way, and throws a line of shade on it.
     fn turf(&mut self, earth: &[bool], grass: u8) {
         let seed = self.p.recipe.seed;
@@ -1171,7 +1224,8 @@ impl Canvas<'_> {
                 }
             }
         };
-        let meadow = |k: usize| self.ramp[k] == t.grass;
+        let herd = self.herds(l);
+        let meadow = |k: usize| self.ramp[k] == t.grass && herd[k] > -0.2;
         many(7.0, &mut |d, x, z, k| {
             if meadow(k) && lush[k] > 0.47 {
                 let (cell, lev) = (one(d, &c.grass), self.lev[k] - 2.7 + d.range(-0.3, 0.8));

@@ -102,6 +102,12 @@ pub enum Act {
     Lash,
     Strand,
     TideFall,
+    // the drove road (beast/road.rs)
+    Whistle,
+    GoadThrust,
+    Startle,
+    Feathers,
+    Crow,
     // later in the cloister (beast/choir.rs)
     Alarm,
     Dig,
@@ -123,7 +129,7 @@ pub enum Act {
 }
 
 impl Act {
-    pub const BEASTS: [Act; 66] = [
+    pub const BEASTS: [Act; 71] = [
         Act::Peck,
         Act::Hop,
         Act::Flare,
@@ -173,6 +179,11 @@ impl Act {
         Act::Lash,
         Act::Strand,
         Act::TideFall,
+        Act::Whistle,
+        Act::GoadThrust,
+        Act::Startle,
+        Act::Feathers,
+        Act::Crow,
         Act::Alarm,
         Act::Dig,
         Act::Spade,
@@ -240,6 +251,11 @@ impl Act {
             ("tidewife", "call_flood" | "call_ebb") => Act::CallWater,
             ("tidewife", "drowned") => Act::Drowned,
             ("tidewife", "undertow") => Act::Undertow,
+            ("drover", "whistle") => Act::Whistle,
+            ("drover", "goad") => Act::GoadThrust,
+            ("strawbeast", "startle" | "stampede") => Act::Startle,
+            ("weathercock", "feathers") => Act::Feathers,
+            ("weathercock", "crow") => Act::Crow,
             ("novice", "alarm") => Act::Alarm,
             ("delver", "dig") => Act::Dig,
             ("delver", "spade") => Act::Spade,
@@ -404,6 +420,11 @@ pub fn get(a: Act) -> &'static Move {
         Act::HarrowFall => &H_FALL,
         Act::Emerge => &S_EMERGE,
         Act::Alarm => &C_ALARM,
+        Act::Whistle => &R_WHISTLE,
+        Act::GoadThrust => &R_GOAD,
+        Act::Startle => &R_STARTLE,
+        Act::Feathers => &R_FEATHERS,
+        Act::Crow => &R_CROW,
         Act::Dig => &C_DIG,
         Act::Spade => &C_SPADE,
         Act::Climb => &C_CLIMB,
@@ -563,6 +584,23 @@ static BLAZE: Move = beast(
 // Saltmere
 static S_EMERGE: Move = beast(1.0, 1.0, &[(0.05, Cue::Sand(8)), (0.45, Cue::Sand(22))]);
 static C_ALARM: Move = beast(1.30, 1.90, &[]);
+static R_WHISTLE: Move = beast(1.3, 2.4, &[]);
+static R_GOAD: Move = beast(
+    0.7,
+    1.45,
+    &[(0.68, Cue::Pierce(3.4)), (0.70, Cue::Dust(0.3))],
+);
+static R_STARTLE: Move = beast(
+    0.7,
+    2.3,
+    &[
+        (0.16, Cue::Straw(5)),
+        (0.45, Cue::Straw(5)),
+        (0.70, Cue::Dust(0.9)),
+    ],
+);
+static R_FEATHERS: Move = beast(0.8, 1.45, &[]);
+static R_CROW: Move = beast(1.2, 2.4, &[]);
 static C_DIG: Move = beast(
     1.10,
     1.80,

@@ -16,7 +16,7 @@ impl Beast {
     }
 
     /// Now and then something happens and then not for a while: 0 at rest, 1 in the middle of it; `every` and `long` in seconds.
-    fn whim(&self, t: f32, every: f32, long: f32, which: f32) -> f32 {
+    pub(super) fn whim(&self, t: f32, every: f32, long: f32, which: f32) -> f32 {
         let at = (t + self.seed * 31.0 + which * every * 0.37).rem_euclid(every) / long;
         if at < 1.0 { (at * PI).sin() } else { 0.0 }
     }

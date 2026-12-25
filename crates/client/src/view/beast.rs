@@ -8,6 +8,7 @@ use std::f32::consts::{PI, TAU};
 
 pub mod choir;
 mod home;
+mod road;
 mod salt;
 
 use godot::builtin::{Basis, EulerOrder, Transform3D, Vector3};
@@ -193,6 +194,9 @@ impl Beast {
                 p
             }
             Kind::Penny | Kind::Dog => Self::home_parts(kind)?,
+            Kind::Drover | Kind::StrawBeast | Kind::RibbonCow | Kind::Weathercock => {
+                Self::road_parts(kind)?
+            }
             Kind::Novice
             | Kind::Delver
             | Kind::OpenGrave
@@ -237,6 +241,13 @@ impl Beast {
             Kind::Tatterjack => 1.25,
             Kind::Cockler | Kind::Dog => 0.62,
             Kind::Penny => 1.1,
+            Kind::StrawBeast | Kind::RibbonCow => {
+                if speed > 3.0 {
+                    3.2
+                } else {
+                    1.35
+                }
+            }
             Kind::Novice | Kind::NoviceFree => 0.95,
             Kind::Delver => 1.0,
             Kind::Thurifer | Kind::Chorister => 0.8,
@@ -279,6 +290,7 @@ impl Beast {
                 | Kind::Thurifer
                 | Kind::Chorister
                 | Kind::Choirmaster
+                | Kind::Weathercock
         )
     }
     /// The harrow follows like something heavy on a rope; `spin` = angle about the horse and height while he swings it.
@@ -358,6 +370,10 @@ impl Beast {
             Kind::Creel => self.creel(n),
             Kind::Penny => self.penny(n),
             Kind::Dog => self.dog(n),
+            Kind::Drover => self.drover(n),
+            Kind::StrawBeast => self.strawbeast(n, false),
+            Kind::RibbonCow => self.strawbeast(n, true),
+            Kind::Weathercock => self.weathercock(n),
             Kind::Novice | Kind::NoviceFree => self.novice(n),
             Kind::Delver => self.delver(n),
             Kind::OpenGrave => self.grave(n),
@@ -1544,7 +1560,11 @@ impl Beast {
 mod tests {
     use super::*;
 
-    const ALL: [Kind; 27] = [
+    const ALL: [Kind; 31] = [
+        Kind::Drover,
+        Kind::StrawBeast,
+        Kind::RibbonCow,
+        Kind::Weathercock,
         Kind::NoviceFree,
         Kind::Novice,
         Kind::Delver,

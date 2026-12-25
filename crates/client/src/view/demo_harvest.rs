@@ -228,6 +228,10 @@ fn key(kind: Kind) -> &'static str {
         Kind::Twin(_) => "shallow_twin",
         Kind::Strandling => "strandling",
         Kind::Tidewife => "tidewife",
+        Kind::Drover => "drover",
+        Kind::StrawBeast => "strawbeast",
+        Kind::RibbonCow => "ribbon_cow",
+        Kind::Weathercock => "weathercock",
         Kind::Novice => "novice",
         Kind::Delver => "delver",
         Kind::OpenGrave => "open_grave",
@@ -274,6 +278,25 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
         ];
         for (k, x, z, turn) in all {
             s.add(v, k, c + V3::new(x, 0.0, z), turn, vec![]);
+        }
+        return s;
+    }
+    if who == "road" {
+        // everybody of the drove road, and those of the inn
+        let all = [
+            (Kind::Drover, -1.4, -1.0),
+            (Kind::RibbonCow, -4.4, 0.9),
+            (Kind::StrawBeast, 1.6, 0.7),
+            (Kind::Weathercock, 4.4, -0.6),
+            (Kind::Stookling, 3.2, 2.3),
+            (Kind::Jory, -2.4, 2.8),
+            (Kind::Villager(0), -1.1, 3.0),
+            (Kind::Villager(1), 0.1, 2.8),
+            (Kind::Villager(2), 1.3, 3.0),
+            (Kind::Warden(set(dress)), 5.2, 1.7),
+        ];
+        for (k, x, z) in all {
+            s.add(v, k, c + V3::new(x, 0.0, z), face, vec![]);
         }
         return s;
     }
@@ -421,6 +444,7 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
     let mut script = Vec::new();
     let speed = match (kind, what) {
         (Kind::Stookling, _) => 3.1,
+        (Kind::StrawBeast, "run") => 7.5,
         (Kind::HurdleRam, "run") => 7.0,
         (Kind::OldHarrow, "run") => 9.0,
         (Kind::Rook, _) => 4.0,
