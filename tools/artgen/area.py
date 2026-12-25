@@ -8,6 +8,11 @@ from PIL import Image
 from scipy import ndimage as nd
 from kit import RAMP,HERE,D
 PX=46.; SP=.64; CP=.768375; YS=1.2; PZ=PX*SP; BAY=2.25
+def finish(v,extra):
+    """area.json: everything the client needs besides the pictures"""
+    A,geo,name,out,X0,Z0,WX,WZ,W,H,MOON,place,lights,wicks,walk,runs=(v[k] for k in 'A geo name out X0 Z0 WX WZ W H MOON place lights wicks walk runs'.split())
+    desc=dict(name=name,title=A.get('title',name),rect=[float(X0),float(Z0),WX,WZ],moon=MOON,look=A.get('look',{}),weather=A.get('weather',{}),place=place,lights=lights,wicks=wicks,walk=[p.tolist() for p in walk],props=[[p['mesh'],*p['at'],p.get('yaw',0),p.get('scale',1)] for p in geo.get('props',[])],gates=[g['wall'] for g in geo.get('gates',[])],walls=[[*map(lambda v:round(float(v),3),(*a,*b))] for a,b,_ in runs],spawns=A.get('spawns',geo.get('spawns',[])),**extra)
+    json.dump(desc,open(out+'area.json','w')); print(name,W,'x',H,'px',len(place),'modules',len(lights),'lights',len(wicks),'wicks',{f:os.path.getsize(out+f)//1024 for f in os.listdir(out)})
 def build(path):
     A=json.load(open(path)); name=os.path.splitext(os.path.basename(path))[0]; out=D+f'area/{name}/'; os.makedirs(out,exist_ok=True)
     geo=A.get('geometry',{})
@@ -57,6 +62,8 @@ def build(path):
                 if not f and s is not None:
                     if (j-s)*L/k>.35: runs.append((a+(b-a)*s/k,a+(b-a)*j/k,n))
                     s=None
+    if A.get('land'):        # open country has its own edges, floor and plants
+        import land; extra=land.build(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights,wicks,put,inpoly,cx,cz); return finish(locals(),extra)
     def bays(L): return max(1,int(round(L/BAY)))
     posts=set()
     for a,b,n in runs:
@@ -227,8 +234,7 @@ def build(path):
             y=y0+i*dy; w=np.clip((5.2-y)/4.6,0,1); w=w*w*(3-2*w); a=int(round(y*mvx*PX/2)); b=int(round(y*mvz*PZ/2)); s=np.zeros_like(G); s[:hh-b,:ww-a]=G[b:,a:]; air[...,c]+=s*w/16
     Sh=S[::2,::2]; f=A.get('fog',{}); lo,hi=f.get('inner',3.2),f.get('outer',.2); u=np.clip((lo-Sh)/(lo-hi),0,1); air[...,3]=u*u*(3-2*u)*f.get('amount',1.)
     Image.fromarray((np.clip(air,0,1)*255).astype(np.uint8)).save(out+'air.kpng','PNG',optimize=True)
-    desc=dict(name=name,title=A.get('title',name),rect=[float(X0),float(Z0),WX,WZ],moon=MOON,look=A.get('look',{}),weather=A.get('weather',{}),place=place,lights=lights,wicks=wicks,walk=[p.tolist() for p in walk],props=[[p['mesh'],*p['at'],p.get('yaw',0),p.get('scale',1)] for p in geo.get('props',[])],gates=[g['wall'] for g in geo.get('gates',[])],walls=[[*map(lambda v:round(float(v),3),(*a,*b))] for a,b,_ in runs],spawns=A.get('spawns',geo.get('spawns',[])))
-    json.dump(desc,open(out+'area.json','w')); print(name,W,'x',H,'px',len(place),'modules',len(lights),'lights',len(wicks),'wicks',{f:os.path.getsize(out+f)//1024 for f in os.listdir(out)})
+    finish(locals(),{})
     if os.environ.get('PREVIEW_DIR'):
         ra=np.array(Image.open(D+'tex/ramps.kpng')); l=np.clip(np.where(go,lev+1.1,lev*.62),0,6.9); pv=ra[ramp,l.astype(int)+1]; pv[(np.abs(S)<.03)]=(255,0,0); Image.fromarray(pv).save(os.environ['PREVIEW_DIR']+f'/{name}.png')
 if __name__=='__main__':

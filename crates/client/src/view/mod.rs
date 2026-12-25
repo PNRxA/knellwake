@@ -25,6 +25,7 @@ pub mod clips;
 pub mod cloth;
 pub mod demo;
 pub mod figure;
+mod flora;
 pub mod fx;
 pub mod hud;
 pub mod lights;
@@ -189,6 +190,7 @@ impl View {
         sun.set_param(godot::classes::light_3d::Param::SHADOW_BLUR, 0.0);
         sun.set_param(godot::classes::light_3d::Param::SHADOW_BIAS, 0.02);
         sun.set_param(godot::classes::light_3d::Param::SHADOW_NORMAL_BIAS, 0.2);
+        sun.set_name("Sun");
         stage.add_child(&sun);
         sun.look_at_from_position(V3::new(-0.42, 0.78, -0.46), V3::ZERO);
         let mut resolve = material("resolve", &[("ramps", assets.ramps_tex.to_variant())]);
@@ -553,6 +555,29 @@ impl View {
             .set_position(self.shift - Vector2::splat(EDGE as f32) * k);
     }
 
+    /// Crowns must not hide the hero nor whoever stands near them.
+    fn part_leaves(&mut self, hero: Option<V3>) {
+        let Some((h, a)) = hero.zip(self.area.as_mut()) else {
+            return;
+        };
+        let mut near: Vec<(f32, Vector4)> = self
+            .figures
+            .iter()
+            .filter(|(id, f)| !f.dead && f.visible && Some(**id) != self.me)
+            .map(|(_, f)| {
+                let (p, r) = (f.pose.pos, 0.55 + f.radius() * 0.9);
+                (
+                    p.distance_squared_to(h),
+                    Vector4::new(p.x, p.z, r, f.center().y),
+                )
+            })
+            .collect();
+        near.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut at = vec![Vector4::new(h.x, h.z, 1.45, 0.85)];
+        at.extend(near.iter().take(flora::CUTS - 1).map(|x| x.1));
+        a.open(&at);
+    }
+
     // --- every frame -------------------------------------------------------------------------------------------------------------------
     pub fn advance(&mut self, dt: f32) {
         let dt = dt.min(0.1);
@@ -657,6 +682,7 @@ impl View {
             self.fx
                 .light(V3::new(p.x, 1.5, p.z + 0.55), 2.6, 1.25, Hue::Warden, true);
         }
+        self.part_leaves(hero_pos);
         let mut seen = Vec::new();
         let mut bodies = Vec::new();
         for (id, f) in &self.figures {
@@ -805,7 +831,14 @@ impl View {
         let dim = self.fx.dim_now();
         for (k, v) in [
             ("dim", dim),
-            ("moon", 1.0 - dim),
+            (
+                "moon",
+                if self.opts.reduced_flash {
+                    1.0
+                } else {
+                    1.0 - dim
+                },
+            ),
             ("tick", (self.time * 12.0).floor()),
         ] {
             self.resolve.set_shader_parameter(k, &v.to_variant());
