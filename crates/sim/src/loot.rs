@@ -7,20 +7,43 @@ use knell_protocol::{Affix, Item};
 use crate::content::{AffixDef, BaseDef, LootDef, Slot, Stat};
 use crate::geom::Rng;
 
-/// `chance`: how many things on average. Beyond 1 something is certain, and better than usual.
-pub fn drops(d: &LootDef, chance: f32, level: u8, rng: &mut Rng) -> Vec<Item> {
+/// `chance`: how many things on average. Beyond 1 something is certain, and the first of it at
+/// least hallowed.
+///
+/// `luck`: what the weight of everything rare is multiplied with.
+pub fn drops(d: &LootDef, (chance, luck): (f32, f32), level: u8, rng: &mut Rng) -> Vec<Item> {
     let n = chance as usize + usize::from(rng.unit() < chance.fract());
     (0..n)
-        .filter_map(|i| roll(d, level, usize::from(chance >= 1.0 && i == 0), rng))
+        .filter_map(|i| {
+            roll(
+                d,
+                level,
+                (if chance >= 1.0 && i == 0 { 2 } else { 0 }, luck),
+                rng,
+            )
+        })
         .collect()
 }
 
 /// One item. `at_least`: index of the lowest rarity it may have.
-pub fn roll(d: &LootDef, level: u8, at_least: usize, rng: &mut Rng) -> Option<Item> {
+pub fn roll(d: &LootDef, level: u8, (at_least, luck): (usize, f32), rng: &mut Rng) -> Option<Item> {
     let fits = |b: &BaseDef| if b.from_level <= level { 1.0 } else { 0.0 };
-    let base = &d.bases[rng.pick(d.bases.iter().map(fits))?];
-    let weights = d.rarities.iter().enumerate();
-    let rarity = rng.pick(weights.map(|(i, r)| if i >= at_least { r.weight } else { 0.0 }))?;
+    let mut base = &d.bases[rng.pick(d.bases.iter().map(fits))?];
+    let weights = d.rarities.iter().enumerate().map(|(i, r)| match i {
+        _ if i < at_least => 0.0,
+        0 | 1 => r.weight,
+        _ => r.weight * luck,
+    });
+    let rarity = rng.pick(weights)?;
+    let mut relic = 0;
+    if rarity == RELIC {
+        // Which one comes first, then a thing of its kind.
+        let known = |r: &crate::content::RelicDef| if r.from_level <= level { 1.0 } else { 0.0 };
+        let r = &d.relics[rng.pick(d.relics.iter().map(known))?];
+        let kind = |b: &BaseDef| if b.slot == r.slot { fits(b) } else { 0.0 };
+        base = &d.bases[rng.pick(d.bases.iter().map(kind))?];
+        relic = r.id;
+    }
     let [from, to] = d.rarities[rarity].affixes;
     let n = usize::from(from) + rng.below(usize::from(to.saturating_sub(from)) + 1);
     let mut affixes: Vec<Affix> = Vec::new();
@@ -36,15 +59,7 @@ pub fn roll(d: &LootDef, level: u8, at_least: usize, rng: &mut Rng) -> Option<It
         let Some(i) = rng.pick(d.affixes.iter().map(free)) else {
             break;
         };
-        let a = &d.affixes[i];
-        let grown = 1.0 + a.grow * f32::from(level.max(1) - 1);
-        let value = (rng.range(a.range[0], a.range[1] + 0.99) * grown)
-            .floor()
-            .max(1.0);
-        affixes.push(Affix {
-            id: a.id,
-            value: value as u16,
-        });
+        affixes.push(worth(&d.affixes[i], level, rng));
     }
     let affixes = affixes.into_iter().collect();
     Some(Item {
@@ -52,7 +67,48 @@ pub fn roll(d: &LootDef, level: u8, at_least: usize, rng: &mut Rng) -> Option<It
         rarity: rarity as u8,
         level,
         affixes,
+        relic,
     })
+}
+
+/// Index of the rarity whose items have a relic's power.
+pub const RELIC: usize = 4;
+
+fn worth(a: &AffixDef, level: u8, rng: &mut Rng) -> Affix {
+    let grown = 1.0 + a.grow * f32::from(level.max(1) - 1);
+    let value = (rng.range(a.range[0], a.range[1] + 0.99) * grown)
+        .floor()
+        .max(1.0);
+    Affix {
+        id: a.id,
+        value: value as u16,
+    }
+}
+
+/// Another affix in place of number `i`: never the same one, if there is another. `false`: there is
+/// none to replace.
+pub fn reroll(d: &LootDef, item: &mut Item, i: usize, rng: &mut Rng) -> bool {
+    let Some(base) = d.bases.iter().find(|b| b.id == item.base) else {
+        return false;
+    };
+    let mut all = item.affixes.clone().into_vec();
+    if i >= all.len() {
+        return false;
+    }
+    let free = |a: &AffixDef| {
+        let here = a.slots.is_empty() || a.slots.contains(&base.slot);
+        if here && !all.iter().any(|b| b.id == a.id) {
+            a.weight
+        } else {
+            0.0
+        }
+    };
+    let new = rng.pick(d.affixes.iter().map(free));
+    let new = new.or_else(|| d.affixes.iter().position(|a| a.id == all[i].id));
+    let Some(new) = new else { return false };
+    all[i] = worth(&d.affixes[new], item.level, rng);
+    item.affixes = all.into_iter().collect();
+    true
 }
 
 /// What an item is and does, in words the client can show.
@@ -60,6 +116,8 @@ pub fn roll(d: &LootDef, level: u8, at_least: usize, rng: &mut Rng) -> Option<It
 pub struct Described {
     pub name: String,
     pub slot: Slot,
+    /// What a relic does, in a sentence.
+    pub text: Option<String>,
     /// The base first.
     pub stats: Vec<(Stat, f32)>,
 }
@@ -84,7 +142,12 @@ pub fn describe(d: &LootDef, item: &Item) -> Option<Described> {
             name = format!("{} {name}", def.name);
         }
     }
+    let relic = d.relics.iter().find(|r| r.id == item.relic);
+    if let Some(r) = relic {
+        name.clone_from(&r.name);
+    }
     Some(Described {
+        text: relic.map(|r| r.text.clone()),
         name,
         slot: base.slot,
         stats,

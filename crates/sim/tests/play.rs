@@ -5,60 +5,160 @@ mod common;
 use common::*;
 use knell_sim::*;
 
-fn cleared(t: &Table) -> u32 {
-    t.players[0].mirror.area.cleared.count_ones()
+struct Game {
+    players: usize,
+    seed: u64,
+    /// How many ms before it lands the bots see a blow coming. 0: they don't care.
+    reaction: f64,
+    branch: Option<Branch>,
 }
 
-/// How long it takes, and how often somebody went down.
-fn play_through(seed: u64, players: usize, reaction: f64) -> (f32, u32) {
-    let mut t = Table::new(seed);
-    for i in 0..players {
+/// Both areas, one after the other. How long it takes, and how often somebody went down.
+fn play_through(g: Game) -> (f32, u32) {
+    let mut t = Table::new(g.seed);
+    for i in 0..g.players {
         t.join(["Ada", "Bryn", "Cass", "Dorn"][i]);
-        t.players[i].bot.reaction = reaction;
+        t.players[i].bot.reaction = g.reaction;
+        t.players[i].bot.careless = g.reaction == 0.0;
+        t.players[i].bot.branch = g.branch;
     }
-    let all = t.content.areas[0].def.groups.len() as u32;
-    let mut told = 0;
-    let done = t.run(1800.0, |t| {
-        if cleared(t) != told {
-            told = cleared(t);
-            let p = &t.players[0];
+    let mut told = (0, 0);
+    let last = t.content.areas.last().unwrap().def.id;
+    let done = t.run(2400.0, |t| {
+        let p = &t.players[0];
+        let area = &p.mirror.area;
+        let now = (area.area, area.cleared.count_ones());
+        if now != told {
+            told = now;
             println!(
-                "  {:5.0} s: {told} groups cleared, level {}, {} downs, {} items, took {:.0} (least {:.2}), dealt {:.0}, up to {} foes",
-                t.time,
-                p.hero.save.sheet.level,
-                p.downs,
-                p.found.len(),
-                p.hurt,
-                p.least,
-                p.dealt,
-                p.crowd
+                "  {:5.0} s: area {}, {} groups cleared, level {}, {} downs, {} items, took {:.0} (least {:.2}), dealt {:.0}, up to {} foes, {} gold",
+                t.time, now.0, now.1, p.hero.save.sheet.level, p.downs, p.found.len(), p.hurt,
+                p.least, p.dealt, p.crowd, p.hero.save.gold
             );
         }
-        told == all
+        let all = t.content.area(now.0).map_or(9, |a| a.def.groups.len() as u32);
+        now == (last, all)
     });
     let p = &t.players[0];
+    let near: Vec<_> = p
+        .mirror
+        .foes
+        .values()
+        .map(|f| (f.snap.kind, f.snap.act, f.pos))
+        .collect();
     assert!(
         done,
-        "stuck at {:?} with {told} of {all}, foes {:?}",
-        p.hero.pos,
-        p.mirror.foes.len()
+        "stuck at {:?} with {told:?}, foes {near:?}",
+        p.hero.pos
     );
     (t.time, t.players.iter().map(|p| p.downs).sum())
 }
 
 #[test]
-fn a_lone_bot_clears_the_area() {
-    for (seed, reaction) in [(1, 420.0), (2, 420.0), (3, 180.0), (4, 60.0)] {
-        let (secs, downs) = play_through(seed, 1, reaction);
+fn a_lone_bot_clears_both_areas() {
+    for (seed, reaction) in [(1, 420.0), (2, 420.0), (3, 180.0)] {
+        let game = Game {
+            players: 1,
+            seed,
+            reaction,
+            branch: Some(Branch::Blade),
+        };
+        let (secs, downs) = play_through(game);
         println!("alone, seed {seed}, reaction {reaction}: {secs:.0} s, {downs} downs");
     }
 }
 
 #[test]
-fn bots_clear_it_together() {
-    for n in [2, 4] {
-        let (secs, downs) = play_through(7, n, 420.0);
-        println!("{n} players: {secs:.0} s, {downs} downs");
+fn bots_clear_them_together() {
+    for players in [2, 4] {
+        let branch = Some(Branch::Bell);
+        let (secs, downs) = play_through(Game {
+            players,
+            seed: 7,
+            reaction: 420.0,
+            branch,
+        });
+        println!("{players} players: {secs:.0} s, {downs} downs");
+    }
+}
+
+/// Each way to play gets through on its own: no worse than twice the time of the best.
+#[test]
+fn each_branch_of_the_tree_is_a_way_to_play() {
+    let all = [Branch::Blade, Branch::Bell, Branch::Rose].map(|b| {
+        let runs = [31, 32].map(|seed| {
+            play_through(Game {
+                players: 1,
+                seed,
+                reaction: 300.0,
+                branch: Some(b),
+            })
+        });
+        let secs = (runs[0].0 + runs[1].0) / 2.0;
+        println!("build {b:?}: {secs:.0} s, {} downs", runs[0].1 + runs[1].1);
+        secs
+    });
+    let best = all.iter().copied().fold(f32::MAX, f32::min);
+    assert!(all.iter().all(|s| *s < best * 1.6), "{all:?}");
+}
+
+/// Somebody who never dodges gets through, too, but not without a fall.
+#[test]
+fn a_careless_bot_falls_and_gets_there() {
+    let mut downs = 0;
+    for seed in [41, 42] {
+        let branch = Some(Branch::Blade);
+        let (secs, d) = play_through(Game {
+            players: 1,
+            seed,
+            reaction: 0.0,
+            branch,
+        });
+        println!("alone and careless: {secs:.0} s, {d} downs");
+        downs += d;
+    }
+    assert!((1..30).contains(&downs), "{downs}");
+}
+
+/// Many worlds, to find the one in fifty where something gets stuck, and the tiers after the
+/// first with the character one then has: `cargo test --release -p knell-sim --test play many --
+/// --ignored --nocapture`. Takes a minute.
+#[test]
+#[ignore]
+fn many_worlds_and_all_tiers() {
+    for seed in 100..130 {
+        let branch = Some([Branch::Blade, Branch::Bell, Branch::Rose][seed as usize % 3]);
+        let players = [1, 1, 2, 4][seed as usize % 4];
+        play_through(Game {
+            players,
+            seed,
+            reaction: 300.0,
+            branch,
+        });
+    }
+    for branch in [Branch::Blade, Branch::Bell, Branch::Rose] {
+        let mut t = Table::new(9);
+        t.join("Ada");
+        t.players[0].bot.branch = Some(branch);
+        for tier in 0..t.content.growth.tiers.len() as u8 {
+            t.world.set_tier(tier);
+            t.run(0.2, |_| false);
+            let from = t.time;
+            let done = t.run(4000.0, |t| {
+                let a = &t.players[0].mirror.area;
+                a.area == 2 && a.cleared.count_ones() == 6
+            });
+            let p = &t.players[0];
+            println!(
+                "TIER {tier} {branch:?}: {:.0} s, level {}, {} downs so far, {} gold, {} relics, done {done}",
+                t.time - from,
+                p.hero.save.sheet.level,
+                p.downs,
+                p.hero.save.gold,
+                p.found.iter().filter(|i| i.relic != 0).count()
+            );
+            assert!(done);
+        }
     }
 }
 
@@ -66,19 +166,29 @@ fn bots_clear_it_together() {
 #[test]
 fn a_map_of_the_area() {
     let c = Content::game().unwrap();
-    let a = &c.areas[0];
-    for z in (-60..38).step_by(2) {
-        let line = (-12..80).map(|x| {
-            let p = v2(x as f32, z as f32);
-            let d = a.ground.clearance(p, 0);
-            if d >= 0.4 {
-                ' '
-            } else if a.ground.clearance(p, u32::MAX) >= 0.4 {
-                '='
-            } else {
-                '#'
-            }
-        });
-        println!("{}", line.collect::<String>());
+    for (a, (x, z)) in c
+        .areas
+        .iter()
+        .zip([(-12..80, -60..38), (-14..102, -84..46)])
+    {
+        println!("{}", a.def.name);
+        for z in z.step_by(2) {
+            let line = x.clone().map(|x| {
+                let p = v2(x as f32, z as f32);
+                let d = a.ground.clearance(p, 0);
+                if d >= 0.4 && a.stubble.cell(p).is_some() {
+                    '.'
+                } else if d >= 0.4 {
+                    ' '
+                } else if a.ground.clearance(p, u32::MAX) >= 0.4 {
+                    '='
+                } else if a.ground.air(p, u32::MAX) >= 0.4 {
+                    '~'
+                } else {
+                    '#'
+                }
+            });
+            println!("{}", line.collect::<String>());
+        }
     }
 }

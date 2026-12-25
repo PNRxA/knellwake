@@ -54,6 +54,7 @@ impl Lab {
             attack: 0,
             since: 0,
             armour: 0,
+            lit: false,
             elite: false,
         };
         let enemies = [e].into_iter().collect();
@@ -288,6 +289,7 @@ fn levels_and_clothes() {
         rarity: 0,
         level,
         affixes: List::default(),
+        relic: 0,
     };
     let bare = l.h.stats.power;
     assert_eq!(l.h.wear(sword(1)), None);

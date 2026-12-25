@@ -42,6 +42,7 @@ enum Order {
     Local(ClientMsg),
     Kick(PlayerId),
     Seats(usize),
+    Tier(u8),
     Stop(std_mpsc::Sender<World>),
 }
 
@@ -177,6 +178,11 @@ impl Hub {
         self.orders.send(Order::Seats(seats)).ok();
     }
 
+    /// Begins the world anew at this tier (`World::set_tier`).
+    pub fn set_tier(&self, tier: u8) {
+        self.orders.send(Order::Tier(tier)).ok();
+    }
+
     /// Whether it still works. If not, the world is gone: go on with `World::go_on`.
     pub fn runs(&self) -> bool {
         !self.thread.is_finished()
@@ -256,6 +262,7 @@ impl Office {
                         }
                     }
                     Some(Order::Kick(id)) => self.remove(id, Gone::Kicked, Some(Bye::Kicked)),
+                    Some(Order::Tier(t)) => self.world.set_tier(t),
                     Some(Order::Seats(n)) => self.limit = n.clamp(1, MAX_PLAYERS),
                     Some(Order::Stop(back)) => break Some(back),
                     // The hub was dropped.
@@ -421,7 +428,9 @@ impl Office {
         } else if now.duration_since(self.empty_since) > after {
             let mut seed = [0; 8];
             getrandom::fill(&mut seed).ok();
+            let tier = self.world.tier();
             self.world = World::new(self.world.content().clone(), u64::from_le_bytes(seed));
+            self.world.set_tier(tier);
             self.lost.clear();
             self.empty_since = now;
             self.log("the world begins anew");
