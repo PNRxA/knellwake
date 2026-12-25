@@ -1,6 +1,14 @@
 # Playing
 
 ## Starting it
+Unpack the archive for your system from the [releases](https://github.com/PNRxA/knellwake/releases), keep its files together, and start
+`knellwake.exe`, `knellwake.x86_64` or `Knellwake.app`. Nothing is signed by a developer known to Microsoft or Apple, so they ask first:
+
+* Windows, "Windows protected your PC": *More info*, *Run anyway*.
+* macOS (11 or later): try to open it once, then *System Settings*, *Privacy & Security*, *Open Anyway*. If it is said to be damaged:
+  `xattr -cr Knellwake.app` in the Terminal.
+
+### From the source
 Rust (stable), [Godot 4.7.1](https://godotengine.org) as `godot`, and [just](https://just.systems):
 
 ```sh
@@ -55,8 +63,8 @@ Behind the cloister's boss a gate leads on to **Rowanfall**. There:
 * Some scarecrows are not scarecrows.
 
 ## Friends
-Only if a [Lilypad](https://github.com/PNRxA/lilypad) server is set (`LILYPAD_SERVER` when building or starting, or `lilypad`
-in `settings.json`); otherwise the buttons are not there.
+Released versions can do this at once. One built from the source needs the address of a [Lilypad](https://github.com/PNRxA/lilypad)
+server (`LILYPAD_SERVER` when building or starting, or `lilypad` in `settings.json`); otherwise the buttons are not there.
 
 * **Invite**: Menu, Invite friends, Open the world. The code is hidden until you ask for it, and can be copied without showing
   it. Nothing stops: friends appear beside you.

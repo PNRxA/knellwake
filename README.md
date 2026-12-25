@@ -8,7 +8,8 @@ alone or with friends: [how to play](docs/PLAYING.md).
 - Rust ([gdext](https://github.com/godot-rust/gdext)) + Godot 4.7
 - Friends drop in and out of a running game; solo needs no server
 
-Docs: [design](docs/DESIGN.md), [architecture](docs/ARCHITECTURE.md), [assets and sources](docs/ASSETS.md).
+Docs: [design](docs/DESIGN.md), [architecture](docs/ARCHITECTURE.md), [assets and sources](docs/ASSETS.md),
+[releasing](docs/RELEASING.md).
 
 ## Licence
 
