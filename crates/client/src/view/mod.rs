@@ -355,6 +355,26 @@ impl View {
         }
         moves::get(act).contact / rate
     }
+    /// The running action lands in `secs` seconds from now, or goes on at `rate` when it has landed.
+    pub fn pace(&mut self, id: Id, secs: f32, rate: f32) {
+        if let Some(f) = self.figures.get_mut(&id).filter(|f| !f.dead)
+            && let Some((act, t, _)) = f.act
+        {
+            let left = moves::get(act).contact - t;
+            let k = if left > 0.0 && secs > 0.0 {
+                (left / secs).clamp(0.05, 8.0)
+            } else {
+                rate
+            };
+            f.pace(k);
+        }
+    }
+    /// Gates of the area by index: one bit for each that is open. `now`: without the way down.
+    pub fn gates(&mut self, open: u32, now: bool) {
+        if let Some(a) = &mut self.area {
+            a.open(open, now);
+        }
+    }
     /// Break off what the figure is doing.
     pub fn settle(&mut self, id: Id) {
         if let Some(f) = self.figures.get_mut(&id) {
@@ -751,6 +771,7 @@ impl View {
             .into_iter()
             .filter(|s| !self.figures[&s.id].kind.is_warden())
             .collect();
+        self.fx.real = dt;
         self.fx.advance(fx_dt, &foes);
         self.upload(&bodies);
         self.fx.flush();

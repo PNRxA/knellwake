@@ -521,6 +521,20 @@ impl Figure {
         // the drawing changes with the order, not up to a twelfth of a second later
         self.tick = -1;
     }
+    /// Go on with the running action at another speed, so that it keeps the time of the game.
+    pub fn pace(&mut self, rate: f32) {
+        if let Some((_, _, r)) = &mut self.act {
+            *r = rate;
+            self.pose.pace(rate);
+        }
+    }
+    /// The wheel is on his back again, however it got there.
+    pub fn wheel_home(&mut self) {
+        self.away = false;
+    }
+    pub fn wheel_away(&self) -> bool {
+        self.away
+    }
     /// Cut an action short (a dodge out of a swing, a stagger).
     pub fn stop(&mut self) {
         self.act = None;

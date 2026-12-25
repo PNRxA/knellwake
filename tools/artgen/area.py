@@ -61,7 +61,7 @@ def build(path):
     posts=set()
     for a,b,n in runs:
         c=(a+b)/2; L=np.hypot(*(b-a)); cc=court(*(c-n*.5)); r=np.random.default_rng(int(abs(a[0]*13+a[1]*7+b[0]))+5)
-        if n[1]<-.7:      # north
+        if n[1]<-.8:      # north
             xa,xb=sorted((a[0],b[0])); z=c[1]; far=at(sd,np.linspace(xa+.2,xb-.2,9),np.full(9,z-3.0)).max()>0 or at(sd,np.linspace(xa+.2,xb-.2,9),np.full(9,z-1.6)).max()>0
             st=cc.get('north','arcade'); st='ruin' if far and st!='parapet' else st; k=bays(xb-xa); w=(xb-xa)/k; brk=int(r.integers(1,k-2)) if k>=6 else -9
             for i in range(k):
@@ -74,12 +74,12 @@ def build(path):
                 if st=='glass' and (i%2==(k//2)%2 or k<3): lights.append(dict(p=[round(x,2),1.0,round(z+.9,2)],r=2.7,s=2.2,k=5,cast=1,flick=0))
                 if st in('arcade','glass','ossuary') and i and (i+int(a[0]))%2==0 and not(st=='glass'): cluster(xa+w*i,z+.05,int(r.integers(4,7)),.34)
             if st in('arcade','glass'): put('pier_end',xb,z-.42)
-        elif n[1]>.7:     # south
+        elif n[1]>.8:     # south
             xa,xb=sorted((a[0],b[0])); z=c[1]; st=cc.get('south','railing'); k=bays(xb-xa); w=(xb-xa)/k
             for i in range(k):
                 kind='railing' if st=='railing' else ('parapet_b' if r.random()<.25 else 'parapet'); put(kind,xa+w*(i+.5),z+.28,0,w/BAY,1,1,0)
             put('post',xb,z+.28)
-        elif abs(n[0])>.7:
+        elif abs(n[0])>.8:
             za,zb=sorted((a[1],b[1])); x=c[0]+np.sign(n[0])*.28; k=bays(zb-za); w=(zb-za)/k
             for i in range(k): put('sidewall' if r.random()<.6 else 'sidewall_b',x,za+w*(i+.5),0,1,1,w/BAY)
             put('post',x,zb)
@@ -193,7 +193,7 @@ def build(path):
     g=clean((moss_*.55+n3*.45+np.clip((2.0-S)/3.5,0,1)*.26)>.80,3,2)&inside; ramp[g]=RAMP['moss']; lev[g]=np.where(np.roll(g,1,0),1.8,3.0)[g]; wet[g]=0
     for c in courts:
         if c.get('floor')=='garden':
-            a=c['rect']; b=(slice(J(a[1]-1),J(a[3]+1)),slice(I(a[0]-1),I(a[2]+1))); s=(ramp[b]==RAMP['earth'])|(ramp[b]==RAMP['moss'])&(wet[b]==0); t_=clean(n2[b]+.35*n3[b]>.64,3,2); ramp[b][s]=RAMP['moss']; lev[b][s]=(np.where(t_,3.0,2.2)+np.where(t_&~np.roll(t_,1,0),1.1,0)+(n3[b]>.72)*.8)[s]
+            a=c['rect']; b=(slice(J(a[1]-1),J(a[3]+1)),slice(I(a[0]-1),I(a[2]+1))); s=((ramp[b]==RAMP['earth'])|(ramp[b]==RAMP['moss'])&(wet[b]==0))&(S[b]>-.5-1.5*n2[b]); t_=clean(n2[b]+.35*n3[b]>.64,3,2); ramp[b][s]=RAMP['moss']; lev[b][s]=(np.where(t_,3.0,2.2)+np.where(t_&~np.roll(t_,1,0),1.1,0)+(n3[b]>.72)*.8)[s]
     for _ in range(int(WX*WZ*3.6)):
         y,x=rng.integers(6,H-5),rng.integers(4,W-8)
         if (lev[y,x]<1. or ramp[y,x]==RAMP['moss']) and S[y,x]>-3.5:

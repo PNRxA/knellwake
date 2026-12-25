@@ -277,6 +277,15 @@ impl Pose {
         self.blend_t = 0.0;
         self.want_offsets = blend > 0.0;
     }
+    /// New rate for the running keys and what is laid over them.
+    pub fn pace(&mut self, rate: f32) {
+        if let Some((_, _, r)) = &mut self.warp {
+            *r = rate;
+        }
+        for o in self.over.iter_mut().filter(|o| o.out >= 1.0) {
+            o.rate = rate;
+        }
+    }
     pub fn set_speed(&mut self, speed: f32) {
         self.speed = speed;
     }

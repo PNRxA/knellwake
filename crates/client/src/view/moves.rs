@@ -22,6 +22,8 @@ pub enum Act {
     Nova,
     Toll,
     Raise,
+    /// a full turn with the blade held out
+    Mow,
     // everybody
     Hit,
     Stagger,
@@ -43,6 +45,10 @@ pub enum Act {
     WheelRoll,
     WheelCatch,
     WheelPhase,
+    /// the wheel lifted like a crown, without the fire: calls and curses
+    WheelCall,
+    /// runs with the wheel before him
+    WheelCharge,
     WheelKneel,
     WheelDeath,
 }
@@ -54,6 +60,8 @@ pub enum Cue {
     Slash(f32),
     /// falling crescent; radius
     Chop(f32),
+    /// two crescents that close to a ring; radius
+    Mow(f32),
     /// small crescent of a foe
     Swipe(f32),
     /// crescent of the boss's sweep
@@ -102,6 +110,7 @@ pub fn get(a: Act) -> &'static Move {
         Act::Nova => &NOVA,
         Act::Toll => &TOLL,
         Act::Raise => &RAISE,
+        Act::Mow => &MOW,
         Act::Hit => &HIT,
         Act::Stagger => &STAGGER,
         Act::Kneel => &KNEEL,
@@ -120,6 +129,8 @@ pub fn get(a: Act) -> &'static Move {
         Act::WheelRoll => &W_ROLL,
         Act::WheelCatch => &W_CATCH,
         Act::WheelPhase => &W_PHASE,
+        Act::WheelCall => &W_CALL,
+        Act::WheelCharge => &W_CHARGE,
         Act::WheelKneel => &W_KNEEL,
         Act::WheelDeath => &W_DEATH,
     }
@@ -665,6 +676,55 @@ static TOLL: Move = Move {
     contact: 0.50,
     blend: 0.10,
     two_hands: false,
+    ..PLAIN
+};
+/// The scythe turn: low, the whole body goes round once with the blade far out.
+static MOW: Move = Move {
+    clip: "Sword_Regular_B",
+    keys: &[
+        (0.0, 0.0),
+        (0.16, 0.17),
+        (0.26, 0.24),
+        (0.52, 0.31),
+        (0.60, 0.35),
+        (0.95, 0.52),
+    ],
+    over: &[
+        (
+            Ch::Hips,
+            &[
+                z(0.0),
+                k(0.16, 0.0, -0.16, 0.0, Io),
+                k(0.50, 0.0, -0.20, 0.0, Lin),
+                k(0.70, 0.0, -0.10, 0.0, Io),
+                z(0.95),
+            ],
+        ),
+        (
+            Rot(Hips),
+            &[
+                z(0.0),
+                k(0.16, 0.0, 40.0, 0.0, Io),
+                k(0.52, 0.0, -300.0, 0.0, Lin),
+                k(0.72, 0.0, -360.0, 0.0, Out),
+                k(3.0, 0.0, -360.0, 0.0, Lin),
+            ],
+        ),
+        (
+            Rot(Chest),
+            &[
+                z(0.0),
+                k(0.16, 8.0, 22.0, 0.0, Io),
+                k(0.40, 14.0, -20.0, 0.0, Io),
+                z(0.85),
+            ],
+        ),
+    ],
+    len: 0.92,
+    contact: 0.34,
+    blend: 0.06,
+    plant: false,
+    cues: &[(0.18, Cue::Mow(3.0)), (0.20, Cue::Dust(0.9))],
     ..PLAIN
 };
 static RAISE: Move = Move {
@@ -1696,7 +1756,7 @@ static W_CATCH: Move = Move {
     cues: &[(0.04, Cue::Dust(1.2))],
 };
 /// Second phase. Doubles over, tears the wheel off, holds it flat above his head like a crown and roars at the sky while the rim catches fire.
-static W_PHASE: Move = Move {
+const W_PHASE_MOVE: Move = Move {
     clip: "Idle",
     keys: &[(0.0, 0.2), (4.0, 2.2)],
     over: &[
@@ -1838,6 +1898,158 @@ static W_PHASE: Move = Move {
     two_hands: false,
     plant: true,
     cues: &[(0.16, Cue::Dust(1.0)), (1.55, Cue::Ignite)],
+};
+static W_PHASE: Move = W_PHASE_MOVE;
+static W_CALL: Move = Move {
+    cues: &[(0.16, Cue::Dust(1.0)), (1.55, Cue::Dust(1.6))],
+    ..W_PHASE_MOVE
+};
+/// Head down behind the wheel, both hands on the rim; two steps back, then he runs. The game moves him.
+static W_CHARGE: Move = Move {
+    clip: "Idle",
+    keys: &[(0.0, 0.2), (2.8, 1.6)],
+    over: &[
+        (
+            WheelHold,
+            &[
+                z(0.0),
+                z(0.16),
+                k(0.40, 1.0, 0.0, 0.0, Io),
+                k(1.95, 1.0, 0.0, 0.0, Io),
+                z(2.5),
+            ],
+        ),
+        (
+            WheelPos,
+            &[
+                (0.0, BACK, Io),
+                (0.20, BACK, Io),
+                k(0.45, -0.45, 1.55, 0.35, Io),
+                k(0.62, 0.0, 1.02, 0.72, In),
+                k(0.95, 0.0, 1.02, 0.55, Io),
+                k(1.05, 0.0, 0.98, 0.95, In),
+                k(1.75, 0.0, 0.98, 0.95, Io),
+                k(2.1, 0.0, 1.70, 0.30, Io),
+                (2.5, BACK, Io),
+            ],
+        ),
+        (
+            WheelRot,
+            &[
+                (0.0, BACK_ROT, Io),
+                (0.20, BACK_ROT, Io),
+                k(0.62, 8.0, 0.0, 0.0, Io),
+                k(1.05, 14.0, 0.0, 0.0, In),
+                k(1.75, 14.0, 0.0, 260.0, Lin),
+                k(2.1, 0.0, 0.0, 270.0, Io),
+                (2.5, [-20.0, 0.0, 270.0], Io),
+            ],
+        ),
+        (
+            Grip,
+            &[
+                z(0.0),
+                k(0.30, 1.0, 1.0, 0.0, Io),
+                k(2.15, 1.0, 1.0, 0.0, Io),
+                z(2.45),
+            ],
+        ),
+        (
+            HandL,
+            &[
+                k(0.0, 0.34, 0.22, 0.24, Io),
+                k(0.62, 0.52, 0.10, -0.16, Io),
+                k(2.0, 0.52, 0.10, -0.16, Io),
+                k(2.4, 0.34, 0.22, 0.24, Io),
+            ],
+        ),
+        (
+            HandR,
+            &[
+                k(0.0, -0.34, 0.22, 0.24, Io),
+                k(0.62, -0.52, 0.10, -0.16, Io),
+                k(2.0, -0.52, 0.10, -0.16, Io),
+                k(2.4, -0.34, 0.22, 0.24, Io),
+            ],
+        ),
+        (
+            Ch::Hips,
+            &[
+                z(0.0),
+                k(0.62, 0.0, -0.20, -0.16, Io),
+                k(0.95, 0.0, -0.28, -0.30, Io),
+                k(1.05, 0.0, -0.20, 0.20, In),
+                k(1.18, 0.0, -0.10, 0.18, Lin),
+                k(1.31, 0.0, -0.22, 0.20, Lin),
+                k(1.44, 0.0, -0.10, 0.18, Lin),
+                k(1.57, 0.0, -0.22, 0.20, Lin),
+                k(1.75, 0.0, -0.26, 0.06, Out),
+                z(2.4),
+            ],
+        ),
+        (
+            Rot(Chest),
+            &[
+                z(0.0),
+                k(0.62, 22.0, 0.0, 0.0, Io),
+                k(0.95, 14.0, 0.0, 0.0, Io),
+                k(1.05, 38.0, 0.0, 0.0, In),
+                k(1.70, 38.0, 0.0, 0.0, Io),
+                k(1.90, -6.0, 0.0, 0.0, Out),
+                z(2.5),
+            ],
+        ),
+        (
+            Rot(Head),
+            &[
+                z(0.0),
+                k(0.95, -10.0, 0.0, 0.0, Io),
+                k(1.05, -30.0, 0.0, 0.0, In),
+                k(1.70, -30.0, 0.0, 0.0, Io),
+                z(2.3),
+            ],
+        ),
+        (
+            StepL,
+            &[
+                z(0.0),
+                k(0.95, 0.04, 0.0, 0.16, Io),
+                k(1.05, 0.04, 0.10, 0.46, Lin),
+                k(1.18, 0.04, 0.0, 0.10, Lin),
+                k(1.31, 0.04, 0.16, -0.30, Lin),
+                k(1.44, 0.04, 0.0, 0.46, Lin),
+                k(1.57, 0.04, 0.10, 0.0, Lin),
+                k(1.75, 0.06, 0.0, 0.40, Out),
+                z(2.4),
+            ],
+        ),
+        (
+            StepR,
+            &[
+                z(0.0),
+                k(0.95, -0.04, 0.0, -0.34, Io),
+                k(1.05, -0.04, 0.10, -0.30, Lin),
+                k(1.18, -0.04, 0.0, 0.46, Lin),
+                k(1.31, -0.04, 0.0, 0.05, Lin),
+                k(1.44, -0.04, 0.16, -0.30, Lin),
+                k(1.57, -0.04, 0.0, 0.46, Lin),
+                k(1.75, -0.06, 0.0, -0.20, Out),
+                z(2.4),
+            ],
+        ),
+    ],
+    len: 2.6,
+    contact: 1.0,
+    blend: 0.16,
+    two_hands: false,
+    plant: false,
+    cues: &[
+        (0.62, Cue::Dust(0.8)),
+        (1.02, Cue::Dust(1.4)),
+        (1.30, Cue::Dust(0.9)),
+        (1.56, Cue::Dust(0.9)),
+        (1.76, Cue::Dust(1.6)),
+    ],
 };
 /// On both knees, arms hanging, the face lifted: the opening for the last blow.
 static W_KNEEL: Move = Move {
@@ -2004,6 +2216,7 @@ pub const ALL: &[Act] = &[
     Act::Nova,
     Act::Toll,
     Act::Raise,
+    Act::Mow,
     Act::Hit,
     Act::Stagger,
     Act::Kneel,
@@ -2022,6 +2235,8 @@ pub const ALL: &[Act] = &[
     Act::WheelRoll,
     Act::WheelCatch,
     Act::WheelPhase,
+    Act::WheelCall,
+    Act::WheelCharge,
     Act::WheelKneel,
     Act::WheelDeath,
 ];

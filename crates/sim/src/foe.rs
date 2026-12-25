@@ -589,6 +589,7 @@ impl Foe {
                     radius,
                     speed: part,
                 } if waits => {
+                    let radius = radius + below(prey.pos, self.pos);
                     if dist > radius + 1.2 || !self.sees {
                         goal = Some(prey.pos);
                     } else {
@@ -670,7 +671,7 @@ impl Foe {
             from(m.pos, d.radius + m.radius + 0.35, share);
         }
         for p in a.prey.iter().flatten() {
-            from(p.pos, d.radius + 0.5, 1.5);
+            from(p.pos, d.radius + 0.5 + below(p.pos, self.pos), 1.5);
         }
         push.at_most(4.0)
     }
@@ -685,6 +686,12 @@ impl Foe {
             self.pos = ground.slide(self.pos, by, d.radius, open);
         }
     }
+}
+
+/// Whoever stands below the player on the screen covers them, and keeps a little more distance.
+fn below(player: V2, me: V2) -> f32 {
+    let south = (me - player).unit().z.max(0.0);
+    0.7 * south * south
 }
 
 fn index(d: &FoeDef, key: &str) -> Option<usize> {
