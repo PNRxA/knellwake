@@ -120,3 +120,61 @@ From the bell walk a gate opens back into the garth.
 Rowanfall: orchard with loose rows of rowans (windfall, scarecrows) - the brook with two fords - the stubble field, three patches with bare lanes between them - south of it the cider yard, which a lane
 also joins to the orchard - the threshing floor in the north, open when stubble field and cider yard are cleared.
 `many_worlds_and_all_tiers` in `crates/sim/tests/play.rs` plays 30 worlds and all tiers; run it after changes of balance.
+
+# Saltmere (area 3, design)
+
+**Place.** Tidal flats before sunrise: pale pink sky in mirror water, mist, black causeway stones, rotten groynes, a drowned chapel. **The tide is the area.** It follows the clock of the world, so
+everybody sees the same water: about 34 s low, 12 s rising, 34 s high, 12 s falling, and the line of foam shows the turn 6 s before. Low: the flats are bare sand and lead everywhere.
+High: only causeways and islands are dry, shallows slow you to two thirds, and in deep water a current carries you to the nearest shore. It hurts nobody and shuts nobody in. Rafts that lie in the
+channels at low tide float at high tide: so every state of the water shuts one way and opens another.
+
+| Name | Silhouette | Movement | Tactic | What the player learns |
+| --- | --- | --- | --- | --- |
+| **Cockler** | bent double under a basket of shells, rake for a hand | in the sand it is only a moving ripple; on stone it must walk | many come up around you, but only out of sand | Choose the ground: fight on the causeway |
+| **Creelman** | broad back stacked with wicker eel traps, wide flat hat | retreats, always along the way you want to go | sets **creels**; whoever steps near one is held fast for a moment (a dodge frees) | Break the traps; don't chase through them |
+| **Netmender** | two gaunt women with a dripping net between them | always a pair, one on each side of you | the net between them slows and cuts whatever it sweeps over | Go round the end, and kill one: the other is helpless for a while |
+| **Grey Angler** | a man-high heron in a priest's stole, on one leg | stands still for long, then one long stalking step | sees only what **moves**: a very hard, very quick thrust at walkers | Standing still is an answer, too |
+| **Shallow Twin** | your own outline in wet glass, upside-down hood | does your steps mirrored: you go left, it goes right | does nothing by itself; **answers** each of your blows with one of its own | Steer it with your feet; strike, then step |
+| **Strandling** | long drowned swimmer, hair like weed, no legs to speak of | fast and nearly unseen in water; lies gasping on dry ground | drags at the feet at every shore while the water is high | Time is a weapon: wait for the ebb |
+
+**The Tidewife** (boss): three men tall, ribs of a ship under a skirt of nets, a bell buoy where the head should be, an anchor on a chain. The chapel floor is a basin with four stone islands. **She calls
+the water.** Low: she wades heavily, swings the anchor, and drags it back through the line it has drawn. High: she dives and circles the islands, throws up spouts under your feet and sends a wave across
+that one meets on another island or with a dodge. When the ebb takes her by surprise she lies stranded: that is the time to hit her. Each phase the water changes faster; in the last one it no longer goes quite away.
+
+**Things** (new meshes): `causeway_stone`, `groyne`, `raft` (3 x 6 m), `mooring_post`, `boat_wreck`, `chapel_pillar`, `tide_bell` (rings at the turn), `eel_rack`, `salt_pan`, `lamp_post`, `creel` (is an enemy that stands still).
+
+# The Vetch Glasshouse (area 4, design)
+
+**Place.** Humid green under broken panes, sun in bars, iron ribs. Narrow halls, and galleries with a railing: one sees and shoots across, but has to go round. **Spores** drift through the halls as
+clouds: breathing them hurts. The Toll blows them away; fire burns them off with a flash that hurts whoever is in them, enemies too. **Roots** grow across passages (announced, never onto anybody) and
+are cut open like an enemy.
+
+| Name | Silhouette | Movement | Tactic | What the player learns |
+| --- | --- | --- | --- | --- |
+| **Boxhound** | clipped hedge in the shape of a hound, one ear cut wrong | trots in wide rings, jumps railings | falls to a **stump** and grows again in 5 s | Finish what you start |
+| **Trellis-Crawler** | ivy with too many hands, flat like a cloth | only ever along walls, fast, round every corner | whips straight out from its wall | The middle of the room is safe |
+| **Pitcher Monk** | a swaying pitcher plant with a cowl for a lid | hardly moves, leans | drinks everybody who dies near it, grows harder and wider, and at the fifth it bursts | Where somebody dies matters: draw them away |
+| **Skepbearer** | beekeeper with a straw hive for a head | strolls, never hurries | its bees are a cloud that **follows** you, slowly and without end | Keep moving in rings; the Toll scatters them |
+| **Shriekroot** | a swaddled root child with a black mouth | potters about aimlessly | harmless, but its **death** is a scream that throws down everybody near, friend and foe | A weapon, if you choose the place |
+| **Graftling** | a pale thing like a hand with a knife for a thumb | rides on the back of another and leaps to the next when that one falls | whom it rides is quicker and mends; it can't be hit there | Watch who is quick: strike the rider while it is on the ground |
+
+**Mother Vetch** (boss): a vast trunk rooted in the middle of the round palm house, a crown of tendrils, a child's face in the bark. **She never moves; the fight is about space.** One long arm goes round like the
+hand of a clock and one goes with it. Three **heartroots** at the rim keep her from harm: while one lives, blows hardly mark her, so one leaves the middle to come back to it. Then her roots part the hall
+into sectors that have to be cut open while spores fill them; in the end the ground itself flowers in rings, inside and outside by turns, and one moves with it.
+
+**Things** (new meshes): `iron_column`, `planter`, `palm_tub`, `glass_table`, `watering_tank`, `spore_pod`, `railing_iron`, `root_wall` (is an enemy: 0 to 1 grown), `heartroot`, `stump_box`, `skep`.
+
+# Elites and events (design)
+
+A rare elite carries one of three **burdens**, which change how it fights; each shows by a thing it wears:
+**echoing** (a cracked bell mouth on the back): each of its attacks falls a second time on the same place, 0.9 s later. **Bellbound** (a bell on a chain round the neck): while it stands, blows throw nobody near it off balance; but a Toll
+that reaches it throws down all of them. **Candlebound** (a candle on the head): when it dies the candle stays; if nobody snuffs it within 5 s, the enemy stands up again with half its health.
+
+One **event** in each area, not needed for anything, with good loot for everybody there. Alone it takes legs or patience, together it takes agreement:
+
+| Area | Event | Alone | Together |
+| --- | --- | --- | --- |
+| Cloister | *The Mute Bell*: the great bell on the bell walk wants to sound; the dead come to stop it | three Tolls at it, one after the other, before it falls silent again | one peal |
+| Rowanfall | *Three Fires*: three braziers around the stubble field have to burn at once, and go out after a while | run | one each |
+| Saltmere | *The Ferryman's Rope*: a boat is stuck in the sand; haul while it is dry | two ebbs | the more hands the faster |
+| Glasshouse | *The Night Flower*: four buds open to whoever stands by them, and close again | run in the right order | one each |
