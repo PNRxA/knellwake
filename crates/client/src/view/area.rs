@@ -88,6 +88,11 @@ pub struct Desc {
     pub walk: Vec<Vec<[f32; 2]>>,
     #[serde(default)]
     pub walls: Vec<[f32; 4]>,
+    /// The solid things as the game has them: mesh, x, z, yaw, scale
+    #[serde(default)]
+    pub props: Vec<(String, f32, f32, f32, f32)>,
+    #[serde(default)]
+    pub gates: Vec<[f32; 5]>,
     #[serde(default)]
     pub spawns: Vec<Spawn>,
 }
@@ -100,8 +105,18 @@ struct Cover {
     on: bool,
 }
 
+/// An iron gate that sinks into the floor.
+struct Gate {
+    nodes: Vec<Gd<MeshInstance3D>>,
+    /// 0 shut .. 1 open
+    at: f32,
+    open: bool,
+}
+const GATE: f32 = 2.6;
+
 pub struct Area {
     pub desc: Desc,
+    gates: Vec<Gate>,
     root: Gd<Node3D>,
     floor: Gd<Image>,
     covers: Vec<Cover>,
@@ -110,6 +125,18 @@ pub struct Area {
     ground: Gd<ShaderMaterial>,
     /// direction, strength now, where its front is
     pub gust: Vector4,
+}
+
+impl Gate {
+    fn put(&mut self) {
+        for m in &mut self.nodes {
+            let p = m.get_position();
+            // (Height on the pixel grid as well, or it would shimmer.)
+            let y = (-GATE * self.at * PPM).round() / PPM;
+            m.set_position(V3::new(p.x, y, p.z));
+            m.set_visible(self.at < 1.0);
+        }
+    }
 }
 
 impl Area {
@@ -215,7 +242,31 @@ impl Area {
             }
             mm.set_visible_instance_count(of.len() as i32);
         }
+        let mut gates = Vec::new();
+        for [x0, z0, x1, z1, _] in desc.gates.iter().copied() {
+            let (dx, dz) = (x1 - x0, z1 - z0);
+            let l = dx.hypot(dz);
+            let n = (l / 2.25).round().max(1.0);
+            let yaw = (-dz).atan2(dx);
+            let mut nodes = Vec::new();
+            for i in 0..n as usize {
+                let u = (i as f32 + 0.5) / n;
+                let mut m = a.named("railing", 13.0, 40 + i);
+                root.add_child(&m);
+                let b = Basis::from_axis_angle(V3::UP, yaw)
+                    * Basis::from_scale(V3::new(l / n / 2.25, 1.55, 1.6));
+                let p = V3::new(x0 + dx * u, 0.0, z0 + dz * u);
+                m.set_transform(Transform3D::new(b, snap(p)));
+                nodes.push(m);
+            }
+            gates.push(Gate {
+                nodes,
+                at: 0.0,
+                open: false,
+            });
+        }
         Ok(Self {
+            gates,
             desc,
             root,
             floor,
@@ -228,6 +279,16 @@ impl Area {
     }
     pub fn free(mut self) {
         self.root.queue_free();
+    }
+
+    pub fn open(&mut self, bits: u32, now: bool) {
+        for (i, g) in self.gates.iter_mut().enumerate() {
+            g.open = bits >> i & 1 == 1;
+            if now {
+                g.at = if g.open { 1.0 } else { 0.0 };
+                g.put();
+            }
+        }
     }
 
     /// 0 dry, 1 damp, 2 standing water
@@ -243,6 +304,19 @@ impl Area {
 
     /// Candles, lamps and rain round the centre of the picture. half = half its width and depth in metres.
     pub fn tick(&mut self, fx: &mut Fx, t: f32, centre: V3, half: (f32, f32), hero: Option<V3>) {
+        for g in &mut self.gates {
+            let to = if g.open { 1.0 } else { 0.0 };
+            if g.at != to {
+                let by = fx.real * if g.open { 0.55 } else { 2.5 };
+                g.at += (to - g.at).clamp(-by, by);
+                g.put();
+                let n = fx.rng.below(g.nodes.len().max(1));
+                if let Some(m) = g.nodes.get(n) {
+                    let p = m.get_position();
+                    fx.dust(V3::new(p.x, 0.0, p.z + 0.1), 1, 0.9, 1.2, false);
+                }
+            }
+        }
         let still = fx.soft;
         let tk = if still { 0.0 } else { (t * 12.0).floor() };
         let near = |x: f32, z: f32, m: f32| {
@@ -393,6 +467,58 @@ mod tests {
                 .unwrap()
         };
         let (d, open) = (read("cloister"), read("rowanfall"));
+        // The picture is built from the same ground, things and gates that the game has.
+        let c = knell_sim::Content::game().unwrap();
+        for a in &c.areas {
+            let path = format!("{gen_}area/{}/area.json", a.def.key);
+            let d: Desc = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
+            let again = "run tools/artgen/area.py";
+            let near = |x: f32, y: f32| (x - y).abs() < 1e-3;
+            assert_eq!(d.walk.len(), a.def.walk.len(), "{again}");
+            for (p, w) in d.walk.iter().zip(&a.def.walk) {
+                if let knell_sim::geom::Shape::Poly(w) = w {
+                    let same =
+                        |(a, b): (&[f32; 2], &knell_sim::V2)| near(a[0], b.x) && near(a[1], b.z);
+                    assert!(p.len() == w.len() && p.iter().zip(w).all(same), "{again}");
+                }
+            }
+            assert_eq!(d.props.len(), a.def.props.len(), "{again}");
+            for (p, q) in d.props.iter().zip(&a.def.props) {
+                let same = p.0 == q.mesh && near(p.1, q.at.x) && near(p.2, q.at.z);
+                assert!(
+                    same && near(p.3, q.yaw) && near(p.4, q.scale),
+                    "{again}: {p:?}"
+                );
+                assert!(
+                    d.place
+                        .iter()
+                        .any(|m| near(m.1, p.1) && near(m.2, p.2))
+                );
+            }
+            let gates: Vec<_> = a.def.gates.iter().map(|g| g.wall).collect();
+            assert_eq!(d.gates, gates, "{again}");
+            // Nothing tall and solid stands where one can walk: everything drawn on open ground is
+            // either known to the game or low enough to step over.
+            const LOW: [&str; 8] = [
+                "drum", "bones", "tuft", "basket", "sheaf", "flail", "fork", "swing",
+            ];
+            for m in d.place.iter().filter(|m| !LOW.contains(&&*m.0)) {
+                let room = a.ground.clearance(knell_sim::v2(m.1, m.2), u32::MAX);
+                assert!(
+                    room < 0.3,
+                    "{} at {}, {} blocks nobody ({room} m)",
+                    m.0,
+                    m.1,
+                    m.2
+                );
+            }
+            // And the other way round: whatever stops one inside of the ground can be seen.
+            for b in &a.def.block {
+                let (lo, hi) = b.bounds();
+                let seen = |m: &&Place| m.1 > lo.x && m.1 < hi.x && m.2 > lo.z && m.2 < hi.z;
+                assert!(d.place.iter().any(|m| seen(&m)), "{b:?} is invisible");
+            }
+        }
         assert!(d.spawns.len() >= 5 && d.walk.len() >= 5 && d.lights.len() > 40);
         assert!(open.day > 0.5 && !open.flora.is_empty());
         for p in d.place.iter().chain(&open.place) {

@@ -60,6 +60,10 @@ pub enum Out {
         pos: V2,
         damage: f32,
         crit: bool,
+        /// `None`: the chain.
+        skill: Option<usize>,
+        /// Not a blow, only burning ground.
+        burns: bool,
     },
     Hurt {
         amount: f32,
@@ -302,7 +306,12 @@ impl Hero {
         old
     }
 
-    fn dress(&mut self) {
+    pub fn content(&self) -> &Arc<Content> {
+        &self.content
+    }
+
+    /// After a change of what is worn.
+    pub fn dress(&mut self) {
         let part = self.hp / self.stats.hp;
         self.stats = stats(&self.content, self.save.sheet.level, &self.save.worn);
         self.hp = self.stats.hp * part;
@@ -678,6 +687,8 @@ impl Hero {
             pos,
             damage,
             crit,
+            skill,
+            burns: times < 1.0,
         });
         out.push(Out::Send(ClientMsg::Hit {
             enemy,

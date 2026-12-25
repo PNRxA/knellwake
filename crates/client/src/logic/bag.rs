@@ -1,0 +1,187 @@
+//! What lies around, what is carried, what is worn.
+
+use knell_protocol::Item;
+use knell_sim::loot::{Described, describe};
+use knell_sim::{Content, Hero, Slot, Stat, V2};
+
+pub const ROOM: usize = 24;
+/// From so near a thing can be taken up.
+pub const REACH: f32 = 1.8;
+
+pub const SLOTS: [Slot; 6] = [
+    Slot::Weapon,
+    Slot::Hood,
+    Slot::Coat,
+    Slot::Gloves,
+    Slot::Boots,
+    Slot::Charm,
+];
+
+pub fn slot_name(s: Slot) -> &'static str {
+    match s {
+        Slot::Weapon => "Weapon",
+        Slot::Hood => "Hood",
+        Slot::Coat => "Coat",
+        Slot::Gloves => "Gloves",
+        Slot::Boots => "Boots",
+        Slot::Charm => "Charm",
+    }
+}
+
+/// Name and whether it is a percentage.
+pub fn stat_name(s: Stat) -> (&'static str, bool) {
+    match s {
+        Stat::Power => ("power", false),
+        Stat::Might => ("damage", true),
+        Stat::Health => ("health", false),
+        Stat::Guard => ("less damage taken", true),
+        Stat::Speed => ("speed", true),
+        Stat::Haste => ("shorter cooldowns", true),
+        Stat::Crit => ("critical blows", true),
+        Stat::Bell => ("charge for the bell", true),
+        Stat::Leech => ("health for each blow", false),
+    }
+}
+
+pub fn stat_line(s: Stat, v: f32) -> String {
+    let (name, percent) = stat_name(s);
+    format!("{v:+.0}{} {name}", if percent { "%" } else { "" })
+}
+
+/// What is worn in this place.
+pub fn worn(c: &Content, hero: &Hero, slot: Slot) -> Option<Item> {
+    let here = |i: &&Item| describe(&c.loot, i).is_some_and(|d| d.slot == slot);
+    hero.save.worn.iter().find(here).cloned()
+}
+
+/// Every stat that would change if `new` were put on in place of `old`.
+pub fn compare(new: &Described, old: Option<&Described>) -> Vec<(Stat, f32)> {
+    let sum = |d: Option<&Described>, s: Stat| -> f32 {
+        d.map_or(0.0, |d| {
+            d.stats.iter().filter(|x| x.0 == s).map(|x| x.1).sum()
+        })
+    };
+    let mut stats: Vec<Stat> = new.stats.iter().map(|s| s.0).collect();
+    stats.extend(old.iter().flat_map(|d| d.stats.iter().map(|s| s.0)));
+    stats.sort_unstable();
+    stats.dedup();
+    let of = |s: Stat| (s, sum(Some(new), s) - sum(old, s));
+    stats.into_iter().map(of).filter(|d| d.1 != 0.0).collect()
+}
+
+/// Puts on the thing at `i`; the old one takes its place in the bag.
+pub fn put_on(hero: &mut Hero, i: usize) -> bool {
+    if i >= hero.save.pack.len() {
+        return false;
+    }
+    let item = hero.save.pack.remove(i);
+    let known = describe(&hero.content().loot, &item).is_some();
+    if !known {
+        // (From another version of the game: it stays where it is.)
+        hero.save.pack.insert(i, item);
+        return false;
+    }
+    if let Some(old) = hero.wear(item) {
+        hero.save.pack.insert(i, old);
+    }
+    true
+}
+
+/// `false`: no room in the bag.
+pub fn take_off(hero: &mut Hero, slot: Slot) -> bool {
+    let c = hero.content().clone();
+    let Some(item) = worn(&c, hero, slot) else {
+        return false;
+    };
+    if hero.save.pack.len() >= ROOM {
+        return false;
+    }
+    hero.save.worn.retain(|w| *w != item);
+    hero.save.pack.push(item);
+    hero.dress();
+    true
+}
+
+/// Things on the ground.
+#[derive(Debug, Default)]
+pub struct Around<T> {
+    pub things: Vec<(V2, Item, T)>,
+}
+
+impl<T> Around<T> {
+    /// The one that would be taken up now.
+    pub fn nearest(&self, at: V2) -> Option<usize> {
+        let near = self.things.iter().enumerate();
+        let near = near.map(|(i, t)| (i, t.0.dist(at))).filter(|t| t.1 < REACH);
+        near.min_by(|a, b| a.1.total_cmp(&b.1)).map(|t| t.0)
+    }
+
+    /// Takes it up, if there is room.
+    pub fn take(&mut self, i: usize, hero: &mut Hero) -> Option<(Item, T)> {
+        if i >= self.things.len() || hero.save.pack.len() >= ROOM {
+            return None;
+        }
+        let (_, item, t) = self.things.remove(i);
+        hero.save.pack.push(item.clone());
+        Some((item, t))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use knell_sim::{Save, v2};
+
+    fn item(base: u8, level: u8) -> Item {
+        Item {
+            base,
+            rarity: 0,
+            level,
+            affixes: Default::default(),
+        }
+    }
+
+    #[test]
+    fn things_change_places_and_none_is_lost() {
+        let c = Content::game().unwrap();
+        let mut h = Hero::new(c.clone(), Save::default(), 1);
+        let power = h.stats.power;
+        h.save.pack = vec![item(1, 1), item(1, 9), item(20, 1), item(99, 1)];
+        assert!(put_on(&mut h, 0) && h.stats.power > power);
+        assert!(put_on(&mut h, 0) && h.save.pack[0] == item(1, 1));
+        assert!(!put_on(&mut h, 2) && !put_on(&mut h, 7), "unknown, or none");
+        assert_eq!(h.save.pack.len() + h.save.worn.len(), 4);
+        assert!(take_off(&mut h, Slot::Weapon) && !take_off(&mut h, Slot::Weapon));
+        assert_eq!(h.stats.power, power);
+        assert_eq!(h.save.pack.len(), 4);
+    }
+
+    #[test]
+    fn the_bag_has_an_end() {
+        let c = Content::game().unwrap();
+        let mut h = Hero::new(c, Save::default(), 1);
+        let mut a = Around { things: vec![] };
+        for i in 0..30 {
+            a.things.push((v2(i as f32 * 0.01, 0.0), item(1, i), i));
+        }
+        assert_eq!(a.nearest(v2(9.0, 0.0)), None);
+        while let Some(i) = a.nearest(V2::ZERO) {
+            if a.take(i, &mut h).is_none() {
+                break;
+            }
+        }
+        assert_eq!((h.save.pack.len(), a.things.len()), (ROOM, 30 - ROOM));
+    }
+
+    #[test]
+    fn a_comparison_names_gains_and_losses() {
+        let c = Content::game().unwrap();
+        let of = |i: &Item| describe(&c.loot, i).unwrap();
+        let (a, b) = (of(&item(20, 5)), of(&item(21, 5)));
+        let d = compare(&a, Some(&b));
+        assert!(d.iter().any(|x| x.0 == Stat::Health && x.1 > 0.0));
+        assert!(d.iter().any(|x| x.0 == Stat::Guard && x.1 < 0.0));
+        assert!(compare(&a, Some(&a)).is_empty());
+        assert_eq!(stat_line(Stat::Guard, -3.0), "-3% less damage taken");
+    }
+}

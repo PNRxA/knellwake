@@ -1,0 +1,574 @@
+//! The game plays itself, through its own buttons and screens, and says whether it worked. Also takes pictures of chosen moments.
+//!
+//! `--smoke=solo`: a new warden clears the area. `--smoke=host --code-file=F`: opens the world, writes the code to F (never to
+//! the log), expects a friend who comes, is lost, and comes back. `--smoke=join --code-file=F`: joins. `--smoke=look`: pictures of
+//! the screens. Fixed steps and a fixed seed give the same pictures every time, as long as one plays alone.
+
+use std::collections::{HashMap, HashSet};
+
+use godot::prelude::*;
+use knell_protocol::{Act as Does, HeroAct};
+use knell_sim::{Bot, Content, FoeDef, Hero, Input, Mirror};
+
+use super::Game;
+use super::menus::Screen;
+use crate::logic::buttons::{Button, key};
+use crate::logic::saves::Place;
+use crate::net::State;
+
+#[derive(Debug, Clone, Copy, PartialEq)]
+enum Role {
+    Solo,
+    Host,
+    Join,
+    Look,
+}
+
+pub struct Smoke {
+    pub steps: usize,
+    role: Role,
+    bot: Bot,
+    out: String,
+    code_file: String,
+    /// Which pictures are wanted. Empty with `out`: all.
+    wanted: HashSet<String>,
+    taken: HashSet<String>,
+    picture: Option<String>,
+    limit: f32,
+    t: f32,
+    step: usize,
+    wait: f32,
+    playing: bool,
+    /// Friend seen, lost, seen again.
+    friend: [bool; 3],
+    together: f32,
+    done: Option<Result<String, String>>,
+    release: Vec<Button>,
+    kinds: HashSet<u8>,
+    attacks: HashSet<(u8, u8)>,
+    picked: usize,
+    downs: u32,
+    was_down: bool,
+    most: usize,
+    pad: bool,
+}
+
+const ENTER: Button = Button::Key(key::ENTER);
+const DOWN: Button = Button::Key(key::DOWN);
+const ESC: Button = Button::Key(key::ESCAPE);
+
+impl Smoke {
+    pub fn new(role: &str, args: &HashMap<String, String>) -> Self {
+        let num = |k: &str, or: f32| args.get(k).and_then(|v| v.parse().ok()).unwrap_or(or);
+        let role = match role {
+            "host" => Role::Host,
+            "join" => Role::Join,
+            "look" => Role::Look,
+            _ => Role::Solo,
+        };
+        let mut bot = Bot::new(num("seed", 1.0) as u64);
+        bot.reaction = f64::from(num("reaction", 420.0));
+        Self {
+            steps: num("steps", 1.0) as usize,
+            role,
+            bot,
+            out: args.get("out").cloned().unwrap_or_default(),
+            code_file: args.get("code-file").cloned().unwrap_or_default(),
+            wanted: args
+                .get("shots")
+                .map(|s| s.split(',').map(str::to_owned).collect())
+                .unwrap_or_default(),
+            taken: HashSet::new(),
+            picture: None,
+            limit: num("limit", 900.0),
+            t: 0.0,
+            step: 0,
+            wait: 0.0,
+            playing: false,
+            friend: [false; 3],
+            together: 0.0,
+            done: None,
+            release: Vec::new(),
+            kinds: HashSet::new(),
+            attacks: HashSet::new(),
+            picked: 0,
+            downs: 0,
+            was_down: false,
+            most: 0,
+            pad: args.contains_key("pad"),
+        }
+    }
+
+    pub fn picture(&mut self) -> Option<String> {
+        self.picture.take()
+    }
+
+    pub fn verdict(&self) -> i32 {
+        i32::from(!matches!(self.done, Some(Ok(_))))
+    }
+
+    pub fn input(&mut self, c: &Content, h: &Hero, m: &Mirror) -> Option<Input> {
+        self.playing.then(|| self.bot.think(1.0 / 60.0, c, h, m))
+    }
+
+    /// Whether it wants to take up what lies there.
+    pub fn takes(&self) -> bool {
+        self.playing && (self.t * 4.0) as i32 % 2 == 0
+    }
+
+    /// Takes the picture of this moment, if it is wanted and has not been taken.
+    fn shot(&mut self, name: &str) {
+        if self.out.is_empty() || self.taken.contains(name) {
+            return;
+        }
+        if self.wanted.is_empty() || self.wanted.contains(name) {
+            self.picture = Some(format!("{}/{name}.png", self.out));
+        }
+        self.taken.insert(name.into());
+    }
+
+    fn press(&mut self, g: &mut Game, b: Button) {
+        // (The same way, by the pad.)
+        let b = match b {
+            ENTER if self.pad => Button::Pad(0),
+            DOWN if self.pad => Button::Pad(12),
+            ESC if self.pad => Button::Pad(1),
+            b => b,
+        };
+        g.buttons.down(b);
+        self.release.push(b);
+    }
+
+    fn end(&mut self, g: &mut Game, how: Result<String, String>) {
+        match &how {
+            Ok(s) => godot_print!("SMOKE ok: {s}"),
+            Err(s) => godot_print!("SMOKE FAILED: {s}"),
+        }
+        self.done = Some(how);
+        g.quit = true;
+    }
+
+    pub fn before(&mut self, g: &mut Game, dt: f32) {
+        for b in std::mem::take(&mut self.release) {
+            g.buttons.up(b);
+        }
+        self.t += dt;
+        self.wait -= dt;
+        if self.done.is_some() {
+            return;
+        }
+        if self.t > self.limit {
+            let at = g
+                .run
+                .as_ref()
+                .map(|r| (r.hero.pos, r.session.mirror.area.cleared));
+            let s = format!(
+                "not done after {:.0} s, at step {}, {at:?}",
+                self.t, self.step
+            );
+            return self.end(g, Err(s));
+        }
+        if self.wait > 0.0 {
+            return;
+        }
+        if !self.playing {
+            self.walk_menus(g);
+        } else {
+            self.watch(g, dt);
+        }
+    }
+
+    /// From the title into the game, as a player would: by keys (or the pad).
+    fn walk_menus(&mut self, g: &mut Game) {
+        self.wait = 0.12;
+        let n = self.step;
+        self.step += 1;
+        match n {
+            0 => self.wait = 2.0,
+            1 => self.shot("title"),
+            2 => self.press(g, ENTER),
+            3 => {
+                self.shot("wardens");
+                if g.screen != Screen::Wardens {
+                    self.end(g, Err("Play did not lead to the wardens".into()));
+                }
+            }
+            4 => self.press(g, ENTER),
+            5 if matches!(g.screen, Screen::NewWarden { .. }) => {
+                let name = match self.role {
+                    Role::Join => "Bryn",
+                    _ => "Ada",
+                };
+                g.buttons.typed.extend(name.chars());
+                if self.role == Role::Join
+                    && let Screen::NewWarden { cloak, .. } = &mut g.screen
+                {
+                    *cloak = 2;
+                }
+            }
+            6 if matches!(g.screen, Screen::NewWarden { .. }) => {
+                self.shot("new_warden");
+            }
+            7 | 9 | 11 if matches!(g.screen, Screen::NewWarden { .. }) => self.press(g, DOWN),
+            12 if matches!(g.screen, Screen::NewWarden { .. }) => self.press(g, ENTER),
+            5..=13 => {}
+            14 => {
+                if g.run.is_none() || g.screen != Screen::None {
+                    return self.end(g, Err("no game has begun".into()));
+                }
+                let saved = matches!(g.saves.load(0), Place::Taken(_));
+                if !saved {
+                    return self.end(g, Err("the new warden was not saved".into()));
+                }
+                self.wait = 1.4;
+            }
+            15 => {
+                self.shot("start");
+                if self.role == Role::Solo {
+                    self.playing = true;
+                }
+            }
+            // The other roles go on through the menu.
+            16 => self.press(g, ESC_OR_START[usize::from(self.pad)]),
+            17 => {
+                self.shot("pause");
+                if g.screen != Screen::Pause {
+                    self.end(g, Err("no menu".into()));
+                }
+            }
+            _ => match self.role {
+                Role::Host => self.open_world(g, n - 18),
+                Role::Join => self.join_world(g, n - 18),
+                _ => self.look(g, n - 18),
+            },
+        }
+    }
+
+    fn open_world(&mut self, g: &mut Game, n: usize) {
+        match n {
+            0 | 2 => self.press(g, DOWN),
+            4 => self.press(g, ENTER),
+            6 if !matches!(g.screen, Screen::Invite { .. }) => {
+                self.end(g, Err("Invite is not where it should be".into()));
+            }
+            6 => {
+                self.shot("invite");
+                self.press(g, DOWN);
+            }
+            8 => self.press(g, ENTER),
+            9.. => {
+                let code = g
+                    .run
+                    .as_ref()
+                    .and_then(|r| r.session.hosting())
+                    .and_then(|h| h.code);
+                let Some(code) = code else {
+                    // (Trying again: the server may need a moment.)
+                    return;
+                };
+                if !self.taken.contains("code") {
+                    self.shot("invite_open");
+                    self.taken.insert("code".into());
+                    let file = format!("{}.tmp", self.code_file);
+                    let ok = std::fs::write(&file, code)
+                        .and_then(|()| std::fs::rename(&file, &self.code_file));
+                    if ok.is_err() {
+                        return self.end(g, Err("the code could not be handed over".into()));
+                    }
+                }
+                if g.screen == Screen::None {
+                    self.playing = true;
+                } else {
+                    self.press(g, ESC);
+                }
+            }
+            _ => {}
+        }
+    }
+
+    fn join_world(&mut self, g: &mut Game, n: usize) {
+        match n {
+            0 | 2 | 4 => self.press(g, DOWN),
+            6 => self.press(g, ENTER),
+            8 if !matches!(g.screen, Screen::Join { .. }) => {
+                self.end(g, Err("Join is not where it should be".into()));
+            }
+            8 => {
+                let Ok(code) = std::fs::read_to_string(&self.code_file) else {
+                    self.step -= 1;
+                    return;
+                };
+                g.buttons.typed.extend(code.trim().chars());
+            }
+            9 => self.press(g, DOWN),
+            11 => self.press(g, ENTER),
+            12.. => {
+                let state = g.run.as_ref().map(|r| r.session.state());
+                if matches!(state, Some(State::Away { .. })) && g.screen == Screen::None {
+                    self.playing = true;
+                } else if !g.trouble.is_empty() {
+                    let s = g.trouble.clone();
+                    self.end(g, Err(format!("could not join: {s}")));
+                }
+            }
+            _ => {}
+        }
+    }
+
+    /// Pictures of the screens, with something in the bag.
+    fn look(&mut self, g: &mut Game, n: usize) {
+        match n {
+            0 => {
+                if let Some(r) = &mut g.run {
+                    let mut rng = knell_sim::geom::Rng::new(5);
+                    let loot = &g.content.loot;
+                    for i in 0..13 {
+                        let item = knell_sim::loot::roll(loot, 6, i % 4, &mut rng);
+                        r.hero.save.pack.extend(item);
+                    }
+                    for i in [0, 1, 2, 5] {
+                        crate::logic::bag::put_on(&mut r.hero, i);
+                    }
+                }
+                self.press(g, ESC);
+            }
+            2 => g.act(super::Do::Go(Screen::Bag { at: 0 })),
+            3..=9 if n % 2 == 1 => self.press(g, Button::Key(key::RIGHT)),
+            11 => self.shot("bag"),
+            12..=15 => {
+                let tab = n - 12;
+                g.act(super::Do::Go(Screen::Settings {
+                    tab,
+                    bind: None,
+                    from_title: false,
+                }));
+            }
+            _ => {}
+        }
+        if (12..=15).contains(&n) {
+            self.wait = 0.2;
+        }
+        if (13..=16).contains(&n) {
+            // (Drawn in the frame before.)
+        }
+        match n {
+            16 => {
+                g.act(super::Do::Go(Screen::Settings {
+                    tab: 0,
+                    bind: None,
+                    from_title: false,
+                }));
+            }
+            17 => self.shot("settings_sound"),
+            18 => g.act(super::Do::Go(Screen::Settings {
+                tab: 1,
+                bind: None,
+                from_title: false,
+            })),
+            19 => self.shot("settings_picture"),
+            20 => g.act(super::Do::Go(Screen::Settings {
+                tab: 3,
+                bind: None,
+                from_title: false,
+            })),
+            21 => self.shot("settings_buttons"),
+            22 => {
+                let typed = "7K3M-Q".into();
+                g.act(super::Do::Go(Screen::Join {
+                    typed,
+                    from_title: false,
+                }));
+            }
+            23 => self.shot("join"),
+            24 => self.end(g, Ok("the screens have been drawn".into())),
+            _ => {}
+        }
+    }
+
+    /// While the bot plays: is everything as it should be, and is this a moment for a picture?
+    fn watch(&mut self, g: &mut Game, dt: f32) {
+        let Some(r) = &g.run else {
+            return self.end(g, Err("the game is gone".into()));
+        };
+        let (h, m) = (&r.hero, &r.session.mirror);
+        let near = m
+            .foes
+            .values()
+            .filter(|f| f.pos.dist(h.pos) < 6.0 && f.can_be_hit());
+        let near = near.count();
+        self.most = self.most.max(near);
+        self.kinds.extend(m.foes.values().map(|f| f.snap.kind));
+        self.attacks
+            .extend(m.threats.iter().map(|t| (t.kind, t.attack)));
+        self.picked = self.picked.max(h.save.pack.len());
+        if h.downed && !self.was_down {
+            self.downs += 1;
+        }
+        self.was_down = h.downed;
+        let landed = matches!(h.act, HeroAct::Swing1 | HeroAct::Swing2 | HeroAct::Swing3)
+            && (0.12..0.16).contains(&h.since);
+        let boss = m
+            .area
+            .boss
+            .and_then(|b| m.foes.get(&b.enemy).map(|f| (b, f)));
+        let bossy =
+            |f: &knell_sim::FoeView| g.content.foe(f.snap.kind).is_some_and(FoeDef::is_boss);
+        let mut moments: Vec<String> = Vec::new();
+        let mut say = |s: &str| moments.push(s.to_owned());
+        if near >= 2 && landed {
+            say("first_fight");
+        }
+        if near >= 6 && landed {
+            say("crowd");
+        }
+        if (0.08..0.3).contains(&h.since) && h.act == HeroAct::Toll {
+            say("toll");
+        }
+        if h.act == HeroAct::Skill1 && h.since > 0.2 {
+            say("mown_field");
+        }
+        if h.act == HeroAct::Skill3 && h.since > 0.4 {
+            say("hallowed_ground");
+        }
+        if h.pos.dist(knell_sim::v2(34.5, 1.5)) < 4.0 {
+            say("garth");
+        }
+        if h.pos.dist(knell_sim::v2(34.0, 23.0)) < 4.0 {
+            say("ossuary");
+        }
+        if h.pos.dist(knell_sim::v2(63.0, 22.0)) < 4.0 {
+            say("refectory");
+        }
+        if h.pos.dist(knell_sim::v2(63.0, -7.0)) < 4.0 {
+            say("bell_walk");
+        }
+        if h.pos.dist(knell_sim::v2(36.0, -9.0)) < 3.0 {
+            say("north_wall");
+        }
+        if h.downed {
+            say("down");
+        }
+        if !g.stage.loot.things.is_empty() && g.stage.loot.nearest(h.pos).is_some() {
+            say("loot");
+        }
+        if g.stage.card.is_some_and(|t| t > 1.6) {
+            say("boss_card");
+        }
+        for t in &m.threats {
+            let left = f64::from(t.lands) - m.now;
+            let part = left / f64::from((t.lands - t.at).max(1));
+            if let (Some(d), Some(a)) = (
+                g.content.foe(t.kind),
+                knell_sim::attack_def(&g.content, t.kind, t.attack),
+            ) && t.from.dist(h.pos) < 7.0
+            {
+                if (0.2..0.45).contains(&part) {
+                    say(&format!("{}_{}_warns", d.key, a.key));
+                }
+                if left < -60.0 {
+                    say(&format!("{}_{}", d.key, a.key));
+                }
+            }
+        }
+        if let Some((_, f)) = boss
+            && f.snap.act == Does::Windup
+            && f.pos.dist(h.pos) < 5.0
+            && landed
+        {
+            say("boss_fight");
+        }
+        if m.foes
+            .values()
+            .any(|f| bossy(f) && f.snap.act == Does::Change)
+            && boss.is_some_and(|b| b.0.phase > 0)
+        {
+            say("boss_phase");
+        }
+        let friends = m.friends.values().filter(|f| f.state.is_some());
+        let friend = friends.min_by(|a, b| a.pos.dist(h.pos).total_cmp(&b.pos.dist(h.pos)));
+        let close = friend.is_some_and(|f| f.pos.dist(h.pos) < 5.0);
+        if close && near >= 2 && landed {
+            say("two_together");
+        }
+        let has = friend.is_some();
+        let all = (1u32 << g.content.areas[0].def.groups.len()) - 1;
+        let cleared = m.area.cleared;
+        let alive = m.foes.len();
+        let bodies = g.view.bodies();
+        let won = cleared == all && r.won < 2.0;
+        let level = h.save.sheet.level;
+        for s in moments {
+            self.shot(&s);
+            if self.picture.is_some() {
+                break;
+            }
+        }
+        match self.role {
+            Role::Host | Role::Join => {
+                match self.friend {
+                    [false, ..] => self.friend[0] = has,
+                    [_, false, _] => self.friend[1] = !has,
+                    [_, _, false] => self.friend[2] = has,
+                    _ => {}
+                }
+                self.together += if has { dt } else { 0.0 };
+                let enough = if self.role == Role::Host {
+                    self.friend[2] && self.together > 24.0
+                } else {
+                    self.together > 40.0
+                };
+                if enough {
+                    let s = format!(
+                        "together for {:.0} s, {:?}, up to {} enemies near",
+                        self.together, self.friend, self.most
+                    );
+                    self.end(g, Ok(s));
+                }
+            }
+            _ if won => {
+                let missing: Vec<_> = [
+                    "hero/blade_1",
+                    "hero/hit_bone",
+                    "gaunt/telegraph",
+                    "penitent/telegraph",
+                    "wheelbearer/intro",
+                    "wheelbearer/windup",
+                    "bell/toll_full",
+                    "world/gate",
+                    "music/cloister_explore",
+                    "music/cloister_combat",
+                    "music/wheelbearer",
+                    "music/victory",
+                    "hero/step_wet_stone",
+                ]
+                .into_iter()
+                .filter(|s| !g.audio.played.contains_key(*s))
+                .collect();
+                let left = bodies.saturating_sub(alive + 1);
+                let s = format!(
+                    "area cleared after {:.0} s, level {level}, {} downs, {} things in the bag, {} kinds and {} attacks seen, up to {} enemies near",
+                    self.t,
+                    self.downs,
+                    self.picked,
+                    self.kinds.len(),
+                    self.attacks.len(),
+                    self.most
+                );
+                let how = if !missing.is_empty() {
+                    Err(format!("never heard: {missing:?}; {s}"))
+                } else if left > 12 {
+                    Err(format!("{left} bodies are left over; {s}"))
+                } else if self.picked == 0 {
+                    Err(format!("nothing was picked up; {s}"))
+                } else {
+                    Ok(s)
+                };
+                self.shot("end");
+                self.end(g, how);
+            }
+            _ => {}
+        }
+    }
+}
+
+const ESC_OR_START: [Button; 2] = [ESC, Button::Pad(6)];

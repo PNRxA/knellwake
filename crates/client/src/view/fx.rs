@@ -244,6 +244,22 @@ struct Warning {
     dur: f32,
     out: f32,
 }
+/// A ring that runs outwards over the floor.
+struct Wave {
+    id: u32,
+    node: Gd<MeshInstance3D>,
+    p: V3,
+    r: f32,
+    seen: bool,
+}
+/// Something that comes down from above.
+struct Falling {
+    node: Gd<MeshInstance3D>,
+    p: V3,
+    left: f32,
+    spin: V3,
+    hot: bool,
+}
 struct Nova {
     p: V3,
     r: f32,
@@ -291,6 +307,12 @@ pub struct Seen {
 }
 
 pub struct Fx {
+    /// Seconds of this frame without any slow motion: warnings keep the time of the world.
+    pub real: f32,
+    /// Lights for this frame only: place, radius, strength, hue.
+    pub steady: Vec<(V3, f32, f32, Hue)>,
+    waves: Vec<Wave>,
+    falling: Vec<Falling>,
     pub soft: bool,
     pub t: f32,
     pub lights: Vec<Light>,
@@ -368,6 +390,10 @@ impl Fx {
             material("beam", &[]),
         );
         Self {
+            real: 0.0,
+            steady: Vec::new(),
+            waves: Vec::new(),
+            falling: Vec::new(),
             soft: false,
             t: 0.0,
             lights: Vec::new(),
@@ -988,6 +1014,24 @@ impl Fx {
                     0.22,
                 );
             }
+            Cue::Mow(r) => {
+                let up = V3::new(0.0, 1.0, 0.25).normalized();
+                for (way, thick) in [(fwd, 0.40), (-fwd, 0.34)] {
+                    self.slash(
+                        p + V3::new(0.0, 0.95, 0.0),
+                        way,
+                        up,
+                        r,
+                        1.0,
+                        3.7,
+                        thick,
+                        ramp.slash,
+                        true,
+                    );
+                }
+                self.dust(p, 14, 1.2, 5.0, false);
+                self.glow(p + V3::new(0.0, 0.9, 0.0), 3.6, 2.0, Hue::Candle, 0.28);
+            }
             Cue::Chop(r) => {
                 let (n, s) = chop(0.5);
                 let warden = f.kind.is_warden();
@@ -1236,6 +1280,105 @@ impl Fx {
             .iter_mut()
             .filter(|w| w.id == id)
             .for_each(|w| w.out = w.out.max(0.01));
+    }
+    /// Create or move a ring of force on the floor: middle, outer radius, width (all of it: a burning patch), and whether it is the wardens' own. Call it every frame; without a call it is gone.
+    pub fn wave(&mut self, id: u32, p: V3, r: f32, width: f32, ours: bool) {
+        if !self.waves.iter().any(|w| w.id == id) {
+            let mat = self.warn_mat.clone();
+            let mut node = self.floor_disc(&mat, p);
+            let ramp = if ours {
+                self.a.ramp.soul
+            } else {
+                self.a.ramp.ember
+            };
+            for (k, v) in [
+                ("shape", 3.0),
+                ("ramp", f32::from(ramp)),
+                ("prog", 1.0),
+                ("gone", 0.0),
+            ] {
+                param(&mut node, k, v);
+            }
+            self.waves.push(Wave {
+                id,
+                node,
+                p,
+                r: 0.0,
+                seen: true,
+            });
+        }
+        let Some(w) = self.waves.iter_mut().find(|w| w.id == id) else {
+            return;
+        };
+        w.seen = true;
+        param(&mut w.node, "arg", (r - width).max(0.0));
+        w.node
+            .set_instance_shader_parameter("size", &Vector2::splat(r.max(0.1)).to_variant());
+        // dust and stones are thrown up along the front
+        let (from, p) = (w.r, w.p);
+        w.r = r;
+        let n = ((r - from).max(0.0) * r * 2.2).min(26.0);
+        let n = n as usize + usize::from(self.rng.unit() < n.fract());
+        for _ in 0..n {
+            let a = self.rng.range(0.0, std::f32::consts::TAU);
+            let at = p + V3::new(a.cos(), 0.0, a.sin()) * (r - width * 0.5);
+            if self.rng.unit() < 0.25 {
+                self.toss("rock", at, 1, 0.8, 4.0);
+            }
+            self.dust(at, 1, 0.2, 1.4, true);
+        }
+    }
+    /// Something falls from high above and is on the floor in `dur` seconds.
+    pub fn fall(&mut self, mesh: &str, p: V3, size: f32, dur: f32, hot: bool) {
+        let mut node = self.a.named(mesh, 13.0, 90 + self.falling.len() % 20);
+        self.root.add_child(&node);
+        node.set_visible(false);
+        node.set_scale(V3::splat(size));
+        let spin = self.rng.ball() * 7.0;
+        self.falling.push(Falling {
+            node,
+            p,
+            left: dur,
+            spin,
+            hot,
+        });
+    }
+    fn tick_falling(&mut self, dt: f32) {
+        self.waves.retain_mut(|w| {
+            let on = std::mem::take(&mut w.seen);
+            if !on {
+                w.node.queue_free();
+            }
+            on
+        });
+        let ember = self.a.ramp.ember;
+        for mut f in std::mem::take(&mut self.falling) {
+            f.left -= dt;
+            if f.left <= 0.0 {
+                f.node.queue_free();
+                self.toss("rock", f.p + V3::new(0.0, 0.2, 0.0), 6, 2.6, 5.0);
+                self.dust(f.p, 9, 0.5, 4.5, true);
+                self.floor_cracks(f.p, 6, 1.3, if f.hot { 0.8 } else { 0.1 }, ember);
+                if f.hot {
+                    self.sparks(f.p + V3::new(0.0, 0.2, 0.0), V3::UP, 16, 6.0, ember, 1.0);
+                }
+                self.trauma = (self.trauma + 0.16).min(1.0);
+                continue;
+            }
+            // seen only for the last part of its way; the shadow on the floor grows before
+            let y = 26.0 * f.left * f.left.max(0.25);
+            f.node.set_visible(y < 11.0);
+            f.node
+                .set_global_position(snap(f.p + V3::new(0.0, y + 0.2, 0.0)));
+            let turn = f.node.get_rotation() + f.spin * dt;
+            f.node.set_rotation(turn);
+            let k = (1.2 - f.left).clamp(0.0, 1.0);
+            self.mark(f.p, 0.75 * k, 0.6 * k, 1.6);
+            if f.hot {
+                self.light(f.p + V3::new(0.0, y, 0.0), 2.0, 1.6, Hue::Candle, false);
+            }
+            self.falling.push(f);
+        }
     }
     fn spectre(&mut self, name: &str, sub: usize) -> Gd<MeshInstance3D> {
         let mut m = self.a.named(name, 10.0 + (sub % 2) as f32, sub);
@@ -1523,6 +1666,10 @@ impl Fx {
         self.tick_novas(dt, seen);
         self.tick_wheels();
         self.tick_harvest(dt);
+        self.tick_falling(self.real);
+        for (p, r, s, hue) in std::mem::take(&mut self.steady) {
+            self.light(p, r, s, hue, false);
+        }
         // everything around a great spell sinks away; eased in the reduced-flash mode
         let k = if self.soft {
             1.0 - (-3.0 * dt).exp()
@@ -1690,8 +1837,9 @@ impl Fx {
     }
 
     fn tick_floor(&mut self, dt: f32) {
+        let real = self.real;
         for w in &mut self.warnings {
-            w.t += dt;
+            w.t += real;
             if w.t >= w.dur {
                 w.out = w.out.max(0.01);
             }
