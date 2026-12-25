@@ -45,6 +45,7 @@ are remembered. **Pause**: do not call `update`; only while `session.state() == 
 | What goes round an enemy | `mirror.orbit(&content, foe)`: where it is now, and its size. `None`: it hangs still |
 | Lines of letters | a telegraph with eight marks (`Where::Line`): letter number i is written at `at + 200 ms * (i + 1)`. Show the last place from the beginning: that is where one can stop it |
 | Choir | while three with `choir` are neither `Stagger` nor `Rise`, blows on their group that would kill come back as `Hit` with `blocked` |
+| People | `mirror.people(&content, my_pos)`: who is here, and what they have to say now (`SayDef`: `content.said(&s.text)` has the speaker and the words, `s.hint` a text with `{toll}` and the like). Nothing of it goes over the network: each client finds it out from the state of the story |
 | Arms | `mirror.arms(&content, foe)`: how many the Heap has just now, 0 to 6 (`None`: not one of those) |
 | Beat | the telegraph of `downbeat`, `voices` (1.125 s) and `fermata` (2.0 s) lands on the beat, within 35 ms; beats are where the time of the world divides by 3000 ms. `Cancel` for him: that beat is silent. `Cracked` for him: a Toll has broken it, 6 s of silence |
 | Quarrel | `ServerMsg::Quarrel { at, by, enemy }`, 0.4 s ahead, after a Toll into the beat: `by` turns to `enemy` and strikes it, the blow lands at `at` (then `enemy` staggers and loses 35 % of its health). Their `act` is `Stagger` all the while: the figure should play the blow instead until `at`. Each is struck once; `by` already faces the right way in the snapshots |

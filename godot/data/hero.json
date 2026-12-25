@@ -26,5 +26,5 @@
   "toll": { "radius": 6, "damage": 0.8, "crack": 90, "peal_secs": 1.0, "peal_apart": 14, "peal_radius": 10, "peal_times": 2.2,
             "charge_hit": 3, "charge_hurt": 5 },
   "lift": 2.2, "lifted_hp": 0.45, "mend": [5, 0.06],
-  "xp": { "first": 160, "grow": 1.32, "most_level": 40, "long": { "each": 1700, "above": [1, 0.6, 0.25, 0.08, 0.02], "below": 1.25 } }
+  "xp": { "first": 160, "grow": 1.32, "most_level": 40, "long": { "each": 1700, "early": [0.4, 0.75], "above": [1, 0.6, 0.25, 0.08, 0.02], "below": 1.25 } }
 }

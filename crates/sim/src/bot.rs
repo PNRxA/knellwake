@@ -251,6 +251,10 @@ impl Bot {
                 .or_else(|| left.iter().copied().find(|g| dry(g) && !shut(g)))
                 .or(left.first().copied());
             if let Some(g) = next {
+                // (It is there and sees nobody: whoever is left is farther away.)
+                if v2(g.zone[0], g.zone[1]).dist(h.pos) < 1.5 {
+                    self.sees = 26.0;
+                }
                 input.go = self.towards(c, h, m, v2(g.zone[0], g.zone[1]));
             } else if let Some((_, e)) = onward(c, m) {
                 input.go = self.towards(c, h, m, v2(e.at[0], e.at[1]));

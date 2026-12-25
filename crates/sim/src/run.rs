@@ -334,8 +334,11 @@ impl Run {
         self.zones
             .retain(|z| at < z.at + u32::from(z.windup) + u32::from(z.life));
         for (i, w) in area.def.waypoints.iter().enumerate() {
-            if here.iter().any(|p| p.dist(w.at) < WAY) {
+            let burns = w.after.iter().all(|k| self.cleared(k, c));
+            if burns && here.iter().any(|p| p.dist(w.at) < WAY) {
                 self.ways |= 1 << i;
+                // (Whoever falls gets up at the last fire.)
+                self.rest = w.at;
             }
         }
         self.crowd = here.len();
@@ -391,7 +394,9 @@ impl Run {
                     let alive = self.foes.iter().filter(|f| f.group == i).count();
                     if alive == 0 && waves >= g.waves.len() {
                         self.stages[i] = Stage::Cleared;
-                        self.rest = g.rest;
+                        if !g.pack {
+                            self.rest = g.rest;
+                        }
                         self.gates(c);
                         continue;
                     }
