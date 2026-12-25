@@ -75,6 +75,15 @@ pub struct Desc {
     day: f32,
     #[serde(default)]
     palette: Option<String>,
+    /// 1 = before sunrise: light from everywhere, no shadows
+    #[serde(default)]
+    dawn: f32,
+    /// the sea comes over it, see `tools/artgen/shore.py`
+    #[serde(default)]
+    tide: bool,
+    /// middle x z, width, depth, level from which it swims
+    #[serde(default)]
+    rafts: Vec<[f32; 5]>,
     /// squares of plants: corner x z, first card, number of cards
     #[serde(default)]
     flora: Vec<(f32, f32, usize, usize)>,
@@ -125,6 +134,18 @@ pub struct Area {
     ground: Gd<ShaderMaterial>,
     /// direction, strength now, where its front is
     pub gust: Vector4,
+    sea: Option<Sea>,
+}
+
+/// The water of the area.
+struct Sea {
+    map: Gd<Image>,
+    level: f32,
+    /// how high it has been lately
+    dry: f32,
+    turning: f32,
+    last: f32,
+    rafts: Vec<(Gd<MeshInstance3D>, [f32; 5])>,
 }
 
 impl Gate {
@@ -155,7 +176,7 @@ impl Area {
         let floor = map.get_image().ok_or("no floor map")?;
         let r = desc.rect;
         let rect = Vector4::new(r[0], r[1], r[2], r[3]).to_variant();
-        let mat = material(
+        let mut mat = material(
             "ground",
             &[
                 ("map", map.to_variant()),
@@ -199,6 +220,43 @@ impl Area {
             let m = desc.moon;
             sun.look_at_from_position(V3::new(m[0], m[1], m[2]), V3::ZERO);
         }
+        resolve.set_shader_parameter("dawn", &desc.dawn.to_variant());
+        if let Some(mut sun) = stage.try_get_node_as::<Node3D>("Sun") {
+            sun.set_visible(desc.dawn < 0.5);
+        }
+        mat.set_shader_parameter("soft_light", &desc.dawn.to_variant());
+        marks.set_shader_parameter("soft_light", &desc.dawn.to_variant());
+        for m in [&mut mat, &mut *marks] {
+            m.set_shader_parameter("sea", &desc.tide.to_variant());
+        }
+        let sea = if desc.tide {
+            let t = texture(&format!("{dir}tide.kpng"));
+            for m in [&mut mat, &mut *marks] {
+                m.set_shader_parameter("tide_map", &t.to_variant());
+                m.set_shader_parameter("sky_ramp", &f32::from(a.ramp.sky).to_variant());
+                m.set_shader_parameter("foam_ramp", &f32::from(a.ramp.shell).to_variant());
+            }
+            let rafts = desc
+                .rafts
+                .iter()
+                .enumerate()
+                .map(|(i, r)| {
+                    let n = a.named("raft", 13.0, 90 + i);
+                    root.add_child(&n);
+                    (n, *r)
+                })
+                .collect();
+            Some(Sea {
+                map: t.get_image().ok_or("no tide map")?,
+                level: 0.0,
+                dry: 0.0,
+                turning: 0.0,
+                last: 0.0,
+                rafts,
+            })
+        } else {
+            None
+        };
         let flora = (!desc.flora.is_empty()).then(|| {
             let data = bytes(&format!("{dir}flora.bin"));
             Flora::new(a, data, r, &desc.flora, &root)
@@ -243,7 +301,11 @@ impl Area {
             mm.set_visible_instance_count(of.len() as i32);
         }
         let mut gates = Vec::new();
-        let bar = if desc.day > 0.5 { "hurdle" } else { "railing" };
+        let bar = if desc.day > 0.5 && !desc.tide {
+            "hurdle"
+        } else {
+            "railing"
+        };
         for [x0, z0, x1, z1, _] in desc.gates.iter().copied() {
             let (dx, dz) = (x1 - x0, z1 - z0);
             let l = dx.hypot(dz);
@@ -276,6 +338,7 @@ impl Area {
             assets: a.clone(),
             ground: mat,
             gust: Vector4::ZERO,
+            sea,
         })
     }
     pub fn free(mut self) {
@@ -292,8 +355,103 @@ impl Area {
         }
     }
 
+    /// How high the sea stands (0..=1) and whether it is about to turn: `Some(true)` to rise.
+    pub fn tide(&mut self, level: f32, turns: Option<bool>) {
+        if let Some(s) = &mut self.sea {
+            s.level = level;
+            s.turning = turns.map_or(0.0, |up| if up { 1.0 } else { -1.0 });
+        }
+    }
+    /// Metres of water over the ground there, and whether one swims.
+    pub fn depth(&self, p: V3) -> (f32, bool) {
+        let Some(s) = &self.sea else {
+            return (0.0, false);
+        };
+        let r = self.desc.rect;
+        let (w, h) = (s.map.get_width(), s.map.get_height());
+        let x = ((p.x - r[0]) / r[2] * w as f32) as i32;
+        let y = ((p.z - r[1]) / r[3] * h as f32) as i32;
+        if x < 0 || y < 0 || x >= w || y >= h {
+            return (0.0, false);
+        }
+        let c = s.map.get_pixel(x, y);
+        if c.r > 0.985 || c.r * 1.02 >= s.level + 0.03 {
+            return (0.0, false);
+        }
+        // on a raft that swims one stands dry
+        let afloat = |q: &[f32; 5]| {
+            s.level >= q[4] && (p.x - q[0]).abs() < q[2] * 0.5 && (p.z - q[1]).abs() < q[3] * 0.5
+        };
+        if s.rafts.iter().any(|q| afloat(&q.1)) {
+            return (0.0, false);
+        }
+        // a puddle on the causeway: wet feet, no more
+        if c.g > 0.99 && c.g < 0.998 {
+            return (0.03, false);
+        }
+        let over = (s.level - c.r).max(0.0);
+        if s.level >= c.g {
+            (0.62, true)
+        } else {
+            ((0.06 + over * 0.42).min(0.30), false)
+        }
+    }
+    fn sea_tick(&mut self, t: f32, marks: &mut Gd<ShaderMaterial>) {
+        let Some(s) = &mut self.sea else { return };
+        let dt = (t - s.last).clamp(0.0, 0.2);
+        s.last = t;
+        // sand stays dark for a while after the water has left it
+        s.dry = s.level.max(s.dry - dt * 0.028);
+        for m in [&mut self.ground, marks] {
+            for (k, v) in [
+                ("tide", s.level),
+                ("dry_line", s.dry),
+                ("turning", s.turning),
+                ("tick", (t * 12.0).floor()),
+            ] {
+                m.set_shader_parameter(k, &v.to_variant());
+            }
+        }
+        let beat = (t * 12.0).floor() / 12.0;
+        for (i, (n, r)) in s.rafts.iter_mut().enumerate() {
+            // it lies on the bottom of its channel, and lifts with the water
+            let up = ((s.level - r[4] + 0.30) / 0.30).clamp(0.0, 1.0);
+            let bob = up * 0.012 * (beat * 1.3 + i as f32).sin();
+            let b = Basis::from_euler(
+                EulerOrder::YXZ,
+                V3::new(
+                    0.07 * (1.0 - up) + 0.008 * up * (beat * 0.9).sin(),
+                    0.0,
+                    -0.035 * (1.0 - up) + 0.006 * up * (beat * 1.1).cos(),
+                ),
+            );
+            n.set_transform(Transform3D::new(
+                b * Basis::from_scale(V3::new(r[2] / 8.0, 1.0, r[3] / 5.0)),
+                snap(V3::new(r[0], -0.34 * (1.0 - up) + 0.02 + bob, r[1])),
+            ));
+        }
+    }
+    pub fn has_sea(&self) -> bool {
+        self.sea.is_some()
+    }
+    /// What stands here and may be mirrored: middle, half width, height.
+    pub fn tall(&self) -> impl Iterator<Item = (V3, f32, f32)> {
+        let a = self.assets.clone();
+        self.desc
+            .place
+            .iter()
+            .map(move |(m, x, z, _, sx, sy, sz, _)| {
+                let b = a.mesh(m).get_aabb();
+                let half = b.size.x.max(b.size.z) * 0.5 * sx.max(*sz);
+                (V3::new(*x, 0.0, *z), half, (b.position.y + b.size.y) * sy)
+            })
+    }
+
     /// 0 dry, 1 damp, 2 standing water
     pub fn wetness(&self, p: V3) -> u8 {
+        if self.depth(p).0 > 0.0 {
+            return 2;
+        }
         let r = self.desc.rect;
         let x = ((p.x - r[0]) * PPM) as i32;
         let y = ((p.z - r[1]) * PPM * SP) as i32;
@@ -391,6 +549,7 @@ impl Area {
         }
         self.ground
             .set_shader_parameter("tick", &(t * 12.0).floor().to_variant());
+        self.sea_tick(t, &mut fx.mark_mat);
         self.leaves(fx, t, centre, half);
         if let Some(f) = &mut self.flora {
             f.near(&self.assets, centre, half);

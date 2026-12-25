@@ -31,6 +31,7 @@ mod flora;
 pub mod fx;
 pub mod hud;
 pub mod lights;
+mod mirror;
 pub mod moves;
 pub mod outfit;
 pub mod pose;
@@ -143,6 +144,7 @@ pub struct View {
     tables: Tables,
     tiles_tex: Option<Gd<ImageTexture>>,
     lights_tex: Option<Gd<ImageTexture>>,
+    mirror_tex: Option<Gd<ImageTexture>>,
     size: (i32, i32),
     scale: i32,
     /// camera: where it wants to be, where it is, speed
@@ -242,6 +244,7 @@ impl View {
             tables: Tables::default(),
             tiles_tex: None,
             lights_tex: None,
+            mirror_tex: None,
             size: (0, 0),
             scale: 1,
             goal: V3::ZERO,
@@ -272,6 +275,7 @@ impl View {
             self.screen
                 .set_size(Vector2::new((w + EDGE * 2) as f32, (h + EDGE * 2) as f32) * k as f32);
             self.tiles_tex = None;
+            self.mirror_tex = None;
         }
     }
     /// Low-resolution size and magnification.
@@ -310,6 +314,12 @@ impl View {
         self.fx.daylight(a.open_land());
         self.area = Some(a);
         Ok(())
+    }
+    /// How high the sea stands, 0..=1, and whether it is about to turn (`Some(true)`: to rise). Every frame, where there is a tide.
+    pub fn tide(&mut self, level: f32, turns: Option<bool>) {
+        if let Some(a) = &mut self.area {
+            a.tide(level, turns);
+        }
     }
     /// Stop drawing the world (menus, or fast-forward in the review scenes).
     pub fn set_drawn(&mut self, on: bool) {
@@ -701,6 +711,11 @@ impl View {
             f.advance(dt, &mut out);
             events.extend(out.into_iter().map(|e| (*id, e)));
         }
+        if let Some(a) = self.area.as_ref().filter(|a| a.has_sea()) {
+            for f in self.figures.values_mut() {
+                f.wade(a.depth(f.pose.pos), dt);
+            }
+        }
         for f in self.figures.values_mut() {
             f.draw(self.time, dt, snap, self.opts.reduced_flash);
         }
@@ -950,6 +965,31 @@ impl View {
             "lights",
             &mut self.resolve,
         );
+        let sea = self.area.as_ref().is_some_and(Area::has_sea);
+        self.resolve
+            .set_shader_parameter("masked", &sea.to_variant());
+        if let Some(a) = self.area.as_ref().filter(|_| sea) {
+            let size = (self.size.0 + EDGE * 2, self.size.1 + EDGE * 2);
+            let mut m = mirror::Mask::new(size, [self.org.x, self.org.y]);
+            for f in self.figures.values().filter(|f| f.visible) {
+                let (p, h) = (f.pose.pos, f.bone(Bone::Head).origin.y + 0.6);
+                m.add(p.x, p.z, 1.3 + f.radius() * 1.4, h);
+            }
+            for (p, half, h) in a.tall() {
+                if (p.x - self.centre.x).abs() < 12.0 && (p.z - self.centre.z).abs() < 16.0 {
+                    m.add(p.x, p.z, half, h);
+                }
+            }
+            put(
+                &mut self.mirror_tex,
+                m.across,
+                m.down,
+                Format::L8,
+                &m.bytes,
+                "mirror",
+                &mut self.resolve,
+            );
+        }
         let dim = self.fx.dim_now();
         for (k, v) in [
             ("dim", dim),

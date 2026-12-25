@@ -1181,6 +1181,17 @@ impl KnellDemo {
                 .unwrap_or(V3::ZERO);
             view.cut_to(at + V3::new(v * t, 0.0, v * 0.6 * t));
         }
+        // the sea to show: --tide=0.4, or --tide=run for a quick ebb and flood
+        if let Some(a) = self.args.get("tide") {
+            let k = a.parse().unwrap_or_else(|_| {
+                let u = (t * 0.075 + 0.02).fract();
+                let up = |x: f32| {
+                    x.clamp(0.0, 1.0) * x.clamp(0.0, 1.0) * (3.0 - 2.0 * x.clamp(0.0, 1.0))
+                };
+                up((u - 0.12) / 0.32) - up((u - 0.60) / 0.32)
+            });
+            view.tide(k, None);
+        }
         // wind to show: announced at 2 s
         if self.args.contains_key("gust") && t >= 2.0 && t - dt < 2.0 {
             view.fx.gust(V3::new(1.0, 0.0, 0.25), 1.6, 1.6);

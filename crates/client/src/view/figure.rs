@@ -351,6 +351,8 @@ pub struct Figure {
     pub flock: usize,
     beast: Option<Beast>,
     age: f32,
+    /// metres under water
+    sunk: f32,
     /// the wheel rolls on its own: from the moment it leaves the hands until `Act::WheelCatch`
     pub away: bool,
     pub name: String,
@@ -490,6 +492,7 @@ impl Figure {
             flock: ROOKS,
             age: (sub as f32 * 0.77) % 5.0,
             beast,
+            sunk: 0.0,
             away: false,
             name: String::new(),
             health: 1.0,
@@ -1050,6 +1053,7 @@ impl Figure {
         let up = arm.y;
         arm.y = 0.0;
         let o = self.show_pos + turn * arm;
+        let up = up - self.sunk;
         self.shown = Transform3D::new(turn * self.held_root.basis, snap(V3::new(o.x, up, o.z)));
         if self.beast.is_some() {
             self.set_out();
@@ -1256,6 +1260,15 @@ impl Figure {
                 Some((n, self.shown * (*x)?))
             })
             .collect()
+    }
+    /// The water takes the feet, or everything up to the chest.
+    pub fn wade(&mut self, depth: (f32, bool), dt: f32) {
+        let to = if self.kind == Kind::Rook {
+            0.0
+        } else {
+            depth.0
+        };
+        self.sunk += (to - self.sunk) * (1.0 - (-7.0 * dt).exp());
     }
     /// Wind in the cloak: direction times strength.
     pub fn blow(&mut self, w: V3) {

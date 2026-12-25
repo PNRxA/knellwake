@@ -62,6 +62,8 @@ def build(path):
                 if not f and s is not None:
                     if (j-s)*L/k>.35: runs.append((a+(b-a)*s/k,a+(b-a)*j/k,n))
                     s=None
+    if geo.get('tide'):      # the sea comes and goes over it
+        import shore; extra=shore.build(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights,wicks,put,inpoly,cx,cz); return finish(locals(),extra)
     if A.get('land'):        # open country has its own edges, floor and plants
         import land; extra=land.build(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights,wicks,put,inpoly,cx,cz); return finish(locals(),extra)
     def bays(L): return max(1,int(round(L/BAY)))

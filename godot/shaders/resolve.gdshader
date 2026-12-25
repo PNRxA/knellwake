@@ -21,6 +21,8 @@ uniform float moon = 1.0;
 uniform float day = 0.0;        // 1 = sunlight: long cool shade, warm light, no shafts; lamps count for little
 uniform float dim = 0.0;        // 1 while a great spell burns: everything it does not touch sinks away
 uniform float tick = 0.0;       // counts 12ths of a second
+uniform float dawn = 0.0;       // with day: light from a pale sky, open water shows that sky
+uniform bool masked = false; uniform sampler2D mirror : filter_nearest, repeat_disable;   // one texel per 16 px tile: something may be mirrored here
 uniform vec2 org;               // world pixel in the corner of the picture: patterns stick to the world, not to the glass
 uniform bool reflections = true;
 uniform bool shafts = true;
@@ -79,22 +81,31 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 			k[int(lc.y)] += s;
 		}
 	}
-	if (day > 0.5) for (int i = 0; i < 7; i++) k[i] *= i == 6 ? 0.0 : (i == 2 ? 0.8 : 0.5);
+	if (day > 0.5) for (int i = 0; i < 7; i++) k[i] *= i == 6 ? 0.0 : (i == 2 ? 0.8 : (dawn > 0.5 ? 1.0 : 0.5));
 	ivec2 wpix = p + ivec2(org); float cut = ground ? bayer(wpix) * 0.24 + 0.38 : 0.5; int st = 0, kind = 0;
 	for (int i = 1; i < 7; i++) { int q = clamp(int(floor(k[i] + cut)), 0, i == 2 ? 4 : 3); if (q > st) { st = q; kind = i; } }
 	rc++; float mo = moon > 0.0 ? window(wp) * open_ * moon * (ground ? 1.0 : clamp(dot(wn, moon_dir) * 1.4 + 0.75, 0.0, 1.0)) : 0.0; bool moonlit = mo > 0.5;
 	if (day > 0.5) {
-		bool leaf = cls > 22.5; if (leaf) moonlit = moon > 0.5; bool pool = wet > 1.5;
+		float lv_in = lv; bool by = false; bool leaf = cls > 22.5; if (leaf) moonlit = moon > 0.5; bool pool = wet > 1.5;
 		if (ground) {
 			lv = (moonlit ? lv + 0.35 : lv * 0.74 - 0.35) + float(st) * 0.8 - dim * 1.6;
 			// straw on straw: the ground next to a figure is a good step darker, a second line outside the black one
-			rc += 4; bool by = false; for (int i = 0; i < 4; i++) { ivec2 o2 = ivec2((i & 1) * 4 - 2, 0); if (i > 1) o2 = o2.yx; float nc = floor(floor(texelFetch(scr, clamp(p + o2, ivec2(0), mx), 0).r + 0.5) / 64.0); by = by || nc == 2.0 || nc == 3.0; }
+			rc += 4; for (int i = 0; i < 4; i++) { ivec2 o2 = ivec2((i & 1) * 4 - 2, 0); if (i > 1) o2 = o2.yx; float nc = floor(floor(texelFetch(scr, clamp(p + o2, ivec2(0), mx), 0).r + 0.5) / 64.0); by = by || nc == 2.0 || nc == 3.0; }
 			if (by) lv = min(lv - 1.8, 2.2);
 		}
 		else if (fig) { lv = lv * 0.95 + (moonlit ? 0.35 + rim * 1.1 : -0.35 + rim * 0.5) + float(st) * 0.35 - dim * 1.0; if (inner > 0.0) lv = min(lv - 1.9, 1.2); }
 		else { lv = (leaf ? lv : lv * 0.92 + (moonlit ? 0.35 + rim * 0.8 : -0.55 + rim * 0.3)) + float(st) * 0.5 - dim * (leaf ? 2.2 : 1.4); if (inner > 0.0) lv = min(lv - 1.6, 0.9); }
+		if (ground && pool && dawn > 0.5) {      // the sky lies in the water: long flat clouds, pearl far away, violet at one's feet; depth takes the light out of it
+			vec2 g = floor(wp.xz * vec2(PPM, PPM * SP)); float far = 1.0 - float(p.y) / vs.y; vec2 m = vec2((g.x + tick * 0.35) / 230.0, g.y / 30.0);
+			float n = vnoise(m) * 0.55 + vnoise(m * vec2(2.3, 2.1) + 11.0) * 0.30 + vnoise(m * vec2(6.0, 4.0) + 3.0) * 0.15; float deep_ = 1.0 - (lv_in - 1.0) / 5.0;
+			float s = 3.1 + far * 1.5 + (n - 0.5) * 4.6 - max(deep_, -0.25) * 1.55 + (bayer(ivec2(g)) - 0.5) * 0.30 - dim * 1.6;
+			float r0 = floor(g.y / 3.0), h = hash1(vec2(floor((g.x + hash1(vec2(r0, 5.0)) * 90.0 + floor(tick * 0.35)) / 46.0), r0)); float x = mod(g.x + hash1(vec2(r0, 5.0)) * 90.0 + floor(tick * 0.35), 46.0);
+			if (mod(g.y, 3.0) < 1.0 && x < 8.0 + h * 30.0 && h > 0.72) s += h > 0.86 ? 1.0 : -0.9;      // the lightest breath of wind
+			lv = clamp(s, 0.4, 6.9) + float(st) * 0.4; if (by) lv = min(lv, 1.6);
+		}
 		rc++; vec3 c0 = pal(ramp, clamp(lv, 0.0, 6.9)), c1 = c0; float g = dot(c0, vec3(0.36, 0.52, 0.12)); lit = max(st, moonlit ? 1 : 0);
-		if (moonlit) c1 = mix(c0, moon_tint * g * 1.12, 0.16); else c1 = mix(c0, vec3(0.70, 0.74, 1.18) * g, fig ? 0.18 : 0.34);      // the sky fills the shade
+		if (dawn > 0.5) c1 = ground && pool ? c0 : mix(c0, (fig ? vec3(1.0, 0.93, 0.95) : vec3(1.02, 0.90, 0.96)) * g, fig ? 0.10 : 0.18);
+		else if (moonlit) c1 = mix(c0, moon_tint * g * 1.12, 0.16); else c1 = mix(c0, vec3(0.70, 0.74, 1.18) * g, fig ? 0.18 : 0.34);      // the sky fills the shade
 		if (st > 0) c1 = mix(c1, toned(c0, kind, st), 0.6);
 		if (dim > 0.0) c1 *= mix(vec3(1.0), vec3(0.62, 0.66, 0.86), dim);
 		if (fig && dim > 0.5 && rim > 0.0) c1 = mix(c1, vec3(0.57, 0.95, 0.64), 0.70);
@@ -124,13 +135,14 @@ void fragment() {
 		// wet stone: march up the screen along the mirrored ray (heights are stretched by YS, so the mirror is exact in the stretched world)
 		float hr = hash1(vec2(floor(float(w.y) / 2.0), 3.0 + floor(tick / 3.0))); int jx = pool ? (hr > 0.62 ? 1 : (hr < 0.30 ? -1 : 0)) : 0;
 		float dash = hash1(vec2(floor(float(w.x) / 5.0 + hash1(vec2(float(w.y), 9.0)) * 7.0), float(w.y)));
-		if (pool || dash > 0.36) for (int k = 2; k < 132; k += (k < 40 ? 1 : 2)) {
+		bool may = true; if (masked) { rc++; may = texelFetch(mirror, at / 16, 0).r > 0.5; }
+		if (may && (pool || dash > 0.36)) for (int k = 2; k < 132; k += (k < 40 ? 1 : 2)) {
 			ivec2 q = ivec2(p.x + jx, p.y - k); if (q.y < 0) break;
 			rc++; float g = floor(floor(texelFetch(scr, q, 0).r + 0.5) / 64.0); if (g < 0.5 || (!pool && g == 10.0)) continue;
 			float s = float(k) / (PPM * 2.0 * SP * CP); float ez = z + s * (CP * CP - SP * SP); float zq = viewz(q, VIEWPORT_SIZE, INV_PROJECTION_MATRIX, rc);
 			if (zq < ez + 0.12 && zq > ez - 0.75) {
 				vec3 w2; float c2, t2, z2; int l2; vec3 c = shade(q, VIEWPORT_SIZE, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, w2, c2, t2, z2, l2, rc);
-				if (pool) o = c * vec3(0.66, 0.74, 0.86) + vec3(0.01, 0.015, 0.03);
+				if (pool) o = dawn > 0.5 ? mix(c, o, 0.34) * vec3(0.86, 0.84, 0.94) : c * vec3(0.66, 0.74, 0.86) + vec3(0.01, 0.015, 0.03);
 				else if (dot(c, vec3(0.3, 0.59, 0.11)) > 0.46 && dim < 0.5 && dash > 0.36 + 0.006 * float(k)) o = mix(o, c, 0.55);
 				break;
 			}
@@ -145,11 +157,12 @@ void fragment() {
 		}
 		if (day > 0.5) {       // the land fades into bright haze behind the edge
 			rc++; float far = texture(air, (wp.xz - rect.xy) * asz).a; float e = far + (bayer(w) - 0.5) * 0.10; o = mix(o, fog_color, e > 0.62 ? 0.42 : (e > 0.40 ? 0.26 : (e > 0.20 ? 0.12 : 0.0)));
-		} else if (wp.y < 1.1) {      // fog: long low strips with ragged ends, thick at the walls, none in the open middle
+		}
+		if ((day < 0.5 || dawn > 0.5) && wp.y < 1.1) {      // fog: long low strips with ragged ends, thick at the walls, none in the open middle
 			rc++; float far = texture(air, (wp.xz - rect.xy) * asz).a;
 			vec2 g = floor(wp.xz * vec2(PPM, PPM * SP)); vec2 m = vec2((g.x - floor(tick * 0.5)) / 96.0, (g.y - wp.y * 26.0) / 11.0); float n = vnoise(m) * 0.70 + vnoise(m * vec2(2.7, 1.7) + 7.0) * 0.30;
-			float q = n + far * 0.34 - 0.86 - wp.y * 0.34; int ms = q > 0.10 ? 2 : (q > 0.0 ? 1 : 0); if (ms == 0 && q > -0.02 && ((w.x + w.y) & 1) == 0) ms = 1;
-			if (ms > 0) o = mix(o, (fog_color + (lit > 0 ? o * 0.30 : vec3(0.0))) * (1.0 - 0.45 * dim), ms == 2 ? 0.50 : 0.28);
+			float q = n + far * 0.34 - 0.86 - wp.y * 0.34 - 0.05 * dawn; int ms = q > 0.10 ? 2 : (q > 0.0 ? 1 : 0); if (ms == 0 && q > -0.02 && ((w.x + w.y) & 1) == 0) ms = 1;
+			if (ms > 0) o = mix(o, (fog_color + (lit > 0 && dawn < 0.5 ? o * 0.30 : vec3(0.0))) * (1.0 - 0.45 * dim), (ms == 2 ? 0.50 : 0.28) * (1.0 - 0.35 * dawn));
 		}
 	}
 	o = clamp(o, vec3(0.0), vec3(1.0)); if (count) o = vec3(min(float(rc), 255.0) / 255.0);
