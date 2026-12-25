@@ -162,6 +162,13 @@ pub fn needed(c: (f32, f32), half: (f32, f32), v: (f32, f32)) -> (Vec<Square>, V
     (shown, next)
 }
 
+/// What has to be there when somebody arrives: the picture, and the squares nearest to it, in case they run at once.
+pub fn arrival(c: (f32, f32), half: (f32, f32)) -> Vec<Square> {
+    let (mut shown, next) = needed(c, half, (0.0, 0.0));
+    shown.extend(next.into_iter().take(8));
+    shown
+}
+
 #[derive(Clone, Default)]
 struct Slot {
     at: Option<Square>,
@@ -259,8 +266,9 @@ impl Ground {
         let (shown, next) = needed((c.x, c.z), half, self.way);
         if jump {
             self.way = (0.0, 0.0);
-            self.studio.wait(&shown);
-            for s in &shown {
+            let there = arrival((c.x, c.z), half);
+            self.studio.wait(&there);
+            for s in &there {
                 if let Some(b) = self.studio.get(*s) {
                     self.put(*s, b, false);
                 }
@@ -318,27 +326,86 @@ mod tests {
 
     use super::*;
 
-    /// A warden runs and leaps through the graveyard in real time: how often is a square not ready?
-    /// At the speed of a leap and with a single thread: at most one in a hundred.
+    const WAY: [(f32, f32); 6] = [
+        (27.0, 119.0),
+        (76.0, 126.0),
+        (70.0, 66.0),
+        (120.0, 92.0),
+        (176.0, 126.0),
+        (168.0, 82.0),
+    ];
+    const HALF: (f32, f32) = (7.05, 6.25);
+
+    /// Processor time this thread has used, in seconds. A machine that is busy with other things does not make it longer.
+    fn used(since: Instant) -> f64 {
+        std::fs::read_to_string("/proc/thread-self/schedstat")
+            .ok()
+            .and_then(|s| s.split(' ').next()?.parse::<f64>().ok())
+            .map_or_else(|| since.elapsed().as_secs_f64(), |ns| ns / 1e9)
+    }
+
+    /// A warden runs and leaps through the graveyard at 12 m/s, and one painter works beside it: how often is a square not
+    /// ready? The walk goes by a clock of its own on which each square takes what it cost the processor, so the answer is
+    /// the same on a busy machine. (`numbers_of_a_run` does it in real time, for a release.)
     #[test]
     fn somebody_runs_and_the_ground_is_there() {
-        // In real time, while other tests want the processor too: that can only make it worse, so the best of three walks counts.
-        let good = (0..3).any(|_| {
-            let (seen, late) = run(1, 12.0);
-            late * 100 <= seen
-        });
+        const SPEED: f32 = 12.0;
+        let p = Painter::of_area("graveyard");
+        let begin = Instant::now();
+        let mut done: HashMap<Square, f64> = HashMap::new();
+        for q in arrival(WAY[0], HALF) {
+            done.insert(q, 0.0);
+        }
+        let mut seen: HashMap<Square, bool> = HashMap::new();
+        let (mut now, mut free, mut work) = (0.0f64, 0.0f64, 0.0f64);
+        let mut at = WAY[0];
+        for to in &WAY[1..] {
+            loop {
+                let (dx, dz) = (to.0 - at.0, to.1 - at.1);
+                let l = f32::hypot(dx, dz);
+                if l < 0.3 {
+                    break;
+                }
+                let v = (dx / l * SPEED, dz / l * SPEED);
+                at = (at.0 + v.0 / 60.0, at.1 + v.1 / 60.0);
+                now += 1.0 / 60.0;
+                let (shown, next) = needed(at, HALF, v);
+                for q in &shown {
+                    let ready = done.get(q).is_some_and(|t| *t <= now);
+                    seen.entry(*q).or_insert(ready);
+                }
+                // until the next picture the painter takes the most urgent of what is asked for now
+                free = free.max(now);
+                while free < now + 1.0 / 60.0 {
+                    let Some(q) = shown.iter().chain(&next).find(|q| !done.contains_key(q)) else {
+                        break;
+                    };
+                    let before = used(begin);
+                    std::hint::black_box(p.paint(q.0, q.1));
+                    let cost = used(begin) - before;
+                    free += cost;
+                    work += cost;
+                    done.insert(*q, free);
+                }
+            }
+        }
+        let late = seen.values().filter(|r| !**r).count();
+        let (all, each) = (seen.len(), work / done.len() as f64 * 1000.0);
+        println!("{late} of {all} squares too late, {each:.1} ms of the processor for each");
         assert!(
-            good,
-            "more than one square in a hundred came too late, three times"
+            late * 100 <= all,
+            "{late} of {all} squares, {each:.1} ms each"
         );
     }
 
-    /// `cargo test --lib numbers_of_a_run -- --ignored --nocapture`
+    /// The same in real time, with real threads: for a release, on a machine that has nothing else to do.
+    /// `cargo test --release --lib numbers_of_a_run -- --ignored --nocapture`
     #[test]
-    #[ignore = "takes a minute, prints numbers"]
+    #[ignore = "takes two minutes and wants a quiet machine"]
     fn numbers_of_a_run() {
-        for (threads, speed) in [(2, 6.0), (1, 6.0), (2, 12.0)] {
-            run(threads, speed);
+        for (threads, speed) in [(1, 12.0), (2, 12.0), (1, 6.0), (2, 6.0)] {
+            let (seen, late) = run(threads, speed);
+            assert!(late * 100 <= seen, "{late} of {seen} squares were too late");
         }
     }
 
@@ -347,22 +414,16 @@ mod tests {
         {
             let p = Painter::of_area("graveyard");
             let mut s = Studio::new(move || p, threads);
-            let half = (7.05, 6.25);
-            let mut at = (27.0f32, 119.0f32);
+            let half = HALF;
+            let mut at = WAY[0];
             let (mut late, mut seen, mut slow) = (0, 0, Duration::ZERO);
             let mut held: HashMap<Square, bool> = HashMap::new();
             let first = Instant::now();
-            s.wait(&needed(at, half, (0.0, 0.0)).0);
+            s.wait(&arrival(at, half));
             let first = first.elapsed();
             let begin = Instant::now();
             let mut n = 0;
-            for to in [
-                (76.0, 126.0),
-                (70.0, 66.0),
-                (120.0, 92.0),
-                (176.0, 126.0),
-                (168.0, 82.0),
-            ] {
+            for to in &WAY[1..] {
                 loop {
                     let (dx, dz) = (to.0 - at.0, to.1 - at.1);
                     let l = f32::hypot(dx, dz);
