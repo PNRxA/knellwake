@@ -22,6 +22,7 @@ mod powers;
 mod run;
 mod save;
 mod tide;
+pub mod trial;
 mod world;
 
 pub use bot::Bot;

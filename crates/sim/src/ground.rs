@@ -343,8 +343,18 @@ impl Flow {
             at = known(1).or_else(|| known(2)).or_else(|| known(3))?.1;
             found = true;
         }
-        // Four steps ahead, which makes the way smooth.
-        for _ in 0..if found { 0 } else { 4 } {
+        // Up to four steps ahead, which makes the way smooth; but not across a corner, or one would
+        // press against it and stay there.
+        let to = |at: usize| self.origin + centre(at, self.w);
+        let sees = |at: usize| {
+            let by = to(at) - p;
+            (1..=6).all(|i| {
+                let c = self.cell(p + by * (i as f32 / 6.0));
+                c.is_some_and(|c| self.steps[c] < u16::MAX)
+            })
+        };
+        let mut goes = at;
+        for i in 0..if found { 0 } else { 4 } {
             let mut best = (self.steps[at], at);
             for (dx, dz) in AROUND {
                 let (x, z) = ((at % self.w) as i32 + dx, (at / self.w) as i32 + dz);
@@ -353,13 +363,14 @@ impl Flow {
                     best = best.min((self.steps[n], n));
                 }
             }
-            if best.1 == at {
+            if best.1 == at || i > 0 && !sees(best.1) {
                 break;
             }
             found = true;
             at = best.1;
+            goes = at;
         }
-        let d = (self.origin + centre(at, self.w) - p).unit();
+        let d = (to(goes) - p).unit();
         (found && d != V2::ZERO).then_some(d)
     }
 }

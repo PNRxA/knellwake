@@ -330,7 +330,7 @@ impl World {
     }
 
     /// All areas somebody has been in.
-    fn realm(&self) -> List<AreaState, 16> {
+    fn realm(&self) -> List<AreaState, 64> {
         let mut all: Vec<AreaState> = self.runs.values().map(|r| r.state(&self.content)).collect();
         for (i, ways) in self.ways.iter().filter(|w| !self.runs.contains_key(w.0)) {
             let area = self.content.areas[*i].def.id;

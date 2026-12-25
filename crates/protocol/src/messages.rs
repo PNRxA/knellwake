@@ -349,7 +349,7 @@ pub enum ServerMsg {
     /// changes anywhere.
     Realm {
         tier: u8,
-        areas: List<AreaState, 16>,
+        areas: List<AreaState, 64>,
     },
     /// That is not possible now.
     No(No),

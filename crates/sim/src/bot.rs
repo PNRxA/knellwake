@@ -11,6 +11,9 @@ use crate::hero::{Hero, Input, Stats};
 use crate::mirror::{Mirror, attack_def};
 use crate::tide::Depth;
 
+/// Area, open gates, cleared groups, water.
+type Now = (u8, u32, u32, u8);
+
 #[derive(Debug)]
 pub struct Bot {
     rng: Rng,
@@ -28,6 +31,8 @@ pub struct Bot {
     water: u8,
     /// How far away it goes after somebody.
     sees: f32,
+    /// Where it goes next, and what was so when it chose that.
+    plan: Option<(Now, Option<usize>)>,
 }
 
 impl Bot {
@@ -42,6 +47,7 @@ impl Bot {
             careless: false,
             water: 0,
             sees: 16.0,
+            plan: None,
         }
     }
 
@@ -154,7 +160,25 @@ impl Bot {
                 let last = area.def.groups.last().is_some_and(|l| l.key == g.key);
                 last && left.len() > 1
             };
-            let next = left.iter().find(|g| dry(g) && !shut(g)).or(left.first());
+            // (Which of them can be got to is only looked at when something has changed.)
+            let now = (
+                m.area.area,
+                m.area.open,
+                m.area.cleared,
+                (level * 8.0) as u8,
+            );
+            if self.plan.is_none_or(|(at, _)| at != now) {
+                let all = area.ground.flow(h.pos, m.area.open, 2000.0);
+                let to =
+                    |g: &&&crate::content::GroupDef| all.next(v2(g.zone[0], g.zone[1])).is_some();
+                let some = left.iter().find(|g| dry(g) && !shut(g) && to(g));
+                let some = some.and_then(|s| area.def.groups.iter().position(|g| g.key == s.key));
+                self.plan = Some((now, some));
+            }
+            let plan = self.plan.and_then(|p| p.1).map(|i| &area.def.groups[i]);
+            let next = plan
+                .or_else(|| left.iter().copied().find(|g| dry(g) && !shut(g)))
+                .or(left.first().copied());
             if let Some(g) = next {
                 input.go = self.towards(c, h, m, v2(g.zone[0], g.zone[1]));
             } else if let Some((_, e)) = onward(c, m) {

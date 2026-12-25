@@ -1,0 +1,246 @@
+//! What makes a map fair, and bots that try it.
+
+use std::sync::Arc;
+
+use knell_protocol::{ClientMsg, PlayerId, Sheet, Text};
+use knell_sim::geom::Rng;
+use knell_sim::trial::Table;
+use knell_sim::{Area, Branch, CURRENT, Content, Depth, Save, V2, loot, v2};
+
+use crate::Fault;
+use crate::recipe::Recipe;
+
+/// No ground further than this from anything that happens.
+const DEAD: f32 = 25.0;
+/// Ways between two fights, in metres from the edge of one to the edge of the next.
+const WALK: [f32; 2] = [4.0, 60.0];
+const TIGHT: f32 = 0.45;
+
+fn at(z: [f32; 3]) -> V2 {
+    v2(z[0], z[1])
+}
+
+fn cells(a: &Area) -> impl Iterator<Item = V2> {
+    let all: Vec<(V2, V2)> = a.def.walk.iter().map(|s| s.bounds()).collect();
+    let lo = all.iter().fold(v2(f32::MAX, f32::MAX), |m, b| {
+        v2(m.x.min(b.0.x), m.z.min(b.0.z))
+    });
+    let hi = all.iter().fold(v2(f32::MIN, f32::MIN), |m, b| {
+        v2(m.x.max(b.1.x), m.z.max(b.1.z))
+    });
+    let (w, h) = ((hi.x - lo.x) as i32 + 1, (hi.z - lo.z) as i32 + 1);
+    (0..h).flat_map(move |z| (0..w).map(move |x| lo + v2(x as f32 + 0.5, z as f32 + 0.5)))
+}
+
+/// Everything about the ground.
+pub fn ground(a: &Area) -> Vec<Fault> {
+    let mut faults = vec![];
+    let (g, d) = (&a.ground, &a.def);
+    let all = |open: u32| g.flow(d.start, open, 3000.0);
+    let whole = all(u32::MAX);
+
+    // As one who plays it goes: what can be reached, then the gates that opens.
+    let (mut open, mut cleared) = (0u32, vec![false; d.groups.len()]);
+    loop {
+        let flow = all(open);
+        let mut more = false;
+        for (i, gr) in d.groups.iter().enumerate() {
+            if !cleared[i] && flow.next(at(gr.zone)).is_some() {
+                (cleared[i], more) = (true, true);
+            }
+        }
+        for (i, gate) in d.gates.iter().enumerate() {
+            let done = |k: &String| {
+                let n = d.groups.iter().position(|g| g.key == *k);
+                n.is_some_and(|n| cleared[n])
+            };
+            if gate.after.iter().all(done) {
+                open |= 1 << i;
+            }
+        }
+        if !more {
+            break;
+        }
+    }
+    for (gr, done) in d.groups.iter().zip(&cleared) {
+        if !done {
+            faults.push(format!("{}: nobody ever gets there", gr.key));
+        }
+    }
+    // A gate that one can go round is none.
+    for (i, gate) in d.gates.iter().enumerate() {
+        let shut = all(!(1 << i));
+        let behind = cells(a).any(|p| {
+            g.clearance(p, u32::MAX) > TIGHT
+                && whole.distance(p).is_some()
+                && shut.next(p).is_none()
+        });
+        if !behind {
+            faults.push(format!("{}: one can go round it", gate.key));
+        }
+    }
+    // Ground where nothing happens, or that cannot be reached.
+    let mut places: Vec<(V2, f32)> = d.groups.iter().map(|g| (at(g.zone), g.zone[2])).collect();
+    places.extend(
+        d.events
+            .iter()
+            .flat_map(|e| e.points.iter().map(|p| (*p, e.radius))),
+    );
+    places.extend(d.waypoints.iter().map(|w| (w.at, 0.0)));
+    let (mut dead, mut lost) = (vec![], vec![]);
+    for p in cells(a).filter(|p| g.clearance(*p, u32::MAX) > TIGHT) {
+        if whole.next(p).is_none() && p.dist(d.start) > 1.0 {
+            lost.push(p);
+        } else if places.iter().all(|(q, r)| q.dist(p) > DEAD + r) {
+            dead.push(p);
+        }
+    }
+    if lost.len() > 3 {
+        faults.push(format!(
+            "{} m2 cannot be reached, as at {:?}",
+            lost.len(),
+            lost[0]
+        ));
+    }
+    if dead.len() > 12 {
+        faults.push(format!(
+            "nothing happens on {} m2, as at {:?}",
+            dead.len(),
+            dead[0]
+        ));
+    }
+    // How far it is from one fight to the next.
+    let main: Vec<_> = d.groups.iter().filter(|g| !g.side).collect();
+    for two in main.windows(2) {
+        let flow = g.flow(at(two[0].zone), u32::MAX, 3000.0);
+        let Some(way) = flow.distance(g.free(at(two[1].zone), 0.6, u32::MAX)) else {
+            continue;
+        };
+        let way = way - two[0].zone[2] - two[1].zone[2];
+        if !(WALK[0]..WALK[1]).contains(&way) {
+            faults.push(format!("{} to {}: {way:.0} m", two[0].key, two[1].key));
+        }
+    }
+    faults.extend(water(a));
+    faults
+}
+
+/// The tide leaves everybody a way out, and every fight can be got to at some water.
+fn water(a: &Area) -> Vec<Fault> {
+    let (g, d, w) = (&a.ground, &a.def, &a.waters);
+    if !w.has_tide() {
+        return vec![];
+    }
+    let mut faults = vec![];
+    let levels = [0.0, 0.5, 1.0];
+    for level in levels {
+        for from in cells(a).filter(|p| g.clearance(*p, u32::MAX) > TIGHT) {
+            let mut p = from;
+            let mut secs = 0.0;
+            while w.depth(p, level) == Depth::Deep && secs < 12.0 {
+                p = g.slide(p, w.shore(p) * (CURRENT * 0.05), 0.38, u32::MAX);
+                secs += 0.05;
+            }
+            if secs >= 12.0 {
+                faults.push(format!(
+                    "the water does not let go at {from:?}, level {level}"
+                ));
+                break;
+            }
+        }
+    }
+    for gr in &d.groups {
+        let some = levels.iter().any(|l| {
+            let dry = |p| w.depth(p, *l) < Depth::Deep;
+            g.flow_where(d.start, u32::MAX, 3000.0, dry)
+                .next(at(gr.zone))
+                .is_some()
+        });
+        if !some {
+            faults.push(format!("{}: only by swimming", gr.key));
+        }
+    }
+    faults
+}
+
+/// Not more than three fights before there is a place to breathe.
+pub fn rests(r: &Recipe) -> Vec<Fault> {
+    let mut fights = 0;
+    let mut faults = vec![];
+    for c in r.courts.iter().filter(|c| c.from.is_none()) {
+        if c.group.is_none() || c.fire {
+            fights = 0;
+        }
+        fights += u32::from(c.group.is_some());
+        if fights == 4 {
+            faults.push(format!("{}: the fourth fight without a rest", c.key));
+        }
+    }
+    faults
+}
+
+#[derive(Debug, Clone, Default)]
+pub struct Tried {
+    /// Which group was cleared when, in seconds.
+    pub cleared: Vec<(usize, f32)>,
+    pub secs: f32,
+    pub downs: u32,
+    /// Part of their health that each lost, over all.
+    pub lost: f32,
+    pub done: bool,
+}
+
+/// Bots of the level of this map play it.
+pub fn bots(c: &Arc<Content>, area: u8, players: usize, seed: u64, most: f32) -> Tried {
+    let mut t = Table::with(c.clone(), seed);
+    let mut rng = Rng::new(seed);
+    let level = c.area(area).map_or(1, |a| a.def.level);
+    for i in 0..players {
+        let id = t.join(["Ada", "Bryn", "Cass", "Dorn"][i % 4]);
+        let p = &mut t.players[i];
+        p.hero.save = Save {
+            sheet: Sheet {
+                name: Text::new("Bot"),
+                level,
+                ..Default::default()
+            },
+            ..Default::default()
+        };
+        p.hero.dress();
+        p.hero.hp = p.hero.stats.hp;
+        p.bot.branch = Some([Branch::Blade, Branch::Bell, Branch::Rose][(i + seed as usize) % 3]);
+        // What one has found by then.
+        let n = if level == 1 { 0 } else { 14 };
+        p.bag = (0..n)
+            .filter_map(|_| loot::roll(&c.loot, level, (0, 1.0), &mut rng))
+            .collect();
+        t.world.open_ways(&[(area, 1)]);
+        t.world.handle(id, ClientMsg::Travel { area, way: 0 });
+    }
+    t.run(0.5, |_| false);
+    let all = c.area(area).map_or(0, |a| a.def.groups.len());
+    let from = t.time;
+    let mut tried = Tried::default();
+    tried.done = t.run(most, |t| {
+        let now = t.players[0].mirror.area.cleared;
+        for i in 0..all {
+            if now >> i & 1 == 1 && !tried.cleared.iter().any(|c| c.0 == i) {
+                tried.cleared.push((i, t.time - from));
+            }
+        }
+        tried.cleared.len() == all
+    });
+    tried.secs = t.time - from;
+    tried.downs = t.players.iter().map(|p| p.downs).sum();
+    let lost = |p: &knell_sim::trial::One| p.hurt / p.hero.stats.hp;
+    tried.lost = t.players.iter().map(lost).sum::<f32>() / players.max(1) as f32;
+    if !tried.done {
+        let p = &t.players[0];
+        let id = PlayerId(0);
+        eprintln!(
+            "bot {id:?} stands at {:?} in area {}",
+            p.hero.pos, p.mirror.area.area
+        );
+    }
+    tried
+}

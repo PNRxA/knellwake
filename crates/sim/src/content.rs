@@ -822,6 +822,15 @@ pub struct GroupDef {
     pub waves: Vec<Vec<Spawn>>,
     #[serde(default)]
     pub left: usize,
+    /// What the ground is like there, in one word, and what is met here for the first time: kinds
+    /// of enemies, rules, people. Nobody but the check of variety (`crates/maps`) reads these.
+    #[serde(default)]
+    pub ground: String,
+    #[serde(default)]
+    pub new: Vec<String>,
+    /// Not on the main way.
+    #[serde(default)]
+    pub side: bool,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -934,6 +943,23 @@ impl Content {
     }
 
     /// Reads and checks. (Tests bring their own files.)
+    /// The content of the game with one more area, or with this one in the place of the one that
+    /// has its key. For the map tool.
+    pub fn with_area(area: &str) -> Result<Arc<Content>, ContentError> {
+        #[derive(Deserialize)]
+        struct Key {
+            key: String,
+        }
+        let key = |s: &str| serde_json::from_str::<Key>(s).map(|k| k.key).ok();
+        let new = key(area);
+        let mut areas: Vec<&str> = FILES[4..].to_vec();
+        match areas.iter().position(|a| key(a) == new) {
+            Some(i) => areas[i] = area,
+            None => areas.push(area),
+        }
+        Self::parse([FILES[0], FILES[1], FILES[2], FILES[3]], &areas).map(Arc::new)
+    }
+
     pub fn parse(
         [foes, hero, loot, growth]: [&str; 4],
         areas: &[&str],

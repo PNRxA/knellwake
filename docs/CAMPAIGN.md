@@ -233,7 +233,6 @@ with characters saved by this release, kept in the repository.
 
 - **Size.** The built picture of a map is 3.5 MB (cloister) to 12 MB (Rowanfall). The release has 24 maps, 12 of them from pieces: 85 to 290 MB with one variant of each, 170 to 580 MB with three. Best would be that pieces are drawn once and joined in the game (work in the renderer). **To be decided before the pieces of act 2; act 1 does not need it.** Until then: one variant each, and variety from groups and side places.
 - **Figures and sounds** are the largest part, not the rules: 13 new enemies (Straw Cattle not counted), 6 mini-bosses, about 12 people for the release. If something has to go: first the third side place of an act, then variants, then the fourth new enemy; never the steps.
-- `List<AreaState, 16>` on the wire is too short for 24 maps.
 - Nothing about length is known until a person has played act 1. So act 1 first, then measure, then correct the numbers of acts 2 and 3.
 
 # Order of building
