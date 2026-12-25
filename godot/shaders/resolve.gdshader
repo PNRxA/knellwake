@@ -24,7 +24,7 @@ uniform vec2 org;               // world pixel in the corner of the picture: pat
 uniform bool reflections = true;
 uniform bool shafts = true;
 uniform bool hero_line = false; // accessibility: a pale line round wardens
-uniform vec3 hero_shape = vec3(0.86, 0.16, 0.17); // flat colour of the local warden behind others
+uniform vec3 hero_shape = vec3(1.0, 0.36, 0.27); // line and dots of the local warden behind others
 uniform bool count = false;     // review: brightness = texture reads / 256
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash1(i), hash1(i + vec2(1, 0)), f.x), mix(hash1(i + vec2(0, 1)), hash1(i + vec2(1, 1)), f.x), f.y); }
 void vertex() { POSITION = vec4(VERTEX.xy * 2.0, 1.0, 1.0); }
@@ -44,7 +44,6 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 	rc++; float d0 = texelFetch(dep, p, 0).r; vec4 v = ip * vec4((vec2(p) + 0.5) / vs * 2.0 - 1.0, d0, 1.0); v.xyz /= v.w; bool thr = cls == 1.0 && sub == 127.0; if (thr) { v.z -= THROUGH; sub = 126.0; } float z = -v.z; zz = z; wp = (iv * vec4(v.xyz, 1.0)).xyz; wp.y /= YS; lit = 0;
 	bool ground = cls < 0.5; wet = ground ? floor(fl / 4.0) : 0.0; float open_ = ground ? mod(fl, 4.0) : 1.0; if (ground) fl = 0.0;
 	bool line = false; float lramp = 0.0, lcls = 0.0, best = 1e9, inner = 0.0, rim = 0.0; bool fx = cls == 10.0 || cls == 11.0; int near = 0;
-	if (thr) { rc += 2; if (floor(texelFetch(scr, clamp(p + ivec2(-1, 0), ivec2(0), mx), 0).r / 64.0) != 1.0 && floor(texelFetch(scr, clamp(p + ivec2(1, 0), ivec2(0), mx), 0).r / 64.0) != 1.0) return hero_shape; }
 	if (!fx) {
 		ivec2 of[4] = { ivec2(-1, 0), ivec2(0, -1), ivec2(1, 0), ivec2(0, 1) };
 		for (int i = 0; i < 4; i++) {
@@ -55,7 +54,10 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 			} else if (cls > 0.5 && cls < 21.5) { float zn = viewz(q, vs, ip, rc) + (nt ? THROUGH : 0.0); if (zn < z - (cls < 12.5 ? 0.10 : 0.22)) inner = 1.0; }
 		}
 	}
-	if (near > 0 && cls > 1.5 && !ground) return near > 2 ? hero_shape * 0.93 : vec3(0.98, 0.86, 0.66);
+	if (cls > 1.5 && cls < 9.5 && near < 3) {      // the outline of the local warden on whoever covers him
+		int cor = 0; if (near == 0) { rc += 4; for (int i = 0; i < 4; i++) { vec3 nc = texelFetch(scr, clamp(p + ivec2((i & 1) * 2 - 1, (i & 2) - 1), ivec2(0), mx), 0).rgb; if (floor(nc.r / 64.0) == 1.0 && floor(floor(nc.b + 0.5) / 16.0) == 127.0) cor++; } }
+		if (near > 0 || cor > 1) return hero_shape;
+	}
 	bool fig = cls > 0.5 && cls < 9.5; bool own = fl > 1.5 || line;
 	if (line && hero_line && lcls == 1.0) return vec3(0.96, 0.90, 0.74);
 	if (own) { rc++; lit = fl > 1.5 ? 9 : 0; return line ? texelFetch(ramps, ivec2(0, int(lramp)), 0).rgb : pal(ramp, lv); }
@@ -90,7 +92,14 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 }
 void fragment() {
 	int rc = 0; ivec2 p = ivec2(FRAGCOORD.xy); vec3 wp; float cls, wet, z; int lit;
-	vec3 o = shade(p, VIEWPORT_SIZE, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, wp, cls, wet, z, lit, rc);
+	// a pixel of the second drawing that lies on somebody else: one in four stays, the others show the one in front again
+	ivec2 at = p; bool dot_ = false; rc++; vec3 c0 = texelFetch(scr, p, 0).rgb;
+	if (floor(c0.r / 64.0) == 1.0 && floor(floor(c0.b + 0.5) / 16.0) == 127.0) {
+		ivec2 l = max(p - ivec2(1, 0), ivec2(0)), r = min(p + ivec2(1, 0), ivec2(VIEWPORT_SIZE) - 1); rc += 2;
+		if (floor(texelFetch(scr, l, 0).r / 64.0) != 1.0 && floor(texelFetch(scr, r, 0).r / 64.0) != 1.0) { at = l; ivec2 g = p + ivec2(org); dot_ = (g.y & 1) == 0 && ((g.x + g.y) & 3) == 1; }
+	}
+	vec3 o = shade(at, VIEWPORT_SIZE, INV_PROJECTION_MATRIX, INV_VIEW_MATRIX, wp, cls, wet, z, lit, rc);
+	if (dot_) { o = hero_shape; lit = 9; }
 	ivec2 w = p + ivec2(org); bool pool = wet > 1.5;
 	if (reflections && lit < 9 && wet > 0.5 && (pool || (w.y & 1) == 0)) {
 		// wet stone: march up the screen along the mirrored ray (heights are stretched by YS, so the mirror is exact in the stretched world)

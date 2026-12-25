@@ -716,6 +716,9 @@ impl KnellDemo {
             .cloned()
             .unwrap_or_else(|| "saint_ebb".into());
         v.load_area(&area)?;
+        if let Some(a) = v.area.as_mut().filter(|_| self.args.contains_key("pan")) {
+            a.desc.weather.rain = 0;
+        }
         let mut hud = Hud::new(&me, &v)?;
         let place = |v: &View, id: &str| {
             v.area
@@ -1011,6 +1014,15 @@ impl KnellDemo {
             };
             view.frame(p.hero.p.lerp(b.p, mix));
         }
+        if let Some(v) = self.args.get("pan").and_then(|v| v.parse::<f32>().ok()) {
+            // a slow glide for the crawl test: only the camera moves
+            let at = view
+                .area
+                .as_ref()
+                .and_then(|a| a.spawn("chapter"))
+                .unwrap_or(V3::ZERO);
+            view.cut_to(at + V3::new(v * t, 0.0, v * 0.6 * t));
+        }
         view.advance(dt);
         self.card -= dt;
         if let Some(h) = &mut self.hud {
@@ -1019,6 +1031,21 @@ impl KnellDemo {
                     h.number(at, &s, k);
                 }
                 h.kills = p.kills;
+                h.plate = p
+                    .mobs
+                    .iter()
+                    .filter(|m| m.hp > 0.0 && m.kind != Kind::Wheelbearer)
+                    .min_by(|a, b| {
+                        a.p.distance_to(p.hero.p)
+                            .total_cmp(&b.p.distance_to(p.hero.p))
+                    })
+                    .map(|m| {
+                        (
+                            m.id,
+                            format!("{:?}", m.kind),
+                            (m.hp / health(m.kind)).clamp(0.0, 1.0),
+                        )
+                    });
             }
             h.health = 0.72 + 0.02 * (t * 0.7).sin();
             h.toll = (0.15 + t * 0.09) % 1.0;

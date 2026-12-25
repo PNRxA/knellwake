@@ -1477,7 +1477,7 @@ impl Fx {
             if hot {
                 self.stroke(b, a, w + 1.0, c.ramp, if self.soft { 4.2 } else { 5.6 });
             } else {
-                self.stroke(b, a, w, self.a.ramp.ink, 0.0);
+                self.stroke(b, a, (w * 0.55).max(1.0), self.a.ramp.ink, 0.0);
             }
         }
         self.cracks.retain(|c| t - c.t0 < c.hot + 5.0);

@@ -175,7 +175,7 @@ fn spec(k: Kind) -> &'static Spec {
             run_from: 99.0,
             weapon: None,
             radius: 0.55,
-            eye: [0.075, 1.66, 0.33],
+            eye: [0.050, 1.667, 0.315],
             posture: &[
                 (Spine, [10.0, 0.0, 0.0]),
                 (Head, [-14.0, 0.0, 0.0]),
@@ -785,11 +785,21 @@ impl Figure {
                 // a lying body rests on whatever part of it is lowest, not on the height the clip had in mind
                 self.pose.lift = 0.0;
                 let root = self.pose.root();
-                let low = [(Bone::Hips, 0.10), (Bone::Chest, 0.11), (Bone::Head, 0.12), (Bone::CalfL, 0.05), (Bone::CalfR, 0.05)]
-                    .into_iter()
-                    .map(|(b, r)| (root * self.pose.g[b as usize].origin).y - r * self.pose.scale)
-                    .fold(f32::MAX, f32::min);
-                let free = if self.flight.is_some() { self.pose.air } else { 0.0 };
+                let low = [
+                    (Bone::Hips, 0.10),
+                    (Bone::Chest, 0.11),
+                    (Bone::Head, 0.12),
+                    (Bone::CalfL, 0.05),
+                    (Bone::CalfR, 0.05),
+                ]
+                .into_iter()
+                .map(|(b, r)| (root * self.pose.g[b as usize].origin).y - r * self.pose.scale)
+                .fold(f32::MAX, f32::min);
+                let free = if self.flight.is_some() {
+                    self.pose.air
+                } else {
+                    0.0
+                };
                 self.pose.lift = (free - low) / self.pose.scale;
             }
             self.gs = self.pose.g;

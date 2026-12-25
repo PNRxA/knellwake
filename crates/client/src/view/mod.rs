@@ -693,9 +693,20 @@ impl View {
                 });
                 for (p, n) in f.eyes().into_iter().flatten() {
                     if n.dot(V3::new(0.0, 0.45, 0.89)) > 0.12 {
-                        let big = f.kind == Kind::Wheelbearer || hot;
-                        self.fx
-                            .dot(p, big, ember, if hot { 1.8 } else { 1.0 }, 0.16);
+                        let big = hot && f.kind != Kind::Wheelbearer;
+                        self.fx.dot(
+                            p,
+                            big,
+                            ember,
+                            if f.kind == Kind::Wheelbearer {
+                                -2.0
+                            } else if hot {
+                                1.8
+                            } else {
+                                1.0
+                            },
+                            0.16,
+                        );
                     }
                 }
                 if f.kind == Kind::Candler {

@@ -155,15 +155,30 @@ def brute():
     for k in range(5): a=-1.1+.55*k; m.add(tube([(-.27,Y+.15,-.05+.10*np.sin(a)),(-.30-.03*k%2,Y+.36,-.05+.24*np.sin(a))],[.034,.003],5),'iron','upperarm_r',2.6)
     # iron hooks on the hump that hold the wheel when it rests on the back
     for q in (1,-1): m.add(tube([(q*.16,1.60,-.22),(q*.20,1.74,-.34),(q*.20,1.84,-.36),(q*.20,1.88,-.28)],[.034,.030,.026,.006],6),'iron','spine_03',2.2)
-    # head: a riveted iron muzzle, lower jaw torn open, two coals for eyes
-    m.part='skull'; h=A([0,1.66,.13])
-    m.add(tube([(0,1.45,-.02),(0,1.56,.07)],[.15,.12],8),'flesh','neck_01',.1)
-    m.add(ell(h+(0,.03,-.01),(.155,.165,.165),pw=2.4),'iron','Head',.4); m.add(tube([h+(0,.19,-.10),h+(0,.17,.10),h+(0,.02,.175)],[.02,.034,.03],6),'rust','Head',1.6); [m.add(tube([h+(0,.16-.05*abs(k),.02+.06*k),h+(0,.33-.05*abs(k),.02+.10*k)],[.026,.003],5),'steel','Head',.8) for k in (-2,-1,0,1,2)]; m.add(tube([h+(.16*np.sin(t),.045,.165*np.cos(t)) for t in np.linspace(-2.2,2.2,13)],[.022]*13,5),'steel','Head',.2)
-    for q in (1,-1): m.add(slab([(q*.03,.025),(q*.12,.05),(q*.115,-.01),(q*.03,-.02)],.02,h+(0,-.02,.158)),'ember','Head',1.8); m.add(tube([h+(q*.12,.08,-.02),h+(q*.27,.15,-.04),h+(q*.36,.32,.02),h+(q*.31,.48,.12)],[.062,.052,.036,.004],7),'bone','Head',-.4)
-    m.add(ell(h+(0,-.13,.07),(.105,.09,.12)),'gore','Head',-.6)
-    for k in range(5): x=-.08+.04*k; m.add(tube([h+(x,-.075,.17),h+(x,-.15,.185)],[.020,.003],5),'bone','Head',.8); m.add(tube([h+(x*.9,-.235,.15),h+(x*.9,-.165,.175)],[.018,.003],5),'bone','Head',.6)
-    m.add(tube([h+(-.12,-.14,.02),h+(-.09,-.235,.13),h+(0,-.25,.165),h+(.09,-.235,.13),h+(.12,-.14,.02)],[.035]*5,6),'flesh','Head',.2)
-    for q in (1,-1): m.add(tube([h+(q*.13,-.10,.10),h+(q*.20,-.28,.17),h+(q*.13,-.44,.24)],[.022,.020,.018],5),'iron','Head',2.4)
+    # head: a dead man's face, sunken, under an iron helm that split when they broke him; wire binds the jaw shut and chains it to the wheel
+    m.part='skull'; h=A([0,1.665,.135])
+    m.add(tube([(0,1.45,-.02),(0,1.57,.07)],[.14,.10],8),'flesh','neck_01',.1)
+    m.add(ell(h+(0,-.005,.02),(.122,.165,.135),pw=2.2),'bone','Head',-.7); m.add(ell(h+(0,.13,-.03),(.115,.09,.14)),'gore','Head',-1.2)
+    m.add(tube([h+(-.105,.035,.115),h+(-.05,.052,.150),h+(0,.040,.158),h+(.05,.052,.150),h+(.105,.035,.115)],[.022,.028,.022,.028,.022],6),'bone','Head',-.1)     # brow
+    for q in (1,-1):
+        m.add(ell(h+(q*.053,.004,.140),(.037,.032,.032)),'ink','Head'); m.add(ell(h+(q*.050,.002,.166),(.011,.010,.010)),'ember','Head',.6)      # deep sockets, a coal in each
+        m.add(ell(h+(q*.084,-.078,.112),(.024,.052,.036),(0,0,q*10)),'black','Head',-.4); m.add(ell(h+(q*.094,-.026,.108),(.030,.022,.034)),'bone','Head',.0)           # hollow cheek, cheekbone
+    m.add(slab([(-.018,-.052),(.018,-.052),(.0,-.008)],.008,h+(0,0,.160)),'ink','Head',flat=True)                                                # no nose left
+    m.add(ell(h+(0,-.150,.062),(.056,.048,.074),pw=3),'bone','Head',-.9); m.add(ell(h+(0,-.094,.120),(.062,.024,.034)),'ink','Head')
+    for k in range(6):      # two rows of plain teeth, clenched, one gone
+        x=-.045+.018*k
+        if k!=4: m.add(box(h+(x,-.083,.157-.012*abs(k-2.5)/2.5),(.0078,.011,.007)),'bone','Head',1.0)
+        m.add(box(h+(x,-.107,.150-.012*abs(k-2.5)/2.5),(.0078,.010,.007)),'bone','Head',.4)
+    for a,b in ((-.07,-.13),(-.13,-.07)): m.add(tube([h+(-.088,a,.110),h+(-.03,a*.62+b*.38,.166),h+(.03,a*.38+b*.62,.166),h+(.088,b,.110)],[.008]*4,5),'iron','Head',2.6)     # wire, crossed over the mouth
+    m.add(tube([h+(.136*np.sin(t),-.015+.180*np.cos(t),.055) for t in np.linspace(0,6.283,21)],[.010]*21,5),'iron','Head',1.6)                      # over the crown, under the chin
+    for q in (1,-1):         # the two halves of the helm, sprung apart
+        V,F=ell((0,0,0),(.168,.175,.175),nu=22,nv=14); ct=V[F].mean(1); F=F[(ct[:,1]>.02)&(ct[:,0]*q>.0)]; T=rot((0,0,-q*17)); m.add((V@T.T+h+(q*.030,.030,-.02),F),'iron','Head',1.0)
+        E=[T@A([q*.172*np.sin(t),.022,.178*np.cos(t)])+h+(q*.030,.030,-.02) for t in np.linspace(.0,3.1,11)]; m.add(tube(E,[.017]*11,6),'steel','Head',-.2)
+        E=[T@A([0,.180*np.sin(t),.180*np.cos(t)])+h+(q*.030,.030,-.02) for t in np.linspace(.12,2.9,9)]; m.add(tube(E,[.013]*9,5),'steel','Head',-.4)
+        for t in (.5,1.1,1.8): m.add(ell(T@A([q*.175*np.sin(t),.055,.180*np.cos(t)])+h+(q*.030,.030,-.02),(.014,.014,.014)),'steel','Head',.4)
+        P=[h+(q*.115,-.105,.075),h+(q*.20,-.17,.03),h+(q*.27,-.16,-.10),h+(q*.24,-.02,-.30)]       # chain from the jaw back to the hooks that carry the wheel
+        for (u,v) in zip(P[:-1],P[1:]):
+            for f in (.15,.5,.85): m.add(ell(u*(1-f)+v*f,(.026,.019,.024)),'iron','spine_03' if f>.4 or u is not P[0] else 'Head',2.4)
     m.save()
 def wheel(m,lit=False):
     """the breaking wheel it was tied to. Axis along z, centre at the origin; lit = second phase, the rim burns"""
