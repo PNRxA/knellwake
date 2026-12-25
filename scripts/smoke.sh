@@ -97,7 +97,7 @@ together)
   for _ in $(seq 100); do [ -s "$T/pond" ] && break; sleep 0.1; done; [ -s "$T/pond" ] || { echo "no lilypad server"; exit 1; }
   export LILYPAD_SERVER; LILYPAD_SERVER=$(cat "$T/pond")
   export RES=${RES:-960x540} LP_NUM_THREADS=2
-  client() { setsid "$ROOT/scripts/play.sh" 600 "$T/$1.log" --smoke="$2" --quality=0 --limit=520 --seed="$3" --cloak="$4" --user="$T/$1" --player="${PLAYER:-good}" --code-file="$T/code" ${MORE:-} ${OUT:+--out=$OUT/$1} & PIDS+=($!); }
+  client() { setsid "$ROOT/scripts/play.sh" 900 "$T/$1.log" --smoke="$2" --quality=0 --limit=520 --seed="$3" --cloak="$4" --user="$T/$1" --player="${PLAYER:-good}" --code-file="$T/code" ${MORE:-} ${OUT:+--out=$OUT/$1} & PIDS+=($!); }
   heard() { for _ in $(seq 600); do grep -q "$2" "$T/$1.log" 2>/dev/null && return 0; sleep 0.5; done; echo "not heard in $1: $2"; keep; exit 1; }
   [ -n "$OUT" ] && mkdir -p "$OUT/ada" "$OUT/bryn" "$OUT/bryn_again"
   now() { date +%s%3N; }

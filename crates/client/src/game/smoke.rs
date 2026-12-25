@@ -98,6 +98,8 @@ pub struct Smoke {
     /// Together, and the host is taken away: seconds alone since, and the experience at that moment.
     left: Option<(f32, f32)>,
     waits_for_end: bool,
+    /// When the guest was last made to fall.
+    fell: f32,
     /// The area one is in, and since when.
     stay: Option<(String, f32)>,
     /// Memory for pictures after a map, the first time.
@@ -199,6 +201,7 @@ impl Smoke {
             broken: Broken::new(args.get("break"), args.get("die")),
             left: None,
             stay: None,
+            fell: -99.0,
             waits_for_end: args.contains_key("orphan"),
             first: HashMap::new(),
         }
@@ -1056,7 +1059,10 @@ impl Smoke {
         if f.info.downed {
             self.seen.insert("friend down");
         }
-        if falls && !r.hero.downed && self.seen.insert("down") {
+        // (Again after a while: the host may have been down, too, and nobody was helped up.)
+        if falls && !r.hero.downed && self.t > self.fell + 15.0 {
+            self.fell = self.t;
+            self.seen.insert("down");
             r.hero.hp = 0.0;
             r.hero.downed = true;
             r.hero.act = HeroAct::Downed;

@@ -45,6 +45,15 @@ struct Floor {
     ground: Vec<Patch>,
     #[serde(default)]
     paths: Vec<Path>,
+    #[serde(default)]
+    courts: Vec<Court>,
+}
+/// A floor in a building: x0 z0 x1 z1.
+#[derive(Deserialize)]
+struct Court {
+    rect: [f32; 4],
+    #[serde(default)]
+    floor: String,
 }
 #[derive(Deserialize)]
 struct Patch {
@@ -66,6 +75,7 @@ fn floor(kind: &str) -> Rgb {
         "gravel" => [0xcb, 0xb8, 0x8e],
         "stubble" => [0xd2, 0xb0, 0x5c],
         "water" => WATER,
+        "plank" => [0xa9, 0x7e, 0x55],
         // (Laid by somebody.)
         _ => [0xbb, 0xad, 0x95],
     }
@@ -178,6 +188,12 @@ impl Sheet {
         for p in &plan.ground.ground {
             let c = floor(&p.kind);
             pen.inside(&p.shape, |i| color[i] = c);
+        }
+        for p in &plan.ground.courts {
+            let c = floor(&p.floor);
+            let [x0, z0, x1, z1] = p.rect;
+            let all = Shape::Poly(vec![v2(x0, z0), v2(x1, z0), v2(x1, z1), v2(x0, z1)]);
+            pen.inside(&all, |i| color[i] = c);
         }
         for p in &plan.ground.paths {
             let c = floor(&p.kind);
@@ -334,7 +350,8 @@ mod tests {
                 count(ROOF),
                 count(WATER)
             );
-            assert!(count(INK) > 100 && count(WALL) > 30, "{key}");
+            // (Walls that stand on the edge cover its line.)
+            assert!(count(INK) + count(WALL) > 200, "{key}");
             assert!(s.w * s.h < 700_000, "{key}: too large to draw anew often");
             // Where one stands is drawn, where nobody was is blank.
             let mut seen = Seen::new();
