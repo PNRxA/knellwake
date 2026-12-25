@@ -21,6 +21,8 @@ pub const FAR: i32 = 3;
 const COMING: i32 = 2;
 /// Seconds between the beginnings of two attacks on the same player, at least.
 const GAP: f32 = 0.25;
+/// So much faster than they walk do they gather.
+const GATHERS: f32 = 1.7;
 /// How far ahead of a running target blows are aimed, as a part of the time until they land.
 const AHEAD: f32 = 0.45;
 /// So much faster than usual when it is one's turn.
@@ -101,6 +103,8 @@ pub struct Foe {
     /// Which way it circles.
     pub(crate) side: f32,
     think: f32,
+    /// Where it waits until its pack comes (`pack.rs`).
+    pub(crate) slot: Option<V2>,
     /// On the players' side (`errand.rs` moves it).
     pub(crate) friend: bool,
     /// Can go straight to the target; can see it.
@@ -255,6 +259,7 @@ impl Foe {
             sees: true,
             boss: d.is_boss(),
             friend: d.friend,
+            slot: None,
         }
     }
 
@@ -612,6 +617,20 @@ impl Foe {
         let to = prey.pos - self.pos;
         let dist = to.len();
         let quick = self.quick(d);
+        if let Some(slot) = self.slot {
+            // With the others, not alone. (At a run: whoever is still on the way is no danger.)
+            self.turn = None;
+            let off = slot - self.pos;
+            let straight = d.flies || a.ground.clear(self.pos, slot, d.radius, a.open);
+            let way = if straight {
+                off.at_most(1.0)
+            } else {
+                self.way(a, prey.pos)
+            };
+            let vel = way * (d.speed * quick * GATHERS) + self.room(d, a);
+            self.pos = self.goes(d, a, vel * a.dt);
+            return self.turns_to(d, if off.len() < 2.0 { to } else { vel }, a.dt);
+        }
         self.pause -= a.dt * quick;
 
         // Is it our turn?

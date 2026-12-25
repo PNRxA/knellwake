@@ -98,6 +98,14 @@ a wound by `charge_hurt`; full at 100. `mend`: seconds without a wound, and the 
 reuse one. Everybody rolls for themselves; `loot` of an enemy is the chance, 1 and more means so many things, the first of them at least hallowed.
 A **relic** is an item of the last rarity with a rule of its own (`effects`, see below).
 
+## Acts, and what is in this release
+
+`growth.json`, `acts`: `released` (its areas can be entered; the ways into others are shut, and the boss of the last open area opens the next tier) and `whole` (all of its maps are in the game). Areas and kinds have an `act` (1 if nothing is said). `content.released(act)` tells which figures and sounds have to be there.
+`Content::game()` is this release; `Content::everything()` has all ways open, for tests.
+
+**Experience.** Until act 1 is `whole`, levels come as in the short version (`xp.first`, `grow`). From then on `xp.long` counts: `each` for one level, times what the level makes of enemies, and by how far somebody is above the place: `above` [1, 0.6, 0.25, 0.08, 0.02], `below` 1.25. So one map is about one level, and whoever clears everything
+or helps a friend is at most two levels ahead (`nobody_runs_away_from_the_level_of_the_maps`; it counts with the graveyard as the measure of every map until the others are there). **Set `whole` for act 1 in the same commit that puts its maps into the game, never apart**: the four maps of now would leave people at level 5 in front of enemies of level 13.
+
 ## growth.json
 
 `tree`: 24 nodes in three branches (`blade`, `bell`, `rose`), one point for each level after the first. `after`: one of these has to be learned before. `at`: column and row in the picture.
@@ -136,7 +144,7 @@ What a rule does sets off no other rule, except by killing. The tests refuse a n
 | `events`, more | One thing each: `hold` or `toll` (above); `carry {to, secs}` (the thing lies at the first point; full hands, a dodge or a wound drops it, after `secs` it is back there; 0: no hurry); `lead {foe, to, near, ahead}` (a figure with `friend`: goes while somebody is within `near`; `ahead`: it knows the way and waits, else it follows; it cowers from enemies and never dies); `outrun {to, speed, wait}` (comes from the first point along the way to `to`; whoever is caught is put 7 m ahead for a tenth of their health); `defend` (seconds; `waves` come again and again; a point that is lost begins anew); `choose` (so many answers; the host decides) |
 | `events`: `story`, `after` | `story`: stays done, is saved with the character (`area/event`), counts in `after` of gates and exits like a group. `after`: events that have to be done before, here or `area/event`. **None can get stuck:** whatever goes wrong begins again close by. `crates/sim/tests/errands.rs` tries each kind alone, with four, with people coming and going, without the host, and done badly |
 | `finds` | Things that lie around, at most 128: `chest` (things and gold for everybody near), `pot` (breaks at a blow), `gold`, `shrine` (half the health back, a full bell, 45 s of strength for those within 9 m), `note` (`text`: key of a text). `after` as for gates. Each once |
-| `groups`, more | `side`: nobody has to clear it. `sight`: how far they see before they are awake, as part of what their kind sees. `walks`: places they go round to until they see somebody. `ground`, `new`: for the check of variety only |
+| `groups`, more | `side`: nobody has to clear it. `sight`: how far they see before they are awake, as part of what their kind sees. `walks`: places they go round to until they see somebody. `pack`: they gather out of reach first, up to 2.6 s, on two sides and with one or two behind, then come together; one pack in eight calls the nearest one (`ServerMsg::Called`). In all maps no more wake while 12 + 7 for each player are awake; the last pack may go beyond that. `ground`, `new`: for the check of variety only |
 | `hazards` | With `cloud` and `vents`: a cloud from one of these places. Else: something that comes down near players in `zone`, `every` so many seconds. Enemies are hurt by it, too. `sets_fire`; or `gust {metres, secs}`: wind that pushes everybody in the zone who has nothing solid within 2.6 m on the side it comes from |
 
 Doors should be 3 m wide or more: large enemies have to get through. The Cloister: lychgate (start) - arcade - garth, a square with a

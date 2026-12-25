@@ -18,6 +18,7 @@ mod habits;
 mod hero;
 pub mod loot;
 mod mirror;
+mod pack;
 mod place;
 mod powers;
 mod run;

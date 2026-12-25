@@ -36,7 +36,7 @@ pub const FRAME: f32 = 1.0 / 60.0;
 
 impl Table {
     pub fn new(seed: u64) -> Self {
-        Self::with(Content::game().expect("the content is tested"), seed)
+        Self::with(Content::everything().expect("the content is tested"), seed)
     }
 
     pub fn with(content: Arc<Content>, seed: u64) -> Self {

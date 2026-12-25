@@ -415,6 +415,10 @@ pub enum ServerMsg {
     /// Of the story of this world: area, event, and what was chosen (from 1 on; 0: nothing to
     /// choose). All of it for who comes in, and each new one.
     Story(List<(u8, u8, u8), 128>),
+    /// A pack that has woken here calls the next one.
+    Called {
+        pos: Pos,
+    },
     /// Things to find in this area, by index: `done` of them are open, broken or taken. All of
     /// them for who comes in, and each new one, with who has found it.
     Found {

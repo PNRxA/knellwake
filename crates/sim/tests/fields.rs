@@ -652,3 +652,91 @@ fn every_attack_of_the_flats_can_be_escaped_in_the_water() {
         }
     }
 }
+
+/// Three at a time, as when packs mix: drawn at random, since there are too many. Whoever sees each
+/// of them 0.3 s after it is announced has to have a way out of all.
+#[test]
+fn three_attacks_can_be_escaped() {
+    let c = Content::game().unwrap();
+    let mut rng = geom::Rng::new(77);
+    let (mut tried, mut stuck) = (0, std::collections::BTreeMap::<String, u32>::new());
+    let mut out = vec![];
+    for area in &c.areas {
+        let groups = area
+            .def
+            .groups
+            .iter()
+            .flat_map(|g| g.waves.iter())
+            .flatten();
+        let mut foes: Vec<&FoeDef> = groups
+            .filter_map(|s| c.foe_index(&s.foe).map(|i| &c.foes[i]))
+            .collect();
+        // And whom those call: helpers of bosses.
+        for f in foes.clone() {
+            for a in &f.attacks {
+                if let Strike::Call { foe, .. } = &a.strike {
+                    foes.extend(c.foes.iter().filter(|f| f.id == foe.0));
+                }
+            }
+        }
+        foes.sort_by_key(|f| f.id);
+        foes.dedup_by_key(|f| f.id);
+        let all: Vec<(&FoeDef, usize)> = foes
+            .iter()
+            .flat_map(|f| (0..f.attacks.len()).map(move |i| (*f, i)))
+            .filter(|(f, i)| f.attack(*i).damage > 0.0)
+            .collect();
+        let mut n = 0;
+        while n < 700 {
+            let mut some = [0; 3].map(|_| {
+                let (f, i) = all[rng.below(all.len())];
+                let a = f.attack(i);
+                let near = a.range[0].max(f.radius + 0.4);
+                let mut x = Coming::new(f, i, rng.range(near, a.range[1].min(9.0).max(near)));
+                x.side = rng.range(0.0, std::f32::consts::TAU);
+                // (It lands somewhere within the same second.)
+                x.at = 1.6 + rng.range(0.0, 1.0) - a.windup;
+                x
+            });
+            let sum = |of: fn(&AttackDef) -> u8| -> u8 {
+                some.iter().map(|x| of(x.foe.attack(x.attack))).sum()
+            };
+            let many = sum(|a| a.near) > 6 || sum(|a| a.far) > 3;
+            some.sort_by(|a, b| a.at.total_cmp(&b.at));
+            let apart = some.windows(2).all(|w| w[1].at - w[0].at >= 0.25);
+            // (A boss does one thing at a time.)
+            let bosses = some.iter().filter(|x| x.foe.is_boss()).count();
+            if many || !apart || bosses > 1 {
+                continue;
+            }
+            n += 1;
+            let first = some[0].at.min(0.0);
+            some.iter_mut().for_each(|x| x.at -= first);
+            // Each time they see something new they may change their mind.
+            let mut plan: Vec<(f32, V2, f32)> = vec![];
+            let ok = (0..3).all(|k| {
+                let known = &some[..=k];
+                let from = some[k].at + 0.3;
+                let way = answers().find(|(go, at)| {
+                    let mut p = plan.clone();
+                    p.push((from, *go, *at));
+                    escapes(&c, known, &p)
+                });
+                way.is_some_and(|(go, at)| {
+                    plan.push((from, go, at));
+                    true
+                })
+            });
+            tried += 1;
+            if !ok {
+                let name = |x: &Coming| format!("{}/{}", x.foe.key, x.foe.attack(x.attack).key);
+                for x in &some {
+                    *stuck.entry(name(x)).or_default() += 1;
+                }
+                out.push(some.iter().map(name).collect::<Vec<_>>().join(" + "));
+            }
+        }
+    }
+    println!("{} of {tried} have no way out: {stuck:?}", out.len());
+    assert!(out.is_empty(), "{out:#?}");
+}

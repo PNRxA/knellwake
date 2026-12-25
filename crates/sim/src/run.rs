@@ -57,7 +57,7 @@ pub enum Scope {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-enum Stage {
+pub(crate) enum Stage {
     Waiting,
     /// So many waves have come.
     Fighting(usize),
@@ -96,7 +96,7 @@ pub struct Run {
     pub area: usize,
     pub foes: Vec<Foe>,
     pub open: u32,
-    stages: Vec<Stage>,
+    pub(crate) stages: Vec<Stage>,
     /// Seconds each group has been without anybody near.
     alone: Vec<f32>,
     pub rest: V2,
@@ -127,6 +127,10 @@ pub struct Run {
     pub events: Vec<Going>,
     /// Events that were won in this step.
     pub won: Vec<usize>,
+    /// Packs that have just woken.
+    pub(crate) gathers: Vec<crate::pack::Gather>,
+    /// Groups that were called, and in how many seconds they come.
+    pub(crate) called: Vec<(usize, f32)>,
     /// Things that are open or taken, one bit for each.
     pub found: u128,
     /// For how long somebody has stood at one of them.
@@ -190,6 +194,8 @@ impl Run {
             nets: Vec::new(),
             events: def.events.iter().map(Going::new).collect(),
             won: Vec::new(),
+            gathers: Vec::new(),
+            called: Vec::new(),
             found: 0,
             opening: BTreeMap::new(),
             gifts: Vec::new(),
@@ -342,6 +348,7 @@ impl Run {
         self.errands(c, area, (at, dt), prey);
         let level = self.level(area, at);
         self.find_ways(area, dt, prey, level);
+        self.packs(c, dt, prey);
         self.act(c, area, at, dt, prey);
         let state = self.state(c);
         if state != self.told {
@@ -381,13 +388,13 @@ impl Run {
                     }
                     let awake = self.foes.iter().any(|f| f.group == i && f.awake);
                     let more = waves < g.waves.len() && alive <= g.left && (awake || alive == 0);
-                    if more && self.foes.len() < CROWD {
+                    if more && self.foes.len() < CROWD && !self.crowded() {
                         self.stages[i] = Stage::Fighting(waves + 1);
                         self.spawn(c, i, &g.waves[waves], here.len(), true);
                     }
                     let close = here.iter().any(|p| p.dist(zone) < g.zone[2] * g.sight);
-                    if !awake && g.walks.is_empty() && close {
-                        self.wake(i);
+                    if !awake && g.walks.is_empty() && close && !self.crowded() {
+                        self.wake(c, i);
                     }
                     let far = |f: &Foe| here.iter().all(|p| p.dist(f.pos) > LOST.0);
                     let lost = self.foes.iter().filter(|f| f.group == i).all(far);
@@ -401,9 +408,13 @@ impl Run {
         }
     }
 
-    fn wake(&mut self, group: usize) {
+    pub(crate) fn wake(&mut self, c: &Content, group: usize) {
+        let was = self.foes.iter().any(|f| f.group == group && f.awake);
         for f in self.foes.iter_mut().filter(|f| f.group == group) {
             f.wake(&mut self.rng);
+        }
+        if !was {
+            self.roused(c, group);
         }
     }
 
@@ -838,7 +849,9 @@ impl Run {
         self.gaps = turns.gap;
         self.apart(c, area);
         for g in seen {
-            self.wake(g);
+            if !self.crowded() {
+                self.wake(c, g);
+            }
         }
         for (id, from) in dashed {
             self.dashed(c, area, at, id, from);
@@ -1169,7 +1182,7 @@ impl Run {
                 self.unbalance(c, at, i, if d.is_boss() { 1.8 } else { 0.8 });
             }
         }
-        self.wake(group);
+        self.wake(c, group);
     }
 
     pub(crate) fn unbalance(&mut self, c: &Content, at: u32, i: usize, secs: f32) {
@@ -1256,7 +1269,7 @@ impl Run {
         let (group, id) = (foe.group, foe.id);
         let owner = foe.owner;
         self.dead.push(Death { foe, by });
-        self.wake(group);
+        self.wake(c, group);
         // Those it has called fall with it, and with a boss everybody.
         let mine = |f: &Foe| boss && f.group == group || f.owner == Some(id);
         while let Some(j) = self.foes.iter().position(mine) {

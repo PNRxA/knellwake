@@ -430,6 +430,9 @@ impl Hero {
     /// Experience from this level to the next.
     pub fn needed(&self) -> f32 {
         let x = &self.content.hero.xp;
+        if self.content.long() {
+            return (x.long.each * crate::content::level_times(self.save.sheet.level)).round();
+        }
         (x.first * x.grow.powi(i32::from(self.save.sheet.level) - 1)).round()
     }
 
