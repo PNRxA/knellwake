@@ -1750,7 +1750,7 @@ impl Game {
         }
         hud.task = self.stage.task.clone().filter(|_| m.area.boss.is_none());
         hud.arrows = self.stage.arrows(m);
-        hud.labels = self.stage.labels(c, h, m);
+        hud.labels = self.stage.labels(c, m);
         if let Some(b) = m.area.boss
             && let (Some(f), Some(id), Some(d)) = (
                 m.foes.get(&b.enemy),

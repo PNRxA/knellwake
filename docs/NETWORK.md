@@ -51,6 +51,9 @@ are remembered. **Pause**: do not call `update`; only while `session.state() == 
 | People | `mirror.people(&content, my_pos)`: who is here, and what they have to say now (`SayDef`: `content.said(&s.text)` has the speaker and the words, `s.hint` a text with `{toll}` and the like). Nothing of it goes over the network: each client finds it out from the state of the story |
 | Arms | `mirror.arms(&content, foe)`: how many the Heap has just now, 0 to 6 (`None`: not one of those) |
 | Beat | the telegraph of `downbeat`, `voices` (1.125 s) and `fermata` (2.0 s) lands on the beat, within 35 ms; beats are where the time of the world divides by 3000 ms. `Cancel` for him: that beat is silent. `Cracked` for him: a Toll has broken it, 6 s of silence |
+| Being helped up | `ServerMsg::Lifting { player, part }`, ten times a second while it changes: `mirror.lifts` (0 to 1), for friends and for oneself. `ClientMsg::Lift` is gone: `HeroAct::Help` in one's state is enough, the world counts |
+| Wind | The `face` of any Weathercock (kind 54) is where the wind blows to: all of them look the same way. Cloth and straw in the picture should follow it. It turns by a quarter when `crow` lands |
+| From post to post | `Act::Hopping`, 0.55 s; `pos` goes along, the height of the jump is the picture's |
 | Quarrel | `ServerMsg::Quarrel { at, by, enemy }`, 0.4 s ahead, after a Toll into the beat: `by` turns to `enemy` and strikes it, the blow lands at `at` (then `enemy` staggers and loses 35 % of its health). Their `act` is `Stagger` all the while: the figure should play the blow instead until `at`. Each is struck once; `by` already faces the right way in the snapshots |
 | Nets | `mirror.nets(&content)`: from where to where |
 | Roots | An enemy (`foe` in `roots`) and a bit in `area.open`, after those of the gates. `Act::Rise`: it is growing, the way is still open |
@@ -158,7 +161,7 @@ Without a screen: `cargo run -p knell-client --example bot -- ADDRESS` joins as 
 
 postcard, one message per binary frame. 13 bytes per enemy, 16 per player, 1/64 m, 1/256 turn. No floats. A client may send 512 bytes at
 once, a server 4096; lists and texts have limits in their types (`List<T, N>`, `Text<N>`). `Hello` and `Rejected` start with bytes that never change, so that every version can be told
-who has to update. `PROTOCOL_VERSION` goes up with every change; `Content::hash` must be equal as well.
+who has to update. `PROTOCOL_VERSION` goes up with every change (a test in `knell-protocol` notices when the messages have changed and the number has not); `Content::hash` must be equal as well.
 
 ### Trust
 

@@ -113,8 +113,8 @@ impl Put {
 }
 
 /// The parts of an area that lie on the ground, and so move with a piece.
-pub const AREA: [&str; 9] = [
-    "walk", "block", "props", "rails", "water", "patches", "flats", "rafts", "flames",
+pub const AREA: [&str; 10] = [
+    "walk", "block", "props", "rails", "water", "patches", "flats", "rafts", "flames", "perches",
 ];
 pub const ART: [&str; 4] = ["courts", "windows", "props", "lights"];
 const FEATURES: [&str; 3] = ["roses", "ledgers", "puddles"];
@@ -283,7 +283,7 @@ impl Piece {
         for (k, all) in &mut area {
             for v in all.as_array_mut().into_iter().flatten() {
                 let done = match k.as_str() {
-                    "flames" => v.as_array_mut().and_then(|a| shift(a, 0, put)),
+                    "flames" | "perches" => v.as_array_mut().and_then(|a| shift(a, 0, put)),
                     _ => move_shape(v, put),
                 };
                 done.ok_or_else(|| bad(k, v))?;

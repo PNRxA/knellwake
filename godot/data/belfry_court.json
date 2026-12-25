@@ -42,7 +42,7 @@
   ],
   "exits": [
     {"after":[],"arrive":[172,19.5],"at":[98,165,1.5],"to":"undercroft"},
-    {"after":["court"],"arrive":[-6,7.5],"at":[102,21,1.6],"to":"rowanfall"}
+    {"after":["court"],"arrive":[20,114],"at":[102,21,1.6],"to":"drove_road"}
   ],
   "finds": [
     {"at":[45,15],"kind":"chest"},

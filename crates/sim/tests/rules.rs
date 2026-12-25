@@ -38,6 +38,18 @@ fn stand(w: &mut World, id: PlayerId, pos: V2) {
     w.handle(id, ClientMsg::State(state));
 }
 
+/// Stands there and does this.
+fn state(w: &mut World, id: PlayerId, pos: V2, act: HeroAct) {
+    let state = PlayerState {
+        pos: pos.into(),
+        act,
+        hp: 100,
+        hp_max: 100,
+        ..Default::default()
+    };
+    w.handle(id, ClientMsg::State(state));
+}
+
 fn hit(w: &mut World, id: PlayerId, enemy: EnemyId, damage: u16, stagger: u8, dir: V2) {
     let dir = Angle::new(dir.angle());
     let m = ClientMsg::Hit {
@@ -284,11 +296,31 @@ fn a_friend_helps_up_from_nearby_only() {
     w.handle(bryn, ClientMsg::Downed);
     let up = |w: &World| !w.players().find(|p| p.id == bryn).unwrap().downed;
     stand(&mut w, bryn, HERE + v2(6.0, 0.0));
-    w.handle(ada, ClientMsg::Lift { friend: bryn });
-    w.handle(bryn, ClientMsg::Lift { friend: bryn });
-    assert!(!up(&w));
+    let kneel = |w: &mut World, id, secs: f32, act| {
+        for _ in 0..(secs * 30.0) as usize {
+            state(w, id, HERE, act);
+            w.step(1.0 / 30.0);
+        }
+    };
+    kneel(&mut w, ada, 3.0, HeroAct::Help);
+    assert!(!up(&w), "too far");
     stand(&mut w, bryn, HERE + v2(1.0, 0.0));
-    w.handle(ada, ClientMsg::Lift { friend: bryn });
+    kneel(&mut w, ada, 1.5, HeroAct::Help);
+    // What was done stays for a moment, and does not go all at once.
+    kneel(&mut w, ada, 1.4, HeroAct::Idle);
+    assert!(!up(&w));
+    kneel(&mut w, ada, 0.6, HeroAct::Help);
+    assert!(!up(&w));
+    kneel(&mut w, ada, 0.7, HeroAct::Help);
+    assert!(up(&w));
+    // Two are quicker than one.
+    w.handle(bryn, ClientMsg::Downed);
+    let cass = w.join(sheet(), false, None).unwrap();
+    for _ in 0..42 {
+        state(&mut w, ada, HERE, HeroAct::Help);
+        state(&mut w, cass, HERE, HeroAct::Help);
+        w.step(1.0 / 30.0);
+    }
     assert!(up(&w));
 }
 
@@ -634,9 +666,11 @@ fn nonsense_does_no_harm() {
                 crack: any as u16,
                 small: any & 1 == 0,
             },
-            3 => ClientMsg::Lift {
-                friend: PlayerId(any as u8),
-            },
+            3 => ClientMsg::State(PlayerState {
+                pos,
+                act: HeroAct::Help,
+                ..Default::default()
+            }),
             4 => ClientMsg::Exit { exit: any as u8 },
             5 => ClientMsg::Downed,
             6 => ClientMsg::Ping { pos, kind: 255 },
