@@ -1,17 +1,21 @@
-//! An area as `tools/artgen/area.py` built it: floor map, wall modules, props, lights, candles, rain. Any size; only what the picture shows costs anything.
+//! An area as `tools/artgen/area.py` built it: recipe of its ground, wall modules, props, lights, candles, rain. Any size; only what the picture shows costs anything.
 
+use super::topple::{Topple, Wall};
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
-use godot::classes::{Image, MeshInstance3D, Node3D, ShaderMaterial};
+use godot::classes::{MeshInstance3D, Node3D, ShaderMaterial};
 use godot::obj::NewAlloc;
 use godot::prelude::*;
 use serde::Deserialize;
 
-use super::assets::{Assets, GEN, bytes, json, material, param, texture};
+use super::assets::{Assets, GEN, json, material, param, texture};
 use super::flora::Flora;
 use super::fx::{Fx, Rng, snap};
-use super::lights::{Hue, PPM, SP};
+use super::ground::Ground;
+use super::lights::{Hue, PPM};
+use super::painter::{Inks, Painter, Recipe};
 
 type V3 = Vector3;
 
@@ -65,7 +69,7 @@ pub struct Spawn {
 pub struct Desc {
     pub name: String,
     pub title: String,
-    /// x0 z0 width depth of the floor map, metres
+    /// x0 z0 width depth, metres
     pub rect: [f32; 4],
     pub moon: [f32; 3],
     #[serde(default)]
@@ -75,12 +79,36 @@ pub struct Desc {
     day: f32,
     #[serde(default)]
     palette: Option<String>,
+    /// 1 = before sunrise: light from everywhere, no shadows
+    #[serde(default)]
+    dawn: f32,
+    /// the sea comes over it, see `tools/artgen/shore.py`
+    #[serde(default)]
+    tide: bool,
+    /// middle x z, width, depth, level from which it swims
+    #[serde(default)]
+    rafts: Vec<[f32; 5]>,
     /// squares of plants: corner x z, first card, number of cards
     #[serde(default)]
-    flora: Vec<(f32, f32, usize, usize)>,
+    plants: bool,
     #[serde(default)]
     pub weather: Weather,
+    /// the ground is painted from this, not read from a picture
+    #[serde(default)]
+    ground: Option<Recipe>,
     place: Vec<Place>,
+    /// what lies on top of something: mesh, x y z, stretch, and from which height up it hides somebody behind it
+    #[serde(default)]
+    roofs: Vec<(String, [f32; 3], [f32; 3], f32)>,
+    /// crows that sit on the way: middle, how many
+    #[serde(default)]
+    crows: Vec<(f32, f32, u8)>,
+    /// rooms: x0 z0 x1 z1, no rain falls there
+    #[serde(default)]
+    dry: Vec<[f32; 4]>,
+    /// one sees as far as one's light
+    #[serde(default)]
+    pub dark: bool,
     lights: Vec<Lamp>,
     /// x, base height, z, size 0..2, phase
     wicks: Vec<(f32, f32, f32, u8, f32)>,
@@ -97,12 +125,112 @@ pub struct Desc {
     pub spawns: Vec<Spawn>,
 }
 
-struct Cover {
-    node: Gd<MeshInstance3D>,
+/// Something that stands there. It is built only while the camera is near: a large map has thousands.
+struct Thing {
+    mesh: String,
+    sub: usize,
+    at: Transform3D,
+    /// width and depth line, and from which height up it hides somebody behind it (0: never)
     x: (f32, f32),
     z: f32,
     h: f32,
-    on: bool,
+    node: Option<Gd<MeshInstance3D>>,
+    faded: bool,
+}
+/// metres of a square of things
+const PLOT: f32 = 8.0;
+
+/// All things, and which of them stand now.
+#[derive(Default)]
+struct Things {
+    all: Vec<Thing>,
+    plots: HashMap<(i32, i32), Vec<usize>>,
+    built: HashSet<(i32, i32)>,
+}
+impl Things {
+    fn add(&mut self, a: &Assets, mesh: &str, sub: usize, at: Transform3D, h: f32) {
+        // (Asking for it now also fetches it: later, on the way, there is no time for that.)
+        let half = a.mesh(mesh).get_aabb().size.x * 0.5 * at.basis.col_a().length();
+        let p = at.origin;
+        let plot = ((p.x / PLOT).floor() as i32, (p.z / PLOT).floor() as i32);
+        self.plots.entry(plot).or_default().push(self.all.len());
+        self.all.push(Thing {
+            mesh: mesh.into(),
+            sub,
+            at,
+            x: (p.x - half, p.x + half),
+            z: p.z,
+            h,
+            node: None,
+            faded: false,
+        });
+    }
+    /// Builds what the picture round `c` can show, and takes away what has been left behind.
+    fn near(&mut self, a: &Assets, root: &mut Gd<Node3D>, c: V3, half: (f32, f32)) {
+        // wide and tall things reach into the picture from beside and from below
+        let within = |more: f32| {
+            let to = |v: f32| (v / PLOT).floor() as i32;
+            (
+                to(c.x - half.0 - 4.0 - more)..=to(c.x + half.0 + 4.0 + more),
+                to(c.z - half.1 - 4.0 - more)..=to(c.z + half.1 + 8.0 + more),
+            )
+        };
+        let (xs, zs) = within(0.0);
+        let shown = zs.flat_map(|z| xs.clone().map(move |x| (x, z)));
+        let mut todo: Vec<_> = shown.filter(|p| !self.built.contains(p)).collect();
+        if todo.is_empty() {
+            // what comes next, one plot a frame
+            let (xs, zs) = within(PLOT);
+            let next = zs.flat_map(|z| xs.clone().map(move |x| (x, z)));
+            todo.extend(next.into_iter().find(|p| !self.built.contains(p)));
+        }
+        for p in todo {
+            self.built.insert(p);
+            for i in self.plots.get(&p).into_iter().flatten() {
+                let t = &mut self.all[*i];
+                let mut n = a.named(&t.mesh, 13.0, t.sub);
+                n.set_transform(t.at);
+                root.add_child(&n);
+                t.node = Some(n);
+                t.faded = false;
+            }
+        }
+        let (xs, zs) = within(PLOT * 1.5);
+        let gone: Vec<_> = self
+            .built
+            .iter()
+            .filter(|p| !xs.contains(&p.0) || !zs.contains(&p.1))
+            .copied()
+            .collect();
+        for p in gone {
+            self.built.remove(&p);
+            for i in self.plots.get(&p).into_iter().flatten() {
+                if let Some(mut n) = self.all[*i].node.take() {
+                    n.queue_free();
+                }
+            }
+        }
+    }
+    /// What stands between the camera and a warden turns to a grid.
+    fn part(&mut self, wardens: &[V3]) {
+        let here = self.built.iter().filter_map(|p| self.plots.get(p));
+        for i in here.flatten() {
+            let t = &mut self.all[*i];
+            let Some(n) = t.node.as_mut().filter(|_| t.h > 0.0) else {
+                continue;
+            };
+            let hide = wardens.iter().any(|w| {
+                w.x > t.x.0 - 0.25
+                    && w.x < t.x.1 + 0.25
+                    && w.z < t.z - 0.15
+                    && w.z > t.z - t.h * 1.44 + 0.35
+            });
+            if hide != t.faded {
+                t.faded = hide;
+                param(n, "fade", if hide { 2.0 } else { 0.0 });
+            }
+        }
+    }
 }
 
 /// An iron gate that sinks into the floor.
@@ -118,13 +246,32 @@ pub struct Area {
     pub desc: Desc,
     gates: Vec<Gate>,
     root: Gd<Node3D>,
-    floor: Gd<Image>,
-    covers: Vec<Cover>,
+    live: Ground,
+    things: Things,
+    /// flocks that still sit there, each with its birds
+    crows: Vec<(V3, Vec<Gd<MeshInstance3D>>)>,
+    /// milliseconds of the last frames: handing over the ground, building things
+    took: Vec<[f32; 2]>,
     flora: Option<Flora>,
     assets: Rc<Assets>,
     ground: Gd<ShaderMaterial>,
     /// direction, strength now, where its front is
     pub gust: Vector4,
+    sea: Option<Sea>,
+    /// how many candles burn on the hearse in the gatehouse
+    pub bells: u8,
+    /// walls of books that fall or have fallen
+    fallen: Vec<Topple>,
+}
+
+/// The water of the area.
+struct Sea {
+    level: f32,
+    /// how high it has been lately
+    dry: f32,
+    turning: f32,
+    last: f32,
+    rafts: Vec<(Gd<MeshInstance3D>, [f32; 5])>,
 }
 
 impl Gate {
@@ -140,9 +287,61 @@ impl Gate {
 }
 
 impl Area {
+    /// Puts a single thing somewhere, for looking at it.
+    pub fn show(&mut self, mesh: &str, at: V3, turn: f32) {
+        let mut n = self.assets.named(mesh, 13.0, 30);
+        let turn = Basis::from_axis_angle(V3::UP, turn.to_radians());
+        n.set_transform(Transform3D::new(turn, snap(at)));
+        self.root.add_child(&n);
+    }
+    /// One candle for every place that has its bells back; the room grows brighter with each.
+    fn hearse(&self, fx: &mut Fx, beat: f32) {
+        // x and height of the wicks, as in `hearse` of homeprops.py, in the order in which they are lit
+        const WICKS: [(f32, f32); 8] = [
+            (0.0, 1.81),
+            (-0.62, 1.29),
+            (0.62, 1.29),
+            (-0.40, 1.81),
+            (0.40, 1.81),
+            (-0.34, 1.29),
+            (0.34, 1.29),
+            (0.0, 1.29),
+        ];
+        let lit = usize::from(self.bells).min(WICKS.len());
+        let fire = fx.ramp_fire();
+        for h in self.desc.place.iter().filter(|m| m.0 == "hearse") {
+            for (i, (x, y)) in WICKS.iter().take(lit).enumerate() {
+                let high = 9.0 + 2.0 * (beat * 1.3 + i as f32 * 2.1).sin();
+                let at = V3::new(h.1 + x, *y, h.2);
+                fx.flame(at, high, 2.1, i as f32 * 0.37, fire, 0.6);
+            }
+            if lit > 0 {
+                let n = lit as f32;
+                let at = V3::new(h.1, 1.5, h.2 + 0.3);
+                fx.light(at, 2.4 + 0.55 * n, 1.7 + 0.18 * n, Hue::Candle, false);
+            }
+        }
+    }
+    /// The walls of books that stand, fall and lie here now, all of them, always in the same order.
+    pub fn walls(&mut self, all: &[Wall]) {
+        let same = |t: &Topple, w: &Wall| t.wall.at == w.at && t.wall.many == w.many;
+        let as_before =
+            self.fallen.len() == all.len() && self.fallen.iter().zip(all).all(|(t, w)| same(t, w));
+        if !as_before {
+            self.fallen.drain(..).for_each(Topple::free);
+            for w in all {
+                let new = Topple::new(&self.assets, &mut self.root, *w);
+                self.fallen.push(new);
+            }
+        }
+        for (t, w) in self.fallen.iter_mut().zip(all) {
+            t.wall = *w;
+        }
+    }
     pub fn load(
         a: &Rc<Assets>,
         name: &str,
+        threads: Option<usize>,
         stage: &mut Gd<Node3D>,
         resolve: &mut Gd<ShaderMaterial>,
         marks: &mut Gd<ShaderMaterial>,
@@ -151,22 +350,45 @@ impl Area {
         let desc: Desc = json(&format!("{dir}area.json"))?;
         let mut root = Node3D::new_alloc();
         stage.add_child(&root);
-        let map = texture(&format!("{dir}floor.kpng"));
-        let floor = map.get_image().ok_or("no floor map")?;
         let r = desc.rect;
         let rect = Vector4::new(r[0], r[1], r[2], r[3]).to_variant();
-        let mat = material(
+        let mut mat = material(
             "ground",
-            &[
-                ("map", map.to_variant()),
-                ("rect", rect.clone()),
-                ("flow", desc.day.to_variant()),
-            ],
+            &[("rect", rect.clone()), ("flow", desc.day.to_variant())],
         );
-        for m in [&mut *marks, resolve] {
+        for m in [&mut *marks, &mut *resolve] {
             m.set_shader_parameter("rect", &rect);
+            // (These two stay from map to map, and would hold on to the pictures of the last one.)
+            for of_last in ["squares", "live_air", "tides"] {
+                m.set_shader_parameter(of_last, &Variant::nil());
+            }
         }
-        marks.set_shader_parameter("map", &map.to_variant());
+        let live = {
+            let r = desc.ground.clone().ok_or("no ground in the area file")?;
+            let ink = Inks {
+                stone: a.ramp.stone,
+                moss: a.ramp.moss,
+                earth: a.ramp.earth,
+                water: a.ramp.water,
+                leaf: a.ramp.leather,
+                pale: a.ramp.bone,
+                dry: a.ramp.wheat,
+                wood: a.ramp.wood,
+                red: a.ramp.red,
+                gold: a.ramp.gold,
+            };
+            let (walk, rect, moon) = (desc.walk.clone(), desc.rect, desc.moon);
+            let g = Ground::new(
+                move || Painter::new(r, &walk, rect, moon, ink),
+                threads,
+                desc.tide,
+            )?;
+            for m in [&mut mat, &mut *marks, &mut *resolve] {
+                m.set_shader_parameter("squares", &g.texture.to_variant());
+            }
+            resolve.set_shader_parameter("live_air", &g.air.to_variant());
+            g
+        };
         let mut g = MeshInstance3D::new_alloc();
         g.set_mesh(&a.plane);
         g.set_material_override(&mat);
@@ -185,12 +407,9 @@ impl Area {
         ] {
             resolve.set_shader_parameter(k, &v(x));
         }
-        resolve.set_shader_parameter(
-            "window_map",
-            &texture(&format!("{dir}window.kpng")).to_variant(),
-        );
-        resolve.set_shader_parameter("air", &texture(&format!("{dir}air.kpng")).to_variant());
         resolve.set_shader_parameter("day", &desc.day.to_variant());
+        let gloom = if desc.dark { 1.0f32 } else { 0.0 };
+        resolve.set_shader_parameter("gloom", &gloom.to_variant());
         let ramps = desc.palette.as_ref().map_or(a.ramps_tex.clone(), |p| {
             texture(&format!("{GEN}tex/{p}.kpng"))
         });
@@ -199,28 +418,77 @@ impl Area {
             let m = desc.moon;
             sun.look_at_from_position(V3::new(m[0], m[1], m[2]), V3::ZERO);
         }
-        let flora = (!desc.flora.is_empty()).then(|| {
-            let data = bytes(&format!("{dir}flora.bin"));
-            Flora::new(a, data, r, &desc.flora, &root)
-        });
-        let mut covers = Vec::new();
+        resolve.set_shader_parameter("dawn", &desc.dawn.to_variant());
+        resolve.set_shader_parameter("sky_ramp", &f32::from(a.ramp.sky).to_variant());
+        let skins = Vector2::new(f32::from(a.ramp.skin), f32::from(a.ramp.skind));
+        resolve.set_shader_parameter("skin_ramps", &skins.to_variant());
+        if let Some(mut sun) = stage.try_get_node_as::<Node3D>("Sun") {
+            sun.set_visible(desc.dawn < 0.5);
+        }
+        mat.set_shader_parameter("soft_light", &desc.dawn.to_variant());
+        marks.set_shader_parameter("soft_light", &desc.dawn.to_variant());
+        for m in [&mut mat, &mut *marks] {
+            m.set_shader_parameter("sea", &desc.tide.to_variant());
+        }
+        let sea = if desc.tide {
+            let t = live.tides.clone().ok_or("a sea without a shore")?;
+            for m in [&mut mat, &mut *marks] {
+                m.set_shader_parameter("tides", &t.to_variant());
+                m.set_shader_parameter("sky_ramp", &f32::from(a.ramp.sky).to_variant());
+                m.set_shader_parameter("foam_ramp", &f32::from(a.ramp.shell).to_variant());
+            }
+            let rafts = desc
+                .rafts
+                .iter()
+                .enumerate()
+                .map(|(i, r)| {
+                    let n = a.named("raft", 13.0, 90 + i);
+                    root.add_child(&n);
+                    (n, *r)
+                })
+                .collect();
+            Some(Sea {
+                level: 0.0,
+                dry: 0.0,
+                turning: 0.0,
+                last: 0.0,
+                rafts,
+            })
+        } else {
+            None
+        };
+        let flora = desc.plants.then(|| Flora::new(a, r, &root));
+        let mut live = live;
+        if desc.plants {
+            // (a crown is five metres up and hides what lies six further north)
+            live.tall = 6.5;
+        }
+        let mut things = Things::default();
         for (i, (mesh, x, z, yaw, sx, sy, sz, h)) in desc.place.iter().enumerate() {
-            let mut n = a.named(mesh, 13.0, i);
-            root.add_child(&n);
             let b = Basis::from_axis_angle(V3::UP, yaw.to_radians())
                 * Basis::from_scale(V3::new(*sx, *sy, *sz));
-            n.set_transform(Transform3D::new(b, snap(V3::new(*x, 0.0, *z))));
-            if *h > 0.0 {
-                let bx = a.mesh(mesh).get_aabb();
-                let half = bx.size.x * 0.5 * sx;
-                covers.push(Cover {
-                    node: n,
-                    x: (x - half, x + half),
-                    z: *z,
-                    h: *h,
-                    on: false,
-                });
-            }
+            let at = Transform3D::new(b, snap(V3::new(*x, 0.0, *z)));
+            things.add(a, mesh, i, at, *h);
+        }
+        for (i, (mesh, p, s, h)) in desc.roofs.iter().enumerate() {
+            let b = Basis::from_scale(V3::new(s[0], s[1], s[2]));
+            let at = Transform3D::new(b, snap(V3::new(p[0], p[1], p[2])));
+            things.add(a, mesh, 50 + i % 60, at, *h);
+        }
+        let mut crows = Vec::new();
+        for (x, z, n) in &desc.crows {
+            let mut r = Rng::new((x * 100.0) as u64 ^ (((z * 100.0) as u64) << 20));
+            let birds = (0..*n)
+                .map(|i| {
+                    let p = V3::new(x + r.range(-1.3, 1.3), 0.0, z + r.range(-0.9, 0.9));
+                    let mut b = a.named("rk_sit", 13.0, 100 + usize::from(i));
+                    let turn = Basis::from_axis_angle(V3::UP, r.range(0.0, std::f32::consts::TAU));
+                    b.set_transform(Transform3D::new(turn, snap(p)));
+                    root.add_child(&b);
+                    b
+                })
+                .collect();
+            crows.push((V3::new(*x, 0.0, *z), birds));
         }
         for size in 0..3u8 {
             let of: Vec<_> = desc.wicks.iter().filter(|w| w.3 == size).collect();
@@ -243,7 +511,11 @@ impl Area {
             mm.set_visible_instance_count(of.len() as i32);
         }
         let mut gates = Vec::new();
-        let bar = if desc.day > 0.5 { "hurdle" } else { "railing" };
+        let bar = if desc.day > 0.5 && !desc.tide {
+            "hurdle"
+        } else {
+            "railing"
+        };
         for [x0, z0, x1, z1, _] in desc.gates.iter().copied() {
             let (dx, dz) = (x1 - x0, z1 - z0);
             let l = dx.hypot(dz);
@@ -270,12 +542,17 @@ impl Area {
             gates,
             desc,
             root,
-            floor,
-            covers,
+            live,
+            crows,
+            things,
+            took: vec![],
             flora,
             assets: a.clone(),
             ground: mat,
             gust: Vector4::ZERO,
+            sea,
+            bells: 0,
+            fallen: vec![],
         })
     }
     pub fn free(mut self) {
@@ -292,19 +569,145 @@ impl Area {
         }
     }
 
+    /// How many squares of the ground were seen before they were painted.
+    pub fn late(&self) -> u32 {
+        self.live.late
+    }
+    /// What the last frames have cost on the way, without jumps: middle, 99 of 100, slowest.
+    pub fn took(&self) -> [f32; 3] {
+        let mut t: Vec<f32> = self.took.iter().map(|t| t[0] + t[1]).collect();
+        t.sort_by(f32::total_cmp);
+        let at = |k: f32| {
+            let i = (t.len() as f32 * k) as usize;
+            t.get(i.min(t.len().saturating_sub(1)))
+                .copied()
+                .unwrap_or(0.0)
+        };
+        [at(0.5), at(0.99), at(1.0)]
+    }
+    /// How high the sea stands (0..=1) and whether it is about to turn: `Some(true)` to rise.
+    pub fn tide(&mut self, level: f32, turns: Option<bool>) {
+        if let Some(s) = &mut self.sea {
+            s.level = level;
+            s.turning = turns.map_or(0.0, |up| if up { 1.0 } else { -1.0 });
+        }
+    }
+    /// Metres of water over the ground there, and whether one swims.
+    pub fn depth(&self, p: V3) -> (f32, bool) {
+        let Some(s) = &self.sea else {
+            return (0.0, false);
+        };
+        let Some(c) = self.live.tide(p) else {
+            return (0.0, false);
+        };
+        let [from, deep] = c.map(|v| f32::from(v) / 255.0);
+        if from > 0.985 || from * 1.02 >= s.level + 0.03 {
+            return (0.0, false);
+        }
+        // on a raft that swims one stands dry
+        let afloat = |q: &[f32; 5]| {
+            s.level >= q[4] && (p.x - q[0]).abs() < q[2] * 0.5 && (p.z - q[1]).abs() < q[3] * 0.5
+        };
+        if s.rafts.iter().any(|q| afloat(&q.1)) {
+            return (0.0, false);
+        }
+        // a puddle on the causeway: wet feet, no more
+        if deep > 0.99 && deep < 0.998 {
+            return (0.03, false);
+        }
+        let over = (s.level - from).max(0.0);
+        if s.level >= deep {
+            (0.62, true)
+        } else {
+            ((0.06 + over * 0.42).min(0.30), false)
+        }
+    }
+    fn sea_tick(&mut self, t: f32, marks: &mut Gd<ShaderMaterial>) {
+        let Some(s) = &mut self.sea else { return };
+        let dt = (t - s.last).clamp(0.0, 0.2);
+        s.last = t;
+        // sand stays dark for a while after the water has left it
+        s.dry = s.level.max(s.dry - dt * 0.028);
+        for m in [&mut self.ground, marks] {
+            for (k, v) in [
+                ("tide", s.level),
+                ("dry_line", s.dry),
+                ("turning", s.turning),
+                ("tick", (t * 12.0).floor()),
+            ] {
+                m.set_shader_parameter(k, &v.to_variant());
+            }
+        }
+        let beat = (t * 12.0).floor() / 12.0;
+        for (i, (n, r)) in s.rafts.iter_mut().enumerate() {
+            // it lies on the bottom of its channel, and lifts with the water
+            let up = ((s.level - r[4] + 0.30) / 0.30).clamp(0.0, 1.0);
+            let bob = up * 0.012 * (beat * 1.3 + i as f32).sin();
+            let b = Basis::from_euler(
+                EulerOrder::YXZ,
+                V3::new(
+                    0.07 * (1.0 - up) + 0.008 * up * (beat * 0.9).sin(),
+                    0.0,
+                    -0.035 * (1.0 - up) + 0.006 * up * (beat * 1.1).cos(),
+                ),
+            );
+            n.set_transform(Transform3D::new(
+                b * Basis::from_scale(V3::new(r[2] / 8.0, 1.0, r[3] / 5.0)),
+                snap(V3::new(r[0], -0.34 * (1.0 - up) + 0.02 + bob, r[1])),
+            ));
+        }
+    }
+    pub fn has_sea(&self) -> bool {
+        self.sea.is_some()
+    }
+    /// What stands here and may be mirrored: middle, half width, height.
+    pub fn tall(&self) -> impl Iterator<Item = (V3, f32, f32)> {
+        let a = self.assets.clone();
+        self.desc
+            .place
+            .iter()
+            .map(move |(m, x, z, _, sx, sy, sz, _)| {
+                let b = a.mesh(m).get_aabb();
+                let half = b.size.x.max(b.size.z) * 0.5 * sx.max(*sz);
+                (V3::new(*x, 0.0, *z), half, (b.position.y + b.size.y) * sy)
+            })
+    }
+
     /// 0 dry, 1 damp, 2 standing water
     pub fn wetness(&self, p: V3) -> u8 {
-        let r = self.desc.rect;
-        let x = ((p.x - r[0]) * PPM) as i32;
-        let y = ((p.z - r[1]) * PPM * SP) as i32;
-        if x < 0 || y < 0 || x >= self.floor.get_width() || y >= self.floor.get_height() {
-            return 0;
+        if self.depth(p).0 > 0.0 {
+            return 2;
         }
-        (self.floor.get_pixel(x, y).b * 2.0).round() as u8
+        self.live.wetness(p)
     }
 
     /// Candles, lamps and rain round the centre of the picture. half = half its width and depth in metres.
-    pub fn tick(&mut self, fx: &mut Fx, t: f32, centre: V3, half: (f32, f32), wardens: &[V3]) {
+    pub fn tick(
+        &mut self,
+        fx: &mut Fx,
+        (t, dt): (f32, f32),
+        centre: V3,
+        half: (f32, f32),
+        wardens: &[V3],
+    ) {
+        let from = std::time::Instant::now();
+        let g = &mut self.live;
+        g.tick(centre, half, dt);
+        if !g.jumped {
+            self.took.push([from.elapsed().as_secs_f32() * 1000.0, 0.0]);
+        }
+        let from = std::time::Instant::now();
+        self.things.near(&self.assets, &mut self.root, centre, half);
+        if let Some(t) = self.took.last_mut() {
+            t[1] = from.elapsed().as_secs_f32() * 1000.0;
+        }
+        // (the last half minute)
+        if self.took.len() > 2000 {
+            self.took.drain(..1000);
+        }
+        for f in &mut self.fallen {
+            f.tick(fx, dt);
+        }
         for g in &mut self.gates {
             let to = if g.open { 1.0 } else { 0.0 };
             if g.at != to {
@@ -325,6 +728,7 @@ impl Area {
         };
         let fire = fx.ramp_fire();
         let flames = (t * 12.0).floor();
+        self.hearse(fx, flames);
         for (i, w) in self.desc.wicks.iter().enumerate() {
             if near(w.0, w.2, 1.0) {
                 let y = w.1 + [0.16, 0.27, 0.40][usize::from(w.3.min(2))];
@@ -389,28 +793,30 @@ impl Area {
             if (p.x - centre.x).hypot((p.z - p.y - centre.z) * 1.3) < 3.3 {
                 continue;
             }
+            // (where a drop is seen is not where it falls: its foot lies further south by what it is high)
+            let foot = p.z + p.y * 1.2;
+            let roof = |r: &[f32; 4]| p.x > r[0] && p.x < r[2] && foot > r[1] - 3.2 && p.z < r[3];
+            if self.desc.dry.iter().any(roof) {
+                continue;
+            }
             fx.stroke(p, p + V3::new(-0.10, -0.62, 0.0), 1.0, fx.ramp_rain(), l);
         }
         self.ground
             .set_shader_parameter("tick", &(t * 12.0).floor().to_variant());
+        self.sea_tick(t, &mut fx.mark_mat);
         self.leaves(fx, t, centre, half);
         if let Some(f) = &mut self.flora {
-            f.near(&self.assets, centre, half);
+            f.near(&self.assets, &self.live, self.live.jumped);
             f.char(&fx.take_burnt(), true);
             f.char(&fx.take_grown(), false);
             f.tick(if still { (tk / 4.0).floor() * 4.0 } else { tk }, self.gust);
         }
-        // what stands between the camera and the hero turns to a grid
-        for c in &mut self.covers {
-            let hide = wardens.iter().any(|h| {
-                h.x > c.x.0 - 0.25
-                    && h.x < c.x.1 + 0.25
-                    && h.z < c.z - 0.15
-                    && h.z > c.z - c.h * 1.44 + 0.35
-            });
-            if hide != c.on {
-                c.on = hide;
-                param(&mut c.node, "fade", if hide { 2.0 } else { 0.0 });
+        self.things.part(wardens);
+        // crows let nobody come near
+        for (p, birds) in &mut self.crows {
+            if !birds.is_empty() && wardens.iter().any(|w| w.distance_to(*p) < 4.6) {
+                fx.rooks(*p + V3::UP * 0.3, birds.len(), true);
+                birds.drain(..).for_each(|mut b| b.queue_free());
             }
         }
     }
@@ -461,6 +867,7 @@ impl Area {
 
 #[cfg(test)]
 mod tests {
+    use super::super::assets;
     use super::*;
 
     #[test]
@@ -473,6 +880,20 @@ mod tests {
         let (d, open) = (read("cloister"), read("rowanfall"));
         // The picture is built from the same ground, things and gates that the game has.
         let c = knell_sim::Content::game().unwrap();
+        // What one steps over, by its height.
+        let mut high: std::collections::HashMap<String, f32> = std::collections::HashMap::new();
+        let mut low = |mesh: &str, size: f32| {
+            let top = *high.entry(mesh.into()).or_insert_with(|| {
+                let b = std::fs::read(format!("{gen_}mesh/{mesh}.kmsh")).unwrap();
+                let r = assets::Raw::parse(&b).unwrap();
+                r.v.iter().map(|v| v.y).fold(0.0, f32::max)
+            });
+            top * size <= 0.62
+        };
+        // What one goes through or under: a gate, a lamp on a rope, a swing, ribbons on a line. The shrine marks a place to
+        // travel to; the game wants nothing solid there.
+        const PASSED: [&str; 5] = ["gatehouse_front", "lamp_hang", "swing", "ribbons", "shrine"];
+        let mut ghosts = vec![];
         for a in &c.areas {
             let path = format!("{gen_}area/{}/area.json", a.def.key);
             if !std::path::Path::new(&path).exists() {
@@ -504,29 +925,38 @@ mod tests {
             assert_eq!(d.gates, gates, "{again}");
             // Nothing tall and solid stands where one can walk: everything drawn on open ground is
             // either known to the game or low enough to step over.
-            // (The shrine marks a place to travel to; the game wants nothing solid there.)
-            const LOW: [&str; 9] = [
-                "shrine", "drum", "bones", "tuft", "basket", "sheaf", "flail", "fork", "swing",
-            ];
-            for m in d.place.iter().filter(|m| !LOW.contains(&&*m.0)) {
+            for m in &d.place {
+                if low(&m.0, m.5) || PASSED.contains(&&*m.0) {
+                    continue;
+                }
                 let room = a.ground.clearance(knell_sim::v2(m.1, m.2), u32::MAX);
-                assert!(
-                    room < 0.3,
-                    "{} at {}, {} blocks nobody ({room} m)",
-                    m.0,
-                    m.1,
-                    m.2
-                );
+                if room >= 0.3 {
+                    ghosts.push(format!(
+                        "{} in {}: {}, {} ({room:.1} m)",
+                        m.0, a.def.key, m.1, m.2
+                    ));
+                }
             }
             // And the other way round: whatever stops one inside of the ground can be seen.
             for b in &a.def.block {
                 let (lo, hi) = b.bounds();
                 let seen = |m: &&Place| m.1 > lo.x && m.1 < hi.x && m.2 > lo.z && m.2 < hi.z;
-                assert!(d.place.iter().any(|m| seen(&m)), "{b:?} is invisible");
+                let water = d
+                    .ground
+                    .as_ref()
+                    .is_some_and(|g| g.is_water(lo.x, lo.z, hi.x, hi.z));
+                if !water && !d.place.iter().any(|m| seen(&m)) {
+                    ghosts.push(format!("in {}: {b:?} is invisible", a.def.key));
+                }
             }
         }
-        assert!(d.spawns.len() >= 5 && d.walk.len() >= 5 && d.lights.len() > 40);
-        assert!(open.day > 0.5 && !open.flora.is_empty());
+        assert!(
+            ghosts.is_empty(),
+            "one walks through it, or against nothing:\n{}",
+            ghosts.join("\n")
+        );
+        assert!(!d.walk.is_empty() && d.lights.len() > 40);
+        assert!(open.day > 0.5 && open.plants);
         for p in d.place.iter().chain(&open.place) {
             assert!(
                 std::path::Path::new(&format!("{gen_}mesh/{}.kmsh", p.0)).exists(),

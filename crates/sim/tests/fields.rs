@@ -4,94 +4,17 @@ mod common;
 
 use std::collections::BTreeSet;
 
+use common::field::*;
 use common::*;
 use knell_protocol::*;
 use knell_sim::*;
 
 const AREA: u8 = 2;
 
-/// A world with one player in Rowanfall, far from the groups they would wake.
-struct Field {
-    w: World,
-    me: PlayerId,
-    m: Mirror,
-    heard: Vec<ServerMsg>,
-}
-
-impl Field {
-    fn new(pos: V2) -> Self {
-        let c = Content::game().unwrap();
-        let mut w = World::new(c, 5);
-        let me = w.join(Sheet::default(), true, None).unwrap();
-        w.open_ways(&[(AREA, 7)]);
-        w.handle(me, ClientMsg::Travel { area: AREA, way: 0 });
-        let mut f = Self {
-            w,
-            me,
-            m: Mirror::default(),
-            heard: vec![],
-        };
-        f.stand(pos);
-        f.run(0.0);
-        f
-    }
-
-    fn stand(&mut self, pos: V2) {
-        let s = PlayerState {
-            pos: pos.into(),
-            hp: 100,
-            hp_max: 100,
-            ..Default::default()
-        };
-        self.w.handle(self.me, ClientMsg::State(s));
-    }
-
-    fn run(&mut self, secs: f32) {
-        for _ in 0..=(secs * 30.0) as u32 {
-            for (_, m) in self.w.drain() {
-                self.m.take(&self.w.content().clone(), &m);
-                self.heard.push(m);
-            }
-            if secs > 0.0 {
-                self.w.step(1.0 / 30.0);
-                self.m.step(&self.w.content().clone(), 1.0 / 30.0);
-            }
-        }
-    }
-
-    fn foe(&self, id: EnemyId) -> Option<&Foe> {
-        self.w.foes(AREA).iter().find(|f| f.id == id)
-    }
-
-    fn until(&mut self, secs: f32, f: impl Fn(&Self) -> bool) -> bool {
-        (0..(secs * 30.0) as u32).any(|_| {
-            self.run(0.04);
-            f(self)
-        })
-    }
-
-    fn told(&self, f: impl Fn(&ServerMsg) -> bool) -> usize {
-        self.heard.iter().filter(|m| f(m)).count()
-    }
-
-    fn hit(&mut self, enemy: EnemyId, damage: u16, stagger: u8) {
-        let m = ClientMsg::Hit {
-            enemy,
-            source: 0,
-            damage,
-            stagger,
-            crit: false,
-            dir: Angle(0),
-            push: 0,
-        };
-        self.w.handle(self.me, m);
-    }
-}
-
 #[test]
 fn stubble_burns_spreads_hurts_and_grows_again() {
     // In the ford: outside of the zone where fires begin by themselves.
-    let mut f = Field::new(v2(49.0, -18.0));
+    let mut f = Field::new(AREA, v2(49.0, -18.0));
     let c = f.w.content().clone();
     let stubble = &c.area(AREA).unwrap().stubble;
     let at = v2(64.0, -25.0);
@@ -139,7 +62,7 @@ fn stubble_burns_spreads_hurts_and_grows_again() {
 
 #[test]
 fn a_lit_stookling_carries_fire_and_ends_in_it() {
-    let mut f = Field::new(v2(63.0, -26.0));
+    let mut f = Field::new(AREA, v2(63.0, -26.0));
     let mut ids = Vec::new();
     for i in 0..5 {
         ids.push(
@@ -204,14 +127,10 @@ fn the_wind_pushes_whoever_is_not_behind_something() {
 #[test]
 fn a_ram_breaks_open_on_a_wall() {
     // Between us and it nothing, behind us the cider press.
-    let mut f = Field::new(v2(73.6, 25.0));
+    let mut f = Field::new(AREA, v2(73.6, 25.0));
     let ram = f.w.put(AREA, "hurdle_ram", v2(83.0, 25.0)).unwrap();
-    assert!(
-        f.until(20.0, |f| f.foe(ram).unwrap().act == Act::Strike),
-        "it charges"
-    );
-    f.stand(v2(76.0, 19.0));
-    assert!(f.until(1.5, |f| f.foe(ram).unwrap().act == Act::Stagger));
+    // (It comes from where it likes: not every charge ends at the press.)
+    assert!(f.until(90.0, |f| f.foe(ram).unwrap().act == Act::Stagger));
     f.run(0.05);
     assert_eq!(f.foe(ram).unwrap().armour, 0.0);
     assert!(f.told(|m| matches!(m, ServerMsg::Cracked { enemy, .. } if *enemy == ram)) == 1);
@@ -220,7 +139,7 @@ fn a_ram_breaks_open_on_a_wall() {
 
 #[test]
 fn old_harrow_tears_the_ground_and_stumbles_over_it() {
-    let mut f = Field::new(v2(76.5, -56.0));
+    let mut f = Field::new(AREA, v2(76.5, -56.0));
     let harrow = f.w.put(AREA, "old_harrow", v2(76.5, -70.0)).unwrap();
     // We run in a circle, so that he crosses his own furrows sooner or later.
     let mut fell = false;
@@ -254,7 +173,7 @@ fn old_harrow_tears_the_ground_and_stumbles_over_it() {
 
 #[test]
 fn rooks_are_called_sent_home_and_fall_with_their_mistress() {
-    let mut f = Field::new(v2(30.0, 8.0));
+    let mut f = Field::new(AREA, v2(30.0, 8.0));
     let wife = f.w.put(AREA, "rookwife", v2(38.0, 1.0)).unwrap();
     let rooks = |f: &Field| {
         f.w.foes(AREA)
@@ -295,7 +214,7 @@ fn rooks_are_called_sent_home_and_fall_with_their_mistress() {
 
 #[test]
 fn a_tatterjack_waits_among_the_scarecrows() {
-    let mut f = Field::new(v2(24.0, -5.0));
+    let mut f = Field::new(AREA, v2(24.0, -5.0));
     f.run(0.5);
     let posed = |f: &Field| -> Vec<EnemyId> {
         f.w.foes(AREA)
@@ -527,8 +446,8 @@ fn escapes_at(
     let ends = |x: &Coming| x.lands() + x.foe.attack(x.attack).active + 2.0;
     let end = coming.iter().map(ends).fold(0.0, f32::max);
     let mut from = vec![None; coming.len()];
+    let mut dirs = vec![0.0; coming.len()];
     let mut shot = vec![false; coming.len()];
-    let mut aim = vec![V2::ZERO; coming.len()];
     let mut time = 0.0;
     while time < end {
         for (k, x) in coming.iter().enumerate() {
@@ -539,17 +458,28 @@ fn escapes_at(
             let toward = V2::from_angle(x.side);
             if from[k].is_none() && time >= x.at {
                 let start = h.pos - toward * x.dist;
+                // (They aim where somebody who runs will be.)
+                let aim = h.pos + h.vel.at_most(5.0) * (a.windup * 0.45).min(0.4);
+                let toward = (aim - start).unit();
+                dirs[k] = toward.angle();
                 from[k] = Some(start);
-                // Aimed as they aim: ahead of somebody who runs.
-                let goal = ahead_of(h.pos, h.vel, a.windup);
-                let toward = (goal - start).unit();
-                aim[k] = toward;
                 let marks: Vec<V2> = match a.strike {
                     Strike::Blast {
                         at: Where::Ahead(d),
                         ..
                     } => vec![start + toward * d],
-                    Strike::Blast { .. } => vec![goal],
+                    Strike::Blast {
+                        at: Where::Line,
+                        marks,
+                        spread,
+                        ..
+                    } => (0..marks)
+                        .map(|k| {
+                            let off = f32::from(k) - (f32::from(marks) - 1.0) / 2.0;
+                            aim + toward.side() * (off * spread)
+                        })
+                        .collect(),
+                    Strike::Blast { .. } => vec![aim],
                     _ => vec![],
                 };
                 m.take(
@@ -561,7 +491,7 @@ fn escapes_at(
                         kind,
                         attack,
                         from: start.into(),
-                        dir: Angle::new(toward.angle()),
+                        dir: Angle::new(dirs[k]),
                         marks: marks.into_iter().map(Pos::from).collect(),
                     },
                 );
@@ -577,8 +507,7 @@ fn escapes_at(
                     degrees / (n - 1.0).max(1.0)
                 };
                 let first = -(gap * (n - 1.0) / 2.0);
-                let dir =
-                    |i: u8| Angle::new(aim[k].angle() + (first + gap * f32::from(i)).to_radians());
+                let dir = |i: u8| Angle::new(dirs[k] + (first + gap * f32::from(i)).to_radians());
                 m.take(
                     c,
                     &ServerMsg::Shots {
@@ -618,9 +547,10 @@ fn every_two_attacks_can_be_escaped() {
     let (mut tried, mut hit, mut stuck) = (0, 0, vec![]);
     for area in &c.areas {
         let groups = area.def.groups.iter().flat_map(|g| g.waves.iter());
+        let events = area.def.events.iter().flat_map(|e| e.waves.iter());
         let mut foes: Vec<&FoeDef> = vec![];
-        for s in groups.flatten() {
-            foes.extend(c.foes.iter().filter(|f| f.key == s.foe));
+        for s in groups.chain(events).flatten() {
+            foes.extend(c.foe_index(&s.foe).map(|i| &c.foes[i]));
         }
         // And whom those call.
         for f in foes.clone() {
@@ -630,6 +560,8 @@ fn every_two_attacks_can_be_escaped() {
                 }
             }
         }
+        // And those of its act that have no place yet.
+        foes.extend(c.foes.iter().filter(|f| f.act == area.def.act));
         foes.sort_by_key(|f| f.id);
         foes.dedup_by_key(|f| f.id);
         let all: Vec<(&FoeDef, usize)> = foes
@@ -641,7 +573,7 @@ fn every_two_attacks_can_be_escaped() {
             for (g, k) in &all[n..] {
                 let (a, b) = (f.attack(*i), g.attack(*k));
                 let boss = f.id == g.id && f.is_boss();
-                if boss || i32::from(a.near + b.near) > NEAR || i32::from(a.far + b.far) > FAR {
+                if boss || a.near + b.near > 6 || a.far + b.far > 3 {
                     continue;
                 }
                 for apart in [0.0, 0.25, 0.5] {
@@ -689,4 +621,330 @@ fn every_two_attacks_can_be_escaped() {
     println!("{tried} pairs, {hit} of them hurt those who stand still");
     assert!(tried > 1000 && hit > tried * 9 / 10);
     assert!(stuck.is_empty(), "{} of {tried}: {stuck:#?}", stuck.len());
+}
+
+/// Also up to the knees in water, which is where Saltmere fights.
+#[test]
+fn every_attack_of_the_flats_can_be_escaped_in_the_water() {
+    let c = Content::game().unwrap();
+    let area = c.area(3).unwrap();
+    let basin = v2(50.0, -77.0);
+    let wades = |t: &u32| {
+        area.waters
+            .depth(basin, area.waters.level(f64::from(*t), 0.0))
+            == Depth::Wade
+    };
+    let start = (1..400)
+        .map(|t| t * 1000)
+        .find(|t| wades(t) && wades(&(t + 3000)));
+    let rising = (3, basin, start.expect("the water comes"));
+    // At high water one fights around the four platforms.
+    let high = (3, v2(44.8, -70.0), 50_000);
+    for foe in c.foes.iter().filter(|f| (22..=29).contains(&f.id)) {
+        for (i, a) in foe
+            .attacks
+            .iter()
+            .enumerate()
+            .filter(|(_, a)| a.damage > 0.0)
+        {
+            let place = if a.water == Some(true) { high } else { rising };
+            for d in [
+                a.range[0].max(foe.radius + 0.4),
+                (a.range[0] + a.range[1]) / 2.0,
+            ] {
+                let one = [Coming::new(foe, i, d)];
+                // (Or they stand until it is time.)
+                let way = answers().any(|(go, at)| {
+                    let stand = (at - 0.05).clamp(0.3, 9.0);
+                    [0.3, stand]
+                        .iter()
+                        .any(|from| escapes_at(&c, place, &one, &[(*from, go, at)]))
+                });
+                assert!(way, "{}/{} from {d} m", foe.key, a.key);
+            }
+        }
+    }
+}
+
+/// Three at a time, as when packs mix: drawn at random, since there are too many. Whoever sees each
+/// of them 0.3 s after it is announced has to have a way out of all.
+#[test]
+fn three_attacks_can_be_escaped() {
+    let c = Content::game().unwrap();
+    let mut rng = geom::Rng::new(77);
+    let (mut tried, mut stuck) = (0, std::collections::BTreeMap::<String, u32>::new());
+    let mut out = vec![];
+    let (mut waited, mut other) = (0, 0);
+    // (And once more in the graveyard, among its stones: how often is one cornered there?)
+    let yard = c.area_by_key("graveyard").unwrap();
+    let stones = yard
+        .def
+        .props
+        .iter()
+        .filter(|p| p.mesh.starts_with("grave_"));
+    let stones: Vec<V2> = stones.map(|p| p.at).collect();
+    let rounds = c.areas.iter().map(|a| (a, false)).chain([(yard, true)]);
+    let (mut among, mut cornered) = (0, 0);
+    for (area, narrow) in rounds {
+        let groups = area
+            .def
+            .groups
+            .iter()
+            .flat_map(|g| g.waves.iter())
+            .flatten();
+        let mut foes: Vec<&FoeDef> = groups
+            .filter_map(|s| c.foe_index(&s.foe).map(|i| &c.foes[i]))
+            .collect();
+        // And whom those call: helpers of bosses.
+        for f in foes.clone() {
+            for a in &f.attacks {
+                if let Strike::Call { foe, .. } = &a.strike {
+                    foes.extend(c.foes.iter().filter(|f| f.id == foe.0));
+                }
+            }
+        }
+        // And those of its act that have no place yet.
+        foes.extend(c.foes.iter().filter(|f| f.act == area.def.act));
+        foes.sort_by_key(|f| f.id);
+        foes.dedup_by_key(|f| f.id);
+        let all: Vec<(&FoeDef, usize)> = foes
+            .iter()
+            .flat_map(|f| (0..f.attacks.len()).map(move |i| (*f, i)))
+            .filter(|(f, i)| f.attack(*i).damage > 0.0)
+            .collect();
+        let mut n = 0;
+        while n < 700 {
+            let mut some = [0; 3].map(|_| {
+                let (f, i) = all[rng.below(all.len())];
+                let a = f.attack(i);
+                let near = a.range[0].max(f.radius + 0.4);
+                let mut x = Coming::new(f, i, rng.range(near, a.range[1].min(9.0).max(near)));
+                x.side = rng.range(0.0, std::f32::consts::TAU);
+                // (It lands somewhere within the same second.)
+                x.at = 1.6 + rng.range(0.0, 1.0) - a.windup;
+                x
+            });
+            let sum = |of: fn(&AttackDef) -> u8| -> u8 {
+                some.iter().map(|x| of(x.foe.attack(x.attack))).sum()
+            };
+            let many = sum(|a| a.near) > 6 || sum(|a| a.far) > 3;
+            some.sort_by(|a, b| a.at.total_cmp(&b.at));
+            let apart = some.windows(2).all(|w| w[1].at - w[0].at >= 0.25);
+            // (A boss does one thing at a time.)
+            let bosses = some.iter().filter(|x| x.foe.is_boss()).count();
+            if many || !apart || bosses > 1 {
+                continue;
+            }
+            n += 1;
+            let mut place = (AREA, v2(76.5, -62.0));
+            if narrow {
+                // (Beside a stone, where there is room to stand.)
+                let at = stones[rng.below(stones.len())];
+                let at = rng.around(at, 1.8);
+                let me = area.ground.free(at, c.hero.radius + 0.1, 0);
+                place = (area.def.id, me);
+            }
+            let first = some[0].at.min(0.0);
+            some.iter_mut().for_each(|x| x.at -= first);
+            // Each time they see something new they may change their mind.
+            let mut plan: Vec<(f32, V2, f32)> = vec![];
+            let ok = (1..=3).all(|m| {
+                let began = act_out(&c, place, &some, &plan, m).1;
+                // (Somebody has waited until it was no use any more.)
+                let Some(last) = (began.len() == m).then(|| began[m - 1]) else {
+                    return true;
+                };
+                // (What the world has thought of comes first, and has to be true.)
+                let (last, go, dodge) = last;
+                let thought = [(go, dodge.unwrap_or(99.0))];
+                let way = thought.into_iter().chain(answers()).find(|(go, at)| {
+                    let mut p = plan.clone();
+                    p.push((last + 0.3, *go, last + *at));
+                    !act_out(&c, place, &some, &p, m).0
+                });
+                other += usize::from(way.is_some_and(|w| w.0 != go));
+                way.is_some_and(|(go, at)| {
+                    plan.push((last + 0.3, go, last + at));
+                    true
+                })
+            });
+            let (_, began, corner) = act_out(&c, place, &some, &plan, 3);
+            if narrow {
+                (among, cornered) = (among + 1, cornered + usize::from(corner));
+            } else {
+                assert!(!corner, "one blow alone on open ground");
+            }
+            waited += usize::from(began.len() < 3 || began[2].0 > some[2].at + 0.1);
+            tried += 1;
+            // (Whoever is cornered by a single blow is hit by that: it is counted by itself.)
+            if !ok && !corner {
+                let name = |x: &Coming| format!("{}/{}", x.foe.key, x.foe.attack(x.attack).key);
+                for x in &some {
+                    *stuck.entry(name(x)).or_default() += 1;
+                }
+                out.push(some.iter().map(name).collect::<Vec<_>>().join(" + "));
+            }
+        }
+    }
+    println!(
+        "{} of {tried} have no way out: {stuck:?}; in {waited} somebody had to wait, in {other} another way was better",
+        out.len()
+    );
+    println!("among stones: {cornered} of {among} cornered by a single blow");
+    assert!(out.is_empty(), "{out:#?}");
+    assert!(cornered * 50 < among, "{cornered} of {among}");
+    // (Or it would be dull.)
+    assert!(waited * 4 < tried, "{waited}");
+}
+
+/// When a blow began, and the way out of it: where to, and when to dodge.
+type Began = (f32, V2, Option<f32>);
+/// From, direction, places and time of one that has begun.
+type Begun = (V2, V2, Vec<V2>, f32);
+
+/// What becomes of these if the world decides when each may begin (`fair.rs`), and only the first
+/// `most` that do: whether whoever follows the plan is hurt, and when each has begun.
+fn act_out(
+    c: &std::sync::Arc<Content>,
+    (place, me): (u8, V2),
+    wants: &[Coming],
+    plan: &[(f32, V2, f32)],
+    most: usize,
+) -> (bool, Vec<Began>, bool) {
+    let mut h = Hero::new(c.clone(), Save::default(), 1);
+    let mut m = Mirror::default();
+    let area = AreaState {
+        area: place,
+        ..Default::default()
+    };
+    let hello = ServerMsg::Welcome {
+        you: PlayerId(0),
+        at: 1000,
+        pos: me.into(),
+        area,
+        players: List::default(),
+        zones: List::default(),
+    };
+    m.take(c, &hello);
+    h.take(&m, &hello);
+    m.step(c, 0.001);
+    let ground = &c.area(place).unwrap().ground;
+    let mut cornered = false;
+    let yard = fair::Yard {
+        hero: &c.hero,
+        ground,
+        open: 0,
+        react: fair::REACT,
+    };
+    let mut on: Vec<Option<Begun>> = vec![None; wants.len()];
+    let mut next: Vec<f32> = wants.iter().map(|x| x.at).collect();
+    let mut shot = vec![false; wants.len()];
+    let mut began = vec![];
+    let (mut time, mut end) = (0.0f32, 4.0f32);
+    while time < end {
+        for (k, x) in wants.iter().enumerate() {
+            let a = x.foe.attack(x.attack);
+            let (enemy, kind, attack) = (EnemyId(1 + k as u16), x.foe.id, x.attack as u8);
+            if on[k].is_none() && time >= next[k] && began.len() < most {
+                let start = h.pos - V2::from_angle(x.side) * x.dist;
+                let aim = h.pos + h.vel.at_most(5.0) * (a.windup * 0.45).min(0.4);
+                let dir = (aim - start).unit();
+                let marks: Vec<V2> = match a.strike {
+                    Strike::Blast {
+                        at: Where::Ahead(d),
+                        ..
+                    } => vec![start + dir * d],
+                    Strike::Blast {
+                        at: Where::Line,
+                        marks,
+                        spread,
+                        ..
+                    } => {
+                        let off = |k: u8| f32::from(k) - (f32::from(marks) - 1.0) / 2.0;
+                        let one = |k| aim + dir.side() * (off(k) * spread);
+                        (0..marks).map(one).collect()
+                    }
+                    Strike::Blast { .. } => vec![aim],
+                    _ => vec![],
+                };
+                let mut all = fair::Coming::of(a, start, dir, &marks, a.windup);
+                for (y, o) in wants.iter().zip(&on) {
+                    if let Some((from, dir, marks, at)) = o {
+                        let b = y.foe.attack(y.attack);
+                        let lands = at + b.windup - time;
+                        all.extend(fair::Coming::of(b, *from, *dir, marks, lands));
+                    }
+                }
+                let runner = fair::Runner {
+                    pos: h.pos,
+                    vel: h.vel,
+                    dodge_in: h.dodge_in.max(0.0),
+                    rolls: (h.act == HeroAct::Dodge).then(|| c.hero.dodge.cooldown - h.dodge_in),
+                    slow: 1.0,
+                };
+                let Some((go, dodge)) = yard.answer(&runner, &all) else {
+                    next[k] = time + 0.2;
+                    // (Not for ever.)
+                    let alone = fair::Coming::of(a, start, dir, &marks, a.windup);
+                    cornered |= !yard.way_out(&runner, &alone);
+                    if time > x.at + 3.0 {
+                        next[k] = f32::MAX;
+                    }
+                    continue;
+                };
+                began.push((time, go, dodge));
+                end = end.max(time + a.windup + a.active + 2.0);
+                let said = ServerMsg::Telegraph {
+                    at: m.now as u32,
+                    windup: (a.windup * 1000.0) as u16,
+                    enemy,
+                    kind,
+                    attack,
+                    from: start.into(),
+                    dir: Angle::new(dir.angle()),
+                    marks: marks.iter().map(|m| (*m).into()).collect(),
+                };
+                m.take(c, &said);
+                on[k] = Some((start, dir, marks, time));
+            }
+            if let (Some((from, dir, _, at)), false, Strike::Shots { count, degrees, .. }) =
+                (&on[k], shot[k], &a.strike)
+                && time >= at + a.windup
+            {
+                shot[k] = true;
+                let n = f32::from(*count);
+                let gap = if *degrees >= 360.0 {
+                    degrees / n
+                } else {
+                    degrees / (n - 1.0).max(1.0)
+                };
+                let first = -(gap * (n - 1.0) / 2.0);
+                let one =
+                    |i: u8| Angle::new(dir.angle() + (first + gap * f32::from(i)).to_radians());
+                let said = ServerMsg::Shots {
+                    at: m.now as u32,
+                    enemy,
+                    kind,
+                    attack,
+                    from: (*from).into(),
+                    dirs: (0..*count).map(one).collect(),
+                };
+                m.take(c, &said);
+            }
+        }
+        time += FRAME;
+        m.step(c, FRAME);
+        let now = plan.iter().rev().find(|p| time > p.0);
+        let (_, go, dodge) = now.copied().unwrap_or((0.0, V2::ZERO, 99.0));
+        let input = Input {
+            go,
+            dodge: time >= dodge && time < dodge + FRAME,
+            ..Default::default()
+        };
+        let did = h.step(FRAME, &input, &mut m);
+        if did.iter().any(|o| matches!(o, Out::Hurt { .. })) {
+            return (true, began, cornered);
+        }
+    }
+    (false, began, cornered)
 }

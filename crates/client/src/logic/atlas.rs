@@ -1,0 +1,158 @@
+//! What one has seen of each area, for its map; and what comes next, in one sentence.
+
+use std::collections::BTreeMap;
+
+use knell_sim::{Area, Content, Mirror, V2};
+
+/// Side of a cell in metres.
+const CELL: f32 = 6.0;
+/// How far one looks around.
+const SIGHT: f32 = 13.0;
+
+/// By key of the area: a bit for each cell that has been seen.
+pub type Seen = BTreeMap<String, Vec<u32>>;
+
+/// The place of an area that has ground: least x and z, and the size.
+pub fn bounds(a: &Area) -> (V2, V2) {
+    let mut all = a.def.walk.iter().map(knell_sim::geom::Shape::bounds);
+    let first = all.next().unwrap_or_default();
+    let (lo, hi) = all.fold(first, |(lo, hi), (a, b)| {
+        (
+            knell_sim::v2(lo.x.min(a.x), lo.z.min(a.z)),
+            knell_sim::v2(hi.x.max(b.x), hi.z.max(b.z)),
+        )
+    });
+    (lo, hi - lo)
+}
+
+fn columns(size: V2) -> usize {
+    (size.x / CELL).ceil().max(1.0) as usize
+}
+
+/// Remembers what is around `at`. Whether there was something new.
+pub fn look_around(seen: &mut Seen, a: &Area, at: V2) -> bool {
+    let (lo, size) = bounds(a);
+    let wide = columns(size);
+    let tall = (size.z / CELL).ceil().max(1.0) as usize;
+    let bits = match seen.get_mut(&a.def.key) {
+        Some(b) => b,
+        None => seen.entry(a.def.key.clone()).or_default(),
+    };
+    // (Also when the map has grown since.)
+    bits.resize(bits.len().max((wide * tall).div_ceil(32)), 0);
+    let mut new = false;
+    for i in 0..wide * tall {
+        let mid = knell_sim::v2(
+            lo.x + (i % wide) as f32 * CELL + CELL / 2.0,
+            lo.z + (i / wide) as f32 * CELL + CELL / 2.0,
+        );
+        if mid.dist(at) < SIGHT && bits[i / 32] >> (i % 32) & 1 == 0 {
+            bits[i / 32] |= 1 << (i % 32);
+            new = true;
+        }
+    }
+    new
+}
+
+pub fn has_seen(seen: &Seen, a: &Area, p: V2) -> bool {
+    let (lo, size) = bounds(a);
+    let (x, z) = ((p.x - lo.x) / CELL, (p.z - lo.z) / CELL);
+    if x < 0.0 || z < 0.0 || x as usize >= columns(size) {
+        return false;
+    }
+    let i = z as usize * columns(size) + x as usize;
+    let bits = seen.get(&a.def.key);
+    bits.is_some_and(|b| b.get(i / 32).is_some_and(|w| w >> (i % 32) & 1 == 1))
+}
+
+#[derive(Debug, Clone, PartialEq)]
+pub struct Next {
+    pub words: String,
+    /// Where that is, if it is one place.
+    pub at: Option<V2>,
+}
+
+/// What brings the story on. `open`: whether an area is in this release.
+pub fn next(c: &Content, m: &Mirror, me: V2, open: impl Fn(&str) -> bool) -> Option<Next> {
+    let a = c.area(m.area.area)?;
+    let say = |words: String, at| Some(Next { words, at });
+    let undone = |k: &&String| !m.all_done(c, std::slice::from_ref(*k));
+    let on = a.def.exits.iter().find(|e| {
+        let to = c.leads(&e.to);
+        open(&e.to) && to.is_some_and(|b| b.def.level >= a.def.level && b.def.id != a.def.id)
+    });
+    let needed: Vec<&String> = on.iter().flat_map(|e| &e.after).filter(undone).collect();
+    // Something to do that the way depends on; the nearest first.
+    let events = needed.iter().filter_map(|k| a.def.event(k));
+    let events = events.filter(|i| m.ready(c, *i));
+    let far = |i: &usize| {
+        let p = a.def.events[*i].points.iter().map(|p| p.dist(me));
+        p.fold(f32::MAX, f32::min)
+    };
+    if let Some(i) = events.min_by(|a, b| far(a).total_cmp(&far(b))) {
+        let e = &a.def.events[i];
+        let words = format!("{}: {}", c.words(&e.name), c.words(&e.text));
+        return say(words, e.points.first().copied());
+    }
+    if let Some(e) = on {
+        let name = c.leads(&e.to).map_or("", |b| b.def.name.as_str());
+        let words = if needed.is_empty() {
+            format!("Go on to {name}")
+        } else {
+            format!("Fight your way through to {name}")
+        };
+        return say(words, Some(knell_sim::v2(e.at[0], e.at[1])));
+    }
+    // The end of the way: whoever holds the bell here.
+    for (i, g) in a.def.groups.iter().enumerate() {
+        let foes = g.waves.iter().flatten().map(|s| &s.foe);
+        let mut foes = foes.filter_map(|k| c.foes.iter().find(|f| f.key == *k));
+        if m.area.cleared >> i & 1 == 0
+            && let Some(f) = foes.find(|f| f.is_boss())
+        {
+            return say(format!("Find and defeat {}", f.name), None);
+        }
+    }
+    None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_map_fills_as_one_walks_and_stays_filled() {
+        let c = Content::everything().unwrap();
+        for a in &c.areas {
+            let mut seen = Seen::new();
+            let at = a.def.start;
+            assert!(!has_seen(&seen, a, at));
+            assert!(look_around(&mut seen, a, at), "{}", a.def.key);
+            assert!(!look_around(&mut seen, a, at), "nothing new here");
+            assert!(has_seen(&seen, a, at));
+            assert!(!has_seen(&seen, a, at + knell_sim::v2(-999.0, 0.0)));
+            // It stays small in the file of a warden.
+            assert!(serde_json::to_string(&seen).unwrap().len() < 2500);
+            // An older, smaller one is no trouble.
+            seen.insert(a.def.key.clone(), vec![1]);
+            look_around(&mut seen, a, at);
+            assert!(has_seen(&seen, a, at));
+        }
+    }
+
+    #[test]
+    fn there_is_always_a_next_step_at_the_beginning_of_an_area() {
+        let c = Content::everything().unwrap();
+        for a in &c.areas {
+            let mut m = Mirror::default();
+            m.area.area = a.def.id;
+            let n = next(&c, &m, a.def.start, |_| true);
+            let n = n.unwrap_or_else(|| panic!("{}: nothing to do", a.def.key));
+            println!("{}: {}", a.def.key, n.words);
+            assert!(
+                !n.words.contains("act1/") && !n.words.ends_with(' '),
+                "{n:?}"
+            );
+        }
+    }
+}

@@ -1,0 +1,60 @@
+{
+  "id": 12, "key": "graveyard", "name": "The Sisters' Graveyard", "level": 3, "danger": 0.8, "pieces": "act1", "seed": 6, "secs": [140, 420],
+  "size": [208, 164],
+  "ground": ["grass", "earth"],
+  "masses": { "graves": 4, "thicket": 4, "ruin": 2, "building": 2, "rock": 1, "water": 1 },
+  "places": [
+    { "key": "lych", "tags": ["start"], "near": [0.1, 0.75], "way": true, "fire": true },
+    { "key": "rows", "tags": ["open"], "near": [0.33, 0.8], "way": true },
+    { "key": "mausoleum", "piece": "mausoleum", "near": [0.3, 0.35], "way": true, "fire": true },
+    { "key": "chapel", "piece": "lost_chapel", "near": [0.55, 0.55], "way": true, "fire": true },
+    { "key": "terrace", "piece": "terrace", "near": [0.8, 0.75], "way": true, "fire": true },
+    { "key": "gate", "tags": ["end"], "near": [0.85, 0.2], "way": true, "fire": true },
+    { "key": "west", "tags": ["graveyard"], "near": [0.1, 0.35] },
+    { "key": "north", "tags": ["open"] },
+    { "key": "south", "tags": ["open"] },
+    { "key": "yard", "piece": "digger_hut" },
+    { "key": "lane", "piece": "sunk_road" },
+    { "key": "vault", "piece": "vault", "after": ["warden"] }
+  ],
+  "packs": [
+    {"key": "first", "mood": "asleep", "left": 3, "waves": [[{"foe": "gaunt", "n": 6, "within": 3.5}], [{"foe": "mourner", "n": 2, "within": 1, "place": "far"}, {"foe": "gaunt", "n": 3, "within": 3.5, "buried": true}]]},
+    {"key": "mourners", "left": 2, "waves": [[{"foe": "mourner", "n": 3, "within": 2}, {"foe": "gaunt", "n": 5, "within": 2.5, "place": "near"}, {"foe": "candler", "n": 1, "within": 1.5, "place": "far"}]]},
+    {"key": "round", "mood": "walks", "left": 1, "waves": [[{"foe": "gaunt", "n": 5, "within": 2}, {"foe": "mourner", "n": 2, "within": 1}, {"foe": "candler", "n": 1, "within": 1.5, "place": "middle"}, {"foe": "novice", "n": 1, "within": 1, "place": "far", "more": false}]], "new": ["novice"]},
+    {"key": "stone", "left": 5, "waves": [[{"foe": "penitent", "n": 1, "within": 2}, {"foe": "gaunt", "n": 5, "within": 3.5}, {"foe": "candler", "n": 1, "within": 1.5, "place": "far"}, {"foe": "delver", "n": 1, "within": 1.5, "place": "far", "more": false}], [{"foe": "gaunt", "n": 5, "within": 3.5, "buried": true}, {"foe": "mourner", "n": 2, "within": 1, "place": "behind"}]], "new": ["delver"]},
+    {"key": "sleepers", "mood": "asleep", "left": 6, "waves": [[{"foe": "gaunt", "n": 9, "within": 4}, {"foe": "mourner", "n": 2, "within": 2}, {"foe": "candler", "n": 1, "within": 1.5, "place": "far"}], [{"foe": "mourner", "n": 3, "within": 2, "place": "behind"}, {"foe": "penitent", "n": 1, "within": 2}]]},
+    {"key": "burial", "mood": "busy", "left": 5, "waves": [[{"foe": "mourner", "n": 4, "within": 2}, {"foe": "gaunt", "n": 4, "within": 3.5}, {"foe": "candler", "n": 2, "within": 1.5, "place": "far"}, {"foe": "novice", "n": 1, "within": 1, "place": "far", "more": false}], [{"foe": "penitent", "n": 2, "within": 2, "place": "left"}, {"foe": "gaunt", "n": 4, "within": 3.5, "buried": true}]]},
+    {"key": "pairs", "mood": "walks", "left": 0, "waves": [[{"foe": "penitent", "n": 2, "within": 2}, {"foe": "mourner", "n": 3, "within": 2}, {"foe": "candler", "n": 1, "within": 1.5, "place": "middle"}]]},
+    {"key": "risen", "left": 6, "waves": [[{"foe": "gaunt", "n": 8, "within": 4, "buried": true}, {"foe": "candler", "n": 2, "within": 1.5, "place": "far"}, {"foe": "delver", "n": 1, "within": 1.5, "place": "far", "more": false}], [{"foe": "mourner", "n": 3, "within": 2, "place": "behind"}, {"foe": "penitent", "n": 1, "within": 2, "place": "far"}]]},
+    {"key": "bearers", "mood": "busy", "left": 2, "new": ["pallbearer"], "waves": [[{"foe": "pallbearer", "n": 3, "within": 1.5}, {"foe": "mourner", "n": 2, "within": 2}]]},
+    {"key": "crossing", "left": 5, "waves": [[{"foe": "penitent", "n": 2, "within": 2}, {"foe": "mourner", "n": 3, "within": 2}, {"foe": "candler", "n": 2, "within": 1.5, "place": "far"}], [{"foe": "pallbearer", "n": 2, "within": 1.5, "place": "right"}, {"foe": "gaunt", "n": 6, "within": 4, "buried": true}]]},
+    {"key": "search", "mood": "walks", "left": 3, "waves": [[{"foe": "gaunt", "n": 6, "within": 2.5}, {"foe": "penitent", "n": 1, "within": 2}, {"foe": "mourner", "n": 2, "within": 2}, {"foe": "candler", "n": 1, "within": 1.5, "place": "middle"}, {"foe": "novice", "n": 1, "within": 1, "place": "far", "more": false}]]},
+    {"key": "cortege", "mood": "walks", "left": 3, "waves": [[{"foe": "pallbearer", "n": 3, "within": 1.5}, {"foe": "mourner", "n": 3, "within": 2.5}, {"foe": "candler", "n": 2, "within": 1.5, "place": "middle"}]]},
+    {"key": "diggers", "mood": "busy", "left": 6, "waves": [[{"foe": "gaunt", "n": 7, "within": 3.5}, {"foe": "pallbearer", "n": 2, "within": 1.5}, {"foe": "candler", "n": 1, "within": 1.5, "place": "far"}, {"foe": "delver", "n": 2, "within": 1.5, "place": "far", "more": false}], [{"foe": "mourner", "n": 4, "within": 2, "place": "behind"}, {"foe": "penitent", "n": 1, "within": 2, "place": "left"}]]},
+    {"key": "guard", "left": 5, "waves": [[{"foe": "penitent", "n": 1, "within": 0, "elite": true, "burden": "echoing", "more": false}, {"foe": "gaunt", "n": 5, "within": 3.5}, {"foe": "pallbearer", "n": 2, "within": 1.5}, {"foe": "candler", "n": 2, "within": 1.5, "place": "far"}]]},
+    {"key": "late", "left": 5, "waves": [[{"foe": "mourner", "n": 5, "within": 3}, {"foe": "penitent", "n": 2, "within": 2}, {"foe": "candler", "n": 1, "within": 1.5, "place": "far"}], [{"foe": "pallbearer", "n": 2, "within": 1.5}, {"foe": "gaunt", "n": 5, "within": 3.5, "buried": true}, {"foe": "candler", "n": 1, "within": 1.5, "place": "far"}, {"foe": "delver", "n": 1, "within": 1.5, "place": "far", "more": false}]]},
+    {"key": "last", "at": "gate", "left": 6, "waves": [[{"foe": "penitent", "n": 2, "within": 3}, {"foe": "gaunt", "n": 6, "within": 3.5}, {"foe": "mourner", "n": 2, "within": 2}, {"foe": "candler", "n": 2, "within": 1.5, "place": "far"}], [{"foe": "pallbearer", "n": 3, "within": 1.5, "place": "left"}, {"foe": "mourner", "n": 4, "within": 2, "place": "right"}, {"foe": "candler", "n": 1, "within": 1.5, "place": "far"}]]},
+    {"key": "warden", "off": true, "left": 0, "waves": [[{"foe": "pallbearer", "n": 1, "within": 0, "elite": true, "burden": "candlebound", "more": false}, {"foe": "mourner", "n": 4, "within": 3}, {"foe": "candler", "n": 1, "within": 1.5, "place": "far"}]]},
+    {"key": "nap", "off": true, "mood": "asleep", "left": 6, "waves": [[{"foe": "gaunt", "n": 11, "within": 4}, {"foe": "candler", "n": 2, "within": 1.5, "place": "far"}], [{"foe": "penitent", "n": 2, "within": 2, "place": "behind"}, {"foe": "mourner", "n": 2, "within": 2}]]},
+    {"key": "vigil", "off": true, "mood": "busy", "left": 2, "waves": [[{"foe": "mourner", "n": 6, "within": 2.5}, {"foe": "candler", "n": 2, "within": 1.5, "place": "far"}, {"foe": "novice", "n": 1, "within": 1, "place": "far", "more": false}]]},
+    {"key": "strays", "off": true, "mood": "walks", "waves": [[{"foe": "gaunt", "n": 5, "within": 2}, {"foe": "mourner", "n": 1, "within": 2}]]},
+    {"key": "strays_b", "off": true, "mood": "walks", "waves": [[{"foe": "gaunt", "n": 4, "within": 2}, {"foe": "mourner", "n": 2, "within": 2}]]},
+    {"key": "prayer", "off": true, "mood": "busy", "waves": [[{"foe": "penitent", "n": 3, "within": 2}, {"foe": "mourner", "n": 3, "within": 2}, {"foe": "candler", "n": 1, "within": 1.5, "place": "far"}]]},
+    {"key": "lone", "off": true, "mood": "asleep", "waves": [[{"foe": "penitent", "n": 1, "within": 0, "elite": true, "more": false}]]},
+    {"key": "heap", "off": true, "left": 6, "waves": [[{"foe": "gaunt", "n": 8, "within": 3.5, "buried": true}, {"foe": "candler", "n": 1, "within": 1.5, "place": "far"}], [{"foe": "gaunt", "n": 6, "within": 3.5, "buried": true, "place": "behind"}, {"foe": "mourner", "n": 3, "within": 2}]]},
+    {"key": "tomb", "at": "vault", "left": 3, "off": true, "waves": [[{"foe": "pallbearer", "n": 3, "within": 1.5}, {"foe": "candler", "n": 1, "within": 1.5, "place": "far"}], [{"foe": "gaunt", "n": 8, "within": 4, "buried": true}, {"foe": "penitent", "n": 2, "within": 2}]]}
+  ],
+  "events": [
+    { "key": "novice", "side": true, "name": "act1/novice_g", "text": "act1/lead_him", "place": "yard", "radius": 2.4, "keep": 9999, "story": true, "loot": 1, "gold": 20, "lead": { "foe": "novice_free", "to": "chapel", "near": 8 } },
+    { "key": "loud", "side": true, "name": "act1/loud", "text": "act1/loud_do", "place": "vault", "radius": 5, "toll": 1, "keep": 9999, "story": true, "gives": "boots", "gold": 30 }
+  ],
+  "people": [
+    { "who": "osk", "place": "lych", "by": [-2, -4], "yaw": 40, "says": [ { "text": "act1/osk_graves" }, { "text": "act1/osk_fell", "fallen": true } ] }
+  ],
+  "lights": { "mesh": "lantern", "r": 0.25 },
+  "strewn": [ { "mesh": "tree", "r": 0.55, "n": 14 }, { "mesh": "tree_b", "r": 0.55, "n": 14 }, { "mesh": "grave0", "r": 0.4, "n": 16 }, { "mesh": "grave1", "r": 0.4, "n": 16 }, { "mesh": "grave2", "r": 0.4, "n": 14 }, { "mesh": "tomb", "r": 0.6, "to": [0.9, 0], "mid": true, "n": 8 } ],
+  "finds": { "chest": 8, "shrine": 3, "note": 5, "gold": 9, "pot": 16 },
+  "notes": ["act1/grave_1", "act1/grave_2", "act1/grave_3", "act1/grave_4", "act1/grave_5"],
+  "ways": [ { "place": "lych", "to": "almonry", "arrive": [172, 68.9] }, { "place": "gate", "to": "cloister", "arrive": [23, 151], "after": ["last"] } ],
+  "art": { "wetness": 0.02, "weather": { "rain": 40 } }
+}

@@ -29,11 +29,16 @@ mod demo_harvest;
 pub mod figure;
 mod flora;
 pub mod fx;
+mod ground;
 pub mod hud;
 pub mod lights;
+mod mirror;
 pub mod moves;
 pub mod outfit;
+mod painter;
 pub mod pose;
+pub mod talk;
+pub mod topple;
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -127,8 +132,14 @@ pub struct View {
     /// Footfalls of the last frames, for the ear: where, and whether in water. The game takes them out.
     pub steps: Vec<(V3, bool)>,
     pub opts: Options,
+    /// how many threads paint the ground; `None`: as many as the machine can spare
+    pub painters: Option<usize>,
     pub fx: Fx,
     pub time: f32,
+    /// Frames until what the last map needed is forgotten: its nodes go at the end of a frame.
+    stale: u8,
+    /// Stands in a menu, turned like this.
+    pub model: Option<(Id, f32)>,
     /// Time of `turntable`.
     turned: f32,
     pub area: Option<Area>,
@@ -145,6 +156,7 @@ pub struct View {
     tables: Tables,
     tiles_tex: Option<Gd<ImageTexture>>,
     lights_tex: Option<Gd<ImageTexture>>,
+    mirror_tex: Option<Gd<ImageTexture>>,
     size: (i32, i32),
     scale: i32,
     /// camera: where it wants to be, where it is, speed
@@ -160,6 +172,10 @@ pub struct View {
     last_white: f32,
     count: bool,
     fades: Vec<(Id, f32)>,
+    /// nets between two figures
+    nets: Vec<(Id, Id)>,
+    /// who sings, and whom that holds upright
+    choir: (Vec<Id>, Vec<Id>),
 }
 
 impl View {
@@ -230,6 +246,8 @@ impl View {
             opts,
             fx,
             time: 0.0,
+            stale: 0,
+            model: None,
             turned: 0.0,
             area: None,
             assets,
@@ -245,6 +263,7 @@ impl View {
             tables: Tables::default(),
             tiles_tex: None,
             lights_tex: None,
+            mirror_tex: None,
             size: (0, 0),
             scale: 1,
             goal: V3::ZERO,
@@ -257,6 +276,9 @@ impl View {
             last_white: -1.0,
             count: false,
             fades: Vec::new(),
+            painters: None,
+            nets: vec![],
+            choir: (vec![], vec![]),
         };
         v.resize((1280, 720));
         v.set_options(opts);
@@ -275,6 +297,7 @@ impl View {
             self.screen
                 .set_size(Vector2::new((w + EDGE * 2) as f32, (h + EDGE * 2) as f32) * k as f32);
             self.tiles_tex = None;
+            self.mirror_tex = None;
         }
     }
     /// Low-resolution size and magnification.
@@ -310,6 +333,7 @@ impl View {
         let a = Area::load(
             &self.assets,
             name,
+            self.painters,
             &mut self.stage,
             &mut self.resolve,
             &mut self.fx.mark_mat,
@@ -317,7 +341,62 @@ impl View {
         self.fx.ground = a.desc.walk.clone();
         self.fx.daylight(a.open_land());
         self.area = Some(a);
+        self.stale = 3;
         Ok(())
+    }
+    /// How high the sea stands, 0..=1, and whether it is about to turn (`Some(true)`: to rise). Every frame, where there is a tide.
+    pub fn tide(&mut self, level: f32, turns: Option<bool>) {
+        if let Some(a) = &mut self.area {
+            a.tide(level, turns);
+        }
+    }
+    /// The nets that hang between two Netmenders now, all of them. A pair that is missing lets its net fall.
+    pub fn nets(&mut self, pairs: &[(Id, Id)]) {
+        self.nets.clear();
+        self.nets.extend_from_slice(pairs);
+    }
+    /// Those who sing now and those who cannot die while they do, all of them. A thread goes to each from the singer nearest to it,
+    /// so that one sees whom to silence.
+    pub fn choir(&mut self, singers: &[Id], kept: &[Id]) {
+        self.choir = (singers.to_vec(), kept.to_vec());
+    }
+    fn hold_choir(&mut self) {
+        let head = |id: &Id| {
+            let f = self.figures.get(id).filter(|f| !f.dead && f.visible)?;
+            Some(f.bone(clips::Bone::Head).origin + V3::UP * 0.36)
+        };
+        let singers: Vec<V3> = self.choir.0.iter().filter_map(head).collect();
+        let mut threads = vec![];
+        for id in self.choir.1.iter().filter(|i| !self.choir.0.contains(i)) {
+            let Some(to) = head(id) else { continue };
+            let near = singers
+                .iter()
+                .min_by(|a, b| a.distance_to(to).total_cmp(&b.distance_to(to)));
+            if let Some(from) = near {
+                threads.push((*from, to, *id as f32 * 0.37));
+            }
+        }
+        for (from, to, seed) in threads {
+            self.fx.song(from, to, self.time, seed);
+        }
+    }
+    fn hold_nets(&mut self) {
+        for f in self.figures.values_mut() {
+            f.net = None;
+        }
+        for (a, b) in &self.nets {
+            let live = |i| self.figures.get(i).filter(|f| !f.dead);
+            let Some((x, y)) = live(a).zip(live(b)) else {
+                continue;
+            };
+            let (p, q) = (x.pose.pos, y.pose.pos);
+            self.fx.net((*a, *b), x.net_hand(), y.net_hand());
+            for (i, to) in [(a, q), (b, p)] {
+                if let Some(f) = self.figures.get_mut(i) {
+                    f.net = Some(to);
+                }
+            }
+        }
     }
     /// Stop drawing the world (menus, or fast-forward in the review scenes).
     pub fn set_drawn(&mut self, on: bool) {
@@ -385,6 +464,18 @@ impl View {
         }
     }
     /// Start an action. Returns the seconds until its blow lands, so that game and picture agree.
+    /// A thing on the ground, the first of these that is drawn; none if none of them is.
+    pub fn prop(&mut self, names: &[&str], at: V3, yaw: f32) -> Option<Gd<MeshInstance3D>> {
+        let there = |n: &&&str| {
+            godot::classes::FileAccess::file_exists(&format!("{}mesh/{n}.kmsh", assets::GEN))
+        };
+        let name = names.iter().find(there)?;
+        let mut m = self.assets.named(name, 20.0, 7);
+        self.stage.add_child(&m);
+        m.set_transform(Transform3D::new(Basis::from_axis_angle(V3::UP, yaw), at));
+        Some(m)
+    }
+
     pub fn act(&mut self, id: Id, act: Act, rate: f32) -> f32 {
         if let Some(f) = self.figures.get_mut(&id).filter(|f| !f.dead) {
             f.play(act, rate);
@@ -443,7 +534,9 @@ impl View {
         let had = self.fx.trauma;
         let made = f.is_made();
         self.fx.impact(p, dir, power, !made);
-        if made {
+        if f.kind.of_the_sea() {
+            self.fx.splash(p, 6 + (3.0 * power) as usize, 0.2, 2.4);
+        } else if made {
             self.fx
                 .straw(p, 5 + (4.0 * power) as usize, 2.4 + power, dir * 0.8);
         }
@@ -577,9 +670,30 @@ impl View {
     pub fn frame(&mut self, at: V3) {
         self.goal = at;
     }
+    /// The place in the middle of the picture.
+    pub fn middle(&self) -> V3 {
+        self.goal
+    }
     /// Jump there without gliding (a door, a new area).
     pub fn cut_to(&mut self, at: V3) {
         (self.goal, self.look, self.vel) = (at, at, V3::ZERO);
+    }
+    /// How many places of the act have their bells back, 0..=8: as many candles burn on the hearse in the gatehouse.
+    pub fn bells(&mut self, places: u8) {
+        if let Some(a) = &mut self.area {
+            a.bells = places;
+        }
+    }
+    /// A barrel that rolls towards `yaw`, every frame; it throws up water or dust by what lies under it. `Fx::barrel_end` takes it away.
+    pub fn barrel(&mut self, id: u32, at: V3, yaw: f32) {
+        let wet = self.area.as_ref().is_some_and(|a| a.wetness(at) == 2);
+        self.fx.barrel(id, at, yaw, wet);
+    }
+    /// The walls of books of the area, every frame, all of them in the same order: they stand, creak and fall, or lie.
+    pub fn walls(&mut self, all: &[topple::Wall]) {
+        if let Some(a) = &mut self.area {
+            a.walls(all);
+        }
     }
     pub fn shake(&mut self, trauma: f32) {
         self.fx.trauma = (self.fx.trauma + trauma).min(1.0);
@@ -604,6 +718,12 @@ impl View {
         self.vp.get_texture()
     }
     /// Position in that picture.
+    /// The middle of somebody's face in the world.
+    pub fn face_of(&self, id: Id) -> Option<V3> {
+        let f = self.figure(id)?;
+        let up = V3::new(0.0, 0.06, 0.0);
+        Some(f.bone(clips::Bone::Head).origin + if f.is_made() { V3::ZERO } else { up })
+    }
     pub fn to_picture(&self, p: V3) -> Vector2 {
         let q = lights::project([p.x, p.y, p.z], [self.org.x, self.org.y]);
         Vector2::new(q[0], q[1])
@@ -721,6 +841,11 @@ impl View {
     }
 
     /// Only the followed figure goes on, turned to `yaw`: for a mirror while the world waits.
+    /// Whom a menu shows: the figure on its screen, else the followed one.
+    pub fn standing(&self) -> Option<V3> {
+        let model = self.model.and_then(|m| self.figures.get(&m.0));
+        model.map(|f| f.pose.pos).or_else(|| self.hero_at())
+    }
     pub fn turntable(&mut self, dt: f32, yaw: f32) {
         self.turned += dt;
         let (t, soft) = (self.turned, self.opts.reduced_flash);
@@ -737,15 +862,26 @@ impl View {
     pub fn advance(&mut self, dt: f32) {
         let dt = dt.min(0.1);
         self.time += dt;
+        if self.stale > 0 {
+            self.stale -= 1;
+            if self.stale == 0 {
+                self.assets.sweep();
+            }
+        }
         let creep = if self.slow > 0.0 { 0.3 } else { 1.0 };
         self.slow -= dt;
         let fx_dt = dt * creep;
         self.fx.centre = self.centre;
+        self.fx.sea = self.area.as_ref().is_some_and(|a| a.has_sea());
         // limbs
         let mut events = Vec::new();
         let wind = self.fx.wind();
         for (id, f) in &mut self.figures {
-            f.upright(false);
+            let shown = self.model.filter(|m| m.0 == *id);
+            f.upright(shown.is_some());
+            if let Some((_, yaw)) = shown {
+                f.pose.yaw = yaw;
+            }
             // The front of a peal takes hold of bodies and cloaks as it passes.
             let (lean, push) = self.fx.swept(f.pose.pos);
             if lean != 0.0 && !f.dead {
@@ -757,9 +893,16 @@ impl View {
             f.advance(dt, &mut out);
             events.extend(out.into_iter().map(|e| (*id, e)));
         }
+        if let Some(a) = self.area.as_ref().filter(|a| a.has_sea()) {
+            for f in self.figures.values_mut() {
+                f.wade(a.depth(f.pose.pos), dt);
+            }
+        }
         for f in self.figures.values_mut() {
             f.draw(self.time, dt, snap, self.opts.reduced_flash);
         }
+        self.hold_nets();
+        self.hold_choir();
         for (id, e) in events {
             let Some(f) = self.figures.get_mut(&id) else {
                 continue;
@@ -859,11 +1002,23 @@ impl View {
         if let Some(a) = &mut self.area {
             let (d, k) = self.fx.wind();
             a.gust = Vector4::new(d.x, d.z, k, 1e4);
-            a.tick(&mut self.fx, self.time, self.centre, half, &wardens);
+            a.tick(&mut self.fx, (self.time, dt), self.centre, half, &wardens);
         }
         if let Some(p) = hero_pos {
-            self.fx
-                .light(V3::new(p.x, 1.5, p.z + 0.55), 2.6, 1.25, Hue::Warden, true);
+            // deep under the ground one carries a lamp
+            let dark = self.area.as_ref().is_some_and(|a| a.desc.dark);
+            let (far, strong, hue) = if dark {
+                (6.4, 2.6, Hue::Candle)
+            } else {
+                (2.6, 1.25, Hue::Warden)
+            };
+            // (held right above the head: it must not throw one's own shadow over what one wants to see)
+            let at = if dark {
+                V3::new(p.x, 2.0, p.z)
+            } else {
+                V3::new(p.x, 1.5, p.z + 0.55)
+            };
+            self.fx.light(at, far, strong, hue, true);
         }
         self.part_leaves(hero_pos);
         self.fires();
@@ -876,14 +1031,15 @@ impl View {
             let hips = f.bone(Bone::Hips).origin;
             let up = (1.0 - f.pose.air * 0.5).clamp(0.25, 1.0);
             let r = f.radius();
-            if f.fade.is_none_or(|x| x.0 < 0.5) {
+            let floats = f.kind.is_reflection();
+            if !floats && f.fade.is_none_or(|x| x.0 < 0.5) {
                 let long = if f.dead && !f.flying() { 1.8 } else { 1.0 };
                 // (On straw and embers a figure needs a darker place to stand on.)
                 let deep = if self.fx.soil { 2.7 } else { 1.5 };
                 self.fx
                     .mark(hips, r * 1.35 * up * long, r * 0.95 * up, deep);
             }
-            if f.pose.air < 1.2 {
+            if f.pose.air < 1.2 && !floats {
                 bodies.push(lights::Body {
                     x: hips.x,
                     z: hips.z,
@@ -905,6 +1061,10 @@ impl View {
                     let c = moves::get(a).contact;
                     !f.kind.is_warden() && c > 0.5 && t < c
                 });
+                for p in f.eyes_below().into_iter().flatten() {
+                    let (white, k) = (self.assets.ramp.white, if hot { 2.0 } else { 0.5 });
+                    self.fx.dot(p, true, white, k, 0.10);
+                }
                 for (p, n) in f.eyes().into_iter().flatten() {
                     if n.dot(V3::new(0.0, 0.45, 0.89)) > 0.12 {
                         let big = hot && f.kind != Kind::Wheelbearer;
@@ -1016,6 +1176,31 @@ impl View {
             "lights",
             &mut self.resolve,
         );
+        let sea = self.area.as_ref().is_some_and(Area::has_sea);
+        self.resolve
+            .set_shader_parameter("masked", &sea.to_variant());
+        if let Some(a) = self.area.as_ref().filter(|_| sea) {
+            let size = (self.size.0 + EDGE * 2, self.size.1 + EDGE * 2);
+            let mut m = mirror::Mask::new(size, [self.org.x, self.org.y]);
+            for f in self.figures.values().filter(|f| f.visible) {
+                let (p, h) = (f.pose.pos, f.bone(Bone::Head).origin.y + 0.6);
+                m.add(p.x, p.z, 1.3 + f.radius() * 1.4, h);
+            }
+            for (p, half, h) in a.tall() {
+                if (p.x - self.centre.x).abs() < 12.0 && (p.z - self.centre.z).abs() < 16.0 {
+                    m.add(p.x, p.z, half, h);
+                }
+            }
+            put(
+                &mut self.mirror_tex,
+                m.across,
+                m.down,
+                Format::L8,
+                &m.bytes,
+                "mirror",
+                &mut self.resolve,
+            );
+        }
         let dim = self.fx.dim_now();
         for (k, v) in [
             ("dim", dim),
@@ -1053,6 +1238,11 @@ impl View {
     }
 
     // --- review ------------------------------------------------------------------------------------------------------------------------
+    /// Without the lines that keep the warden visible: only to see that the check of it notices.
+    pub fn unline(&mut self) {
+        self.resolve
+            .set_shader_parameter("unlined", &true.to_variant());
+    }
     /// Show texture reads per pixel instead of the picture (white = 255).
     pub fn show_reads(&mut self, on: bool) {
         self.count = on;
@@ -1066,8 +1256,13 @@ impl View {
             |t: ViewportRenderInfoType, i: ViewportRenderInfo| rs.viewport_get_render_info(r, t, i);
         use ViewportRenderInfo as I;
         use ViewportRenderInfoType as T;
+        let took = self.area.as_ref().map_or([0.0; 3], Area::took);
         format!(
-            "figures {} | visible: {} objects, {} draw calls, {} triangles | shadow: {} objects, {} draw calls, {} triangles | lights {} (most in a tile {})",
+            "ground and things {:.1} ms, 99 % {:.1}, slowest {:.1}, {} squares late | figures {} | visible: {} objects, {} draw calls, {} triangles | shadow: {} objects, {} draw calls, {} triangles | lights {} (most in a tile {})",
+            took[0],
+            took[1],
+            took[2],
+            self.area.as_ref().map_or(0, Area::late),
             self.figures.len(),
             get(T::VISIBLE, I::OBJECTS_IN_FRAME),
             get(T::VISIBLE, I::DRAW_CALLS_IN_FRAME),

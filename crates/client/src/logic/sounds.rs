@@ -58,10 +58,12 @@ pub enum Voice {
 
 /// The one place where it is decided who speaks. `body`: the first byte of `Sheet::look`; `chosen`: the setting, 0 = the one
 /// that goes with the body, 1 and 2 = the first or second whatever the body is.
-pub fn voice(_body: u8, chosen: u8) -> Voice {
+pub fn voice(first: u8, chosen: u8) -> Voice {
     match chosen {
         1 => Voice::A,
-        // (There is one body so far, and it has always sounded like this.)
+        2 => Voice::B,
+        // (Bit 2: the woman's body.)
+        _ if first >> 2 & 1 == 1 => Voice::A,
         _ => Voice::B,
     }
 }
@@ -130,7 +132,31 @@ pub fn find(m: &Manifest, name: &str) -> Option<String> {
 
 /// `what`: telegraph, attack, hurt, death or idle. With the pitch it is to be played at.
 pub fn of_foe(kind: &str, what: &str) -> (String, f32) {
-    (format!("{kind}/{what}"), 1.0)
+    // Things that belong to somebody sound like their owner, or like what happens to them.
+    let own = match (kind, what) {
+        ("creel", "hurt" | "death") => "creelman/hurt",
+        ("creel", "attack") => "creelman/snap",
+        ("creel", _) => "creelman/telegraph",
+        ("boxstump", "death") => "boxhound/stump",
+        ("boxstump", _) => "boxhound/grow",
+        ("root", "death") => "root/death",
+        ("root", _) => "root/hurt",
+        // (Its scream is its death.)
+        ("shriekroot", "death") => "shriekroot/attack",
+        ("candle", "death") => "elite/snuff",
+        ("candle", _) => "elite/candle_loop",
+        ("open_grave", "death") => "thing/grave_close",
+        ("open_grave", _) => "thing/grave_open",
+        // (Struck, it creaks and begins to roll: the rolling is a loop of its own.)
+        ("wine_barrel", "death" | "attack") => "thing/barrel_burst",
+        ("wine_barrel", _) => "thing/coffin_open",
+        ("chorister", "idle") => "chorister/note_1_loop",
+        ("novice", "attack") => "novice/alarm",
+        ("novice_free", _) => "people/novice",
+        ("grey_cloak", _) => "people/grey",
+        _ => return (format!("{kind}/{what}"), 1.0),
+    };
+    (own.to_owned(), 1.0)
 }
 
 /// What an attack sounds like when it is announced, and when it lands.
@@ -139,6 +165,8 @@ pub fn of_attack(kind: &str, attack: &str) -> ((String, f32), Option<(String, f3
     // Some attacks have a sound of their own, others the common one of their kind.
     let warns = match (kind, attack) {
         ("old_harrow", "stamp" | "stamp_hard" | "tremor") => own("old_harrow/rear"),
+        ("tidewife", "spouts") => own("tidewife/spout_warn"),
+        ("pitcher_monk", "burst") => own("pitcher_monk/swell"),
         _ => of_foe(kind, "telegraph"),
     };
     let lands = match (kind, attack) {
@@ -158,6 +186,23 @@ pub fn of_attack(kind: &str, attack: &str) -> ((String, f32), Option<(String, f3
         ("old_harrow", "plough" | "fire_plough") => own("old_harrow/plough"),
         ("old_harrow", "stamp" | "stamp_hard" | "tremor") => own("old_harrow/stamp"),
         ("old_harrow", "chaff" | "blaze") => own("old_harrow/chaff"),
+        ("creelman", "set") => own("creelman/set"),
+        ("tidewife", "anchor") => own("tidewife/anchor"),
+        ("tidewife", "drag" | "undertow") => own("tidewife/drag"),
+        ("tidewife", "spouts") => own("tidewife/spout"),
+        ("tidewife", "breaker") => own("tidewife/wave"),
+        ("tidewife", "call_flood" | "call_ebb" | "drowned") => own("tidewife/call"),
+        ("delver", "dig") => own("delver/dig"),
+        ("scrivener", "line") => own("scrivener/burst"),
+        ("boxhound", "pounce") => own("boxhound/pounce"),
+        ("pitcher_monk", "spit" | "burst") => own(&format!("pitcher_monk/{attack}")),
+        ("skepbearer", "bees") => own("skepbearer/bees"),
+        ("mother_vetch", "embrace" | "part" | "breath" | "children") => {
+            own(&format!("mother_vetch/{attack}"))
+        }
+        ("mother_vetch", "hearts") => own("mother_vetch/children"),
+        ("mother_vetch", "inner" | "outer") => own("mother_vetch/bloom"),
+        ("mother_vetch", "hand" | "hand_back") => own("mother_vetch/hand_loop"),
         ("old_harrow", "gather") => ("rookwife/send".to_owned(), 0.7),
         _ => of_foe(kind, "attack"),
     };
@@ -346,9 +391,13 @@ pub enum Mood {
 pub fn piece(mood: Mood, area: &str, boss: &str) -> String {
     match mood {
         Mood::Title => "music/title".into(),
+        Mood::Explore if area == "graveyard" => "music/undercroft_explore".into(),
+        Mood::Combat if area == "graveyard" => "music/cloister_combat".into(),
         Mood::Explore => format!("music/{area}_explore"),
         Mood::Combat => format!("music/{area}_combat"),
         Mood::Boss => format!("music/{boss}"),
+        // (Hers follows the water, not her wounds.)
+        Mood::BossLate if boss == "tidewife" => "music/tidewife".into(),
         Mood::BossLate => format!("music/{boss}_phase2"),
         Mood::Victory => "music/victory".into(),
         Mood::Defeat => "music/defeat".into(),
@@ -464,7 +513,11 @@ mod tests {
             Mood::Victory,
             Mood::Defeat,
         ] {
-            for (a, b) in [("cloister", "wheelbearer"), ("rowanfall", "old_harrow")] {
+            for (a, b) in [
+                ("cloister", "wheelbearer"),
+                ("rowanfall", "old_harrow"),
+                ("saltmere", "tidewife"),
+            ] {
                 has(&piece(x, a, b));
             }
         }
@@ -487,8 +540,8 @@ mod tests {
         assert_eq!(blows.count(), 40);
         let dodges = (0..99).filter(|_| t.says(Voice::B, "dodge").is_some());
         assert_eq!(dodges.count(), 33);
-        assert_eq!(voice(0, 0), Voice::B);
-        assert_eq!((voice(0, 1), voice(0, 2)), (Voice::A, Voice::B));
+        assert_eq!((voice(3, 0), voice(4, 0)), (Voice::B, Voice::A));
+        assert_eq!((voice(0, 1), voice(4, 2)), (Voice::A, Voice::B));
         assert_eq!(t.says(Voice::A, "hurt").unwrap(), "voice_a/hurt");
     }
 

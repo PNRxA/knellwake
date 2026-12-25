@@ -15,7 +15,9 @@ use super::figure::Figure;
 use super::lights::{CP, Hue, Light, PPM, SP, YS};
 use super::moves::Cue;
 
+mod choir;
 mod harvest;
+mod salt;
 
 type V3 = Vector3;
 const PPM_F: f32 = PPM;
@@ -139,6 +141,9 @@ const LOOK: Look = Look {
     cls: 10.0,
     flag: 2.0,
 };
+
+/// half as thick as a barrel that rolls, metres
+const BARREL: f32 = 0.42;
 
 struct Part {
     p: V3,
@@ -305,8 +310,10 @@ struct Rolling {
     p: V3,
     yaw: f32,
     turned: f32,
+    /// a wheel burns; a barrel rolls through water
     lit: bool,
     dust: f32,
+    barrel: bool,
 }
 
 /// What the effects have to know about the figures.
@@ -364,6 +371,13 @@ pub struct Fx {
     /// times of the last impacts, for the reduced-flash budget
     struck: Vec<f32>,
     harvest: harvest::Harvest,
+    nets: Vec<salt::Net>,
+    spouts: Vec<salt::Spout>,
+    /// pieces of the wall of water, and how many of them are used
+    breaker: Vec<Gd<MeshInstance3D>>,
+    breaking: usize,
+    /// open water lies around: waves are of water
+    pub sea: bool,
     /// middle of the picture on the ground
     pub centre: V3,
     /// earth and grass do not crack like stone
@@ -451,6 +465,11 @@ impl Fx {
             charges: vec![],
             struck: vec![],
             harvest: harvest::Harvest::default(),
+            nets: vec![],
+            spouts: vec![],
+            breaker: vec![],
+            breaking: 0,
+            sea: false,
             centre: V3::ZERO,
             soil: false,
             warnings: vec![],
@@ -923,6 +942,9 @@ impl Fx {
         if f.is_made() {
             return self.break_up(f, dir, power);
         }
+        if f.kind.is_reflection() {
+            return self.shatter(f.pose.pos);
+        }
         let names = f.mesh_names();
         let ps: Vec<_> = names
             .iter()
@@ -1003,6 +1025,9 @@ impl Fx {
     // --- things the game asks for ------------------------------------------------------------------------------------------------------
     /// Effect that belongs to a motion.
     pub fn cue(&mut self, c: Cue, f: &Figure) {
+        if f.kind.is_reflection() {
+            return self.cue_below(c, f);
+        }
         let (p, yaw, k) = (f.shown.origin, f.pose.yaw, f.scale());
         let p = V3::new(p.x, 0.0, p.z);
         let fwd = V3::new(yaw.sin(), 0.0, yaw.cos());
@@ -1148,7 +1173,11 @@ impl Fx {
                 self.floor_cracks(p, 9, 3.6, 1.0, ramp.ember);
                 self.trauma = (self.trauma + 0.6).min(1.0);
             }
-            _ => self.made_cue(c, f),
+            _ => {
+                if !self.salt_cue(c, f) {
+                    self.made_cue(c, f);
+                }
+            }
         }
     }
     /// Something very heavy meets the floor.
@@ -1343,6 +1372,11 @@ impl Fx {
         })
         .collect()
     }
+    /// Only to see that somebody notices.
+    pub fn unwarn_all(&mut self) {
+        let all: Vec<u32> = self.warnings.iter().map(|w| w.id).collect();
+        all.into_iter().for_each(|id| self.unwarn(id));
+    }
     pub fn unwarn(&mut self, id: u32) {
         self.warnings
             .iter_mut()
@@ -1397,6 +1431,10 @@ impl Fx {
         // dust and stones are thrown up along the front
         let (from, p) = (w.r, w.p);
         w.r = r;
+        // (thin rings only mark something)
+        if self.sea && own < 0.5 && width > 0.5 {
+            return self.wall_of_water(p, r, width);
+        }
         let n = ((r - from).max(0.0) * r * 2.2).min(26.0);
         let n = n as usize + usize::from(self.rng.unit() < n.fract());
         for _ in 0..n {
@@ -1611,6 +1649,7 @@ impl Fx {
                 turned: 0.0,
                 lit,
                 dust: 0.0,
+                barrel: false,
             });
         }
         if let Some(w) = self.rolling.iter_mut().find(|w| w.id == id) {
@@ -1619,6 +1658,48 @@ impl Fx {
             w.dust += (p - w.p).length();
             (w.p, w.yaw) = (p, yaw);
         }
+    }
+    /// A barrel that rolls towards `yaw`, through water if `wet`: create or move.
+    pub fn barrel(&mut self, id: u32, p: V3, yaw: f32, wet: bool) {
+        if !self.rolling.iter().any(|w| w.id == id) {
+            let node = self.a.named("barrel", 2.0, 60 + (id % 60) as usize);
+            self.root.add_child(&node);
+            self.rolling.push(Rolling {
+                id,
+                node,
+                p,
+                yaw,
+                turned: 0.0,
+                lit: false,
+                dust: 0.0,
+                barrel: true,
+            });
+        }
+        if let Some(w) = self.rolling.iter_mut().find(|w| w.id == id) {
+            let way = V3::new(yaw.sin(), 0.0, yaw.cos());
+            w.turned += (p - w.p).dot(way) / BARREL;
+            w.dust += (p - w.p).length();
+            (w.p, w.yaw, w.lit) = (p, yaw, wet);
+        }
+    }
+    /// It is gone, or it goes to pieces against something: staves, hoops and wine.
+    pub fn barrel_end(&mut self, id: u32, broken: bool) {
+        let Some(i) = self.rolling.iter().position(|w| w.id == id) else {
+            return;
+        };
+        let mut w = self.rolling.swap_remove(i);
+        w.node.queue_free();
+        if !broken {
+            return;
+        }
+        let way = V3::new(w.yaw.sin(), 0.0, w.yaw.cos());
+        let c = w.p + V3::UP * 0.4;
+        self.toss("stave", c, 10, 3.4, 4.0);
+        self.toss("hoop", c, 2, 2.2, 3.0);
+        self.dust(w.p, 5, 0.6, 1.8, false);
+        // (dark wine, thrown on in the direction it came)
+        self.blood(c, way, 16, 3.2);
+        self.trauma = self.trauma.max(0.25);
     }
     pub fn wheel_end(&mut self, id: u32) {
         if let Some(i) = self.rolling.iter().position(|w| w.id == id) {
@@ -1781,6 +1862,8 @@ impl Fx {
         self.tick_novas(dt, seen);
         self.tick_wheels();
         self.tick_harvest(dt);
+        self.tick_nets(dt);
+        self.tick_spouts(dt);
         self.tick_falling(self.real);
         for (p, r, s, hue) in std::mem::take(&mut self.steady) {
             self.light(p, r, s, hue, false);
@@ -2079,8 +2162,40 @@ impl Fx {
         });
     }
 
+    fn roll_barrel(&mut self, i: usize) {
+        let w = &mut self.rolling[i];
+        // it lies across its way, wobbles because it is thicker in the middle, and jumps a little on the joints
+        let turn = (w.turned * 6.0).round() / 6.0;
+        let b = Basis::from_axis_angle(V3::UP, w.yaw + 0.10 * (w.turned * 0.7).sin())
+            * Basis::from_axis_angle(V3::RIGHT, turn)
+            * Basis::from_axis_angle(V3::BACK, PI / 2.0);
+        let size = BARREL / 0.32;
+        let hop = (w.turned * 2.6).sin().abs() * 0.04;
+        let c = V3::new(w.p.x, BARREL + hop, w.p.z);
+        let b = b * Basis::from_scale(V3::splat(size));
+        w.node
+            .set_global_transform(Transform3D::new(b, snap(c) - b * V3::new(0.0, 0.44, 0.0)));
+        let (p, wet) = (w.p, w.lit);
+        let way = V3::new(w.yaw.sin(), 0.0, w.yaw.cos());
+        let due = w.dust > if wet { 0.45 } else { 0.7 };
+        if due {
+            w.dust = 0.0;
+        }
+        self.mark(p, 0.30 + 0.25 * way.z.abs(), 0.28 + 0.2 * way.x.abs(), 1.8);
+        if due {
+            if wet {
+                self.step(p - way * 0.3, true, true);
+            } else {
+                self.dust(p - way * 0.35, 2, 0.2, 0.9, false);
+            }
+        }
+    }
     fn tick_wheels(&mut self) {
         for i in 0..self.rolling.len() {
+            if self.rolling[i].barrel {
+                self.roll_barrel(i);
+                continue;
+            }
             let w = &mut self.rolling[i];
             let b = Basis::from_axis_angle(V3::UP, w.yaw + PI / 2.0)
                 * Basis::from_axis_angle(V3::new(0.0, 0.0, 1.0), -(w.turned * 12.0).round() / 12.0);

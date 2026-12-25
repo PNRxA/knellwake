@@ -18,6 +18,8 @@ pub(super) struct Patch {
 }
 struct Lob {
     node: Gd<MeshInstance3D>,
+    /// goes to pieces, does not burst
+    bone: bool,
     a: V3,
     b: V3,
     t: f32,
@@ -138,6 +140,7 @@ impl Fx {
         self.root.add_child(&node);
         self.harvest.lobs.push(Lob {
             node,
+            bone: mesh == "hp_fist",
             a,
             b,
             t: 0.0,
@@ -389,7 +392,13 @@ impl Fx {
         let fwd = V3::new(yaw.sin(), 0.0, yaw.cos());
         let r = self.a.ramp;
         let hot = f.lit;
-        let col = if hot { r.ember } else { r.slashb };
+        let col = match (hot, f.kind.of_the_sea()) {
+            (true, _) => r.ember,
+            // (reduced flash: an arc as dull as the sea)
+            (_, true) if self.soft => r.drown,
+            (_, true) => r.rain,
+            _ => r.slashb,
+        };
         let up = V3::new(0.0, 1.0, 0.12).normalized();
         match c {
             Cue::Straw(n) => {
@@ -514,6 +523,9 @@ impl Fx {
             let life = self.rng.range(1.6, 3.0);
             self.chunk(&q.mesh, x, v, spin, life, false);
         }
+        if f.kind.of_the_sea() {
+            return self.salt_wreck(f.kind, c, f.radius());
+        }
         let n = (10.0 + 26.0 * f.radius()) as usize;
         self.straw(c, n, 3.2, dir * 0.5);
         self.dust(V3::new(c.x, 0.0, c.z), 6, 0.3, 2.6, true);
@@ -585,7 +597,7 @@ impl Fx {
             l.node.set_global_transform(Transform3D::new(b, snap(p)));
             self.mark(V3::new(p.x, 0.0, p.z), 0.3, 0.2, 1.5);
             if u >= 1.0 {
-                landed.push(l.b);
+                landed.push((l.b, l.bone));
             }
         }
         h.lobs.retain_mut(|l| {
@@ -705,7 +717,14 @@ impl Fx {
         h.burnt.append(&mut self.harvest.burnt);
         h.grown.append(&mut self.harvest.grown);
         self.harvest = h;
-        for p in landed {
+        for (p, bone) in landed {
+            if bone {
+                self.toss("bone", p + V3::UP * 0.2, 7, 4.2, 3.4);
+                self.toss("skull", p + V3::UP * 0.2, 1, 2.6, 3.8);
+                self.dust(p, 9, 0.5, 3.4, true);
+                self.trauma = (self.trauma + 0.22).min(1.0);
+                continue;
+            }
             self.toss("pm_cask", p, 0, 0.0, 0.0);
             self.straw(p, 6, 3.0, V3::ZERO);
             self.dust(p, 7, 0.4, 3.0, true);

@@ -4,7 +4,7 @@
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use knell_protocol::{Bye, ClientMsg, PlayerId, Reject, ServerMsg, Token};
 use knell_server::Entrance;
@@ -103,8 +103,8 @@ struct Away {
     route: Route,
     link: WsLink,
     name: String,
-    /// Seconds since the connection was lost.
-    lost: Option<f32>,
+    /// When the connection was lost. (By the clock, not by frames: those count for less when they are slow.)
+    lost: Option<Instant>,
     again_in: f32,
 }
 
@@ -479,8 +479,8 @@ impl Session {
             Status::Up => {}
             status => {
                 let new = a.lost.is_none();
-                let lost = a.lost.unwrap_or(0.0) + dt;
-                a.lost = Some(lost);
+                let lost = a.lost.get_or_insert_with(Instant::now).elapsed();
+                let lost = lost.as_secs_f32();
                 a.again_in -= dt;
                 // Is there any sense in trying again?
                 let over = match &status {
@@ -522,6 +522,8 @@ impl Session {
         let realm = (self.mirror.tier, &known[..]);
         let mut world = World::go_on(self.content.clone(), self.seed, at, area, &snap, realm);
         world.open_ways(&hero.save.ways);
+        // (Doors that the story has opened here stay open. Ours goes on from the next start.)
+        world.keep_story(&self.mirror.story);
         // At the same place, and also down if we were.
         let pos = hero.pos;
         let me = world.join(hero.save.sheet.clone(), true, None);
@@ -558,7 +560,7 @@ impl Session {
 
 /// The first player in a world of our own.
 fn settle(mut world: World, hero: &Hero) -> Own {
-    world.open_ways(&hero.save.ways);
+    world.begin(&hero.save);
     // (There is room in an empty world.)
     let me = world
         .join(hero.save.sheet.clone(), true, None)

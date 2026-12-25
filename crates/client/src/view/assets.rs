@@ -35,9 +35,10 @@ macro_rules! ramps {
     };
 }
 ramps!(
-    red, gore, steel, white, ink, dust, fire, soul, slash, slashb, ember, gold, ice, bone, cape,
-    capeb, wax, rain, shroud, bronze, stone, water, glassb, leafred, leafgold, straw, stubble,
-    wicker, apple, must, char, rook, earth, grass
+    sky, sand, weed, shell, drown, red, gore, steel, white, ink, dust, fire, soul, slash, slashb,
+    ember, gold, ice, bone, skin, skind, moss, wheat, wood, leather, cape, capeb, wax, rain,
+    shroud, bronze, stone, water, glassb, leafred, leafgold, straw, stubble, wicker, apple, must,
+    char, rook, earth, grass
 );
 
 macro_rules! sheet {
@@ -245,13 +246,19 @@ pub struct Assets {
 }
 
 pub fn texture(path: &str) -> Gd<ImageTexture> {
+    texture_and_image(path).0
+}
+
+/// (Asking a texture for its picture would fetch it back from the graphics card.)
+pub fn texture_and_image(path: &str) -> (Gd<ImageTexture>, Gd<Image>) {
     let mut img = Image::new_gd();
     let err = img.load_png_from_buffer(&PackedByteArray::from(bytes(path)));
     if err != godot::global::Error::OK {
         godot_error!("{path} is not a picture");
         img = Image::create(4, 4, false, godot::classes::image::Format::RGBA8).unwrap_or(img);
     }
-    ImageTexture::create_from_image(&img).unwrap_or_else(ImageTexture::new_gd)
+    let t = ImageTexture::create_from_image(&img).unwrap_or_else(ImageTexture::new_gd);
+    (t, img)
 }
 
 pub fn json<T: for<'a> Deserialize<'a>>(path: &str) -> Result<T, String> {
@@ -303,6 +310,8 @@ impl Assets {
                     ("gore_ramp", f(ramp.gore)),
                     ("capeb_ramp", f(ramp.capeb)),
                     ("gold_ramp", f(ramp.gold)),
+                    ("hair_mark", f(ramp.straw)),
+                    ("skin_mark", f(ramp.skin)),
                 ],
             ),
             ramp,
@@ -332,6 +341,16 @@ impl Assets {
         );
         self.raw.borrow_mut().insert(name.into(), r.clone());
         r
+    }
+    /// Forgets what nobody uses any more: after another map has been loaded.
+    pub fn sweep(&self) {
+        self.pieces
+            .borrow_mut()
+            .retain(|_, p| Rc::strong_count(p) > 1);
+        self.meshes
+            .borrow_mut()
+            .retain(|_, m| m.get_reference_count() > 1);
+        self.raw.borrow_mut().retain(|_, r| Rc::strong_count(r) > 1);
     }
     pub fn mesh(&self, name: &str) -> Gd<ArrayMesh> {
         if let Some(m) = self.meshes.borrow().get(name) {

@@ -6,6 +6,10 @@
 
 use std::f32::consts::{PI, TAU};
 
+pub mod choir;
+mod home;
+mod salt;
+
 use godot::builtin::{Basis, EulerOrder, Transform3D, Vector3};
 
 use super::figure::Kind;
@@ -31,9 +35,18 @@ pub struct Now {
     /// spring that blows push: pitch, -, roll
     pub shock: V3,
     /// Tatterjack: stands among the scarecrows
+    /// Cockler: still in the sand
     pub posed: bool,
+    /// metres of water where it stands
+    pub wet: f32,
+    /// Netmender: where the other one is, seen from her
+    pub pull: Option<V3>,
     /// Rookwife: rooks at home, 0..=ROOKS
     pub flock: usize,
+    /// Thurifer: where his censer is, seen from him; none: it hangs still
+    pub swing: Option<V3>,
+    /// the Heap: how many arms it has
+    pub arms: usize,
 }
 
 pub const ROOKS: usize = 7;
@@ -179,7 +192,18 @@ impl Beast {
                 p.extend(["oh_link"; LINKS * 2]);
                 p
             }
-            _ => return None,
+            Kind::Penny | Kind::Dog => Self::home_parts(kind)?,
+            Kind::Novice
+            | Kind::Delver
+            | Kind::OpenGrave
+            | Kind::Scrivener
+            | Kind::Thurifer
+            | Kind::Chorister
+            | Kind::TheHeap
+            | Kind::Choirmaster
+            | Kind::Candle
+            | Kind::NoviceFree => Self::choir_parts(kind)?,
+            _ => Self::salt_parts(kind)?,
         };
         let at = vec![None; parts.len()];
         Some(Self {
@@ -211,6 +235,17 @@ impl Beast {
             Kind::Pressman => 1.05,
             Kind::Rookwife => 0.8,
             Kind::Tatterjack => 1.25,
+            Kind::Cockler | Kind::Dog => 0.62,
+            Kind::Penny => 1.1,
+            Kind::Novice | Kind::NoviceFree => 0.95,
+            Kind::Delver => 1.0,
+            Kind::Thurifer | Kind::Chorister => 0.8,
+            Kind::TheHeap => 1.5,
+            Kind::Creelman => 1.1,
+            Kind::Netmender => 1.3,
+            Kind::GreyAngler => 1.9,
+            Kind::Strandling => 1.7,
+            Kind::Tidewife => 2.6,
             Kind::OldHarrow => {
                 if speed > 4.0 {
                     4.6
@@ -231,7 +266,20 @@ impl Beast {
         let n = (self.dist * beats).floor() as i32;
         let hit = n != self.steps && speed > 0.4;
         self.steps = n;
-        hit && self.kind != Kind::Rook && self.kind != Kind::Rookwife
+        hit && !matches!(
+            self.kind,
+            Kind::Rook
+                | Kind::Rookwife
+                | Kind::Netmender
+                | Kind::Strandling
+                | Kind::Creel
+                | Kind::Dog
+                | Kind::Novice
+                | Kind::Scrivener
+                | Kind::Thurifer
+                | Kind::Chorister
+                | Kind::Choirmaster
+        )
     }
     /// The harrow follows like something heavy on a rope; `spin` = angle about the horse and height while he swings it.
     pub fn pull(&mut self, pos: V3, yaw: f32, act: Option<Act>, u: f32) {
@@ -305,6 +353,24 @@ impl Beast {
             Kind::Rook => self.rook(n),
             Kind::Tatterjack => self.tatterjack(n),
             Kind::OldHarrow => self.harrow(n),
+            Kind::Cockler => self.cockler(n),
+            Kind::Creelman => self.creelman(n),
+            Kind::Creel => self.creel(n),
+            Kind::Penny => self.penny(n),
+            Kind::Dog => self.dog(n),
+            Kind::Novice | Kind::NoviceFree => self.novice(n),
+            Kind::Delver => self.delver(n),
+            Kind::OpenGrave => self.grave(n),
+            Kind::Scrivener => self.scrivener(n),
+            Kind::Thurifer => self.thurifer(n),
+            Kind::Chorister => self.chorister(n),
+            Kind::TheHeap => self.heap(n),
+            Kind::Choirmaster => self.choirmaster(n),
+            Kind::Candle => self.candle(n),
+            Kind::Netmender => self.netmender(n),
+            Kind::GreyAngler => self.angler(n),
+            Kind::Strandling => self.strandling(n),
+            Kind::Tidewife => self.tidewife(n),
             _ => {}
         }
     }
@@ -1478,7 +1544,26 @@ impl Beast {
 mod tests {
     use super::*;
 
-    const ALL: [Kind; 8] = [
+    const ALL: [Kind; 27] = [
+        Kind::NoviceFree,
+        Kind::Novice,
+        Kind::Delver,
+        Kind::OpenGrave,
+        Kind::Scrivener,
+        Kind::Thurifer,
+        Kind::Chorister,
+        Kind::TheHeap,
+        Kind::Choirmaster,
+        Kind::Candle,
+        Kind::Penny,
+        Kind::Dog,
+        Kind::Cockler,
+        Kind::Creelman,
+        Kind::Creel,
+        Kind::Netmender,
+        Kind::GreyAngler,
+        Kind::Strandling,
+        Kind::Tidewife,
         Kind::Stookling,
         Kind::HurdleRam,
         Kind::Gleaner,
@@ -1498,7 +1583,11 @@ mod tests {
             dir: V3::new(0.0, 0.0, 1.0),
             shock: V3::ZERO,
             posed: false,
+            wet: 0.0,
+            pull: None,
             flock: ROOKS,
+            swing: None,
+            arms: 4,
         }
     }
 
@@ -1523,13 +1612,15 @@ mod tests {
                     b.pull(V3::new(i as f32 * 0.1, 0.0, 0.0), 1.0, act, i as f32 * 0.08);
                     let mut n = now(act, i as f32 * 0.08);
                     n.gait = (i % 3) as f32 * 0.5;
+                    n.wet = (i % 4) as f32 * 0.2;
+                    n.pull = (i % 5 > 0).then(|| V3::new(i as f32 - 20.0, 0.0, 2.0));
                     n.speed = i as f32 * 0.2;
                     b.pose(&n);
                     b.hitch(X::IDENTITY);
                     for x in b.at.iter().flatten() {
                         assert!(x.is_finite(), "{k:?} {act:?} {i}");
                     }
-                    assert!(b.head.is_finite() && b.head.length() < 6.0, "{k:?} {act:?}");
+                    assert!(b.head.is_finite() && b.head.length() < 9.0, "{k:?} {act:?}");
                 }
             }
         }

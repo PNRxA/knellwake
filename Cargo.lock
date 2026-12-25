@@ -1796,6 +1796,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "knell-maps"
+version = "0.1.0"
+dependencies = [
+ "knell-protocol",
+ "knell-sim",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "knell-protocol"
 version = "0.1.0"
 dependencies = [

@@ -74,10 +74,11 @@ class Model:
     def __init__(s,name,leg=1.0,arm=1.0):
         s.name=name;s.V=[];s.N=[];s.U=[];s.B=[];s.W=[];s.F=[];s.parts=[];s.n=0;s.skinned=True
         R=json.load(open(HERE+'rest.json')); s.bones=[b for b in R if 'leaf' not in b and not any(q in b for q in ('index','middle','ring','pinky','thumb'))]
-        s.part='body'
+        s.part='body'; s.fit=None
     def add(s,shape,ramp,bone='pelvis',bias=0.,part=None,w=None,flat=False,M=None):
         v,f=shape; v=np.array(v,float)
         if M is not None: v=v@np.array(M[0]).T+np.array(M[1])
+        if s.fit: v=s.fit(v,bone)
         if flat: v=v[f].reshape(-1,3); f=np.arange(len(v)).reshape(-1,3)
         fn=np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]); c=v.mean(0)
         n=np.zeros_like(v)

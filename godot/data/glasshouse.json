@@ -1,0 +1,54 @@
+{
+  "id": 4, "act": 4, "key": "glasshouse", "name": "The Vetch Glasshouse", "level": 11,
+  "start": [0, 4],
+  "walk": [
+    { "poly": [[-8,-8],[8,-8],[8,8],[-8,8]] }, { "poly": [[-3,-16],[3,-16],[3,-7],[-3,-7]] },
+    { "poly": [[-17,-33],[17,-33],[17,-15],[-17,-15]] }, { "poly": [[-3,-41],[3,-41],[3,-32],[-3,-32]] },
+    { "poly": [[-24,-60],[10,-60],[10,-40],[-24,-40]] }, { "poly": [[16,-27],[25,-27],[25,-21],[16,-21]] },
+    { "poly": [[24,-38],[49,-38],[49,-13],[24,-13]] }, { "poly": [[33,-46],[39,-46],[39,-37],[33,-37]] },
+    { "poly": [[19,-63],[54,-63],[54,-45],[19,-45]] }, { "poly": [[9,-56],[20,-56],[20,-50],[9,-50]] }, { "poly": [[33,-71],[39,-71],[39,-62],[33,-62]] },
+    { "poly": [[18,-98],[26,-106],[46,-106],[54,-98],[54,-78],[46,-70],[26,-70],[18,-78]] }
+  ],
+  "rails": [ { "wall": [-18.5,-60,-18.5,-45,0.4] }, { "wall": [24,-50,34,-50,0.4] }, { "wall": [39,-50,49,-50,0.4] } ],
+  "block": [
+    { "wall": [-13,-28.5,-5,-28.5,1.2] }, { "wall": [5,-28.5,13,-28.5,1.2] }, { "wall": [-13,-20,-5,-20,1.2] }, { "wall": [5,-20,13,-20,1.2] },
+    { "wall": [-12,-54,-4,-54,1.0] }, { "wall": [30,-31,30,-26,1.0] }, { "wall": [43,-25,43,-20,1.0] }, { "wall": [25,-57,30,-57,1.0] }, { "wall": [43,-57,48,-57,1.0] }
+  ],
+  "props": [
+    { "mesh": "palm_tub", "at": [-6, -6], "r": 0.6 }, { "mesh": "palm_tub", "at": [6, -6], "r": 0.6 }, { "mesh": "glass_table", "at": [-5.5, 5], "r": 0.6, "to": [1.0, 0], "mid": true },
+    { "mesh": "iron_column", "at": [-9, -24.2], "r": 0.35 }, { "mesh": "iron_column", "at": [9, -24.2], "r": 0.35 }, { "mesh": "watering_tank", "at": [36.5, -25], "r": 1.8 },
+    { "mesh": "iron_column", "at": [28, -17.5], "r": 0.35 }, { "mesh": "iron_column", "at": [45, -33.5], "r": 0.35 }, { "mesh": "iron_column", "at": [-14, -47], "r": 0.35 }, { "mesh": "iron_column", "at": [2, -47], "r": 0.35 },
+    { "mesh": "palm_tub", "at": [-9.5, -47.5], "r": 0.6 }, { "mesh": "glass_table", "at": [5.5, -56.5], "r": 0.6, "to": [1.0, 0], "mid": true }, { "mesh": "palm_tub", "at": [21, -47], "r": 0.6 }, { "mesh": "palm_tub", "at": [52, -61], "r": 0.6 },
+    { "mesh": "iron_column", "at": [22, -74.5], "r": 0.4 }, { "mesh": "iron_column", "at": [50, -74.5], "r": 0.4 }, { "mesh": "iron_column", "at": [22, -101.5], "r": 0.4 }, { "mesh": "iron_column", "at": [50, -101.5], "r": 0.4 }
+  ],
+  "flames": [ [-15.5, -17], [15.5, -31.5], [47, -15], [26, -36], [-22.5, -42], [8, -42], [21, -61.5], [52, -47], [36, -72.5], [20.5, -88], [51.5, -88] ],
+  "waypoints": [ { "key": "door", "at": [4, 5.5] }, { "key": "ferns", "at": [6, -43] }, { "key": "palm_house", "at": [36, -61] } ],
+  "gates": [ { "key": "palm_gate", "wall": [33, -66.5, 39, -66.5, 0.6], "after": ["ferns", "tank", "vines"] } ],
+  "roots": [
+    { "key": "to_ferns", "wall": [-3, -36.5, 3, -36.5, 1.0], "foe": "root", "again": 45 }, { "key": "to_tank", "wall": [20.5, -27, 20.5, -21, 1.0], "foe": "root", "again": 50 },
+    { "key": "to_vines", "wall": [14.5, -56, 14.5, -50, 1.0], "foe": "root", "again": 50 }, { "key": "tank_vines", "wall": [33, -41.5, 39, -41.5, 1.0], "foe": "root", "again": 45 },
+    { "key": "spoke_s", "wall": [36, -84.5, 36, -70, 0.9], "foe": "root", "again": 0 }, { "key": "spoke_n", "wall": [36, -91.5, 36, -106, 0.9], "foe": "root", "again": 0 },
+    { "key": "spoke_e", "wall": [39.5, -88, 54, -88, 0.9], "foe": "root", "again": 0 }, { "key": "spoke_w", "wall": [32.5, -88, 18, -88, 0.9], "foe": "root", "again": 0 }
+  ],
+  "groups": [
+    { "key": "seedlings", "zone": [0, -24, 9], "rest": [0, -10], "left": 2,
+      "waves": [ [ { "foe": "boxhound", "n": 5, "at": [0, -25], "within": 4 } ], [ { "foe": "trellis_crawler", "n": 2, "at": [14, -30], "within": 2 }, { "foe": "boxhound", "n": 3, "at": [-12, -24], "within": 2 } ] ] },
+    { "key": "ferns", "zone": [-6, -49, 10], "rest": [0, -43], "left": 3,
+      "waves": [ [ { "foe": "pitcher_monk", "n": 1, "at": [-10, -50], "more": false }, { "foe": "boxhound", "n": 6, "at": [-4, -49], "within": 3 }, { "foe": "shriekroot", "n": 3, "at": [-2, -57], "within": 3 } ],
+        [ { "foe": "skepbearer", "n": 1, "at": [-21.5, -56], "more": false }, { "foe": "trellis_crawler", "n": 2, "at": [7, -58], "within": 2 }, { "foe": "graftling", "n": 1, "at": [-12, -57], "within": 1 } ] ] },
+    { "key": "tank", "zone": [36, -25, 11], "rest": [31, -36], "left": 2,
+      "waves": [ [ { "foe": "skepbearer", "n": 1, "at": [46, -30], "more": false }, { "foe": "boxhound", "n": 5, "at": [40, -18], "within": 3 }, { "foe": "graftling", "n": 1, "at": [44, -17], "within": 1 } ],
+        [ { "foe": "trellis_crawler", "n": 3, "at": [46, -36], "within": 2 }, { "foe": "shriekroot", "n": 3, "at": [33, -20], "within": 4 }, { "foe": "boxhound", "n": 3, "at": [28, -34], "within": 2 } ] ] },
+    { "key": "vines", "zone": [36, -54, 11], "rest": [36, -48], "left": 3,
+      "waves": [ [ { "foe": "pitcher_monk", "n": 2, "at": [36, -56], "within": 5, "more": false }, { "foe": "boxhound", "n": 6, "at": [36, -53], "within": 4 }, { "foe": "graftling", "n": 1, "at": [27, -60], "within": 1 } ],
+        [ { "foe": "skepbearer", "n": 1, "at": [51, -55], "within": 1 }, { "foe": "trellis_crawler", "n": 2, "at": [22, -52], "within": 2 }, { "foe": "shriekroot", "n": 4, "at": [38, -54], "within": 5 } ],
+        [ { "foe": "graftling", "n": 2, "at": [45, -60], "within": 2 }, { "foe": "boxhound", "n": 5, "at": [30, -47], "within": 3 }, { "foe": "pitcher_monk", "n": 1, "at": [46, -53], "elite": true, "more": false } ] ] },
+    { "key": "palm_house", "zone": [36, -85, 13], "rest": [36, -64.3], "waves": [ [ { "foe": "mother_vetch", "at": [36, -88], "more": false } ] ] }
+  ],
+  "exits": [ { "at": [0, 6.8, 1.2], "to": "saltmere", "arrive": [50, -88] }, { "at": [36, -104.4, 1.4], "to": "kilns", "arrive": [0, 0], "after": ["palm_house"] } ],
+  "hazards": [
+    { "key": "spores", "zone": { "poly": [[-24,-63],[54,-63],[54,-15],[-24,-15]] }, "every": [9, 15], "windup": 0, "cloud": { "radius": 2.3, "secs": 14, "speed": 1.0, "damage": 5, "flash": 20 },
+      "vents": [ [-15.5, -31.5], [0, -24], [15.5, -16.5], [-11, -57], [6, -51], [-20, -50], [26, -15], [47, -25], [32, -34], [22, -60], [36, -60], [52, -52] ] }
+  ],
+  "events": [ { "key": "night_flower", "name": "The Night Flower", "text": "Four buds open to whoever stands by them, and close again.", "points": [[-15, -24], [-8, -43], [13.5, -31], [26, -24]], "radius": 1.8, "hold": 2.2, "keep": 25, "loot": 2.2, "gold": 80 } ]
+}

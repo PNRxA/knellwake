@@ -101,6 +101,11 @@ pub enum ClientMsg {
         pos: Pos,
         kind: u8,
     },
+    /// The answer to the question an event of my area asks.
+    Choose {
+        event: u8,
+        option: u8,
+    },
     /// Goodbye: the seat is free at once.
     Leave,
 }
@@ -351,7 +356,7 @@ pub enum ServerMsg {
         tier: u8,
         /// How kind it is: 0 gentle, 1 as meant, 2 hard. The host's choice, for everybody.
         ease: u8,
-        areas: List<AreaState, 16>,
+        areas: List<AreaState, 64>,
     },
     /// That is not possible now.
     No(No),
@@ -378,8 +383,91 @@ pub enum ServerMsg {
         /// In 1/16 m.
         width: u8,
     },
+    /// Somebody has called the water: so much is added to the clock that the tide goes by, in ms.
+    Tide {
+        shift: u32,
+    },
+    /// A cloud: new, or going another way from now on.
+    Cloud(Cloud),
+    /// It is gone. `flash`: fire has set it off, which hurts whoever is in it.
+    CloudGone {
+        at: u32,
+        id: u16,
+        flash: bool,
+    },
+    /// These two hold a net between them, until one of them dies.
+    Net {
+        a: EnemyId,
+        b: EnemyId,
+    },
+    /// How an event of the area goes (by index). `points`: how far each of its places is, of 255.
+    Event {
+        event: u8,
+        state: EventState,
+        points: List<u8, 8>,
+    },
+    /// More about an event: who carries the thing (or where it lies), where the fire is, the one
+    /// who is led. `left`: tenths of a second there still are, 0 if nobody counts.
+    Errand {
+        event: u8,
+        by: Option<PlayerId>,
+        at: Pos,
+        left: u16,
+    },
+    /// Of the story of this world: area, event, and what was chosen (from 1 on; 0: nothing to
+    /// choose). All of it for who comes in, and each new one.
+    Story(List<(u8, u8, u8), 128>),
+    /// A pack that has woken here calls the next one.
+    Called {
+        pos: Pos,
+    },
+    /// One enemy hits another: `by` turns to `enemy` at once, and its blow lands at this time.
+    Quarrel {
+        at: u32,
+        by: EnemyId,
+        enemy: EnemyId,
+    },
+    /// Things to find in this area, by index: `done` of them are open, broken or taken. All of
+    /// them for who comes in, and each new one, with who has found it.
+    Found {
+        by: Option<PlayerId>,
+        done: List<u8, 128>,
+    },
+    /// You are put here, because something has caught up with you: it costs a little health.
+    Shoved {
+        pos: Pos,
+    },
     /// The last message.
     Bye(Bye),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Cloud {
+    pub id: u16,
+    pub at: u32,
+    pub until: u32,
+    /// The kind of enemy it comes from; 0: the place.
+    pub kind: u8,
+    pub pos: Pos,
+    /// In 1/16 m/s.
+    pub vel: [i8; 2],
+    /// In 1/16 m.
+    pub radius: u8,
+    /// Every half second.
+    pub damage: u16,
+    pub flash: u16,
+    /// Whom it follows.
+    pub seeks: Option<PlayerId>,
+    /// Harmless until then.
+    pub stunned: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum EventState {
+    #[default]
+    Waiting,
+    Running,
+    Done,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -412,6 +500,8 @@ pub enum ZoneKind {
     Hazard(u8),
     /// Left by an attack of this kind of enemy.
     Attack { kind: u8, attack: u8 },
+    /// Under a wall that comes down (`topples` of the area, by index): one for each of its parts.
+    Topple(u8),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

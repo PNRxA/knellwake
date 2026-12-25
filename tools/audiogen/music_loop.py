@@ -148,11 +148,15 @@ def build_track(name, spec, raw, out, target):
             x, y = x[:n], y[:n]
             s, e, like, attacks = find_loop((x + y).mean(1), spec["bpm"], spec.get("meter", 4))
             e = s + round((e - s) * spec["bpm"] / 240) * 240 / spec["bpm"]
+        elif "grid_s" in spec:  # something else keeps time with it: the loop is exactly so many times that long
+            g = spec["grid_s"]
+            s, e, like, attacks = find_loop(x.mean(1), 60, g)
+            e = s + round((e - s) / g) * g
         else:
             s, e, like, attacks = find_loop(x.mean(1), a["bpm"] if steady else None, spec.get("meter", 4), spec.get("min_loop", 0.55))
         if spec.get("under_water"):
             x = under_water(x, dsp.highpass(dsp.decode(os.path.join(raw, "world/tide_loop.1.mp3")), 200), spec["bpm"])
-        lead = 0 if "loop_with" in spec else max(0, int(np.nonzero(np.abs(x).max(1) > 0.001)[0][0]) - 44)
+        lead = 0 if "loop_with" in spec or "grid_s" in spec else max(0, int(np.nonzero(np.abs(x).max(1) > 0.001)[0][0]) - 44)
         i, j, k = int(s * SR), int(e * SR), int(CROSSFADE * SR)
         t = np.linspace(0, np.pi / 2, k)[:, None]
         y = x[lead:j].copy()
@@ -160,6 +164,8 @@ def build_track(name, spec, raw, out, target):
         y[-k:] = y[-k:] * np.cos(t) + x[i - k:i] * np.sin(t)
         if steady:
             more |= {"first_beat_s": round((a["beat"] - lead / SR) % (60 / a["bpm"]), 2), "bpm": round(a["bpm"], 2), "loop_bars": round((j - i) / SR * a["bpm"] / 60 / spec.get("meter", 4), 2), "meter": spec.get("meter", 4)}
+        if "grid_s" in spec:
+            more |= {"count_first_s": spec["count_first_s"], "count_every_s": spec["grid_s"]}
         more |= {"loop_start_s": round((i - lead) / SR, 5), "loop_end_s": round(len(y) / SR, 5)}
         body = y[i - lead:]
         gain = target - dsp.integrated(body)

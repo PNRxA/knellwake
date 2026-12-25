@@ -5,9 +5,19 @@ use knell_sim::{AttackDef, HeroDef, Strike};
 
 use crate::view::{Act, Kind, Shape};
 
-pub fn kind(key: &str) -> Kind {
-    // (A kind without a figure would be a mistake of ours; the tests look for it.)
-    Kind::by_name(key).unwrap_or(Kind::Gaunt)
+/// What one sees of somebody.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Shown {
+    Figure(Kind),
+    /// Not somebody, but something that lies there or rolls (`View::barrel`).
+    Barrel,
+}
+
+pub fn shown(key: &str) -> Option<Shown> {
+    match key {
+        "wine_barrel" => Some(Shown::Barrel),
+        _ => Kind::by_name(key).map(Shown::Figure),
+    }
 }
 
 /// How an enemy shows an attack.
@@ -51,9 +61,16 @@ pub fn warning(def: &AttackDef) -> Option<(Shape, bool)> {
             reach,
             ..
         } => (Shape::Lane(size, reach.min(14.0)), false),
-        Strike::Shots { .. } | Strike::Aura { .. } | Strike::Call { .. } | Strike::Order { .. } => {
-            return None;
-        }
+        // Where the hand begins; from there it goes round.
+        Strike::Sweep { reach, width, .. } => (Shape::Lane(width * 0.5, reach), false),
+        Strike::Shots { .. }
+        | Strike::Aura { .. }
+        | Strike::Call { .. }
+        | Strike::Order { .. }
+        | Strike::Water { .. }
+        | Strike::Roots {}
+        | Strike::Alarm { .. }
+        | Strike::Beat {} => return None,
     })
 }
 
@@ -89,47 +106,55 @@ mod tests {
     use crate::view::moves;
     use knell_sim::Content;
 
-    /// Whether an area with this enemy has been built for the view.
-    fn drawn(c: &Content, foe: &str) -> bool {
-        let built = |key: &str| {
-            let gen_ = concat!(env!("CARGO_MANIFEST_DIR"), "/../../godot/assets/gen/area/");
-            std::path::Path::new(&format!("{gen_}{key}/area.json")).exists()
-        };
-        let here = |a: &&knell_sim::Area| {
-            let all = a.def.groups.iter().flat_map(|g| g.waves.iter().flatten());
-            all.into_iter().any(|s| s.foe == foe)
-        };
-        c.areas.iter().filter(here).any(|a| built(&a.def.key))
-    }
-
     #[test]
     fn every_enemy_has_a_figure_and_every_attack_a_motion_that_lands() {
         let c = Content::game().unwrap();
-        for f in &c.foes {
-            // (Until their area can be drawn they wear another one's body.)
-            assert!(
-                Kind::by_name(&f.key).is_some() || !drawn(&c, &f.key),
-                "{}",
-                f.key
-            );
+        let mut gaps = vec![];
+        // (What is not in this release may still be without a body.)
+        for f in c.foes.iter().filter(|f| c.released(f.act)) {
+            match shown(&f.key) {
+                Some(Shown::Figure(_)) => {}
+                // (What it is drawn with, whole and in pieces.)
+                Some(Shown::Barrel) => {
+                    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../godot/assets/gen/mesh");
+                    for m in ["barrel", "stave", "hoop"] {
+                        if !std::path::Path::new(&format!("{dir}/{m}.kmsh")).exists() {
+                            gaps.push(format!("{}: no {m}", f.key));
+                        }
+                    }
+                    continue;
+                }
+                None => gaps.push(format!("{}: no figure", f.key)),
+            }
             for a in &f.attacks {
-                let act = of_attack(&f.key, &a.key);
-                let m = moves::get(act);
-                assert!(m.contact > 0.2 && m.len > m.contact, "{} {}", f.key, a.key);
+                let name = format!("{} {}", f.key, a.key);
+                let m = moves::get(of_attack(&f.key, &a.key));
+                if m.contact <= 0.2 || m.len <= m.contact {
+                    gaps.push(format!("{name}: a motion that does not land"));
+                }
                 // Not squeezed or stretched beyond what still looks like the same motion.
                 let rate = m.contact / a.windup;
-                assert!((0.45..2.6).contains(&rate), "{} {}: {rate}", f.key, a.key);
+                if !(0.45..2.6).contains(&rate) {
+                    gaps.push(format!("{name}: {rate:.2} times as fast"));
+                }
+                // Whatever hurts is announced by a floor mark or by something one sees flying.
                 let seen = matches!(
                     a.strike,
                     Strike::Shots { .. }
                         | Strike::Aura { .. }
                         | Strike::Call { .. }
                         | Strike::Order { .. }
+                        | Strike::Water { .. }
+                        | Strike::Roots {}
+                        | Strike::Alarm { .. }
+                        | Strike::Beat {}
                 );
-                assert!(warning(a).is_some() || seen, "{} {}", f.key, a.key);
-                // Whatever hurts is announced by a floor mark or by something one sees flying.
+                if warning(a).is_none() && !seen {
+                    gaps.push(format!("{name}: no warning"));
+                }
             }
         }
+        assert!(gaps.is_empty(), "{}", gaps.join("\n"));
     }
 
     /// The mark on the floor and what really hits are the same: no wound outside of it, none missing
@@ -165,7 +190,13 @@ mod tests {
                             Shape::Lane(w, l) => (p.z.abs() - w).max(p.x - l).max(-p.x),
                             Shape::Ring(o, n) => (p.len() - o).max(n - p.len()),
                         };
-                        let hit = (0..=8).any(|k| {
+                        // (The mark is where a hand begins its round.)
+                        let whole = if matches!(a.strike, Strike::Sweep { .. }) {
+                            0
+                        } else {
+                            8
+                        };
+                        let hit = (0..=whole).any(|k| {
                             let t = a.active * k as f32 / 8.0;
                             let at: &[_] = if marks { &[v2(0.0, 0.0)] } else { &[] };
                             a.touches(v2(0.0, 0.0), v2(1.0, 0.0), at, t, p, r)

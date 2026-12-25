@@ -28,6 +28,8 @@ pub struct Settings {
     pub vsync: bool,
     pub outline: bool,
     pub numbers: bool,
+    /// The small map in the corner.
+    pub corner_map: bool,
     /// -1 smaller, 0, 1 larger
     pub ui: i8,
     /// Nobody in our world sees anybody's internet address.
@@ -57,6 +59,7 @@ impl Default for Settings {
             vsync: true,
             outline: false,
             numbers: true,
+            corner_map: true,
             ui: 0,
             hide_hosting: false,
             hide_joining: false,

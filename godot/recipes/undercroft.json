@@ -1,0 +1,66 @@
+{
+  "id": 15,
+  "key": "undercroft",
+  "name": "The Undercroft",
+  "level": 6, "danger": 1.9,
+  "pieces": "act1",
+  "seed": 3,
+  "secs": [150, 600],
+  "size": [196, 164],
+  "ground": ["flagstone", "earth"],
+  "masses": {"building": 5, "ruin": 2, "thicket": 0, "graves": 0, "rock": 4, "water": 1},
+  "places": [
+    {"key": "foot", "piece": "foot_of_stair", "near": [0.1, 0.12], "way": true, "fire": true},
+    {"key": "nave", "piece": "nave_vault", "near": [0.3, 0.35], "way": true},
+    {"key": "tombs", "piece": "tomb_rows", "near": [0.2, 0.75], "way": true, "fire": true},
+    {"key": "sunk", "piece": "sunk_vault", "near": [0.5, 0.62], "way": true},
+    {"key": "choir", "piece": "choir", "near": [0.74, 0.36], "way": true, "fire": true},
+    {"key": "stair", "piece": "belfry_stair", "near": [0.92, 0.12], "way": true, "fire": true},
+    {"key": "wine", "piece": "wine_cellar", "near": [0.8, 0.86]},
+    {"key": "candles", "piece": "candle_vault", "near": [0.5, 0.12]},
+    {"key": "cells", "piece": "novice_cells"}
+  ],
+  "packs": [
+    {"key": "sexton", "left": 4, "waves": [[{"foe": "gaunt", "n": 8, "within": 3.5, "buried": true}, {"foe": "candler", "n": 1, "within": 1, "place": "far"}], [{"foe": "mourner", "n": 3, "within": 2, "place": "behind"}]]},
+    {"key": "censer", "at": "nave", "new": ["thurifer"], "left": 3, "waves": [[{"foe": "thurifer", "n": 1, "within": 0.5, "more": false}, {"foe": "gaunt", "n": 7, "within": 3.5}]]},
+    {"key": "three", "new": ["chorister"], "waves": [[{"foe": "chorister", "n": 3, "within": 2.5, "place": "far", "more": false}, {"foe": "gaunt", "n": 9, "within": 3.5}]]},
+    {"key": "watch", "mood": "walks", "left": 1, "waves": [[{"foe": "thurifer", "n": 1, "within": 1}, {"foe": "mourner", "n": 4, "within": 2}, {"foe": "candler", "n": 1, "within": 1}]]},
+    {"key": "tombs", "new": ["buried penitents"], "at": "tombs", "mood": "asleep", "left": 4, "waves": [[{"foe": "penitent", "n": 2, "within": 3}, {"foe": "gaunt", "n": 6, "within": 4, "buried": true}], [{"foe": "pallbearer", "n": 3, "within": 2, "place": "behind"}, {"foe": "candler", "n": 1, "within": 1, "place": "far"}]]},
+    {"key": "diggers", "new": ["delvers behind a choir"], "left": 1, "waves": [[{"foe": "chorister", "n": 3, "within": 2, "place": "far", "more": false}, {"foe": "delver", "n": 2, "within": 2, "place": "far", "more": false}, {"foe": "gaunt", "n": 4, "within": 3}]]},
+    {"key": "waders", "at": "sunk/0", "left": 4, "waves": [[{"foe": "thurifer", "n": 1, "within": 1}, {"foe": "scrivener", "n": 2, "within": 2, "place": "far"}, {"foe": "gaunt", "n": 6, "within": 3}], [{"foe": "mourner", "n": 4, "within": 2, "place": "behind"}]]},
+    {"key": "choirmaster", "at": "choir", "new": ["choirmaster"], "left": 0, "waves": [[{"foe": "choirmaster", "n": 1, "within": 0, "place": "far", "more": false}, {"foe": "chorister", "n": 3, "within": 3, "place": "far", "more": false}, {"foe": "gaunt", "n": 7, "within": 4}, {"foe": "mourner", "n": 2, "within": 2}]]},
+    {"key": "last", "new": ["two censers"], "at": "stair", "left": 3, "waves": [[{"foe": "thurifer", "n": 2, "within": 3}, {"foe": "pallbearer", "n": 2, "within": 2}, {"foe": "scrivener", "n": 1, "within": 1, "place": "far"}], [{"foe": "chorister", "n": 3, "within": 2, "place": "far", "more": false}, {"foe": "gaunt", "n": 7, "within": 4, "buried": true}]]},
+    {"key": "drinkers", "new": ["barrels"], "at": "wine", "off": true, "mood": "asleep", "left": 5, "waves": [[{"foe": "wine_barrel", "n": 9, "within": 6, "more": false}, {"foe": "gaunt", "n": 12, "within": 4.5}, {"foe": "candler", "n": 1, "within": 1, "place": "far"}], [{"foe": "penitent", "n": 2, "within": 2}, {"foe": "thurifer", "n": 1, "within": 1}]]},
+    {"key": "tapers", "at": "candles", "off": true, "mood": "busy", "waves": [[{"foe": "candler", "n": 4, "within": 3}, {"foe": "pallbearer", "n": 2, "within": 2}]]},
+    {"key": "dormitory", "at": "cells", "off": true, "mood": "busy", "waves": [[{"foe": "mourner", "n": 5, "within": 3}, {"foe": "chorister", "n": 3, "within": 2, "place": "far", "more": false}]]},
+    {"key": "strays", "off": true, "mood": "walks", "waves": [[{"foe": "gaunt", "n": 7, "within": 2.5}, {"foe": "mourner", "n": 2, "within": 2}]]},
+    {"key": "pair", "off": true, "mood": "busy", "waves": [[{"foe": "thurifer", "n": 2, "within": 2}, {"foe": "candler", "n": 2, "within": 2, "place": "far"}]]},
+    {"key": "sleepers", "off": true, "mood": "asleep", "left": 3, "waves": [[{"foe": "gaunt", "n": 12, "within": 4}, {"foe": "scrivener", "n": 1, "within": 1, "place": "far"}]]},
+    {"key": "lone", "off": true, "waves": [[{"foe": "thurifer", "n": 1, "within": 0, "elite": true, "burden": "candlebound", "more": false}, {"foe": "gaunt", "n": 4, "within": 3}]]}
+  ],
+  "events": [
+    {"key": "lantern", "name": "act1/lantern", "text": "act1/lantern_do", "place": "foot", "radius": 2.4, "keep": 9999, "story": true, "gold": 20, "lead": {"foe": "grey_cloak", "to": "tombs", "near": 11, "ahead": true}},
+    {"key": "wat", "side": true, "name": "act1/wat", "text": "act1/wat_do", "place": "candles", "radius": 2.4, "keep": 9999, "story": true, "choose": 2, "options": ["act1/wat_end", "act1/wat_leave"], "gives": "charm", "gold": 25},
+    {"key": "novice", "side": true, "name": "act1/novice_4", "text": "act1/lead_him", "place": "cells", "radius": 2.4, "keep": 9999, "story": true, "loot": 1, "gold": 35, "lead": {"foe": "novice_free", "to": "choir", "near": 8}},
+    {"key": "rope", "side": true, "name": "act1/rope", "text": "act1/rope_do", "place": ["wine", "sunk", "nave", "tombs"], "radius": 1.6, "hold": 0.3, "keep": 9999, "story": true, "loot": 1, "gold": 25}
+  ],
+  "people": [
+    {"who": "osk", "place": "foot", "by": [-4, -1], "yaw": 40, "says": [{"text": "act1/osk_crypt"}, {"text": "act1/osk_fell", "fallen": true}]},
+    {"who": "wat", "place": "candles", "by": [0, -5.8], "yaw": 180, "until": ["wat=1"], "says": [{"text": "act1/wat_meets"}]}
+  ],
+  "lights": {"mesh": "candle_stand", "r": 0.25},
+  "road": {"kind": "earth", "width": 3.5, "hedge": "low_wall", "off": [5, 8], "long": [5, 11], "gap": [8, 15], "fields": 10, "skew": 0.05},
+  "strewn": [
+    {"mesh": "vault_pillar", "r": 0.8, "n": 46},
+    {"mesh": "tomb", "r": 0.6, "to": [0.9, 0], "mid": true, "n": 9},
+    {"mesh": "coffin", "r": 0.45, "to": [0, 1], "mid": true, "n": 9}
+  ],
+  "finds": {"chest": 8, "shrine": 2, "note": 5, "gold": 9, "pot": 16},
+  "notes": ["act1/cr_1", "act1/cr_2", "act1/cr_3", "act1/cr_4", "act1/cr_5"],
+  "ways": [
+    {"place": "foot", "to": "scriptorium", "arrive": [156, 19.5]},
+    {"place": "stair", "to": "belfry_court", "arrive": [98, 160], "after": ["choirmaster", "last", "lantern"]},
+    {"place": "stair", "to": "gatehouse", "arrive": [8, 3], "after": ["rope"]}
+  ],
+  "art": {"wetness": 0.05, "indoors": true, "dark": true, "fog": {"inner": 2.4, "outer": 0.1, "amount": 1.0}}
+}

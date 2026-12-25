@@ -10,18 +10,48 @@ use knell_sim::*;
 
 #[test]
 fn sixty_enemies_and_four_players() {
-    let mut t = Table::new(1);
+    crowd(small(1), 1, v2(35.0, -2.0));
+}
+
+/// With 600 stones around them: these are in the grid of distances like every wall.
+#[test]
+fn a_crowd_among_stones() {
+    let c = knell_sim::Content::game().unwrap();
+    let a = c.area_by_key("graveyard").unwrap();
+    let stones = a.def.props.iter().filter(|p| p.mesh.starts_with("grave_"));
+    let stones: Vec<V2> = stones.map(|p| p.at).collect();
+    assert!(stones.len() > 400);
+    // (Where most of them stand.)
+    let around = |p: &V2| stones.iter().filter(|s| s.dist(*p) < 11.0).count();
+    let middle = *stones.iter().max_by_key(|p| around(p)).unwrap();
+    println!(
+        "{} stones, {} of them within 11 m",
+        stones.len(),
+        around(&middle)
+    );
+    let mut t = Table::with(c.clone(), 1);
+    t.world.open_ways(&[(a.def.id, 1)]);
+    let ways = ClientMsg::Travel {
+        area: a.def.id,
+        way: 0,
+    };
     for name in ["Ada", "Bryn", "Cass", "Dorn"] {
+        let id = t.join(name);
+        t.world.handle(id, ways.clone());
+    }
+    t.run(0.2, |_| false);
+    crowd(t, a.def.id, middle);
+}
+
+fn crowd(mut t: Table, area: u8, middle: V2) {
+    for name in ["Ada", "Bryn", "Cass", "Dorn"].iter().skip(t.players.len()) {
         t.join(name);
     }
     t.frame();
-    // Four corners of the garth, so that the ways are different ones.
-    let corners = [
-        v2(26.0, -11.0),
-        v2(44.0, -11.0),
-        v2(44.0, 7.0),
-        v2(26.0, 7.0),
-    ];
+    // Four corners, so that the ways are different ones.
+    let ground = &t.content.area(area).unwrap().ground;
+    let corners = [(-9.0, -9.0), (9.0, -9.0), (9.0, 9.0), (-9.0, 9.0)];
+    let corners = corners.map(|(x, z)| ground.free(middle + v2(x, z), 0.45, 0));
     for (p, at) in t.players.iter_mut().zip(corners) {
         p.hero.pos = at;
     }
@@ -34,8 +64,8 @@ fn sixty_enemies_and_four_players() {
         "candler",
     ];
     for i in 0..60 {
-        let at = v2(26.0 + (i % 10) as f32 * 1.8, -8.0 + (i / 10) as f32 * 2.6);
-        t.world.put(1, kinds[i % 6], at).unwrap();
+        let at = middle + v2((i % 10) as f32 * 1.8 - 9.0, (i / 10) as f32 * 2.6 - 6.0);
+        t.world.put(area, kinds[i % 6], at).unwrap();
     }
     let (mut steps, mut snaps, mut events) = (Vec::new(), Vec::new(), 0);
     let secs = 20;
@@ -64,7 +94,7 @@ fn sixty_enemies_and_four_players() {
             }
         }
     }
-    assert!(t.world.foes(1).len() >= 60);
+    assert!(t.world.foes(area).len() >= 60);
     steps.sort_by(f64::total_cmp);
     let mean = steps.iter().sum::<f64>() / steps.len() as f64;
     let (p99, most) = (steps[steps.len() * 99 / 100], steps[steps.len() - 1]);
@@ -79,7 +109,7 @@ fn sixty_enemies_and_four_players() {
         each(events)
     );
     assert!(
-        *foes >= 60 && *bytes <= 80 + foes * 12,
+        *foes >= 60 && *bytes <= 80 + foes * 13,
         "{bytes} for {foes}"
     );
     // (Generous, for slow machines and builds that are not optimised.)

@@ -1,4 +1,10 @@
 {
+  "acts": [
+    { "act": 1, "name": "Saint Ebb's Cloister", "released": true, "whole": true },
+    { "act": 2, "name": "Rowanfall", "released": true, "whole": false },
+    { "act": 3, "name": "Saltmere", "released": true, "whole": false },
+    { "act": 4, "name": "The Vetch Glasshouse", "released": false, "whole": false }
+  ],
   "tiers": [
     { "key": "silence", "name": "The Silence", "levels": 0, "hp": 1, "damage": 1, "xp": 1, "luck": 1, "elites": 0 },
     { "key": "second_night", "name": "The Second Night", "levels": 9, "hp": 1.6, "damage": 1.25, "xp": 1.25, "luck": 1.7, "elites": 0.05 },

@@ -95,7 +95,7 @@
     ]
   },
   {
-    "id": 10, "key": "stookling", "name": "Stookling", "role": "swarm",
+    "id": 10, "act": 2, "key": "stookling", "name": "Stookling", "role": "swarm",
     "radius": 0.3, "hp": 41, "poise": 16, "speed": 3.4, "turn": 9, "weight": 0.6,
     "xp": 7, "loot": 0.07, "sight": 12, "tinder": { "secs": 6, "speed": 1.55 },
     "mind": [ { "file": { "gap": 1.1 } }, { "circle": { "radius": 2.8, "speed": 0.7 } } ],
@@ -109,7 +109,7 @@
     ]
   },
   {
-    "id": 11, "key": "hurdle_ram", "name": "Hurdle Ram", "role": "lunger",
+    "id": 11, "act": 2, "key": "hurdle_ram", "name": "Hurdle Ram", "role": "lunger",
     "radius": 0.62, "hp": 180, "armour": 130, "poise": 60, "speed": 2.8, "turn": 3.4, "weight": 3,
     "xp": 28, "loot": 0.24, "sight": 14,
     "mind": [ { "circle": { "radius": 7.5, "speed": 0.55 } } ],
@@ -121,7 +121,7 @@
     ]
   },
   {
-    "id": 12, "key": "gleaner", "name": "Gleaner", "role": "zoner",
+    "id": 12, "act": 2, "key": "gleaner", "name": "Gleaner", "role": "zoner",
     "radius": 0.45, "hp": 174, "poise": 42, "speed": 2.7, "turn": 5, "weight": 1.2,
     "xp": 26, "loot": 0.22, "sight": 14, "fall": { "secs": 3.2, "times": 1.6 },
     "mind": [ { "keep": { "min": 3.6, "max": 6 } } ],
@@ -135,7 +135,7 @@
     ]
   },
   {
-    "id": 13, "key": "pressman", "name": "Pressman", "role": "bruiser",
+    "id": 13, "act": 2, "key": "pressman", "name": "Pressman", "role": "bruiser",
     "radius": 0.68, "hp": 324, "armour": 60, "poise": 58, "speed": 2.0, "turn": 3, "weight": 3.5,
     "xp": 40, "loot": 0.34, "sight": 13,
     "mind": [ { "circle": { "radius": 5, "speed": 0.4 } } ],
@@ -149,7 +149,7 @@
     ]
   },
   {
-    "id": 14, "key": "rookwife", "name": "Rookwife", "role": "support, shooter",
+    "id": 14, "act": 2, "key": "rookwife", "name": "Rookwife", "role": "support, shooter",
     "radius": 0.42, "hp": 162, "poise": 34, "speed": 2.9, "turn": 6, "weight": 1,
     "xp": 34, "loot": 0.28, "sight": 16,
     "mind": [ { "keep": { "min": 6, "max": 11 } }, { "tend": { "behind": 3.5 } } ],
@@ -163,7 +163,7 @@
     ]
   },
   {
-    "id": 15, "key": "rook", "name": "Rook", "role": "called by the Rookwife",
+    "id": 15, "act": 2, "key": "rook", "name": "Rook", "role": "called by the Rookwife",
     "radius": 0.3, "hp": 19, "poise": 4, "speed": 5.6, "turn": 12, "weight": 0.4, "flies": true,
     "xp": 1, "loot": 0, "sight": 16,
     "mind": [ { "circle": { "radius": 4.4, "speed": 0.8 } } ],
@@ -175,7 +175,7 @@
     ]
   },
   {
-    "id": 16, "key": "tatterjack", "name": "Tatterjack", "role": "ambusher",
+    "id": 16, "act": 2, "key": "tatterjack", "name": "Tatterjack", "role": "ambusher",
     "radius": 0.36, "hp": 168, "poise": 40, "speed": 4.3, "turn": 10, "weight": 0.8,
     "xp": 30, "loot": 0.26, "sight": 14, "tinder": { "secs": 9, "speed": 1.25 },
     "mind": [ { "pose": { "near": 3.4, "again": 7 } }, { "circle": { "radius": 4.2, "speed": 0.8 } }, { "flank": {} } ],
@@ -187,7 +187,7 @@
     ]
   },
   {
-    "id": 21, "key": "old_harrow", "name": "Old Harrow", "role": "boss",
+    "id": 21, "act": 2, "key": "old_harrow", "name": "Old Harrow", "role": "boss",
     "radius": 1.3, "hp": 6240, "armour": 380, "poise": 210, "speed": 3.3, "turn": 2.4, "weight": 14,
     "xp": 420, "loot": 3, "sight": 14, "fall": { "secs": 2.6, "times": 1.35 },
     "mind": [ { "stay": { "radius": 18 } } ],
@@ -216,5 +216,331 @@
       { "below": 0.66, "attacks": ["plough", "stamp_hard", "swing", "chaff", "gather"], "speed": 1.12, "pause": 0.85, "armour": 0.7, "first": "gather" },
       { "below": 0.33, "attacks": ["fire_plough", "stamp_hard", "swing", "blaze", "chaff"], "speed": 1.25, "pause": 0.7, "armour": 0.6, "first": "blaze", "lit": true }
     ]
+  },
+  {
+    "id": 22, "act": 3, "key": "cockler", "name": "Cockler", "role": "swarm out of the sand",
+    "radius": 0.36, "hp": 64, "poise": 14, "speed": 2.6, "turn": 8, "weight": 0.9,
+    "xp": 8, "loot": 0.08, "sight": 12,
+    "mind": [ { "burrow": { "again": 1.2, "speed": 5.2, "sand": true } }, { "circle": { "radius": 2.8, "speed": 0.5 } } ],
+    "attacks": [
+      { "key": "rake", "strike": { "arc": { "reach": 1.5, "degrees": 110 } }, "range": [0, 1.5], "near": 1,
+        "windup": 0.55, "recover": 0.7, "cooldown": 1.4, "damage": 16, "push": 0.3, "step": 0.4 },
+      { "key": "shells", "strike": { "ring": { "inner": 0, "radius": 1.6 } }, "range": [0, 1.4], "near": 1, "weight": 0.5,
+        "windup": 0.8, "recover": 0.9, "cooldown": 5, "damage": 20, "push": 0.8 }
+    ]
+  },
+  {
+    "id": 23, "act": 3, "key": "creelman", "name": "Creelman", "role": "trapper",
+    "radius": 0.5, "hp": 231, "poise": 34, "speed": 3.4, "turn": 6, "weight": 1.8,
+    "xp": 30, "loot": 0.26, "sight": 14,
+    "mind": [ { "keep": { "min": 5, "max": 9 } } ],
+    "attacks": [
+      { "key": "set", "strike": { "call": { "foe": 24, "count": 2, "radius": 3.2, "most": 5 } }, "range": [0, 14], "weight": 2.5,
+        "windup": 0.8, "recover": 0.5, "cooldown": 5 },
+      { "key": "gaff", "strike": { "lane": { "length": 4.6, "width": 0.9 } }, "range": [0, 4.4], "near": 2,
+        "windup": 0.75, "recover": 0.8, "cooldown": 3, "damage": 26, "push": -2.2 }
+    ]
+  },
+  {
+    "id": 24, "act": 3, "key": "creel", "name": "Creel", "role": "trap", "thing": true,
+    "radius": 0.4, "hp": 14, "poise": 999, "speed": 0, "turn": 20, "weight": 900,
+    "xp": 0, "loot": 0, "sight": 3, "mind": [],
+    "attacks": [
+      { "key": "snap", "strike": { "ring": { "inner": 0, "radius": 1.3 } }, "range": [0, 1.0], "near": 1, "firm": true, "ends": true,
+        "windup": 0.5, "recover": 0.2, "damage": 9, "holds": 1.3 }
+    ]
+  },
+  {
+    "id": 25, "act": 3, "key": "netmender", "name": "Netmender", "role": "pair with a net",
+    "radius": 0.4, "hp": 182, "poise": 26, "speed": 3.6, "turn": 7, "weight": 1.1,
+    "xp": 26, "loot": 0.22, "sight": 14, "net": { "length": 9, "width": 0.7, "damage": 7 },
+    "mind": [ { "pair": { "apart": 5.4 } }, { "circle": { "radius": 6, "speed": 0.6 } } ],
+    "attacks": [
+      { "key": "needle", "strike": { "lane": { "length": 2.4, "width": 0.7 } }, "range": [0, 2.2], "near": 2,
+        "windup": 0.6, "recover": 0.9, "cooldown": 2.6, "damage": 21, "push": 0.4 }
+    ]
+  },
+  {
+    "id": 26, "act": 3, "key": "grey_angler", "name": "Grey Angler", "role": "hunts what moves",
+    "radius": 0.42, "hp": 210, "poise": 32, "speed": 4.6, "turn": 9, "weight": 1.2,
+    "xp": 30, "loot": 0.26, "sight": 15,
+    "mind": [ { "heed": {} } ],
+    "attacks": [
+      { "key": "stab", "strike": { "lane": { "length": 7.6, "width": 0.8 } }, "range": [0, 7.3], "near": 2, "firm": true,
+        "windup": 0.62, "recover": 1.0, "cooldown": 1.7, "damage": 39, "push": 1.4 }
+    ]
+  },
+  {
+    "id": 27, "act": 3, "key": "shallow_twin", "name": "Shallow Twin", "role": "answers",
+    "radius": 0.38, "hp": 238, "poise": 40, "speed": 5.4, "turn": 14, "weight": 1.2,
+    "xp": 32, "loot": 0.28, "sight": 13,
+    "mind": [ { "twin": { "near": 7 } } ],
+    "attacks": [
+      { "key": "answer", "strike": { "dash": { "length": 6.4, "width": 1.0 } }, "range": [0, 7], "near": 2, "firm": true,
+        "windup": 0.6, "active": 0.3, "recover": 0.9, "cooldown": 1.1, "damage": 30, "push": 0.8 }
+    ]
+  },
+  {
+    "id": 28, "act": 3, "key": "strandling", "name": "Strandling", "role": "only in water",
+    "radius": 0.45, "hp": 259, "poise": 44, "speed": 3.2, "turn": 6, "weight": 2, "swims": true, "fall": { "secs": 1.2, "times": 1.8 },
+    "xp": 28, "loot": 0.24, "sight": 14,
+    "mind": [ { "water": {} }, { "circle": { "radius": 4, "speed": 0.7 } } ],
+    "attacks": [
+      { "key": "drag", "strike": { "lane": { "length": 5.4, "width": 1.0 } }, "range": [0, 5.2], "near": 2,
+        "windup": 0.8, "recover": 0.8, "cooldown": 2.6, "damage": 22, "push": -3.4 },
+      { "key": "thrash", "strike": { "ring": { "inner": 0, "radius": 2.5 } }, "range": [0, 2.2], "near": 2,
+        "windup": 0.8, "recover": 0.9, "cooldown": 3.4, "damage": 26, "push": 1.6 }
+    ]
+  },
+  {
+    "id": 29, "act": 3, "key": "tidewife", "name": "The Tidewife", "role": "boss",
+    "radius": 1.3, "hp": 7560, "armour": 420, "poise": 240, "speed": 2.6, "turn": 2.6, "weight": 14, "swims": true, "strands": 4.5,
+    "xp": 520, "loot": 3, "sight": 15, "fall": { "secs": 2.4, "times": 1.35 },
+    "mind": [ { "stay": { "radius": 17 } } ],
+    "attacks": [
+      { "key": "anchor", "strike": { "arc": { "reach": 5.4, "degrees": 170 } }, "range": [0, 5], "firm": true, "water": false,
+        "windup": 0.95, "recover": 0.8, "cooldown": 2, "damage": 39, "push": 2.5 },
+      { "key": "cast", "strike": { "lane": { "length": 13, "width": 1.6 } }, "range": [3, 12.5], "firm": true, "water": false, "then": "drag",
+        "windup": 0.95, "recover": 0.2, "cooldown": 5, "damage": 36, "push": 1 },
+      { "key": "drag", "strike": { "lane": { "length": 13, "width": 2.4 } }, "range": [3, 12.5], "firm": true, "water": false, "weight": 0,
+        "windup": 0.8, "recover": 1.1, "damage": 29, "push": -3 },
+      { "key": "spouts", "strike": { "blast": { "radius": 1.9, "at": "around", "marks": 8, "spread": 11 } }, "range": [0, 20], "firm": true, "water": true,
+        "windup": 1.3, "recover": 0.7, "cooldown": 5, "damage": 34, "push": 1 },
+      { "key": "breaker", "strike": { "wave": { "radius": 18, "width": 1.1 } }, "range": [2.5, 17], "firm": true, "water": true,
+        "windup": 1.2, "active": 2.0, "recover": 1.0, "cooldown": 8, "damage": 34, "push": 2 },
+      { "key": "lash", "strike": { "arc": { "reach": 5, "degrees": 140 } }, "range": [0, 4.6], "firm": true, "water": true,
+        "windup": 0.85, "recover": 0.9, "cooldown": 2, "damage": 34, "push": 2 },
+      { "key": "call_flood", "strike": { "water": { "high": true } }, "range": [0, 30], "firm": true, "water": false, "weight": 0.8,
+        "windup": 1.6, "recover": 0.8, "cooldown": 26 },
+      { "key": "call_ebb", "strike": { "water": { "high": false } }, "range": [0, 30], "firm": true, "water": true, "weight": 0.8,
+        "windup": 1.6, "recover": 0.8, "cooldown": 26 },
+      { "key": "drowned", "strike": { "call": { "foe": 28, "count": 2, "radius": 9, "most": 2 } }, "range": [0, 20], "firm": true, "water": true, "weight": 0.7,
+        "windup": 1.2, "recover": 0.6, "cooldown": 22 },
+      { "key": "undertow", "strike": { "ring": { "inner": 3.4, "radius": 9 } }, "range": [0, 9], "firm": true,
+        "windup": 1.3, "recover": 0.9, "cooldown": 9, "damage": 31, "push": -2.5 }
+    ],
+    "phases": [
+      { "below": 1.0, "attacks": ["anchor", "cast", "spouts", "lash", "call_flood", "call_ebb"] },
+      { "below": 0.66, "attacks": ["anchor", "cast", "spouts", "lash", "breaker", "drowned", "call_flood", "call_ebb"], "speed": 1.1, "pause": 0.8, "armour": 0.7, "first": "call_flood" },
+      { "below": 0.33, "attacks": ["anchor", "cast", "spouts", "lash", "breaker", "undertow", "call_flood", "call_ebb"], "speed": 1.25, "pause": 0.6, "armour": 0.6, "first": "undertow" }
+    ]
+  },
+  {
+    "id": 30, "act": 4, "key": "boxhound", "name": "Boxhound", "role": "grows again",
+    "radius": 0.42, "hp": 101, "poise": 18, "speed": 4.4, "turn": 8, "weight": 1, "leaps": true, "stump": { "foe": 31, "secs": 5, "health": 0.7 },
+    "xp": 13, "loot": 0.12, "sight": 13, "tinder": { "secs": 5, "speed": 1.2 },
+    "mind": [ { "circle": { "radius": 6, "speed": 0.95 } } ],
+    "attacks": [
+      { "key": "pounce", "strike": { "blast": { "radius": 1.2, "at": "target" } }, "range": [2, 6], "near": 1,
+        "windup": 0.75, "recover": 0.8, "cooldown": 2.8, "damage": 20, "push": 0.6, "step": 4 },
+      { "key": "snap", "strike": { "arc": { "reach": 1.5, "degrees": 80 } }, "range": [0, 1.5], "near": 1,
+        "windup": 0.5, "recover": 0.6, "cooldown": 1.5, "damage": 16, "push": 0.2 }
+    ]
+  },
+  {
+    "id": 31, "act": 4, "key": "boxstump", "name": "Stump", "role": "becomes a Boxhound again", "thing": true,
+    "radius": 0.4, "hp": 24, "poise": 999, "speed": 0, "turn": 1, "weight": 900,
+    "xp": 0, "loot": 0, "sight": 1, "mind": [], "attacks": [ { "key": "none", "strike": { "ring": { "inner": 0, "radius": 0.1 } }, "range": [99, 99], "windup": 1, "recover": 1 } ]
+  },
+  {
+    "id": 32, "act": 4, "key": "trellis_crawler", "name": "Trellis-Crawler", "role": "along the walls",
+    "radius": 0.45, "hp": 189, "poise": 30, "speed": 5.4, "turn": 14, "weight": 2,
+    "xp": 24, "loot": 0.22, "sight": 15, "tinder": { "secs": 7, "speed": 1.3 },
+    "mind": [ { "hug": {} } ],
+    "attacks": [
+      { "key": "whip", "strike": { "lane": { "length": 6, "width": 1.0 } }, "range": [0, 5.8], "near": 2,
+        "windup": 0.7, "recover": 0.8, "cooldown": 2.2, "damage": 25, "push": 1 }
+    ]
+  },
+  {
+    "id": 33, "act": 4, "key": "pitcher_monk", "name": "Pitcher Monk", "role": "feeds on the dead",
+    "radius": 0.65, "hp": 322, "poise": 60, "speed": 0.9, "turn": 3, "weight": 5,
+    "xp": 40, "loot": 0.34, "sight": 13,
+    "mind": [ { "feed": { "radius": 8, "most": 5 } }, { "circle": { "radius": 3, "speed": 0.2 } } ],
+    "attacks": [
+      { "key": "spit", "strike": { "blast": { "radius": 1.5, "at": "target" } }, "range": [2.5, 9], "far": 1,
+        "windup": 1.0, "recover": 0.8, "cooldown": 4, "damage": 23, "push": 0.4, "leaves": { "radius": 1.5, "secs": 5, "slick": true } },
+      { "key": "slam", "strike": { "ring": { "inner": 0, "radius": 2.6 } }, "range": [0, 2.3], "near": 3, "firm": true,
+        "windup": 1.0, "recover": 1.0, "cooldown": 3.4, "damage": 34, "push": 2 },
+      { "key": "burst", "strike": { "ring": { "inner": 0, "radius": 5 } }, "firm": true, "weight": 0, "ends": true,
+        "windup": 1.9, "recover": 0.2, "damage": 52, "push": 3, "cloud": { "radius": 2.6, "secs": 9, "speed": 0.6, "damage": 5, "flash": 22 } }
+    ]
+  },
+  {
+    "id": 34, "act": 4, "key": "skepbearer", "name": "Skepbearer", "role": "bees that follow",
+    "radius": 0.45, "hp": 245, "poise": 34, "speed": 1.7, "turn": 5, "weight": 1.5,
+    "xp": 32, "loot": 0.28, "sight": 15,
+    "mind": [ { "keep": { "min": 4, "max": 12 } } ],
+    "attacks": [
+      { "key": "bees", "strike": { "aura": { "radius": 0, "heal": 0, "haste": 0 } }, "range": [0, 15], "weight": 3,
+        "windup": 0.9, "recover": 0.6, "cooldown": 9, "cloud": { "radius": 1.5, "secs": 14, "speed": 2.7, "damage": 6, "seeks": true } },
+      { "key": "smoke", "strike": { "ring": { "inner": 0, "radius": 2.4 } }, "range": [0, 2.2], "near": 2,
+        "windup": 0.85, "recover": 0.9, "cooldown": 4, "damage": 22, "push": 2.4 }
+    ]
+  },
+  {
+    "id": 35, "act": 4, "key": "shriekroot", "name": "Shriekroot", "role": "its death is a weapon",
+    "radius": 0.34, "hp": 40, "poise": 999, "speed": 1.6, "turn": 6, "weight": 0.7, "last": "shriek", "thing": true,
+    "xp": 6, "loot": 0.05, "sight": 9,
+    "mind": [ { "potter": {} } ],
+    "attacks": [
+      { "key": "shriek", "strike": { "ring": { "inner": 0, "radius": 4.2 } }, "range": [99, 99], "weight": 0, "firm": true, "ends": true,
+        "windup": 1.0, "recover": 0.1, "damage": 31, "push": 2.5, "downs": 2.6 }
+    ]
+  },
+  {
+    "id": 36, "act": 4, "key": "graftling", "name": "Graftling", "role": "rides on others",
+    "radius": 0.32, "hp": 98, "poise": 12, "speed": 4.6, "turn": 12, "weight": 0.5, "leaps": true,
+    "xp": 26, "loot": 0.24, "sight": 14, "fall": { "secs": 2.6, "times": 1.6 },
+    "mind": [ { "ride": { "reach": 16 } }, { "circle": { "radius": 6, "speed": 0.8 } } ],
+    "attacks": [
+      { "key": "cut", "strike": { "arc": { "reach": 1.4, "degrees": 90 } }, "range": [0, 1.4], "near": 1,
+        "windup": 0.55, "recover": 0.8, "cooldown": 2, "damage": 17, "push": 0.2 }
+    ]
+  },
+  {
+    "id": 37, "act": 4, "key": "root", "name": "Root", "role": "shuts a passage", "thing": true,
+    "radius": 1.3, "hp": 133, "poise": 999, "speed": 0, "turn": 1, "weight": 900,
+    "xp": 0, "loot": 0, "sight": 1, "mind": [], "attacks": [ { "key": "none", "strike": { "ring": { "inner": 0, "radius": 0.1 } }, "range": [99, 99], "windup": 1, "recover": 1 } ]
+  },
+  {
+    "id": 38, "act": 4, "key": "heartroot", "name": "Heartroot", "role": "keeps Mother Vetch from harm", "thing": true,
+    "radius": 0.7, "hp": 266, "poise": 999, "speed": 0, "turn": 9, "weight": 900,
+    "xp": 4, "loot": 0, "sight": 6, "mind": [],
+    "attacks": [
+      { "key": "thorns", "strike": { "ring": { "inner": 0, "radius": 2.6 } }, "range": [0, 2.4], "near": 2, "firm": true,
+        "windup": 1.1, "recover": 0.8, "cooldown": 4.5, "damage": 23, "push": 1.6 }
+    ]
+  },
+  {
+    "id": 39, "act": 4, "key": "mother_vetch", "name": "Mother Vetch", "role": "boss",
+    "radius": 2.2, "hp": 9030, "armour": 300, "poise": 260, "speed": 0, "turn": 1.6, "weight": 900, "warded": 0.18,
+    "xp": 640, "loot": 3, "sight": 17, "fall": { "secs": 5, "times": 1.4 },
+    "mind": [],
+    "attacks": [
+      { "key": "hand", "strike": { "sweep": { "reach": 17, "width": 1.5, "degrees": 330 } }, "range": [0, 18], "firm": true,
+        "windup": 1.2, "active": 5.2, "recover": 0.6, "cooldown": 8, "damage": 36, "push": 1.6 },
+      { "key": "hand_back", "strike": { "sweep": { "reach": 17, "width": 1.5, "degrees": -330 } }, "range": [0, 18], "firm": true,
+        "windup": 1.2, "active": 4.6, "recover": 0.6, "cooldown": 8, "damage": 36, "push": 1.6 },
+      { "key": "lash", "strike": { "lane": { "length": 17, "width": 1.8 } }, "range": [0, 17], "firm": true, "weight": 1.4,
+        "windup": 0.9, "recover": 0.5, "cooldown": 2.4, "damage": 34, "push": 1.4 },
+      { "key": "embrace", "strike": { "ring": { "inner": 0, "radius": 5.4 } }, "range": [0, 5], "firm": true, "weight": 1.5,
+        "windup": 1.25, "recover": 0.6, "cooldown": 4, "damage": 39, "push": 4 },
+      { "key": "hearts", "strike": { "call": { "foe": 38, "count": 3, "radius": 1, "most": 1, "places": [[23.5, -76.5], [48.5, -76.5], [36, -103]] } }, "range": [0, 30], "firm": true, "weight": 9,
+        "windup": 1.2, "recover": 0.4, "cooldown": 30 },
+      { "key": "part", "strike": { "roots": {} }, "range": [0, 30], "firm": true, "weight": 1.2,
+        "windup": 1.2, "recover": 0.5, "cooldown": 26 },
+      { "key": "breath", "strike": { "aura": { "radius": 0, "heal": 0, "haste": 0 } }, "range": [0, 30], "firm": true,
+        "windup": 1.0, "recover": 0.4, "cooldown": 7, "cloud": { "radius": 3, "secs": 16, "speed": 1.4, "damage": 7, "flash": 26 } },
+      { "key": "children", "strike": { "call": { "foe": 35, "count": 2, "radius": 9, "most": 2 } }, "range": [0, 30], "firm": true, "weight": 0.7,
+        "windup": 1.0, "recover": 0.4, "cooldown": 18 },
+      { "key": "inner", "strike": { "ring": { "inner": 0, "radius": 8 } }, "range": [0, 18], "firm": true, "then": "outer",
+        "windup": 1.7, "recover": 0.1, "cooldown": 13, "damage": 34, "push": 1 },
+      { "key": "outer", "strike": { "ring": { "inner": 8, "radius": 20 } }, "range": [0, 18], "firm": true, "weight": 0,
+        "windup": 1.9, "recover": 0.8, "damage": 34, "push": 1 }
+    ],
+    "phases": [
+      { "below": 1.0, "attacks": ["hearts", "hand", "lash", "embrace"], "first": "hearts" },
+      { "below": 0.66, "attacks": ["hearts", "hand", "hand_back", "lash", "embrace", "part", "breath", "children"], "pause": 0.85, "armour": 0.7, "first": "part" },
+      { "below": 0.33, "attacks": ["hearts", "hand", "hand_back", "lash", "embrace", "breath", "inner"], "pause": 0.65, "armour": 0.6, "first": "inner" }
+    ]
+  },
+  {
+    "id": 40, "key": "candle", "name": "Candle", "role": "somebody stands up again if it is not snuffed", "thing": true,
+    "radius": 0.35, "hp": 12, "poise": 999, "speed": 0, "turn": 1, "weight": 900,
+    "xp": 0, "loot": 0, "sight": 1, "mind": [], "attacks": [ { "key": "none", "strike": { "ring": { "inner": 0, "radius": 0.1 } }, "range": [99, 99], "windup": 1, "recover": 1 } ]
+  },
+  {
+    "id": 48, "key": "novice_free", "name": "Novice", "role": "runs behind whoever has freed them", "friend": true, "thing": true,
+    "radius": 0.32, "hp": 100, "poise": 999, "speed": 4.4, "turn": 9, "weight": 2, "xp": 0, "loot": 0, "sight": 1,
+    "mind": [], "attacks": [ { "key": "none", "strike": { "ring": { "inner": 0, "radius": 0.1 } }, "range": [99, 99], "windup": 1, "recover": 1 } ]
+  },
+  {
+    "id": 49, "key": "grey_cloak", "name": "Somebody in Grey", "role": "walks ahead with a lantern", "friend": true, "thing": true,
+    "radius": 0.38, "hp": 100, "poise": 999, "speed": 3.6, "turn": 9, "weight": 2, "xp": 0, "loot": 0, "sight": 1,
+    "mind": [], "attacks": [ { "key": "none", "strike": { "ring": { "inner": 0, "radius": 0.1 } }, "range": [99, 99], "windup": 1, "recover": 1 } ]
+  },
+  {
+    "id": 41, "act": 1, "key": "novice", "name": "Novice", "role": "runs to wake others",
+    "radius": 0.32, "hp": 34, "poise": 6, "speed": 2.8, "turn": 12, "weight": 0.7, "xp": 9, "loot": 0.12, "sight": 13,
+    "mind": [ { "runs": {} } ],
+    "attacks": [ { "key": "alarm", "strike": { "alarm": { "radius": 14 } }, "range": [99, 99], "windup": 1.4, "recover": 0.8 } ]
+  },
+  {
+    "id": 42, "act": 1, "key": "delver", "name": "Delver", "role": "opens graves that others climb out of",
+    "radius": 0.5, "hp": 150, "poise": 34, "speed": 2.3, "turn": 5, "weight": 1.8, "xp": 26, "loot": 0.2, "sight": 14,
+    "mind": [ { "keep": { "min": 4.5, "max": 10 } }, { "burrow": { "again": 5, "speed": 4.6 } } ],
+    "attacks": [
+      { "key": "dig", "strike": { "call": { "foe": 50, "count": 1, "radius": 1.4, "most": 3 } }, "range": [0, 14], "weight": 4, "windup": 1.2, "recover": 0.7, "cooldown": 6 },
+      { "key": "spade", "strike": { "lane": { "length": 2.4, "width": 1.0 } }, "range": [0, 2.3], "near": 2, "windup": 0.7, "recover": 0.8, "cooldown": 1.8, "damage": 25, "push": 1.0, "step": 0.4 }
+    ]
+  },
+  {
+    "id": 50, "act": 1, "key": "open_grave", "name": "Open Grave", "role": "stand in it, or ring, and it is closed", "thing": true, "closes": 1.0,
+    "radius": 0.9, "hp": 50, "poise": 999, "speed": 0, "turn": 1, "weight": 900, "xp": 3, "loot": 0, "sight": 30, "mind": [],
+    "attacks": [ { "key": "climb", "strike": { "call": { "foe": 1, "count": 1, "radius": 0.8, "most": 4, "stays": true } }, "range": [0, 30], "firm": true, "windup": 1.0, "recover": 0.2, "cooldown": 3.2 } ]
+  },
+  {
+    "id": 43, "act": 1, "key": "scrivener", "name": "Scrivener", "role": "writes a burning line",
+    "radius": 0.42, "hp": 92, "poise": 20, "speed": 2.5, "turn": 6, "weight": 1, "xp": 24, "loot": 0.2, "sight": 15,
+    "mind": [ { "keep": { "min": 5.5, "max": 10.5 } } ],
+    "attacks": [
+      { "key": "line", "strike": { "blast": { "radius": 0.85, "at": "line", "marks": 8, "spread": 1.15 } }, "range": [2, 11], "far": 1, "wiped": true, "windup": 2.0, "recover": 0.9, "cooldown": 3.6, "damage": 26, "push": 0.6 },
+      { "key": "blot", "strike": { "blast": { "radius": 1.2, "at": "target" } }, "range": [0, 9], "far": 1, "weight": 0.7, "windup": 0.9, "recover": 0.6, "cooldown": 2.6, "damage": 19 }
+    ]
+  },
+  {
+    "id": 44, "act": 1, "key": "thurifer", "name": "Thurifer", "role": "a censer goes round him all the time",
+    "radius": 0.55, "hp": 190, "poise": 46, "speed": 1.7, "turn": 3, "weight": 2, "xp": 30, "loot": 0.24, "sight": 14,
+    "orbit": { "radius": 3.0, "size": 0.45, "secs": 1.7, "damage": 21, "push": 1.1 },
+    "mind": [ { "circle": { "radius": 2.9, "speed": 0.3 } } ],
+    "attacks": [ { "key": "drop", "strike": { "blast": { "radius": 1.5, "at": { "ahead": 1.3 } } }, "range": [0, 2.2], "near": 2, "windup": 1.0, "recover": 1.0, "cooldown": 2.6, "damage": 30, "push": 1.4 } ]
+  },
+  {
+    "id": 45, "act": 1, "key": "chorister", "name": "Chorister", "role": "while three sing nobody of theirs dies", "choir": 3,
+    "radius": 0.38, "hp": 78, "poise": 1, "speed": 1.6, "turn": 5, "weight": 0.9, "xp": 18, "loot": 0.14, "sight": 13,
+    "fall": { "secs": 4, "times": 1.0 },
+    "mind": [ { "keep": { "min": 4, "max": 9 } } ],
+    "attacks": [ { "key": "note", "strike": { "ring": { "inner": 0, "radius": 2.0 } }, "range": [0, 1.8], "near": 2, "windup": 0.9, "recover": 0.8, "cooldown": 3, "damage": 17, "push": 2.2 } ]
+  },
+  {
+    "id": 46, "act": 1, "key": "the_heap", "name": "The Heap", "role": "mini-boss: whoever falls beside it becomes an arm",
+    "radius": 0.95, "hp": 2300, "armour": 720, "poise": 120, "speed": 2.2, "turn": 3, "weight": 8, "xp": 120, "loot": 1.5, "sight": 12,
+    "arms": { "most": 6, "first": 2, "radius": 8, "speed": 1.5, "secs": 4.5, "times": 1.6 },
+    "fall": { "secs": 1.8, "times": 1.2 },
+    "mind": [ { "stay": { "radius": 14 } } ],
+    "attacks": [
+      { "key": "throw_arm", "strike": { "blast": { "radius": 1.6, "at": "target" } }, "range": [2.5, 13], "firm": true, "needs": 1, "arms": 1, "windup": 0.9, "recover": 0.7, "cooldown": 1.6, "damage": 30, "push": 1.4 },
+      { "key": "embrace", "strike": { "arc": { "reach": 3.0, "degrees": 150 } }, "range": [0, 2.8], "firm": true, "needs": 2, "arms": 1, "weight": 1.3, "windup": 1.1, "recover": 0.8, "cooldown": 2.2, "damage": 40, "push": 2.2, "step": 0.5 },
+      { "key": "flail", "strike": { "ring": { "inner": 0, "radius": 4.2 } }, "range": [0, 4], "firm": true, "needs": 4, "arms": 1, "weight": 1.6, "windup": 1.3, "recover": 1.1, "cooldown": 6, "damage": 38, "push": 3 },
+      { "key": "rattle", "strike": { "call": { "foe": 1, "count": 4, "radius": 6, "most": 3 } }, "range": [0, 20], "firm": true, "needs": 1, "windup": 1.2, "recover": 0.6, "cooldown": 11 },
+      { "key": "gather", "strike": { "aura": { "radius": 0, "heal": 0, "haste": 0 } }, "range": [0, 30], "arms": -2, "weight": 6, "windup": 1.6, "recover": 0.6, "cooldown": 1, "soft": 3 }
+    ],
+    "phases": [
+      { "below": 1.0, "attacks": ["throw_arm", "embrace", "rattle", "gather"] },
+      { "below": 0.5, "attacks": ["throw_arm", "embrace", "flail", "rattle", "gather"], "speed": 1.2, "pause": 0.75, "first": "rattle" }
+    ]
+  },
+  {
+    "id": 47, "act": 1, "key": "choirmaster", "relic": true, "name": "The Choirmaster", "role": "mini-boss: the others strike at his beat",
+    "radius": 0.55, "hp": 3400, "poise": 150, "speed": 1.6, "turn": 4, "weight": 5, "xp": 160, "loot": 2, "sight": 14,
+    "beat": { "secs": 3.0, "signs": ["downbeat", "voices", "downbeat", "fermata", "downbeat", "downbeat", "downbeat", "fermata"], "hushed": 6, "part": 0.35 },
+    "fall": { "secs": 2.0, "times": 1.3 },
+    "mind": [ { "keep": { "min": 3.5, "max": 6.5 } }, { "stay": { "radius": 14 } } ],
+    "attacks": [
+      { "key": "downbeat", "strike": { "beat": {} }, "range": [0, 30], "weight": 0, "firm": true, "windup": 1.125, "recover": 0.3 },
+      { "key": "fermata", "strike": { "wave": { "radius": 9, "width": 1.2 } }, "range": [0, 30], "weight": 0, "soft": 6, "windup": 2.0, "active": 1.1, "recover": 0.5, "damage": 34, "push": 1.2 },
+      { "key": "baton", "strike": { "lane": { "length": 7, "width": 0.6 } }, "range": [0, 7], "firm": true, "windup": 0.7, "recover": 0.3, "cooldown": 1.5, "damage": 27, "push": 0.8 },
+      { "key": "voices", "strike": { "call": { "foe": 1, "count": 4, "radius": 7, "most": 4, "stalls": "choir_stall" } }, "range": [0, 30], "firm": true, "weight": 0, "windup": 1.125, "recover": 0.3 }
+    ],
+    "phases": [
+      { "below": 1.0, "attacks": ["baton"] },
+      { "below": 0.5, "attacks": ["baton"], "speed": 1.25, "pause": 0.6 }
+    ]
+  },
+  {
+    "id": 51, "act": 1, "key": "wine_barrel", "name": "Wine Barrel", "role": "rolls the way it is struck, over friend and foe", "thing": true, "last": "roll",
+    "radius": 0.42, "hp": 1, "poise": 999, "speed": 0.01, "turn": 1, "weight": 4, "xp": 0, "loot": 0, "sight": 0.1, "mind": [],
+    "attacks": [ { "key": "roll", "strike": { "dash": { "length": 13, "width": 1.1 } }, "range": [99, 99], "windup": 0.35, "active": 1.4, "recover": 0.1, "damage": 28, "foes": 4, "push": 2.2, "ends": true, "crash": 0.1 } ]
   }
 ]

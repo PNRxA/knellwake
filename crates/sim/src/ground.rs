@@ -3,8 +3,6 @@
 //! Made once for each area: a grid with the distance to the nearest wall at every node. Gates are
 //! looked at separately, since they open.
 
-use std::collections::BinaryHeap;
-
 use crate::content::AreaDef;
 use crate::geom::{Shape, V2, mix, on_segment, v2};
 
@@ -27,19 +25,60 @@ pub struct Ground {
     /// The same without water, for shots and eyes. Empty: there is no water.
     air: Vec<f32>,
     gates: Vec<[f32; 5]>,
+    /// The distance in the middle of each cell of the path finding, without gates.
+    rooms: Vec<f32>,
+}
+
+/// Shapes by squares of the ground, so that one need not ask each of them.
+struct Near<'a> {
+    origin: V2,
+    squares: std::collections::HashMap<(i32, i32), Vec<&'a Shape>>,
+}
+
+impl<'a> Near<'a> {
+    const SQUARE: f32 = 4.0;
+
+    fn at(origin: V2, p: V2) -> (i32, i32) {
+        let q = (p - origin) * (1.0 / Self::SQUARE);
+        (q.x.floor() as i32, q.z.floor() as i32)
+    }
+
+    fn new(shapes: &'a [Shape], origin: V2) -> Self {
+        let mut squares = std::collections::HashMap::<_, Vec<_>>::new();
+        for s in shapes {
+            let (lo, hi) = s.bounds();
+            let e = v2(0.1, 0.1);
+            let (a, b) = (Self::at(origin, lo - e), Self::at(origin, hi + e));
+            for z in a.1..=b.1 {
+                for x in a.0..=b.0 {
+                    squares.entry((x, z)).or_default().push(s);
+                }
+            }
+        }
+        Self { origin, squares }
+    }
+
+    fn any(&self, p: V2) -> bool {
+        let all = self.squares.get(&Self::at(self.origin, p));
+        all.is_some_and(|all| all.iter().any(|s| s.contains(p)))
+    }
 }
 
 impl Ground {
     pub fn new(def: &AreaDef) -> Self {
         let mut solid = def.block.clone();
         solid.extend(def.props.iter().map(crate::content::PropDef::body));
+        solid.extend(def.topples.iter().map(crate::content::ToppleDef::foot));
         let mut g = Self::measure(def, &solid);
-        if !def.water.is_empty() {
+        if !def.water.is_empty() || !def.rails.is_empty() {
             let air = std::mem::take(&mut g.dist);
-            solid.extend(def.water.iter().cloned());
+            solid.extend(def.water.iter().chain(&def.rails).cloned());
             g = Self::measure(def, &solid);
             g.air = air;
         }
+        let (w, h) = (g.w / CELL, g.h / CELL);
+        let room = |c| g.clearance(g.origin + centre(c, w), u32::MAX);
+        g.rooms = (0..w * h).map(room).collect();
         g
     }
 
@@ -53,8 +92,8 @@ impl Ground {
         let size = hi - origin + v2(1.0, 1.0);
         let (w, h) = ((size.x / NODE) as usize + 2, (size.z / NODE) as usize + 2);
 
-        let open =
-            |p: V2| def.walk.iter().any(|s| s.contains(p)) && !block.iter().any(|s| s.contains(p));
+        let (walk, solid) = (Near::new(&def.walk, origin), Near::new(block, origin));
+        let open = |p: V2| walk.any(p) && !solid.any(p);
         let mut dist = vec![FAR; w * h];
         let reach = (FAR / NODE) as i32;
         // Every piece of an edge with ground on one side and none on the other is a wall.
@@ -75,13 +114,25 @@ impl Ground {
         for s in def.walk.iter().chain(block) {
             s.edge(0.1, &mut wall);
         }
+        // (With no wall between two nodes both are the same: only beside one has to look.)
+        let mut before = (0.0, false);
         for (i, d) in dist.iter_mut().enumerate() {
-            let p = origin + v2((i % w) as f32, (i / w) as f32) * NODE;
-            if !open(p) {
+            let alone = i % w == 0 || *d <= NODE || before.0 <= NODE;
+            let is = if alone {
+                open(origin + v2((i % w) as f32, (i / w) as f32) * NODE)
+            } else {
+                before.1
+            };
+            before = (*d, is);
+            if !is {
                 *d = -*d;
             }
         }
-        let gates = def.gates.iter().map(|g| g.wall).collect();
+        let gates = def.gates.iter().map(|g| g.wall);
+        let gates = gates.chain(def.roots.iter().map(|r| r.wall));
+        let gates = gates
+            .chain(def.topples.iter().map(crate::content::ToppleDef::lies))
+            .collect();
         Self {
             origin,
             w,
@@ -89,6 +140,7 @@ impl Ground {
             dist,
             air: Vec::new(),
             gates,
+            rooms: Vec::new(),
         }
     }
 
@@ -133,21 +185,37 @@ impl Ground {
     }
 
     /// Where the walls push to at `p`.
-    fn away(&self, p: V2, open: u32) -> V2 {
+    pub fn away(&self, p: V2, open: u32) -> V2 {
+        Self::uphill(p, &|p| self.clearance(p, open))
+    }
+
+    fn uphill(p: V2, clearance: &impl Fn(V2) -> f32) -> V2 {
         let e = NODE * 0.6;
-        let c = |x, z| self.clearance(p + v2(x, z), open);
+        let c = |x, z| clearance(p + v2(x, z));
         v2(c(e, 0.0) - c(-e, 0.0), c(0.0, e) - c(0.0, -e)).unit()
     }
 
     /// Goes from `from` by `by` as far as the walls let a body of radius `r`, sliding along them.
     pub fn slide(&self, from: V2, by: V2, r: f32, open: u32) -> V2 {
+        self.go(from, by, r, open, false)
+    }
+
+    /// The same; `leaps`: over water and railings.
+    pub fn go(&self, from: V2, by: V2, r: f32, open: u32, leaps: bool) -> V2 {
+        let clearance = |p| {
+            if leaps {
+                self.air(p, open)
+            } else {
+                self.clearance(p, open)
+            }
+        };
         let steps = (by.len() / 0.2).ceil().clamp(1.0, 40.0);
         let mut p = from;
         for _ in 0..steps as usize {
             let to = p + by * (1.0 / steps);
-            let next = self.free(to, r, open);
+            let next = Self::beside(to, r, clearance);
             // (Never through a wall, whatever it is made of.)
-            if self.clearance(next, open) < r - 0.12 && self.clearance(p, open) > r - 0.12 {
+            if clearance(next) < r - 0.12 && clearance(p) > r - 0.12 {
                 break;
             }
             p = next;
@@ -156,13 +224,26 @@ impl Ground {
     }
 
     /// The nearest place to `p` with room for `r`, if it is not far.
-    pub fn free(&self, mut p: V2, r: f32, open: u32) -> V2 {
+    pub fn free(&self, p: V2, r: f32, open: u32) -> V2 {
+        let at = Self::beside(p, r, |p| self.clearance(p, open));
+        if self.clearance(at, open) >= r {
+            return at;
+        }
+        // In the middle of something there is no uphill: look around, then.
+        let around = (1..=16).flat_map(|k| (0..16).map(move |i| (k as f32 * 0.25, i as f32)));
+        around
+            .map(|(off, i)| p + V2::from_angle(i * std::f32::consts::TAU / 16.0) * off)
+            .find(|q| self.clearance(*q, open) >= r)
+            .unwrap_or(at)
+    }
+
+    fn beside(mut p: V2, r: f32, clearance: impl Fn(V2) -> f32) -> V2 {
         for _ in 0..6 {
-            let c = self.clearance(p, open);
+            let c = clearance(p);
             if c >= r {
                 break;
             }
-            p += self.away(p, open) * (r - c + 0.005);
+            p += Self::uphill(p, &clearance) * (r - c + 0.005);
         }
         p
     }
@@ -192,6 +273,11 @@ impl Ground {
 
     /// The way to `goal` from everywhere within `reach` metres of walking.
     pub fn flow(&self, goal: V2, open: u32, reach: f32) -> Flow {
+        self.flow_where(goal, open, reach, |_| true)
+    }
+
+    /// The same, only over ground of which `ok` says so.
+    pub fn flow_where(&self, goal: V2, open: u32, reach: f32, ok: impl Fn(V2) -> bool) -> Flow {
         let (w, h) = (self.w / CELL, self.h / CELL);
         let mut flow = Flow {
             origin: self.origin,
@@ -203,14 +289,31 @@ impl Ground {
         let Some(start) = flow.cell(self.free(goal, TIGHT + 0.1, open)) else {
             return flow;
         };
-        let passable = |c: usize| self.clearance(flow.origin + centre(c, w), open);
+        let shut: Vec<[f32; 5]> = self.shut(open).copied().collect();
+        let passable = |c: usize| {
+            let mut room = self.rooms[c];
+            for g in &shut {
+                let p = self.origin + centre(c, w);
+                let off = p.dist(on_segment(p, v2(g[0], g[1]), v2(g[2], g[3])));
+                room = room.min(off - g[4] / 2.0);
+            }
+            room
+        };
         // (Cost in tenths of a cell.)
         let max = (reach / (NODE * CELL as f32) * 10.0) as u16;
-        let mut queue = BinaryHeap::new();
+        // (No step costs more than 20: a ring of lists, one for each cost, needs no sorting.)
+        let mut ring: [Vec<usize>; 32] = Default::default();
+        let (mut now, mut left) = (0u16, 1);
         let mut steps = std::mem::take(&mut flow.steps);
         steps[start] = 0;
-        queue.push(std::cmp::Reverse((0u16, start)));
-        while let Some(std::cmp::Reverse((d, c))) = queue.pop() {
+        ring[0].push(start);
+        while left > 0 {
+            let Some(c) = ring[usize::from(now % 32)].pop() else {
+                now += 1;
+                continue;
+            };
+            left -= 1;
+            let d = now;
             if d > steps[c] {
                 continue;
             }
@@ -225,14 +328,15 @@ impl Ground {
                     continue;
                 }
                 let room = passable(n);
-                if room < TIGHT {
+                if room < TIGHT || !ok(flow.origin + centre(n, w)) {
                     continue;
                 }
                 // Along the middle rather than along the wall.
                 let cost = d + straight + if room < 0.9 { 6 } else { 0 };
                 if cost < steps[n] {
                     steps[n] = cost;
-                    queue.push(std::cmp::Reverse((cost, n)));
+                    ring[usize::from(cost % 32)].push(n);
+                    left += 1;
                 }
             }
         }
@@ -289,9 +393,37 @@ impl Flow {
     /// Which way to go from `p`.
     pub fn next(&self, p: V2) -> Option<V2> {
         let mut at = self.cell(p)?;
-        // Four steps ahead, which makes the way smooth.
         let mut found = false;
-        for _ in 0..4 {
+        if self.steps[at] == u16::MAX {
+            // Squeezed in a corner: back to where there is a way, rather further along it than
+            // back (or one would go to and fro). Not so far that a wall could be in between.
+            let (x, z) = ((at % self.w) as i32, (at / self.w) as i32);
+            let known = |far: i32| {
+                let around = (-far..=far).flat_map(|dz| (-far..=far).map(move |dx| (dx, dz)));
+                around
+                    .map(|(dx, dz)| (dx.abs().max(dz.abs()), x + dx, z + dz))
+                    .filter(|(_, x, z)| {
+                        (0..self.w as i32).contains(x) && (0..self.h as i32).contains(z)
+                    })
+                    .map(|(off, x, z)| (off, z as usize * self.w + x as usize))
+                    .filter(|(_, n)| self.steps[*n] < u16::MAX)
+                    .min_by_key(|(off, n)| (i32::from(self.steps[*n]) + off * 10, *n))
+            };
+            at = known(1).or_else(|| known(2)).or_else(|| known(3))?.1;
+            found = true;
+        }
+        // Up to four steps ahead, which makes the way smooth; but not across a corner, or one would
+        // press against it and stay there.
+        let to = |at: usize| self.origin + centre(at, self.w);
+        let sees = |at: usize| {
+            let by = to(at) - p;
+            (1..=6).all(|i| {
+                let c = self.cell(p + by * (i as f32 / 6.0));
+                c.is_some_and(|c| self.steps[c] < u16::MAX)
+            })
+        };
+        let mut goes = at;
+        for i in 0..if found { 0 } else { 4 } {
             let mut best = (self.steps[at], at);
             for (dx, dz) in AROUND {
                 let (x, z) = ((at % self.w) as i32 + dx, (at / self.w) as i32 + dz);
@@ -300,13 +432,14 @@ impl Flow {
                     best = best.min((self.steps[n], n));
                 }
             }
-            if best.1 == at {
+            if best.1 == at || i > 0 && !sees(best.1) {
                 break;
             }
             found = true;
             at = best.1;
+            goes = at;
         }
-        let d = (self.origin + centre(at, self.w) - p).unit();
+        let d = (to(goes) - p).unit();
         (found && d != V2::ZERO).then_some(d)
     }
 }
@@ -326,6 +459,16 @@ mod tests {
         )
         .unwrap();
         Ground::new(&def)
+    }
+
+    #[test]
+    fn one_gets_out_of_the_middle_of_something() {
+        let g = ground();
+        let p = g.free(v2(5.0, 5.0), 0.5, 0);
+        assert!(g.clearance(p, 0) >= 0.5, "{p:?}");
+        // And there is a way to it.
+        let f = g.flow(v2(5.0, 5.0), 0, 60.0);
+        assert!(f.next(v2(1.0, 1.0)).is_some());
     }
 
     #[test]

@@ -47,6 +47,7 @@ mod tests {
         EnemySnap {
             id: EnemyId(id),
             kind: 3,
+            burden: 2,
             pos: Pos::new(-41.5, 120.25),
             face: Angle(200),
             hp: 255,
@@ -85,11 +86,11 @@ mod tests {
     }
 
     #[test]
-    fn an_enemy_takes_twelve_bytes_whatever_it_does() {
-        assert_eq!(encode(&enemy(u16::MAX)).unwrap().len(), 12);
-        assert_eq!(encode(&enemy(0)).unwrap().len(), 12);
+    fn an_enemy_takes_thirteen_bytes_whatever_it_does() {
+        assert_eq!(encode(&enemy(u16::MAX)).unwrap().len(), 13);
+        assert_eq!(encode(&enemy(0)).unwrap().len(), 13);
         assert_eq!(encode(&state()).unwrap().len(), 16);
-        let back: EnemySnap = decode(&encode(&enemy(513)).unwrap(), 12).unwrap();
+        let back: EnemySnap = decode(&encode(&enemy(513)).unwrap(), 13).unwrap();
         assert_eq!(back, enemy(513));
         let back: PlayerState = decode(&encode(&state()).unwrap(), 16).unwrap();
         assert_eq!(back, state());
@@ -221,7 +222,7 @@ mod tests {
             if !b.is_empty() {
                 // (The first byte is the kind of message: every one gets its share.)
                 if round % 4 == 0 {
-                    b[0] %= 36;
+                    b[0] %= 42;
                 }
                 for _ in 0..next() % 4 {
                     let i = next() as usize % b.len();

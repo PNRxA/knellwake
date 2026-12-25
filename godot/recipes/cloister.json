@@ -1,0 +1,59 @@
+{
+  "id": 1, "key": "cloister", "name": "Saint Ebb's Cloister", "level": 4, "danger": 1.05, "pieces": "act1", "seed": 2, "secs": [150, 640],
+  "size": [220, 196],
+  "ground": ["grass", "gravel"],
+  "masses": { "building": 3, "ruin": 4, "thicket": 3, "graves": 1, "rock": 0, "water": 0 },
+  "places": [
+    { "key": "gate", "piece": "grave_gate", "near": [0.08, 0.72], "way": true, "fire": true },
+    { "key": "cellar", "piece": "cellarers_yard", "near": [0.3, 0.93], "way": true },
+    { "key": "guests", "piece": "guest_house", "near": [0.62, 0.94], "way": true },
+    { "key": "sick", "piece": "infirmary", "near": [0.9, 0.82], "way": true, "fire": true },
+    { "key": "abbey", "piece": "abbey", "near": [0.5, 0.5], "way": true, "fire": true },
+    { "key": "graves", "piece": "monks_graves", "near": [0.66, 0.08], "way": true },
+    { "key": "stair", "piece": "book_stair", "near": [0.92, 0.12], "way": true, "fire": true },
+    { "key": "pond", "piece": "fish_pond", "near": [0.12, 0.15] },
+    { "key": "orchard", "piece": "monks_orchard", "near": [0.4, 0.06] },
+    { "key": "cell", "piece": "walled_cell", "near": [0.07, 0.42], "after": ["heap"] }
+  ],
+  "packs": [
+    {"key": "wayside", "left": 4, "waves": [[{"foe": "gaunt", "n": 7, "within": 3}, {"foe": "candler", "n": 2, "within": 1, "place": "far"}], [{"foe": "penitent", "n": 1, "within": 1, "place": "left"}, {"foe": "mourner", "n": 2, "within": 1, "place": "right"}]]},
+    {"key": "drinkers", "at": "cellar", "mood": "asleep", "left": 5, "waves": [[{"foe": "gaunt", "n": 10, "within": 4}], [{"foe": "penitent", "n": 2, "within": 2, "place": "far"}]]},
+    {"key": "travellers", "at": "guests", "mood": "busy", "left": 4, "waves": [[{"foe": "gaunt", "n": 7, "within": 3.5}, {"foe": "penitent", "n": 1, "within": 1}], [{"foe": "mourner", "n": 3, "within": 2, "place": "behind"}, {"foe": "candler", "n": 1, "within": 1, "place": "far"}]]},
+    {"key": "patients", "at": "sick", "mood": "asleep", "left": 4, "waves": [[{"foe": "gaunt", "n": 9, "within": 4}, {"foe": "novice", "n": 1, "within": 1, "more": false, "place": "far"}], [{"foe": "mourner", "n": 4, "within": 2.5}]]},
+    {"key": "yard", "at": "abbey/0", "mood": "asleep", "left": 4, "waves": [[{"foe": "gaunt", "n": 8, "within": 4}], [{"foe": "mourner", "n": 4, "within": 2, "place": "far"}, {"foe": "delver", "n": 1, "within": 1, "place": "far", "more": false}, {"foe": "candler", "n": 1, "within": 1, "place": "far"}]]},
+    {"key": "garth", "at": "abbey/1", "mood": "busy", "left": 6, "waves": [[{"foe": "gaunt", "n": 7, "within": 4.5}, {"foe": "mourner", "n": 3, "within": 2, "place": "right"}], [{"foe": "gaunt", "n": 6, "within": 4, "buried": true}, {"foe": "candler", "n": 2, "within": 1, "place": "far", "more": false}, {"foe": "mourner", "n": 3, "within": 2, "place": "behind"}]]},
+    {"key": "heap", "at": "abbey/2", "left": 0, "new": ["heap"], "waves": [[{"foe": "the_heap", "n": 1, "within": 0, "more": false}, {"foe": "gaunt", "n": 5, "within": 4}]]},
+    {"key": "refectory", "at": "abbey/3", "mood": "busy", "left": 6, "new": ["pallbearer"], "waves": [[{"foe": "pallbearer", "n": 2, "within": 2}, {"foe": "gaunt", "n": 6, "within": 3.5}, {"foe": "candler", "n": 2, "within": 1, "place": "far"}], [{"foe": "penitent", "n": 2, "within": 1, "place": "far"}, {"foe": "mourner", "n": 4, "within": 2, "place": "left"}]]},
+    {"key": "bell_walk", "at": "abbey/4", "left": 6, "waves": [[{"foe": "gaunt", "n": 7, "within": 4}, {"foe": "pallbearer", "n": 2, "within": 1.5}, {"foe": "candler", "n": 1, "within": 1.5, "place": "far"}], [{"foe": "mourner", "n": 4, "within": 2, "place": "right"}, {"foe": "penitent", "n": 1, "within": 1, "elite": true, "more": false}]]},
+    {"key": "vespers", "mood": "walks", "left": 3, "waves": [[{"foe": "mourner", "n": 4, "within": 2}, {"foe": "candler", "n": 2, "within": 1.5}, {"foe": "novice", "n": 1, "within": 1, "more": false, "place": "far"}]]},
+    {"key": "brethren", "at": "graves", "left": 5, "waves": [[{"foe": "gaunt", "n": 8, "within": 4, "buried": true}, {"foe": "delver", "n": 1, "within": 1, "place": "far", "more": false}], [{"foe": "pallbearer", "n": 2, "within": 2}]]},
+    {"key": "stair", "left": 4, "waves": [[{"foe": "penitent", "n": 2, "within": 2}, {"foe": "gaunt", "n": 6, "within": 3}, {"foe": "candler", "n": 2, "within": 1, "place": "far"}], [{"foe": "mourner", "n": 4, "within": 2, "place": "behind"}]]},
+    {"key": "last", "at": "stair", "left": 5, "waves": [[{"foe": "pallbearer", "n": 3, "within": 2}, {"foe": "candler", "n": 2, "within": 1.5, "place": "far"}, {"foe": "gaunt", "n": 4, "within": 3}], [{"foe": "penitent", "n": 1, "within": 1, "place": "left"}, {"foe": "mourner", "n": 4, "within": 2, "place": "right"}]]},
+    {"key": "anglers", "at": "pond", "off": true, "mood": "busy", "left": 2, "waves": [[{"foe": "delver", "n": 2, "within": 3, "more": false}, {"foe": "gaunt", "n": 6, "within": 3}]]},
+    {"key": "fruit", "at": "orchard", "off": true, "mood": "busy", "left": 3, "waves": [[{"foe": "mourner", "n": 5, "within": 4}, {"foe": "candler", "n": 1, "within": 1, "place": "far"}]]},
+    {"key": "walled", "at": "cell", "off": true, "left": 0, "waves": [[{"foe": "pallbearer", "n": 1, "within": 0, "elite": true, "burden": "bellbound", "more": false}, {"foe": "candler", "n": 2, "within": 2}]]},
+    {"key": "cortege", "off": true, "mood": "walks", "left": 1, "waves": [[{"foe": "pallbearer", "n": 4, "within": 1.5}, {"foe": "mourner", "n": 2, "within": 2}]]},
+    {"key": "strays", "off": true, "mood": "walks", "waves": [[{"foe": "gaunt", "n": 6, "within": 2}]]},
+    {"key": "strays_b", "off": true, "mood": "asleep", "left": 2, "waves": [[{"foe": "gaunt", "n": 8, "within": 3.5}, {"foe": "candler", "n": 1, "within": 1}]]},
+    {"key": "keepers", "off": true, "mood": "busy", "waves": [[{"foe": "penitent", "n": 2, "within": 2}, {"foe": "candler", "n": 2, "within": 1.5, "place": "far"}]]}
+  ],
+  "events": [
+    { "key": "mute_bell", "name": "act1/mute_bell", "text": "act1/mute_bell_do", "place": "abbey", "radius": 3, "toll": 0.45, "keep": 110, "loot": 2, "gold": 30,
+      "waves": [[{ "foe": "gaunt", "n": 5, "within": 3 }], [{ "foe": "gaunt", "n": 6, "within": 3 }], [{ "foe": "mourner", "n": 2, "within": 2 }, { "foe": "gaunt", "n": 4, "within": 2 }]] },
+    { "key": "novice", "side": true, "name": "act1/novice_2", "text": "act1/lead_him", "place": "sick", "radius": 2.4, "keep": 9999, "story": true, "loot": 1, "gold": 25, "lead": { "foe": "novice_free", "to": "stair", "near": 8 } },
+    { "key": "spoons", "side": true, "name": "act1/spoons", "text": "act1/spoons_do", "place": ["abbey/1", "abbey/3", "abbey/4", "abbey/5", "cellar"], "radius": 1.4, "hold": 0.3, "keep": 9999, "story": true, "gives": "charm", "gold": 48 }
+  ],
+  "people": [
+    { "who": "osk", "place": "gate", "by": [3, -2], "yaw": 40, "says": [ { "text": "act1/osk_cloister" }, { "text": "act1/osk_fell", "fallen": true } ] },
+    { "who": "osk", "place": "abbey", "by": [5, 0], "yaw": 180, "says": [ { "text": "act1/osk_heap" }, { "text": "act1/osk_heap_done", "after": ["heap"] } ] },
+    { "who": "ghost", "place": "abbey", "by": [27, 11], "yaw": 90, "after": ["refectory"], "says": [ { "text": "act1/ghost_1" }, { "text": "act1/ghost_2", "after": ["spoons"] } ] }
+  ],
+  "hazards": [ { "key": "masonry", "place": "abbey", "by": [31, -14], "within": 11, "every": [3.5, 7], "radius": 1.5, "windup": 1.5, "damage": 22, "near": 3 } ],
+  "lights": { "mesh": "lantern", "r": 0.25 },
+  "road": { "kind": "gravel", "width": 4, "hedge": "low_wall", "off": [5.5, 8], "long": [7, 14], "gap": [7, 13], "fields": 14 },
+  "strewn": [ { "mesh": "tree", "r": 0.55, "n": 14 }, { "mesh": "tree_b", "r": 0.55, "n": 12 }, { "mesh": "column", "r": 0.45, "n": 10 }, { "mesh": "grave1", "r": 0.4, "n": 10 }, { "mesh": "tomb", "r": 0.6, "to": [0.9, 0], "mid": true, "n": 5 }, { "mesh": "statue_a", "r": 0.7, "n": 4 } ],
+  "finds": { "chest": 8, "shrine": 3, "note": 5, "gold": 9, "pot": 18 },
+  "notes": ["act1/cl_1", "act1/cl_2", "act1/cl_3", "act1/cl_4", "act1/cl_5"],
+  "ways": [ { "place": "gate", "to": "graveyard", "arrive": [170, 20.5] }, { "place": "stair", "to": "scriptorium", "arrive": [92, 134], "after": ["heap", "last"] } ],
+  "art": { "wetness": 0.02, "fog": { "inner": 3.2, "outer": 0.2, "amount": 1.0 }, "look": { "moon_tint": [0.66, 0.92, 1.08], "fog_color": [0.15, 0.205, 0.29], "shaft_color": [0.028, 0.05, 0.068] }, "weather": { "rain": 46 } }
+}

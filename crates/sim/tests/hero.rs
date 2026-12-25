@@ -18,7 +18,7 @@ const HERE: V2 = v2(-6.0, 6.0);
 
 impl Lab {
     fn new() -> Self {
-        let c = Content::game().unwrap();
+        let c = courts();
         let mut h = Hero::new(c.clone(), Save::default(), 1);
         let mut m = Mirror::default();
         let hello = ServerMsg::Welcome {
@@ -47,6 +47,7 @@ impl Lab {
         let e = EnemySnap {
             id: EnemyId(7),
             kind,
+            burden: 0,
             pos: pos.into(),
             face: Angle(0),
             hp: 255,
@@ -309,7 +310,7 @@ fn levels_and_clothes() {
 /// Support, shooter and zoner in one.
 #[test]
 fn a_candler_shoots_burns_and_heals() {
-    let c = Content::game().unwrap();
+    let c = courts();
     let mut w = World::new(c, 6);
     let me = w.join(Sheet::default(), true, None).unwrap();
     let state = PlayerState {
