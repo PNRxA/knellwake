@@ -19,7 +19,7 @@ check:
     python3 scripts/test_release.py
     python3 scripts/test_third_party.py
 
-# The real client plays itself: short, solo, hurt, players, together
+# The real client plays itself: short, solo, hurt, players, together, killed, sight, tapes, broken (docs/PLAYING.md)
 smoke what="short" out="out/smoke": build
     cargo build -p knell-client --example pond
     scripts/smoke.sh {{what}} {{out}}
