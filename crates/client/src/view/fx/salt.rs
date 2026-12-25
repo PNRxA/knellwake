@@ -168,7 +168,7 @@ impl Fx {
         let long = mid * std::f32::consts::TAU / n as f32 / 0.88;
         let beat = (self.t * 12.0).floor();
         // it grows out of the sea
-        let h = if self.soft { 0.6 } else { 1.05 } * (r / 3.0).min(1.0);
+        let h = if self.soft { 0.42 } else { 1.05 } * (r / 3.0).min(1.0);
         for i in 0..n {
             let a = i as f32 / n as f32 * std::f32::consts::TAU;
             let d = V3::new(a.sin(), 0.0, a.cos());
