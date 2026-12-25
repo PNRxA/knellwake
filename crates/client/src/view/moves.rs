@@ -80,10 +80,32 @@ pub enum Act {
     Kindle,
     Stumble,
     HarrowFall,
+    // Saltmere (beast/salt.rs)
+    Emerge,
+    Rake,
+    Shells,
+    SetCreel,
+    Gaff,
+    Snap,
+    Needle,
+    Stab,
+    DragIn,
+    Thrash,
+    AnchorSwing,
+    Cast,
+    Haul,
+    CallWater,
+    Spouts,
+    Breaker,
+    Undertow,
+    Drowned,
+    Lash,
+    Strand,
+    TideFall,
 }
 
 impl Act {
-    pub const BEASTS: [Act; 28] = [
+    pub const BEASTS: [Act; 49] = [
         Act::Peck,
         Act::Hop,
         Act::Flare,
@@ -112,6 +134,27 @@ impl Act {
         Act::Kindle,
         Act::Stumble,
         Act::HarrowFall,
+        Act::Emerge,
+        Act::Rake,
+        Act::Shells,
+        Act::SetCreel,
+        Act::Gaff,
+        Act::Snap,
+        Act::Needle,
+        Act::Stab,
+        Act::DragIn,
+        Act::Thrash,
+        Act::AnchorSwing,
+        Act::Cast,
+        Act::Haul,
+        Act::CallWater,
+        Act::Spouts,
+        Act::Breaker,
+        Act::Undertow,
+        Act::Drowned,
+        Act::Lash,
+        Act::Strand,
+        Act::TideFall,
     ];
     /// The motion for an attack as `godot/data/foes.json` names it (creatures of Rowanfall).
     pub fn of(foe: &str, attack: &str) -> Option<Act> {
@@ -143,6 +186,25 @@ impl Act {
             ("old_harrow", "gather") => Act::Gather,
             ("old_harrow", "blaze") => Act::Blaze,
             ("old_harrow", "stumble") => Act::Stumble,
+            ("cockler", "rake") => Act::Rake,
+            ("cockler", "shells") => Act::Shells,
+            ("creelman", "set") => Act::SetCreel,
+            ("creelman", "gaff") => Act::Gaff,
+            ("creel", "snap") => Act::Snap,
+            ("netmender", "needle") => Act::Needle,
+            ("grey_angler", "stab") => Act::Stab,
+            ("shallow_twin", "answer") => Act::Thrust,
+            ("strandling", "drag") => Act::DragIn,
+            ("strandling", "thrash") => Act::Thrash,
+            ("tidewife", "anchor") => Act::AnchorSwing,
+            ("tidewife", "cast") => Act::Cast,
+            ("tidewife", "drag") => Act::Haul,
+            ("tidewife", "spouts") => Act::Spouts,
+            ("tidewife", "breaker") => Act::Breaker,
+            ("tidewife", "lash") => Act::Lash,
+            ("tidewife", "call_flood" | "call_ebb") => Act::CallWater,
+            ("tidewife", "drowned") => Act::Drowned,
+            ("tidewife", "undertow") => Act::Undertow,
             _ => return None,
         })
     }
@@ -178,6 +240,20 @@ pub enum Cue {
     Lane(f32),
     /// a heavy foot comes down: 0.4 a man's, 1 a horse's
     Stamp(f32),
+    /// wet sand flies
+    Sand(u8),
+    /// shells fly out of the basket
+    Spill(u8),
+    /// water goes up
+    Splash(u8),
+    /// a thrust, drawn as one thin line: reach
+    Pierce(f32),
+    /// the anchor bites into the floor
+    Anchor,
+    /// and tears it open on its way back: length
+    Furrow(f32),
+    /// her bell sounds
+    Toll,
     /// rooks fly up from her (or come home)
     Rooks(bool),
     /// a sheaf goes up in flames
@@ -274,6 +350,27 @@ pub fn get(a: Act) -> &'static Move {
         Act::Kindle => &KINDLE,
         Act::Stumble => &STUMBLE,
         Act::HarrowFall => &H_FALL,
+        Act::Emerge => &S_EMERGE,
+        Act::Rake => &S_RAKE,
+        Act::Shells => &S_SHELLS,
+        Act::SetCreel => &S_SET_CREEL,
+        Act::Gaff => &S_GAFF,
+        Act::Snap => &S_SNAP,
+        Act::Needle => &S_NEEDLE,
+        Act::Stab => &S_STAB,
+        Act::DragIn => &S_DRAG_IN,
+        Act::Thrash => &S_THRASH,
+        Act::AnchorSwing => &S_ANCHOR_SWING,
+        Act::Cast => &S_CAST,
+        Act::Haul => &S_HAUL,
+        Act::CallWater => &S_CALL_WATER,
+        Act::Spouts => &S_SPOUTS,
+        Act::Breaker => &S_BREAKER,
+        Act::Undertow => &S_UNDERTOW,
+        Act::Drowned => &S_DROWNED,
+        Act::Lash => &S_LASH,
+        Act::Strand => &S_STRAND,
+        Act::TideFall => &S_TIDE_FALL,
     }
 }
 
@@ -392,6 +489,60 @@ static BLAZE: Move = beast(
         (0.19, Cue::Dust(0.6)),
         (0.57, Cue::Dust(0.6)),
         (1.15, Cue::Stamp(1.0)),
+    ],
+);
+// Saltmere
+static S_EMERGE: Move = beast(1.0, 1.0, &[(0.05, Cue::Sand(8)), (0.45, Cue::Sand(22))]);
+static S_RAKE: Move = beast(0.55, 1.15, &[(0.55, Cue::Swipe(1.0))]);
+static S_SHELLS: Move = beast(
+    0.8,
+    1.6,
+    &[(0.8, Cue::Spill(18)), (0.82, Cue::Round(1.6, 0.6))],
+);
+static S_SET_CREEL: Move = beast(0.8, 1.4, &[]);
+static S_GAFF: Move = beast(0.75, 1.5, &[(0.75, Cue::Pierce(4.0))]);
+static S_SNAP: Move = beast(0.5, 1.9, &[(0.5, Cue::Straw(7))]);
+static S_NEEDLE: Move = beast(0.6, 1.4, &[(0.6, Cue::Pierce(2.2))]);
+static S_STAB: Move = beast(
+    0.62,
+    1.3,
+    &[(0.61, Cue::Pierce(7.2)), (0.62, Cue::Dust(0.3))],
+);
+static S_DRAG_IN: Move = beast(0.8, 1.5, &[(0.4, Cue::Splash(8)), (0.8, Cue::Splash(18))]);
+static S_THRASH: Move = beast(
+    0.8,
+    1.6,
+    &[(0.8, Cue::Round(2.4, 0.4)), (0.82, Cue::Splash(26))],
+);
+static S_ANCHOR_SWING: Move = beast(
+    0.95,
+    2.0,
+    &[(0.95, Cue::Cut(5.0, 1.1)), (1.05, Cue::Splash(14))],
+);
+static S_CAST: Move = beast(
+    0.95,
+    1.15,
+    &[(0.95, Cue::Pierce(12.0)), (0.96, Cue::Anchor)],
+);
+static S_HAUL: Move = beast(0.8, 1.9, &[(0.82, Cue::Furrow(12.0))]);
+static S_CALL_WATER: Move = beast(1.6, 2.4, &[(0.8, Cue::Toll), (1.6, Cue::Toll)]);
+static S_SPOUTS: Move = beast(1.3, 2.0, &[(0.5, Cue::Splash(20)), (1.3, Cue::Splash(30))]);
+static S_BREAKER: Move = beast(1.2, 2.2, &[(0.5, Cue::Splash(20)), (1.2, Cue::Splash(44))]);
+static S_UNDERTOW: Move = beast(1.3, 2.2, &[(0.5, Cue::Splash(20)), (1.3, Cue::Splash(36))]);
+static S_DROWNED: Move = beast(1.2, 1.8, &[(0.5, Cue::Splash(16)), (1.2, Cue::Toll)]);
+static S_LASH: Move = beast(
+    0.85,
+    1.9,
+    &[(0.85, Cue::Cut(4.8, 1.2)), (0.9, Cue::Splash(20))],
+);
+static S_STRAND: Move = beast(0.0, 4.5, &[(0.45, Cue::Stamp(1.0)), (0.5, Cue::Splash(30))]);
+static S_TIDE_FALL: Move = beast(
+    0.0,
+    99.0,
+    &[
+        (0.45, Cue::Stamp(1.0)),
+        (0.5, Cue::Splash(40)),
+        (1.8, Cue::Toll),
     ],
 );
 static KINDLE: Move = beast(

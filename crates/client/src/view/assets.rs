@@ -303,6 +303,7 @@ impl Assets {
                     ("gore_ramp", f(ramp.gore)),
                     ("capeb_ramp", f(ramp.capeb)),
                     ("gold_ramp", f(ramp.gold)),
+                    ("ice_ramp", f(ramp.ice)),
                 ],
             ),
             ramp,

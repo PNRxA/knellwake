@@ -16,6 +16,7 @@ use super::lights::{CP, Hue, Light, PPM, SP, YS};
 use super::moves::Cue;
 
 mod harvest;
+mod salt;
 
 type V3 = Vector3;
 const PPM_F: f32 = PPM;
@@ -348,6 +349,7 @@ pub struct Fx {
     /// times of the last impacts, for the reduced-flash budget
     struck: Vec<f32>,
     harvest: harvest::Harvest,
+    nets: Vec<salt::Net>,
     /// middle of the picture on the ground
     pub centre: V3,
     /// earth and grass do not crack like stone
@@ -433,6 +435,7 @@ impl Fx {
             charges: vec![],
             struck: vec![],
             harvest: harvest::Harvest::default(),
+            nets: vec![],
             centre: V3::ZERO,
             soil: false,
             warnings: vec![],
@@ -901,6 +904,9 @@ impl Fx {
         if f.is_made() {
             return self.break_up(f, dir, power);
         }
+        if f.kind.is_reflection() {
+            return self.shatter(f.pose.pos);
+        }
         let names = f.mesh_names();
         let ps: Vec<_> = names
             .iter()
@@ -981,6 +987,9 @@ impl Fx {
     // --- things the game asks for ------------------------------------------------------------------------------------------------------
     /// Effect that belongs to a motion.
     pub fn cue(&mut self, c: Cue, f: &Figure) {
+        if f.kind.is_reflection() {
+            return self.cue_below(c, f);
+        }
         let (p, yaw, k) = (f.shown.origin, f.pose.yaw, f.scale());
         let p = V3::new(p.x, 0.0, p.z);
         let fwd = V3::new(yaw.sin(), 0.0, yaw.cos());
@@ -1126,7 +1135,11 @@ impl Fx {
                 self.floor_cracks(p, 9, 3.6, 1.0, ramp.ember);
                 self.trauma = (self.trauma + 0.6).min(1.0);
             }
-            _ => self.made_cue(c, f),
+            _ => {
+                if !self.salt_cue(c, f) {
+                    self.made_cue(c, f);
+                }
+            }
         }
     }
     /// Something very heavy meets the floor.
@@ -1690,6 +1703,7 @@ impl Fx {
         self.tick_novas(dt, seen);
         self.tick_wheels();
         self.tick_harvest(dt);
+        self.tick_nets(dt);
         self.tick_falling(self.real);
         for (p, r, s, hue) in std::mem::take(&mut self.steady) {
             self.light(p, r, s, hue, false);

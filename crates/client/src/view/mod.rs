@@ -160,6 +160,8 @@ pub struct View {
     last_white: f32,
     count: bool,
     fades: Vec<(Id, f32)>,
+    /// nets between two figures
+    nets: Vec<(Id, Id)>,
 }
 
 impl View {
@@ -257,6 +259,7 @@ impl View {
             last_white: -1.0,
             count: false,
             fades: Vec::new(),
+            nets: vec![],
         };
         v.resize((1280, 720));
         v.set_options(opts);
@@ -319,6 +322,29 @@ impl View {
     pub fn tide(&mut self, level: f32, turns: Option<bool>) {
         if let Some(a) = &mut self.area {
             a.tide(level, turns);
+        }
+    }
+    /// The nets that hang between two Netmenders now, all of them. A pair that is missing lets its net fall.
+    pub fn nets(&mut self, pairs: &[(Id, Id)]) {
+        self.nets.clear();
+        self.nets.extend_from_slice(pairs);
+    }
+    fn hold_nets(&mut self) {
+        for f in self.figures.values_mut() {
+            f.net = None;
+        }
+        for (a, b) in &self.nets {
+            let live = |i| self.figures.get(i).filter(|f| !f.dead);
+            let Some((x, y)) = live(a).zip(live(b)) else {
+                continue;
+            };
+            let (p, q) = (x.pose.pos, y.pose.pos);
+            self.fx.net((*a, *b), x.net_hand(), y.net_hand());
+            for (i, to) in [(a, q), (b, p)] {
+                if let Some(f) = self.figures.get_mut(i) {
+                    f.net = Some(to);
+                }
+            }
         }
     }
     /// Stop drawing the world (menus, or fast-forward in the review scenes).
@@ -445,7 +471,9 @@ impl View {
         let had = self.fx.trauma;
         let made = f.is_made();
         self.fx.impact(p, dir, power, !made);
-        if made {
+        if f.kind.of_the_sea() {
+            self.fx.splash(p, 6 + (3.0 * power) as usize, 0.2, 2.4);
+        } else if made {
             self.fx
                 .straw(p, 5 + (4.0 * power) as usize, 2.4 + power, dir * 0.8);
         }
@@ -719,6 +747,7 @@ impl View {
         for f in self.figures.values_mut() {
             f.draw(self.time, dt, snap, self.opts.reduced_flash);
         }
+        self.hold_nets();
         for (id, e) in events {
             let Some(f) = self.figures.get_mut(&id) else {
                 continue;
@@ -828,11 +857,12 @@ impl View {
             let hips = f.bone(Bone::Hips).origin;
             let up = (1.0 - f.pose.air * 0.5).clamp(0.25, 1.0);
             let r = f.radius();
-            if f.fade.is_none_or(|x| x.0 < 0.5) {
+            let floats = f.kind.is_reflection();
+            if !floats && f.fade.is_none_or(|x| x.0 < 0.5) {
                 let long = if f.dead && !f.flying() { 1.8 } else { 1.0 };
                 self.fx.mark(hips, r * 1.35 * up * long, r * 0.95 * up, 1.5);
             }
-            if f.pose.air < 1.2 {
+            if f.pose.air < 1.2 && !floats {
                 bodies.push(lights::Body {
                     x: hips.x,
                     z: hips.z,

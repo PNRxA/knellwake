@@ -371,7 +371,11 @@ impl Fx {
         let fwd = V3::new(yaw.sin(), 0.0, yaw.cos());
         let r = self.a.ramp;
         let hot = f.lit;
-        let col = if hot { r.ember } else { r.slashb };
+        let col = match (hot, f.kind.of_the_sea()) {
+            (true, _) => r.ember,
+            (_, true) => r.rain,
+            _ => r.slashb,
+        };
         let up = V3::new(0.0, 1.0, 0.12).normalized();
         match c {
             Cue::Straw(n) => {
@@ -495,6 +499,9 @@ impl Fx {
             let spin = self.rng.ball() * self.rng.range(2.0, 7.0);
             let life = self.rng.range(1.6, 3.0);
             self.chunk(&q.mesh, x, v, spin, life, false);
+        }
+        if f.kind.of_the_sea() {
+            return self.salt_wreck(f.kind, c, f.radius());
         }
         let n = (10.0 + 26.0 * f.radius()) as usize;
         self.straw(c, n, 3.2, dir * 0.5);

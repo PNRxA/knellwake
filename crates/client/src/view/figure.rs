@@ -55,6 +55,23 @@ pub enum Kind {
     Tatterjack,
     /// the boss: a wicker plough-horse that drags his harrow
     OldHarrow,
+    // Saltmere
+    /// bent under a basket of shells; `posed`: a ripple in the sand
+    Cockler,
+    /// a back full of eel traps
+    Creelman,
+    /// one of the traps, set
+    Creel,
+    /// one of two with a net between them (`Figure::net`)
+    Netmender,
+    /// a heron in a stole
+    GreyAngler,
+    /// a warden's own reflection, wearing what they wear
+    Twin(Outfit),
+    /// a drowned swimmer
+    Strandling,
+    /// the boss: ribs of a ship, a bell buoy for a head
+    Tidewife,
 }
 
 impl Kind {
@@ -75,6 +92,14 @@ impl Kind {
             "rook" => Self::Rook,
             "tatterjack" => Self::Tatterjack,
             "old_harrow" => Self::OldHarrow,
+            "cockler" => Self::Cockler,
+            "creelman" => Self::Creelman,
+            "creel" => Self::Creel,
+            "netmender" => Self::Netmender,
+            "grey_angler" => Self::GreyAngler,
+            "shallow_twin" => Self::Twin(Outfit::knight(2)),
+            "strandling" => Self::Strandling,
+            "tidewife" => Self::Tidewife,
             _ => return None,
         })
     }
@@ -82,7 +107,31 @@ impl Kind {
         matches!(self, Self::Warden(_))
     }
     pub fn is_boss(self) -> bool {
-        matches!(self, Self::Wheelbearer | Self::OldHarrow)
+        matches!(self, Self::Wheelbearer | Self::OldHarrow | Self::Tidewife)
+    }
+    /// What a body like a warden's has on: wardens, and what looks like them.
+    pub fn outfit(self) -> Option<Outfit> {
+        match self {
+            Self::Warden(o) | Self::Twin(o) => Some(o),
+            _ => None,
+        }
+    }
+    /// Only to be seen in the wet floor.
+    pub fn is_reflection(self) -> bool {
+        matches!(self, Self::Twin(_))
+    }
+    /// Made of driftwood, cloth and weed: drops fly, no straw.
+    pub fn of_the_sea(self) -> bool {
+        matches!(
+            self,
+            Self::Cockler
+                | Self::Creelman
+                | Self::Creel
+                | Self::Netmender
+                | Self::GreyAngler
+                | Self::Strandling
+                | Self::Tidewife
+        )
     }
 }
 
@@ -123,7 +172,7 @@ const MADE: Spec = Spec {
 fn spec(k: Kind) -> &'static Spec {
     use Bone::{Chest, Head, LowerL, Spine, UpperL, UpperR};
     match k {
-        Kind::Warden(_) => &Spec {
+        Kind::Warden(_) | Kind::Twin(_) => &Spec {
             mesh: "wear_coat_2",
             scale: 1.06,
             idle: "Sword_Idle",
@@ -270,6 +319,48 @@ fn spec(k: Kind) -> &'static Spec {
             radius: 0.28,
             ..MADE
         },
+        Kind::Cockler => &Spec {
+            mesh: "ck_body",
+            scale: 1.0,
+            radius: 0.28,
+            ..MADE
+        },
+        Kind::Creelman => &Spec {
+            mesh: "cm_body",
+            scale: 1.0,
+            radius: 0.4,
+            ..MADE
+        },
+        Kind::Creel => &Spec {
+            mesh: "cr_base",
+            scale: 1.0,
+            radius: 0.34,
+            ..MADE
+        },
+        Kind::Netmender => &Spec {
+            mesh: "nm_body",
+            scale: 1.06,
+            radius: 0.28,
+            ..MADE
+        },
+        Kind::GreyAngler => &Spec {
+            mesh: "ga_body",
+            scale: 1.0,
+            radius: 0.3,
+            ..MADE
+        },
+        Kind::Strandling => &Spec {
+            mesh: "sl_chest",
+            scale: 1.0,
+            radius: 0.36,
+            ..MADE
+        },
+        Kind::Tidewife => &Spec {
+            mesh: "tw_skirt",
+            scale: 1.0,
+            radius: 1.1,
+            ..MADE
+        },
         Kind::OldHarrow => &Spec {
             mesh: "oh_body",
             scale: 1.0,
@@ -351,8 +442,11 @@ pub struct Figure {
     pub flock: usize,
     beast: Option<Beast>,
     age: f32,
-    /// metres under water
+    /// metres under water, and how deep the water is there
     sunk: f32,
+    wet: f32,
+    /// the other end of her net
+    pub net: Option<V3>,
     /// the wheel rolls on its own: from the moment it leaves the hands until `Act::WheelCatch`
     pub away: bool,
     pub name: String,
@@ -410,7 +504,7 @@ impl Figure {
         let spec = spec(kind);
         let cls = match kind {
             Kind::Warden(_) => 1.0,
-            Kind::Wheelbearer | Kind::OldHarrow => 2.0,
+            Kind::Wheelbearer | Kind::OldHarrow | Kind::Tidewife => 2.0,
             _ => 3.0,
         };
         let lib = &assets.lib;
@@ -448,12 +542,12 @@ impl Figure {
         }
         if let Some((w, _, _)) = spec.weapon {
             // a warden shows the flat of the blade at a slant: seen on edge every blade would be the same line
-            let slant = if kind.is_warden() { 42.0 } else { 0.0 };
+            let slant = if kind.outfit().is_some() { 42.0 } else { 0.0 };
             let roll = Basis::from_axis_angle(V3::UP, slant * DEG);
             hold(w, Bone::HandR, grip() * Transform3D::new(roll, V3::ZERO));
         }
         match kind {
-            Kind::Warden(_) => {
+            Kind::Warden(_) | Kind::Twin(_) => {
                 pose.grip = Some(grip() * V3::new(0.0, -0.18, 0.0));
                 pose.grip_axis = grip().basis.col_b();
             }
@@ -474,7 +568,8 @@ impl Figure {
             n
         });
         let cape = kind
-            .is_warden()
+            .outfit()
+            .is_some()
             .then(|| Cape::new(assets, &pose, cls, sub, parent));
         let mut f = Self {
             kind,
@@ -493,6 +588,8 @@ impl Figure {
             age: (sub as f32 * 0.77) % 5.0,
             beast,
             sunk: 0.0,
+            wet: 0.0,
+            net: None,
             away: false,
             name: String::new(),
             health: 1.0,
@@ -522,7 +619,7 @@ impl Figure {
             held_yaw: 0.0,
             acc: 0.0,
         };
-        if let Kind::Warden(o) = kind {
+        if let Some(o) = kind.outfit() {
             for _ in 0..3 {
                 let mut node = assets.named("wear_hood_0", cls, sub);
                 node.set_custom_aabb(Aabb::new(V3::splat(-4.0), V3::splat(8.0)));
@@ -534,6 +631,13 @@ impl Figure {
             }
             f.dress(o);
         }
+        if kind.is_reflection() {
+            // hangs upside down in the wet floor, all of glass
+            f.each(|m| m.set_cast_shadows_setting(ShadowCastingSetting::OFF));
+            if let Some(c) = &mut f.cape {
+                c.node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+            }
+        }
         // crowds do not march in step
         let from = (sub as f32 * 0.37) % 1.0;
         let idle = lib.find(spec.idle);
@@ -543,10 +647,11 @@ impl Figure {
 
     /// Put on other things. The figure goes on with what it is doing.
     pub fn dress(&mut self, o: Outfit) {
-        if !self.kind.is_warden() {
-            return;
-        }
-        self.kind = Kind::Warden(o);
+        self.kind = match self.kind {
+            Kind::Warden(_) => Kind::Warden(o),
+            Kind::Twin(_) => Kind::Twin(o),
+            _ => return,
+        };
         let a = self.assets.clone();
         let r = a.ramp;
         let cloak = [-1.0, f32::from(r.gold), f32::from(r.ice), f32::from(r.bone)]
@@ -592,7 +697,7 @@ impl Figure {
     /// How far cuts are drawn, 1 = as made.
     pub fn sweep(&self) -> f32 {
         match self.kind {
-            Kind::Warden(o) => o.sweep(),
+            Kind::Warden(o) | Kind::Twin(o) => o.sweep(),
             _ => 1.0,
         }
     }
@@ -694,7 +799,7 @@ impl Figure {
     /// The skinned meshes that make up the body.
     pub fn mesh_names(&self) -> Vec<String> {
         match self.kind {
-            Kind::Warden(o) => o.body_meshes().map(|m| m.0).to_vec(),
+            Kind::Warden(o) | Kind::Twin(o) => o.body_meshes().map(|m| m.0).to_vec(),
             _ => vec![self.spec.mesh.into()],
         }
     }
@@ -999,6 +1104,13 @@ impl Figure {
             self.lag = V3::ZERO;
         }
         self.show_pos = self.pose.pos + self.lag;
+        if self.kind.is_reflection() {
+            let z = 1000.0 + self.show_pos.z;
+            self.each(|m| param(m, "flip", z));
+            if let Some(c) = &mut self.cape {
+                param(&mut c.node, "flip", z);
+            }
+        }
         let now = (time * HOLD_FPS + 1e-3).floor() as i64;
         let fresh = now != self.tick;
         if fresh {
@@ -1153,9 +1265,13 @@ impl Figure {
     pub fn center(&self) -> V3 {
         self.bone(Bone::Chest).origin
     }
+    /// The hand that holds the net.
+    pub fn net_hand(&self) -> V3 {
+        self.bone(Bone::HandR).origin
+    }
     pub fn weapon_tip(&self) -> V3 {
         let tip = match self.kind {
-            Kind::Warden(o) => o.blade().1,
+            Kind::Warden(o) | Kind::Twin(o) => o.blade().1,
             _ => self.spec.weapon.map_or(0.0, |w| w.2),
         };
         self.bone(Bone::HandR) * (grip() * V3::new(0.0, tip, 0.0))
@@ -1163,7 +1279,7 @@ impl Figure {
     pub fn weapon(&self) -> Option<(String, Transform3D)> {
         let h = self.held.first()?;
         let name = match self.kind {
-            Kind::Warden(o) => o.weapon_mesh(),
+            Kind::Warden(o) | Kind::Twin(o) => o.weapon_mesh(),
             _ => self.spec.weapon?.0.into(),
         };
         Some((name, h.node.get_global_transform()))
@@ -1224,6 +1340,10 @@ impl Figure {
             dir,
             shock: self.pose.shock(),
             posed: self.posed,
+            wet: self.wet,
+            pull: self
+                .net
+                .map(|p| Basis::from_axis_angle(V3::UP, -self.pose.yaw) * (p - self.pose.pos)),
             flock: self.flock,
         });
         for (bone, p) in [
@@ -1263,12 +1383,14 @@ impl Figure {
     }
     /// The water takes the feet, or everything up to the chest.
     pub fn wade(&mut self, depth: (f32, bool), dt: f32) {
-        let to = if self.kind == Kind::Rook {
-            0.0
-        } else {
-            depth.0
-        };
-        self.sunk += (to - self.sunk) * (1.0 - (-7.0 * dt).exp());
+        let k = 1.0 - (-7.0 * dt).exp();
+        self.wet += (depth.0 - self.wet) * k;
+        // some fly, some swim, one is only seen in it, and the Tidewife sees to it herself
+        let own = matches!(
+            self.kind,
+            Kind::Rook | Kind::Strandling | Kind::Tidewife | Kind::Twin(_)
+        );
+        self.sunk += (if own { 0.0 } else { depth.0 } - self.sunk) * k;
     }
     /// Wind in the cloak: direction times strength.
     pub fn blow(&mut self, w: V3) {
@@ -1370,6 +1492,7 @@ impl Cape {
                 ("r_in", f(r.gore)),
                 ("r_trim", f(r.cape)),
                 ("r_white", f(r.white)),
+                ("ice_ramp", f(r.ice)),
             ],
         );
         let mesh = ArrayMesh::new_gd();

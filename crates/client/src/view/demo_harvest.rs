@@ -190,6 +190,14 @@ fn key(kind: Kind) -> &'static str {
         Kind::Rookwife => "rookwife",
         Kind::Rook => "rook",
         Kind::Tatterjack => "tatterjack",
+        Kind::Cockler => "cockler",
+        Kind::Creelman => "creelman",
+        Kind::Creel => "creel",
+        Kind::Netmender => "netmender",
+        Kind::GreyAngler => "grey_angler",
+        Kind::Twin(_) => "shallow_twin",
+        Kind::Strandling => "strandling",
+        Kind::Tidewife => "tidewife",
         _ => "old_harrow",
     }
 }
@@ -217,7 +225,27 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32) -> Stage {
         }
         return s;
     }
-    let kind = Kind::by_name(who).unwrap_or(Kind::Stookling);
+    if who == "sea" {
+        let all = [
+            (Kind::Cockler, -3.6, 1.6),
+            (Kind::Creelman, -1.7, 0.2),
+            (Kind::Creel, -0.9, 1.9),
+            (Kind::Netmender, 0.6, -1.2),
+            (Kind::Netmender, 4.6, -0.6),
+            (Kind::GreyAngler, 1.6, 1.4),
+            (Kind::Strandling, 4.0, 2.0),
+            (Kind::Twin(set(3)), -4.4, -1.0),
+        ];
+        for (k, x, z) in all {
+            s.add(v, k, c + V3::new(x, 0.0, z), face, vec![]);
+        }
+        v.nets(&[(s.actors[3].id, s.actors[4].id)]);
+        return s;
+    }
+    let mut kind = Kind::by_name(who).unwrap_or(Kind::Stookling);
+    if kind.is_reflection() {
+        kind = Kind::Twin(set(3));
+    }
     let big = kind == Kind::OldHarrow;
     let way = V3::new(face.sin(), 0.0, face.cos());
     let mut script = Vec::new();
@@ -226,6 +254,11 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32) -> Stage {
         (Kind::HurdleRam, "run") => 7.0,
         (Kind::OldHarrow, "run") => 9.0,
         (Kind::Rook, _) => 4.0,
+        (Kind::Cockler, _) => 2.6,
+        (Kind::GreyAngler, _) => 1.9,
+        (Kind::Strandling, _) => 3.4,
+        (Kind::Twin(_), _) => 5.0,
+        (Kind::Tidewife, _) => 2.2,
         (Kind::Gleaner | Kind::OldHarrow, _) => 1.7,
         _ => 1.5,
     };
@@ -239,6 +272,14 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32) -> Stage {
             let e = c + way * 60.0;
             script.push((0.0, Cmd::Go(e.x, e.z, speed)));
         }
+        "emerge" => {
+            script.extend([
+                (0.0, Cmd::Posed(true)),
+                (0.4, Cmd::Act(Act::Emerge)),
+                (1.4, Cmd::Posed(false)),
+            ]);
+        }
+        "strand" => script.push((0.4, Cmd::Act(Act::Strand))),
         "kindle" => {
             script.extend([(0.4, Cmd::Act(Act::Kindle)), (1.4, Cmd::Lit)]);
         }
@@ -266,6 +307,10 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32) -> Stage {
         }
     }
     let i = s.add(v, kind, c, face, script);
+    if kind == Kind::Netmender && what != "alone" {
+        let j = s.add(v, kind, c + V3::new(4.6, 0.0, -0.8), face, vec![]);
+        v.nets(&[(s.actors[i].id, s.actors[j].id)]);
+    }
     if matches!(what, "walk" | "run" | "charge" | "plough" | "fire_plough") {
         s.with = Some((i, 1.0));
     }
