@@ -22,7 +22,10 @@ OUT = os.path.join(ROOT, "godot", "assets", "audio")
 CEILING = -2.0  # dBTP aimed at before the Vorbis encoder, which overshoots a little
 # Loudest 400 ms (LUFS) of the one-shots of a category; beds by integrated loudness.
 TARGET = {"hero": -20, "bell": -17, "gaunt": -20, "mourner": -20, "penitent": -20, "wheelbearer": -17,
-          "world": -22, "ui": -26, "bed": -26, "music": -18}
+          "world": -22, "ui": -26,
+          "hurdle_ram": -20, "gleaner": -20, "pressman": -20, "rookwife": -20, "tatterjack": -20, "old_harrow": -17,
+          "stookling": -23, "rook": -23,  # many at once
+          "bed": -26, "music": -18}
 D3, D4, D5, A5, D6, A6 = 146.83, 293.66, 587.33, 880.0, 1174.66, 1760.0
 
 
@@ -42,7 +45,7 @@ def take(name, n, hp=60, lp=None, head=-34, tail=-46, max_s=None, level=0.0, fad
     x = dsp.trim(x, head, tail)
     if level:
         w = int(0.06 * SR)
-        e = np.sqrt(np.convolve(x ** 2, np.ones(w) / w, "same")) + 1e-9
+        e = dsp.smooth(x ** 2, w) + 1e-9
         x = dsp.fades(x * np.maximum(e / e.max(), 0.03) ** -level, 0.003, fade)
     if max_s and len(x) > max_s * SR:
         x = dsp.fades(x[:int(max_s * SR)], 0, min(0.25, max_s / 3))
@@ -123,6 +126,28 @@ def two_notes(first, second):
     return cut(mix((0, 0, note(first)), (0.24, 0, note(second))), 1.2, 0.5)
 
 
+def layer(name, n, **kw):
+    return norm(take(name, n, **kw))
+
+
+def gallop(a, b, c, drag):
+    """Three groups of hoof beats over an iron harrow torn through the ground."""
+    h = [layer("old_harrow/plough", n, hp=45, head=-20) for n in (a, b, c)]
+    d = norm(dsp.lowpass(dsp.speed(take("gleaner/attack", drag, level=0.5), 0.45), 3500))
+    return cut(mix((0, 0, h[0]), (0.40, -1, h[1]), (0.80, -3, h[2]), (0.05, -9, d), (0.55, -11, d)), 1.7, 0.5)
+
+
+def clacks(a, b):
+    """Two knocks, the second lower: nothing else in Rowanfall has this rhythm."""
+    return cut(mix((0, 0, layer("gleaner/telegraph", a, max_s=0.25, lp=2500)),
+                   (0.14, 0, norm(dsp.speed(take("gleaner/telegraph", b, max_s=0.3, lp=2500), 0.84)))), 0.45, 0.15)
+
+
+def chains(horse, chain):
+    return cut(mix((0, 0, layer("old_harrow/telegraph", horse, level=0.5, head=-18, hp=70)),
+                   (0, -4, layer("old_harrow/telegraph", chain, level=0.5, head=-18, hp=200, lp=6000))), 0.58, 0.15)
+
+
 def singles(name, takes, **kw):
     return [lambda n=n: take(name, n, **kw) for n in takes]
 
@@ -192,6 +217,102 @@ RECIPES = {
     "world/pickup": singles("world/pickup", (1, 2), hp=100, max_s=0.3),
     "world/player_joined": [lambda: two_notes(D4, A5 / 2)],
     "world/player_left": [lambda: two_notes(A5 / 2, D4)],
+    "stookling/idle": singles("stookling/idle", (1, 2, 4), hp=500, lp=7000, head=-22, max_s=0.6),
+    "stookling/telegraph": singles("stookling/telegraph", (1, 2, 5), hp=1500, head=-18, max_s=0.3),
+    "stookling/attack": [lambda n=n: mix((0, 0, layer("stookling/attack", n, hp=300, lp=7000, head=-22, max_s=0.2)),
+                                        (0.01, -7, layer("stookling/hurt", n, hp=600, lp=6000, head=-20, max_s=0.2))) for n in (2, 3, 4)],
+    "stookling/hurt": singles("stookling/hurt", (1, 2, 4), hp=300, lp=6000, head=-22, max_s=0.25),
+    "stookling/death": singles("stookling/death", (1, 3, 5, 6), hp=300, lp=6500, head=-22, max_s=0.45),
+    "stookling/flare": [lambda: mix((0, 0, layer("stookling/flare", 2, hp=80, lp=8000)), (0, -3, layer("world/fire_start", 1, hp=60))),
+                        lambda: mix((0, 0, layer("stookling/flare", 4, hp=80, lp=8000)), (0, -3, layer("world/fire_start", 2, hp=60)))],
+    "hurdle_ram/idle": singles("hurdle_ram/idle", (1, 2), hp=80, head=-24),
+    "hurdle_ram/telegraph": singles("hurdle_ram/telegraph", (1, 2, 4), hp=80, lp=1300, head=-18, max_s=0.55),
+    "hurdle_ram/attack": singles("hurdle_ram/attack", (1, 3, 4), hp=50, max_s=0.35),
+    "hurdle_ram/charge": singles("hurdle_ram/charge", (2, 4), hp=60, head=-20, level=0.2),
+    "hurdle_ram/crash": [lambda: mix((0, 0, layer("hurdle_ram/crash", 2, head=-18, lp=8000)), (0, -2, layer("hurdle_ram/attack", 2, hp=45))),
+                         lambda: mix((0, 0, layer("hurdle_ram/crash", 4, head=-18, lp=8000)), (0, -2, layer("hurdle_ram/attack", 4, hp=45)))],
+    "hurdle_ram/hurt": singles("hurdle_ram/hurt", (1, 3, 4), lp=7000, head=-22, max_s=0.35),
+    "hurdle_ram/death": singles("hurdle_ram/death", (1, 3), lp=7000, head=-24),
+    "gleaner/idle": singles("gleaner/idle", (1, 3), hp=70),
+    "gleaner/telegraph": [lambda: clacks(1, 5), lambda: clacks(4, 2), lambda: clacks(3, 1)],
+    "gleaner/attack": singles("gleaner/attack", (2, 3, 4), hp=90, lp=8000, head=-18),
+    "gleaner/sweep": singles("gleaner/sweep", (1, 3), hp=70, head=-24),
+    "gleaner/topple": singles("gleaner/topple", (1, 2), hp=90, head=-22),
+    "gleaner/hurt": singles("gleaner/hurt", (1, 2, 3), hp=150, head=-24, max_s=0.4),
+    "gleaner/death": [lambda n=n, k=k: mix((0, 0, layer("gleaner/death", n, hp=100, head=-24)), (0.55, -3, layer("gleaner/idle", k, hp=70, max_s=0.45)))
+                      for n, k in ((1, 1), (3, 3))],
+    "pressman/idle": singles("pressman/idle", (2, 3), hp=60),
+    "pressman/telegraph": singles("pressman/telegraph", (1, 3, 5), hp=70, lp=1100, head=-16, level=0.6, max_s=0.55),
+    "pressman/attack": singles("pressman/attack", (1, 3, 4), hp=60, head=-24, max_s=0.5),
+    "pressman/cask_throw": singles("pressman/cask_throw", (1, 3), hp=70, head=-20),
+    "pressman/cask_burst": singles("pressman/cask_burst", (1, 3, 4), hp=60, lp=9000),
+    "pressman/tread": singles("pressman/tread", (1, 3), hp=40, head=-22),
+    "pressman/hurt": singles("pressman/hurt", (1, 2, 3), hp=80, lp=7000, max_s=0.45),
+    "pressman/death": singles("pressman/death", (1, 2), hp=60),
+    "rookwife/idle": singles("rookwife/idle", (2, 3), hp=200, lp=7000),
+    "rookwife/telegraph": singles("rookwife/telegraph", (2, 4, 5), hp=500, head=-14, level=0.4, max_s=0.4),
+    "rookwife/attack": singles("rookwife/attack", (1, 2, 4), hp=400, lp=7500, head=-20, max_s=0.4),
+    "rookwife/send": singles("rookwife/send", (2, 3), hp=150),
+    "rookwife/call_home": [lambda n=n: dsp.speed(take("rookwife/call_home", n, hp=500, head=-24), 0.96) for n in (2, 3)],
+    "rookwife/hurt": singles("rookwife/hurt", (2, 3, 4), hp=200, head=-24, max_s=0.45),
+    "rookwife/death": singles("rookwife/death", (1, 3), hp=150, head=-24),
+    "rook/idle": singles("rook/idle", (1, 2, 4), hp=300, max_s=0.5),
+    "rook/telegraph": singles("rook/telegraph", (2, 3, 4), hp=1500, lp=6000, head=-18, level=0.3, max_s=0.35),
+    "rook/attack": singles("rook/attack", (1, 2, 3), hp=350, head=-22, max_s=0.35),
+    "rook/hurt": singles("rook/hurt", (1, 3), hp=400, lp=7000, head=-22, max_s=0.25),
+    "rook/death": singles("rook/death", (1, 2, 4), hp=200, head=-24),
+    "tatterjack/pose": singles("tatterjack/pose", (1, 2), hp=100),
+    "tatterjack/reveal": [lambda n=n, k=k: mix((0, 0, layer("tatterjack/reveal", n, hp=80, lp=9000)), (0, -2, layer("tatterjack/leap", k, hp=60)))
+                          for n, k in ((3, 3), (4, 1))],
+    "tatterjack/idle": singles("tatterjack/idle", (2, 3), hp=120, head=-24),
+    "tatterjack/telegraph": [lambda n=n: cut(norm(dsp.speed(take("tatterjack/telegraph", n, hp=3000, tail=-55), 1.12)), 0.5, 0.2) for n in (1, 2, 3)],
+    "tatterjack/attack": [lambda n=n, k=k: mix((0, -3, layer("hero/after_blow", k, hp=200, lp=5000, head=-20)),
+                                               (0.07, 0, layer("tatterjack/attack", n, hp=120, lp=8500, head=-20))) for n, k in ((1, 1), (3, 3), (4, 4))],
+    "tatterjack/leap": singles("tatterjack/leap", (1, 3), hp=80),
+    "tatterjack/hurt": singles("tatterjack/hurt", (1, 2, 3), hp=100, lp=7000, max_s=0.3),
+    "tatterjack/death": singles("tatterjack/death", (1, 2), hp=80, lp=9000),
+    "old_harrow/intro": singles("old_harrow/intro", (2,), hp=45, level=0.3),
+    "old_harrow/idle": singles("old_harrow/idle", (1, 2), hp=60, head=-24),
+    "old_harrow/telegraph": [lambda: chains(3, 1), lambda: chains(5, 4), lambda: chains(3, 2)],
+    "old_harrow/plough": [lambda: gallop(7, 4, 5, 2), lambda: gallop(4, 3, 6, 4)],
+    "old_harrow/attack": singles("old_harrow/attack", (1, 2, 3), hp=50, lp=8000, head=-20),
+    "old_harrow/rear": singles("old_harrow/rear", (1, 3), hp=60, head=-20, level=0.3),
+    "old_harrow/stamp": [lambda n=n, k=k, c=c: mix((0, 0, layer("old_harrow/stamp", n, hp=38)), (0, -4, layer("pressman/tread", k, hp=60, head=-16)),
+                                             (0, -5, layer("hurdle_ram/crash", c, hp=200, lp=3000, head=-12)))
+                         for n, k, c in ((2, 1, 2), (3, 2, 4), (4, 3, 3))],
+    "old_harrow/chaff": singles("old_harrow/chaff", (3,), hp=80, lp=8000, head=-20),
+    "old_harrow/stumble": singles("old_harrow/stumble", (2, 3), hp=45, head=-14),
+    "old_harrow/ignite": [lambda: mix((0, 0, layer("old_harrow/ignite", 2, hp=40)), (0.35, -2, layer("old_harrow/rear", 4, hp=80)),
+                                      (0, -3, layer("world/fire_start", 1, hp=50)))],
+    "old_harrow/hurt": singles("old_harrow/hurt", (2, 3), hp=70, max_s=0.5),
+    "old_harrow/death": [lambda: mix((0, -5, norm(dsp.speed(take("old_harrow/rear", 3, hp=70), 0.8))), (0.1, 0, layer("old_harrow/death", 2, hp=40, level=0.2, fade=0.5)))],
+    "hero/step_grass": singles("hero/step_grass", (1, 5, 6, 7, 8), hp=120, lp=6000, head=-20, max_s=0.28),
+    "hero/step_earth": singles("hero/step_earth", (1, 3, 5, 6, 7), hp=90, head=-22, max_s=0.25),
+    "hero/step_water": singles("hero/step_water", (1, 2, 4, 6, 7), hp=100, lp=8000, head=-22, max_s=0.35),
+    "hero/after_blow": singles("hero/after_blow", (1, 2), hp=150, lp=6000, head=-24),
+    "hero/burst": singles("hero/burst", (2, 4, 5), hp=60, lp=6000, head=-20, max_s=0.4),
+    "hero/draw_in": singles("hero/draw_in", (1, 2), hp=100, lp=5000, level=0.5, head=-26),
+    "hero/bleed": singles("hero/bleed", (1, 2), hp=200, lp=7000, head=-22, max_s=0.35),
+    "hero/thorns_grow": singles("hero/thorns_grow", (1, 4, 5), hp=100, lp=7000, head=-22),
+    "hero/bloom": [lambda n=n, k=k: mix((0, 0, layer("hero/bloom", n, hp=50)), (0, -6, layer("hero/thorns_grow", k, hp=300, lp=6000, head=-14)))
+                   for n, k in ((3, 4), (1, 5))],
+    "hero/nails": singles("hero/nails", (2, 4), hp=200, lp=8000, head=-22),
+    "hero/spark": [lambda n=n: mix((0, 0, layer("hero/spark", 1, hp=300)), (0.06, 0, layer("world/fire_start", n, hp=80, max_s=0.5))) for n in (2, 1)],
+    "hero/heal": [lambda: cut(mix((0, -3, choir(1)), (0.0, -2, note(D5)), (0.12, -4, note(A5))), 1.3, 0.7)],
+    "hero/boost": [lambda: cut(mix((0, 0, note(D4)), (0.07, -1, note(A5 / 2)), (0.14, -2, note(D5)), (0, -8, layer("hero/after_blow", 2, hp=150, lp=3000))), 0.8, 0.35)],
+    "hero/cool": [lambda: cut(mix((0, 0, note(A5)), (0.07, 0, note(D6))), 0.35, 0.2)],
+    "world/gust_warn": singles("world/gust_warn", (1, 2), hp=80, level=0.5, head=-24, fade=0.15),
+    "world/gust": singles("world/gust", (2, 4), hp=60, head=-20, fade=0.2),
+    "world/fire_start": singles("world/fire_start", (1, 2, 3), hp=60, head=-22),
+    "world/smith": singles("world/smith", (1, 4), hp=100, lp=9000),
+    "world/stash": singles("world/stash", (2,), hp=60, head=-24),
+    "world/gold_spent": singles("world/gold_spent", (2, 4), lp=6500, head=-22),
+    "world/waypoint": [lambda: cut(mix((0, -2, tower(3, D4)), (0.12, 0, hand(10, D5)), (0.45, -3, hand(8, A5)), (0.1, -6, choir(2))), 3.4, 1.6)],
+    "world/travel": [lambda: cut(mix((0, 0, layer("world/travel_src", 2, hp=70)), (0.05, -3, choir(2)), (0.25, -4, tower(4, D3)), (0.25, -8, hand(6, D5))), 2.8, 1.4)],
+    "bell/chime": [lambda: cut(damp(hand(2, A5), 0.6), 1.2, 0.6), lambda: cut(damp(hand(10, D6), 0.6), 1.2, 0.6), lambda: cut(damp(hand(4, D5), 0.6), 1.2, 0.6)],
+    "bell/echo": [lambda: dsp.fades(dsp.lowpass(full(10, 4), 1300), 0.02, 1.2)],
+    "ui/learn": [lambda: cut(mix((0, -4, layer("ui/learn_src", 3, hp=150, max_s=0.5)), (0.08, 0, note(D5)), (0.2, 0, note(A5)), (0.2, -8, hand(2, A5))), 1.0, 0.5)],
+    "ui/forget": singles("ui/forget", (2,), hp=150, lp=7000, max_s=0.6),
     "ui/move": singles("ui/move", (1, 3), max_s=0.08, hp=200, lp=6000),
     "ui/confirm": [lambda: mix((0, 0, norm(take("ui/confirm", 2, hp=100, max_s=0.2))), (0.01, -10, cut(hand(2, D6), 0.35, 0.3)))],
     "ui/back": singles("ui/back", (6,), hp=80, max_s=0.2),
@@ -206,6 +327,11 @@ LOOPS = {
     "wheelbearer/roll_loop": (3, 0.0, 6.0, 0.4, 40, 10),
     "world/rain_loop": (1, 0.0, 20.0, 1.5, 60, 12),
     "world/cloister_loop": (3, 0.0, 22.0, 2.0, 40, 12),
+    "world/rowanfall_loop": (1, 0.0, 22.0, 2.0, 60, 12),
+    "world/brook_loop": (1, 0.0, 12.0, 1.5, 80, 11),
+    "world/wind_loop": (2, 0.0, 15.0, 2.0, 60, 12),
+    "world/fire_loop": (1, 0.0, 10.0, 1.0, 60, 11),
+    "old_harrow/burn_loop": (2, 0.0, 8.0, 1.0, 45, 11),
 }
 
 
@@ -227,10 +353,11 @@ def bed(name):
     n, a, b, xf, hp, peaks = LOOPS[name]
     ch = 2 if name.startswith("world/") else 1
     x = dsp.highpass(raw(name, n, ch), hp)[int(a * SR):int(b * SR)]
-    if name == "wheelbearer/roll_loop":  # its loudness wanders: even it out over half seconds
+    if name in ("wheelbearer/roll_loop", "world/wind_loop"):  # its loudness wanders: even it out over half seconds
         w = int(0.5 * SR)
-        e = np.sqrt(np.convolve(x ** 2, np.ones(w) / w, "same"))
-        x = x * (np.maximum(e, 0.1 * e.max()) / e.max()) ** -0.8
+        p = x ** 2 if x.ndim == 1 else (x ** 2).mean(1)
+        e = dsp.smooth(p, w)
+        x = x * ((np.maximum(e, 0.1 * e.max()) / e.max()) ** -0.8).reshape((-1,) + (1,) * (x.ndim - 1))
     k = int(xf * SR)
     t = np.linspace(0, np.pi / 2, k).reshape((-1,) + (1,) * (ch - 1))
     y = x[k:].copy()
@@ -300,7 +427,7 @@ def main():
 
 
 PITCH = {"bell/toll_weak": "D5, sour (a second partial 80 cents sharp)", "bell/toll_full": "D5 over D4",
-         "bell/toll_peal": "D5 and A5 over D3 and D4", "bell/toll_ready": "D6"}
+         "bell/toll_peal": "D5 and A5 over D3 and D4", "bell/toll_ready": "D6", "bell/chime": "A5, D6 or D5", "bell/echo": "D5 over D4, muffled"}
 
 
 if __name__ == "__main__":
