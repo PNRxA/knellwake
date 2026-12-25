@@ -1,0 +1,655 @@
+{
+ "sounds": {
+  "hero/step_wet_stone": {
+   "seconds": 0.5,
+   "variants": 4,
+   "takes": 6,
+   "volume_db": -14,
+   "use": "footstep on wet flagstones",
+   "prompt": "A single leather boot footstep on a wet stone floor with a little water, soft and short. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/cloak": {
+   "seconds": 0.8,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -16,
+   "use": "heavy movement, turning",
+   "prompt": "A heavy wool cloak swishing once as its wearer turns, soft cloth flutter. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/dodge": {
+   "seconds": 0.7,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -8,
+   "use": "dodge roll with i-frames",
+   "prompt": "A quick evasive dash: a rush of heavy cloth and air, then a light boot scuff on stone. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/blade_1": {
+   "seconds": 0.5,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -7,
+   "use": "basic chain, first cut",
+   "prompt": "A quick light sword swing through air, a thin fast steel whoosh, no impact. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/blade_2": {
+   "seconds": 0.5,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -7,
+   "use": "basic chain, second cut",
+   "prompt": "A medium sword swing through air, a fuller backhand whoosh, no impact. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/blade_3": {
+   "seconds": 0.8,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -5,
+   "use": "basic chain, finisher",
+   "prompt": "A strong finishing sword swing, a big deep whoosh with a short steel ring at the end, no impact. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/swing_heavy": {
+   "seconds": 1.0,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -4,
+   "use": "heavy swing skill",
+   "prompt": "A massive two-handed weapon heaved through air, a slow low powerful whoosh, no impact. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/hit_flesh": {
+   "seconds": 0.5,
+   "variants": 4,
+   "takes": 7,
+   "volume_db": -5,
+   "use": "blow lands on flesh",
+   "prompt": "A mallet smashing into a big side of raw beef, one loud deep wet meaty smack. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/hit_bone": {
+   "seconds": 0.5,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -5,
+   "use": "blow lands on bone",
+   "prompt": "A blade cracking dry old bone, a sharp brittle snap with a thump. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/hit_iron": {
+   "seconds": 0.6,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -6,
+   "use": "blow lands on armour",
+   "prompt": "A sword striking a rusted iron plate, a hard clank with a very short dull ring. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/crit": {
+   "seconds": 0.8,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -3,
+   "use": "critical hit, on top of the hit sound",
+   "prompt": "A devastating hit: a deep punchy thump with a sharp crack and a bright metal shear. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/proj_charge": {
+   "seconds": 1.0,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": -9,
+   "use": "projectile skill, charging",
+   "prompt": "A small flame being fanned, rising from a flutter to a tense hissing roar, building up steadily, then cut. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/proj_shoot": {
+   "seconds": 0.6,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -6,
+   "use": "projectile skill, release",
+   "prompt": "A burning bolt launched from a hand, a sharp fiery burst rushing away. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/proj_impact": {
+   "seconds": 0.8,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -5,
+   "use": "projectile lands",
+   "prompt": "A burning bolt hitting stone, a compact fiery bang with scattering embers. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/area_cast": {
+   "seconds": 1.4,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": -8,
+   "use": "ground area skill, build-up",
+   "prompt": "A deep stone rumble rising from the ground, grinding louder and louder, building tension, then cut. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/area_release": {
+   "seconds": 1.6,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -3,
+   "use": "ground area skill, release",
+   "prompt": "The ground bursts open: a heavy low boom with cracking stone and falling rubble. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/area_linger": {
+   "seconds": 6,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -15,
+   "use": "ground area skill, while it lasts",
+   "prompt": "Low smouldering ground, steady soft crackling embers and faint earthy rumble, constant level.",
+   "loop": true
+  },
+  "hero/hurt": {
+   "seconds": 0.6,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -6,
+   "use": "the hero is hit",
+   "prompt": "A short breathy grunt of pain from an armoured fighter hit in the ribs, with a dull body thud. Dry close recording, silent background, no music, no words."
+  },
+  "hero/downed": {
+   "seconds": 1.8,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -3,
+   "use": "the hero goes down",
+   "prompt": "A cloaked fighter collapses onto wet stone, a last breath, heavy body fall and a small hand bell clattering dully. Dry close recording, silent background, no music, no words."
+  },
+  "hero/revive": {
+   "seconds": 2.0,
+   "variants": 1,
+   "takes": 5,
+   "volume_db": -4,
+   "use": "a downed hero stands up",
+   "prompt": "A deep gasp of air coming back to life, then a warm soft glowing swell of small chimes. Dry close recording, silent background, no music, no words."
+  },
+  "hero/level_up": {
+   "seconds": 2.6,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -4,
+   "use": "level up",
+   "prompt": "A short uplifting rise of warm low bronze chimes and a soft wordless choir breath, ending in a gentle glow, in D."
+  },
+  "bell/src_weak": {
+   "seconds": 1.5,
+   "variants": 0,
+   "takes": 5,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A cracked old bronze hand bell struck once, a dull flat broken clank that dies at once, dead tone. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "bell/src_full": {
+   "seconds": 5,
+   "variants": 0,
+   "takes": 5,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A large bronze church hand bell struck once with a wooden clapper, low warm full tone with a long clean ringing decay. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "bell/src_low": {
+   "seconds": 6,
+   "variants": 0,
+   "takes": 3,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A deep bronze church tower bell struck once, a solemn low hum tone with a very long decay. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "bell/src_choir": {
+   "seconds": 3.5,
+   "variants": 0,
+   "takes": 3,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A small wordless female and male choir singing one open chord on the vowel ah in D, swelling warm and radiant, then fading away. No drums, no boom."
+  },
+  "bell/src_marimba": {
+   "seconds": 1.5,
+   "variants": 0,
+   "takes": 4,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "One single soft low wooden marimba note, warm and round, short decay. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "bell/src_shimmer": {
+   "seconds": 3,
+   "variants": 0,
+   "takes": 2,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A bronze singing bowl rubbed and swelling, a smooth pure rising shimmer that fades away. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "gaunt/idle": {
+   "seconds": 1.8,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -14,
+   "use": "now and then while unaware",
+   "prompt": "A corpse with its head locked in an iron cage breathing slowly, dry rattling breath echoing in metal, a faint cage creak. Dry close recording, silent background, no music, no words."
+  },
+  "gaunt/telegraph": {
+   "seconds": 0.6,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -3,
+   "use": "club goes up: get out of reach",
+   "prompt": "A rusty iron cage rattling hard in a sudden jerk, quick loose metal rattle. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "gaunt/attack": {
+   "seconds": 0.6,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -6,
+   "use": "club comes down",
+   "prompt": "A heavy wooden club swung down hard, a thick whoosh ending in a blunt wooden thud on stone. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "gaunt/hurt": {
+   "seconds": 0.6,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -9,
+   "use": "takes a hit",
+   "prompt": "A dead man grunts, a hoarse dry croak muffled inside an iron cage. Dry close recording, silent background, no music, no words."
+  },
+  "gaunt/src_breath": {
+   "seconds": 1.2,
+   "variants": 0,
+   "takes": 3,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "An old man's last hoarse breath rattling out of his throat, slow and dry. Dry close recording, silent background, no music, no words."
+  },
+  "gaunt/death": {
+   "seconds": 1.5,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -6,
+   "use": "dies",
+   "prompt": "A corpse collapses, a dry last rattle of breath, then its iron head cage clangs on stone and settles. Dry close recording, silent background, no music, no words."
+  },
+  "mourner/idle": {
+   "seconds": 2.0,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -14,
+   "use": "now and then while unaware",
+   "prompt": "A hooded woman softly weeping, thin quiet breathy sobs, eerie and hollow. Dry close recording, silent background, no music, no words."
+  },
+  "mourner/telegraph": {
+   "seconds": 0.6,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -3,
+   "use": "sickle drawn back: a lunge follows",
+   "prompt": "A thin sharp blade scraped fast along a whetstone, a high bright rising steel shing. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mourner/attack": {
+   "seconds": 0.5,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -6,
+   "use": "sickle lunge",
+   "prompt": "A fast curved sickle slash, a thin whistling cut through air with a cloth snap. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mourner/hurt": {
+   "seconds": 0.6,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -9,
+   "use": "takes a hit",
+   "prompt": "A short sharp ghostly female gasp of pain, breathy and hollow. Dry close recording, silent background, no music, no words."
+  },
+  "mourner/death": {
+   "seconds": 1.6,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -6,
+   "use": "dies",
+   "prompt": "A long fading hollow female wail that breaks into breath as cloth crumples to the ground. Dry close recording, silent background, no music, no words."
+  },
+  "penitent/idle": {
+   "seconds": 1.8,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -14,
+   "use": "now and then while unaware",
+   "prompt": "A heavy man in rusted plate armour shifting his weight, slow iron creaks and a low chain clink. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "penitent/telegraph": {
+   "seconds": 0.7,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -3,
+   "use": "halberd lowered: a long thrust or sweep follows",
+   "prompt": "A low hollow iron groan, a massive rusted hinge straining, deep and grinding. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "penitent/attack": {
+   "seconds": 0.8,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -5,
+   "use": "halberd sweep",
+   "prompt": "A huge halberd swept in a wide arc, a deep heavy whoosh with rattling armour plates. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "penitent/hurt": {
+   "seconds": 0.6,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -9,
+   "use": "takes a hit",
+   "prompt": "A deep muffled grunt inside a closed iron helmet with a dent of plate metal. Dry close recording, silent background, no music, no words."
+  },
+  "penitent/death": {
+   "seconds": 2.0,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -5,
+   "use": "dies",
+   "prompt": "A man in full rusted plate armour crashes to a stone floor, heavy metal clatter, plates settling. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "wheelbearer/intro": {
+   "seconds": 4.0,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -2,
+   "use": "the boss rises",
+   "prompt": "A colossal corpse rises, enormous wooden cartwheel groaning, ropes straining taut, then a deep monstrous bellow echoing in a stone cloister. Dry close recording, silent background, no music, no words."
+  },
+  "wheelbearer/windup": {
+   "seconds": 0.8,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -3,
+   "use": "telegraph of slam and sweep",
+   "prompt": "A huge wooden wheel creaks sharply under strain, ropes stretching tight, a fast tense rising creak. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "wheelbearer/slam": {
+   "seconds": 1.8,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": 0,
+   "use": "wheel slam lands",
+   "prompt": "A gigantic iron-rimmed cartwheel slams on flagstones, a crushing deep boom, splitting stone and wood rattle. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "wheelbearer/roll_loop": {
+   "seconds": 6,
+   "variants": 1,
+   "takes": 4,
+   "volume_db": -5,
+   "use": "while the wheel rolls",
+   "prompt": "A huge iron-rimmed wooden cartwheel rolling fast over uneven flagstones, continuous heavy rumble and rattle, constant speed.",
+   "loop": true
+  },
+  "wheelbearer/sweep": {
+   "seconds": 1.2,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -3,
+   "use": "wide sweep",
+   "prompt": "An enormous wooden wheel swung in a wide arc through air, a giant slow low whoosh with creaking wood. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "wheelbearer/phase": {
+   "seconds": 3.0,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -1,
+   "use": "phase change",
+   "prompt": "Thick ropes snap one after another, wood splinters, and a gigantic dead man roars in rage. Dry close recording, silent background, no music, no words."
+  },
+  "wheelbearer/stagger": {
+   "seconds": 2.0,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -2,
+   "use": "staggered: hit it now",
+   "prompt": "A giant stumbles heavily, one deep pained groan, wood cracking, a heavy knee hitting stone. Dry close recording, silent background, no music, no words."
+  },
+  "wheelbearer/death": {
+   "seconds": 5.0,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": 0,
+   "use": "dies",
+   "prompt": "A colossal corpse exhales a long dying groan, a great wooden wheel cracks apart and crashes down on stone, debris settling to silence. Dry close recording, silent background, no music, no words."
+  },
+  "world/rain_loop": {
+   "seconds": 20,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -14,
+   "use": "rain bed",
+   "prompt": "Steady soft night rain falling on stone courtyards and slate roofs, gentle dripping, constant level, no thunder.",
+   "loop": true
+  },
+  "world/cloister_loop": {
+   "seconds": 22,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -14,
+   "use": "night ambience of area 1",
+   "prompt": "Night in a ruined stone cloister, low hollow wind through arches, distant drips, a faint chain creak, very quiet and empty, constant level, no music, no animals.",
+   "loop": true
+  },
+  "world/candle": {
+   "seconds": 1.0,
+   "variants": 2,
+   "takes": 6,
+   "volume_db": -16,
+   "use": "a candle is lit or gutters",
+   "prompt": "A candle flame lights with a tiny soft puff and flutter. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/door": {
+   "seconds": 1.8,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -7,
+   "use": "wooden door",
+   "prompt": "A heavy old oak door with iron hinges opens slowly, a creak and a dull knock. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/gate": {
+   "seconds": 2.6,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -5,
+   "use": "iron gate, way to the boss",
+   "prompt": "A heavy iron portcullis gate raised by chains, ratcheting clanks, then a solid stop. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/chest": {
+   "seconds": 1.6,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -6,
+   "use": "chest opens",
+   "prompt": "The lid of an old wooden chest creaks open loudly, then knocks against its stop. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/gold": {
+   "seconds": 0.7,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -9,
+   "use": "gold picked up",
+   "prompt": "A small handful of gold coins dropped into a leather pouch, short warm clink. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/drop_common": {
+   "seconds": 0.5,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -14,
+   "use": "common item falls",
+   "prompt": "A small leather item dropped on stone, a soft short thud. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/drop_magic": {
+   "seconds": 0.8,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -10,
+   "use": "second rarity falls",
+   "prompt": "A small steel item lands on stone with one soft clear glassy ting. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/drop_rare": {
+   "seconds": 1.4,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -7,
+   "use": "third rarity falls",
+   "prompt": "A fine metal item lands on stone and two warm glass bells answer with a short glow, in D. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/drop_relic": {
+   "seconds": 1.5,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -2,
+   "use": "rarest item falls",
+   "prompt": "A heavy precious metal relic lands on stone with a deep soft resonant boom."
+  },
+  "world/pickup": {
+   "seconds": 0.5,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -11,
+   "use": "item picked up",
+   "prompt": "A quick grab of a leather and metal item, short cloth rustle and buckle click. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/player_joined": {
+   "seconds": 1.5,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -12,
+   "use": "a friend joins, not intrusive",
+   "prompt": "Two soft low wooden marimba notes rising, warm and gentle, short decay, in D. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/player_left": {
+   "seconds": 1.5,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -13,
+   "use": "a friend leaves, not intrusive",
+   "prompt": "Two soft low wooden marimba notes falling, warm and gentle, short decay, in D. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "ui/move": {
+   "seconds": 0.5,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -18,
+   "use": "focus moves",
+   "prompt": "A tiny soft wooden tick, very short. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "ui/confirm": {
+   "seconds": 0.5,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -11,
+   "use": "confirm",
+   "prompt": "A soft wooden knock with a small warm bronze tap, short and positive. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "ui/back": {
+   "seconds": 0.5,
+   "variants": 1,
+   "takes": 6,
+   "volume_db": -13,
+   "use": "back",
+   "prompt": "A soft low muted wooden tap, short. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "ui/bag_open": {
+   "seconds": 0.7,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -10,
+   "use": "bag opens",
+   "prompt": "A leather satchel flap opened, buckle click and soft leather creak. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "ui/bag_close": {
+   "seconds": 0.6,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -10,
+   "use": "bag closes",
+   "prompt": "A leather satchel closed, soft leather slap and buckle click. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "ui/equip": {
+   "seconds": 0.7,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -8,
+   "use": "item equipped",
+   "prompt": "Armour strapped on, a firm leather tug and a solid metal clasp. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "ui/error": {
+   "seconds": 0.5,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -11,
+   "use": "not possible",
+   "prompt": "A dull damped double thud on hollow wood, low and flat. Dry close recording, one event, silent background, no music, no voice."
+  }
+ },
+ "music": {
+  "music/title": {
+   "seconds": 95,
+   "takes": 1,
+   "volume_db": -8,
+   "use": "title screen",
+   "bpm": 66,
+   "loop": true,
+   "prompt": "Original instrumental video game music, instrumental only, no vocals with words. Slow, sorrowful and beautiful title theme. A solo viola carries a simple memorable singable melody over low cello drone and soft harmonium, joined by a quiet wordless choir and sparse deep frame drum. Key of D minor (D Aeolian), 66 BPM, strict steady tempo, 4/4, no key change. Full arrangement from the first second, even intensity throughout, no intro, no ending, no fade-out, so that it can loop. No bells and no chimes."
+  },
+  "music/cloister_explore": {
+   "seconds": 110,
+   "takes": 1,
+   "volume_db": -10,
+   "use": "Saint Ebb's Cloister, no fight",
+   "bpm": 72,
+   "loop": true,
+   "prompt": "Original instrumental video game music, instrumental only, no vocals with words. Exploration theme for a ruined cloister on a rainy blue night with candle light. Sparse, lonely, watchful: plucked psaltery and low lute figures, bowed viol drone on D, breathy wooden flute phrases with room between them, very soft far low drum. Key of D minor (D Aeolian), 72 BPM, strict steady tempo, 4/4, no key change. Full arrangement from the first second, even intensity throughout, no intro, no ending, no fade-out, so that it can loop. No bells and no chimes."
+  },
+  "music/cloister_combat": {
+   "seconds": 100,
+   "takes": 1,
+   "volume_db": -8,
+   "use": "Saint Ebb's Cloister, fight",
+   "bpm": 144,
+   "loop": true,
+   "prompt": "Original instrumental video game music, instrumental only, no vocals with words. Combat theme for a ruined cloister on a rainy night. Tense and driving, not heroic: steady low frame drums and struck iron, urgent cello ostinato rooted on D, hurdy-gurdy drone, sharp viol stabs, short psaltery figure. Key of D minor (D Aeolian), 144 BPM, strict steady tempo, 4/4, no key change. Full arrangement from the first second, even intensity throughout, no intro, no ending, no fade-out, so that it can loop. No bells and no chimes."
+  },
+  "music/wheelbearer": {
+   "seconds": 105,
+   "takes": 1,
+   "volume_db": -8,
+   "use": "Wheelbearer fight",
+   "bpm": 132,
+   "loop": true,
+   "prompt": "Original instrumental video game music, instrumental only, no vocals with words. Boss battle theme against a gigantic corpse bound to a cartwheel. Heavy, turning and relentless: pounding low drums like a rolling wheel, creaking wood and struck anvil percussion, deep low brass and cellos rooted on D, a harsh hurdy-gurdy melody, wordless low male choir. Key of D minor (D Aeolian), 132 BPM, strict steady tempo, 4/4, no key change. Full arrangement from the first second, even intensity throughout, no intro, no ending, no fade-out, so that it can loop. No bells and no chimes."
+  },
+  "music/victory": {
+   "seconds": 8,
+   "takes": 3,
+   "volume_db": -6,
+   "use": "boss defeated",
+   "prompt": "Original. Short victory cue for a solemn dark fantasy: low strings and wordless choir swell to a warm resolved D major chord with one deep drum, then ring out to silence. In D, instrumental only, clear ending. No bells.",
+   "pick": 2
+  },
+  "music/defeat": {
+   "seconds": 8,
+   "takes": 3,
+   "volume_db": -6,
+   "use": "everybody is down",
+   "prompt": "Original. Short defeat cue for a solemn dark fantasy: a solo viola falls slowly over a low cello drone in D minor and fades to silence. Instrumental only, clear quiet ending. No bells."
+  }
+ },
+ "built": {
+  "bell/toll_weak": {
+   "use": "the Toll rung with little charge",
+   "volume_db": -5
+  },
+  "bell/toll_full": {
+   "use": "the Toll rung fully charged",
+   "volume_db": 0
+  },
+  "bell/toll_peal": {
+   "use": "two wardens toll within a second",
+   "volume_db": 2
+  },
+  "bell/toll_ready": {
+   "use": "the hand bell is fully charged",
+   "volume_db": -14
+  }
+ }
+}

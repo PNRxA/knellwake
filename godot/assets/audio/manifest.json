@@ -1,0 +1,1330 @@
+{
+ "version": 1,
+ "licence": "Not MIT: see LICENSE-AUDIO.md",
+ "source": "ElevenLabs",
+ "key": "D minor",
+ "auditioned": false,
+ "sounds": {
+  "bell/toll_full": {
+   "category": "bell",
+   "use": "the Toll rung fully charged",
+   "files": [
+    "res://assets/audio/bell/toll_full_01.ogg",
+    "res://assets/audio/bell/toll_full_02.ogg",
+    "res://assets/audio/bell/toll_full_03.ogg"
+   ],
+   "seconds": [
+    3.4,
+    3.4,
+    3.4
+   ],
+   "volume_db": 0,
+   "loop": false,
+   "pitch": "D5 over D4",
+   "date": "2026-12-25",
+   "credits": 0,
+   "prompt": null,
+   "also_from": [
+    "bell/src_full",
+    "bell/src_low"
+   ]
+  },
+  "bell/toll_peal": {
+   "category": "bell",
+   "use": "two wardens toll within a second",
+   "files": [
+    "res://assets/audio/bell/toll_peal_01.ogg",
+    "res://assets/audio/bell/toll_peal_02.ogg"
+   ],
+   "seconds": [
+    5.0,
+    5.0
+   ],
+   "volume_db": 2,
+   "loop": false,
+   "pitch": "D5 and A5 over D3 and D4",
+   "date": "2026-12-25",
+   "credits": 0,
+   "prompt": null,
+   "also_from": [
+    "bell/src_choir",
+    "bell/src_full",
+    "bell/src_low"
+   ]
+  },
+  "bell/toll_ready": {
+   "category": "bell",
+   "use": "the hand bell is fully charged",
+   "files": [
+    "res://assets/audio/bell/toll_ready.ogg"
+   ],
+   "seconds": [
+    1.2
+   ],
+   "volume_db": -14,
+   "loop": false,
+   "pitch": "D6",
+   "date": "2026-12-25",
+   "credits": 0,
+   "prompt": null,
+   "also_from": [
+    "bell/src_full"
+   ]
+  },
+  "bell/toll_weak": {
+   "category": "bell",
+   "use": "the Toll rung with little charge",
+   "files": [
+    "res://assets/audio/bell/toll_weak_01.ogg",
+    "res://assets/audio/bell/toll_weak_02.ogg",
+    "res://assets/audio/bell/toll_weak_03.ogg"
+   ],
+   "seconds": [
+    0.5971,
+    0.5971,
+    0.6226
+   ],
+   "volume_db": -5,
+   "loop": false,
+   "pitch": "D5, sour (a second partial 80 cents sharp)",
+   "date": "2026-12-25",
+   "credits": 0,
+   "prompt": null,
+   "also_from": [
+    "bell/src_full",
+    "bell/src_weak"
+   ]
+  },
+  "gaunt/attack": {
+   "category": "gaunt",
+   "use": "club comes down",
+   "files": [
+    "res://assets/audio/gaunt/attack_01.ogg",
+    "res://assets/audio/gaunt/attack_02.ogg"
+   ],
+   "seconds": [
+    0.2525,
+    0.3273
+   ],
+   "volume_db": -6,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 21,
+   "prompt": "A heavy wooden club swung down hard, a thick whoosh ending in a blunt wooden thud on stone. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "gaunt/death": {
+   "category": "gaunt",
+   "use": "dies",
+   "files": [
+    "res://assets/audio/gaunt/death_01.ogg",
+    "res://assets/audio/gaunt/death_02.ogg"
+   ],
+   "seconds": [
+    1.6434,
+    1.2145
+   ],
+   "volume_db": -6,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 51,
+   "prompt": "A corpse collapses, a dry last rattle of breath, then its iron head cage clangs on stone and settles. Dry close recording, silent background, no music, no words.",
+   "also_from": [
+    "gaunt/src_breath"
+   ]
+  },
+  "gaunt/hurt": {
+   "category": "gaunt",
+   "use": "takes a hit",
+   "files": [
+    "res://assets/audio/gaunt/hurt_01.ogg",
+    "res://assets/audio/gaunt/hurt_02.ogg"
+   ],
+   "seconds": [
+    0.2276,
+    0.2974
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 21,
+   "prompt": "A dead man grunts, a hoarse dry croak muffled inside an iron cage. Dry close recording, silent background, no music, no words."
+  },
+  "gaunt/idle": {
+   "category": "gaunt",
+   "use": "now and then while unaware",
+   "files": [
+    "res://assets/audio/gaunt/idle_01.ogg",
+    "res://assets/audio/gaunt/idle_02.ogg"
+   ],
+   "seconds": [
+    1.5375,
+    1.5774
+   ],
+   "volume_db": -14,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 60,
+   "prompt": "A corpse with its head locked in an iron cage breathing slowly, dry rattling breath echoing in metal, a faint cage creak. Dry close recording, silent background, no music, no words."
+  },
+  "gaunt/telegraph": {
+   "category": "gaunt",
+   "use": "club goes up: get out of reach",
+   "files": [
+    "res://assets/audio/gaunt/telegraph_01.ogg",
+    "res://assets/audio/gaunt/telegraph_02.ogg"
+   ],
+   "seconds": [
+    0.3971,
+    0.3971
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 28,
+   "prompt": "A rusty iron cage rattling hard in a sudden jerk, quick loose metal rattle. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/area_cast": {
+   "category": "hero",
+   "use": "ground area skill, build-up",
+   "files": [
+    "res://assets/audio/hero/area_cast.ogg"
+   ],
+   "seconds": [
+    1.2182
+   ],
+   "volume_db": -8,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 30,
+   "prompt": "A deep stone rumble rising from the ground, grinding louder and louder, building tension, then cut. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/area_linger": {
+   "category": "hero",
+   "use": "ground area skill, while it lasts",
+   "files": [
+    "res://assets/audio/hero/area_linger.ogg"
+   ],
+   "seconds": [
+    5.5
+   ],
+   "volume_db": -15,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 5.5,
+   "date": "2026-12-25",
+   "credits": 198,
+   "prompt": "Low smouldering ground, steady soft crackling embers and faint earthy rumble, constant level."
+  },
+  "hero/area_release": {
+   "category": "hero",
+   "use": "ground area skill, release",
+   "files": [
+    "res://assets/audio/hero/area_release_01.ogg",
+    "res://assets/audio/hero/area_release_02.ogg"
+   ],
+   "seconds": [
+    1.2821,
+    1.2571
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 54,
+   "prompt": "The ground bursts open: a heavy low boom with cracking stone and falling rubble. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/blade_1": {
+   "category": "hero",
+   "use": "basic chain, first cut",
+   "files": [
+    "res://assets/audio/hero/blade_1_01.ogg",
+    "res://assets/audio/hero/blade_1_02.ogg"
+   ],
+   "seconds": [
+    0.2226,
+    0.1877
+   ],
+   "volume_db": -7,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 18,
+   "prompt": "A quick light sword swing through air, a thin fast steel whoosh, no impact. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/blade_2": {
+   "category": "hero",
+   "use": "basic chain, second cut",
+   "files": [
+    "res://assets/audio/hero/blade_2_01.ogg",
+    "res://assets/audio/hero/blade_2_02.ogg"
+   ],
+   "seconds": [
+    0.2525,
+    0.2725
+   ],
+   "volume_db": -7,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 18,
+   "prompt": "A medium sword swing through air, a fuller backhand whoosh, no impact. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/blade_3": {
+   "category": "hero",
+   "use": "basic chain, finisher",
+   "files": [
+    "res://assets/audio/hero/blade_3_01.ogg",
+    "res://assets/audio/hero/blade_3_02.ogg"
+   ],
+   "seconds": [
+    0.6317,
+    0.6366
+   ],
+   "volume_db": -5,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 27,
+   "prompt": "A strong finishing sword swing, a big deep whoosh with a short steel ring at the end, no impact. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/cloak": {
+   "category": "hero",
+   "use": "heavy movement, turning",
+   "files": [
+    "res://assets/audio/hero/cloak_01.ogg",
+    "res://assets/audio/hero/cloak_02.ogg",
+    "res://assets/audio/hero/cloak_03.ogg"
+   ],
+   "seconds": [
+    0.4171,
+    0.462,
+    0.492
+   ],
+   "volume_db": -16,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 36,
+   "prompt": "A heavy wool cloak swishing once as its wearer turns, soft cloth flutter. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/crit": {
+   "category": "hero",
+   "use": "critical hit, on top of the hit sound",
+   "files": [
+    "res://assets/audio/hero/crit_01.ogg",
+    "res://assets/audio/hero/crit_02.ogg"
+   ],
+   "seconds": [
+    0.6756,
+    0.6456
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 27,
+   "prompt": "A devastating hit: a deep punchy thump with a sharp crack and a bright metal shear. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/dodge": {
+   "category": "hero",
+   "use": "dodge roll with i-frames",
+   "files": [
+    "res://assets/audio/hero/dodge_01.ogg",
+    "res://assets/audio/hero/dodge_02.ogg",
+    "res://assets/audio/hero/dodge_03.ogg"
+   ],
+   "seconds": [
+    0.482,
+    0.4471,
+    0.3523
+   ],
+   "volume_db": -8,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 32,
+   "prompt": "A quick evasive dash: a rush of heavy cloth and air, then a light boot scuff on stone. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/downed": {
+   "category": "hero",
+   "use": "the hero goes down",
+   "files": [
+    "res://assets/audio/hero/downed.ogg"
+   ],
+   "seconds": [
+    0.936
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 60,
+   "prompt": "A cloaked fighter collapses onto wet stone, a last breath, heavy body fall and a small hand bell clattering dully. Dry close recording, silent background, no music, no words."
+  },
+  "hero/hit_bone": {
+   "category": "hero",
+   "use": "blow lands on bone",
+   "files": [
+    "res://assets/audio/hero/hit_bone_01.ogg",
+    "res://assets/audio/hero/hit_bone_02.ogg",
+    "res://assets/audio/hero/hit_bone_03.ogg"
+   ],
+   "seconds": [
+    0.2176,
+    0.1927,
+    0.2525
+   ],
+   "volume_db": -5,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 24,
+   "prompt": "A blade cracking dry old bone, a sharp brittle snap with a thump. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/hit_flesh": {
+   "category": "hero",
+   "use": "blow lands on flesh",
+   "files": [
+    "res://assets/audio/hero/hit_flesh_01.ogg",
+    "res://assets/audio/hero/hit_flesh_02.ogg",
+    "res://assets/audio/hero/hit_flesh_03.ogg",
+    "res://assets/audio/hero/hit_flesh_04.ogg"
+   ],
+   "seconds": [
+    0.2771,
+    0.2771,
+    0.2771,
+    0.2771
+   ],
+   "volume_db": -5,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 114,
+   "prompt": "A mallet smashing into a big side of raw beef, one loud deep wet meaty smack. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/hit_iron": {
+   "category": "hero",
+   "use": "blow lands on armour",
+   "files": [
+    "res://assets/audio/hero/hit_iron_01.ogg",
+    "res://assets/audio/hero/hit_iron_02.ogg",
+    "res://assets/audio/hero/hit_iron_03.ogg"
+   ],
+   "seconds": [
+    0.3523,
+    0.3363,
+    0.3613
+   ],
+   "volume_db": -6,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 28,
+   "prompt": "A sword striking a rusted iron plate, a hard clank with a very short dull ring. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/hurt": {
+   "category": "hero",
+   "use": "the hero is hit",
+   "files": [
+    "res://assets/audio/hero/hurt_01.ogg",
+    "res://assets/audio/hero/hurt_02.ogg",
+    "res://assets/audio/hero/hurt_03.ogg"
+   ],
+   "seconds": [
+    0.4426,
+    0.4521,
+    0.4421
+   ],
+   "volume_db": -6,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 28,
+   "prompt": "A short breathy grunt of pain from an armoured fighter hit in the ribs, with a dull body thud. Dry close recording, silent background, no music, no words."
+  },
+  "hero/level_up": {
+   "category": "hero",
+   "use": "level up",
+   "files": [
+    "res://assets/audio/hero/level_up.ogg"
+   ],
+   "seconds": [
+    2.5
+   ],
+   "volume_db": -4,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 87,
+   "prompt": "A short uplifting rise of warm low bronze chimes and a soft wordless choir breath, ending in a gentle glow, in D.",
+   "also_from": [
+    "bell/src_full"
+   ]
+  },
+  "hero/proj_charge": {
+   "category": "hero",
+   "use": "projectile skill, charging",
+   "files": [
+    "res://assets/audio/hero/proj_charge.ogg"
+   ],
+   "seconds": [
+    0.926
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 22,
+   "prompt": "A small flame being fanned, rising from a flutter to a tense hissing roar, building up steadily, then cut. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/proj_impact": {
+   "category": "hero",
+   "use": "projectile lands",
+   "files": [
+    "res://assets/audio/hero/proj_impact_01.ogg",
+    "res://assets/audio/hero/proj_impact_02.ogg"
+   ],
+   "seconds": [
+    0.6117,
+    0.5558
+   ],
+   "volume_db": -5,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 27,
+   "prompt": "A burning bolt hitting stone, a compact fiery bang with scattering embers. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/proj_shoot": {
+   "category": "hero",
+   "use": "projectile skill, release",
+   "files": [
+    "res://assets/audio/hero/proj_shoot_01.ogg",
+    "res://assets/audio/hero/proj_shoot_02.ogg"
+   ],
+   "seconds": [
+    0.4571,
+    0.467
+   ],
+   "volume_db": -6,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 21,
+   "prompt": "A burning bolt launched from a hand, a sharp fiery burst rushing away. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/revive": {
+   "category": "hero",
+   "use": "a downed hero stands up",
+   "files": [
+    "res://assets/audio/hero/revive.ogg"
+   ],
+   "seconds": [
+    2.6
+   ],
+   "volume_db": -4,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 110,
+   "prompt": "A deep gasp of air coming back to life, then a warm soft glowing swell of small chimes. Dry close recording, silent background, no music, no words.",
+   "also_from": [
+    "bell/src_choir",
+    "bell/src_full"
+   ]
+  },
+  "hero/step_wet_stone": {
+   "category": "hero",
+   "use": "footstep on wet flagstones",
+   "files": [
+    "res://assets/audio/hero/step_wet_stone_01.ogg",
+    "res://assets/audio/hero/step_wet_stone_02.ogg",
+    "res://assets/audio/hero/step_wet_stone_03.ogg",
+    "res://assets/audio/hero/step_wet_stone_04.ogg"
+   ],
+   "seconds": [
+    0.2971,
+    0.2971,
+    0.2971,
+    0.3207
+   ],
+   "volume_db": -14,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 36,
+   "prompt": "A single leather boot footstep on a wet stone floor with a little water, soft and short. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/swing_heavy": {
+   "category": "hero",
+   "use": "heavy swing skill",
+   "files": [
+    "res://assets/audio/hero/swing_heavy_01.ogg",
+    "res://assets/audio/hero/swing_heavy_02.ogg"
+   ],
+   "seconds": [
+    0.5718,
+    0.5119
+   ],
+   "volume_db": -4,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 33,
+   "prompt": "A massive two-handed weapon heaved through air, a slow low powerful whoosh, no impact. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mourner/attack": {
+   "category": "mourner",
+   "use": "sickle lunge",
+   "files": [
+    "res://assets/audio/mourner/attack_01.ogg",
+    "res://assets/audio/mourner/attack_02.ogg"
+   ],
+   "seconds": [
+    0.4511,
+    0.4072
+   ],
+   "volume_db": -6,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 18,
+   "prompt": "A fast curved sickle slash, a thin whistling cut through air with a cloth snap. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mourner/death": {
+   "category": "mourner",
+   "use": "dies",
+   "files": [
+    "res://assets/audio/mourner/death_01.ogg",
+    "res://assets/audio/mourner/death_02.ogg"
+   ],
+   "seconds": [
+    1.5964,
+    1.5964
+   ],
+   "volume_db": -6,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 54,
+   "prompt": "A long fading hollow female wail that breaks into breath as cloth crumples to the ground. Dry close recording, silent background, no music, no words."
+  },
+  "mourner/hurt": {
+   "category": "mourner",
+   "use": "takes a hit",
+   "files": [
+    "res://assets/audio/mourner/hurt_01.ogg",
+    "res://assets/audio/mourner/hurt_02.ogg"
+   ],
+   "seconds": [
+    0.462,
+    0.462
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 21,
+   "prompt": "A short sharp ghostly female gasp of pain, breathy and hollow. Dry close recording, silent background, no music, no words."
+  },
+  "mourner/idle": {
+   "category": "mourner",
+   "use": "now and then while unaware",
+   "files": [
+    "res://assets/audio/mourner/idle_01.ogg",
+    "res://assets/audio/mourner/idle_02.ogg"
+   ],
+   "seconds": [
+    1.8717,
+    1.8069
+   ],
+   "volume_db": -14,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 66,
+   "prompt": "A hooded woman softly weeping, thin quiet breathy sobs, eerie and hollow. Dry close recording, silent background, no music, no words."
+  },
+  "mourner/telegraph": {
+   "category": "mourner",
+   "use": "sickle drawn back: a lunge follows",
+   "files": [
+    "res://assets/audio/mourner/telegraph_01.ogg",
+    "res://assets/audio/mourner/telegraph_02.ogg"
+   ],
+   "seconds": [
+    0.2824,
+    0.3822
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 28,
+   "prompt": "A thin sharp blade scraped fast along a whetstone, a high bright rising steel shing. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "music/cloister_combat": {
+   "category": "music",
+   "use": "Saint Ebb's Cloister, fight",
+   "files": [
+    "res://assets/audio/music/cloister_combat.ogg"
+   ],
+   "seconds": [
+    86.5105
+   ],
+   "volume_db": -8,
+   "loop": true,
+   "key": "D minor",
+   "bpm": 144.0,
+   "loop_bars": 32.0,
+   "loop_start_s": 33.17927,
+   "loop_end_s": 86.51052,
+   "date": "2026-12-25",
+   "credits": 1376,
+   "prompt": "Original instrumental video game music, instrumental only, no vocals with words. Combat theme for a ruined cloister on a rainy night. Tense and driving, not heroic: steady low frame drums and struck iron, urgent cello ostinato rooted on D, hurdy-gurdy drone, sharp viol stabs, short psaltery figure. Key of D minor (D Aeolian), 144 BPM, strict steady tempo, 4/4, no key change. Full arrangement from the first second, even intensity throughout, no intro, no ending, no fade-out, so that it can loop. No bells and no chimes."
+  },
+  "music/cloister_explore": {
+   "category": "music",
+   "use": "Saint Ebb's Cloister, no fight",
+   "files": [
+    "res://assets/audio/music/cloister_explore.ogg"
+   ],
+   "seconds": [
+    95.8435
+   ],
+   "volume_db": -10,
+   "loop": true,
+   "key": "D minor",
+   "bpm": 72.0,
+   "loop_bars": 20.0,
+   "loop_start_s": 29.18218,
+   "loop_end_s": 95.84347,
+   "date": "2026-12-25",
+   "credits": 1513,
+   "prompt": "Original instrumental video game music, instrumental only, no vocals with words. Exploration theme for a ruined cloister on a rainy blue night with candle light. Sparse, lonely, watchful: plucked psaltery and low lute figures, bowed viol drone on D, breathy wooden flute phrases with room between them, very soft far low drum. Key of D minor (D Aeolian), 72 BPM, strict steady tempo, 4/4, no key change. Full arrangement from the first second, even intensity throughout, no intro, no ending, no fade-out, so that it can loop. No bells and no chimes."
+  },
+  "music/defeat": {
+   "category": "music",
+   "use": "everybody is down",
+   "files": [
+    "res://assets/audio/music/defeat.ogg"
+   ],
+   "seconds": [
+    7.938
+   ],
+   "volume_db": -6,
+   "loop": false,
+   "key": "D minor",
+   "date": "2026-12-25",
+   "credits": 332,
+   "prompt": "Original. Short defeat cue for a solemn dark fantasy: a solo viola falls slowly over a low cello drone in D minor and fades to silence. Instrumental only, clear quiet ending. No bells."
+  },
+  "music/title": {
+   "category": "music",
+   "use": "title screen",
+   "files": [
+    "res://assets/audio/music/title.ogg"
+   ],
+   "seconds": [
+    84.5968
+   ],
+   "volume_db": -8,
+   "loop": true,
+   "key": "D minor",
+   "loop_start_s": 25.60197,
+   "loop_end_s": 84.59676,
+   "date": "2026-12-25",
+   "credits": 1307,
+   "prompt": "Original instrumental video game music, instrumental only, no vocals with words. Slow, sorrowful and beautiful title theme. A solo viola carries a simple memorable singable melody over low cello drone and soft harmonium, joined by a quiet wordless choir and sparse deep frame drum. Key of D minor (D Aeolian), 66 BPM, strict steady tempo, 4/4, no key change. Full arrangement from the first second, even intensity throughout, no intro, no ending, no fade-out, so that it can loop. No bells and no chimes."
+  },
+  "music/victory": {
+   "category": "music",
+   "use": "boss defeated",
+   "files": [
+    "res://assets/audio/music/victory.ogg"
+   ],
+   "seconds": [
+    7.4541
+   ],
+   "volume_db": -6,
+   "loop": false,
+   "key": "D minor",
+   "date": "2026-12-25",
+   "credits": 333,
+   "prompt": "Original. Short victory cue for a solemn dark fantasy: low strings and wordless choir swell to a warm resolved D major chord with one deep drum, then ring out to silence. In D, instrumental only, clear ending. No bells."
+  },
+  "music/wheelbearer": {
+   "category": "music",
+   "use": "Wheelbearer fight",
+   "files": [
+    "res://assets/audio/music/wheelbearer.ogg"
+   ],
+   "seconds": [
+    92.0706
+   ],
+   "volume_db": -8,
+   "loop": true,
+   "key": "D minor",
+   "bpm": 132.01,
+   "loop_bars": 32.0,
+   "loop_start_s": 33.88855,
+   "loop_end_s": 92.07063,
+   "date": "2026-12-25",
+   "credits": 1444,
+   "prompt": "Original instrumental video game music, instrumental only, no vocals with words. Boss battle theme against a gigantic corpse bound to a cartwheel. Heavy, turning and relentless: pounding low drums like a rolling wheel, creaking wood and struck anvil percussion, deep low brass and cellos rooted on D, a harsh hurdy-gurdy melody, wordless low male choir. Key of D minor (D Aeolian), 132 BPM, strict steady tempo, 4/4, no key change. Full arrangement from the first second, even intensity throughout, no intro, no ending, no fade-out, so that it can loop. No bells and no chimes."
+  },
+  "penitent/attack": {
+   "category": "penitent",
+   "use": "halberd sweep",
+   "files": [
+    "res://assets/audio/penitent/attack_01.ogg",
+    "res://assets/audio/penitent/attack_02.ogg"
+   ],
+   "seconds": [
+    0.6067,
+    0.6516
+   ],
+   "volume_db": -5,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 27,
+   "prompt": "A huge halberd swept in a wide arc, a deep heavy whoosh with rattling armour plates. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "penitent/death": {
+   "category": "penitent",
+   "use": "dies",
+   "files": [
+    "res://assets/audio/penitent/death_01.ogg",
+    "res://assets/audio/penitent/death_02.ogg"
+   ],
+   "seconds": [
+    1.0536,
+    1.0636
+   ],
+   "volume_db": -5,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 66,
+   "prompt": "A man in full rusted plate armour crashes to a stone floor, heavy metal clatter, plates settling. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "penitent/hurt": {
+   "category": "penitent",
+   "use": "takes a hit",
+   "files": [
+    "res://assets/audio/penitent/hurt_01.ogg",
+    "res://assets/audio/penitent/hurt_02.ogg"
+   ],
+   "seconds": [
+    0.4107,
+    0.4471
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 21,
+   "prompt": "A deep muffled grunt inside a closed iron helmet with a dent of plate metal. Dry close recording, silent background, no music, no words."
+  },
+  "penitent/idle": {
+   "category": "penitent",
+   "use": "now and then while unaware",
+   "files": [
+    "res://assets/audio/penitent/idle_01.ogg",
+    "res://assets/audio/penitent/idle_02.ogg"
+   ],
+   "seconds": [
+    1.2132,
+    1.2881
+   ],
+   "volume_db": -14,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 60,
+   "prompt": "A heavy man in rusted plate armour shifting his weight, slow iron creaks and a low chain clink. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "penitent/telegraph": {
+   "category": "penitent",
+   "use": "halberd lowered: a long thrust or sweep follows",
+   "files": [
+    "res://assets/audio/penitent/telegraph_01.ogg",
+    "res://assets/audio/penitent/telegraph_02.ogg"
+   ],
+   "seconds": [
+    0.5471,
+    0.5471
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 32,
+   "prompt": "A low hollow iron groan, a massive rusted hinge straining, deep and grinding. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "ui/back": {
+   "category": "ui",
+   "use": "back",
+   "files": [
+    "res://assets/audio/ui/back.ogg"
+   ],
+   "seconds": [
+    0.1917
+   ],
+   "volume_db": -13,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 36,
+   "prompt": "A soft low muted wooden tap, short. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "ui/bag_close": {
+   "category": "ui",
+   "use": "bag closes",
+   "files": [
+    "res://assets/audio/ui/bag_close.ogg"
+   ],
+   "seconds": [
+    0.1228
+   ],
+   "volume_db": -10,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 21,
+   "prompt": "A leather satchel closed, soft leather slap and buckle click. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "ui/bag_open": {
+   "category": "ui",
+   "use": "bag opens",
+   "files": [
+    "res://assets/audio/ui/bag_open.ogg"
+   ],
+   "seconds": [
+    0.5568
+   ],
+   "volume_db": -10,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 24,
+   "prompt": "A leather satchel flap opened, buckle click and soft leather creak. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "ui/confirm": {
+   "category": "ui",
+   "use": "confirm",
+   "files": [
+    "res://assets/audio/ui/confirm.ogg"
+   ],
+   "seconds": [
+    0.3571
+   ],
+   "volume_db": -11,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 18,
+   "prompt": "A soft wooden knock with a small warm bronze tap, short and positive. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "bell/src_full"
+   ]
+  },
+  "ui/equip": {
+   "category": "ui",
+   "use": "item equipped",
+   "files": [
+    "res://assets/audio/ui/equip_01.ogg",
+    "res://assets/audio/ui/equip_02.ogg"
+   ],
+   "seconds": [
+    0.1827,
+    0.3014
+   ],
+   "volume_db": -8,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 24,
+   "prompt": "Armour strapped on, a firm leather tug and a solid metal clasp. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "ui/error": {
+   "category": "ui",
+   "use": "not possible",
+   "files": [
+    "res://assets/audio/ui/error.ogg"
+   ],
+   "seconds": [
+    0.2471
+   ],
+   "volume_db": -11,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 18,
+   "prompt": "A dull damped double thud on hollow wood, low and flat. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "ui/move": {
+   "category": "ui",
+   "use": "focus moves",
+   "files": [
+    "res://assets/audio/ui/move_01.ogg",
+    "res://assets/audio/ui/move_02.ogg"
+   ],
+   "seconds": [
+    0.0771,
+    0.0771
+   ],
+   "volume_db": -18,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 24,
+   "prompt": "A tiny soft wooden tick, very short. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "wheelbearer/death": {
+   "category": "wheelbearer",
+   "use": "dies",
+   "files": [
+    "res://assets/audio/wheelbearer/death.ogg"
+   ],
+   "seconds": [
+    4.3761
+   ],
+   "volume_db": 0,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 165,
+   "prompt": "A colossal corpse exhales a long dying groan, a great wooden wheel cracks apart and crashes down on stone, debris settling to silence. Dry close recording, silent background, no music, no words."
+  },
+  "wheelbearer/intro": {
+   "category": "wheelbearer",
+   "use": "the boss rises",
+   "files": [
+    "res://assets/audio/wheelbearer/intro.ogg"
+   ],
+   "seconds": [
+    3.2386
+   ],
+   "volume_db": -2,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 132,
+   "prompt": "A colossal corpse rises, enormous wooden cartwheel groaning, ropes straining taut, then a deep monstrous bellow echoing in a stone cloister. Dry close recording, silent background, no music, no words."
+  },
+  "wheelbearer/phase": {
+   "category": "wheelbearer",
+   "use": "phase change",
+   "files": [
+    "res://assets/audio/wheelbearer/phase.ogg"
+   ],
+   "seconds": [
+    2.1761
+   ],
+   "volume_db": -1,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 99,
+   "prompt": "Thick ropes snap one after another, wood splinters, and a gigantic dead man roars in rage. Dry close recording, silent background, no music, no words."
+  },
+  "wheelbearer/roll_loop": {
+   "category": "wheelbearer",
+   "use": "while the wheel rolls",
+   "files": [
+    "res://assets/audio/wheelbearer/roll_loop.ogg"
+   ],
+   "seconds": [
+    5.6
+   ],
+   "volume_db": -5,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 5.6,
+   "date": "2026-12-25",
+   "credits": 264,
+   "prompt": "A huge iron-rimmed wooden cartwheel rolling fast over uneven flagstones, continuous heavy rumble and rattle, constant speed."
+  },
+  "wheelbearer/slam": {
+   "category": "wheelbearer",
+   "use": "wheel slam lands",
+   "files": [
+    "res://assets/audio/wheelbearer/slam_01.ogg",
+    "res://assets/audio/wheelbearer/slam_02.ogg"
+   ],
+   "seconds": [
+    1.1983,
+    1.0008
+   ],
+   "volume_db": 0,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 60,
+   "prompt": "A gigantic iron-rimmed cartwheel slams on flagstones, a crushing deep boom, splitting stone and wood rattle. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "wheelbearer/stagger": {
+   "category": "wheelbearer",
+   "use": "staggered: hit it now",
+   "files": [
+    "res://assets/audio/wheelbearer/stagger.ogg"
+   ],
+   "seconds": [
+    1.2881
+   ],
+   "volume_db": -2,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 66,
+   "prompt": "A giant stumbles heavily, one deep pained groan, wood cracking, a heavy knee hitting stone. Dry close recording, silent background, no music, no words."
+  },
+  "wheelbearer/sweep": {
+   "category": "wheelbearer",
+   "use": "wide sweep",
+   "files": [
+    "res://assets/audio/wheelbearer/sweep_01.ogg",
+    "res://assets/audio/wheelbearer/sweep_02.ogg"
+   ],
+   "seconds": [
+    0.6616,
+    0.7514
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 39,
+   "prompt": "An enormous wooden wheel swung in a wide arc through air, a giant slow low whoosh with creaking wood. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "wheelbearer/windup": {
+   "category": "wheelbearer",
+   "use": "telegraph of slam and sweep",
+   "files": [
+    "res://assets/audio/wheelbearer/windup_01.ogg",
+    "res://assets/audio/wheelbearer/windup_02.ogg"
+   ],
+   "seconds": [
+    0.5471,
+    0.5471
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 27,
+   "prompt": "A huge wooden wheel creaks sharply under strain, ropes stretching tight, a fast tense rising creak. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/candle": {
+   "category": "world",
+   "use": "a candle is lit or gutters",
+   "files": [
+    "res://assets/audio/world/candle_01.ogg",
+    "res://assets/audio/world/candle_02.ogg"
+   ],
+   "seconds": [
+    0.4971,
+    0.4971
+   ],
+   "volume_db": -16,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 66,
+   "prompt": "A candle flame lights with a tiny soft puff and flutter. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/chest": {
+   "category": "world",
+   "use": "chest opens",
+   "files": [
+    "res://assets/audio/world/chest.ogg"
+   ],
+   "seconds": [
+    0.9449
+   ],
+   "volume_db": -6,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 108,
+   "prompt": "The lid of an old wooden chest creaks open loudly, then knocks against its stop. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/cloister_loop": {
+   "category": "world",
+   "use": "night ambience of area 1",
+   "files": [
+    "res://assets/audio/world/cloister_loop.ogg"
+   ],
+   "seconds": [
+    20.0
+   ],
+   "volume_db": -14,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 20.0,
+   "date": "2026-12-25",
+   "credits": 726,
+   "prompt": "Night in a ruined stone cloister, low hollow wind through arches, distant drips, a faint chain creak, very quiet and empty, constant level, no music, no animals."
+  },
+  "world/door": {
+   "category": "world",
+   "use": "wooden door",
+   "files": [
+    "res://assets/audio/world/door.ogg"
+   ],
+   "seconds": [
+    1.1185
+   ],
+   "volume_db": -7,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 60,
+   "prompt": "A heavy old oak door with iron hinges opens slowly, a creak and a dull knock. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/drop_common": {
+   "category": "world",
+   "use": "common item falls",
+   "files": [
+    "res://assets/audio/world/drop_common_01.ogg",
+    "res://assets/audio/world/drop_common_02.ogg"
+   ],
+   "seconds": [
+    0.2126,
+    0.1927
+   ],
+   "volume_db": -14,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 18,
+   "prompt": "A small leather item dropped on stone, a soft short thud. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/drop_magic": {
+   "category": "world",
+   "use": "second rarity falls",
+   "files": [
+    "res://assets/audio/world/drop_magic_01.ogg",
+    "res://assets/audio/world/drop_magic_02.ogg"
+   ],
+   "seconds": [
+    0.7971,
+    0.8229
+   ],
+   "volume_db": -10,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 27,
+   "prompt": "A small steel item lands on stone with one soft clear glassy ting. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "bell/src_full"
+   ]
+  },
+  "world/drop_rare": {
+   "category": "world",
+   "use": "third rarity falls",
+   "files": [
+    "res://assets/audio/world/drop_rare.ogg"
+   ],
+   "seconds": [
+    1.6
+   ],
+   "volume_db": -7,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 45,
+   "prompt": "A fine metal item lands on stone and two warm glass bells answer with a short glow, in D. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "bell/src_full"
+   ]
+  },
+  "world/drop_relic": {
+   "category": "world",
+   "use": "rarest item falls",
+   "files": [
+    "res://assets/audio/world/drop_relic.ogg"
+   ],
+   "seconds": [
+    3.6
+   ],
+   "volume_db": -2,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 150,
+   "prompt": "A heavy precious metal relic lands on stone with a deep soft resonant boom.",
+   "also_from": [
+    "bell/src_choir",
+    "bell/src_full",
+    "bell/src_low"
+   ]
+  },
+  "world/gate": {
+   "category": "world",
+   "use": "iron gate, way to the boss",
+   "files": [
+    "res://assets/audio/world/gate.ogg"
+   ],
+   "seconds": [
+    2.3307
+   ],
+   "volume_db": -5,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 87,
+   "prompt": "A heavy iron portcullis gate raised by chains, ratcheting clanks, then a solid stop. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/gold": {
+   "category": "world",
+   "use": "gold picked up",
+   "files": [
+    "res://assets/audio/world/gold_01.ogg",
+    "res://assets/audio/world/gold_02.ogg",
+    "res://assets/audio/world/gold_03.ogg"
+   ],
+   "seconds": [
+    0.3623,
+    0.3174,
+    0.2924
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 32,
+   "prompt": "A small handful of gold coins dropped into a leather pouch, short warm clink. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/pickup": {
+   "category": "world",
+   "use": "item picked up",
+   "files": [
+    "res://assets/audio/world/pickup_01.ogg",
+    "res://assets/audio/world/pickup_02.ogg"
+   ],
+   "seconds": [
+    0.2971,
+    0.2971
+   ],
+   "volume_db": -11,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 18,
+   "prompt": "A quick grab of a leather and metal item, short cloth rustle and buckle click. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/player_joined": {
+   "category": "world",
+   "use": "a friend joins, not intrusive",
+   "files": [
+    "res://assets/audio/world/player_joined.ogg"
+   ],
+   "seconds": [
+    0.9733
+   ],
+   "volume_db": -12,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 0,
+   "prompt": "Two soft low wooden marimba notes rising, warm and gentle, short decay, in D. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "bell/src_marimba"
+   ]
+  },
+  "world/player_left": {
+   "category": "world",
+   "use": "a friend leaves, not intrusive",
+   "files": [
+    "res://assets/audio/world/player_left.ogg"
+   ],
+   "seconds": [
+    1.2
+   ],
+   "volume_db": -13,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 0,
+   "prompt": "Two soft low wooden marimba notes falling, warm and gentle, short decay, in D. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "bell/src_marimba"
+   ]
+  },
+  "world/rain_loop": {
+   "category": "world",
+   "use": "rain bed",
+   "files": [
+    "res://assets/audio/world/rain_loop.ogg"
+   ],
+   "seconds": [
+    18.5
+   ],
+   "volume_db": -14,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 18.5,
+   "date": "2026-12-25",
+   "credits": 660,
+   "prompt": "Steady soft night rain falling on stone courtyards and slate roofs, gentle dripping, constant level, no thunder."
+  }
+ },
+ "raw_material_prompts": {
+  "bell/src_choir": "A small wordless female and male choir singing one open chord on the vowel ah in D, swelling warm and radiant, then fading away. No drums, no boom.",
+  "bell/src_full": "A large bronze church hand bell struck once with a wooden clapper, low warm full tone with a long clean ringing decay. Dry close recording, one event, silent background, no music, no voice.",
+  "bell/src_low": "A deep bronze church tower bell struck once, a solemn low hum tone with a very long decay. Dry close recording, one event, silent background, no music, no voice.",
+  "bell/src_marimba": "One single soft low wooden marimba note, warm and round, short decay. Dry close recording, one event, silent background, no music, no voice.",
+  "bell/src_weak": "A cracked old bronze hand bell struck once, a dull flat broken clank that dies at once, dead tone. Dry close recording, one event, silent background, no music, no voice.",
+  "gaunt/src_breath": "An old man's last hoarse breath rattling out of his throat, slow and dry. Dry close recording, silent background, no music, no words."
+ }
+}

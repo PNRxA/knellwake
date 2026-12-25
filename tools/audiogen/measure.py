@@ -1,0 +1,130 @@
+#!/usr/bin/env python3
+"""Measures every shipped sound against what is expected of its category; exit 1 on any outlier.
+
+  measure.py            only the outliers and a summary
+  measure.py --table    a line for every file as well
+
+These are measurements, not a listening test: they find a silent, clipped, late, badly looped or
+mistuned file, not an ugly or wrong one.
+"""
+import json, os, sys
+import numpy as np
+import dsp
+from dsp import SR
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
+AUDIO = os.path.join(ROOT, "godot", "assets", "audio")
+MAX_TOTAL_MB = 40
+# (loudest 400 ms in LUFS, tolerance down): short clicks stay below when the limiter has done all it may.
+LOUD = {"hero": (-20, 4), "bell": (-17, 3), "gaunt": (-20, 4), "mourner": (-20, 4), "penitent": (-20, 4),
+        "wheelbearer": (-17, 3), "world": (-22, 4), "ui": (-26, 4)}
+BED, MUSIC = -26, -18
+LONGEST = {"hero": 2.7, "bell": 5.1, "gaunt": 2, "mourner": 2, "penitent": 2, "wheelbearer": 4.5, "world": 3.7, "ui": 0.6}
+TELEGRAPH_MAX_S, TELEGRAPH_AUDIBLE_S = 0.6, 0.06
+# The notes a tuned sound must ring (Hz), each within 15 cents.
+NOTES = {"bell/toll_weak": [587.33], "bell/toll_full": [587.33, 293.66], "bell/toll_peal": [587.33, 880.0, 293.66],
+         "bell/toll_ready": [1174.66], "hero/level_up": [587.33], "hero/revive": [293.66], "world/player_joined": [440.0],
+         "world/player_left": [293.66], "world/drop_relic": [587.33, 880.0, 293.66], "world/drop_rare": [1174.66, 1760.0]}
+
+
+def cents(x, hz):
+    """How far the strongest partial within a semitone of hz is from it, and its level against the strongest of all."""
+    y = x[:int(3 * SR)] * np.hanning(min(len(x), 3 * SR))
+    s, f = np.abs(np.fft.rfft(y, 2 ** 20)), np.fft.rfftfreq(2 ** 20, 1 / SR)
+    m = (f > hz * 2 ** (-.7 / 12)) & (f < hz * 2 ** (.7 / 12))
+    k = int(np.where(m, s, 0).argmax())
+    return 1200 * np.log2(f[k] / hz), dsp.db(s[k] / s.max())
+
+
+def seam(x, start, window):
+    """At the loop point: the step between two samples against the usual ones, and the level change (dB) over `window` s."""
+    m = x if x.ndim == 1 else x.mean(1)
+    i = int(round(start * SR))
+    step = abs(m[-1] - m[i]) / (np.percentile(np.abs(np.diff(m)), 99.9) + 1e-9)
+    n = int(window * SR)
+    r = lambda v: dsp.db(np.sqrt((v ** 2).mean()))  # noqa: E731
+    return step, r(m[i:i + n]) - r(m[-n:])
+
+
+def bands(x):
+    """Energy share in thirds of an octave, 100 Hz to 12 kHz: the colour of a sound."""
+    s, f = np.abs(np.fft.rfft(x, 2 ** 16)) ** 2, np.fft.rfftfreq(2 ** 16, 1 / SR)
+    e = 100 * 2 ** (np.arange(22) / 3)
+    b = np.array([s[(f >= a) & (f < c)].sum() for a, c in zip(e, e[1:])])
+    return b / b.sum()
+
+
+def main():
+    man = json.load(open(os.path.join(AUDIO, "manifest.json")))
+    bad, rows, listed, tele, total = [], [], set(), {}, 0
+    for name, s in man["sounds"].items():
+        cat, music = s["category"], name.startswith("music/")
+        for i, res in enumerate(s["files"]):
+            path = os.path.join(ROOT, "godot", res.removeprefix("res://"))
+            listed.add(path)
+            if not os.path.exists(path):
+                bad.append(f"{name}: no file {res}")
+                continue
+            total += os.path.getsize(path)
+            x = dsp.decode(path, 2 if music or cat == "world" and s["loop"] else 1)
+            no = lambda why: bad.append(f"{os.path.basename(path)} ({name}): {why}")  # noqa: E731
+            d, pk = len(x) / SR, dsp.true_peak(x)
+            if abs(d - s["seconds"][i]) > 0.0005:
+                no(f"{d:.4f} s, manifest says {s['seconds'][i]}")
+            if pk > -0.3:
+                no(f"true peak {pk:.1f} dB")
+            if s["loop"] or music:
+                loud, goal, tol = dsp.integrated(x), MUSIC if music else BED, 1.5
+            else:
+                loud, (goal, tol) = dsp.loudest(x), LOUD[cat]
+            if not goal - tol <= loud <= goal + 1:
+                no(f"loudness {loud:.1f}, wanted {goal}")
+            e, n = dsp.envelope(x)
+            on = np.nonzero(e > e.max() * 10 ** (-40 / 20))[0]
+            head, tail = on[0] * n / SR, (len(e) - 1 - on[-1]) * n / SR
+            extra = ""
+            if s["loop"]:
+                step, change = seam(x, s["loop_start_s"], 3 if music else 0.1)  # a drum may well fall on the bar line
+                extra = f"seam step {step:.2f} change {change:+.1f} dB"
+                if step > 1.5 or abs(change) > (3 if music else 5):
+                    no(extra)
+                if abs(s["loop_end_s"] - d) > 0.0005 or not 0 <= s["loop_start_s"] < d - 1:
+                    no("loop points")
+            else:
+                if head > 0.03:
+                    no(f"starts {head:.3f} s late")
+                if not music and d > LONGEST[cat]:
+                    no(f"{d:.2f} s long")
+            if name.endswith(("/telegraph", "/windup")):
+                w = np.nonzero(e > e.max() * 10 ** (-15 / 20))[0][0] * n / SR
+                extra = f"within 15 dB of its peak after {w:.3f} s"
+                tele.setdefault(name, []).append(bands(x))
+                if d > TELEGRAPH_MAX_S or w > TELEGRAPH_AUDIBLE_S:
+                    no(f"telegraph {d:.2f} s, {extra}")
+            for hz in NOTES.get(name, []):
+                c, lev = cents(x, hz)
+                extra += f" {hz:.0f} Hz {c:+.0f} cents {lev:.0f} dB"
+                if abs(c) > 15 or lev < -30:
+                    no(f"{hz} Hz: {c:+.0f} cents at {lev:.0f} dB")
+            rows.append(f"{os.path.relpath(path, AUDIO):40}{d:7.2f} s  {loud:6.1f} LUFS  {pk:5.1f} dBTP  head {head:.3f}"
+                        f"  tail {tail:.2f}  centroid {dsp.centroid(x):5.0f} Hz  {extra}")
+    names = sorted(tele)
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            far = min(1 - np.minimum(p, q).sum() for p in tele[a] for q in tele[b])
+            rows.append(f"telegraphs {a} / {b}: {far:.0%} of the energy lies in other bands")
+            if far < 0.35:
+                bad.append(f"telegraphs {a} and {b} sound alike: only {far:.0%} different")
+    for d, _, fs in os.walk(AUDIO):
+        bad += [f"{f}: not in the manifest" for f in fs if f.endswith(".ogg") and os.path.join(d, f) not in listed]
+    if total > MAX_TOTAL_MB * 1e6:
+        bad.append(f"{total / 1e6:.1f} MB in all")
+    if "--table" in sys.argv:
+        print("\n".join(rows))
+    print(f"{len(listed)} files, {len(man['sounds'])} sounds, {total / 1e6:.1f} MB, {len(bad)} outliers")
+    print("\n".join("  " + b for b in bad))
+    sys.exit(bool(bad))
+
+
+if __name__ == "__main__":
+    main()
