@@ -1147,6 +1147,14 @@ impl Smoke {
         let mut moments: Vec<String> = Vec::new();
         let mut say = |s: &str| moments.push(s.to_owned());
         let key = g.content.area(m.area.area).map(|a| a.def.key.clone());
+        // Half of the dark is gone again: how long that was by the clock, and how much of it was loading.
+        if g.hud.dark < 0.5
+            && let Some((from, load)) = g.loaded.take()
+        {
+            let all = from.elapsed().as_millis();
+            let (load, key) = (load.as_millis(), key.clone().unwrap_or_default());
+            godot_print!("SMOKE: into {key}: loaded in {load} ms, to be seen after {all} ms");
+        }
         if let Some(key) = key.filter(|k| self.stay.as_ref().is_none_or(|s| s.0 != *k))
             && let Some((was, since)) = self.stay.replace((key, self.t))
         {
@@ -1424,6 +1432,7 @@ impl Smoke {
                     Ok(s)
                 };
                 self.shot("end");
+                godot_print!("SMOKE: down, by area: {:?}", self.report.deaths);
                 self.end(g, how);
             }
             _ => {}

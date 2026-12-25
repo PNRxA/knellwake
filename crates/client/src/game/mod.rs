@@ -129,6 +129,8 @@ struct Game {
     asks: Option<Line>,
     /// On the way to another map: seconds since, and what is said once it is dark.
     going: Option<(f32, ClientMsg)>,
+    /// The last map: when its loading began, and how long that took.
+    loaded: Option<(std::time::Instant, Duration)>,
     /// The figure on the screen for a new warden.
     model: Option<crate::view::Id>,
     /// Time of the figure in the bag.
@@ -180,6 +182,7 @@ pub struct KnellGame {
     game: Option<Game>,
     /// The content, while it is being read, and what the program was called with.
     reading: Option<(Reading, HashMap<String, String>)>,
+    began: Option<std::time::Instant>,
     /// A picture to be saved, once it has been drawn: path, frames left.
     shot: Option<(String, u8)>,
     /// Being looked at: frames left, the first of two pictures.
@@ -207,6 +210,7 @@ impl INode for KnellGame {
         self.base_mut().add_child(&ears);
         // (Reading and measuring all maps takes a while: the window is there and answers meanwhile.)
         self.reading = Some((read_content(&args), args));
+        self.began = Some(std::time::Instant::now());
     }
 
     fn process(&mut self, dt: f64) {
@@ -215,7 +219,13 @@ impl INode for KnellGame {
             let content = reading.join();
             let content = content.unwrap_or_else(|_| Err("reading the maps failed".into()));
             match content.and_then(|c| Game::new(&me, &args, c)) {
-                Ok(g) => self.game = Some(g),
+                Ok(g) => {
+                    if let Some(t) = self.began.filter(|_| g.smoke.is_some()) {
+                        let ms = t.elapsed().as_millis();
+                        godot_print!("SMOKE: the title can be used after {ms} ms");
+                    }
+                    self.game = Some(g);
+                }
                 Err(e) => {
                     godot_error!("The game can't begin: {e}");
                     self.base().get_tree().quit_ex().exit_code(1).done();
@@ -398,6 +408,7 @@ impl Game {
             chart: Charts::default(),
             asks: None,
             going: None,
+            loaded: None,
             model: None,
             turn: 0.0,
             seed,
@@ -1323,9 +1334,12 @@ impl Game {
                             .area
                             .as_ref()
                             .is_none_or(|v| v.desc.name != a.def.key)
-                        && let Err(e) = self.view.load_area(&a.def.key)
                     {
-                        godot_error!("area: {e}");
+                        let from = std::time::Instant::now();
+                        if let Err(e) = self.view.load_area(&a.def.key) {
+                            godot_error!("area: {e}");
+                        }
+                        self.loaded = Some((from, from.elapsed()));
                     }
                     if matches!(&msg, ServerMsg::Enter { .. } | ServerMsg::No(_)) {
                         self.going = None;
