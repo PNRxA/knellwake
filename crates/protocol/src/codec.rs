@@ -53,7 +53,8 @@ mod tests {
             act: Act::Windup,
             attack: 9,
             since: 77,
-            armour: 127,
+            armour: 126,
+            lit: true,
             elite: true,
         }
     }
@@ -220,7 +221,7 @@ mod tests {
             if !b.is_empty() {
                 // (The first byte is the kind of message: every one gets its share.)
                 if round % 4 == 0 {
-                    b[0] %= 30;
+                    b[0] %= 36;
                 }
                 for _ in 0..next() % 4 {
                     let i = next() as usize % b.len();

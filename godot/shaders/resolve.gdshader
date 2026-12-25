@@ -85,7 +85,12 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 	rc++; float mo = moon > 0.0 ? window(wp) * open_ * moon * (ground ? 1.0 : clamp(dot(wn, moon_dir) * 1.4 + 0.75, 0.0, 1.0)) : 0.0; bool moonlit = mo > 0.5;
 	if (day > 0.5) {
 		bool leaf = cls > 22.5; if (leaf) moonlit = moon > 0.5; bool pool = wet > 1.5;
-		if (ground) lv = (moonlit ? lv + 0.35 : lv * 0.74 - 0.35) + float(st) * 0.8 - dim * 1.6;
+		if (ground) {
+			lv = (moonlit ? lv + 0.35 : lv * 0.74 - 0.35) + float(st) * 0.8 - dim * 1.6;
+			// straw on straw: the ground next to a figure is a good step darker, a second line outside the black one
+			rc += 4; bool by = false; for (int i = 0; i < 4; i++) { ivec2 o2 = ivec2((i & 1) * 4 - 2, 0); if (i > 1) o2 = o2.yx; float nc = floor(floor(texelFetch(scr, clamp(p + o2, ivec2(0), mx), 0).r + 0.5) / 64.0); by = by || nc == 2.0 || nc == 3.0; }
+			if (by) lv = min(lv - 1.8, 2.2);
+		}
 		else if (fig) { lv = lv * 0.95 + (moonlit ? 0.35 + rim * 1.1 : -0.35 + rim * 0.5) + float(st) * 0.35 - dim * 1.0; if (inner > 0.0) lv = min(lv - 1.9, 1.2); }
 		else { lv = (leaf ? lv : lv * 0.92 + (moonlit ? 0.35 + rim * 0.8 : -0.55 + rim * 0.3)) + float(st) * 0.5 - dim * (leaf ? 2.2 : 1.4); if (inner > 0.0) lv = min(lv - 1.6, 0.9); }
 		rc++; vec3 c0 = pal(ramp, clamp(lv, 0.0, 6.9)), c1 = c0; float g = dot(c0, vec3(0.36, 0.52, 0.12)); lit = max(st, moonlit ? 1 : 0);

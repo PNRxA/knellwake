@@ -69,7 +69,7 @@ pub enum Act {
     CallRooks,
     Scold,
     Stoop,
-    Mow,
+    Scythe,
     Vault,
     Plough,
     Rear,
@@ -101,7 +101,7 @@ impl Act {
         Act::CallRooks,
         Act::Scold,
         Act::Stoop,
-        Act::Mow,
+        Act::Scythe,
         Act::Vault,
         Act::Plough,
         Act::Rear,
@@ -133,7 +133,7 @@ impl Act {
             ("rookwife", "call_home") => Act::CallRooks,
             ("rookwife", "scold") => Act::Scold,
             ("rook", "stoop") => Act::Stoop,
-            ("tatterjack", "scythe") => Act::Mow,
+            ("tatterjack", "scythe") => Act::Scythe,
             ("tatterjack", "leap") => Act::Vault,
             ("old_harrow", "plough") => Act::Plough,
             ("old_harrow", "fire_plough") => Act::Plough,
@@ -171,7 +171,7 @@ pub enum Cue {
     /// must spurts out of the press
     Juice(u8),
     /// wide flat cut of a long blade: radius, height
-    Mow(f32, f32),
+    Cut(f32, f32),
     /// the same all the way round
     Round(f32, f32),
     /// a lane is struck: length
@@ -263,7 +263,7 @@ pub fn get(a: Act) -> &'static Move {
         Act::CallRooks => &CALL,
         Act::Scold => &SCOLD,
         Act::Stoop => &STOOP,
-        Act::Mow => &MOW,
+        Act::Scythe => &SCYTHE,
         Act::Vault => &VAULT,
         Act::Plough => &PLOUGH,
         Act::Rear => &REAR,
@@ -349,7 +349,7 @@ static SEND: Move = beast(0.9, 1.8, &[(0.9, Cue::Rooks(true))]);
 static CALL: Move = beast(0.8, 1.2, &[(0.8, Cue::Rooks(false))]);
 static SCOLD: Move = beast(0.75, 1.95, &[]);
 static STOOP: Move = beast(0.55, 1.15, &[]);
-static MOW: Move = beast(0.55, 1.35, &[(0.54, Cue::Mow(2.25, 1.15))]);
+static SCYTHE: Move = beast(0.55, 1.35, &[(0.54, Cue::Cut(2.25, 1.15))]);
 static VAULT: Move = beast(
     0.6,
     1.1,
@@ -373,7 +373,7 @@ static REAR: Move = beast(1.0, 2.0, &[(1.0, Cue::Stamp(1.0)), (1.02, Cue::Straw(
 static SWING: Move = beast(
     0.85,
     2.35,
-    &[(0.86, Cue::Mow(4.4, 0.5)), (1.3, Cue::Dust(1.0))],
+    &[(0.86, Cue::Cut(4.4, 0.5)), (1.3, Cue::Dust(1.0))],
 );
 static CHAFF: Move = beast(
     1.35,

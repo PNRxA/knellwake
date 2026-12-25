@@ -25,7 +25,7 @@ void vertex() {
 	vec4 b = box[int(INSTANCE_CUSTOM.x + 0.5)]; vec2 q = mix(b.xy, b.zw, vec2(VERTEX.x + 0.5, 0.5 - VERTEX.y)); px = q;
 	vec2 o = vec2(COLOR.b > 0.5 ? 16.0 - q.x : q.x - 16.0, 16.0 - q.y);
 	scr = c + o; VERTEX = vec3(scr / PPM, v.z); NORMAL = vec3(0.0, 0.6, 0.8); cu = INSTANCE_CUSTOM;
-	if (cu.w < 0.5 && texelFetch(burnt, ivec2(floor(g.xz - rect.xy)), 0).r > 0.5) { cu.y = char_ramp; cu.z -= 1.0; if (COLOR.g > 0.45) VERTEX = vec3(0.0); }
+	if (cu.w < 0.5 && texelFetch(burnt, ivec2(floor(g.xz - rect.xy + (vec2(COLOR.g, fract(COLOR.g * 7.3)) - 0.5) * 0.5)), 0).r > 0.5) { cu.y = char_ramp; cu.z -= 1.0; if (COLOR.g > 0.45) VERTEX = vec3(0.0); }
 	sub = floor(COLOR.a * 128.0 + 0.5); at = vec3(v.xy, v.z);
 }
 void light() { if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += vec3(step(0.5, ATTENUATION)); }

@@ -243,6 +243,7 @@ impl Area {
             mm.set_visible_instance_count(of.len() as i32);
         }
         let mut gates = Vec::new();
+        let bar = if desc.day > 0.5 { "hurdle" } else { "railing" };
         for [x0, z0, x1, z1, _] in desc.gates.iter().copied() {
             let (dx, dz) = (x1 - x0, z1 - z0);
             let l = dx.hypot(dz);
@@ -251,7 +252,7 @@ impl Area {
             let mut nodes = Vec::new();
             for i in 0..n as usize {
                 let u = (i as f32 + 0.5) / n;
-                let mut m = a.named("railing", 13.0, 40 + i);
+                let mut m = a.named(bar, 13.0, 40 + i);
                 root.add_child(&m);
                 let b = Basis::from_axis_angle(V3::UP, yaw)
                     * Basis::from_scale(V3::new(l / n / 2.25, 1.55, 1.6));
@@ -393,7 +394,8 @@ impl Area {
         self.leaves(fx, t, centre, half);
         if let Some(f) = &mut self.flora {
             f.near(&self.assets, centre, half);
-            f.char(&fx.take_burnt());
+            f.char(&fx.take_burnt(), true);
+            f.char(&fx.take_grown(), false);
             f.tick(if still { (tk / 4.0).floor() * 4.0 } else { tk }, self.gust);
         }
         // what stands between the camera and the hero turns to a grid
@@ -440,7 +442,7 @@ impl Area {
         self.desc.day > 0.5
     }
     /// Crowns open over these: x, z, radius, height of the middle.
-    pub fn open(&mut self, at: &[Vector4]) {
+    pub fn part(&mut self, at: &[Vector4]) {
         if let Some(f) = &mut self.flora {
             f.open(at);
         }
@@ -489,18 +491,15 @@ mod tests {
                     same && near(p.3, q.yaw) && near(p.4, q.scale),
                     "{again}: {p:?}"
                 );
-                assert!(
-                    d.place
-                        .iter()
-                        .any(|m| near(m.1, p.1) && near(m.2, p.2))
-                );
+                assert!(d.place.iter().any(|m| near(m.1, p.1) && near(m.2, p.2)));
             }
             let gates: Vec<_> = a.def.gates.iter().map(|g| g.wall).collect();
             assert_eq!(d.gates, gates, "{again}");
             // Nothing tall and solid stands where one can walk: everything drawn on open ground is
             // either known to the game or low enough to step over.
-            const LOW: [&str; 8] = [
-                "drum", "bones", "tuft", "basket", "sheaf", "flail", "fork", "swing",
+            // (The shrine marks a place to travel to; the game wants nothing solid there.)
+            const LOW: [&str; 9] = [
+                "shrine", "drum", "bones", "tuft", "basket", "sheaf", "flail", "fork", "swing",
             ];
             for m in d.place.iter().filter(|m| !LOW.contains(&&*m.0)) {
                 let room = a.ground.clearance(knell_sim::v2(m.1, m.2), u32::MAX);

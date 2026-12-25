@@ -29,7 +29,7 @@ pub fn of_attack(foe: &str, attack: &str) -> Act {
         ("wheelbearer", "charge") => Act::WheelCharge,
         ("wheelbearer", "summons" | "skulls") => Act::WheelCall,
         ("wheelbearer", _) => Act::WheelSlam,
-        _ => Act::Claw,
+        _ => Act::of(foe, attack).unwrap_or(Act::Claw),
     }
 }
 
@@ -50,7 +50,10 @@ pub fn warning(def: &AttackDef) -> Option<(Shape, bool)> {
             reach,
             ..
         } => (Shape::Lane(size, reach.min(14.0)), false),
-        Strike::Shots { .. } | Strike::Aura { .. } | Strike::Call { .. } => return None,
+        Strike::Lane { length, width } => (Shape::Lane(width * 0.5, length), false),
+        Strike::Shots { .. } | Strike::Aura { .. } | Strike::Call { .. } | Strike::Order { .. } => {
+            return None;
+        }
     })
 }
 
@@ -100,7 +103,10 @@ mod tests {
                 assert!((0.45..2.6).contains(&rate), "{} {}: {rate}", f.key, a.key);
                 let seen = matches!(
                     a.strike,
-                    Strike::Shots { .. } | Strike::Aura { .. } | Strike::Call { .. }
+                    Strike::Shots { .. }
+                        | Strike::Aura { .. }
+                        | Strike::Call { .. }
+                        | Strike::Order { .. }
                 );
                 assert!(warning(a).is_some() || seen, "{} {}", f.key, a.key);
                 // Whatever hurts is announced by a floor mark or by something one sees flying.

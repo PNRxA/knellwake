@@ -1111,7 +1111,7 @@ impl Beast {
             coat.y = 8.0 * (n.t * 1.3).sin();
         }
         match n.act {
-            Some(Act::Mow) => {
+            Some(Act::Scythe) => {
                 let k = tr(n.u, &[(0.0, 0.0), (0.6, 1.0), (1.45, 1.0), (1.8, 0.0)]);
                 let a = tr(
                     n.u,

@@ -40,6 +40,9 @@ pub fn stat_name(s: Stat) -> (&'static str, bool) {
         Stat::Crit => ("critical blows", true),
         Stat::Bell => ("charge for the bell", true),
         Stat::Leech => ("health for each blow", false),
+        Stat::Vigour => ("health", true),
+        Stat::Greed => ("gold", true),
+        Stat::Throat => ("room in the bell", true),
     }
 }
 
@@ -138,6 +141,7 @@ mod tests {
             rarity: 0,
             level,
             affixes: Default::default(),
+            relic: 0,
         }
     }
 

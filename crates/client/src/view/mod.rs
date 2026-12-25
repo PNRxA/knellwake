@@ -305,7 +305,7 @@ impl View {
             &mut self.fx.mark_mat,
         )?;
         self.fx.ground = a.desc.walk.clone();
-        self.fx.soil = a.open_land();
+        self.fx.daylight(a.open_land());
         self.area = Some(a);
         Ok(())
     }
@@ -664,7 +664,7 @@ impl View {
         near.sort_by(|a, b| a.0.total_cmp(&b.0));
         let mut at = vec![Vector4::new(h.x, h.z, 1.45, 0.85)];
         at.extend(near.iter().take(flora::CUTS - 1).map(|x| x.1));
-        a.open(&at);
+        a.part(&at);
     }
 
     // --- every frame -------------------------------------------------------------------------------------------------------------------

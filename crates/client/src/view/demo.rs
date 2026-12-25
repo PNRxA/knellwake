@@ -536,7 +536,7 @@ impl Play {
                         Kind::Pressman => Act::Lob,
                         Kind::Rookwife => Act::Scold,
                         Kind::Rook => Act::Stoop,
-                        Kind::Tatterjack => Act::Mow,
+                        Kind::Tatterjack => Act::Scythe,
                         _ => continue,
                     };
                     m.lands = view.act(m.id, a, 1.0);

@@ -323,7 +323,7 @@ impl Smoke {
                     let mut rng = knell_sim::geom::Rng::new(5);
                     let loot = &g.content.loot;
                     for i in 0..13 {
-                        let item = knell_sim::loot::roll(loot, 6, i % 4, &mut rng);
+                        let item = knell_sim::loot::roll(loot, 6, (i % 4, 1.0), &mut rng);
                         r.hero.save.pack.extend(item);
                     }
                     for i in [0, 1, 2, 5] {

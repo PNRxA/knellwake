@@ -1,5 +1,7 @@
 //! Effects of the open country: straw, must, fire in the stubble, furrows, wind, rooks.
 
+use std::collections::HashSet;
+
 use super::*;
 
 pub(super) struct Patch {
@@ -36,6 +38,7 @@ pub(super) struct Harvest {
     lobs: Vec<Lob>,
     birds: Vec<Bird>,
     burnt: Vec<V3>,
+    grown: Vec<V3>,
     /// middle, reach, time, duration
     waves: Vec<(V3, f32, f32, f32)>,
     /// direction, time since it was announced, warning, duration
@@ -43,6 +46,18 @@ pub(super) struct Harvest {
 }
 
 impl Fx {
+    /// Open country by day: clods instead of stones, warnings with a dark edge.
+    pub fn daylight(&mut self, on: bool) {
+        self.soil = on;
+        let r = self.a.ramp;
+        for (k, v) in [
+            ("day", if on { 1.0 } else { 0.0 }),
+            ("deep", f32::from(r.red)),
+            ("ink", f32::from(r.ink)),
+        ] {
+            self.warn_mat.set_shader_parameter(k, &v.to_variant());
+        }
+    }
     /// Bits of straw.
     pub fn straw(&mut self, p: V3, n: usize, v: f32, dir: V3) {
         for i in 0..n {
@@ -180,7 +195,22 @@ impl Fx {
     /// A square of stubble catches fire, burns for `burn` seconds and stays black.
     pub fn burn(&mut self, p: V3, half: f32, burn: f32) -> u32 {
         self.harvest.burnt.push(p);
-        self.patch(p, 0.0, (half * 1.5, half * 1.5), 1.0, 1e9, burn)
+        self.patch(p, 0.0, (half * 1.9, half * 1.9), 1.0, 1e9, burn)
+    }
+    /// The stubble on a burnt square has grown again.
+    pub fn regrow(&mut self, id: u32) {
+        let p = self
+            .harvest
+            .patches
+            .iter()
+            .find(|q| q.id == id)
+            .map(|q| q.p);
+        self.harvest.grown.extend(p);
+        self.mend(id);
+    }
+    /// Where plants came back since the last call.
+    pub fn take_grown(&mut self) -> Vec<V3> {
+        std::mem::take(&mut self.harvest.grown)
     }
     /// Where plants were burnt since the last call.
     pub fn take_burnt(&mut self) -> Vec<V3> {
@@ -255,6 +285,85 @@ impl Fx {
             );
         }
     }
+    /// One burning square: a ragged wall of flame towards whatever is still whole, low fire with gaps behind it.
+    fn burning_square(&mut self, q: &Patch, squares: &HashSet<(i32, i32)>, dt: f32) {
+        let u = (q.t * 2.5).min(1.0) * ((q.burn - q.t) * 1.2).min(1.0);
+        let k = (self.t * 12.0).floor();
+        let fire = self.a.ramp.fire;
+        let (cx, cz) = (q.p.x.floor() as i32, q.p.z.floor() as i32);
+        let dice = |i: i32| {
+            let n = cx.wrapping_mul(73_856_093)
+                ^ cz.wrapping_mul(19_349_663)
+                ^ i.wrapping_mul(83_492_791);
+            (n.rem_euclid(997)) as f32 / 997.0
+        };
+        let mut front = false;
+        for (d, (x, z)) in [(1, 0), (-1, 0), (0, 1), (0, -1)].into_iter().enumerate() {
+            if squares.contains(&(cx + x, cz + z)) {
+                continue;
+            }
+            front = true;
+            let n = V3::new(x as f32, 0.0, z as f32);
+            let along = V3::new(n.z, 0.0, n.x);
+            for i in 0..4 {
+                let r = dice(d as i32 * 7 + i);
+                let place = n * (0.30 + 0.34 * r) + along * ((i as f32 + r) * 0.25 - 0.5);
+                // tongues of very different height; each leaps up in its own time
+                let leap = (k * (0.5 + 0.5 * r) + r * 40.0).sin().abs();
+                let tall = (0.28 + 0.75 * r * r + 0.35 * leap) * u;
+                self.flame(q.p + place, tall * PPM_F, 4.0 + 3.5 * r, r * 3.0, fire, 0.4);
+            }
+        }
+        let low = u * (1.0 - 0.45 * (q.t / q.burn));
+        for i in 0..5 {
+            let r = dice(40 + i);
+            if r < 0.34 {
+                continue;
+            }
+            let place = V3::new(dice(50 + i) - 0.5, 0.0, dice(60 + i) - 0.5);
+            let lick = (k * 0.7 + r * 30.0).sin().abs();
+            self.flame(
+                q.p + place,
+                (0.10 + 0.20 * r * lick) * low * PPM_F,
+                3.0 + 2.5 * r,
+                r,
+                fire,
+                0.0,
+            );
+        }
+        if front && q.id.is_multiple_of(2) {
+            self.light(
+                q.p + V3::new(0.0, 0.7, 0.0),
+                2.6,
+                1.1 * u,
+                Hue::Candle,
+                false,
+            );
+        }
+        let r = self.a.ramp;
+        if self.rng.unit() < dt * if front { 2.4 } else { 0.7 } {
+            let look = Look {
+                drag: 0.35,
+                l0: 3.4,
+                l1: 1.2,
+                flag: 0.0,
+                ..LOOK
+            };
+            let v = V3::new(self.rng.range(0.3, 1.1), self.rng.range(1.1, 1.9), -0.2);
+            self.part(q.p + V3::new(0.0, 0.7, 0.0), v, "dust", r.char, 1.9, look);
+        }
+        if self.rng.unit() < dt * if front { 5.0 } else { 1.5 } {
+            let look = Look {
+                drag: 0.3,
+                l0: 5.0,
+                l1: 1.5,
+                ..LOOK
+            };
+            let v = V3::new(self.rng.range(0.0, 1.2), self.rng.range(1.2, 3.0), 0.0);
+            let at = q.p + V3::new(self.rng.range(-0.5, 0.5), 0.3, self.rng.range(-0.5, 0.5));
+            self.part(at, v, "dot1", r.ember, 1.3, look);
+        }
+    }
     /// Cues of the made things.
     pub(super) fn made_cue(&mut self, c: Cue, f: &Figure) {
         let (p, yaw) = (f.shown.origin, f.pose.yaw);
@@ -272,7 +381,7 @@ impl Fx {
                 }
             }
             Cue::Juice(n) => self.juice(f.center() + fwd * 0.5, usize::from(n)),
-            Cue::Mow(rad, h) => {
+            Cue::Cut(rad, h) => {
                 self.slash(
                     p + V3::new(0.0, h, 0.0),
                     fwd,
@@ -404,6 +513,13 @@ impl Fx {
         if let Some(m) = &mut h.mat {
             m.set_shader_parameter("tick", &(t * 12.0).floor().to_variant());
         }
+        // every square that is alight or black: where one ends, the fire has its front
+        let squares: HashSet<(i32, i32)> = h
+            .patches
+            .iter()
+            .filter(|q| q.kind as i32 == 1)
+            .map(|q| (q.p.x.floor() as i32, q.p.z.floor() as i32))
+            .collect();
         for q in &mut h.patches {
             q.t += dt;
             let grow = match q.kind as i32 {
@@ -429,31 +545,7 @@ impl Fx {
                 let hot = (1.0 - (q.t / (q.burn + 1.5)).min(1.0)).powf(0.7);
                 param(&mut q.node, "hot", (hot * 12.0).floor() / 12.0);
                 if q.kind as i32 == 1 && q.t < q.burn {
-                    let u = (q.t * 2.5).min(1.0) * ((q.burn - q.t) * 1.5).min(1.0);
-                    let s = f32::from((q.id % 97) as u8) * 0.13;
-                    self.blaze(q.p, 0.5, 0.80 * u, 3, s);
-                    self.blaze(q.p + V3::new(0.1, 0.0, 0.12), 0.5, 0.34 * u, 5, s + 0.4);
-                    if q.id % 3 == 0 {
-                        self.light(
-                            q.p + V3::new(0.0, 0.7, 0.0),
-                            2.6,
-                            1.1 * u,
-                            Hue::Candle,
-                            false,
-                        );
-                    }
-                    if self.rng.unit() < dt * 1.4 {
-                        let look = Look {
-                            drag: 0.4,
-                            l0: 1.5,
-                            l1: -1.0,
-                            flag: 0.0,
-                            ..LOOK
-                        };
-                        let v = V3::new(self.rng.range(0.2, 0.9), 1.5, -0.2);
-                        let r = self.a.ramp.char;
-                        self.part(q.p + V3::new(0.0, 0.8, 0.0), v, "dust", r, 1.5, look);
-                    }
+                    self.burning_square(q, &squares, dt);
                 }
             }
         }
@@ -593,6 +685,7 @@ impl Fx {
         h.patches.append(&mut self.harvest.patches);
         h.waves.append(&mut self.harvest.waves);
         h.burnt.append(&mut self.harvest.burnt);
+        h.grown.append(&mut self.harvest.grown);
         self.harvest = h;
         for p in landed {
             self.toss("pm_cask", p, 0, 0.0, 0.0);

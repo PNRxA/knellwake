@@ -63,6 +63,7 @@
     { "mesh": "brazier", "at": [51, -31], "r": 0.45 }, { "mesh": "brazier", "at": [75, -31], "r": 0.45 },
     { "mesh": "statue_a", "at": [51, -45.4], "yaw": 18, "r": 0.7 }, { "mesh": "statue_b", "at": [75, -45.4], "yaw": -18, "r": 0.7 }
   ],
+  "waypoints": [ { "key": "lychgate", "at": [-7, 5.5] }, { "key": "garth", "at": [34.5, 7] }, { "key": "bell_walk", "at": [55, -9] }, { "key": "court", "at": [63, -24.5] } ],
   "gates": [
     { "key": "garth_gate", "wall": [31, 13, 37, 13, 0.6], "after": ["garth"] },
     { "key": "short_way", "wall": [49, -8.5, 49, -3.5, 0.6], "after": ["bell_walk"] },
@@ -100,7 +101,7 @@
       "waves": [ [ { "foe": "wheelbearer", "at": [63, -45], "more": false } ] ] }
   ],
   "exits": [
-    { "at": [63, -50, 1.6], "to": "rowanfall", "arrive": [0, 0], "after": ["court"] }
+    { "at": [63, -50, 1.6], "to": "rowanfall", "arrive": [-6, 7.5], "after": ["court"] }
   ],
   "hazards": [
     { "key": "masonry", "zone": { "poly": [[52,-17],[74,-17],[74,4],[52,4]] }, "every": [3.5, 7], "radius": 1.5, "windup": 1.5, "damage": 22, "near": 3 }

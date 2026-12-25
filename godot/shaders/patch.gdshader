@@ -18,7 +18,7 @@ void fragment() {
 		float d = grow * (1.0 - gone * 0.8) - length(q / size) * 1.12 - (n - 0.5) * 0.55; if (d < 0.0) discard;
 		ramp = must_ramp; wet = 2.0; lv = d < 0.05 ? 1.6 : (d > 0.20 && fine > 0.62 ? 4.6 : (n > 0.52 ? 3.4 : 2.7)); if (d > 0.12 && hash1(floor(g / vec2(7.0, 3.0)) + floor(tick / 5.0)) > 0.95) lv = 6.0;
 	} else if (kind < 1.5) {
-		float d = grow - max(abs(q.x) / size.x, abs(q.y) / size.y) * 1.12 - (n - 0.5) * 0.9; if (d < 0.0 || fine < gone) discard;
+		vec2 a = abs(q) / size; float d = grow - mix(max(a.x, a.y), length(a) * 0.80, 0.6) * 1.55 - (n - 0.5) * 1.5; if (d < 0.0 || fine < gone) discard;
 		ramp = char_ramp; lv = fine > 0.66 ? 3.8 : (n > 0.5 ? 2.2 : 1.4); if (hot > 0.0 && fine > 1.0 - hot * 0.42 && hash1(floor(g / 2.0) + floor(tick / 3.0)) > 0.4) { ramp = ember_ramp; lv = 3.0 + 2.5 * hot; fl = 2.0; }
 	} else {
 		// q.y runs along the furrow; clods thrown up on both sides, dark wet earth in the cuts of the seven teeth

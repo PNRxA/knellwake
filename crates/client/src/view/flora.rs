@@ -132,11 +132,12 @@ impl Flora {
         }
     }
     /// What stood here is charred.
-    pub fn char(&mut self, at: &[Vector3]) {
+    pub fn char(&mut self, at: &[Vector3], black: bool) {
         for p in at {
             let (x, y) = ((p.x - self.rect[0]) as i32, (p.z - self.rect[1]) as i32);
             if x >= 0 && y >= 0 && x < self.burnt.get_width() && y < self.burnt.get_height() {
-                self.burnt.set_pixel(x, y, Color::WHITE);
+                let c = if black { Color::WHITE } else { Color::BLACK };
+                self.burnt.set_pixel(x, y, c);
             }
         }
         if !at.is_empty() {

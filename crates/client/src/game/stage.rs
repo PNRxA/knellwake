@@ -297,6 +297,15 @@ impl Stage {
                 }
                 self.hear("hero/hurt", 1.0, None);
             }
+            Out::Burst { at, radius } => {
+                let r = view.assets.ramp;
+                view.fx
+                    .sparks(up(*at, 0.6), Vector3::UP, 22, 6.0, r.ember, 1.4);
+                view.fx.dust(v3(*at), 10, radius * 0.4, 3.0 * radius, true);
+                view.fx
+                    .glow(up(*at, 0.6), radius * 1.6, 2.0, Hue::Candle, 0.4);
+            }
+            Out::Chime { at, radius } => view.fx.toll(v3(*at), *radius, false),
             Out::Evaded => self.hear("hero/dodge", 1.3, None),
             Out::Dodge => {
                 self.begin_own(view, c, HeroAct::Dodge);
@@ -947,7 +956,7 @@ impl Stage {
                     _ => {}
                 }
             }
-            if let (Strike::Wave { radius, width }, true) = (def.strike, secs <= 0.0) {
+            if let (&Strike::Wave { radius, width }, true) = (&def.strike, secs <= 0.0) {
                 let part = (-secs / def.active).min(1.0);
                 let r = radius * part + width / 2.0;
                 view.fx.wave(u32::from(t.enemy.0), from, r, width, false);

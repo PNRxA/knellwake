@@ -41,6 +41,8 @@ numbered! {
         Guard,
         /// A boss between two phases. Can't be hit.
         Change,
+        /// Pretends to be a thing of the place. Can be hit, and hard.
+        Posed,
     }
 }
 
@@ -83,8 +85,10 @@ pub struct EnemySnap {
     pub attack: u8,
     /// Since when it does so, in 1/50 s, at most 255.
     pub since: u8,
-    /// Armour left, of 127.
+    /// Armour left, of 126.
     pub armour: u8,
+    /// On fire.
+    pub lit: bool,
     /// Larger and stronger than its kind.
     pub elite: bool,
 }
@@ -105,7 +109,7 @@ impl From<EnemySnap> for [u8; 12] {
             e.hp,
             e.act as u8 | e.attack << 4,
             e.since,
-            e.armour & 127 | u8::from(e.elite) << 7,
+            (e.armour.min(126) / 2) | (u8::from(e.lit) << 6) | (u8::from(e.elite) << 7),
         ]
     }
 }
@@ -121,7 +125,8 @@ impl From<[u8; 12]> for EnemySnap {
             act: Act::from_u8(act & 15),
             attack: act >> 4,
             since,
-            armour: armour & 127,
+            armour: (armour & 63) * 2,
+            lit: armour & 64 != 0,
             elite: armour > 127,
         }
     }
@@ -141,7 +146,7 @@ pub struct PlayerState {
     pub since: u8,
     pub hp: u16,
     pub hp_max: u16,
-    /// Charge of the hand bell, 0-100.
+    /// Charge of the hand bell; 100 for one Toll, at most 200.
     pub bell: u8,
 }
 
@@ -181,7 +186,7 @@ impl From<[u8; 16]> for PlayerState {
             since: b[9],
             hp: u16::from_le_bytes([b[10], b[11]]),
             hp_max: u16::from_le_bytes([b[12], b[13]]),
-            bell: b[14].min(100),
+            bell: b[14].min(200),
         }
     }
 }

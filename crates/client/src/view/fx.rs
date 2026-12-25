@@ -1624,7 +1624,11 @@ impl Fx {
             }
             on
         });
-        let (peak, swell) = if self.soft { (0.5, 0.16) } else { (1.0, 0.0) };
+        let (peak, swell) = match (self.soft, self.soil) {
+            (true, true) => (0.34, 0.2),
+            (true, false) => (0.5, 0.16),
+            _ => (1.0, 0.0),
+        };
         for i in 0..self.glows.len() {
             let g = &mut self.glows[i];
             g.t += dt;

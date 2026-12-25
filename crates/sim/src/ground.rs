@@ -24,11 +24,26 @@ pub struct Ground {
     h: usize,
     /// Distance to the nearest wall; negative inside of it.
     dist: Vec<f32>,
+    /// The same without water, for shots and eyes. Empty: there is no water.
+    air: Vec<f32>,
     gates: Vec<[f32; 5]>,
 }
 
 impl Ground {
     pub fn new(def: &AreaDef) -> Self {
+        let mut solid = def.block.clone();
+        solid.extend(def.props.iter().map(crate::content::PropDef::body));
+        let mut g = Self::measure(def, &solid);
+        if !def.water.is_empty() {
+            let air = std::mem::take(&mut g.dist);
+            solid.extend(def.water.iter().cloned());
+            g = Self::measure(def, &solid);
+            g.air = air;
+        }
+        g
+    }
+
+    fn measure(def: &AreaDef, block: &[Shape]) -> Self {
         let bounds = def.walk.iter().map(Shape::bounds).reduce(|a, b| {
             let lo = v2(a.0.x.min(b.0.x), a.0.z.min(b.0.z));
             (lo, v2(a.1.x.max(b.1.x), a.1.z.max(b.1.z)))
@@ -37,8 +52,7 @@ impl Ground {
         let origin = lo - v2(1.0, 1.0);
         let size = hi - origin + v2(1.0, 1.0);
         let (w, h) = ((size.x / NODE) as usize + 2, (size.z / NODE) as usize + 2);
-        let mut block = def.block.clone();
-        block.extend(def.props.iter().map(crate::content::PropDef::body));
+
         let open =
             |p: V2| def.walk.iter().any(|s| s.contains(p)) && !block.iter().any(|s| s.contains(p));
         let mut dist = vec![FAR; w * h];
@@ -58,7 +72,7 @@ impl Ground {
                 }
             }
         };
-        for s in def.walk.iter().chain(&block) {
+        for s in def.walk.iter().chain(block) {
             s.edge(0.1, &mut wall);
         }
         for (i, d) in dist.iter_mut().enumerate() {
@@ -73,6 +87,7 @@ impl Ground {
             w,
             h,
             dist,
+            air: Vec::new(),
             gates,
         }
     }
@@ -80,6 +95,20 @@ impl Ground {
     /// Distance from `p` to the nearest wall (at most 3 m); negative inside of it. `open`: a bit
     /// for each gate that does not count.
     pub fn clearance(&self, p: V2, open: u32) -> f32 {
+        self.measured(&self.dist, p, open)
+    }
+
+    /// The same for what flies: water is no wall.
+    pub fn air(&self, p: V2, open: u32) -> f32 {
+        let d = if self.air.is_empty() {
+            &self.dist
+        } else {
+            &self.air
+        };
+        self.measured(d, p, open)
+    }
+
+    fn measured(&self, dist: &[f32], p: V2, open: u32) -> f32 {
         let at = (p - self.origin) * (1.0 / NODE);
         let max = v2(self.w as f32 - 1.001, self.h as f32 - 1.001);
         if !(at.x >= 0.0 && at.z >= 0.0 && at.x < max.x && at.z < max.z) {
@@ -88,7 +117,7 @@ impl Ground {
         let (x, z) = (at.x as usize, at.z as usize);
         let (fx, fz) = (at.x.fract(), at.z.fract());
         let i = z * self.w + x;
-        let row = |i: usize| self.dist[i] * (1.0 - fx) + self.dist[i + 1] * fx;
+        let row = |i: usize| dist[i] * (1.0 - fx) + dist[i + 1] * fx;
         let mut d = row(i) * (1.0 - fz) + row(i + self.w) * fz;
         for g in self.shut(open) {
             d = d.min(p.dist(on_segment(p, v2(g[0], g[1]), v2(g[2], g[3]))) - g[4] / 2.0);
@@ -140,10 +169,19 @@ impl Ground {
 
     /// Whether a body of radius `r` can go straight from `a` to `b`.
     pub fn clear(&self, a: V2, b: V2, r: f32, open: u32) -> bool {
+        Self::free_way(a, b, r, |p| self.clearance(p, open))
+    }
+
+    /// Whether one sees `b` from `a`, and can shoot there.
+    pub fn sees(&self, a: V2, b: V2, open: u32) -> bool {
+        Self::free_way(a, b, 0.05, |p| self.air(p, open))
+    }
+
+    fn free_way(a: V2, b: V2, r: f32, clearance: impl Fn(V2) -> f32) -> bool {
         let (d, len) = ((b - a).unit(), a.dist(b));
         let mut t = 0.0;
         while t < len {
-            let c = self.clearance(a + d * t, open);
+            let c = clearance(a + d * t);
             if c < r {
                 return false;
             }

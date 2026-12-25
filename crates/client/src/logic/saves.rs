@@ -142,6 +142,7 @@ mod tests {
             rarity: 2,
             level: 3,
             affixes: [Affix { id: 1, value: 4 }].into_iter().collect(),
+            relic: 0,
         });
         s.store(3, &c).unwrap();
         assert_eq!(s.load(3), Place::Taken(Box::new(c.clone())));
