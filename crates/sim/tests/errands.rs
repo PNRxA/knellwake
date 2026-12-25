@@ -381,3 +381,35 @@ fn whoever_was_led_waits_where_all_fell() {
     assert_eq!(state(&t), EventState::Waiting, "and we are told");
     assert!(who(&t).unwrap().dist(at) < 1.0);
 }
+
+/// Bells that have to ring together: one sees how long the first of them still does, and whoever is
+/// too late begins anew and has lost nothing.
+#[test]
+fn it_is_shown_how_long_a_bell_still_rings() {
+    let job = r#""points": [[8, 0], [24, 0]], "radius": 3, "toll": 1.0, "keep": 12"#;
+    let mut t = table(job, 1);
+    t.players[0].passive = true;
+    let rings = |t: &mut Table, x: f32| {
+        let p = &mut t.players[0];
+        (p.hero.pos, p.hero.bell) = (v2(x, 0.0), 100.0);
+        p.passive = false;
+        p.input = Some(Input {
+            toll: true,
+            ..Default::default()
+        });
+        t.frame();
+        t.players[0].passive = true;
+        t.run(0.6, |_| false);
+    };
+    let left = |t: &Table| t.players[0].mirror.errands.get(&0).map_or(0.0, |e| e.left);
+    rings(&mut t, 8.0);
+    assert!((10.0..12.0).contains(&left(&t)), "{}", left(&t));
+    t.run(5.0, |_| false);
+    assert!((5.0..7.0).contains(&left(&t)), "{}", left(&t));
+    let hp = t.players[0].hero.hp;
+    t.run(9.0, |_| false);
+    assert!(state(&t) != EventState::Done && t.players[0].hero.hp >= hp);
+    rings(&mut t, 8.0);
+    rings(&mut t, 24.0);
+    assert!(done(&t));
+}

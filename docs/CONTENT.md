@@ -158,7 +158,8 @@ What a rule does sets off no other rule, except by killing. The tests refuse a n
 | `finds` | Things that lie around, at most 128: `chest` (things and gold for everybody near), `pot` (breaks at a blow), `gold`, `shrine` (half the health back, a full bell, 45 s of strength for those within 9 m), `note` (`text`: key of a text). `after` as for gates. Each once |
 | `people` | who talks: `who` (figure; of several of the same kind only the nearest is there), `at`, `yaw`, `after`, `until` (groups or events here, or `area/event`; `book=2`: if the second answer was given), `does` (`smith`, `stash`), `says`: `text`, `hint` (what to press), `after`, `fallen` (only after one was struck down here); the last one that is due is said. The world knows nothing of them, so nothing can depend on them |
 | `hums` | fill the bells of all near: `at`, `radius`, `charge` a second (of 100), `until` |
-| `danger` | how hard enemies and dangers hit here, compared with others of their level (1). What one wears grows faster than enemies do; the map tool measures it |
+| `topples` | walls that creak and come down once on whoever comes near: `at` (middle of the foot), `turn` (0: to the south, 90: to the east), `many` parts of 2.25 m, `wait` seconds until they fall (0.55 s more until they hit), `near`, `damage` (twice that for enemies). They reach 3.4 m, then lie there and block: gate bits after those of the roots, open while they stand. The content is refused if anything could be cut off by them (`topple.rs`; the picture: `view/topple.rs`) |
+| `danger` | how hard enemies and dangers hit here, compared with others of their level (1). It evens out which enemies a map has: many slow strikes hurt less than many quick ones. It is not there for what one wears; the map tool measures it |
 | `waypoints`, more | `after`: does not burn before. In maps with packs one gets up at the last fire one has been at |
 | `events`, more | `gives`: a thing for this slot for certain, besides `loot`. `side`: nobody has to. `options`: the answers of `choose`, as texts. A point with nobody near stays full for its `keep` if no waves come. `name` and `text` may be keys of texts |
 | `groups`, more | `side`: nobody has to clear it. `sight`: how far they see before they are awake, as part of what their kind sees. `walks`: places they go round to until they see somebody. `pack`: they gather out of reach first, up to 2.6 s, on two sides and with one or two behind, then come together; one pack in eight calls the nearest one (`ServerMsg::Called`). In all maps no more wake while 12 + 7 for each player are awake; the last pack may go beyond that. `ground`, `new`: for the check of variety only |
@@ -406,3 +407,12 @@ and sees the second 0.3 s after it was announced has to have a way out of both. 
 
 All that is said and read in an act, in one file, ready to be translated: key -> `who` (empty: a thing, or what one sees) and `text`. Written `act1/osk_meets` in the data; every key is checked. Keys never change once released: characters remember what they have heard by them.
 In hints `{toll}`, `{tree}`, `{use}`, `{dodge}`, `{strike}` stand for the button of the device in use. Said with enemies near: two short sentences at most.
+
+## Always a way out (`fair.rs`)
+
+Before an enemy announces a blow, the world looks at whether everybody within 24 m could still get away unhurt from that one **and** from all that is on its way (blows, echoes, shots, falling things, fires, a censer), if they begin to react 0.3 s from now, from where they are, with the dodge they have; also if they stop or turn round before they have seen it. If not, the enemy waits 0.1 to 0.3 s or does something else; a boss keeps the first strike of a phase in mind. Whoever stands in a corner from which not even that single blow leaves a way has chosen that: it comes all the same.
+`tests/fields.rs` draws 7700 threesomes at random, bosses and their helpers among them, and wants a way out of each; `tests/fair.rs` lets one and four perfect dodgers live through mixed packs and mini-bosses (fewer than one blow in 500 may hit).
+
+## How enemies grow
+
+`level_times`: 14 % more with each level. From level 4 on there is something in every slot, and what one wears and has learned grows a little faster than that; `xp.long.foes` in `hero.json` lets enemies keep up (1 % damage and 2.2 % health a level more). `what_one_wears_keeps_pace_with_the_enemies` holds it within 20 % up to level 25.

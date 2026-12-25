@@ -22,6 +22,10 @@ use crate::view::lights::Hue;
 use crate::view::outfit::Outfit;
 use crate::view::{Act, Death, Id, Kind, View, moves};
 
+const BARREL: &str = "wine_barrel";
+/// Numbers of the barrels among what rolls.
+const BARRELS: u32 = 70_000;
+
 pub fn v3(p: V2) -> Vector3 {
     Vector3::new(p.x, 0.0, p.z)
 }
@@ -100,6 +104,11 @@ pub struct Stage {
     friends: BTreeMap<PlayerId, Person>,
     /// Things that lie around, by number, as long as they are near: whether they are done, and what one sees of them.
     finds: BTreeMap<usize, (bool, Vec<Gd<MeshInstance3D>>)>,
+    barrels: BTreeMap<EnemyId, V2>,
+    /// One of them rolls.
+    pub rolls: bool,
+    /// Walls that have been seen falling: which, and when.
+    falls: BTreeSet<(u8, u32)>,
     /// By kind: the figure, and where they stand.
     people: BTreeMap<String, (Id, V2)>,
     told: BTreeMap<(EnemyId, u32), Told>,
@@ -219,6 +228,10 @@ impl Stage {
             view.fx.wheel_end(w);
         }
         self.rolling = None;
+        for (k, _) in std::mem::take(&mut self.barrels) {
+            view.fx.barrel_end(BARRELS + u32::from(k.0), false);
+        }
+        self.falls.clear();
         self.glows.clear();
         self.zones.clear();
         self.wet.clear();
@@ -568,6 +581,11 @@ impl Stage {
                 ..
             } => {
                 let at: V2 = (*pos).into();
+                if self.barrels.remove(enemy).is_some() {
+                    view.fx.barrel_end(BARRELS + u32::from(enemy.0), true);
+                    self.hear("thing/barrel_burst", 1.0, Some(v3(at)));
+                    return;
+                }
                 let Some(b) = self.foes.remove(enemy) else {
                     return;
                 };
@@ -926,10 +944,27 @@ impl Stage {
                 view.despawn(b.id);
             }
         }
+        self.rolls = false;
+        // (Out of sight, not broken.)
+        self.barrels.retain(|k, _| {
+            let there = m.foes.contains_key(k);
+            if !there {
+                view.fx.barrel_end(BARRELS + u32::from(k.0), false);
+            }
+            there
+        });
         for (key, f) in &m.foes {
             let Some(def) = c.foe(f.snap.kind) else {
                 continue;
             };
+            // A barrel is a thing: it lies there, or it rolls.
+            if def.key == BARREL {
+                let id = BARRELS + u32::from(key.0);
+                view.fx.barrel(id, v3(f.pos), yaw(f.face));
+                let before = self.barrels.insert(*key, f.pos);
+                self.rolls |= before.is_some_and(|p| p.dist(f.pos) > 0.01);
+                continue;
+            }
             // Under the sand one still sees where it lies.
             let sand = def.key == "cockler";
             if f.snap.act == Does::Hidden && !sand {
@@ -1482,6 +1517,16 @@ impl Stage {
             on.insert(key);
             let left = ((lands - m.now) / 1000.0) as f32;
             let first = self.zones.insert(key);
+            if let ZoneKind::Topple(i) = z.kind
+                && first
+                && self.falls.insert((i, z.at))
+                && let Some(t) = c
+                    .area(m.area.area)
+                    .and_then(|a| a.def.topples.get(usize::from(i)))
+            {
+                view.topple(v3(t.at), t.turn, usize::from(t.many), t.wait);
+                self.hear("thing/shelf_fall", 1.0, Some(v3(t.at)));
+            }
             if first && left > 0.0 {
                 view.warn(crate::view::Shape::Circle(radius), v3(p), 0.0, left);
                 if matches!(z.kind, ZoneKind::Hazard(_)) {

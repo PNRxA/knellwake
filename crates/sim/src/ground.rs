@@ -3,8 +3,6 @@
 //! Made once for each area: a grid with the distance to the nearest wall at every node. Gates are
 //! looked at separately, since they open.
 
-use std::collections::BinaryHeap;
-
 use crate::content::AreaDef;
 use crate::geom::{Shape, V2, mix, on_segment, v2};
 
@@ -27,6 +25,8 @@ pub struct Ground {
     /// The same without water, for shots and eyes. Empty: there is no water.
     air: Vec<f32>,
     gates: Vec<[f32; 5]>,
+    /// The distance in the middle of each cell of the path finding, without gates.
+    rooms: Vec<f32>,
 }
 
 /// Shapes by squares of the ground, so that one need not ask each of them.
@@ -68,6 +68,7 @@ impl Ground {
     pub fn new(def: &AreaDef) -> Self {
         let mut solid = def.block.clone();
         solid.extend(def.props.iter().map(crate::content::PropDef::body));
+        solid.extend(def.topples.iter().map(crate::content::ToppleDef::foot));
         let mut g = Self::measure(def, &solid);
         if !def.water.is_empty() || !def.rails.is_empty() {
             let air = std::mem::take(&mut g.dist);
@@ -75,6 +76,9 @@ impl Ground {
             g = Self::measure(def, &solid);
             g.air = air;
         }
+        let (w, h) = (g.w / CELL, g.h / CELL);
+        let room = |c| g.clearance(g.origin + centre(c, w), u32::MAX);
+        g.rooms = (0..w * h).map(room).collect();
         g
     }
 
@@ -125,7 +129,10 @@ impl Ground {
             }
         }
         let gates = def.gates.iter().map(|g| g.wall);
-        let gates = gates.chain(def.roots.iter().map(|r| r.wall)).collect();
+        let gates = gates.chain(def.roots.iter().map(|r| r.wall));
+        let gates = gates
+            .chain(def.topples.iter().map(crate::content::ToppleDef::lies))
+            .collect();
         Self {
             origin,
             w,
@@ -133,6 +140,7 @@ impl Ground {
             dist,
             air: Vec::new(),
             gates,
+            rooms: Vec::new(),
         }
     }
 
@@ -281,14 +289,31 @@ impl Ground {
         let Some(start) = flow.cell(self.free(goal, TIGHT + 0.1, open)) else {
             return flow;
         };
-        let passable = |c: usize| self.clearance(flow.origin + centre(c, w), open);
+        let shut: Vec<[f32; 5]> = self.shut(open).copied().collect();
+        let passable = |c: usize| {
+            let mut room = self.rooms[c];
+            for g in &shut {
+                let p = self.origin + centre(c, w);
+                let off = p.dist(on_segment(p, v2(g[0], g[1]), v2(g[2], g[3])));
+                room = room.min(off - g[4] / 2.0);
+            }
+            room
+        };
         // (Cost in tenths of a cell.)
         let max = (reach / (NODE * CELL as f32) * 10.0) as u16;
-        let mut queue = BinaryHeap::new();
+        // (No step costs more than 20: a ring of lists, one for each cost, needs no sorting.)
+        let mut ring: [Vec<usize>; 32] = Default::default();
+        let (mut now, mut left) = (0u16, 1);
         let mut steps = std::mem::take(&mut flow.steps);
         steps[start] = 0;
-        queue.push(std::cmp::Reverse((0u16, start)));
-        while let Some(std::cmp::Reverse((d, c))) = queue.pop() {
+        ring[0].push(start);
+        while left > 0 {
+            let Some(c) = ring[usize::from(now % 32)].pop() else {
+                now += 1;
+                continue;
+            };
+            left -= 1;
+            let d = now;
             if d > steps[c] {
                 continue;
             }
@@ -310,7 +335,8 @@ impl Ground {
                 let cost = d + straight + if room < 0.9 { 6 } else { 0 };
                 if cost < steps[n] {
                     steps[n] = cost;
-                    queue.push(std::cmp::Reverse((cost, n)));
+                    ring[usize::from(cost % 32)].push(n);
+                    left += 1;
                 }
             }
         }

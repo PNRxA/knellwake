@@ -1649,6 +1649,8 @@ impl Game {
             on(self.stage.is_rolling(), 1.0),
             0.15,
         );
+        self.audio
+            .hold("thing/barrel_loop", on(self.stage.rolls, 0.8), 0.2);
         let spawns = area
             .def
             .groups

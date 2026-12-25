@@ -218,6 +218,8 @@ pub struct Hero {
     cleared: u32,
     /// A skill or dodge that was asked for a little early.
     wants: Option<(Want, f32)>,
+    /// Where they want to go now: a dodge goes there, not where they went before.
+    wish: V2,
     tell_in: f32,
     pub(crate) rng: Rng,
 }
@@ -280,6 +282,7 @@ impl Hero {
             spare: true,
             cleared: 0,
             wants: None,
+            wish: V2::ZERO,
             tell_in: 0.0,
             rng: Rng::new(seed),
             stats,
@@ -597,6 +600,7 @@ impl Hero {
                 self.blow = None;
                 let dodge = Input {
                     dodge: input.dodge,
+                    go: input.go,
                     ..Input::default()
                 };
                 self.want(dt, &dodge);
@@ -642,6 +646,7 @@ impl Hero {
     }
 
     fn want(&mut self, dt: f32, input: &Input) {
+        self.wish = input.go;
         if let Some((_, left)) = &mut self.wants {
             *left -= dt;
         }
@@ -690,7 +695,9 @@ impl Hero {
             Some(Want::Dodge) if self.dodge_in <= 0.0 => {
                 self.wants = None;
                 self.blow = None;
-                let to = if self.vel.len() > 0.5 {
+                let to = if self.wish.len() > 0.2 {
+                    self.wish.unit()
+                } else if self.vel.len() > 0.5 {
                     self.vel.unit()
                 } else {
                     V2::from_angle(self.face)
@@ -809,12 +816,8 @@ impl Hero {
         }
         let before = self.pos;
         if let Some((dir, t)) = &mut self.dodging {
-            // Fast at first, and slower towards the end.
-            let part = |t: f32| {
-                let k = (t / h.dodge.secs).min(1.0);
-                k * (1.6 - 0.6 * k)
-            };
-            let by = *dir * (h.dodge.length * (part(*t + dt) - part(*t)));
+            let d = &h.dodge;
+            let by = *dir * (d.length * (d.part(*t + dt) - d.part(*t)));
             *t += dt;
             let over = *t >= h.dodge.secs;
             self.pos = ground.slide(self.pos, by, r, open);

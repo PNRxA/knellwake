@@ -13,7 +13,7 @@ use knell_protocol::{
 };
 
 use crate::cloud::Cloud;
-use crate::content::{AttackDef, Content, PersonDef, SayDef, Strike, level_times};
+use crate::content::{AttackDef, Content, PersonDef, SayDef, Strike};
 use crate::geom::{V2, turn};
 use crate::ground::Ground;
 use crate::tide::Depth;
@@ -634,7 +634,7 @@ impl Mirror {
     /// What the damage of everything here is multiplied with.
     pub fn hits(&self, c: &Content) -> f32 {
         let danger = c.area(self.area.area).map_or(1.0, |a| a.def.danger);
-        level_times(self.foe_level(c)) * self.tier_def(c).damage * danger
+        c.foe_times(self.foe_level(c)).0 * self.tier_def(c).damage * danger
     }
 
     /// Whether the stubble at `p` burns and hurts.
@@ -715,6 +715,18 @@ impl Mirror {
         keys.iter().any(one)
     }
 
+    /// How many places of this act are behind us: those that come before the farthest fire of the
+    /// campaign one has been at. (That stays, whatever fills anew in a night.)
+    pub fn behind(&self, c: &Content, act: u8) -> usize {
+        let been = |a: &crate::content::Area| {
+            let there = |s: &AreaState| s.area == a.def.id && s.ways != 0;
+            self.realm.iter().any(there) || there(&self.area)
+        };
+        let far = c.areas.iter().rposition(been).unwrap_or(0);
+        let before = c.areas[..far].iter();
+        before.filter(|a| a.def.act == act).count()
+    }
+
     /// Who is here just now for somebody at `at`, and what they have to say.
     pub fn people<'a>(&self, c: &'a Content, at: V2) -> Vec<(&'a PersonDef, Option<&'a SayDef>)> {
         let Some(area) = c.area(self.area.area) else {
@@ -789,14 +801,8 @@ impl Mirror {
         f: &FoeView,
     ) -> Option<(V2, &'a crate::content::OrbitDef)> {
         let o = c.foe(f.snap.kind)?.orbit.as_ref()?;
-        let up = !matches!(
-            f.snap.act,
-            Act::Idle | Act::Stagger | Act::Rise | Act::Hidden
-        );
-        // (By the clock of the world: the same for all who look.)
-        let part = (self.now / 1000.0 / f64::from(o.secs) + f64::from(f.snap.id.0) * 0.37) % 1.0;
-        let at = V2::from_angle(part as f32 * std::f32::consts::TAU);
-        up.then(|| (f.pos + at * o.radius, o))
+        let at = V2::from_angle(o.angle(self.now, f.snap.id));
+        crate::content::OrbitDef::goes(f.snap.act).then(|| (f.pos + at * o.radius, o))
     }
 
     /// Nets that are held just now: from where to where, and what they are like.
@@ -826,7 +832,7 @@ impl Mirror {
                 ZoneKind::Attack { kind, attack } => attack_def(c, kind, attack)
                     .and_then(|a| a.leaves)
                     .is_some_and(|l| l.slick),
-                ZoneKind::Hazard(_) => false,
+                ZoneKind::Hazard(_) | ZoneKind::Topple(_) => false,
             };
             slick && V2::from(z.pos).dist(p) < f32::from(z.radius) / 16.0
         })

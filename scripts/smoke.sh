@@ -5,6 +5,7 @@
 #   scripts/smoke.sh players [outdir]    eight kinds of players, good and bad, one after the other; a table of how they fared
 #   scripts/smoke.sh sight [outdir]      recorded fights, always the same: how well one sees the warden and the warnings (the worst pictures into outdir)
 #   scripts/smoke.sh tapes               records them anew (after a change of the protocol)
+#   scripts/smoke.sh area <key:level> [outdir]   one area, by somebody who comes there with things of that level
 #   scripts/smoke.sh killed              the game is killed at six moments and begun again: nothing is lost
 #   scripts/smoke.sh broken              breaks one thing after the other on purpose: each check has to notice
 #   scripts/smoke.sh short               title, menus, bag, settings: for CI
@@ -20,7 +21,7 @@ cut() {
 }
 end() { for p in "${PIDS[@]:-}"; do [ -n "$p" ] && pkill -KILL -s "$p" 2>/dev/null; done; rm -rf "$T"; }
 trap end EXIT INT TERM
-[ -n "$OUT" ] && OUT=$(realpath -m "$OUT") && mkdir -p "$OUT"
+[ -n "$OUT" ] && [ "$WHAT" != area ] && OUT=$(realpath -m "$OUT") && mkdir -p "$OUT"
 keep() { [ -n "$OUT" ] && cp "$T"/*.log "$OUT/"; }
 case $WHAT in
 short) "$ROOT/scripts/play.sh" 400 "$T/short.log" --smoke=look --seed=5 --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
@@ -58,6 +59,7 @@ broken)
   }
   TAPES="$ROOT/crates/client/tests/tapes"; mkdir -p "$T/none"
   try dodge "a dodge does not begin" --smoke=look --break=dodge
+  try turn "a dodge goes the wrong way" --smoke=look --break=turn
   try clothes "new clothes are not seen" --smoke=look --break=clothes
   try saves "no game has begun" --smoke=look --break=saves
   try error "on purpose" --smoke=look --break=error
@@ -78,8 +80,16 @@ broken)
   try mute "never heard" --smoke=solo --break=mute
   keep; exit $BAD ;;
 tapes)
-  mkdir -p "$ROOT/crates/client/tests/tapes"
-  "$ROOT/scripts/play.sh" 1500 "$T/tapes.log" --smoke=solo --seed=${SEED:-5} --steps=6 --shots=none --tapes="$ROOT/crates/client/tests/tapes" --user="$T/u"; RC=$?; keep; exit $RC ;;
+  # From the areas in which these fights are; whoever plays has things of that level.
+  mkdir -p "$ROOT/crates/client/tests/tapes"; BAD=0
+  for B in ${BEGIN:-cloister:4 belfry_court:7 rowanfall:9}; do
+    "$ROOT/scripts/play.sh" 3000 "$T/tapes_${B%:*}.log" --smoke=solo --seed=${SEED:-5} --steps=6 --shots=none --begin=$B --only=1 --limit=1500 --tapes="$ROOT/crates/client/tests/tapes" --user="$T/${B%:*}" || BAD=1
+  done
+  keep; exit $BAD ;;
+area)
+  # One area: scripts/smoke.sh area almonry:2 [outdir]
+  B=${2:?which area, and what level}; OUT=${3:-}; [ -n "$OUT" ] && OUT=$(realpath -m "$OUT") && mkdir -p "$OUT"
+  "$ROOT/scripts/play.sh" 3600 "$T/area_${B%:*}.log" --smoke=solo --seed=${SEED:-5} --steps=${STEPS:-6} --begin=$B --only=1 --limit=${LIMIT:-1500} ${QUALITY:+--quality=$QUALITY} --shots=${SHOTS:-none} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
 solo | hurt)
   P=good; [ "$WHAT" = hurt ] && P=careless
   "$ROOT/scripts/play.sh" ${WALL:-9000} "$T/$WHAT.log" --smoke=solo --seed=5 --steps=${STEPS:-6} --player=$P ${QUALITY:+--quality=$QUALITY} ${ACTS:+--acts=all} ${DRAFT:+--draft=$DRAFT} ${SHOTS:+--shots=$SHOTS} --limit=${LIMIT:-6000} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
@@ -123,5 +133,5 @@ together)
   # A code belongs into no log, with or without its dash.
   if grep -qiE "$CODE|${CODE//-/}" "$T"/*.log; then echo "the code is in a log"; exit 1; fi
   echo "host $RA, guest $RB"; [ $RA = 0 ] && [ $RB = 0 ] ;;
-*) sed -n 2,13p "$0"; exit 1 ;;
+*) sed -n 2,14p "$0"; exit 1 ;;
 esac

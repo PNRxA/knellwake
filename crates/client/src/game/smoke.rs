@@ -70,6 +70,8 @@ pub struct Smoke {
     cloak: u8,
     /// A dodge has been pressed in this frame.
     pressed: bool,
+    /// And it has to go this way.
+    turned: Option<(f32, f32)>,
     player: Player,
     report: Report,
     /// When this fight began.
@@ -98,6 +100,10 @@ pub struct Smoke {
     /// Together, and the host is taken away: seconds alone since, and the experience at that moment.
     left: Option<(f32, f32)>,
     waits_for_end: bool,
+    /// `--begin=cloister:4`: somebody of this level who stands at the first fire of that area; with `--only` it is over
+    /// when they leave it.
+    begin: Option<(String, u8)>,
+    only: bool,
     /// When the guest was last made to fall.
     fell: f32,
     /// The area one is in, and since when.
@@ -179,6 +185,7 @@ impl Smoke {
             ring_in: f32::MAX,
             cloak: num("cloak", 0.0) as u8,
             pressed: false,
+            turned: None,
             player: Player::new(who, num("seed", 1.0) as u64),
             report: Report {
                 player: who.name(),
@@ -201,6 +208,11 @@ impl Smoke {
             broken: Broken::new(args.get("break"), args.get("die")),
             left: None,
             stay: None,
+            begin: args.get("begin").map(|b| {
+                let (key, level) = b.split_once(':').unwrap_or((b, "1"));
+                (key.to_owned(), level.parse().unwrap_or(1))
+            }),
+            only: args.contains_key("only"),
             fell: -99.0,
             waits_for_end: args.contains_key("orphan"),
             first: HashMap::new(),
@@ -339,12 +351,13 @@ impl Smoke {
         let hot = m.fires.keys().filter(fire).count();
         let area = m.area.area;
         let phase = m.area.boss.map_or(0, |b| b.phase);
-        let name = match (area, phase) {
-            (1, 0) if near >= 5 && m.area.cleared != 0 => "garth",
-            (1, 1..) => "wheelbearer",
+        let key = g.content.area(area).map_or("", |a| a.def.key.as_str());
+        let name = match (key, phase) {
+            ("cloister", 0) if near >= 5 && m.area.cleared != 0 => "garth",
+            ("belfry_court", 1..) => "wheelbearer",
             // (In the middle of it.)
-            (2, 0) if near >= 4 && hot > 8 => "stubble",
-            (2, 2..) => "old_harrow",
+            ("rowanfall", 0) if near >= 4 && hot > 8 => "stubble",
+            ("rowanfall", 2..) => "old_harrow",
             _ => return,
         };
         if r.session.tape.is_none() && !r.hero.downed && !self.reels.iter().any(|n| n == name) {
@@ -601,6 +614,15 @@ impl Smoke {
             let h = g.run.as_ref().map(|r| (r.hero.act, r.hero.vel.len()));
             let shown = g.stage.me.and_then(|m| g.view.figure(m)?.act).map(|a| a.0);
             let ok = h.is_some_and(|h| h.0 == HeroAct::Dodge && h.1 > 1.0);
+            if let (Some((x, z)), Some(r)) = (self.turned.take(), &g.run) {
+                // (Where one wants to go now, not where one was going.)
+                let v = r.hero.vel;
+                if (v.x * x + v.z * z) < v.len() * 0.95 {
+                    let s = format!("a dodge goes the wrong way: {v:?} instead of {x} {z}");
+                    return self.end(g, Err(s));
+                }
+                godot_print!("SMOKE: a dodge goes where one turns to: {v:?}");
+            }
             if !ok || shown != Some(crate::view::Act::Roll) {
                 let s =
                     format!("a dodge does not begin in the frame of the press: {h:?}, {shown:?}");
@@ -694,7 +716,14 @@ impl Smoke {
         let n = self.step;
         self.step += 1;
         match n {
-            0 => self.wait = 2.0,
+            0 => {
+                self.wait = 2.0;
+                if let Some((key, level)) = self.begin.clone()
+                    && let Err(e) = Self::somebody_at(g, &key, level)
+                {
+                    self.end(g, Err(e));
+                }
+            }
             1 => self.shot("title"),
             2 => self.press(g, ENTER),
             3 => {
@@ -766,6 +795,37 @@ impl Smoke {
                 _ => self.look(g, n - 18),
             },
         }
+    }
+
+    /// Puts a warden into the first place who has come as far as this area, with things of their level.
+    fn somebody_at(g: &mut Game, key: &str, level: u8) -> Result<(), String> {
+        let a = g.content.area_by_key(key).ok_or(format!("no area {key}"))?;
+        let mut c = crate::logic::saves::Character::new("Ada", 0);
+        let s = &mut c.save;
+        s.sheet.level = level;
+        s.at = Some((a.def.id, 0));
+        s.ways = vec![(a.def.id, 1)];
+        // What had to be done before one could come here.
+        for b in g.content.areas.iter().take_while(|b| b.def.key != key) {
+            for e in b.def.events.iter().filter(|e| e.story && !e.side) {
+                s.story.insert(format!("{}/{}", b.def.key, e.key), 1);
+            }
+        }
+        let mut rng = knell_sim::geom::Rng::new(5);
+        let loot = &g.content.loot;
+        for _ in 0..60 {
+            let Some(item) = knell_sim::loot::roll(loot, level, (1, 1.0), &mut rng) else {
+                continue;
+            };
+            let slot =
+                |i: &knell_protocol::Item| knell_sim::loot::describe(loot, i).map(|d| d.slot);
+            if !s.worn.iter().any(|w| slot(w) == slot(&item)) {
+                s.worn.push(item);
+            }
+        }
+        g.saves.store(0, &c)?;
+        g.places = g.saves.all();
+        Ok(())
     }
 
     /// Goes down the list to the button with this name and presses it. `true` when it has been pressed.
@@ -1024,7 +1084,35 @@ impl Smoke {
                 pick: None,
             })),
             48 => self.shot("stone_mirror"),
-            49 => self.end(g, Ok("the screens have been drawn".into())),
+            // Running to the right, and in one frame round and away: by keys, then by the stick.
+            49 => {
+                g.act(super::Do::Play);
+                g.buttons.down(Button::Key('D' as i32));
+                self.wait = 0.5;
+            }
+            50 => {
+                g.buttons.up(Button::Key('D' as i32));
+                let to = if self.is_broken("turn") { 'D' } else { 'A' };
+                self.press(g, Button::Key(to as i32));
+                self.press(g, Button::Key(key::SPACE));
+                (self.pressed, self.turned) = (true, Some((-1.0, 0.0)));
+                self.wait = 1.6;
+            }
+            51 => {
+                g.buttons.axis(0, 1.0);
+                self.wait = 0.5;
+            }
+            52 => {
+                g.buttons.axis(0, 0.0);
+                g.buttons.axis(1, -1.0);
+                self.press(g, Button::Pad(0));
+                (self.pressed, self.turned) = (true, Some((0.0, -1.0)));
+                self.wait = 0.3;
+            }
+            53 => {
+                g.buttons.axis(1, 0.0);
+                self.end(g, Ok("the screens have been drawn".into()));
+            }
             _ => {}
         }
     }
@@ -1168,7 +1256,11 @@ impl Smoke {
             // (A guess, until people have played: PERSON in crates/maps/src/pace.rs.)
             let person = secs * 2.6 / 60.0;
             godot_print!("SMOKE: {was} took {secs:.0} s, a person perhaps {person:.0} min");
-            self.report.stays.push((was, secs));
+            self.report.stays.push((was.clone(), secs));
+            if self.only {
+                let s = format!("{was} done after {secs:.0} s, down {} times", self.downs);
+                return self.end(g, Ok(s));
+            }
         }
         if let Some((key, since)) = &self.stay
             && self.t - since > 3.0

@@ -57,11 +57,17 @@ pub struct Wild {
     #[serde(default)]
     pub hums: Vec<Map<String, Value>>,
     #[serde(default)]
+    pub topples: Vec<Map<String, Value>>,
+    #[serde(default)]
     pub hazards: Vec<Map<String, Value>>,
     #[serde(default)]
     pub ways: Vec<WayOut>,
     /// What the ground is made of: the kind that covers all, and that of the trodden ways.
     pub ground: [String; 2],
+    /// Things that stand close together, as text (`godot/stones/<map>.json`): for the recipe's own
+    /// seed only.
+    #[serde(skip)]
+    pub stones: Option<String>,
     /// How long bots may need that look at everything: least and most seconds.
     pub secs: [f32; 2],
     #[serde(default)]
@@ -220,6 +226,13 @@ pub enum Mood {
 }
 
 impl Wild {
+    /// With what stands close together, if there is a list of it. (`godot`: the folder.)
+    pub fn load(text: &str, godot: &str) -> Result<Wild, Fault> {
+        let mut w = Self::read(text)?;
+        w.stones = std::fs::read_to_string(format!("{godot}/stones/{}.json", w.key)).ok();
+        Ok(w)
+    }
+
     pub fn read(text: &str) -> Result<Wild, Fault> {
         let w: Wild = serde_json::from_str(text).map_err(|e| e.to_string())?;
         for k in w.masses.keys() {
@@ -645,7 +658,7 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
             index,
         )?));
     }
-    let put_there = |all: &[Map<String, Value>]| -> Result<Vec<Value>, Fault> {
+    let put_there = |all: &[Map<String, Value>], exact: bool| -> Result<Vec<Value>, Fault> {
         let one = |p: &Map<String, Value>| {
             let mut p = p.clone();
             let place = p.remove("place").ok_or("something without a place")?;
@@ -653,13 +666,24 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
             let i = i.ok_or(format!("where is {place}?"))?;
             let by = p.remove("by").unwrap_or(json!([0, 0]));
             let by: V2 = serde_json::from_value(by).map_err(|e| e.to_string())?;
-            let to = ground.free(land.places[i].at(by), 0.5, u32::MAX);
+            let to = land.places[i].at(by);
+            let to = if exact {
+                to
+            } else {
+                ground.free(to, 0.5, u32::MAX)
+            };
+            // (What falls to one side falls to the other in a mirrored place.)
+            if exact && land.places[i].mirrored {
+                let turn = p.get("turn").and_then(Value::as_f64).unwrap_or(0.0);
+                p.insert("turn".into(), json!(-turn));
+            }
             p.insert("at".into(), at(to));
             Ok(Value::Object(p))
         };
         all.iter().map(one).collect()
     };
-    let (people, hums) = (put_there(&r.people)?, put_there(&r.hums)?);
+    let (people, hums) = (put_there(&r.people, false)?, put_there(&r.hums, false)?);
+    let topples = put_there(&r.topples, true)?;
     let mut exits = vec![];
     for w in &r.ways {
         let i = index(&w.court).ok_or(format!("the way to {}: which place?", w.to))?;
@@ -688,6 +712,7 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
         ("events", events),
         ("people", people),
         ("hums", hums),
+        ("topples", topples),
         ("exits", exits),
     ] {
         out.insert(k.into(), Value::Array(v));
@@ -713,6 +738,51 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
     }
     out.insert("hazards".into(), hazards.into());
 
+    if let Some(text) = r.stones.as_ref().filter(|_| seed == r.seed) {
+        let v2_of = |v: &Value| -> Option<V2> {
+            Some(v2(v.get(0)?.as_f64()? as f32, v.get(1)?.as_f64()? as f32))
+        };
+        let mut clear: crate::stones::Clear = vec![(start, 5.0)];
+        // Paths, from point to point.
+        for p in &paths {
+            let points = p["points"].as_array().into_iter().flatten();
+            let points: Vec<V2> = points.filter_map(v2_of).collect();
+            let wide = p["width"].as_f64().unwrap_or(2.0) as f32 / 2.0 + 0.5;
+            for two in points.windows(2) {
+                let n = two[0].dist(two[1]).ceil().max(1.0);
+                let one = |k: usize| two[0] + (two[1] - two[0]) * (k as f32 / n);
+                clear.extend((0..=n as usize).map(|k| (one(k), wide)));
+            }
+        }
+        // Where one fights, rests, finds something, talks or goes on.
+        clear.extend(put.taken.iter().map(|p| (*p, 5.0)));
+        for g in out["groups"].as_array().into_iter().flatten() {
+            clear.extend(v2_of(&g["rest"]).map(|p| (p, 1.5)));
+            let walks = g["walks"].as_array().into_iter().flatten();
+            let walks: Vec<V2> = walks.filter_map(v2_of).collect();
+            for two in walks.windows(2) {
+                let n = two[0].dist(two[1]).ceil().max(1.0);
+                let one = |k: usize| two[0] + (two[1] - two[0]) * (k as f32 / n);
+                clear.extend((0..=n as usize).map(|k| (one(k), 1.3)));
+            }
+        }
+        clear.extend(fires.iter().map(|f| (f.1, 3.0)));
+        for (key, room) in [
+            ("finds", 1.4),
+            ("events", 3.0),
+            ("people", 1.5),
+            ("exits", 3.5),
+        ] {
+            for x in out.get(key).and_then(Value::as_array).into_iter().flatten() {
+                let at = v2_of(&x["at"]).into_iter();
+                let points = x["points"].as_array().into_iter().flatten();
+                clear.extend(at.chain(points.filter_map(v2_of)).map(|p| (p, room)));
+            }
+        }
+        let new = crate::stones::thin(text, &ground, &clear)?;
+        let props = out.entry("props").or_insert_with(|| json!([]));
+        props.as_array_mut().ok_or("props")?.extend(new);
+    }
     let mut looks = Map::new();
     looks.insert("title".into(), json!(r.name));
     looks.insert("seed".into(), json!(seed));

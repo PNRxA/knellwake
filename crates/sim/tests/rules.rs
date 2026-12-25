@@ -331,9 +331,14 @@ fn whoever_comes_later_stands_beside_a_friend_and_sees_the_same() {
     t.run(0.5, |_| false);
     let [a, b] = &t.players[..] else { panic!() };
     assert!(a.hero.pos.dist(b.hero.pos) < 8.0);
-    let ids = |p: &One| p.mirror.foes.keys().copied().collect::<BTreeSet<_>>();
+    // (Those that both are near enough to: each is sent what is around them.)
+    let near = |f: &&FoeView| f.pos.dist(a.hero.pos) < 16.0;
+    let ids = |p: &One| {
+        let all = p.mirror.foes.values().filter(near);
+        all.map(|f| f.snap.id).collect::<BTreeSet<_>>()
+    };
     assert_eq!(ids(a), ids(b));
-    for (id, f) in &a.mirror.foes {
+    for (id, f) in a.mirror.foes.iter().filter(|f| near(&f.1)) {
         assert!(b.mirror.foes[id].pos.dist(f.pos) < 0.05);
     }
     assert!(a.mirror.friends.contains_key(&b.id) && b.mirror.friends.contains_key(&a.id));

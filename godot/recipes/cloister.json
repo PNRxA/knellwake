@@ -1,5 +1,5 @@
 {
-  "id": 1, "key": "cloister", "name": "Saint Ebb's Cloister", "level": 4, "danger": 1.5, "pieces": "act1", "seed": 2, "secs": [150, 640],
+  "id": 1, "key": "cloister", "name": "Saint Ebb's Cloister", "level": 4, "danger": 1.05, "pieces": "act1", "seed": 2, "secs": [150, 640],
   "size": [220, 196],
   "ground": ["grass", "gravel"],
   "masses": { "building": 3, "ruin": 4, "thicket": 3, "graves": 1, "rock": 0, "water": 0 },

@@ -143,8 +143,12 @@ fn the_gatehouse_is_a_place_to_rest() {
         all.iter().map(|p| p.0.who.clone()).collect::<Vec<_>>()
     };
     assert_eq!(who(&t), ["osk"]);
-    // Nobody stands on a way out, and each can be talked to.
+    // The lane is behind them, and nothing else yet.
+    assert_eq!(t.players[0].mirror.behind(&c, 1), 1);
+    // Nobody stands on a way out or in the furniture, and each can be talked to.
     for p in &a.def.people {
+        let room = a.ground.clearance(p.at, u32::MAX);
+        assert!(room > 0.3, "{} stands in something: {room}", p.who);
         let near = |e: &ExitDef| v2(e.at[0], e.at[1]).dist(p.at) < e.at[2] + 1.0;
         assert!(!a.def.exits.iter().any(near), "{}", p.who);
         assert!(p.does.is_empty() || ["smith", "stash"].contains(&p.does.as_str()));
@@ -164,5 +168,77 @@ fn people_know_what_was_answered() {
             0 => assert_eq!(monk.unwrap().2, "act1/osk_kept"),
             _ => assert!(monk.is_none()),
         }
+    }
+}
+
+/// Whoever wins against the first one in iron without the bell hears what Osk thinks of it; whoever
+/// has used it does not.
+#[test]
+fn osk_notices_whether_one_has_used_the_bell() {
+    let text = include_str!("../../../godot/data/lych_lane.json");
+    for rung in [false, true] {
+        let c = Content::alone(text).unwrap();
+        let mut t = Table::with(c.clone(), 5);
+        t.world.open_ways(&[(10, 1)]);
+        let id = t.join("Ada");
+        t.world.handle(id, ClientMsg::Travel { area: 10, way: 0 });
+        t.players[0].passive = true;
+        let a = &c.areas[0].def;
+        let point = |key: &str| a.events[a.event(key).unwrap()].points[0];
+        let at = |t: &mut Table, p: V2, secs: f32| {
+            for _ in 0..(secs * 4.0) as u32 {
+                let h = &mut t.players[0].hero;
+                (h.pos, h.hp) = (p, 9999.0);
+                t.run(0.25, |_| false);
+            }
+        };
+        at(&mut t, point("shrine_1"), 5.0);
+        let iron = a.groups.iter().find(|g| g.key == "iron").unwrap();
+        let there = iron.waves[0][0].at;
+        at(&mut t, there + v2(-3.0, 0.0), 1.0);
+        let says = |t: &Table| {
+            let all = t.players[0].mirror.people(&t.content, there);
+            let osk = all.into_iter().find(|p| p.0.who == "osk").unwrap();
+            osk.1.unwrap().text.clone()
+        };
+        assert_eq!(says(&t), "act1/osk_bell");
+        if rung {
+            let ring = ClientMsg::Toll {
+                pos: point("way_bell").into(),
+                radius: 96,
+                damage: 1,
+                crack: 90,
+                small: false,
+            };
+            t.world.handle(id, ring);
+        }
+        let foes = t.world.foes(10).iter();
+        let foes: Vec<_> = foes
+            .filter(|f| f.pos.dist(there) < 9.0)
+            .map(|f| f.id)
+            .collect();
+        for enemy in foes {
+            for _ in 0..3 {
+                let hit = ClientMsg::Hit {
+                    enemy,
+                    source: 0,
+                    damage: 9000,
+                    stagger: 1,
+                    crit: false,
+                    dir: Angle(0),
+                    push: 0,
+                };
+                t.world.handle(id, hit);
+            }
+        }
+        t.run(1.0, |_| false);
+        let now = if rung {
+            "act1/osk_bell_rang"
+        } else {
+            "act1/osk_bell_without"
+        };
+        assert_eq!(says(&t), now);
+        let said = &c.said(now).unwrap().text;
+        assert!(!said.is_empty());
     }
 }

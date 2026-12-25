@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use knell_protocol::{Act, EnemyId};
 use serde::Deserialize;
 
 pub use crate::cloud::CloudDef;
@@ -216,6 +217,19 @@ impl ArmsDef {
     }
 }
 
+impl OrbitDef {
+    /// Whether it goes round somebody who does this.
+    pub fn goes(act: Act) -> bool {
+        !matches!(act, Act::Idle | Act::Stagger | Act::Rise | Act::Hidden)
+    }
+
+    /// Where it is, by the clock of the world (ms): the same for all who look.
+    pub fn angle(&self, now: f64, id: EnemyId) -> f32 {
+        let part = (now / 1000.0 / f64::from(self.secs) + f64::from(id.0) * 0.37) % 1.0;
+        part as f32 * std::f32::consts::TAU
+    }
+}
+
 /// How something burns: so many seconds and that is its end, `speed` times as fast meanwhile.
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -377,6 +391,9 @@ pub struct AttackDef {
     pub leaves: Option<Leaves>,
     /// Only while it burns (`true`) or does not.
     pub lit: Option<bool>,
+    /// A dash that hurts whoever of its own side is in its way, so many times as much.
+    #[serde(default)]
+    pub foes: f32,
     /// It is the end of the attacker, too.
     #[serde(default)]
     pub ends: bool,
@@ -640,6 +657,15 @@ pub struct Dodge {
     pub cooldown: f32,
 }
 
+impl Dodge {
+    /// How much of its way is done `t` seconds after it began: fast at first, and slower towards
+    /// the end.
+    pub fn part(&self, t: f32) -> f32 {
+        let k = (t / self.secs).clamp(0.0, 1.0);
+        k * (1.6 - 0.6 * k)
+    }
+}
+
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct TollDef {
@@ -677,10 +703,22 @@ pub struct LongXp {
     pub each: f32,
     /// The first levels take only this part of it.
     pub early: Vec<f32>,
+    /// What enemies grow beyond that.
+    pub foes: Beyond,
     /// What counts of it for whoever is so many levels above the place: 0, 1, 2 and so on.
     pub above: Vec<f32>,
     /// For whoever is below it.
     pub below: f32,
+}
+
+/// By level 4 there is something in every slot. What one wears and has learned grows a little faster
+/// than [`level_times`] from then on, and enemies with it: by so much with each level after `from`.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Beyond {
+    pub from: u8,
+    pub damage: f32,
+    pub health: f32,
 }
 
 impl LongXp {
@@ -855,6 +893,9 @@ pub struct AreaDef {
     /// What stands around. The picture is built from the same list (`tools/artgen/area.py`).
     #[serde(default)]
     pub props: Vec<PropDef>,
+    /// Walls that come down on whoever passes.
+    #[serde(default)]
+    pub topples: Vec<ToppleDef>,
     #[serde(default)]
     pub people: Vec<PersonDef>,
     #[serde(default)]
@@ -1008,6 +1049,23 @@ pub struct WayDef {
     /// It does not burn before this: groups or events of the area.
     #[serde(default)]
     pub after: Vec<String>,
+}
+
+/// Comes down once, when somebody comes near, and then lies in the way until the place is as it was
+/// at first. Counts as a gate, after the roots: open while it stands.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ToppleDef {
+    /// The middle of its foot.
+    pub at: V2,
+    /// Degrees: 0 falls to the south, 90 to the east.
+    pub turn: f32,
+    /// Parts beside each other.
+    pub many: u8,
+    /// Seconds it creaks before it falls.
+    pub wait: f32,
+    pub near: f32,
+    pub damage: f32,
 }
 
 /// Counts as a gate, after those in `gates`: open unless its root stands.
@@ -1296,15 +1354,21 @@ pub fn level_times(level: u8) -> f32 {
 }
 
 impl Content {
-    /// The content of the game.
+    /// The content of the game. (Read once: large maps take a while.)
     pub fn game() -> Result<Arc<Content>, ContentError> {
+        static GAME: std::sync::Mutex<Option<Arc<Content>>> = std::sync::Mutex::new(None);
+        let mut game = GAME.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(c) = &*game {
+            return Ok(c.clone());
+        }
         let files = [FILES[0], FILES[1], FILES[2], FILES[3]];
         // (What is built in cannot change any more: the tests check it, not everybody at every start.)
-        if cfg!(debug_assertions) {
-            Self::parse(files, &FILES[4..]).map(Arc::new)
+        let c = if cfg!(debug_assertions) {
+            Self::parse(files, &FILES[4..])?
         } else {
-            Self::read(files, &FILES[4..]).map(Arc::new)
-        }
+            Self::read(files, &FILES[4..])?
+        };
+        Ok(game.insert(Arc::new(c)).clone())
     }
 
     /// Reads and checks. (Tests bring their own files.)
@@ -1450,6 +1514,17 @@ impl Content {
         self.areas.iter().find(|a| a.def.key == key)
     }
 
+    /// What the damage of enemies of this level is multiplied with, and what their health is.
+    pub fn foe_times(&self, level: u8) -> (f32, f32) {
+        let more = &self.hero.xp.long.foes;
+        let after = f32::from(level.saturating_sub(more.from));
+        let k = level_times(level);
+        (
+            k * (1.0 + more.damage * after),
+            k * (1.0 + more.health * after),
+        )
+    }
+
     /// What stands behind the key of a text. (Older areas have the words themselves in its place.)
     pub fn said(&self, key: &str) -> Option<&Said> {
         self.texts.get(key)
@@ -1545,7 +1620,7 @@ impl Content {
             ensure(
                 a.def.groups.len() <= 32
                     && a.def.finds.len() <= 128
-                    && a.def.gates.len() + a.def.roots.len() <= 31
+                    && a.def.gates.len() + a.def.roots.len() + a.def.topples.len() <= 31
                     && a.def.roots.iter().all(|r| self.foe_index(&r.foe).is_some())
                     && a.def
                         .events
@@ -1641,6 +1716,32 @@ impl Content {
                     };
                     ensure(ok, format!("{k}: after what is {x}?"))?;
                 }
+            }
+            // However many walls lie there, one gets everywhere.
+            if !a.def.topples.is_empty() {
+                let n = a.def.gates.len() + a.def.roots.len();
+                let fallen = (0..a.def.topples.len()).fold(u32::MAX, |b, i| b & !(1 << (n + i)));
+                let flow = g.flow(a.def.start, fallen, 2000.0);
+                let groups = a.def.groups.iter().map(|x| V2 {
+                    x: x.zone[0],
+                    z: x.zone[1],
+                });
+                let points = a.def.events.iter().flat_map(|e| e.points.iter().copied());
+                let ways = a.def.exits.iter().map(|e| V2 {
+                    x: e.at[0],
+                    z: e.at[1],
+                });
+                let finds = a.def.finds.iter().map(|f| f.at);
+                for p in groups.chain(points).chain(ways).chain(finds) {
+                    let ok = flow.distance(g.free(p, 0.5, fallen)).is_some();
+                    ensure(ok, format!("{k}: a wall that falls cuts off {p:?}"))?;
+                }
+                let ok = a
+                    .def
+                    .topples
+                    .iter()
+                    .all(|t| (1..=8).contains(&t.many) && t.wait >= 0.5);
+                ensure(ok, format!("{k}: topples"))?;
             }
             for h in &a.def.hums {
                 ensure(h.until.iter().all(known), format!("{k}: hums until?"))?;

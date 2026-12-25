@@ -43,6 +43,8 @@ pub struct Bot {
     leaves: Vec<(u8, u8)>,
     /// What it says when it is asked something.
     pub answer: u8,
+    /// Whom it is after: also round a corner, for a while.
+    after: Option<(knell_protocol::EnemyId, f32)>,
     /// Where it goes next, and what was so when it chose that.
     plan: Option<(Now, Option<usize>)>,
     /// The same for the next step of the story.
@@ -71,6 +73,7 @@ impl Bot {
             wants: None,
             leaves: vec![],
             answer: 0,
+            after: None,
             plan: None,
             step: None,
             spot: None,
@@ -146,6 +149,7 @@ impl Bot {
                 // (Nobody goes round a hill to wake somebody behind it.)
                 _ if f.snap.act == Act::Idle
                     && off > 5.0
+                    && self.after.is_none_or(|a| a.0 != f.snap.id)
                     && !area.ground.sees(h.pos, f.pos, m.area.open) =>
                 {
                     return None;
@@ -154,7 +158,7 @@ impl Bot {
                 "heartroot" => off - 12.0,
                 "root" if off > 3.4 => return None,
                 "creel" if off > 2.6 => return None,
-                "shriekroot" => return None,
+                "shriekroot" | "wine_barrel" => return None,
                 // Whoever fetches others, and whoever keeps others from dying, comes first.
                 "novice" => off - 7.0,
                 "chorister" => off - 9.0,
@@ -167,6 +171,12 @@ impl Bot {
         };
         let near = m.foes.values().filter_map(|f| Some((far(&f)?, f)));
         let near = near.min_by(|a, b| a.0.total_cmp(&b.0)).map(|n| n.1);
+        self.after = match (near.map(|f| f.snap.id), self.after) {
+            (Some(id), Some((old, left))) if id == old => Some((id, left - dt)),
+            (Some(id), _) => Some((id, 6.0)),
+            (None, _) => None,
+        };
+        self.after = self.after.filter(|a| a.1 > 0.0);
         input.aim = near.map_or(h.pos + h.vel, |f| f.pos);
 
         if let Some(away) = self.danger(c, h, m).filter(|_| !self.careless) {
@@ -255,8 +265,8 @@ impl Bot {
                 .or(left.first().copied());
             if let Some(g) = next {
                 // (It is there and sees nobody: whoever is left is farther away.)
-                if v2(g.zone[0], g.zone[1]).dist(h.pos) < 1.5 {
-                    self.sees = 26.0;
+                if v2(g.zone[0], g.zone[1]).dist(h.pos) < 3.0 {
+                    self.sees = 30.0;
                 }
                 input.go = self.towards(c, h, m, v2(g.zone[0], g.zone[1]));
             } else if let Some((_, e)) = onward(c, m) {
@@ -672,7 +682,8 @@ impl Bot {
             let mut way = g.flow_where(goal, open, 400.0, dry);
             if way.next(h.pos).is_none() {
                 // Roots can be cut: up to them, then.
-                let roots = u32::MAX << area.def.gates.len();
+                let roots = (1u64 << area.def.roots.len()) - 1;
+                let roots = (roots as u32) << area.def.gates.len();
                 way = g.flow_where(goal, open | roots, 400.0, dry);
                 way.open = open;
             }
