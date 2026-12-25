@@ -46,6 +46,10 @@ jobs:
       - name: Import, and a short run of the real client
         run: |
           mkdir -p godot/bin && cp target/debug/libknell_client.so godot/bin/
+          # Godot 4.7.1 crashes while it shuts down after the first import of any project with an extension, when all work is done.
+          # So the first run may fail, and the second one, which finds everything imported, has to end well.
+          timeout 600 godot --headless --path godot --import || echo "first import ended with $?"
+          grep -q knell godot/.godot/extension_list.cfg
           timeout 600 godot --headless --path godot --import
           scripts/smoke.sh short out/smoke
       - uses: actions/upload-artifact@v4
