@@ -73,10 +73,7 @@ impl Hen {
             if self.wait < 0.0 {
                 self.wait = self.dice.range(1.2, 4.2);
                 if self.dice.unit() < 0.6 {
-                    let (a, r) = (
-                        self.dice.range(0.0, std::f32::consts::TAU),
-                        self.dice.range(0.3, 1.5),
-                    );
+                    let (a, r) = (self.dice.range(0.0, TAU), self.dice.range(0.3, 1.5));
                     self.goal = self.home + V3::new(a.sin() * r, 0.0, a.cos() * r);
                 }
             }

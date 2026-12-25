@@ -41,7 +41,7 @@ def build(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights
         x0,z0,x1,z1,t=h['shape']['wall']; hedge(x0,z0,x1,z1,2.0); n=int(np.hypot(x1-x0,z1-z0)/4)
         for i in range(n):
             u=(i+r.random())/n; x,z=x0+(x1-x0)*u,z0+(z1-z0)*u; s=r.choice([-1,1]); e=np.array([z1-z0,x0-x1])/np.hypot(x1-x0,z1-z0)*1.35*s
-            if f(x+e[0],z+e[1])>.3: put('cow_parsley',x+e[0],z+e[1],int(r.integers(360)),*[round(r.uniform(.85,1.25),2)]*3)
+            if f(x+e[0],z+e[1])>.3: put('cow_parsley',x+e[0],z+e[1],int(r.integers(360)),*[round(r.uniform(.85,1.08),2)]*3)
     trees=[(t[0],t[1]) for t in L['trees']]
     for j,z in enumerate(np.arange(Z0+1,Z0+WZ-1,1.55)):
         for x in np.arange(X0+1+(j%2)*.85,X0+WX-1,1.7):
@@ -52,6 +52,9 @@ def build(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights
             front=max(f(x_,z_-u) for u in(1.2,2.2,3.2))>0; a=r.uniform(-.5,.5); e=(.85*np.cos(a),.85*np.sin(a)); hedge(x_-e[0],z_-e[1],x_+e[0],z_+e[1],r.uniform(.75,.95) if front else r.uniform(1.15,1.5) if d>-1.3 else r.uniform(1.7,2.3))
             if d<-1.6 and not front and r.random()<.30 and all(np.hypot(x_-a_,z_-b_)>3.3 for a_,b_ in trees):
                 trees.append((x_,z_)); s=r.uniform(.8,1.12); m='rowan_a' if r.random()<.7 else 'rowan_b'; put(m,x_,z_,int(r.integers(360)),*[round(s,2)]*3); L['trees'].append(n2(x_,z_,s)+[int(m=='rowan_a')])
+    for k,p in masses:                       # no copse without a tree in it
+        if k!='thicket' or any(inside(p,*t) for t in trees): continue
+        g=[(f(x,z),x,z) for x in np.arange(p[:,0].min()+.5,p[:,0].max(),.7) for z in np.arange(p[:,1].min()+.5,p[:,1].max(),.7) if inside(p,x,z)]; _,x,z=min(g); put('rowan_a',x,z,20,.95,.95,.95); L['trees'].append(n2(x,z,.95)+[1]); trees.append((x,z))
     # ---------------------------------------------------------------- a cottage whose roof has gone: walls all round, a birch in the parlour
     for k,p in masses:
         if k!='building': continue

@@ -113,6 +113,8 @@ pub enum Kind {
     StrawBeast,
     /// one of the three that belong to the inn: a red ribbon, a bell
     RibbonCow,
+    /// a scarecrow that has been waiting for a hat; `posed`: wears it
+    Scarecrow,
     /// sits on a post (the prop `vane_post`), 1.2 m above the ground
     Weathercock,
     /// ten years old, and runs the inn
@@ -167,6 +169,7 @@ impl Kind {
             "strawbeast" => Self::StrawBeast,
             "ribbon_cow" => Self::RibbonCow,
             "weathercock" => Self::Weathercock,
+            "scarecrow" => Self::Scarecrow,
             "jory" => Self::Jory,
             "villager_a" | "villager" => Self::Villager(0),
             "villager_b" => Self::Villager(1),
@@ -186,6 +189,7 @@ impl Kind {
                 | Self::Penny
                 | Self::Dog
                 | Self::Jory
+                | Self::Scarecrow
                 | Self::Villager(_)
         )
     }
@@ -653,6 +657,12 @@ fn spec(k: Kind) -> &'static Spec {
             mesh: "nv_body",
             scale: 0.95,
             radius: 0.24,
+            ..MADE
+        },
+        Kind::Scarecrow => &Spec {
+            mesh: "scarecrow",
+            scale: 1.0,
+            radius: 0.3,
             ..MADE
         },
         Kind::Penny => &Spec {
