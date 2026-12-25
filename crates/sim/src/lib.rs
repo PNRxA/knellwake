@@ -6,21 +6,26 @@
 //! * [`Content`]: the data files. docs/CONTENT.md describes them.
 
 mod bot;
+mod cloud;
 mod content;
 mod fire;
 mod foe;
 pub mod geom;
 mod ground;
 mod growth;
+mod habits;
 mod hero;
 pub mod loot;
 mod mirror;
+mod place;
 mod powers;
 mod run;
 mod save;
+mod tide;
 mod world;
 
 pub use bot::Bot;
+pub use cloud::Cloud;
 pub use content::*;
 pub use fire::{BURNS, CATCHES, FIRE_HURTS, Stubble};
 pub use foe::{Foe, Prey};
@@ -28,6 +33,9 @@ pub use geom::{V2, mix, v2};
 pub use ground::{Flow, Ground};
 pub use growth::{open_nodes, points, sheltered};
 pub use hero::{Burning, Flying, Hero, Input, Out, Stats, stats};
-pub use mirror::{BEHIND, Danger, FoeView, Friend, Furrow, Gust, Mirror, Shot, Threat, attack_def};
+pub use mirror::{
+    BEHIND, Danger, Flash, FoeView, Friend, Furrow, Gust, Mirror, Shot, Threat, Tide, attack_def,
+};
 pub use save::{Place, SAVE_VERSION, Save, SaveError};
+pub use tide::{CURRENT, Depth, FOAM, SWIM, WADE};
 pub use world::{Recipient, Seat, TICKS, WIPE, World};

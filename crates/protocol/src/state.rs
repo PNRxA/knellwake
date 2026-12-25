@@ -43,6 +43,8 @@ numbered! {
         Change,
         /// Pretends to be a thing of the place. Can be hit, and hard.
         Posed,
+        /// On the back of another. Can't be hit.
+        Riding,
     }
 }
 
@@ -74,8 +76,10 @@ numbered! {
 #[serde(into = "[u8; 12]", from = "[u8; 12]")]
 pub struct EnemySnap {
     pub id: EnemyId,
-    /// `id` in `foes.json`.
+    /// `id` in `foes.json`, at most 63.
     pub kind: u8,
+    /// What makes an elite fight differently (`Burden` in knell-sim), 0: nothing.
+    pub burden: u8,
     pub pos: Pos,
     pub face: Angle,
     /// Health left, of 255. Never 0: the dead are not sent.
@@ -100,7 +104,7 @@ impl From<EnemySnap> for [u8; 12] {
         [
             i,
             j,
-            e.kind,
+            (e.kind & 63) | (e.burden << 6),
             a,
             b,
             c,
@@ -118,7 +122,8 @@ impl From<[u8; 12]> for EnemySnap {
     fn from([i, j, kind, a, b, c, d, face, hp, act, since, armour]: [u8; 12]) -> Self {
         Self {
             id: EnemyId(u16::from_le_bytes([i, j])),
-            kind,
+            kind: kind & 63,
+            burden: kind >> 6,
             pos: [a, b, c, d].into(),
             face: Angle(face),
             hp,

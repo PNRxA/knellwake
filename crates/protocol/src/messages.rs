@@ -376,8 +376,60 @@ pub enum ServerMsg {
         /// In 1/16 m.
         width: u8,
     },
+    /// Somebody has called the water: so much is added to the clock that the tide goes by, in ms.
+    Tide {
+        shift: u32,
+    },
+    /// A cloud: new, or going another way from now on.
+    Cloud(Cloud),
+    /// It is gone. `flash`: fire has set it off, which hurts whoever is in it.
+    CloudGone {
+        at: u32,
+        id: u16,
+        flash: bool,
+    },
+    /// These two hold a net between them, until one of them dies.
+    Net {
+        a: EnemyId,
+        b: EnemyId,
+    },
+    /// How an event of the area goes (by index). `points`: how far each of its places is, of 255.
+    Event {
+        event: u8,
+        state: EventState,
+        points: List<u8, 8>,
+    },
     /// The last message.
     Bye(Bye),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Cloud {
+    pub id: u16,
+    pub at: u32,
+    pub until: u32,
+    /// The kind of enemy it comes from; 0: the place.
+    pub kind: u8,
+    pub pos: Pos,
+    /// In 1/16 m/s.
+    pub vel: [i8; 2],
+    /// In 1/16 m.
+    pub radius: u8,
+    /// Every half second.
+    pub damage: u16,
+    pub flash: u16,
+    /// Whom it follows.
+    pub seeks: Option<PlayerId>,
+    /// Harmless until then.
+    pub stunned: u32,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub enum EventState {
+    #[default]
+    Waiting,
+    Running,
+    Done,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

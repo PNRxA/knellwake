@@ -47,6 +47,7 @@ impl Lab {
         let e = EnemySnap {
             id: EnemyId(7),
             kind,
+            burden: 0,
             pos: pos.into(),
             face: Angle(0),
             hp: 255,

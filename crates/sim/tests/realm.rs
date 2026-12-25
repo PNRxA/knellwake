@@ -35,8 +35,9 @@ fn two_groups_of_friends_in_two_areas_at_once() {
         let here = if i < 2 { 1 } else { 2 };
         assert_eq!(p.mirror.area.area, here);
         assert!(p.mirror.area.cleared != 0, "{i} has got somewhere");
-        // Kinds of the other area are never seen here, nor its blows heard.
-        let mine = |k: u8| (k < 10) == (here == 1);
+        // Kinds of the other area are never seen here, nor its blows heard. (Candles can be
+        // anywhere.)
+        let mine = |k: u8| (k < 10) == (here == 1) || k == 40;
         assert!(p.mirror.foes.values().all(|f| mine(f.snap.kind)));
         for m in &p.heard {
             if let ServerMsg::Telegraph { kind, .. } | ServerMsg::Death { kind, .. } = m {
@@ -144,7 +145,7 @@ fn a_harder_night_begins_anew_for_everybody() {
             (p.mirror.tier, p.mirror.area.area, p.mirror.area.cleared),
             (2, 1, 0)
         );
-        assert_eq!(p.mirror.level(&c), 1 + c.growth.tiers[2].levels);
+        assert_eq!(p.mirror.foe_level(&c), 1 + c.growth.tiers[2].levels);
         assert!(p.hero.pos.dist(c.areas[0].def.start) < 3.0);
     }
     assert!(
@@ -164,22 +165,31 @@ fn a_harder_night_begins_anew_for_everybody() {
 
 #[test]
 fn the_last_boss_opens_the_next_night() {
-    let mut t = Table::new(8);
-    t.join("Ada");
-    t.world.open_ways(&[(2, 1)]);
-    go(&mut t, 0, ClientMsg::Travel { area: 2, way: 0 });
-    for (boss, tier) in [("wheelbearer", 0), ("old_harrow", 1)] {
-        let area = if boss == "old_harrow" { 2 } else { 1 };
-        let b = t
-            .world
-            .put(area, boss, t.players[0].hero.pos + v2(3.0, 0.0))
-            .unwrap();
-        if area == 1 {
-            continue;
+    for (boss, area, tier) in [
+        ("wheelbearer", 1, 0),
+        ("old_harrow", 2, 0),
+        ("tidewife", 3, 1),
+    ] {
+        let mut t = Table::new(8);
+        t.join("Ada");
+        t.world.open_ways(&[(area, 1)]);
+        if area != 1 {
+            t.world
+                .handle(PlayerId(0), ClientMsg::Travel { area, way: 0 });
         }
-        // (He gets up first, and can't be hit until then.)
-        t.run(3.0, |_| false);
-        for _ in 0..8 {
+        t.run(0.2, |_| false);
+        assert_eq!(t.players[0].mirror.area.area, area);
+        t.players[0].passive = true;
+        let at = t.players[0].hero.pos + v2(6.0, 0.0);
+        let b = t.world.put(area, boss, at).unwrap();
+        // (It stands up first.)
+        for _ in 0..60 * 3 {
+            t.players[0].hero.hp = 9999.0;
+            t.frame();
+        }
+        // (And changes, on the way.)
+        for _ in 0..60 * 12 {
+            t.players[0].hero.hp = 9999.0;
             let hit = ClientMsg::Hit {
                 enemy: b,
                 source: 0,
@@ -190,7 +200,8 @@ fn the_last_boss_opens_the_next_night() {
                 push: 0,
             };
             go(&mut t, 0, hit);
+            t.frame();
         }
-        assert_eq!(t.players[0].hero.save.tier, tier);
+        assert_eq!(t.players[0].hero.save.tier, tier, "{boss}");
     }
 }

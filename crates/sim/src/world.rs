@@ -4,8 +4,8 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use knell_protocol::{
-    AreaState, ClientMsg, EnemyId, Gone, List, MAX_PLAYERS, MAX_SNAPSHOT_ENEMIES, No, PlayerId,
-    PlayerInfo, PlayerState, Reject, SNAPSHOT_HZ, ServerMsg, Sheet, Snapshot,
+    AreaState, ClientMsg, EnemyId, Gone, HeroAct, List, MAX_PLAYERS, MAX_SNAPSHOT_ENEMIES, No,
+    PlayerId, PlayerInfo, PlayerState, Reject, SNAPSHOT_HZ, ServerMsg, Sheet, Snapshot,
 };
 
 use crate::content::Content;
@@ -73,7 +73,6 @@ pub struct World {
     /// By index into `Content::areas`.
     runs: BTreeMap<usize, Run>,
     down_for: BTreeMap<usize, f32>,
-    ids: u16,
     /// Where the first players begin.
     start: usize,
     /// Index into the tiers of the content.
@@ -97,7 +96,6 @@ impl World {
             seats: Default::default(),
             runs: BTreeMap::new(),
             down_for: BTreeMap::new(),
-            ids: 0,
             start: 0,
             tier: 0,
             ways: BTreeMap::new(),
@@ -140,6 +138,7 @@ impl World {
             };
             let pos: V2 = e.pos.into();
             // Whose group it was is not known: the nearest one that is not cleared.
+            let thing = content.foes[kind].thing;
             let left = def
                 .groups
                 .iter()
@@ -150,6 +149,11 @@ impl World {
             };
             let near = left.min_by(|a, b| off(a.1).total_cmp(&off(b.1)));
             let Some((group, _)) = near else { continue };
+            let group = if thing { crate::place::NOBODY } else { group };
+            // (Roots grow again by themselves.)
+            if thing && content.foes[kind].speed == 0.0 && content.foes[kind].key == "root" {
+                continue;
+            }
             let d = &content.foes[kind];
             let hp = run.hp_times(&content, 1, d.is_boss());
             let mut f = Foe::new(e.id, kind, d, group, pos, (hp, e.elite), &mut run.rng);
@@ -170,7 +174,7 @@ impl World {
             if let Some(b) = area.boss.filter(|b| b.enemy == e.id) {
                 f.phase = usize::from(b.phase).min(d.phases.len().saturating_sub(1));
             }
-            w.ids = w.ids.max(e.id.0);
+            run.ids = run.ids.max(e.id.0);
             foes.push(f);
         }
         run.restore(&content, area, foes);
@@ -435,7 +439,18 @@ impl World {
         for (c, t) in &run.fires.burning {
             since.entry(*t).or_default().push(*c);
         }
-        let mut all = Vec::new();
+        // (Unless the water goes by the clock alone.)
+        let mut all: Vec<_> = (run.shift != 0.0)
+            .then(|| run.tide_msg())
+            .into_iter()
+            .collect();
+        all.extend(run.clouds.iter().map(|d| ServerMsg::Cloud(d.cloud.into())));
+        all.extend(
+            run.nets
+                .iter()
+                .map(|(a, b)| ServerMsg::Net { a: *a, b: *b }),
+        );
+        all.extend(run.events.iter().enumerate().map(|(i, e)| e.msg(i)));
         for (at, cells) in since {
             for some in cells.chunks(96) {
                 all.push(ServerMsg::Fire {
@@ -655,6 +670,7 @@ impl World {
             ClientMsg::Spark { pos } => {
                 if let Some(run) = self.runs.get_mut(&area) {
                     run.ignite(&c.areas[area], at, pos.into(), 1.0);
+                    run.spark(pos.into());
                 }
                 self.collect(area);
             }
@@ -760,7 +776,11 @@ impl World {
             },
         );
         let Some((with, other)) = answers else {
-            self.run(area).ring(&content, at, pos, r, blow);
+            let run = self.run(area);
+            run.ring(&content, at, pos, r, blow);
+            if !small {
+                run.rung(&content.areas[area], pos, false);
+            }
             return self.collect(area);
         };
         if let Some(q) = self.seats[usize::from(with.0)].as_mut() {
@@ -784,7 +804,11 @@ impl World {
             times: t.peal_times,
             crack: r.crack * t.peal_times,
         };
-        self.run(area).ring(&content, at, middle, peal, blow);
+        let run = self.run(area);
+        run.ring(&content, at, middle, peal, blow);
+        for at in [pos, other] {
+            run.rung(&content.areas[area], at, true);
+        }
         self.collect(area);
         for friend in (0..MAX_PLAYERS as u8).map(PlayerId) {
             self.lift(friend, Some(id), |f| {
@@ -821,6 +845,7 @@ impl World {
             return;
         };
         let (out, dead) = (std::mem::take(&mut run.out), std::mem::take(&mut run.dead));
+        let won = std::mem::take(&mut run.won);
         for (scope, m) in out {
             let to = match scope {
                 Scope::Near(at) => self.near(area, at),
@@ -832,9 +857,33 @@ impl World {
         let at = self.now();
         let level = self.runs.get(&area).map_or(1, |r| r.level);
         let tier = &c.growth.tiers[self.tier];
+        for i in won {
+            let e = &c.areas[area].def.events[i];
+            let mut gifts = Vec::new();
+            for p in self.seats.iter_mut().flatten().filter(|p| p.area == area) {
+                let place = e
+                    .points
+                    .iter()
+                    .min_by(|a, b| a.dist(p.pos).total_cmp(&b.dist(p.pos)));
+                let Some(place) = place.filter(|q| q.dist(p.pos) < SHARE) else {
+                    continue;
+                };
+                let amount = (f32::from(e.gold) * f32::from(level).sqrt()) as u16;
+                let pos = p.luck.around(*place, 1.0).into();
+                gifts.push((p.info.id, ServerMsg::Gold { pos, amount }));
+                for item in loot::drops(&c.loot, (e.loot, tier.luck), level, &mut p.luck) {
+                    let pos = p.luck.around(*place, 1.5).into();
+                    gifts.push((p.info.id, ServerMsg::Loot { pos, item }));
+                }
+            }
+            for (to, m) in gifts {
+                self.tell(to, m);
+            }
+        }
         for d in dead {
             let def = &c.foes[d.foe.def];
             let size = if d.foe.elite { 2.5 } else { 1.0 };
+            let size = if d.foe.spent { 0.0 } else { size };
             let xp = def.xp * size * crate::content::level_times(level) * tier.xp;
             // The last boss there is: the next tier is open.
             let last = c.areas[area].def.exits.iter().all(|e| {
@@ -917,7 +966,12 @@ impl World {
                 };
                 here.push(p.pos);
                 if !p.info.downed {
+                    let v = p.state.vel;
+                    let act = p.state.act as u8;
+                    let swings = (HeroAct::Swing1 as u8..=HeroAct::Skill4 as u8).contains(&act);
                     prey[i] = Some(Prey {
+                        vel: crate::geom::v2(f32::from(v[0]) / 8.0, f32::from(v[1]) / 8.0),
+                        strikes: swings && p.state.since < 14,
                         pos: p.pos,
                         face: p.state.face.radians(),
                     });
@@ -927,7 +981,7 @@ impl World {
                 continue;
             }
             if let Some(run) = self.runs.get_mut(&area) {
-                run.step(&c, at, dt, &here, &prey, &mut self.ids);
+                run.step(&c, at, dt, &here, &prey);
             }
             self.collect(area);
             let down = self.down_for.entry(area).or_default();
@@ -1016,6 +1070,17 @@ impl World {
         }
     }
 
+    /// For tests and tools: gives an enemy a burden.
+    pub fn burden(&mut self, area: u8, id: EnemyId, b: crate::content::Burden) {
+        let index = self.content.areas.iter().position(|a| a.def.id == area);
+        let foes = index
+            .and_then(|i| self.runs.get_mut(&i))
+            .map(|r| &mut r.foes);
+        if let Some(f) = foes.and_then(|f| f.iter_mut().find(|f| f.id == id)) {
+            (f.burden, f.elite) = (Some(b), true);
+        }
+    }
+
     /// For tests and tools: puts an enemy into the area, awake.
     pub fn put(&mut self, area: u8, kind: &str, pos: V2) -> Option<EnemyId> {
         let c = self.content.clone();
@@ -1024,8 +1089,10 @@ impl World {
         self.run(index);
         let run = self.runs.get_mut(&index)?;
         // (To the last group, so that others are not kept from being cleared.)
-        let group = c.areas[index].def.groups.len().saturating_sub(1);
-        run.add(&c, def, group, pos, (1, false), &mut self.ids);
+        let thing = c.foes[def].thing;
+        let last = c.areas[index].def.groups.len().saturating_sub(1);
+        let group = if thing { crate::place::NOBODY } else { last };
+        run.add(&c, def, group, pos, (1, false));
         let f = run.foes.last_mut()?;
         f.wake(&mut run.rng);
         Some(f.id)

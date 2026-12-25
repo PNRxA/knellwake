@@ -275,7 +275,11 @@ impl Change {
                 *degrees += self.degrees;
                 *size *= k;
             }
-            Strike::Call { .. } | Strike::Order { .. } => {}
+            Strike::Sweep { reach, .. } => *reach *= k,
+            Strike::Call { .. }
+            | Strike::Order { .. }
+            | Strike::Water { .. }
+            | Strike::Roots {} => {}
         }
         if let Some(l) = self.leaves {
             a.leaves = Some(l);

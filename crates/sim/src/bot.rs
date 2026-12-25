@@ -9,19 +9,25 @@ use crate::ground::Flow;
 use crate::growth::open_nodes;
 use crate::hero::{Hero, Input, Stats};
 use crate::mirror::{Mirror, attack_def};
+use crate::tide::Depth;
 
 #[derive(Debug)]
 pub struct Bot {
     rng: Rng,
     /// Notices a danger only so many ms before it lands.
     pub reaction: f64,
-    way: Option<(V2, Flow)>,
+    /// The ways to the last two goals.
+    ways: Vec<(V2, Flow)>,
     side: f32,
     turn_in: f32,
     /// Which way to play: what it learns first, and what it uses most.
     pub branch: Option<Branch>,
     /// Never gets out of the way of anything.
     pub careless: bool,
+    /// The level of the water when the way was found.
+    water: u8,
+    /// How far away it goes after somebody.
+    sees: f32,
 }
 
 impl Bot {
@@ -29,11 +35,13 @@ impl Bot {
         Self {
             rng: Rng::new(seed),
             reaction: 420.0,
-            way: None,
+            ways: vec![],
             side: 1.0,
             turn_in: 0.0,
             branch: None,
             careless: false,
+            water: 0,
+            sees: 16.0,
         }
     }
 
@@ -77,10 +85,32 @@ impl Bot {
             self.turn_in = self.rng.range(0.8, 2.5);
             self.side = -self.side;
         }
-        let up = |k: &u8| !matches!(k, 255);
-        let foes = m.foes.values().filter(|f| up(&f.snap.kind));
-        let foes = foes.filter(|f| !matches!(f.snap.act, Act::Hidden | Act::Change | Act::Posed));
-        let near = foes.min_by(|a, b| a.pos.dist(h.pos).total_cmp(&b.pos.dist(h.pos)));
+        let level = m.level(c);
+        let warded = m
+            .foes
+            .values()
+            .any(|f| c.foe(f.snap.kind).is_some_and(|d| d.key == "heartroot"));
+        // How far away it seems: what matters comes first, what does not is no target.
+        let far = |f: &&crate::mirror::FoeView| {
+            let d = c.foe(f.snap.kind)?;
+            let off = f.pos.dist(h.pos);
+            let hides = !f.can_be_hit() || f.snap.act == Act::Posed;
+            // (Those in deep water have to wait.)
+            let wet = area.waters.depth(f.pos, level) == Depth::Deep && off > 3.0;
+            let seems = match d.key.as_str() {
+                _ if hides || wet => return None,
+                "candle" | "boxstump" => off - 6.0,
+                "heartroot" => off - 12.0,
+                "root" if off > 3.4 => return None,
+                "creel" if off > 2.6 => return None,
+                "shriekroot" => return None,
+                _ if d.is_boss() && d.warded.is_some() && warded => off + 14.0,
+                _ => off,
+            };
+            Some(seems)
+        };
+        let near = m.foes.values().filter_map(|f| Some((far(&f)?, f)));
+        let near = near.min_by(|a, b| a.0.total_cmp(&b.0)).map(|n| n.1);
         input.aim = near.map_or(h.pos + h.vel, |f| f.pos);
 
         if let Some(away) = self.danger(c, h, m).filter(|_| !self.careless) {
@@ -100,13 +130,31 @@ impl Bot {
             }
             return input;
         }
-        let Some(foe) = near.filter(|f| f.pos.dist(h.pos) < 16.0) else {
+        // (Not to and fro at the edge.)
+        let up = |f: &&crate::mirror::FoeView| f.snap.act != Act::Idle;
+        let chased = near
+            .filter(up)
+            .is_some_and(|f| f.pos.dist(h.pos) < self.sees);
+        self.sees = if chased { 22.0 } else { 16.0 };
+        // Not if there is no way to them.
+        let near =
+            near.filter(|f| f.pos.dist(h.pos) < 4.0 || self.towards(c, h, m, f.pos) != V2::ZERO);
+        let Some(foe) = near.filter(|f| f.pos.dist(h.pos) < self.sees || warded) else {
             // On to the next group.
             let left = area.def.groups.iter().enumerate();
-            let next = left
+            // (Those the water lets us get to.)
+            let dry = |g: &crate::content::GroupDef| {
+                area.waters.depth(v2(g.zone[0], g.zone[1]), level) < Depth::Deep
+            };
+            let left: Vec<_> = left
                 .filter(|(i, _)| m.area.cleared >> i & 1 == 0)
                 .map(|(_, g)| g)
-                .next();
+                .collect();
+            let shut = |g: &crate::content::GroupDef| {
+                let last = area.def.groups.last().is_some_and(|l| l.key == g.key);
+                last && left.len() > 1
+            };
+            let next = left.iter().find(|g| dry(g) && !shut(g)).or(left.first());
             if let Some(g) = next {
                 input.go = self.towards(c, h, m, v2(g.zone[0], g.zone[1]));
             } else if let Some((_, e)) = onward(c, m) {
@@ -124,7 +172,11 @@ impl Bot {
         } else {
             4
         };
-        input.toll = h.bell >= 100.0 && (crowd >= few || tough);
+        let bees = m
+            .clouds
+            .iter()
+            .any(|c| c.seeks.is_some() && c.holds(h.pos, m.now));
+        input.toll = h.bell >= 100.0 && (crowd >= few || tough || bees);
         if to.len() > reach {
             input.go = self.towards(c, h, m, foe.pos);
             if h.ready(1) && to.len() < 11.0 {
@@ -166,6 +218,23 @@ impl Bot {
                 continue;
             }
             // Anywhere on the way of a dash or wave.
+            if d.active > 0.6 && !matches!(d.strike, Strike::Dash { .. }) {
+                // It comes by: only the next moment counts.
+                let now = (-left / 1000.0) as f32;
+                let soon = (0..=5).any(|i| {
+                    let at = now + i as f32 * 0.07;
+                    d.touches(t.from, t.dir, &t.marks, at, h.pos, r)
+                });
+                if !soon {
+                    continue;
+                }
+                let off = h.pos - t.from;
+                return Some(match d.strike {
+                    // Through the hand, against its way.
+                    Strike::Sweep { degrees, .. } => off.unit().side() * -degrees.signum(),
+                    _ => -off.unit(),
+                });
+            }
             let mut hits = false;
             for i in 0..=6 {
                 let at = d.active * i as f32 / 6.0;
@@ -190,10 +259,23 @@ impl Bot {
                     let d = (h.pos - mark).unit();
                     if d == V2::ZERO { t.dir.side() } else { d }
                 }
-                // Through a wave, towards where it comes from.
-                Strike::Wave { .. } => -off.unit(),
+                Strike::Ring { inner, radius }
+                    if off.len() - inner < radius - off.len() && inner > 0.0 =>
+                {
+                    -off.unit()
+                }
                 _ => off.unit(),
             });
+        }
+        for (a, b, net) in m.nets(c) {
+            let at = crate::geom::on_segment(h.pos, a, b);
+            if at.dist(h.pos) < net.width / 2.0 + r + 0.5 {
+                return Some((h.pos - at).unit());
+            }
+        }
+        if let Some(cloud) = m.clouds.iter().find(|c| c.holds(h.pos, m.now)) {
+            let off = (h.pos - cloud.pos(m.now)).unit();
+            return Some(if off == V2::ZERO { v2(1.0, 0.0) } else { off });
         }
         for s in &m.shots {
             let to = h.pos - s.pos(m.now);
@@ -257,6 +339,18 @@ impl Bot {
     }
 
     fn soon(&self, c: &Content, h: &Hero, m: &Mirror) -> bool {
+        let passes = |t: &&crate::mirror::Threat| {
+            attack_def(c, t.kind, t.attack).is_some_and(|d| {
+                let long = d.active > 0.6 && !matches!(d.strike, Strike::Dash { .. });
+                let now = ((m.now - f64::from(t.lands)) / 1000.0) as f32;
+                long && [0.0, 0.08, 0.16]
+                    .iter()
+                    .any(|k| d.touches(t.from, t.dir, &t.marks, now + k, h.pos, 0.5))
+            })
+        };
+        if m.threats.iter().any(|t| passes(&t)) {
+            return true;
+        }
         let lands = |t: &crate::mirror::Threat| {
             let wave = attack_def(c, t.kind, t.attack)
                 .is_some_and(|d| matches!(d.strike, Strike::Wave { .. }));
@@ -276,21 +370,31 @@ impl Bot {
         let Some(area) = c.area(m.area.area) else {
             return V2::ZERO;
         };
-        let (g, open) = (&area.ground, m.area.open);
-        if g.clear(h.pos, goal, 0.35, open) {
+        let (g, open, level) = (&area.ground, m.area.open, m.level(c));
+        if g.clear(h.pos, goal, 0.35, open) && area.waters.dry(h.pos, goal, level) {
             return (goal - h.pos).unit();
         }
-        let old = self
-            .way
-            .as_ref()
-            .filter(|(to, f)| to.dist(goal) < 0.7 && f.open == open);
-        if old.is_none() {
-            self.way = Some((goal, g.flow(goal, open, 400.0)));
+        let water = (level * 8.0) as u8;
+        if self.water != water {
+            self.water = water;
+            self.ways.clear();
         }
-        self.way
-            .as_ref()
-            .and_then(|(_, f)| f.next(h.pos))
-            .unwrap_or_default()
+        self.ways.retain(|(_, f)| f.open == open);
+        let old = self.ways.iter().position(|(to, _)| to.dist(goal) < 0.7);
+        let i = old.unwrap_or_else(|| {
+            let dry = |p| area.waters.depth(p, level) < Depth::Deep;
+            let mut way = g.flow_where(goal, open, 400.0, dry);
+            if way.next(h.pos).is_none() {
+                // Roots can be cut: up to them, then.
+                let roots = u32::MAX << area.def.gates.len();
+                way = g.flow_where(goal, open | roots, 400.0, dry);
+                way.open = open;
+            }
+            self.ways.truncate(1);
+            self.ways.insert(0, (goal, way));
+            0
+        });
+        self.ways[i].1.next(h.pos).unwrap_or_default()
     }
 }
 

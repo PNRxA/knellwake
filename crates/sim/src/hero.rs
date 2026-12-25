@@ -174,6 +174,10 @@ pub struct Hero {
     pub stock: [u8; 4],
     /// Until fire on the ground hurts again.
     scorch_in: f32,
+    /// Until clouds, nets and the like hurt again.
+    breath_in: f32,
+    /// Seconds one is still held fast. A dodge frees.
+    pub held: f32,
     pub save: Save,
     pub stats: Stats,
     pub pos: V2,
@@ -228,6 +232,8 @@ impl Hero {
             boosts: Vec::new(),
             bleeds: Vec::new(),
             scorch_in: 0.0,
+            breath_in: 0.0,
+            held: 0.0,
             save,
             pos: V2::ZERO,
             vel: V2::ZERO,
@@ -452,6 +458,7 @@ impl Hero {
         self.since += dt;
         self.unhurt += dt;
         self.mercy -= dt;
+        self.held -= dt;
         self.dodge_in -= dt;
         self.chain_left -= dt;
         for i in 0..4 {
@@ -559,6 +566,7 @@ impl Hero {
                     V2::from_angle(self.face)
                 };
                 self.dodging = Some((to, 0.0));
+                self.held = 0.0;
                 self.dodge_in = c.dodge.cooldown;
                 self.face = to.angle();
                 self.begin(HeroAct::Dodge);
@@ -665,6 +673,10 @@ impl Hero {
         if wind != V2::ZERO && self.dodging.is_none() {
             self.pos = ground.slide(self.pos, wind * dt, r, open);
         }
+        let (wet, carried) = m.takes(&content, self.pos);
+        if carried != V2::ZERO && self.dodging.is_none() {
+            self.pos = ground.slide(self.pos, carried * dt, r, open);
+        }
         let before = self.pos;
         if let Some((dir, t)) = &mut self.dodging {
             // Fast at first, and slower towards the end.
@@ -697,6 +709,9 @@ impl Hero {
             } else {
                 1.0
             };
+            let slow = slow * wet * if self.held > 0.0 { 0.0 } else { 1.0 };
+            let netted = m.nets(&content).any(|n| caught(&n, self.pos, r));
+            let slow = if netted { slow * 0.5 } else { slow };
             let slow = if m.torn(self.pos) {
                 slow * crate::foe::FURROW
             } else {
@@ -976,6 +991,7 @@ impl Hero {
         // (Kind to the player: a little thinner than the body.)
         let (pos, r) = (self.pos, c.hero.radius * 0.7);
         let mut wounds: Vec<(f32, V2)> = Vec::new();
+        let mut holds: f32 = 0.0;
         let mut evaded = false;
         let safe = self.safe();
         let mercy = self.mercy > 0.0;
@@ -1005,6 +1021,7 @@ impl Hero {
             let goes_on = def.active > 0.4;
             m.threats[i].spent = !(safe && goes_on);
             if !safe && damage > 0.0 {
+                holds = holds.max(def.holds);
                 wounds.push((damage, push));
             }
         }
@@ -1041,6 +1058,43 @@ impl Hero {
                 burns += f32::from(z.damage);
             }
         }
+        self.breath_in -= dt;
+        if self.breath_in <= 0.0 {
+            let k = m.hits(&c);
+            // (Only the worst of several clouds.)
+            let clouds = m
+                .clouds
+                .iter()
+                .filter(|c| c.holds(pos, now))
+                .map(|c| c.damage);
+            let net = m
+                .nets(&c)
+                .filter(|n| caught(n, pos, r))
+                .map(|n| n.2.damage * k);
+            let worst = clouds.fold(0.0, f32::max) + net.fold(0.0, f32::max);
+            if worst > 0.0 {
+                self.breath_in = 0.5;
+                if safe {
+                    evaded = true;
+                } else {
+                    burns += worst;
+                }
+            }
+        }
+        for f in m
+            .flashes
+            .iter_mut()
+            .filter(|f| !f.spent && now >= f64::from(f.at))
+        {
+            if f.pos.dist(pos) < f.radius {
+                f.spent = true;
+                if safe {
+                    evaded = true;
+                } else {
+                    wounds.push((f.damage, (pos - f.pos).unit() * 0.8));
+                }
+            }
+        }
         self.scorch_in -= dt;
         if self.scorch_in <= 0.0 && m.hot(&c, pos) {
             self.scorch_in = 0.5;
@@ -1071,6 +1125,7 @@ impl Hero {
         out.push(Out::Hurt { amount: total });
         if amount > 0.0 {
             self.mercy = MERCY;
+            self.held = self.held.max(holds);
             self.pos = ground.slide(self.pos, push, c.hero.radius, open);
             let charge = c.hero.toll.charge_hurt;
             self.charge(charge);
@@ -1096,6 +1151,11 @@ impl Hero {
             out.push(Out::Send(ClientMsg::Downed));
         }
     }
+}
+
+/// Whether a net goes over somebody.
+fn caught(n: &(V2, V2, &crate::content::NetDef), p: V2, r: f32) -> bool {
+    crate::geom::on_segment(p, n.0, n.1).dist(p) < n.2.width / 2.0 + r
 }
 
 /// What a level, clothes and what was learned make.

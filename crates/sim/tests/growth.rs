@@ -105,6 +105,7 @@ fn fight(save: Save) -> String {
         let enemy = |i: u16| EnemySnap {
             id: EnemyId(500 + i),
             kind: 1,
+            burden: 0,
             pos: Pos::new(-4.8 + f32::from(i % 3) * 0.8, 6.0 + f32::from(i / 3) * 0.8),
             face: Angle(128),
             hp: 255,

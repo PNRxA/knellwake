@@ -6,18 +6,21 @@ use std::sync::Arc;
 
 use serde::Deserialize;
 
+pub use crate::cloud::CloudDef;
 use crate::fire::Stubble;
 use crate::geom::{Shape, V2, mix};
 use crate::ground::Ground;
 pub use crate::growth::*;
+pub use crate::tide::{FlatDef, RaftDef, TideDef, Waters};
 
-const FILES: [&str; 6] = [
+const FILES: [&str; 7] = [
     include_str!("../../../godot/data/foes.json"),
     include_str!("../../../godot/data/hero.json"),
     include_str!("../../../godot/data/loot.json"),
     include_str!("../../../godot/data/growth.json"),
     include_str!("../../../godot/data/cloister.json"),
     include_str!("../../../godot/data/rowanfall.json"),
+    include_str!("../../../godot/data/saltmere.json"),
 ];
 
 #[derive(Debug, thiserror::Error)]
@@ -44,6 +47,7 @@ pub struct Area {
     pub def: AreaDef,
     pub ground: Ground,
     pub stubble: Stubble,
+    pub waters: Waters,
 }
 
 fn one() -> f32 {
@@ -83,6 +87,28 @@ pub struct FoeDef {
     /// Walls and water are nothing to it.
     #[serde(default)]
     pub flies: bool,
+    /// Only walls and other solid things stop it, no water and no railing.
+    #[serde(default)]
+    pub leaps: bool,
+    /// Water carries it nowhere; it is much faster in it.
+    #[serde(default)]
+    pub swims: bool,
+    /// Belongs to the place or to another enemy: nobody has to kill it to get on. Never moves if its
+    /// speed is 0.
+    #[serde(default)]
+    pub thing: bool,
+    /// What it leaves instead of dying.
+    pub stump: Option<Stump>,
+    /// The attack it does when it dies.
+    pub last: Option<String>,
+    /// While one it has called lives, blows do only this part of their damage; when the last is
+    /// gone it is off balance.
+    pub warded: Option<f32>,
+    /// Holds a net together with another of its kind.
+    pub net: Option<NetDef>,
+    /// The ebb throws it off balance for so long if it is not on stone.
+    #[serde(default)]
+    pub strands: f32,
     /// It can be set on fire. (Others are only hurt by it.)
     pub tinder: Option<Tinder>,
     /// What becomes of it off balance, if that is more than usual.
@@ -118,6 +144,26 @@ pub struct Fall {
     pub times: f32,
 }
 
+/// This kind, which becomes again what it was after so many seconds, with this part of its health,
+/// unless it is killed as well.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Stump {
+    pub foe: u8,
+    pub secs: f32,
+    pub health: f32,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct NetDef {
+    /// Longer than this it tears nobody.
+    pub length: f32,
+    pub width: f32,
+    /// Every half second. One is slow in it.
+    pub damage: f32,
+}
+
 /// One habit. An enemy has several; each adds to what it does (`mind.rs`). Everybody goes after
 /// the target when it is their turn to attack.
 #[derive(Debug, Clone, Deserialize)]
@@ -133,7 +179,12 @@ pub enum Mind {
     Pack { each: f32, most: f32 },
     /// Goes under the ground when it has not attacked for `again` seconds, and comes up beside the
     /// target.
-    Burrow { again: f32, speed: f32 },
+    Burrow {
+        again: f32,
+        speed: f32,
+        #[serde(default)]
+        sand: bool,
+    },
     /// Blows from the front, within so many degrees, do only `through` of their damage while it is
     /// not attacking or off balance.
     Guard { degrees: f32, through: f32 },
@@ -146,6 +197,24 @@ pub enum Mind {
     /// Stands like a thing of the place until somebody comes as near as this, or hits it. Does so
     /// again when nobody has been near for `again` seconds.
     Pose { near: f32, again: f32 },
+    /// Sees only who moves: attacks nobody who stands still.
+    Heed {},
+    /// Does the target's steps mirrored, and attacks only as an answer to a blow of theirs from
+    /// within `near`.
+    Twin { near: f32 },
+    /// Stays at the walls, whatever happens.
+    Hug {},
+    /// Does not leave the water. On dry ground it lies there.
+    Water {},
+    /// Two of them, one on each side of the target and `apart` from each other, sweep a net over it.
+    Pair { apart: f32 },
+    /// Grows harder with everybody who dies within `radius`; after `most` of them it bursts (its
+    /// first attack that has the mark `ends`).
+    Feed { radius: f32, most: u8 },
+    /// Rides on another, who is quicker and heals; looks for the next one when that has died.
+    Ride { reach: f32 },
+    /// Walks about without any aim.
+    Potter {},
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -226,6 +295,16 @@ pub struct AttackDef {
     pub ploughs: Option<f32>,
     /// A dash that crosses an older furrow: off balance for so long.
     pub trips: Option<f32>,
+    /// Whoever is hit is held for so long. A dodge frees.
+    #[serde(default)]
+    pub holds: f32,
+    /// Throws enemies near it off balance for so long, too.
+    #[serde(default)]
+    pub downs: f32,
+    /// Only at high (`true`) or low water.
+    pub water: Option<bool>,
+    /// A cloud goes out from where it comes down.
+    pub cloud: Option<CloudDef>,
     /// Hero only: times it can be used more before it has to recover.
     #[serde(default)]
     pub charges: u8,
@@ -309,11 +388,25 @@ pub enum Strike {
         radius: f32,
         #[serde(default = "eight")]
         most: u8,
+        #[serde(default)]
+        places: Vec<V2>,
     },
     /// Those it has called do this attack now, towards it.
     Order {
         attack: String,
     },
+    /// Like the hand of a clock, over so many degrees while it is active (negative: the other way).
+    Sweep {
+        reach: f32,
+        width: f32,
+        degrees: f32,
+    },
+    /// Calls the water: high or low.
+    Water {
+        high: bool,
+    },
+    /// Roots of the area that only grow when they are called do so.
+    Roots {},
 }
 
 fn eight() -> u8 {
@@ -368,7 +461,19 @@ impl AttackDef {
                 let along = d.dot(dir);
                 along > -r && along < length + r && d.cross(dir).abs() < width / 2.0 + r
             }
-            Strike::Shots { .. }
+            Strike::Sweep {
+                reach,
+                width,
+                degrees,
+            } => {
+                // (`dir` is where it begins.)
+                let hand = V2::from_angle(dir.angle() + (degrees * part).to_radians());
+                let along = d.dot(hand);
+                along > -r && along < reach + r && d.cross(hand).abs() < width / 2.0 + r
+            }
+            Strike::Water { .. }
+            | Strike::Roots {}
+            | Strike::Shots { .. }
             | Strike::Aura { .. }
             | Strike::Call { .. }
             | Strike::Order { .. } => false,
@@ -556,6 +661,23 @@ pub struct AreaDef {
     /// Stops feet, but no shots and no eyes. No walls stand at its edge. Fords are gaps in it.
     #[serde(default)]
     pub water: Vec<Shape>,
+    /// Places where a flame burns that sets off spores.
+    #[serde(default)]
+    pub flames: Vec<V2>,
+    /// Stops feet, but no shots and no eyes: a railing.
+    #[serde(default)]
+    pub rails: Vec<Shape>,
+    pub tide: Option<TideDef>,
+    /// What the tide comes over.
+    #[serde(default)]
+    pub flats: Vec<FlatDef>,
+    #[serde(default)]
+    pub rafts: Vec<RaftDef>,
+    /// Passages that grow shut and can be cut open.
+    #[serde(default)]
+    pub roots: Vec<RootDef>,
+    #[serde(default)]
+    pub events: Vec<EventDef>,
     /// What grows on the ground.
     #[serde(default)]
     pub patches: Vec<PatchDef>,
@@ -635,6 +757,47 @@ pub struct WayDef {
     pub at: V2,
 }
 
+/// Counts as a gate, after those in `gates`: open unless its root stands.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct RootDef {
+    pub key: String,
+    pub wall: [f32; 5],
+    /// The kind of enemy that it is.
+    pub foe: String,
+    /// Grows again so many seconds after it was cut; 0: only when it is called (`Strike::Roots`).
+    pub again: f32,
+}
+
+/// Something that is worth doing and need not be done.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct EventDef {
+    pub key: String,
+    pub name: String,
+    pub text: String,
+    /// All of them have to be full at the same time.
+    pub points: Vec<V2>,
+    pub radius: f32,
+    /// Seconds for one player to fill a point by standing there; more are faster.
+    #[serde(default)]
+    pub hold: f32,
+    /// Filled by Tolls instead, by this part each. A peal fills it.
+    #[serde(default)]
+    pub toll: f32,
+    /// A full point stays full for so long; one that is not empties in that time.
+    pub keep: f32,
+    /// Only while the ground there is dry.
+    #[serde(default)]
+    pub dry: bool,
+    /// Those who come against it, one wave after the other.
+    #[serde(default)]
+    pub waves: Vec<Vec<Spawn>>,
+    /// Things for each player who is there (as `loot` of an enemy), and gold.
+    pub loot: f32,
+    pub gold: u16,
+}
+
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct GateDef {
@@ -681,9 +844,25 @@ pub struct Spawn {
     /// On fire from the beginning.
     #[serde(default)]
     pub lit: bool,
+    /// Always this one. (Others have one by chance.)
+    pub burden: Option<Burden>,
     /// More of them with more players. Off for bosses.
     #[serde(default = "yes")]
     pub more: bool,
+}
+
+/// What makes a rare elite fight differently.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+#[repr(u8)]
+pub enum Burden {
+    /// Each of its attacks falls a second time on the same place, a moment later.
+    Echoing = 1,
+    /// While it stands, blows throw nobody near it off balance; but a Toll that reaches it does,
+    /// all of them.
+    Bellbound = 2,
+    /// Leaves a candle; if nobody snuffs it, it stands up again.
+    Candlebound = 3,
 }
 
 fn one_u() -> u32 {
@@ -726,6 +905,10 @@ pub struct HazardDef {
     pub sets_fire: bool,
     /// Not a thing that falls but wind: everybody in the zone is pushed.
     pub gust: Option<GustDef>,
+    /// A cloud, from one of `vents`.
+    pub cloud: Option<CloudDef>,
+    #[serde(default)]
+    pub vents: Vec<V2>,
 }
 
 /// Who has something solid close by on the side the wind comes from is not pushed.
@@ -771,6 +954,7 @@ impl Content {
         let areas = defs
             .into_iter()
             .map(|def| Area {
+                waters: Waters::new(&def, &Ground::new(&def)),
                 ground: Ground::new(&def),
                 stubble: Stubble::new(&def),
                 def,
@@ -812,6 +996,7 @@ impl Content {
         for f in &self.foes {
             let k = &f.key;
             ensure(ids.insert(f.id, k).is_none(), format!("{k}: id used twice"))?;
+            ensure(f.id < 64, format!("{k}: id above 63"))?;
             ensure(
                 (1..=16).contains(&f.attacks.len()),
                 format!("{k}: 1 to 16 attacks"),
@@ -849,6 +1034,9 @@ impl Content {
                 if let Strike::Blast { marks, .. } = a.strike {
                     ensure(marks <= 12, format!("{k}/{}: marks", a.key))?;
                 }
+                if let Some(l) = &f.last {
+                    ensure(known(l), format!("{k}: last"))?;
+                }
                 if let Strike::Shots { count, .. } = a.strike {
                     ensure((1..=24).contains(&count), format!("{k}/{}: shots", a.key))?;
                 }
@@ -870,7 +1058,13 @@ impl Content {
         for a in &self.areas {
             let (k, g) = (&a.def.key, &a.ground);
             ensure(
-                a.def.groups.len() <= 32 && a.def.gates.len() <= 32,
+                a.def.groups.len() <= 32
+                    && a.def.gates.len() + a.def.roots.len() <= 31
+                    && a.def.roots.iter().all(|r| self.foe_index(&r.foe).is_some())
+                    && a.def
+                        .events
+                        .iter()
+                        .all(|e| (1..=8).contains(&e.points.len())),
                 format!("{k}: too many"),
             )?;
             ensure(
