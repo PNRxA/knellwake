@@ -23,14 +23,29 @@ One-shots are mono, for playing at a place; music and world beds are stereo. Ogg
 | Category | Loudness | Files |
 | --- | --- | --- |
 | hero and all enemies not named below | -20 LUFS (loudest 400 ms) | one-shots |
-| stookling, rook: many at once | -23 LUFS (loudest 400 ms) | one-shots |
-| bell, wheelbearer, old_harrow | -17 LUFS (loudest 400 ms) | one-shots |
+| stookling, rook, cockler: many at once | -23 LUFS (loudest 400 ms) | one-shots |
+| bell, wheelbearer, old_harrow, tidewife | -17 LUFS (loudest 400 ms) | one-shots |
 | world | -22 LUFS (loudest 400 ms) | one-shots |
 | ui | -26 LUFS (loudest 400 ms) | one-shots |
 | loops that are not music | -26 LUFS integrated | `*_loop`, `hero/area_linger` |
 | music | -18 LUFS integrated | `music/*` |
 
 Very short clicks stay up to 4 dB below: their peaks may not go higher.
+
+## The warden's voice
+`voice_a` is the woman, `voice_b` the man: the same six names, equally loud. The body is separate, in `hero/`, and is always played along.
+
+| Moment | Voice | Body |
+| --- | --- | --- |
+| wounded | `hurt` (5) | `hero/hurt` |
+| a heavy blow | `effort` (4), about every second or third time | the blow itself |
+| dodge | `dodge` (3), breath only, about every third time | `hero/dodge` |
+| goes down | `downed` (2) | `hero/downed`: the fall, the bell clatters |
+| stands up again | `revive` (2) | `hero/revive`: the glow |
+| new level, peal | `cheer` (3) | `hero/level_up`, `bell/toll_peal` |
+
+`hero/hurt`, `hero/downed` and `hero/revive` no longer have a voice in them. No voice was cloned and no person named: each take is a new
+voice from the same description. Takes were picked by pitch to fit together, and most of the man's are lowered by 8 to 15 %. Whether each set sounds like one person needs an ear.
 
 ## The key is D
 Bells and music share **D minor** (A = 440 Hz). Later areas should stay on D as well (D minor, dorian, phrygian), or the bells must be tuned again.
@@ -62,6 +77,15 @@ those met together share more than 65 % of their energy by band. Keep them loude
 | Rook | wing flutter around 2.3 kHz, light |
 | Tatterjack | ringing whetstone stroke, 3 kHz and up |
 | Old Harrow | chains jerk tight, snort; `old_harrow/rear` for the stamp |
+| Pallbearer | two hollow knocks on the lid, around 600 Hz |
+| Candler | flame flares up, around 1 kHz |
+| Cockler | clatter of shells around 4.5 kHz, light |
+| Creelman | squeaking rope and wicker around 7.5 kHz |
+| Netmender | wet net jerked tight around 2.1 kHz |
+| Grey Angler | very short deep croak around 650 Hz |
+| Shallow Twin | flicked glass, 1.2 to 2.4 kHz |
+| Strandling | gurgle around 320 Hz |
+| The Tidewife | anchor chain runs out; `tidewife/spout_warn` for the spout |
 
 ## Rowanfall: what is for what
 Every kind has `idle`, `telegraph`, `attack`, `hurt`, `death`. Beyond these:
@@ -81,7 +105,23 @@ Every kind has `idle`, `telegraph`, `attack`, `hurt`, `death`. Beyond these:
 | `world/fire_start`, `fire_loop` | stubble or brushfire; once for all burning squares, by how many are near |
 | `world/smith`, `stash`, `gold_spent`, `waypoint`, `travel`, `ui/learn`, `ui/forget` | as named; `waypoint` when it opens |
 
-Skills and relics, by what a rule does: `blast` `hero/after_blow` (when enemies die: `hero/burst`), `push` below 0 `hero/draw_in`, `grow` `hero/thorns_grow`, `bloom` `hero/bloom`,
+## The Cloister's late comers, and Saltmere
+| Sound | Attack or moment |
+| --- | --- |
+| `pallbearer/attack`, `lid`, `block` | `maul`; `lid`; a blow from the front that the lid stops |
+| `candler/attack`, `spill`, `rekindle` | the attacks `embers`, `spill`, `rekindle` |
+| `cockler/rise` | comes out of the sand |
+| `creelman/set`, `snap` | sets a creel; it closes on somebody. A creel that is broken: `creelman/hurt` |
+| `netmender/alone` | the other one has died |
+| `strandling/stranded` | now and then while it lies on dry ground |
+| `tidewife/attack`, `anchor`, `drag` | swings the anchor; it hits the ground; it comes back |
+| `tidewife/wade`, `dive`, `swim_loop` | steps at low tide; goes under; as long as she circles |
+| `tidewife/spout_warn`, `spout`, `wave`, `call`, `stranded` | as named; `call` when she calls the water |
+| `world/tide_warn`, `tide_in`, `tide_out`, `tide_loop` | bell buoy 6 s before the turn; the foam arrives; the water leaves; quietly for the 12 s it moves |
+| `hero/step_sand`, `step_wade`, `world/current_loop`, `world/raft` | bare flats; shallows; deep water; a raft lifts off or settles |
+
+## Skills and relics
+By what a rule does: `blast` `hero/after_blow` (when enemies die: `hero/burst`), `push` below 0 `hero/draw_in`, `grow` `hero/thorns_grow`, `bloom` `hero/bloom`,
 `bleed` `hero/bleed`, `shots` `hero/nails`, `spark` `hero/spark`, `chime` `bell/chime` (Echo: `bell/echo`), `heal` `hero/heal`, `boost` `hero/boost`, `cool` `hero/cool`.
 Rules that go off many times a second (Sap, the Lantern of the Drowned, Widow's Thimble) should stay silent or be limited to one in a second or so.
 
@@ -93,6 +133,10 @@ is turned down (6 and 9 dB below 160 Hz), because their drone hid the rest on sm
 
 `rowanfall_explore` and `rowanfall_combat` are the same kind of pair at 84 and 168 BPM, but in three: village fiddles, plucked strings and a whistle
 instead of viols. They stay on D and A and hardly use the third, so the bells fit. `old_harrow` and `old_harrow_phase2` share 138 BPM, in four, D minor.
+
+`saltmere_explore` and `saltmere_combat` are a pair at 60 and 120 BPM, in four, D minor. `tidewife` (low tide) and `tidewife_high` have the same length, tempo and
+loop points: start both at the same moment, one of them silent, and cross-fade them with the water, at any time. The second was generated after the first,
+then made dull, wide and swelling like surf by `music_loop.py`.
 
 ## Licence
 Read on 2026-12-25. This is a reading of the terms, not legal advice. The account was on the paid Creator plan.
@@ -110,6 +154,10 @@ repositories, and this could not be verified. The owner knows this and decided t
 grants nobody any use outside the game.
 
 Also not verified: which terms applied to the account before that day, and whether the plan carries a separate agreement.
+
+## Limits
+The plan has 62 minutes of music a month and a fixed number of credits. `generate.py` stops 1,000 credits before the plan's end, so that nothing beyond it is ever
+charged. `measure.py` stops at 40 MB in all; music is three quarters of it, and `build.py` could make it smaller with a lower quality.
 
 ## Credits
 `tools/audiogen/ledger.json` has every paid request. Sound effects report their price (11 credits a second). Music does not: its figures
