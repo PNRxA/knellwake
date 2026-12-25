@@ -1,0 +1,244 @@
+# Packages for Linux, Windows and macOS, and the release with them. How to: docs/RELEASING.md.
+#
+# - "Run workflow" on main with `publish`: checks, builds, then makes the tag and the release vX.Y.Z. All in this run, as a tag made
+#   with the built-in token starts no workflow.
+# - A pushed tag v*: the same for that tag.
+# - "Run workflow" without `publish`: a trial. Linux and Windows only, the packages stay with the run, nothing is published.
+#
+# The release is made as soon as the checks, Linux and Windows are through. A Mac is only asked for when it is really a release, and
+# NOTHING BUT macos-release MAY NEED THE JOB macos (scripts/test_release.py looks): Macs are scarce, and a job can wait for one for
+# hours or in vain. Its packages are added to the release when they are there; if they fail, "Re-run failed jobs" repeats only them.
+#
+# (`&name` / `*name` are YAML anchors: the Mac takes the same steps as the others.)
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish this version as a release if everything succeeds (only from main)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  # Runs that publish have a group each, so nothing cancels them, and one that waits for a Mac holds up no other release.
+  group: release-${{ (inputs.publish || github.event_name == 'push') && github.run_id || github.ref }}
+  cancel-in-progress: ${{ !inputs.publish && github.event_name != 'push' }}
+
+env:
+  CARGO_TERM_COLOR: always
+  CARGO_INCREMENTAL: 0
+  # Both as in ci.yml.
+  GODOT: "4.7.1"
+  RUSTUP_TOOLCHAIN: "1.97.0"
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      publish: ${{ steps.plan.outputs.publish }}
+    steps:
+      - &checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: The version, and whether it can be published
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_PUBLISH: ${{ inputs.publish }}
+        run: python3 scripts/release.py plan
+
+  tests:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  build:
+    name: ${{ matrix.platform }}
+    needs: version
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # 22.04, so that the game runs on older systems too (glibc 2.35).
+          - platform: linux-x86_64
+            os: ubuntu-22.04
+            targets: x86_64-unknown-linux-gnu
+            files: libknell_client.so knell-server
+            godot: linux.x86_64
+            template: linux_release.x86_64
+          - platform: windows-x86_64
+            os: windows-latest
+            targets: x86_64-pc-windows-msvc
+            files: knell_client.dll knell-server.exe
+            godot: win64.exe
+            template: windows_release_x86_64.exe
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+    env: &build-env
+      PLATFORM: ${{ matrix.platform }}
+      VERSION: ${{ needs.version.outputs.version }}
+      TARGETS: ${{ matrix.targets }}
+      # The oldest that the Rust standard library, Godot and Lilypad agree on; godot/export_presets.cfg says the same.
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps: &build-steps
+      - *checkout
+      - name: Rust
+        run: |
+          rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal -c clippy -c rustfmt
+          for T in $TARGETS; do rustup target add --toolchain "$RUSTUP_TOOLCHAIN" "$T"; done
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          key: ${{ matrix.platform }}
+          env-vars: MACOSX_DEPLOYMENT_TARGET # C code in the cache is built for it
+
+      # The Lilypad server through which friends join. The address stands here and nowhere else, and only the step that compiles the
+      # game gets it. The part after the slash is the server's public key: without it a game could be led to somebody else's server.
+      - name: The address of the online server
+        id: online
+        env:
+          ADDRESS: ${{ vars.LILYPAD_SERVER || 'lilypad.mutablegames.com:5459/jg42sclivfgl5kh2spnekuntmyk4nuqwhruy72ift5ld3fvzrmzq' }}
+        run: |
+          [[ "$ADDRESS" =~ ^[A-Za-z0-9._-]+:[0-9]{1,5}/[A-Za-z2-7]{52}$ ]] ||
+            { echo "::error::LILYPAD_SERVER is '$ADDRESS', but it has to be HOST:PORT/KEY with a key of 52 characters"; exit 1; }
+          echo "address=$ADDRESS" >> "$GITHUB_OUTPUT"
+      - name: Build the game
+        env:
+          LILYPAD_SERVER: ${{ steps.online.outputs.address }}
+        run: for T in $TARGETS; do cargo build --locked --release -p knell-client --target "$T"; done
+      - name: Build the server
+        run: for T in $TARGETS; do cargo build --locked --release -p knell-server --features lilypad --target "$T"; done
+      - name: Both in one place, and only the game knows the online server
+        env:
+          ADDRESS: ${{ steps.online.outputs.address }}
+        run: |
+          mkdir -p out/native
+          for F in ${{ matrix.files }}; do
+            if [[ $RUNNER_OS == macOS ]]; then
+              # Both kinds of Mac in one, signed by nobody: Apple's own processors refuse what has no signature at all.
+              lipo -create -output "out/native/$F" target/{x86_64,aarch64}-apple-darwin/release/"$F"
+              codesign --force --sign - "out/native/$F"
+              lipo "out/native/$F" -verify_arch x86_64 arm64
+              vtool -show-build "out/native/$F" # should say minos 11.0 twice
+            else
+              cp "target/$TARGETS/release/$F" out/native/
+            fi
+          done
+          grep -qaF -- "$ADDRESS" out/native/*knell_client* || { echo "::error::the game was built without it"; exit 1; }
+          if grep -qaF -- "${ADDRESS%%:*}" out/native/knell-server*; then echo "::error::it is in the server"; exit 1; fi
+
+      - name: Godot and its template
+        run: |
+          curl -fsSL --retry 3 -o godot.zip "https://github.com/godotengine/godot/releases/download/$GODOT-stable/Godot_v$GODOT-stable_${{ matrix.godot }}.zip"
+          PY=$(command -v python3 || command -v python)
+          "$PY" -m zipfile -e godot.zip engine # the Windows machines have no unzip
+          "$PY" scripts/templates.py "$GODOT" ${{ matrix.template }}
+          G=engine/Godot.app/Contents/MacOS/Godot
+          [[ -e $G ]] || G=$(find engine -name 'Godot*' -type f ! -name '*console*')
+          chmod +x "$G"
+          echo "ENGINE=$PWD/$G" >> "$GITHUB_ENV"
+      - name: Export and pack
+        run: GODOT=$ENGINE scripts/export.sh "$PLATFORM" out/native
+      - name: What is in the packages starts
+        run: |
+          mkdir -p out/try out/user
+          PY=$(command -v python3 || command -v python); DIR=out/try/knellwake-$VERSION-$PLATFORM
+          for Z in out/release/*.zip; do
+            if [[ $RUNNER_OS == Windows ]]; then "$PY" -m zipfile -e "$Z" out/try; else unzip -q "$Z" -d out/try; fi
+          done
+          SAID=$("out/try/knellwake-server-$VERSION-$PLATFORM/knell-server" --version | tr -d '\r')
+          [[ $SAID == "knell-server $VERSION" ]] || { echo "::error::the server says '$SAID'"; exit 1; }
+          case $RUNNER_OS in
+          Linux)
+            sudo apt-get update && sudo apt-get install -y xvfb mesa-vulkan-drivers libvulkan1
+            GAME=$DIR/knellwake.x86_64 scripts/smoke.sh short out/smoke
+            exit ;;
+          Windows) GAME=$DIR/knellwake.exe ;;
+          macOS)
+            codesign --verify --deep --strict "$DIR/Knellwake.app"
+            GAME=$DIR/Knellwake.app/Contents/MacOS/Knellwake ;;
+          esac
+          # These machines have no graphics, so nothing is drawn. (And of the two kinds of Mac this is one.)
+          "$GAME" --headless --audio-driver Dummy --log-file "$PWD/out/smoke.log" -- --smoke=look --user="$PWD/out/user" ||
+            { cat out/smoke.log; exit 1; }
+          grep "SMOKE ok" out/smoke.log
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: packages-${{ matrix.platform }}
+          path: out/release/*.zip
+          compression-level: 0
+          if-no-files-found: error
+          overwrite: true # for a re-run
+          retention-days: 14
+
+  release:
+    needs: [version, tests, build]
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: release-publish
+    permissions:
+      contents: write # to make the release and its tag
+    steps:
+      - *checkout
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: packages-*-x86_64
+          path: packages
+      - name: Make the release with Linux and Windows
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release.py publish packages
+
+  # The Mac, for releases only. No job above may need one of these two.
+  macos:
+    name: ${{ matrix.platform }}
+    needs: version
+    if: needs.version.outputs.publish == 'true'
+    strategy:
+      matrix:
+        include:
+          # An Intel machine, which also builds the half for Apple's own processors: about one job in four on macos-latest never got a
+          # machine. It is slower, and GitHub ends it in autumn 2027; macos-latest works as well.
+          - platform: macos-universal
+            os: macos-15-intel
+            targets: x86_64-apple-darwin aarch64-apple-darwin
+            files: libknell_client.dylib knell-server
+            godot: macos.universal
+            template: macos.zip
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 150
+    env: *build-env
+    steps: *build-steps
+
+  macos-release:
+    needs: [version, release, macos]
+    if: needs.version.outputs.publish == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    concurrency:
+      group: release-publish-macos-${{ needs.version.outputs.version }}
+    permissions:
+      contents: write # to add files to the release and correct its text
+    steps:
+      - *checkout
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages-macos-universal
+          path: packages
+      - name: Add the Mac's packages to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/release.py publish packages macos

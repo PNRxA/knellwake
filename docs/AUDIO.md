@@ -3,7 +3,8 @@
 **Nobody has listened to these files yet.** They were made, picked and checked by measurement and by looking at spectrograms.
 That finds a silent, clipped, late, mistuned or badly looped file. It does not find an ugly one, or one that sounds like
 something else than its name. Somebody has to play them all; most in doubt are the voices (`hurt`, `death`, `idle`,
-`wheelbearer/intro`, `phase`), `ui/bag_open` and `world/candle`.
+`wheelbearer/intro`, `phase`), `ui/bag_open` and `world/candle`; in Rowanfall the animal voices (`old_harrow`, `hurdle_ram`, `rook`),
+`gleaner/topple`, `tatterjack/reveal`, `hero/bloom` and `world/smith` (the hiss of the quench may be missing).
 
 ## For the game
 `godot/assets/audio/manifest.json` lists every sound under `sounds["category/name"]`:
@@ -13,7 +14,7 @@ something else than its name. Somebody has to play them all; most in doubt are t
 | `files`, `seconds` | the variants and their lengths; pick one at random, not the same twice running |
 | `volume_db` | suggested volume. Files are equally loud within a category, so this alone makes the mix |
 | `loop`, `loop_start_s`, `loop_end_s` | play from 0 to the end of the file (= `loop_end_s`), then go on from `loop_start_s` (Godot: `loop_offset`). The seam is baked in: no crossfade needed |
-| `key`, `bpm`, `loop_bars`, `first_beat_s` | music only. `first_beat_s` is an estimate (about 20 ms) and may be half a beat out in `cloister_explore` |
+| `key`, `bpm`, `meter`, `loop_bars`, `first_beat_s` | music only; `meter` is beats in a bar, 4 if missing. `first_beat_s` is an estimate (about 20 ms) and may be half a beat out in `cloister_explore` |
 | `pitch` | bells only |
 | `prompt`, `date`, `credits`, `also_from` | where it came from. `credits` counts unused takes too; `also_from` names raw material, whose prompts are at the end of the file |
 
@@ -21,8 +22,9 @@ One-shots are mono, for playing at a place; music and world beds are stereo. Ogg
 
 | Category | Loudness | Files |
 | --- | --- | --- |
-| hero, gaunt, mourner, penitent | -20 LUFS (loudest 400 ms) | one-shots |
-| bell, wheelbearer | -17 LUFS (loudest 400 ms) | one-shots |
+| hero and all enemies not named below | -20 LUFS (loudest 400 ms) | one-shots |
+| stookling, rook: many at once | -23 LUFS (loudest 400 ms) | one-shots |
+| bell, wheelbearer, old_harrow | -17 LUFS (loudest 400 ms) | one-shots |
 | world | -22 LUFS (loudest 400 ms) | one-shots |
 | ui | -26 LUFS (loudest 400 ms) | one-shots |
 | loops that are not music | -26 LUFS integrated | `*_loop`, `hero/area_linger` |
@@ -39,20 +41,58 @@ Bells and music share **D minor** (A = 440 Hz). Later areas should stay on D as 
 | `bell/toll_full` | D5 over D4, rings 3.4 s |
 | `bell/toll_peal` | two hand bells, D5 and A5, answering each other over a tower bell on D3 and D4 and a faint choir, 5 s |
 | `bell/toll_ready` | D6, soft: the bell is charged |
+| `bell/chime` | D5, A5 or D6, short: the small bells of skills and relics |
+| `bell/echo` | the full toll heard through a wall: skill Echo |
 
 The bells are open fifths and octaves plus a tower bell's own minor third (F), so they fit any D minor chord. Relic and rare drops, level
-up, revive, confirm and the joined / left notes (D4 to A4, A4 to D4) use the same bells or notes.
+up, revive, confirm, learn, heal, boost, cool, waypoint, travel and the joined / left notes (D4 to A4, A4 to D4) use the same bells or notes.
 
 ## Telegraphs
 All start at full strength within 0.05 s and last at most 0.6 s. Each has its own band: gaunt a cage rattle around 2 kHz, mourner a steel shing
 around 8 kHz, penitent an iron groan around 600 Hz, the Wheelbearer a ratcheting wooden creak below 1.5 kHz. `measure.py` fails if two of
-them share more than 65 % of their energy by band. Keep them louder than everything but the hero's own hits.
+those met together share more than 65 % of their energy by band. Keep them louder than everything but the hero's own hits.
+
+| Rowanfall | Telegraph |
+| --- | --- |
+| Stookling | bright straw crackle around 9 kHz, light |
+| Hurdle Ram | hoof scrape and snort around 550 Hz |
+| Gleaner | two wooden clacks, high then low, around 1.8 kHz |
+| Pressman | groan of the press around 400 Hz |
+| Rookwife | one hoarse croak around 1.7 kHz |
+| Rook | wing flutter around 2.3 kHz, light |
+| Tatterjack | ringing whetstone stroke, 3 kHz and up |
+| Old Harrow | chains jerk tight, snort; `old_harrow/rear` for the stamp |
+
+## Rowanfall: what is for what
+Every kind has `idle`, `telegraph`, `attack`, `hurt`, `death`. Beyond these:
+
+| Sound | Attack or moment |
+| --- | --- |
+| `stookling/flare` | `flare` |
+| `hurdle_ram/charge`, `crash` | `charge`; it ran into something and lies open |
+| `gleaner/sweep`, `topple` | `sweep`; off balance, she falls |
+| `pressman/cask_throw`, `cask_burst`, `tread` | `cask` at the end of its wind-up and where it lands; `tread` |
+| `rookwife/send`, `call_home` | the same attacks; `attack` is `scold` |
+| `tatterjack/pose`, `reveal`, `leap` | now and then while it poses, the only hint; the pose ends; `leap` |
+| `old_harrow/plough`, `attack` | `plough` and `fire_plough`; `swing` |
+| `old_harrow/rear`, `stamp` | wind-up and landing of `stamp`, `stamp_hard`; `stamp` for `tremor` too |
+| `old_harrow/chaff`, `stumble`, `ignite`, `burn_loop` | `chaff`; tripped by a furrow; the phase in which he burns begins; as long as he burns |
+| `world/gust_warn`, `gust`, `wind_loop` | the 1.6 s before a gust; the gust; the open field, louder during a gust |
+| `world/fire_start`, `fire_loop` | stubble or brushfire; once for all burning squares, by how many are near |
+| `world/smith`, `stash`, `gold_spent`, `waypoint`, `travel`, `ui/learn`, `ui/forget` | as named; `waypoint` when it opens |
+
+Skills and relics, by what a rule does: `blast` `hero/after_blow` (when enemies die: `hero/burst`), `push` below 0 `hero/draw_in`, `grow` `hero/thorns_grow`, `bloom` `hero/bloom`,
+`bleed` `hero/bleed`, `shots` `hero/nails`, `spark` `hero/spark`, `chime` `bell/chime` (Echo: `bell/echo`), `heal` `hero/heal`, `boost` `hero/boost`, `cool` `hero/cool`.
+Rules that go off many times a second (Sap, the Lantern of the Drowned, Widow's Thimble) should stay silent or be limited to one in a second or so.
 
 ## Music
 `cloister_combat` was generated to follow `cloister_explore` and runs at exactly twice its tempo (144 and 72 BPM), so the game can cross-fade
 between them on a beat. They are matching tracks, not stems of one recording: do not play both at full volume. `wheelbearer` and
 `wheelbearer_phase2` share 132 BPM in the same way. The title is in free time and has no bars. The low end of the two cloister tracks
 is turned down (6 and 9 dB below 160 Hz), because their drone hid the rest on small speakers.
+
+`rowanfall_explore` and `rowanfall_combat` are the same kind of pair at 84 and 168 BPM, but in three: village fiddles, plucked strings and a whistle
+instead of viols. They stay on D and A and hardly use the third, so the bells fit. `old_harrow` and `old_harrow_phase2` share 138 BPM, in four, D minor.
 
 ## Licence
 Read on 2026-12-25. This is a reading of the terms, not legal advice. The account was on the paid Creator plan.

@@ -10,3 +10,7 @@ windows.debug.x86_64 = "res://bin/knell_client.dll"
 windows.release.x86_64 = "res://bin/knell_client.dll"
 macos.debug = "res://bin/libknell_client.dylib"
 macos.release = "res://bin/libknell_client.dylib"
+
+[dependencies]
+; Goes into the .app, which people move away from the files beside it. scripts/export.sh makes it.
+macos.release = { "res://bin/THIRD_PARTY.txt": "Contents/Resources" }

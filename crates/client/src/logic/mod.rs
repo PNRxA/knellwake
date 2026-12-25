@@ -3,6 +3,7 @@
 pub mod bag;
 pub mod buttons;
 pub mod files;
+pub mod readable;
 pub mod saves;
 pub mod settings;
 pub mod sounds;

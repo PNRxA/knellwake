@@ -303,5 +303,5 @@ def angel(m):
             m.add(tube([b,b+d*L*.92],[.016,.004],4),S,bias=1.9)
     m.add(slab([(-.085,1.45),(.085,1.45),(.075,.25),(0,-.10),(-.075,.25)],.03,(0,0,.60),bevel=.5),S,bias=1.9,flat=True); m.add(slab([(-.36,1.52),(0,1.44),(.36,1.52),(.34,1.60),(0,1.54),(-.34,1.60)],.05,(0,0,.60)),S,bias=1.2,flat=True); m.add(cap((0,1.55,.60),(0,1.90,.60),.035,.035),S,bias=.6); m.add(ell((0,1.95,.60),(.06,.06,.06)),S,bias=2)
 if __name__=='__main__':
-    hero(); [fodder(v) for v in 'abc']; brute(); pallbearer(); candler(); json.dump(CANDLES,open(D+'candler_wicks.json','w'))
-    for n,b in dict(sword=sword,wheel=wheel,wheel_lit=lambda m:wheel(m,True),lid=lid,maul=maul,snuffer=snuffer,bell=bell,sickle=sickle,fclub=fclub,halberd=halberd,bone=bonep,skull=skullp,rock=rock,blade=blade,angel=angel).items(): weapon(n,b)
+    [fodder(v) for v in 'abc']; brute(); pallbearer(); candler(); json.dump(CANDLES,open(D+'candler_wicks.json','w'))
+    for n,b in dict(wheel=wheel,wheel_lit=lambda m:wheel(m,True),lid=lid,maul=maul,snuffer=snuffer,bell=bell,sickle=sickle,fclub=fclub,halberd=halberd,bone=bonep,skull=skullp,rock=rock,blade=blade,angel=angel).items(): weapon(n,b)

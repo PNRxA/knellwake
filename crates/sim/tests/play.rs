@@ -106,7 +106,7 @@ fn each_branch_of_the_tree_is_a_way_to_play() {
 #[test]
 fn a_careless_bot_falls_and_gets_there() {
     let mut downs = 0;
-    for seed in [41, 42] {
+    for seed in 41..46 {
         let branch = Some(Branch::Blade);
         let (secs, d) = play_through(Game {
             players: 1,
@@ -118,6 +118,70 @@ fn a_careless_bot_falls_and_gets_there() {
         downs += d;
     }
     assert!((1..30).contains(&downs), "{downs}");
+}
+
+/// What each group costs somebody who plays well but does not see everything, on the first night, as a part of all their
+/// health. (Fights with a boss are counted, too, but not in the average.)
+fn costs(seeds: std::ops::Range<u64>) -> Vec<(String, f32, u32)> {
+    let c = Content::game().unwrap();
+    let mut all: std::collections::BTreeMap<(u8, u32), Vec<f32>> = Default::default();
+    let mut downs: std::collections::BTreeMap<(u8, u32), u32> = Default::default();
+    let last = c.areas.last().unwrap().def.id;
+    for seed in seeds.clone() {
+        let mut t = Table::new(seed);
+        t.join("Ada");
+        t.players[0].bot = Bot::new(seed);
+        t.players[0].bot.lapse = SKILLED;
+        t.players[0].bot.branch =
+            Some([Branch::Blade, Branch::Bell, Branch::Rose][seed as usize % 3]);
+        let (mut told, mut hurt, mut down) = ((1, 0), 0.0, 0);
+        let done = t.run(3000.0, |t| {
+            let p = &t.players[0];
+            let now = (p.mirror.area.area, p.mirror.area.cleared.count_ones());
+            if now != told && now.1 > 0 {
+                all.entry(now)
+                    .or_default()
+                    .push((p.hurt - hurt) / p.hero.stats.hp);
+                *downs.entry(now).or_default() += p.downs - down;
+            }
+            if now != told {
+                (told, hurt, down) = (now, p.hurt, p.downs);
+            }
+            now == (last, c.areas.last().unwrap().def.groups.len() as u32)
+        });
+        assert!(done, "seed {seed} gets stuck at {told:?}");
+    }
+    let name = |k: &(u8, u32)| {
+        let a = &c.area(k.0).unwrap().def;
+        format!("{} {}", a.key, a.groups[k.1 as usize - 1].key)
+    };
+    let n = (seeds.end - seeds.start) as f32;
+    all.iter()
+        .map(|(k, v)| (name(k), v.iter().sum::<f32>() / n, downs[k]))
+        .collect()
+}
+
+/// (See [`Bot::lapse`].)
+const SKILLED: f32 = 0.25;
+
+#[test]
+fn playing_well_costs_something_but_not_everything() {
+    let all = costs(50..56);
+    for (k, part, downs) in &all {
+        println!(
+            "{k}: {:.0} % of the health, {downs} downs in 6 worlds",
+            part * 100.0
+        );
+    }
+    let usual: Vec<_> = all
+        .iter()
+        .filter(|a| !a.0.ends_with("court") && !a.0.ends_with("threshing"))
+        .collect();
+    let mean = usual.iter().map(|a| a.1).sum::<f32>() / usual.len() as f32;
+    let downs: u32 = all.iter().map(|a| a.2).sum();
+    println!("on average {:.0} %, {downs} downs", mean * 100.0);
+    assert!((0.25..0.75).contains(&mean), "{mean}");
+    assert!(downs <= 18, "{downs}");
 }
 
 /// Many worlds, to find the one in fifty where something gets stuck, and the tiers after the

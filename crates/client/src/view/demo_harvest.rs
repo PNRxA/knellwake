@@ -6,6 +6,7 @@ use godot::prelude::*;
 use super::figure::Kind;
 use super::fx::Shape;
 use super::moves::{self, Act};
+use super::outfit::{Outfit, Wear};
 use super::{Death, Id, View};
 
 type V3 = Vector3;
@@ -19,6 +20,7 @@ pub enum Cmd {
     Face(f32, f32),
     Lit,
     Posed(bool),
+    Dress(Outfit),
     Flock(usize),
     /// power of the blow, from this side (x, z)
     Hit(f32, f32, f32),
@@ -114,6 +116,7 @@ impl Stage {
                             f.ignite();
                         }
                     }
+                    Cmd::Dress(o) => v.dress(a.id, o),
                     Cmd::Posed(on) => {
                         if let Some(f) = v.figure_mut(a.id) {
                             f.posed = on;
@@ -340,4 +343,41 @@ pub fn harrow(v: &mut View, c: V3) -> (Stage, Vec<(f32, Hero)>) {
         (20.1, Hero::Leap),
     ];
     (s, hero)
+}
+
+/// Six sets of things: weapon, hood, coat, gloves, boots; colour; rarity.
+pub fn set(i: usize) -> Outfit {
+    const SETS: [([u8; 5], u8, u8); 6] = [
+        ([0, 0, 0, 0, 0], 0, 0),
+        ([1, 1, 1, 1, 1], 0, 1),
+        ([2, 2, 2, 2, 2], 0, 2),
+        ([3, 1, 2, 2, 1], 1, 3),
+        ([1, 2, 1, 2, 2], 2, 4),
+        ([3, 0, 1, 1, 2], 3, 2),
+    ];
+    let (looks, cloak, rarity) = SETS[i % SETS.len()];
+    Outfit {
+        cloak,
+        wear: looks.map(|look| Wear { look, rarity }),
+    }
+}
+/// The six side by side; two of them change places with their things while they stand there.
+pub fn outfits(v: &mut View, c: V3, face: f32) -> Stage {
+    let mut s = Stage {
+        look: c,
+        ..Stage::default()
+    };
+    for i in 0..6 {
+        let p = c + V3::new((i as f32 - 2.5) * 2.05, 0.0, 0.5);
+        // the first is dressed only after they stand there, as in the inventory
+        let first = if i == 0 { Outfit::plain(1) } else { set(i) };
+        s.add(
+            v,
+            Kind::Warden(first),
+            p,
+            face,
+            vec![(0.3, Cmd::Dress(set(i)))],
+        );
+    }
+    s
 }

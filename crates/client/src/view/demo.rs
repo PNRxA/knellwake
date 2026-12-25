@@ -118,13 +118,13 @@ enum Late {
 
 impl Play {
     fn new(view: &mut View, at: V3, script: Vec<(f32, Do)>) -> Self {
-        let id = view.spawn(Kind::Warden(0), at, 1.2);
+        let id = view.spawn(Kind::Warden(Outfit::knight(0)), at, 1.2);
         view.follow(id);
         Self {
             rng: Rng::new(7),
             hero: Mob {
                 id,
-                kind: Kind::Warden(0),
+                kind: Kind::Warden(Outfit::knight(0)),
                 p: at,
                 yaw: 1.2,
                 v: V3::ZERO,
@@ -789,6 +789,16 @@ impl KnellDemo {
         };
         match self.show.to_string().as_str() {
             "crowd" => self.open_crowd(&mut v, 40),
+            "outfits" => {
+                let at = self.args.get("at").cloned().unwrap_or("0,0".into());
+                let mut c = at.split(',').filter_map(|x| x.parse::<f32>().ok());
+                let p = V3::new(c.next().unwrap_or(0.0), 0.0, c.next().unwrap_or(0.0));
+                self.stage = Some(super::demo_harvest::outfits(
+                    &mut v,
+                    p,
+                    self.num("face", 0.35),
+                ));
+            }
             "harvest" => self.open_harvest(&mut v),
             "harrow" => {
                 let c = place(&v, "threshing");
@@ -823,7 +833,7 @@ impl KnellDemo {
                     (Some(x), Some(z)) => V3::new(x, 0.0, z),
                     _ => place(&v, if at.is_empty() { "start" } else { &at }),
                 };
-                let id = v.spawn(Kind::Warden(0), p, 0.6);
+                let id = v.spawn(Kind::Warden(Outfit::knight(0)), p, 0.6);
                 v.follow(id);
             }
             _ => self.open_gallery(&mut v),
@@ -832,6 +842,13 @@ impl KnellDemo {
             matches!(self.show.to_string().as_str(), "hud" | "boss")
                 || self.args.contains_key("hud"),
         );
+        // another set of things for the hero
+        if let (Some(i), Some(p)) = (
+            self.args.get("outfit").and_then(|x| x.parse().ok()),
+            &self.play,
+        ) {
+            v.dress(p.hero.id, super::demo_harvest::set(i));
+        }
         self.hud = Some(hud);
         self.view = Some(v);
         Ok(())

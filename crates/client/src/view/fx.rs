@@ -243,6 +243,8 @@ struct Warning {
     t: f32,
     dur: f32,
     out: f32,
+    shape: Shape,
+    at: Transform3D,
 }
 /// A ring that runs outwards over the floor.
 struct Wave {
@@ -271,13 +273,23 @@ struct Nova {
     angel: Gd<MeshInstance3D>,
     blades: Vec<Gd<MeshInstance3D>>,
     trail: f32,
+    /// Somebody else's, or one that a newer spell has pushed aside: only the drawing on the floor and a few low blades.
+    quiet: bool,
 }
 struct Toll {
+    last: f32,
     p: V3,
     r: f32,
     t: f32,
     peal: bool,
     node: Gd<MeshInstance3D>,
+}
+impl Toll {
+    /// How far it has come: fast out of the bell, slower as it spreads.
+    fn front(&self) -> f32 {
+        let u = self.t / (0.62 + 0.05 * self.r);
+        self.r * (1.0 - (1.0 - u.min(1.0)).powf(1.9)) + (u - 1.0).max(0.0) * 1.5
+    }
 }
 struct Beam {
     id: u32,
@@ -901,7 +913,11 @@ impl Fx {
         if f.is_made() {
             return self.break_up(f, dir, power);
         }
-        let ps = self.a.pieces(f.mesh_name());
+        let names = f.mesh_names();
+        let ps: Vec<_> = names
+            .iter()
+            .flat_map(|n| self.a.pieces(n).to_vec())
+            .collect();
         let c = f.center();
         for q in ps.iter() {
             let bone = f.gs[q.bone]
@@ -929,7 +945,7 @@ impl Fx {
                     self.rng.range(-1.0, 1.0),
                 );
             let spin = self.rng.ball() * 12.0;
-            self.chunk(&self.a.mesh(w), x, v, spin, 2.4, false);
+            self.chunk(&self.a.mesh(&w), x, v, spin, 2.4, false);
         }
     }
     /// The boss's wheel breaks in pieces.
@@ -999,7 +1015,7 @@ impl Fx {
                     p + V3::new(0.0, 1.0, 0.0) + fwd * 0.15,
                     fwd,
                     up,
-                    1.95,
+                    1.95 * f.sweep(),
                     s,
                     3.9,
                     0.36,
@@ -1040,7 +1056,7 @@ impl Fx {
                     p + V3::new(0.0, 1.2 * k, 0.0) + fwd * (0.35 * k),
                     (fwd * 0.75 + V3::new(0.0, 0.65, 0.0)).normalized(),
                     n,
-                    r,
+                    r * f.sweep(),
                     s,
                     4.2,
                     0.42,
@@ -1278,8 +1294,36 @@ impl Fx {
             t: 0.0,
             dur: dur.max(0.05),
             out: 0.0,
+            shape,
+            at: Transform3D::new(b, V3::new(p.x, 0.012, p.z)),
         });
         id
+    }
+    /// Points along the rim of every warning that is on, a little inside where its line is.
+    pub fn rims(&self) -> Vec<Vec<V3>> {
+        let on = self.warnings.iter().filter(|w| w.out <= 0.0 && w.t > 0.05);
+        on.map(|w| {
+            let turn = |a: f32, r: f32| V3::new(a.sin() * r, 0.0, a.cos() * r);
+            let all: Vec<V3> = (0..72)
+                .map(|i| {
+                    let u = i as f32 / 72.0;
+                    match w.shape {
+                        Shape::Circle(r) | Shape::Ring(r, _) => turn(u * TAU, r - 0.06),
+                        Shape::Cone(r, a) if u < 0.5 => turn(a * (u * 4.0 - 1.0) * 0.98, r - 0.06),
+                        Shape::Cone(r, a) => {
+                            let side = if i % 2 == 0 { a } else { -a };
+                            turn(side * 0.98, r * (u * 2.0 - 1.0))
+                        }
+                        Shape::Lane(h, l) => {
+                            let side = if i % 2 == 0 { h } else { -h };
+                            V3::new(side * 0.95, 0.0, l * u)
+                        }
+                    }
+                })
+                .collect();
+            all.into_iter().map(|p| w.at * p).collect()
+        })
+        .collect()
     }
     pub fn unwarn(&mut self, id: u32) {
         self.warnings
@@ -1287,21 +1331,33 @@ impl Fx {
             .filter(|w| w.id == id)
             .for_each(|w| w.out = w.out.max(0.01));
     }
-    /// Create or move a ring of force on the floor: middle, outer radius, width (all of it: a burning patch), and whether it is the wardens' own. Call it every frame; without a call it is gone.
-    pub fn wave(&mut self, id: u32, p: V3, r: f32, width: f32, ours: bool) {
+    /// What the front of a peal does to a thing at `p` in this moment: how much a flame ducks (below 0) or flares, and the way it pushes.
+    pub fn swept(&self, p: V3) -> (f32, V3) {
+        let mut all = (0.0f32, V3::ZERO);
+        for t in self.tolls.iter().filter(|t| t.peal) {
+            let d = V3::new(p.x - t.p.x, 0.0, p.z - t.p.z);
+            let behind = t.front() - d.length();
+            if (-0.7..0.5).contains(&behind) {
+                all.0 = -0.7;
+                all.1 += d.normalized_or_zero();
+            } else if (0.5..3.0).contains(&behind) {
+                all.0 = all.0.max(0.9 * (1.0 - (behind - 0.5) / 2.5));
+            }
+        }
+        all
+    }
+    /// Create or move a ring of force on the floor: middle, outer radius, width (all of it: a burning patch), and its colour. Call it every frame; without a call it is gone.
+    pub fn wave(&mut self, id: u32, p: V3, r: f32, width: f32, ramp: u8) {
+        let own = f32::from(u8::from(ramp != self.a.ramp.ember));
         if !self.waves.iter().any(|w| w.id == id) {
             let mat = self.warn_mat.clone();
             let mut node = self.floor_disc(&mat, p);
-            let ramp = if ours {
-                self.a.ramp.soul
-            } else {
-                self.a.ramp.ember
-            };
             for (k, v) in [
                 ("shape", 3.0),
                 ("ramp", f32::from(ramp)),
                 ("prog", 1.0),
                 ("gone", 0.0),
+                ("own", own),
             ] {
                 param(&mut node, k, v);
             }
@@ -1418,6 +1474,8 @@ impl Fx {
         param(&mut ring, "R", r);
         let angel = self.spectre("angel", 0);
         let blades = (0..22).map(|i| self.spectre("blade", i + 1)).collect();
+        // One great light at a time.
+        self.novas.iter_mut().for_each(|n| n.quiet = true);
         self.novas.push(Nova {
             p,
             r,
@@ -1428,7 +1486,19 @@ impl Fx {
             angel,
             blades,
             trail: 0.0,
+            quiet: false,
         });
+    }
+    /// A friend's: it must not draw the eye from what one does oneself.
+    pub fn nova_of_friend(&mut self, p: V3, r: f32, dur: f32) {
+        let mine: Vec<bool> = self.novas.iter().map(|n| n.quiet).collect();
+        self.nova(p, r, dur);
+        for (n, q) in self.novas.iter_mut().zip(mine) {
+            n.quiet = q;
+        }
+        if let Some(n) = self.novas.last_mut() {
+            n.quiet = true;
+        }
     }
     /// The ring of sound of the hand bell; `peal` when two wardens ring together.
     pub fn toll(&mut self, p: V3, r: f32, peal: bool) {
@@ -1457,6 +1527,7 @@ impl Fx {
         self.dust(p, 14, 0.6, 7.0, false);
         self.trauma = (self.trauma + if peal { 0.6 } else { 0.35 }).min(1.0);
         self.tolls.push(Toll {
+            last: 0.0,
             p,
             r,
             t: 0.0,
@@ -1883,12 +1954,39 @@ impl Fx {
         for i in 0..self.tolls.len() {
             let q = &mut self.tolls[i];
             q.t += dt;
-            // fast out of the bell, slower as it spreads
-            let dur = 0.62 + 0.05 * q.r;
-            let u = q.t / dur;
-            let front = q.r * (1.0 - (1.0 - u.min(1.0)).powf(1.9)) + (u - 1.0).max(0.0) * 1.5;
+            let u = q.t / (0.62 + 0.05 * q.r);
+            let front = q.front();
+            let was = std::mem::replace(&mut q.last, front);
             param(&mut q.node, "front", front);
             param(&mut q.node, "gone", ((u - 0.72) / 0.6).clamp(0.0, 1.0));
+            if q.peal && u < 1.15 {
+                // The wave has a body: grass and dust stand up in it, and lean the way it goes.
+                let (mid, grass) = (q.p, self.a.ramp.dust);
+                let gold = self.a.ramp.gold;
+                let n = ((front - was).max(0.0) * 26.0).min(60.0) as usize + 8;
+                for _ in 0..n {
+                    let a = self.rng.range(0.0, TAU);
+                    let o = V3::new(a.cos(), 0.0, a.sin());
+                    let at = mid + o * (front - self.rng.range(0.0, 1.3));
+                    let h = self.rng.range(0.25, 0.8) * (1.2 - u).max(0.2);
+                    let tip = at + V3::new(0.0, h, 0.0) + o * h;
+                    let ramp = if self.rng.below(3) == 0 { gold } else { grass };
+                    self.stroke(at, tip, 1.0, ramp, if self.soft { 2.6 } else { 4.4 });
+                }
+                if self.rng.unit() < dt * 30.0 {
+                    let a = self.rng.range(0.0, TAU);
+                    let at = mid + V3::new(a.cos(), 0.0, a.sin()) * front;
+                    self.dust(at, 2, 0.3, 2.0, true);
+                }
+                // Light travels with it, at eight places.
+                for k in 0..8 {
+                    let a = k as f32 * TAU / 8.0 + 0.4;
+                    let at = mid + V3::new(a.cos() * front, 0.6, a.sin() * front);
+                    let s = 2.2 * (1.15 - u) * if self.soft { 0.6 } else { 1.0 };
+                    self.light(at, 1.9, s, Hue::Candle, false);
+                }
+            }
+            let q = &self.tolls[i];
             let (p, r, s) = (q.p, front, if q.peal { 3.4 } else { 2.6 });
             let s = s
                 * (1.0 - (u / 1.3).clamp(0.0, 1.0))
@@ -2022,7 +2120,7 @@ impl Fx {
                     Hue::Soul,
                     true,
                 );
-                if n.cast > 0.3 * n.dur && n.r >= 4.0 {
+                if n.cast > 0.3 * n.dur && n.r >= 4.0 && !n.quiet {
                     dim = 1.0;
                 }
                 if n.cast >= n.dur {
@@ -2039,7 +2137,13 @@ impl Fx {
             let small = n.r < 4.0;
             *u += dt * if small { 1.9 } else { 1.0 };
             let u = *u;
-            if u < 1.6 && !small {
+            // For a moment it is all there; then only what tells where it was stays, and one sees the fight again.
+            let calm = if n.quiet {
+                1.0
+            } else {
+                ((u - 0.28) / 0.14).clamp(0.0, 1.0)
+            };
+            if calm < 0.5 && !small {
                 dim = 1.0;
             }
             let out = ((u - 1.15) / 0.5).clamp(0.0, 1.0);
@@ -2052,7 +2156,8 @@ impl Fx {
             let slow = if self.soft { 3.2 } else { 1.0 };
             for (k, v) in [
                 ("draw", 1.0),
-                ("heat", if self.soft { 0.3 } else { 1.0 }),
+                ("heat", (if self.soft { 0.3 } else { 1.0 }) - calm * 1.6),
+                ("thin", calm),
                 ("gone", out),
             ] {
                 param(&mut n.ring, k, v);
@@ -2060,21 +2165,21 @@ impl Fx {
             self.light(
                 g + V3::new(0.0, 1.5, -0.2),
                 6.3 * big,
-                4.3 * (1.0 - out) * up,
+                (4.3 - 3.3 * calm) * (1.0 - out) * up,
                 Hue::Soul,
                 true,
             );
             self.light(
                 g + V3::new(-0.25, 1.6, -3.4 * big),
                 4.4 * big,
-                3.2 * (1.0 - out) * up,
+                3.2 * (1.0 - calm) * (1.0 - out) * up,
                 Hue::Soul,
                 false,
             );
             self.light(
                 g + V3::new(0.0, 0.8, 0.0),
                 2.6,
-                2.6 * (1.0 - out) * up,
+                2.6 * (1.0 - calm) * (1.0 - out) * up,
                 Hue::White,
                 false,
             );
@@ -2096,15 +2201,17 @@ impl Fx {
                 }) {
                     w = 0.0;
                 }
-                if small && i % 2 == 1 {
+                if (small || calm > 0.0) && (i % 2 == 1 || calm > 0.0 && !outer) {
                     w = 0.0;
                 }
                 m.set_visible(w > 0.0 && out < 1.0);
-                param(m, "fade", -out);
+                // (2: every other pixel.)
+                param(m, "fade", if out > 0.0 { -out } else { 2.0 * calm.ceil() });
                 let i = i as f32;
                 let sc = if outer { 1.05 } else { 0.72 }
                     * (0.85 + 0.22 * (i * 2.7).sin())
-                    * if small { 0.5 } else { 1.0 };
+                    * if small { 0.5 } else { 1.0 }
+                    * (1.0 - 0.62 * calm);
                 let b = Basis::from_axis_angle(V3::new(0.0, 0.0, 1.0), -0.34 * o.x)
                     * Basis::from_axis_angle(V3::RIGHT, 0.20 * o.z)
                     * Basis::from_axis_angle(V3::UP, 0.35 * (i * 1.9).sin());
@@ -2112,21 +2219,22 @@ impl Fx {
                     b * Basis::from_scale(V3::new(1.55, 1.25, 1.4) * sc),
                     snap(at + V3::new(0.0, -3.0 * sc * (1.0 - w), 0.0)),
                 ));
-                if w > 0.0 && out <= 0.0 {
+                if w > 0.0 && calm <= 0.0 {
                     let h = 13.0 + 5.0 * (i * 2.0 + self.t * 7.0).sin();
                     self.flame(at + V3::new(0.0, 0.0, 0.12), h, 4.0, i * 0.31, soul, -0.4);
                 }
             }
             let rise = 1.0 - (1.0 - (q / (0.16 * slow)).clamp(0.0, 1.0)).powi(2);
-            n.angel.set_visible(u < 1.7);
-            param(&mut n.angel, "fade", -out);
+            // The angel is gone with the blow, half-drawn from the start.
+            n.angel.set_visible(calm < 1.0);
+            param(&mut n.angel, "fade", if calm > 0.0 { -calm } else { 2.0 });
             let y = -3.8 + 3.85 * rise + 0.04 * (self.t * 5.0).sin();
             n.angel.set_global_transform(Transform3D::new(
                 Basis::from_axis_angle(V3::UP, 0.06)
                     * Basis::from_scale(V3::splat(if small { 0.5 } else { 0.90 })),
                 snap(g + V3::new(-0.25, y, -3.55 * big)),
             ));
-            if u < 0.9 {
+            if calm <= 0.0 {
                 for s in seen.iter().filter(|s| s.p.distance_to(g) < n.r + 1.0) {
                     self.lightning(
                         g + V3::new(0.25, 0.9, -0.1),
@@ -2151,7 +2259,7 @@ impl Fx {
             n.trail += dt;
             while n.trail > 1.0 / 30.0 {
                 n.trail -= 1.0 / 30.0;
-                for i in 0..3 {
+                for i in 0..if calm > 0.0 { 1 } else { 3 } {
                     let a = self.rng.range(0.0, TAU);
                     let r = self.rng.range(0.8, 4.8) * big;
                     let v = V3::new(0.0, self.rng.range(1.2, 3.2), 0.0);

@@ -72,13 +72,13 @@ def first_beat(onset, bpm):
     return best[1] / 100 + 2048 / SR
 
 
-def find_loop(m, bpm=None):
+def find_loop(m, bpm=None, meter=4):
     """(start, end) in seconds, a whole number of bars apart (any distance if bpm is None), where 3 s on both sides sound most alike."""
     chroma, bands, onset = features(m)
     c = chroma / (np.linalg.norm(chroma, axis=0) + 1e-9)
     b = (bands - bands.mean(1, keepdims=True)) / (bands.std() + 1e-9)
     o = onset / (onset.std() + 1e-9)
-    bar, w, n = 24000 / bpm if bpm else 10, 300, c.shape[1]
+    bar, w, n = 6000 * meter / bpm if bpm else 10, 300, c.shape[1]
     level = np.array([bands[:, i:i + 100].mean() for i in range(n)])
     top = []
     for s in range(w + 20, int(n * .35), 5):
@@ -120,10 +120,10 @@ def build_track(name, spec, raw, out, target):
     x, a = analyse(os.path.join(raw, f"{name}.{spec.get('pick', 1)}.mp3"), spec.get("bpm"))
     if spec.get("low_shelf_db"):  # a drone that small speakers cannot play would eat the loudness
         x = dsp.low_shelf(x, 160, spec["low_shelf_db"])
-    more = {"key": a["key"][0]}
+    more = {"key": spec.get("key", a["key"][0])}
     if spec.get("loop"):
         steady = a["pulse"] > 0.1  # a tune in free time has no bars to go by
-        s, e, like, attacks = find_loop(x.mean(1), a["bpm"] if steady else None)
+        s, e, like, attacks = find_loop(x.mean(1), a["bpm"] if steady else None, spec.get("meter", 4))
         lead = max(0, int(np.nonzero(np.abs(x).max(1) > 0.001)[0][0]) - 44)
         i, j, k = int(s * SR), int(e * SR), int(CROSSFADE * SR)
         t = np.linspace(0, np.pi / 2, k)[:, None]
@@ -131,7 +131,7 @@ def build_track(name, spec, raw, out, target):
         # Aligned material is alike but not the same: fades that add up to more than 1 keep its level.
         y[-k:] = y[-k:] * np.cos(t) + x[i - k:i] * np.sin(t)
         if steady:
-            more |= {"first_beat_s": round((a["beat"] - lead / SR) % (60 / a["bpm"]), 2), "bpm": round(a["bpm"], 2), "loop_bars": round((j - i) / SR * a["bpm"] / 240, 2)}
+            more |= {"first_beat_s": round((a["beat"] - lead / SR) % (60 / a["bpm"]), 2), "bpm": round(a["bpm"], 2), "loop_bars": round((j - i) / SR * a["bpm"] / 60 / spec.get("meter", 4), 2), "meter": spec.get("meter", 4)}
         more |= {"loop_start_s": round((i - lead) / SR, 5), "loop_end_s": round(len(y) / SR, 5)}
         body = y[i - lead:]
         gain = target - dsp.integrated(body)
