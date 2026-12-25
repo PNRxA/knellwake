@@ -532,11 +532,12 @@ impl Stage {
                     let f = m.friends.get(p).map(|f| f.info.sheet.name.to_string());
                     f.unwrap_or_else(|| "You".into())
                 };
-                hud.banner = Some((
-                    "A peal!".into(),
-                    format!("{} and {} rang as one", name(by), name(with)),
-                    0.0,
-                ));
+                let who = match (*by == m.me, *with == m.me) {
+                    (true, _) => format!("You and {} rang as one", name(with)),
+                    (_, true) => format!("You and {} rang as one", name(by)),
+                    _ => format!("{} and {} rang as one", name(by), name(with)),
+                };
+                hud.banner = Some(("A peal!".into(), who, 0.0));
             }
             ServerMsg::Cast {
                 by,

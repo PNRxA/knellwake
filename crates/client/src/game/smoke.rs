@@ -57,7 +57,9 @@ pub struct Smoke {
     groups: u32,
     /// Together with a friend: when the bell is rung next, and what has been seen of each other.
     ring_in: f32,
-    weakened: bool,
+    cloak: u8,
+    /// A dodge has been pressed in this frame.
+    pressed: bool,
     seen: BTreeSet<&'static str>,
 }
 
@@ -109,7 +111,8 @@ impl Smoke {
             least: 1.0,
             groups: 0,
             ring_in: f32::MAX,
-            weakened: false,
+            cloak: num("cloak", 0.0) as u8,
+            pressed: false,
             seen: BTreeSet::new(),
         }
     }
@@ -124,7 +127,23 @@ impl Smoke {
 
     pub fn input(&mut self, c: &Content, h: &Hero, m: &Mirror) -> Option<Input> {
         let mut i = self.playing.then(|| self.bot.think(1.0 / 60.0, c, h, m))?;
-        i.toll |= self.ring_in <= 0.0;
+        if self.ring_in < 1.2 {
+            // (Nothing else in hand just before.)
+            (i.attack, i.skill, i.toll) = (false, None, self.ring_in <= 0.0);
+        }
+        let down = m
+            .friends
+            .values()
+            .find(|f| f.info.downed && f.state.is_some());
+        if let Some(f) = down.filter(|_| self.role == Role::Host) {
+            (i.attack, i.skill) = (false, None);
+            i.help = f.pos.dist(h.pos) < 1.6;
+            i.go = if i.help {
+                knell_sim::V2::ZERO
+            } else {
+                (f.pos - h.pos).unit()
+            };
+        }
         Some(i)
     }
 
@@ -168,6 +187,20 @@ impl Smoke {
         }
         self.done = Some(how);
         g.quit = true;
+    }
+
+    /// A press has to change something in the frame it comes in.
+    pub fn after(&mut self, g: &mut Game) {
+        if std::mem::take(&mut self.pressed) {
+            let h = g.run.as_ref().map(|r| (r.hero.act, r.hero.vel.len()));
+            let shown = g.stage.me.and_then(|m| g.view.figure(m)?.act).map(|a| a.0);
+            let ok = h.is_some_and(|h| h.0 == HeroAct::Dodge && h.1 > 1.0);
+            if !ok || shown != Some(crate::view::Act::Roll) {
+                let s =
+                    format!("a dodge does not begin in the frame of the press: {h:?}, {shown:?}");
+                self.end(g, Err(s));
+            }
+        }
     }
 
     pub fn before(&mut self, g: &mut Game, dt: f32) {
@@ -222,10 +255,8 @@ impl Smoke {
                     _ => "Ada",
                 };
                 g.buttons.typed.extend(name.chars());
-                if self.role == Role::Join
-                    && let Screen::NewWarden { cloak, .. } = &mut g.screen
-                {
-                    *cloak = 2;
+                if let Screen::NewWarden { cloak, .. } = &mut g.screen {
+                    *cloak = self.cloak;
                 }
             }
             6 if matches!(g.screen, Screen::NewWarden { .. }) => {
@@ -245,6 +276,15 @@ impl Smoke {
             }
             15 => {
                 self.shot("start");
+                self.press(
+                    g,
+                    if self.pad {
+                        Button::Pad(0)
+                    } else {
+                        Button::Key(key::SPACE)
+                    },
+                );
+                self.pressed = true;
                 if self.role == Role::Solo {
                     self.playing = true;
                 }
@@ -407,7 +447,7 @@ impl Smoke {
 
     /// What friends do for each other does not come up by chance in half a minute: both ring their bells at once, and the guest
     /// is made weak, so that she goes down and is helped up.
-    fn be_a_friend(&mut self, g: &mut Game, dt: f32) {
+    fn be_a_friend(&mut self, g: &mut Game) {
         let role = self.role;
         let two = matches!(role, Role::Host | Role::Join);
         let Some(r) = g.run.as_mut().filter(|_| two) else {
@@ -419,30 +459,27 @@ impl Smoke {
             self.ring_in = f32::MAX;
             return;
         };
-        if self.ring_in <= 0.0 && r.hero.bell < 100.0 {
-            self.ring_in = f32::MAX;
-        }
-        self.ring_in -= dt;
-        let host = role == Role::Host;
-        let rings = f.state.is_some_and(|s| s.act == HeroAct::Toll);
-        let mine = if host { self.together > 7.0 } else { rings };
-        let near = f.pos.dist(r.hero.pos) < 13.0;
-        if mine && near && !r.hero.downed && self.seen.insert("rang") {
+        // Both ring when the clock of the world says so.
+        let to = 10.0 - (m.now / 1000.0 % 10.0) as f32;
+        let ready = self.together > 4.0 && !self.seen.contains("peal") && !r.hero.downed;
+        self.ring_in = match to {
+            _ if !ready => f32::MAX,
+            t if t > 9.6 => 0.0,
+            t => t,
+        };
+        if ready && !(1.0..9.9).contains(&to) {
             r.hero.bell = 100.0;
-            self.ring_in = 0.0;
         }
-        if !host && self.together > 11.0 && !self.weakened {
-            self.weakened = true;
-            self.bot.reaction = -1e9;
-        }
-        if self.weakened && !self.seen.contains("down") {
-            r.hero.hp = r.hero.hp.min(3.0);
-        }
-        if r.hero.downed && self.seen.insert("down") {
-            self.bot.reaction = 420.0;
-        }
+        let quiet = r.calm > 1.0 && f.pos.dist(r.hero.pos) < 6.0;
+        let falls = role == Role::Join && self.seen.contains("peal") && quiet;
         if f.info.downed {
             self.seen.insert("friend down");
+        }
+        if falls && !r.hero.downed && self.seen.insert("down") {
+            r.hero.hp = 0.0;
+            r.hero.downed = true;
+            r.hero.act = HeroAct::Downed;
+            r.session.say(knell_protocol::ClientMsg::Downed);
         }
         if r.hero.lifting.is_some_and(|l| l.1 > 0.8) {
             self.seen.insert("helped");
@@ -457,7 +494,7 @@ impl Smoke {
 
     /// While the bot plays: is everything as it should be, and is this a moment for a picture?
     fn watch(&mut self, g: &mut Game, dt: f32) {
-        self.be_a_friend(g, dt);
+        self.be_a_friend(g);
         let Some(r) = &g.run else {
             return self.end(g, Err("the game is gone".into()));
         };
@@ -549,6 +586,9 @@ impl Smoke {
                 if (0.2..0.45).contains(&part) {
                     say(&format!("{}_{}_warns", d.key, a.key));
                 }
+                if left < -600.0 {
+                    say("wave");
+                }
                 if left < -60.0 {
                     say(&format!("{}_{}", d.key, a.key));
                 }
@@ -622,6 +662,14 @@ impl Smoke {
                     );
                     self.end(g, Ok(s));
                 }
+            }
+            // Whoever dodges nothing must not get through unharmed, but has to come as far as the boss.
+            _ if self.bot.reaction <= 0.0 && self.downs >= 2 && self.groups >= 5 => {
+                let s = format!(
+                    "dodges nothing: {:.0} damage taken, {} times down, {} fights won",
+                    self.hurt.1, self.downs, self.groups
+                );
+                self.end(g, Ok(s));
             }
             _ if won => {
                 let missing: Vec<_> = [

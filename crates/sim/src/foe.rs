@@ -134,7 +134,11 @@ impl Foe {
             group,
             elite,
             pos,
-            face: rng.range(0.0, std::f32::consts::TAU),
+            // (A boss looks down the screen, to where one comes from.)
+            face: match rng.range(0.0, std::f32::consts::TAU) {
+                _ if d.is_boss() => std::f32::consts::FRAC_PI_2,
+                any => any,
+            },
             hp: d.hp * size * hp,
             hp_max: d.hp * size * hp,
             armour: d.armour * size,

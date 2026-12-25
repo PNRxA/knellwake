@@ -714,6 +714,10 @@ impl Game {
         if !halted {
             self.view.advance(dt);
         }
+        if let Some(mut s) = self.smoke.take() {
+            s.after(self);
+            self.smoke = Some(s);
+        }
         self.gauges(dt);
         self.menus(dt);
         self.hud.advance(&self.view, dt);

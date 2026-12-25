@@ -298,11 +298,7 @@ fn wardens(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
     if p.ui.back {
         out.push(Do::Go(Screen::Title));
     }
-    p.hints(&[
-        (accept(p), "Play"),
-        ("X", "Delete"),
-        (back(p), "Back"),
-    ]);
+    p.hints(&[(accept(p), "Play"), ("X", "Delete"), (back(p), "Back")]);
 }
 
 fn warden_line(p: &mut Pen, x: f32, y: f32, w: f32, c: &Character) {
