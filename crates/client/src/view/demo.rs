@@ -793,11 +793,13 @@ impl KnellDemo {
                 let at = self.args.get("at").cloned().unwrap_or("0,0".into());
                 let mut c = at.split(',').filter_map(|x| x.parse::<f32>().ok());
                 let p = V3::new(c.next().unwrap_or(0.0), 0.0, c.next().unwrap_or(0.0));
-                self.stage = Some(super::demo_harvest::outfits(
-                    &mut v,
-                    p,
-                    self.num("face", 0.35),
-                ));
+                let face = self.num("face", 0.35);
+                v.cut_to(p);
+                self.stage = Some(match self.args.get("bodies") {
+                    // `--bodies=stand`, run, walk or strike: the two bodies side by side
+                    Some(what) => super::demo_harvest::bodies(&mut v, p, what, face),
+                    None => super::demo_harvest::outfits(&mut v, p, face),
+                });
             }
             "harvest" => self.open_harvest(&mut v),
             "harrow" => {

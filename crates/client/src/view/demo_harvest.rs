@@ -406,6 +406,7 @@ pub fn set(i: usize) -> Outfit {
     ];
     let (looks, cloak, rarity) = SETS[i % SETS.len()];
     Outfit {
+        body: 0,
         cloak,
         wear: looks.map(|look| Wear { look, rarity }),
     }
@@ -427,6 +428,37 @@ pub fn outfits(v: &mut View, c: V3, face: f32) -> Stage {
             face,
             vec![(0.3, Cmd::Dress(set(i)))],
         );
+    }
+    s
+}
+
+/// The two bodies next to each other in plain cloth, middle gear and full plate: standing, running or striking.
+pub fn bodies(v: &mut View, c: V3, what: &str, face: f32) -> Stage {
+    let mut s = Stage {
+        look: c,
+        ..Stage::default()
+    };
+    for (i, dress) in [0usize, 0, 1, 1, 2, 2].into_iter().enumerate() {
+        // (the camera runs with the third)
+        let mid = if matches!(what, "run" | "walk") {
+            0.9
+        } else {
+            0.0
+        };
+        let gap = 0.45 * (i / 2) as f32 - 0.45 + mid;
+        let p = c + V3::new((i as f32 - 2.5) * 1.75 + gap, 0.0, 0.5);
+        let e = p + V3::new(face.sin(), 0.0, face.cos()) * 60.0;
+        let script = match what {
+            "run" => vec![(0.0, Cmd::Go(e.x, e.z, 5.6))],
+            "walk" => vec![(0.0, Cmd::Go(e.x, e.z, 1.7))],
+            "strike" => vec![(0.4, Cmd::Act(Act::LightA)), (0.9, Cmd::Act(Act::Heavy))],
+            _ => vec![],
+        };
+        let o = set(dress).on((i % 2) as u8);
+        s.add(v, Kind::Warden(o), p, face, script);
+    }
+    if matches!(what, "run" | "walk") {
+        s.with = Some((2, 1.0));
     }
     s
 }

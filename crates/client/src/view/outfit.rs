@@ -1,7 +1,7 @@
 //! What a warden wears, as a picture: a colour, and for each of five places a look and the rarity of its trim. Engine-free.
 //!
 //! It fits into `Sheet.look`, so friends see it without another message:
-//! byte 0 = the player's own colour (0..=3), bytes 1..=5 = weapon, hood, coat, gloves, boots, each `rarity << 5 | look`, bytes 6 and 7 are free.
+//! byte 0 = the player's own colour (0..=3) and, as 4, the second body; bytes 1..=5 = weapon, hood, coat, gloves, boots, each `rarity << 5 | look`, bytes 6 and 7 are free.
 //! Whatever arrives there from somebody else is allowed: what is not known is drawn as the plain look.
 
 use knell_protocol::Item;
@@ -16,6 +16,8 @@ pub struct Wear {
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Default, Hash)]
 pub struct Outfit {
+    /// Which of the two bodies: 0 = the first, broad in the shoulder, 1 = the second, a woman's. Looks only: no rule knows of it.
+    pub body: u8,
     /// red, gold, ice, bone
     pub cloak: u8,
     /// weapon, hood, coat, gloves, boots
@@ -43,24 +45,36 @@ const RARITIES: u8 = 5;
 const BLADES: [(f32, f32); 4] = [(0.14, 1.20), (0.62, 1.28), (0.25, 1.52), (0.20, 1.74)];
 
 impl Outfit {
-    /// Nothing worn yet.
-    pub fn plain(cloak: u8) -> Self {
+    /// Nothing worn yet. Takes the whole first byte of `Sheet.look`: the colour, and the body if one was chosen.
+    pub fn plain(first: u8) -> Self {
         Self {
-            cloak: cloak & 3,
+            cloak: first & 3,
+            // (Bits nobody knows: the body everybody had before there was a choice.)
+            body: if first < 8 { first >> 2 } else { 0 },
             ..Self::default()
         }
+    }
+    /// The same things on this body.
+    pub fn on(mut self, body: u8) -> Self {
+        self.body = u8::from(body == 1);
+        self
+    }
+    /// What belongs into `Sheet.look[0]`.
+    pub fn first(&self) -> u8 {
+        self.cloak & 3 | (self.body & 1) << 2
     }
     /// The warden of the title picture: visor, plates, founder's sword.
     pub fn knight(cloak: u8) -> Self {
         let w = |look| Wear { look, rarity: 2 };
         Self {
+            body: 0,
             cloak: cloak & 3,
             wear: [w(2), w(2), w(2), w(2), w(2)],
         }
     }
-    /// What these things look like. Charms are not seen.
-    pub fn of(loot: &LootDef, cloak: u8, worn: &[Item]) -> Self {
-        let mut o = Self::plain(cloak);
+    /// What these things look like, on the colour and body of the first byte of `Sheet.look`. Charms are not seen.
+    pub fn of(loot: &LootDef, first: u8, worn: &[Item]) -> Self {
+        let mut o = Self::plain(first);
         for i in worn {
             let Some(b) = loot.bases.iter().find(|b| b.id == i.base) else {
                 continue;
@@ -79,7 +93,7 @@ impl Outfit {
     }
     /// Writes itself into the bytes of a sheet; the free ones stay as they are.
     pub fn pack(&self, look: &mut [u8; 8]) {
-        look[0] = self.cloak & 3;
+        look[0] = self.first();
         for (b, w) in look[1..].iter_mut().zip(self.wear) {
             *b = (w.rarity << 5) | (w.look & 31);
         }
@@ -103,8 +117,9 @@ impl Outfit {
     }
     /// Coat, hood, gloves, boots, each with the rarity of its trim. Together they are the whole body.
     pub fn body_meshes(&self) -> [(String, u8); 4] {
+        let w = if self.body == 1 { "w" } else { "" };
         [(2, "coat"), (1, "hood"), (3, "gloves"), (4, "boots")]
-            .map(|(p, n)| (format!("wear_{n}_{}", self.look(p)), self.wear[p].rarity))
+            .map(|(p, n)| (format!("wear_{n}_{}{w}", self.look(p)), self.wear[p].rarity))
     }
     /// Foot and tip of the blade, metres from the grip.
     pub fn blade(&self) -> (f32, f32) {
@@ -144,7 +159,9 @@ mod tests {
             assert!(o.wear[p].look > 0, "{} has no look of its own", b.key);
             assert!(seen.insert((p, o.wear[p].look)), "{}", b.key);
             assert!(there(&o.weapon_mesh()), "{}", b.key);
-            assert!(o.body_meshes().iter().all(|m| there(&m.0)), "{}", b.key);
+            for o in [o, o.on(1)] {
+                assert!(o.body_meshes().iter().all(|m| there(&m.0)), "{}", b.key);
+            }
         }
         assert_eq!(BLADES.len(), LOOKS[0].len());
     }
@@ -160,6 +177,29 @@ mod tests {
         assert_eq!(b[6..], [77, 78]);
         // sheets from before there were outfits
         assert_eq!(Outfit::unpack(&[2, 0, 0, 0, 0, 0, 0, 0]), Outfit::plain(2));
+    }
+
+    #[test]
+    fn a_body_is_chosen_once_and_costs_nobody_theirs() {
+        let mut b = [0; 8];
+        for cloak in 0..4 {
+            // whoever played before there was a choice keeps the body they had
+            assert_eq!(Outfit::unpack(&[cloak, 0, 0, 0, 0, 0, 0, 0]).body, 0);
+            for body in 0..2 {
+                let o = Outfit::knight(cloak).on(body);
+                o.pack(&mut b);
+                assert_eq!(Outfit::unpack(&b), o);
+                assert_eq!((b[0], b[0] & 3), (o.first(), cloak));
+                // only the picture differs
+                assert_eq!(o.blade(), o.on(0).blade());
+                assert_eq!(o.weapon_mesh(), o.on(0).weapon_mesh());
+            }
+        }
+        for first in 8..=255 {
+            assert_eq!(Outfit::plain(first).body, 0);
+        }
+        let c = Content::game().unwrap();
+        assert_eq!(Outfit::of(&c.loot, 6, &[]), Outfit::plain(2).on(1));
     }
 
     #[test]

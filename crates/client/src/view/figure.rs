@@ -169,9 +169,29 @@ const MADE: Spec = Spec {
     posture: &[],
 };
 
+fn posture(s: &Spec) -> Vec<(Bone, V3)> {
+    s.posture
+        .iter()
+        .map(|(b, e)| (*b, V3::new(e[0], e[1], e[2]) * DEG))
+        .collect()
+}
+
 fn spec(k: Kind) -> &'static Spec {
     use Bone::{Chest, Head, LowerL, Spine, UpperL, UpperR};
     match k {
+        Kind::Warden(o) | Kind::Twin(o) if o.body == 1 => &Spec {
+            mesh: "wear_coat_2w",
+            scale: 1.06,
+            idle: "Idle",
+            walk: "Walk_Formal",
+            run: "Jog_Fwd",
+            stride: (1.45, 5.2),
+            run_from: 2.0,
+            weapon: Some(("blade_2", 0.25, 1.52)),
+            radius: 0.27,
+            eye: [0.0; 3],
+            posture: &[(Chest, [1.0, 0.0, 0.0])],
+        },
         Kind::Warden(_) | Kind::Twin(_) => &Spec {
             mesh: "wear_coat_2",
             scale: 1.06,
@@ -512,11 +532,7 @@ impl Figure {
         };
         let lib = &assets.lib;
         let mut pose = Pose::new(lib, spec.idle, spec.scale);
-        pose.offsets = spec
-            .posture
-            .iter()
-            .map(|(b, v)| (*b, V3::new(v[0], v[1], v[2]) * DEG))
-            .collect();
+        pose.offsets = posture(spec);
         let beast = Beast::new(kind, (sub as f32 * 0.618).fract());
         let first = beast.as_ref().map_or(spec.mesh, |b| b.parts[0]);
         let mut body = assets.named(first, cls, sub);
@@ -572,8 +588,7 @@ impl Figure {
         });
         let cape = kind
             .outfit()
-            .is_some()
-            .then(|| Cape::new(assets, &pose, cls, sub, parent));
+            .map(|o| Cape::new(assets, &pose, o.body, cls, sub, parent));
         let mut f = Self {
             kind,
             pose,
@@ -660,6 +675,16 @@ impl Figure {
             Kind::Twin(_) => Kind::Twin(o),
             _ => return,
         };
+        if !std::ptr::eq(self.spec, spec(self.kind)) {
+            // another body stands otherwise
+            self.spec = spec(self.kind);
+            self.pose.offsets = posture(self.spec);
+            self.pose.hips_offset = V3::ZERO;
+            self.loco = 255;
+            if let Some(c) = &mut self.cape {
+                c.cloth = Cloth::new(&self.assets.lib, &self.pose, o.body);
+            }
+        }
         let a = self.assets.clone();
         let r = a.ramp;
         let cloak = [-1.0, f32::from(r.gold), f32::from(r.ice), f32::from(r.bone)]
@@ -1024,6 +1049,26 @@ impl Figure {
             self.loco = want;
         }
         self.pose.set_speed(if back { -speed } else { speed });
+        if self.kind.outfit().is_some_and(|o| o.body == 1) {
+            // upright, the weight on one hip while standing; the hips lead when walking and running, the shoulders answer
+            let ph = self.pose.phase(lib) * TAU;
+            let go = if want == 0 { 0.0 } else { 1.0 };
+            self.gait += (go - self.gait) * 0.25;
+            let g = self.gait;
+            let still = if self.act.is_some() { 0.0 } else { 1.0 - g };
+            self.pose.hips_offset = V3::new(0.045 * still + 0.022 * g * ph.sin(), 0.0, 0.0);
+            self.pose.offsets.truncate(s.posture.len());
+            let hips = V3::new(0.0, 6.0 * g * ph.cos(), -5.0 * still - 6.0 * g * ph.sin());
+            let chest = V3::new(
+                -2.0 * g,
+                -5.0 * g * ph.cos(),
+                6.0 * still + 5.0 * g * ph.sin(),
+            );
+            let head = V3::new(0.0, 0.0, 3.0 * still);
+            for (b, e) in [(Bone::Hips, hips), (Bone::Chest, chest), (Bone::Head, head)] {
+                self.pose.offsets.push((b, e * DEG));
+            }
+        }
         if self.kind == Kind::Wheelbearer {
             // his weight goes from leg to leg, the torso drags behind
             let ph = self.pose.phase(lib) * TAU;
@@ -1565,6 +1610,7 @@ impl Cape {
     fn new(
         assets: &Rc<Assets>,
         pose: &Pose,
+        body: u8,
         cls: f32,
         sub: usize,
         parent: &mut Gd<Node3D>,
@@ -1611,7 +1657,7 @@ impl Cape {
             node,
             through: None,
             mesh,
-            cloth: Cloth::new(&assets.lib, pose),
+            cloth: Cloth::new(&assets.lib, pose, body),
             uv,
             index,
         }
