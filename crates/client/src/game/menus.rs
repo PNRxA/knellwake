@@ -300,7 +300,7 @@ fn wardens(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
     }
     p.hints(&[
         (accept(p), "Play"),
-        (if p.ui.pad { "X" } else { "X" }, "Delete"),
+        ("X", "Delete"),
         (back(p), "Back"),
     ]);
 }
@@ -400,6 +400,16 @@ fn new_warden(
     if p.ui.pad {
         y += letters(p, x, y, typed, false) + 6.0;
     }
+    // (First in the order, so that Enter after the name is enough.)
+    let ok = !tidy_name(typed).is_empty();
+    if p.button_if(x, y + 34.0, 140.0, "Take up the bell", ok) {
+        out.push(Do::Create {
+            slot,
+            name: typed.clone(),
+            cloak: *cloak,
+        });
+    }
+
     p.text(Face::Small, x, y + 10.0, "Cloak", DIM);
     for c in 0..4u8 {
         let cx = x + 46.0 + 58.0 * f32::from(c);
@@ -422,14 +432,6 @@ fn new_warden(
         }
     }
     y += 34.0;
-    let ok = !tidy_name(typed).is_empty();
-    if p.button_if(x, y, 140.0, "Take up the bell", ok) {
-        out.push(Do::Create {
-            slot,
-            name: typed.clone(),
-            cloak: *cloak,
-        });
-    }
     if p.button(x + 150.0, y, 140.0, "Back") || p.ui.back {
         out.push(Do::Go(Screen::Wardens));
     }
@@ -1059,15 +1061,6 @@ fn join(
     if p.ui.pad && !f.joining {
         y += letters(p, x, y, typed, true) + 4.0;
     }
-    if p.tick(
-        x,
-        y,
-        w,
-        "Hide my IP address (slower)",
-        &mut set.hide_joining,
-    ) {
-        out.push(Do::Store);
-    }
     y += 22.0;
     if f.joining {
         let dots = ".".repeat(1 + (p.ui.t * 2.0) as usize % 3);
@@ -1099,6 +1092,15 @@ fn join(
         } else {
             Screen::Pause
         }));
+    }
+    if p.tick(
+        x,
+        y,
+        w,
+        "Hide my IP address (slower)",
+        &mut set.hide_joining,
+    ) {
+        out.push(Do::Store);
     }
     if !f.trouble.is_empty() {
         p.lines(x, y + 34.0, w, f.trouble, HOT);

@@ -1900,7 +1900,44 @@ const W_PHASE_MOVE: Move = Move {
     cues: &[(0.16, Cue::Dust(1.0)), (1.55, Cue::Ignite)],
 };
 static W_PHASE: Move = W_PHASE_MOVE;
+/// The wheel lies flat above him like a crown: nobody is hidden behind it, whichever way he looks.
 static W_CALL: Move = Move {
+    over: &[
+        (
+            WheelPos,
+            &[
+                (0.0, BACK, Io),
+                (0.70, BACK, Io),
+                k(1.10, 0.0, 2.30, -0.30, Io),
+                k(1.55, 0.0, 2.86, 0.0, Out),
+                k(1.70, 0.0, 2.80, 0.0, Io),
+                k(2.50, 0.0, 2.84, 0.0, Io),
+                k(3.05, 0.0, 2.20, -0.40, Io),
+                (3.70, BACK, Io),
+            ],
+        ),
+        (
+            WheelRot,
+            &[
+                (0.0, BACK_ROT, Io),
+                (0.70, BACK_ROT, Io),
+                k(1.55, -84.0, 0.0, 30.0, Out),
+                k(2.50, -84.0, 0.0, 230.0, Io),
+                k(3.05, -40.0, 0.0, 250.0, Io),
+                (3.70, [-20.0, 0.0, 250.0], Io),
+            ],
+        ),
+        W_PHASE_MOVE.over[0],
+        W_PHASE_MOVE.over[3],
+        W_PHASE_MOVE.over[4],
+        W_PHASE_MOVE.over[5],
+        W_PHASE_MOVE.over[6],
+        W_PHASE_MOVE.over[7],
+        W_PHASE_MOVE.over[8],
+        W_PHASE_MOVE.over[9],
+        W_PHASE_MOVE.over[10],
+        W_PHASE_MOVE.over[11],
+    ],
     cues: &[(0.16, Cue::Dust(1.0)), (1.55, Cue::Dust(1.6))],
     ..W_PHASE_MOVE
 };

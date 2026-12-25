@@ -23,4 +23,4 @@ pub use geom::{V2, mix, v2};
 pub use ground::{Flow, Ground};
 pub use hero::{Burning, Flying, Hero, Input, Out, Save, Stats, stats};
 pub use mirror::{BEHIND, Danger, FoeView, Friend, Mirror, Shot, Threat, attack_def};
-pub use world::{Recipient, Seat, TICKS, World};
+pub use world::{Recipient, Seat, TICKS, WIPE, World};

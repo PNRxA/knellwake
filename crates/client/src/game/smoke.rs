@@ -4,7 +4,7 @@
 //! the log), expects a friend who comes, is lost, and comes back. `--smoke=join --code-file=F`: joins. `--smoke=look`: pictures of
 //! the screens. Fixed steps and a fixed seed give the same pictures every time, as long as one plays alone.
 
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeSet, HashMap, HashSet};
 
 use godot::prelude::*;
 use knell_protocol::{Act as Does, HeroAct};
@@ -51,6 +51,14 @@ pub struct Smoke {
     was_down: bool,
     most: usize,
     pad: bool,
+    /// Of the fight that goes on, and of all: damage taken; least health, as a part.
+    hurt: (f32, f32),
+    least: f32,
+    groups: u32,
+    /// Together with a friend: when the bell is rung next, and what has been seen of each other.
+    ring_in: f32,
+    weakened: bool,
+    seen: BTreeSet<&'static str>,
 }
 
 const ENTER: Button = Button::Key(key::ENTER);
@@ -67,6 +75,7 @@ impl Smoke {
             _ => Role::Solo,
         };
         let mut bot = Bot::new(num("seed", 1.0) as u64);
+        // (0: takes every blow.)
         bot.reaction = f64::from(num("reaction", 420.0));
         Self {
             steps: num("steps", 1.0) as usize,
@@ -96,6 +105,12 @@ impl Smoke {
             was_down: false,
             most: 0,
             pad: args.contains_key("pad"),
+            hurt: (0.0, 0.0),
+            least: 1.0,
+            groups: 0,
+            ring_in: f32::MAX,
+            weakened: false,
+            seen: BTreeSet::new(),
         }
     }
 
@@ -108,7 +123,14 @@ impl Smoke {
     }
 
     pub fn input(&mut self, c: &Content, h: &Hero, m: &Mirror) -> Option<Input> {
-        self.playing.then(|| self.bot.think(1.0 / 60.0, c, h, m))
+        let mut i = self.playing.then(|| self.bot.think(1.0 / 60.0, c, h, m))?;
+        i.toll |= self.ring_in <= 0.0;
+        Some(i)
+    }
+
+    pub fn hurts(&mut self, amount: f32) {
+        self.hurt.0 += amount;
+        self.hurt.1 += amount;
     }
 
     /// Whether it wants to take up what lies there.
@@ -209,7 +231,6 @@ impl Smoke {
             6 if matches!(g.screen, Screen::NewWarden { .. }) => {
                 self.shot("new_warden");
             }
-            7 | 9 | 11 if matches!(g.screen, Screen::NewWarden { .. }) => self.press(g, DOWN),
             12 if matches!(g.screen, Screen::NewWarden { .. }) => self.press(g, ENTER),
             5..=13 => {}
             14 => {
@@ -300,9 +321,8 @@ impl Smoke {
                 };
                 g.buttons.typed.extend(code.trim().chars());
             }
-            9 => self.press(g, DOWN),
-            11 => self.press(g, ENTER),
-            12.. => {
+            10 => self.press(g, ENTER),
+            11.. => {
                 let state = g.run.as_ref().map(|r| r.session.state());
                 if matches!(state, Some(State::Away { .. })) && g.screen == Screen::None {
                     self.playing = true;
@@ -385,8 +405,59 @@ impl Smoke {
         }
     }
 
+    /// What friends do for each other does not come up by chance in half a minute: both ring their bells at once, and the guest
+    /// is made weak, so that she goes down and is helped up.
+    fn be_a_friend(&mut self, g: &mut Game, dt: f32) {
+        let role = self.role;
+        let two = matches!(role, Role::Host | Role::Join);
+        let Some(r) = g.run.as_mut().filter(|_| two) else {
+            return;
+        };
+        let m = &r.session.mirror;
+        let friend = m.friends.values().find(|f| f.state.is_some());
+        let Some(f) = friend else {
+            self.ring_in = f32::MAX;
+            return;
+        };
+        if self.ring_in <= 0.0 && r.hero.bell < 100.0 {
+            self.ring_in = f32::MAX;
+        }
+        self.ring_in -= dt;
+        let host = role == Role::Host;
+        let rings = f.state.is_some_and(|s| s.act == HeroAct::Toll);
+        let mine = if host { self.together > 7.0 } else { rings };
+        let near = f.pos.dist(r.hero.pos) < 13.0;
+        if mine && near && !r.hero.downed && self.seen.insert("rang") {
+            r.hero.bell = 100.0;
+            self.ring_in = 0.0;
+        }
+        if !host && self.together > 11.0 && !self.weakened {
+            self.weakened = true;
+            self.bot.reaction = -1e9;
+        }
+        if self.weakened && !self.seen.contains("down") {
+            r.hero.hp = r.hero.hp.min(3.0);
+        }
+        if r.hero.downed && self.seen.insert("down") {
+            self.bot.reaction = 420.0;
+        }
+        if f.info.downed {
+            self.seen.insert("friend down");
+        }
+        if r.hero.lifting.is_some_and(|l| l.1 > 0.8) {
+            self.seen.insert("helped");
+            self.shot("lift");
+        }
+        let peal = |b: &(String, String, f32)| b.0 == "A peal!" && b.2 > 0.12;
+        if g.hud.banner.as_ref().is_some_and(peal) {
+            self.seen.insert("peal");
+            self.shot("peal");
+        }
+    }
+
     /// While the bot plays: is everything as it should be, and is this a moment for a picture?
     fn watch(&mut self, g: &mut Game, dt: f32) {
+        self.be_a_friend(g, dt);
         let Some(r) = &g.run else {
             return self.end(g, Err("the game is gone".into()));
         };
@@ -405,8 +476,21 @@ impl Smoke {
             self.downs += 1;
         }
         self.was_down = h.downed;
+        self.least = self.least.min(h.hp / h.stats.hp);
+        let groups = m.area.cleared.count_ones();
+        if groups > self.groups {
+            self.groups = groups;
+            godot_print!(
+                "SMOKE: fight {groups} over at {:.0} s: {:.0} damage taken, least health {:.0} %, {} times down so far",
+                self.t,
+                self.hurt.0,
+                self.least * 100.0,
+                self.downs
+            );
+            (self.hurt.0, self.least) = (0.0, 1.0);
+        }
         let landed = matches!(h.act, HeroAct::Swing1 | HeroAct::Swing2 | HeroAct::Swing3)
-            && (0.12..0.16).contains(&h.since);
+            && (0.12..if self.steps > 1 { 0.16 } else { 0.34 }).contains(&h.since);
         let boss = m
             .area
             .boss
@@ -505,22 +589,36 @@ impl Smoke {
         }
         match self.role {
             Role::Host | Role::Join => {
+                let before = self.friend;
                 match self.friend {
                     [false, ..] => self.friend[0] = has,
                     [_, false, _] => self.friend[1] = !has,
                     [_, _, false] => self.friend[2] = has,
                     _ => {}
                 }
+                if before != self.friend {
+                    // (scripts/smoke.sh waits for these words.)
+                    let n = self.friend.iter().filter(|x| **x).count();
+                    let s = [
+                        "",
+                        "a friend is here",
+                        "the friend is lost",
+                        "the friend is back",
+                    ][n];
+                    godot_print!("SMOKE: {s}");
+                    self.together = if has { 0.0 } else { self.together };
+                }
                 self.together += if has { dt } else { 0.0 };
                 let enough = if self.role == Role::Host {
-                    self.friend[2] && self.together > 24.0
+                    self.friend[2] && self.together > 40.0
                 } else {
-                    self.together > 40.0
+                    // (Until the host has had enough.)
+                    self.together > 90.0 || self.friend[1] && self.together > 8.0
                 };
                 if enough {
                     let s = format!(
-                        "together for {:.0} s, {:?}, up to {} enemies near",
-                        self.together, self.friend, self.most
+                        "together for {:.0} s, {:?}, seen: {:?}, up to {} enemies near",
+                        self.together, self.friend, self.seen, self.most
                     );
                     self.end(g, Ok(s));
                 }
@@ -546,8 +644,9 @@ impl Smoke {
                 .collect();
                 let left = bodies.saturating_sub(alive + 1);
                 let s = format!(
-                    "area cleared after {:.0} s, level {level}, {} downs, {} things in the bag, {} kinds and {} attacks seen, up to {} enemies near",
+                    "area cleared after {:.0} s, level {level}, {:.0} damage taken, {} downs, {} things in the bag, {} kinds and {} attacks seen, up to {} enemies near",
                     self.t,
+                    self.hurt.1,
                     self.downs,
                     self.picked,
                     self.kinds.len(),
@@ -558,6 +657,8 @@ impl Smoke {
                     Err(format!("never heard: {missing:?}; {s}"))
                 } else if left > 12 {
                     Err(format!("{left} bodies are left over; {s}"))
+                } else if self.hurt.1 <= 0.0 {
+                    Err(format!("nothing has hurt in all this time; {s}"))
                 } else if self.picked == 0 {
                     Err(format!("nothing was picked up; {s}"))
                 } else {

@@ -428,6 +428,15 @@ impl View {
             self.fx.trauma = had + (self.fx.trauma - had) * 0.3;
         }
     }
+    /// The same for the third and further ones of one blow: they feel it, but the picture stays readable.
+    pub fn graze(&mut self, id: Id, dir: V3, power: f32) {
+        if let Some(f) = self.figures.get_mut(&id) {
+            f.flash(false);
+            f.pose.recoil(dir, power);
+            let p = f.center() - dir * 0.25;
+            self.fx.graze(p, dir);
+        }
+    }
     /// Freeze the local warden and these figures for a moment; effects creep on.
     pub fn hitstop(&mut self, ids: &[Id], sec: f32) {
         for id in ids.iter().copied().chain(self.me) {
