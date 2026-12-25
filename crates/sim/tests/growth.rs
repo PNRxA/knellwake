@@ -219,12 +219,36 @@ fn every_node_and_relic_changes_the_fight() {
     let bare = fight(with(vec![], None, &c));
     assert!(bare.lines().count() > 200 && bare == fight(with(vec![], None, &c)));
     for n in &c.growth.tree {
-        assert_ne!(bare, fight(with(vec![n.id], None, &c)), "{}", n.key);
+        // The way there, with and without the last step.
+        let mut way = vec![n.id];
+        while let Some(before) = c
+            .growth
+            .tree
+            .iter()
+            .find(|m| m.id == way[0])
+            .unwrap()
+            .after
+            .first()
+        {
+            way.insert(0, *before);
+        }
+        let with_it = fight(with(way.clone(), None, &c));
+        way.pop();
+        // (Not `assert_ne`: it would print both fights.)
+        assert!(
+            with_it != fight(with(way, None, &c)),
+            "{} does nothing",
+            n.key
+        );
     }
     for r in &c.loot.relics {
         let mut plain = with(vec![], Some(r), &c);
         plain.worn[0].relic = 0;
-        assert_ne!(fight(plain), fight(with(vec![], Some(r), &c)), "{}", r.key);
+        assert!(
+            fight(plain) != fight(with(vec![], Some(r), &c)),
+            "{} does nothing",
+            r.key
+        );
     }
     // How many of them do more than change numbers.
     let new = |e: &Effect| matches!(e, Effect::When(_));
@@ -395,9 +419,13 @@ fn old_characters_live_on() {
     let one = r#"{ "base": 40, "rarity": 0, "level": 5, "affixes": [] }"#;
     let many = VERSION_1.replace(one, &[one; 55].join(","));
     let much = Save::read(&c, &many).unwrap();
-    assert_eq!((much.pack.len(), much.stash.len()), (40, 15));
+    assert_eq!((much.pack.len(), much.stash.len()), (24, 31));
     // Written and read again it is the same.
     assert_eq!(Save::read(&c, &s.write()).unwrap(), s);
+    // Also as a part of something larger, as the game keeps it.
+    let whole = format!("[7, {VERSION_1}]");
+    let (_, part): (u8, Save) = serde_json::from_str(&whole).unwrap();
+    assert_eq!(part, s);
     let hero = Hero::new(c.clone(), s, 1);
     assert!(hero.stats.power > 17.0);
 }
@@ -413,6 +441,7 @@ fn odd_saves_are_put_right_or_left_alone() {
         Err(SaveError::Broken(_))
     ));
     assert!(matches!(Save::read(&c, "[]"), Err(SaveError::Broken(_))));
+    assert!(serde_json::from_str::<(u8, Save)>(&format!("[7, {newer}]")).is_err());
     // Nodes that are gone, that hang in the air, or that are too many.
     let mut s = Save {
         learned: vec![1, 200, 8, 11, 12, 13],

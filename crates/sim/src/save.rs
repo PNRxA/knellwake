@@ -2,7 +2,8 @@
 //! the smith, the stash. The client saves it; it goes into every world.
 
 use knell_protocol::{Item, Sheet};
-use serde::{Deserialize, Serialize};
+use serde::de::Error;
+use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
 use crate::content::Content;
@@ -13,8 +14,10 @@ use crate::loot;
 /// Raise it with every change that an older game could not read, and add a step to [`migrate`].
 pub const SAVE_VERSION: u32 = 2;
 
+/// However it is read (also as a part of something else), one of an older version is brought up to
+/// date, and one of a newer version is an error.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(default)]
+#[serde(default, remote = "Self")]
 pub struct Save {
     pub version: u32,
     pub sheet: Sheet,
@@ -29,6 +32,22 @@ pub struct Save {
     pub tier: u8,
     /// Waypoints one has been at: area and one bit for each.
     pub ways: Vec<(u8, u32)>,
+}
+
+impl Serialize for Save {
+    fn serialize<S: Serializer>(&self, s: S) -> Result<S::Ok, S::Error> {
+        Save::serialize(self, s)
+    }
+}
+
+impl<'de> Deserialize<'de> for Save {
+    fn deserialize<D: Deserializer<'de>>(d: D) -> Result<Self, D::Error> {
+        let mut v = Value::deserialize(d)?;
+        migrate(&mut v).map_err(D::Error::custom)?;
+        let mut s = Save::deserialize(v).map_err(D::Error::custom)?;
+        s.version = SAVE_VERSION;
+        Ok(s)
+    }
 }
 
 impl Default for Save {
@@ -68,9 +87,18 @@ pub enum Place {
     Stash(usize),
 }
 
+fn version(v: &Value) -> u64 {
+    v.get("version").and_then(Value::as_u64).unwrap_or(1)
+}
+
 /// From version to version, on the bare JSON: the types of old versions need not be kept.
 fn migrate(v: &mut Value) -> Result<(), SaveError> {
-    let version = v.get("version").and_then(Value::as_u64).unwrap_or(1);
+    if !v.is_object() {
+        return Err(SaveError::Broken(serde::de::Error::custom(
+            "this is no character",
+        )));
+    }
+    let version = version(v);
     if version > u64::from(SAVE_VERSION) {
         return Err(SaveError::Newer);
     }
@@ -85,7 +113,7 @@ fn migrate(v: &mut Value) -> Result<(), SaveError> {
             .and_then(Value::as_u64);
         o.insert("gold".into(), (level.unwrap_or(1) * 20).into());
         if let Some(Value::Array(pack)) = o.get_mut("pack") {
-            let rest = pack.split_off(pack.len().min(40));
+            let rest = pack.split_off(pack.len().min(24));
             o.insert("stash".into(), rest.into());
         }
         o.insert("version".into(), 2.into());
@@ -96,15 +124,18 @@ fn migrate(v: &mut Value) -> Result<(), SaveError> {
 impl Save {
     /// Reads a character of this or an older version.
     pub fn read(c: &Content, text: &str) -> Result<Save, SaveError> {
-        let mut v: Value = serde_json::from_str(text)?;
-        if !v.is_object() {
-            return Err(SaveError::Broken(serde::de::Error::custom(
-                "this is no character",
-            )));
+        let v: Value = serde_json::from_str(text)?;
+        if version(&v) > u64::from(SAVE_VERSION) {
+            return Err(SaveError::Newer);
         }
-        migrate(&mut v)?;
         let mut s: Save = serde_json::from_value(v)?;
-        s.version = SAVE_VERSION;
+        s.tidy(c);
+        Ok(s)
+    }
+
+    /// Puts right what does not fit the content. (`Hero::new` does it, too.)
+    pub fn tidy(&mut self, c: &Content) {
+        let s = self;
         s.sheet.level = s.sheet.level.clamp(1, c.hero.xp.most_level);
         s.xp = if s.xp.is_finite() { s.xp.max(0.0) } else { 0.0 };
         s.tier = s.tier.min(c.growth.tiers.len() as u8 - 1);
@@ -119,7 +150,6 @@ impl Save {
         }
         kept.truncate(points(s.sheet.level));
         s.learned = kept;
-        Ok(s)
     }
 
     pub fn write(&self) -> String {

@@ -217,7 +217,7 @@ enum Want {
 
 impl Hero {
     pub fn new(content: Arc<Content>, mut save: Save, seed: u64) -> Self {
-        save.sheet.level = save.sheet.level.max(1);
+        save.tidy(&content);
         let stats = stats(&content, &save);
         let (kit, rules, _) = crate::growth::build(&content, &save);
         Self {
