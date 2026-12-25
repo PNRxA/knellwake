@@ -12,7 +12,7 @@ use knell_sim::{Content, Hero, Mirror, Out, Strike, V2, attack_def};
 use super::poses;
 use crate::logic::bag::Around;
 use crate::logic::sounds;
-use crate::view::hud::{BONE, CLOAKS, GOLD, GREEN, HOT, Hud, Label, Mate};
+use crate::view::hud::{BONE, CLOAKS, GOLD, GREEN, HOT, Hud, Label, Mate, STRIKES};
 use crate::view::lights::Hue;
 use crate::view::{Act, Death, Id, Kind, View, moves};
 
@@ -107,6 +107,11 @@ pub struct Stage {
     pub card: Option<f32>,
     pub cleared: u32,
     dreads: f32,
+    /// Hits of the blow that is landing, and seconds until the next counts as another.
+    many: (u32, f32),
+    /// Numbers of one blow, shown together: where, how much, critical.
+    tally: Vec<(Vector3, u32, bool)>,
+    tally_in: f32,
 }
 
 impl Stage {
@@ -269,6 +274,15 @@ impl Stage {
                         .sparks(at, Vector3::UP, 5, 3.0, view.assets.ramp.soul, 0.8);
                     return;
                 }
+                self.many = if self.many.1 > 0.0 {
+                    (self.many.0 + 1, 0.12)
+                } else {
+                    (1, 0.12)
+                };
+                if self.many.0 > 2 {
+                    view.graze(id, dir, power);
+                    return;
+                }
                 if turned && skill.is_none() {
                     view.clang(id, dir);
                     view.hitstop(&[id], 0.04);
@@ -293,7 +307,7 @@ impl Stage {
                 let dir = -Vector3::new(hero.face.cos(), 0.0, hero.face.sin());
                 view.hit(me, dir, if heavy { 1.6 } else { 0.7 }, heavy);
                 if numbers {
-                    hud.number(up(hero.pos, 2.0), &format!("{amount:.0}"), 2);
+                    hud.number(up(hero.pos, 2.0), &format!("-{amount:.0}"), 2);
                 }
                 self.hear("hero/hurt", 1.0, None);
             }
@@ -322,11 +336,9 @@ impl Stage {
                 view.fx
                     .rays(up(hero.pos, 1.0), 12, 0.5, 2.2, 2.0, gold, 0.3);
                 view.fx.glow(up(hero.pos, 1.2), 4.0, 2.4, Hue::Candle, 0.9);
-                hud.banner = Some((
-                    format!("Level {l}"),
-                    "stronger and tougher, wounds closed".into(),
-                    0.0,
-                ));
+                hud.number(up(hero.pos, 2.4), &format!("Level {l}"), 1);
+                self.news
+                    .push((format!("Level {l}: stronger, and whole again"), GOLD));
                 self.hear("hero/level_up", 1.0, None);
             }
             Out::Down => {
@@ -393,6 +405,10 @@ impl Stage {
                 let Some(f) = m.foes.get(enemy) else { return };
                 if *by != m.me {
                     let from = m.friends.get(by).map_or(f.pos, |x| x.pos);
+                    if numbers && let Some(x) = m.friends.get(by) {
+                        let c = STRIKES[usize::from(x.info.sheet.look[0] & 3)];
+                        hud.number_in(up(f.pos, 2.3), &damage.to_string(), 0, c);
+                    }
                     let dir = v3(f.pos - from).normalized_or_zero();
                     view.hit(id, dir, 1.0, false);
                     let name = c.foe(foe).map_or("", |x| x.key.as_str());
@@ -407,12 +423,15 @@ impl Stage {
                     } else {
                         1.9
                     };
-                    let text = if kind.blocked {
-                        format!("{damage} blocked")
+                    if kind.blocked {
+                        hud.number(up(f.pos, high), &format!("{damage} blocked"), 0);
                     } else {
-                        damage.to_string()
-                    };
-                    hud.number(up(f.pos, high), &text, u8::from(kind.crit));
+                        if self.tally.is_empty() {
+                            self.tally_in = 0.05;
+                        }
+                        self.tally
+                            .push((up(f.pos, high), u32::from(*damage), kind.crit));
+                    }
                 }
                 // Whoever is not busy flinches.
                 let busy = !matches!(
@@ -680,6 +699,30 @@ impl Stage {
             }
         }
         self.look_at(view, c, hero, m, dt);
+    }
+
+    /// One blow on many is one number: the sum, and how many it hit.
+    /// With friends about, everybody's numbers have the colour of their cloak.
+    pub fn numbers(&mut self, hud: &mut Hud, dt: f32, cloak: Option<u8>) {
+        self.many.1 -= dt;
+        self.tally_in -= dt;
+        if self.tally.is_empty() || self.tally_in > 0.0 {
+            return;
+        }
+        let all = std::mem::take(&mut self.tally);
+        if all.len() <= 2 {
+            for (p, n, crit) in all {
+                let own = if crit { GOLD } else { BONE };
+                let c = cloak.map_or(own, |c| STRIKES[usize::from(c & 3)]);
+                hud.number_in(p, &n.to_string(), u8::from(crit), c);
+            }
+            return;
+        }
+        let sum: u32 = all.iter().map(|a| a.1).sum();
+        let mid = all.iter().fold(Vector3::ZERO, |s, a| s + a.0) / all.len() as f32;
+        let c = cloak.map_or(GOLD, |c| STRIKES[usize::from(c & 3)]);
+        let at = mid + Vector3::new(0.0, 0.5, 0.0);
+        hud.number_in(at, &format!("{sum}  x{}", all.len()), 1, c);
     }
 
     fn sync_own(&mut self, view: &mut View, c: &Content, hero: &Hero, m: &Mirror, dt: f32) {
@@ -1257,6 +1300,15 @@ impl Stage {
         });
         if n > 0.0 {
             want += sum / n * 0.22;
+        }
+        // While he gets up, one sees both.
+        if self.card.is_some()
+            && let Some(f) = m.area.boss.and_then(|b| m.foes.get(&b.enemy))
+        {
+            self.lead = self
+                .lead
+                .lerp(v3(f.pos - hero.pos) * 0.55, 1.0 - (-3.5 * dt).exp());
+            return view.frame(v3(hero.pos) + self.lead);
         }
         // Never so far that the hero is near the edge.
         want = Vector3::new(want.x.clamp(-2.6, 2.6), 0.0, want.z.clamp(-2.2, 2.2));

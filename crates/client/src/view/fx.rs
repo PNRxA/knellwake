@@ -638,7 +638,7 @@ impl Fx {
                 },
             );
         }
-        for i in 0..1 + n / 9 {
+        for i in 0..1 + n / 16 {
             let b = self.rng.ball();
             let at = V3::new(p.x, 0.02, p.z)
                 + dir * self.rng.range(0.3, 1.5)
@@ -654,7 +654,7 @@ impl Fx {
             });
         }
         // old stains go, they are a budget like everything else
-        let over = self.splats.len().saturating_sub(120);
+        let over = self.splats.len().saturating_sub(40);
         self.splats.drain(..over);
     }
     pub fn twinkle(&mut self, p: V3, n: usize, r: f32, ramp: u8) {
@@ -1016,7 +1016,7 @@ impl Fx {
             }
             Cue::Mow(r) => {
                 let up = V3::new(0.0, 1.0, 0.25).normalized();
-                for (way, thick) in [(fwd, 0.40), (-fwd, 0.34)] {
+                for (way, thick) in [(fwd, 0.30), (-fwd, 0.16)] {
                     self.slash(
                         p + V3::new(0.0, 0.95, 0.0),
                         way,
@@ -1187,6 +1187,12 @@ impl Fx {
             (self.trauma + [0.14, 0.45, 0.8][(k as usize).saturating_sub(1).min(2)]).min(1.0);
     }
     /// A blow stopped by a shield.
+    /// One more of many who are hit at once: a few sparks, no star, no light.
+    pub fn graze(&mut self, p: V3, dir: V3) {
+        let r = self.a.ramp;
+        self.sparks(p, dir, 3, 6.0, r.slash, 0.6);
+        self.blood(p, dir, 5, 5.0);
+    }
     pub fn clang(&mut self, p: V3, dir: V3) {
         let r = self.a.ramp;
         self.sparks(p, -dir, 16, 8.0, r.steel, 0.9);
@@ -1334,7 +1340,13 @@ impl Fx {
         self.root.add_child(&node);
         node.set_visible(false);
         node.set_scale(V3::splat(size));
-        let spin = self.rng.ball() * 7.0;
+        // (A skull looks at you all the way down.)
+        let spin = if mesh == "skull" {
+            node.set_rotation(V3::new(-0.6, self.rng.range(-0.7, 0.7), 0.0));
+            V3::new(0.5, 0.0, self.rng.range(-1.5, 1.5))
+        } else {
+            self.rng.ball() * 7.0
+        };
         self.falling.push(Falling {
             node,
             p,
@@ -1584,11 +1596,15 @@ impl Fx {
         }
         parts.retain(|q| q.t < q.life);
         self.parts = parts;
+        // stains sink into the floor
+        const STAIN: f32 = 9.0;
+        self.splats.retain(|s| t < s.from + STAIN);
         for i in 0..self.splats.len() {
             let s = &self.splats[i];
             if t >= s.from {
+                let age = ((t - s.from) / STAIN * 4.0).floor() * 0.7;
                 let (p, c, r, m) = (s.p, s.cell, s.ramp, s.mirror);
-                self.sprite(p, c, r, 0.0, 22.0, 1.0, m, 0.02);
+                self.sprite(p, c, r, -age, 22.0, 1.0, m, 0.02);
             }
         }
         for i in 0..self.strokes.len() {
@@ -2006,7 +2022,7 @@ impl Fx {
                     Hue::Soul,
                     true,
                 );
-                if n.cast > 0.3 * n.dur {
+                if n.cast > 0.3 * n.dur && n.r >= 4.0 {
                     dim = 1.0;
                 }
                 if n.cast >= n.dur {
@@ -2019,9 +2035,11 @@ impl Fx {
                 }
                 continue;
             };
-            *u += dt;
+            // a small one is over sooner and hides nothing: it is used in the thick of a fight
+            let small = n.r < 4.0;
+            *u += dt * if small { 1.9 } else { 1.0 };
             let u = *u;
-            if u < 1.6 {
+            if u < 1.6 && !small {
                 dim = 1.0;
             }
             let out = ((u - 1.15) / 0.5).clamp(0.0, 1.0);
@@ -2078,10 +2096,15 @@ impl Fx {
                 }) {
                     w = 0.0;
                 }
+                if small && i % 2 == 1 {
+                    w = 0.0;
+                }
                 m.set_visible(w > 0.0 && out < 1.0);
                 param(m, "fade", -out);
                 let i = i as f32;
-                let sc = if outer { 1.05 } else { 0.72 } * (0.85 + 0.22 * (i * 2.7).sin());
+                let sc = if outer { 1.05 } else { 0.72 }
+                    * (0.85 + 0.22 * (i * 2.7).sin())
+                    * if small { 0.5 } else { 1.0 };
                 let b = Basis::from_axis_angle(V3::new(0.0, 0.0, 1.0), -0.34 * o.x)
                     * Basis::from_axis_angle(V3::RIGHT, 0.20 * o.z)
                     * Basis::from_axis_angle(V3::UP, 0.35 * (i * 1.9).sin());
@@ -2099,7 +2122,8 @@ impl Fx {
             param(&mut n.angel, "fade", -out);
             let y = -3.8 + 3.85 * rise + 0.04 * (self.t * 5.0).sin();
             n.angel.set_global_transform(Transform3D::new(
-                Basis::from_axis_angle(V3::UP, 0.06) * Basis::from_scale(V3::splat(0.90)),
+                Basis::from_axis_angle(V3::UP, 0.06)
+                    * Basis::from_scale(V3::splat(if small { 0.5 } else { 0.90 })),
                 snap(g + V3::new(-0.25, y, -3.55 * big)),
             ));
             if u < 0.9 {

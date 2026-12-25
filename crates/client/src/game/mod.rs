@@ -59,6 +59,8 @@ struct Run {
     bell: bool,
     weak: f32,
     under: Option<knell_protocol::EnemyId>,
+    /// Seconds on the ground.
+    down: f32,
 }
 
 impl Run {
@@ -130,6 +132,7 @@ pub struct KnellGame {
     game: Option<Game>,
     /// A picture to be saved, once it has been drawn: path, frames left.
     shot: Option<(String, u8)>,
+    frames: u64,
     base: Base<Node>,
 }
 
@@ -194,9 +197,15 @@ impl INode for KnellGame {
         }
         let steps = g.smoke.as_ref().map_or(1, |s| s.steps);
         let dt = if steps > 1 { 1.0 / 60.0 } else { dt as f32 };
+        if steps > 1 {
+            // Playing fast: only now and then a frame is drawn, and those that are wanted.
+            self.frames += 1;
+            g.view.set_drawn(self.frames.is_multiple_of(12));
+        }
         for _ in 0..steps {
             g.tick(dt);
             if let Some(path) = g.smoke.as_mut().and_then(Smoke::picture) {
+                g.view.set_drawn(true);
                 self.shot = Some((path, 1));
                 break;
             }
@@ -455,6 +464,7 @@ impl Game {
             bell: false,
             weak: 0.0,
             under: None,
+            down: 0.0,
         });
         self.settings.last = Some(slot);
         self.store();
@@ -838,6 +848,9 @@ impl Game {
                     if matches!(o, Out::Level(_)) {
                         r.save_in = Some(0.2);
                     }
+                    if let (Out::Hurt { amount }, Some(s)) = (&o, &mut self.smoke) {
+                        s.hurts(*amount);
+                    }
                     let m = &r.session.mirror;
                     self.stage
                         .own(&mut self.view, &mut self.hud, &c, &r.hero, m, &o, numbers);
@@ -926,6 +939,20 @@ impl Game {
                 self.stage.hear("ui/error", 1.0, None);
             }
         }
+        if takes && let Some(a) = c.area(r.session.mirror.area.area) {
+            let near = |e: &knell_sim::ExitDef| {
+                let at = V2 {
+                    x: e.at[0],
+                    z: e.at[1],
+                };
+                r.hero.pos.dist(at) < e.at[2] + 1.2
+            };
+            if let Some(i) = a.def.exits.iter().position(near)
+                && c.area_by_key(&a.def.exits[i].to).is_some()
+            {
+                r.session.say(ClientMsg::Exit { exit: i as u8 });
+            }
+        }
         let full = r.hero.bell >= 100.0;
         if full && !r.bell {
             self.stage.hear("bell/toll_ready", 1.0, None);
@@ -934,11 +961,24 @@ impl Game {
         let still = self.settings.reduced_flash;
         self.stage
             .sync(&mut self.view, &c, &r.hero, &r.session.mirror, dt, still);
+        let here = r.session.mirror.friends.values();
+        let cloak = r.hero.save.sheet.look[0];
+        let cloak = (here.count() > 0).then_some(cloak);
+        self.stage.numbers(&mut self.hud, dt, cloak);
+        r.down = if r.hero.downed { r.down + dt } else { 0.0 };
         // Is there a fight?
         let up = |f: &&knell_sim::FoeView| !matches!(f.snap.act, Does::Idle | Does::Hidden);
         let near = r.session.mirror.foes.values().filter(up);
         let fight = near.filter(|f| f.pos.dist(r.hero.pos) < 14.0).count() > 0;
         r.calm = if fight { 0.0 } else { r.calm + dt };
+        // Large words make room for a fight.
+        if fight
+            && let Some(b) = &mut self.hud.banner
+            && b.2 > 0.0
+            && !matches!(b.0.as_str(), "A peal!")
+        {
+            b.2 = b.2.max(3.6);
+        }
         r.won -= dt;
         if let Some(t) = &mut r.save_in {
             *t -= dt;
@@ -1107,16 +1147,34 @@ impl Game {
             .values()
             .find(|f| f.info.downed && f.state.is_some() && f.pos.dist(h.pos) < 2.2);
         hud.prompt = if h.downed {
-            let others = m
+            // The world waits for a friend as long as one of them stands; when nobody does, all wake soon.
+            let up = m
                 .friends
                 .values()
-                .any(|f| f.state.is_some() && !f.info.downed);
-            let s = if others {
-                "A friend beside you can help, and so can a peal"
-            } else {
-                "The dark takes you ..."
-            };
-            Some(("Down".into(), s.into()))
+                .filter(|f| f.state.is_some() && !f.info.downed);
+            let near = up.min_by(|a, b| a.pos.dist(h.pos).total_cmp(&b.pos.dist(h.pos)));
+            Some(match near {
+                Some(f) => (
+                    "You are down".into(),
+                    format!(
+                        "{} can help you up ({:.0} m away), or ring a peal. There is no hurry",
+                        f.info.sheet.name,
+                        f.pos.dist(h.pos)
+                    ),
+                ),
+                None => {
+                    let left = (knell_sim::WIPE - r.down).max(0.0).ceil();
+                    let who = if m.friends.is_empty() {
+                        "You wake"
+                    } else {
+                        "All are down. You wake together"
+                    };
+                    (
+                        format!("{left:.0}"),
+                        format!("{who} at the last quiet place, with everything you carry"),
+                    )
+                }
+            })
         } else if let Some(f) = down {
             Some((
                 key_of(Action::Use),

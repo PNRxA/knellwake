@@ -27,6 +27,9 @@ pub const GREEN: u32 = 0x92f4a4;
 /// The wardens' cloaks.
 pub const CLOAKS: [u32; 4] = [0xc9242e, 0xf9bb48, 0x8fc4e8, 0xdac79e];
 
+/// The same, light enough for small numbers.
+pub const STRIKES: [u32; 4] = [0xff6f7c, 0xf9bb48, 0x9fd4f4, 0xf6ecca];
+
 pub fn col(c: u32, a: f32) -> Color {
     let f = |s: u32| ((c >> s) & 255) as f32 / 255.0;
     Color::from_rgba(f(16), f(8), f(0), a)
@@ -160,6 +163,7 @@ struct Number {
     tier: u8,
     t: f32,
     drift: f32,
+    color: u32,
 }
 
 pub struct Hud {
@@ -265,6 +269,11 @@ impl Hud {
     }
     /// A number that jumps off a blow. tier 1 = heavy, 2 = on you.
     pub fn number(&mut self, p: V3, text: &str, tier: u8) {
+        let color = [BONE, GOLD, HOT][usize::from(tier.min(2))];
+        self.number_in(p, text, tier, color);
+    }
+    /// The same in the colour of whoever struck.
+    pub fn number_in(&mut self, p: V3, text: &str, tier: u8, color: u32) {
         let drift = ((self.numbers.len() * 37) % 11) as f32 / 5.0 - 1.0;
         self.numbers.push(Number {
             p,
@@ -272,6 +281,7 @@ impl Hud {
             tier,
             t: 0.0,
             drift,
+            color,
         });
     }
 
@@ -363,9 +373,22 @@ impl Hud {
         self.k = if self.pixel > 0 { self.pixel } else { k } as f32;
         let (w, h) = ((whole.x / self.k).floor(), (whole.y / self.k).floor());
         let mut o = Vec::new();
+        let mut taken: Vec<Rect2> = Vec::new();
         for l in &self.labels {
             let p = view.to_window(l.at) / self.k;
-            let (x, y) = (p.x.round(), p.y.round());
+            let (x, mut y) = (p.x.round(), p.y.round());
+            // Names on the same spot stand above each other.
+            let lw = self.width(Face::Small, &l.text) + 6.0;
+            let tall = if l.bar.is_some() { 19.0 } else { 12.0 };
+            let place =
+                |y: f32| Rect2::new(Vector2::new(x - lw / 2.0, y - 9.0), Vector2::new(lw, tall));
+            for _ in 0..6 {
+                let Some(t) = taken.iter().find(|t| t.intersects(place(y))) else {
+                    break;
+                };
+                y = t.position.y + 9.0 - tall;
+            }
+            taken.push(place(y));
             if l.plate {
                 let tw = self.width(Face::Small, &l.text) + 8.0;
                 let left = (x - tw / 2.0).round();
@@ -388,11 +411,7 @@ impl Hud {
         for n in &self.numbers {
             let p = view.to_window(n.p) / self.k;
             let up = 16.0 * (1.0 - (1.0 - (n.t / 0.5).min(1.0)).powi(3));
-            let c = match n.tier {
-                0 => BONE,
-                1 => GOLD,
-                _ => HOT,
-            };
+            let c = n.color;
             let a = if n.t > 0.62 && (self.t * 24.0) as i32 % 2 == 0 {
                 0.0
             } else {
@@ -587,7 +606,7 @@ impl Hud {
         }
         if let Some((s, line, t)) = self.banner.as_ref().filter(|_| self.card.is_none()) {
             let a = (t / 0.35).min(1.0).min((4.2 - t) / 0.7).clamp(0.0, 1.0);
-            let y = (h * 0.27).round();
+            let y = (h * 0.15).round();
             self.centred(o, Face::Title, w / 2.0, y, s, col(BONE, a));
             let tw = (self.width(Face::Title, s) + 30.0) * (t / 0.8).min(1.0);
             self.fill(
@@ -720,7 +739,7 @@ impl Hud {
                     &if s.secs >= 9.95 {
                         format!("{:.0}", s.secs)
                     } else {
-                        format!("{:.1}", s.secs)
+                        format!("{:.1}", s.secs.max(0.1))
                     },
                     col(PALE, 1.0),
                 );
