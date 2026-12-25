@@ -1,0 +1,349 @@
+//! The two message enums. `at` is always world time in ms.
+
+use serde::{Deserialize, Serialize};
+
+use crate::{Angle, EnemyId, List, MAX_PLAYERS, PlayerId, PlayerState, Pos, Snapshot, Text};
+
+/// Proves that a seat was ours. Only ever sent to the server it came from.
+#[derive(Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub struct Token(pub [u8; 16]);
+
+/// (Not for logs.)
+impl std::fmt::Debug for Token {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("Token(..)")
+    }
+}
+
+/// What others need to know of somebody's character. The save itself stays with its player.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Sheet {
+    pub name: Text<24>,
+    pub level: u8,
+    /// Colours and pieces of clothing; only the view knows what they mean.
+    pub look: [u8; 8],
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ClientMsg {
+    /// First message. Variant 0 with the version first in every version of the game.
+    Hello {
+        version: u16,
+        /// `Content::hash`: both sides must have the same data files.
+        content: u32,
+        sheet: Sheet,
+        /// To get the seat back after a lost connection.
+        token: Option<Token>,
+    },
+    /// About 15 a second. The newest counts.
+    State(PlayerState),
+    /// My blow has landed on this enemy.
+    Hit {
+        enemy: EnemyId,
+        /// 0: the chain, 1-4: a skill.
+        source: u8,
+        damage: u16,
+        /// How much it puts the enemy off balance.
+        stagger: u8,
+        crit: bool,
+        /// Where the blow pushes, and how far in 1/8 m.
+        dir: Angle,
+        push: u8,
+    },
+    /// I use a skill (or the chain): others show it.
+    Cast {
+        source: u8,
+        pos: Pos,
+        aim: Pos,
+    },
+    /// I ring the hand bell here.
+    Toll {
+        pos: Pos,
+    },
+    /// Something has hit me for this much: others show it.
+    Hurt {
+        amount: u16,
+    },
+    /// My health has run out.
+    Downed,
+    /// I have knelt beside this friend for long enough.
+    Lift {
+        friend: PlayerId,
+    },
+    /// Level or looks have changed.
+    Sheet(Sheet),
+    /// I stand in this exit and want through.
+    Exit {
+        exit: u8,
+    },
+    Chat(Text<200>),
+    Ping {
+        pos: Pos,
+        kind: u8,
+    },
+    /// Goodbye: the seat is free at once.
+    Leave,
+}
+
+impl ClientMsg {
+    /// Whether an older one may be dropped for a newer one.
+    pub fn is_state(&self) -> bool {
+        matches!(self, ClientMsg::State(_))
+    }
+}
+
+/// Why somebody is not let in. Variant order never changes; new ones go to the end.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Reject {
+    Version { server: u16 },
+    Content,
+    Full,
+    Closed,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlayerInfo {
+    pub id: PlayerId,
+    pub sheet: Sheet,
+    pub area: u8,
+    /// Whose computer the world is on. Never a guest.
+    pub host: bool,
+    pub downed: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct BossInfo {
+    pub enemy: EnemyId,
+    pub kind: u8,
+    pub phase: u8,
+}
+
+/// Where an area stands.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct AreaState {
+    pub area: u8,
+    /// One bit for each spawn group (by index) that is cleared.
+    pub cleared: u32,
+    /// One bit for each gate (by index) that is open.
+    pub open: u32,
+    /// The boss that is awake.
+    pub boss: Option<BossInfo>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Affix {
+    /// `id` in `loot.json`.
+    pub id: u8,
+    pub value: u16,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Item {
+    /// `id` in `loot.json`.
+    pub base: u8,
+    /// Index into the rarities of `loot.json`.
+    pub rarity: u8,
+    pub level: u8,
+    pub affixes: List<Affix, 6>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Gone {
+    Left,
+    /// The connection is lost. They may come back to the same seat.
+    Lost,
+    Kicked,
+}
+
+/// What became of a blow.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct HitKind {
+    pub crit: bool,
+    /// A raised shield took most of it.
+    pub blocked: bool,
+    /// Armour took part of it.
+    pub armoured: bool,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ServerMsg {
+    /// Variant 0 in every version of the game.
+    Rejected(Reject),
+    /// Before `Welcome`, over the network only: what to say to get this seat back.
+    Seat(Token),
+    /// You are in.
+    Welcome {
+        you: PlayerId,
+        at: u32,
+        pos: Pos,
+        area: AreaState,
+        /// Everybody else in the world.
+        players: List<PlayerInfo, MAX_PLAYERS>,
+        /// What is lying around already: danger zones that began before you came.
+        zones: List<Zone, 32>,
+    },
+    Snapshot(Snapshot),
+    Joined(PlayerInfo),
+    Left {
+        player: PlayerId,
+        why: Gone,
+    },
+    Sheet {
+        player: PlayerId,
+        sheet: Sheet,
+    },
+    /// You are now in this area, at this place.
+    Enter {
+        at: u32,
+        pos: Pos,
+        area: AreaState,
+        zones: List<Zone, 32>,
+    },
+    /// Somebody else has gone to this area.
+    Moved {
+        player: PlayerId,
+        area: u8,
+    },
+    /// The area you are in has changed: a group is cleared, a gate open, a boss awake.
+    Area(AreaState),
+
+    /// An enemy begins an attack: it lands at `at + windup`. Its shape is in `foes.json`.
+    Telegraph {
+        at: u32,
+        windup: u16,
+        enemy: EnemyId,
+        kind: u8,
+        attack: u8,
+        from: Pos,
+        dir: Angle,
+        /// For attacks that come down in several places.
+        marks: List<Pos, 12>,
+    },
+    /// The announced attack does not happen: the enemy is off balance or dead.
+    Cancel {
+        at: u32,
+        enemy: EnemyId,
+    },
+    /// Shots leave the enemy now. They fly straight; speed and size are in `foes.json`.
+    Shots {
+        at: u32,
+        enemy: EnemyId,
+        kind: u8,
+        attack: u8,
+        from: Pos,
+        dirs: List<Angle, 24>,
+    },
+    Zone(Zone),
+    /// An enemy was hit (also by you: show your own number at once and ignore this one).
+    Hit {
+        at: u32,
+        enemy: EnemyId,
+        by: PlayerId,
+        damage: u16,
+        kind: HitKind,
+    },
+    /// Its armour has burst.
+    Cracked {
+        at: u32,
+        enemy: EnemyId,
+    },
+    Death {
+        at: u32,
+        enemy: EnemyId,
+        kind: u8,
+        pos: Pos,
+        by: Option<PlayerId>,
+        /// For you. 0 if you were too far away.
+        xp: u16,
+    },
+    /// Yours alone; nobody else sees it.
+    Loot {
+        pos: Pos,
+        item: Item,
+    },
+    Toll {
+        at: u32,
+        by: PlayerId,
+        pos: Pos,
+    },
+    /// Two tolls as one, at both places. The `Toll` of `by` came just before.
+    Peal {
+        at: u32,
+        by: PlayerId,
+        with: PlayerId,
+        pos: Pos,
+        other: Pos,
+    },
+    Cast {
+        at: u32,
+        by: PlayerId,
+        source: u8,
+        pos: Pos,
+        aim: Pos,
+    },
+    Hurt {
+        player: PlayerId,
+        amount: u16,
+    },
+    Downed {
+        player: PlayerId,
+    },
+    /// Up again (also you). `by`: who helped.
+    Lifted {
+        player: PlayerId,
+        by: Option<PlayerId>,
+    },
+    /// Everybody was down: you wake here with full health, and what was not cleared is as before.
+    Wake {
+        at: u32,
+        pos: Pos,
+    },
+    /// The boss begins another phase (0 is its first).
+    Phase {
+        at: u32,
+        enemy: EnemyId,
+        kind: u8,
+        phase: u8,
+    },
+    Chat {
+        from: PlayerId,
+        text: Text<200>,
+    },
+    Ping {
+        from: PlayerId,
+        pos: Pos,
+        kind: u8,
+    },
+    /// The last message.
+    Bye(Bye),
+}
+
+/// A circle on the ground that hurts whoever stands in it from `at + windup` on.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Zone {
+    pub at: u32,
+    pub kind: ZoneKind,
+    pub pos: Pos,
+    /// In 1/16 m.
+    pub radius: u8,
+    pub windup: u16,
+    /// 0: hurts once. Otherwise for how long, in ms, `damage` being that of each half second.
+    pub life: u16,
+    pub damage: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum ZoneKind {
+    /// A hazard of the area, by index.
+    Hazard(u8),
+    /// Left by an attack of this kind of enemy.
+    Attack { kind: u8, attack: u8 },
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum Bye {
+    Closing,
+    Kicked,
+    /// The same seat is played from another connection.
+    Replaced,
+}
