@@ -6,9 +6,20 @@ rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
 
+[lib]
+path = "src/lib.rs"
+
+[[bin]]
+name = "knell-server"
+path = "src/main.rs"
+required-features = ["cli"]
+
 [features]
 default = ["cli"]
-cli = []
+# What only the binary needs: the game has the library inside it.
+cli = ["tokio/signal"]
+# The binary can also be joined by a code.
+lilypad = ["cli", "dep:lilypad"]
 
 [lints]
 workspace = true
@@ -16,3 +27,12 @@ workspace = true
 [dependencies]
 knell-protocol.workspace = true
 knell-sim.workspace = true
+tokio.workspace = true
+tokio-tungstenite.workspace = true
+futures-util.workspace = true
+getrandom.workspace = true
+lilypad = { workspace = true, optional = true }
+
+[target.'cfg(unix)'.dependencies]
+# For one call (src/sigpipe.rs).
+libc.workspace = true

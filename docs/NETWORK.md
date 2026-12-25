@@ -1,0 +1,131 @@
+# Worlds, connections, and what the client's glue has to call
+
+The world (`knell-sim`) runs where the session lives: in the game's own process, or in `knell-server`. Everything between it
+and a player is a `ClientMsg` or a `ServerMsg` (`knell-protocol`). Solo hands them over in memory; online they go through a
+WebSocket. The glue does not see the difference.
+
+## For the glue: `knell_client::net::Session`
+
+One object, no threads to think about, nothing blocks (exceptions: `quit`, and `stop_hosting`/`leave`, a few ms).
+
+```rust
+let content = Content::game()?;                         // Arc<Content>: godot/data, built in
+let mut hero = Hero::new(content.clone(), save, seed);  // save: knell_sim::Save, serde; sheet, xp, worn, pack
+let mut session = Session::alone(content.clone(), seed, &hero);
+
+// every frame
+let input = Input { go, aim, attack, skill, dodge, toll, help };   // ground metres; aim is a place, not a direction
+for s in session.update(dt, &input, &mut hero) {
+    match s {
+        Show::World(msg) => ...,     // ServerMsg, to be shown or heard; state has been taken in already
+        Show::Own(out) => ...,       // Out: Swing, Skill, Falls, Struck, Hurt, Evaded, Dodge, Toll, Level, Down, Up
+        Show::Notice(n) => ...,      // Joined, CouldNotJoin, Reconnecting, Reconnected, Alone: texts are in it
+    }
+}
+```
+
+`skill`, `dodge`, `toll`: true (or `Some(0..=3)`) in the frame of the press. `attack`, `help`: while held. Presses a little too early
+are remembered. **Pause**: do not call `update`; only while `session.state() == State::Alone`, since friends play on.
+
+### What to draw
+
+| | |
+| --- | --- |
+| Own character | `hero.pos`, `face` (radians, 0 = +x, a quarter turn = +z), `act` and `since` (seconds), `aim`, `hp`/`stats.hp`, `bell` (0-100), `cooldowns`, `downed`, `lifting` |
+| Own shots, burning ground | `hero.flying`, `hero.burning` |
+| Enemies | `session.mirror.foes`: `pos`, `face`, and `snap` with `kind`, `act`, `attack`, `since` (1/50 s), `hp` (of 255), `armour` (of 127), `elite` |
+| Friends | `session.mirror.friends`: `info` (name, level, look, area, host, downed), `pos`, `face`, `state`. `state` is `None` while they are in another area or nothing has come yet: don't draw them |
+| Announced attacks | `session.mirror.threats`: `lands - at` is the whole wind-up, progress `(mirror.now - at) / (lands - at)`. Shape: `attack_def(&content, kind, attack)?.strike` from `from` along `dir`, blasts at `marks`. They disappear by themselves, also when called off |
+| Shots of enemies | `session.mirror.shots`: `pos(mirror.now)`, `size` |
+| Danger on the ground | `session.mirror.dangers`: `zone` (see `Zone`): announced until `at + windup`, burning until `+ life` |
+| Doors, cleared groups, boss | `session.mirror.area` (`AreaState`): bits by index into the gates and groups of the area. Boss health: `foes[boss.enemy].snap.hp` |
+| Walls | `content.area(id)?.def` (shapes) and `.ground` (`clearance`, `clear`, `slide`) |
+
+`mirror.now` is world time in ms, 100 ms behind the newest word (`BEHIND`). **Use it as the clock for everything that comes from the
+world**: a message with `at` belongs on the screen when `mirror.now >= at`. For sounds and sparks it may be shown at once.
+
+A telegraph on the screen is what counts: `Hero` decides by the same shapes and the same clock whether something hits. Do not decide it
+again in the glue.
+
+### Messages worth showing (`Show::World`)
+
+`Hit` has the real damage, after armour (`armoured`) and shields (`blocked`); `Out::Struck` comes at once, for sparks, sound and stop
+frames. So: sparks from `Struck`, number from `Hit` (`by == mirror.me` is ours). `Cracked`, `Death` (`xp` is ours, `Hero` has added it),
+`Loot { pos, item }` (ours alone; the world forgets it: the glue keeps what lies around, and puts it into `hero.save.pack` or calls
+`hero.wear(item)`, which returns the old piece), `Toll`, `Peal`, `Cast` (a friend's skill), `Hurt`, `Downed`, `Lifted`, `Wake`, `Phase`, `Area`, `Joined`, `Left`, `Chat`,
+`Ping`. `Welcome` and `Enter` mean: another world or area, build the place anew.
+Item names and values: `knell_sim::loot::describe`.
+
+`Joined`/`Left`/`Notice::Joined` do not stop anything: no pause, no loading, except that the guest changes to the host's place.
+
+To say something that is not fighting: `session.say(ClientMsg::Chat(Text::new(..)))`, `Ping`, `Exit { exit }` (index in the area; the
+world checks distance and groups). After changing looks: `ClientMsg::Sheet(hero.save.sheet.clone())`.
+
+### Playing with friends
+
+```rust
+let server = net::server_address(setting);     // None: hide "Invite" and "Join with code"
+session.host(&server, seats, hide)?;           // from the running game. seats: with ours, 2..=8, normally 4
+if let Some(h) = session.hosting() { h.line; h.code; h.guests }   // for the menu; ask when it is open
+session.kick(player); session.new_code(); session.stop_hosting();
+
+session.join_code(&server, typed, hide)?;      // Err: can't be a code. One plays on until Notice::Joined / CouldNotJoin
+session.is_joining(); session.cancel_joining();
+session.join_address("10.0.0.7:7717");         // or ws://, wss://: a dedicated server
+session.leave(&mut hero);                      // our own world goes on from this place
+session.state();                               // Alone, Hosting, Away { direct, ping }, Reconnecting
+session.quit(Duration::from_millis(800));      // when the program ends, last of all
+```
+
+* `hide`: "Hide my IP address (slower)". When hosting it holds for everybody in the world.
+* **Never log or save** a code; show it large with a copy button. There is no way to get at an address of a tunnel.
+* Do not start a `Session` in the Godot editor process (`@tool`) and call `host` or `join_code` there: the library then stays loaded.
+* `LILYPAD_SERVER` has to be set where the release is compiled (`option_env!`), or at run time.
+* `Session::open(Entrance, seats)` opens a world without a tunnel (LAN, tests).
+
+Without a screen: `cargo run -p knell-client --example bot -- ADDRESS` joins as a playing bot.
+
+## Below it
+
+* **Mirror** (`knell_sim::Mirror`): a client's picture of the world. **Hero**: the own character. Both know no engine and no network, and the
+  headless bot of the tests uses them, so what the tests play is what players play.
+* **`Link`**: `Own` (a `World`, here or in a hub) and `WsLink` (a thread with a tokio runtime).
+* **Inviting** moves the running world into `knell_server::Hub`, which has one thread. The host's messages go through a queue in memory. The hub
+  gives the world back in the end. So a host whose window hangs or is being dragged does not stop the others.
+* **A guest who loses the world**: `World::go_on` makes a world from the last snapshot: same place, same enemies with their ids, wounds and
+  armour, same gates. What it can't know: which wave a group was at (it takes the last), enemies more than 30 m away, zones on the ground.
+
+### Times
+
+| | |
+| --- | --- |
+| Simulation | 30 steps/s; `step(dt)` makes up for 0.25 s at most |
+| Snapshots | 15/s, only the newest waits (`Outbox`); enemies within 30 m, at most 120; friends always |
+| Events | in order, none left out; within 36 m or the whole area |
+| Own state | 15/s |
+| Guest gives up | 3 s of silence, then tries again for 6 s, then goes on alone. At once if the host says goodbye |
+| Server gives up | 12 s of silence. The seat is kept for 10 minutes |
+
+### Wire format
+
+postcard, one message per binary frame. 12 bytes per enemy, 16 per player, 1/64 m, 1/256 turn. No floats. A client may send 512 bytes at
+once, a server 4096; lists and texts have limits in their types (`List<T, N>`, `Text<N>`). `Hello` and `Rejected` start with bytes that never change, so that every version can be told
+who has to update. `PROTOCOL_VERSION` goes up with every change; `Content::hash` must be equal as well.
+
+### Trust
+
+* Cheating is not a concern: clients say what they hit. The world only keeps itself in order.
+* What matters is the player's computer. **No message can do anything but play**: removing people, closing, changing seats are functions of
+  `Hub`, for whoever has started it. `PlayerInfo::host` is set for the player in the same process alone, never for a connection.
+* Guests come in through an `Entrance` of their own on `127.0.0.1:0`. `PeerTable::guest_ip` says who they are, right after `accept`; limits go by that.
+  `X-Forwarded-For` is only looked at by `Entrance::public(.., true)`.
+* Requests with an `Origin` header (web pages) are refused everywhere.
+* Limits (`knell_server::limits`): 48 connections at an entrance, 4 per address, 5 s to say hello, 200 messages/s, chat 1.5/s.
+* A joined world is somebody else's, though it is at 127.0.0.1: `Session::is_own` goes by how we got there. The token for a seat is kept under the
+  proven key of the host (`lilypad:<host_id>`) and told to nobody else; it is forgotten when the game ends.
+* SIGPIPE is blocked in all threads with sockets (`knell_server::sigpipe`).
+
+## Dedicated server
+
+`cargo run -p knell-server -- --help`. With `--features lilypad` it can be joined by a code, which it writes to a file, not to the log. An empty
+world begins anew after 10 minutes. Nothing is saved: characters belong to the players' own games.
