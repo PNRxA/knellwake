@@ -19,6 +19,7 @@ Knellwake server
                         --features lilypad
   --lilypad-identity F  key file that keeps the code the same (or LILYPAD_IDENTITY;
                         knellwake.lilypad.key). The code is written to F.code, never to the log
+  --version
 ";
 
 struct Args {
@@ -51,6 +52,10 @@ fn args() -> Result<Args, String> {
             "--behind-proxy" => a.proxy = true,
             "--lilypad-server" => a.lilypad = Some(value()?).filter(|v| !v.trim().is_empty()),
             "--lilypad-identity" => a.identity = value()?,
+            "--version" => {
+                println!("knell-server {}", env!("CARGO_PKG_VERSION"));
+                std::process::exit(0);
+            }
             _ => return Err(HELP.into()),
         }
     }

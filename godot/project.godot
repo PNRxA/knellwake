@@ -4,6 +4,7 @@ config_version=5
 [application]
 
 config/name="Knellwake"
+config/version="0.1.0"
 run/flush_stdout_on_print=true
 run/main_scene="res://scenes/game.tscn"
 config/features=PackedStringArray("4.7", "Forward Plus")
