@@ -23,7 +23,7 @@ mod world;
 pub use bot::Bot;
 pub use content::*;
 pub use fire::{BARE, BURNS, CATCHES, FIRE_HURTS, Stubble};
-pub use foe::{Foe, Prey};
+pub use foe::{FAR, Foe, NEAR, Prey, ahead_of};
 pub use geom::{V2, mix, v2};
 pub use ground::{Flow, Ground};
 pub use growth::{open_nodes, points, sheltered};

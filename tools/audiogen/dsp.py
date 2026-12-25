@@ -111,6 +111,17 @@ def low_shelf(x, hz, gain_db):
     return signal.lfilter(np.array(b) / d[0], np.array(d) / d[0], x, axis=0)
 
 
+def hall(x, seconds, wet, dull=4000):
+    """Adds the echo of a large room (mono), `wet` against the dry sound."""
+    t = np.arange(int(seconds * SR)) / SR
+    room = np.random.default_rng(5).standard_normal(len(t)) * np.exp(-6.9 * t / seconds)
+    room = lowpass(room, dull)
+    y = np.concatenate([x, np.zeros(len(room))])
+    r = signal.fftconvolve(x, room)[:len(y)]
+    r = np.concatenate([r, np.zeros(len(y) - len(r))])
+    return y + r * wet * np.sqrt((x ** 2).mean()) / (np.sqrt((r[:len(x)] ** 2).mean()) + 1e-12)
+
+
 def limit(x, ceiling_db):
     """Look-ahead limiter: 2 ms attack, 60 ms release."""
     c = 10 ** (ceiling_db / 20)

@@ -446,16 +446,8 @@ fn every_attack_can_be_escaped() {
             let [near, far] = a.range;
             for d in [near.max(foe.radius + 0.4), (near + far) / 2.0, far] {
                 tried += 1;
-                let way = (0..12).find_map(|k| {
-                    let go = V2::from_angle(k as f32 * std::f32::consts::FRAC_PI_6);
-                    let dodge = [
-                        99.0, 0.3, 0.45, 0.6, 0.75, 0.9, 1.05, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2,
-                    ];
-                    dodge
-                        .into_iter()
-                        .find(|at| escapes(&c, foe, i, d, go, *at))
-                        .map(|at| (go, at))
-                });
+                let one = [Coming::new(foe, i, d)];
+                let way = answers().find(|(go, at)| escapes(&c, &one, &[(0.3, *go, *at)]));
                 assert!(way.is_some(), "{}/{} from {d} m", foe.key, a.key);
             }
         }
@@ -463,27 +455,67 @@ fn every_attack_can_be_escaped() {
     assert!(tried > 100);
 }
 
-fn escapes(
-    c: &std::sync::Arc<Content>,
-    foe: &FoeDef,
-    i: usize,
-    d: f32,
-    go: V2,
-    dodge: f32,
-) -> bool {
-    let a = foe.attack(i);
+/// Ways to answer: where to walk, and when to dodge. Those without a dodge come first.
+fn answers() -> impl Iterator<Item = (V2, f32)> {
+    let dodges = [
+        99.0, 0.3, 0.45, 0.6, 0.75, 0.9, 1.05, 1.2, 1.4, 1.6, 1.8, 2.0, 2.2, 2.4,
+    ];
+    let way = |k| V2::from_angle(k as f32 * std::f32::consts::FRAC_PI_6);
+    dodges
+        .into_iter()
+        .flat_map(move |at| (0..12).map(move |k| (way(k), at)))
+}
+
+/// An attack on its way.
+#[derive(Clone, Copy)]
+struct Coming<'a> {
+    foe: &'a FoeDef,
+    attack: usize,
+    /// How far away the attacker is, and on which side of the player.
+    dist: f32,
+    side: f32,
+    /// When it is announced.
+    at: f32,
+}
+
+impl<'a> Coming<'a> {
+    fn new(foe: &'a FoeDef, attack: usize, dist: f32) -> Self {
+        Self {
+            foe,
+            attack,
+            dist,
+            side: 0.0,
+            at: 0.0,
+        }
+    }
+
+    fn lands(&self) -> f32 {
+        self.at + self.foe.attack(self.attack).windup
+    }
+}
+
+/// Whether somebody gets away unhurt who does this: from when on they walk where, and when they
+/// dodge (each of these replaces the one before).
+fn escapes(c: &std::sync::Arc<Content>, coming: &[Coming], plan: &[(f32, V2, f32)]) -> bool {
     // The middle of the threshing floor.
-    let me = v2(76.5, -62.0);
-    let from = me - v2(d, 0.0);
+    escapes_at(c, (AREA, v2(76.5, -62.0), 1000), coming, plan)
+}
+
+fn escapes_at(
+    c: &std::sync::Arc<Content>,
+    (area, me, start): (u8, V2, u32),
+    coming: &[Coming],
+    plan: &[(f32, V2, f32)],
+) -> bool {
     let mut h = Hero::new(c.clone(), Save::default(), 1);
     let mut m = Mirror::default();
     let area = AreaState {
-        area: AREA,
+        area,
         ..Default::default()
     };
     let hello = ServerMsg::Welcome {
         you: PlayerId(0),
-        at: 1000,
+        at: start,
         pos: me.into(),
         area,
         players: List::default(),
@@ -492,70 +524,169 @@ fn escapes(
     m.take(c, &hello);
     h.take(&m, &hello);
     m.step(c, 0.001);
-    let at = m.now as u32;
-    let windup = (a.windup * 1000.0) as u16;
-    let marks: Vec<V2> = match a.strike {
-        Strike::Blast {
-            at: Where::Ahead(x),
-            ..
-        } => vec![from + v2(x, 0.0)],
-        Strike::Blast { .. } => vec![me],
-        _ => vec![],
-    };
-    m.take(
-        c,
-        &ServerMsg::Telegraph {
-            at,
-            windup,
-            enemy: EnemyId(1),
-            kind: foe.id,
-            attack: i as u8,
-            from: from.into(),
-            dir: Angle(0),
-            marks: marks.into_iter().map(Pos::from).collect(),
-        },
-    );
-    let mut shot = false;
+    let ends = |x: &Coming| x.lands() + x.foe.attack(x.attack).active + 2.0;
+    let end = coming.iter().map(ends).fold(0.0, f32::max);
+    let mut from = vec![None; coming.len()];
+    let mut shot = vec![false; coming.len()];
+    let mut aim = vec![V2::ZERO; coming.len()];
     let mut time = 0.0;
-    while time < a.windup + a.active + 2.0 {
+    while time < end {
+        for (k, x) in coming.iter().enumerate() {
+            let a = x.foe.attack(x.attack);
+            let enemy = EnemyId(1 + k as u16);
+            let kind = x.foe.id;
+            let attack = x.attack as u8;
+            let toward = V2::from_angle(x.side);
+            if from[k].is_none() && time >= x.at {
+                let start = h.pos - toward * x.dist;
+                from[k] = Some(start);
+                // Aimed as they aim: ahead of somebody who runs.
+                let goal = ahead_of(h.pos, h.vel, a.windup);
+                let toward = (goal - start).unit();
+                aim[k] = toward;
+                let marks: Vec<V2> = match a.strike {
+                    Strike::Blast {
+                        at: Where::Ahead(d),
+                        ..
+                    } => vec![start + toward * d],
+                    Strike::Blast { .. } => vec![goal],
+                    _ => vec![],
+                };
+                m.take(
+                    c,
+                    &ServerMsg::Telegraph {
+                        at: m.now as u32,
+                        windup: (a.windup * 1000.0) as u16,
+                        enemy,
+                        kind,
+                        attack,
+                        from: start.into(),
+                        dir: Angle::new(toward.angle()),
+                        marks: marks.into_iter().map(Pos::from).collect(),
+                    },
+                );
+            }
+            if let (Some(start), false, true, Strike::Shots { count, degrees, .. }) =
+                (from[k], shot[k], time >= x.lands(), &a.strike)
+            {
+                shot[k] = true;
+                let n = f32::from(*count);
+                let gap = if *degrees >= 360.0 {
+                    degrees / n
+                } else {
+                    degrees / (n - 1.0).max(1.0)
+                };
+                let first = -(gap * (n - 1.0) / 2.0);
+                let dir =
+                    |i: u8| Angle::new(aim[k].angle() + (first + gap * f32::from(i)).to_radians());
+                m.take(
+                    c,
+                    &ServerMsg::Shots {
+                        at: m.now as u32,
+                        enemy,
+                        kind,
+                        attack,
+                        from: start.into(),
+                        dirs: (0..*count).map(dir).collect(),
+                    },
+                );
+            }
+        }
         time += FRAME;
         m.step(c, FRAME);
-        if let (false, true, Strike::Shots { count, degrees, .. }) =
-            (shot, time >= a.windup, &a.strike)
-        {
-            shot = true;
-            let n = f32::from(*count);
-            let gap = if *degrees >= 360.0 {
-                degrees / n
-            } else {
-                degrees / (n - 1.0).max(1.0)
-            };
-            let first = -(gap * (n - 1.0) / 2.0);
-            let dirs = (0..*count).map(|k| Angle::new((first + gap * f32::from(k)).to_radians()));
-            m.take(
-                c,
-                &ServerMsg::Shots {
-                    at: m.now as u32,
-                    enemy: EnemyId(1),
-                    kind: foe.id,
-                    attack: i as u8,
-                    from: from.into(),
-                    dirs: dirs.collect(),
-                },
-            );
-        }
-        let moves = time > 0.3;
+        let now = plan.iter().rev().find(|p| time > p.0);
+        let (_, go, dodge) = now.copied().unwrap_or((0.0, V2::ZERO, 99.0));
         let input = Input {
-            go: if moves { go } else { V2::ZERO },
+            go,
             dodge: time >= dodge && time < dodge + FRAME,
             ..Default::default()
         };
-        if h.step(FRAME, &input, &mut m)
-            .iter()
-            .any(|o| matches!(o, Out::Hurt { .. }))
-        {
+        let out = h.step(FRAME, &input, &mut m);
+        if out.iter().any(|o| matches!(o, Out::Hurt { .. })) {
             return false;
         }
     }
     true
+}
+
+/// The same for two at a time: whatever two enemies of one area may do together (there are only so
+/// many turns), whoever
+/// answers the first one and sees the second 0.3 s after it is announced still gets away from both.
+#[test]
+fn every_two_attacks_can_be_escaped() {
+    let c = Content::game().unwrap();
+    let (mut tried, mut hit, mut stuck) = (0, 0, vec![]);
+    for area in &c.areas {
+        let groups = area.def.groups.iter().flat_map(|g| g.waves.iter());
+        let mut foes: Vec<&FoeDef> = vec![];
+        for s in groups.flatten() {
+            foes.extend(c.foes.iter().filter(|f| f.key == s.foe));
+        }
+        // And whom those call.
+        for f in foes.clone() {
+            for a in &f.attacks {
+                if let Strike::Call { foe, .. } = &a.strike {
+                    foes.extend(c.foes.iter().filter(|f| f.id == foe.0));
+                }
+            }
+        }
+        foes.sort_by_key(|f| f.id);
+        foes.dedup_by_key(|f| f.id);
+        let all: Vec<(&FoeDef, usize)> = foes
+            .iter()
+            .flat_map(|f| (0..f.attacks.len()).map(move |i| (*f, i)))
+            .filter(|(f, i)| f.attack(*i).damage > 0.0)
+            .collect();
+        for (n, (f, i)) in all.iter().enumerate() {
+            for (g, k) in &all[n..] {
+                let (a, b) = (f.attack(*i), g.attack(*k));
+                let boss = f.id == g.id && f.is_boss();
+                if boss || i32::from(a.near + b.near) > NEAR || i32::from(a.far + b.far) > FAR {
+                    continue;
+                }
+                for apart in [0.0, 0.25, 0.5] {
+                    for side in [0.5, 1.57, 3.1] {
+                        let at = |f: &FoeDef, a: &AttackDef| {
+                            (a.range[0].max(f.radius + 0.4) + a.range[1].min(9.0)) / 2.0
+                        };
+                        let mut x = Coming::new(f, *i, at(f, a));
+                        let mut y = Coming::new(g, *k, at(g, b));
+                        y.side = side;
+                        y.at = a.windup + apart - b.windup;
+                        if y.at < 0.0 {
+                            (x.at, y.at) = (-y.at, 0.0);
+                        }
+                        // (Two never begin at once.)
+                        if (x.at - y.at).abs() < 0.25 {
+                            continue;
+                        }
+                        tried += 1;
+                        let both = [x, y];
+                        // (Or this test says nothing.)
+                        hit += u32::from(!escapes(&c, &both, &[]));
+                        // What they do about the first one, not knowing of the second.
+                        let first = if x.at < y.at { x } else { y };
+                        let known = first.at.max(x.at.max(y.at)) + 0.3;
+                        let alone = Coming { at: 0.0, ..first };
+                        let (go, dodge) = answers()
+                            .find(|a| escapes(&c, &[alone], &[(0.3, a.0, a.1)]))
+                            .expect("one alone can be escaped");
+                        let way = answers().any(|(then, at)| {
+                            let plan = [(0.3, go, dodge), (known, then, at)];
+                            escapes(&c, &both, &plan)
+                        });
+                        if !way {
+                            stuck.push(format!(
+                                "{}/{} and {}/{} {apart} s later from {side}",
+                                f.key, a.key, g.key, b.key
+                            ));
+                        }
+                    }
+                }
+            }
+        }
+    }
+    println!("{tried} pairs, {hit} of them hurt those who stand still");
+    assert!(tried > 1000 && hit > tried * 9 / 10);
+    assert!(stuck.is_empty(), "{} of {tried}: {stuck:#?}", stuck.len());
 }
