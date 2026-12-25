@@ -147,6 +147,9 @@ pub fn of_foe(kind: &str, what: &str) -> (String, f32) {
         ("candle", _) => "elite/candle_loop",
         ("open_grave", "death") => "thing/grave_close",
         ("open_grave", _) => "thing/grave_open",
+        // (Struck, it creaks and begins to roll: the rolling is a loop of its own.)
+        ("wine_barrel", "death" | "attack") => "thing/barrel_burst",
+        ("wine_barrel", _) => "thing/coffin_open",
         ("chorister", "idle") => "chorister/note_1_loop",
         ("novice", "attack") => "novice/alarm",
         ("novice_free", _) => "people/novice",
