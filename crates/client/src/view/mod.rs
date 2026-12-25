@@ -642,7 +642,9 @@ impl View {
         self.fx.centre = self.centre;
         // limbs
         let mut events = Vec::new();
+        let wind = self.fx.wind();
         for (id, f) in &mut self.figures {
+            f.blow(wind.0 * (wind.1 * 11.0));
             let mut out = Vec::new();
             f.advance(dt, &mut out);
             events.extend(out.into_iter().map(|e| (*id, e)));

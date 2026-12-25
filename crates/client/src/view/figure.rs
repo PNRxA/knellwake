@@ -13,7 +13,7 @@ use godot::prelude::*;
 use super::assets::{Assets, material, param};
 use super::beast::{Beast, Now, ROOKS};
 use super::clips::{BONES, Bone};
-use super::cloth::{Cloth, MESH_COLS, MESH_ROWS};
+use super::cloth::{CALM, Cloth, MESH_COLS, MESH_ROWS};
 use super::moves::{self, Act, Cue, Move};
 use super::pose::{DEG, Pose, Tracks, WheelPose};
 
@@ -1143,6 +1143,12 @@ impl Figure {
                 Some((n, self.shown * (*x)?))
             })
             .collect()
+    }
+    /// Wind in the cloak: direction times strength.
+    pub fn blow(&mut self, w: V3) {
+        if let Some(c) = &mut self.cape {
+            c.cloth.wind = CALM + w;
+        }
     }
     pub fn is_made(&self) -> bool {
         self.beast.is_some()

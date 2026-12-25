@@ -555,7 +555,7 @@ impl Fx {
             let (d, over) = (*d, *w > *warn + *dur + 0.8);
             if on || *w > *warn * 0.55 {
                 // long pale strokes and torn leaves race along the ground
-                let n = if on { 9 } else { 3 };
+                let n = if on { 16 } else { 4 };
                 for _ in 0..n {
                     let r = &mut self.rng;
                     let p = self.centre

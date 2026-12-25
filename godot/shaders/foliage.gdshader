@@ -18,6 +18,9 @@ void vertex() {
 	float swell = sin(tick * 0.10 - g.x * 0.42 - g.z * 0.25) * 0.5 + 0.5, s = sin(tick * 0.27 + COLOR.g * 6.283);
 	float a = COLOR.r * 8.0; float lean = a > 0.0 ? s * a * 0.45 + swell * a * 0.8 : 0.0;
 	if (gust.z > 0.0 && a > 0.0) { float d = dot(g.xz, gust.xy) - gust.w; float k = gust.z * smoothstep(1.5, -1.0, d); lean = mix(lean, gust.x * (a * 2.2 + 1.5) + s * 1.4, k); c.y += floor(-abs(gust.x) * k * a * 0.5 - gust.y * k * a * 0.9 + 0.5); }
+	if (INSTANCE_CUSTOM.w > 0.5) {      // a crown moves as a whole, the more the higher; in a gust it bows and shakes
+		float k = gust.z * (0.75 + 0.25 * sin(tick * 0.9 + g.x * 0.5)); lean += (swell - 0.5) * g.y * 1.1 + gust.x * k * g.y * 3.6; c.y -= floor(k * max(g.y - 1.4, 0.0) * 1.3 + gust.y * k * g.y * 1.6 + 0.5);
+	}
 	c.x += floor(lean + 0.5);
 	vec4 b = box[int(INSTANCE_CUSTOM.x + 0.5)]; vec2 q = mix(b.xy, b.zw, vec2(VERTEX.x + 0.5, 0.5 - VERTEX.y)); px = q;
 	vec2 o = vec2(COLOR.b > 0.5 ? 16.0 - q.x : q.x - 16.0, 16.0 - q.y);
