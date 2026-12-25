@@ -81,8 +81,9 @@ jobs:
       - name: Godot and its template
         run: |
           curl -fsSLo godot.zip "https://github.com/godotengine/godot/releases/download/$GODOT-stable/Godot_v$GODOT-stable_${{ matrix.godot }}.zip"
-          unzip -q godot.zip -d engine
-          PY=$(command -v python3 || command -v python); "$PY" scripts/templates.py "$GODOT" ${{ matrix.template }}
+          PY=$(command -v python3 || command -v python)
+          "$PY" -m zipfile -e godot.zip engine      # the Windows machines have no unzip
+          "$PY" scripts/templates.py "$GODOT" ${{ matrix.template }}
       - name: Export
         run: |
           DIR=out/export/$(dirname ${{ matrix.exe }}); mkdir -p godot/bin "$DIR"
