@@ -295,7 +295,8 @@ impl Change {
             | Strike::Order { .. }
             | Strike::Water { .. }
             | Strike::Roots {}
-            | Strike::Alarm { .. } => {}
+            | Strike::Alarm { .. }
+            | Strike::Beat {} => {}
         }
         if let Some(l) = self.leaves {
             a.leaves = Some(l);

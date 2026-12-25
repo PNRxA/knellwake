@@ -45,6 +45,8 @@ are remembered. **Pause**: do not call `update`; only while `session.state() == 
 | What goes round an enemy | `mirror.orbit(&content, foe)`: where it is now, and its size. `None`: it hangs still |
 | Lines of letters | a telegraph with eight marks (`Where::Line`): letter number i is written at `at + 200 ms * (i + 1)`. Show the last place from the beginning: that is where one can stop it |
 | Choir | while three with `choir` are neither `Stagger` nor `Rise`, blows on their group that would kill come back as `Hit` with `blocked` |
+| Arms | `mirror.arms(&content, foe)`: how many the Heap has just now, 0 to 6 (`None`: not one of those) |
+| Beat | the telegraph of `downbeat` (1.125 s) and `fermata` (2.0 s) lands on the beat, within 35 ms; beats are where the time of the world divides by 3000 ms. `Cancel` for him: that beat is silent. `Cracked` for him: a Toll has broken it, 6 s of silence |
 | Nets | `mirror.nets(&content)`: from where to where |
 | Roots | An enemy (`foe` in `roots`) and a bit in `area.open`, after those of the gates. `Act::Rise`: it is growing, the way is still open |
 | Events | `mirror.events`: state, and how full each point is (0 to 1), in the order of the content |

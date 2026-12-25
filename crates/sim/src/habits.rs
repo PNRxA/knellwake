@@ -45,6 +45,9 @@ impl Foe {
     ) -> Option<V2> {
         let to = prey.pos - self.pos;
         let (dist, speed) = (to.len(), d.speed * self.quick(d));
+        if let Some(arms) = d.arms.filter(|_| self.armour <= 0.0) {
+            return Some(self.flees(d, a, prey.pos) * (speed * arms.speed));
+        }
         for m in &d.mind {
             match m {
                 Mind::Twin { .. } => {
@@ -131,6 +134,22 @@ impl Foe {
         }
         let back = (d.radius + 0.2 - room).clamp(-0.5, 0.5) * 2.0;
         (along * (self.side * (ahead.abs() * 2.5).min(1.0)) + out * back).at_most(1.0)
+    }
+
+    /// Away from `from`, where there is room, and not too far from home.
+    fn flees(&self, d: &FoeDef, a: &Around, from: V2) -> V2 {
+        const STEP: f32 = 3.0;
+        let worth = |way: V2| {
+            let to = self.pos + way * STEP;
+            let shut = !a.ground.clear(self.pos, to, d.radius, a.open);
+            let far = (to.dist(self.home) - 7.0).max(0.0);
+            // (And it does not turn at every step.)
+            to.dist(from) - far * 3.0 - if shut { 9.0 } else { 0.0 }
+                + way.dot(V2::from_angle(self.face)) * 0.8
+        };
+        let ways = (0..16).map(|i| V2::from_angle(i as f32 * std::f32::consts::FRAC_PI_8));
+        ways.max_by(|x, y| worth(*x).total_cmp(&worth(*y)))
+            .unwrap_or_default()
     }
 
     /// On somebody's back.

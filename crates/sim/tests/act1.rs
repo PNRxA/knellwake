@@ -262,3 +262,206 @@ fn bots_deal_with_all_of_them() {
         assert!(done, "{foes}");
     }
 }
+
+fn arms(t: &Table) -> u8 {
+    let m = &t.players[0].mirror;
+    let heap = |f: &&FoeView| t.content.foe(f.snap.kind).is_some_and(|d| d.arms.is_some());
+    let f = m.foes.values().find(heap).expect("the heap");
+    m.arms(&t.content, f).expect("it has arms")
+}
+
+/// Its arms are those who fall beside it; it throws them, and without any it runs.
+#[test]
+fn the_heap_has_as_many_arms_as_have_fallen_beside_it() {
+    let foes = r#"{ "foe": "the_heap", "at": [34, 0] }, { "foe": "gaunt", "n": 3, "at": [36, 4], "within": 1 }, { "foe": "gaunt", "at": [22, 0] }"#;
+    let mut t = field(&group("g", 34.0, foes));
+    stand(&mut t, v2(24.0, 8.0));
+    assert!(t.run(3.0, |t| kind(t, "gaunt").len() == 4));
+    t.run(0.3, |_| false);
+    assert_eq!(arms(&t), 2);
+    let heap = kind(&t, "the_heap")[0];
+    let (mut near, mut far) = (vec![], vec![]);
+    for g in kind(&t, "gaunt") {
+        if g.1.dist(heap.1) < 8.0 {
+            near.push(g.0);
+        } else {
+            far.push(g.0);
+        }
+    }
+    let n = near.len() as u8;
+    assert!(n >= 2 && !far.is_empty());
+    for id in far {
+        hit(&mut t, id, 5000);
+    }
+    t.run(0.2, |_| false);
+    assert_eq!(arms(&t), 2, "that one was too far away");
+    for id in near {
+        hit(&mut t, id, 5000);
+    }
+    t.run(0.2, |_| false);
+    assert_eq!(arms(&t), 2 + n);
+    // One less with every blow, until there is none. (It is not hurt here.)
+    let until = |t: &mut Table, secs: f32, ok: &dyn Fn(&Table) -> bool| {
+        let end = t.time + secs;
+        while t.time < end && !ok(t) {
+            t.players[0].hero.hp = 9999.0;
+            t.frame();
+        }
+        ok(t)
+    };
+    assert!(until(&mut t, 60.0, &|t| arms(t) == 0));
+    // Then it runs, and is hurt more, until it has gathered new ones.
+    let gap = |t: &Table| kind(t, "the_heap")[0].1.dist(t.players[0].hero.pos);
+    let (at, began) = (gap(&t), t.time);
+    until(&mut t, 2.0, &|_| false);
+    assert!(gap(&t) > at + 1.5, "{at} {}", gap(&t));
+    assert!(until(&mut t, 12.0, &|t| arms(t) == 2));
+    assert!(t.time - began > 4.5);
+}
+
+/// A field with him and some others, and everything they announce, as (kind, lands at).
+fn concert(secs: f32, mut each: impl FnMut(&mut Table)) -> (Table, Vec<(u8, u8, u32)>) {
+    let foes = r#"{ "foe": "choirmaster", "at": [34, 0] }, { "foe": "gaunt", "n": 5, "at": [30, 0], "within": 2 }, { "foe": "candler", "at": [35, 3] }, { "foe": "mourner", "n": 2, "at": [32, -3], "within": 1 }"#;
+    let mut t = field(&group("g", 33.0, foes));
+    stand(&mut t, v2(27.0, 0.0));
+    let end = t.time + secs;
+    while t.time < end {
+        t.players[0].hero.hp = 9999.0;
+        t.frame();
+        each(&mut t);
+    }
+    let said = t.players[0].heard.iter().filter_map(|m| match m {
+        ServerMsg::Telegraph {
+            kind,
+            attack,
+            at,
+            windup,
+            ..
+        } => Some((*kind, *attack, at + u32::from(*windup))),
+        _ => None,
+    });
+    let said = said.collect();
+    (t, said)
+}
+
+#[test]
+fn all_strike_on_the_beat() {
+    let (_, said) = concert(40.0, |_| ());
+    let off = |lands: u32| (lands + 1500) as i64 % 3000 - 1500;
+    let (mut others, mut beats, mut holds) = (0, 0, 0);
+    for (kind, attack, lands) in &said {
+        match (kind, attack) {
+            (47, 0) => beats += 1,
+            (47, 1) => holds += 1,
+            // (His own blows fall in between.)
+            (47, _) => continue,
+            _ => others += 1,
+        }
+        assert!(off(*lands).abs() <= 70, "{kind}/{attack}: {}", off(*lands));
+    }
+    println!("{others} blows, {beats} beats, {holds} held");
+    assert!(others > 12 && beats >= 6 && holds >= 2);
+    let own = |s: &&(u8, u8, u32)| s.0 == 47 && s.1 > 1;
+    assert!(said.iter().filter(own).count() >= 2);
+}
+
+#[test]
+fn a_toll_into_the_beat_brings_silence() {
+    let mut rung = None;
+    let (t, said) = concert(30.0, |t| {
+        let Some(m) = kind(t, "choirmaster").first().copied() else {
+            return;
+        };
+        let up = t
+            .world
+            .foes(99)
+            .iter()
+            .any(|f| f.id == m.0 && f.attack == 0);
+        if rung.is_none() && t.time > 12.0 && m.2 == Act::Windup && up {
+            stand(t, m.1 + v2(-2.0, 0.0));
+            // (The world hears of it with the next state.)
+            t.run(0.1, |_| false);
+            let before: f32 = t.world.foes(99).iter().map(|f| f.hp).sum();
+            toll(t);
+            let after: f32 = t.world.foes(99).iter().map(|f| f.hp).sum();
+            assert!(after < before * 0.97, "{before} {after}");
+            rung = Some(t.players[0].mirror.now as u32);
+        }
+    });
+    let rung = rung.expect("he beats time");
+    let quiet = |s: &&(u8, u8, u32)| s.2 > rung + 1200 && s.2 < rung + 6000 && s.0 != 47;
+    assert_eq!(said.iter().filter(quiet).count(), 0);
+    // And then they begin again.
+    assert!(said.iter().any(|s| s.2 > rung + 6000));
+    assert!(!kind(&t, "choirmaster").is_empty());
+}
+
+#[test]
+fn whoever_hits_him_while_he_holds_silences_one_beat() {
+    let mut fell = 0;
+    concert(30.0, |t| {
+        let all = t.world.foes(99);
+        let holds = |f: &&Foe| {
+            t.content.foes[f.def].key == "choirmaster" && f.act == Act::Windup && f.attack == 1
+        };
+        let Some(id) = all.iter().find(holds).map(|f| f.id) else {
+            return;
+        };
+        for _ in 0..3 {
+            let blow = ClientMsg::Hit {
+                enemy: id,
+                source: 0,
+                damage: 1,
+                stagger: 10,
+                crit: false,
+                dir: Angle(0),
+                push: 0,
+            };
+            t.world.handle(PlayerId(0), blow);
+        }
+        let up = t.world.foes(99).iter().any(|f| f.act == Act::Windup);
+        assert!(!up, "nobody strikes without him");
+        assert!(kind(t, "choirmaster")[0].2 == Act::Stagger);
+        fell += 1;
+    });
+    assert!(fell >= 2, "{fell}");
+}
+
+#[test]
+fn bots_beat_both_mini_bosses() {
+    let all = [
+        (
+            4,
+            r#"{ "foe": "the_heap", "at": [34, 0] }, { "foe": "gaunt", "n": 5, "at": [30, 3], "within": 2 }"#,
+        ),
+        (
+            6,
+            r#"{ "foe": "choirmaster", "at": [34, 0] }, { "foe": "chorister", "n": 3, "at": [38, 0], "within": 2 }, { "foe": "gaunt", "n": 5, "at": [30, 3], "within": 2 }"#,
+        ),
+    ];
+    for (level, foes) in all {
+        for players in [1, 4] {
+            let mut t = field(&group("g", 32.0, foes));
+            while t.players.len() < players {
+                let id = t.join("Bea");
+                t.world.handle(id, ClientMsg::Travel { area: 99, way: 0 });
+            }
+            for p in &mut t.players {
+                (p.passive, p.bot.lapse) = (false, 0.25);
+                p.hero.save.sheet.level = level;
+                p.hero.dress();
+                p.hero.hp = p.hero.stats.hp;
+            }
+            let done = t.run(200.0, |t| t.players[0].mirror.area.cleared == 1);
+            let p = &t.players[0];
+            println!(
+                "{players}: {:.0} s, lost {:.0} %, {} downs: {}",
+                t.time,
+                p.hurt / p.hero.stats.hp * 100.0,
+                t.players.iter().map(|p| p.downs).sum::<u32>(),
+                &foes[10..22]
+            );
+            assert!(done, "{foes}");
+        }
+    }
+}

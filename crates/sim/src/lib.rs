@@ -5,6 +5,7 @@
 //!   and the [`Bot`] use them.
 //! * [`Content`]: the data files. docs/CONTENT.md describes them.
 
+mod beat;
 mod bot;
 mod cloud;
 mod content;

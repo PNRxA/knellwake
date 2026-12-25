@@ -59,7 +59,8 @@ pub fn warning(def: &AttackDef) -> Option<(Shape, bool)> {
         | Strike::Order { .. }
         | Strike::Water { .. }
         | Strike::Roots {}
-        | Strike::Alarm { .. } => return None,
+        | Strike::Alarm { .. }
+        | Strike::Beat {} => return None,
     })
 }
 
@@ -134,6 +135,7 @@ mod tests {
                         | Strike::Water { .. }
                         | Strike::Roots {}
                         | Strike::Alarm { .. }
+                        | Strike::Beat {}
                 );
                 assert!(warning(a).is_some() || seen, "{} {}", f.key, a.key);
                 // Whatever hurts is announced by a floor mark or by something one sees flying.
