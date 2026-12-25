@@ -65,9 +65,9 @@ Read on 2026-12-25. This is a reading of the terms, not legal advice. The accoun
   $1,000,000 in the last financial year. No attribution needed. A "Music Library", a collection others can download for their own content, is forbidden.
 - [Prohibited use policy](https://elevenlabs.io/use-policy) (updated 9 October 2026): do not disguise that the audio is AI-generated.
 
-**Open question:** whether plain `.ogg` files in a public repository count as "isolated audio files". The terms do not mention source
-repositories, and this could not be verified. `LICENSE-AUDIO.md` grants nobody any use outside the game, but the files can still be downloaded one
-by one. To be sure, ask ElevenLabs for permission in writing, or keep the audio out of the public repository and ship it only inside builds.
+**Not settled by the terms:** whether plain `.ogg` files in a public repository count as "isolated audio files". The terms do not mention source
+repositories, and this could not be verified. The owner knows this and decided to keep the audio in the public repository. `LICENSE-AUDIO.md`
+grants nobody any use outside the game.
 
 Also not verified: which terms applied to the account before that day, and whether the plan carries a separate agreement.
 
