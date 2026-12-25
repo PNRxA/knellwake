@@ -169,6 +169,8 @@ pub struct View {
     fades: Vec<(Id, f32)>,
     /// nets between two figures
     nets: Vec<(Id, Id)>,
+    /// who sings, and whom that holds upright
+    choir: (Vec<Id>, Vec<Id>),
 }
 
 impl View {
@@ -269,6 +271,7 @@ impl View {
             fades: Vec::new(),
             painters: None,
             nets: vec![],
+            choir: (vec![], vec![]),
         };
         v.resize((1280, 720));
         v.set_options(opts);
@@ -338,6 +341,31 @@ impl View {
     pub fn nets(&mut self, pairs: &[(Id, Id)]) {
         self.nets.clear();
         self.nets.extend_from_slice(pairs);
+    }
+    /// Those who sing now and those who cannot die while they do, all of them. A thread goes to each from the singer nearest to it,
+    /// so that one sees whom to silence.
+    pub fn choir(&mut self, singers: &[Id], kept: &[Id]) {
+        self.choir = (singers.to_vec(), kept.to_vec());
+    }
+    fn hold_choir(&mut self) {
+        let head = |id: &Id| {
+            let f = self.figures.get(id).filter(|f| !f.dead && f.visible)?;
+            Some(f.bone(clips::Bone::Head).origin + V3::UP * 0.36)
+        };
+        let singers: Vec<V3> = self.choir.0.iter().filter_map(head).collect();
+        let mut threads = vec![];
+        for id in self.choir.1.iter().filter(|i| !self.choir.0.contains(i)) {
+            let Some(to) = head(id) else { continue };
+            let near = singers
+                .iter()
+                .min_by(|a, b| a.distance_to(to).total_cmp(&b.distance_to(to)));
+            if let Some(from) = near {
+                threads.push((*from, to, *id as f32 * 0.37));
+            }
+        }
+        for (from, to, seed) in threads {
+            self.fx.song(from, to, self.time, seed);
+        }
     }
     fn hold_nets(&mut self) {
         for f in self.figures.values_mut() {
@@ -785,6 +813,7 @@ impl View {
             f.draw(self.time, dt, snap, self.opts.reduced_flash);
         }
         self.hold_nets();
+        self.hold_choir();
         for (id, e) in events {
             let Some(f) = self.figures.get_mut(&id) else {
                 continue;

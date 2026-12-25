@@ -15,6 +15,7 @@ use super::figure::Figure;
 use super::lights::{CP, Hue, Light, PPM, SP, YS};
 use super::moves::Cue;
 
+mod choir;
 mod harvest;
 mod salt;
 

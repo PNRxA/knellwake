@@ -27,6 +27,8 @@ pub enum Cmd {
     Kill(f32, f32),
     /// throw a cask there
     Cask(f32, f32),
+    /// throw an arm there
+    Arm(f32, f32),
     Warn(Shape),
     /// warning in front of it, metres ahead
     WarnAt(Shape, f32),
@@ -152,6 +154,10 @@ impl Stage {
                     Cmd::Hit(p, x, z) => v.hit(a.id, V3::new(x, 0.0, z).normalized(), p, true),
                     Cmd::Kill(x, z) => {
                         v.kill(a.id, Death::Burst, V3::new(x, 0.0, z).normalized(), 2.0);
+                    }
+                    Cmd::Arm(x, z) => {
+                        let at = a.p + V3::new(0.0, 1.9, 0.0);
+                        v.fx.arm(at, V3::new(x, 0.0, z), 0.75);
                     }
                     Cmd::Cask(x, z) => {
                         let at = a.p + V3::new(0.0, 2.0, 0.0);
@@ -303,6 +309,37 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
         }
         return s;
     }
+    if who == "song" {
+        // three sing, and hold the others upright; the Heap throws
+        let mut ids = (vec![], vec![]);
+        for (k, x, z) in [
+            (Kind::Chorister, -3.4, -1.9),
+            (Kind::Chorister, 0.2, -2.6),
+            (Kind::Chorister, 3.6, -1.6),
+            (Kind::Gaunt, -3.6, 1.0),
+            (Kind::Gaunt, -1.4, 0.6),
+            (Kind::Mourner, 0.8, 0.2),
+            (Kind::Gaunt, 2.4, 1.0),
+            (Kind::Penitent, 4.8, 1.2),
+        ] {
+            let i = s.add(v, k, c + V3::new(x, 0.0, z), face, vec![]);
+            let to = if k == Kind::Chorister {
+                &mut ids.0
+            } else {
+                &mut ids.1
+            };
+            to.push(s.actors[i].id);
+        }
+        s.add(
+            v,
+            Kind::Warden(set(dress)),
+            c + V3::new(0.4, 0.0, 1.9),
+            3.0,
+            vec![],
+        );
+        v.choir(&ids.0, &ids.1);
+        return s;
+    }
     if who == "masters" {
         for (k, x, z) in [
             (Kind::TheHeap, -2.6, 0.2),
@@ -446,6 +483,10 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
                     }
                 }
                 _ => {}
+            }
+            if act == Act::ThrowArm {
+                let e = c + way * 4.2;
+                script.push((0.4 + m.contact, Cmd::Arm(e.x, e.z)));
             }
             if act == Act::SendRooks {
                 script.push((0.4 + m.contact, Cmd::Flock(0)));
