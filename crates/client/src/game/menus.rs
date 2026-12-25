@@ -493,6 +493,10 @@ fn settings(
                 changed |= p.slider(x, y, w, s, v);
                 y += step;
             }
+            let mut v = usize::from(set.voice);
+            let names = ["as the body", "first", "second"];
+            changed |= p.choice(x, y, w, "Your warden's voice", &names, &mut v);
+            set.voice = v as u8;
         }
         1 => {
             changed |= p.tick(x, y, w, "Fullscreen", &mut set.fullscreen);

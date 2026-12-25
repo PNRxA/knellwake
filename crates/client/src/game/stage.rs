@@ -11,7 +11,7 @@ use knell_sim::{Content, Hero, HeroDef, Mirror, Out, Strike, V2, attack_def};
 
 use super::poses;
 use crate::logic::bag::Around;
-use crate::logic::sounds;
+use crate::logic::sounds::{self, Throat, Voice};
 use crate::view::hud::{BONE, CLOAKS, GOLD, GREEN, HOT, Hud, Label, Mate, STRIKES};
 use crate::view::lights::Hue;
 use crate::view::outfit::Outfit;
@@ -105,6 +105,9 @@ pub struct Stage {
     pub left: u32,
     pub pings: Vec<Pointed>,
     pub sounds: Vec<Heard>,
+    throat: Throat,
+    /// Whose voice the own warden has.
+    pub voice: Voice,
     /// Things to say at the side.
     pub news: Vec<(String, u32)>,
     pace: Option<(f32, f32, f32)>,
@@ -134,6 +137,13 @@ pub struct Stage {
 }
 
 impl Stage {
+    /// The own warden's voice, on top of what the body does.
+    fn speak(&mut self, what: &str) {
+        if let Some(name) = self.throat.says(self.voice, what) {
+            self.hear(name, 1.0, None);
+        }
+    }
+
     pub fn hear(&mut self, name: impl Into<String>, pitch: f32, at: Option<Vector3>) {
         self.sounds.push(Heard {
             name: name.into(),
@@ -234,6 +244,7 @@ impl Stage {
                 let name = ["hero/blade_1", "hero/blade_2", "hero/blade_3"][(*i).min(2)];
                 self.hear(name, 1.0, None);
                 if *i == 2 {
+                    self.speak("effort");
                     self.hear("hero/cloak", 1.0, None);
                 }
             }
@@ -256,6 +267,9 @@ impl Stage {
                     "hero/swing_heavy",
                 ][(*s).min(3)];
                 self.hear(name, if *s == 0 { 0.9 } else { 1.0 }, None);
+                if matches!(s, 0 | 3) {
+                    self.speak("effort");
+                }
             }
             Out::Falls { skill, at, .. } => match skill {
                 Some(2) => self.hear("hero/area_release", 1.0, Some(v3(*at))),
@@ -337,6 +351,7 @@ impl Stage {
                     hud.number(up(hero.pos, 2.0), &format!("-{amount:.0}"), 2);
                 }
                 self.hear("hero/hurt", 1.0, None);
+                self.speak("hurt");
             }
             Out::Burst { at, radius } => {
                 let ramp = view.assets.ramp.slash;
@@ -356,6 +371,7 @@ impl Stage {
             Out::Dodge => {
                 self.begin_own(view, &hero.kit, HeroAct::Dodge);
                 self.hear("hero/dodge", 1.0, None);
+                self.speak("dodge");
             }
             Out::Toll => {
                 self.begin_own(view, &hero.kit, HeroAct::Toll);
@@ -372,17 +388,20 @@ impl Stage {
                 self.news
                     .push((format!("Level {l}: stronger, and whole again"), GOLD));
                 self.hear("hero/level_up", 1.0, None);
+                self.speak("cheer");
             }
             Out::Down => {
                 self.begin_own(view, &hero.kit, HeroAct::Downed);
                 view.shake(0.6);
                 self.hear("hero/downed", 1.0, None);
+                self.speak("downed");
             }
             Out::Up => {
                 view.act(me, Act::GetUp, 1.2);
                 self.pace = None;
                 self.own_act = HeroAct::Idle;
                 self.hear("hero/revive", 1.0, None);
+                self.speak("revive");
             }
         }
     }
@@ -570,6 +589,7 @@ impl Stage {
                     view.fx.toll(v3((*p).into()), c.hero.toll.peal_radius, true);
                 }
                 self.hear("bell/toll_peal", 1.0, None);
+                self.speak("cheer");
                 let name = |p: &PlayerId| {
                     let f = m.friends.get(p).map(|f| f.info.sheet.name.to_string());
                     f.unwrap_or_else(|| "You".into())
@@ -615,6 +635,11 @@ impl Stage {
             ServerMsg::Hurt { player, .. } => {
                 if let Some(f) = self.friends.get(player) {
                     view.hit(f.id, Vector3::new(0.0, 0.0, 1.0), 0.6, false);
+                    let v = sounds::voice(f.look.cloak, 0);
+                    let at = view.figure(f.id).map(|x| x.pose.pos);
+                    if let Some(n) = self.throat.says(v, "hurt") {
+                        self.hear(n, 1.0, at);
+                    }
                 }
             }
             ServerMsg::Downed { player } => {
@@ -624,6 +649,10 @@ impl Stage {
                         HOT,
                     ));
                     self.hear("hero/downed", 1.0, None);
+                    let v = sounds::voice(f.info.sheet.look[0], 0);
+                    if let Some(n) = self.throat.says(v, "downed") {
+                        self.hear(n, 1.0, Some(v3(f.pos)));
+                    }
                 }
             }
             ServerMsg::Lifted { player, .. } => {

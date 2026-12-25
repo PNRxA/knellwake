@@ -58,7 +58,8 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 	}
 	if (cls > 1.5 && !fx && near < 3) {      // the outline of the local warden on whoever or whatever covers him
 		int cor = 0; if (near == 0) { rc += 4; for (int i = 0; i < 4; i++) { vec3 nc = texelFetch(scr, clamp(p + ivec2((i & 1) * 2 - 1, (i & 2) - 1), ivec2(0), mx), 0).rgb; if (floor(nc.r / 64.0) == 1.0 && floor(floor(nc.b + 0.5) / 16.0) == 127.0) cor++; } }
-		if (near > 0 || cor > 1) return hero_shape;
+		// (On straw and pale stone a dark red is seen, elsewhere the bright one.)
+		if (near > 0 || cor > 1) { rc++; return dot(pal(ramp, clamp(lv, 0.0, 6.9)), vec3(0.3, 0.59, 0.11)) > 0.42 ? vec3(0.36, 0.02, 0.07) : hero_shape; }
 	}
 	if (fx) {      // the local warden against effects: a dark line where he is seen, a pale one where they cover him
 		int hid = 0, cor = 0; bool vis = false;

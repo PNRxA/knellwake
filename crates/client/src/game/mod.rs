@@ -33,7 +33,7 @@ use crate::logic::bag;
 use crate::logic::buttons::{Action, Button, Buttons, key, name};
 use crate::logic::saves::{Character, Place, Saves};
 use crate::logic::settings::Settings;
-use crate::logic::sounds::{Mood, piece};
+use crate::logic::sounds::{self, Mood, piece};
 use crate::net::{self, Notice, Session, Show, State};
 use crate::view::hud::{DIM, GOLD, GREEN, HOT, Hud, INK, Label, Slot, col};
 use crate::view::{Options, Quality, View};
@@ -1230,6 +1230,8 @@ impl Game {
             };
             self.stage.hear(name, 1.0, Some(p));
         }
+        let body = run_look(self.run.as_ref());
+        self.stage.voice = sounds::voice(body, self.settings.voice);
         for h in std::mem::take(&mut self.stage.sounds) {
             self.audio.play(&self.view, &h, centre);
         }
@@ -1567,6 +1569,10 @@ impl Game {
             },
         );
     }
+}
+
+fn run_look(r: Option<&Run>) -> u8 {
+    r.map_or(0, |r| r.hero.save.sheet.look[0])
 }
 
 /// What stands under the name of a boss when he gets up.
