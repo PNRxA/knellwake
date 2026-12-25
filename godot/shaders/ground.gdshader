@@ -2,14 +2,13 @@ shader_type spatial;
 render_mode ambient_light_disabled, specular_disabled, cull_disabled, fog_disabled;
 #include "common.gdshaderinc"
 // The painted floor (one texel is one pixel of the screen) and marks on it: a mark draws the same floor again, darker, inside an ellipse.
-uniform sampler2D map : filter_nearest, repeat_disable;   // R ramp, G level*32, B wetness
-uniform bool live = false; uniform sampler2DArray squares : filter_nearest, repeat_disable;   // the same, painted in the game: 8 x 8 squares round the camera
+uniform sampler2DArray squares : filter_nearest, repeat_disable;   // R ramp, G level*32, B wetness: 8 x 8 squares round the camera, painted in the game
 uniform vec4 rect;      // x0 z0 width depth, metres
 uniform bool mark = false;
 uniform float flow = 0.0;    // 1 = open water that runs towards +z
 uniform float tick = 0.0;
-// where the sea comes and goes: tide_map R = level from which a place is under water, G = from which it is deep, 1 = never
-uniform bool sea = false; uniform sampler2D tide_map : filter_linear, repeat_disable; uniform float tide = 0.0; uniform float dry_line = 0.0; uniform float turning = 0.0;
+// where the sea comes and goes: tides R = level from which a place is under water, G = from which it is deep, 1 = never
+uniform bool sea = false; uniform sampler2DArray tides : filter_linear, repeat_disable; uniform float tide = 0.0; uniform float dry_line = 0.0; uniform float turning = 0.0;
 uniform float sky_ramp = 0.0; uniform float foam_ramp = 0.0; uniform float soft_light = 0.0;    // 1 = light from the whole sky, no shadows
 varying vec3 wp; varying vec2 q; varying flat vec4 cu;
 void vertex() {
@@ -19,9 +18,7 @@ void light() { if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += vec3(step(0.5, ATTENUA
 void fragment() {
 	float down = 0.0; float open_ = 1.0;
 	if (mark) { float r = length(q); if (r > 1.0) discard; down = r < 0.62 ? cu.x : cu.x * 0.55; open_ = 0.0; }
-	vec2 uv = (wp.xz - rect.xy) / rect.zw; vec4 m;
-	if (live) { ivec2 p = ivec2(floor(wp.xz * vec2(PPM, PPM * SP) + 1e-3)), s = ivec2(floor(vec2(p) / vec2(276.0, 184.0))); m = texelFetch(squares, ivec3(p - s * ivec2(276, 184), (s.x & 7) + (s.y & 7) * 8), 0); }
-	else m = texelFetch(map, ivec2(floor(uv * vec2(textureSize(map, 0)))), 0);
+	ivec2 p = ivec2(floor(wp.xz * vec2(PPM, PPM * SP) + 1e-3)), s = ivec2(floor(vec2(p) / vec2(276.0, 184.0))); vec4 m = texelFetch(squares, ivec3(p - s * ivec2(276, 184), (s.x & 7) + (s.y & 7) * 8), 0);
 	float lv = m.g * 255.0 / 32.0;
 	if (flow > 0.5 && m.b > 0.9 && !mark) {      // short bright strokes drift down the brook, more of them where it is shallow
 		vec2 g = floor(wp.xz * vec2(PPM, PPM * SP)); g.x += floor(sin(wp.z * 1.3 + tick * 0.05) * 3.0); vec2 c = vec2(floor(g.x / 13.0), floor((g.y - floor(tick * (0.9 + 0.5 * hash1(vec2(floor(g.x / 13.0), 3.0)))) ) / 7.0));
@@ -30,7 +27,7 @@ void fragment() {
 	}
 	float ramp = floor(m.r * 255.0 + 0.5), wet = floor(m.b * 2.0 + 0.5);
 	if (sea && !(mark && cu.x < 0.0)) {
-		vec4 t = texture(tide_map, uv); vec2 g = floor(wp.xz * vec2(PPM, PPM * SP));
+		vec2 at = wp.xz / vec2(6.0, 6.25), sq = floor(at); vec4 t = texture(tides, vec3((fract(at) * vec2(138.0, 92.0) + 1.5) / vec2(140.0, 94.0), float((int(sq.x) & 7) + (int(sq.y) & 7) * 8))); vec2 g = floor(wp.xz * vec2(PPM, PPM * SP));
 		if (t.r < 0.985) {
 			// it laps: a slow swell runs up the sand and back
 			float n = hash1(floor(g / vec2(9.0, 3.0))); float lap = 0.010 * sin(tick * 0.16 + wp.x * 0.55 + wp.z * 0.33) + 0.006 * sin(tick * 0.27 - wp.x * 0.9);
