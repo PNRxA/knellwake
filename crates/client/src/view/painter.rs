@@ -14,7 +14,8 @@ pub const DEEP: f32 = 6.25;
 const PX: f32 = 46.0;
 const PZ: f32 = 29.44;
 /// painted round the square and thrown away: filters and strokes need their neighbours
-const M: usize = 26;
+/// (blades of 16 pixels, that stand where filters of 9 have settled)
+const M: usize = 34;
 const BW: usize = W + 2 * M;
 const BH: usize = H + 2 * M;
 /// metres of a cell of the distance field
@@ -63,6 +64,28 @@ impl Default for Fog {
         }
     }
 }
+#[derive(Deserialize, Clone, Debug)]
+#[serde(rename_all = "lowercase")]
+pub enum Shape {
+    Poly(Vec<[f32; 2]>),
+    /// middle, radius
+    Circle([f32; 3]),
+    /// from, to, thickness
+    Wall([f32; 5]),
+}
+#[derive(Deserialize, Clone, Debug)]
+pub struct Patch {
+    kind: String,
+    shape: Shape,
+}
+/// A trodden way.
+#[derive(Deserialize, Clone, Debug)]
+pub struct Path {
+    kind: String,
+    points: Vec<[f32; 2]>,
+    width: f32,
+}
+
 /// What `area.json` says about the ground.
 #[derive(Deserialize, Clone, Debug, Default)]
 pub struct Recipe {
@@ -78,6 +101,86 @@ pub struct Recipe {
     windows: Vec<Window>,
     #[serde(default)]
     fog: Fog,
+    /// open country: kinds of ground, later ones over earlier ones, the first lies everywhere
+    #[serde(default)]
+    ground: Vec<Patch>,
+    #[serde(default)]
+    paths: Vec<Path>,
+    /// what is solid in the middle of the ground
+    #[serde(default)]
+    holes: Vec<Vec<[f32; 2]>>,
+    /// under the open sky: how much of the ground the moon finds between the clouds, 0..1
+    #[serde(default)]
+    open: f32,
+}
+
+#[derive(Clone, Copy, PartialEq, Eq, Debug)]
+enum Kind {
+    Grass,
+    Earth,
+    Gravel,
+    Mud,
+    Water,
+    Slab,
+    Cobble,
+}
+impl Kind {
+    fn named(s: &str) -> Self {
+        match s {
+            "earth" => Self::Earth,
+            "gravel" => Self::Gravel,
+            "mud" => Self::Mud,
+            "water" => Self::Water,
+            "flagstone" => Self::Slab,
+            "cobble" => Self::Cobble,
+            _ => Self::Grass,
+        }
+    }
+}
+/// One kind of ground and where it lies.
+struct Layer {
+    kind: Kind,
+    /// outline, or the middle line if there is a thickness
+    line: Vec<[f32; 2]>,
+    thick: Option<f32>,
+    lo: [f32; 2],
+    hi: [f32; 2],
+}
+impl Layer {
+    fn new(kind: &str, line: Vec<[f32; 2]>, thick: Option<f32>) -> Self {
+        let r = thick.unwrap_or(0.0) * 0.5;
+        let far = |i: usize, s: f32| line.iter().map(|p| p[i] * s).fold(f32::MIN, f32::max) * s;
+        Self {
+            kind: Kind::named(kind),
+            lo: [far(0, -1.0) - r, far(1, -1.0) - r],
+            hi: [far(0, 1.0) + r, far(1, 1.0) + r],
+            line,
+            thick,
+        }
+    }
+    /// Metres to its edge, negative inside.
+    fn off(&self, x: f32, z: f32) -> f32 {
+        let n = self.line.len();
+        let (mut d, mut inside) = (f32::MAX, false);
+        for i in 0..n {
+            let (a, b) = (self.line[i], self.line[(i + 1) % n]);
+            if self.thick.is_some() && i + 1 == n && n > 1 {
+                break;
+            }
+            let (ex, ez) = (b[0] - a[0], b[1] - a[1]);
+            let l = (ex * ex + ez * ez).max(1e-9);
+            let t = (((x - a[0]) * ex + (z - a[1]) * ez) / l).clamp(0.0, 1.0);
+            d = d.min((a[0] + ex * t - x).hypot(a[1] + ez * t - z));
+            if (a[1] > z) != (b[1] > z) && x < ex * (z - a[1]) / ez + a[0] {
+                inside = !inside;
+            }
+        }
+        match self.thick {
+            Some(w) => d - w * 0.5,
+            None if inside => -d,
+            None => d,
+        }
+    }
 }
 
 /// Numbers of the ramps used here.
@@ -87,6 +190,8 @@ pub struct Inks {
     pub moss: u8,
     pub earth: u8,
     pub water: u8,
+    pub leaf: u8,
+    pub pale: u8,
 }
 
 fn hash(a: u32, b: i32, c: i32, d: u32) -> u32 {
@@ -130,10 +235,14 @@ struct Field {
 }
 
 impl Field {
-    fn new(walk: &[Vec<[f32; 2]>], rect: [f32; 4]) -> Self {
+    fn new(walk: &[Vec<[f32; 2]>], holes: &[Vec<[f32; 2]>], rect: [f32; 4]) -> Self {
         let (w, h) = ((rect[2] / CELL) as usize + 1, (rect[3] / CELL) as usize + 1);
         let mut inside = vec![false; w * h];
-        for p in walk {
+        let all = walk
+            .iter()
+            .map(|p| (p, true))
+            .chain(holes.iter().map(|p| (p, false)));
+        for (p, open) in all {
             for j in 0..h {
                 let z = rect[1] + (j as f32 + 0.5) * CELL;
                 // where the row crosses the outline
@@ -148,7 +257,7 @@ impl Field {
                 for c in cuts.chunks_exact(2) {
                     let cell = |x: f32| ((x - rect[0]) / CELL - 0.5).ceil().max(0.0) as usize;
                     for i in cell(c[0])..cell(c[1]).min(w) {
-                        inside[j * w + i] = true;
+                        inside[j * w + i] = open;
                     }
                 }
             }
@@ -264,7 +373,28 @@ pub struct Painter {
     moon: [f32; 3],
     recipe: Recipe,
     field: Field,
+    layers: Vec<Layer>,
     ink: Inks,
+}
+
+fn layers(r: &Recipe) -> Vec<Layer> {
+    let mut all: Vec<Layer> = r
+        .ground
+        .iter()
+        .map(|p| match &p.shape {
+            Shape::Poly(l) => Layer::new(&p.kind, l.clone(), None),
+            Shape::Circle([x, z, r]) => Layer::new(&p.kind, vec![[*x, *z]], Some(r * 2.0)),
+            Shape::Wall([a, b, c, d, t]) => Layer::new(&p.kind, vec![[*a, *b], [*c, *d]], Some(*t)),
+        })
+        .collect();
+    // trodden ways lie on the meadow, but under what somebody has laid
+    let ways = r
+        .paths
+        .iter()
+        .map(|p| Layer::new(&p.kind, p.points.clone(), Some(p.width)));
+    let at = all.len().min(1);
+    all.splice(at..at, ways);
+    all
 }
 
 /// Which pixels of the canvas something covers.
@@ -302,6 +432,10 @@ struct Canvas<'a> {
     moss: Vec<f32>,
     /// distance to the edge of the walkable ground
     s: Vec<f32>,
+    /// kinds of ground that touch the canvas
+    near: Vec<&'a Layer>,
+    /// where the land is rich and where it is calm, 0..1 (open country)
+    rich: Vec<f32>,
 }
 
 /// Soft noise of several octaves, mean one half; `sc` = pixels of the coarsest.
@@ -385,7 +519,8 @@ impl Painter {
     ) -> Self {
         Self {
             moon,
-            field: Field::new(walk, rect),
+            field: Field::new(walk, &recipe.holes, rect),
+            layers: layers(&recipe),
             recipe,
             ink,
         }
@@ -400,7 +535,22 @@ impl Painter {
             r[0] - 0.6 <= x && x <= r[2] + 0.6 && r[1] - 0.6 <= z && z <= r[3] + 0.6
         })
     }
-    fn style(&self, x: f32, z: f32) -> &str {
+    /// `luck` 0..1: laid ground frays at its edges.
+    fn style(&self, x: f32, z: f32, luck: f32) -> &str {
+        if !self.layers.is_empty() {
+            let top = self.layers.iter().rev().find(|l| {
+                x > l.lo[0] - 0.5
+                    && z > l.lo[1] - 0.5
+                    && x < l.hi[0] + 0.5
+                    && z < l.hi[1] + 0.5
+                    && l.off(x, z) < 0.35 - luck * luck * 1.3
+            });
+            return match top.map(|l| l.kind) {
+                Some(Kind::Slab) => "slab",
+                Some(Kind::Cobble) => "cobble",
+                _ => "",
+            };
+        }
         self.court(x, z).map_or(
             "slab",
             |c| if c.floor.is_empty() { "slab" } else { &c.floor },
@@ -532,6 +682,8 @@ impl Painter {
             n3: noise(gx, gy, 11.0, seed ^ 0x3300, 2),
             moss: noise(gx, gy, 46.0, seed ^ 0x9900, 2),
             s: Vec::with_capacity(BW * BH),
+            near: vec![],
+            rich: vec![],
         };
         for j in 0..BH {
             for i in 0..BW {
@@ -539,6 +691,15 @@ impl Painter {
             }
         }
         c.beyond();
+        if !self.layers.is_empty() {
+            let (x0, z0, x1, z1) = (c.x(0), c.z(0), c.x(BW - 1), c.z(BH - 1));
+            let touch = |l: &&Layer| {
+                l.lo[0] - 1.5 < x1 && l.lo[1] - 1.5 < z1 && l.hi[0] + 1.5 > x0 && l.hi[1] + 1.5 > z0
+            };
+            c.near = self.layers.iter().filter(touch).collect();
+            c.rich = noise(gx, gy, 640.0, seed ^ 0x7700, 2);
+            c.country();
+        }
         for k in 0..KINDS.len() {
             c.stones(k);
         }
@@ -555,6 +716,9 @@ impl Painter {
         }
         c.growth();
         c.tufts(sx, sz);
+        if !self.layers.is_empty() {
+            c.wild(sx, sz);
+        }
         c.puddles(sx, sz);
         c
     }
@@ -566,6 +730,14 @@ impl Canvas<'_> {
         let mut m: Vec<bool> = (0..BW * BH)
             .map(|k| self.n3[k] <= 0.80 && self.p.through(self.x(k % BW), self.z(k / BW)))
             .collect();
+        let open = self.p.recipe.open;
+        if open > 0.0 {
+            let clouds = noise(self.gx, self.gy, 700.0, self.p.recipe.seed ^ 0x4400, 3);
+            let from = 0.5 + (0.5 - open) * 0.42;
+            for (m, (c, n)) in m.iter_mut().zip(clouds.iter().zip(&self.n3)) {
+                *m |= c + (n - 0.5) * 0.035 > from;
+            }
+        }
         if m.iter().any(|x| *x) {
             clean(&mut m, 3, 1);
         }
@@ -627,6 +799,118 @@ impl Canvas<'_> {
                 self.lev[k] = if under { 1.0 } else { 2.2 } + (self.n3[k] - 0.5) * 1.2;
             }
             self.lev[k] -= ((-self.s[k] - 2.5) / 3.5).clamp(0.0, 1.0) * 2.0;
+        }
+    }
+
+    /// Open country: meadow, trodden earth, gravel, mud.
+    fn country(&mut self) {
+        // distances on a coarse grid that is the same for every square: they are straight in between
+        const STEP: usize = 8;
+        let (nw, nh) = (BW / STEP + 3, BH / STEP + 3);
+        let start = |g: i32| g.rem_euclid(STEP as i32) as usize;
+        let (sx, sy) = (start(self.gx), start(self.gy));
+        let off: Vec<Vec<f32>> = self
+            .near
+            .iter()
+            .map(|l| {
+                (0..nw * nh)
+                    .map(|k| {
+                        let i = self.gx + ((k % nw) * STEP) as i32 - sx as i32;
+                        let j = self.gy + ((k / nw) * STEP) as i32 - sy as i32;
+                        l.off((i as f32 + 0.5) / PX, (j as f32 + 0.5) / PZ)
+                    })
+                    .collect()
+            })
+            .collect();
+        let ink = self.p.ink;
+        let seed = self.p.recipe.seed;
+        let mut lush: Vec<bool> = (0..BW * BH)
+            .map(|k| self.n2[k] + 0.35 * self.n3[k] + (self.rich[k] - 0.5) * 0.9 > 0.70)
+            .collect();
+        clean(&mut lush, 3, 2);
+        for j in 0..BH {
+            for i in 0..BW {
+                let k = j * BW + i;
+                if self.s[k] < -0.35 + (self.n3[k] - 0.5) * 0.5 {
+                    continue;
+                }
+                let (a, b) = ((i + sx) / STEP, (j + sy) / STEP);
+                let (fu, fv) = (
+                    ((i + sx) % STEP) as f32 / STEP as f32,
+                    ((j + sy) % STEP) as f32 / STEP as f32,
+                );
+                let ragged = (self.n2[k] - 0.5) * 1.1 + (self.n3[k] - 0.5) * 0.4;
+                let mut on = (Kind::Grass, -9.0f32);
+                for (l, o) in self.near.iter().zip(&off) {
+                    let p = b * nw + a;
+                    let top = o[p] + (o[p + 1] - o[p]) * fu;
+                    let low = o[p + nw] + (o[p + nw + 1] - o[p + nw]) * fu;
+                    let d = top + (low - top) * fv + ragged;
+                    if d < 0.0 {
+                        on = (l.kind, d);
+                    }
+                }
+                let (gx, gy) = (self.gx + i as i32, self.gy + j as i32);
+                let grain = |w: i32, h: i32, s: u32| {
+                    hash(seed, gx.div_euclid(w), gy.div_euclid(h), s) as f32 / u32::MAX as f32
+                };
+                let (ramp, l, wet) = match on {
+                    (Kind::Grass, _) => {
+                        let over = k < BW || lush[k - BW];
+                        let l = match (lush[k], over) {
+                            (true, false) => 3.9,
+                            (true, true) => 2.9,
+                            // calm ground: broad, hardly a stroke
+                            _ => 2.0 + if self.n1[k] > 0.56 { 0.5 } else { 0.0 },
+                        };
+                        (ink.moss, l, 0)
+                    }
+                    (Kind::Gravel, d) => {
+                        // pebbles, each a little out of its place
+                        let cy = gy.div_euclid(4);
+                        let gx = gx + (hash(seed, cy, 0, 37) % 97) as i32;
+                        let cx = gx.div_euclid(6);
+                        let h = |q: u32| hash(seed, cx, cy, q) as f32 / u32::MAX as f32;
+                        let dx = gx.rem_euclid(6) as f32 - 0.8 - 3.6 * h(33);
+                        let dy = gy.rem_euclid(4) as f32 - 0.6 - 2.0 * h(34);
+                        let big = 0.5 + 2.3 * h(35) - if d > -0.3 { 0.8 } else { 0.0 };
+                        if dx.hypot(dy * 1.5) < big {
+                            let lit = if dy < -0.4 { 0.9 } else { 0.0 };
+                            (ink.stone, 1.5 + 1.1 * h(36) + lit, 0)
+                        } else {
+                            let deep = if self.n2[k] > 0.5 { 2.1 } else { 1.6 };
+                            (ink.earth, deep, 0)
+                        }
+                    }
+                    (Kind::Water, _) => (ink.water, 1.6, 255),
+                    (Kind::Mud, d) => {
+                        let l = 2.4 + (self.n3[k] - 0.5) * 1.8;
+                        (ink.earth, if d > -0.2 { l + 1.0 } else { l }, 128)
+                    }
+                    // trodden: pale and bare in the middle, darker towards the grass; under laid stones it is dark
+                    (kind, d) => {
+                        let laid = matches!(kind, Kind::Slab | Kind::Cobble);
+                        let mid = (-d / 0.9).clamp(0.0, 1.0);
+                        let blot = if self.n2[k] > 0.55 { 0.5 } else { 0.0 };
+                        let mut l = if laid {
+                            1.0
+                        } else {
+                            1.7 + 1.3 * mid + blot + (self.n3[k] - 0.5) * 0.8
+                        };
+                        let g = grain(6, 4, 32);
+                        if !laid && g < 0.055 {
+                            let up = gy.rem_euclid(4) < 2;
+                            if (1..5).contains(&gx.rem_euclid(6)) && gy.rem_euclid(4) < 3 {
+                                l = if up { 4.2 } else { 1.0 };
+                            }
+                        }
+                        (ink.earth, l, 0)
+                    }
+                };
+                self.ramp[k] = ramp;
+                self.lev[k] = l;
+                self.wet[k] = wet;
+            }
         }
     }
 
@@ -744,7 +1028,15 @@ impl Canvas<'_> {
                 && r[1] - 4.0 < z1
                 && r[3] + 4.0 > z0
         };
-        if kind > 0 && !self.p.recipe.courts.iter().any(near) {
+        if self.p.layers.is_empty() {
+            if kind > 0 && !self.p.recipe.courts.iter().any(near) {
+                return;
+            }
+        } else if !self
+            .near
+            .iter()
+            .any(|l| matches!((l.kind, kind), (Kind::Slab, 0) | (Kind::Cobble, 1)))
+        {
             return;
         }
         // rows and stones are dealt out in strips of fixed size, so that any place can begin with them
@@ -803,7 +1095,8 @@ impl Canvas<'_> {
         let p = self.p;
         let d = p.field.at(mx, mz);
         let north = p.field.at(mx, mz + 2.2) > 0.0;
-        if d <= if north { -2.9 } else { -0.75 } - 0.4 * r.unit() || p.style(mx, mz) != KINDS[kind]
+        if d <= if north { -2.9 } else { -0.75 } - 0.4 * r.unit()
+            || p.style(mx, mz, r.unit()) != KINDS[kind]
         {
             return;
         }
@@ -1036,9 +1329,13 @@ impl Canvas<'_> {
     /// Blades of grass in the joints and on the turf.
     fn tufts(&mut self, sx: i32, sz: i32) {
         let ink = self.p.ink;
+        // (Where one may grow is asked of the bare ground: what the neighbours have drawn must not decide it, they differ from square to square.)
+        let bare: Vec<bool> = (0..BW * BH)
+            .map(|k| self.lev[k] < 1.0 || self.ramp[k] == ink.moss)
+            .collect();
         for (a, b) in round(sx, sz) {
             let mut r = Dice::new(self.p.recipe.seed, a, b, 50);
-            for _ in 0..135 {
+            for n in 0..135 {
                 let x = (r.unit() * W as f32) as i32 + a * W as i32 - self.gx;
                 let y = (r.unit() * H as f32) as i32 + b * H as i32 - self.gy;
                 let tall = [0, 1, 2].map(|_| 2 + (r.unit() * 4.0) as i32);
@@ -1046,7 +1343,15 @@ impl Canvas<'_> {
                     continue;
                 }
                 let k = y as usize * BW + x as usize;
-                if self.s[k] <= -3.5 || !(self.lev[k] < 1.0 || self.ramp[k] == ink.moss) {
+                if self.s[k] <= -3.5 || !bare[k] {
+                    continue;
+                }
+                // open country: tufts stand together, and leave the calm places alone
+                if self
+                    .rich
+                    .get(k)
+                    .is_some_and(|r| (r - 0.38) * 5.0 < n as f32 / 135.0)
+                {
                     continue;
                 }
                 for (i, h) in tall.into_iter().enumerate() {
@@ -1056,6 +1361,97 @@ impl Canvas<'_> {
                         self.ramp[q] = ink.moss;
                         self.wet[q] = 0;
                     }
+                }
+            }
+        }
+    }
+    /// What stands and lies in a meadow: tussocks that fan out, small pale flowers, leaves the wind has left.
+    fn wild(&mut self, sx: i32, sz: i32) {
+        let ink = self.p.ink;
+        let mut all = Vec::new();
+        for (a, b) in round(sx, sz) {
+            let mut r = Dice::new(self.p.recipe.seed, a, b, 52);
+            for n in 0..64 {
+                let x = (r.unit() * W as f32) as i32 + a * W as i32;
+                let y = (r.unit() * H as f32) as i32 + b * H as i32;
+                all.push((y, x, n, hash(self.p.recipe.seed, x, y, 53)));
+            }
+        }
+        let bare: Vec<bool> = (0..BW * BH)
+            .map(|k| self.ramp[k] == ink.moss && self.wet[k] == 0 && self.s[k] >= -0.2)
+            .collect();
+        // from far to near, whoever paints it
+        all.sort_unstable();
+        for (y, x, n, id) in all {
+            let (x, y) = (x - self.gx, y - self.gy);
+            // (Whoever stands beside the canvas cannot reach the square: at most 14 pixels.)
+            if x < 0 || y < 0 || x >= BW as i32 || y >= BH as i32 {
+                continue;
+            }
+            let k = y as usize * BW + x as usize;
+            if !bare[k] {
+                continue;
+            }
+            let rich = self.rich[k];
+            let mut r = Dice(id | 1);
+            let dot = |c: &mut Self, x: i32, y: i32, ramp: u8, l: f32| {
+                if x < 0 || y < 0 || x >= BW as i32 || y >= BH as i32 {
+                    return;
+                }
+                let k = y as usize * BW + x as usize;
+                c.ramp[k] = ramp;
+                c.lev[k] = l;
+                c.wet[k] = 0;
+            };
+            if n % 4 == 0 {
+                // leaves lie everywhere, a few together
+                for _ in 0..1 + (r.unit() * 4.0) as i32 {
+                    let (u, v) = (
+                        x + (r.unit() * 24.0) as i32 - 12,
+                        y + (r.unit() * 6.0) as i32 - 3,
+                    );
+                    let l = r.range(2.0, 4.6);
+                    dot(self, u, v, ink.leaf, l);
+                    dot(self, u + 1, v, ink.leaf, l - 0.8);
+                    if r.unit() < 0.5 {
+                        dot(self, u + 1, v + 1, ink.leaf, 1.2);
+                    }
+                }
+                continue;
+            }
+            if r.unit() > (rich - 0.40) * 5.0 {
+                continue;
+            }
+            let big = r.range(0.6, 1.0);
+            // its shade
+            for u in -7..8i32 {
+                for v in -1..3i32 {
+                    if (u as f32 / 7.5).hypot(v as f32 / 2.2) < big {
+                        dot(self, x + u, y + v, ink.moss, 1.0);
+                    }
+                }
+            }
+            let blades = 8 + (r.unit() * 8.0) as i32;
+            let flowers = r.unit() < 0.10;
+            for q in 0..blades {
+                let lean = (q as f32 + 0.5) / blades as f32 * 2.0 - 1.0 + r.range(-0.15, 0.15);
+                let tall = (r.range(8.0, 16.0) * big * (1.0 - 0.35 * lean.abs())) as i32;
+                let base = lean * 3.0 * big;
+                for h in 0..tall {
+                    let t = h as f32 / tall as f32;
+                    let u = x + (base + lean * 9.0 * big * t * t).round() as i32;
+                    dot(
+                        self,
+                        u,
+                        y - h,
+                        ink.moss,
+                        1.3 + 2.9 * t + if q % 3 == 0 { 0.6 } else { 0.0 },
+                    );
+                }
+                if flowers && q % 2 == 0 {
+                    let u = x + (base + lean * 9.0 * big).round() as i32;
+                    dot(self, u, y - tall, ink.pale, 5.0);
+                    dot(self, u + 1, y - tall, ink.pale, 3.6);
                 }
             }
         }
@@ -1147,18 +1543,27 @@ fn round(x: i32, z: i32) -> impl Iterator<Item = (i32, i32)> {
 mod tests {
     use super::*;
 
+    const OPEN: &str = r#"{"seed": 9, "wetness": 0.06, "open": 0.5,
+        "ground": [{"kind": "grass", "shape": {"poly": [[-16, -16], [16, -16], [16, 20], [-16, 20]]}}, {"kind": "cobble", "shape": {"circle": [1, 1, 4]}},
+            {"kind": "gravel", "shape": {"wall": [-9, 6, 9, 6, 3]}}, {"kind": "mud", "shape": {"circle": [-6, -4, 3]}}, {"kind": "flagstone", "shape": {"poly": [[2, -9], [9, -9], [9, -3], [2, -3]]}}],
+        "paths": [{"kind": "earth", "points": [[-9, -9], [0, 1], [8, 13]], "width": 2}], "holes": [[[-4, 8], [2, 8], [2, 12], [-4, 12]]]}"#;
+
     fn painter() -> Painter {
-        let recipe: Recipe = serde_json::from_str(
+        of(
             r#"{"seed": 7, "wetness": 0.08, "courts": [{"rect": [-9, -9, 9, 0], "floor": "cobble"}, {"rect": [-9, 0, 9, 14], "floor": "garden"}],
                 "features": {"roses": [[0.3, 6.1, 2.3]], "ledgers": [[-5.9, -0.2]], "puddles": [[5.8, 0.2, 1.8, 0.6]]}}"#,
         )
-        .unwrap();
+    }
+    fn of(recipe: &str) -> Painter {
+        let recipe = serde_json::from_str(recipe).unwrap();
         let walk = vec![vec![[-9.0, -9.0], [9.0, -9.0], [9.0, 14.0], [-9.0, 14.0]]];
         let ink = Inks {
             stone: 1,
             moss: 2,
             earth: 3,
             water: 4,
+            leaf: 5,
+            pale: 6,
         };
         Painter::new(
             recipe,
@@ -1187,28 +1592,29 @@ mod tests {
     #[test]
     fn squares_meet_without_a_seam() {
         const NEAR: i32 = 6;
-        let p = painter();
-        for (sx, sz) in [(-1, -1), (0, 0), (-1, 0), (0, -2), (1, 1), (-2, 1)] {
-            let a = p.canvas(sx, sz);
-            for (dx, dz) in [(1, 0), (0, 1)] {
-                let b = p.canvas(sx + dx, sz + dz);
-                let edge = ((sx + dx) * W as i32, (sz + dz) * H as i32);
-                let mut bad = 0;
-                for y in a.gy + M as i32 - NEAR..a.gy + (M + H) as i32 + NEAR {
-                    for x in a.gx + M as i32 - NEAR..a.gx + (M + W) as i32 + NEAR {
-                        let off = if dx > 0 { x - edge.0 } else { y - edge.1 };
-                        if off.abs() < NEAR {
-                            let at = |c: &Canvas| {
-                                c.pixel((y - c.gy) as usize * BW + (x - c.gx) as usize)
-                            };
-                            bad += u32::from(at(&a) != at(&b));
+        for p in [painter(), of(OPEN)] {
+            for (sx, sz) in (-3..3).flat_map(|x| (-3..3).map(move |z| (x, z))) {
+                let a = p.canvas(sx, sz);
+                for (dx, dz) in [(1, 0), (0, 1)] {
+                    let b = p.canvas(sx + dx, sz + dz);
+                    let edge = ((sx + dx) * W as i32, (sz + dz) * H as i32);
+                    let mut bad = 0;
+                    for y in a.gy + M as i32 - NEAR..a.gy + (M + H) as i32 + NEAR {
+                        for x in a.gx + M as i32 - NEAR..a.gx + (M + W) as i32 + NEAR {
+                            let off = if dx > 0 { x - edge.0 } else { y - edge.1 };
+                            if off.abs() < NEAR {
+                                let at = |c: &Canvas| {
+                                    c.pixel((y - c.gy) as usize * BW + (x - c.gx) as usize)
+                                };
+                                bad += u32::from(at(&a) != at(&b));
+                            }
                         }
                     }
+                    assert_eq!(bad, 0, "{sx} {sz} and {dx} {dz} beyond");
                 }
-                assert_eq!(bad, 0, "{sx} {sz} and {dx} {dz} beyond");
             }
+            assert_eq!(p.paint(0, 0).floor, p.paint(0, 0).floor);
         }
-        assert_eq!(p.paint(0, 0).floor, p.paint(0, 0).floor);
     }
 
     /// `cargo test --release -- --ignored --nocapture how_long`
@@ -1228,6 +1634,8 @@ mod tests {
             moss: 2,
             earth: 3,
             water: 4,
+            leaf: 5,
+            pale: 6,
         };
         let t = std::time::Instant::now();
         let p = Painter::new(

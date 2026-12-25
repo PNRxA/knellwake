@@ -1,5 +1,6 @@
 //! An area as `tools/artgen/area.py` built it: floor map, wall modules, props, lights, candles, rain. Any size; only what the picture shows costs anything.
 
+use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
@@ -95,6 +96,9 @@ pub struct Desc {
     #[serde(default)]
     ground: Option<Recipe>,
     place: Vec<Place>,
+    /// what lies on top of something: mesh, x y z, stretch, and from which height up it hides somebody behind it
+    #[serde(default)]
+    roofs: Vec<(String, [f32; 3], [f32; 3], f32)>,
     lights: Vec<Lamp>,
     /// x, base height, z, size 0..2, phase
     wicks: Vec<(f32, f32, f32, u8, f32)>,
@@ -111,12 +115,108 @@ pub struct Desc {
     pub spawns: Vec<Spawn>,
 }
 
-struct Cover {
-    node: Gd<MeshInstance3D>,
+/// Something that stands there. It is built only while the camera is near: a large map has thousands.
+struct Thing {
+    mesh: String,
+    sub: usize,
+    at: Transform3D,
+    /// width and depth line, and from which height up it hides somebody behind it (0: never)
     x: (f32, f32),
     z: f32,
     h: f32,
-    on: bool,
+    node: Option<Gd<MeshInstance3D>>,
+    faded: bool,
+}
+/// metres of a square of things
+const PLOT: f32 = 8.0;
+
+/// All things, and which of them stand now.
+#[derive(Default)]
+struct Things {
+    all: Vec<Thing>,
+    plots: HashMap<(i32, i32), Vec<usize>>,
+    built: HashSet<(i32, i32)>,
+}
+impl Things {
+    fn add(&mut self, a: &Assets, mesh: &str, sub: usize, at: Transform3D, h: f32) {
+        // (Asking for it now also fetches it: later, on the way, there is no time for that.)
+        let half = a.mesh(mesh).get_aabb().size.x * 0.5 * at.basis.col_a().length();
+        let p = at.origin;
+        let plot = ((p.x / PLOT).floor() as i32, (p.z / PLOT).floor() as i32);
+        self.plots.entry(plot).or_default().push(self.all.len());
+        self.all.push(Thing {
+            mesh: mesh.into(),
+            sub,
+            at,
+            x: (p.x - half, p.x + half),
+            z: p.z,
+            h,
+            node: None,
+            faded: false,
+        });
+    }
+    /// Builds what the picture round `c` can show, and takes away what has been left behind.
+    fn near(&mut self, a: &Assets, root: &mut Gd<Node3D>, c: V3, half: (f32, f32)) {
+        // wide and tall things reach into the picture from beside and from below
+        let within = |more: f32| {
+            let to = |v: f32| (v / PLOT).floor() as i32;
+            (
+                to(c.x - half.0 - 4.0 - more)..=to(c.x + half.0 + 4.0 + more),
+                to(c.z - half.1 - 4.0 - more)..=to(c.z + half.1 + 8.0 + more),
+            )
+        };
+        let (xs, zs) = within(0.0);
+        for z in zs {
+            for x in xs.clone() {
+                if !self.built.insert((x, z)) {
+                    continue;
+                }
+                for i in self.plots.get(&(x, z)).into_iter().flatten() {
+                    let t = &mut self.all[*i];
+                    let mut n = a.named(&t.mesh, 13.0, t.sub);
+                    n.set_transform(t.at);
+                    root.add_child(&n);
+                    t.node = Some(n);
+                    t.faded = false;
+                }
+            }
+        }
+        let (xs, zs) = within(PLOT);
+        let gone: Vec<_> = self
+            .built
+            .iter()
+            .filter(|p| !xs.contains(&p.0) || !zs.contains(&p.1))
+            .copied()
+            .collect();
+        for p in gone {
+            self.built.remove(&p);
+            for i in self.plots.get(&p).into_iter().flatten() {
+                if let Some(mut n) = self.all[*i].node.take() {
+                    n.queue_free();
+                }
+            }
+        }
+    }
+    /// What stands between the camera and a warden turns to a grid.
+    fn part(&mut self, wardens: &[V3]) {
+        let here = self.built.iter().filter_map(|p| self.plots.get(p));
+        for i in here.flatten() {
+            let t = &mut self.all[*i];
+            let Some(n) = t.node.as_mut().filter(|_| t.h > 0.0) else {
+                continue;
+            };
+            let hide = wardens.iter().any(|w| {
+                w.x > t.x.0 - 0.25
+                    && w.x < t.x.1 + 0.25
+                    && w.z < t.z - 0.15
+                    && w.z > t.z - t.h * 1.44 + 0.35
+            });
+            if hide != t.faded {
+                t.faded = hide;
+                param(n, "fade", if hide { 2.0 } else { 0.0 });
+            }
+        }
+    }
 }
 
 /// An iron gate that sinks into the floor.
@@ -135,7 +235,7 @@ pub struct Area {
     /// the painted picture of the whole ground, where there is one
     floor: Option<Gd<Image>>,
     live: Option<Ground>,
-    covers: Vec<Cover>,
+    things: Things,
     flora: Option<Flora>,
     assets: Rc<Assets>,
     ground: Gd<ShaderMaterial>,
@@ -197,6 +297,8 @@ impl Area {
                 moss: a.ramp.moss,
                 earth: a.ramp.earth,
                 water: a.ramp.water,
+                leaf: a.ramp.leather,
+                pale: a.ramp.bone,
             };
             let g = Ground::new(Painter::new(r, &desc.walk, desc.rect, desc.moon, ink))?;
             for m in [&mut mat, &mut *marks, &mut *resolve] {
@@ -290,24 +392,17 @@ impl Area {
             let data = bytes(&format!("{dir}flora.bin"));
             Flora::new(a, data, r, &desc.flora, &root)
         });
-        let mut covers = Vec::new();
+        let mut things = Things::default();
         for (i, (mesh, x, z, yaw, sx, sy, sz, h)) in desc.place.iter().enumerate() {
-            let mut n = a.named(mesh, 13.0, i);
-            root.add_child(&n);
             let b = Basis::from_axis_angle(V3::UP, yaw.to_radians())
                 * Basis::from_scale(V3::new(*sx, *sy, *sz));
-            n.set_transform(Transform3D::new(b, snap(V3::new(*x, 0.0, *z))));
-            if *h > 0.0 {
-                let bx = a.mesh(mesh).get_aabb();
-                let half = bx.size.x * 0.5 * sx;
-                covers.push(Cover {
-                    node: n,
-                    x: (x - half, x + half),
-                    z: *z,
-                    h: *h,
-                    on: false,
-                });
-            }
+            let at = Transform3D::new(b, snap(V3::new(*x, 0.0, *z)));
+            things.add(a, mesh, i, at, *h);
+        }
+        for (i, (mesh, p, s, h)) in desc.roofs.iter().enumerate() {
+            let b = Basis::from_scale(V3::new(s[0], s[1], s[2]));
+            let at = Transform3D::new(b, snap(V3::new(p[0], p[1], p[2])));
+            things.add(a, mesh, 50 + i % 60, at, *h);
         }
         for size in 0..3u8 {
             let of: Vec<_> = desc.wicks.iter().filter(|w| w.3 == size).collect();
@@ -363,7 +458,7 @@ impl Area {
             root,
             floor,
             live,
-            covers,
+            things,
             flora,
             assets: a.clone(),
             ground: mat,
@@ -500,6 +595,7 @@ impl Area {
         if let Some(g) = &mut self.live {
             g.tick(centre, half);
         }
+        self.things.near(&self.assets, &mut self.root, centre, half);
         for g in &mut self.gates {
             let to = if g.open { 1.0 } else { 0.0 };
             if g.at != to {
@@ -596,19 +692,7 @@ impl Area {
             f.char(&fx.take_grown(), false);
             f.tick(if still { (tk / 4.0).floor() * 4.0 } else { tk }, self.gust);
         }
-        // what stands between the camera and the hero turns to a grid
-        for c in &mut self.covers {
-            let hide = wardens.iter().any(|h| {
-                h.x > c.x.0 - 0.25
-                    && h.x < c.x.1 + 0.25
-                    && h.z < c.z - 0.15
-                    && h.z > c.z - c.h * 1.44 + 0.35
-            });
-            if hide != c.on {
-                c.on = hide;
-                param(&mut c.node, "fade", if hide { 2.0 } else { 0.0 });
-            }
-        }
+        self.things.part(wardens);
     }
 
     /// Leaves come down slanting and turning over. Each has its own place in a box that goes along with the picture, so none pops up inside it.

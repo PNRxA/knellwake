@@ -21,8 +21,8 @@ def build(path):
     shape=lambda p:p if isinstance(p,list) else p['poly'] if 'poly' in p else [[p['circle'][0]+p['circle'][2]*np.sin(a),p['circle'][1]-p['circle'][2]*np.cos(a)] for a in np.linspace(0,2*np.pi,24,endpoint=False)]
     walk=[np.array(shape(p),float) for p in geo['walk']]; courts=A.get('courts',[]); MOON=A.get('moon',[-.42,.78,-.46]); rng=np.random.default_rng(zlib.crc32(name.encode()))
     allp=np.concatenate(walk); m=A.get('margin',[7.5,8.,7.5,6.]); X0=np.floor(allp[:,0].min()-m[0]); Z0=np.floor(allp[:,1].min()-m[1]); X1=allp[:,0].max()+m[2]; Z1=allp[:,1].max()+m[3]
-    W=int(np.ceil((X1-X0)*PX/2)*2); H=int(np.ceil((Z1-Z0)*PZ/2)*2); WX=W/PX; WZ=H/PZ; assert W<=16384 and H<=16384
-    yy,xx=np.mgrid[0:H,0:W].astype(np.float32); X=X0+(xx+.5)/PX; Z=Z0+(yy+.5)/PZ
+    W=int(np.ceil((X1-X0)*PX/2)*2); H=int(np.ceil((Z1-Z0)*PZ/2)*2); WX=W/PX; WZ=H/PZ; assert W<=16384 and H<=16384; wide=bool(A.get('ground'))      # open maps: the game paints the ground, no picture is made
+    yy,xx=np.mgrid[0:1 if wide else H,0:1 if wide else W].astype(np.float32); X=X0+(xx+.5)/PX; Z=Z0+(yy+.5)/PZ
     # --- walkable ground as a mask of 0.1 m cells, and the distance to its edge (positive inside)
     q=.1; gx=int(WX/q)+1; gz=int(WZ/q)+1; cz,cx=np.mgrid[0:gz,0:gx]; cx=X0+(cx+.5)*q; cz=Z0+(cz+.5)*q
     def inpoly(p,x,z):
@@ -33,9 +33,11 @@ def build(path):
         return r
     ok=np.zeros((gz,gx),bool)
     for p in walk: ok|=inpoly(p,cx,cz)
+    for b in geo.get('block',[]):
+        if wide and 'poly' in b: ok&=~inpoly(np.array(b['poly'],float),cx,cz)
     sd=(nd.distance_transform_edt(ok)-nd.distance_transform_edt(~ok))*q
     def at(f,x,z): return f[np.clip(((np.asarray(z)-Z0)/q).astype(int),0,gz-1),np.clip(((np.asarray(x)-X0)/q).astype(int),0,gx-1)]
-    S=nd.zoom(sd,(H/gz,W/gx),order=1)[:H,:W].astype(np.float32)
+    S=None if wide else nd.zoom(sd,(H/gz,W/gx),order=1)[:H,:W].astype(np.float32)
     def court(x,z):
         for c in courts:
             a=c['rect']
@@ -68,7 +70,7 @@ def build(path):
         import land; extra=land.build(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights,wicks,put,inpoly,cx,cz); return finish(locals(),extra)
     def bays(L): return max(1,int(round(L/BAY)))
     posts=set()
-    for a,b,n in runs:
+    for a,b,n in ([] if wide else runs):
         c=(a+b)/2; L=np.hypot(*(b-a)); cc=court(*(c-n*.5)); r=np.random.default_rng(int(abs(a[0]*13+a[1]*7+b[0]))+5)
         if n[1]<-.8:      # north
             xa,xb=sorted((a[0],b[0])); z=c[1]; far=at(sd,np.linspace(xa+.2,xb-.2,9),np.full(9,z-3.0)).max()>0 or at(sd,np.linspace(xa+.2,xb-.2,9),np.full(9,z-1.6)).max()>0
@@ -123,6 +125,7 @@ def build(path):
             x,z,s=l['lantern']; put('lantern',x,z,0 if s>0 else 180); lights.append(dict(p=[round(x+.42*s,3),1.25,round(z+.1,3)],r=2.4,s=2.5,k=1,cast=1,flick=1))
         elif 'brazier' in l: x,z=l['brazier']; put('brazier',x,z); lights.append(dict(p=[x,1.1,z+.1],r=l.get('r',3.0),s=3.1,k=1,cast=1,flick=1,flame=[x,1.08,z]))
         else: lights.append({**dict(k=1,cast=0,flick=0),**l})
+    if wide: import openland; return finish(locals(),openland.build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster))
     # --- floor
     def vn(sc,seed,oct=2):
         r=np.random.default_rng(seed); o=np.zeros((H,W),np.float32); a=1;t=0
