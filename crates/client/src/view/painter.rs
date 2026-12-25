@@ -149,6 +149,27 @@ pub struct Recipe {
     shore: Option<Shore>,
 }
 
+#[cfg(test)]
+impl Recipe {
+    /// Whether water is painted that fills this rectangle to its edges.
+    pub fn is_water(&self, x0: f32, z0: f32, x1: f32, z1: f32) -> bool {
+        self.ground.iter().filter(|p| p.kind == "water").any(|p| {
+            let l = Layer::new(&p.kind, p.shape.line(), None);
+            let near = |a: f32, b: f32| (a - b).abs() < 0.1;
+            near(l.lo[0], x0) && near(l.lo[1], z0) && near(l.hi[0], x1) && near(l.hi[1], z1)
+        })
+    }
+}
+#[cfg(test)]
+impl Shape {
+    fn line(&self) -> Vec<[f32; 2]> {
+        match self {
+            Self::Poly(l) => l.clone(),
+            _ => vec![[f32::MAX; 2]],
+        }
+    }
+}
+
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 enum Kind {
     Grass,

@@ -142,6 +142,9 @@ const LOOK: Look = Look {
     flag: 2.0,
 };
 
+/// half as thick as a barrel that rolls, metres
+const BARREL: f32 = 0.42;
+
 struct Part {
     p: V3,
     v: V3,
@@ -309,6 +312,7 @@ struct Rolling {
     turned: f32,
     lit: bool,
     dust: f32,
+    barrel: bool,
 }
 
 /// What the effects have to know about the figures.
@@ -1644,6 +1648,7 @@ impl Fx {
                 turned: 0.0,
                 lit,
                 dust: 0.0,
+                barrel: false,
             });
         }
         if let Some(w) = self.rolling.iter_mut().find(|w| w.id == id) {
@@ -1652,6 +1657,48 @@ impl Fx {
             w.dust += (p - w.p).length();
             (w.p, w.yaw) = (p, yaw);
         }
+    }
+    /// A barrel that rolls towards `yaw`: create or move.
+    pub fn barrel(&mut self, id: u32, p: V3, yaw: f32) {
+        if !self.rolling.iter().any(|w| w.id == id) {
+            let node = self.a.named("barrel", 2.0, 60 + (id % 60) as usize);
+            self.root.add_child(&node);
+            self.rolling.push(Rolling {
+                id,
+                node,
+                p,
+                yaw,
+                turned: 0.0,
+                lit: false,
+                dust: 0.0,
+                barrel: true,
+            });
+        }
+        if let Some(w) = self.rolling.iter_mut().find(|w| w.id == id) {
+            let way = V3::new(yaw.sin(), 0.0, yaw.cos());
+            w.turned += (p - w.p).dot(way) / BARREL;
+            w.dust += (p - w.p).length();
+            (w.p, w.yaw) = (p, yaw);
+        }
+    }
+    /// It is gone, or it goes to pieces against something: staves, hoops and wine.
+    pub fn barrel_end(&mut self, id: u32, broken: bool) {
+        let Some(i) = self.rolling.iter().position(|w| w.id == id) else {
+            return;
+        };
+        let mut w = self.rolling.swap_remove(i);
+        w.node.queue_free();
+        if !broken {
+            return;
+        }
+        let way = V3::new(w.yaw.sin(), 0.0, w.yaw.cos());
+        let c = w.p + V3::UP * 0.4;
+        self.toss("stave", c, 10, 3.4, 4.0);
+        self.toss("hoop", c, 2, 2.2, 3.0);
+        self.dust(w.p, 5, 0.6, 1.8, false);
+        // (dark wine, thrown on in the direction it came)
+        self.blood(c, way, 16, 3.2);
+        self.trauma = self.trauma.max(0.25);
     }
     pub fn wheel_end(&mut self, id: u32) {
         if let Some(i) = self.rolling.iter().position(|w| w.id == id) {
@@ -2114,8 +2161,35 @@ impl Fx {
         });
     }
 
+    fn roll_barrel(&mut self, i: usize) {
+        let w = &mut self.rolling[i];
+        // it lies across its way, wobbles because it is thicker in the middle, and jumps a little on the joints
+        let turn = (w.turned * 6.0).round() / 6.0;
+        let b = Basis::from_axis_angle(V3::UP, w.yaw + 0.10 * (w.turned * 0.7).sin())
+            * Basis::from_axis_angle(V3::RIGHT, turn)
+            * Basis::from_axis_angle(V3::BACK, PI / 2.0);
+        let size = BARREL / 0.32;
+        let hop = (w.turned * 2.6).sin().abs() * 0.04;
+        let c = V3::new(w.p.x, BARREL + hop, w.p.z);
+        let b = b * Basis::from_scale(V3::splat(size));
+        w.node
+            .set_global_transform(Transform3D::new(b, snap(c) - b * V3::new(0.0, 0.44, 0.0)));
+        let (p, way) = (w.p, V3::new(w.yaw.sin(), 0.0, w.yaw.cos()));
+        let due = w.dust > 0.7;
+        if due {
+            w.dust = 0.0;
+        }
+        self.mark(p, 0.30 + 0.25 * way.z.abs(), 0.28 + 0.2 * way.x.abs(), 1.8);
+        if due {
+            self.dust(p - way * 0.35, 2, 0.2, 0.9, false);
+        }
+    }
     fn tick_wheels(&mut self) {
         for i in 0..self.rolling.len() {
+            if self.rolling[i].barrel {
+                self.roll_barrel(i);
+                continue;
+            }
             let w = &mut self.rolling[i];
             let b = Basis::from_axis_angle(V3::UP, w.yaw + PI / 2.0)
                 * Basis::from_axis_angle(V3::new(0.0, 0.0, 1.0), -(w.turned * 12.0).round() / 12.0);
