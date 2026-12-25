@@ -234,7 +234,8 @@ pub enum ServerMsg {
         dirs: List<Angle, 24>,
     },
     Zone(Zone),
-    /// An enemy was hit (also by you: show your own number at once and ignore this one).
+    /// An enemy was hit, also by you: sparks and sound come at once when your blow lands, the number
+    /// comes with this, which knows of armour and shields.
     Hit {
         at: u32,
         enemy: EnemyId,

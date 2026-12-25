@@ -274,6 +274,25 @@ impl World {
         })
     }
 
+    /// Puts somebody who has just joined where they say they are: for a world that goes on where
+    /// another one was lost.
+    pub fn stand(&mut self, id: PlayerId, pos: V2) {
+        for (to, m) in &mut self.out {
+            if let ServerMsg::Welcome { pos: said, .. } = m
+                && to.includes(id)
+            {
+                *said = pos.into();
+            }
+        }
+        if let Some(p) = self
+            .seats
+            .get_mut(usize::from(id.0))
+            .and_then(Option::as_mut)
+        {
+            (p.pos, p.state.pos) = (pos, pos.into());
+        }
+    }
+
     fn run(&mut self, area: usize) -> &mut Run {
         let seed = mix(&[self.seed, area as u64]);
         self.runs

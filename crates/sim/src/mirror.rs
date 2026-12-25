@@ -8,8 +8,8 @@
 use std::collections::{BTreeMap, VecDeque};
 
 use knell_protocol::{
-    Angle, AreaState, EnemyId, EnemySnap, PlayerId, PlayerInfo, PlayerState, ServerMsg, Snapshot,
-    Zone,
+    Act, Angle, AreaState, EnemyId, EnemySnap, PlayerId, PlayerInfo, PlayerState, ServerMsg,
+    Snapshot, Zone,
 };
 
 use crate::content::{AttackDef, Content, Strike, level_times};
@@ -20,6 +20,9 @@ use crate::ground::Ground;
 pub const BEHIND: f64 = 100.0;
 /// Goes on for so long after the last snapshot, in ms.
 const GUESS: f64 = 120.0;
+
+/// The clock is set by the messages of so many ms.
+const WINDOW: f64 = 2000.0;
 
 /// Something that moves, between its last snapshots.
 #[derive(Debug, Clone, Default)]
@@ -67,6 +70,13 @@ pub struct FoeView {
     /// The newest word about it.
     pub snap: EnemySnap,
     track: Track,
+}
+
+impl FoeView {
+    /// Not under the ground, and no boss between two phases.
+    pub fn can_be_hit(&self) -> bool {
+        !matches!(self.snap.act, Act::Hidden | Act::Change)
+    }
 }
 
 #[derive(Debug, Clone)]
@@ -136,6 +146,8 @@ pub struct Mirror {
     pub now: f64,
     /// How much farther the world's clock is than ours, in ms.
     ahead: Option<f64>,
+    /// When messages came, by our clock, and how much farther the world's was in them.
+    heard: VecDeque<(f64, f64)>,
     local: f64,
     last: Option<Snapshot>,
     gone: VecDeque<EnemyId>,
@@ -153,6 +165,7 @@ impl Default for Mirror {
             dangers: Vec::new(),
             now: 0.0,
             ahead: None,
+            heard: VecDeque::new(),
             local: 0.0,
             last: None,
             gone: VecDeque::new(),
@@ -323,14 +336,12 @@ impl Mirror {
         }
     }
 
-    /// Learns how late it is. The quickest message is the nearest to the truth; slowly this is
-    /// forgotten again, since no two clocks run the same.
+    /// Learns how late it is. The quickest of the last messages is the nearest to the truth.
     fn clock(&mut self, at: u32) {
-        let ahead = f64::from(at) - self.local;
-        self.ahead = Some(match self.ahead {
-            Some(old) if (ahead - old).abs() < 2000.0 => ahead.max(old - 0.3),
-            _ => ahead,
-        });
+        let local = self.local;
+        self.heard.push_back((local, f64::from(at) - local));
+        self.heard.retain(|h| h.0 > local - WINDOW);
+        self.ahead = self.heard.iter().map(|h| h.1).reduce(f64::max);
     }
 
     fn snapshot(&mut self, s: &Snapshot) {

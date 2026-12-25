@@ -637,7 +637,9 @@ impl Hero {
                 .iter()
                 .filter(|(id, f)| {
                     let r = c.foe(f.snap.kind).map_or(0.4, |d| d.radius);
-                    !b.hit.contains(id) && def.touches(from, b.dir, &[from], t, f.pos, r)
+                    f.can_be_hit()
+                        && !b.hit.contains(id)
+                        && def.touches(from, b.dir, &[from], t, f.pos, r)
                 })
                 .map(|(id, f)| (*id, f.pos))
                 .collect();
@@ -703,7 +705,7 @@ impl Hero {
             let before = f.pos;
             f.pos += f.dir * (speed * dt);
             f.left -= speed * dt;
-            for (id, foe) in &m.foes {
+            for (id, foe) in m.foes.iter().filter(|f| f.1.can_be_hit()) {
                 let near = crate::geom::on_segment(foe.pos, before, f.pos).dist(foe.pos);
                 if near < size + radius(foe.snap.kind) && !f.hit.contains(id) {
                     f.hit.push(*id);
@@ -723,7 +725,7 @@ impl Hero {
             };
             b.next += 0.5;
             let share = l.damage / def.damage.max(0.01);
-            for (id, foe) in &m.foes {
+            for (id, foe) in m.foes.iter().filter(|f| f.1.can_be_hit()) {
                 if foe.pos.dist(b.pos) < l.radius + radius(foe.snap.kind) * 0.5 {
                     self.land(def, share, Some(b.skill), *id, foe.pos, out);
                 }
