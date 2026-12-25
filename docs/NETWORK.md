@@ -161,7 +161,7 @@ Without a screen: `cargo run -p knell-client --example bot -- ADDRESS` joins as 
 
 postcard, one message per binary frame. 13 bytes per enemy, 16 per player, 1/64 m, 1/256 turn. No floats. A client may send 512 bytes at
 once, a server 4096; lists and texts have limits in their types (`List<T, N>`, `Text<N>`). `Hello` and `Rejected` start with bytes that never change, so that every version can be told
-who has to update. `PROTOCOL_VERSION` goes up with every change; `Content::hash` must be equal as well.
+who has to update. `PROTOCOL_VERSION` goes up with every change (a test in `knell-protocol` notices when the messages have changed and the number has not); `Content::hash` must be equal as well.
 
 ### Trust
 

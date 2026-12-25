@@ -8,6 +8,7 @@ instance uniform float flash = 0.0;     // 1: struck, drawn white for one key dr
 instance uniform float flag = 0.0;
 instance uniform float fade = 0.0;      // 0..1 eaten away in 2 px blocks with a burning edge (negative: with a green one); 2 = every other pixel
 instance uniform float over = -1.0;     // ramp override (afterimages)
+instance uniform float veil = 0.0; uniform vec3 hole = vec3(0.0, 0.0, 1.0); /* veil 1: half-drawn where it covers the local warden: middle and size of that in world pixels */
 instance uniform float lift = 0.0; instance uniform float through = 0.0;
 instance uniform float flip = 0.0;      // a reflection without anybody above it, all of wet glass: 1000 + z of the figure
 instance uniform float trim = -1.0;     // wardens: the ramp of what is 'gold' on the things they wear, by rarity
@@ -31,6 +32,7 @@ void vertex() {
 	if (cloak >= 0.0) { if (abs(ramp - red_ramp) < 0.5) ramp = cloak; else if (abs(ramp - gore_ramp) < 0.5) { ramp = cloak; bias -= 1.6; } else if (abs(ramp - capeb_ramp) < 0.5) { ramp = cloak; bias -= 2.2; } }
 }
 void fragment() {
+	if (veil > 0.5) { vec2 e = (wpx - hole.xy) / vec2(hole.z, hole.z * 1.35); ivec2 q = ivec2(floor(wpx)); if (dot(e, e) < 1.0 && ((q.x + q.y) & 1) == 0) discard; }
 	if (through > 0.5) { ivec2 q = ivec2(floor(wpx)); if (((q.x + q.y) & 1) == 0) discard; }
 	bool edge = false; float f = abs(fade);
 	if (f > 1.5) { ivec2 q = ivec2(floor(wpx)); if (((q.x + q.y) & 1) == 0) discard; }

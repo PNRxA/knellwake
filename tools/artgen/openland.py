@@ -169,7 +169,20 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
     # burying places: rows, more or less crooked, each with a habit of its own
     KIND=[['grave_s0','grave_s1','grave_s2','grave_s3','grave_s0','grave_broken'],['grave_kerb','grave_kerb','grave_s2','grave_fence','grave_s1'],['grave_cross','grave_cross','grave_wire','grave_sunk','mound'],['grave_sunk','grave_broken','grave_s3','grave_s1','slab_down'],['grave_fresh','grave_cross','grave_fresh','mound_b']]
     plots=[]; mounds=[]
-    for _ in range(int(WX*WZ/6) if A.get('graves',name=='graveyard') else 0):
+    theirs=[q for q in geo.get('props',[]) if q['mesh'].startswith('grave_')]      # the stones that are solid stand in the map; here come the mounds before them, and what is low
+    for q in place:                   # no kerb and no railing round two stones that stand side by side
+        if q[0] in('grave_kerb','grave_fence') and any(o['at']!=[q[1],q[2]] and np.hypot(o['at'][0]-q[1],o['at'][1]-q[2])<1.25 for o in theirs): q[0]='grave_s2'
+    for k,p_ in solid if theirs else []:      # a plot so thick with stones that nobody gets through
+        if k!='graves': continue
+        for z in np.arange(p_[:,1].min()+.7,p_[:,1].max()-.2,1.75):
+            for x in np.arange(p_[:,0].min()+.6,p_[:,0].max()-.3,1.12):
+                x_,z_=x+r.normal(0,.10),z+r.normal(0,.12)
+                if inside(p_,x_,z_) and float(at(sd,x_,z_))<-.45: m=['grave_s0','grave_s1','grave_cross','grave_s2','grave_wire','grave_s3','grave_kerb','grave_broken'][int(r.integers(8))]; put(m,x_,z_,round(float(r.normal(0,7)),1),1,round(float(r.uniform(.9,1.15)),2),1); r.random()<.7 and mounds.append([round(float(x_),2),round(float(z_)+.1,2),1.4,0,int(r.random()<.4)]); r.random()<.12 and cluster(x_-.25,z_+.3,2,.12,r=1.1)
+    for q in theirs:
+        x,z=q['at']; tw=q.get('yaw',0); soil=dict(grave_fresh=3,grave_cross=1,grave_wire=1,grave_kerb=4).get(q['mesh'],int(r.random()<.25)); mounds.append([round(x,2),round(z+.1,2),round(float(r.uniform(1.45,1.85)),2),tw,soil])
+        if r.random()<.10: put('offering',x+r.uniform(-.2,.35),z+.36,int(r.integers(0,360)))
+        if r.random()<.05: cluster(x-.25,z+.30,2,.12,r=1.1)
+    for _ in range(int(WX*WZ/6) if A.get('graves',name=='graveyard') and not theirs else 0):
         x,z=X0+r.uniform(5,WX-5),Z0+r.uniform(5,WZ-5); w,d=r.uniform(2.6,6.2),r.uniform(1.8,4.6)
         if walkm(x,z)<1.2 or any(abs(x-a)<w+c+2.2 and abs(z-b)<d+e+2.0 for a,b,c,e in plots): continue
         plots.append((x,z,w,d)); kind=KIND[int(r.choice(5,p=[.32,.17,.24,.19,.08]))]; crook=r.uniform(.05,.42); turn=r.uniform(-9,9)

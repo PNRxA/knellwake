@@ -34,7 +34,7 @@ pub use bot::Bot;
 pub use cloud::Cloud;
 pub use content::*;
 pub use fire::{BARE, BURNS, CATCHES, FIRE_HURTS, Stubble};
-pub use foe::{Foe, Prey};
+pub use foe::{FAR, Foe, NEAR, Prey, ahead_of};
 pub use geom::{V2, mix, v2};
 pub use ground::{Flow, Ground};
 pub use growth::{open_nodes, points, sheltered};
@@ -45,4 +45,4 @@ pub use mirror::{
 };
 pub use save::{Place, SAVE_VERSION, Save, SaveError};
 pub use tide::{CURRENT, Depth, FOAM, SWIM, WADE};
-pub use world::{Recipient, Seat, TICKS, WIPE, World};
+pub use world::{GENTLE, HARD, NORMAL, Recipient, Seat, TICKS, WIPE, World};

@@ -43,6 +43,8 @@ pub struct Own {
 enum Place {
     Here(Box<World>),
     Hub(Hub),
+    /// No world, only what one once said (`net::tape`).
+    Tape(std::collections::VecDeque<Vec<ServerMsg>>),
     /// Something has gone very wrong. `World::go_on` helps.
     Lost,
 }
@@ -53,6 +55,14 @@ impl Own {
         Self {
             me,
             place: Place::Here(Box::new(world)),
+            late: Vec::new(),
+        }
+    }
+
+    pub fn tape(said: std::collections::VecDeque<Vec<ServerMsg>>) -> Self {
+        Self {
+            me: PlayerId(0),
+            place: Place::Tape(said),
             late: Vec::new(),
         }
     }
@@ -112,12 +122,21 @@ impl Own {
         }
     }
 
+    /// See `World::set_ease`.
+    pub fn set_ease(&mut self, ease: u8) {
+        match &mut self.place {
+            Place::Here(w) => w.set_ease(ease),
+            Place::Hub(h) => h.set_ease(ease),
+            Place::Tape(_) | Place::Lost => {}
+        }
+    }
+
     /// See `World::set_tier`.
     pub fn set_tier(&mut self, tier: u8) {
         match &mut self.place {
             Place::Here(w) => w.set_tier(tier),
             Place::Hub(h) => h.set_tier(tier),
-            Place::Lost => {}
+            Place::Tape(_) | Place::Lost => {}
         }
     }
 
@@ -133,7 +152,7 @@ impl Link for Own {
         match &mut self.place {
             Place::Here(w) => w.handle(self.me, msg),
             Place::Hub(h) => h.send(msg),
-            Place::Lost => {}
+            Place::Tape(_) | Place::Lost => {}
         }
     }
 
@@ -146,6 +165,7 @@ impl Link for Own {
                 all.extend(mine.map(|m| m.1));
             }
             Place::Hub(h) => all.extend(h.poll()),
+            Place::Tape(t) => all.extend(t.pop_front().unwrap_or_default()),
             Place::Lost => {}
         }
         all
@@ -154,7 +174,7 @@ impl Link for Own {
     fn status(&self) -> Status {
         let lost = || Status::Over(Why::Lost("the world has stopped".into()));
         match &self.place {
-            Place::Here(_) => Status::Up,
+            Place::Here(_) | Place::Tape(_) => Status::Up,
             Place::Hub(h) if h.runs() => Status::Up,
             _ => lost(),
         }

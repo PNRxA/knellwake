@@ -7,15 +7,37 @@ use std::f32::consts::PI;
 
 type V3 = Vector3;
 
-/// Width and height of one part, and how long a part takes to come down.
+/// Width and height of one part, how long a part takes to come down, how much later the next one follows, how long they creak.
+/// (`crates/sim/src/topple.rs` counts with the same numbers.)
 const WIDE: f32 = 2.25;
 const HIGH: f32 = 3.4;
 const DOWN: f32 = 0.55;
+const NEXT: f32 = 0.07;
+const CREAKS: f32 = 1.2;
+
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub enum State {
+    Stands,
+    /// seconds until the first part is down
+    Falls {
+        left: f32,
+    },
+    Lies,
+}
+/// A wall as the game knows it: the middle of its foot, the way it falls (degrees, 0 = to the south), its parts.
+#[derive(Clone, Copy, PartialEq, Debug)]
+pub struct Wall {
+    pub at: V3,
+    pub turn: f32,
+    pub many: usize,
+    pub state: State,
+}
 
 pub struct Topple {
+    pub wall: Wall,
     parts: Vec<(Gd<godot::classes::MeshInstance3D>, f32, bool)>,
     yaw: f32,
-    wait: f32,
+    /// seconds since it began to creak
     t: f32,
 }
 
@@ -36,15 +58,13 @@ fn lean(t: f32, wait: f32) -> f32 {
 }
 
 impl Topple {
-    /// `at`: the middle of its foot; it falls towards `turn` (degrees, 0 = to the south) after `wait` seconds and covers 3.4 m.
-    pub fn new(
-        a: &Assets,
-        root: &mut Gd<Node3D>,
-        at: V3,
-        turn: f32,
-        many: usize,
-        wait: f32,
-    ) -> Self {
+    pub fn free(mut self) {
+        for (n, ..) in &mut self.parts {
+            n.queue_free();
+        }
+    }
+    pub fn new(a: &Assets, root: &mut Gd<Node3D>, wall: Wall) -> Self {
+        let Wall { at, turn, many, .. } = wall;
         let yaw = turn.to_radians();
         let side = Basis::from_axis_angle(V3::UP, yaw) * V3::RIGHT;
         let parts = (0..many.max(1))
@@ -53,23 +73,24 @@ impl Topple {
                 let mut n = a.named(["shelf_fall", "shelf_fall_b"][i % 2], 13.0, 30);
                 n.set_position(snap(at + side * off));
                 root.add_child(&n);
-                (n, i as f32 * 0.07, false)
+                (n, i as f32 * NEXT, wall.state == State::Lies)
             })
             .collect();
         let mut new = Self {
+            wall,
             parts,
             yaw,
-            wait: wait.max(0.05),
-            t: 0.0,
+            // (whoever comes later finds it lying)
+            t: if wall.state == State::Lies { 99.0 } else { 0.0 },
         };
         new.put();
         new
     }
     fn put(&mut self) {
         for (n, late, _) in &mut self.parts {
-            let k = lean(self.t - *late, self.wait);
+            let k = lean(self.t - *late, CREAKS);
             // (in twelve or so drawn steps, like everything else that moves here)
-            let k = if self.t < self.wait {
+            let k = if self.t < CREAKS {
                 k
             } else {
                 (k * 24.0).round() / 24.0
@@ -80,15 +101,19 @@ impl Topple {
         }
     }
     pub fn tick(&mut self, fx: &mut Fx, dt: f32) {
-        // (it lies where it lies)
-        if self.t > self.wait + DOWN + 2.5 {
+        let before = self.t;
+        self.t = match self.wall.state {
+            State::Stands => 0.0,
+            // (never back, if the news comes unevenly)
+            State::Falls { left } => (CREAKS + DOWN - left).max(before),
+            State::Lies => before + dt,
+        };
+        if self.t == before || before > CREAKS + DOWN + 3.0 {
             return;
         }
-        let before = self.t;
-        self.t += dt;
         self.put();
         let yaw = Basis::from_axis_angle(V3::UP, self.yaw);
-        let wait = self.wait;
+        let wait = CREAKS;
         for (n, late, down) in &mut self.parts {
             let foot = n.get_position();
             let (was, now) = (before - *late, self.t - *late);

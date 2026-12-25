@@ -17,4 +17,6 @@ grep -E 'SMOKE' "$LOG"
 if grep -qE 'SCRIPT ERROR|SHADER ERROR|panicked|^ERROR|USER ERROR' <(grep -vE 'leaked|still in use|ObjectDB|RID|PagedAllocator|resources still' "$LOG"); then
   echo "errors in $LOG:"; grep -E -A2 'SCRIPT ERROR|SHADER ERROR|panicked|^ERROR|USER ERROR' "$LOG" | head -20; [ $RC = 0 ] && RC=3
 fi
+# (Whoever ends without a word has not said that all is well.)
+case "$*" in *--smoke=*) [ $RC = 0 ] && ! grep -q "SMOKE ok" "$LOG" && { echo "no verdict in $LOG"; RC=4; } ;; esac
 exit $RC

@@ -422,6 +422,17 @@ In hints `{toll}`, `{tree}`, `{use}`, `{dodge}`, `{strike}` stand for the button
 Before an enemy announces a blow, the world looks at whether everybody within 24 m could still get away unhurt from that one **and** from all that is on its way (blows, echoes, shots, falling things, fires, a censer), if they begin to react 0.3 s from now, from where they are, with the dodge they have; also if they stop or turn round before they have seen it. If not, the enemy waits 0.1 to 0.3 s or does something else; a boss keeps the first strike of a phase in mind. Whoever stands in a corner from which not even that single blow leaves a way has chosen that: it comes all the same.
 `tests/fields.rs` draws 7700 threesomes at random, bosses and their helpers among them, and wants a way out of each; `tests/fair.rs` lets one and four perfect dodgers live through mixed packs and mini-bosses (fewer than one blow in 500 may hit).
 
+**Slower people** (`tests/slow.rs`, three times straight through act 1, alone, one blow in four overlooked). So much later than the announcement the bot does something:
+
+| | normal: blows that hit, lost a pack, falls in the act | gentle |
+| --- | --- | --- |
+| at once | 10 %, 24 %, 3.3 | 10 %, 13 %, 0 |
+| 0.3 s | 11 %, 24 %, 0.7 | 11 %, 13 %, 0 |
+| 0.45 s | 12 %, 26 %, 2.7 | 11 %, 14 %, 0 |
+| 0.6 s | 16 %, 31 %, 3.3 | 17 %, 19 %, 0 |
+
+So gentle needs no longer announcements: less damage is enough. (A bot is slow here, but never clumsy.)
+
 ## How enemies grow
 
 `level_times`: 14 % more with each level. From level 4 on there is something in every slot, and what one wears and has learned grows a little faster than that; `xp.long.foes` in `hero.json` lets enemies keep up (1 % damage and 2.2 % health a level more). `what_one_wears_keeps_pace_with_the_enemies` holds it within 20 % up to level 25.

@@ -686,6 +686,7 @@ pub struct Figure {
     flash: f32,
     white: bool,
     flash_on: f32,
+    veiled: bool,
     tick: i64,
     sub: usize,
     loco: u8,
@@ -827,6 +828,7 @@ impl Figure {
             flash: 0.0,
             white: false,
             flash_on: 0.0,
+            veiled: false,
             tick: -1,
             sub,
             loco: 0,
@@ -989,6 +991,13 @@ impl Figure {
     }
     pub fn set(&mut self, name: &str, v: f32) {
         self.each(|m| param(m, name, v));
+    }
+    /// Half-drawn where it covers the local warden.
+    pub fn veil(&mut self, on: bool) {
+        if on != self.veiled {
+            self.veiled = on;
+            self.set("veil", f32::from(u8::from(on)));
+        }
     }
     pub fn show(&mut self, on: bool) {
         self.visible = on;

@@ -22,7 +22,7 @@ macro_rules! actions {
 actions! {
     Up "Walk up", Down "Walk down", Left "Walk left", Right "Walk right",
     Attack "Attack", Skill1 "Mown Field", Skill2 "Coffin Nail", Skill3 "Hallowed Ground", Skill4 "Warden's Leap",
-    Dodge "Dodge", Toll "Toll the bell", Use "Take, help, open", Ping "Point at something", Bag "Bag", Menu "Menu",
+    Dodge "Dodge", Toll "Toll the bell", Use "Take, help, open", Ping "Point at something", Bag "Bag", Map "Map", Menu "Menu",
 }
 
 /// Something that can be pressed.
@@ -145,6 +145,7 @@ impl Default for Bindings {
                 (A::Use, c('E')),
                 (A::Ping, Mouse(3)),
                 (A::Bag, Key(key::TAB)),
+                (A::Map, c('M')),
                 (A::Menu, Key(key::ESCAPE)),
             ]),
             pad: BTreeMap::from([
@@ -162,6 +163,7 @@ impl Default for Bindings {
                 (A::Use, Pad(1)),
                 (A::Ping, Pad(8)),
                 (A::Bag, Pad(4)),
+                (A::Map, Pad(11)),
                 (A::Menu, Pad(6)),
             ]),
         }
@@ -174,7 +176,10 @@ impl Bindings {
         let whole = Self::default();
         for (mine, all) in [(&mut self.desk, whole.desk), (&mut self.pad, whole.pad)] {
             for (a, b) in all {
-                mine.entry(a).or_insert(b);
+                // (Not if somebody has given that button to something else.)
+                if !mine.values().any(|x| *x == b) {
+                    mine.entry(a).or_insert(b);
+                }
             }
         }
     }

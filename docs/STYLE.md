@@ -8,7 +8,7 @@ Everything is in `crates/client/src/view` (Rust) and `godot/shaders`. The GDScri
 2. **`resolve.gdshader`**, once per low-resolution pixel: palette, stepped light, one-pixel lines, moonlight through the window mask, reflections in wet stone, shafts, fog.
 3. The picture is enlarged with nearest filtering. The camera moves in whole pixels; the remainder shifts the enlarged picture.
 
-Rules that keep it still: figures stand on the pixel grid (`fx::snap`), poses are held at 12 drawings a second in 16 facings while the root moves every frame, the floor map
+Rules that keep it still: figures stand on the pixel grid (`fx::snap`), poses are held at 12 drawings a second in 16 facings while the root moves every frame, the ground
 has one texel per pixel, and every dither pattern is anchored to the **world**, never to the screen.
 
 ## View API (`view::View`)
@@ -27,13 +27,19 @@ The view knows no rules; it is told who stands where and what happens. Metres, x
 | `fx.nova(p, r, s)`, `fx.toll(p, r, peal)`, `fx.loot(p, tier) -> id`, `fx.loot_taken(id)` | spells, the Toll, loot beams |
 | `dress(id, Outfit)` | a warden, or their reflection, changes what they wear, or body, hair and skin |
 | `tide(level, turns)` | how high the sea stands, 0..=1; `Some(true)`: about to rise |
+| `choir(singers, kept)` | a green thread with notes from the nearest singer to everybody who cannot die while the choir sings; all of them, whenever they change |
+| `walls(&[Wall])` | every frame, all walls of books: `Stands`, `Falls { left }` (seconds until the first part is down), `Lies` |
+| `barrel(id, p, yaw)`, `fx.barrel_end(id, broken)` | a barrel that rolls; water or dust follows from what lies under it |
+| `bells(n)` | how many of the eight candles burn on the hearse in the gatehouse |
+| `figure_mut(id)`: `talking`, `swing`, `arms` | somebody speaks (hands and head); the way a censer has swung; which arms The Heap still has |
+| `fx.arm(a, b, s)` | The Heap throws an arm |
 | `nets(&[(id, id)])` | all nets that hang between two figures now; a missing one falls |
 | `fx.wheel(id, p, yaw, lit)`, `fx.wheel_end(id)` | the boss's wheel on its own, between `Act::WheelRoll` and `Act::WheelCatch` |
 | `follow(id)`, `frame(point)`, `cut_to`, `shake` | camera; `frame` every frame to lead towards a threat |
 | `to_window(p)`, `to_floor(pixel)` | for text and for the mouse |
 | `advance(dt)` | once per frame, after everything else |
 
-`view::hud::Hud` draws text and gauges on the same grid: `health`, `toll`, `slots`, `boss`, `card`, `plate`, `tip`, `number()`. Dim is set by the nova itself.
+`view::hud::Hud` draws text and gauges on the same grid: `talk` (somebody speaks: name, text letter by letter, and their face, cut out of the living picture and enlarged), `health`, `toll`, `slots`, `boss`, `card`, `plate`, `tip`, `number()`. Dim is set by the nova itself.
 
 **Kinds**: `Warden(Outfit)` (see below), `Gaunt`, `Mourner`, `Penitent`, `Pallbearer`, `Candler`, `Wheelbearer`. Only wardens wear strong red.
 **Advice for the simulation**: give attackers *below* the hero about 0.7 m more distance than those beside him; whoever stands there covers him.
@@ -57,10 +63,29 @@ Trails of the sword chain and the leap scale with the blade (`Outfit::sweep`); t
 ## Finding the hero
 Saturated red, a soft light of his own, and a second drawing of him nearer to the eye (every other pixel): where somebody covers him, `resolve` turns it into an outline with sparse dots.
 
+## The ground is painted in the game (`view/painter.rs`, `view/ground.rs`)
+No picture of a floor is stored. `area.json` holds a recipe (which kind of ground lies where, ways, puddles, trees), and threads paint squares of 6 x 6.25 m from it, 276 x 184 pixels, ahead of the camera.
+- **Same place, same picture**: every stone, blade and crack follows from its place and the seed (`Dice::new(seed, a, b, salt)`, `noise(world pixel)`), never from the order of work. A canvas has a margin of 34 pixels, so whatever
+  reaches across an edge is painted by both neighbours. Anything on a coarse grid must have a step that divides 276 and 184. `squares_meet_without_a_seam` checks all of it.
+- **Nobody sees it happen**: squares are wanted in the order in which they come into the picture (`needed`), and on arrival the picture and its nearest neighbours are waited for. `somebody_runs_and_the_ground_is_there` runs at 12 m/s over
+  three maps by the painter's own processor time, so a busy machine does not turn it red; `numbers_of_a_run` does it in real time and belongs to a release. A square costs 9-27 ms of one processor in the test build.
+- **Three painters**: night and rooms (`painter.rs`), fields by day with their plants (`painter/land.rs`), the shore with its tide (`painter/shore.rs`).
+- **What makes ground good**: large quiet pieces first, detail only at their edges and in a few places; nothing equally rich everywhere. Soft steps between three or four tones. No straight edge that nobody has built. Grass hangs over a way, water keeps its colour in lamp light.
+  Light comes in patches (rents in the clouds, windows, lamps), and between them there is dark.
+
+## Places of the night (`tools/artgen/openland.py`)
+Maps with `ground` in their looks. The generator puts something on every edge of the walkable ground, and the painter does the rest.
+- Without an entry in `WALLED` the land ends in thorn, cypress and ruins (Lych Lane, graveyard). With one, every edge gets a wall: north high, south low, sides from above. `FLOOR` says what `flagstone` means there, `SWAP` what a thing is made of there.
+- Each place has to differ from the others **at first glance**, in light, colour and ground: Lych Lane wet mud and thorn; gatehouse the one warm room; graveyard grass, crosses, candles; almonry red tiles, ovens, lit windows; cloister grey slabs and moonlight;
+  scriptorium boards and walls of books; undercroft black, water, as far as one's own lamp (`dark`); belfry cobbles, rounds of pale stone, the most moon.
+- **Something to remember on every screen**: along the way somebody really walks, wherever only ground would be seen, the generator lays something low (`LIE`: a fallen tree, a camp with embers, a broken cart ...), never two of a kind within 42 m. Check with stills every 12 m: `tour --stops=x:z,x:z,...`, half a second each.
+- **What one sees is solid, or low**: `the_built_area_reads_back_and_names_known_meshes` lists everything higher than 0.62 m that one could walk through, and everything solid that is invisible. Its list of exceptions only shrinks.
+- The gatehouse shows how far one is: eight candles on an iron frame, one for each finished place, and the room grows brighter with each.
+
 ## Daylight and open country
-An area with `"palette": "ramps_day"` and `"land": true` (`rowanfall.json`) is built by `tools/artgen/land.py`: hedges, dry-stone walls, hurdles, ropes and barns as edges, a brook, stubble, paths, and every plant.
-- `resolve` has a branch for the sun: warm light, shade filled by a violet sky, no shafts, lamps at half strength. `window.kpng` is where the sun reaches the ground; crowns and walls throw their shade into it. The sun lamp takes the direction of `moon`.
-- Plants are drawn cards (`flora.bin`, 12 bytes each, about 500 000 in Rowanfall), in squares of 6 m that are put together when the picture first comes near (`view/flora.rs`). `foliage.gdshader` moves them and opens the crowns over the hero and up to seven others.
+An area with `"palette": "ramps_day"` and `"land": true` (`rowanfall.json`): `tools/artgen/land.py` puts up hedges, dry-stone walls, hurdles, ropes, barns and trees and writes the recipe; ground, shade and plants are painted in the game.
+- `resolve` has a branch for the sun: warm light, shade filled by a violet sky, no shafts, lamps at half strength. Crowns, hedges and walls throw their shade into the painted square. The sun lamp takes the direction of `moon`.
+- Plants are drawn cards, 12 bytes each, that come with the square they are rooted in and go with it (`view/flora.rs`). Squares are wanted 6.5 m further south than the picture: a crown is seen before its foot. `foliage.gdshader` moves them and opens the crowns over the hero and up to seven others.
 - Warnings on the floor get a black, pale, black rim by day; ground next to a foe is drawn darker. Straw stands out from straw by that, and because the field is browner than the folk.
 - Effects (`view/fx/harvest.rs`): `fx.gust(dir, warn, secs)`; `fx.burn(p, half, secs) -> id` for each square that catches fire and `fx.regrow(id)` when stubble stands there again; `fx.slick(p, r, secs)`; `fx.lob("pm_cask", a, b, secs)`; `fx.furrow(a, b, half, secs, hot) -> id` and `fx.mend(id)`; `fx.tremor(p, r, secs)`.
 
@@ -71,7 +96,7 @@ States to set on the figure: `lit` through `ignite()` (burns; Old Harrow turns t
 They fall to pieces when killed; Old Harrow sinks down first (2.6 s).
 
 ## Water before sunrise (Saltmere)
-- One number moves the sea (`View::tide`). `tools/artgen/shore.py` stores for every spot at which level it is covered and at which it is deep; the ground shader makes the foam line, the damp strip that dries, and shallow water that lets the sand show through. Deep water does not: that difference is information for the player.
+- One number moves the sea (`View::tide`). The painter gives with every square, for every second pixel, the level at which it is covered and at which it is deep; the ground shader makes the foam line, the damp strip that dries, and shallow water that lets the sand show through. Deep water does not: that difference is information for the player.
 - The sky is painted into open water in `resolve.gdshader`; reflections are marched only in tiles that something can be mirrored in (`view/mirror.rs`).
 - The Shallow Twin is class 14: the figure as the eye sees it, turned over at its feet, flat tones, no outline, the sky mixed in. Only `glass_arm` and the blade are bodies.
 - Whoever swims decides alone how deep they lie (`Now::wet`): Strandling and Tidewife. Everybody else sinks in by `Figure::wade`.
@@ -79,7 +104,7 @@ They fall to pieces when killed; Old Harrow sinks down first (2.6 s).
 - Skin (`skin`, `skind`) takes little of the blue of night and shade.
 
 ## Area description
-`godot/assets/areas/<name>.json` -> `tools/artgen/area.py` -> `godot/assets/gen/area/<name>/`. After any change run the build; the floor map is not made at run time.
+`godot/assets/areas/<name>.json` -> `tools/artgen/area.py` -> `godot/assets/gen/area/<name>/`. After any change of either file run `area.py <name>.json`: it makes one file, `area.json`.
 
 | Key | Meaning |
 | --- | --- |
@@ -89,6 +114,8 @@ They fall to pieces when killed; Old Harrow sinks down first (2.6 s).
 | `windows` | groups of moonlit lancets on the floor: `x`, `z`, `n`, `w`, `h` |
 | `props` | [mesh, x, z, yaw, scale] |
 | `lights` | `candles` [x,z,n,spread], `lantern` [x,z,side], `brazier` [x,z], or a raw light |
+| `ground`, `paths`, `masses`, `hedges`, `pieces` | open maps, written by the map tool: kinds of ground, ways, what is solid, walls within, places with a name |
+| `indoors`, `dark` | nothing grows, no rain; as far as one's own lamp |
 | `wetness`, `fog`, `look`, `weather`, `moon` | share of puddles, fog at the walls, tints, rain |
 
 Walls are placed by the builder from the polygon edges: tall towards the north, low towards the south. A tall wall hides 1.44 m of floor behind it for each metre of height: leave **4.5 m**
@@ -97,7 +124,7 @@ between a court and the one north of it. What can hide the hero (`occl`) turns i
 ## Reduced flash
 Wired through `Fx::soft`. No white figures, crescents and stars capped below white, light swells over 0.1 s to 60 %, lightning redrawn 4 times a second instead of 15, no candle flicker, dimming eased,
 half the shake. By day light swells even less. Measured with `--soft`: at most 9.7 % of the picture changes by a tenth of full brightness between two pictures (nova, night), 9.5 % in the stubble.
-At dawn on open water, `--soft`: 9.5 % (spouts, breaker), 7.8 % at most for the other attacks of the Tidewife that were measured, under 3 % for Cockler, Grey Angler, Strandling and Shallow Twin.
+At dawn on open water, `--soft`: 9.5 % (spouts), 8.3 % (breaker), 7.8 % at most for the other attacks of the Tidewife that were measured, under 3 % for Cockler, Grey Angler, Strandling and Shallow Twin.
 In both modes nothing flashes the whole screen and only one struck figure at a time turns white, for 0.06 s.
 
 ## Cost (counted, never timed: there is no GPU on the build machine, so no frame rate is known)
@@ -107,7 +134,7 @@ Crowd scene, 40 enemies and a warden, 648 x 368:
 | --- | --- | --- | --- |
 | Texture reads per pixel in `resolve`: mean / 95 % / most | 33.8 / 107 / 206 | 20.5 / 31 / 56 | 19.6 / 30 / 55 |
 
-The prototype marched the shafts in 16 reads per pixel; they are summed at build time now and cost one.
+The prototype marched the shafts in 16 reads per pixel; the painter sums them now, and they cost one. (These numbers are older than the painted ground, which reads as often: one texel of an array instead of one of a map.)
 Draw calls 80 (visible) + 75 (shadow), triangles 390 000 + 406 000 as reported by the engine. The visible ones are drawn twice, by the depth/normal pre-pass and the colour pass.
 A warden is 6 meshes (4 pieces, weapon, cloak) where it used to be 3: four wardens cost 12 more draws in the picture, 12 more in the shadow map and 3 more for the second drawing of the local one,
 if the engine merges none of them. Six standing side by side took it from 60 objects to 53 draw calls, scenery included.

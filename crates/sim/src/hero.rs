@@ -86,6 +86,8 @@ pub enum Out {
     Dodge,
     Toll,
     Level(u8),
+    /// A gentle world: that would have been the end, but for this once it is not.
+    Spared,
     Down,
     Up,
 }
@@ -208,6 +210,8 @@ pub struct Hero {
     dodging: Option<(V2, f32)>,
     mercy: f32,
     unhurt: f32,
+    /// In a gentle world the first blow of a fight that would have been the last is not.
+    spare: bool,
     /// Groups that were cleared, as last heard.
     cleared: u32,
     /// A skill or dodge that was asked for a little early.
@@ -225,9 +229,20 @@ enum Want {
     Toll,
 }
 
+fn needed(c: &Content, level: u8) -> f32 {
+    let x = &c.hero.xp;
+    if c.long() {
+        return x.long.needed(level).round();
+    }
+    (x.first * x.grow.powi(i32::from(level) - 1)).round()
+}
+
 impl Hero {
     pub fn new(content: Arc<Content>, mut save: Save, seed: u64) -> Self {
         save.tidy(&content);
+        // (Another table than the one it was won by: never more than the next level at once.)
+        let most = needed(&content, save.sheet.level) - 1.0;
+        save.xp = save.xp.min(most.max(0.0));
         let stats = stats(&content, &save);
         let (kit, rules, _) = crate::growth::build(&content, &save);
         Self {
@@ -262,6 +277,7 @@ impl Hero {
             dodging: None,
             mercy: 0.0,
             unhurt: 0.0,
+            spare: true,
             cleared: 0,
             wants: None,
             wish: V2::ZERO,
@@ -433,11 +449,7 @@ impl Hero {
 
     /// Experience from this level to the next.
     pub fn needed(&self) -> f32 {
-        let x = &self.content.hero.xp;
-        if self.content.long() {
-            return x.long.needed(self.save.sheet.level).round();
-        }
-        (x.first * x.grow.powi(i32::from(self.save.sheet.level) - 1)).round()
+        needed(&self.content, self.save.sheet.level)
     }
 
     /// Puts an item on; returns what it replaces.
@@ -566,6 +578,7 @@ impl Hero {
         let (ground, open) = (&area.ground, m.area.open);
         self.since += dt;
         self.unhurt += dt;
+        self.spare |= self.unhurt > 4.0 && self.at_ease(m);
         self.mercy -= dt;
         self.held -= dt;
         self.dodge_in -= dt;
@@ -1271,8 +1284,9 @@ impl Hero {
             .filter(|_| !mercy)
             .max_by(|a, b| a.0.total_cmp(&b.0));
         let (amount, push) = worst.unwrap_or_default();
-        let total =
-            (amount + burns) * (1.0 - (self.stats.guard + self.boosted(|b| b.guard)).min(0.8));
+        let total = (amount + burns)
+            * crate::world::EASES[usize::from(m.ease.min(2))]
+            * (1.0 - (self.stats.guard + self.boosted(|b| b.guard)).min(0.8));
         if total <= 0.0 {
             return;
         }
@@ -1298,6 +1312,12 @@ impl Hero {
             out.push(Out::Send(ClientMsg::Hurt {
                 amount: total as u16,
             }));
+        }
+        if self.hp <= 0.0 && self.spare && m.ease == crate::GENTLE {
+            self.spare = false;
+            self.hp = self.stats.hp * 0.3;
+            self.mercy = 1.5;
+            out.push(Out::Spared);
         }
         if self.hp <= 0.0 {
             self.hp = 0.0;

@@ -29,6 +29,7 @@ uniform bool shafts = true;
 uniform bool hero_line = false; // accessibility: a pale line round wardens
 uniform vec3 hero_shape = vec3(1.0, 0.36, 0.27); // line and dots of the local warden behind others
 uniform bool review = false;    // review: red = the local warden, covered or not; green = lines of a warning; blue = class / 32
+uniform bool unlined = false;   // review: without the lines that keep the local warden visible, to see that the check notices
 uniform bool count = false;     // review: brightness = texture reads / 256
 float vnoise(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash1(i), hash1(i + vec2(1, 0)), f.x), mix(hash1(i + vec2(0, 1)), hash1(i + vec2(1, 1)), f.x), f.y); }
 void vertex() { POSITION = vec4(VERTEX.xy * 2.0, 1.0, 1.0); }
@@ -59,11 +60,12 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 			} else if (cls > 0.5 && cls < 21.5) { float zn = viewz(q, vs, ip, rc) + (nt ? THROUGH : 0.0); if (zn < z - (cls < 12.5 ? 0.10 : 0.22)) inner = 1.0; }
 		}
 	}
-	if (cls > 1.5 && !fx && near < 3) {      // the outline of the local warden on whoever or whatever covers him
+	if (cls > 1.5 && !fx && near < 3 && !unlined) {      // the outline of the local warden on whoever or whatever covers him
 		int cor = 0; if (near == 0) { rc += 4; for (int i = 0; i < 4; i++) { vec3 nc = texelFetch(scr, clamp(p + ivec2((i & 1) * 2 - 1, (i & 2) - 1), ivec2(0), mx), 0).rgb; if (floor(nc.r / 64.0) == 1.0 && floor(floor(nc.b + 0.5) / 16.0) == 127.0) cor++; } }
-		if (near > 0 || cor > 1) return hero_shape;
+		// (On straw and pale stone a dark red is seen, elsewhere the bright one.)
+		if (near > 0 || cor > 1) { rc++; return dot(pal(ramp, clamp(lv, 0.0, 6.9)), vec3(0.3, 0.59, 0.11)) > 0.42 ? vec3(0.36, 0.02, 0.07) : hero_shape; }
 	}
-	if (fx) {      // the local warden against effects: a dark line where he is seen, a pale one where they cover him
+	if (fx && !unlined) {      // the local warden against effects: a dark line where he is seen, a pale one where they cover him
 		int hid = 0, cor = 0; bool vis = false;
 		for (int i = 0; i < 4; i++) {
 			ivec2 o1 = i < 2 ? ivec2(i * 2 - 1, 0) : ivec2(0, i * 2 - 5); rc++; vec3 nc = texelFetch(scr, clamp(p + o1, ivec2(0), mx), 0).rgb; if (floor(nc.r / 64.0) != 1.0) continue;

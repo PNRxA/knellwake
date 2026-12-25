@@ -79,7 +79,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("prefix", nargs="+")
     ap.add_argument("--more", type=int, default=0)
-    ap.add_argument("--budget", type=int, default=50000)
+    ap.add_argument("--budget", type=int, default=65854)
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
     book = json.load(open(os.path.join(HERE, "prompts.json")))

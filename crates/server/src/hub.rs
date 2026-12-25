@@ -43,6 +43,7 @@ enum Order {
     Kick(PlayerId),
     Seats(usize),
     Tier(u8),
+    Ease(u8),
     Stop(std_mpsc::Sender<World>),
 }
 
@@ -183,6 +184,11 @@ impl Hub {
         self.orders.send(Order::Tier(tier)).ok();
     }
 
+    /// Gentle, normal or hard (`World::set_ease`).
+    pub fn set_ease(&self, ease: u8) {
+        self.orders.send(Order::Ease(ease)).ok();
+    }
+
     /// Whether it still works. If not, the world is gone: go on with `World::go_on`.
     pub fn runs(&self) -> bool {
         !self.thread.is_finished()
@@ -263,6 +269,7 @@ impl Office {
                     }
                     Some(Order::Kick(id)) => self.remove(id, Gone::Kicked, Some(Bye::Kicked)),
                     Some(Order::Tier(t)) => self.world.set_tier(t),
+                    Some(Order::Ease(e)) => self.world.set_ease(e),
                     Some(Order::Seats(n)) => self.limit = n.clamp(1, MAX_PLAYERS),
                     Some(Order::Stop(back)) => break Some(back),
                     // The hub was dropped.
@@ -428,9 +435,10 @@ impl Office {
         } else if now.duration_since(self.empty_since) > after {
             let mut seed = [0; 8];
             getrandom::fill(&mut seed).ok();
-            let tier = self.world.tier();
+            let (tier, ease) = (self.world.tier(), self.world.ease());
             self.world = World::new(self.world.content().clone(), u64::from_le_bytes(seed));
             self.world.set_tier(tier);
+            self.world.set_ease(ease);
             self.lost.clear();
             self.empty_since = now;
             self.log("the world begins anew");
