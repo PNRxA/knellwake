@@ -7,6 +7,7 @@ use std::ops::Range;
 use serde::Deserialize;
 
 mod land;
+use land::off_rect;
 mod shore;
 pub use land::{Land, OVER};
 use shore::Levels;
@@ -1667,7 +1668,7 @@ impl Canvas<'_> {
             }
             PLANK => {
                 // (a floor ends at its walls)
-                let inside = |x: f32| north || p.field.at(x, mz) > -0.25;
+                let inside = |x: f32| (north && d <= 0.0) || p.field.at(x, mz) > -0.25;
                 let (mut x, mut x1) = (x, x + w);
                 while x < x1 && !inside(x) {
                     x += 0.1;
@@ -1849,6 +1850,12 @@ impl Canvas<'_> {
     /// Edges go under earth, moss sits in the joints, gardens are turf between their paths.
     fn growth(&mut self) {
         let ink = self.p.ink;
+        let courts = &self.p.recipe.courts;
+        let rooms: Vec<[f32; 4]> = courts
+            .iter()
+            .filter(|c| c.floor == "plank")
+            .map(|c| c.rect)
+            .collect();
         let near = |s: f32, a: f32, b: f32| ((a - s) / b).clamp(0.0, 1.0);
         let mut e: Vec<bool> = (0..BW * BH)
             .map(|k| self.n2[k] * 0.6 + self.n3[k] * 0.4 + near(self.s[k], 1.3, 3.6) * 0.42 > 0.90)
@@ -1861,7 +1868,8 @@ impl Canvas<'_> {
             .collect();
         clean(&mut g, 3, 2);
         for k in 0..BW * BH {
-            if self.s[k] <= -3.2 || self.ramp[k] == ink.wood {
+            let boards = |r: &[f32; 4]| off_rect(r, self.x(k % BW), self.z(k / BW)) < 0.6;
+            if self.s[k] <= -3.2 || self.ramp[k] == ink.wood || rooms.iter().any(boards) {
                 continue;
             }
             if e[k] {

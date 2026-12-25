@@ -258,6 +258,8 @@ pub struct Area {
     /// direction, strength now, where its front is
     pub gust: Vector4,
     sea: Option<Sea>,
+    /// how many candles burn on the hearse in the gatehouse
+    pub bells: u8,
     /// walls of books that fall or have fallen
     fallen: Vec<Topple>,
 }
@@ -291,6 +293,34 @@ impl Area {
         let turn = Basis::from_axis_angle(V3::UP, turn.to_radians());
         n.set_transform(Transform3D::new(turn, snap(at)));
         self.root.add_child(&n);
+    }
+    /// One candle for every place that has its bells back; the room grows brighter with each.
+    fn hearse(&self, fx: &mut Fx, beat: f32) {
+        // x and height of the wicks, as in `hearse` of homeprops.py, in the order in which they are lit
+        const WICKS: [(f32, f32); 8] = [
+            (0.0, 1.81),
+            (-0.62, 1.29),
+            (0.62, 1.29),
+            (-0.40, 1.81),
+            (0.40, 1.81),
+            (-0.34, 1.29),
+            (0.34, 1.29),
+            (0.0, 1.29),
+        ];
+        let lit = usize::from(self.bells).min(WICKS.len());
+        let fire = fx.ramp_fire();
+        for h in self.desc.place.iter().filter(|m| m.0 == "hearse") {
+            for (i, (x, y)) in WICKS.iter().take(lit).enumerate() {
+                let high = 9.0 + 2.0 * (beat * 1.3 + i as f32 * 2.1).sin();
+                let at = V3::new(h.1 + x, *y, h.2);
+                fx.flame(at, high, 2.1, i as f32 * 0.37, fire, 0.6);
+            }
+            if lit > 0 {
+                let n = lit as f32;
+                let at = V3::new(h.1, 1.5, h.2 + 0.3);
+                fx.light(at, 2.4 + 0.55 * n, 1.7 + 0.18 * n, Hue::Candle, false);
+            }
+        }
     }
     pub fn topple(&mut self, at: V3, turn: f32, many: usize, wait: f32) {
         let new = Topple::new(&self.assets, &mut self.root, at, turn, many, wait);
@@ -505,6 +535,7 @@ impl Area {
             ground: mat,
             gust: Vector4::ZERO,
             sea,
+            bells: 0,
             fallen: vec![],
         })
     }
@@ -681,6 +712,7 @@ impl Area {
         };
         let fire = fx.ramp_fire();
         let flames = (t * 12.0).floor();
+        self.hearse(fx, flames);
         for (i, w) in self.desc.wicks.iter().enumerate() {
             if near(w.0, w.2, 1.0) {
                 let y = w.1 + [0.16, 0.27, 0.40][usize::from(w.3.min(2))];

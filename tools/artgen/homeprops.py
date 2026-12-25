@@ -69,8 +69,63 @@ def trapdoor(m):          # the stair down: an opening with a rail on two sides,
 def manger(m):            # Penny's corner: straw, a rack
     r=np.random.default_rng(850); [m.add(tube([(x,.03,z),(x+.24*np.cos(a),.05,z+.24*np.sin(a))],[.020,.010],4),'straw',bias=r.uniform(-1.6,-.2)) for x,z,a in zip(r.normal(0,.55,70),r.normal(.35,.32,70),r.uniform(0,6.28,70))]; m.add(box((0,.42,-.30),(.72,.05,.20),bev=.1),'wood',bias=.8); m.add(box((0,.62,-.10),(.74,.16,.035),bev=.1),'wood',bias=1.2); [m.add(box((x,.36,-.28),(.05,.42,.20)),'wood',bias=.7) for x in (-.72,.72)]; [m.add(ell((r.uniform(-.55,.55),.70+r.uniform(0,.08),-.28),(.17,.09,.13),nu=8,nv=6),'straw',bias=r.uniform(-1.2,-.1)) for _ in range(9)]
 def kettle_stool(m): stool(m); m.add(ell((0,.60,0),(.12,.10,.12)),'bronze',bias=1.); m.add(tube([(.10,.60,0),(.19,.66,0)],[.022,.016],5),'bronze',bias=1.4)
+# ---------------------------------------------------------------- what people have brought with them
+Q8=[(.62,.0),(.34,.0),(.0,.0),(-.34,.0),(-.62,.0),(.40,.52),(.0,.52),(-.40,.52)]      # places of the eight candles of the hearse: x, height above the lower rail (view/area.rs knows them too)
+def hearse(m):            # an iron frame with eight spikes. For every place that has its bells back a candle is lit
+    [m.add(tube([(q*.10,.98,0),(q*.16,.30,z*.14),(q*.34,.02,z*.30)],[.034,.034,.050],6),'iron',bias=1.2) for q in (1,-1) for z in (1,-1)]; m.add(tube([(0,.90,0),(0,1.62,0),(0,1.92,0)],[.040,.034,.010],7),'iron',bias=1.6); m.add(ell((0,1.94,0),(.045,.07,.045)),'gold',bias=.6)
+    for w,y in ((.68,1.02),(.46,1.54)): m.add(tube([(-w,y+.03,0),(-w*.9,y,0),(w*.9,y,0),(w,y+.03,0)],[.012,.034,.034,.012],6),'iron',bias=2.)
+    m.add(tube([(-.60,1.02,0),(-.22,1.40,0),(0,1.54,0)],[.020]*3,5),'iron',bias=1.2); m.add(tube([(.60,1.02,0),(.22,1.40,0),(0,1.54,0)],[.020]*3,5),'iron',bias=1.2)
+    r=np.random.default_rng(900)
+    for x,y in Q8: m.add(tube([(x,1.05+y,0),(x,1.075+y,0),(x,1.09+y,0)],[.020,.075,.070],9),'iron',bias=2.4); m.add(tube([(x,1.09+y,0),(x,1.27+y,0)],[.036,.030],8),'wax',bias=.5); m.add(tube([(x,1.27+y,0),(x,1.295+y,0)],[.007]*2,4),'ink'); m.add(ell((x+.02*r.normal(),1.10+y,.03),(.045,.022,.030),nu=8,nv=5),'wax',bias=-.4)
+def wax_table(m):         # Maud's: a vat over embers, dipped candles that hang in pairs, moulds
+    m.add(box((0,.60,0),(.95,.045,.36),bev=.1),'wood',bias=1.2); [m.add(box((x,.29,z),(.05,.29,.05)),'wood',bias=.4) for x in (-.84,.84) for z in (-.26,.26)]
+    m.add(tube([(-.58,.645,.02),(-.58,.70,.02),(-.58,.93,.02),(-.58,.96,.02)],[.15,.21,.23,.24],14),'bronze',bias=.6); m.add(ell((-.58,.955,.02),(.20,.014,.20),nu=14,nv=4),'wax',bias=.9); m.add(tube([(-.50,.95,.06),(-.36,1.18,.12)],[.016,.012],5),'wood',bias=1.6)
+    for x in (-.12,.86): m.add(tube([(x,.64,-.14),(x,1.32,-.14)],[.028,.022],6),'wood',bias=.9)
+    for z,y in ((-.14,1.30),(.0,1.24)):
+        m.add(tube([(-.16,y,z),(.90,y,z)],[.018]*2,5),'wood',bias=1.8)
+        for k in range(8): x=-.04+.125*k; m.add(tube([(x,y-.02,z+.02),(x,y-.05,z+.02),(x,y-.30-.03*(k%3==0),z+.02)],[.005,.018,.030],6),'wax',bias=.9-.5*(k%2))
+    [m.add(box((.20+.13*k,.67,.22),(.045,.030,.10),bev=.1),'leather',bias=1.2) for k in range(3)]; m.add(ell((.70,.68,.18),(.10,.045,.08)),'wax',bias=.2)
+def osk_shelf(m):         # bottles, books, a skull he talks to; everything labelled, nothing where the label says
+    m.add(box((0,.62,-.10),(.78,.62,.05)),'wood',bias=-1.4); [m.add(box((x,.62,.02),(.04,.64,.17),bev=.1),'wood',bias=1.) for x in (-.78,.78)]; r=np.random.default_rng(910)
+    for y in (.10,.52,.94,1.26): m.add(box((0,y,.03),(.80,.024,.18),bev=.15),'wood',bias=1.5)
+    for y in (.12,.54,.96):
+        x=-.68
+        while x<.66:
+            k=r.random(); w=r.uniform(.035,.055)
+            if k<.55: c=['glassb','soul','red','gold','bronze','sky'][int(r.integers(6))]; m.add(tube([(x+w,y,.10),(x+w,y+.15,.10),(x+w,y+.19,.10),(x+w,y+.25,.10)],[w,w,w*.4,w*.45],8),c,bias=.8 if c!='soul' else -.6); x+=2*w+.03
+            elif k<.9: h=r.uniform(.20,.28); m.add(box((x+.03,y+h/2,.08),(.027,h/2,.09)),['red','leather','capeb','moss','must'][int(r.integers(5))],bias=r.uniform(-.2,1.)); x+=.07
+            else: x+=.10
+    m.add(ell((-.34,1.38,.04),(.095,.10,.105)),'bone',bias=.2); [m.add(ell((-.34+q*.036,1.39,.135),(.024,.026,.02)),'ink') for q in (1,-1)]; m.add(tube([(.30,1.28,.04),(.30,1.42,.04),(.30,1.46,.04),(.30,1.54,.04)],[.09,.09,.03,.035],10),'glassb',bias=1.2); m.add(box((.02,1.32,.05),(.13,.035,.10),(0,18,0),bev=.1),'red',bias=.4); m.add(box((.03,1.38,.05),(.11,.028,.09),(0,-9,0),bev=.1),'must',bias=.8)
+def tool_wall(m):         # Tamsin's: every tool on its nail; the spoons she makes from what is left over
+    m.add(box((0,1.02,-.05),(.95,.42,.03),bev=.05),'wood',bias=-.2); [m.add(box((0,.70+.32*k,-.02),(.95,.018,.012)),'wood',bias=1.4) for k in range(3)]
+    for x,L,c in ((-.80,.34,'iron'),(-.62,.28,'iron'),(-.42,.38,'steel')): m.add(tube([(x,1.34,.01),(x,1.34-L,.02)],[.016,.018],5),'wood',bias=1.8); m.add(box((x,1.36,.02),(.075,.045,.045),bev=.15),c,bias=1.6)
+    m.add(tube([(-.20,1.36,.01),(-.16,1.10,.02),(-.22,.82,.02)],[.012,.020,.012],5),'iron',bias=2.); m.add(tube([(-.10,1.36,.01),(-.14,1.10,.02),(-.08,.82,.02)],[.012,.020,.012],5),'iron',bias=2.)
+    m.add(tube([(.12+.13*np.sin(t),1.16+.14*np.cos(t),.01) for t in np.linspace(-2.5,2.5,11)],[.026]*11,5),'iron',bias=1.8)
+    for k in range(6): x=.40+.095*k; m.add(tube([(x,1.36,.01),(x,1.16,.02)],[.010,.012],5),'steel',bias=1.2); m.add(ell((x,1.11,.03),(.032,.050,.014)),'steel',bias=2.)
+    m.add(box((0,.42,.04),(.62,.18,.16),bev=.08),'wood',bias=.8); [m.add(box((x,.42,.045),(.03,.19,.165)),'iron',bias=1.4) for x in (-.42,.42)]; m.add(box((0,.62,.04),(.64,.03,.17),bev=.2),'wood',bias=1.6)
+def dresser(m):           # seen from above as it stands along the side wall: plates, a cheese, bread, a jug with asters
+    m.add(box((0,.42,0),(.20,.42,1.05),bev=.05),'wood',bias=.3); m.add(box((0,.86,0),(.25,.035,1.10),bev=.1),'wood',bias=1.6); [m.add(box((.205,.42,z),(.010,.30,.28),bev=.1),'wood',bias=1.1) for z in (-.68,0,.68)]
+    for k in range(4): m.add(ell((.0,.905+.022*k,-.82),(.135-.004*k,.012,.135),nu=14,nv=4),'linen',bias=1.2-.5*(k%2))
+    m.add(tube([(0,.895,-.40),(0,1.0,-.40)],[.14,.14],14),'gold',bias=-.4); m.add(ell((.03,.96,.0),(.12,.07,.19)),'wicker',bias=.8); [m.add(box((.03,1.02,-.09+.09*k),(.06,.010,.012)),'wax',bias=.0) for k in range(3)]
+    m.add(tube([(0,.895,.42),(0,.98,.42),(0,1.07,.42),(0,1.12,.42)],[.06,.10,.07,.075],10),'glassb',bias=.8); r=np.random.default_rng(920); [m.add(ell((r.normal(0,.07),1.20+r.uniform(0,.12),.42+r.normal(0,.08)),(.035,.030,.035),nu=7,nv=5),['heather','heather','wax','gold'][i%4],bias=r.uniform(-.2,1.)) for i in range(11)]; [m.add(tube([(0,1.10,.42),(r.normal(0,.05),1.22,.42+r.normal(0,.06))],[.008]*2,4),'moss',bias=1.) for _ in range(6)]
+    [m.add(tube([(x,.895,z),(x,.97,z)],[.040,.046],8),'bronze',bias=.6) for x,z in ((.06,.78),(-.08,.84),(.02,.95))]
+def bedroll(m,c='capeb',b=.6):          # straw mattress, a blanket thrown back, a bundle for a pillow
+    m.add(box((0,.07,0),(.42,.07,.88),bev=.3),'sack',bias=.4); m.add(box((.02,.13,.20),(.44,.045,.64),(0,3,0),bev=.35),c,bias=b); m.add(box((.06,.17,-.36),(.40,.030,.14),(0,8,3),bev=.35),c,bias=b+.9); m.add(ell((0,.18,-.70),(.25,.09,.14)),'linen',bias=1.1)
+    [m.add(box((.02,.178,.20+.18*k),(.435,.004,.022),(0,3,0)),'sack',bias=1.) for k in (-1,1,2)]
+def dog_bed(m):           # a basket with an old cloak in it, a bone
+    r=np.random.default_rng(930); [m.add(tube([(.42*np.sin(t),.05+.045*j,.32*np.cos(t)) for t in np.linspace(0,6.2832,19)],[.034]*19,5),'wicker',bias=.4+.6*(j%2)) for j in range(3)]; m.add(ell((0,.07,0),(.37,.07,.27)),'plumcloth',bias=.4); m.add(ell((-.12,.12,.04),(.18,.05,.13),(0,30,0)),'plumcloth',bias=1.1); m.add(tube([(.12,.15,.10),(.27,.15,.16)],[.018]*2,5),'bone',bias=1.); [m.add(ell((x,.15,z),(.030,.026,.030),nu=7,nv=5),'bone',bias=1.) for x,z in ((.11,.085),(.13,.12),(.27,.145),(.28,.18))]
+def runner(m):            # a long mat of rags, 4.6 m
+    r=np.random.default_rng(940); C=['wicker','red','sack','capeb','wicker','plumcloth','red','sack','must','capeb']
+    for k in range(46): x=-2.25+.10*k; m.add(box((x,.012,r.normal(0,.012)),(.050,.012,.72)),C[(k//2+k//7)%10],bias=r.uniform(-1.0,-.1))
+    [m.add(box((q*2.36,.010,-.68+.085*k),(.05,.008,.012)),'sack',bias=.6) for q in (1,-1) for k in range(17)]
+def toys(m):              # a horse, a cart, three knights and a bell; somebody has been called away to eat
+    m.add(box((0,.13,0),(.10,.045,.035),(0,30,0),bev=.2),'wood',bias=1.8); m.add(box((.07,.20,-.05),(.030,.055,.024),(0,30,20),bev=.2),'wood',bias=1.8); [m.add(tube([(x,.0,z),(x*.9,.11,z*.9)],[.012]*2,4),'wood',bias=1.) for x,z in ((.08,-.02),(.05,-.07),(-.05,.06),(-.08,.02))]
+    m.add(box((-.34,.09,.10),(.10,.035,.065),(0,-20,0),bev=.1),'red',bias=.4); [m.add(tube([(-.34+dx,.05,.10+dz-.01),(-.34+dx,.05,.10+dz+.01)],[.045]*2,9),'wood',bias=1.4) for dx in (-.07,.07) for dz in (-.08,.08)]
+    for x,z,c in ((.30,.14,'capeb'),(.40,.02,'red'),(.36,-.16,'gold')): m.add(tube([(x,0,z),(x,.10,z)],[.032,.022],7),c,bias=.6); m.add(ell((x,.125,z),(.022,.026,.022),nu=7,nv=5),'wax',bias=.6)
+    m.add(tube([(.05,0,.26),(.05,.05,.26),(.05,.075,.26)],[.050,.032,.012],9),'gold',bias=.8)
 if __name__=='__main__':
     M=dict(inn_wall=lambda m:inn_wall(m,0),inn_window=lambda m:inn_wall(m,1),inn_shelf=lambda m:inn_wall(m,2),inn_pegs=lambda m:inn_wall(m,3),inn_side=inn_side,inn_rail=inn_rail)
-    P=dict(hearth=hearth,table=table,bench=bench,stool=stool,bunk=bunk,anvil=anvil,workbench=workbench,rug=rug,trestle_table=table,pallet=bunk,kettle=kettle_stool,woodpile=woodpile,herbs=herbs,trapdoor=trapdoor,manger=manger,kettle_stool=kettle_stool)
+    P=dict(hearth=hearth,table=table,bench=bench,stool=stool,bunk=bunk,anvil=anvil,workbench=workbench,rug=rug,trestle_table=table,pallet=bunk,kettle=kettle_stool,woodpile=woodpile,herbs=herbs,trapdoor=trapdoor,manger=manger,kettle_stool=kettle_stool,
+        hearse=hearse,wax_table=wax_table,osk_shelf=osk_shelf,tool_wall=tool_wall,dresser=dresser,bedroll=bedroll,bedroll_b=lambda m:bedroll(m,'plumcloth',.3),bedroll_c=lambda m:bedroll(m,'moss',.6),dog_bed=dog_bed,runner=runner,toys=toys)
     for n,b in M.items(): weapon(n,b,False)
     for n,b in P.items(): weapon(n,b)

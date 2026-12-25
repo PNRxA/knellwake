@@ -646,9 +646,24 @@ impl View {
     pub fn frame(&mut self, at: V3) {
         self.goal = at;
     }
+    /// The place in the middle of the picture.
+    pub fn middle(&self) -> V3 {
+        self.goal
+    }
     /// Jump there without gliding (a door, a new area).
     pub fn cut_to(&mut self, at: V3) {
         (self.goal, self.look, self.vel) = (at, at, V3::ZERO);
+    }
+    /// How many places of the act have their bells back, 0..=8: as many candles burn on the hearse in the gatehouse.
+    pub fn bells(&mut self, places: u8) {
+        if let Some(a) = &mut self.area {
+            a.bells = places;
+        }
+    }
+    /// A barrel that rolls towards `yaw`, every frame; it throws up water or dust by what lies under it. `Fx::barrel_end` takes it away.
+    pub fn barrel(&mut self, id: u32, at: V3, yaw: f32) {
+        let wet = self.area.as_ref().is_some_and(|a| a.wetness(at) == 2);
+        self.fx.barrel(id, at, yaw, wet);
     }
     /// A wall of books, `many` parts of 2.25 m, creaks for `wait` seconds and falls on the 3.4 m in front of it.
     pub fn topple(&mut self, at: V3, turn: f32, many: usize, wait: f32) {

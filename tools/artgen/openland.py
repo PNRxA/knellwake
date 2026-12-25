@@ -1,6 +1,6 @@
 """Open maps (`ground`, `paths`, `masses` in the looks): puts something on every hole in the ground and along the rim, and hands the rest to the painter in
 the game (crates/client/src/view/painter.rs). Nothing solid stands further than 0.3 m outside of its hole."""
-import zlib
+import heapq,zlib
 import numpy as np
 BAY=2.25
 def rects(p):             # a stepped outline as few upright boxes: bands between the heights where it changes
@@ -215,6 +215,42 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
     for x,z in way[1:5]:
         for q in ((x-5.5,z+4.6),(x+5.5,z+5.0)):
             if walkm(*q)>.6 and not paved(*q,.2) and free(q[0],q[1],1.1): put('ribbons',q[0],q[1],int(r.integers(-15,15)))
+    # no picture without something to remember: wherever a way shows only ground for a screen's width, something lies beside it
+    SMALL={'tuft','stones','gravelight','offering','lamp_hang','parapet','parapet_b','vault_low','shelf_low','thorn_low','candle_stand','lantern','post'}
+    LIE=dict(scriptorium=[('book_drift',1.2),('lectern_down',1.3),('book_drift',1.2),('pilgrim_pack',1.1)],undercroft=[('skull_heap',1.1),('bell_shard',.9),('skull_heap',1.1),('pilgrim_pack',1.1)]).get(name,[('fallen_tree',2.6),('camp',1.4),('broken_cart',1.8),('fallen_cross',1.3),('pilgrim_pack',1.1),('wall_stub',1.8),('ox_bones',1.5),('bell_shard',.9)])
+    if name=='belfry_court': LIE=[('bell_shard',.9),('wall_stub',1.8),('camp',1.4),('bell_shard',.9),('pilgrim_pack',1.1),('broken_cart',1.8)]
+    seen=[(q[1],q[2]) for q in place if q[0] not in SMALL and not q[0].startswith('grave_')]; lain=[]; stops=[]
+    for a,b in zip(way,way[1:]): stops+=[a+(b-a)*u for u in np.arange(0,1,4/max(np.hypot(*(b-a)),4))]
+    for P_ in ps: stops+=list(P_[::2])
+    # and the way somebody really goes, from the start to the nearest place, from there to the next one, and so on
+    ok1=np.array([[walkm(X0+i+.5,Z0+j+.5)>.6 for i in range(int(WX))] for j in range(int(WZ))])
+    def walk_to(a,b):
+        near_=lambda p:min((abs(p[0]-X0-.5-i)+abs(p[1]-Z0-.5-j),j,i) for j in range(ok1.shape[0]) for i in range(max(0,int(p[0]-X0)-9),min(ok1.shape[1],int(p[0]-X0)+10)) if ok1[j,i])[1:]
+        s_,e_=near_(a),near_(b); dist={s_:0}; back={}; h=[(0,s_)]
+        while h:
+            c,u=heapq.heappop(h)
+            if u==e_: break
+            for dj,di in((-1,0),(1,0),(0,-1),(0,1),(-1,-1),(-1,1),(1,-1),(1,1)):
+                v=(u[0]+dj,u[1]+di)
+                if 0<=v[0]<ok1.shape[0] and 0<=v[1]<ok1.shape[1] and ok1[v]:
+                    q_=c+np.hypot(dj,di)
+                    if q_<dist.get(v,1e9): dist[v]=q_; back[v]=u; heapq.heappush(h,(q_,v))
+        o=[e_]
+        while o[-1] in back: o.append(back[o[-1]])
+        return [np.array([X0+i+.5,Z0+j+.5]) for j,i in o[::-1]]
+    todo=[np.array(p['at'],float) for p in A.get('pieces',[])]; now=np.array(geo.get('start',todo[0]),float)
+    while todo: nx=min(range(len(todo)),key=lambda i:np.hypot(*(todo[i]-now))); stops=walk_to(now,todo[nx])[::4]+stops; now=todo.pop(nx)
+    for c in stops:
+        if any(abs(c[0]-x)<6.0 and -4.9<z-c[1]<4.4 for x,z in seen): continue
+        for _ in range(60):
+            a,q=r.uniform(0,6.28),r.uniform(1.5,4.2); x,z=c[0]+q*np.cos(a),c[1]+q*np.sin(a)*.8; k,R_=next((o for o in LIE[len(lain)%len(LIE):]+LIE if all(np.hypot(l[1]-x,l[2]-z)>42 for l in lain if l[0]==o[0])),LIE[len(lain)%len(LIE)])
+            if any(np.hypot(l[1]-x,l[2]-z)<10.5 for l in lain): continue
+            if min(walkm(x+dx*R_,z+dz*R_*.6) for dx in(-1,0,1) for dz in(-1,0,1))<.35 or not free(x,z,R_*.75): continue
+            turn=int(r.integers(-24,25))+180*int(r.integers(2)); put(k,x,z,turn); lain.append((k,x,z,turn,R_)); seen.append((x,z)); taken.append((x,z,R_))
+            if k=='camp': lights.append(dict(p=[round(float(x),2),.4,round(float(z),2)],r=2.6,s=2.3,k=1,cast=0,flick=1))
+            if k=='pilgrim_pack': lights.append(dict(p=[round(float(x),2),.4,round(float(z)+.2,2)],r=1.7,s=2.2,k=1,cast=0,flick=1))
+            break
+    print(len(lain),'things by the wayside',[(k,round(float(x)),round(float(z))) for k,x,z,*_ in lain])
     # moonlight comes through rents in the clouds, in slanting bundles, and through what is left of the trees
     if name=='scriptorium':          # lamps on long chains, where nothing else gives light
         for _ in range(int(WX*WZ/14)):

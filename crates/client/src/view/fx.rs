@@ -310,6 +310,7 @@ struct Rolling {
     p: V3,
     yaw: f32,
     turned: f32,
+    /// a wheel burns; a barrel rolls through water
     lit: bool,
     dust: f32,
     barrel: bool,
@@ -1635,8 +1636,8 @@ impl Fx {
             (w.p, w.yaw) = (p, yaw);
         }
     }
-    /// A barrel that rolls towards `yaw`: create or move.
-    pub fn barrel(&mut self, id: u32, p: V3, yaw: f32) {
+    /// A barrel that rolls towards `yaw`, through water if `wet`: create or move.
+    pub fn barrel(&mut self, id: u32, p: V3, yaw: f32, wet: bool) {
         if !self.rolling.iter().any(|w| w.id == id) {
             let node = self.a.named("barrel", 2.0, 60 + (id % 60) as usize);
             self.root.add_child(&node);
@@ -1655,7 +1656,7 @@ impl Fx {
             let way = V3::new(yaw.sin(), 0.0, yaw.cos());
             w.turned += (p - w.p).dot(way) / BARREL;
             w.dust += (p - w.p).length();
-            (w.p, w.yaw) = (p, yaw);
+            (w.p, w.yaw, w.lit) = (p, yaw, wet);
         }
     }
     /// It is gone, or it goes to pieces against something: staves, hoops and wine.
@@ -2145,14 +2146,19 @@ impl Fx {
         let b = b * Basis::from_scale(V3::splat(size));
         w.node
             .set_global_transform(Transform3D::new(b, snap(c) - b * V3::new(0.0, 0.44, 0.0)));
-        let (p, way) = (w.p, V3::new(w.yaw.sin(), 0.0, w.yaw.cos()));
-        let due = w.dust > 0.7;
+        let (p, wet) = (w.p, w.lit);
+        let way = V3::new(w.yaw.sin(), 0.0, w.yaw.cos());
+        let due = w.dust > if wet { 0.45 } else { 0.7 };
         if due {
             w.dust = 0.0;
         }
         self.mark(p, 0.30 + 0.25 * way.z.abs(), 0.28 + 0.2 * way.x.abs(), 1.8);
         if due {
-            self.dust(p - way * 0.35, 2, 0.2, 0.9, false);
+            if wet {
+                self.step(p - way * 0.3, true, true);
+            } else {
+                self.dust(p - way * 0.35, 2, 0.2, 0.9, false);
+            }
         }
     }
     fn tick_wheels(&mut self) {
