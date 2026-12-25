@@ -39,5 +39,5 @@ Remote things are shown ~100 ms in the past and interpolated. Enemy attacks are 
 that every client can show the telegraph for its full length.
 
 ## Online by code
-Lilypad v0.1.6. Its docs/INTEGRATING.md is binding, above all steps 4 and 6 and the required tests: guests get a listener of their own on
+Lilypad v0.2.0. Its docs/INTEGRATING.md is binding, above all steps 4 and 6 and the required tests: guests get a listener of their own on
 127.0.0.1:0 and never the rights of the local player; SIGPIPE is blocked in our runtimes. No code or tunnel address is ever logged.
