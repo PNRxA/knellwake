@@ -174,6 +174,8 @@ pub struct Around<'a> {
     pub furrows: &'a [(V2, V2, f32)],
     /// Who holds a net with whom.
     pub nets: &'a [(EnemyId, EnemyId)],
+    /// Groups that strike in time (`beat.rs`).
+    pub times: &'a [crate::beat::Time],
     pub waters: &'a Waters,
     pub level: f32,
     pub at: u32,
@@ -227,7 +229,10 @@ impl Foe {
             },
             hp: d.hp * size * hp,
             hp_max: d.hp * size * hp,
-            armour: d.armour * size,
+            armour: d.armour
+                * size
+                * d.arms
+                    .map_or(1.0, |a| f32::from(a.first) / f32::from(a.most.max(1))),
             armour_max: d.armour * size,
             act: Act::Idle,
             since: 0.0,
@@ -375,6 +380,16 @@ impl Foe {
         self.turn = None;
         // (What a phase begins with is still to come.)
         self.begin(Act::Stagger, secs);
+    }
+
+    /// More arms, or fewer: each is a part of its armour.
+    pub(crate) fn grows(&mut self, most: u8, by: i8) {
+        let one = self.armour_max / f32::from(most.max(1));
+        self.armour = (self.armour + one * f32::from(by)).clamp(0.0, self.armour_max);
+        // (Not a crumb of one.)
+        if self.armour < one * 0.05 {
+            self.armour = 0.0;
+        }
     }
 
     /// The next phase begins now, if its health says so.
@@ -640,6 +655,14 @@ impl Foe {
         let to = prey.pos - self.pos;
         let dist = to.len();
         let quick = self.quick(d);
+        if d.arms.is_some() {
+            // For how long it has had none.
+            self.filled = if self.armour > 0.0 {
+                0.0
+            } else {
+                self.filled + a.dt
+            };
+        }
         if let Some(slot) = self.slot {
             // With the others, not alone. (At a run: whoever is still on the way is no danger.)
             self.turn = None;
@@ -659,7 +682,7 @@ impl Foe {
         // Is it our turn?
         if let Some((_, for_)) = &mut self.turn {
             *for_ += a.dt;
-            if *for_ > PATIENCE {
+            if *for_ > PATIENCE && a.times.iter().all(|t| t.group != self.group) {
                 self.turn = None;
                 self.pause = 0.8;
             }
@@ -688,7 +711,9 @@ impl Foe {
             let reach = dist <= at.range[1] + 0.35 && dist >= at.range[0] - 0.3;
             let (near, far) = (i32::from(at.near), i32::from(at.far));
             let room = turns.now[t].0 + near <= NEAR && turns.now[t].1 + far <= FAR;
-            if reach && self.sees && faces && room && turns.gap[t] <= 0.0 {
+            // (Those who strike on a beat do so all together.)
+            let gap = turns.gap[t] <= 0.0 || self.time(a).is_some();
+            if reach && self.sees && faces && room && gap && self.in_time(d, a, i) {
                 turns.now[t].0 += near;
                 turns.now[t].1 += far;
                 turns.gap[t] = GAP;
@@ -770,6 +795,13 @@ impl Foe {
             }
             if !mine || self.cooldowns[i] > 0.0 || at.lit.is_some_and(|l| l != self.lit.is_some()) {
                 return 0.0;
+            }
+            if let Some(arms) = &d.arms {
+                let has = arms.count(self.armour, self.armour_max);
+                let bare = has == 0 && self.filled > arms.secs;
+                if has < at.needs || at.arms < 0 && !bare {
+                    return 0.0;
+                }
             }
             let fits = dist >= at.range[0] - 0.3 && dist <= at.range[1] + 0.35;
             // Those who chase may choose what they can reach by going closer.

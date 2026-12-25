@@ -238,6 +238,33 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
         }
         return s;
     }
+    if who == "gatehouse" {
+        // everybody where they belong of an evening
+        let all = [
+            (Kind::Osk, -1.0, -2.3, 0.5),
+            (Kind::Tamsin, 4.9, -1.9, -0.5),
+            (Kind::Penny, -2.6, 1.9, 0.9),
+            (Kind::Dog, 0.9, -1.4, 0.3),
+            (Kind::Warden(set(dress)), 1.4, 0.9, 2.6),
+        ];
+        for (k, x, z, turn) in all {
+            s.add(v, k, c + V3::new(x, 0.0, z), turn, vec![]);
+        }
+        return s;
+    }
+    if who == "home" {
+        let all = [
+            (Kind::Osk, -2.6, 0.0),
+            (Kind::Tamsin, -0.7, -0.2),
+            (Kind::Penny, 2.0, -0.4),
+            (Kind::Dog, 0.6, 1.3),
+            (Kind::Warden(set(dress)), -4.6, 0.6),
+        ];
+        for (k, x, z) in all {
+            s.add(v, k, c + V3::new(x, 0.0, z), face, vec![]);
+        }
+        return s;
+    }
     if who == "sea" {
         let all = [
             (Kind::Cockler, -3.6, 1.6),

@@ -723,6 +723,12 @@ impl Mirror {
         area.map_or((1.0, V2::ZERO), |a| a.waters.takes(p, self.level(c)))
     }
 
+    /// How many arms this one has, if it is one of those.
+    pub fn arms(&self, c: &Content, f: &FoeView) -> Option<u8> {
+        let a = c.foe(f.snap.kind)?.arms?;
+        Some(a.count(f32::from(f.snap.armour) - 0.9, 126.0))
+    }
+
     /// What goes round this one just now, and where it is: it hangs still when they are off balance
     /// or have not woken.
     pub fn orbit<'a>(

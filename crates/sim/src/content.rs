@@ -117,6 +117,10 @@ pub struct FoeDef {
     /// While so many of its kind sing in its group, nobody of them dies.
     #[serde(default)]
     pub choir: u8,
+    /// Beats time for its group (`beat.rs`).
+    pub beat: Option<BeatDef>,
+    /// Its armour is arms, made of those who fall beside it.
+    pub arms: Option<ArmsDef>,
     /// Holds a net together with another of its kind.
     pub net: Option<NetDef>,
     /// Belongs to the players: nobody can hurt it, and it hurts nobody.
@@ -157,6 +161,46 @@ pub struct OrbitDef {
     pub secs: f32,
     pub damage: f32,
     pub push: f32,
+}
+
+/// All blows of its group land on the beat.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct BeatDef {
+    /// From beat to beat, by the clock of the world.
+    pub secs: f32,
+    /// The attack that is the sign for a beat; it lands on it.
+    pub key: String,
+    /// Before each beat of this number it is this one instead.
+    pub each: u8,
+    pub holds: String,
+    /// Seconds of silence after a Toll into the sign, and the part of their health the others lose.
+    pub hushed: f32,
+    pub part: f32,
+}
+
+/// Each arm is an equal part of its armour. Attacks use them up ([`AttackDef::arms`]).
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct ArmsDef {
+    pub most: u8,
+    /// So many at the beginning.
+    pub first: u8,
+    /// Whoever falls within this distance becomes one.
+    pub radius: f32,
+    /// Without any it runs away, so many times as fast, for so many seconds at least, and blows do
+    /// so many times their damage.
+    pub speed: f32,
+    pub secs: f32,
+    pub times: f32,
+}
+
+impl ArmsDef {
+    /// How many that are.
+    pub fn count(&self, armour: f32, most: f32) -> u8 {
+        let one = most / f32::from(self.most.max(1));
+        (armour / one - 0.02).ceil().max(0.0) as u8
+    }
 }
 
 /// How something burns: so many seconds and that is its end, `speed` times as fast meanwhile.
@@ -340,6 +384,15 @@ pub struct AttackDef {
     /// Whoever stands at the last of its places when that is written stops it.
     #[serde(default)]
     pub wiped: bool,
+    /// Arms it costs, or gives (negative), and how many it needs. One that gives some is only done
+    /// without any.
+    #[serde(default)]
+    pub arms: i8,
+    #[serde(default)]
+    pub needs: u8,
+    /// While it is announced, blows put off balance so many times as much.
+    #[serde(default = "one")]
+    pub soft: f32,
     /// A cloud goes out from where it comes down.
     pub cloud: Option<CloudDef>,
     /// Hero only: times it can be used more before it has to recover.
@@ -451,6 +504,8 @@ pub enum Strike {
     Alarm {
         radius: f32,
     },
+    /// The sign for the others to strike (`BeatDef`).
+    Beat {},
 }
 
 fn eight() -> u8 {
@@ -521,6 +576,7 @@ impl AttackDef {
             Strike::Water { .. }
             | Strike::Roots {}
             | Strike::Alarm { .. }
+            | Strike::Beat {}
             | Strike::Shots { .. }
             | Strike::Aura { .. }
             | Strike::Call { .. }
@@ -1296,6 +1352,20 @@ impl Content {
                 if let Strike::Shots { count, .. } = a.strike {
                     ensure((1..=24).contains(&count), format!("{k}/{}: shots", a.key))?;
                 }
+            }
+            if let Some(b) = &f.beat {
+                let sign = |k: &String| {
+                    let a = f.attacks.iter().find(|a| a.key == *k);
+                    a.is_some_and(|a| a.weight == 0.0 && a.windup + 0.3 < b.secs)
+                };
+                ensure(
+                    sign(&b.key) && sign(&b.holds) && f.is_boss(),
+                    format!("{k}: beat"),
+                )?;
+            }
+            if let Some(a) = &f.arms {
+                let ok = a.most > 0 && a.first <= a.most && f.armour > 0.0;
+                ensure(ok, format!("{k}: arms"))?;
             }
             for p in &f.phases {
                 let ok = !p.attacks.is_empty() && p.attacks.iter().chain(&p.first).all(known);

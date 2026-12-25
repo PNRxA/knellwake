@@ -72,6 +72,15 @@ pub enum Kind {
     Strandling,
     /// the boss: ribs of a ship, a bell buoy for a head
     Tidewife,
+    // those one meets; nobody fights them
+    /// the healer: broad, spectacles, a stick with a lantern
+    Osk,
+    /// the smith
+    Tamsin,
+    /// the mule
+    Penny,
+    /// `posed`: somebody has fed it
+    Dog,
 }
 
 impl Kind {
@@ -100,8 +109,16 @@ impl Kind {
             "shallow_twin" => Self::Twin(Outfit::knight(2)),
             "strandling" => Self::Strandling,
             "tidewife" => Self::Tidewife,
+            "osk" => Self::Osk,
+            "tamsin" => Self::Tamsin,
+            "penny" => Self::Penny,
+            "dog" => Self::Dog,
             _ => return None,
         })
+    }
+    /// One of the living.
+    pub fn is_friend(self) -> bool {
+        matches!(self, Self::Osk | Self::Tamsin | Self::Penny | Self::Dog)
     }
     pub fn is_warden(self) -> bool {
         matches!(self, Self::Warden(_))
@@ -379,6 +396,44 @@ fn spec(k: Kind) -> &'static Spec {
             mesh: "tw_skirt",
             scale: 1.0,
             radius: 1.1,
+            ..MADE
+        },
+        Kind::Osk => &Spec {
+            mesh: "osk",
+            scale: 0.97,
+            idle: "Idle_Torch",
+            walk: "Walk_Formal",
+            run: "Walk_Formal",
+            stride: (1.2, 1.2),
+            run_from: 99.0,
+            weapon: Some(("osk_staff", 0.5, 1.0)),
+            radius: 0.3,
+            eye: [0.0; 3],
+            posture: &[(Chest, [4.0, 0.0, 0.0]), (Head, [-30.0, 0.0, 4.0])],
+        },
+        Kind::Tamsin => &Spec {
+            mesh: "tamsin",
+            scale: 1.05,
+            idle: "Idle_FoldArms",
+            walk: "Walk",
+            run: "Jog_Fwd",
+            stride: (1.45, 5.2),
+            run_from: 3.0,
+            weapon: None,
+            radius: 0.3,
+            eye: [0.0; 3],
+            posture: &[(Head, [-26.0, 0.0, 0.0])],
+        },
+        Kind::Penny => &Spec {
+            mesh: "pn_body",
+            scale: 1.04,
+            radius: 0.5,
+            ..MADE
+        },
+        Kind::Dog => &Spec {
+            mesh: "dg_body",
+            scale: 1.3,
+            radius: 0.2,
             ..MADE
         },
         Kind::OldHarrow => &Spec {

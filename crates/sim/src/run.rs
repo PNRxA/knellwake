@@ -812,10 +812,12 @@ impl Run {
             f.count(&c.foes[f.def], &mut turns);
         }
         let level = self.level(area, at);
+        let times = self.times(c, at, dt);
         let furrows = self.furrows.make_contiguous();
 
         let around = Around {
             nets: &self.nets,
+            times: &times,
             waters: &area.waters,
             level,
             furrows,
@@ -1002,6 +1004,10 @@ impl Run {
                 self.out.push((Scope::Near(from), echo));
             }
         }
+        if let Some(arms) = d.arms.filter(|_| def.arms != 0) {
+            let it = self.foes.iter_mut().find(|f| f.id == id);
+            it.expect("found above").grows(arms.most, -def.arms);
+        }
         match &def.strike {
             &Strike::Shots { count, degrees, .. } => {
                 let n = f32::from(count);
@@ -1147,6 +1153,9 @@ impl Run {
         if f.act == Act::Posed {
             f.unmask();
         }
+        if let Some(arms) = d.arms.filter(|_| f.armour <= 0.0) {
+            damage *= arms.times;
+        }
         if let Some(part) = d.warded.filter(|_| warded) {
             damage *= part;
         }
@@ -1202,8 +1211,10 @@ impl Run {
             self.crack(c, at, i);
         } else if guard.is_none() && !(armoured && b.stagger < 25.0) {
             // (Armour holds against light blows.)
-            let firm = f.act == Act::Windup && d.attack(f.attack).firm;
-            if f.shake(d, b.stagger) && !firm && !steady {
+            let winds = f.act == Act::Windup;
+            let firm = winds && d.attack(f.attack).firm;
+            let soft = if winds { d.attack(f.attack).soft } else { 1.0 };
+            if f.shake(d, b.stagger * soft) && !firm && !steady {
                 self.unbalance(c, at, i, if d.is_boss() { 1.8 } else { 0.8 });
             }
         }
@@ -1213,11 +1224,15 @@ impl Run {
     pub(crate) fn unbalance(&mut self, c: &Content, at: u32, i: usize, secs: f32) {
         let f = &mut self.foes[i];
         let secs = secs.max(c.foes[f.def].fall.map_or(0.0, |f| f.secs));
+        let conducts = f.conducts(&c.foes[f.def]);
         if matches!(f.act, Act::Windup | Act::Strike) {
             let cancel = ServerMsg::Cancel { at, enemy: f.id };
             self.out.push((Scope::Near(f.pos), cancel));
         }
         f.stagger(secs);
+        if conducts {
+            self.stops(c, at, i);
+        }
     }
 
     /// Its armour is gone: a good moment for everybody.
@@ -1350,6 +1365,14 @@ impl Run {
                 self.die(c, i, None);
                 continue;
             }
+            if f.conducts(&c.foes[f.def]) {
+                self.breaks(c, at, i);
+            }
+            // (Some may have fallen.)
+            let Some(i) = self.foes.iter().position(|f| f.id == id) else {
+                continue;
+            };
+            let f = &mut self.foes[i];
             let boss = c.foes[f.def].is_boss();
             let had = f.armour > 0.0;
             f.armour -= crack;

@@ -374,6 +374,9 @@ impl Run {
             .filter(|f| f.awake && f.dying.is_none())
         {
             let d = &c.foes[f.def];
+            if let Some(arms) = d.arms.filter(|a| f.pos.dist(pos) < a.radius) {
+                f.grows(arms.most, 1);
+            }
             for m in &d.mind {
                 let Mind::Feed { radius, most } = m else {
                     continue;

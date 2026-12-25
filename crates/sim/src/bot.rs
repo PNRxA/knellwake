@@ -271,7 +271,15 @@ impl Bot {
             .clouds
             .iter()
             .any(|c| c.seeks.is_some() && c.holds(h.pos, m.now));
-        input.toll = h.bell >= 100.0 && (crowd >= few || tough || bees);
+        // Somebody beats time: the bell is for the moment the hands go up.
+        let times = m.foes.values().filter_map(|f| {
+            let d = c.foe(f.snap.kind)?;
+            let up = d.beat.as_ref().filter(|_| f.pos.dist(h.pos) < 16.0)?;
+            let up = up.key == d.attack(f.snap.attack as usize).key && f.snap.act == Act::Windup;
+            Some(up && f.pos.dist(h.pos) < c.hero.toll.radius)
+        });
+        let now = times.max().unwrap_or(crowd >= few || tough);
+        input.toll = h.bell >= 100.0 && (now || bees);
         if to.len() > reach {
             input.go = self.towards(c, h, m, foe.pos);
             if h.ready(1) && to.len() < 11.0 {

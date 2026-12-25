@@ -86,8 +86,12 @@ def lych(m):              # a roof on four posts over a way that runs left to ri
         for k in range(6):
             z=-3.6
             while z<3.55:
-                w=min(r.uniform(.28,.42),3.6-z); u=k/6; a=A([(1.25*(1-u)),2.34+.95*u]); b=A([(1.25*(1-u-.19)),2.34+.95*(u+.19)]); p=[(q*a[0],a[1]+.05,z+.01),(q*a[0],a[1]+.05,z+w-.01),(q*b[0],b[1],z+w-.01),(q*b[0],b[1],z+.01)]; m.add((A(p),A([[0,1,2],[0,2,3]])),'slate',bias=r.choice((-.5,.1,.5)),flat=True); z+=w
-    m.add(box((0,3.32,0),(.09,.07,3.65),bev=.2),'wall',bias=.9); m.add(slab([(-1.15,0),(1.15,0),(0,.88)],.05,(0,2.38,3.35)),'wood',bias=.2,flat=True); m.add(tube([(0,3.3,3.5),(0,3.85,3.5)],[.04,.03],5),'iron',bias=1.8); m.add(tube([(-.16,3.66,3.5),(.16,3.66,3.5)],[.03]*2,5),'iron',bias=1.8)
+                w=min(r.uniform(.28,.42),3.6-z); u=k/6
+                if -1.75-.22*((k*3+q)%4)<z<1.55+.2*((k*5+q)%4): z+=w; continue          # the middle has fallen in: one sees the way through
+                a=A([(1.25*(1-u)),2.34+.95*u]); b=A([(1.25*(1-u-.19)),2.34+.95*(u+.19)]); p=[(q*a[0],a[1]+.05,z+.01),(q*a[0],a[1]+.05,z+w-.01),(q*b[0],b[1],z+w-.01),(q*b[0],b[1],z+.01)]; m.add((A(p),A([[0,1,2],[0,2,3]])),'slate',bias=r.choice((-.5,.1,.5)),flat=True); z+=w
+    for z in (-1.5,-.75,0,.75,1.5): [m.add(tube([(q*1.22,2.36,z),(q*.04,3.26,z)],[.045,.04],5),'wood',bias=1.) for q in (1,-1) if (z,q)!=(.75,1)]
+    [m.add(box((r.uniform(-1.1,1.1),.03,r.uniform(-1.8,1.8)),(.15,.02,.12),(0,r.uniform(0,90),0)),'slate',bias=r.uniform(.2,1.2)) for _ in range(11)]
+    m.add(box((0,3.32,0),(.07,.06,3.65),bev=.2),'wood',bias=.9); m.add(slab([(-1.15,0),(1.15,0),(0,.88)],.05,(0,2.38,3.35)),'wood',bias=.2,flat=True); m.add(tube([(0,3.3,3.5),(0,3.85,3.5)],[.04,.03],5),'iron',bias=1.8); m.add(tube([(-.16,3.66,3.5),(.16,3.66,3.5)],[.03]*2,5),'iron',bias=1.8)
     m.add(tube([(0,2.45,2.4),(0,1.95,2.4)],[.012]*2,4),'iron',bias=1.4); m.add(box((0,1.78,2.4),(.09,.14,.09),bev=.4),'fire',bias=.6); m.add(ell((0,1.95,2.4),(.15,.06,.15)),'iron',bias=1.6)
 def gate_arch(m):         # a pointed arch between two piers, 6 m wide, a bell in it: the way out of the graveyard
     r=np.random.default_rng(430); o=[(-3.0*np.cos(t),2.7+1.75*np.sin(t)**.8) for t in np.linspace(.0,PI,19)]
@@ -113,7 +117,47 @@ def roots(m):             # what a felled tree has left in the ground
     m.add(tube([(0,-.05,0),(0,.20,0),(0,.24,0)],[.24,.19,.15],9),'bark',bias=.2); m.add(ell((0,.24,0),(.15,.02,.15)),'wood',bias=1.8)
 def stones_(m):
     r=np.random.default_rng(7); [m.add(box((r.uniform(-.6,.6),.06,r.uniform(-.45,.45)),(r.uniform(.09,.22),r.uniform(.05,.12),r.uniform(.08,.17)),(r.uniform(-15,15),r.uniform(0,90),r.uniform(-15,15)),bev=.3),'wall',bias=r.choice((-.3,.3,.8))) for _ in range(8)]; [m.add(ell((r.uniform(-.6,.6),.03,r.uniform(-.45,.45)),(.16,.05,.12),nu=7,nv=5),'moss',bias=r.uniform(-1.,.2)) for _ in range(5)]
+# --- hundreds of small graves: knee high, so nobody is stopped by them. Origin at the head end, the grave lies towards +z
+HEAD=[lambda w,h:[(-w,0),(w,0),(w,h*.68),(w*.72,h*.90),(0,h),(-w*.72,h*.90),(-w,h*.68)],lambda w,h:[(-w,0),(w,0),(w,h*.80),(w*1.12,h*.80),(0,h*1.12),(-w*1.12,h*.80),(-w,h*.80)],lambda w,h:[(-w,0),(w,0),(w,h*.96),(w*.5,h),(-w*.5,h*.86),(-w,h*.92)],lambda w,h:[(-w*.8,0),(w*.8,0),(w,h*.55),(w*.55,h*.80),(w*.3,h),(-w*.3,h),(-w*.55,h*.80),(-w,h*.55)]]
+def headstone(m,v=0,h=.62,w=.24,lean=(-6,0,4),broken=False):
+    r=np.random.default_rng(480+v); o=HEAD[v%4](w,h)
+    if broken: o=[(-w,0),(w,0),(w,h*.42),(w*.35,h*.60),(-w*.2,h*.44),(-w,h*.66)]
+    m.add(slab(o,.065,(0,-.05,0),lean,bevel=.10),'wall',bias=r.choice((.5,.8,1.1)),flat=True); q=.075
+    if not broken:
+        k=v%4
+        if k==0: m.add(tube([(.10*np.cos(t)-.02,h*.66+.075*np.sin(t),q) for t in np.linspace(0,2*PI,11)],[.014]*11,4),'ink'); m.add(box((-.02,h*.38,q),(.012,.09,.008)),'ink')
+        elif k==1: m.add(box((0,h*.52,q),(.014,.13,.008)),'ink'); m.add(box((0,h*.62,q),(.075,.014,.008)),'ink')
+        else: [m.add(box((r.uniform(-.02,.02),h*(.70-.13*i),q),(w*r.uniform(.45,.68),.011,.008)),'ink') for i in range(3)]
+    [m.add(ell((r.uniform(-w,w),h*r.uniform(.0,.1),.06),(.10,.05,.07),nu=7,nv=5),'moss',bias=r.uniform(-1.2,.3)) for _ in range(3)]; m.add(ell((r.uniform(-.1,.1),h*(.62 if broken else .93),0),(w*.55,.035,.075),nu=7,nv=5),'moss',bias=.2)
+def grave_a(m,v): r=np.random.default_rng(490+v); headstone(m,v,[.66,.60,.70,.56][v%4],lean=[(-5,0,3),(-9,0,-5),(4,6,2),(-14,-4,7)][v%4])
+def grave_kerb(m):        # a frame of stone, ivy inside
+    r=np.random.default_rng(500); headstone(m,2,.58,.26,(-2,0,-2)); [m.add(box((x,.05,z),(a,.07,b),(0,0,r.uniform(-3,3)),bev=.2),'wall',bias=r.choice((.3,.8))) for x,z,a,b in ((-.38,.55,.06,.45),(.38,.50,.06,.40),(-.38,1.42,.06,.36),(.39,1.38,.06,.40),(0,1.80,.42,.06))]; [m.add(ell((r.uniform(-.28,.28),.07,r.uniform(.25,1.65)),(.10,.035,.09),nu=6,nv=5),'moss',bias=r.uniform(-.8,.7)) for _ in range(11)]
+def grave_sunk(m):        # the ground has given way, the stone has gone after it
+    r=np.random.default_rng(503); headstone(m,0,.44,.25,(-24,5,13))
+def grave_broken(m): r=np.random.default_rng(506); headstone(m,1,.62,.25,(-3,0,-4),True); m.add(slab([(-.24,-.12),(.22,-.16),(.24,.16),(.0,.24),(-.22,.14)],.06,(.14,.06,.42),(-84,0,24),bevel=.1),'wall',bias=.9,flat=True)
+def grave_cross(m,v=0):   # sticks and wire for whoever had nothing
+    r=np.random.default_rng(510+v); M=rot([(-6,0,9),(5,0,-12)][v]); P=lambda q:M@A(q); ramp=['wood','iron'][v]; m.add(tube([P((0,-.05,0)),P((0,.82,0))],[.034,.028],5),ramp,bias=1.2); m.add(tube([P((-.21,.56,0)),P((.21,.60,0))],[.028,.026],5),ramp,bias=1.6)
+    if v==1: m.add(tube([P((.12*np.cos(t),.58+.12*np.sin(t),0)) for t in np.linspace(0,2*PI,11)],[.014]*11,4),ramp,bias=1.4)
+    else: m.add(tube([P((.09*np.cos(t),.48+.085*np.sin(t),.04)) for t in np.linspace(0,2*PI,11)],[.026]*11,5),'moss',bias=.6)
+def grave_fence(m):       # a small iron fence round it, one side trodden down
+    r=np.random.default_rng(515); headstone(m,3,.70,.23,(-3,0,0)); c=[(-.52,-.22),(.52,-.22),(.52,1.95),(-.52,1.95)]
+    for (x0,z0),(x1,z1) in zip(c,c[1:]+c[:1]):
+        L=np.hypot(x1-x0,z1-z0); n=max(2,int(L/.17)); down=z0>1 and z1>1
+        for i in range(n+1): u=i/n; x,z=x0+(x1-x0)*u,z0+(z1-z0)*u; flat=down and .3<u<.8; m.add(tube([(x,0,z),(x,.16 if flat else .42+(.10 if i in(0,n) else 0),z+(.22 if flat else 0))],[.013,.009],4),'iron',bias=1.7)
+        for y in (.12,.33):
+            if not(down and y>.2): m.add(tube([(x0,y,z0),(x1,y,z1)],[.011]*2,4),'iron',bias=1.3)
+def grave_fresh(m):       # dug today: dark earth, a spade left in it, planks
+    r=np.random.default_rng(520); m.add(tube([(.30,.12,1.1),(.52,1.02,.92)],[.022,.020],6),'wood',bias=1.8); m.add(tube([(.43,1.03,.92),(.62,1.0,.92)],[.022]*2,5),'wood',bias=1.8); m.add(slab([(-.09,0),(.09,0),(.08,-.20),(0,-.26),(-.08,-.20)],.015,(.30,.16,1.10),(10,0,-13)),'iron',bias=2.,flat=True); m.add(box((-.62,.04,.9),(.07,.02,.80),(0,5,0),bev=.2),'wood',bias=1.); m.add(box((-.72,.07,1.0),(.07,.02,.74),(0,-7,2),bev=.2),'wood',bias=.4); m.add(tube([(0,.0,.0),(.02,.60,-.04)],[.026,.022],5),'wood',bias=1.4); m.add(tube([(-.15,.42,-.02),(.17,.45,-.02)],[.022]*2,5),'wood',bias=1.7)
+def offering(m):          # what people have left: flowers in a jar, a loaf, a stub of a candle
+    m.add(tube([(0,0,0),(0,.05,0),(0,.13,0),(0,.16,0)],[.05,.065,.05,.055],8),'glassb',bias=1.); [m.add(tube([(0,.13,0),(.05*np.sin(a),.24,.05*np.cos(a)),(.13*np.sin(a),.30,.13*np.cos(a))],[.009]*3,4),'moss',bias=.6) for a in np.linspace(0,5.4,6)]; [m.add(ell((.13*np.sin(a),.31,.13*np.cos(a)),(.035,.025,.035),nu=7,nv=5),['bone','red','bone'][i%3],bias=[.6,.2,1.2][i%3]) for i,a in enumerate(np.linspace(0,5.4,6))]
+    m.add(ell((.26,.04,.10),(.09,.05,.06)),'leather',bias=1.4); m.add(tube([(-.22,0,.06),(-.22,.09,.06)],[.032,.028],7),'wax',bias=.2); m.add(tube([(-.17,0,.16),(-.17,.05,.16)],[.030,.028],7),'wax',bias=-.4)
+def gravelight(m):        # a small lantern on a stone: it shows the way
+    m.add(box((0,.06,0),(.13,.08,.11),(0,14,0),bev=.2),'wall',bias=.8); m.add(tube([(0,.13,0),(0,.16,0),(0,.32,0),(0,.35,0)],[.075,.062,.062,.045],8),'fire',bias=.6); [m.add(tube([(.07*np.sin(a),.14,.07*np.cos(a)),(.07*np.sin(a),.34,.07*np.cos(a))],[.011]*2,4),'iron',bias=1.4) for a in np.linspace(.4,5.1,4)]; m.add(tube([(0,.34,0),(0,.37,0),(0,.42,0)],[.085,.06,.012],8),'iron',bias=1.7)
+def ribbons(m):           # a rope between two stakes, a strip of cloth for everybody who went this way
+    r=np.random.default_rng(530); [m.add(tube([(x,-.05,0),(x+dx,1.5,.03)],[.045,.034],6),'wood',bias=1.) for x,dx in ((-1.1,-.06),(1.1,.09))]; f=lambda t:A([-1.16+2.35*t,1.42-.30*4*t*(1-t),.02]); m.add(tube([f(t) for t in np.linspace(0,1,9)],[.014]*9,4),'sack',bias=1.)
+    for i in range(13): t=.06+.88*i/12; p=f(t); L=r.uniform(.28,.62); b=r.uniform(-.10,.16); m.add(tube([p,p+A([b*.4,-L*.5,.03]),p+A([b,-L,.05])],[.030,.040,.022],6,flat=.25),['red','linen','bone','capeb','linen'][i%5],bias=r.uniform(-.4,1.2))
 if __name__=='__main__':
-    P=dict(mound=mound,mound_b=lambda m:mound(m,1),slab_down=slab_down,roots=roots,stones=stones_,crypt_wall=lambda m:crypt_wall(m,0),crypt_wall_b=lambda m:crypt_wall(m,1),crypt_lit=lambda m:crypt_wall(m,2),crypt_door=crypt_door,slates=slates,slates_b=lambda m:slates(m,seed=1,gap=.14),shingles=lambda m:slates(m,'wood',2,.03),ridge=ridge,hut_wall=lambda m:hut_wall(m,0),hut_plain=lambda m:hut_wall(m,2),hut_door=lambda m:hut_wall(m,1),
+    P=dict(grave_s0=lambda m:grave_a(m,0),grave_s1=lambda m:grave_a(m,1),grave_s2=lambda m:grave_a(m,2),grave_s3=lambda m:grave_a(m,3),grave_kerb=grave_kerb,grave_sunk=grave_sunk,grave_broken=grave_broken,grave_cross=grave_cross,grave_wire=lambda m:grave_cross(m,1),grave_fence=grave_fence,grave_fresh=grave_fresh,offering=offering,gravelight=gravelight,ribbons=ribbons,
+        mound=mound,mound_b=lambda m:mound(m,1),slab_down=slab_down,roots=roots,stones=stones_,crypt_wall=lambda m:crypt_wall(m,0),crypt_wall_b=lambda m:crypt_wall(m,1),crypt_lit=lambda m:crypt_wall(m,2),crypt_door=crypt_door,slates=slates,slates_b=lambda m:slates(m,seed=1,gap=.14),shingles=lambda m:slates(m,'wood',2,.03),ridge=ridge,hut_wall=lambda m:hut_wall(m,0),hut_plain=lambda m:hut_wall(m,2),hut_door=lambda m:hut_wall(m,1),
         thorn_a=lambda m:thorn(m,0),thorn_b=lambda m:thorn(m,1,1.2,1.6),thorn_c=lambda m:thorn(m,2,1.55,1.1),thorn_low=lambda m:thorn(m,3,.75,.60),cypress=cypress,cypress_b=lambda m:cypress(m,1,3.8),lych=lych,gate_arch=gate_arch,yew=yew)
     for n,b in P.items(): weapon(n,b)

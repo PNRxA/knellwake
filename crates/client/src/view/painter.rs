@@ -47,6 +47,19 @@ pub struct Window {
     n: u32,
     w: f32,
     h: f32,
+    #[serde(default)]
+    kind: Gap,
+}
+#[derive(Deserialize, Clone, Copy, PartialEq, Eq, Debug, Default)]
+#[serde(rename_all = "lowercase")]
+enum Gap {
+    /// a lancet with its stonework
+    #[default]
+    Window,
+    /// long rents in the clouds
+    Cloud,
+    /// spots under a bare crown
+    Leaves,
 }
 /// Where the fog begins and where it is thickest, metres from the edge of the ground.
 #[derive(Deserialize, Clone, Copy, Debug)]
@@ -112,6 +125,10 @@ pub struct Recipe {
     /// under the open sky: how much of the ground the moon finds between the clouds, 0..1
     #[serde(default)]
     open: f32,
+    /// graves that are part of the ground: head end, length, turn in degrees, what lies on them
+    /// (0 grass, 1 bare earth, 2 sunk in, 3 dug today, 4 ivy in a kerb)
+    #[serde(default)]
+    mounds: Vec<(f32, f32, f32, f32, u8)>,
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -192,6 +209,8 @@ pub struct Inks {
     pub water: u8,
     pub leaf: u8,
     pub pale: u8,
+    pub dry: u8,
+    pub wood: u8,
 }
 
 fn hash(a: u32, b: i32, c: i32, d: u32) -> u32 {
@@ -528,7 +547,8 @@ fn clean(m: &mut [bool], k: usize, times: usize) {
     }
 }
 
-const KINDS: [&str; 4] = ["slab", "cobble", "garden", "ledger"];
+const KINDS: [&str; 5] = ["slab", "cobble", "garden", "ledger", "plank"];
+const PLANK: usize = 4;
 
 impl Painter {
     pub fn new(
@@ -586,7 +606,7 @@ impl Painter {
             for i in M..M + W {
                 let k = j * BW + i;
                 floor.extend(c.pixel(k));
-                floor.push(if lit[k] { 255 } else { 0 });
+                floor.push(lit[k]);
             }
         }
         Painted {
@@ -634,40 +654,127 @@ impl Painter {
             air: vec![0; AW * AH * 4],
         }
     }
-    /// Whether light from a window falls on this spot of the floor.
-    fn through(&self, x: f32, z: f32) -> bool {
-        const SPRING: f32 = 0.58;
+    /// Where the light of the windows, the clouds and the bare crowns falls on a grid of spots; nothing if none of it does.
+    /// Goes from light to light and looks only at the spots it can reach. `whole`: the shafts in the air have no flakes.
+    fn cast(
+        &self,
+        (nx, nz): (usize, usize),
+        x: impl Fn(usize) -> f32,
+        z: impl Fn(usize) -> f32,
+        whole: bool,
+    ) -> Option<Vec<bool>> {
         let lean = self.moon[0] / self.moon[2];
-        self.recipe.windows.iter().any(|w| {
-            (0..w.n).any(|i| {
-                let tall = i == w.n / 2 && w.n % 2 == 1;
-                let h = w.h * if tall { 1.1 } else { 0.92 };
-                let v = (z - w.z) / h;
-                if v <= 0.0 || v >= 1.0 {
-                    return false;
-                }
-                let x0 = w.x + (i as f32 - (w.n as f32 - 1.0) * 0.5) * w.w * 1.19;
-                let u = (x - x0 - (z - w.z) * lean) / (w.w * 0.5);
-                let a = u.abs();
-                let top = if v < SPRING {
-                    1.0
-                } else {
-                    (1.0 - ((v - SPRING) / (1.0 - SPRING)).powf(1.55))
-                        .max(0.0)
-                        .sqrt()
+        let (px, pz) = (1.0 / (x(1) - x(0)), 1.0 / (z(1) - z(0)));
+        let (left, right, up, down) = (x(0), x(nx - 1), z(0), z(nz - 1));
+        // the spots between two places, with one to spare on either side
+        let span = |a: f32, b: f32, from: f32, by: f32, n: usize| {
+            let f = |v: f32, more: f32| ((v - from) * by + more).clamp(0.0, n as f32) as usize;
+            f(a, -1.0)..f(b, 2.0)
+        };
+        let mut m = Vec::new();
+        for w in &self.recipe.windows {
+            let far = w.w * w.n as f32 * 0.75 + 0.8;
+            let side = w.h * 1.1 * lean;
+            if w.z >= down
+                || w.z + w.h * 1.1 <= up
+                || w.x + far + side.max(0.0) <= left
+                || w.x - far + side.min(0.0) >= right
+            {
+                continue;
+            }
+            if m.is_empty() {
+                m = vec![false; nx * nz];
+            }
+            for i in 0..w.n {
+                let mid = i as f32 - (w.n as f32 - 1.0) * 0.5;
+                let id = |k: u32| {
+                    hash(w.x.to_bits(), i as i32, w.z.to_bits() as i32, k) as f32 / u32::MAX as f32
                 };
-                if a >= top {
-                    return false;
+                // beginning, length, width and middle of this pane, and how it leans
+                let (z0, h, wide, x0, lean) = match w.kind {
+                    Gap::Window => {
+                        let tall = i == w.n / 2 && w.n % 2 == 1;
+                        let h = w.h * if tall { 1.1 } else { 0.92 };
+                        (w.z, h, w.w, w.x + mid * w.w * 1.19, lean)
+                    }
+                    Gap::Cloud => {
+                        let h = w.h * (0.62 + 0.38 * id(1));
+                        let late = (w.h - h) * id(2);
+                        let x0 = w.x + mid * w.w * 1.45 + late * lean;
+                        (w.z + late, h, w.w * (0.45 + 0.55 * id(3)), x0, lean)
+                    }
+                    Gap::Leaves => (w.z, w.h, w.w, w.x, 0.0),
+                };
+                for b in span(z0, z0 + h, up, pz, nz) {
+                    let z = z(b);
+                    let v = (z - z0) / h;
+                    if v <= 0.0 || v >= 1.0 {
+                        continue;
+                    }
+                    let c = x0 + (z - z0) * lean;
+                    for a in span(c - wide * 0.5, c + wide * 0.5, left, px, nx) {
+                        let x = x(a);
+                        let u = (x - c) / (wide * 0.5);
+                        if u.abs() < 1.0 && !m[b * nx + a] {
+                            m[b * nx + a] = match w.kind {
+                                Gap::Window => Self::lancet(u, v, w.w, h),
+                                Gap::Cloud => {
+                                    // whole in the middle, in flakes at the rim
+                                    let top = (v * 5.0).min(1.0).sqrt() * (1.0 - v.powi(4)).sqrt();
+                                    let rim = 1.0 - u.abs() / top.max(0.01);
+                                    let big = 0.10 + 0.52 * rim.min(0.8);
+                                    rim > 0.0
+                                        && if whole {
+                                            rim > 0.25
+                                        } else {
+                                            self.flakes(x, z, big, 73 + i)
+                                        }
+                                }
+                                Gap::Leaves => {
+                                    let d = u.hypot(v * 2.0 - 1.0);
+                                    d < 1.0 && self.flakes(x, z, 0.46 - 0.16 * d, 71)
+                                }
+                            };
+                        }
+                    }
                 }
-                // the stonework of the window: a mullion that forks, a ring, iron bars
-                let mullion = a < 0.11 / w.w && v < 0.60;
-                let ring = (u.hypot((v - 0.70) / (0.5 * w.w / h)) - 0.42).abs() < 0.07;
-                let bars = ((v * 5.5).fract() - 0.5).abs() > 0.465 && v < 0.58;
-                let fork = ((v - 0.45) / 0.16).clamp(0.0, 1.0) * 0.5;
-                let fork = (a - fork).abs() < 0.05 && v > 0.48 && v < 0.62;
-                !(mullion || ring || bars || fork)
-            })
-        })
+            }
+        }
+        (!m.is_empty()).then_some(m)
+    }
+    /// Flakes of light, two sizes over each other; `big` 0.. about 0.6 covers everything.
+    fn flakes(&self, x: f32, z: f32, big: f32, seed: u32) -> bool {
+        let lean = self.moon[0] / self.moon[2];
+        let blot = |sx: f32, sz: f32, s: u32| {
+            let (a, b) = ((x + z * lean * 0.4) / sx, z / sz);
+            let (p, q) = (a.floor(), b.floor());
+            let h = |k: u32| hash(s, p as i32, q as i32, k) as f32 / u32::MAX as f32;
+            let (dx, dz) = (a - p - 0.3 - 0.4 * h(1), b - q - 0.3 - 0.4 * h(2));
+            h(4) > 0.28 && dx.hypot(dz) < big - 0.24 + 0.30 * h(3)
+        };
+        blot(1.45, 0.86, seed) || blot(0.90, 0.56, seed + 100)
+    }
+    /// A light of a church window: `u` -1..1 across, `v` 0..1 from its foot to its point.
+    fn lancet(u: f32, v: f32, wide: f32, h: f32) -> bool {
+        const SPRING: f32 = 0.58;
+        let a = u.abs();
+        let top = if v < SPRING {
+            1.0
+        } else {
+            (1.0 - ((v - SPRING) / (1.0 - SPRING)).powf(1.55))
+                .max(0.0)
+                .sqrt()
+        };
+        if a >= top {
+            return false;
+        }
+        // the stonework of the window: a mullion that forks, a ring, iron bars
+        let mullion = a < 0.11 / wide && v < 0.60;
+        let ring = (u.hypot((v - 0.70) / (0.5 * wide / h)) - 0.42).abs() < 0.07;
+        let bars = ((v * 5.5).fract() - 0.5).abs() > 0.465 && v < 0.58;
+        let fork = ((v - 0.45) / 0.16).clamp(0.0, 1.0) * 0.5;
+        let fork = (a - fork).abs() < 0.05 && v > 0.48 && v < 0.62;
+        !(mullion || ring || bars || fork)
     }
     /// Light and fog in the air, summed along the line of sight.
     fn air(&self, c: &Canvas, sx: i32, sz: i32) -> Vec<u8> {
@@ -683,42 +790,38 @@ impl Painter {
             (far * dz * pz) as usize + 2,
         );
         let (x0, z0) = (sx as f32 * WIDE, sz as f32 * DEEP);
-        let lean = m[0] / m[2];
-        let near = self.recipe.windows.iter().any(|w| {
-            let half = w.w * w.n as f32 * 0.6 + w.h * lean.abs() + far * dx.abs() + 1.0;
-            w.z < z0 + DEEP + far * dz
-                && w.z + w.h * 1.1 > z0
-                && w.x + half > x0
-                && w.x - half < x0 + WIDE
-        });
         let (gw, gh) = (AW + 2 * ex, AH + ez);
-        let lit: Vec<bool> = if near {
-            (0..gw * gh)
-                .map(|k| {
-                    let x = x0 + ((k % gw) as f32 - ex as f32 + 0.5) / px;
-                    let z = z0 + ((k / gw) as f32 + 0.5) / pz;
-                    self.through(x, z)
-                })
-                .collect()
-        } else {
-            vec![]
-        };
+        let lit = self.cast(
+            (gw, gh),
+            |a| x0 + (a as f32 - ex as f32 + 0.5) / px,
+            |b| z0 + (b as f32 + 0.5) / pz,
+            true,
+        );
+        // three heights; each step up the line of sight is the same grid, shifted
+        let mut sum = [0; 3].map(|_| vec![0.0f32; AW * AH]);
+        if let Some(lit) = &lit {
+            for (low, sum) in [0.0f32, 1.2, 2.4].iter().zip(&mut sum) {
+                for n in 1..=STEPS {
+                    let y = low + n as f32 * STEP;
+                    let a = (ex as f32 + y * dx * px).round() as usize;
+                    let b = (y * dz * pz).round() as usize;
+                    let w = ((5.2 - y) / 4.6).clamp(0.0, 1.0);
+                    let w = w * w * (3.0 - 2.0 * w);
+                    for (j, row) in sum.chunks_exact_mut(AW).enumerate() {
+                        let from = (j + b).min(gh - 1) * gw + a;
+                        for (q, l) in row.iter_mut().zip(&lit[from..from + AW]) {
+                            *q += if *l { w } else { 0.0 };
+                        }
+                    }
+                }
+            }
+        }
         let f = self.recipe.fog;
         let mut out = Vec::with_capacity(AW * AH * 4);
         for j in 0..AH {
             for i in 0..AW {
-                for low in [0.0f32, 1.2, 2.4] {
-                    let mut all = 0.0;
-                    for n in (1..=STEPS).filter(|_| near) {
-                        let y = low + n as f32 * STEP;
-                        let a = (i as f32 + ex as f32 + y * dx * px).round() as usize;
-                        let b = (j as f32 + y * dz * pz).round() as usize;
-                        if b < gh && a < gw && lit[b * gw + a] {
-                            let w = ((5.2 - y) / 4.6).clamp(0.0, 1.0);
-                            all += w * w * (3.0 - 2.0 * w);
-                        }
-                    }
-                    out.push((all / STEPS as f32 * 255.0) as u8);
+                for sum in &sum {
+                    out.push((sum[j * AW + i] / STEPS as f32 * 255.0) as u8);
                 }
                 let s = c.s[(M + j * COARSE + 2) * BW + M + i * COARSE + 2];
                 let u = ((f.inner - s) / (f.inner - f.outer)).clamp(0.0, 1.0);
@@ -776,6 +879,7 @@ impl Painter {
             c.rose(r[0], r[1], r[2]);
         }
         c.growth();
+        c.mounds();
         c.tufts(sx, sz);
         if !self.layers.is_empty() {
             c.wild(sx, sz);
@@ -787,10 +891,15 @@ impl Painter {
 
 impl Canvas<'_> {
     /// Where the moon reaches the floor, with worn edges.
-    fn moonlight(&self) -> Vec<bool> {
-        let mut m: Vec<bool> = (0..BW * BH)
-            .map(|k| self.n3[k] <= 0.80 && self.p.through(self.x(k % BW), self.z(k / BW)))
-            .collect();
+    /// 255 in the light, 100 in the half light round it (only out of doors: a window draws a hard edge).
+    fn moonlight(&self) -> Vec<u8> {
+        let mut m = self
+            .p
+            .cast((BW, BH), |i| self.x(i), |j| self.z(j), false)
+            .unwrap_or_else(|| vec![false; BW * BH]);
+        for (m, n) in m.iter_mut().zip(&self.n3) {
+            *m &= *n <= 0.80;
+        }
         let open = self.p.recipe.open;
         if open > 0.0 {
             let clouds = noise(self.gx, self.gy, 700.0, self.p.recipe.seed ^ 0x4400, 3);
@@ -802,7 +911,23 @@ impl Canvas<'_> {
         if m.iter().any(|x| *x) {
             clean(&mut m, 3, 1);
         }
-        m
+        const HALF: usize = 3;
+        let mut out: Vec<u8> = m.iter().map(|l| if *l { 255 } else { 0 }).collect();
+        if !self.p.layers.is_empty() && m.iter().any(|x| *x) {
+            for j in HALF..BH - HALF {
+                for i in HALF..BW - HALF {
+                    let k = j * BW + i;
+                    let near = || {
+                        let at = |d: usize| m[k - d] || m[k + d] || m[k - d * BW] || m[k + d * BW];
+                        at(1) || at(2) || m[k - HALF] || m[k + HALF]
+                    };
+                    if !m[k] && near() {
+                        out[k] = 100;
+                    }
+                }
+            }
+        }
+        out
     }
     fn pixel(&self, k: usize) -> [u8; 3] {
         let l = (self.lev[k].clamp(0.0, 6.9) * 32.0) as u8;
@@ -902,13 +1027,19 @@ impl Canvas<'_> {
                 );
                 let ragged = (self.n2[k] - 0.5) * 1.1 + (self.n3[k] - 0.5) * 0.4;
                 let mut on = (Kind::Grass, -9.0f32);
+                // metres to the nearest trodden way, and to the middle of the one we are on
+                let (mut way, mut middle) = (9.0f32, None);
                 for (l, o) in self.near.iter().zip(&off) {
                     let p = b * nw + a;
                     let top = o[p] + (o[p + 1] - o[p]) * fu;
                     let low = o[p + nw] + (o[p + nw + 1] - o[p + nw]) * fu;
                     let d = top + (low - top) * fv + ragged;
+                    if l.thick.is_some() && l.kind == Kind::Earth {
+                        way = way.min(d);
+                    }
                     if d < 0.0 {
                         on = (l.kind, d);
+                        middle = l.thick.map(|t| d - ragged + t * 0.5);
                     }
                 }
                 let (gx, gy) = (self.gx + i as i32, self.gy + j as i32);
@@ -916,16 +1047,7 @@ impl Canvas<'_> {
                     hash(seed, gx.div_euclid(w), gy.div_euclid(h), s) as f32 / u32::MAX as f32
                 };
                 let (ramp, l, wet) = match on {
-                    (Kind::Grass, _) => {
-                        let over = k < BW || lush[k - BW];
-                        let l = match (lush[k], over) {
-                            (true, false) => 3.9,
-                            (true, true) => 2.9,
-                            // calm ground: broad, hardly a stroke
-                            _ => 2.0 + if self.n1[k] > 0.56 { 0.5 } else { 0.0 },
-                        };
-                        (ink.moss, l, 0)
-                    }
+                    (Kind::Grass, _) => self.meadow(k, (gx, gy), way, &lush, &grain),
                     (Kind::Gravel, d) => {
                         // pebbles, each a little out of its place
                         let cy = gy.div_euclid(4);
@@ -937,16 +1059,16 @@ impl Canvas<'_> {
                         let big = 0.5 + 2.3 * h(35) - if d > -0.3 { 0.8 } else { 0.0 };
                         if dx.hypot(dy * 1.5) < big {
                             let lit = if dy < -0.4 { 0.9 } else { 0.0 };
-                            (ink.stone, 1.5 + 1.1 * h(36) + lit, 0)
+                            (ink.stone, 2.1 + 1.2 * h(36) + lit, 0)
                         } else {
-                            let deep = if self.n2[k] > 0.5 { 2.1 } else { 1.6 };
+                            let deep = if self.n2[k] > 0.5 { 2.5 } else { 2.0 };
                             (ink.earth, deep, 0)
                         }
                     }
                     (Kind::Water, _) => (ink.water, 1.6, 255),
                     (Kind::Mud, d) => {
-                        let l = 2.4 + (self.n3[k] - 0.5) * 1.8;
-                        (ink.earth, if d > -0.2 { l + 1.0 } else { l }, 128)
+                        let l = 3.4 + (self.n3[k] - 0.5) * 2.2 + (self.n2[k] - 0.5) * 1.6;
+                        (ink.earth, if d > -0.2 { l + 1.0 } else { l.max(2.3) }, 128)
                     }
                     // trodden: pale and bare in the middle, darker towards the grass; under laid stones it is dark
                     (kind, d) => {
@@ -956,8 +1078,17 @@ impl Canvas<'_> {
                         let mut l = if laid {
                             1.0
                         } else {
-                            1.7 + 1.3 * mid + blot + (self.n3[k] - 0.5) * 0.8
+                            2.5 + 1.2 * mid + blot + (self.n3[k] - 0.5) * 0.9
                         };
+                        // wheels have gone here for a hundred years
+                        if let Some(m) = middle.filter(|_| !laid && self.n1[k] > 0.40) {
+                            let rut = (m - 0.46 + (self.n3[k] - 0.5) * 0.14).abs();
+                            if rut < 0.085 {
+                                l = l.min(2.2);
+                            } else if rut < 0.15 {
+                                l += 0.7;
+                            }
+                        }
                         let g = grain(6, 4, 32);
                         if !laid && g < 0.055 {
                             let up = gy.rem_euclid(4) < 2;
@@ -973,6 +1104,61 @@ impl Canvas<'_> {
                 self.wet[k] = wet;
             }
         }
+    }
+
+    /// Grass: soft steps between the tones, small strokes in each of them, long where nobody walks, wet where it lies low.
+    fn meadow(
+        &self,
+        k: usize,
+        (gx, gy): (i32, i32),
+        way: f32,
+        lush: &[bool],
+        grain: &impl Fn(i32, i32, u32) -> f32,
+    ) -> (u8, f32, u8) {
+        let ink = self.p.ink;
+        // the lie of the land in four or five steps, their borders broken by the finer noise
+        let land = self.n1[k] * 0.62 + self.n2[k] * 0.26 + self.n3[k] * 0.24;
+        let mut l = 1.35 + ((land - 0.30) * 6.2).clamp(0.0, 3.0);
+        let mut ramp = ink.moss;
+        // long grass away from the ways: blades in small shocks, light at their tips
+        if self.rich[k] > 0.47 && way > 1.1 + self.n2[k] * 1.6 {
+            let shock = gx.div_euclid(5);
+            let off = (hash(77, shock, 0, 1) % 11) as i32;
+            let tall = 7 + (hash(77, shock, (gy + off).div_euclid(9), 2) % 3) as i32;
+            let up = (gy + off).rem_euclid(9);
+            let bent = (gx + up / 3).rem_euclid(5);
+            l += match (bent, up) {
+                (2, u) if u < 3 => 1.7,
+                (1 | 3, u) if (1..5).contains(&u) => 1.0,
+                (_, u) if u >= tall => -0.9,
+                _ => 0.0,
+            };
+            if self.n3[k] > 0.60 && bent == 2 {
+                ramp = ink.dry;
+            }
+        } else {
+            // short grass: a stroke here and there, clover in the lush places
+            let g = grain(4, 3, 40);
+            if g < 0.11 && gx.rem_euclid(4) == 1 && gy.rem_euclid(3) < 2 {
+                l += 1.1;
+            } else if g > 0.92 && gx.rem_euclid(4) < 2 && gy.rem_euclid(3) == 1 {
+                l -= 1.0;
+            }
+            if lush[k] {
+                l += if k < BW || lush[k - BW] { 0.4 } else { 1.2 };
+            }
+        }
+        // near a way the grass is worn and dry
+        if way < 0.7 && grain(3, 2, 41) < 0.30 {
+            return (ink.earth, 2.2, 0);
+        }
+        if way < 1.3 && grain(5, 3, 42) < 0.22 {
+            ramp = ink.dry;
+        }
+        if self.n1[k] < 0.335 {
+            return (ramp, l - 0.5, 0);
+        }
+        (ramp, l, 0)
     }
 
     /// A stone with worn corners.
@@ -1048,6 +1234,58 @@ impl Canvas<'_> {
             }
         }
     }
+    /// A board: long grain, a knot, two nails at each end, dry.
+    fn board(&mut self, m: &Mask, l0: f32, seed: u32, [x, w]: [f32; 2]) {
+        let mut r = Dice(seed | 1);
+        let (knot, high) = (x + w * r.range(0.2, 0.8), r.range(0.25, 0.75));
+        let knotty = r.unit() < 0.45;
+        let tall = (m.y.end - m.y.start).max(1) as f32;
+        for j in m.y.clone() {
+            for i in m.x.clone() {
+                if !m.has(i as i32, j as i32) {
+                    continue;
+                }
+                let k = j * BW + i;
+                let at = self.x(i);
+                let row = (j - m.y.start) as f32;
+                // each line of grain goes on for a hand or two and bends round the knot
+                let (dx, dy) = ((at - knot) * 9.0, row - tall * high);
+                let bend = if knotty {
+                    1.6 * (-dx * dx * 0.25).exp() * dy.signum()
+                } else {
+                    0.0
+                };
+                let line = (row + bend).floor() as i32;
+                let piece = (at * 2.6 + line as f32 * 0.37).floor() as i32;
+                let g = hash(seed, line, piece, 9) as f32 / u32::MAX as f32;
+                let mut l = l0
+                    + if g > 0.80 {
+                        0.7
+                    } else if g < 0.24 {
+                        -0.7
+                    } else {
+                        0.0
+                    };
+                if knotty && dx.hypot(dy * 0.8) < 1.3 {
+                    l = l0 - 1.3;
+                }
+                let above = m.has(i as i32, j as i32 - 1);
+                let below = m.has(i as i32, j as i32 + 1);
+                if !above {
+                    l += 0.8;
+                } else if !below {
+                    l -= 0.9;
+                }
+                let end = (at - x).min(x + w - at);
+                if (0.05..0.09).contains(&end) && (row == 2.0 || row == tall - 3.0) {
+                    l = 0.8;
+                }
+                self.ramp[k] = self.p.ink.wood;
+                self.wet[k] = 0;
+                self.lev[k] = l;
+            }
+        }
+    }
     /// A crack runs down from (x, y) in a stone, `n` pixels at most.
     fn crack(&mut self, m: &Mask, mut x: i32, mut y: i32, lean: f32, n: i32, seed: u32) {
         let mut r = Dice::new(seed, 3, 1, 8);
@@ -1115,7 +1353,9 @@ impl Canvas<'_> {
             v.iter_mut().for_each(|q| *q *= STRIP / all);
             v
         };
-        let (rows, wide): (&[f32], &[f32]) = if small {
+        let (rows, wide): (&[f32], &[f32]) = if kind == PLANK {
+            (&[0.26, 0.30, 0.34], &[1.5, 2.1, 2.8, 3.4])
+        } else if small {
             (&[0.30, 0.36], &[0.34, 0.42, 0.55])
         } else {
             (&[0.66, 0.78, 0.92], &[0.72, 0.95, 1.2, 1.5])
@@ -1164,6 +1404,13 @@ impl Canvas<'_> {
         let gap = r.unit();
         let mossy = r.unit();
         match kind {
+            PLANK => {
+                let to = [x + 0.012, z + 0.012, x + w - 0.012, z + h - 0.012];
+                if let Some(m) = self.block(to, 0.015, 0.008) {
+                    let l = r.pick(&[2.2, 2.6, 2.6, 3.0, 3.4]);
+                    self.board(&m, l, id, [x, w]);
+                }
+            }
             1 => {
                 if gap > 0.10
                     && let Some(m) = self.block(
@@ -1340,7 +1587,7 @@ impl Canvas<'_> {
             .collect();
         clean(&mut g, 3, 2);
         for k in 0..BW * BH {
-            if self.s[k] <= -3.2 {
+            if self.s[k] <= -3.2 || self.ramp[k] == ink.wood {
                 continue;
             }
             if e[k] {
@@ -1518,6 +1765,91 @@ impl Canvas<'_> {
         }
     }
     /// Standing water lies in the hollows.
+    /// Graves in the grass: low backs of earth, lit from the upper left, or a hollow where one has fallen in.
+    fn mounds(&mut self) {
+        let p = self.p;
+        for &(hx, hz, long, turn, kind) in &p.recipe.mounds {
+            let Some((xs, ys)) = self.part(hx - 1.2, hz - 0.6, hx + 1.2, hz + long + 0.6) else {
+                continue;
+            };
+            let (sn, cs) = turn.to_radians().sin_cos();
+            let wide = if kind == 3 { 0.50 } else { 0.40 };
+            let id = hash(p.recipe.seed, (hx * 50.0) as i32, (hz * 50.0) as i32, 80);
+            for j in ys {
+                for i in xs.clone() {
+                    let k = j * BW + i;
+                    let (dx, dz) = (self.x(i) - hx, self.z(j) - hz);
+                    let (u, v) = (
+                        (dx * cs - dz * sn) / wide,
+                        (dx * sn + dz * cs) / long * 2.0 - 1.0,
+                    );
+                    let ragged = (self.n3[k] - 0.5) * 0.45 + (self.n2[k] - 0.5) * 0.25;
+                    let d = (u.abs().powi(3) + v.abs().powi(5)).powf(0.3) + ragged;
+                    if d > 1.18 {
+                        continue;
+                    }
+                    let clod = hash(
+                        id,
+                        (self.x(i) * 9.0).floor() as i32,
+                        (self.z(j) * 12.0).floor() as i32,
+                        0,
+                    );
+                    let clod = clod as f32 / u32::MAX as f32;
+                    if d > 1.0 {
+                        // its shadow on the grass, on the side away from the moon
+                        if kind != 2 && u * 0.6 + v > 0.25 {
+                            self.lev[k] = (self.lev[k] - 1.3).max(0.6);
+                        }
+                        continue;
+                    }
+                    // the slope towards the light
+                    let slope = -(u * 0.55 + v * v.abs() * 0.9) * d * d;
+                    let (ramp, l) = match kind {
+                        2 if d < 0.80 => (p.ink.earth, if v > 0.3 { 1.5 } else { 0.4 }),
+                        2 => (p.ink.earth, 3.6 - slope * 1.6),
+                        4 => (
+                            p.ink.moss,
+                            1.4 + slope + if clod > 0.55 { 1.5 } else { 0.0 },
+                        ),
+                        3 => (
+                            p.ink.earth,
+                            4.4 + slope * 2.2
+                                + if clod > 0.7 {
+                                    0.9
+                                } else if clod < 0.2 {
+                                    -1.0
+                                } else {
+                                    0.0
+                                },
+                        ),
+                        1 => (
+                            p.ink.earth,
+                            3.9 + slope * 1.9 + if clod > 0.8 { 0.8 } else { 0.0 },
+                        ),
+                        _ => (
+                            p.ink.moss,
+                            3.3 + slope * 3.2
+                                + if clod > 0.82 {
+                                    0.9
+                                } else if clod < 0.12 {
+                                    -0.8
+                                } else {
+                                    0.0
+                                },
+                        ),
+                    };
+                    self.ramp[k] = if kind == 1 && clod < 0.14 {
+                        p.ink.moss
+                    } else {
+                        ramp
+                    };
+                    self.lev[k] = l.clamp(0.3, 6.0);
+                    self.wet[k] = 0;
+                }
+            }
+        }
+    }
+
     fn puddles(&mut self, sx: i32, sz: i32) {
         let p = self.p;
         let mut all = p.recipe.features.puddles.clone();
@@ -1614,6 +1946,8 @@ impl Painter {
             water: 4,
             leaf: 5,
             pale: 6,
+            dry: 7,
+            wood: 8,
         };
         let walk: Vec<Vec<[f32; 2]>> = serde_json::from_value(v["walk"].take()).unwrap();
         Self::new(
@@ -1651,6 +1985,8 @@ mod tests {
             water: 4,
             leaf: 5,
             pale: 6,
+            dry: 7,
+            wood: 8,
         };
         Painter::new(
             recipe,

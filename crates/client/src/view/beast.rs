@@ -6,6 +6,7 @@
 
 use std::f32::consts::{PI, TAU};
 
+mod home;
 mod salt;
 
 use godot::builtin::{Basis, EulerOrder, Transform3D, Vector3};
@@ -186,6 +187,7 @@ impl Beast {
                 p.extend(["oh_link"; LINKS * 2]);
                 p
             }
+            Kind::Penny | Kind::Dog => Self::home_parts(kind)?,
             _ => Self::salt_parts(kind)?,
         };
         let at = vec![None; parts.len()];
@@ -218,7 +220,8 @@ impl Beast {
             Kind::Pressman => 1.05,
             Kind::Rookwife => 0.8,
             Kind::Tatterjack => 1.25,
-            Kind::Cockler => 0.62,
+            Kind::Cockler | Kind::Dog => 0.62,
+            Kind::Penny => 1.1,
             Kind::Creelman => 1.1,
             Kind::Netmender => 1.3,
             Kind::GreyAngler => 1.9,
@@ -246,7 +249,12 @@ impl Beast {
         self.steps = n;
         hit && !matches!(
             self.kind,
-            Kind::Rook | Kind::Rookwife | Kind::Netmender | Kind::Strandling | Kind::Creel
+            Kind::Rook
+                | Kind::Rookwife
+                | Kind::Netmender
+                | Kind::Strandling
+                | Kind::Creel
+                | Kind::Dog
         )
     }
     /// The harrow follows like something heavy on a rope; `spin` = angle about the horse and height while he swings it.
@@ -324,6 +332,8 @@ impl Beast {
             Kind::Cockler => self.cockler(n),
             Kind::Creelman => self.creelman(n),
             Kind::Creel => self.creel(n),
+            Kind::Penny => self.penny(n),
+            Kind::Dog => self.dog(n),
             Kind::Netmender => self.netmender(n),
             Kind::GreyAngler => self.angler(n),
             Kind::Strandling => self.strandling(n),
@@ -1501,7 +1511,9 @@ impl Beast {
 mod tests {
     use super::*;
 
-    const ALL: [Kind; 15] = [
+    const ALL: [Kind; 17] = [
+        Kind::Penny,
+        Kind::Dog,
         Kind::Cockler,
         Kind::Creelman,
         Kind::Creel,

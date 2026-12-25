@@ -203,6 +203,8 @@ pub struct Hud {
     pub boss: Option<(Id, String, f32)>,
     /// introduction card: figure, name, line, seconds since it appeared
     pub card: Option<(Id, String, String, f32)>,
+    /// what somebody says now
+    pub talk: Option<super::talk::Talk>,
     /// figure under the cursor: name and health
     pub plate: Option<(Id, String, f32)>,
     pub tip: Option<Tip>,
@@ -255,6 +257,7 @@ impl Hud {
             gauges: true,
             boss: None,
             card: None,
+            talk: None,
             plate: None,
             tip: None,
             kills: 0,
@@ -493,6 +496,12 @@ impl Hud {
         }
         if let Some((id, name, line, t)) = &self.card {
             self.introduce(&mut o, view, *id, name, line, *t, w, h);
+        }
+        if let Some(s) = &mut self.talk {
+            s.t += dt;
+        }
+        if let Some(s) = &self.talk {
+            self.say(&mut o, view, s, w, h);
         }
         if let Some(t) = &self.tip {
             self.tooltip(&mut o, t);
