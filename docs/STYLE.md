@@ -85,7 +85,7 @@ between a court and the one north of it. What can hide the hero (`occl`) turns i
 
 ## Reduced flash
 Wired through `Fx::soft`. No white figures, crescents and stars capped below white, light swells over 0.1 s to 60 %, lightning redrawn 4 times a second instead of 15, no candle flicker, dimming eased,
-half the shake. By day light swells even less.
+half the shake. By day light swells even less. Measured with `--soft`: at most 9.7 % of the picture changes by a tenth of full brightness between two pictures (nova, night), 9.5 % in the stubble.
 In both modes nothing flashes the whole screen and only one struck figure at a time turns white, for 0.06 s.
 
 ## Cost (counted, never timed: there is no GPU on the build machine, so no frame rate is known)
@@ -99,7 +99,7 @@ The prototype marched the shafts in 16 reads per pixel; they are summed at build
 Draw calls 80 (visible) + 75 (shadow), triangles 390 000 + 406 000 as reported by the engine. The visible ones are drawn twice, by the depth/normal pre-pass and the colour pass.
 A warden is 6 meshes (4 pieces, weapon, cloak) where it used to be 3: four wardens cost 12 more draws in the picture, 12 more in the shadow map and 3 more for the second drawing of the local one,
 if the engine merges none of them. Six standing side by side took it from 60 objects to 53 draw calls, scenery included.
-Fight in the stubble (`harvest`, 29 figures, a day scene with plants): 70-88 draw calls + 65-78 in the shadow map, 266 000 + 283 000 triangles; plants are among them, two triangles a card.
+Fight in the stubble (`harvest`, 29 figures, a day scene with plants): 23.4 reads per pixel in `resolve` (95 % 39, most 50); 70-88 draw calls + 65-78 in the shadow map, 266 000 + 283 000 triangles; plants are among them, two triangles a card.
 Passes: shadow map, depth + normals, colour, copy of the picture, resolve, tone mapping, enlargement (from how Godot's Forward+ works, not measured).
 At most 64 lights in the picture, 8 per 16 px tile, 8 shadow bodies per light. Skinned vertices are the likeliest limit on weak hardware: 3 000-5 000 per enemy, 16 000 for the boss.
 
