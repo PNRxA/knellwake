@@ -487,18 +487,18 @@ impl Canvas<'_> {
                     }
                     let along = ((self.x(i) + sway) * 2.2).floor() as i32;
                     let l0 = match (gz + along).rem_euclid(7) {
-                        0 => 1.6,
-                        1 | 2 => 3.0,
-                        3 | 4 => 3.8,
-                        _ => 2.6,
+                        0 => 2.4,
+                        1 | 2 => 3.4,
+                        3 | 4 => 3.9,
+                        _ => 3.0,
                     };
-                    let bright = if self.n3[k] > 0.62 { 0.9 } else { 0.0 };
-                    let soil = self.n3[k] < 0.33;
+                    let bright = if self.n3[k] > 0.62 { 0.4 } else { 0.0 };
+                    let soil = self.n3[k] < 0.26;
                     self.ramp[k] = if soil { t.earth } else { t.stubble };
                     self.lev[k] = if soil {
-                        2.0
+                        2.6
                     } else {
-                        (l0 + (self.n1[k] - 0.5) * 2.2 + bright).clamp(1.0, 5.6)
+                        (l0 + (self.n1[k] - 0.5) * 1.4 + bright).clamp(1.0, 5.6)
                     };
                 }
             }

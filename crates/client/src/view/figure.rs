@@ -499,8 +499,14 @@ fn spec(k: Kind) -> &'static Spec {
             radius: 0.45,
             ..MADE
         },
-        Kind::StrawBeast | Kind::RibbonCow => &Spec {
+        Kind::StrawBeast => &Spec {
             mesh: "sb_body",
+            scale: 1.0,
+            radius: 0.75,
+            ..MADE
+        },
+        Kind::RibbonCow => &Spec {
+            mesh: "rc_body",
             scale: 1.0,
             radius: 0.75,
             ..MADE

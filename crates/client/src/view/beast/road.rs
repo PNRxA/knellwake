@@ -12,15 +12,19 @@ impl Beast {
                 "dv_body", "dv_cape", "dv_head", "dv_goad", "dv_leg", "dv_leg", "dv_arm_u",
                 "dv_arm_l", "dv_arm_u", "dv_arm_l",
             ],
-            Kind::StrawBeast | Kind::RibbonCow => vec![
-                "sb_body",
-                "sb_head",
-                "sb_tail",
-                "sb_leg",
-                "sb_leg",
-                "sb_leg",
-                "sb_leg",
-                "sb_ribbon",
+            // theirs are black with tar and rain, ours are gold
+            Kind::StrawBeast => vec![
+                "sb_body", "sb_head", "sb_tail", "sb_leg", "sb_leg", "sb_leg", "sb_leg",
+            ],
+            Kind::RibbonCow => vec![
+                "rc_body",
+                "rc_head",
+                "rc_tail",
+                "rc_leg",
+                "rc_leg",
+                "rc_leg",
+                "rc_leg",
+                "rc_ribbon",
             ],
             Kind::Weathercock => {
                 let mut p = vec!["wc_body", "wc_head", "wc_tail", "wc_wing", "wc_wing"];
@@ -40,8 +44,9 @@ impl Beast {
         let y = 0.93 + breath + g * 0.03 * (ph * TAU * 2.0).cos().abs();
         let mut b = v(4.0 + 3.0 * g, 0.0, 3.5 * g * sway);
         let mut fwd = 0.0;
+        // he holds his head high: what is under the hat wants to be seen
         let mut look = (
-            6.0,
+            -12.0,
             30.0 * (n.t * 0.55 + self.seed * 8.0).sin().powi(3) * (1.0 - g),
         );
         // the goad is his staff: butt on the ground, the point far above him; it is set down with every second step
@@ -60,7 +65,7 @@ impl Beast {
                 hold = hold.lerp(v(-0.34, 0.36, 0.34 + 0.16 * jab), point);
                 to = to.lerp(v(0.05, 0.02, 1.0), point);
                 slide = -0.35 * point + 0.30 * jab;
-                look = (6.0 - 20.0 * mouth, look.1 * (1.0 - mouth));
+                look = (-12.0 - 6.0 * mouth, look.1 * (1.0 - mouth));
                 b.x -= 9.0 * mouth * (1.0 - jab);
                 b.y = 8.0 * point;
             }
@@ -77,7 +82,7 @@ impl Beast {
                 b.x += -8.0 * back + 16.0 * out;
                 b.y = -30.0 * back + 16.0 * out;
                 fwd = -0.16 * back + 0.34 * out;
-                look = (4.0, 20.0 * back);
+                look = (-14.0 + 8.0 * out, 20.0 * back);
             }
             Some(Act::Hit | Act::Stagger) => {
                 let k = tr(n.u, &[(0.0, 0.0), (0.2, 1.0), (1.0, 0.0)]);
@@ -207,8 +212,9 @@ impl Beast {
             leg.basis = leg.basis * Basis::from_scale(v(1.0, long, 1.0));
             self.at[3 + i] = Some(leg);
         }
-        // one of ours
-        self.at[7] = ours.then_some(head);
+        if ours {
+            self.at[7] = Some(head);
+        }
         self.hips = body * v(0.0, 0.9, -0.5);
         self.chest = body * v(0.0, 0.95, 0.4);
         self.head = head * v(0.0, 0.05, 0.45);

@@ -5,7 +5,7 @@ from kit import *
 from figures import Y,H0,A,leg,cloth,skirtw,hood,weapon
 from beasts import stalks,band,patch
 from people import head,limb_arms,torso
-from placeprops import ring
+from placeprops import ring,lay
 PI=np.pi; RNG=np.random.default_rng
 def rope(m,P,w,ramp,b=.4,twist=2.2,k=None):       # a plait of straw: lumps that lie over each other, slantwise to both sides
     P=[A(p,float) for p in P]; L=[np.linalg.norm(b_-a) for a,b_ in zip(P,P[1:])]; T=np.concatenate([[0],np.cumsum(L)]); n=k or max(3,int(T[-1]/(w*1.25)))
@@ -14,33 +14,54 @@ def rope(m,P,w,ramp,b=.4,twist=2.2,k=None):       # a plait of straw: lumps that
         t=(i+.5)/n; c=f(t); d=f(min(1,t+.02))-f(max(0,t-.02)); d=d/(np.linalg.norm(d)+1e-9); s=A([d[2],0,-d[0]]); s=s/(np.linalg.norm(s)+1e-9) if np.linalg.norm(s)>1e-3 else A([1.,0,0]); q=1 if i%2 else -1; e=np.cross(d,s)
         a=c-d*w*.95+s*q*w*.42; z=c+d*w*.95-s*q*w*.42; m.add(tube([a,(a+z)/2+e*w*.18,z],[w*.40,w*.78,w*.34],7),ramp,bias=b+(.55 if i%2 else -.55))
 # ---------------------------------------------------------------- Drover: a coat of straw in three falls, a hat like a cartwheel, a goad twice his height
-def dv_body(m):           # origin at the hips, 0.95 above the floor
-    m.add(tube([(0,-.10,0),(0,.20,-.01),(0,.46,-.01),(0,.60,-.02)],[.17,.18,.215,.10],12,flat=.82),'must',bias=-.8); stalks(m,(0,0,0),.20,.36,.16,-.62,30,seed=3,ramp='must',th=.034,sq=.86,bias=-.5); stalks(m,(0,0,0),.19,.40,.18,-.50,16,seed=4,ramp='wicker',th=.028,sq=.86,bias=-.8)
-    m.add(tube([(.215*np.sin(t),.10,.185*np.cos(t)) for t in np.linspace(0,2*PI,19)],[.030]*19,6),'leather',bias=.8); m.add(tube([(.10,.10,.18),(.13,-.18,.24)],[.018,.022],5),'leather',bias=1.2); m.add(tube([(-.16,.08,.13),(-.20,-.06,.19)],[.045,.055],8),'wicker',bias=.8)      # a horn cup
-def dv_cape(m):           # over the shoulders; hangs a little late
-    stalks(m,(0,0,-.01),.10,.42,.60,.06,30,seed=5,ramp='straw',th=.030,sq=.80,bias=.2); stalks(m,(0,0,-.01),.10,.36,.64,.26,24,seed=6,ramp='stubble',th=.026,sq=.80,bias=.6); rope(m,[(.17*np.sin(t),.585+.02*np.cos(t),-.01+.15*np.cos(t)) for t in np.linspace(0,2*PI,21)],.050,'straw',b=1.)
-def dv_head(m):           # origin at the neck: a sack for a face, sewn up but for the mouth; the brim throws it into shade
-    m.add(ell((0,.13,.02),(.118,.145,.125)),'sack',bias=-.5); m.add(tube([(0,-.04,.0),(0,.04,.01)],[.09,.075],9),'sack',bias=-1.4); m.add(ell((0,.055,.128),(.034,.026,.020)),'ink'); m.add(tube([(.036*np.sin(t),.055+.030*np.cos(t),.134) for t in np.linspace(0,2*PI,11)],[.009]*11,4),'leather',bias=.6)
-    for q in (1,-1): m.add(ell((q*.045,.145,.128),(.022,.012,.012)),'ink'); m.add(ell((q*.045,.142,.139),(.008,.006,.005)),'straw',bias=2.)
-    m.add(tube([(0,.225,.0),(0,.235,.0),(0,.262,.0),(0,.27,.0)],[.02,.43,.41,.12],22),'wicker',bias=.9); m.add(tube([(0,.262,0),(0,.35,-.01),(0,.41,-.015),(0,.43,-.02)],[.165,.150,.110,.02],14),'wicker',bias=.3); m.add(tube([(.168*np.sin(t),.285,.165*np.cos(t)) for t in np.linspace(0,2*PI,17)],[.020]*17,5),'must',bias=.8)
-    for a in (.5,.75,1.0): m.add(ell((.18*np.sin(a),.315,.18*np.cos(a)),(.026,.026,.026),nu=7,nv=5),'apple',bias=.5)
-    m.add(tube([(.12,.30,.13),(.20,.40,.08),(.24,.47,.02)],[.008,.007,.003],4),'moss',bias=1.); [m.add(ell((.19+.03*k,.40+.03*k,.08-.03*k),(.034,.012,.016),(0,40,30),nu=7,nv=5),'leafgold',bias=.8) for k in (-1,0,1)]
-    stalks(m,(0,-.02,0),.08,.17,.05,-.12,14,seed=7,ramp='stubble',th=.016,sq=.9,bias=.4)
-def dv_leg(m): m.add(tube([(0,0,0),(0,-.42,.01),(0,-.72,-.01)],[.085,.075,.058],8),'sack',bias=-1.); [rope(m,[(-.06,-.50-.10*k,.05),(.06,-.53-.10*k,.05)],.022,'straw',b=.6,k=4) for k in range(3)]; m.add(ell((0,-.87,.045),(.066,.055,.135)),'leather',bias=.2); m.add(tube([(0,-.70,-.01),(0,-.86,0)],[.062,.070],8),'leather',bias=.6)
-def dv_arm_u(m): m.add(tube([(0,.02,0),(0,-.18,0),(0,-.36,0)],[.075,.070,.062],8),'must',bias=-.2); stalks(m,(0,0,0),.07,.12,.02,-.26,12,seed=8,th=.018,bias=.2)
-def dv_arm_l(m): m.add(tube([(0,.02,0),(0,-.16,0),(0,-.30,0)],[.062,.060,.050],8),'must',bias=.1); band(m,(0,-.27,0),.056,'straw',.018,bias=.8); m.add(ell((0,-.37,.005),(.048,.066,.040)),'sack',bias=.2); m.add(tube([(.03,-.35,.02),(.05,-.40,.045)],[.017,.014],5),'sack',bias=.4)
+def dv_body(m):           # origin at the hips, 0.95 above the floor; a long coat, black with tar and rain, that stands off from any field
+    m.add(tube([(0,-.10,0),(0,.20,-.01),(0,.46,-.01),(0,.60,-.02)],[.19,.19,.215,.10],12,flat=.82),'char',bias=.2); m.add(tube([(0,-.62,.01),(0,-.35,.0),(0,-.05,.0),(0,.12,0)],[.36,.31,.225,.20],14,flat=.80),'char',bias=-.2)
+    for a in np.arange(.2,6.4,.52): m.add(tube([(.20*np.sin(a),.08,.165*np.cos(a)),(.31*np.sin(a),-.33,.25*np.cos(a)),(.385*np.sin(a),-.66,.31*np.cos(a))],[.020,.034,.020],5),'char',bias=1.3 if int(a*7)%3 else .5)
+    stalks(m,(0,0,0),.34,.40,-.52,-.70,20,seed=3,ramp='must',th=.022,sq=.82,bias=-1.2); m.add(tube([(.215*np.sin(t),.10,.185*np.cos(t)) for t in np.linspace(0,2*PI,19)],[.030]*19,6),'leather',bias=1.6); m.add(tube([(.10,.10,.18),(.13,-.18,.25)],[.018,.022],5),'leather',bias=1.8); m.add(tube([(-.16,.08,.14),(-.20,-.06,.21)],[.045,.055],8),'wicker',bias=.8)      # a horn cup
+def dv_cape(m):           # wet straw over the shoulders, short; hangs a little late
+    stalks(m,(0,0,-.01),.10,.38,.60,.16,30,seed=5,ramp='must',th=.030,sq=.80,bias=-.6); stalks(m,(0,0,-.01),.10,.30,.64,.34,22,seed=6,ramp='must',th=.026,sq=.80,bias=.5); rope(m,[(.17*np.sin(t),.585+.02*np.cos(t),-.01+.15*np.cos(t)) for t in np.linspace(0,2*PI,21)],.050,'straw',b=.6)
+def dv_hat(m):            # origin on top of his head
+    m.add(tube([(0,-.045,.0),(0,-.035,.0),(0,-.008,.0),(0,.0,.0)],[.02,.36,.345,.12],22),'leather',bias=.9); m.add(tube([(0,-.008,0),(0,.08,-.01),(0,.14,-.015),(0,.16,-.02)],[.165,.150,.110,.02],14),'leather',bias=.4); m.add(tube([(.168*np.sin(t),.015,.165*np.cos(t)) for t in np.linspace(0,2*PI,17)],[.020]*17,5),'straw',bias=.6)
+    for a in (.5,.75,1.0): m.add(ell((.18*np.sin(a),.045,.18*np.cos(a)),(.026,.026,.026),nu=7,nv=5),'apple',bias=.5)
+    m.add(tube([(.12,.03,.13),(.20,.13,.08),(.24,.20,.02)],[.008,.007,.003],4),'moss',bias=1.); [m.add(ell((.19+.03*k,.13+.03*k,.08-.03*k),(.034,.012,.016),(0,40,30),nu=7,nv=5),'leafgold',bias=.8) for k in (-1,0,1)]
+def dv_head(m):           # origin at the neck: a sack for a face, sewn up but for the mouth; two sparks behind it. The hat sits far back
+    m.add(ell((0,.13,.02),(.128,.150,.130)),'sack',bias=.9); m.add(tube([(0,-.04,.0),(0,.04,.01)],[.09,.075],9),'sack',bias=-.6); m.add(ell((0,.055,.128),(.052,.030,.024)),'ink'); [m.add(tube([(x,.090,.142),(x+.006,.022,.140)],[.007]*2,4),'leather',bias=.6) for x in (-.040,-.013,.013,.040)]
+    for q in (1,-1): m.add(ell((q*.052,.155,.124),(.034,.026,.022)),'ink'); m.add(ell((q*.052,.153,.143),(.013,.013,.008)),'fire',bias=1.6); m.add(tube([(q*.095,.195,.105),(q*.030,.183,.140)],[.012,.010],4),'must',bias=-.6)
+    m.add(tube([(0,.275,.09),(0,.20,.148),(0,.10,.154)],[.007]*3,4),'must',bias=-.4)
+    k=Model('k'); dv_hat(k); lay(m,k,rx(-34),(0,.235,-.045),floor=-9); stalks(m,(0,-.02,0),.08,.17,.05,-.12,14,seed=7,ramp='straw',th=.016,sq=.9,bias=.0)
+def dv_leg(m): m.add(tube([(0,0,0),(0,-.42,.01),(0,-.72,-.01)],[.085,.075,.058],8),'char',bias=.2); [rope(m,[(-.06,-.50-.10*k,.05),(.06,-.53-.10*k,.05)],.022,'straw',b=.6,k=4) for k in range(3)]; m.add(ell((0,-.87,.045),(.066,.055,.135)),'leather',bias=.2); m.add(tube([(0,-.70,-.01),(0,-.86,0)],[.062,.070],8),'leather',bias=.6)
+def dv_arm_u(m): m.add(tube([(0,.02,0),(0,-.18,0),(0,-.36,0)],[.085,.078,.066],8),'char',bias=.6); stalks(m,(0,0,0),.07,.12,.02,-.16,12,seed=8,ramp='must',th=.018,bias=-.2)
+def dv_arm_l(m): m.add(tube([(0,.02,0),(0,-.16,0),(0,-.30,0)],[.066,.064,.054],8),'char',bias=.7); band(m,(0,-.27,0),.056,'straw',.018,bias=.8); m.add(ell((0,-.37,.005),(.048,.066,.040)),'sack',bias=.2); m.add(tube([(.03,-.35,.02),(.05,-.40,.045)],[.017,.014],5),'sack',bias=.4)
 def dv_goad(m):           # 3.7 m, -y is the point; origin where the hand holds it
     m.add(tube([(0,1.35,0),(.02,.4,0),(-.01,-1.0,.01),(0,-2.25,0)],[.020,.026,.024,.016],7),'wood',bias=1.4); m.add(tube([(0,-2.22,0),(0,-2.36,0),(0,-2.46,0)],[.022,.018,.002],6),'iron',bias=2.2); band(m,(0,-2.22,0),.020,'red',.014,bias=.3); band(m,(0,-2.16,0),.020,'red',.012,bias=-.4); [m.add(tube([(0,-2.18,0),(.05*q,-2.05,.03),(.08*q,-1.88,.02)],[.010,.012,.004],4),'red',bias=b) for q,b in ((1,.2),(-1,-.5))]
     m.add(tube([(0,1.33,0),(0,1.40,0)],[.030,.022],7),'bronze',bias=1.)
 # ---------------------------------------------------------------- Straw cattle: plaited, heavy, a little sad
 def sb_body(m):           # origin on the floor under the middle; back 1.35 high, chest towards +z
+    prof=lambda z:(.40+.06*np.cos((z-.15)*2.2),.36+.05*np.cos((z+.1)*2.)); m.add(ell((0,.90,-.02),(.38,.36,.84),pw=2.5,nu=18,nv=14),'char',bias=-0.3)
+    for k in range(9):    # hoops of plait round the barrel
+        z=-.74+.185*k; w,h=prof(z); s=np.sqrt(max(.12,1-(abs(z)/.92)**3)); rope(m,[(w*s*np.sin(t),.90+h*s*np.cos(t),z+.03*np.sin(2*t)) for t in np.linspace(0,2*PI,17)],.088,'must' if k%3 else 'char',b=-1.5+.5*(k%2),k=17)
+    rope(m,[(0,1.24,-.86),(0,1.33,-.3),(0,1.31,.3),(0,1.34,.78)],.080,'char',b=1.2); stalks(m,(0,.62,.0),.10,.30,-.02,-.20,26,seed=11,ramp='must',th=.022,sq=2.2,bias=-.5)
+    m.add(ell((0,1.10,.78),(.25,.27,.24)),'char',bias=0.0); [rope(m,[(q*.10,.78,.94),(q*.17,1.05,1.0),(q*.12,1.30,.86)],.085,'must',b=-1.8) for q in (1,-1)]; m.add(tube([(0,.60,.92),(0,.82,1.03)],[.10,.14],8),'char',bias=0.6)
+    [m.add(ell((q*.30,.88,-.62),(.15,.26,.24)),'must',bias=-1.9) for q in (1,-1)]; [m.add(ell((q*.29,.92,.56),(.15,.25,.22)),'must',bias=-1.9) for q in (1,-1)]; [band(m,(0,.90,z),.385,'leather',.016,sq=1.,bias=.2) for z in ()]
+def sb_head(m):           # origin where the neck begins, 1.18 high and 0.92 ahead
+    m.add(tube([(0,.0,-.10),(0,.02,.10),(0,.0,.26)],[.20,.19,.15],10),'char',bias=0.0); rope(m,[(.19*np.sin(t),.01+.19*np.cos(t),.04) for t in np.linspace(0,2*PI,13)],.080,'must',b=-1.7,k=11); m.add(ell((0,.0,.40),(.155,.165,.22),pw=2.4),'must',bias=-2.1); m.add(ell((0,-.075,.60),(.120,.105,.115)),'char',bias=0.9); rope(m,[(0,.15,.24),(0,.14,.44),(0,.04,.62)],.060,'char',b=1.2)
+    m.add(tube([(-.075,-.13,.685),(0,-.145,.705),(.075,-.13,.685)],[.008,.010,.008],4),'leather',bias=.4); [m.add(ell((q*.050,-.055,.700),(.020,.026,.012)),'ink') for q in (1,-1)]
+    for q in (1,-1):
+        m.add(ell((q*.140,.050,.42),(.026,.044,.046)),'ink'); m.add(ell((q*.158,.068,.43),(.010,.012,.012)),'white',bias=.5); m.add(tube([(q*.140,.110,.35),(q*.160,.108,.43),(q*.140,.070,.50)],[.014,.020,.010],5),'char',bias=0.9)      # heavy lids
+        m.add(tube([(q*.14,.10,.22),(q*.30,.06,.20),(q*.40,-.05,.21)],[.050,.066,.010],7,flat=.45),'must',bias=-2.4)
+        rope(m,[(q*.09,.16,.22),(q*.26,.24,.22),(q*.40,.36,.26),(q*.42,.52,.33)],.052,'wicker',b=.6,k=9); m.add(tube([(q*.42,.50,.32),(q*.40,.60,.36)],[.030,.004],6),'wicker',bias=1.4)
+    stalks(m,(0,.16,.24),.03,.13,.0,.05,11,seed=12,ramp='straw',th=.018,bias=.6)
+def sb_leg(m): m.add(tube([(0,.05,0),(0,-.30,.02),(0,-.50,-.01),(0,-.72,.0)],[.120,.100,.078,.088],9),'must',bias=-2.4); [rope(m,[(.105*(1-.18*k)*np.sin(t),-.18-.24*k,.105*(1-.18*k)*np.cos(t)) for t in np.linspace(0,2*PI,9)],.034,'char',b=1.0,k=8) for k in range(3)]; stalks(m,(0,-.64,0),.07,.125,.0,-.17,13,seed=13,ramp='straw',th=.026,bias=.2); m.add(tube([(0,-.72,0),(0,-.82,.01)],[.090,.100],8),'must',bias=0.3)
+def sb_tail(m): rope(m,[(0,.0,0),(0,-.10,-.10),(0,-.45,-.13)],.044,'char',b=0.7); stalks(m,(0,-.44,-.13),.03,.08,.0,-.26,12,seed=14,ramp='must',th=.016,bias=.3)
+# those of the inn: dry, gold, plaited by somebody who had time
+def rc_body(m):           # origin on the floor under the middle; back 1.35 high, chest towards +z
     prof=lambda z:(.40+.06*np.cos((z-.15)*2.2),.36+.05*np.cos((z+.1)*2.)); m.add(ell((0,.90,-.02),(.38,.36,.84),pw=2.5,nu=18,nv=14),'stubble',bias=-1.3)
     for k in range(9):    # hoops of plait round the barrel
         z=-.74+.185*k; w,h=prof(z); s=np.sqrt(max(.12,1-(abs(z)/.92)**3)); rope(m,[(w*s*np.sin(t),.90+h*s*np.cos(t),z+.03*np.sin(2*t)) for t in np.linspace(0,2*PI,17)],.088,'straw' if k%3 else 'wicker',b=.1+.5*(k%2),k=17)
     rope(m,[(0,1.24,-.86),(0,1.33,-.3),(0,1.31,.3),(0,1.34,.78)],.080,'stubble',b=1.1); stalks(m,(0,.62,.0),.10,.30,-.02,-.20,26,seed=11,ramp='straw',th=.022,sq=2.2,bias=-.5)
     m.add(ell((0,1.10,.78),(.25,.27,.24)),'stubble',bias=-.8); [rope(m,[(q*.10,.78,.94),(q*.17,1.05,1.0),(q*.12,1.30,.86)],.085,'straw',b=.5) for q in (1,-1)]; m.add(tube([(0,.60,.92),(0,.82,1.03)],[.10,.14],8),'stubble',bias=.1)
     [m.add(ell((q*.30,.88,-.62),(.15,.26,.24)),'straw',bias=.4) for q in (1,-1)]; [m.add(ell((q*.29,.92,.56),(.15,.25,.22)),'straw',bias=.4) for q in (1,-1)]; [band(m,(0,.90,z),.385,'leather',.016,sq=1.,bias=.2) for z in ()]
-def sb_head(m):           # origin where the neck begins, 1.18 high and 0.92 ahead
+def rc_head(m):           # origin where the neck begins, 1.18 high and 0.92 ahead
     m.add(tube([(0,.0,-.10),(0,.02,.10),(0,.0,.26)],[.20,.19,.15],10),'stubble',bias=-.8); rope(m,[(.19*np.sin(t),.01+.19*np.cos(t),.04) for t in np.linspace(0,2*PI,13)],.080,'straw',b=.6,k=11); m.add(ell((0,.0,.40),(.155,.165,.22),pw=2.4),'straw',bias=.1); m.add(ell((0,-.075,.60),(.120,.105,.115)),'stubble',bias=.7); rope(m,[(0,.15,.24),(0,.14,.44),(0,.04,.62)],.060,'stubble',b=1.2)
     m.add(tube([(-.075,-.13,.685),(0,-.145,.705),(.075,-.13,.685)],[.008,.010,.008],4),'leather',bias=.4); [m.add(ell((q*.050,-.055,.700),(.020,.026,.012)),'ink') for q in (1,-1)]
     for q in (1,-1):
@@ -48,9 +69,9 @@ def sb_head(m):           # origin where the neck begins, 1.18 high and 0.92 ahe
         m.add(tube([(q*.14,.10,.22),(q*.30,.06,.20),(q*.40,-.05,.21)],[.050,.066,.010],7,flat=.45),'straw',bias=-.3)
         rope(m,[(q*.09,.16,.22),(q*.26,.24,.22),(q*.40,.36,.26),(q*.42,.52,.33)],.052,'wicker',b=.6,k=9); m.add(tube([(q*.42,.50,.32),(q*.40,.60,.36)],[.030,.004],6),'wicker',bias=1.4)
     stalks(m,(0,.16,.24),.03,.13,.0,.05,11,seed=12,ramp='stubble',th=.018,bias=.6)
-def sb_leg(m): m.add(tube([(0,.05,0),(0,-.30,.02),(0,-.50,-.01),(0,-.72,.0)],[.120,.100,.078,.088],9),'straw',bias=-.2); [rope(m,[(.105*(1-.18*k)*np.sin(t),-.18-.24*k,.105*(1-.18*k)*np.cos(t)) for t in np.linspace(0,2*PI,9)],.034,'stubble',b=.8,k=8) for k in range(3)]; stalks(m,(0,-.64,0),.07,.125,.0,-.17,13,seed=13,ramp='stubble',th=.026,bias=.2); m.add(tube([(0,-.72,0),(0,-.82,.01)],[.090,.100],8),'must',bias=.6)
-def sb_tail(m): rope(m,[(0,.0,0),(0,-.10,-.10),(0,-.45,-.13)],.044,'stubble',b=.4); stalks(m,(0,-.44,-.13),.03,.08,.0,-.26,12,seed=14,ramp='straw',th=.016,bias=.3)
-def sb_ribbon(m):         # sits on the head: a bow one sees from every side, and a bell that is not cracked
+def rc_leg(m): m.add(tube([(0,.05,0),(0,-.30,.02),(0,-.50,-.01),(0,-.72,.0)],[.120,.100,.078,.088],9),'straw',bias=-.2); [rope(m,[(.105*(1-.18*k)*np.sin(t),-.18-.24*k,.105*(1-.18*k)*np.cos(t)) for t in np.linspace(0,2*PI,9)],.034,'stubble',b=.8,k=8) for k in range(3)]; stalks(m,(0,-.64,0),.07,.125,.0,-.17,13,seed=13,ramp='stubble',th=.026,bias=.2); m.add(tube([(0,-.72,0),(0,-.82,.01)],[.090,.100],8),'must',bias=.6)
+def rc_tail(m): rope(m,[(0,.0,0),(0,-.10,-.10),(0,-.45,-.13)],.044,'stubble',b=.4); stalks(m,(0,-.44,-.13),.03,.08,.0,-.26,12,seed=14,ramp='straw',th=.016,bias=.3)
+def rc_ribbon(m):         # sits on the head: a bow one sees from every side, and a bell that is not cracked
     m.add(tube([(.215*np.sin(t),.01+.215*np.cos(t),.10) for t in np.linspace(0,2*PI,19)],[.034]*19,6),'red',bias=.8); m.add(tube([(.218*np.sin(t),.01+.218*np.cos(t),.135) for t in np.linspace(0,2*PI,19)],[.018]*19,5),'red',bias=1.8)
     for q in (1,-1): m.add(tube([(0,.24,.10),(q*.13,.36,.08),(q*.27,.35,.06),(q*.25,.23,.08),(0,.23,.10)],[.018,.052,.060,.046,.016],7,flat=.5),'red',bias=1.0+.5*q); m.add(tube([(0,.23,.08),(q*.12,.12,-.04),(q*.20,-.04,-.10)],[.022,.034,.020],6,flat=.4),'red',bias=.4)
     m.add(ell((0,.25,.10),(.050,.045,.045)),'red',bias=1.6); m.add(tube([(0,-.20,.14),(0,-.235,.14),(0,-.30,.14),(0,-.355,.14)],[.018,.055,.075,.105],12),'gold',bias=1.2); m.add(ell((0,-.365,.14),(.028,.034,.028)),'iron',bias=1.4); m.add(tube([(.10*np.sin(t),-.350,.14+.10*np.cos(t)) for t in np.linspace(0,2*PI,13)],[.012]*13,4),'gold',bias=2.)
@@ -112,5 +133,5 @@ def basket_arm(m):        # hangs from her forearm: eggs, bread, asters
 def ladle(m): m.add(tube([(0,.25,0),(0,-.30,0)],[.013,.014],5),'wood',bias=1.8); m.add(ell((0,-.35,.02),(.055,.038,.055)),'wood',bias=1.2)
 if __name__=='__main__':
     jory(); [villager(v) for v in range(3)]
-    P={k:v for k,v in globals().items() if k[:3] in('dv_','sb_','wc_')}; P.update(basket_arm=basket_arm,ladle=ladle)
+    P={k:v for k,v in globals().items() if k[:3] in('dv_','sb_','rc_','wc_')}; P.pop('dv_hat'); P.update(basket_arm=basket_arm,ladle=ladle)
     for n,b in P.items(): weapon(n,b)
