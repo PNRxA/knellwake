@@ -1,0 +1,1092 @@
+//! Paints the ground, one square at a time, from a short recipe. Nothing of it is stored: every stone, crack, puddle and tuft follows from its place and
+//! the seed of the map, so a square looks the same whenever and from whichever side it is painted, and neighbours fit without a seam.
+//! Engine-free, and safe to use from several threads. The rules are those of `tools/artgen/area.py`.
+
+use std::ops::Range;
+
+use serde::Deserialize;
+
+/// size of a square in pixels of the low resolution: 6 m by 6.25 m
+pub const W: usize = 276;
+pub const H: usize = 184;
+pub const WIDE: f32 = 6.0;
+pub const DEEP: f32 = 6.25;
+const PX: f32 = 46.0;
+const PZ: f32 = 29.44;
+/// painted round the square and thrown away: filters and strokes need their neighbours
+const M: usize = 26;
+const BW: usize = W + 2 * M;
+const BH: usize = H + 2 * M;
+/// metres of a cell of the distance field
+const CELL: f32 = 0.1;
+
+#[derive(Deserialize, Clone, Debug)]
+pub struct Court {
+    rect: [f32; 4],
+    #[serde(default)]
+    floor: String,
+}
+#[derive(Deserialize, Clone, Debug, Default)]
+pub struct Features {
+    /// middle, radius
+    #[serde(default)]
+    roses: Vec<[f32; 3]>,
+    /// middle, and size if it is another than usual
+    #[serde(default)]
+    ledgers: Vec<Vec<f32>>,
+    /// middle, half sizes
+    #[serde(default)]
+    puddles: Vec<[f32; 4]>,
+}
+/// What `area.json` says about the ground.
+#[derive(Deserialize, Clone, Debug, Default)]
+pub struct Recipe {
+    seed: u32,
+    #[serde(default)]
+    courts: Vec<Court>,
+    #[serde(default)]
+    features: Features,
+    /// puddles for each square metre
+    #[serde(default)]
+    wetness: f32,
+}
+
+/// Numbers of the ramps used here.
+#[derive(Clone, Copy, Debug)]
+pub struct Inks {
+    pub stone: u8,
+    pub moss: u8,
+    pub earth: u8,
+    pub water: u8,
+}
+
+fn hash(a: u32, b: i32, c: i32, d: u32) -> u32 {
+    let mut h = a ^ 0x9E37_79B9;
+    for x in [b as u32, c as u32, d] {
+        h = (h ^ x).wrapping_mul(0x85EB_CA6B);
+        h ^= h >> 15;
+        h = h.wrapping_mul(0xC2B2_AE35);
+        h ^= h >> 13;
+    }
+    h ^ (h >> 16)
+}
+/// A row of numbers in 0..1 that begins at a place.
+struct Dice(u32);
+impl Dice {
+    fn new(seed: u32, a: i32, b: i32, c: u32) -> Self {
+        Self(hash(seed, a, b, c) | 1)
+    }
+    fn unit(&mut self) -> f32 {
+        // xorshift, spread once more: neighbouring seeds must not look alike
+        self.0 ^= self.0 << 13;
+        self.0 ^= self.0 >> 17;
+        self.0 ^= self.0 << 5;
+        (self.0.wrapping_mul(0x9E37_79B9) >> 8) as f32 / 16_777_216.0
+    }
+    fn range(&mut self, a: f32, b: f32) -> f32 {
+        a + (b - a) * self.unit()
+    }
+    fn pick(&mut self, of: &[f32]) -> f32 {
+        of[((self.unit() * of.len() as f32) as usize).min(of.len() - 1)]
+    }
+}
+
+/// Distance to the edge of the ground one can walk on, positive inside.
+struct Field {
+    x0: f32,
+    z0: f32,
+    w: usize,
+    h: usize,
+    d: Vec<f32>,
+}
+
+impl Field {
+    fn new(walk: &[Vec<[f32; 2]>], rect: [f32; 4]) -> Self {
+        let (w, h) = ((rect[2] / CELL) as usize + 1, (rect[3] / CELL) as usize + 1);
+        let mut inside = vec![false; w * h];
+        for p in walk {
+            for j in 0..h {
+                let z = rect[1] + (j as f32 + 0.5) * CELL;
+                // where the row crosses the outline
+                let mut cuts: Vec<f32> = (0..p.len())
+                    .filter_map(|i| {
+                        let (a, b) = (p[i], p[(i + 1) % p.len()]);
+                        ((a[1] > z) != (b[1] > z))
+                            .then(|| (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1]) + a[0])
+                    })
+                    .collect();
+                cuts.sort_by(f32::total_cmp);
+                for c in cuts.chunks_exact(2) {
+                    let cell = |x: f32| ((x - rect[0]) / CELL - 0.5).ceil().max(0.0) as usize;
+                    for i in cell(c[0])..cell(c[1]).min(w) {
+                        inside[j * w + i] = true;
+                    }
+                }
+            }
+        }
+        let (a, b) = (far(&inside, w, h, false), far(&inside, w, h, true));
+        Self {
+            x0: rect[0],
+            z0: rect[1],
+            w,
+            h,
+            d: a.iter()
+                .zip(&b)
+                .map(|(a, b)| (a.sqrt() - b.sqrt()) * CELL)
+                .collect(),
+        }
+    }
+    fn at(&self, x: f32, z: f32) -> f32 {
+        let i = ((x - self.x0) / CELL).clamp(0.0, self.w as f32 - 1.0) as usize;
+        let j = ((z - self.z0) / CELL).clamp(0.0, self.h as f32 - 1.0) as usize;
+        self.d[j * self.w + i]
+    }
+    fn smooth(&self, x: f32, z: f32) -> f32 {
+        let u = ((x - self.x0) / CELL - 0.5).clamp(0.0, self.w as f32 - 1.001);
+        let v = ((z - self.z0) / CELL - 0.5).clamp(0.0, self.h as f32 - 1.001);
+        let (i, j) = (u as usize, v as usize);
+        let (fu, fv) = (u.fract(), v.fract());
+        let k = j * self.w + i;
+        let (r, d) = (
+            usize::from(i + 1 < self.w),
+            self.w * usize::from(j + 1 < self.h),
+        );
+        let a = self.d[k] + (self.d[k + r] - self.d[k]) * fu;
+        let b = self.d[k + d] + (self.d[k + d + r] - self.d[k + d]) * fu;
+        a + (b - a) * fv
+    }
+}
+
+/// Squared distance in cells to the nearest cell that is `of`; exact, in two passes over parabolas.
+fn far(inside: &[bool], w: usize, h: usize, of: bool) -> Vec<f32> {
+    const NONE: f32 = 1e12;
+    let mut d: Vec<f32> = inside
+        .iter()
+        .map(|x| if *x == of { 0.0 } else { NONE })
+        .collect();
+    let n = w.max(h);
+    let (mut f, mut at, mut from) = (vec![0.0f32; n], vec![0usize; n], vec![0.0f32; n + 1]);
+    let mut line = |d: &mut [f32], start: usize, step: usize, len: usize| {
+        for q in 0..len {
+            f[q] = d[start + q * step];
+        }
+        let mut k = 0;
+        at[0] = 0;
+        from[0] = f32::MIN;
+        from[1] = f32::MAX;
+        let sq = |x: usize| (x * x) as f32;
+        for q in 1..len {
+            if f[q] >= NONE {
+                continue;
+            }
+            loop {
+                let p = at[k];
+                let s = if f[p] >= NONE {
+                    f32::MIN
+                } else {
+                    ((f[q] + sq(q)) - (f[p] + sq(p))) / (2.0 * (q - p) as f32)
+                };
+                if s <= from[k] && k > 0 {
+                    k -= 1;
+                    continue;
+                }
+                if s > from[k] {
+                    k += 1;
+                }
+                at[k] = q;
+                from[k] = if k == 0 { f32::MIN } else { s };
+                from[k + 1] = f32::MAX;
+                break;
+            }
+        }
+        k = 0;
+        for q in 0..len {
+            while from[k + 1] < q as f32 {
+                k += 1;
+            }
+            let p = at[k];
+            let g = q as f32 - p as f32;
+            d[start + q * step] = (g * g + f[p]).min(NONE);
+        }
+    };
+    for i in 0..w {
+        line(&mut d, i, w, h);
+    }
+    for j in 0..h {
+        line(&mut d, j * w, 1, w);
+    }
+    d
+}
+
+pub struct Painter {
+    recipe: Recipe,
+    field: Field,
+    ink: Inks,
+}
+
+/// Which pixels of the canvas something covers.
+struct Mask {
+    x: Range<usize>,
+    y: Range<usize>,
+    m: Vec<bool>,
+}
+impl Mask {
+    fn has(&self, x: i32, y: i32) -> bool {
+        let (w, x0, y0) = (
+            self.x.len() as i32,
+            self.x.start as i32,
+            self.y.start as i32,
+        );
+        x >= x0
+            && y >= y0
+            && x < self.x.end as i32
+            && y < self.y.end as i32
+            && self.m[((y - y0) * w + x - x0) as usize]
+    }
+}
+
+struct Canvas<'a> {
+    p: &'a Painter,
+    /// world pixel in the upper left corner
+    gx: i32,
+    gy: i32,
+    ramp: Vec<u8>,
+    lev: Vec<f32>,
+    wet: Vec<u8>,
+    n1: Vec<f32>,
+    n2: Vec<f32>,
+    n3: Vec<f32>,
+    moss: Vec<f32>,
+    /// distance to the edge of the walkable ground
+    s: Vec<f32>,
+}
+
+/// Soft noise of several octaves, mean one half; `sc` = pixels of the coarsest.
+fn noise(gx: i32, gy: i32, sc: f32, seed: u32, octaves: u32) -> Vec<f32> {
+    let mut o = vec![0.0f32; BW * BH];
+    let (mut amp, mut all) = (1.0f32, 0.0f32);
+    let soft = |t: f32| t * t * (3.0 - 2.0 * t);
+    for k in 0..octaves {
+        let s = sc / (1 << k) as f32;
+        let (sx, sy) = (s, s / 1.5);
+        // (far from zero whatever the place, so that flooring is even)
+        let u0 = (gx as f32 / sx).floor() as i32;
+        let cols: Vec<(usize, f32)> = (0..BW)
+            .map(|i| {
+                let u = (gx + i as i32) as f32 / sx;
+                let c = u.floor();
+                ((c as i32 - u0) as usize, soft(u - c))
+            })
+            .collect();
+        let many = cols[BW - 1].0 + 2;
+        let row = |v: i32| -> Vec<f32> {
+            (0..many)
+                .map(|i| hash(seed + k, u0 + i as i32, v, 77) as f32 / u32::MAX as f32)
+                .collect()
+        };
+        let (mut at, mut a, mut b) = (i32::MIN, vec![], vec![]);
+        for j in 0..BH {
+            let v = (gy + j as i32) as f32 / sy;
+            let c = v.floor();
+            if c as i32 != at {
+                at = c as i32;
+                a = row(at);
+                b = row(at + 1);
+            }
+            let fv = soft(v - c);
+            for (q, (i, fu)) in o[j * BW..(j + 1) * BW].iter_mut().zip(&cols) {
+                let top = a[*i] + (a[*i + 1] - a[*i]) * fu;
+                let low = b[*i] + (b[*i + 1] - b[*i]) * fu;
+                *q += amp * (top + (low - top) * fv);
+            }
+        }
+        all += amp;
+        amp *= 0.5;
+    }
+    o.iter_mut().for_each(|q| *q /= all);
+    o
+}
+
+/// Rubs out specks: every pixel does as most of the k x k around it do, `times` times.
+fn clean(m: &mut [bool], k: usize, times: usize) {
+    let r = k / 2;
+    let need = (k * k / 2) as u16;
+    let mut sum = vec![0u16; BW * BH];
+    for _ in 0..times {
+        for j in 0..BH {
+            let line = &m[j * BW..(j + 1) * BW];
+            for i in 0..BW {
+                let (a, b) = (i.saturating_sub(r), (i + r + 1).min(BW));
+                sum[j * BW + i] = line[a..b].iter().map(|x| u16::from(*x)).sum();
+            }
+        }
+        for j in 0..BH {
+            let rows = j.saturating_sub(r)..(j + r + 1).min(BH);
+            for i in 0..BW {
+                let n: u16 = rows.clone().map(|q| sum[q * BW + i]).sum();
+                m[j * BW + i] = n > need;
+            }
+        }
+    }
+}
+
+const KINDS: [&str; 4] = ["slab", "cobble", "garden", "ledger"];
+
+impl Painter {
+    pub fn new(recipe: Recipe, walk: &[Vec<[f32; 2]>], rect: [f32; 4], ink: Inks) -> Self {
+        Self {
+            field: Field::new(walk, rect),
+            recipe,
+            ink,
+        }
+    }
+    /// Which square a place lies in.
+    pub fn square(x: f32, z: f32) -> (i32, i32) {
+        ((x / WIDE).floor() as i32, (z / DEEP).floor() as i32)
+    }
+    fn court(&self, x: f32, z: f32) -> Option<&Court> {
+        self.recipe.courts.iter().find(|c| {
+            let r = c.rect;
+            r[0] - 0.6 <= x && x <= r[2] + 0.6 && r[1] - 0.6 <= z && z <= r[3] + 0.6
+        })
+    }
+    fn style(&self, x: f32, z: f32) -> &str {
+        self.court(x, z).map_or(
+            "slab",
+            |c| if c.floor.is_empty() { "slab" } else { &c.floor },
+        )
+    }
+    /// The picture of one square: ramp, shade level * 32, wetness; W x H pixels.
+    pub fn paint(&self, sx: i32, sz: i32) -> Vec<u8> {
+        let c = self.canvas(sx, sz);
+        let mut out = Vec::with_capacity(W * H * 3);
+        for j in M..M + H {
+            for i in M..M + W {
+                out.extend(c.pixel(j * BW + i));
+            }
+        }
+        out
+    }
+    fn canvas(&self, sx: i32, sz: i32) -> Canvas<'_> {
+        let (gx, gy) = (sx * W as i32 - M as i32, sz * H as i32 - M as i32);
+        let seed = self.recipe.seed;
+        let mut c = Canvas {
+            p: self,
+            gx,
+            gy,
+            ramp: vec![self.ink.earth; BW * BH],
+            lev: vec![0.6; BW * BH],
+            wet: vec![0; BW * BH],
+            n1: noise(gx, gy, 80.0, seed ^ 0x1100, 3),
+            n2: noise(gx, gy, 26.0, seed ^ 0x2200, 2),
+            n3: noise(gx, gy, 11.0, seed ^ 0x3300, 2),
+            moss: noise(gx, gy, 46.0, seed ^ 0x9900, 2),
+            s: Vec::with_capacity(BW * BH),
+        };
+        for j in 0..BH {
+            for i in 0..BW {
+                c.s.push(self.field.smooth(c.x(i), c.z(j)));
+            }
+        }
+        c.beyond();
+        for k in 0..KINDS.len() {
+            c.stones(k);
+        }
+        for (i, l) in self.recipe.features.ledgers.iter().enumerate() {
+            let (w, h) = if l.len() > 3 {
+                (l[2], l[3])
+            } else {
+                (1.05, 1.9)
+            };
+            c.ledger(l[0], l[1], w, h, 900 + i as u32);
+        }
+        for r in &self.recipe.features.roses {
+            c.rose(r[0], r[1], r[2]);
+        }
+        c.growth();
+        c.tufts(sx, sz);
+        c.puddles(sx, sz);
+        c
+    }
+}
+
+impl Canvas<'_> {
+    fn pixel(&self, k: usize) -> [u8; 3] {
+        let l = (self.lev[k].clamp(0.0, 6.9) * 32.0) as u8;
+        [self.ramp[k], l, self.wet[k]]
+    }
+    fn x(&self, i: usize) -> f32 {
+        ((self.gx + i as i32) as f32 + 0.5) / PX
+    }
+    fn z(&self, j: usize) -> f32 {
+        ((self.gy + j as i32) as f32 + 0.5) / PZ
+    }
+    /// Pixel of the canvas, also outside of it.
+    fn i(&self, x: f32) -> i32 {
+        (x * PX).floor() as i32 - self.gx
+    }
+    fn j(&self, z: f32) -> i32 {
+        (z * PZ).floor() as i32 - self.gy
+    }
+    /// The part of a rectangle that lies on the canvas.
+    fn part(&self, x0: f32, z0: f32, x1: f32, z1: f32) -> Option<(Range<usize>, Range<usize>)> {
+        let cut = |a: i32, b: i32, n: usize| {
+            let r = a.clamp(0, n as i32) as usize..(b + 1).clamp(0, n as i32) as usize;
+            (!r.is_empty()).then_some(r)
+        };
+        Some((
+            cut(self.i(x0), self.i(x1), BW)?,
+            cut(self.j(z0), self.j(z1), BH)?,
+        ))
+    }
+    fn mask(
+        &self,
+        r: (Range<usize>, Range<usize>),
+        mut f: impl FnMut(usize, usize) -> bool,
+    ) -> Mask {
+        let mut m = Vec::with_capacity(r.0.len() * r.1.len());
+        for j in r.1.clone() {
+            for i in r.0.clone() {
+                m.push(f(i, j));
+            }
+        }
+        Mask { x: r.0, y: r.1, m }
+    }
+
+    /// Ground beyond the walls: earth and rough grass that sink into the dark.
+    fn beyond(&mut self) {
+        let mut g: Vec<bool> = (0..BW * BH)
+            .map(|k| self.n1[k] * 0.6 + self.n2[k] * 0.4 > 0.5)
+            .collect();
+        clean(&mut g, 3, 2);
+        for k in 0..BW * BH {
+            self.lev[k] += self.n3[k] * 1.2;
+            if g[k] {
+                self.ramp[k] = self.p.ink.moss;
+                let under = k >= BW && g[k - BW];
+                self.lev[k] = if under { 1.0 } else { 2.2 } + (self.n3[k] - 0.5) * 1.2;
+            }
+            self.lev[k] -= ((-self.s[k] - 2.5) / 3.5).clamp(0.0, 1.0) * 2.0;
+        }
+    }
+
+    /// A stone with worn corners.
+    fn block(&self, a: [f32; 4], round: f32, ragged: f32) -> Option<Mask> {
+        let r = self.part(a[0], a[1], a[2], a[3])?;
+        let to = |x: f32, z: f32| (x * PX - self.gx as f32, z * PZ - self.gy as f32);
+        let ((x0, y0), (x1, y1)) = (to(a[0], a[1]), to(a[2], a[3]));
+        let (mx, my) = ((x0 + x1) * 0.5, (y0 + y1) * 0.5);
+        let c = round * PX;
+        Some(self.mask(r, |i, j| {
+            let qx = (i as f32 + 0.5 - mx).abs() - (x1 - x0) * 0.5 + c;
+            let qy = (j as f32 + 0.5 - my).abs() - (y1 - y0) * 0.5 + c * 0.64;
+            qx.max(0.0).hypot(qy.max(0.0) / 0.64) <= c + (self.n3[j * BW + i] - 0.5) * ragged * PX
+        }))
+    }
+    fn lay(&mut self, m: &Mask, l0: f32, seed: u32, moss: f32, rim: f32) {
+        let ink = self.p.ink;
+        let has = |x: usize, y: usize, dx: i32, dy: i32| m.has(x as i32 + dx, y as i32 + dy);
+        // blotches of its own: a coarse grid for each stone
+        let blot = |i: usize, j: usize| {
+            let (u, v) = (
+                (self.gx + i as i32) as f32 / 9.0,
+                (self.gy + j as i32) as f32 / 4.5,
+            );
+            let (a, b) = (u.floor(), v.floor());
+            let h =
+                |p: i32, q: i32| hash(seed, a as i32 + p, b as i32 + q, 5) as f32 / u32::MAX as f32;
+            let s = |t: f32| t * t * (3.0 - 2.0 * t);
+            let (fu, fv) = (s(u - a), s(v - b));
+            let top = h(0, 0) + (h(1, 0) - h(0, 0)) * fu;
+            let low = h(0, 1) + (h(1, 1) - h(0, 1)) * fu;
+            top + (low - top) * fv
+        };
+        let mut was = vec![false; m.x.len()];
+        for j in m.y.clone() {
+            for i in m.x.clone() {
+                let col = i - m.x.start;
+                if !m.has(i as i32, j as i32) {
+                    was[col] = false;
+                    continue;
+                }
+                let k = j * BW + i;
+                let mut l = l0;
+                let g = blot(i, j);
+                if g > 0.74 {
+                    l += 0.8;
+                } else if g < 0.26 {
+                    l -= 0.8;
+                }
+                if !(has(i, j, 0, -1) && has(i, j, -1, 0)) {
+                    l = l0 + 1.35 * rim;
+                }
+                if !(has(i, j, 0, 1) && has(i, j, 1, 0)) {
+                    l = l0 - 1.2 * rim;
+                }
+                self.ramp[k] = ink.stone;
+                self.wet[k] = 128;
+                if moss > 0.0 {
+                    let edge = !(has(i, j, 3, 0)
+                        && has(i, j, -3, 0)
+                        && has(i, j, 0, 3)
+                        && has(i, j, 0, -3));
+                    if self.moss[k] + if edge { 0.15 } else { 0.0 } > 0.78 - moss * 0.3 {
+                        l = if was[col] { l0 } else { l0 + 0.9 };
+                        self.ramp[k] = ink.moss;
+                        self.wet[k] = 0;
+                        was[col] = true;
+                    } else {
+                        was[col] = false;
+                    }
+                }
+                self.lev[k] = l;
+            }
+        }
+    }
+    /// A crack runs down from (x, y) in a stone, `n` pixels at most.
+    fn crack(&mut self, m: &Mask, mut x: i32, mut y: i32, lean: f32, n: i32, seed: u32) {
+        let mut r = Dice::new(seed, 3, 1, 8);
+        for _ in 0..n {
+            let (dx, turn, side) = (r.unit(), r.unit(), r.unit());
+            let on = m.has(x, y);
+            let known = x >= 0 && y >= 0 && x < BW as i32 && y < BH as i32;
+            if known && !on {
+                break;
+            }
+            if on {
+                let k = y as usize * BW + x as usize;
+                self.lev[k] = 0.2;
+                if m.has(x + 1, y) {
+                    self.lev[k + 1] = (self.lev[k + 1] + 0.9).min(5.0);
+                }
+            }
+            y += 1;
+            if dx < lean.abs() {
+                x += lean.signum() as i32;
+            }
+            if turn < 0.35 {
+                x += (side * 3.0) as i32 - 1;
+            }
+        }
+    }
+    /// All stones of one kind that touch the canvas.
+    fn stones(&mut self, kind: usize) {
+        let small = kind == 1;
+        let seed = self.p.recipe.seed.wrapping_add(kind as u32 * 7919);
+        let (z0, z1) = (self.z(0), self.z(BH - 1));
+        let (x0, x1) = (self.x(0), self.x(BW - 1));
+        // no court of this kind near: nothing to do (slabs lie wherever nobody says otherwise)
+        let near = |c: &Court| {
+            let r = c.rect;
+            c.floor == KINDS[kind]
+                && r[0] - 4.0 < x1
+                && r[2] + 4.0 > x0
+                && r[1] - 4.0 < z1
+                && r[3] + 4.0 > z0
+        };
+        if kind > 0 && !self.p.recipe.courts.iter().any(near) {
+            return;
+        }
+        // rows and stones are dealt out in strips of fixed size, so that any place can begin with them
+        const STRIP: f32 = 12.5;
+        let deal = |r: &mut Dice, of: &[f32]| {
+            let (mut v, mut all) = (vec![], 0.0);
+            while all < STRIP {
+                let q = r.pick(of);
+                v.push(q);
+                all += q;
+            }
+            if all - STRIP > of[0] * 0.5 && v.len() > 1 {
+                all -= v.pop().unwrap_or(0.0);
+            }
+            v.iter_mut().for_each(|q| *q *= STRIP / all);
+            v
+        };
+        let (rows, wide): (&[f32], &[f32]) = if small {
+            (&[0.30, 0.36], &[0.34, 0.42, 0.55])
+        } else {
+            (&[0.66, 0.78, 0.92], &[0.72, 0.95, 1.2, 1.5])
+        };
+        let strip = |x: f32| (x / STRIP).floor() as i32;
+        for a in strip(z0 - 1.0)..=strip(z1 + 1.0) {
+            let mut z = a as f32 * STRIP;
+            for (n, h) in deal(&mut Dice::new(seed, a, 0, 1), rows)
+                .into_iter()
+                .enumerate()
+            {
+                let top = z;
+                z += h;
+                if top > z1 || z < z0 {
+                    continue;
+                }
+                let row = a * 64 + n as i32;
+                let off = Dice::new(seed, row, 0, 2).range(0.0, 1.2);
+                for b in strip(x0 - off - 1.6)..=strip(x1 - off + 1.6) {
+                    let mut x = b as f32 * STRIP + off;
+                    let line = deal(&mut Dice::new(seed, row, b, 3), wide);
+                    for (i, w) in line.into_iter().enumerate() {
+                        let left = x;
+                        x += w;
+                        if left > x1 || x < x0 {
+                            continue;
+                        }
+                        let id = hash(seed, row, b * 64 + i as i32, 4);
+                        self.stone(kind, [left, top, w, h], id);
+                    }
+                }
+            }
+        }
+    }
+    fn stone(&mut self, kind: usize, [x, z, w, h]: [f32; 4], id: u32) {
+        let mut r = Dice(id | 1);
+        let (mx, mz) = (x + w * 0.5, z + h * 0.5);
+        let p = self.p;
+        let d = p.field.at(mx, mz);
+        let north = p.field.at(mx, mz + 2.2) > 0.0;
+        if d <= if north { -2.9 } else { -0.75 } - 0.4 * r.unit() || p.style(mx, mz) != KINDS[kind]
+        {
+            return;
+        }
+        let gap = r.unit();
+        let mossy = r.unit();
+        match kind {
+            1 => {
+                if gap > 0.10
+                    && let Some(m) = self.block(
+                        [x + 0.015, z + 0.02, x + w - 0.015, z + h - 0.02],
+                        0.11,
+                        0.03,
+                    )
+                {
+                    let l = r.pick(&[1.7, 2.1, 2.5, 3.0]);
+                    self.lay(&m, l, id, if mossy < 0.5 { 0.35 } else { 0.0 }, 0.9);
+                }
+            }
+            2 => {
+                let Some(c) = p.court(mx, mz) else { return };
+                let (ax, az) = ((c.rect[0] + c.rect[2]) * 0.5, (c.rect[1] + c.rect[3]) * 0.5);
+                let path = (mx - ax).abs() < 1.35
+                    || (mz - az).abs() < 1.1
+                    || (mx - ax).hypot(mz - az) < 2.9
+                    || d < 1.7;
+                if path
+                    && gap > 0.05
+                    && let Some(m) =
+                        self.block([x + 0.03, z + 0.03, x + w - 0.03, z + h - 0.03], 0.07, 0.05)
+                {
+                    let l = r.pick(&[2.3, 2.7, 3.1]);
+                    self.lay(&m, l, id, if mossy < 0.4 { 0.45 } else { 0.1 }, 1.0);
+                }
+            }
+            _ => {
+                if gap > 0.035
+                    && let Some(m) = self.block(
+                        [x + 0.025, z + 0.03, x + w - 0.02, z + h - 0.03],
+                        0.07,
+                        0.05,
+                    )
+                {
+                    let l = r.pick(&[2.1, 2.5, 2.5, 2.9, 3.3]);
+                    self.lay(&m, l, id, if mossy < 0.4 { 0.5 } else { 0.12 }, 1.0);
+                    if r.unit() < 0.24 {
+                        let at = self.i(x + w * r.range(0.25, 0.75));
+                        let lean = r.range(-0.7, 0.7);
+                        self.crack(&m, at, self.j(z + 0.05), lean, 60, id);
+                    }
+                }
+            }
+        }
+    }
+
+    /// Cut lines into a stone: dark, with a lit lower edge.
+    fn cut(&mut self, m: &Mask, l: f32, f: impl Fn(f32, f32) -> bool) {
+        let mut was = vec![false; m.x.len()];
+        for j in m.y.clone() {
+            for i in m.x.clone() {
+                let on = m.has(i as i32, j as i32);
+                let q = on && f(self.x(i), self.z(j));
+                let k = j * BW + i;
+                if q {
+                    self.lev[k] = l;
+                } else if on && was[i - m.x.start] {
+                    self.lev[k] = self.lev[k].max(4.5);
+                }
+                was[i - m.x.start] = q;
+            }
+        }
+    }
+    /// A grave slab with a sign on it.
+    fn ledger(&mut self, cx: f32, cz: f32, w: f32, h: f32, seed: u32) {
+        let edge = [cx - w * 0.5, cz - h * 0.5, cx + w * 0.5, cz + h * 0.5];
+        let Some(m) = self.block(edge, 0.05, 0.03) else {
+            return;
+        };
+        self.lay(&m, 3.3, seed, 0.1, 1.0);
+        self.cut(&m, 0.8, |x, z| {
+            let d = ((x - cx).abs() - w * 0.5).max((z - cz).abs() - h * 0.5);
+            (d + 0.10).abs() < 0.012
+        });
+        self.cut(&m, 0.8, |x, z| {
+            let (a, q) = ((x - cx).abs(), z - cz);
+            match seed % 3 {
+                0 => {
+                    (a < 0.035 && q.abs() < h * 0.33)
+                        || ((q + h * 0.12).abs() < 0.045 && a < w * 0.24)
+                        || (a.hypot(q + h * 0.12) - 0.17).abs() < 0.022
+                }
+                1 => {
+                    ((a / 0.8).hypot(q + h * 0.18) - 0.20).abs() < 0.022
+                        || (a < 0.10 && (q - h * 0.12).abs() < 0.02)
+                        || (a < 0.16 && (q - h * 0.20).abs() < 0.02)
+                        || ((a - 0.075).abs() < 0.03 && (q + h * 0.19).abs() < 0.035)
+                }
+                _ => {
+                    (a < 0.03 && q > -h * 0.36 && q < h * 0.30)
+                        || (a.hypot(q - h * 0.30 + 0.12) - 0.12).abs() < 0.022
+                        || ((q + h * 0.22).abs() < 0.03 && a < 0.14)
+                }
+            }
+        });
+        let (x, y) = (self.i(cx - w * 0.2), self.j(cz - h * 0.5 + 0.05));
+        self.crack(&m, x, y, 0.45, 90, seed);
+    }
+    /// A round of stone like the window above it.
+    fn rose(&mut self, cx: f32, cz: f32, big: f32) {
+        use std::f32::consts::{PI, TAU};
+        let Some(part) = self.part(cx - big, cz - big, cx + big, cz + big) else {
+            return;
+        };
+        let k = 2.15 / big;
+        let to = |x: f32, z: f32| ((x - cx) * k, (z - cz) * k);
+        let disc = self.mask(part, |i, j| {
+            let (x, z) = to(self.x(i), self.z(j));
+            x.hypot(z) < 2.15
+        });
+        self.lay(&disc, 3.1, 950, 0.0, 1.0);
+        let t = 0.62 / PX * k;
+        let n = if big < 3.0 { 8.0 } else { 12.0 };
+        let f = 8.0 / n;
+        // one petal, turned to the right
+        let petal = move |a: f32, r: f32| {
+            let b = (a + PI / n).rem_euclid(TAU / n) - PI / n;
+            let (x, z) = (r * b.cos(), r * b.sin());
+            let half = if x < 1.15 {
+                0.10 + 0.26 * f * (x - 0.52) / 0.63
+            } else {
+                (0.10 + 0.26 * f) * ((1.66 - x) / 0.51).clamp(0.0, 1.0).sqrt()
+            };
+            (x, z, half)
+        };
+        self.cut(&disc, 0.7, |x, z| {
+            let (x, z) = to(x, z);
+            let (r, a) = (x.hypot(z), z.atan2(x));
+            let joint = (a * n / TAU).rem_euclid(1.0) - 0.5;
+            let (px, pz, half) = petal(a, r);
+            let b = a.rem_euclid(TAU / n) - PI / n;
+            ((joint * TAU / n * r).abs() < t * 1.3 && r > 1.92)
+                || [1.92, 1.80, 0.52, 0.44]
+                    .iter()
+                    .any(|q| (r - q).abs() < t * 1.15)
+                || ((pz.abs() - half).abs() < t * 1.5 && px > 0.56 && px < 1.66)
+                || ((px - 1.12).hypot(pz) - 0.17 * f).abs() < t * 1.2
+                || ((r * b.cos() - 1.55).hypot(r * b.sin()) - 0.13 * f).abs() < t * 1.2
+        });
+        for j in disc.y.clone() {
+            for i in disc.x.clone() {
+                let (x, z) = to(self.x(i), self.z(j));
+                let (px, pz, half) = petal(z.atan2(x), x.hypot(z));
+                let within = pz.abs() < half - 0.05 && px > 0.6 && px < 1.6;
+                if within && (px - 1.12).hypot(pz) > 0.20 * f && disc.has(i as i32, j as i32) {
+                    let l = &mut self.lev[j * BW + i];
+                    *l = l.min(2.2);
+                }
+            }
+        }
+        for (x, z, lean, n, seed) in [
+            (cx - big * 0.42, cz - big * 0.79, 0.6, 45.0, 77),
+            (cx + big * 0.5, cz - big * 0.3, -0.3, 35.0, 78),
+        ] {
+            let (x, y) = (self.i(x), self.j(z));
+            self.crack(&disc, x, y, lean, (n * big) as i32, seed);
+        }
+    }
+
+    /// Edges go under earth, moss sits in the joints, gardens are turf between their paths.
+    fn growth(&mut self) {
+        let ink = self.p.ink;
+        let near = |s: f32, a: f32, b: f32| ((a - s) / b).clamp(0.0, 1.0);
+        let mut e: Vec<bool> = (0..BW * BH)
+            .map(|k| self.n2[k] * 0.6 + self.n3[k] * 0.4 + near(self.s[k], 1.3, 3.6) * 0.42 > 0.90)
+            .collect();
+        clean(&mut e, 5, 2);
+        let mut g: Vec<bool> = (0..BW * BH)
+            .map(|k| {
+                self.moss[k] * 0.55 + self.n3[k] * 0.45 + near(self.s[k], 2.0, 3.5) * 0.26 > 0.80
+            })
+            .collect();
+        clean(&mut g, 3, 2);
+        for k in 0..BW * BH {
+            if self.s[k] <= -3.2 {
+                continue;
+            }
+            if e[k] {
+                self.ramp[k] = ink.earth;
+                self.lev[k] = if self.n2[k] > 0.55 { 2.2 } else { 1.4 };
+                self.wet[k] = 0;
+            }
+            if g[k] {
+                self.ramp[k] = ink.moss;
+                self.lev[k] = if k >= BW && g[k - BW] { 1.8 } else { 3.0 };
+                self.wet[k] = 0;
+            }
+        }
+        let gardens: Vec<[f32; 4]> = self
+            .p
+            .recipe
+            .courts
+            .iter()
+            .filter(|c| c.floor == "garden")
+            .map(|c| c.rect)
+            .collect();
+        for a in gardens {
+            let Some((xs, ys)) = self.part(a[0] - 1.0, a[1] - 1.0, a[2] + 1.0, a[3] + 1.0) else {
+                continue;
+            };
+            let mut t: Vec<bool> = (0..BW * BH)
+                .map(|k| self.n2[k] + 0.35 * self.n3[k] > 0.64)
+                .collect();
+            clean(&mut t, 3, 2);
+            for j in ys {
+                for i in xs.clone() {
+                    let k = j * BW + i;
+                    let bare = self.wet[k] == 0;
+                    let soft = self.ramp[k] == ink.earth || (self.ramp[k] == ink.moss && bare);
+                    if soft && self.s[k] > -0.5 - 1.5 * self.n2[k] {
+                        self.ramp[k] = ink.moss;
+                        self.lev[k] = match (t[k], k >= BW && t[k - BW]) {
+                            (true, false) => 4.1,
+                            (true, true) => 3.0,
+                            _ => 2.2,
+                        } + if self.n3[k] > 0.72 { 0.8 } else { 0.0 };
+                    }
+                }
+            }
+        }
+    }
+    /// Blades of grass in the joints and on the turf.
+    fn tufts(&mut self, sx: i32, sz: i32) {
+        let ink = self.p.ink;
+        for (a, b) in round(sx, sz) {
+            let mut r = Dice::new(self.p.recipe.seed, a, b, 50);
+            for _ in 0..135 {
+                let x = (r.unit() * W as f32) as i32 + a * W as i32 - self.gx;
+                let y = (r.unit() * H as f32) as i32 + b * H as i32 - self.gy;
+                let tall = [0, 1, 2].map(|_| 2 + (r.unit() * 4.0) as i32);
+                if x < 2 || y < 6 || x >= BW as i32 - 6 || y >= BH as i32 - 2 {
+                    continue;
+                }
+                let k = y as usize * BW + x as usize;
+                if self.s[k] <= -3.5 || !(self.lev[k] < 1.0 || self.ramp[k] == ink.moss) {
+                    continue;
+                }
+                for (i, h) in tall.into_iter().enumerate() {
+                    for s in 0..h {
+                        let q = (y - s) as usize * BW + x as usize + i * 2 + usize::from(s > 2);
+                        self.lev[q] = 1.6 + s as f32 * 0.7;
+                        self.ramp[q] = ink.moss;
+                        self.wet[q] = 0;
+                    }
+                }
+            }
+        }
+    }
+    /// Standing water lies in the hollows.
+    fn puddles(&mut self, sx: i32, sz: i32) {
+        let p = self.p;
+        let mut all = p.recipe.features.puddles.clone();
+        for (a, b) in round(sx, sz) {
+            let mut r = Dice::new(p.recipe.seed, a, b, 60);
+            let many = WIDE * DEEP * p.recipe.wetness;
+            let many = many as usize + usize::from(r.unit() < many.fract());
+            for _ in 0..many {
+                let x = (a as f32 + r.unit()) * WIDE;
+                let z = (b as f32 + r.unit()) * DEEP;
+                let (rx, rz) = (r.range(0.7, 1.7), r.range(0.35, 0.65));
+                if p.field.at(x, z) > 0.0 {
+                    all.push([x, z, rx, rz]);
+                }
+            }
+        }
+        let mut wd = vec![-9.0f32; BW * BH];
+        for [a, b, rx, rz] in &all {
+            let (w, h) = (rx * 2.2, rz * 2.2);
+            let Some((xs, ys)) = self.part(a - w, b - h, a + w, b + h) else {
+                continue;
+            };
+            for j in ys {
+                for i in xs.clone() {
+                    let v = 1.0 - ((self.x(i) - a) / rx).hypot((self.z(j) - b) / rz);
+                    let q = &mut wd[j * BW + i];
+                    *q = q.max(v);
+                }
+            }
+        }
+        if wd.iter().all(|q| *q < -8.0) {
+            return;
+        }
+        let mut wa: Vec<bool> = (0..BW * BH)
+            .map(|k| wd[k] + (self.n2[k] - 0.5) * 1.1 + (self.n3[k] - 0.5) * 0.35 > 0.18)
+            .collect();
+        clean(&mut wa, 5, 3);
+        for (w, s) in wa.iter_mut().zip(&self.s) {
+            *w &= *s > -0.3;
+        }
+        for k in 0..BW * BH {
+            if !wa[k] {
+                continue;
+            }
+            self.ramp[k] = p.ink.water;
+            self.wet[k] = 255;
+            let there = |o: Option<usize>| o.is_none_or(|q| wa.get(q).is_none_or(|x| *x));
+            self.lev[k] = if !there(k.checked_sub(BW)) {
+                0.4
+            } else if !there(k.checked_add(BW)) {
+                3.6
+            } else {
+                1.6
+            };
+        }
+        // a ring here and there where a drop has fallen
+        for [a, b, rx, rz] in &all {
+            let mut r = Dice::new((a * 100.0) as i32 as u32, (b * 100.0) as i32, 1, 61);
+            let x = self.i(a + rx * r.range(-0.5, 0.5));
+            let y = self.j(b + rz * r.range(-0.5, 0.5));
+            let big = r.range(3.0, 9.0);
+            for j in y - 7..=y + 7 {
+                for i in x - 10..=x + 10 {
+                    if i < 0 || j < 0 || i >= BW as i32 || j >= BH as i32 {
+                        continue;
+                    }
+                    let k = j as usize * BW + i as usize;
+                    let d = ((i - x) as f32).hypot((j - y) as f32 / 0.64);
+                    if wa[k] && (d - big).abs() < 0.6 {
+                        self.lev[k] = 3.4;
+                    }
+                }
+            }
+        }
+    }
+}
+
+/// A square and the eight round it.
+fn round(x: i32, z: i32) -> impl Iterator<Item = (i32, i32)> {
+    (-1..=1).flat_map(move |b| (-1..=1).map(move |a| (x + a, z + b)))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn painter() -> Painter {
+        let recipe: Recipe = serde_json::from_str(
+            r#"{"seed": 7, "wetness": 0.08, "courts": [{"rect": [-9, -9, 9, 0], "floor": "cobble"}, {"rect": [-9, 0, 9, 14], "floor": "garden"}],
+                "features": {"roses": [[0.3, 6.1, 2.3]], "ledgers": [[-5.9, -0.2]], "puddles": [[5.8, 0.2, 1.8, 0.6]]}}"#,
+        )
+        .unwrap();
+        let walk = vec![vec![[-9.0, -9.0], [9.0, -9.0], [9.0, 14.0], [-9.0, 14.0]]];
+        let ink = Inks {
+            stone: 1,
+            moss: 2,
+            earth: 3,
+            water: 4,
+        };
+        Painter::new(recipe, &walk, [-16.0, -16.0, 32.0, 36.0], ink)
+    }
+
+    #[test]
+    fn distance_is_exact() {
+        let p = painter();
+        for (x, z, d) in [
+            (0.0, 0.0, 9.0),
+            (-8.0, 3.0, 1.0),
+            (-12.0, 3.0, -3.0),
+            (12.0, 18.0, -5.0),
+        ] {
+            let is = p.field.at(x, z);
+            assert!((is - d).abs() < 0.15, "{x} {z}: {is}");
+        }
+    }
+
+    /// What two neighbours paint on both sides of their common edge has to be the same picture.
+    #[test]
+    fn squares_meet_without_a_seam() {
+        const NEAR: i32 = 6;
+        let p = painter();
+        for (sx, sz) in [(-1, -1), (0, 0), (-1, 0), (0, -2), (1, 1), (-2, 1)] {
+            let a = p.canvas(sx, sz);
+            for (dx, dz) in [(1, 0), (0, 1)] {
+                let b = p.canvas(sx + dx, sz + dz);
+                let edge = ((sx + dx) * W as i32, (sz + dz) * H as i32);
+                let mut bad = 0;
+                for y in a.gy + M as i32 - NEAR..a.gy + (M + H) as i32 + NEAR {
+                    for x in a.gx + M as i32 - NEAR..a.gx + (M + W) as i32 + NEAR {
+                        let off = if dx > 0 { x - edge.0 } else { y - edge.1 };
+                        if off.abs() < NEAR {
+                            let at = |c: &Canvas| {
+                                c.pixel((y - c.gy) as usize * BW + (x - c.gx) as usize)
+                            };
+                            bad += u32::from(at(&a) != at(&b));
+                        }
+                    }
+                }
+                assert_eq!(bad, 0, "{sx} {sz} and {dx} {dz} beyond");
+            }
+        }
+        assert_eq!(p.paint(0, 0), p.paint(0, 0));
+    }
+
+    /// `cargo test --release -- --ignored --nocapture how_long`
+    #[test]
+    #[ignore = "only prints times"]
+    fn how_long_it_takes() {
+        let dir = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../godot/assets/gen/area/cloister/area.json"
+        );
+        let v: serde_json::Value = serde_json::from_slice(&std::fs::read(dir).unwrap()).unwrap();
+        let of = |k: &str| v[k].clone();
+        let recipe: Recipe = serde_json::from_value(of("ground")).unwrap();
+        let walk: Vec<Vec<[f32; 2]>> = serde_json::from_value(of("walk")).unwrap();
+        let ink = Inks {
+            stone: 1,
+            moss: 2,
+            earth: 3,
+            water: 4,
+        };
+        let t = std::time::Instant::now();
+        let p = Painter::new(
+            recipe,
+            &walk,
+            serde_json::from_value(of("rect")).unwrap(),
+            ink,
+        );
+        println!("distance field {:?}", t.elapsed());
+        let t = std::time::Instant::now();
+        let mut each: Vec<f32> = vec![];
+        for z in -6..4 {
+            for x in -1..12 {
+                let t = std::time::Instant::now();
+                std::hint::black_box(p.paint(x, z));
+                each.push(t.elapsed().as_secs_f32() * 1000.0);
+            }
+        }
+        each.sort_by(f32::total_cmp);
+        println!(
+            "{} squares {:?}, median {} ms, slowest {} ms",
+            each.len(),
+            t.elapsed(),
+            each[each.len() / 2],
+            each[each.len() - 1]
+        );
+    }
+}

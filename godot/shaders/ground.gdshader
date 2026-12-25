@@ -3,6 +3,7 @@ render_mode ambient_light_disabled, specular_disabled, cull_disabled, fog_disabl
 #include "common.gdshaderinc"
 // The painted floor (one texel is one pixel of the screen) and marks on it: a mark draws the same floor again, darker, inside an ellipse.
 uniform sampler2D map : filter_nearest, repeat_disable;   // R ramp, G level*32, B wetness
+uniform bool live = false; uniform sampler2DArray squares : filter_nearest, repeat_disable;   // the same, painted in the game: 8 x 8 squares round the camera
 uniform vec4 rect;      // x0 z0 width depth, metres
 uniform bool mark = false;
 uniform float flow = 0.0;    // 1 = open water that runs towards +z
@@ -18,7 +19,9 @@ void light() { if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += vec3(step(0.5, ATTENUA
 void fragment() {
 	float down = 0.0; float open_ = 1.0;
 	if (mark) { float r = length(q); if (r > 1.0) discard; down = r < 0.62 ? cu.x : cu.x * 0.55; open_ = 0.0; }
-	vec2 uv = (wp.xz - rect.xy) / rect.zw; vec4 m = texelFetch(map, ivec2(floor(uv * vec2(textureSize(map, 0)))), 0);
+	vec2 uv = (wp.xz - rect.xy) / rect.zw; vec4 m;
+	if (live) { ivec2 p = ivec2(floor(wp.xz * vec2(PPM, PPM * SP) + 1e-3)), s = ivec2(floor(vec2(p) / vec2(276.0, 184.0))); m = texelFetch(squares, ivec3(p - s * ivec2(276, 184), (s.x & 7) + (s.y & 7) * 8), 0); }
+	else m = texelFetch(map, ivec2(floor(uv * vec2(textureSize(map, 0)))), 0);
 	float lv = m.g * 255.0 / 32.0;
 	if (flow > 0.5 && m.b > 0.9 && !mark) {      // short bright strokes drift down the brook, more of them where it is shallow
 		vec2 g = floor(wp.xz * vec2(PPM, PPM * SP)); g.x += floor(sin(wp.z * 1.3 + tick * 0.05) * 3.0); vec2 c = vec2(floor(g.x / 13.0), floor((g.y - floor(tick * (0.9 + 0.5 * hash1(vec2(floor(g.x / 13.0), 3.0)))) ) / 7.0));

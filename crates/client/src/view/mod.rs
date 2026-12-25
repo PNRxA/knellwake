@@ -29,11 +29,13 @@ mod demo_harvest;
 pub mod figure;
 mod flora;
 pub mod fx;
+mod ground;
 pub mod hud;
 pub mod lights;
 mod mirror;
 pub mod moves;
 pub mod outfit;
+mod painter;
 pub mod pose;
 
 use std::collections::BTreeMap;
@@ -128,6 +130,8 @@ pub struct View {
     /// Footfalls of the last frames, for the ear: where, and whether in water. The game takes them out.
     pub steps: Vec<(V3, bool)>,
     pub opts: Options,
+    /// for comparison: the ground from the stored picture where there still is one
+    pub stored_ground: bool,
     pub fx: Fx,
     pub time: f32,
     /// Time of `turntable`.
@@ -262,6 +266,7 @@ impl View {
             last_white: -1.0,
             count: false,
             fades: Vec::new(),
+            stored_ground: false,
             nets: vec![],
         };
         v.resize((1280, 720));
@@ -312,6 +317,7 @@ impl View {
         let a = Area::load(
             &self.assets,
             name,
+            self.stored_ground,
             &mut self.stage,
             &mut self.resolve,
             &mut self.fx.mark_mat,

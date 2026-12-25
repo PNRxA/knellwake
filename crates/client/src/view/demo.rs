@@ -776,6 +776,8 @@ impl KnellDemo {
             );
             if land { "rowanfall" } else { "cloister" }.into()
         });
+        // `--stored`: the ground from the picture of the builder, for comparison
+        v.stored_ground = self.args.contains_key("stored");
         v.load_area(&area)?;
         if let Some(a) = v.area.as_mut().filter(|_| self.args.contains_key("pan")) {
             a.desc.weather.rain = 0;

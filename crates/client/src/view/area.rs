@@ -11,7 +11,9 @@ use serde::Deserialize;
 use super::assets::{Assets, GEN, bytes, json, material, param, texture};
 use super::flora::Flora;
 use super::fx::{Fx, Rng, snap};
+use super::ground::Ground;
 use super::lights::{Hue, PPM, SP};
+use super::painter::{Inks, Painter, Recipe};
 
 type V3 = Vector3;
 
@@ -89,6 +91,9 @@ pub struct Desc {
     flora: Vec<(f32, f32, usize, usize)>,
     #[serde(default)]
     pub weather: Weather,
+    /// the ground is painted from this, not read from a picture
+    #[serde(default)]
+    ground: Option<Recipe>,
     place: Vec<Place>,
     lights: Vec<Lamp>,
     /// x, base height, z, size 0..2, phase
@@ -127,7 +132,9 @@ pub struct Area {
     pub desc: Desc,
     gates: Vec<Gate>,
     root: Gd<Node3D>,
-    floor: Gd<Image>,
+    /// the painted picture of the whole ground, where there is one
+    floor: Option<Gd<Image>>,
+    live: Option<Ground>,
     covers: Vec<Cover>,
     flora: Option<Flora>,
     assets: Rc<Assets>,
@@ -164,6 +171,7 @@ impl Area {
     pub fn load(
         a: &Rc<Assets>,
         name: &str,
+        stored: bool,
         stage: &mut Gd<Node3D>,
         resolve: &mut Gd<ShaderMaterial>,
         marks: &mut Gd<ShaderMaterial>,
@@ -172,22 +180,39 @@ impl Area {
         let desc: Desc = json(&format!("{dir}area.json"))?;
         let mut root = Node3D::new_alloc();
         stage.add_child(&root);
-        let map = texture(&format!("{dir}floor.kpng"));
-        let floor = map.get_image().ok_or("no floor map")?;
         let r = desc.rect;
         let rect = Vector4::new(r[0], r[1], r[2], r[3]).to_variant();
         let mut mat = material(
             "ground",
-            &[
-                ("map", map.to_variant()),
-                ("rect", rect.clone()),
-                ("flow", desc.day.to_variant()),
-            ],
+            &[("rect", rect.clone()), ("flow", desc.day.to_variant())],
         );
         for m in [&mut *marks, resolve] {
             m.set_shader_parameter("rect", &rect);
         }
-        marks.set_shader_parameter("map", &map.to_variant());
+        let mut live = None;
+        let mut floor = None;
+        if let Some(r) = desc.ground.clone().filter(|_| !stored) {
+            let ink = Inks {
+                stone: a.ramp.stone,
+                moss: a.ramp.moss,
+                earth: a.ramp.earth,
+                water: a.ramp.water,
+            };
+            let g = Ground::new(Painter::new(r, &desc.walk, desc.rect, ink))?;
+            for m in [&mut mat, &mut *marks] {
+                m.set_shader_parameter("squares", &g.texture.to_variant());
+            }
+            live = Some(g);
+        } else {
+            let map = texture(&format!("{dir}floor.kpng"));
+            floor = Some(map.get_image().ok_or("no floor map")?);
+            for m in [&mut mat, &mut *marks] {
+                m.set_shader_parameter("map", &map.to_variant());
+            }
+        }
+        for m in [&mut mat, &mut *marks] {
+            m.set_shader_parameter("live", &live.is_some().to_variant());
+        }
         let mut g = MeshInstance3D::new_alloc();
         g.set_mesh(&a.plane);
         g.set_material_override(&mat);
@@ -336,6 +361,7 @@ impl Area {
             desc,
             root,
             floor,
+            live,
             covers,
             flora,
             assets: a.clone(),
@@ -455,17 +481,24 @@ impl Area {
         if self.depth(p).0 > 0.0 {
             return 2;
         }
+        if let Some(g) = &self.live {
+            return g.wetness(p);
+        }
+        let Some(floor) = &self.floor else { return 0 };
         let r = self.desc.rect;
         let x = ((p.x - r[0]) * PPM) as i32;
         let y = ((p.z - r[1]) * PPM * SP) as i32;
-        if x < 0 || y < 0 || x >= self.floor.get_width() || y >= self.floor.get_height() {
+        if x < 0 || y < 0 || x >= floor.get_width() || y >= floor.get_height() {
             return 0;
         }
-        (self.floor.get_pixel(x, y).b * 2.0).round() as u8
+        (floor.get_pixel(x, y).b * 2.0).round() as u8
     }
 
     /// Candles, lamps and rain round the centre of the picture. half = half its width and depth in metres.
     pub fn tick(&mut self, fx: &mut Fx, t: f32, centre: V3, half: (f32, f32), wardens: &[V3]) {
+        if let Some(g) = &mut self.live {
+            g.tick(centre, half);
+        }
         for g in &mut self.gates {
             let to = if g.open { 1.0 } else { 0.0 };
             if g.at != to {
