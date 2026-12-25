@@ -1347,6 +1347,29 @@ impl KnellDemo {
                 )
             });
             h.tip = (self.show == "hud").then(Tip::sample);
+            // `--say=2`: the third of those on the stage says something
+            if let (None, Some(i), Some(s)) = (&h.talk, self.args.get("say"), &self.stage) {
+                let i: usize = i.parse().unwrap_or(0);
+                let (name, text) = [
+                    (
+                        "Brother Osk",
+                        "They are not wicked, you know. They are awake, and nobody has told them why. I tell them. It rarely helps, and then I run.",
+                    ),
+                    (
+                        "Tamsin Vane",
+                        "Cracked is not broken. Cracked is a thing that has something to say. Give it here.",
+                    ),
+                    ("Penny", "(She looks at you as if you were late.)"),
+                    ("A dog", "(It has decided about you.)"),
+                ][i.min(3)];
+                h.talk = Some(super::talk::Talk {
+                    who: s.actors.get(i).map(|a| a.id),
+                    name: name.into(),
+                    text: text.into(),
+                    hint: "E  go on".into(),
+                    t: 0.0,
+                });
+            }
             h.advance(view, dt);
         }
     }

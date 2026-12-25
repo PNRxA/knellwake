@@ -60,14 +60,15 @@ impl Beast {
             turn_ + 9.0 * shake,
             14.0 * shake,
         );
-        self.at[1] = Some(body * at(v(0.0, 1.16, 0.46), neck));
+        let neck = body * at(v(0.0, 1.16, 0.46), neck);
+        self.at[1] = Some(neck);
         let flick = 24.0 * self.whim(n.t, 4.7, 0.7, 0.4) * (n.t * 13.0).sin();
         self.at[2] = Some(body * at(v(0.0, 1.17, -0.74), e(10.0 + 6.0 * g, 0.0, flick + 3.0)));
         let hips = [(0.13, 0.34), (-0.13, 0.34), (0.13, -0.50), (-0.13, -0.50)];
         self.paws(n, hips.map(|(x, z)| v(x, 0.86, z)), 1.1, 1.0);
         self.hips = v(0.0, 0.9, -0.3);
         self.chest = v(0.0, 1.1, 0.3);
-        self.head = body * v(0.0, 1.6, 0.9);
+        self.head = neck * v(0.0, 0.50, 0.42);
         self.hand = self.head;
         self.shocked(n, 0.0, 0.3);
     }
@@ -98,8 +99,12 @@ impl Beast {
             // sitting: the hind legs fold forward under it
             let (x, z) = hips[i];
             let stand = self.at[3 + i].unwrap_or(X::IDENTITY);
-            let down = at(v(x * 1.5, 0.12, z + 0.10), e(-80.0, 0.0, 0.0));
-            self.at[3 + i] = Some(stand.interpolate_with(&down, sit));
+            let z_ = stand.basis.col_c();
+            let a = (-z_.y).atan2(z_.z) / DEG;
+            let a = a + (-80.0 - a) * sit;
+            let down = v(x * 1.5, 0.12, z + 0.10);
+            let p = stand.origin + (down - stand.origin) * sit;
+            self.at[3 + i] = Some(at(p, e(a, 0.0, 0.0)));
         }
         self.hips = body * v(0.0, 0.4, -0.2);
         self.chest = body * v(0.0, 0.42, 0.1);

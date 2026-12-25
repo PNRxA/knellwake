@@ -409,7 +409,7 @@ fn spec(k: Kind) -> &'static Spec {
             weapon: Some(("osk_staff", 0.5, 1.0)),
             radius: 0.3,
             eye: [0.0; 3],
-            posture: &[(Chest, [4.0, 0.0, 0.0]), (Head, [-12.0, 0.0, 4.0])],
+            posture: &[(Chest, [4.0, 0.0, 0.0]), (Head, [-30.0, 0.0, 4.0])],
         },
         Kind::Tamsin => &Spec {
             mesh: "tamsin",
@@ -422,7 +422,7 @@ fn spec(k: Kind) -> &'static Spec {
             weapon: None,
             radius: 0.3,
             eye: [0.0; 3],
-            posture: &[(Head, [-10.0, 0.0, 0.0])],
+            posture: &[(Head, [-26.0, 0.0, 0.0])],
         },
         Kind::Penny => &Spec {
             mesh: "pn_body",
