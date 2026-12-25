@@ -798,7 +798,17 @@ impl KnellDemo {
                 self.stage = Some(match self.args.get("bodies") {
                     // `--bodies=stand`, run, walk or strike: the two bodies side by side
                     Some(x) if x == "heads" => {
-                        super::demo_harvest::heads(&mut v, p, self.num("set", 0.0) as usize, face)
+                        let body = self.num("body", 0.0) as u8;
+                        super::demo_harvest::heads(
+                            &mut v,
+                            p,
+                            self.num("set", 0.0) as usize,
+                            body,
+                            face,
+                        )
+                    }
+                    Some(x) if x == "cloaks" => {
+                        super::demo_harvest::cloaks(&mut v, p, self.num("set", 1.0) as usize, face)
                     }
                     Some(what) => super::demo_harvest::bodies(&mut v, p, what, face),
                     None => super::demo_harvest::outfits(&mut v, p, face),

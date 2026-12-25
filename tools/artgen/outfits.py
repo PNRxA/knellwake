@@ -32,28 +32,30 @@ def plait(m,side,start,L,th=.062,out=1.,ramp='straw'):       # hair, only for th
         a,b=P[i],P[i+1]
         for h in (0,.5): c=a+(b-a)*(h+.25); r=th*(1.12-.10*i); m.add(ell(c,(r,r*.95,r*.85),(0,0,side*(28 if (2*i+int(2*h))%2 else -28))),ramp,'spine_03' if i else 'Head',[.6,-.7][int(2*h)])
     e=P[-1]; m.add(ell(e+(0,-.01,0),(th*.55,.022,th*.55)),'gold','spine_03',.6); m.add(tube([e,e+(0,-.05,.01),e+(0,-.12,.0)],[th*.45,th*.6,.004],6),ramp,'spine_03',.9)
-def fringe(m,c,rx,z,ramp='straw'):
-    if not SECOND: m.add(tube([H0+(-rx*.8,c-.045,z-.012),H0+(-rx*.2,c,z+.012),H0+(rx*.75,c-.035,z)],[.020,.032,.014],6),ramp,'Head',.2)
-    else: [m.add(tube([H0+(s*rx*.15,c,z),H0+(s*rx*.75,c-.045,z+.012),H0+(s*rx,c-.15,z-.012)],[.024,.032,.010],6),ramp,'Head',.4) for s in (1,-1)]
+def fringe(m):            # hair at the hairline, under the brim of an open hood; the face stays free
+    if SECOND: [m.add(tube([H0+(q*.004,.128,.078),H0+(q*.060,.105,.100),H0+(q*.106,.040,.078),H0+(q*.120,-.050,.040)],[.022,.028,.020,.008],6),'straw','Head',.3) for q in (1,-1)]
+    else: m.add(tube([H0+(-.112,.030,.050),H0+(-.080,.095,.085),H0+(.0,.122,.095),H0+(.080,.095,.085),H0+(.112,.030,.050)],[.010,.024,.028,.022,.010],6),'straw','Head',.0)
 def ring(m,c,rx,rz,ramp,bone,th=.016,bias=1.,n=13,tilt=0.): m.add(tube([(c[0]+rx*np.sin(t),c[1]+tilt*np.cos(t),c[2]+rz*np.cos(t)) for t in np.linspace(0,2*np.pi,n)],[th]*n,5),ramp,bone,bias)
 def bracelet(m,q,x,r,ramp,bone,th=.016,bias=1.,z=-.067): m.add(tube([(q*x,Y+r*np.cos(t),z+r*np.sin(t)) for t in np.linspace(0,2*np.pi,11)],[th]*11,5),ramp,bone,bias)
 # ---------------------------------------------------------------------------- hood
 # 'skin' and 'straw' are replaced by the skin and hair of the player (view/outfit.rs)
 def person(m):            # the face one sees under an open hood
     m.add(ell(H0+(0,-.005,.0),(.112,.145,.128)),'skin','Head',.2); m.add(tube([(0,1.40,-.02),(0,1.60,.0)],[.085,.075],9),'skin','neck_01',-1.2); m.add(tube([H0+(0,.03,.120),H0+(0,-.030,.150)],[.014,.024],6),'skin','Head',1.0)
-    for q in (1,-1): m.add(ell(H0+(q*.046,.012,.118),(.022,.016,.014)),'ink','Head'); m.add(tube([H0+(q*.020,.045,.128),H0+(q*.075,.050,.108)],[.010,.007],4),'straw','Head',-.6)
+    for q in (1,-1): m.add(ell(H0+(q*.046,.012,.118),(.022,.016,.014)),'ink','Head')
     if SECOND: m.add(ell(H0+(0,-.082,.112),(.026,.010,.014)),'red','Head',-.4)
     else:                 # a short beard
-        m.add(ell(H0+(0,-.125,.072),(.072,.045,.060)),'straw','Head',-.1); m.add(tube([H0+(-.105,-.05,.045),H0+(-.078,-.105,.085),H0+(0,-.078,.126),H0+(.078,-.105,.085),H0+(.105,-.05,.045)],[.012,.018,.010,.018,.012],6),'straw','Head',.3)
+        m.add(ell(H0+(0,-.142,.066),(.066,.034,.052)),'straw','Head',-.7); m.add(tube([H0+(-.112,-.055,.030),H0+(-.098,-.110,.055),H0+(-.050,-.140,.092),H0+(.050,-.140,.092),H0+(.098,-.110,.055),H0+(.112,-.055,.030)],[.008,.014,.016,.016,.014,.008],6),'straw','Head',-.3)
 def face(m): m.add(ell(H0+(0,-.005,.0),(.115,.145,.125)),'black','Head',-1); m.add(tube([(0,1.40,-.02),(0,1.60,.0)],[.085,.075],9),'black','neck_01',0)
 def glint(m):
     for q in (1,-1): m.add(ell(H0+(q*.042,.012,.122),(.016,.011,.012)),'gold','Head',1.4)
 def mantle(m,w=1.,low=1.30,tear=(0,.05,.01,.08),bias=.1): cloth(m,[(1.62,.10,.10,-.0),(1.52,.20*w,.17,-.01),(1.42,.265*w,.205,-.02),(low,.285*w,.225,-.03)],'red',bias,w=lambda p:[('spine_03',1)],bone='spine_03',tear=tear)
 def hood_0():             # a short cowl, a cloth over nose and mouth
-    m=Model('wear_hood_0'); m.part='head'; person(m); mantle(m,.80,1.40,(0,.02,0,.03)); m.add(tube([H0+(0,-.165,.045),H0+(0,-.205,.055),H0+(0,-.26,.03)],[.090,.105,.09],9),'linen','Head',.6); fringe(m,.105,.095,.115); plait(m,1,H0+(.130,-.13,.02),.50); hood(m,H0+(0,.012,-.035),(.150,.180,.160),'red',bias=.25,peak=.02,open_=(.02,-.30,.66)); m.save()
+    m=Model('wear_hood_0'); m.part='head'; person(m); mantle(m,.80,1.40,(0,.02,0,.03)); m.add(tube([H0+(0,-.165,.045),H0+(0,-.205,.055),H0+(0,-.26,.03)],[.090,.105,.09],9),'linen','Head',.6); fringe(m); plait(m,1,H0+(.130,-.13,.02),.50); hood(m,H0+(0,.012,-.035),(.150,.180,.160),'red',bias=.25,peak=.02,open_=(.02,-.30,.66)); m.save()
 def hood_1():             # wool hood: wide and soft, a long tail that hangs down the back
-    m=Model('wear_hood_1'); m.part='head'; person(m); fringe(m,.115,.110,.135); plait(m,1,H0+(.150,-.13,.03),.54,.064,1.12); mantle(m,1.12,1.24,(0,.03,.0,.05)); hood(m,H0+(0,.020,-.045),(.195,.200,.200),'red',bias=.25,peak=.07,open_=(.05,-.30,.64)); m.add(tube([H0+(np.sin(a)*.158,.020+.150*np.cos(a),.075+.030*np.cos(a)) for a in np.linspace(-2.2,2.2,15)],[.017]*15,6),'gold','Head',1.1)
-    m.add(tube([H0+(0,.07,-.17),H0+(.05,.05,-.32),H0+(.13,-.07,-.37),H0+(.19,-.27,-.33),H0+(.20,-.46,-.29)],[.135,.085,.062,.052,.032],8),'red','Head',-.1); m.add(ell(H0+(.20,-.51,-.29),(.052,.062,.052)),'gold','Head',.8)
+    m=Model('wear_hood_1'); m.part='head'; person(m); fringe(m); plait(m,1,H0+(.150,-.13,.03),.54,.064,1.12); mantle(m,1.12,1.24,(0,.03,.0,.05)); hood(m,H0+(0,.010,-.045),(.200,.178,.200),'red',bias=.25,peak=.0,open_=(.05,-.30,.70)); E=[(np.sin(a),np.cos(a)) for a in np.linspace(-2.2,2.2,15)]
+    m.add(tube([H0+(x*.166,.012+.142*y,.082+.030*y) for x,y in E],[.030+.006*(i%2) for i in range(15)],6),'leather','Head',-1.6); m.add(tube([H0+(x*.136,.010+.112*y,.116+.030*y) for x,y in E],[.010]*15,5),'bronze','Head',1.2)
+    m.add(tube([H0+(-.02,.176,.03),H0+(.05,.160,-.09),H0+(.10,.115,-.17)],[.010,.013,.010],5),'gore','Head',.5); m.add(tube([H0+(-.17,.060,.02),H0+(-.10,.135,-.05),H0+(-.02,.150,-.14)],[.008,.012,.008],5),'gore','Head',.5)
+    m.add(tube([H0+(.02,-.05,-.17),H0+(.07,-.05,-.30),H0+(.14,-.12,-.35),H0+(.19,-.27,-.33),H0+(.20,-.46,-.29)],[.115,.085,.064,.052,.032],8),'red','Head',-.1); m.add(ell(H0+(.20,-.51,-.29),(.052,.062,.052)),'gold','Head',.8)
     for k in range(5): a=-1.2+.6*k; m.add(tube([(.245*np.sin(a)*1.1,1.46,.20*np.cos(a)),(.30*np.sin(a)*1.1,1.28,.24*np.cos(a)-.02)],[.010,.010],4),'gore','spine_03',.8)
     m.save()
 def hood_2():             # visored: a steel beak and a crest that stands up like a gable

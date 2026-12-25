@@ -49,12 +49,12 @@ DAWN=dict(
  earth='241c2a 3c2e3c 57434e 745c62 947876 b2968a cdb4a0 e8d4be', water='262440 3d3a5e 5e567f 8a789c b993a6 e0b0ac f4d2c0 fff2e2', bark='14101c 221c2c 352c3c 4c4050 675a64 887878 ac9a92 d4c0b0', wood='17111d 2a2030 41323f 5b4852 786368 988280 b8a496 dcc8b4',
  iron='100e18 1c1b2a 2c2b3e 424257 5e6074 82849a b0aeb8 e6dcd8', dust='7a6678 8f7a88 a68f98 bca5a8 cfbab6 dfcdc4 ecdfd2 f8f0e4', rain='8a789c b993a6 e0b0ac e0b0ac f4d2c0 f4d2c0 fff2e2 fff2e2')
 hexs=lambda q:[[int(c[i:i+2],16) for i in (0,2,4)] for c in q.split()]
-ramps=list(R)+list(X); json.dump({n:i for i,n in enumerate(ramps)},open(D+'ramps.json','w')); assert len(ramps)<=64
+ramps=list(R)+list(X); json.dump({n:i for i,n in enumerate(ramps)},open(D+'ramps.json','w')); assert len(ramps)<=128
 # on a field of straw the straw folk have to stand out: the field is browner and cooler than they are
 DAY['stubble']='2e2230 4a3440 65493f 82623f 9f8050 bb9d63 d3ba80 eadbae'
 base={n:[rgb[names.index(c)] for c in R[n].split()] for n in R}|{n:hexs(X[n]) for n in X}
 for file,over in (('ramps',{}),('ramps_day',DAY),('ramps_dawn',DAWN)):
-    im=np.zeros((64,8,3),np.uint8)
+    im=np.zeros((128,8,3),np.uint8)
     for i,n in enumerate(ramps): im[i]=hexs(over[n]) if n in over else base[n]
     Image.fromarray(im).save(D+f'tex/{file}.kpng','PNG')
 print(len(names),'colours',len(ramps),'ramps')

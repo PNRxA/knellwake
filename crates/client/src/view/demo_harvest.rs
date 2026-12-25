@@ -463,17 +463,35 @@ pub fn bodies(v: &mut View, c: V3, what: &str, face: f32) -> Stage {
     s
 }
 
-/// Hair along, skin down, the bodies in turn: what one can choose.
-pub fn heads(v: &mut View, c: V3, dress: usize, face: f32) -> Stage {
+/// Everything one can choose: hair along, skin down, for one body. Or (`cloak`) the four colours of the cloak in a row.
+pub fn heads(v: &mut View, c: V3, dress: usize, body: u8, face: f32) -> Stage {
     let mut s = Stage {
         look: c,
         ..Stage::default()
     };
-    for i in 0..12u8 {
-        let (x, z) = (f32::from(i % 6) - 2.5, f32::from(i / 6) - 0.5);
-        let p = c + V3::new(x * 1.75, 0.0, z * 3.6 + 0.6);
-        let o = set(dress).on((i + i / 6) % 2, i % 6, (i + i / 6) % 5);
+    for i in 0..30u8 {
+        let (hair, skin) = (i % 6, i / 6);
+        let p = c + V3::new(
+            f32::from(hair) * 1.5 - 3.75,
+            0.0,
+            f32::from(skin) * 1.9 - 3.0,
+        );
+        let o = set(dress).on(body, hair, skin);
         s.add(v, Kind::Warden(o), p, face, vec![]);
+    }
+    s
+}
+pub fn cloaks(v: &mut View, c: V3, dress: usize, face: f32) -> Stage {
+    let mut s = Stage {
+        look: c,
+        ..Stage::default()
+    };
+    for i in 0..8u8 {
+        let p = c + V3::new((f32::from(i) - 3.5) * 1.6, 0.0, 0.5);
+        let mut o = set(dress).on(i / 4, i % 4, i % 5);
+        o.cloak = i % 4;
+        let turn = if i % 2 == 0 { face } else { -face - 0.3 };
+        s.add(v, Kind::Warden(o), p, turn, vec![]);
     }
     s
 }
