@@ -42,6 +42,9 @@ are remembered. **Pause**: do not call `update`; only while `session.state() == 
 | Fire | `session.mirror.fires`: piece of stubble -> when it caught fire (ms). `area.stubble.at(piece)` is its middle; burns for `BURNS` s, hurts after `CATCHES` s |
 | Tide | `mirror.tide(&content)`: `level` (0 lowest, 1 highest), `rises` and `turns_in` (seconds to the next turn, and which way). `None`: no tide here. `mirror.turns(&content)` is `Some` in the 6 s before a turn: the line of foam. `mirror.depth(&content, pos)`: `Dry`, `Wade`, `Deep`. What is under water at which level: `flats` and `rafts` of the area |
 | Clouds | `mirror.clouds`: `pos(mirror.now)`, `radius`, `seeks` (bees); `mirror.flashes`: where one has just gone off |
+| What goes round an enemy | `mirror.orbit(&content, foe)`: where it is now, and its size. `None`: it hangs still |
+| Lines of letters | a telegraph with eight marks (`Where::Line`): letter number i is written at `at + 200 ms * (i + 1)`. Show the last place from the beginning: that is where one can stop it |
+| Choir | while three with `choir` are neither `Stagger` nor `Rise`, blows on their group that would kill come back as `Hit` with `blocked` |
 | Nets | `mirror.nets(&content)`: from where to where |
 | Roots | An enemy (`foe` in `roots`) and a bit in `area.open`, after those of the gates. `Act::Rise`: it is growing, the way is still open |
 | Events | `mirror.events`: state, and how full each point is (0 to 1), in the order of the content |

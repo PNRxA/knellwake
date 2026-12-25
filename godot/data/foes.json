@@ -459,5 +459,48 @@
     "id": 49, "key": "grey_cloak", "name": "Somebody in Grey", "role": "walks ahead with a lantern", "friend": true, "thing": true,
     "radius": 0.38, "hp": 100, "poise": 999, "speed": 3.6, "turn": 9, "weight": 2, "xp": 0, "loot": 0, "sight": 1,
     "mind": [], "attacks": [ { "key": "none", "strike": { "ring": { "inner": 0, "radius": 0.1 } }, "range": [99, 99], "windup": 1, "recover": 1 } ]
+  },
+  {
+    "id": 41, "act": 1, "key": "novice", "name": "Novice", "role": "runs to wake others",
+    "radius": 0.32, "hp": 34, "poise": 6, "speed": 2.8, "turn": 12, "weight": 0.7, "xp": 9, "loot": 0.12, "sight": 13,
+    "mind": [ { "runs": {} } ],
+    "attacks": [ { "key": "alarm", "strike": { "alarm": { "radius": 14 } }, "range": [99, 99], "windup": 1.4, "recover": 0.8 } ]
+  },
+  {
+    "id": 42, "act": 1, "key": "delver", "name": "Delver", "role": "opens graves that others climb out of",
+    "radius": 0.5, "hp": 150, "poise": 34, "speed": 2.3, "turn": 5, "weight": 1.8, "xp": 26, "loot": 0.2, "sight": 14,
+    "mind": [ { "keep": { "min": 4.5, "max": 10 } }, { "burrow": { "again": 5, "speed": 4.6 } } ],
+    "attacks": [
+      { "key": "dig", "strike": { "call": { "foe": 50, "count": 1, "radius": 1.4, "most": 3 } }, "range": [0, 14], "weight": 4, "windup": 1.2, "recover": 0.7, "cooldown": 6 },
+      { "key": "spade", "strike": { "lane": { "length": 2.4, "width": 1.0 } }, "range": [0, 2.3], "near": 2, "windup": 0.7, "recover": 0.8, "cooldown": 1.8, "damage": 25, "push": 1.0, "step": 0.4 }
+    ]
+  },
+  {
+    "id": 50, "act": 1, "key": "open_grave", "name": "Open Grave", "role": "stand in it, or ring, and it is closed", "thing": true, "closes": 1.0,
+    "radius": 0.9, "hp": 50, "poise": 999, "speed": 0, "turn": 1, "weight": 900, "xp": 3, "loot": 0, "sight": 30, "mind": [],
+    "attacks": [ { "key": "climb", "strike": { "call": { "foe": 1, "count": 1, "radius": 0.8, "most": 4, "stays": true } }, "range": [0, 30], "firm": true, "windup": 1.0, "recover": 0.2, "cooldown": 3.2 } ]
+  },
+  {
+    "id": 43, "act": 1, "key": "scrivener", "name": "Scrivener", "role": "writes a burning line",
+    "radius": 0.42, "hp": 92, "poise": 20, "speed": 2.5, "turn": 6, "weight": 1, "xp": 24, "loot": 0.2, "sight": 15,
+    "mind": [ { "keep": { "min": 5.5, "max": 10.5 } } ],
+    "attacks": [
+      { "key": "line", "strike": { "blast": { "radius": 0.85, "at": "line", "marks": 8, "spread": 1.15 } }, "range": [2, 11], "far": 1, "wiped": true, "windup": 2.0, "recover": 0.9, "cooldown": 3.6, "damage": 26, "push": 0.6 },
+      { "key": "blot", "strike": { "blast": { "radius": 1.2, "at": "target" } }, "range": [0, 9], "far": 1, "weight": 0.7, "windup": 0.9, "recover": 0.6, "cooldown": 2.6, "damage": 19 }
+    ]
+  },
+  {
+    "id": 44, "act": 1, "key": "thurifer", "name": "Thurifer", "role": "a censer goes round him all the time",
+    "radius": 0.55, "hp": 190, "poise": 46, "speed": 1.7, "turn": 3, "weight": 2, "xp": 30, "loot": 0.24, "sight": 14,
+    "orbit": { "radius": 3.0, "size": 0.45, "secs": 1.7, "damage": 21, "push": 1.1 },
+    "mind": [ { "circle": { "radius": 2.9, "speed": 0.3 } } ],
+    "attacks": [ { "key": "drop", "strike": { "blast": { "radius": 1.5, "at": { "ahead": 1.3 } } }, "range": [0, 2.2], "near": 2, "windup": 1.0, "recover": 1.0, "cooldown": 2.6, "damage": 30, "push": 1.4 } ]
+  },
+  {
+    "id": 45, "act": 1, "key": "chorister", "name": "Chorister", "role": "while three sing nobody of theirs dies", "choir": 3,
+    "radius": 0.38, "hp": 78, "poise": 1, "speed": 1.6, "turn": 5, "weight": 0.9, "xp": 18, "loot": 0.14, "sight": 13,
+    "fall": { "secs": 4, "times": 1.0 },
+    "mind": [ { "keep": { "min": 4, "max": 9 } } ],
+    "attacks": [ { "key": "note", "strike": { "ring": { "inner": 0, "radius": 2.0 } }, "range": [0, 1.8], "near": 2, "windup": 0.9, "recover": 0.8, "cooldown": 3, "damage": 17, "push": 2.2 } ]
   }
 ]

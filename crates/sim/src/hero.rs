@@ -172,6 +172,8 @@ pub struct Hero {
     pub kit: Arc<HeroDef>,
     pub(crate) powers: Vec<Power>,
     pub(crate) pending: Vec<Pending>,
+    /// Seconds until something that goes round can hit us again.
+    brushed: f32,
     pub(crate) boosts: Vec<Boost>,
     pub(crate) bleeds: Vec<Bleed>,
     /// How often each skill can be used at once, now.
@@ -233,6 +235,7 @@ impl Hero {
             kit: Arc::new(kit),
             powers: rules.into_iter().map(Power::from).collect(),
             pending: Vec::new(),
+            brushed: 0.0,
             boosts: Vec::new(),
             bleeds: Vec::new(),
             scorch_in: 0.0,
@@ -1152,6 +1155,23 @@ impl Hero {
             if !safe && damage > 0.0 {
                 holds = holds.max(def.holds);
                 wounds.push((damage, push));
+            }
+        }
+        self.brushed -= dt;
+        if self.brushed <= 0.0 {
+            let k = m.hits(&c);
+            let near = |f: &crate::mirror::FoeView| {
+                let (at, o) = m.orbit(&c, f)?;
+                let hit = at.dist(pos) < o.size + r;
+                hit.then(|| (o.damage * k, (pos - f.pos).unit() * o.push))
+            };
+            if let Some(w) = m.foes.values().find_map(near) {
+                self.brushed = 0.7;
+                if safe {
+                    evaded = true;
+                } else {
+                    wounds.push(w);
+                }
             }
         }
         for i in 0..m.shots.len() {

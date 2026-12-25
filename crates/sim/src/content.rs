@@ -108,6 +108,15 @@ pub struct FoeDef {
     /// While one it has called lives, blows do only this part of their damage; when the last is
     /// gone it is off balance.
     pub warded: Option<f32>,
+    /// A hole in the ground: blows do nothing, but whoever stands in it for so long closes it, and
+    /// so does a Toll.
+    #[serde(default)]
+    pub closes: f32,
+    /// Something that goes round it all the time while it is on its feet.
+    pub orbit: Option<OrbitDef>,
+    /// While so many of its kind sing in its group, nobody of them dies.
+    #[serde(default)]
+    pub choir: u8,
     /// Holds a net together with another of its kind.
     pub net: Option<NetDef>,
     /// Belongs to the players: nobody can hurt it, and it hurts nobody.
@@ -133,6 +142,21 @@ impl FoeDef {
     pub fn attack(&self, i: usize) -> &AttackDef {
         &self.attacks[i.min(self.attacks.len() - 1)]
     }
+}
+
+/// Seconds from letter to letter.
+pub const LETTER: f32 = 0.2;
+
+/// Close to it one is safe, and farther away.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct OrbitDef {
+    pub radius: f32,
+    pub size: f32,
+    /// Seconds for one turn.
+    pub secs: f32,
+    pub damage: f32,
+    pub push: f32,
 }
 
 /// How something burns: so many seconds and that is its end, `speed` times as fast meanwhile.
@@ -222,6 +246,9 @@ pub enum Mind {
     Ride { reach: f32 },
     /// Walks about without any aim.
     Potter {},
+    /// Strikes nobody: runs to the next pack that is not awake and rings (its attack `alarm`). When
+    /// there is none it only keeps away.
+    Runs {},
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -310,6 +337,9 @@ pub struct AttackDef {
     pub downs: f32,
     /// Only at high (`true`) or low water.
     pub water: Option<bool>,
+    /// Whoever stands at the last of its places when that is written stops it.
+    #[serde(default)]
+    pub wiped: bool,
     /// A cloud goes out from where it comes down.
     pub cloud: Option<CloudDef>,
     /// Hero only: times it can be used more before it has to recover.
@@ -397,6 +427,9 @@ pub enum Strike {
         most: u8,
         #[serde(default)]
         places: Vec<V2>,
+        /// They are not its own: they stay when it is gone.
+        #[serde(default)]
+        stays: bool,
     },
     /// Those it has called do this attack now, towards it.
     Order {
@@ -414,6 +447,10 @@ pub enum Strike {
     },
     /// Roots of the area that only grow when they are called do so.
     Roots {},
+    /// Wakes every group within this distance.
+    Alarm {
+        radius: f32,
+    },
 }
 
 fn eight() -> u8 {
@@ -433,6 +470,9 @@ pub enum Where {
     Target,
     /// `marks` places around the attacker, the first one at the target.
     Around,
+    /// `marks` places in a row through the target, `spread` apart, written one after the other
+    /// ([`LETTER`]).
+    Line,
 }
 
 impl AttackDef {
@@ -480,6 +520,7 @@ impl AttackDef {
             }
             Strike::Water { .. }
             | Strike::Roots {}
+            | Strike::Alarm { .. }
             | Strike::Shots { .. }
             | Strike::Aura { .. }
             | Strike::Call { .. }

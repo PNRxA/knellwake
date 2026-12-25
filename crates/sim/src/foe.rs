@@ -21,6 +21,8 @@ pub const FAR: i32 = 3;
 const COMING: i32 = 2;
 /// Seconds between the beginnings of two attacks on the same player, at least.
 const GAP: f32 = 0.25;
+/// Near enough to the last letter to wipe it out.
+const WIPES: f32 = 1.1;
 /// So much faster than they walk do they gather.
 const GATHERS: f32 = 1.7;
 /// How far ahead of a running target blows are aimed, as a part of the time until they land.
@@ -69,6 +71,10 @@ pub struct Foe {
     pub lit: Option<f32>,
     /// Who has called it.
     pub owner: Option<EnemyId>,
+    /// Does not end with that one.
+    pub stays: bool,
+    /// Seconds somebody has stood in it (a hole); 1 for a runner who has rung.
+    pub(crate) filled: f32,
     /// An attack it has been told to make, and where to.
     pub order: Option<(usize, V2)>,
     /// Where its dash has begun: what it has done on the way comes when it ends.
@@ -232,6 +238,8 @@ impl Foe {
             haste: 0.0,
             lit: None,
             owner: None,
+            stays: false,
+            filled: 0.0,
             order: None,
             dashed: None,
             burden: None,
@@ -433,6 +441,16 @@ impl Foe {
                 // Steps up to where the blow comes from.
                 let left = (self.until - self.since).max(dt);
                 self.pos += (self.from - self.pos) * (dt / left).min(1.0);
+                if d.attack(self.attack).wiped
+                    && let Some(last) = self.marks.last()
+                {
+                    let written = self.marks.len() as f32 * crate::content::LETTER;
+                    let there = |p: &Prey| p.pos.dist(*last) < WIPES;
+                    let now = self.since >= written && self.since - dt < written;
+                    if now && a.prey.iter().flatten().any(there) {
+                        return out(Deed::Falls(1.6));
+                    }
+                }
                 if over {
                     self.pos = self.from;
                     self.begin(Act::Strike, d.attack(self.attack).active);
@@ -808,6 +826,15 @@ impl Foe {
             match place {
                 Where::Ahead(m) => self.marks.push(self.from + self.dir * m),
                 Where::Target => self.marks.push(goal),
+                Where::Line => {
+                    // (Across the way to it, so that one can get out on both sides.)
+                    let along = self.dir.side() * if rng.unit() < 0.5 { 1.0 } else { -1.0 };
+                    let first = -(f32::from(marks) - 1.0) / 2.0;
+                    for k in 0..marks {
+                        self.marks
+                            .push(goal + along * ((first + f32::from(k)) * spread));
+                    }
+                }
                 Where::Around => {
                     self.marks.push(goal);
                     for _ in 1..marks {

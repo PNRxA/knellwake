@@ -30,10 +30,11 @@ of the tests: unknown fields, unknown keys, places out of reach, attacks nobody 
 | `feed {radius, most}` | Grows harder with everybody who dies near it; after `most` of them it bursts (its attack that `ends`) |
 | `ride {reach}` | Sits on another (`Act::Riding`), who is quicker and heals; can't be hit there |
 | `potter {}` | Walks about without any aim |
+| `runs {}` | Strikes nobody: runs to the next pack within 70 m that is not awake, and rings there (its attack with `alarm`). Then it only keeps away |
 
 | Attack | |
 | --- | --- |
-| `strike` | `arc {reach, degrees}`, `dash {length, width}`, `lane {length, width}` (all at once), `blast {radius, at, marks, spread}` (`at`: `{"ahead": m}`, `"target"`, `"around"`), `ring {inner, radius}`, `wave {radius, width}`, `shots {count, degrees, speed, size, reach}`, `aura {radius, heal, haste}`, `call {foe, count, radius, most, places}` (those are its own and end with it; `places`: at the first free one of these), `order {attack}` (its own do this attack now, towards it), `sweep {reach, width, degrees}` (the hand of a clock, over so many degrees while it is active), `water {high}` (calls the tide), `roots {}` (calls the roots of the area that have `again` 0) |
+| `strike` | `arc {reach, degrees}`, `dash {length, width}`, `lane {length, width}` (all at once), `blast {radius, at, marks, spread}` (`at`: `{"ahead": m}`, `"target"`, `"around"`), `ring {inner, radius}`, `wave {radius, width}`, `shots {count, degrees, speed, size, reach}`, `aura {radius, heal, haste}`, `call {foe, count, radius, most, places}` (those are its own and end with it; `places`: at the first free one of these), `order {attack}` (its own do this attack now, towards it), `sweep {reach, width, degrees}` (the hand of a clock, over so many degrees while it is active), `water {high}` (calls the tide), `alarm {radius}` (wakes all groups there), `roots {}` (calls the roots of the area that have `again` 0) |
 | `range` | From how far it is begun |
 | `windup`, `active`, `recover`, `cooldown` | The aim is fixed when `windup` begins. At least 0.25 s |
 | `near`, `far` | What it takes of the attention of its target. A player has 5 of `near` and 2 of `far`, and at least 0.25 s between two attacks: that is what keeps 25 enemies fair |
@@ -45,6 +46,7 @@ of the tests: unknown fields, unknown keys, places out of reach, attacks nobody 
 | `ends` | It is the end of the attacker, too |
 | `crash` | A dash into something solid: off balance for so many seconds, armour gone |
 | `ploughs`, `trips` | A dash leaves a furrow this wide; crossing an older one it is off balance for so long. One is slow in furrows (0.6); the last 6 stay |
+| `wiped` | With `at: "line"` (`marks` places in a row through the target, `spread` apart, one written every 0.2 s): whoever stands at the last one when it is written stops the attack |
 | `holds` | Whoever is hit is held fast for so long; a dodge frees |
 | `downs` | Throws enemies near it off balance for so long, too |
 | `water` | Only at high (`true`) or low water (`false`) |
@@ -66,14 +68,22 @@ Health grows with the area's level (14 % each) and the players there (35 % each,
 | Candler | shooter, zoner, support | **new**: thin and stooped, blindfolded, tallow running down head and shoulders, a long pole with a burning cage | keeps 5.5 to 10 m away behind the others; throws embers, spills fire, rekindles the wounded | Reach it first |
 | The Wheelbearer | boss | huge, iron muzzle, hooks in the hump, a cart wheel | three phases: blows and charges; then it calls gaunts, throws spokes and skulls; then quakes and double stamps | Two Tolls break its armour: 3 s to hit it |
 
-No kind here uses `burrow`; it is ready (and tested) for another area.
+Of the same act, for its other maps (not in any map of the game yet):
+
+| Kind | Role | Moves | What to do |
+| --- | --- | --- | --- |
+| Novice | fetches others | runs away from you to the next pack, rings for 1.4 s | Catch it, or be ready |
+| Delver | source | keeps away, digs from place to place; opens up to three **open graves** that give a Gaunt every few seconds | Stand in a grave for a second, or a Toll; with the Delver its graves end, the Gaunts stay |
+| Scrivener | zoner | walks backwards; writes eight letters in a row across your way, 0.2 s each; 0.4 s after the last all go off | Out to the front or back, or stand where the last one will be |
+| Thurifer | presence | slow; a censer goes round him at 3 m, 1.7 s a turn | Close to him it passes overhead |
+| Chorister | support, three together | keep away; while all three sing, none of theirs can die | Any blow silences one for 4 s |
 
 Animation: `act` says what a body does; `Windup` lasts `windup`, `Strike` `active`, `Recover` `recover`; `Rise` 0.9 s, `Change` 1.6 s.
 
 More keys of a kind: `flies` (no walls, no water), `tinder {secs, speed}` (can be set on fire: faster, sets fire to stubble and its like, and that is its end),
 `fall {secs, times}` (off balance it lies there for so long and takes so many times the damage),
 `leaps` (over railings and water), `swims` (water carries it nowhere, and it is fast there), `strands` (seconds the ebb throws it off balance for, away from stone), `friend` (on the players' side: nobody can hurt it), `thing` (belongs to the place or to somebody; a group is
-cleared without it), `stump {..}` (what it leaves instead of dying, and what grows from that again), `last` (an attack it does when it dies), `warded` (blows do only this part while one it has called lives), `net {..}`.
+cleared without it), `stump {..}` (what it leaves instead of dying, and what grows from that again), `last` (an attack it does when it dies), `warded` (blows do only this part while one it has called lives), `net {..}`, `closes` (a hole: no blow hurts it; standing in it for so many seconds or a Toll ends it), `orbit {radius, size, secs, damage, push}` (goes round it while it is on its feet), `choir` (while so many of these sing in a group, nobody of it dies; a blow silences one for as long as its `fall`). `call` with `stays`: those called do not end with whoever called them.
 
 ### Rowanfall
 

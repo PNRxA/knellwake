@@ -294,7 +294,8 @@ impl Change {
             Strike::Call { .. }
             | Strike::Order { .. }
             | Strike::Water { .. }
-            | Strike::Roots {} => {}
+            | Strike::Roots {}
+            | Strike::Alarm { .. } => {}
         }
         if let Some(l) = self.leaves {
             a.leaves = Some(l);
