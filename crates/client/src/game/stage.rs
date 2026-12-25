@@ -960,7 +960,7 @@ impl Stage {
             // A barrel is a thing: it lies there, or it rolls.
             if def.key == BARREL {
                 let id = BARRELS + u32::from(key.0);
-                view.fx.barrel(id, v3(f.pos), yaw(f.face));
+                view.barrel(id, v3(f.pos), yaw(f.face));
                 let before = self.barrels.insert(*key, f.pos);
                 self.rolls |= before.is_some_and(|p| p.dist(f.pos) > 0.01);
                 continue;
@@ -1614,6 +1614,8 @@ impl Stage {
     pub fn sync_people(&mut self, view: &mut View, c: &Content, at: V2, m: &Mirror) -> Vec<Line> {
         self.sync_finds(view, c, at, m);
         self.sync_clouds(view, m);
+        // (A candle in the gatehouse for each place of the act that lies behind us.)
+        view.bells(m.behind(c, 1) as u8);
         let here = m.people(c, at);
         let gone: Vec<String> = self
             .people
