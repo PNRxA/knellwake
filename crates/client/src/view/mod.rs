@@ -69,7 +69,7 @@ pub type Id = u32;
 pub enum Quality {
     /// no reflections, no shafts, small shadow map
     Low,
-    /// shafts, reflections in standing water only in the sense of the full pass; see docs/STYLE.md
+    /// shafts, no reflections
     Medium,
     #[default]
     High,
@@ -532,7 +532,8 @@ impl View {
             self.vel += ((self.goal - self.look) * (w * w) - self.vel * (2.0 * w)) * h;
             self.look += self.vel * h;
         }
-        let s = self.fx.trauma * self.fx.trauma * self.opts.shake;
+        let calm = if self.opts.reduced_flash { 0.5 } else { 1.0 };
+        let s = self.fx.trauma * self.fx.trauma * self.opts.shake * calm;
         let q = (self.time * 30.0).floor();
         let fx = self.look.x * PPM + (q * 2.7).sin() * s * 5.0;
         let fy = (LIFT * YS * CP - self.look.z * SP) * PPM + (q * 3.9 + 1.0).cos() * s * 5.0;
@@ -730,7 +731,7 @@ impl View {
                     && f.lit
                     && let Some(x) = f
                         .wheel_at()
-                        .filter(|_| f.pose.wheel.is_some_and(|w| w.hold > -0.5))
+                        .filter(|_| !f.away && f.pose.wheel.is_some_and(|w| w.hold > -0.5))
                 {
                     self.fx.light(x.origin, 3.0, 2.4, Hue::Candle, true);
                     for k in 0..8 {
