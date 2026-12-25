@@ -1,4 +1,5 @@
-"""Area builder: godot/assets/areas/<name>.json (what stands where, in metres; x right, z down the screen) ->
+"""Area builder: godot/data/<name>.json (the ground, walls, gates and things the game walks around; metres, x right, z down the screen) and
+godot/assets/areas/<name>.json (what only the eye sees: floors, wall styles, windows, candles, puddles) ->
 godot/assets/gen/area/<name>/: floor.kpng (R ramp, G level*32, B wetness), window.kpng (where the moon reaches the floor), air.kpng (RGB light shafts summed from
 heights 0, 1.2, 2.4 m; A fog), area.json (module and prop transforms, lights, wicks, spawns). Format of the input: docs/STYLE.md, "Area description"."""
 import os,sys,json,zlib
@@ -11,7 +12,9 @@ def build(path):
     A=json.load(open(path)); name=os.path.splitext(os.path.basename(path))[0]; out=D+f'area/{name}/'; os.makedirs(out,exist_ok=True)
     geo=A.get('geometry',{})
     if isinstance(geo,str): geo=json.load(open(os.path.join(os.path.dirname(path),geo)))
-    walk=[np.array(p,float) for p in geo['walk']]; courts=A.get('courts',[]); MOON=A.get('moon',[-.42,.78,-.46]); rng=np.random.default_rng(zlib.crc32(name.encode()))
+    if not geo or 'walk' not in geo: geo={**json.load(open(HERE+f'../../godot/data/{name}.json')),**geo}
+    shape=lambda p:p if isinstance(p,list) else p['poly'] if 'poly' in p else [[p['circle'][0]+p['circle'][2]*np.sin(a),p['circle'][1]-p['circle'][2]*np.cos(a)] for a in np.linspace(0,2*np.pi,24,endpoint=False)]
+    walk=[np.array(shape(p),float) for p in geo['walk']]; courts=A.get('courts',[]); MOON=A.get('moon',[-.42,.78,-.46]); rng=np.random.default_rng(zlib.crc32(name.encode()))
     allp=np.concatenate(walk); m=A.get('margin',[7.5,8.,7.5,6.]); X0=np.floor(allp[:,0].min()-m[0]); Z0=np.floor(allp[:,1].min()-m[1]); X1=allp[:,0].max()+m[2]; Z1=allp[:,1].max()+m[3]
     W=int(np.ceil((X1-X0)*PX/2)*2); H=int(np.ceil((Z1-Z0)*PZ/2)*2); WX=W/PX; WZ=H/PZ; assert W<=16384 and H<=16384
     yy,xx=np.mgrid[0:H,0:W].astype(np.float32); X=X0+(xx+.5)/PX; Z=Z0+(yy+.5)/PZ
@@ -85,6 +88,24 @@ def build(path):
         else:             # slanted: a low wall that follows the edge
             k=bays(L); yaw=float(np.degrees(np.arctan2(-(b-a)[1],(b-a)[0])))
             for i in range(k): p=a+(b-a)*(i+.5)/k+n*.25; put('parapet',p[0],p[1],round(yaw,2),L/k/BAY)
+    # --- walls within the ground, gate piers, things that stand in the way: from the game's own data
+    for b in geo.get('block',[]):
+        if 'wall' not in b: continue
+        x0,z0,x1,z1,t=b['wall']; L=np.hypot(x1-x0,z1-z0); k=bays(L); yaw=float(np.degrees(np.arctan2(-(z1-z0),x1-x0)))
+        for i in range(k):
+            u=(i+.5)/k; x,z=x0+(x1-x0)*u,z0+(z1-z0)*u
+            if abs(x1-x0)<.1: put('sidewall_b' if i%2 else 'sidewall',x,z,0,t/.5,1,L/k/BAY)
+            else: put('ruin_b' if i%2 else 'ruin',x,z,round(yaw,2),L/k/BAY,.8,1,1.3)
+    for g in geo.get('gates',[]):
+        x0,z0,x1,z1,_=g['wall']
+        if abs(x1-x0)>.1: put('pylon',min(x0,x1)-.1,z0,0,1,1,1,3.6); put('pylon',max(x0,x1)+.1,z0,0,1,1,1,3.6)
+        else: put('post',x0,min(z0,z1)-.1,0,1.3,1.3,1.3); put('post',x0,max(z0,z1)+.1,0,1.3,1.3,1.3)
+    HIGH={'pylon':3.6,'tree':4,'tree_b':4,'greatbell':2,'statue_a':3,'statue_b':3,'well':2,'column':1.5}
+    for p in geo.get('props',[]):
+        k=p['mesh']; (x,z),yaw,s=p['at'],p.get('yaw',0),p.get('scale',1)
+        put(k,x,z,yaw,s,s,s,HIGH.get(k,0))
+        if k=='lantern': lights.append(dict(p=[round(x+(-.42 if yaw else .42),3),1.25,round(z+.1,3)],r=2.4,s=2.5,k=1,cast=1,flick=1))
+        if k=='brazier': lights.append(dict(p=[x,1.1,z+.1],r=3.0,s=3.1,k=1,cast=1,flick=1,flame=[x,1.08,z]))
     # --- authored things
     for p in A.get('props',[]): k,x,z=p[:3]; yaw=p[3] if len(p)>3 else 0; s=p[4] if len(p)>4 else 1; put(k,x,z,yaw,s,s,s,p[5] if len(p)>5 else {'pylon':3.6,'tree':4,'tree_b':4,'greatbell':2,'statue_a':3,'statue_b':3,'well':2}.get(k,0))
     for l in A.get('lights',[]):
@@ -206,7 +227,7 @@ def build(path):
             y=y0+i*dy; w=np.clip((5.2-y)/4.6,0,1); w=w*w*(3-2*w); a=int(round(y*mvx*PX/2)); b=int(round(y*mvz*PZ/2)); s=np.zeros_like(G); s[:hh-b,:ww-a]=G[b:,a:]; air[...,c]+=s*w/16
     Sh=S[::2,::2]; f=A.get('fog',{}); lo,hi=f.get('inner',3.2),f.get('outer',.2); u=np.clip((lo-Sh)/(lo-hi),0,1); air[...,3]=u*u*(3-2*u)*f.get('amount',1.)
     Image.fromarray((np.clip(air,0,1)*255).astype(np.uint8)).save(out+'air.kpng','PNG',optimize=True)
-    desc=dict(name=name,title=A.get('title',name),rect=[float(X0),float(Z0),WX,WZ],moon=MOON,look=A.get('look',{}),weather=A.get('weather',{}),place=place,lights=lights,wicks=wicks,walk=[p.tolist() for p in walk],walls=[[*map(lambda v:round(float(v),3),(*a,*b))] for a,b,_ in runs],spawns=geo.get('spawns',[]))
+    desc=dict(name=name,title=A.get('title',name),rect=[float(X0),float(Z0),WX,WZ],moon=MOON,look=A.get('look',{}),weather=A.get('weather',{}),place=place,lights=lights,wicks=wicks,walk=[p.tolist() for p in walk],props=[[p['mesh'],*p['at'],p.get('yaw',0),p.get('scale',1)] for p in geo.get('props',[])],gates=[g['wall'] for g in geo.get('gates',[])],walls=[[*map(lambda v:round(float(v),3),(*a,*b))] for a,b,_ in runs],spawns=A.get('spawns',geo.get('spawns',[])))
     json.dump(desc,open(out+'area.json','w')); print(name,W,'x',H,'px',len(place),'modules',len(lights),'lights',len(wicks),'wicks',{f:os.path.getsize(out+f)//1024 for f in os.listdir(out)})
     if os.environ.get('PREVIEW_DIR'):
         ra=np.array(Image.open(D+'tex/ramps.kpng')); l=np.clip(np.where(go,lev+1.1,lev*.62),0,6.9); pv=ra[ramp,l.astype(int)+1]; pv[(np.abs(S)<.03)]=(255,0,0); Image.fromarray(pv).save(os.environ['PREVIEW_DIR']+f'/{name}.png')

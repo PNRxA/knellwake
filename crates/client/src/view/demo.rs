@@ -714,7 +714,7 @@ impl KnellDemo {
             .args
             .get("area")
             .cloned()
-            .unwrap_or_else(|| "saint_ebb".into());
+            .unwrap_or_else(|| "cloister".into());
         v.load_area(&area)?;
         if let Some(a) = v.area.as_mut().filter(|_| self.args.contains_key("pan")) {
             a.desc.weather.rain = 0;
