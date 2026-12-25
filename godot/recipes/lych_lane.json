@@ -52,7 +52,7 @@
     { "who": "osk", "place": "oak", "by": [-9, 9], "yaw": 30, "after": ["shrine_1"], "says": [
       { "text": "act1/osk_bell", "hint": "act1/hint_toll" }, { "text": "act1/osk_bell_without", "after": ["iron"] }, { "text": "act1/osk_bell_rang", "after": ["way_bell"] } ] },
     { "who": "dog", "place": "farm", "by": [5.4, 11], "yaw": 180, "says": [ { "text": "act1/dog_1", "hint": "act1/feed_it" }, { "text": "act1/dog_2", "after": ["dog"] } ] },
-    { "who": "osk", "place": "well", "by": [4, 2], "yaw": 200, "after": ["iron"], "says": [
+    { "who": "osk", "place": "well", "by": [2.8, -0.4], "yaw": 250, "after": ["iron"], "says": [
       { "text": "act1/osk_well" }, { "text": "act1/osk_lit_2", "after": ["shrine_2"] }, { "text": "act1/osk_fell", "after": ["shrine_2"], "fallen": true } ] },
     { "who": "osk", "place": "hill", "by": [-3, -1], "yaw": 40, "after": ["shrine_3"], "says": [
       { "text": "act1/osk_lit_3" }, { "text": "act1/osk_gate", "after": ["climb"] } ] }
@@ -63,6 +63,6 @@
   "strewn": [ { "mesh": "tree", "r": 0.55, "n": 18 }, { "mesh": "tree_b", "r": 0.55, "n": 16 }, { "mesh": "stump", "r": 0.5, "n": 6 }, { "mesh": "haycock", "r": 1.1, "n": 5 }, { "mesh": "grave0", "r": 0.4, "n": 5 } ],
   "finds": { "chest": 5, "shrine": 2, "note": 4, "gold": 9, "pot": 14 },
   "notes": ["act1/note_coachman", "act1/note_milestone", "act1/note_farm", "act1/note_gallows"],
-  "ways": [ { "place": "gate", "to": "gatehouse", "arrive": [0, 0], "after": ["shrine_1", "shrine_2", "shrine_3", "last"] } ],
+  "ways": [ { "place": "gate", "to": "gatehouse", "arrive": [6, 24], "after": ["shrine_1", "shrine_2", "shrine_3", "last"] } ],
   "art": { "wetness": 0.03, "weather": { "rain": 55 } }
 }

@@ -110,3 +110,41 @@ fn a_wayside_bell_fills_ours_until_it_is_no_longer_needed() {
     stand(&mut t, 44.0, 1.0);
     assert!(t.players[0].hero.bell < 20.0);
 }
+
+/// The room above the gate: no enemies, a way in and out, and whoever has been met moves in.
+#[test]
+fn the_gatehouse_is_a_place_to_rest() {
+    let text = include_str!("../../../godot/data/gatehouse.json");
+    let c = Content::with_area(text).unwrap();
+    let a = c.area_by_key("gatehouse").unwrap();
+    assert!(a.def.groups.is_empty() && a.def.exits.len() >= 2);
+    let mut t = Table::with(c.clone(), 3);
+    t.world.open_ways(&[(a.def.id, 1)]);
+    let id = t.join("Ada");
+    t.world.handle(
+        id,
+        ClientMsg::Travel {
+            area: a.def.id,
+            way: 0,
+        },
+    );
+    t.players[0].passive = true;
+    t.run(3.0, |_| false);
+    let p = &t.players[0];
+    assert_eq!(p.mirror.area.area, a.def.id);
+    assert!(p.hero.at_ease(&p.mirror), "{:?}", p.mirror.foes.len());
+    // At first there is only Osk. (The others come with the story of areas before.)
+    let who = |t: &Table| {
+        let all = t.players[0]
+            .mirror
+            .people(&t.content, t.players[0].hero.pos);
+        all.iter().map(|p| p.0.who.clone()).collect::<Vec<_>>()
+    };
+    assert_eq!(who(&t), ["osk"]);
+    // Nobody stands on a way out, and each can be talked to.
+    for p in &a.def.people {
+        let near = |e: &ExitDef| v2(e.at[0], e.at[1]).dist(p.at) < e.at[2] + 1.0;
+        assert!(!a.def.exits.iter().any(near), "{}", p.who);
+        assert!(p.does.is_empty() || ["smith", "stash"].contains(&p.does.as_str()));
+    }
+}

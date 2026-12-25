@@ -62,7 +62,7 @@
     {"gives":"charm","gold":10,"hold":2.5,"keep":9999,"key":"shrine_3","name":"act1/shrine_3","points":[[106,42]],"radius":2.2,"story":true,"text":"act1/light_it"}
   ],
   "exits": [
-    {"after":["shrine_1","shrine_2","shrine_3","last"],"arrive":[0,0],"at":[66,16,1.8],"to":"gatehouse"}
+    {"after":["shrine_1","shrine_2","shrine_3","last"],"arrive":[6,24],"at":[66,16,1.8],"to":"gatehouse"}
   ],
   "finds": [
     {"at":[11,11],"kind":"chest"},
@@ -148,7 +148,7 @@
     {"at":[51,161],"says":[{"text":"act1/osk_meets"},{"after":["horse"],"text":"act1/osk_shrine"},{"after":["shrine_1"],"text":"act1/osk_lit_1"},{"after":["shrine_1"],"fallen":true,"text":"act1/osk_fell"}],"until":["way_bell"],"who":"osk","yaw":40},
     {"after":["shrine_1"],"at":[111,139],"says":[{"hint":"act1/hint_toll","text":"act1/osk_bell"},{"after":["iron"],"text":"act1/osk_bell_without"},{"after":["way_bell"],"text":"act1/osk_bell_rang"}],"who":"osk","yaw":30},
     {"at":[30.6,117],"says":[{"hint":"act1/feed_it","text":"act1/dog_1"},{"after":["dog"],"text":"act1/dog_2"}],"who":"dog","yaw":180},
-    {"after":["iron"],"at":[82,86],"says":[{"text":"act1/osk_well"},{"after":["shrine_2"],"text":"act1/osk_lit_2"},{"after":["shrine_2"],"fallen":true,"text":"act1/osk_fell"}],"who":"osk","yaw":200},
+    {"after":["iron"],"at":[83.2,83.6],"says":[{"text":"act1/osk_well"},{"after":["shrine_2"],"text":"act1/osk_lit_2"},{"after":["shrine_2"],"fallen":true,"text":"act1/osk_fell"}],"who":"osk","yaw":250},
     {"after":["shrine_3"],"at":[109,43],"says":[{"text":"act1/osk_lit_3"},{"after":["climb"],"text":"act1/osk_gate"}],"who":"osk","yaw":40}
   ],
   "props": [
