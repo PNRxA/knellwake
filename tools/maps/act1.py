@@ -88,5 +88,69 @@ piece("herb_garden",["almonry","side"],"garden",
   props=[tree(-4,-4),statue(3.8,-4.4),grave(3.8,3.8,1,8),grave(-4,4,2,-8)],
   floor="garden",features={"roses":[[0,0,1.6]]},windows=[(1,-3.6,2)],lights=[(0,-5,6)])
 
+# ---- The graveyard: places in a landscape, around (0, 0) -----------------------------------------
+def place(key,tags,r,spots,props=(),masses=(),walls=(),ground=(),features=None,lights=(),art=(),mirror=True):
+    """masses: (kind, polygon points); walls: low broken walls; ground: (kind, shape)"""
+    area={}
+    solid=[poly(*p) for _,p in masses]+[wall(*w) for w in walls]
+    if solid: area["block"]=solid
+    if props: area["props"]=list(props)
+    a={}
+    if masses: a["masses"]=[{"kind":k,"shape":poly(*p)} for k,p in masses]
+    if ground: a["ground"]=[{"kind":k,"shape":s} for k,s in ground]
+    if features: a["features"]=features
+    if lights: a["lights"]=[{"candles":[x,z,n,.4]} for x,z,n in lights]
+    if art: a["props"]=[list(p) for p in art]
+    P.append({"key":key,"tags":tags,"ground":"open","mirror":mirror,"land":r,"spots":spots,"area":area,"art":a})
+def rows(xs,zs,skip=()):
+    return [grave(x,z,(i+j)%3,(-8,5,0,9)[(i*3+j)%4]) for i,x in enumerate(xs) for j,z in enumerate(zs) if (i,j) not in skip]
+
+place("lych_gate",["graveyard","start"],13,{"start":[-5,1],"fire":[-4,-5],"exit":[[-9.6,1,1.4]],"fight":[[6,2,6]],"find":[[5,-7]]},
+  props=[cart(1,-7,12),lantern(-8,-2.6),lantern(-8,4.4),tree(7,-8),tomb(5,7,10)],
+  walls=[(-10,-9,-10,-2,.8),(-10,4,-10,10,.8),(-10,-9,-3,-10,.8)],
+  ground=[("cobble",{"circle":[-5,1,6.5]}),("gravel",{"wall":[-10,1,12,1,4]})],lights=[(-8.6,-7,6),(-8.6,8,5)])
+place("old_yew",["graveyard","open"],14,{"fire":[6,7],"fight":[[0,6,7],[7,-4,6]],"event":[[0,4]],"find":[[0,-7]]},
+  props=[prop("tree",0,0,1.1),prop("tree_b",-3,-1.6,.6),prop("tree_b",2.8,-1.8,.6,50)]+[grave(round(9*__import__("math").cos(a/9*6.283),1),round(9*__import__("math").sin(a/9*6.283),1),a%3,a*17%30-15) for a in range(9) if a not in(2,6)],
+  ground=[("earth",{"circle":[0,0,7]}),("grass",{"circle":[0,0,4]})],features={"roses":[[0,0,3]]},lights=[(0,2,7),(-3,2.4,4)])
+place("poor_rows",["graveyard","open"],17,{"fire":[13,0],"fight":[[-7,0,7],[7,-8,6],[6,8,6]],"event":[[0,0]],"find":[[-13,9]]},
+  props=rows([-12,-8,-4,4,8,12],[-11,-6,6,11],{(1,1),(4,2),(2,3)})+[coffin(0,-9,80),lantern(0,3)],
+  ground=[("earth",{"wall":[-15,0,15,0,5]}),("mud",{"circle":[4,-8,3.5]})],art=[["bones",9,3.4],["bones",-6,-3]])
+place("mausoleum",["graveyard","landmark"],18,{"fire":[-12,9],"fight":[[0,8,7],[11,4,6]],"event":[[0,2.6]],"find":[[0,-13],[12,-10]]},
+  props=[column(-5,.8),column(5,.8),brazier(-2.6,1.4),brazier(2.6,1.4),statue(-9,4),statue(9,4,True),tomb(-11,-2,80),tomb(12,-3,95)],
+  masses=[("building",[(-7,-9),(7,-9),(7,-1),(2,-1),(2,-3),(-2,-3),(-2,-1),(-7,-1)])],
+  ground=[("flagstone",rect(-10,-1,10,7)),("gravel",{"wall":[0,6,0,17,4]})],lights=[(-3,.2,7),(3,.2,7)])
+place("angels",["graveyard","open"],15,{"fire":[0,11],"fight":[[0,0,7],[-8,7,5]],"event":[[0,-8]],"find":[[0,-11]]},
+  props=[statue(-4,-8),statue(4,-8,True),statue(-4,-2,True),statue(4,-2),statue(-4,4),statue(4,4,True),grave(-10,-4,1),grave(-10,1,2),grave(10,-5,0),grave(10,0,2),tomb(0,-10.4)],
+  ground=[("flagstone",{"wall":[0,-11,0,12,5]})],lights=[(0,-9,7)])
+place("sunk_road",["graveyard","lane"],16,{"fire":[-13,0],"fight":[[0,0,6],[10,8,5],[-9,-8,5]],"event":[[4,0]],"find":[[12,-9]]},
+  walls=[(-14,-4,-5,-4,.9),(0,-4,13,-4,.9),(-12,4,2,4,.9),(7,4,14,4,.9)],
+  props=[cart(9,1.6,170),lantern(-3,-2.8),lantern(4.6,3,180),grave(-8,9,1),grave(-4,10,2),grave(5,-10,0),tree(-13,10,True)],
+  ground=[("mud",{"wall":[-15,0,15,0,6]})],art=[["drum",-9,2.4,10]])
+place("terrace",["graveyard","landmark"],17,{"fire":[0,3],"fight":[[0,-1,7],[0,13,5]],"event":[[0,-5]],"find":[[-7,-7],[8,-6]]},
+  walls=[(-11,-9,11,-9,.9),(-11,-9,-11,-3,.9),(-11,3,-11,8,.9),(11,-9,11,1,.9),(11,7,11,8,.9),(-11,8,-3,8,.9),(3,8,11,8,.9)],
+  props=[brazier(-3.6,7),brazier(3.6,7),tomb(-6,-4,5),tomb(6,-4,-5),tomb(-6,2),coffin(6,2,85,True),column(-9,-7),column(9,-7)],
+  ground=[("flagstone",rect(-11,-9,11,8)),("gravel",{"wall":[0,8,0,17,5]})],lights=[(0,-8,8)])
+place("digger_hut",["graveyard","yard"],15,{"fire":[2,5],"fight":[[4,4,6],[-9,8,5]],"event":[[2,2]],"find":[[-10,-9]]},
+  masses=[("building",[(-9,-9),(0,-9),(0,-3),(-9,-3)])],
+  props=[cart(7,-4,-20),coffin(4,-7,90),coffin(6.4,-7.4,84),coffin(5,8.6,20,True),lantern(1.2,-2.2),tree(10,8,True,30),grave(-3,10,0)],
+  walls=[(-9,2,-9,9,.8)],ground=[("earth",{"circle":[2,2,9]}),("mud",{"circle":[7,8,4]})],art=[["drum",1.4,-6.4,80],["drum",1.4,-7.4,84]])
+place("open_graves",["graveyard","open"],16,{"fire":[-12,-2],"fight":[[0,0,8],[9,-9,5]],"event":[[0,0]],"find":[[12,10]]},
+  props=[coffin(-6,-6,0,True),coffin(0,-8,8,True),coffin(6,-5,-6,True),coffin(-7,5,4,True),coffin(1,7,-4,True),coffin(8,6,0,True),lantern(-2,-1),grave(-11,8,1),grave(12,-3,2),tree(-12,-10)],
+  ground=[("mud",{"circle":[0,0,11]}),("earth",{"circle":[0,0,7]})],art=[["bones",3,1],["bones",-4,2,30],["bones",9,1,60]])
+place("bier_green",["graveyard","open"],13,{"fire":[6,4],"fight":[[-3,3,6]],"event":[[0,0]],"find":[[-9,-6]]},
+  props=[well(0,-3),tree(-8,-7,False,20),tree(8,-6,True,60),tomb(-6,6,-12),lantern(3,-1)],
+  ground=[("grass",{"circle":[0,0,11]}),("cobble",{"circle":[0,-2,5]})],features={"puddles":[[3,2,1.6,.5]]})
+place("lost_chapel",["graveyard","landmark"],18,{"fire":[0,11],"fight":[[0,0,7],[12,6,5]],"event":[[0,-6]],"find":[[0,-8],[-12,-8]]},
+  masses=[("ruin",[(-9,-12),(9,-12),(9,-10),(-9,-10)])],
+  walls=[(-8,-10,-8,-4,1),(-8,1,-8,6,1),(8,-10,8,-2,1),(8,3,8,6,1),(-8,6,-3,6,1),(3,6,8,6,1)],
+  props=[column(-4.4,-5),column(4.4,-5),column(-4.4,1),column(4.4,1),tomb(0,-7),brazier(-6.4,-8.6),brazier(6.4,-8.6),grave(-13,3,0),grave(-12,7,1),grave(13,-4,2)],
+  ground=[("flagstone",rect(-8,-10,8,6))],lights=[(-2,-7.6,7),(2,-7.6,7)],art=[["bones",2,3],["bones",-5,4]])
+place("wall_gate",["graveyard","end"],14,{"fire":[-7,6],"fight":[[0,2,7]],"exit":[[0,-9,1.6]],"event":[[0,-3]],"find":[[9,7]]},
+  walls=[(-13,-10,-3,-10,1.2),(3,-10,13,-10,1.2)],
+  props=[statue(-4.6,-7.6),statue(4.6,-7.6,True),brazier(-7.6,-7),brazier(7.6,-7),tomb(-9,1,80),tomb(9,1,100)],
+  ground=[("flagstone",{"circle":[0,-4,7]}),("gravel",{"wall":[0,-4,0,14,4.5]})],lights=[(-3,-9,6),(3,-9,6)])
+place("vault",["graveyard","shut"],9,{"fire":[0,5],"fight":[[0,0,6]],"find":[[0,-5]],"event":[[0,-3]]},
+  props=[coffin(-5,-3,10),coffin(-5,2,-6),coffin(5,-3,-8),coffin(5,2,6),brazier(-3,-6),brazier(3,-6)],
+  ground=[("flagstone",{"circle":[0,0,9]})],lights=[(0,-6.6,8)])
 lines=",\n".join(json.dumps(p) for p in P)
 open(__file__.rsplit("/tools/",1)[0]+"/godot/pieces/act1.json","w").write("[\n"+lines+"\n]\n")

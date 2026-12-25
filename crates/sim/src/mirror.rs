@@ -5,7 +5,7 @@
 //! on both sides of that moment, and an attack is announced for its full time. What hits the own
 //! player is decided by the same clock: what one sees is what counts.
 
-use std::collections::{BTreeMap, VecDeque};
+use std::collections::{BTreeMap, BTreeSet, VecDeque};
 
 use knell_protocol::{
     Act, Angle, AreaState, EnemyId, EnemySnap, EventState, PlayerId, PlayerInfo, PlayerState,
@@ -211,6 +211,8 @@ pub struct Mirror {
     pub events: Vec<(EventState, Vec<f32>)>,
     /// More about some of them, by the same index.
     pub errands: BTreeMap<u8, Errand>,
+    /// Things here that are open or taken, by index.
+    pub found: BTreeSet<u8>,
     /// What is done of the story in this world: area and event, and what was chosen (from 1 on).
     pub story: BTreeMap<(u8, u8), u8>,
     /// How hard the world is, and how far all of its areas are (this one: see `area`).
@@ -246,6 +248,7 @@ impl Default for Mirror {
             shift: 0.0,
             events: Vec::new(),
             errands: BTreeMap::new(),
+            found: BTreeSet::new(),
             story: BTreeMap::new(),
             tier: 0,
             realm: Vec::new(),
@@ -371,6 +374,7 @@ impl Mirror {
                 };
                 self.errands.insert(*event, new);
             }
+            ServerMsg::Found { done, .. } => self.found.extend(done.iter()),
             ServerMsg::Story(some) => {
                 self.story
                     .extend(some.iter().map(|(a, e, v)| ((*a, *e), *v)));
@@ -488,6 +492,7 @@ impl Mirror {
         self.pairs.clear();
         self.events.clear();
         self.errands.clear();
+        self.found.clear();
         // (Each area counts its enemies for itself.)
         self.gone.clear();
         self.shift = 0.0;

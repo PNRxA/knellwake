@@ -3,13 +3,16 @@
 
 use knell_protocol::{Act, ClientMsg, EventState, Item};
 
-use crate::content::{Branch, Content, Strike};
+use crate::content::{Branch, Content, FindKind, Strike};
 use crate::geom::{Rng, V2, v2};
 use crate::ground::Flow;
 use crate::growth::open_nodes;
 use crate::hero::{Hero, Input, Stats};
 use crate::mirror::{Mirror, attack_def};
 use crate::tide::Depth;
+
+/// Things are noticed from so far: about as far as the camera shows.
+const SEES: f32 = 13.0;
 
 /// Area, open gates, cleared groups, water.
 type Now = (u8, u32, u32, u8);
@@ -31,6 +34,13 @@ pub struct Bot {
     water: u8,
     /// How far away it goes after somebody.
     sees: f32,
+    /// Looks at everything it sees on its way, as people do. Else it goes straight on.
+    pub explore: bool,
+    /// Goes to every pack there is, also those off the way.
+    pub thorough: bool,
+    /// What it is going to have a look at, for how long; and what it has given up.
+    wants: Option<(u8, f32)>,
+    leaves: Vec<(u8, u8)>,
     /// What it says when it is asked something.
     pub answer: u8,
     /// Where it goes next, and what was so when it chose that.
@@ -54,6 +64,10 @@ impl Bot {
             careless: false,
             water: 0,
             sees: 16.0,
+            explore: false,
+            thorough: false,
+            wants: None,
+            leaves: vec![],
             answer: 0,
             plan: None,
             step: None,
@@ -126,6 +140,13 @@ impl Bot {
             let wet = area.waters.depth(f.pos, level) == Depth::Deep && off > 3.0;
             let seems = match d.key.as_str() {
                 _ if hides || wet => return None,
+                // (Nobody goes round a hill to wake somebody behind it.)
+                _ if f.snap.act == Act::Idle
+                    && off > 5.0
+                    && !area.ground.sees(h.pos, f.pos, m.area.open) =>
+                {
+                    return None;
+                }
                 "candle" | "boxstump" => off - 6.0,
                 "heartroot" => off - 12.0,
                 "root" if off > 3.4 => return None,
@@ -167,6 +188,21 @@ impl Bot {
         let near =
             near.filter(|f| f.pos.dist(h.pos) < 4.0 || self.towards(c, h, m, f.pos) != V2::ZERO);
         let Some(foe) = near.filter(|f| f.pos.dist(h.pos) < self.sees || warded) else {
+            if let Some((i, at, kind)) = self.sees_a_thing(c, h, m) {
+                // (Not for ever: some things are not worth it.)
+                let since = self.wants.filter(|w| w.0 == i).map_or(0.0, |w| w.1);
+                self.wants = Some((i, since + dt));
+                if since > 9.0 {
+                    self.leaves.push((m.area.area, i));
+                }
+                input.go = self.towards(c, h, m, at);
+                input.aim = at;
+                input.attack = kind == FindKind::Pot && at.dist(h.pos) < 1.9;
+                if at.dist(h.pos) < 1.0 {
+                    input.go = V2::ZERO;
+                }
+                return input;
+            }
             // On to the next group.
             let left = area.def.groups.iter().enumerate();
             // (Those the water lets us get to.)
@@ -174,7 +210,7 @@ impl Bot {
                 area.waters.depth(v2(g.zone[0], g.zone[1]), level) < Depth::Deep
             };
             let left: Vec<_> = left
-                .filter(|(i, _)| m.area.cleared >> i & 1 == 0)
+                .filter(|(i, g)| m.area.cleared >> i & 1 == 0 && (!g.side || self.thorough))
                 .map(|(_, g)| g)
                 .collect();
             let shut = |g: &crate::content::GroupDef| {
@@ -251,6 +287,28 @@ impl Bot {
             }
         }
         input
+    }
+
+    /// Something to find that is not far, and not behind a wall.
+    fn sees_a_thing(&self, c: &Content, h: &Hero, m: &Mirror) -> Option<(u8, V2, FindKind)> {
+        let area = c.area(m.area.area).filter(|_| self.explore)?;
+        let all = area.def.finds.iter().enumerate();
+        let left = all.filter(|(i, f)| {
+            let i = *i as u8;
+            f.after.is_empty() && !m.found.contains(&i) && !self.leaves.contains(&(area.def.id, i))
+        });
+        let open = m.area.open;
+        let seen = left.filter(|(_, f)| {
+            let off = f.at.dist(h.pos);
+            off < SEES
+                && (off < 3.0
+                    || area
+                        .ground
+                        .sees(h.pos, area.ground.free(f.at, 0.4, open), open))
+        });
+        let near = seen.min_by(|a, b| a.1.at.dist(h.pos).total_cmp(&b.1.at.dist(h.pos)))?;
+        let at = area.ground.free(near.1.at, 0.5, open);
+        Some((near.0 as u8, at, near.1.kind))
     }
 
     /// Where to, when something is in our hands or behind us.
@@ -573,9 +631,12 @@ impl Bot {
 /// The exit to a harder area, if everything here is cleared.
 fn onward<'a>(c: &'a Content, m: &Mirror) -> Option<(u8, &'a crate::content::ExitDef)> {
     let here = &c.area(m.area.area)?.def;
-    let all = (1u64 << here.groups.len()) - 1;
+    let main = here.groups.iter().enumerate().filter(|(_, g)| !g.side);
+    let all = main.fold(0u64, |b, (i, _)| b | 1 << i);
     let harder = |to: &str| c.area_by_key(to).is_some_and(|a| a.def.level > here.level);
     let mut exits = here.exits.iter().enumerate().filter(|(_, e)| harder(&e.to));
-    let next = exits.next().filter(|_| u64::from(m.area.cleared) == all);
+    let next = exits
+        .next()
+        .filter(|_| u64::from(m.area.cleared) & all == all);
     next.map(|(i, e)| (i as u8, e))
 }

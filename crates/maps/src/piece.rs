@@ -77,6 +77,10 @@ pub struct Piece {
     pub ground: String,
     #[serde(default)]
     pub mirror: bool,
+    /// A place in a landscape: it needs free ground of this radius around its origin, and has
+    /// neither ground of its own nor sockets.
+    pub land: Option<f32>,
+    #[serde(default)]
     pub sockets: Vec<Socket>,
     #[serde(default)]
     pub spots: Spots,
@@ -240,17 +244,15 @@ impl Piece {
 
     fn check(&self) -> Result<(), Fault> {
         let walk = self.walk();
-        if walk.is_empty() {
+        if walk.is_empty() && self.land.is_none() {
             return Err("no ground".into());
         }
         if let Some(k) = self.area.keys().find(|k| !AREA.contains(&k.as_str())) {
             return Err(format!("what is {k}?"));
         }
-        if let Some(k) = self
-            .art
-            .keys()
-            .find(|k| !ART.contains(&k.as_str()) && *k != "features")
-        {
+        if let Some(k) = self.art.keys().find(|k| {
+            !ART.contains(&k.as_str()) && !["features", "ground", "masses"].contains(&k.as_str())
+        }) {
             return Err(format!("what is {k} in the art?"));
         }
         let inside = |p: V2| walk.iter().any(|s| s.contains(p));
@@ -293,6 +295,16 @@ impl Piece {
                 for v in all.as_array_mut().into_iter().flatten() {
                     move_art(k, v, put).ok_or_else(|| bad(k, v))?;
                 }
+            }
+        }
+        for k in ["ground", "masses"] {
+            for v in art
+                .get_mut(k)
+                .and_then(Value::as_array_mut)
+                .into_iter()
+                .flatten()
+            {
+                move_shape(v, put).ok_or_else(|| bad(k, v))?;
             }
         }
         for k in ART {

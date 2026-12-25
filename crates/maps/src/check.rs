@@ -2,7 +2,7 @@
 
 use std::sync::Arc;
 
-use knell_protocol::{ClientMsg, PlayerId, Sheet, Text};
+use knell_protocol::{ClientMsg, Sheet, Text};
 use knell_sim::geom::Rng;
 use knell_sim::trial::Table;
 use knell_sim::{Area, Branch, CURRENT, Content, Depth, Save, V2, loot, v2};
@@ -86,6 +86,7 @@ pub fn ground(a: &Area) -> Vec<Fault> {
             .iter()
             .flat_map(|e| e.points.iter().map(|p| (*p, e.radius))),
     );
+    places.extend(d.finds.iter().map(|f| (f.at, 0.0)));
     places.extend(d.waypoints.iter().map(|w| (w.at, 0.0)));
     let (mut dead, mut lost) = (vec![], vec![]);
     for p in cells(a).filter(|p| g.clearance(*p, u32::MAX) > TIGHT) {
@@ -102,7 +103,11 @@ pub fn ground(a: &Area) -> Vec<Fault> {
             lost[0]
         ));
     }
-    if dead.len() > 12 {
+    // (A hundredth of it: a corner may be only a corner.)
+    let all = cells(a)
+        .filter(|p| g.clearance(*p, u32::MAX) > TIGHT)
+        .count();
+    if dead.len() > 12.max(all / 100) {
         faults.push(format!(
             "nothing happens on {} m2, as at {:?}",
             dead.len(),
@@ -111,7 +116,9 @@ pub fn ground(a: &Area) -> Vec<Fault> {
     }
     // How far it is from one fight to the next.
     let main: Vec<_> = d.groups.iter().filter(|g| !g.side).collect();
-    for two in main.windows(2) {
+    // (In a landscape packs are where there is room.)
+    let open = main.iter().any(|g| g.ground == "open");
+    for two in main.windows(2).filter(|_| !open) {
         let flow = g.flow(at(two[0].zone), u32::MAX, 3000.0);
         let Some(way) = flow.distance(g.free(at(two[1].zone), 0.6, u32::MAX)) else {
             continue;
@@ -188,10 +195,20 @@ pub struct Tried {
     /// Part of their health that each lost, over all.
     pub lost: f32,
     pub done: bool,
+    pub found: usize,
+    /// Most enemies awake around one player at once.
+    pub crowd: usize,
 }
 
-/// Bots of the level of this map play it.
-pub fn bots(c: &Arc<Content>, area: u8, players: usize, seed: u64, most: f32) -> Tried {
+/// Bots of the level of this map play it, and look at what they see on their way. `thorough`: they
+/// also go to every pack off the way.
+pub fn bots(
+    c: &Arc<Content>,
+    area: u8,
+    (players, thorough): (usize, bool),
+    seed: u64,
+    most: f32,
+) -> Tried {
     let mut t = Table::with(c.clone(), seed);
     let mut rng = Rng::new(seed);
     let level = c.area(area).map_or(1, |a| a.def.level);
@@ -208,9 +225,16 @@ pub fn bots(c: &Arc<Content>, area: u8, players: usize, seed: u64, most: f32) ->
         };
         p.hero.dress();
         p.hero.hp = p.hero.stats.hp;
+        p.bot.explore = true;
+        p.bot.thorough = thorough;
+        p.bot.lapse = 0.25;
         p.bot.branch = Some([Branch::Blade, Branch::Bell, Branch::Rose][(i + seed as usize) % 3]);
         // What one has found by then.
-        let n = if level == 1 { 0 } else { 14 };
+        let n = if level == 1 {
+            0
+        } else {
+            (2 * u32::from(level) + 1).min(14)
+        };
         p.bag = (0..n)
             .filter_map(|_| loot::roll(&c.loot, level, (0, 1.0), &mut rng))
             .collect();
@@ -218,7 +242,10 @@ pub fn bots(c: &Arc<Content>, area: u8, players: usize, seed: u64, most: f32) ->
         t.world.handle(id, ClientMsg::Travel { area, way: 0 });
     }
     t.run(0.5, |_| false);
-    let all = c.area(area).map_or(0, |a| a.def.groups.len());
+    let groups = || c.area(area).into_iter().flat_map(|a| a.def.groups.iter());
+    let all = groups().count();
+    let main = groups().enumerate().filter(|(_, g)| !g.side || thorough);
+    let main = main.fold(0u32, |b, (i, _)| b | 1 << i);
     let from = t.time;
     let mut tried = Tried::default();
     tried.done = t.run(most, |t| {
@@ -228,18 +255,25 @@ pub fn bots(c: &Arc<Content>, area: u8, players: usize, seed: u64, most: f32) ->
                 tried.cleared.push((i, t.time - from));
             }
         }
-        tried.cleared.len() == all
+        now & main == main
     });
     tried.secs = t.time - from;
     tried.downs = t.players.iter().map(|p| p.downs).sum();
+    tried.found = t.players[0].mirror.found.len();
+    tried.crowd = t.players.iter().map(|p| p.crowd).max().unwrap_or(0);
     let lost = |p: &knell_sim::trial::One| p.hurt / p.hero.stats.hp;
     tried.lost = t.players.iter().map(lost).sum::<f32>() / players.max(1) as f32;
     if !tried.done {
         let p = &t.players[0];
-        let id = PlayerId(0);
+        let foes = p
+            .mirror
+            .foes
+            .values()
+            .filter(|f| f.pos.dist(p.hero.pos) < 24.0);
+        let foes: Vec<_> = foes.map(|f| (f.snap.kind, f.snap.act, f.pos)).collect();
         eprintln!(
-            "bot {id:?} stands at {:?} in area {}",
-            p.hero.pos, p.mirror.area.area
+            "a bot stands at {:?}, cleared {:b}, near it {foes:?}",
+            p.hero.pos, p.mirror.area.cleared
         );
     }
     tried

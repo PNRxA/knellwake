@@ -2,10 +2,10 @@
 
 use std::fmt::Write;
 
-use knell_sim::{Area, Depth, V2, v2};
+use knell_sim::{Area, Depth, FindKind, V2, v2};
 
 /// Pixels a metre.
-const SCALE: f32 = 8.0;
+const SCALE: f32 = 5.0;
 
 /// As a PPM, which every picture program can read.
 pub fn ppm(a: &Area) -> Vec<u8> {
@@ -51,7 +51,24 @@ fn colour(a: &Area, d: &knell_sim::AreaDef, p: V2) -> [u8; 3] {
     {
         return [255, 120, 255];
     }
+    for f in &d.finds {
+        let (r, colour) = match f.kind {
+            FindKind::Chest => (0.8, [255, 200, 60]),
+            FindKind::Shrine => (1.0, [120, 230, 255]),
+            FindKind::Note => (0.5, [240, 240, 240]),
+            FindKind::Gold => (0.4, [230, 200, 90]),
+            FindKind::Pot => (0.4, [170, 120, 80]),
+        };
+        if near(f.at, r) {
+            return colour;
+        }
+    }
     for g in &d.groups {
+        for w in g.walks.windows(2) {
+            if knell_sim::geom::on_segment(p, w[0], w[1]).dist(p) < 0.12 {
+                return [255, 140, 140];
+            }
+        }
         for s in g.waves.iter().flatten() {
             if near(s.at, 0.35) {
                 return [255, 60, 60];

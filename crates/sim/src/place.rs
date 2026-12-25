@@ -4,7 +4,7 @@
 use knell_protocol::{Act, EnemyId, PlayerId, ServerMsg};
 
 use crate::cloud::{Cloud, CloudDef};
-use crate::content::{Area, Content, Mind};
+use crate::content::{Area, Content, FindKind, Mind};
 use crate::foe::{Foe, Prey};
 use crate::geom::{V2, on_segment, v2};
 use crate::run::{Run, Scope};
@@ -23,6 +23,8 @@ const BLOWS: f32 = 4.5;
 /// Those who seek are scattered for so long.
 const SCATTERED: u32 = 5000;
 const CLOUDS: usize = 24;
+/// m/s of those on their rounds.
+const STROLL: f32 = 1.3;
 
 impl Run {
     // ---- Water ---------------------------------------------------------------------------------
@@ -290,6 +292,74 @@ impl Run {
                     .push((Scope::Area, ServerMsg::Net { a: a.0, b: b.0 }));
                 // (The next pair another time.)
                 return;
+            }
+        }
+    }
+
+    // ---- Those who walk, and what lies around ------------------------------------------------------
+
+    /// Groups on their rounds, all at one pace.
+    pub(crate) fn rounds(&mut self, c: &Content, area: &Area, dt: f32) {
+        for (g, def) in area.def.groups.iter().enumerate() {
+            if def.walks.is_empty() || self.foes.iter().any(|f| f.group == g && f.awake) {
+                continue;
+            }
+            let to = def.walks[self.legs[g] % def.walks.len()];
+            let (mut n, mut middle) = (0.0, V2::ZERO);
+            for f in self.foes.iter().filter(|f| f.group == g) {
+                (n, middle) = (n + 1.0, middle + f.pos);
+            }
+            if n == 0.0 {
+                continue;
+            }
+            let middle = middle * (1.0 / n);
+            if middle.dist(to) < 2.5 {
+                self.legs[g] += 1;
+                continue;
+            }
+            let way = (to - middle).unit() * (STROLL * dt);
+            for f in self.foes.iter_mut().filter(|f| f.group == g) {
+                let r = c.foes[f.def].radius;
+                // (Together: whoever is far behind catches up.)
+                let back = (middle - f.pos).at_most(1.0) * (0.25 * dt);
+                f.pos = area.ground.slide(f.pos, way + back, r, self.open);
+                f.face = way.angle();
+                if f.act == Act::Idle {
+                    f.begin(Act::Move, 0.0);
+                }
+            }
+        }
+    }
+
+    /// Whoever comes by finds things.
+    pub(crate) fn finds(&mut self, c: &Content, area: &Area, dt: f32, prey: &[Option<Prey>; 8]) {
+        for (i, f) in area.def.finds.iter().enumerate() {
+            let shut = || !f.after.iter().all(|k| self.cleared(k, c));
+            if self.found >> i & 1 == 1 {
+                continue;
+            }
+            let all = prey
+                .iter()
+                .enumerate()
+                .filter_map(|(i, p)| p.map(|p| (i, p)));
+            let (reach, secs) = match f.kind {
+                FindKind::Chest => (1.6, 0.6),
+                FindKind::Pot => (2.1, 0.0),
+                FindKind::Gold => (1.0, 0.0),
+                FindKind::Shrine => (1.6, 0.3),
+                FindKind::Note => (1.6, 0.2),
+            };
+            let mut there = all.filter(|(_, p)| p.pos.dist(f.at) < reach);
+            let who = there.find(|(_, p)| f.kind != FindKind::Pot || p.strikes);
+            let Some((seat, _)) = who.filter(|_| !shut()) else {
+                self.opening.remove(&i);
+                continue;
+            };
+            let since = self.opening.entry(i).or_default();
+            *since += dt;
+            if *since > secs {
+                self.found |= 1 << i;
+                self.gifts.push((i, seat));
             }
         }
     }

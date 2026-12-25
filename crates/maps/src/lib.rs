@@ -7,9 +7,11 @@
 pub mod check;
 pub mod draw;
 pub mod join;
+pub mod land;
 pub mod pace;
 pub mod piece;
 pub mod recipe;
+pub mod wild;
 pub mod write;
 
 /// Why something is no good, in words for whoever makes pieces.

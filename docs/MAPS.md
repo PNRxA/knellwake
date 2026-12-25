@@ -8,6 +8,28 @@ Joins courts made by hand to a map. It runs when somebody makes maps, **never in
 2. **Look at the pictures**, choose a seed, write it into the recipe.
 3. `-- almonry --keep` writes the two files. Then the builder of pictures, as for any area.
 
+There are two kinds of recipe. **Landscapes** (with `places`) are the usual ones; **rooms and passages** (with `courts`) only where a corridor is the idea: scriptorium, crypt.
+
+## Landscapes: `godot/recipes/graveyard.json`
+
+One connected ground of 160 to 220 m, on squares of 2 m (`land.rs`). Each place takes the ground nearest to it, with ragged borders. Along the borders masses grow, 3 to 7.5 m thick; neighbours that are joined have a gap of 8 to 17 m between them, a quarter of them no border at all. Most places have two ways in or more, so one can go round.
+Only places with `after` have a single way in, with a gate: for bosses and steps of the story, not for fights.
+
+| Key | |
+| --- | --- |
+| `size` | metres each way |
+| `places` | a piece with `land` (the radius it needs), by `tags` or `piece`. `near`: where about, 0 to 1 each way. `way`: it is on the way, in this order. `fire`, `after` |
+| `masses` | how much of `building`, `ruin`, `rock`, `thicket`, `graves`, `water` |
+| `packs` | in the order of the way, each with `waves` (and `place`, as below) and a `mood`: `awake`, `asleep` and `busy` (see 0.35 and 0.6 as far), `walks` (on a round). `off`: beside the way. `at`: in this place. At most 32 |
+| `finds` | how many `chest`, `shrine`, `note`, `gold`, `pot` |
+| `strewn` | things that stand around between the places, `n` of each |
+| `events` | as in an area, with `place` instead of `points`, and names of places in `to` |
+| `ground` | the kind that covers all, and that of the trodden ways |
+
+The looks (`godot/assets/areas/<map>.json`) get: `masses` (each hole in the ground: `kind`, `shape`; `rim` is what grows in from the edge of the map), `ground` (`kind`, `shape`, later ones over earlier ones), `paths` (`kind`, `points`, `width`), `seed`, `pieces`.
+
+Bots play it three ways: one who only looks at what is seen on the way, one who goes to every pack, and four. A person is taken to be somewhere in between, 2.6 times as slow. That number is a guess.
+
 ## Pieces: `godot/pieces/<act>.json`
 
 Written by `tools/maps/<act>.py`, which is shorter to work with. Around their own origin, x right, z down the screen, metres.
@@ -32,4 +54,4 @@ The looks get a list `pieces`: which piece lies where (`at`, `mirrored`), so tha
 ## What it looks at
 
 Ways in and out, gates that one could go round, ground that cannot be reached or where nothing happens, how far it is between fights, the tide (nobody trapped, every fight to be reached at some water), not more than three fights without a rest, something new often enough (`pace.rs`), and bots, alone and four. **What it cannot see: whether it is fun, and whether it looks like something.**
-Joined maps are trees: no round ways yet.
+Maps of rooms and passages are trees: they have no round ways.
