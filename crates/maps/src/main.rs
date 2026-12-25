@@ -48,8 +48,8 @@ fn args() -> Option<Args> {
 
 /// Rooms and passages, or a landscape.
 enum Kind {
-    Rooms(Recipe),
-    Wild(Wild),
+    Rooms(Box<Recipe>),
+    Wild(Box<Wild>),
 }
 
 impl Kind {
@@ -165,9 +165,9 @@ fn run(a: &Args) -> Result<bool, Fault> {
     let text = read(&format!("{ROOT}/recipes/{}.json", a.recipe))?;
     let bad = |e: Fault| format!("{}: {e}", a.recipe);
     let r = if text.contains("\"places\"") {
-        Kind::Wild(Wild::read(&text).map_err(bad)?)
+        Kind::Wild(Box::new(Wild::read(&text).map_err(bad)?))
     } else {
-        Kind::Rooms(Recipe::read(&text).map_err(bad)?)
+        Kind::Rooms(Box::new(Recipe::read(&text).map_err(bad)?))
     };
     let (_, key, pieces, seed, _) = r.head();
     let pieces = Piece::read(&read(&format!("{ROOT}/pieces/{pieces}.json"))?)?;

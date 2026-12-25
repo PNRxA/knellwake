@@ -1,0 +1,68 @@
+{
+  "id": 10, "key": "lych_lane", "name": "The Lych Lane", "level": 1, "pieces": "act1", "seed": 6, "secs": [120, 420],
+  "size": [152, 224],
+  "ground": ["grass", "mud"],
+  "masses": { "thicket": 6, "rock": 3, "ruin": 1, "building": 1, "water": 1 },
+  "places": [
+    { "key": "coach", "piece": "coach", "near": [0.5, 0.93], "way": true },
+    { "key": "shrine", "piece": "road_shrine", "near": [0.42, 0.76], "way": true, "fire": true, "lit": ["shrine_1"] },
+    { "key": "oak", "piece": "bell_oak", "near": [0.62, 0.61], "way": true },
+    { "key": "farm", "piece": "farm", "near": [0.28, 0.5], "way": true },
+    { "key": "well", "piece": "well_shrine", "near": [0.62, 0.4], "way": true, "fire": true, "lit": ["shrine_2"] },
+    { "key": "gallows", "piece": "gallows", "near": [0.3, 0.28], "way": true },
+    { "key": "hill", "piece": "hill_shrine", "near": [0.68, 0.2], "way": true, "fire": true, "lit": ["shrine_3"] },
+    { "key": "gate", "piece": "lych_foot", "near": [0.42, 0.06], "way": true },
+    { "key": "ford", "piece": "ford" },
+    { "key": "hay", "piece": "hay_field" },
+    { "key": "orchard", "piece": "orchard" },
+    { "key": "burner", "piece": "charcoal" }
+  ],
+  "packs": [
+    {"key": "horse", "at": "coach", "mood": "busy", "waves": [[{"foe": "gaunt", "n": 2, "within": 0.8, "more": false}]]},
+    {"key": "road", "left": 0, "waves": [[{"foe": "gaunt", "n": 5, "within": 2.5}]]},
+    {"key": "iron", "at": "oak", "waves": [[{"foe": "penitent", "n": 1, "within": 0, "more": false}]], "new": ["penitent"]},
+    {"key": "verge", "mood": "asleep", "left": 2, "waves": [[{"foe": "gaunt", "n": 6, "within": 3}], [{"foe": "gaunt", "n": 3, "within": 3, "buried": true}]]},
+    {"key": "yard", "at": "farm", "mood": "busy", "left": 2, "waves": [[{"foe": "gaunt", "n": 6, "within": 3}], [{"foe": "gaunt", "n": 4, "within": 3, "buried": true, "place": "behind"}]]},
+    {"key": "patrol", "mood": "walks", "left": 0, "waves": [[{"foe": "gaunt", "n": 5, "within": 2}]]},
+    {"key": "drawn", "left": 2, "waves": [[{"foe": "gaunt", "n": 6, "within": 3.5, "buried": true}, {"foe": "mourner", "n": 1, "within": 1, "place": "far"}]], "new": ["mourner"]},
+    {"key": "circling", "at": "gallows", "mood": "busy", "left": 1, "waves": [[{"foe": "mourner", "n": 3, "within": 3}], [{"foe": "gaunt", "n": 5, "within": 3.5, "buried": true}]]},
+    {"key": "climb", "left": 2, "waves": [[{"foe": "penitent", "n": 1, "within": 1}, {"foe": "gaunt", "n": 5, "within": 3}]]},
+    {"key": "pilgrims", "mood": "walks", "left": 1, "waves": [[{"foe": "gaunt", "n": 5, "within": 2}, {"foe": "mourner", "n": 2, "within": 1.5}]]},
+    {"key": "last", "at": "gate", "left": 4, "waves": [[{"foe": "gaunt", "n": 9, "within": 4}, {"foe": "mourner", "n": 1, "within": 1, "place": "far"}], [{"foe": "penitent", "n": 1, "within": 1, "place": "far"}, {"foe": "gaunt", "n": 5, "within": 3.5, "buried": true}, {"foe": "mourner", "n": 1, "within": 2, "place": "left"}]]},
+    {"key": "ditch", "at": "ford", "off": true, "left": 2, "waves": [[{"foe": "gaunt", "n": 5, "within": 2, "place": "left", "buried": true}, {"foe": "gaunt", "n": 5, "within": 2, "place": "right", "buried": true}]]},
+    {"key": "stooks", "at": "hay", "off": true, "mood": "asleep", "left": 3, "waves": [[{"foe": "gaunt", "n": 9, "within": 4}]]},
+    {"key": "pickers", "at": "orchard", "off": true, "mood": "busy", "left": 2, "waves": [[{"foe": "mourner", "n": 2, "within": 3}, {"foe": "gaunt", "n": 5, "within": 3.5}]]},
+    {"key": "burners", "at": "burner", "off": true, "left": 1, "waves": [[{"foe": "penitent", "n": 1, "within": 1}, {"foe": "gaunt", "n": 6, "within": 3}]]},
+    {"key": "strays", "off": true, "mood": "walks", "waves": [[{"foe": "gaunt", "n": 4, "within": 2}]]},
+    {"key": "strays_b", "off": true, "mood": "asleep", "waves": [[{"foe": "gaunt", "n": 6, "within": 3}]]},
+    {"key": "alone", "off": true, "mood": "busy", "waves": [[{"foe": "mourner", "n": 2, "within": 1.5}]]}
+  ],
+  "events": [
+    { "key": "shrine_1", "name": "act1/shrine_1", "text": "act1/light_it", "place": "shrine", "radius": 2.2, "hold": 2.5, "keep": 9999, "story": true, "gives": "hood", "gold": 6 },
+    { "key": "way_bell", "name": "act1/way_bell", "text": "act1/answer_it", "place": "oak", "radius": 9, "toll": 1, "keep": 9999, "loot": 1, "gold": 10 },
+    { "key": "dog", "name": "act1/dog", "text": "act1/feed_it", "place": "farm", "radius": 1.6, "keep": 9999, "story": true, "carry": { "to": "farm/1" } },
+    { "key": "shrine_2", "name": "act1/shrine_2", "text": "act1/light_it", "place": "well", "radius": 2.2, "hold": 3.5, "keep": 9999, "story": true, "gives": "weapon", "gold": 8,
+      "waves": [[{ "foe": "gaunt", "n": 5, "within": 2 }], [{ "foe": "mourner", "n": 1, "within": 1 }, { "foe": "gaunt", "n": 3, "within": 2 }]] },
+    { "key": "shrine_3", "name": "act1/shrine_3", "text": "act1/light_it", "place": "hill", "radius": 2.2, "hold": 2.5, "keep": 9999, "story": true, "gives": "charm", "gold": 10 }
+  ],
+  "people": [
+    { "who": "osk", "place": "shrine", "by": [-3, -1], "yaw": 40, "until": ["way_bell"], "says": [
+      { "text": "act1/osk_meets" }, { "text": "act1/osk_shrine", "after": ["horse"] }, { "text": "act1/osk_lit_1", "after": ["shrine_1"] },
+      { "text": "act1/osk_fell", "after": ["shrine_1"], "fallen": true } ] },
+    { "who": "osk", "place": "oak", "by": [-9, 9], "yaw": 30, "after": ["shrine_1"], "says": [
+      { "text": "act1/osk_bell", "hint": "act1/hint_toll" }, { "text": "act1/osk_bell_without", "after": ["iron"] }, { "text": "act1/osk_bell_rang", "after": ["way_bell"] } ] },
+    { "who": "dog", "place": "farm", "by": [5.4, 11], "yaw": 180, "says": [ { "text": "act1/dog_1", "hint": "act1/feed_it" }, { "text": "act1/dog_2", "after": ["dog"] } ] },
+    { "who": "osk", "place": "well", "by": [4, 2], "yaw": 200, "after": ["iron"], "says": [
+      { "text": "act1/osk_well" }, { "text": "act1/osk_lit_2", "after": ["shrine_2"] }, { "text": "act1/osk_fell", "after": ["shrine_2"], "fallen": true } ] },
+    { "who": "osk", "place": "hill", "by": [-3, -1], "yaw": 40, "after": ["shrine_3"], "says": [
+      { "text": "act1/osk_lit_3" }, { "text": "act1/osk_gate", "after": ["climb"] } ] }
+  ],
+  "hums": [ { "place": "oak", "radius": 15, "charge": 120, "until": ["way_bell"] } ],
+  "lights": { "mesh": "lantern", "r": 0.25 },
+  "road": { "kind": "mud", "width": 5, "hedge": "hedge", "off": [5.2, 6.8], "long": [8, 17], "gap": [5, 10], "fields": 16 },
+  "strewn": [ { "mesh": "tree", "r": 0.55, "n": 18 }, { "mesh": "tree_b", "r": 0.55, "n": 16 }, { "mesh": "stump", "r": 0.5, "n": 6 }, { "mesh": "haycock", "r": 1.1, "n": 5 }, { "mesh": "grave0", "r": 0.4, "n": 5 } ],
+  "finds": { "chest": 5, "shrine": 2, "note": 4, "gold": 9, "pot": 14 },
+  "notes": ["act1/note_coachman", "act1/note_milestone", "act1/note_farm", "act1/note_gallows"],
+  "ways": [ { "place": "gate", "to": "gatehouse", "arrive": [0, 0], "after": ["shrine_1", "shrine_2", "shrine_3", "last"] } ],
+  "art": { "wetness": 0.03, "weather": { "rain": 55 } }
+}

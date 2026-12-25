@@ -41,11 +41,18 @@ pub struct Wild {
     pub notes: Vec<String>,
     /// Stands beside the way every 24 m or so: a prop without `at`.
     pub lights: Option<Map<String, Value>>,
+    /// The main way is a road with hedges on both sides, where no other path crosses.
+    pub road: Option<Road>,
     /// What stands around between the places: a prop as in an area, without `at`, and `n` of them.
     #[serde(default)]
     pub strewn: Vec<Map<String, Value>>,
     #[serde(default)]
     pub events: Vec<Map<String, Value>>,
+    /// As in an area, with `place` (and `by`: metres from its middle) instead of `at`.
+    #[serde(default)]
+    pub people: Vec<Map<String, Value>>,
+    #[serde(default)]
+    pub hums: Vec<Map<String, Value>>,
     #[serde(default)]
     pub hazards: Vec<Map<String, Value>>,
     #[serde(default)]
@@ -56,6 +63,93 @@ pub struct Wild {
     pub secs: [f32; 2],
     #[serde(default)]
     pub art: Map<String, Value>,
+}
+
+/// Lengths in metres, least and most.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Road {
+    /// Of the ground, and how wide it is.
+    pub kind: String,
+    pub width: f32,
+    /// What grows along it, how far from its middle, how long each piece is and the gap after it.
+    pub hedge: String,
+    pub off: [f32; 2],
+    pub long: [f32; 2],
+    pub gap: [f32; 2],
+    /// So many more pieces stand between the fields.
+    #[serde(default)]
+    pub fields: usize,
+}
+
+/// Half of what a hedge is thick.
+const HEDGE: f32 = 0.55;
+
+/// Both sides of the way, and then lines between the fields, from end to end of each piece.
+fn hedges(
+    road: &Road,
+    way: &[V2],
+    (paths, open): (&[V2], &[V2]),
+    keep: impl Fn(V2) -> bool,
+    rng: &mut Rng,
+) -> Vec<[V2; 2]> {
+    let mut all: Vec<[V2; 2]> = vec![];
+    let fits = |two: [V2; 2], all: &[[V2; 2]], room: f32| {
+        let far = |p: V2, room: f32| knell_sim::geom::on_segment(p, two[0], two[1]).dist(p) > room;
+        let n = (two[0].dist(two[1]) / 1.5).ceil();
+        let mut line = (0..=n as usize).map(|i| two[0] + (two[1] - two[0]) * (i as f32 / n));
+        two[0].dist(two[1]) > 4.0
+            && paths.iter().chain(way).all(|p| far(*p, 2.8))
+            && all.iter().all(|w| {
+                let ends = w.iter().all(|p| far(*p, room));
+                let on = |p: V2| knell_sim::geom::on_segment(p, w[0], w[1]).dist(p) > room;
+                ends && on(two[0]) && on(two[1])
+            })
+            && line.all(&keep)
+    };
+    for side in [-1.0, 1.0] {
+        // (Points of the way are 0.7 m apart.)
+        let mut k = 0;
+        while k + 12 < way.len() {
+            let off = rng.range(road.off[0], road.off[1]) * side;
+            let n = (rng.range(road.long[0], road.long[1]) / 0.7) as usize;
+            let at = |k: usize| {
+                let ahead = (way[k + 5] - way[k.saturating_sub(5)]).unit();
+                way[k] + ahead.side() * off
+            };
+            // As long as there is room for.
+            let mut long = [n, n * 2 / 3, n / 2].into_iter();
+            let two = long.find_map(|n| {
+                let two = (k + n + 5 < way.len()).then(|| [at(k), at(k + n)])?;
+                fits(two, &all, 3.4).then_some((two, n))
+            });
+            match two {
+                Some((two, n)) => {
+                    all.push(two);
+                    k += n + (rng.range(road.gap[0], road.gap[1]) / 0.7) as usize;
+                }
+                None => k += 3,
+            }
+        }
+    }
+    let mut left = road.fields;
+    for _ in 0..road.fields * 60 {
+        if left == 0 {
+            break;
+        }
+        // (Fields lie more or less square to each other.)
+        let turn = std::f32::consts::FRAC_PI_2 * rng.below(2) as f32 + rng.range(-0.25, 0.25);
+        let from = open[rng.below(open.len())];
+        let two = [
+            from,
+            from + V2::from_angle(turn) * rng.range(road.long[0], road.long[1]),
+        ];
+        if fits(two, &all, 6.0) {
+            all.push(two);
+            left -= 1;
+        }
+    }
+    all
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -75,6 +169,9 @@ pub struct PlaceDef {
     pub after: Vec<String>,
     #[serde(default)]
     pub fire: bool,
+    /// The fire burns only after these.
+    #[serde(default)]
+    pub lit: Vec<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -303,6 +400,29 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
         .filter_map(|p| Some(v2(p[0].as_f64()? as f32, p[1].as_f64()? as f32)))
         .collect();
     let mut strewn: Vec<V2> = vec![];
+    if let Some(road) = &r.road {
+        let of = |p: V2| {
+            let mut all = land.places.iter().zip(&sites);
+            all.any(|(q, s)| q.by.dist(p) < s.piece.land.unwrap_or(10.0) * 0.6)
+        };
+        let keep = |p: V2| !of(p) && ground.clearance(p, u32::MAX) > 2.4;
+        let all = hedges(road, &way, (&trodden, &open), keep, &mut rng);
+        let mut looks = vec![];
+        for [a, b] in &all {
+            let wall =
+                json!({ "wall": [short(a.x), short(a.z), short(b.x), short(b.z), HEDGE * 2.0] });
+            looks.push(json!({ "kind": road.hedge, "shape": wall }));
+            if let Some(Value::Array(block)) = out.get_mut("block") {
+                block.push(wall);
+            }
+            // (Nothing stands in them.)
+            let n = (a.dist(*b) / 3.0).ceil();
+            strewn.extend((0..=n as usize).map(|i| *a + (*b - *a) * (i as f32 / n)));
+        }
+        art.insert("hedges".into(), looks.into());
+        let points: Vec<Value> = way.iter().step_by(7).map(|p| at(*p)).collect();
+        paths.push(json!({ "kind": road.kind, "points": points, "width": road.width }));
+    }
     // Lights along the way: one finds it without a map.
     if let Some(l) = &r.lights {
         for (k, p) in way.iter().enumerate().skip(16).step_by(34) {
@@ -497,6 +617,21 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
             index,
         )?));
     }
+    let put_there = |all: &[Map<String, Value>]| -> Result<Vec<Value>, Fault> {
+        let one = |p: &Map<String, Value>| {
+            let mut p = p.clone();
+            let place = p.remove("place").ok_or("something without a place")?;
+            let i = place.as_str().and_then(index);
+            let i = i.ok_or(format!("where is {place}?"))?;
+            let by = p.remove("by").unwrap_or(json!([0, 0]));
+            let by: V2 = serde_json::from_value(by).map_err(|e| e.to_string())?;
+            let to = ground.free(land.places[i].at(by), 0.5, u32::MAX);
+            p.insert("at".into(), at(to));
+            Ok(Value::Object(p))
+        };
+        all.iter().map(one).collect()
+    };
+    let (people, hums) = (put_there(&r.people)?, put_there(&r.hums)?);
     let mut exits = vec![];
     for w in &r.ways {
         let i = index(&w.court).ok_or(format!("the way to {}: which place?", w.to))?;
@@ -513,13 +648,18 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
     }
     let ways: Vec<Value> = fires
         .iter()
-        .map(|(k, p)| json!({ "key": k, "at": at(*p) }))
+        .map(|(k, p)| {
+            let lit = r.places.iter().find(|d| d.key == *k).map(|d| &d.lit);
+            json!({ "key": k, "at": at(*p), "after": lit })
+        })
         .collect();
     for (k, v) in [
         ("waypoints", ways),
         ("groups", groups.into_iter().map(|g| g.1).collect()),
         ("finds", finds),
         ("events", events),
+        ("people", people),
+        ("hums", hums),
         ("exits", exits),
     ] {
         out.insert(k.into(), Value::Array(v));
@@ -536,7 +676,7 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
     looks.insert("seed".into(), json!(seed));
     looks.insert("pieces".into(), json!(placed));
     looks.insert("paths".into(), json!(paths));
-    for k in ["ground", "masses"].into_iter().chain(ART) {
+    for k in ["ground", "masses", "hedges"].into_iter().chain(ART) {
         if let Some(v) = art.remove(k) {
             looks.insert(k.into(), v);
         }
@@ -639,6 +779,11 @@ fn event(
         .unwrap_or("?")
         .to_string();
     let spot = |name: &str, n: usize| -> Result<V2, Fault> {
+        // (`farm/1`: the second place for an event there.)
+        let (name, n) = match name.split_once('/') {
+            Some((name, k)) => (name, k.parse().map_err(|_| format!("{key}: {name}/{k}?"))?),
+            None => (name, n),
+        };
         let i = index(name).ok_or(format!("{key}: where is {name}?"))?;
         let all = &sites[i].piece.spots.event;
         let p = all.get(n).copied().unwrap_or_default();
