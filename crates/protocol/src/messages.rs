@@ -59,6 +59,26 @@ pub enum ClientMsg {
     /// I ring the hand bell here.
     Toll {
         pos: Pos,
+        /// In 1/8 m.
+        radius: u8,
+        damage: u16,
+        /// Armour it takes away.
+        crack: u16,
+        /// An echo or a chime: makes no peal.
+        small: bool,
+    },
+    /// Something of mine sets fire to what can burn here.
+    Spark {
+        pos: Pos,
+    },
+    /// Takes me to a waypoint that is open (index in its area).
+    Travel {
+        area: u8,
+        way: u8,
+    },
+    /// Takes me to a friend, wherever in this world.
+    Follow {
+        friend: PlayerId,
     },
     /// Something has hit me for this much: others show it.
     Hurt {
@@ -126,6 +146,8 @@ pub struct AreaState {
     pub cleared: u32,
     /// One bit for each gate (by index) that is open.
     pub open: u32,
+    /// One bit for each waypoint (by index) that somebody has been at.
+    pub ways: u32,
     /// The boss that is awake.
     pub boss: Option<BossInfo>,
 }
@@ -145,6 +167,9 @@ pub struct Item {
     pub rarity: u8,
     pub level: u8,
     pub affixes: List<Affix, 6>,
+    /// `id` of a relic in `loot.json`; 0: an ordinary thing.
+    #[serde(default)]
+    pub relic: u8,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -262,6 +287,11 @@ pub enum ServerMsg {
         pos: Pos,
         item: Item,
     },
+    /// Yours alone, and already in your purse (`Hero` has added it).
+    Gold {
+        pos: Pos,
+        amount: u16,
+    },
     Toll {
         at: u32,
         by: PlayerId,
@@ -315,8 +345,51 @@ pub enum ServerMsg {
         pos: Pos,
         kind: u8,
     },
+    /// How far the whole world is, all areas somebody has been in. After `Welcome`, and whenever it
+    /// changes anywhere.
+    Realm {
+        tier: u8,
+        /// How kind it is: 0 gentle, 1 as meant, 2 hard. The host's choice, for everybody.
+        ease: u8,
+        areas: List<AreaState, 16>,
+    },
+    /// That is not possible now.
+    No(No),
+    /// The last boss is down: the world can be played at this tier from now on.
+    TierOpen {
+        tier: u8,
+    },
+    /// Wind that pushes everybody in the zone of this hazard, from `at + windup` on.
+    Gust {
+        at: u32,
+        hazard: u8,
+        dir: Angle,
+    },
+    /// These pieces of stubble (`Stubble::cell`) catch fire at `at`.
+    Fire {
+        at: u32,
+        cells: List<u16, 96>,
+    },
+    /// The ground is torn open along this line. Only the last few stay.
+    Furrow {
+        at: u32,
+        from: Pos,
+        to: Pos,
+        /// In 1/16 m.
+        width: u8,
+    },
     /// The last message.
     Bye(Bye),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum No {
+    /// Enemies are too near.
+    Fighting,
+    /// Nobody has been there yet, or it does not exist.
+    Unknown,
+    /// You are down, or your friend is not there.
+    Unable,
 }
 
 /// A circle on the ground that hurts whoever stands in it from `at + windup` on.

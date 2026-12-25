@@ -158,7 +158,7 @@ def brute():
     # head: a dead man's face, sunken, under an iron helm that split when they broke him; wire binds the jaw shut and chains it to the wheel
     m.part='skull'; h=A([0,1.665,.135])
     m.add(tube([(0,1.45,-.02),(0,1.57,.07)],[.14,.10],8),'flesh','neck_01',.1)
-    m.add(ell(h+(0,-.005,.02),(.122,.165,.135),pw=2.2),'bone','Head',-.7); m.add(ell(h+(0,.13,-.03),(.115,.09,.14)),'gore','Head',-1.2)
+    m.add(ell(h+(0,-.005,.02),(.122,.165,.135),pw=2.2),'bone','Head',-.7); m.add(ell(h+(0,.115,-.03),(.112,.085,.135)),'bone','Head',-2.2)
     m.add(tube([h+(-.105,.035,.115),h+(-.05,.052,.150),h+(0,.040,.158),h+(.05,.052,.150),h+(.105,.035,.115)],[.022,.028,.022,.028,.022],6),'bone','Head',-.1)     # brow
     for q in (1,-1):
         m.add(ell(h+(q*.053,.004,.140),(.037,.032,.032)),'ink','Head'); m.add(ell(h+(q*.050,.002,.166),(.011,.010,.010)),'ember','Head',.6)      # deep sockets, a coal in each
@@ -172,10 +172,10 @@ def brute():
     for a,b in ((-.07,-.13),(-.13,-.07)): m.add(tube([h+(-.088,a,.110),h+(-.03,a*.62+b*.38,.166),h+(.03,a*.38+b*.62,.166),h+(.088,b,.110)],[.008]*4,5),'iron','Head',2.6)     # wire, crossed over the mouth
     m.add(tube([h+(.136*np.sin(t),-.015+.180*np.cos(t),.055) for t in np.linspace(0,6.283,21)],[.010]*21,5),'iron','Head',1.6)                      # over the crown, under the chin
     for q in (1,-1):         # the two halves of the helm, sprung apart
-        V,F=ell((0,0,0),(.168,.175,.175),nu=22,nv=14); ct=V[F].mean(1); F=F[(ct[:,1]>.02)&(ct[:,0]*q>.0)]; T=rot((0,0,-q*17)); m.add((V@T.T+h+(q*.030,.030,-.02),F),'iron','Head',1.0)
-        E=[T@A([q*.172*np.sin(t),.022,.178*np.cos(t)])+h+(q*.030,.030,-.02) for t in np.linspace(.0,3.1,11)]; m.add(tube(E,[.017]*11,6),'steel','Head',-.2)
-        E=[T@A([0,.180*np.sin(t),.180*np.cos(t)])+h+(q*.030,.030,-.02) for t in np.linspace(.12,2.9,9)]; m.add(tube(E,[.013]*9,5),'steel','Head',-.4)
-        for t in (.5,1.1,1.8): m.add(ell(T@A([q*.175*np.sin(t),.055,.180*np.cos(t)])+h+(q*.030,.030,-.02),(.014,.014,.014)),'steel','Head',.4)
+        V,F=ell((0,0,0),(.168,.175,.175),nu=22,nv=14); ct=V[F].mean(1); F=F[(ct[:,1]>.02)&(ct[:,0]*q>.0)]; T=rot((0,0,-q*11)); m.add((V@T.T+h+(q*.018,.030,-.02),F),'iron','Head',1.0)
+        E=[T@A([q*.172*np.sin(t),.022,.178*np.cos(t)])+h+(q*.018,.030,-.02) for t in np.linspace(.0,3.1,11)]; m.add(tube(E,[.017]*11,6),'steel','Head',-.2)
+        E=[T@A([0,.180*np.sin(t),.180*np.cos(t)])+h+(q*.018,.030,-.02) for t in np.linspace(.12,2.9,9)]; m.add(tube(E,[.013]*9,5),'steel','Head',-.4)
+        for t in (.5,1.1,1.8): m.add(ell(T@A([q*.175*np.sin(t),.055,.180*np.cos(t)])+h+(q*.018,.030,-.02),(.014,.014,.014)),'steel','Head',.4)
         P=[h+(q*.115,-.105,.075),h+(q*.20,-.17,.03),h+(q*.27,-.16,-.10),h+(q*.24,-.02,-.30)]       # chain from the jaw back to the hooks that carry the wheel
         for (u,v) in zip(P[:-1],P[1:]):
             for f in (.15,.5,.85): m.add(ell(u*(1-f)+v*f,(.026,.019,.024)),'iron','spine_03' if f>.4 or u is not P[0] else 'Head',2.4)
@@ -303,5 +303,5 @@ def angel(m):
             m.add(tube([b,b+d*L*.92],[.016,.004],4),S,bias=1.9)
     m.add(slab([(-.085,1.45),(.085,1.45),(.075,.25),(0,-.10),(-.075,.25)],.03,(0,0,.60),bevel=.5),S,bias=1.9,flat=True); m.add(slab([(-.36,1.52),(0,1.44),(.36,1.52),(.34,1.60),(0,1.54),(-.34,1.60)],.05,(0,0,.60)),S,bias=1.2,flat=True); m.add(cap((0,1.55,.60),(0,1.90,.60),.035,.035),S,bias=.6); m.add(ell((0,1.95,.60),(.06,.06,.06)),S,bias=2)
 if __name__=='__main__':
-    hero(); [fodder(v) for v in 'abc']; brute(); pallbearer(); candler(); json.dump(CANDLES,open(D+'candler_wicks.json','w'))
-    for n,b in dict(sword=sword,wheel=wheel,wheel_lit=lambda m:wheel(m,True),lid=lid,maul=maul,snuffer=snuffer,bell=bell,sickle=sickle,fclub=fclub,halberd=halberd,bone=bonep,skull=skullp,rock=rock,blade=blade,angel=angel).items(): weapon(n,b)
+    [fodder(v) for v in 'abc']; brute(); pallbearer(); candler(); json.dump(CANDLES,open(D+'candler_wicks.json','w'))
+    for n,b in dict(wheel=wheel,wheel_lit=lambda m:wheel(m,True),lid=lid,maul=maul,snuffer=snuffer,bell=bell,sickle=sickle,fclub=fclub,halberd=halberd,bone=bonep,skull=skullp,rock=rock,blade=blade,angel=angel).items(): weapon(n,b)

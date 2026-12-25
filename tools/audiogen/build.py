@@ -24,7 +24,10 @@ CEILING = -2.0  # dBTP aimed at before the Vorbis encoder, which overshoots a li
 TARGET = {"hero": -20, "bell": -17, "gaunt": -20, "mourner": -20, "penitent": -20, "wheelbearer": -17,
           "world": -22, "ui": -26,
           "hurdle_ram": -20, "gleaner": -20, "pressman": -20, "rookwife": -20, "tatterjack": -20, "old_harrow": -17,
-          "stookling": -23, "rook": -23,  # many at once
+          "stookling": -23, "rook": -23, "cockler": -23, "graftling": -22, "tidewife": -17, "mother_vetch": -17, "event": -17, "elite": -19,
+          "boxhound": -20, "trellis_crawler": -20, "pitcher_monk": -20, "skepbearer": -20, "shriekroot": -20, "root": -20, "heartroot": -20,
+          "voice_a": -20, "voice_b": -20,
+          "pallbearer": -20, "candler": -20, "creelman": -20, "netmender": -20, "grey_angler": -20, "shallow_twin": -20, "strandling": -20,  # many at once
           "bed": -26, "music": -18}
 D3, D4, D5, A5, D6, A6 = 146.83, 293.66, 587.33, 880.0, 1174.66, 1760.0
 
@@ -83,8 +86,9 @@ def damp(x, tau):
 
 
 # The hand bell. Clean strikes and the partial that is heard as their note.
-HAND = {2: 764.8, 3: 720.5, 4: 725.7, 6: 735.3, 8: 552.3, 10: 726.7}
-LOW = {2: 282.6, 3: 280.6, 4: 272.4, 5: 271.4}
+HAND = {2: 764.8, 3: 720.5, 4: 725.7, 6: 735.3, 8: 552.3, 10: 726.7, 12: 648.6, 13: 556.1}
+LOW = {2: 282.6, 3: 280.6, 4: 272.4, 5: 271.4, 8: 272.9, 9: 267.6}
+GREAT = {1: 265.5, 2: 268.3, 3: 267.5, 4: 261.3}  # the great bell of the Cloister
 
 
 def hand(n, hz):
@@ -126,8 +130,28 @@ def two_notes(first, second):
     return cut(mix((0, 0, note(first)), (0.24, 0, note(second))), 1.2, 0.5)
 
 
+def great(n, hz):
+    """The Mute Bell. `hz` is its prime: at D3 its hum is D2, far below every other bell."""
+    return tuned("event/src_great", n, GREAT[n], hz)
+
+
 def layer(name, n, **kw):
     return norm(take(name, n, **kw))
+
+
+def layer_slow(name, n, ratio):
+    return cut(norm(dsp.lowpass(dsp.speed(take(name, n), ratio), 2800)), 0.8, 0.4)
+
+
+def spoken(who, kind, n, start, end, ratio=1.0):
+    """One utterance out of a take that holds several, `ratio` times as high (the takes differ a little)."""
+    x = dsp.highpass(raw(f"voice_{who}/src_{kind}", n), 90)[int(max(0, start - 0.06) * SR):int((end + 0.12) * SR)]
+    x = dsp.trim(x, -30, -40, 0.08)
+    return dsp.speed(x, ratio) if ratio != 1 else x
+
+
+def voice(who, kind, *cuts):
+    return [lambda c=c: spoken(who, kind, *c) for c in cuts]
 
 
 def gallop(a, b, c, drag):
@@ -169,14 +193,19 @@ RECIPES = {
     "hero/proj_impact": singles("hero/proj_impact", (2, 4, 6), head=-20),
     "hero/area_cast": singles("hero/area_cast", (1,), head=-26),
     "hero/area_release": singles("hero/area_release", (2, 3), hp=40),
-    "hero/hurt": singles("hero/hurt", (1, 2, 5, 6), head=-24),
-    "hero/downed": singles("hero/downed", (1,)),
-    "hero/revive": [lambda: cut(mix((0, -4, norm(take("hero/revive", 1, hp=120))), (0.25, -4, choir(2)),
-                                    (0.35, -10, hand(2, D5))), 2.6, 1.0)],
+    # The body alone: the voice is voice_a or voice_b.
+    "hero/hurt": [lambda n=n, k=k: mix((0, 0, layer("hero/src_fall", n, hp=60, lp=2500, max_s=0.3)), (0, -2, layer("hero/hit_flesh", k, lp=1200, max_s=0.25)))
+                  for n, k in ((1, 2), (2, 3), (3, 6), (4, 7))],
+    "hero/downed": [lambda n=n, k=k: mix((0, 0, layer("hero/src_fall", n, hp=50)), (0.38, -9, layer_slow("bell/src_weak", k, 0.5)))
+                    for n, k in ((2, 3), (4, 2))],
+    "hero/revive": [lambda: cut(mix((0, -4, choir(2)),
+                                    (0.1, -10, hand(2, D5))), 2.6, 1.0)],
     "hero/level_up": [lambda: cut(mix((0, 0, tuned("hero/level_up", 3, 585.9, D5)), (0, -8, hand(4, D5))), 2.5, 0.8)],
     "bell/toll_weak": [lambda: weak(2, 2), lambda: weak(10, 3), lambda: weak(4, 4), lambda: weak(8, 5)],
-    "bell/toll_full": [lambda: full(10, 4), lambda: full(6, 3), lambda: full(8, 5), lambda: full(4, 2)],
-    "bell/toll_peal": [lambda: peal(10, 8, 4), lambda: peal(6, 10, 5), lambda: peal(4, 2, 3)],
+    "bell/toll_full": [lambda: full(10, 4), lambda: full(6, 3), lambda: full(8, 5), lambda: full(4, 2),
+                       lambda: full(13, 8), lambda: full(12, 9)],
+    "bell/toll_peal": [lambda: peal(10, 8, 4), lambda: peal(6, 10, 5), lambda: peal(4, 2, 3),
+                       lambda: peal(13, 10, 8), lambda: peal(12, 6, 9)],
     "bell/toll_ready": [lambda: cut(hand(2, D6), 1.2, 0.6)],
     "gaunt/idle": singles("gaunt/idle", (1, 2), hp=90, level=0.4),
     "gaunt/telegraph": singles("gaunt/telegraph", (2, 3, 4), head=-20, max_s=0.4, lp=4500),
@@ -217,6 +246,187 @@ RECIPES = {
     "world/pickup": singles("world/pickup", (1, 2), hp=100, max_s=0.3),
     "world/player_joined": [lambda: two_notes(D4, A5 / 2)],
     "world/player_left": [lambda: two_notes(A5 / 2, D4)],
+    "voice_a/hurt": voice("a", "hurt", (1, 0.07, 0.55), (2, 0.10, 0.79), (4, 0.05, 0.65), (4, 6.09, 6.51), (2, 6.16, 6.50)),
+    "voice_a/effort": voice("a", "effort", (1, 0.11, 0.57), (1, 1.66, 2.03), (3, 3.06, 3.37), (4, 3.29, 3.69)),
+    "voice_a/dodge": voice("a", "dodge", (2, 2.75, 3.10), (3, 2.82, 3.14), (1, 1.52, 1.73)),
+    "voice_a/downed": voice("a", "downed", (2, 0.11, 1.13), (3, 0.15, 1.11)),
+    "voice_a/revive": voice("a", "revive", (2, 0.11, 0.79), (3, 0.06, 0.64)),
+    "voice_a/cheer": voice("a", "cheer", (2, 0.09, 0.88), (3, 0.05, 0.94), (5, 0.10, 0.97)),
+    "voice_b/hurt": voice("b", "hurt", (4, 0.13, 0.73, 0.9), (4, 2.49, 2.94, 0.9), (1, 2.55, 3.23, 0.85), (3, 2.57, 3.06, 0.9), (4, 6.14, 6.62, 0.85)),
+    "voice_b/effort": voice("b", "effort", (1, 0.06, 0.31, 0.92), (2, 4.16, 4.41, 0.92), (3, 2.15, 2.44, 0.9), (4, 5.38, 5.60, 0.9)),
+    "voice_b/dodge": voice("b", "dodge", (3, 0.04, 0.45, 0.92), (3, 1.62, 2.05, 0.92), (1, 2.95, 3.40, 0.92)),
+    "voice_b/downed": voice("b", "downed", (2, 0.10, 1.16, 0.9), (3, 0.11, 1.32, 0.9)),
+    "voice_b/revive": voice("b", "revive", (1, 0.09, 1.06), (3, 0.08, 1.00)),
+    "voice_b/cheer": voice("b", "cheer", (4, 0.05, 0.93, 0.9), (5, 0.13, 0.86), (2, 0.07, 0.95, 0.85)),
+    "voice_a/cough": voice("a", "cough", (1, 2.02, 2.51), (2, 1.95, 2.37), (3, 0.08, 0.51)),
+    "voice_b/cough": voice("b", "cough", (1, 1.90, 2.18, 0.92), (3, 1.81, 2.50, 0.92), (2, 0.12, 0.38, 0.9)),
+    "boxhound/idle": singles("boxhound/idle", (1, 2), hp=250, lp=6000),
+    "boxhound/telegraph": [lambda n=n, k=k: cut(mix((0, 0, norm(dsp.speed(take("old_harrow/idle", k, hp=70, lp=1400, head=-14, max_s=0.9), 1.6))),
+                                                    (0, -5, layer("boxhound/telegraph", n, hp=1500, lp=6000, head=-14))), 0.5, 0.2) for n, k in ((1, 1), (3, 2), (5, 3))],
+    "boxhound/attack": singles("boxhound/attack", (1, 2, 3), hp=200, lp=7000, head=-16, max_s=0.3),
+    "boxhound/pounce": singles("boxhound/pounce", (1, 3), hp=70, lp=7000, head=-24),
+    "boxhound/hurt": singles("boxhound/hurt", (1, 2, 3), hp=200, lp=6000, max_s=0.3),
+    "boxhound/death": singles("boxhound/death", (2, 3), hp=120, lp=6500, max_s=0.7),
+    "boxhound/grow": singles("boxhound/grow", (1, 2), hp=120, lp=7000, level=0.4),
+    "boxhound/stump": singles("boxhound/stump", (1, 2), hp=80, max_s=0.5),
+    "trellis_crawler/idle": singles("trellis_crawler/idle", (1, 2), hp=300, lp=6000),
+    "trellis_crawler/telegraph": singles("trellis_crawler/telegraph", (1, 3, 5), hp=900, lp=6000, head=-16, level=0.4, max_s=0.5),
+    "trellis_crawler/attack": [lambda n=n, k=k: mix((0, -4, layer("trellis_crawler/hurt", k, hp=400, lp=4000, max_s=0.35)), (0.09, 0, layer("trellis_crawler/attack", n, hp=120, head=-18, max_s=0.45))) for n, k in ((1, 1), (3, 2), (4, 4))],
+    "trellis_crawler/hurt": singles("trellis_crawler/hurt", (1, 2, 4), hp=300, lp=6500, head=-20, max_s=0.25),
+    "trellis_crawler/death": singles("trellis_crawler/death", (1, 3), hp=100, lp=7000, head=-24),
+    "pitcher_monk/idle": singles("pitcher_monk/idle", (1, 2), hp=80),
+    "pitcher_monk/telegraph": singles("pitcher_monk/telegraph", (1, 2, 3), hp=120, lp=1100, head=-14, level=0.3, max_s=0.5),
+    "pitcher_monk/attack": singles("pitcher_monk/attack", (2, 3), hp=60),
+    "pitcher_monk/spit": singles("pitcher_monk/spit", (1, 2), hp=100, lp=8000, head=-22),
+    "pitcher_monk/drink": [lambda n=n: norm(dsp.speed(take("pitcher_monk/drink", n, hp=300, lp=6000, level=0.3), 0.75)) for n in (1, 2)],
+    "pitcher_monk/swell": [lambda: dsp.speed(take("pitcher_monk/swell", 1, hp=80, lp=6000, level=0.4, fade=0.01), 0.87)],
+    "pitcher_monk/burst": [lambda n=n, k=k: mix((0, 0, layer("pitcher_monk/burst", n, hp=40)), (0, -3, layer("pitcher_monk/spit", k, hp=100))) for n, k in ((1, 3), (2, 1))],
+    "pitcher_monk/hurt": singles("pitcher_monk/hurt", (1, 2, 3), hp=150, lp=5500, max_s=0.3),
+    "pitcher_monk/death": singles("pitcher_monk/death", (1, 2), hp=60),
+    "skepbearer/idle": singles("skepbearer/idle", (1, 2), hp=100),
+    "skepbearer/telegraph": [lambda n=n, k=k: cut(mix((0, -2, layer("skepbearer/telegraph", n, hp=80, max_s=0.25)), (0.04, 0, layer("skepbearer/bees", k, hp=150, lp=2600, head=-12, level=0.3))), 0.55, 0.2)
+                             for n, k in ((2, 2), (4, 1), (5, 3))],
+    "skepbearer/attack": singles("skepbearer/attack", (2, 3), hp=150, lp=5000, head=-22),
+    "skepbearer/bees": singles("skepbearer/bees", (1, 2), hp=100, lp=7000, head=-22),
+    "skepbearer/hurt": singles("skepbearer/hurt", (1, 2, 4), hp=120, lp=5500, max_s=0.4),
+    "skepbearer/death": singles("skepbearer/death", (1, 2), hp=70),
+    "shriekroot/idle": singles("shriekroot/idle", (2, 3, 4), hp=300),
+    "shriekroot/telegraph": singles("shriekroot/telegraph", (3, 4), hp=1000, lp=4000, head=-16, level=0.4, max_s=0.55),
+    "shriekroot/attack": [lambda n=n: dsp.hall(take("shriekroot/attack", n, hp=250, head=-20), 0.8, 0.4) for n in (5, 7, 8)],
+    "shriekroot/hurt": singles("shriekroot/hurt", (1, 2, 4), hp=250),
+    "graftling/idle": singles("graftling/idle", (1, 2), hp=250, lp=6000),
+    "graftling/leap": singles("graftling/leap", (1, 3), hp=150, lp=7000),
+    "graftling/mend": singles("graftling/mend", (1,), hp=300, lp=6000),
+    "graftling/telegraph": [lambda n=n, k=k: cut(mix((0, 0, layer("graftling/telegraph", n, hp=4000, head=-20)), (0.09, -2, layer("graftling/telegraph", k, hp=4000, head=-20))), 0.35, 0.15)
+                            for n, k in ((2, 3), (4, 5), (3, 2))],
+    "graftling/attack": singles("graftling/attack", (1, 2, 3), hp=600, lp=8000, head=-20, max_s=0.3),
+    "graftling/hurt": singles("graftling/hurt", (1, 2, 4), hp=200, lp=7000, max_s=0.3),
+    "graftling/death": singles("graftling/death", (1, 3), hp=200, lp=7000, head=-28),
+    "root/grow": singles("root/grow", (1, 3), hp=70, lp=7000, head=-26, level=0.2),
+    "root/hurt": [lambda n=n, k=k: mix((0, 0, layer("root/hurt", n, hp=80, lp=5000, max_s=0.25)), (0, -2, layer("mother_vetch/hurt", k, hp=90, max_s=0.15))) for n, k in ((1, 1), (2, 3), (4, 4), (5, 1))],
+    "root/death": singles("root/death", (2, 3), hp=80, lp=6500, head=-26, level=0.2),
+    "heartroot/idle": [lambda: dsp.hall(take("heartroot/idle", 1, hp=45, max_s=0.8), 1.2, 0.4), lambda: dsp.hall(take("heartroot/idle", 2, hp=45, max_s=0.8), 1.2, 0.4)],
+    "heartroot/telegraph": singles("heartroot/telegraph", (1, 3), hp=80, lp=3000, head=-20, max_s=0.56),
+    "heartroot/attack": [lambda n=n, k=k: mix((0, 0, layer("mother_vetch/embrace", n, hp=80, lp=7000, max_s=0.6)), (0.02, -2, layer("root/death", k, hp=300, head=-14, max_s=0.5))) for n, k in ((3, 1), (4, 3))],
+    "heartroot/hurt": [lambda n=n, k=k: mix((0, 0, layer("heartroot/hurt", n, hp=70, max_s=0.4)), (0, -4, layer("pitcher_monk/hurt", k, hp=300, lp=4000, max_s=0.2))) for n, k in ((1, 1), (3, 2), (4, 4))],
+    "heartroot/death": [lambda: dsp.hall(mix((0, 0, layer("heartroot/death", 2, hp=45)), (0.05, -5, layer("pitcher_monk/burst", 3, hp=60))), 1.6, 0.4)],
+    "mother_vetch/intro": singles("mother_vetch/intro", (1,), hp=45, level=0.3),
+    "mother_vetch/idle": [lambda n=n: dsp.hall(take("mother_vetch/idle", n, hp=60, level=0.3, max_s=1.9), 1.8, 0.5) for n in (1, 2)],
+    "mother_vetch/hum": [lambda n=n, ratio=ratio: dsp.hall(dsp.speed(take("mother_vetch/src_hum", n, hp=150, head=-24, tail=-30), ratio), 2.2, 0.55) for n, ratio in ((1, 1.0045), (3, 0.9934))],
+    "mother_vetch/telegraph": singles("mother_vetch/telegraph", (1, 2, 4), hp=70, lp=3500, head=-16, level=0.3, max_s=0.57),
+    "mother_vetch/attack": singles("mother_vetch/attack", (1, 3, 4), hp=50, lp=9000, head=-26),
+    "mother_vetch/embrace": singles("mother_vetch/embrace", (1, 2), hp=45),
+    "mother_vetch/children": [lambda: dsp.hall(cut(mix((0, -2, norm(dsp.speed(take("mother_vetch/src_hum", 3, hp=150, head=-24, max_s=1.6), 2 * D4 / 295.6))),
+                                                       (0, 0, layer("heartroot/idle", 1, hp=45, max_s=0.8)), (0.2, -4, layer("mother_vetch/idle", 2, hp=100, max_s=1.0))), 1.3, 0.4), 1.6, 0.6)],
+    "mother_vetch/part": singles("mother_vetch/part", (2,), hp=45),
+    "mother_vetch/breath": [lambda: mix((0, 0, layer("mother_vetch/breath", 1, hp=70, level=0.4)), (0.15, -4, norm(dsp.speed(take("world/spores_scatter", 2, hp=300, lp=6000), 0.7))))],
+    "mother_vetch/bloom": [lambda n=n, k=k: mix((0, 0, layer("mother_vetch/embrace", n, hp=45, lp=900)), (0, -2, norm(dsp.speed(take("event/bud_open", k, hp=300, lp=7000, level=0.5), 1.3))),
+                                                (0, -7, layer("mother_vetch/bloom", 1, hp=500, lp=5000, max_s=1.0))) for n, k in ((3, 1), (4, 2))],
+    "mother_vetch/exposed": singles("mother_vetch/exposed", (1,), hp=50, head=-26),
+    "mother_vetch/hurt": [lambda n=n, k=k: mix((0, -2, layer("mother_vetch/hurt", n, hp=60, max_s=0.45)), (0, 0, layer("root/hurt", k, hp=80, lp=4000)), (0.02, -3, layer("pitcher_monk/hurt", k, hp=200, lp=4000, max_s=0.3))) for n, k in ((3, 2), (4, 4))],
+    "mother_vetch/death": [lambda: mix((0, 0, layer("mother_vetch/death", 2, hp=40, level=0.2, fade=0.5)), (1.65, -5, layer("world/glass_fall", 1, hp=200)), (1.95, -7, layer("world/glass_fall", 3, hp=200)),
+                                       (2.5, -10, layer("world/glass_fall", 2, hp=200)))],
+    "hero/step_leaves": singles("hero/step_leaves", (1, 2, 4, 5, 7), hp=120, lp=5500, head=-20, max_s=0.26),
+    "world/spores_burn": [lambda n=n, k=k: mix((0, 0, layer("world/spores_burn", n, hp=60, head=-20)), (0, -4, layer("stookling/flare", k, hp=300, max_s=0.5))) for n, k in ((2, 2), (3, 4))],
+    "world/spores_scatter": singles("world/spores_scatter", (1, 3), hp=200, lp=6000, head=-22),
+    "world/bees_scatter": singles("world/bees_scatter", (2,), hp=150),
+    "world/glass_fall": singles("world/glass_fall", (1, 3), hp=100, lp=9000),
+    "elite/appear": [lambda: dsp.hall(cut(mix((0, 0, damp(tower(5, D3), 0.7)), (0, -8, layer("elite/src_crack", 1, hp=150, lp=2500))), 1.6, 0.8), 1.2, 0.4)],
+    "elite/echo": [lambda n=n: dsp.hall(cut(mix((0, 0, damp(hand(n, D4), 0.12)), (0.005, -3, damp(hand(n, D4 * 2 ** (80 / 1200)), 0.1))), 0.5, 0.2), 0.7, 0.8, 2000) for n in (10, 13)],
+    "elite/bell_sway": [lambda n=n: mix((0, 0, layer_slow("elite/src_chain", n, 0.7)), (0.05, -6, cut(damp(hand(2, D5), 0.15), 0.8, 0.3))) for n in (1, 3)],
+    "elite/bell_ward": [lambda n=n, k=k: cut(mix((0, 0, damp(hand(n, D5), 0.09)), (0, -2, layer("pallbearer/attack", k, hp=70, lp=1000, max_s=0.25))), 0.45, 0.2) for n, k in ((8, 1), (13, 2))],
+    "elite/bell_break": [lambda n=n, k=k: cut(mix((0, 0, layer("elite/src_crack", n, hp=120, lp=8000)), (0, -1, damp(tower(k, D4), 0.5)), (0.1, -8, layer("elite/src_chain", 2, hp=300, lp=6000))), 1.8, 0.7) for n, k in ((2, 8), (4, 5))],
+    "elite/snuff": singles("elite/snuff", (1, 2), hp=150),
+    "elite/stand_up": [lambda n=n, k=k: mix((0, -1, layer("elite/stand_up", 2, hp=100, max_s=0.9)), (0.35, 0, layer("elite/stand_up", n, hp=90)), (0.3, -4, layer("world/fire_start", k, hp=80))) for n, k in ((1, 1), (3, 3))],
+    "event/begin": [lambda: cut(mix((0, 0, tower(9, D4)), (0.35, -3, hand(12, A5 / 2)), (0.1, -6, choir(2))), 3.0, 1.4)],
+    "event/done": [lambda: cut(mix((0, 0, tower(8, D4)), (0, -1, hand(10, D5)), (0.22, -2, hand(13, A5)), (0.44, -3, hand(4, D6)), (0.1, -3, choir(1)), (0.66, -6, hand(2, A6))), 4.0, 1.8)],
+    "event/lost": [lambda: cut(mix((0, 0, damp(tower(9, A5 / 4), 0.6)), (0.5, 0, damp(tower(9, D3), 0.7))), 2.4, 1.0)],
+    "event/mute_strain": [lambda n=n: dsp.hall(cut(norm(dsp.lowpass(dsp.speed(take("event/src_strain", n, hp=60), 0.45), 2000)), 3.2, 1.2), 1.8, 0.4) for n in (2, 3)],
+    "event/mute_answer_1": [lambda: cut(mix((0, 0, damp(dsp.lowpass(great(1, D3), 500), 0.5)), (0, -6, norm(dsp.lowpass(dsp.speed(take("event/src_strain", 1, hp=60), 0.5), 1500)))), 3.0, 1.4)],
+    "event/mute_answer_2": [lambda: cut(mix((0, 0, damp(dsp.lowpass(great(3, D3), 1400), 1.3)), (0, -10, norm(dsp.lowpass(dsp.speed(take("event/src_strain", 4, hp=60), 0.6), 1800)))), 4.5, 2.0)],
+    "event/mute_answer_3": [lambda: cut(mix((0, 0, great(2, D3)), (0, -7, tower(8, D4))), 8.0, 4.0)],
+    "event/mute_peal": [lambda: cut(mix((0, 0, great(2, D3)), (1.1, -2, great(3, A5 / 4)), (2.2, -1, great(1, D3)), (0, -5, tower(8, D4)), (0.2, -7, hand(10, D5)), (0.45, -8, hand(13, A5)), (1.1, -8, tower(9, A5 / 2)),
+                                        (1.3, -9, hand(6, A5)), (2.2, -7, tower(4, D4)), (2.4, -9, hand(12, D5)), (2.6, -10, hand(4, D6)), (0.3, -8, choir(1)), (2.2, -6, choir(2))), 11.0, 5.5)],
+    "event/mute_silent": [lambda: dsp.hall(cut(mix((0, 0, damp(dsp.lowpass(great(4, D3), 900), 0.22)), (0.15, -5, norm(dsp.lowpass(dsp.speed(take("event/src_strain", 3, hp=60, max_s=0.8), 0.5), 1200)))), 1.8, 0.8), 1.5, 0.3)],
+    "event/brazier_light": [lambda n=n, k=k: mix((0, 0, layer("event/brazier_light", n, hp=60, head=-9)), (0, -1, layer("world/fire_start", k, hp=60))) for n, k in ((1, 1), (3, 3))],
+    "event/brazier_out": singles("event/brazier_out", (2,), hp=70),
+    "event/haul": singles("event/haul", (1, 2, 4), hp=80, lp=6000, head=-22),
+    "event/boat_free": singles("event/boat_free", (1,), hp=50, head=-24),
+    "event/bud_open": singles("event/bud_open", (1, 2), hp=200, lp=6500, level=0.4),
+    "event/bud_close": [lambda: mix((0, 0, dsp.fades(norm(dsp.speed(take("event/bud_open", 3, hp=250, lp=5000, level=0.4), 1.5))[::-1], 0.01, 0.02)), (0.55, -3, layer("event/bud_close", 1, hp=80, head=-12, max_s=0.25)))],
+    "pallbearer/idle": singles("pallbearer/idle", (1, 3), hp=70, head=-26),
+    "pallbearer/telegraph": [lambda a=a, b=b: cut(mix((0, 0, layer("pallbearer/telegraph", a, hp=60, head=-16, max_s=0.2)),
+                                                      (0.2, 0, layer("pallbearer/telegraph", b, hp=60, head=-16, max_s=0.3)),
+                                                      (0, -7, layer("pallbearer/idle", 2, hp=100, lp=1500, head=-14, max_s=0.45))), 0.5, 0.2) for a, b in ((5, 6), (3, 5), (6, 3))],
+    "pallbearer/attack": singles("pallbearer/attack", (1, 2, 4), hp=45, max_s=0.5),
+    "pallbearer/lid": singles("pallbearer/lid", (1, 2), hp=60),
+    "pallbearer/block": singles("pallbearer/block", (1, 2, 4), hp=90, head=-20, max_s=0.3),
+    "pallbearer/hurt": singles("pallbearer/hurt", (1, 2, 4), hp=80, head=-12, max_s=0.4),
+    "pallbearer/death": [lambda n=n, k=k: mix((0, -5, layer("pallbearer/hurt", k, hp=80, head=-14)), (0.3, 0, layer("pallbearer/death", n, hp=50))) for n, k in ((1, 3), (3, 4))],
+    "candler/idle": singles("candler/idle", (1, 2), hp=120),
+    "candler/telegraph": [lambda n=n, k=k: cut(mix((0, 0, layer("candler/telegraph", n, hp=250, lp=1800, head=-14, max_s=0.45)),
+                                                   (0, -3, layer("world/fire_start", k, hp=150, head=-16, max_s=0.45))), 0.5, 0.2) for n, k in ((1, 1), (4, 2), (5, 3))],
+    "candler/attack": singles("candler/attack", (3, 4), hp=120, head=-20),
+    "candler/spill": singles("candler/spill", (1, 2), hp=70, lp=9000, head=-20),
+    "candler/rekindle": [lambda: cut(mix((0, -2, layer("candler/idle", 3, hp=150, level=0.3)), (0, 0, layer("world/fire_start", 3, hp=80)), (0.1, -3, choir(2))), 1.8, 0.9)],
+    "candler/hurt": singles("candler/hurt", (2, 3, 4), hp=150, head=-24, max_s=0.45),
+    "candler/death": [lambda n=n, k=k: mix((0, -2, layer("candler/idle", k, hp=150, max_s=0.8)), (0.45, 0, layer("candler/death", n, hp=100, lp=8000, max_s=1.2))) for n, k in ((1, 2), (3, 1))],
+    "cockler/idle": singles("cockler/idle", (1, 2, 4), hp=300, lp=7000, max_s=0.8),
+    "cockler/rise": [lambda n=n, k=k: mix((0, 0, layer("cockler/rise", n, hp=150, lp=8000, level=0.5)), (0, -2, layer("strandling/attack", k, hp=100, max_s=0.5))) for n, k in ((1, 2), (2, 3))],
+    "cockler/telegraph": singles("cockler/telegraph", (1, 2, 5), hp=1500, head=-14, max_s=0.32),
+    "cockler/attack": singles("cockler/attack", (1, 2, 4), hp=300, lp=6500, head=-20, max_s=0.35),
+    "cockler/hurt": singles("cockler/hurt", (2, 3, 4), hp=200, lp=7000, max_s=0.3),
+    "cockler/death": singles("cockler/death", (1, 3, 4), hp=150, lp=7500, head=-22, max_s=0.7),
+    "creelman/idle": singles("creelman/idle", (1, 3), hp=150, lp=5500),
+    "creelman/telegraph": singles("creelman/telegraph", (3, 5, 6), hp=2500, head=-14, level=0.4, max_s=0.5),
+    "creelman/attack": [lambda n=n, k=k: mix((0, 0, layer("creelman/attack", n, hp=60, head=-24)), (0.03, -5, layer("hero/step_wade", k, hp=300, max_s=0.35))) for n, k in ((1, 4), (2, 8))],
+    "creelman/set": singles("creelman/set", (2, 3), hp=80, head=-24),
+    "creelman/snap": singles("creelman/snap", (1, 3, 4), hp=80, lp=9000),
+    "creelman/hurt": singles("creelman/hurt", (1, 3, 4), hp=150, lp=6000, head=-20, max_s=0.35),
+    "creelman/death": singles("creelman/death", (1, 3), hp=80, lp=7000, head=-24),
+    "netmender/idle": singles("netmender/idle", (1, 3), hp=120),
+    "netmender/telegraph": singles("netmender/telegraph", (2, 4, 6), hp=700, lp=5000, head=-14, level=0.4, max_s=0.5),
+    "netmender/attack": singles("netmender/attack", (2, 3, 4), hp=90, head=-18),
+    "netmender/alone": singles("netmender/alone", (3,), hp=150),
+    "netmender/hurt": singles("netmender/hurt", (2, 3, 4), hp=180, head=-24, max_s=0.45),
+    "netmender/death": [lambda n=n, k=k: mix((0, 0, layer("netmender/death", n, hp=120)), (0.6, -3, layer("strandling/hurt", k, hp=80, max_s=0.4))) for n, k in ((2, 1), (3, 2))],
+    "grey_angler/idle": singles("grey_angler/idle", (2, 3), hp=150),
+    "grey_angler/telegraph": singles("grey_angler/telegraph", (2, 3, 6), hp=90, lp=1600, head=-20),
+    "grey_angler/attack": [lambda n=n, k=k: mix((0, 0, layer("grey_angler/attack", n, hp=90, head=-18)), (0, -2, layer("pallbearer/block", k, hp=80, head=-14, max_s=0.2))) for n, k in ((2, 1), (3, 2), (1, 4))],
+    "grey_angler/hurt": singles("grey_angler/hurt", (2, 4), hp=120, head=-22, max_s=0.5),
+    "grey_angler/death": singles("grey_angler/death", (1, 3), hp=80),
+    "shallow_twin/idle": singles("shallow_twin/idle", (1, 2), hp=200),
+    "shallow_twin/telegraph": [lambda n=n, k=k: cut(mix((0, 0, norm(dsp.speed(take("shallow_twin/telegraph", n, hp=500), 1.5))), (0, -5, layer("shallow_twin/hurt", k, hp=3000, max_s=0.12))), 0.35, 0.15) for n, k in ((1, 2), (2, 1), (5, 4))],
+    "shallow_twin/attack": singles("shallow_twin/attack", (1, 2, 4), hp=150, head=-22, max_s=0.35),
+    "shallow_twin/hurt": singles("shallow_twin/hurt", (1, 2, 4), hp=300, lp=7500, head=-24, max_s=0.3),
+    "shallow_twin/death": [lambda n=n, k=k: mix((0, 0, layer("shallow_twin/death", n, hp=200, lp=8000)), (0.15, -4, layer("strandling/idle", k, hp=150))) for n, k in ((1, 1), (3, 3))],
+    "strandling/idle": singles("strandling/idle", (1, 2), hp=100),
+    "strandling/stranded": singles("strandling/stranded", (1, 3), hp=120),
+    "strandling/telegraph": singles("strandling/telegraph", (2, 3, 5), hp=120, lp=1200, head=-14, level=0.4, max_s=0.45),
+    "strandling/attack": singles("strandling/attack", (1, 3, 4), hp=80),
+    "strandling/hurt": singles("strandling/hurt", (1, 2, 4), hp=100, lp=7000, head=-20, max_s=0.35),
+    "strandling/death": [lambda n=n, k=k: mix((0, 0, layer("strandling/death", n, hp=110)), (0, -4, layer("strandling/stranded", k, hp=150, max_s=0.7))) for n, k in ((2, 2), (3, 1))],
+    "tidewife/intro": singles("tidewife/intro", (1,), hp=45, level=0.3),
+    "tidewife/idle": [lambda: cut(norm(dsp.lowpass(dsp.speed(take("tidewife/stranded", 3, hp=50), 0.8), 1500)), 2.0, 0.6)],
+    "tidewife/telegraph": singles("tidewife/telegraph", (1, 4, 6), hp=80, lp=3500, head=-16, max_s=0.56),
+    "tidewife/attack": singles("tidewife/attack", (1, 3, 5), hp=45, lp=6000, head=-24),
+    "tidewife/anchor": singles("tidewife/anchor", (1, 2), hp=45),
+    "tidewife/drag": singles("tidewife/drag", (3, 4), hp=50, lp=7000, head=-24),
+    "tidewife/wade": [lambda n=n, k=k: cut(mix((0, 0, layer("tidewife/wade", n, hp=45)), (0, 0, norm(dsp.speed(take("hero/step_wade", k, hp=120), 0.6)))), 1.1, 0.4) for n, k in ((2, 3), (4, 5), (5, 8))],
+    "tidewife/dive": singles("tidewife/dive", (1, 2), hp=40),
+    "tidewife/spout_warn": singles("tidewife/spout_warn", (3, 4), hp=70, level=0.4, head=-20),
+    "tidewife/spout": singles("tidewife/spout", (1, 2, 5), hp=40),
+    "tidewife/wave": singles("tidewife/wave", (2, 3), hp=50, head=-24, fade=0.3),
+    "tidewife/call": [lambda: cut(mix((0, 0, tower(8, D3)), (0, -4, tower(4, D4)), (0.3, -3, choir(1)), (0.5, -6, layer("world/tide_in", 2, hp=200, lp=5000))), 3.6, 1.6)],
+    "tidewife/stranded": singles("tidewife/stranded", (3, 4), hp=50, head=-22),
+    "tidewife/hurt": [lambda n=n, k=k: mix((0, 0, layer("tidewife/hurt", n, hp=60, max_s=0.5)), (0, -4, layer("pallbearer/lid", k, hp=70, max_s=0.3))) for n, k in ((1, 1), (3, 2))],
+    "tidewife/death": singles("tidewife/death", (2,), hp=40, fade=0.5),
+    "hero/step_sand": singles("hero/step_sand", (1, 4, 6, 7, 9), hp=100, lp=6000, head=-20, max_s=0.26),
+    "hero/step_wade": singles("hero/step_wade", (1, 3, 5, 7, 9), hp=100, lp=7000, head=-22, max_s=0.5),
+    "world/tide_in": singles("world/tide_in", (2,), hp=100, lp=8000, head=-28, fade=0.4),
+    "world/tide_out": singles("world/tide_out", (1,), hp=100, lp=8000, head=-28, fade=0.4),
+    "world/tide_warn": [lambda: cut(mix((0, 0, tower(5, D4)), (0, -6, hand(13, D5)), (1.25, -4, tower(9, D4)), (1.25, -11, hand(10, D5)), (2.2, -8, tower(5, D4))), 4.0, 1.6)],
+    "world/raft": singles("world/raft", (1, 3), hp=70, head=-24),
     "stookling/idle": singles("stookling/idle", (1, 2, 4), hp=500, lp=7000, head=-22, max_s=0.6),
     "stookling/telegraph": singles("stookling/telegraph", (1, 2, 5), hp=1500, head=-18, max_s=0.3),
     "stookling/attack": [lambda n=n: mix((0, 0, layer("stookling/attack", n, hp=300, lp=7000, head=-22, max_s=0.2)),
@@ -332,6 +542,15 @@ LOOPS = {
     "world/wind_loop": (2, 0.0, 15.0, 2.0, 60, 12),
     "world/fire_loop": (1, 0.0, 10.0, 1.0, 60, 11),
     "old_harrow/burn_loop": (2, 0.0, 8.0, 1.0, 45, 11),
+    "world/glasshouse_loop": (1, 0.0, 20.0, 2.0, 60, 10),
+    "world/spores_loop": (2, 0.0, 6.0, 1.0, 200, 9),
+    "world/bees_loop": (1, 0.0, 6.0, 0.8, 120, 9),
+    "elite/candle_loop": (1, 0.0, 5.0, 0.6, 90, 10),
+    "mother_vetch/hand_loop": (1, 0.0, 6.0, 0.7, 45, 10),
+    "world/saltmere_loop": (1, 0.0, 18.0, 2.0, 60, 11),
+    "world/tide_loop": (1, 0.0, 8.0, 1.2, 80, 11),
+    "world/current_loop": (1, 0.0, 6.0, 0.8, 60, 10),
+    "tidewife/swim_loop": (1, 0.0, 6.0, 1.0, 35, 10),
 }
 
 
@@ -352,12 +571,16 @@ def finish(x, target):
 def bed(name):
     n, a, b, xf, hp, peaks = LOOPS[name]
     ch = 2 if name.startswith("world/") else 1
-    x = dsp.highpass(raw(name, n, ch), hp)[int(a * SR):int(b * SR)]
-    if name in ("wheelbearer/roll_loop", "world/wind_loop"):  # its loudness wanders: even it out over half seconds
+    x = dsp.highpass(raw("world/current_loop" if name == "tidewife/swim_loop" else name, n, ch), hp)[int(a * SR):int(b * SR)]
+    if name == "tidewife/swim_loop":  # the current, slower, deeper and dull: something big in it
+        x = dsp.lowpass(dsp.speed(x, 0.55), 700)
+    if name in ("wheelbearer/roll_loop", "world/wind_loop", "world/current_loop", "tidewife/swim_loop", "world/bees_loop", "mother_vetch/hand_loop"):  # its loudness wanders: even it out over half seconds
         w = int(0.5 * SR)
         p = x ** 2 if x.ndim == 1 else (x ** 2).mean(1)
         e = dsp.smooth(p, w)
         x = x * ((np.maximum(e, 0.1 * e.max()) / e.max()) ** -0.8).reshape((-1,) + (1,) * (x.ndim - 1))
+    if name == "world/spores_loop":
+        x = dsp.lowpass(x, 4500)
     k = int(xf * SR)
     t = np.linspace(0, np.pi / 2, k).reshape((-1,) + (1,) * (ch - 1))
     y = x[k:].copy()
@@ -405,9 +628,9 @@ def main():
             files.append("res://assets/audio/" + rel)
             seconds.append(round(len(x) / SR, 4))
         more = {"loop_start_s": 0.0, "loop_end_s": seconds[0]} if name in LOOPS else {}
-        if name.startswith("bell/"):
+        if name in PITCH:
             more["pitch"] = PITCH[name]
-        done[name] = entry(name, spec, files, seconds, set(used) | ({name} if name in LOOPS else set()), **more)
+        done[name] = entry(name, spec, files, seconds, set(used), **more)
         print(name, *seconds)
     for name, spec in book["music"].items():
         if not hit(name) :
@@ -427,7 +650,8 @@ def main():
 
 
 PITCH = {"bell/toll_weak": "D5, sour (a second partial 80 cents sharp)", "bell/toll_full": "D5 over D4",
-         "bell/toll_peal": "D5 and A5 over D3 and D4", "bell/toll_ready": "D6", "bell/chime": "A5, D6 or D5", "bell/echo": "D5 over D4, muffled"}
+         "bell/toll_peal": "D5 and A5 over D3 and D4", "bell/toll_ready": "D6", "bell/chime": "A5, D6 or D5", "bell/echo": "D5 over D4, muffled",
+         "event/mute_answer_1": "D3, hum D2, choked", "event/mute_answer_2": "D3, hum D2, half free", "event/mute_answer_3": "D3, hum D2", "event/mute_peal": "D and A in five octaves"}
 
 
 if __name__ == "__main__":

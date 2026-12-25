@@ -1,7 +1,9 @@
 //! Joins everything: buttons go in, the session goes on, view, gauges and sounds show it. The node `KnellGame` is the whole game.
 
 mod audio;
+mod between;
 mod menus;
+mod players;
 pub mod poses;
 mod smoke;
 mod stage;
@@ -31,7 +33,7 @@ use crate::logic::bag;
 use crate::logic::buttons::{Action, Button, Buttons, key, name};
 use crate::logic::saves::{Character, Place, Saves};
 use crate::logic::settings::Settings;
-use crate::logic::sounds::Mood;
+use crate::logic::sounds::{self, Mood, piece};
 use crate::net::{self, Notice, Session, Show, State};
 use crate::view::hud::{DIM, GOLD, GREEN, HOT, Hud, INK, Label, Slot, col};
 use crate::view::{Options, Quality, View};
@@ -61,6 +63,13 @@ struct Run {
     under: Option<knell_protocol::EnemyId>,
     /// Seconds on the ground.
     down: f32,
+    /// A waystone is in reach, and there is time for it.
+    stone: bool,
+    /// Things one had at the beginning, and things sold since: nothing else may disappear.
+    began: usize,
+    sold: usize,
+    /// How often all were down since the last group was cleared.
+    falls: u32,
 }
 
 impl Run {
@@ -89,10 +98,14 @@ struct Game {
     run: Option<Run>,
     trouble: String,
     time: f32,
+    /// Time of the figure in the bag.
+    turn: f32,
     seed: u64,
     smoke: Option<Smoke>,
     quit: bool,
     window: Vector2i,
+    /// Areas that can be drawn.
+    built: Vec<String>,
 }
 
 enum News {
@@ -132,6 +145,8 @@ pub struct KnellGame {
     game: Option<Game>,
     /// A picture to be saved, once it has been drawn: path, frames left.
     shot: Option<(String, u8)>,
+    /// Being looked at: frames left, the first of two pictures.
+    probe: Option<(u8, Option<Gd<godot::classes::Image>>)>,
     frames: u64,
     base: Base<Node>,
 }
@@ -188,6 +203,28 @@ impl INode for KnellGame {
                 godot_error!("no picture at {path}");
             }
         }
+        // Two pictures of one moment, for `logic::readable`.
+        if let Some((left, first)) = &mut self.probe {
+            if *left > 0 {
+                *left -= 1;
+                return;
+            }
+            let Some(g) = &mut self.game else { return };
+            let img = g.view.picture().and_then(|t| t.get_image());
+            if let Some(first) = first.take() {
+                g.view.review(false);
+                self.probe = None;
+                if let (Some(mut s), Some(mask)) = (g.smoke.take(), img) {
+                    s.probed(g, first, mask);
+                    g.smoke = Some(s);
+                }
+            } else {
+                g.view.review(true);
+                *left = 1;
+                *first = img;
+                return;
+            }
+        }
         let size = DisplayServer::singleton().window_get_size();
         let Some(g) = &mut self.game else { return };
         if size != g.window && size.x > 0 {
@@ -209,11 +246,19 @@ impl INode for KnellGame {
                 self.shot = Some((path, 1));
                 break;
             }
+            if g.smoke.as_mut().is_some_and(Smoke::wants_probe) {
+                g.view.set_drawn(true);
+                self.probe = Some((1, None));
+                break;
+            }
             if g.quit {
                 break;
             }
         }
+        // (Whoever presses everything also presses Quit. Their player sees to it.)
+        let again = g.smoke.as_ref().is_some_and(Smoke::plays_on);
         if g.quit
+            && !again
             && let Some(g) = self.game.take()
         {
             let code = g.smoke.as_ref().map_or(0, Smoke::verdict);
@@ -234,6 +279,11 @@ impl Game {
         if let Some(q) = args.get("quality").and_then(|q| q.parse().ok()) {
             settings.quality = q;
         }
+        let built = |a: &knell_sim::Area| {
+            let path = format!("res://assets/gen/area/{}/area.json", a.def.key);
+            godot::classes::FileAccess::file_exists(&path).then(|| a.def.key.clone())
+        };
+        let built = content.areas.iter().filter_map(built).collect();
         let mut view = View::new(me, Options::default())?;
         view.load_area(&content.areas[0].def.key)?;
         let hud = Hud::new(me, &view)?;
@@ -263,10 +313,12 @@ impl Game {
             run: None,
             trouble: String::new(),
             time: 0.0,
+            turn: 0.0,
             seed,
             smoke,
             quit: false,
             window: Vector2i::ZERO,
+            built,
         };
         g.show_title();
         g.apply();
@@ -427,6 +479,14 @@ impl Game {
         if let Some(id) = self.stage.me.take() {
             self.view.despawn(id);
         }
+        // (The title stands before the church.)
+        let first = &self.content.areas[0].def.key;
+        let there = |a: &crate::view::area::Area| a.desc.name == *first;
+        if !self.view.area.as_ref().is_some_and(there)
+            && let Err(e) = self.view.load_area(first)
+        {
+            godot_error!("area: {e}");
+        }
         self.view.gates(0, true);
         self.places = self.saves.all();
         self.go(Screen::Title);
@@ -452,12 +512,33 @@ impl Game {
         let mut hero = Hero::new(self.content.clone(), c.save, self.seed);
         hero.dress();
         let session = Session::alone(self.content.clone(), self.seed, &hero);
+        self.begin(slot, hero, session, (c.played, c.felled));
+        self.settings.last = Some(slot);
+        self.store();
+        let a = &self.content.areas[0].def;
+        self.hud.banner = Some((
+            a.name.clone(),
+            "Its bell is silent. Find who holds it.".into(),
+            0.0,
+        ));
+    }
+
+    fn begin(
+        &mut self,
+        slot: usize,
+        hero: Hero,
+        session: Session,
+        (played, felled): (f64, Vec<String>),
+    ) {
+        let s = &hero.save;
+        let began = s.worn.len() + s.pack.len() + s.stash.len();
+        (self.stage.found, self.stage.left) = (0, 0);
         self.run = Some(Run {
             hero,
             session,
             slot,
-            played: c.played,
-            felled: c.felled,
+            played,
+            felled,
             save_in: None,
             calm: 9.0,
             won: 0.0,
@@ -465,17 +546,13 @@ impl Game {
             weak: 0.0,
             under: None,
             down: 0.0,
+            stone: false,
+            began,
+            sold: 0,
+            falls: 0,
         });
-        self.settings.last = Some(slot);
-        self.store();
         self.trouble.clear();
         self.go(Screen::None);
-        let a = &self.content.areas[0].def;
-        self.hud.banner = Some((
-            a.name.clone(),
-            "Its bell is silent. Find who holds it.".into(),
-            0.0,
-        ));
     }
 
     fn save(&mut self) {
@@ -586,6 +663,66 @@ impl Game {
                     r.save_in = Some(0.5);
                     self.audio.say(&self.view, "world/drop_common");
                 }
+            }
+            Do::Learn(n) => {
+                if let Some(r) = &mut self.run {
+                    let ok = r.hero.learn(n);
+                    r.save_in = Some(0.3);
+                    self.audio
+                        .say(&self.view, if ok { "ui/learn" } else { "ui/error" });
+                }
+            }
+            Do::Forget => {
+                if let Some(r) = &mut self.run {
+                    r.hero.forget();
+                    r.save_in = Some(0.3);
+                    self.audio.say(&self.view, "ui/forget");
+                }
+                self.go(Screen::Tree);
+            }
+            Do::Stow(at) => {
+                if let Some(r) = &mut self.run {
+                    let ok = r.hero.save.stow(&self.content, at);
+                    r.save_in = Some(0.3);
+                    self.audio
+                        .say(&self.view, if ok { "world/stash" } else { "ui/error" });
+                }
+            }
+            Do::Sell(at) => {
+                if let Some(r) = &mut self.run
+                    && r.hero.save.sell(&self.content, at).is_some()
+                {
+                    r.sold += 1;
+                    r.save_in = Some(0.3);
+                    self.audio.say(&self.view, "world/gold");
+                }
+            }
+            Do::Reroll(at, i) => {
+                if let Some(r) = &mut self.run {
+                    let ok = r.hero.reroll(at, i);
+                    r.save_in = Some(0.3);
+                    let s = if ok { "world/smith" } else { "ui/error" };
+                    self.audio.say(&self.view, s);
+                }
+            }
+            Do::Travel(area, way) => {
+                if let Some(r) = &mut self.run {
+                    r.session.say(ClientMsg::Travel { area, way });
+                    self.audio.say(&self.view, "world/travel");
+                }
+                self.go(Screen::None);
+            }
+            Do::Follow(friend) => {
+                if let Some(r) = &mut self.run {
+                    r.session.say(ClientMsg::Follow { friend });
+                }
+                self.go(Screen::None);
+            }
+            Do::Night(tier) => {
+                if let Some(r) = &mut self.run {
+                    r.session.set_tier(tier, &r.hero);
+                }
+                self.go(Screen::None);
             }
             Do::Host => {
                 self.trouble.clear();
@@ -711,8 +848,14 @@ impl Game {
             let at = Vector3::new(30.0 + 3.0 * t.sin(), 0.0, -8.6 + 1.2 * (t * 1.7).cos());
             self.view.frame(at);
         }
+        self.dress();
         if !halted {
             self.view.advance(dt);
+        } else if matches!(self.screen, Screen::Bag { .. }) {
+            // The warden in the bag turns slowly, facing us most of the time.
+            self.turn += dt;
+            let yaw = 0.35 + 0.95 * (self.turn * 0.8).sin();
+            self.view.turntable(dt, yaw);
         }
         if let Some(mut s) = self.smoke.take() {
             s.after(self);
@@ -723,6 +866,26 @@ impl Game {
         self.hud.advance(&self.view, dt);
         self.hear(dt);
         self.buttons.next();
+    }
+
+    /// Whatever is put on is seen at once, by oneself and by friends.
+    fn dress(&mut self) {
+        let Some(r) = &mut self.run else { return };
+        let outfit = stage::outfit(&r.hero);
+        let look = &mut r.hero.save.sheet.look;
+        let before = *look;
+        outfit.pack(look);
+        let new = before != *look;
+        if self.stage.wears != Some(outfit) {
+            self.stage.wears = Some(outfit);
+            if let Some(me) = self.stage.me {
+                self.view.dress(me, outfit);
+            }
+        }
+        if new {
+            let sheet = r.hero.save.sheet.clone();
+            r.session.say(ClientMsg::Sheet(sheet));
+        }
     }
 
     fn input(&mut self) -> Input {
@@ -839,6 +1002,7 @@ impl Game {
                 || self.smoke.as_ref().is_some_and(Smoke::takes));
         let numbers = self.settings.numbers;
         let Some(r) = &mut self.run else { return };
+        r.session.set_ease(self.settings.ease);
         r.played += f64::from(dt);
         r.weak -= dt;
         if input.toll && r.hero.bell < 100.0 && r.weak <= 0.0 && !r.hero.downed {
@@ -872,11 +1036,33 @@ impl Game {
                             }
                             r.save_in = Some(0.5);
                             self.hud.banner = Some((
-                                "The first bell rings".into(),
-                                "The Wheelbearer has laid down his wheel".into(),
+                                if key == "rowanfall" {
+                                    "The second bell rings"
+                                } else {
+                                    "The first bell rings"
+                                }
+                                .into(),
+                                if key == "rowanfall" {
+                                    "Old Harrow lies down in his own furrow"
+                                } else {
+                                    "The Wheelbearer has laid down his wheel"
+                                }
+                                .into(),
                                 -2.2,
                             ));
                         }
+                    }
+                    match &msg {
+                        ServerMsg::Area(a) if a.cleared != self.stage.cleared => r.falls = 0,
+                        ServerMsg::Wake { .. } => {
+                            r.falls += 1;
+                            let own = !matches!(r.session.state(), State::Away { .. });
+                            if r.falls == 3 && own && self.settings.ease > 0 {
+                                let s = "Too hard? Settings, Playing: the world can be gentler, at once";
+                                self.stage.news.push((s.into(), GREEN));
+                            }
+                        }
+                        _ => {}
                     }
                     if let ServerMsg::Left { player, why } = &msg {
                         let _ = (player, why);
@@ -892,6 +1078,15 @@ impl Game {
                         && let Err(e) = self.view.load_area(&a.def.key)
                     {
                         godot_error!("area: {e}");
+                    }
+                    if let ServerMsg::Enter { area, .. } = &msg
+                        && let Some(a) = c.area(area.area)
+                    {
+                        let line = match a.def.key.as_str() {
+                            "rowanfall" => "The harvest was never brought in.",
+                            _ => "Its bell is silent.",
+                        };
+                        self.hud.banner = Some((a.def.name.clone(), line.into(), 0.0));
                     }
                     self.stage
                         .world(&mut self.view, &mut self.hud, &c, &r.hero, m, &msg, numbers);
@@ -924,6 +1119,16 @@ impl Game {
                 }
             }
         }
+        let stone = c.area(r.session.mirror.area.area).is_some_and(|a| {
+            let ways = r.session.mirror.area.ways;
+            let near = |(i, w): (usize, &knell_sim::WayDef)| {
+                ways >> i & 1 == 1 && w.at.dist(r.hero.pos) < 1.8
+            };
+            a.def.waypoints.iter().enumerate().any(near)
+        });
+        r.stone = stone && r.hero.at_ease(&r.session.mirror);
+        let bare = self.stage.loot.nearest(r.hero.pos).is_none();
+        let opens = takes && r.stone && bare && self.smoke.is_none();
         if takes
             && !r.hero.downed
             && r.hero.lifting.is_none()
@@ -952,11 +1157,19 @@ impl Game {
                 r.hero.pos.dist(at) < e.at[2] + 1.2
             };
             if let Some(i) = a.def.exits.iter().position(near)
-                && c.area_by_key(&a.def.exits[i].to).is_some()
+                && self.built.contains(&a.def.exits[i].to)
             {
                 r.session.say(ClientMsg::Exit { exit: i as u8 });
             }
         }
+        if opens {
+            self.go(Screen::Stone {
+                tab: 0,
+                page: 0,
+                pick: None,
+            });
+        }
+        let Some(r) = &mut self.run else { return };
         let full = r.hero.bell >= 100.0;
         if full && !r.bell {
             self.stage.hear("bell/toll_ready", 1.0, None);
@@ -970,6 +1183,16 @@ impl Game {
         let cloak = (here.count() > 0).then_some(cloak);
         self.stage.numbers(&mut self.hud, dt, cloak);
         r.down = if r.hero.downed { r.down + dt } else { 0.0 };
+        // Between fights only: with friends the world goes on, and an enemy may come.
+        if matches!(self.screen, Screen::Stone { .. } | Screen::Tree)
+            && !r.hero.at_ease(&r.session.mirror)
+        {
+            self.stage
+                .news
+                .push(("Later: enemies are near".into(), HOT));
+            self.screen = Screen::None;
+            self.ui.reset();
+        }
         // Is there a fight?
         let up = |f: &&knell_sim::FoeView| !matches!(f.snap.act, Does::Idle | Does::Hidden);
         let near = r.session.mirror.foes.values().filter(up);
@@ -1020,21 +1243,61 @@ impl Game {
             self.audio.say(&self.view, n);
         }
         let centre = self.run.as_ref().map_or(Vector3::ZERO, |r| v3(r.hero.pos));
+        let area = self.run.as_ref().map(|r| r.session.mirror.area.area);
+        let area = area
+            .and_then(|a| self.content.area(a))
+            .unwrap_or(&self.content.areas[0]);
+        let stony = area.def.key == "cloister";
         for (p, wet) in std::mem::take(&mut self.view.steps) {
-            self.stage.hear(
-                "hero/step_wet_stone",
-                if wet { 0.92 } else { 1.06 },
-                Some(p),
-            );
+            let name = match (stony, wet) {
+                (true, _) => "hero/step_wet_stone",
+                (_, true) => "hero/step_water",
+                _ => "hero/step_grass",
+            };
+            self.stage.hear(name, 1.0, Some(p));
         }
+        let body = run_look(self.run.as_ref());
+        self.stage.voice = sounds::voice(body, self.settings.voice);
         for h in std::mem::take(&mut self.stage.sounds) {
             self.audio.play(&self.view, &h, centre);
         }
         let on = |b: bool, v: f32| if b { v } else { 0.0 };
         let run = self.run.as_ref();
-        self.audio.hold("world/rain_loop", 1.0, 2.0);
+        self.audio.hold("world/rain_loop", on(stony, 1.0), 2.0);
+        for a in &self.content.areas {
+            let here = run.is_some() && a.def.key == area.def.key;
+            let name = format!("world/{}_loop", a.def.key);
+            self.audio.hold(&name, on(here, 1.0), 2.0);
+        }
+        let wind = self.stage.wind;
+        self.audio.hold(
+            "world/wind_loop",
+            on(run.is_some() && !stony, 0.4 + 0.6 * wind),
+            0.6,
+        );
         self.audio
-            .hold("world/cloister_loop", on(run.is_some(), 1.0), 2.0);
+            .hold("world/fire_loop", (self.stage.blaze / 14.0).min(1.0), 0.4);
+        self.audio.hold(
+            "old_harrow/burn_loop",
+            on(self.stage.burning_boss, 1.0),
+            0.4,
+        );
+        // The brook, by how near its water is.
+        let water = run.map_or(0.0, |r| {
+            let to = |s: &knell_sim::geom::Shape| {
+                let (lo, hi) = s.bounds();
+                let p = r.hero.pos;
+                let at = V2 {
+                    x: p.x.clamp(lo.x, hi.x),
+                    z: p.z.clamp(lo.z, hi.z),
+                };
+                p.dist(at)
+            };
+            let near = area.def.water.iter().map(to).fold(99.0, f32::min);
+            (1.0 - near / 12.0).max(0.0)
+        });
+        self.audio
+            .hold("world/brook_loop", (water * 5.0).round() / 5.0, 0.8);
         let burns = run.is_some_and(|r| !r.hero.burning.is_empty());
         self.audio.hold("hero/area_linger", on(burns, 1.0), 0.3);
         self.audio.hold(
@@ -1042,8 +1305,17 @@ impl Game {
             on(self.stage.is_rolling(), 1.0),
             0.15,
         );
-        let mood = self.mood();
-        self.audio.step(dt, mood);
+        let spawns = area
+            .def
+            .groups
+            .iter()
+            .flat_map(|g| g.waves.iter().flatten());
+        let boss = spawns
+            .filter_map(|s| self.content.foes.iter().find(|f| f.key == s.foe))
+            .find(|f| f.is_boss())
+            .map_or("wheelbearer", |f| f.key.as_str());
+        let piece = piece(self.mood(), &area.def.key, boss);
+        self.audio.step(dt, &piece);
     }
 
     // ---- Gauges --------------------------------------------------------------------------------
@@ -1072,8 +1344,11 @@ impl Game {
         let key_of = |a: Action| self.settings.keys.of(a, pad).map_or(String::new(), name);
         hud.health = h.hp / h.stats.hp;
         hud.hp = (h.hp.ceil() as i32, h.stats.hp.round() as i32);
-        hud.toll = h.bell / 100.0;
+        hud.toll = (h.bell / 100.0).min(1.0);
         hud.bell_key = key_of(Action::Toll);
+        if h.bell >= 200.0 {
+            hud.bell_key += "  x2";
+        }
         hud.level = (h.save.sheet.level, h.save.xp / h.needed().max(1.0));
         let low = ((0.35 - hud.health) / 0.35).clamp(0.0, 1.0);
         hud.alarm = if h.downed { 1.0 } else { low };
@@ -1090,17 +1365,23 @@ impl Game {
             Action::Skill4,
         ];
         for (i, a) in skills.into_iter().enumerate() {
-            let whole = c.hero.skills[i].cooldown * (1.0 - h.stats.haste);
+            let whole = h.kit.skills[i].cooldown * (1.0 - h.stats.haste);
+            // (With a second charge it can be used although it still recovers.)
+            let ready = h.ready(i);
             slots.push(Slot {
                 icon: poses::SKILL_ICONS[i],
-                cool: (h.cooldowns[i] / whole.max(0.1)).clamp(0.0, 1.0),
+                cool: if ready {
+                    0.0
+                } else {
+                    (h.cooldowns[i] / whole.max(0.1)).clamp(0.01, 1.0)
+                },
                 secs: h.cooldowns[i],
                 key: key_of(a),
             });
         }
         slots.push(Slot {
             icon: "roll",
-            cool: (h.dodge_in / c.hero.dodge.cooldown).clamp(0.0, 1.0),
+            cool: (h.dodge_in / h.kit.dodge.cooldown).clamp(0.0, 1.0),
             secs: h.dodge_in.max(0.0),
             key: key_of(Action::Dodge),
         });
@@ -1120,7 +1401,7 @@ impl Game {
             hud.card = self
                 .stage
                 .card
-                .map(|t| (id, d.name.clone(), "bound to what broke him".into(), t));
+                .map(|t| (id, d.name.clone(), boss_line(&d.key).into(), t));
         }
         if let Some(e) = r.under
             && let (Some(f), Some(id)) = (m.foes.get(&e), self.stage.figure_of(e))
@@ -1184,6 +1465,9 @@ impl Game {
                 key_of(Action::Use),
                 format!("Hold to help {} up", f.info.sheet.name),
             ))
+        } else if r.stone && near.is_none() {
+            let s = "Waystone: travel, stash, smith";
+            Some((key_of(Action::Use), s.into()))
         } else if near.is_some() {
             Some((key_of(Action::Use), "Take it".into()))
         } else {
@@ -1194,7 +1478,7 @@ impl Game {
                         z: e.at[1],
                     }) < e.at[2] + 1.2
                 })?;
-                let far = c.area_by_key(&e.to).is_none();
+                let far = !self.built.contains(&e.to);
                 let s = if far {
                     "The road beyond is not open yet"
                 } else {
@@ -1254,9 +1538,19 @@ impl Game {
             content: &self.content,
             saves: &self.places,
             hero: run.map(|r| &r.hero),
+            figure: self
+                .view
+                .hero_at()
+                .map(|p| self.view.to_picture(p + Vector3::new(0.0, 0.95, 0.0))),
             state: run.map(|r| r.session.state()),
             hosting: run.and_then(|r| r.session.hosting()),
             names,
+            stones: run.map_or(Vec::new(), |r| {
+                let realm = &r.session.mirror.realm;
+                between::stones(&self.content, &r.hero, realm, &self.built)
+            }),
+            tier: run.map_or(0, |r| r.session.mirror.tier),
+            at_ease: run.is_some_and(|r| r.hero.at_ease(&r.session.mirror)),
             online: net::server_address(Some(&self.settings.lilypad)).is_some(),
             joining: run.is_some_and(|r| r.session.is_joining()),
             trouble: &self.trouble,
@@ -1300,5 +1594,18 @@ impl Game {
                 radius: 0.0,
             },
         );
+    }
+}
+
+fn run_look(r: Option<&Run>) -> u8 {
+    r.map_or(0, |r| r.hero.save.sheet.look[0])
+}
+
+/// What stands under the name of a boss when he gets up.
+fn boss_line(key: &str) -> &'static str {
+    match key {
+        "wheelbearer" => "bound to what broke him",
+        "old_harrow" => "who ploughs what nobody will sow",
+        _ => "",
     }
 }

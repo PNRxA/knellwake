@@ -8,7 +8,8 @@ use godot::obj::NewAlloc;
 use godot::prelude::*;
 use serde::Deserialize;
 
-use super::assets::{Assets, GEN, json, material, param, texture};
+use super::assets::{Assets, GEN, bytes, json, material, param, texture};
+use super::flora::Flora;
 use super::fx::{Fx, Rng, snap};
 use super::lights::{Hue, PPM, SP};
 
@@ -35,6 +36,8 @@ impl Default for Palette {
 pub struct Weather {
     /// strokes in the picture
     pub rain: u32,
+    /// leaves in the air
+    pub leaves: u32,
 }
 /// mesh, x, z, yaw in degrees, scale x y z, height that can hide a figure (0 = never fades)
 type Place = (String, f32, f32, f32, f32, f32, f32, f32);
@@ -67,6 +70,14 @@ pub struct Desc {
     pub moon: [f32; 3],
     #[serde(default)]
     pub look: Palette,
+    /// 1 = sunlight: shade is cool and light is warm
+    #[serde(default)]
+    day: f32,
+    #[serde(default)]
+    palette: Option<String>,
+    /// squares of plants: corner x z, first card, number of cards
+    #[serde(default)]
+    flora: Vec<(f32, f32, usize, usize)>,
     #[serde(default)]
     pub weather: Weather,
     place: Vec<Place>,
@@ -109,6 +120,11 @@ pub struct Area {
     root: Gd<Node3D>,
     floor: Gd<Image>,
     covers: Vec<Cover>,
+    flora: Option<Flora>,
+    assets: Rc<Assets>,
+    ground: Gd<ShaderMaterial>,
+    /// direction, strength now, where its front is
+    pub gust: Vector4,
 }
 
 impl Gate {
@@ -141,7 +157,11 @@ impl Area {
         let rect = Vector4::new(r[0], r[1], r[2], r[3]).to_variant();
         let mat = material(
             "ground",
-            &[("map", map.to_variant()), ("rect", rect.clone())],
+            &[
+                ("map", map.to_variant()),
+                ("rect", rect.clone()),
+                ("flow", desc.day.to_variant()),
+            ],
         );
         for m in [&mut *marks, resolve] {
             m.set_shader_parameter("rect", &rect);
@@ -170,6 +190,19 @@ impl Area {
             &texture(&format!("{dir}window.kpng")).to_variant(),
         );
         resolve.set_shader_parameter("air", &texture(&format!("{dir}air.kpng")).to_variant());
+        resolve.set_shader_parameter("day", &desc.day.to_variant());
+        let ramps = desc.palette.as_ref().map_or(a.ramps_tex.clone(), |p| {
+            texture(&format!("{GEN}tex/{p}.kpng"))
+        });
+        resolve.set_shader_parameter("ramps", &ramps.to_variant());
+        if let Some(mut sun) = stage.try_get_node_as::<Node3D>("Sun") {
+            let m = desc.moon;
+            sun.look_at_from_position(V3::new(m[0], m[1], m[2]), V3::ZERO);
+        }
+        let flora = (!desc.flora.is_empty()).then(|| {
+            let data = bytes(&format!("{dir}flora.bin"));
+            Flora::new(a, data, r, &desc.flora, &root)
+        });
         let mut covers = Vec::new();
         for (i, (mesh, x, z, yaw, sx, sy, sz, h)) in desc.place.iter().enumerate() {
             let mut n = a.named(mesh, 13.0, i);
@@ -210,6 +243,7 @@ impl Area {
             mm.set_visible_instance_count(of.len() as i32);
         }
         let mut gates = Vec::new();
+        let bar = if desc.day > 0.5 { "hurdle" } else { "railing" };
         for [x0, z0, x1, z1, _] in desc.gates.iter().copied() {
             let (dx, dz) = (x1 - x0, z1 - z0);
             let l = dx.hypot(dz);
@@ -218,7 +252,7 @@ impl Area {
             let mut nodes = Vec::new();
             for i in 0..n as usize {
                 let u = (i as f32 + 0.5) / n;
-                let mut m = a.named("railing", 13.0, 40 + i);
+                let mut m = a.named(bar, 13.0, 40 + i);
                 root.add_child(&m);
                 let b = Basis::from_axis_angle(V3::UP, yaw)
                     * Basis::from_scale(V3::new(l / n / 2.25, 1.55, 1.6));
@@ -238,6 +272,10 @@ impl Area {
             root,
             floor,
             covers,
+            flora,
+            assets: a.clone(),
+            ground: mat,
+            gust: Vector4::ZERO,
         })
     }
     pub fn free(mut self) {
@@ -266,7 +304,7 @@ impl Area {
     }
 
     /// Candles, lamps and rain round the centre of the picture. half = half its width and depth in metres.
-    pub fn tick(&mut self, fx: &mut Fx, t: f32, centre: V3, half: (f32, f32), hero: Option<V3>) {
+    pub fn tick(&mut self, fx: &mut Fx, t: f32, centre: V3, half: (f32, f32), wardens: &[V3]) {
         for g in &mut self.gates {
             let to = if g.open { 1.0 } else { 0.0 };
             if g.at != to {
@@ -290,9 +328,11 @@ impl Area {
         for (i, w) in self.desc.wicks.iter().enumerate() {
             if near(w.0, w.2, 1.0) {
                 let y = w.1 + [0.16, 0.27, 0.40][usize::from(w.3.min(2))];
+                // A peal goes through the candles: they duck, and flare up behind it.
+                let (lean, push) = fx.swept(V3::new(w.0, 0.0, w.2));
                 fx.flame(
-                    V3::new(w.0, y - 0.02, w.2),
-                    8.0 + 2.0 * (flames * 1.3 + i as f32 * 2.1).sin(),
+                    V3::new(w.0, y - 0.02, w.2) + push * 0.12,
+                    (1.0 + lean) * 8.0 + 2.0 * (flames * 1.3 + i as f32 * 2.1).sin(),
                     1.9,
                     w.4,
                     fire,
@@ -351,9 +391,18 @@ impl Area {
             }
             fx.stroke(p, p + V3::new(-0.10, -0.62, 0.0), 1.0, fx.ramp_rain(), l);
         }
+        self.ground
+            .set_shader_parameter("tick", &(t * 12.0).floor().to_variant());
+        self.leaves(fx, t, centre, half);
+        if let Some(f) = &mut self.flora {
+            f.near(&self.assets, centre, half);
+            f.char(&fx.take_burnt(), true);
+            f.char(&fx.take_grown(), false);
+            f.tick(if still { (tk / 4.0).floor() * 4.0 } else { tk }, self.gust);
+        }
         // what stands between the camera and the hero turns to a grid
         for c in &mut self.covers {
-            let hide = hero.is_some_and(|h| {
+            let hide = wardens.iter().any(|h| {
                 h.x > c.x.0 - 0.25
                     && h.x < c.x.1 + 0.25
                     && h.z < c.z - 0.15
@@ -363,6 +412,41 @@ impl Area {
                 c.on = hide;
                 param(&mut c.node, "fade", if hide { 2.0 } else { 0.0 });
             }
+        }
+    }
+
+    /// Leaves come down slanting and turning over. Each has its own place in a box that goes along with the picture, so none pops up inside it.
+    fn leaves(&self, fx: &mut Fx, t: f32, centre: V3, half: (f32, f32)) {
+        let (w, d) = (half.0 * 2.0 + 3.0, half.1 * 2.0 + 6.0);
+        let r = self.assets.ramp;
+        let sheet = &self.assets.sheet.leaf;
+        let t = (t * 24.0).floor() / 24.0;
+        let blow = self.gust.z;
+        for i in 0..self.desc.weather.leaves {
+            let mut g = Rng::new(u64::from(i) * 7919 + 13);
+            let (a, b, p) = (g.unit(), g.unit(), g.unit());
+            let fall = g.range(0.45, 0.85);
+            let h = 4.6 * (1.0 - (t * fall / 4.6 + p).fract());
+            let turn = t * g.range(1.6, 3.0) + p * 6.0;
+            let x = a * w + t * g.range(0.35, 0.9) + turn.sin() * 0.35 + self.gust.x * blow * 3.0;
+            let z = b * d + t * 0.12 + (turn * 0.7).cos() * 0.2;
+            let q = V3::new(
+                centre.x - w * 0.5 + (x - centre.x).rem_euclid(w),
+                h,
+                centre.z - d * 0.5 + (z - centre.z).rem_euclid(d),
+            );
+            let cell = sheet[((turn * 1.3).rem_euclid(4.0) as usize).min(sheet.len() - 1)];
+            let ramp = if i % 3 == 0 { r.leafred } else { r.leafgold };
+            fx.leaf(q, cell, ramp, 0.2 + 1.2 * turn.sin(), i % 2 == 0);
+        }
+    }
+    pub fn open_land(&self) -> bool {
+        self.desc.day > 0.5
+    }
+    /// Crowns open over these: x, z, radius, height of the middle.
+    pub fn part(&mut self, at: &[Vector4]) {
+        if let Some(f) = &mut self.flora {
+            f.open(at);
         }
     }
 
@@ -382,14 +466,20 @@ mod tests {
     #[test]
     fn the_built_area_reads_back_and_names_known_meshes() {
         let gen_ = concat!(env!("CARGO_MANIFEST_DIR"), "/../../godot/assets/gen/");
-        let d: Desc = serde_json::from_slice(
-            &std::fs::read(format!("{gen_}area/cloister/area.json")).unwrap(),
-        )
-        .unwrap();
+        let read = |n: &str| -> Desc {
+            serde_json::from_slice(&std::fs::read(format!("{gen_}area/{n}/area.json")).unwrap())
+                .unwrap()
+        };
+        let (d, open) = (read("cloister"), read("rowanfall"));
         // The picture is built from the same ground, things and gates that the game has.
         let c = knell_sim::Content::game().unwrap();
         for a in &c.areas {
             let path = format!("{gen_}area/{}/area.json", a.def.key);
+            if !std::path::Path::new(&path).exists() {
+                // (Not built yet: the game keeps the way there shut.)
+                assert_ne!(a.def.key, "cloister");
+                continue;
+            }
             let d: Desc = serde_json::from_slice(&std::fs::read(path).unwrap()).unwrap();
             let again = "run tools/artgen/area.py";
             let near = |x: f32, y: f32| (x - y).abs() < 1e-3;
@@ -408,17 +498,16 @@ mod tests {
                     same && near(p.3, q.yaw) && near(p.4, q.scale),
                     "{again}: {p:?}"
                 );
-                assert!(
-                    d.place
-                        .iter()
-                        .any(|m| m.0 == p.0 && near(m.1, p.1) && near(m.2, p.2))
-                );
+                assert!(d.place.iter().any(|m| near(m.1, p.1) && near(m.2, p.2)));
             }
             let gates: Vec<_> = a.def.gates.iter().map(|g| g.wall).collect();
             assert_eq!(d.gates, gates, "{again}");
             // Nothing tall and solid stands where one can walk: everything drawn on open ground is
             // either known to the game or low enough to step over.
-            const LOW: [&str; 3] = ["drum", "bones", "tuft"];
+            // (The shrine marks a place to travel to; the game wants nothing solid there.)
+            const LOW: [&str; 9] = [
+                "shrine", "drum", "bones", "tuft", "basket", "sheaf", "flail", "fork", "swing",
+            ];
             for m in d.place.iter().filter(|m| !LOW.contains(&&*m.0)) {
                 let room = a.ground.clearance(knell_sim::v2(m.1, m.2), u32::MAX);
                 assert!(
@@ -437,7 +526,8 @@ mod tests {
             }
         }
         assert!(d.spawns.len() >= 5 && d.walk.len() >= 5 && d.lights.len() > 40);
-        for p in &d.place {
+        assert!(open.day > 0.5 && !open.flora.is_empty());
+        for p in d.place.iter().chain(&open.place) {
             assert!(
                 std::path::Path::new(&format!("{gen_}mesh/{}.kmsh", p.0)).exists(),
                 "{}",

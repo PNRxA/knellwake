@@ -2,8 +2,9 @@
 
 use knell_protocol::PlayerId;
 use knell_sim::loot::{Described, describe};
-use knell_sim::{Content, Hero, Slot};
+use knell_sim::{Content, Hero, Place as Slotted, Slot};
 
+use super::between;
 use super::ui::Pen;
 use crate::logic::bag;
 use crate::logic::buttons::{Action, Bindings, name};
@@ -37,6 +38,12 @@ pub enum Screen {
     Bag {
         /// Number of the thing whose use is asked for (pad and keys).
         at: usize,
+    },
+    Tree,
+    Stone {
+        tab: usize,
+        page: usize,
+        pick: Option<Slotted>,
     },
     Invite {
         shown: bool,
@@ -72,6 +79,14 @@ pub enum Do {
     PutOn(usize),
     TakeOff(Slot),
     Drop(usize),
+    Learn(u8),
+    Forget,
+    Stow(Slotted),
+    Sell(Slotted),
+    Reroll(Slotted, usize),
+    Travel(u8, u8),
+    Follow(PlayerId),
+    Night(u8),
     Host,
     StopHosting,
     NewCode,
@@ -89,10 +104,17 @@ pub struct Facts<'a> {
     pub content: &'a Content,
     pub saves: &'a [Place],
     pub hero: Option<&'a Hero>,
+    /// Where the own figure is in the living picture.
+    pub figure: Option<godot::prelude::Vector2>,
     pub state: Option<State>,
     pub hosting: Option<HostView>,
     /// Names of everybody here.
     pub names: Vec<(PlayerId, String)>,
+    /// Waystones one can go to: area, number, name.
+    pub stones: Vec<(u8, u8, String)>,
+    pub tier: u8,
+    /// No enemy is after us: there is time for such things.
+    pub at_ease: bool,
     /// There is a Lilypad server.
     pub online: bool,
     pub joining: bool,
@@ -116,6 +138,8 @@ pub fn draw(p: &mut Pen, s: &mut Screen, f: &Facts, set: &mut Settings) -> Vec<D
         } => settings(p, set, tab, bind, *from_title, &mut out),
         Screen::Pause => pause(p, f, &mut out),
         Screen::Bag { at } => bag_screen(p, f, at, set, &mut out),
+        Screen::Tree => between::tree(p, f, &mut out),
+        Screen::Stone { tab, page, pick } => between::stone(p, f, tab, page, pick, &mut out),
         Screen::Invite { shown, copied } => invite(p, f, set, shown, copied, &mut out),
         Screen::Join { typed, from_title } => join(p, f, set, typed, *from_title, &mut out),
         Screen::Ask {
@@ -141,10 +165,10 @@ pub fn draw(p: &mut Pen, s: &mut Screen, f: &Facts, set: &mut Settings) -> Vec<D
 }
 
 fn accept(p: &Pen) -> &'static str {
-    if p.ui.pad { "A" } else { "Enter" }
+    p.accept()
 }
 fn back(p: &Pen) -> &'static str {
-    if p.ui.pad { "B" } else { "Esc" }
+    p.back()
 }
 
 fn title(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
@@ -223,7 +247,7 @@ fn big(p: &mut Pen, x: f32, y: f32, s: &str) {
     }
 }
 
-fn head(p: &mut Pen, s: &str, w: f32) -> f32 {
+pub fn head(p: &mut Pen, s: &str, w: f32) -> f32 {
     p.shade(0.58);
     let x = ((p.w - w) / 2.0).round();
     p.title(x, 34.0, s);
@@ -469,6 +493,10 @@ fn settings(
                 changed |= p.slider(x, y, w, s, v);
                 y += step;
             }
+            let mut v = usize::from(set.voice);
+            let names = ["as the body", "first", "second"];
+            changed |= p.choice(x, y, w, "Your warden's voice", &names, &mut v);
+            set.voice = v as u8;
         }
         1 => {
             changed |= p.tick(x, y, w, "Fullscreen", &mut set.fullscreen);
@@ -529,22 +557,39 @@ fn settings(
             );
         }
         2 => {
+            let mut e = usize::from(set.ease);
+            changed |= p.choice(
+                x,
+                y,
+                w,
+                "The world is (gentle, normal, hard)",
+                &["gentle", "normal", "hard"],
+                &mut e,
+            );
+            set.ease = e as u8;
+            let what = [
+                "Wounds are lighter, and once in every fight what would be the end is not.",
+                "Can be changed at any time, also in a fight. Nothing is lost by it.",
+                "Wounds are heavier. The nights at the waystone are something else: they change the enemies.",
+            ][e.min(2)];
+            y += step + p.lines(x + 7.0, y + step + 10.0, w - 14.0, what, DIM) + 4.0;
             changed |= p.tick(x, y, w, "Numbers for damage", &mut set.numbers);
-            changed |= p.tick(
-                x,
-                y + step,
-                w,
-                "Hide my IP address when hosting (slower)",
-                &mut set.hide_hosting,
-            );
-            changed |= p.tick(
-                x,
-                y + step * 2.0,
-                w,
-                "Hide my IP address when joining (slower)",
-                &mut set.hide_joining,
-            );
-            p.lines(x + 7.0, y + step * 3.0 + 14.0, w - 14.0, "When hosting, your friends' addresses are hidden too. The online server sees the addresses of all players in any case.", DIM);
+            for (i, (s, v)) in [
+                (
+                    "Hide my IP address when hosting (slower)",
+                    &mut set.hide_hosting,
+                ),
+                (
+                    "Hide my IP address when joining (slower)",
+                    &mut set.hide_joining,
+                ),
+            ]
+            .into_iter()
+            .enumerate()
+            {
+                changed |= p.tick(x, y + step * (i as f32 + 1.0), w, s, v);
+            }
+            p.lines(x + 7.0, y + step * 3.0 + 14.0, w - 14.0, "When hosting, your friends' addresses are hidden too. The online server sees the addresses of all players in any case. With friends, the world is as kind as its host has set it.", DIM);
         }
         _ => {
             let rows = Action::ALL.len().div_ceil(2);
@@ -622,6 +667,9 @@ fn pause(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
     if b(p, "Bag") {
         out.push(Do::Go(Screen::Bag { at: 0 }));
     }
+    if f.at_ease && b(p, "What the bell teaches") {
+        out.push(Do::Go(Screen::Tree));
+    }
     if f.online
         && !away
         && b(
@@ -670,7 +718,7 @@ fn pause(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
     p.hints(&[(accept(p), "Choose"), (back(p), "Go on")]);
 }
 
-fn slot_icon(s: Slot) -> &'static str {
+pub fn slot_icon(s: Slot) -> &'static str {
     match s {
         Slot::Weapon => "weapon",
         Slot::Hood => "hood",
@@ -682,11 +730,11 @@ fn slot_icon(s: Slot) -> &'static str {
 }
 
 pub fn rarity_color(r: u8) -> u32 {
-    [PALE, 0x8fc4e8, GOLD, GREEN][usize::from(r.min(3))]
+    [PALE, 0x8fc4e8, GOLD, GREEN, 0xe08cff][usize::from(r.min(4))]
 }
 
 /// Name, kind and values of a thing; against what is worn, if that is another one.
-fn sheet(
+pub fn sheet(
     p: &mut Pen,
     f: &Facts,
     x: f32,
@@ -745,6 +793,11 @@ fn sheet(
         );
         at += 11.0;
     }
+    let relic = loot.relics.iter().find(|r| r.id == item.relic && r.id != 0);
+    if let Some(r) = relic {
+        at += 2.0;
+        at += p.lines(x + 2.0, at, w - 2.0, &r.text, c);
+    }
     if let Some(o) = &old {
         at += 4.0;
         at += p.lines(x, at, w, &format!("Instead of {}", o.name), DIM);
@@ -757,7 +810,7 @@ fn sheet(
                 Face::Small,
                 x + 2.0,
                 at,
-                &bag::stat_line(s, v),
+                &bag::change_line(s, v),
                 if v > 0.0 { GREEN } else { HOT },
             );
             at += 11.0;
@@ -772,9 +825,16 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &Settings, out: &mut 
         out.push(Do::Play);
         return;
     };
+    // Beside it stands who wears all this, if there is room.
+    let side = if p.w >= 580.0 { 100.0 } else { 0.0 };
     let w = 452.0;
-    let x = head(p, "Bag", w);
+    let left = head(p, "Bag", w + side);
+    let x = left + side;
     let top = 48.0;
+    if let Some(at) = f.figure.filter(|_| side > 0.0) {
+        p.plate(left, top, side - 8.0, 176.0, EDGE);
+        p.picture(left + 1.0, top + 1.0, side - 10.0, 174.0, at, 2.0);
+    }
     let cell = 27.0;
     // worn
     p.plate(x, top, 128.0, 176.0, EDGE);
@@ -862,7 +922,7 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &Settings, out: &mut 
     let st = &hero.stats;
     p.plate(gx, sy, gw, 46.0, EDGE);
     let left = [
-        format!("Level {}", hero.save.sheet.level),
+        format!("Lv {}, {} gold", hero.save.sheet.level, hero.save.gold),
         format!("{:.0} health", st.hp),
         format!("{:.0} power", st.power),
     ];

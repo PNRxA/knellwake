@@ -5,7 +5,7 @@
 //! ```text
 //! let mut view = View::new(&parent, Options::default())?;      // adds its nodes under `parent`
 //! view.load_area("cloister")?;
-//! let me = view.spawn(Kind::Warden(0), pos, yaw);
+//! let me = view.spawn(Kind::Warden(Outfit::plain(0)), pos, yaw);
 //! view.follow(me);
 //! // every frame:
 //! view.place(me, pos, yaw);           // walking, running, standing follow from the motion
@@ -21,14 +21,18 @@
 
 pub mod area;
 pub mod assets;
+mod beast;
 pub mod clips;
 pub mod cloth;
 pub mod demo;
+mod demo_harvest;
 pub mod figure;
+mod flora;
 pub mod fx;
 pub mod hud;
 pub mod lights;
 pub mod moves;
+pub mod outfit;
 pub mod pose;
 
 use std::collections::BTreeMap;
@@ -55,6 +59,7 @@ pub use fx::Shape;
 use fx::{Fx, Seen, snap};
 use lights::{CP, Hue, PPM, SP, Tables, YS};
 pub use moves::Act;
+pub use outfit::Outfit;
 
 type V3 = Vector3;
 /// Spare pixels round the picture for the sub-pixel remainder of the camera.
@@ -124,6 +129,8 @@ pub struct View {
     pub opts: Options,
     pub fx: Fx,
     pub time: f32,
+    /// Time of `turntable`.
+    turned: f32,
     pub area: Option<Area>,
     pub assets: Rc<Assets>,
     figures: BTreeMap<Id, Figure>,
@@ -191,6 +198,7 @@ impl View {
         sun.set_param(godot::classes::light_3d::Param::SHADOW_BLUR, 0.0);
         sun.set_param(godot::classes::light_3d::Param::SHADOW_BIAS, 0.02);
         sun.set_param(godot::classes::light_3d::Param::SHADOW_NORMAL_BIAS, 0.2);
+        sun.set_name("Sun");
         stage.add_child(&sun);
         sun.look_at_from_position(V3::new(-0.42, 0.78, -0.46), V3::ZERO);
         let mut resolve = material("resolve", &[("ramps", assets.ramps_tex.to_variant())]);
@@ -222,6 +230,7 @@ impl View {
             opts,
             fx,
             time: 0.0,
+            turned: 0.0,
             area: None,
             assets,
             figures: BTreeMap::new(),
@@ -282,6 +291,11 @@ impl View {
             .set_shader_parameter("shafts", &on(o.quality != Quality::Low));
         self.resolve
             .set_shader_parameter("hero_line", &on(o.outline));
+        self.fx.budget = match o.quality {
+            Quality::Low => 350,
+            Quality::Medium => 650,
+            Quality::High => 900,
+        };
         let px = if o.quality == Quality::Low {
             2048
         } else {
@@ -301,6 +315,7 @@ impl View {
             &mut self.fx.mark_mat,
         )?;
         self.fx.ground = a.desc.walk.clone();
+        self.fx.daylight(a.open_land());
         self.area = Some(a);
         Ok(())
     }
@@ -329,6 +344,12 @@ impl View {
         f.advance(0.0, &mut Vec::new());
         self.figures.insert(id, f);
         id
+    }
+    /// A warden puts on other things, whatever they are doing.
+    pub fn dress(&mut self, id: Id, o: Outfit) {
+        if let Some(f) = self.figures.get_mut(&id) {
+            f.dress(o);
+        }
     }
     pub fn despawn(&mut self, id: Id) {
         if let Some(f) = self.figures.remove(&id) {
@@ -410,7 +431,7 @@ impl View {
         let Some(f) = self.figures.get_mut(&id) else {
             return;
         };
-        let boss = f.kind == Kind::Wheelbearer;
+        let boss = f.kind.is_boss();
         // white is for one figure at a time; when a blow hits many, the others only light up
         let white = self.time - self.last_white > 0.12;
         if white {
@@ -420,7 +441,12 @@ impl View {
         f.pose.recoil(dir, power * if boss { 0.4 } else { 1.0 });
         let p = f.center() - dir * (0.25 * f.scale());
         let had = self.fx.trauma;
-        self.fx.impact(p, dir, power, true);
+        let made = f.is_made();
+        self.fx.impact(p, dir, power, !made);
+        if made {
+            self.fx
+                .straw(p, 5 + (4.0 * power) as usize, 2.4 + power, dir * 0.8);
+        }
         if mine {
             let stop = [0.05, 0.10, 0.18][((power as usize).max(1) - 1).min(2)];
             self.hitstop(&[id], stop);
@@ -460,6 +486,16 @@ impl View {
         };
         f.dead = true;
         f.look_at(None);
+        // what is made falls to pieces; the horse sinks down first
+        let how = match (f.is_made(), f.kind) {
+            (true, Kind::OldHarrow) => {
+                f.play(Act::HarrowFall, 1.0);
+                self.fades.push((id, 2.6));
+                return;
+            }
+            (true, _) if how != Death::Dissolve => Death::Burst,
+            _ => how,
+        };
         match how {
             Death::Burst => {
                 self.fx.burst(f, dir, power);
@@ -531,6 +567,12 @@ impl View {
             self.vel = V3::ZERO;
         }
     }
+    /// Where the followed figure is.
+    pub fn hero_at(&self) -> Option<V3> {
+        self.me
+            .and_then(|m| self.figures.get(&m))
+            .map(|f| f.pose.pos)
+    }
     /// What the camera should frame this frame (hero, or a point between hero and boss). Without a call it is the followed figure.
     pub fn frame(&mut self, at: V3) {
         self.goal = at;
@@ -597,6 +639,100 @@ impl View {
             .set_position(self.shift - Vector2::splat(EDGE as f32) * k);
     }
 
+    /// Whoever burns, burns: flames over the straw.
+    fn fires(&mut self) {
+        for (id, f) in self
+            .figures
+            .iter()
+            .filter(|x| x.1.visible && x.1.lit && x.1.is_made())
+        {
+            let s = *id as f32 * 0.31;
+            let c = f.center();
+            if f.kind == Kind::OldHarrow {
+                // While he gathers for the lanes of fire they are to be seen, not his own flames.
+                let gathers =
+                    matches!(f.act, Some((Act::Blaze, t, _)) if t < moves::get(Act::Blaze).contact);
+                if gathers {
+                    self.fx.blaze(c + V3::new(0.0, 0.9, 0.0), 0.4, 0.6, 5, s);
+                    self.fx
+                        .light(c + V3::new(0.0, 0.6, 0.8), 3.0, 1.4, Hue::Candle, true);
+                    continue;
+                }
+                let h = f.bone(Bone::Hips).origin;
+                self.fx.blaze(c + V3::new(0.0, 0.45, 0.0), 0.8, 1.05, 9, s);
+                self.fx
+                    .blaze(h + V3::new(0.0, 0.45, 0.0), 0.75, 0.85, 8, s + 0.5);
+                let n = f.bone(Bone::Head).origin;
+                self.fx.blaze(
+                    n.lerp(c, 0.5) + V3::new(0.0, 0.3, 0.0),
+                    0.35,
+                    0.7,
+                    3,
+                    s + 0.2,
+                );
+                self.fx
+                    .light(c + V3::new(0.0, 0.6, 0.8), 5.2, 2.2, Hue::Candle, true);
+            } else {
+                self.fx.blaze(c, f.radius(), 0.55, 3, s);
+                self.fx.light(c, 2.4, 1.3, Hue::Candle, false);
+            }
+        }
+    }
+    /// Whoever is larger than the warden and stands before them is half-drawn where he covers them.
+    fn veil(&mut self, hero: Option<V3>) {
+        let Some(h) = hero else { return };
+        // World pixels, as in the shader.
+        let at = |p: V3| Vector2::new(p.x, p.y * 1.2 * 0.768_375 - p.z * SP) * PPM;
+        let mid = at(h + V3::new(0.0, 0.9, 0.0));
+        let size = 34.0;
+        self.assets
+            .figure
+            .clone()
+            .set_shader_parameter("hole", &V3::new(mid.x, mid.y, size).to_variant());
+        let me = self.me;
+        for (id, f) in &mut self.figures {
+            let large = f.radius() > 0.55 || f.bone(Bone::Head).origin.y > 2.15;
+            let before = f.pose.pos.z > h.z - 0.2 && f.pose.pos.z < h.z + 5.0;
+            let near = (f.pose.pos.x - h.x).abs() < f.radius() + 1.3;
+            f.veil(Some(*id) != me && large && before && near);
+        }
+    }
+    /// Crowns must not hide the hero nor whoever stands near them.
+    fn part_leaves(&mut self, hero: Option<V3>) {
+        let Some((h, a)) = hero.zip(self.area.as_mut()) else {
+            return;
+        };
+        let mut near: Vec<(f32, Vector4)> = self
+            .figures
+            .iter()
+            .filter(|(id, f)| !f.dead && f.visible && Some(**id) != self.me)
+            .map(|(_, f)| {
+                let (p, r) = (f.pose.pos, 0.55 + f.radius() * 0.9);
+                (
+                    p.distance_squared_to(h),
+                    Vector4::new(p.x, p.z, r, f.center().y),
+                )
+            })
+            .collect();
+        near.sort_by(|a, b| a.0.total_cmp(&b.0));
+        let mut at = vec![Vector4::new(h.x, h.z, 1.45, 0.85)];
+        at.extend(near.iter().take(flora::CUTS - 1).map(|x| x.1));
+        a.part(&at);
+    }
+
+    /// Only the followed figure goes on, turned to `yaw`: for a mirror while the world waits.
+    pub fn turntable(&mut self, dt: f32, yaw: f32) {
+        self.turned += dt;
+        let (t, soft) = (self.turned, self.opts.reduced_flash);
+        if let Some(f) = self.me.and_then(|m| self.figures.get_mut(&m)) {
+            f.upright(true);
+            f.pose.yaw = yaw;
+            f.blow(V3::ZERO);
+            f.advance(dt.min(0.1), &mut Vec::new());
+            f.draw(t, dt, snap, soft);
+        }
+    }
+
     // --- every frame -------------------------------------------------------------------------------------------------------------------
     pub fn advance(&mut self, dt: f32) {
         let dt = dt.min(0.1);
@@ -604,9 +740,19 @@ impl View {
         let creep = if self.slow > 0.0 { 0.3 } else { 1.0 };
         self.slow -= dt;
         let fx_dt = dt * creep;
+        self.fx.centre = self.centre;
         // limbs
         let mut events = Vec::new();
+        let wind = self.fx.wind();
         for (id, f) in &mut self.figures {
+            f.upright(false);
+            // The front of a peal takes hold of bodies and cloaks as it passes.
+            let (lean, push) = self.fx.swept(f.pose.pos);
+            if lean != 0.0 && !f.dead {
+                f.pose
+                    .recoil(push, if f.kind.is_warden() { 1.6 } else { 9.0 } * dt);
+            }
+            f.blow(wind.0 * (wind.1 * 11.0) + push * 9.0);
             let mut out = Vec::new();
             f.advance(dt, &mut out);
             events.extend(out.into_iter().map(|e| (*id, e)));
@@ -626,7 +772,7 @@ impl View {
                 Event::Cue(c) => self.fx.cue(c, f),
                 Event::Step(p, _) => {
                     let wet = self.area.as_ref().is_some_and(|a| a.wetness(p) == 2);
-                    let heavy = f.kind == Kind::Wheelbearer;
+                    let heavy = f.kind.is_boss();
                     if f.kind.is_warden() && self.steps.len() < 8 {
                         self.steps.push((p, wet));
                     }
@@ -648,7 +794,19 @@ impl View {
                 continue;
             };
             if f.visible && !f.flying() {
-                *wait -= dt;
+                // (On burning ground nothing lies for long.)
+                *wait -= dt
+                    * if self.fx.on_fire(f.pose.pos) {
+                        5.0
+                    } else {
+                        1.0
+                    };
+                if *wait <= 0.0 && f.kind == Kind::OldHarrow {
+                    self.fx.burst(f, V3::ZERO, 2.0);
+                    self.fx.trauma = 1.0;
+                    f.show(false);
+                    continue;
+                }
                 if *wait <= 0.0 && f.fade.is_none() {
                     f.fade = Some((0.0, 1.1));
                 }
@@ -684,6 +842,7 @@ impl View {
         // where to look
         let hero = self.me.and_then(|m| self.figures.get(&m));
         let hero_pos = hero.map(|h| h.shown.origin);
+        self.veil(hero_pos);
         self.move_camera(dt);
         // light, effects
         self.fx.lights.clear();
@@ -691,19 +850,23 @@ impl View {
             self.size.0 as f32 / 2.0 / PPM,
             self.size.1 as f32 / 2.0 / (PPM * SP),
         );
+        let wardens: Vec<V3> = self
+            .figures
+            .values()
+            .filter(|f| f.kind.is_warden() && f.visible)
+            .map(|f| V3::new(f.pose.pos.x, 0.0, f.pose.pos.z))
+            .collect();
         if let Some(a) = &mut self.area {
-            a.tick(
-                &mut self.fx,
-                self.time,
-                self.centre,
-                half,
-                hero_pos.map(|p| V3::new(p.x, 0.0, p.z)),
-            );
+            let (d, k) = self.fx.wind();
+            a.gust = Vector4::new(d.x, d.z, k, 1e4);
+            a.tick(&mut self.fx, self.time, self.centre, half, &wardens);
         }
         if let Some(p) = hero_pos {
             self.fx
                 .light(V3::new(p.x, 1.5, p.z + 0.55), 2.6, 1.25, Hue::Warden, true);
         }
+        self.part_leaves(hero_pos);
+        self.fires();
         let mut seen = Vec::new();
         let mut bodies = Vec::new();
         for (id, f) in &self.figures {
@@ -715,7 +878,10 @@ impl View {
             let r = f.radius();
             if f.fade.is_none_or(|x| x.0 < 0.5) {
                 let long = if f.dead && !f.flying() { 1.8 } else { 1.0 };
-                self.fx.mark(hips, r * 1.35 * up * long, r * 0.95 * up, 1.5);
+                // (On straw and embers a figure needs a darker place to stand on.)
+                let deep = if self.fx.soil { 2.7 } else { 1.5 };
+                self.fx
+                    .mark(hips, r * 1.35 * up * long, r * 0.95 * up, deep);
             }
             if f.pose.air < 1.2 {
                 bodies.push(lights::Body {
@@ -853,13 +1019,37 @@ impl View {
         let dim = self.fx.dim_now();
         for (k, v) in [
             ("dim", dim),
-            ("moon", 1.0 - dim),
+            (
+                "moon",
+                if self.opts.reduced_flash {
+                    1.0
+                } else {
+                    1.0 - dim
+                },
+            ),
             ("tick", (self.time * 12.0).floor()),
         ] {
             self.resolve.set_shader_parameter(k, &v.to_variant());
         }
         self.resolve
             .set_shader_parameter("org", &self.org.to_variant());
+    }
+
+    /// The two pictures of `logic::readable`: this one says what every pixel is.
+    pub fn review(&mut self, on: bool) {
+        self.resolve
+            .set_shader_parameter("review", &on.to_variant());
+    }
+    /// The rims of all warnings on the floor, as points in the picture.
+    pub fn rims(&self) -> Vec<Vec<(f32, f32)>> {
+        let of = |p: V3| {
+            let q = self.to_picture(p);
+            (q.x, q.y)
+        };
+        let all = self.fx.rims();
+        all.into_iter()
+            .map(|r| r.into_iter().map(of).collect())
+            .collect()
     }
 
     // --- review ------------------------------------------------------------------------------------------------------------------------

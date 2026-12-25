@@ -1,11 +1,12 @@
-# Checks every push. "Run workflow" by hand also makes test builds for Linux and Windows and leaves them with the run for a week:
-# no release, nothing is published anywhere else.
+# Checks every push to main and every pull request, on Linux. Never on a Mac: those are for releases only (docs/RELEASING.md).
+# The packages are made by release.yml, which also runs these checks. For a trial of them, start that one without `publish`.
 name: CI
 
 on:
   push:
-    branches: [main, game]
+    branches: [main]
   pull_request:
+  workflow_call:
   workflow_dispatch:
 
 permissions:
@@ -27,7 +28,7 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal -c clippy -c rustfmt
@@ -38,10 +39,16 @@ jobs:
       - name: Godot and a software renderer
         run: |
           sudo apt-get update
-          sudo apt-get install -y xvfb mesa-vulkan-drivers libvulkan1
+          sudo apt-get install -y xvfb mesa-vulkan-drivers libvulkan1 python3-yaml
           curl -fsSLo /tmp/godot.zip "https://github.com/godotengine/godot/releases/download/$GODOT-stable/Godot_v$GODOT-stable_linux.x86_64.zip"
           unzip -q /tmp/godot.zip -d /tmp/godot
           sudo install /tmp/godot/Godot_v*_linux.x86_64 /usr/local/bin/godot
+      - name: The release scripts, the workflows, and the licences of all crates on all systems
+        run: |
+          python3 scripts/test_release.py
+          python3 scripts/test_third_party.py
+          python3 scripts/release.py check
+          python3 scripts/third_party.py check
       - run: cargo build --locked -p knell-client
       - name: Import, and a short run of the real client
         run: |
@@ -52,35 +59,11 @@ jobs:
           grep -q knell godot/.godot/extension_list.cfg
           timeout 600 godot --headless --path godot --import
           scripts/smoke.sh short out/smoke
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
           name: smoke
           path: out/smoke
           retention-days: 7
           if-no-files-found: ignore
-
-  test-build:
-    if: github.event_name == 'workflow_dispatch'
-    needs: test
-    strategy:
-      matrix:
-        include:
-          - { os: ubuntu-22.04, name: linux, lib: libknell_client.so, zip: linux.x86_64 }
-          - { os: windows-latest, name: windows, lib: knell_client.dll, zip: win64.exe }
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          persist-credentials: false
-      - run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal -c clippy -c rustfmt
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-      - run: cargo build --locked --release -p knell-client
-      - name: Put it together
-        run: scripts/testbuild.sh ${{ matrix.name }} "target/release/${{ matrix.lib }}" "Godot_v$GODOT-stable_${{ matrix.zip }}"
-      - uses: actions/upload-artifact@v4
-        with:
-          name: knellwake-test-${{ matrix.name }}
-          path: out/testbuild/${{ matrix.name }}
-          retention-days: 7
+          overwrite: true # for a re-run

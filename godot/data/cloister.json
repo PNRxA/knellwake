@@ -1,5 +1,5 @@
 {
-  "id": 1, "key": "cloister", "name": "Saint Ebb's Cloister", "level": 1,
+  "id": 1, "key": "cloister", "name": "Saint Ebb's Cloister", "level": 1, "fierce": [0.55, 0.9],
   "start": [-6, 3],
   "walk": [
     { "poly": [[-11,-5],[-4,-5],[-4,-8],[10,-8],[10,9.5],[-11,9.5]] },
@@ -63,6 +63,7 @@
     { "mesh": "brazier", "at": [51, -31], "r": 0.45 }, { "mesh": "brazier", "at": [75, -31], "r": 0.45 },
     { "mesh": "statue_a", "at": [51, -45.4], "yaw": 18, "r": 0.7 }, { "mesh": "statue_b", "at": [75, -45.4], "yaw": -18, "r": 0.7 }
   ],
+  "waypoints": [ { "key": "lychgate", "at": [-7, 5.5] }, { "key": "garth", "at": [34.5, 7] }, { "key": "bell_walk", "at": [55, -9] }, { "key": "court", "at": [63, -24.5] } ],
   "gates": [
     { "key": "garth_gate", "wall": [31, 13, 37, 13, 0.6], "after": ["garth"] },
     { "key": "short_way", "wall": [49, -8.5, 49, -3.5, 0.6], "after": ["bell_walk"] },
@@ -70,37 +71,37 @@
     { "key": "court_gate", "wall": [60, -21, 66, -21, 0.6], "after": ["bell_walk"] }
   ],
   "groups": [
-    { "key": "lychgate", "zone": [4, 0, 9], "rest": [5, 1], "left": 1,
+    { "key": "lychgate", "zone": [4, 0, 9], "rest": [5, 1], "left": 2,
       "waves": [
         [ { "foe": "gaunt", "n": 3, "at": [5, 0], "within": 2 } ],
         [ { "foe": "gaunt", "n": 4, "at": [6, 1], "within": 3, "buried": true } ]
       ] },
-    { "key": "garth", "zone": [34, -2, 10], "rest": [34, 8.5], "left": 4,
+    { "key": "garth", "zone": [34, -2, 10], "rest": [34, 8.5], "left": 7,
       "waves": [
-        [ { "foe": "gaunt", "n": 9, "at": [33, -5], "within": 4.5 }, { "foe": "mourner", "n": 1, "at": [39, 0], "within": 1 } ],
-        [ { "foe": "gaunt", "n": 7, "at": [31, 1], "within": 4, "buried": true }, { "foe": "candler", "n": 1, "at": [44, -11], "more": false }, { "foe": "mourner", "n": 1, "at": [40, 7], "within": 1 } ]
+        [ { "foe": "gaunt", "n": 7, "at": [33, -5], "within": 4.5 }, { "foe": "mourner", "n": 2, "at": [39, 0], "within": 2 } ],
+        [ { "foe": "gaunt", "n": 6, "at": [31, 1], "within": 4, "buried": true }, { "foe": "candler", "n": 1, "at": [44, -11], "more": false }, { "foe": "mourner", "n": 2, "at": [40, 6], "within": 2 } ]
       ] },
-    { "key": "ossuary", "zone": [34, 25, 8.5], "rest": [40, 25], "left": 3,
+    { "key": "ossuary", "zone": [34, 25, 8.5], "rest": [40, 25], "left": 6,
       "waves": [
-        [ { "foe": "gaunt", "n": 12, "at": [34, 25], "within": 6, "buried": true } ],
-        [ { "foe": "mourner", "n": 2, "at": [34, 31], "within": 2 }, { "foe": "penitent", "n": 1, "at": [41, 25], "more": false } ]
+        [ { "foe": "gaunt", "n": 8, "at": [34, 25], "within": 6, "buried": true }, { "foe": "mourner", "n": 1, "at": [40, 22], "within": 1 }, { "foe": "candler", "n": 1, "at": [28, 25], "within": 1 } ],
+        [ { "foe": "mourner", "n": 3, "at": [34, 31], "within": 2 }, { "foe": "gaunt", "n": 4, "at": [34, 25], "within": 5, "buried": true }, { "foe": "penitent", "n": 1, "at": [41, 25], "more": false } ]
       ] },
-    { "key": "refectory", "zone": [58, 22, 10], "rest": [62.5, 16], "left": 4,
+    { "key": "refectory", "zone": [58, 22, 10], "rest": [62.5, 16], "left": 7,
       "waves": [
-        [ { "foe": "pallbearer", "n": 2, "at": [61, 22], "within": 2 }, { "foe": "gaunt", "n": 8, "at": [64, 22], "within": 3.5 }, { "foe": "candler", "n": 1, "at": [71, 22], "within": 1 } ],
-        [ { "foe": "penitent", "n": 1, "at": [73, 23], "within": 1 }, { "foe": "mourner", "n": 2, "at": [63, 27.6], "within": 1 }, { "foe": "gaunt", "n": 8, "at": [57, 22], "within": 4, "buried": true } ]
+        [ { "foe": "pallbearer", "n": 2, "at": [61, 22], "within": 2 }, { "foe": "gaunt", "n": 6, "at": [64, 22], "within": 3.5 }, { "foe": "candler", "n": 2, "at": [71, 22], "within": 1 } ],
+        [ { "foe": "penitent", "n": 1, "at": [73, 23], "within": 1 }, { "foe": "mourner", "n": 3, "at": [63, 27], "within": 1.5 }, { "foe": "gaunt", "n": 6, "at": [57, 22], "within": 4, "buried": true } ]
       ] },
-    { "key": "bell_walk", "zone": [63, -5, 9], "rest": [63, -16], "left": 5,
+    { "key": "bell_walk", "zone": [63, -5, 9], "rest": [63, -16], "left": 8,
       "waves": [
-        [ { "foe": "gaunt", "n": 12, "at": [63, -8], "within": 4 }, { "foe": "pallbearer", "n": 1, "at": [63, -5], "within": 1 }, { "foe": "candler", "n": 1, "at": [58, -15], "within": 1 } ],
-        [ { "foe": "mourner", "n": 3, "at": [69, -14], "within": 2 }, { "foe": "penitent", "n": 1, "at": [63, -15], "within": 1, "elite": true, "more": false } ],
-        [ { "foe": "gaunt", "n": 10, "at": [62, -7], "within": 5, "buried": true }, { "foe": "pallbearer", "n": 1, "at": [70, -4], "within": 1 }, { "foe": "candler", "n": 1, "at": [70, -14], "within": 1, "more": false } ]
+        [ { "foe": "gaunt", "n": 8, "at": [63, -8], "within": 4 }, { "foe": "pallbearer", "n": 2, "at": [63, -5], "within": 1.5 }, { "foe": "candler", "n": 2, "at": [58, -15], "within": 1.5 } ],
+        [ { "foe": "mourner", "n": 4, "at": [69, -14], "within": 2 }, { "foe": "penitent", "n": 1, "at": [63, -15], "within": 1, "elite": true, "more": false } ],
+        [ { "foe": "gaunt", "n": 7, "at": [62, -7], "within": 5, "buried": true }, { "foe": "mourner", "n": 2, "at": [58, -13], "within": 1.5 }, { "foe": "pallbearer", "n": 1, "at": [70, -4], "within": 1 }, { "foe": "candler", "n": 1, "at": [70, -14], "within": 1, "more": false } ]
       ] },
     { "key": "court", "zone": [63, -39.5, 10.5], "rest": [63, -24.5],
       "waves": [ [ { "foe": "wheelbearer", "at": [63, -45], "more": false } ] ] }
   ],
   "exits": [
-    { "at": [63, -50, 1.6], "to": "rowanfall", "arrive": [0, 0], "after": ["court"] }
+    { "at": [63, -50, 1.6], "to": "rowanfall", "arrive": [-6, 7.5], "after": ["court"] }
   ],
   "hazards": [
     { "key": "masonry", "zone": { "poly": [[52,-17],[74,-17],[74,4],[52,4]] }, "every": [3.5, 7], "radius": 1.5, "windup": 1.5, "damage": 22, "near": 3 }

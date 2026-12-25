@@ -6,14 +6,18 @@ use std::sync::Arc;
 
 use serde::Deserialize;
 
+use crate::fire::Stubble;
 use crate::geom::{Shape, V2, mix};
 use crate::ground::Ground;
+pub use crate::growth::*;
 
-const FILES: [&str; 4] = [
+const FILES: [&str; 6] = [
     include_str!("../../../godot/data/foes.json"),
     include_str!("../../../godot/data/hero.json"),
     include_str!("../../../godot/data/loot.json"),
+    include_str!("../../../godot/data/growth.json"),
     include_str!("../../../godot/data/cloister.json"),
+    include_str!("../../../godot/data/rowanfall.json"),
 ];
 
 #[derive(Debug, thiserror::Error)]
@@ -29,6 +33,7 @@ pub struct Content {
     pub foes: Vec<FoeDef>,
     pub hero: HeroDef,
     pub loot: LootDef,
+    pub growth: GrowthDef,
     pub areas: Vec<Area>,
     /// The same on both sides, or they can't play together.
     pub hash: u32,
@@ -38,6 +43,7 @@ pub struct Content {
 pub struct Area {
     pub def: AreaDef,
     pub ground: Ground,
+    pub stubble: Stubble,
 }
 
 fn one() -> f32 {
@@ -74,6 +80,13 @@ pub struct FoeDef {
     pub sight: f32,
     pub mind: Vec<Mind>,
     pub attacks: Vec<AttackDef>,
+    /// Walls and water are nothing to it.
+    #[serde(default)]
+    pub flies: bool,
+    /// It can be set on fire. (Others are only hurt by it.)
+    pub tinder: Option<Tinder>,
+    /// What becomes of it off balance, if that is more than usual.
+    pub fall: Option<Fall>,
     /// Bosses have them.
     #[serde(default)]
     pub phases: Vec<Phase>,
@@ -87,6 +100,22 @@ impl FoeDef {
     pub fn attack(&self, i: usize) -> &AttackDef {
         &self.attacks[i.min(self.attacks.len() - 1)]
     }
+}
+
+/// How something burns: so many seconds and that is its end, `speed` times as fast meanwhile.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Tinder {
+    pub secs: f32,
+    pub speed: f32,
+}
+
+/// It lies there for so long, and blows do so many times their damage.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Fall {
+    pub secs: f32,
+    pub times: f32,
 }
 
 /// One habit. An enemy has several; each adds to what it does (`mind.rs`). Everybody goes after
@@ -112,6 +141,11 @@ pub enum Mind {
     Tend { behind: f32 },
     /// Never farther than this from where it began.
     Stay { radius: f32 },
+    /// Goes behind the one of its kind before it, until it is near the target.
+    File { gap: f32 },
+    /// Stands like a thing of the place until somebody comes as near as this, or hits it. Does so
+    /// again when nobody has been near for `again` seconds.
+    Pose { near: f32, again: f32 },
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -131,6 +165,9 @@ pub struct Phase {
     pub armour: f32,
     /// The first attack of the phase.
     pub first: Option<String>,
+    /// It burns from now on, which does it no harm.
+    #[serde(default)]
+    pub lit: bool,
 }
 
 /// An attack of an enemy, or a blow or skill of the hero.
@@ -176,8 +213,22 @@ pub struct AttackDef {
     /// Blows alone don't interrupt it, only a Toll.
     #[serde(default)]
     pub firm: bool,
-    /// Danger that stays where it came down.
+    /// Danger that stays where it came down (a dash: all along its way).
     pub leaves: Option<Leaves>,
+    /// Only while it burns (`true`) or does not.
+    pub lit: Option<bool>,
+    /// It is the end of the attacker, too.
+    #[serde(default)]
+    pub ends: bool,
+    /// A dash that runs into something solid: off balance for so long, and the armour is gone.
+    pub crash: Option<f32>,
+    /// A dash that tears up a furrow of this width.
+    pub ploughs: Option<f32>,
+    /// A dash that crosses an older furrow: off balance for so long.
+    pub trips: Option<f32>,
+    /// Hero only: times it can be used more before it has to recover.
+    #[serde(default)]
+    pub charges: u8,
 }
 
 fn short() -> f32 {
@@ -190,11 +241,18 @@ pub struct Leaves {
     pub radius: f32,
     pub secs: f32,
     /// Every half second.
+    #[serde(default)]
     pub damage: f32,
+    /// One slides on it.
+    #[serde(default)]
+    pub slick: bool,
+    /// What can burn there does.
+    #[serde(default)]
+    pub fire: bool,
 }
 
 /// The shape of an attack. From `from`, in direction `dir`.
-#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Strike {
     Arc {
@@ -203,6 +261,11 @@ pub enum Strike {
     },
     /// The attacker itself moves along this line while the attack is active.
     Dash {
+        length: f32,
+        width: f32,
+    },
+    /// A line that is hit all at once.
+    Lane {
         length: f32,
         width: f32,
     },
@@ -238,12 +301,23 @@ pub enum Strike {
         heal: f32,
         haste: f32,
     },
-    /// Calls others out of the ground.
+    /// Calls others: out of the ground, or into the air if they fly. They are its own, and end with
+    /// it. Not if it has `most` already.
     Call {
         foe: CallKey,
         count: u8,
         radius: f32,
+        #[serde(default = "eight")]
+        most: u8,
     },
+    /// Those it has called do this attack now, towards it.
+    Order {
+        attack: String,
+    },
+}
+
+fn eight() -> u8 {
+    8
 }
 
 /// Index of an enemy kind, by `id`.
@@ -290,7 +364,14 @@ impl AttackDef {
             Strike::Wave { radius, width } => {
                 (d.len() - radius * part).abs() < width / 2.0 + r * 0.5
             }
-            Strike::Shots { .. } | Strike::Aura { .. } | Strike::Call { .. } => false,
+            Strike::Lane { length, width } => {
+                let along = d.dot(dir);
+                along > -r && along < length + r && d.cross(dir).abs() < width / 2.0 + r
+            }
+            Strike::Shots { .. }
+            | Strike::Aura { .. }
+            | Strike::Call { .. }
+            | Strike::Order { .. } => false,
         }
     }
 }
@@ -369,6 +450,7 @@ pub struct LootDef {
     pub bases: Vec<BaseDef>,
     pub rarities: Vec<RarityDef>,
     pub affixes: Vec<AffixDef>,
+    pub relics: Vec<RelicDef>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize)]
@@ -402,6 +484,12 @@ pub enum Stat {
     Bell,
     /// Health for each blow that lands.
     Leech,
+    /// Percent more health.
+    Vigour,
+    /// Percent more gold.
+    Greed,
+    /// How much more than one Toll the bell can hold, in percent.
+    Throat,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -465,6 +553,15 @@ pub struct AreaDef {
     /// Without these.
     #[serde(default)]
     pub block: Vec<Shape>,
+    /// Stops feet, but no shots and no eyes. No walls stand at its edge. Fords are gaps in it.
+    #[serde(default)]
+    pub water: Vec<Shape>,
+    /// What grows on the ground.
+    #[serde(default)]
+    pub patches: Vec<PatchDef>,
+    /// Places one can come back to.
+    #[serde(default)]
+    pub waypoints: Vec<WayDef>,
     /// What stands around. The picture is built from the same list (`tools/artgen/area.py`).
     #[serde(default)]
     pub props: Vec<PropDef>,
@@ -475,6 +572,22 @@ pub struct AreaDef {
     pub exits: Vec<ExitDef>,
     #[serde(default)]
     pub hazards: Vec<HazardDef>,
+    /// What the damage of everything here is multiplied with, at its first group and at its last: how the campaign gets harder.
+    #[serde(default = "even")]
+    pub fierce: [f32; 2],
+}
+
+fn even() -> [f32; 2] {
+    [1.0, 1.0]
+}
+
+impl AreaDef {
+    /// (By how many groups are done, so that everybody knows it.)
+    pub fn fierce(&self, cleared: u32) -> f32 {
+        let last = self.groups.len().saturating_sub(1).max(1) as f32;
+        let part = (cleared.count_ones() as f32 / last).min(1.0);
+        self.fierce[0] + (self.fierce[1] - self.fierce[0]) * part
+    }
 }
 
 /// A thing on the ground, and the round (or long) place it takes there.
@@ -519,6 +632,27 @@ impl PropDef {
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
+pub struct PatchDef {
+    pub kind: PatchKind,
+    pub shape: Shape,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PatchKind {
+    /// Burns, and burns its neighbours (`fire.rs`).
+    Stubble,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct WayDef {
+    pub key: String,
+    pub at: V2,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct GateDef {
     #[serde(default)]
     pub key: String,
@@ -557,6 +691,12 @@ pub struct Spawn {
     pub buried: bool,
     #[serde(default)]
     pub elite: bool,
+    /// Pretends to be a thing (needs the habit `pose`).
+    #[serde(default)]
+    pub posed: bool,
+    /// On fire from the beginning.
+    #[serde(default)]
+    pub lit: bool,
     /// More of them with more players. Off for bosses.
     #[serde(default = "yes")]
     pub more: bool,
@@ -589,11 +729,27 @@ pub struct HazardDef {
     pub zone: Shape,
     /// Seconds between two, at random.
     pub every: [f32; 2],
+    #[serde(default)]
     pub radius: f32,
     pub windup: f32,
+    #[serde(default)]
     pub damage: f32,
     /// How far from a player.
+    #[serde(default)]
     pub near: f32,
+    /// What can burn there does.
+    #[serde(default)]
+    pub sets_fire: bool,
+    /// Not a thing that falls but wind: everybody in the zone is pushed.
+    pub gust: Option<GustDef>,
+}
+
+/// Who has something solid close by on the side the wind comes from is not pushed.
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GustDef {
+    pub metres: f32,
+    pub secs: f32,
 }
 
 // --------------------------------------------------------------------------------------------
@@ -606,17 +762,15 @@ pub fn level_times(level: u8) -> f32 {
 impl Content {
     /// The content of the game.
     pub fn game() -> Result<Arc<Content>, ContentError> {
-        Self::parse(FILES[0], FILES[1], FILES[2], &FILES[3..]).map(Arc::new)
+        Self::parse([FILES[0], FILES[1], FILES[2], FILES[3]], &FILES[4..]).map(Arc::new)
     }
 
     /// Reads and checks. (Tests bring their own files.)
     pub fn parse(
-        foes: &str,
-        hero: &str,
-        loot: &str,
+        [foes, hero, loot, growth]: [&str; 4],
         areas: &[&str],
     ) -> Result<Content, ContentError> {
-        let mut all = vec![foes, hero, loot];
+        let mut all = vec![foes, hero, loot, growth];
         all.extend(areas);
         // (Without the line ends, which git may change.)
         let hash = all.iter().flat_map(|s| s.bytes()).filter(|b| *b != b'\r');
@@ -627,12 +781,14 @@ impl Content {
             serde_json::from_str(foes).map_err(|e| ContentError::Json("foes", e))?;
         let hero = serde_json::from_str(hero).map_err(|e| ContentError::Json("hero", e))?;
         let loot = serde_json::from_str(loot).map_err(|e| ContentError::Json("loot", e))?;
+        let growth = serde_json::from_str(growth).map_err(|e| ContentError::Json("growth", e))?;
         let defs: Result<Vec<AreaDef>, _> = areas.iter().map(|a| serde_json::from_str(a)).collect();
         let defs = defs.map_err(|e| ContentError::Json("an area", e))?;
         let areas = defs
             .into_iter()
             .map(|def| Area {
                 ground: Ground::new(&def),
+                stubble: Stubble::new(&def),
                 def,
             })
             .collect();
@@ -640,6 +796,7 @@ impl Content {
             foes,
             hero,
             loot,
+            growth,
             areas,
             hash: mix(&[hash]) as u32,
         };
@@ -690,6 +847,15 @@ impl Content {
                     a.near <= 3 && a.far <= 2,
                     format!("{k}/{}: near or far", a.key),
                 )?;
+                if let Strike::Order { attack } = &a.strike {
+                    // (Some kind it calls knows it.)
+                    let called = f.attacks.iter().filter_map(|b| match b.strike {
+                        Strike::Call { foe, .. } => self.foe(foe.0),
+                        _ => None,
+                    });
+                    let ok = called.flat_map(|c| &c.attacks).any(|b| b.key == *attack);
+                    ensure(ok, format!("{k}/{}: orders whom?", a.key))?;
+                }
                 if let Strike::Call { foe, .. } = a.strike {
                     ensure(
                         self.foe(foe.0).is_some(),
@@ -716,6 +882,7 @@ impl Content {
             !self.loot.bases.is_empty() && !self.loot.rarities.is_empty(),
             "loot".into(),
         )?;
+        self.check_growth()?;
         for a in &self.areas {
             let (k, g) = (&a.def.key, &a.ground);
             ensure(
@@ -750,7 +917,8 @@ impl Content {
                         format!("{k}: who is {}?", s.foe),
                     )?;
                     ensure(
-                        reached(s.at),
+                        // (Things may stand in the middle: they are put beside them.)
+                        reached(g.free(s.at, 0.6, u32::MAX)),
                         format!("{k}: {} at {:?} is out of reach", s.foe, s.at),
                     )?;
                 }

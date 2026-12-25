@@ -27,8 +27,24 @@ R=dict(
  grass='K0 G0 G1 G2 G3 G4 G5 G5', heather='K0 V1 V1 V2 V3 V4 V4 F4', wheat='K0 G1 G2 G3 G4 G5 G5 F5', slate='K0 K1 N0 N1 N2 N3 N4 N5', orange='K0 A1 A1 A2 A3 A4 A5 A6', foam='N3 N3 N4 N5 N6 N7 WW WW', cape='K0 R0 R0 R1 R2 R3 R3 R4',
  # new ones go at the END: ids are baked into the meshes (build.sh rebuilds them all)
  linen='K0 K1 N0 B0 F1 F2 B2 F4')
-ramps=list(R); json.dump({n:i for i,n in enumerate(ramps)},open(D+'ramps.json','w'))
-im=np.zeros((64,8,3),np.uint8)
-for i,n in enumerate(ramps):
-    for k,c in enumerate(R[n].split()): im[i,k]=rgb[names.index(c)]
-Image.fromarray(im).save(D+'tex/ramps.kpng','PNG'); print(len(names),'colours',len(ramps),'ramps')
+# ramps given directly as colours (line + 7 shades); shared by all areas
+X=dict(
+ straw='4a2b26 7c4d2c a87434 cc9a3e e6bd55 f6d97c ffeda8 fffbdd', leafred='33101f 5c1826 8a2430 b73a2e dc5c30 f08a3e fbb85a ffe08e', leafgold='3a2320 6a4026 97622a c48a30 e6b040 f7d05c ffe98e fffbd0',
+ stubble='3a2326 6a4230 8f6034 b5843c d2a54a e8c463 f7dd8b fff2bf', wicker='23141c 432728 684030 8d5f3a b28449 d3aa61 edcf88 fff0c0', apple='3a0f1c 6c1722 a0262a cf3f30 e8663a f49b4c fcd06c fff0b0',
+ must='2b1618 4e2a1c 7a4420 a86527 cf8b33 ecb64c fadb80 fff5c8', char='0c080c 1a1216 2a1e20 3b2b2a 4e3a34 665048 84705f a89680', rook='0a0a14 12131f 1c2033 2a3049 3e4a66 5c6e88 8a9cae c4d0d4',
+ sack='2a1c22 4a3533 6e5344 937459 b69a74 d3bc92 ecdcb4 fffbe0', plumcloth='1c0f22 2f1a35 47284a 613860 7e4f76 9f6f8c c49aa6 e8cdc8', blueblack='0b0d18 141a2c 1f2a42 2f3f5c 45597a 647c98 90a8b8 c8d8d8')
+# the same places by day: only what the ground, plants, water and stone are made of changes; figures keep their colours
+DAY=dict(
+ stone='2a1f2b 4a4150 6b6068 8d8178 ad9f88 cbbd9c e6dab4 fbf3d2', wall='261b27 41374a 5c5160 7a6e70 9a8c7d bba98d d9c9a4 f4e9c4', moss='1a2620 24382c 35523a 557038 7e8c3a aaa646 d2bf5a efdc86', grass='1d2a22 2a4030 44602f 6d7c33 98933a c2a845 e0c35c f6e08c',
+ earth='2b1a22 4a2c2c 6c4334 8f5f41 b07f52 cda069 e5c48c f7e4b6', water='1f2c46 2c4768 3c6a8c 5490a8 7ab4bc a6d3cc d4ece0 ffffff', bark='1c1220 2e1f2e 45303a 5f4647 7c6054 9b7d66 bfa080 e2c9a2', wood='24151e 412736 5f3b37 815440 a2734f c09567 dcba88 f4deb2',
+ iron='16121e 262433 3a3a4c 525669 6f7788 949fa8 bfc8c4 eef2e2', heather='2c1a34 4a2a4e 6a3c66 8c547c ae7490 cf9ba4 e8c4bc fbe8da', dust='5a4440 6f5648 866a55 9d8064 b59876 cbb08a dfc9a0 f3e2bc', rain='6d7c33 98933a c2a845 c2a845 e0c35c e0c35c f6e08c fff6cf')
+hexs=lambda q:[[int(c[i:i+2],16) for i in (0,2,4)] for c in q.split()]
+ramps=list(R)+list(X); json.dump({n:i for i,n in enumerate(ramps)},open(D+'ramps.json','w')); assert len(ramps)<=64
+# on a field of straw the straw folk have to stand out: the field is browner and cooler than they are
+DAY['stubble']='2e2230 4a3440 65493f 82623f 9f8050 bb9d63 d3ba80 eadbae'
+base={n:[rgb[names.index(c)] for c in R[n].split()] for n in R}|{n:hexs(X[n]) for n in X}
+for file,over in (('ramps',{}),('ramps_day',DAY)):
+    im=np.zeros((64,8,3),np.uint8)
+    for i,n in enumerate(ramps): im[i]=hexs(over[n]) if n in over else base[n]
+    Image.fromarray(im).save(D+f'tex/{file}.kpng','PNG')
+print(len(names),'colours',len(ramps),'ramps')

@@ -13,16 +13,19 @@ Knellwake server
 
   --port N              where to listen (7717)
   --seats N             players at once, 1 to 8 (4)
+  --tier N              how hard the world is, 0 to 4 (0)
   --behind-proxy        only a reverse proxy can reach the port: believe its X-Forwarded-For
   --lilypad-server A    let friends join by a code (or LILYPAD_SERVER); needs a build with
                         --features lilypad
   --lilypad-identity F  key file that keeps the code the same (or LILYPAD_IDENTITY;
                         knellwake.lilypad.key). The code is written to F.code, never to the log
+  --version
 ";
 
 struct Args {
     port: u16,
     seats: usize,
+    tier: u8,
     proxy: bool,
     lilypad: Option<String>,
     identity: String,
@@ -33,6 +36,7 @@ fn args() -> Result<Args, String> {
     let mut a = Args {
         port: 7717,
         seats: 4,
+        tier: 0,
         proxy: false,
         lilypad: env("LILYPAD_SERVER"),
         identity: env("LILYPAD_IDENTITY").unwrap_or("knellwake.lilypad.key".into()),
@@ -44,9 +48,14 @@ fn args() -> Result<Args, String> {
         match k.as_str() {
             "--port" => a.port = value()?.parse().map_err(bad)?,
             "--seats" => a.seats = value()?.parse().map_err(bad)?,
+            "--tier" => a.tier = value()?.parse().map_err(bad)?,
             "--behind-proxy" => a.proxy = true,
             "--lilypad-server" => a.lilypad = Some(value()?).filter(|v| !v.trim().is_empty()),
             "--lilypad-identity" => a.identity = value()?,
+            "--version" => {
+                println!("knell-server {}", env!("CARGO_PKG_VERSION"));
+                std::process::exit(0);
+            }
             _ => return Err(HELP.into()),
         }
     }
@@ -58,7 +67,8 @@ fn run() -> Result<(), String> {
     let content = Content::game().map_err(|e| e.to_string())?;
     let mut seed = [0; 8];
     getrandom::fill(&mut seed).map_err(|e| e.to_string())?;
-    let world = World::new(content, u64::from_le_bytes(seed));
+    let mut world = World::new(content, u64::from_le_bytes(seed));
+    world.set_tier(a.tier);
     // (Both kinds of addresses where the system can do that.)
     let listener = TcpListener::bind((Ipv6Addr::UNSPECIFIED, a.port))
         .or_else(|_| TcpListener::bind(("0.0.0.0", a.port)))

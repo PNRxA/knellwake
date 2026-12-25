@@ -19,6 +19,7 @@ pub struct One {
     pub dealt: f32,
     pub crowd: usize,
     pub found: Vec<Item>,
+    pub bag: Vec<Item>,
     pub heard: Vec<ServerMsg>,
     pub bytes: usize,
 }
@@ -73,6 +74,7 @@ impl Table {
             dealt: 0.0,
             crowd: 0,
             found: Vec::new(),
+            bag: Vec::new(),
             heard: Vec::new(),
             bytes: 0,
         });
@@ -101,12 +103,19 @@ impl Table {
                 }
                 if let ServerMsg::Loot { item, .. } = &msg {
                     p.found.push(item.clone());
-                    wear_better(&self.content, &mut p.hero, item);
+                    p.bag.push(item.clone());
                 }
                 p.heard.push(msg.clone());
             }
         }
         for p in &mut self.players {
+            if p.hero.at_ease(&p.mirror) && !p.passive {
+                p.bot
+                    .tidy(&self.content, &mut p.hero, std::mem::take(&mut p.bag));
+                if let Some(m) = p.bot.say(&self.content, &p.hero, &p.mirror) {
+                    self.world.handle(p.id, m);
+                }
+            }
             p.mirror.step(&self.content, FRAME);
             p.crowd = p.crowd.max(
                 p.mirror
@@ -148,24 +157,5 @@ impl Table {
             }
         }
         false
-    }
-}
-
-/// Puts it on if the character is the stronger for it.
-pub fn wear_better(c: &Content, h: &mut Hero, item: &Item) {
-    let worth = |s: Stats| s.power * (1.0 + s.crit) * s.hp / (1.0 - s.guard) + s.leech * 40.0;
-    let before = worth(h.stats);
-    let old = h.wear(item.clone());
-    if worth(h.stats) < before {
-        let _ = c;
-        match old {
-            Some(old) => {
-                h.wear(old);
-            }
-            None => {
-                h.save.worn.pop();
-                h.stats = stats(c, h.save.sheet.level, &h.save.worn);
-            }
-        }
     }
 }

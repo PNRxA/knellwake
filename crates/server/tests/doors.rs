@@ -55,14 +55,14 @@ async fn say(ws: &mut Ws, m: &ClientMsg) {
         .ok();
 }
 
-/// The next message that is no snapshot. `None`: the connection has ended.
+/// The next message that is neither a snapshot nor about the realm. `None`: the connection has ended.
 async fn hear(ws: &mut Ws) -> Option<ServerMsg> {
     let next = async {
         loop {
             match ws.next().await {
                 Some(Ok(Message::Binary(b))) => {
                     match decode::<ServerMsg>(&b, MAX_SERVER_BYTES).unwrap() {
-                        ServerMsg::Snapshot(_) => {}
+                        ServerMsg::Snapshot(_) | ServerMsg::Realm { .. } => {}
                         m => return Some(m),
                     }
                 }
@@ -222,13 +222,11 @@ async fn a_seat_is_kept_for_whoever_has_its_token() {
     let (a2, token2, again, _) = enter(to, Some(token)).await;
     assert_eq!(again, id);
     assert_ne!(token, token2, "every proof is good once");
-    assert_eq!(
-        [hear(&mut a).await, hear(&mut a).await]
-            .into_iter()
-            .flatten()
-            .last(),
-        Some(ServerMsg::Bye(Bye::Replaced))
-    );
+    let mut last = None;
+    while let Some(m) = hear(&mut a).await {
+        last = Some(m);
+    }
+    assert_eq!(last, Some(ServerMsg::Bye(Bye::Replaced)));
     let mut c = open(to, &[]).await.unwrap();
     say(&mut c, &hello(None)).await;
     assert_eq!(hear(&mut c).await, Some(ServerMsg::Rejected(Reject::Full)));
@@ -275,4 +273,50 @@ async fn whoever_says_nothing_or_too_much() {
         silent.try_read(&mut b).unwrap_or(0)
     });
     assert_eq!(end.await.unwrap(), 0);
+}
+
+/// Also when they are talking all the time just then.
+#[tokio::test]
+async fn everybody_hears_the_goodbye() {
+    for _ in 0..25 {
+        let options = Options::default();
+        let hub = Hub::start(world(), None, vec![guests()], options)
+            .map_err(|e| e.0)
+            .unwrap();
+        let (ws, ..) = enter(hub.addrs()[0], None).await;
+        let (mut sink, mut source) = ws.split();
+        let talk = async {
+            let state = encode(&ClientMsg::State(PlayerState::default())).unwrap();
+            while sink
+                .send(Message::Binary(state.clone().into()))
+                .await
+                .is_ok()
+            {
+                tokio::task::yield_now().await;
+            }
+            std::future::pending::<()>().await;
+        };
+        let stop = async {
+            tokio::time::sleep(Duration::from_millis(20)).await;
+            tokio::task::spawn_blocking(move || hub.stop())
+                .await
+                .unwrap();
+            std::future::pending::<()>().await;
+        };
+        let bye = async {
+            let mut last = None;
+            while let Some(Ok(m)) = source.next().await {
+                if let Message::Binary(b) = m {
+                    last = decode::<ServerMsg>(&b, MAX_SERVER_BYTES).ok();
+                }
+            }
+            last
+        };
+        let last = tokio::select! {
+            last = bye => last,
+            () = talk => None,
+            () = stop => None,
+        };
+        assert_eq!(last, Some(ServerMsg::Bye(Bye::Closing)));
+    }
 }

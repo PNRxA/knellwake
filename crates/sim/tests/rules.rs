@@ -52,6 +52,16 @@ fn hit(w: &mut World, id: PlayerId, enemy: EnemyId, damage: u16, stagger: u8, di
     w.handle(id, m);
 }
 
+fn ring(pos: V2) -> ClientMsg {
+    ClientMsg::Toll {
+        pos: pos.into(),
+        radius: 48,
+        damage: 14,
+        crack: 90,
+        small: false,
+    }
+}
+
 fn foe(w: &World, id: EnemyId) -> &Foe {
     w.foes(1).iter().find(|f| f.id == id).expect("it is alive")
 }
@@ -186,7 +196,7 @@ fn armour_holds_until_a_toll_cracks_it() {
     let f = foe(&w, g);
     assert_eq!((f.hp, f.armour), (f.hp_max - 20.0, f.armour_max - 50.0));
     w.drain();
-    w.handle(me, ClientMsg::Toll { pos: HERE.into() });
+    w.handle(me, ring(HERE));
     let out: Vec<_> = w.drain().into_iter().map(|m| m.1).collect();
     assert!(
         has(&out, |m| matches!(m, ServerMsg::Cracked { .. })),
@@ -198,7 +208,7 @@ fn armour_holds_until_a_toll_cracks_it() {
     assert_eq!(foe(&w, g).hp, before - 50.0);
     // Too far away for the next one.
     let far = w.put(1, "gaunt", v2(5.0, 7.0)).unwrap();
-    w.handle(me, ClientMsg::Toll { pos: HERE.into() });
+    w.handle(me, ring(HERE));
     assert_ne!(foe(&w, far).act, Act::Stagger);
 }
 
@@ -234,15 +244,10 @@ fn two_tolls_are_a_peal_that_lifts_friends() {
     stand(&mut w, bryn, HERE + v2(3.0, 0.0));
     stand(&mut w, cass, HERE + v2(5.0, 0.0));
     w.handle(cass, ClientMsg::Downed);
-    w.handle(cass, ClientMsg::Toll { pos: HERE.into() });
+    w.handle(cass, ring(HERE));
     w.drain();
     let toll = |w: &mut World, id, x| {
-        w.handle(
-            id,
-            ClientMsg::Toll {
-                pos: (HERE + v2(x, 0.0)).into(),
-            },
-        );
+        w.handle(id, ring(HERE + v2(x, 0.0)));
         w.drain().into_iter().map(|m| m.1).collect::<Vec<_>>()
     };
     // Whoever is down can't ring, and one alone is no peal.
@@ -366,10 +371,10 @@ fn everybody_has_loot_of_their_own() {
     assert!(!a.found.is_empty() && !b.found.is_empty() && a.found != b.found);
     // The tables: every item makes sense, better ones are rarer.
     let mut rng = geom::Rng::new(1);
-    let mut n = [0; 4];
+    let mut n = [0; 5];
     for i in 0..4000 {
         let level = 1 + (i % 20) as u8;
-        let item = loot::roll(&c.loot, level, 0, &mut rng).unwrap();
+        let item = loot::roll(&c.loot, level, (0, 1.0), &mut rng).unwrap();
         n[usize::from(item.rarity)] += 1;
         let d = loot::describe(&c.loot, &item).unwrap();
         assert_eq!(d.stats.len(), 1 + item.affixes.len());
@@ -381,7 +386,7 @@ fn everybody_has_loot_of_their_own() {
         n[0] > n[1] && n[1] > n[2] && n[2] > n[3] && n[3] > 40,
         "{n:?}"
     );
-    assert!(loot::drops(&c.loot, 3.0, 1, &mut rng).len() == 3);
+    assert!(loot::drops(&c.loot, (3.0, 1.0), 1, &mut rng).len() == 3);
 }
 
 #[test]
@@ -484,7 +489,7 @@ fn other(foes: &str) -> std::sync::Arc<Content> {
     let (hero, loot) = (read("hero"), read("loot"));
     let areas = [area(1, 2), area(2, 9)];
     let areas = areas.each_ref().map(String::as_str);
-    std::sync::Arc::new(Content::parse(foes, &hero, &loot, &areas).unwrap())
+    std::sync::Arc::new(Content::parse([foes, &hero, &loot, &read("growth")], &areas).unwrap())
 }
 
 #[test]
@@ -566,7 +571,7 @@ fn a_lost_world_goes_on() {
     let (at, snap) = bryn.mirror.last();
     let (area, foes) = (bryn.mirror.area, snap.enemies.len());
     assert!(foes > 5 && area.cleared != 0);
-    let mut world = World::go_on(t.content.clone(), 99, at, area, &snap);
+    let mut world = World::go_on(t.content.clone(), 99, at, area, &snap, (0, &[]));
     assert!(world.now().abs_diff(at) < 50);
     assert_eq!(world.foes(1).len(), foes);
     let id = world
@@ -605,7 +610,7 @@ fn nonsense_does_no_harm() {
         };
         let enemy = EnemyId(r.below(60) as u16);
         let any = r.bits();
-        let m = match r.below(9) {
+        let m = match r.below(12) {
             0 => ClientMsg::State(PlayerState {
                 pos,
                 ..Default::default()
@@ -619,7 +624,13 @@ fn nonsense_does_no_harm() {
                 dir: Angle(any as u8),
                 push: 255,
             },
-            2 => ClientMsg::Toll { pos },
+            2 => ClientMsg::Toll {
+                pos,
+                radius: any as u8,
+                damage: any as u16,
+                crack: any as u16,
+                small: any & 1 == 0,
+            },
             3 => ClientMsg::Lift {
                 friend: PlayerId(any as u8),
             },
@@ -627,6 +638,14 @@ fn nonsense_does_no_harm() {
             5 => ClientMsg::Downed,
             6 => ClientMsg::Ping { pos, kind: 255 },
             7 => ClientMsg::Hurt { amount: 65535 },
+            8 => ClientMsg::Travel {
+                area: any as u8 % 4,
+                way: (any >> 8) as u8,
+            },
+            9 => ClientMsg::Follow {
+                friend: PlayerId((any >> 8) as u8 % 9),
+            },
+            10 => ClientMsg::Spark { pos },
             _ => ClientMsg::Cast {
                 source: 255,
                 pos,
@@ -645,4 +664,58 @@ fn nonsense_does_no_harm() {
     w.step(f32::NAN);
     w.step(-1.0);
     w.step(f32::INFINITY);
+}
+
+/// In a gentle world wounds are lighter, and the first blow of a fight that would be the last is not.
+#[test]
+fn a_gentle_world_gives_a_second_chance() {
+    let blow = |ease: u8, hp: f32| {
+        let mut t = Table::new(3);
+        t.join("Ada");
+        t.world.set_ease(ease);
+        t.run(0.3, |_| false);
+        let p = &mut t.players[0];
+        assert_eq!(p.mirror.ease, ease);
+        p.hero.hp = hp;
+        let mut outs = Vec::new();
+        for i in 0..2 {
+            let at = p.mirror.now as u32;
+            let zone = Zone {
+                at,
+                kind: ZoneKind::Hazard(0),
+                pos: p.hero.pos.into(),
+                radius: 32,
+                windup: 0,
+                life: 0,
+                damage: 100,
+            };
+            p.mirror.take(&t.content, &ServerMsg::Zone(zone));
+            for _ in 0..if i == 0 { 150 } else { 30 } {
+                p.mirror.step(&t.content, FRAME);
+                outs.extend(p.hero.step(FRAME, &Input::default(), &mut p.mirror));
+                // (Somebody is near all the time: it is one fight.)
+            }
+        }
+        (outs, p.hero.hp, p.hero.downed)
+    };
+    let hurt = |o: &[Out]| {
+        o.iter()
+            .find_map(|o| match o {
+                Out::Hurt { amount } => Some(*amount),
+                _ => None,
+            })
+            .unwrap()
+    };
+    let (gentle, normal, hard) = (blow(GENTLE, 900.0), blow(NORMAL, 900.0), blow(HARD, 900.0));
+    assert_eq!(
+        (hurt(&gentle.0), hurt(&normal.0), hurt(&hard.0)),
+        (60.0, 100.0, 135.0)
+    );
+    let (outs, _, down) = blow(GENTLE, 20.0);
+    assert!(
+        outs.iter().any(|o| matches!(o, Out::Spared)) && down,
+        "once, not twice"
+    );
+    let (outs, _, down) = blow(NORMAL, 20.0);
+    assert!(!outs.iter().any(|o| matches!(o, Out::Spared)) && down);
 }

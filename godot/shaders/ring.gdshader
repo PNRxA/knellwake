@@ -2,7 +2,7 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, skip_vertex_transform, fog_disabled, shadows_disabled;
 #include "common.gdshaderinc"
 // Rose window of light on the floor: two rims, twelve lancets with tracery, a small inner rose. One-pixel lines.
-instance uniform float draw = 0.0; instance uniform float heat = 0.0; instance uniform float gone = 0.0; uniform float tick = 0.0; uniform float r_a; instance uniform float R = 5.0;
+instance uniform float draw = 0.0; instance uniform float heat = 0.0; instance uniform float gone = 0.0; instance uniform float thin = 0.0; /* 1: only the rim is left */ uniform float tick = 0.0; uniform float r_a; instance uniform float R = 5.0;
 varying vec2 q;
 void vertex() { q = VERTEX.xz * 2.4 * R; vec3 w = (MODEL_MATRIX * vec4(q.x, 0.0, q.y, 1.0)).xyz; w.y *= YS; VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz; VERTEX.z += 0.03; NORMAL = vec3(0.0, SP, CP); }
 float ln(float d, float w) { return step(abs(d), w); }
@@ -11,6 +11,7 @@ void fragment() {
 	if (gone > 0.0 && hash1(FRAGCOORD.xy / 2.0) < gone * 1.2) discard;
 	float on = 0.0, l = 3.0;
 	on = max(on, ln(r - 0.985, px * 1.5)); on = max(on, ln(r - 0.93, px)); on = max(on, ln(r - 0.40, px * 1.2)); on = max(on, ln(r - 0.365, px)); on = max(on, ln(r - 0.12, px));
+	if (thin > 0.5) { if (r < 0.90) discard; }
 	if (on > 0.5) l = 4.3;
 	float n = 12.0; float s = TAU / n; float b = (fract(a / s) - 0.5) * s; vec2 p = vec2(cos(b), sin(b)) * r;
 	float hw = p.x < 0.70 ? 0.10 + 0.075 * (p.x - 0.42) / 0.28 : 0.175 * sqrt(clamp((0.905 - p.x) / 0.205, 0.0, 1.0));

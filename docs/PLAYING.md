@@ -1,6 +1,14 @@
 # Playing
 
 ## Starting it
+Unpack the archive for your system from the [releases](https://github.com/PNRxA/knellwake/releases), keep its files together, and start
+`knellwake.exe`, `knellwake.x86_64` or `Knellwake.app`. Nothing is signed by a developer known to Microsoft or Apple, so they ask first:
+
+* Windows, "Windows protected your PC": *More info*, *Run anyway*.
+* macOS (11 or later): try to open it once, then *System Settings*, *Privacy & Security*, *Open Anyway*. If it is said to be damaged:
+  `xattr -cr Knellwake.app` in the Terminal.
+
+### From the source
 Rust (stable), [Godot 4.7.1](https://godotengine.org) as `godot`, and [just](https://just.systems):
 
 ```sh
@@ -40,12 +48,23 @@ Health comes back when nothing has hurt you for 5 s, and half of it when a group
 friend helps, for as long as one of you stands. When nobody does, all wake after 3 s at the last quiet place, with everything
 they carry; what has been cleared stays so.
 
-Things lie in a column of light: white, gold, green for the rarest. Everybody sees only their own. The bag compares them with
-what you wear.
+Things lie in a column of light: white, blue, gold, green, and violet for relics. Everybody sees only their own. The bag
+compares them with what you wear; what you put on is seen on you at once, by your friends as well.
+
+## Between the fights
+Each level gives a point for the **tree** (in the menu, when no enemy is near). **Waystones** wake when you come near; at one of
+them you can travel to any other that is awake, or to a friend, put things into the **stash**, sell them for gold, have the
+**smith** change one value of a thing, and begin a harder **night** once the boss has fallen.
+
+Behind the cloister's boss a gate leads on to **Rowanfall**. There:
+* Stubble burns, and the fire spreads. A square hurts from a moment after it catches until it is black; black ground is safe.
+* Furrows slow you down. Spilt must is slippery and hurts nobody.
+* When the wind rises it is announced; get behind something solid.
+* Some scarecrows are not scarecrows.
 
 ## Friends
-Only if a [Lilypad](https://github.com/PNRxA/lilypad) server is set (`LILYPAD_SERVER` when building or starting, or `lilypad`
-in `settings.json`); otherwise the buttons are not there.
+Released versions can do this at once. One built from the source needs the address of a [Lilypad](https://github.com/PNRxA/lilypad)
+server (`LILYPAD_SERVER` when building or starting, or `lilypad` in `settings.json`); otherwise the buttons are not there.
 
 * **Invite**: Menu, Invite friends, Open the world. The code is hidden until you ask for it, and can be copied without showing
   it. Nothing stops: friends appear beside you.
@@ -58,14 +77,16 @@ Alone, the world waits while a screen is open. With friends it does not.
 
 ## Where things are saved
 In Godot's user folder for the game: `characters/warden-N.json`, `settings.json`, each with the version before it as `.bak`. A
-removed warden is only renamed. Wardens keep level, things and looks; the cloister fills anew each time.
+removed warden is only renamed. Wardens keep level, things and looks; so do
+the waystones; what was cleared fills anew each time.
 
 ## Checking it
 ```sh
 just check                    # formatting, clippy, tests
 just smoke                    # title, menus, bag, settings in the real client
-just smoke solo               # the real client clears the area, by a bot; pictures in out/smoke
+just smoke solo               # the real client clears both areas, by a bot; pictures in out/smoke
 just smoke hurt               # the same by a bot that dodges nothing
+just smoke players            # eight kinds of players, good and bad, and a table of how they fared
 just smoke together           # two clients through a Lilypad server on this computer; the guest is killed and comes back
 ```
 They need xvfb and a Vulkan driver; software is enough. Pictures of moments can be chosen with `--shots=boss_fight,loot`; the

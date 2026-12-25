@@ -1,8 +1,11 @@
 //! One area while somebody is in it: its enemies, groups, gates and dangers.
 
+use std::collections::VecDeque;
+
 use knell_protocol::{Act, AreaState, BossInfo, EnemyId, HitKind, ServerMsg, Zone, ZoneKind};
 
 use crate::content::{Area, Content, Spawn, Strike};
+use crate::fire::Fires;
 use crate::foe::{Around, Deed, Foe, Mate, Prey, RISE, Turns};
 use crate::geom::{Rng, V2, v2};
 use crate::ground::Flow;
@@ -17,6 +20,23 @@ const CROWD: usize = 60;
 const FLOW_SECS: f32 = 0.25;
 /// Enemies follow over ways of this length.
 const FLOW_REACH: f32 = 45.0;
+
+/// Fire costs enemies this part of their health every half second (bosses nothing).
+const FIRE: f32 = 0.055;
+/// Torn ground stays until so many newer furrows are there.
+pub const FURROWS: usize = 6;
+/// A waypoint is open once somebody has been so near.
+const WAY: f32 = 4.5;
+
+/// A wind that blows or is about to.
+#[derive(Debug, Clone, Copy)]
+pub struct Gust {
+    /// When it was announced, in ms.
+    pub at: u32,
+    /// Index of the hazard.
+    pub hazard: usize,
+    pub dir: V2,
+}
 
 /// Whom an event concerns.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -51,6 +71,15 @@ pub struct Blow {
     pub by: Option<usize>,
 }
 
+/// Something that comes down on enemies, too.
+struct Falling {
+    left: f32,
+    pos: V2,
+    radius: f32,
+    damage: f32,
+    fire: bool,
+}
+
 pub struct Run {
     /// Index into `Content::areas`.
     pub area: usize,
@@ -61,9 +90,21 @@ pub struct Run {
     alone: Vec<f32>,
     pub rest: V2,
     pub zones: Vec<Zone>,
+    pub fires: Fires,
+    pub furrows: VecDeque<(V2, V2, f32)>,
+    pub gust: Option<Gust>,
+    /// One bit for each open waypoint.
+    pub ways: u32,
+    /// Index of the tier of the world, and the level of enemies here with it.
+    tier: usize,
+    pub level: u8,
+    /// Until fire hurts again.
+    scorch: f32,
+    /// Players here.
+    crowd: usize,
     hazards: Vec<f32>,
-    /// Places where something comes down on enemies too: when, where, radius, damage.
-    falling: Vec<(f32, V2, f32, f32)>,
+
+    falling: Vec<Falling>,
     flows: [Option<Flow>; 8],
     flow_age: [f32; 8],
     gaps: [f32; 8],
@@ -75,7 +116,7 @@ pub struct Run {
 }
 
 impl Run {
-    pub fn new(c: &Content, area: usize, seed: u64) -> Self {
+    pub fn new(c: &Content, area: usize, tier: usize, seed: u64) -> Self {
         let def = &c.areas[area].def;
         let mut rng = Rng::new(seed);
         let mut run = Self {
@@ -86,6 +127,14 @@ impl Run {
             alone: vec![0.0; def.groups.len()],
             rest: def.start,
             zones: Vec::new(),
+            fires: Fires::default(),
+            furrows: VecDeque::new(),
+            gust: None,
+            ways: 0,
+            tier,
+            level: def.level.saturating_add(c.growth.tiers[tier].levels),
+            scorch: 0.0,
+            crowd: 1,
             hazards: def
                 .hazards
                 .iter()
@@ -116,6 +165,7 @@ impl Run {
             }
         }
         self.foes = foes;
+        self.ways |= state.ways;
         self.gates(c);
         self.told = self.state(c);
     }
@@ -126,11 +176,15 @@ impl Run {
         i.is_some_and(|i| self.stages[i] == Stage::Cleared)
     }
 
+    /// The groups that are cleared, as bits.
+    fn done(&self) -> u32 {
+        let all = self.stages.iter().enumerate();
+        all.filter(|(_, s)| **s == Stage::Cleared)
+            .fold(0, |b, (i, _)| b | 1 << i)
+    }
+
     pub fn state(&self, c: &Content) -> AreaState {
-        let cleared = self.stages.iter().enumerate();
-        let cleared = cleared
-            .filter(|(_, s)| **s == Stage::Cleared)
-            .fold(0, |b, (i, _)| b | 1 << i);
+        let cleared = self.done();
         let boss = self
             .foes
             .iter()
@@ -139,6 +193,7 @@ impl Run {
             area: c.areas[self.area].def.id,
             cleared,
             open: self.open,
+            ways: self.ways,
             boss: boss.map(|f| BossInfo {
                 enemy: f.id,
                 kind: c.foes[f.def].id,
@@ -160,6 +215,9 @@ impl Run {
         self.foes.clear();
         self.zones.clear();
         self.falling.clear();
+        self.fires.clear();
+        self.furrows.clear();
+        self.gust = None;
         for s in &mut self.stages {
             if *s != Stage::Cleared {
                 *s = Stage::Waiting;
@@ -180,9 +238,16 @@ impl Run {
         let area = &c.areas[self.area];
         self.zones
             .retain(|z| at < z.at + u32::from(z.windup) + u32::from(z.life));
+        for (i, w) in area.def.waypoints.iter().enumerate() {
+            if here.iter().any(|p| p.dist(w.at) < WAY) {
+                self.ways |= 1 << i;
+            }
+        }
+        self.crowd = here.len();
         self.groups(c, dt, here, ids);
         self.come_down(c, at, dt);
-        self.hazards(area, at, dt, prey);
+        self.hazards(c, area, at, dt, prey);
+        self.burn(c, area, at, dt);
         self.find_ways(area, dt, prey);
         self.act(c, area, at, dt, prey, ids);
         let state = self.state(c);
@@ -263,9 +328,16 @@ impl Run {
             };
             for _ in 0..(s.n as f32 * more).round() as u32 {
                 let at = self.rng.around(s.at, s.within);
-                self.add(c, def, group, at, (players, s.elite), ids);
+                let elites = c.growth.tiers[self.tier].elites;
+                let elite = s.elite || s.more && elites > 0.0 && self.rng.unit() < elites;
+                self.add(c, def, group, at, (players, elite), ids);
                 let f = self.foes.last_mut().expect("just added");
-                if awake {
+                if s.lit {
+                    f.lit = c.foes[def].tinder.map(|t| t.secs * 3.0);
+                }
+                if s.posed {
+                    f.begin(Act::Posed, 0.0);
+                } else if awake {
                     f.awake = true;
                     f.begin(Act::Rise, RISE);
                 } else if s.buried {
@@ -288,7 +360,7 @@ impl Run {
         let (area, d) = (&c.areas[self.area], &c.foes[def]);
         let pos = area.ground.free(at, d.radius + 0.1, self.open);
         *ids = ids.wrapping_add(1);
-        let hp = hp_times(area.def.level, players, d.is_boss());
+        let hp = self.hp_times(c, players, d.is_boss());
         let id = EnemyId(*ids);
         self.foes
             .push(Foe::new(id, def, d, group, pos, (hp, elite), &mut self.rng));
@@ -296,11 +368,11 @@ impl Run {
 
     /// The number of players here has changed: enemies keep the part of their health they have.
     pub fn rescale(&mut self, c: &Content, players: usize) {
-        let level = c.areas[self.area].def.level;
+        let times = [false, true].map(|boss| self.hp_times(c, players, boss));
         for f in &mut self.foes {
             let d = &c.foes[f.def];
             let size = if f.elite { 1.8 } else { 1.0 };
-            let max = d.hp * size * hp_times(level, players, d.is_boss());
+            let max = d.hp * size * times[usize::from(d.is_boss())];
             f.hp *= max / f.hp_max;
             f.hp_max = max;
         }
@@ -308,7 +380,7 @@ impl Run {
 
     // ---- Dangers of the place ----------------------------------------------------------------
 
-    fn hazards(&mut self, area: &Area, at: u32, dt: f32, prey: &[Option<Prey>; 8]) {
+    fn hazards(&mut self, c: &Content, area: &Area, at: u32, dt: f32, prey: &[Option<Prey>; 8]) {
         for (i, h) in area.def.hazards.iter().enumerate() {
             let inside: Vec<V2> = prey
                 .iter()
@@ -325,12 +397,32 @@ impl Run {
                 continue;
             }
             self.hazards[i] = self.rng.range(h.every[0], h.every[1]);
+            if h.gust.is_some() {
+                // From anywhere, but the way it blows is seen before.
+                let dir = V2::from_angle(self.rng.range(0.0, std::f32::consts::TAU));
+                self.gust = Some(Gust { at, hazard: i, dir });
+                let dir = knell_protocol::Angle::new(dir.angle());
+                let gust = ServerMsg::Gust {
+                    at,
+                    hazard: i as u8,
+                    dir,
+                };
+                self.out.push((Scope::Area, gust));
+                continue;
+            }
             let near = inside[self.rng.below(inside.len())];
             let pos = area
                 .ground
                 .free(self.rng.around(near, h.near), 0.3, self.open);
-            let damage = h.damage * crate::content::level_times(area.def.level);
-            self.falling.push((h.windup, pos, h.radius, damage));
+            let damage = h.damage * self.hits(c);
+            let (left, radius, fire) = (h.windup, h.radius, h.sets_fire);
+            self.falling.push(Falling {
+                left,
+                pos,
+                radius,
+                damage,
+                fire,
+            });
             self.danger(Zone {
                 at,
                 kind: ZoneKind::Hazard(i as u8),
@@ -351,10 +443,19 @@ impl Run {
 
     fn come_down(&mut self, c: &Content, at: u32, dt: f32) {
         for f in &mut self.falling {
-            f.0 -= dt;
+            f.left -= dt;
         }
-        while let Some(i) = self.falling.iter().position(|f| f.0 <= 0.0) {
-            let (_, pos, radius, damage) = self.falling.swap_remove(i);
+        while let Some(i) = self.falling.iter().position(|f| f.left <= 0.0) {
+            let Falling {
+                pos,
+                radius,
+                damage,
+                fire,
+                ..
+            } = self.falling.swap_remove(i);
+            if fire {
+                self.ignite(&c.areas[self.area], at, pos, radius);
+            }
             let hit = self
                 .foes
                 .iter()
@@ -369,6 +470,130 @@ impl Run {
                     by: None,
                 };
                 self.blow(c, at, id, blow);
+            }
+        }
+    }
+
+    /// What the damage of enemies and dangers is multiplied with here.
+    pub fn hits(&self, c: &Content) -> f32 {
+        let fierce = c.areas[self.area].def.fierce(self.done());
+        crate::content::level_times(self.level) * c.growth.tiers[self.tier].damage * fierce
+    }
+
+    /// Sets fire to all stubble within `radius`.
+    pub fn ignite(&mut self, area: &Area, at: u32, pos: V2, radius: f32) {
+        let n = radius.ceil() as i32;
+        let mut cells = Vec::new();
+        for z in -n..=n {
+            for x in -n..=n {
+                let off = v2(x as f32, z as f32);
+                if off.len() <= radius
+                    && let Some(c) = area.stubble.cell(pos + off)
+                    && self.fires.light(c, at)
+                {
+                    cells.push(c);
+                }
+            }
+        }
+        self.tell_fire(at, &cells);
+    }
+
+    fn tell_fire(&mut self, at: u32, cells: &[u16]) {
+        for some in cells.chunks(96) {
+            let cells = some.iter().copied().collect();
+            self.out.push((Scope::Area, ServerMsg::Fire { at, cells }));
+        }
+    }
+
+    /// The wind that blows at this moment: its direction and metres a second.
+    pub fn wind(&self, area: &Area, at: u32) -> Option<(V2, f32, usize)> {
+        let g = self.gust?;
+        let h = &area.def.hazards[g.hazard];
+        let (gust, since) = (h.gust?, at.saturating_sub(g.at) as f32 / 1000.0 - h.windup);
+        (since >= 0.0 && since < gust.secs).then_some((g.dir, gust.metres / gust.secs, g.hazard))
+    }
+
+    /// Fire and wind.
+    fn burn(&mut self, c: &Content, area: &Area, at: u32, dt: f32) {
+        let wind = self.wind(area, at);
+        let dir = wind.map_or(V2::ZERO, |w| w.0);
+        let new = self.fires.step(&area.stubble, at, dt, dir, &mut self.rng);
+        self.tell_fire(at, &new);
+        if let Some((dir, speed, hazard)) = wind {
+            let zone = &area.def.hazards[hazard].zone;
+            for f in self.foes.iter_mut().filter(|f| f.act != Act::Hidden) {
+                let d = &c.foes[f.def];
+                let out = !zone.contains(f.pos) || d.is_boss();
+                if !out && !crate::growth::sheltered(&area.ground, f.pos, dir, self.open) {
+                    f.push(d, &area.ground, self.open, dir * (speed * dt));
+                }
+            }
+        }
+        // Those that burn set fire to what they walk on, and to their like.
+        let lit: Vec<(EnemyId, V2)> = self
+            .foes
+            .iter()
+            .filter(|f| f.lit.is_some())
+            .map(|f| (f.id, f.pos))
+            .collect();
+        for (_, p) in &lit {
+            if area
+                .stubble
+                .cell(*p)
+                .is_some_and(|c| self.fires.light(c, at))
+            {
+                let cell = area.stubble.cell(*p).unwrap_or_default();
+                self.tell_fire(at, &[cell]);
+            }
+        }
+        for f in self.foes.iter_mut().filter(|f| f.lit.is_none()) {
+            let Some(t) = c.foes[f.def].tinder else {
+                continue;
+            };
+            let hot = self.fires.hot(&area.stubble, f.pos, at);
+            let beside = lit.iter().any(|(_, p)| p.dist(f.pos) < 0.9);
+            if hot || beside && self.rng.unit() < 1.2 * dt {
+                f.lit = Some(t.secs);
+                if f.act == Act::Posed {
+                    f.unmask();
+                }
+            }
+        }
+        let mut dead = Vec::new();
+        for f in &mut self.foes {
+            if let Some(left) = &mut f.lit {
+                *left -= dt;
+                if *left <= 0.0 {
+                    dead.push(f.id);
+                }
+            }
+        }
+        self.scorch -= dt;
+        if self.scorch <= 0.0 {
+            self.scorch = 0.5;
+            for f in &mut self.foes {
+                let d = &c.foes[f.def];
+                let safe = d.flies || d.is_boss() || f.untouchable();
+                if !safe && self.fires.hot(&area.stubble, f.pos, at) {
+                    f.hp -= f.hp_max * FIRE;
+                    if f.hp <= 0.0 {
+                        dead.push(f.id);
+                    }
+                }
+            }
+        }
+        dead.sort();
+        dead.dedup();
+        for id in dead {
+            if let Some(i) = self.foes.iter().position(|f| f.id == id) {
+                // (Whoever has hurt it most has done this, too.)
+                let by = self.foes[i]
+                    .anger
+                    .iter()
+                    .enumerate()
+                    .max_by(|a, b| a.1.total_cmp(b.1));
+                let by = by.filter(|b| *b.1 > 0.0).map(|b| b.0);
+                self.die(c, i, by);
             }
         }
     }
@@ -412,12 +637,16 @@ impl Run {
         ids: &mut u16,
     ) {
         let mate = |f: &Foe| Mate {
+            id: f.id,
+            group: f.group,
+            owner: f.owner,
             pos: f.pos,
             def: f.def,
             radius: c.foes[f.def].radius,
             weight: c.foes[f.def].weight,
             awake: f.awake,
             buried: f.act == Act::Hidden,
+            posed: f.act == Act::Posed,
             hurt: f.hp < f.hp_max * 0.75,
         };
         let mates: Vec<Mate> = self.foes.iter().map(mate).collect();
@@ -429,7 +658,9 @@ impl Run {
         for f in &self.foes {
             f.count(&c.foes[f.def], &mut turns);
         }
+        let furrows = self.furrows.make_contiguous();
         let around = Around {
+            furrows,
             ground: &area.ground,
             open: self.open,
             prey,
@@ -441,13 +672,14 @@ impl Run {
         let mut order: Vec<usize> = (0..self.foes.len()).collect();
         order.sort_by(|a, b| self.foes[*b].waited.total_cmp(&self.foes[*a].waited));
         let (mut landed, mut seen) = (Vec::new(), Vec::new());
+        let (mut dashed, mut falls) = (Vec::new(), Vec::new());
         for i in order {
             let f = &mut self.foes[i];
             let d = &c.foes[f.def];
             if !f.awake && f.act == Act::Idle {
                 let sees = |p: &Prey| {
                     let r = p.pos.dist(f.pos);
-                    r < d.sight && area.ground.clear(f.pos, p.pos, 0.2, self.open)
+                    r < d.sight && area.ground.sees(f.pos, p.pos, self.open)
                 };
                 if prey.iter().flatten().any(sees) {
                     seen.push(f.group);
@@ -457,12 +689,29 @@ impl Run {
             f.step(d, &around, &mut turns, &mut self.rng, |deed| match deed {
                 Deed::Say(m) => self.out.push((Scope::Near(pos), m)),
                 Deed::Lands => landed.push(id),
+                Deed::Dashed(from) => dashed.push((id, from)),
+                Deed::Falls(secs) => falls.push((id, secs)),
             });
         }
         self.gaps = turns.gap;
         self.apart(c, area);
         for g in seen {
             self.wake(g);
+        }
+        for (id, from) in dashed {
+            self.dashed(c, area, at, id, from);
+        }
+        for (id, secs) in falls {
+            if let Some(i) = self.foes.iter().position(|f| f.id == id) {
+                // It is its own fault: the armour is gone, too.
+                if self.foes[i].armour > 0.0 {
+                    self.foes[i].armour = 0.0;
+                    let pos = self.foes[i].pos;
+                    self.out
+                        .push((Scope::Near(pos), ServerMsg::Cracked { at, enemy: id }));
+                }
+                self.unbalance(c, at, i, secs);
+            }
         }
         for id in landed {
             self.lands(c, area, at, id, ids);
@@ -495,6 +744,58 @@ impl Run {
         }
     }
 
+    /// What a dash leaves behind, once it is over.
+    fn dashed(&mut self, c: &Content, area: &Area, at: u32, id: EnemyId, from: V2) {
+        let Some(f) = self.foes.iter().find(|f| f.id == id) else {
+            return;
+        };
+        let (d, i, to) = (&c.foes[f.def], f.attack, f.pos);
+        let def = d.attack(i);
+        if let Some(width) = def.ploughs.filter(|_| from.dist(to) > 2.0) {
+            self.furrows.push_back((from, to, width / 2.0));
+            if self.furrows.len() > FURROWS {
+                self.furrows.pop_front();
+            }
+            let furrow = ServerMsg::Furrow {
+                at,
+                from: from.into(),
+                to: to.into(),
+                width: (width * 16.0) as u8,
+            };
+            self.out.push((Scope::Area, furrow));
+        }
+        if let Some(l) = def.leaves {
+            let n = (from.dist(to) / (l.radius * 1.8)).ceil().clamp(1.0, 14.0);
+            for k in 0..n as usize {
+                let p = from + (to - from) * (k as f32 / n);
+                self.leaves(c, area, at, (d.id, i as u8), p, l);
+            }
+        }
+    }
+
+    fn leaves(
+        &mut self,
+        c: &Content,
+        area: &Area,
+        at: u32,
+        (kind, attack): (u8, u8),
+        pos: V2,
+        l: crate::content::Leaves,
+    ) {
+        if l.fire {
+            self.ignite(area, at, pos, l.radius);
+        }
+        self.danger(Zone {
+            at,
+            kind: ZoneKind::Attack { kind, attack },
+            pos: pos.into(),
+            radius: (l.radius * 16.0) as u8,
+            windup: 0,
+            life: (l.secs * 1000.0) as u16,
+            damage: (l.damage * self.hits(c)).round() as u16,
+        });
+    }
+
     /// The announced attack happens. Players see to it themselves whether it hits them.
     fn lands(&mut self, c: &Content, area: &Area, at: u32, id: EnemyId, ids: &mut u16) {
         let Some(f) = self.foes.iter().find(|f| f.id == id) else {
@@ -507,9 +808,9 @@ impl Run {
         } else {
             f.marks.clone()
         };
-        let level = crate::content::level_times(area.def.level);
-        match def.strike {
-            Strike::Shots { count, degrees, .. } => {
+        let brood = self.foes.iter().filter(|m| m.owner == Some(id)).count();
+        match &def.strike {
+            &Strike::Shots { count, degrees, .. } => {
                 let n = f32::from(count);
                 // (All around: the last is not on top of the first.)
                 let gap = if degrees >= 360.0 {
@@ -529,7 +830,7 @@ impl Run {
                 };
                 self.out.push((Scope::Near(from), shots));
             }
-            Strike::Aura {
+            &Strike::Aura {
                 radius,
                 heal,
                 haste,
@@ -541,35 +842,54 @@ impl Run {
                     }
                 }
             }
-            Strike::Call { foe, count, radius } => {
+            Strike::Order { attack } => {
+                for m in self
+                    .foes
+                    .iter_mut()
+                    .filter(|m| m.owner == Some(id) && m.act == Act::Move)
+                {
+                    let i = c.foes[m.def].attacks.iter().position(|a| a.key == *attack);
+                    m.order = i.map(|i| (i, from));
+                }
+            }
+            &Strike::Call {
+                foe,
+                count,
+                radius,
+                most,
+            } => {
+                let count = count.min(most.saturating_add(count).saturating_sub(brood as u8));
                 let Some(kind) = c.foes.iter().position(|f| f.id == foe.0) else {
                     return;
                 };
                 for _ in 0..count {
                     let place = self.rng.around(from, radius);
-                    self.add(c, kind, group, place, (1, false), ids);
+                    self.add(c, kind, group, place, (self.crowd, false), ids);
                     let new = self.foes.last_mut().expect("just added");
                     new.awake = true;
-                    new.begin(Act::Rise, RISE);
+                    new.owner = Some(id);
+                    // (What flies is in the air at once.)
+                    if c.foes[kind].flies {
+                        new.begin(Act::Move, 0.0);
+                    } else {
+                        new.begin(Act::Rise, RISE);
+                    }
                 }
             }
             _ => {}
         }
-        if let Some(l) = def.leaves {
+        if let Some(l) = def
+            .leaves
+            .filter(|_| !matches!(def.strike, Strike::Dash { .. }))
+        {
             for m in marks {
-                self.danger(Zone {
-                    at,
-                    kind: ZoneKind::Attack {
-                        kind: d.id,
-                        attack: i as u8,
-                    },
-                    pos: m.into(),
-                    radius: (l.radius * 16.0) as u8,
-                    windup: 0,
-                    life: (l.secs * 1000.0) as u16,
-                    damage: (l.damage * level).round() as u16,
-                });
+                self.leaves(c, area, at, (d.id, i as u8), m, l);
             }
+        }
+        if def.ends
+            && let Some(i) = self.foes.iter().position(|f| f.id == id)
+        {
+            self.die(c, i, None);
         }
     }
 
@@ -588,6 +908,15 @@ impl Run {
         }
         let guard = f.guarded(d, b.push).filter(|_| b.by.is_some());
         let mut damage = b.damage * guard.unwrap_or(1.0);
+        // Lying there, or caught pretending.
+        damage *= match f.act {
+            Act::Stagger => d.fall.map_or(1.0, |f| f.times),
+            Act::Posed => 2.0,
+            _ => 1.0,
+        };
+        if f.act == Act::Posed {
+            f.unmask();
+        }
         let armoured = f.armour > 0.0;
         let mut burst = false;
         if armoured {
@@ -638,15 +967,16 @@ impl Run {
             // (Armour holds against light blows.)
             let firm = f.act == Act::Windup && d.attack(f.attack).firm;
             if f.shake(d, b.stagger) && !firm {
-                self.unbalance(at, i, if d.is_boss() { 1.8 } else { 0.8 });
+                self.unbalance(c, at, i, if d.is_boss() { 1.8 } else { 0.8 });
             }
         }
         self.wake(group);
     }
 
-    fn unbalance(&mut self, at: u32, i: usize, secs: f32) {
+    fn unbalance(&mut self, c: &Content, at: u32, i: usize, secs: f32) {
         let f = &mut self.foes[i];
-        if f.act == Act::Windup {
+        let secs = secs.max(c.foes[f.def].fall.map_or(0.0, |f| f.secs));
+        if matches!(f.act, Act::Windup | Act::Strike) {
             let cancel = ServerMsg::Cancel { at, enemy: f.id };
             self.out.push((Scope::Near(f.pos), cancel));
         }
@@ -660,26 +990,30 @@ impl Run {
         self.out
             .push((Scope::Near(f.pos), ServerMsg::Cracked { at, enemy: f.id }));
         let secs = if c.foes[f.def].is_boss() { 3.0 } else { 1.5 };
-        self.unbalance(at, i, secs);
+        self.unbalance(c, at, i, secs);
     }
 
     fn die(&mut self, c: &Content, i: usize, by: Option<usize>) {
         let foe = self.foes.remove(i);
         let boss = c.foes[foe.def].is_boss();
-        let group = foe.group;
+        let (group, id) = (foe.group, foe.id);
         self.dead.push(Death { foe, by });
         self.wake(group);
-        if boss {
-            // Those it has called fall with it.
-            while let Some(j) = self.foes.iter().position(|f| f.group == group) {
-                self.die(c, j, None);
-            }
+        // Those it has called fall with it, and with a boss everybody.
+        let mine = |f: &Foe| boss && f.group == group || f.owner == Some(id);
+        while let Some(j) = self.foes.iter().position(mine) {
+            self.die(c, j, None);
         }
     }
 
     /// Rings a bell at `pos`: whoever is near is thrown off balance and loses armour.
-    pub fn ring(&mut self, c: &Content, at: u32, pos: V2, (radius, times): (f32, f32), by: Blow) {
-        let toll = &c.hero.toll;
+    /// `crack`: armour it takes; `times`: how much stronger than a Toll everything else is.
+    pub fn ring(&mut self, c: &Content, at: u32, pos: V2, r: Ring, by: Blow) {
+        let Ring {
+            radius,
+            times,
+            crack,
+        } = r;
         let near = self
             .foes
             .iter()
@@ -699,11 +1033,14 @@ impl Run {
             }
             let boss = c.foes[f.def].is_boss();
             let had = f.armour > 0.0;
-            f.armour -= toll.crack * times;
+            f.armour -= crack;
+            if f.act == Act::Posed {
+                f.unmask();
+            }
             if had && f.armour <= 0.0 {
                 self.crack(c, at, i);
             } else if !boss && !had {
-                self.unbalance(at, i, 1.3 * times.min(1.6));
+                self.unbalance(c, at, i, 1.3 * times.min(1.6));
             }
             let pos = (self.foes[i].pos - pos).unit() * (1.2 * times);
             let blow = Blow {
@@ -717,8 +1054,20 @@ impl Run {
     }
 }
 
-/// What the health of an enemy is multiplied with.
-fn hp_times(level: u8, players: usize, boss: bool) -> f32 {
-    let more = players.saturating_sub(1) as f32;
-    crate::content::level_times(level) * (1.0 + more * if boss { 0.85 } else { 0.35 })
+/// How a bell is rung.
+#[derive(Debug, Clone, Copy)]
+pub struct Ring {
+    pub radius: f32,
+    pub times: f32,
+    pub crack: f32,
+}
+
+impl Run {
+    /// What the health of an enemy is multiplied with.
+    pub fn hp_times(&self, c: &Content, players: usize, boss: bool) -> f32 {
+        let more = players.saturating_sub(1) as f32;
+        let tier = c.growth.tiers[self.tier].hp;
+        let more = 1.0 + more * if boss { 0.85 } else { 0.35 };
+        crate::content::level_times(self.level) * tier * more
+    }
 }

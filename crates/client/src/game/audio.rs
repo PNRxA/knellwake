@@ -11,10 +11,13 @@ use godot::prelude::*;
 
 use super::stage::Heard;
 use crate::logic::settings::{Settings, decibels};
-use crate::logic::sounds::{Chooser, Director, Group, Manifest, Mood, group};
+use crate::logic::sounds::{self, Chooser, Director, Group, Hush, Manifest, group};
 use crate::view::View;
 
-const BUSES: [(&str, Group); 4] = [
+/// Sounds for which the others step back have a way of their own, as loud as those of fighting.
+const LEAD: &str = "Lead";
+const BUSES: [(&str, Group); 5] = [
+    (LEAD, Group::Effects),
     ("Effects", Group::Effects),
     ("World", Group::World),
     ("Menu", Group::Menu),
@@ -41,6 +44,10 @@ pub struct Audio {
     root: Gd<Node>,
     time: f64,
     begun: bool,
+    /// How long the others are quieter, by how much; and where they are now, in decibels: all, and the music.
+    hush: Option<(f64, Hush)>,
+    down: (f32, f32),
+    level: Vec<(&'static str, Group, f32)>,
     /// What has been played, for the smoke run.
     pub played: HashMap<String, u32>,
 }
@@ -83,13 +90,17 @@ impl Audio {
             root,
             time: 0.0,
             begun: false,
+            hush: None,
+            down: (0.0, 0.0),
+            level: Vec::new(),
             played: HashMap::new(),
         })
     }
 
-    pub fn volumes(&self, s: &Settings) {
+    pub fn volumes(&mut self, s: &Settings) {
         let mut server = AudioServer::singleton();
         server.set_bus_volume_db(0, decibels(s.master));
+        self.level.clear();
         for (name, g) in BUSES {
             let v = match g {
                 Group::Effects => s.effects,
@@ -97,10 +108,40 @@ impl Audio {
                 Group::Menu => s.menu,
                 Group::Music => s.music,
             };
-            let i = server.get_bus_index(name);
+            self.level.push((name, g, decibels(v)));
+        }
+        self.set_levels();
+    }
+
+    fn set_levels(&self) {
+        let mut server = AudioServer::singleton();
+        for (name, g, db) in &self.level {
+            let i = server.get_bus_index(*name);
+            let less = match (*name, g) {
+                (LEAD, _) => 0.0,
+                (_, Group::Music) => self.down.1,
+                _ => self.down.0,
+            };
             if i >= 0 {
-                server.set_bus_volume_db(i, decibels(v));
+                server.set_bus_volume_db(i, db - less);
             }
+        }
+    }
+
+    /// The others step back within a fifth of a second and come back slowly.
+    fn step_back(&mut self, dt: f32) {
+        let now = self.hush.filter(|h| h.0 > self.time).map(|h| h.1);
+        let to = now.map_or((0.0, 0.0), |h| {
+            (if h.music_only { 0.0 } else { h.db }, h.db)
+        });
+        let go = |x: f32, to: f32| {
+            let by = if to > x { 40.0 } else { 6.0 } * dt;
+            x + (to - x).clamp(-by, by)
+        };
+        let new = (go(self.down.0, to.0), go(self.down.1, to.1));
+        if new != self.down {
+            self.down = new;
+            self.set_levels();
         }
     }
 
@@ -119,8 +160,14 @@ impl Audio {
     }
 
     fn bus(name: &str) -> &'static str {
+        if sounds::hush(name).is_some() {
+            return LEAD;
+        }
         let g = group(name);
-        BUSES.iter().find(|b| b.1 == g).map_or("Master", |b| b.0)
+        BUSES
+            .iter()
+            .find(|b| b.1 == g && b.0 != LEAD)
+            .map_or("Master", |b| b.0)
     }
 
     /// `centre`: the point of the world in the middle of the picture.
@@ -135,6 +182,9 @@ impl Audio {
             return;
         };
         let bus = Self::bus(&h.name);
+        if let Some(q) = sounds::hush(&h.name) {
+            self.hush = Some((self.time + stream.get_length(), q));
+        }
         self.near[p.slot].stop();
         self.flat[p.slot].stop();
         if let Some(at) = h.at {
@@ -212,24 +262,24 @@ impl Audio {
         }
     }
 
-    pub fn step(&mut self, dt: f32, want: Mood) {
+    pub fn step(&mut self, dt: f32, want: &str) {
         self.time += f64::from(dt);
+        self.step_back(dt);
         if !self.begun {
             self.begun = true;
-            self.start(want.sound(), 0.0);
-            self.hold(want.sound(), 1.0, 1.0);
-            self.director.now = want;
+            self.start(want, 0.0);
+            self.hold(want, 1.0, 1.0);
+            self.director.now = want.to_owned();
         }
-        let now = self.director.now.sound();
+        let now = self.director.now.clone();
         let pos = self
             .loops
-            .get(now)
+            .get(&now)
             .map_or(0.0, |l| f64::from(l.node.get_playback_position()));
         if let Some(c) = self.director.step(dt, want, &self.m, pos) {
-            self.hold(now, 0.0, c.over);
-            let new = c.to.sound();
-            self.start(new, c.from);
-            self.hold(new, 1.0, c.over);
+            self.hold(&now, 0.0, c.over);
+            self.start(&c.to, c.from);
+            self.hold(&c.to, 1.0, c.over);
         }
         self.loops.retain(|_, l| {
             l.now += (l.to - l.now).clamp(-l.by * dt, l.by * dt);

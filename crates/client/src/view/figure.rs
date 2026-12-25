@@ -11,9 +11,11 @@ use godot::obj::{EngineEnum, NewAlloc, NewGd};
 use godot::prelude::*;
 
 use super::assets::{Assets, material, param};
+use super::beast::{Beast, Now, ROOKS};
 use super::clips::{BONES, Bone};
-use super::cloth::{Cloth, MESH_COLS, MESH_ROWS};
+use super::cloth::{CALM, Cloth, MESH_COLS, MESH_ROWS};
 use super::moves::{self, Act, Cue, Move};
+use super::outfit::Outfit;
 use super::pose::{DEG, Pose, Tracks, WheelPose};
 
 type V3 = Vector3;
@@ -22,8 +24,8 @@ pub const HOLD_FPS: f32 = 12.0;
 /// Everybody who can stand on the stage.
 #[derive(Clone, Copy, PartialEq, Eq, Debug, Hash)]
 pub enum Kind {
-    /// 0..=3: red, gold, ice, bone cloak
-    Warden(u8),
+    /// a player's character; `View::dress` changes what a living one wears
+    Warden(Outfit),
     /// starved, in a cage helm; runs in packs and claws
     Gaunt,
     /// tall pointed shroud, sickle; glides
@@ -36,23 +38,51 @@ pub enum Kind {
     Candler,
     /// the boss
     Wheelbearer,
+    // Rowanfall: made things, see `beast.rs`
+    /// a sheaf that hops
+    Stookling,
+    /// wicker hurdles on four posts, with horns
+    HurdleRam,
+    /// a woman on stilts with a long rake
+    Gleaner,
+    /// an apple press that walks and throws casks
+    Pressman,
+    /// a coat of rooks
+    Rookwife,
+    /// one of them, flying
+    Rook,
+    /// a scarecrow
+    Tatterjack,
+    /// the boss: a wicker plough-horse that drags his harrow
+    OldHarrow,
 }
 
 impl Kind {
     pub fn by_name(n: &str) -> Option<Self> {
         Some(match n {
-            "warden" => Self::Warden(0),
+            "warden" => Self::Warden(Outfit::knight(0)),
             "gaunt" => Self::Gaunt,
             "mourner" => Self::Mourner,
             "penitent" => Self::Penitent,
             "pallbearer" => Self::Pallbearer,
             "candler" => Self::Candler,
             "wheelbearer" => Self::Wheelbearer,
+            "stookling" => Self::Stookling,
+            "hurdle_ram" => Self::HurdleRam,
+            "gleaner" => Self::Gleaner,
+            "pressman" => Self::Pressman,
+            "rookwife" => Self::Rookwife,
+            "rook" => Self::Rook,
+            "tatterjack" => Self::Tatterjack,
+            "old_harrow" => Self::OldHarrow,
             _ => return None,
         })
     }
     pub fn is_warden(self) -> bool {
         matches!(self, Self::Warden(_))
+    }
+    pub fn is_boss(self) -> bool {
+        matches!(self, Self::Wheelbearer | Self::OldHarrow)
     }
 }
 
@@ -75,18 +105,33 @@ struct Spec {
     posture: &'static [(Bone, [f32; 3])],
 }
 
+/// Straw, wicker and wood: no clips, no eyes of light.
+const MADE: Spec = Spec {
+    mesh: "",
+    scale: 1.0,
+    idle: "Idle",
+    walk: "Idle",
+    run: "Idle",
+    stride: (1.0, 1.0),
+    run_from: 99.0,
+    weapon: None,
+    radius: 0.3,
+    eye: [0.0; 3],
+    posture: &[],
+};
+
 fn spec(k: Kind) -> &'static Spec {
     use Bone::{Chest, Head, LowerL, Spine, UpperL, UpperR};
     match k {
         Kind::Warden(_) => &Spec {
-            mesh: "hero",
+            mesh: "wear_coat_2",
             scale: 1.06,
             idle: "Sword_Idle",
             walk: "Walk",
             run: "Jog_Fwd",
             stride: (1.45, 5.2),
             run_from: 2.0,
-            weapon: Some(("sword", 0.25, 1.52)),
+            weapon: Some(("blade_2", 0.25, 1.52)),
             radius: 0.27,
             eye: [0.0; 3],
             posture: &[(Chest, [4.0, 0.0, 0.0])],
@@ -183,6 +228,54 @@ fn spec(k: Kind) -> &'static Spec {
                 (UpperR, [0.0, 0.0, -12.0]),
             ],
         },
+        Kind::Stookling => &Spec {
+            mesh: "st_body",
+            scale: 0.76,
+            radius: 0.24,
+            ..MADE
+        },
+        Kind::HurdleRam => &Spec {
+            mesh: "hr_body",
+            scale: 1.0,
+            radius: 0.5,
+            ..MADE
+        },
+        Kind::Gleaner => &Spec {
+            mesh: "gl_torso",
+            scale: 1.0,
+            radius: 0.34,
+            ..MADE
+        },
+        Kind::Pressman => &Spec {
+            mesh: "pm_body",
+            scale: 1.0,
+            radius: 0.52,
+            ..MADE
+        },
+        Kind::Rookwife => &Spec {
+            mesh: "rw_cloak",
+            scale: 1.04,
+            radius: 0.42,
+            ..MADE
+        },
+        Kind::Rook => &Spec {
+            mesh: "rk_body",
+            scale: 1.15,
+            radius: 0.22,
+            ..MADE
+        },
+        Kind::Tatterjack => &Spec {
+            mesh: "tj_coat",
+            scale: 1.0,
+            radius: 0.28,
+            ..MADE
+        },
+        Kind::OldHarrow => &Spec {
+            mesh: "oh_body",
+            scale: 1.0,
+            radius: 0.95,
+            ..MADE
+        },
     }
 }
 
@@ -215,6 +308,12 @@ struct Flight {
     fall: &'static Fall,
 }
 
+/// Another skinned piece of the same body: hood, gloves, boots.
+struct Skin {
+    node: Gd<MeshInstance3D>,
+    through: Option<Gd<MeshInstance3D>>,
+}
+
 struct Held {
     node: Gd<MeshInstance3D>,
     bone: Bone,
@@ -244,8 +343,14 @@ pub struct Figure {
     pub gs: [Transform3D; BONES],
     pub ghost: bool,
     pub visible: bool,
-    /// the wheel's second phase
+    /// the wheel's second phase; a creature of Rowanfall that burns
     pub lit: bool,
+    /// Tatterjack among the scarecrows
+    pub posed: bool,
+    /// rooks that sit on their mistress
+    pub flock: usize,
+    beast: Option<Beast>,
+    age: f32,
     /// the wheel rolls on its own: from the moment it leaves the hands until `Act::WheelCatch`
     pub away: bool,
     pub name: String,
@@ -256,6 +361,7 @@ pub struct Figure {
     ghost_skeleton: Option<Rid>,
     body: Gd<MeshInstance3D>,
     held: Vec<Held>,
+    skins: Vec<Skin>,
     wheel: Option<Gd<MeshInstance3D>>,
     cape: Option<Cape>,
     /// second drawing of the local warden: a flat shape through whoever stands in front
@@ -268,6 +374,7 @@ pub struct Figure {
     flash: f32,
     white: bool,
     flash_on: f32,
+    veiled: bool,
     tick: i64,
     sub: usize,
     loco: u8,
@@ -302,7 +409,7 @@ impl Figure {
         let spec = spec(kind);
         let cls = match kind {
             Kind::Warden(_) => 1.0,
-            Kind::Wheelbearer => 2.0,
+            Kind::Wheelbearer | Kind::OldHarrow => 2.0,
             _ => 3.0,
         };
         let lib = &assets.lib;
@@ -312,13 +419,17 @@ impl Figure {
             .iter()
             .map(|(b, v)| (*b, V3::new(v[0], v[1], v[2]) * DEG))
             .collect();
-        let mut body = assets.named(spec.mesh, cls, sub);
+        let beast = Beast::new(kind, (sub as f32 * 0.618).fract());
+        let first = beast.as_ref().map_or(spec.mesh, |b| b.parts[0]);
+        let mut body = assets.named(first, cls, sub);
         body.set_custom_aabb(Aabb::new(V3::splat(-4.0), V3::splat(8.0)));
         parent.add_child(&body);
         let mut rs = RenderingServer::singleton();
         let skeleton = rs.skeleton_create();
         rs.skeleton_allocate_data(skeleton, BONES as i32);
-        rs.instance_attach_skeleton(body.get_instance(), skeleton);
+        if beast.is_none() {
+            rs.instance_attach_skeleton(body.get_instance(), skeleton);
+        }
         let mut held = Vec::new();
         let mut hold = |name: &str, bone: Bone, xf: Transform3D| {
             let node = assets.named(name, cls, sub);
@@ -331,8 +442,14 @@ impl Figure {
                 through: None,
             });
         };
+        for p in beast.iter().flat_map(|b| &b.parts[1..]) {
+            hold(p, Bone::Root, Transform3D::IDENTITY);
+        }
         if let Some((w, _, _)) = spec.weapon {
-            hold(w, Bone::HandR, grip());
+            // a warden shows the flat of the blade at a slant: seen on edge every blade would be the same line
+            let slant = if kind.is_warden() { 42.0 } else { 0.0 };
+            let roll = Basis::from_axis_angle(V3::UP, slant * DEG);
+            hold(w, Bone::HandR, grip() * Transform3D::new(roll, V3::ZERO));
         }
         match kind {
             Kind::Warden(_) => {
@@ -370,6 +487,10 @@ impl Figure {
             ghost: false,
             visible: true,
             lit: false,
+            posed: false,
+            flock: ROOKS,
+            age: (sub as f32 * 0.77) % 5.0,
+            beast,
             away: false,
             name: String::new(),
             health: 1.0,
@@ -379,6 +500,7 @@ impl Figure {
             ghost_skeleton: None,
             body,
             held,
+            skins: Vec::new(),
             wheel,
             cape,
             through: None,
@@ -389,6 +511,7 @@ impl Figure {
             flash: 0.0,
             white: false,
             flash_on: 0.0,
+            veiled: false,
             tick: -1,
             sub,
             loco: 0,
@@ -398,17 +521,79 @@ impl Figure {
             held_yaw: 0.0,
             acc: 0.0,
         };
-        if let Kind::Warden(c) = kind {
-            let r = &assets.ramp;
-            let ramp =
-                [-1.0, f32::from(r.gold), f32::from(r.ice), f32::from(r.bone)][usize::from(c & 3)];
-            f.each(|m| param(m, "cloak", ramp));
+        if let Kind::Warden(o) = kind {
+            for _ in 0..3 {
+                let mut node = assets.named("wear_hood_0", cls, sub);
+                node.set_custom_aabb(Aabb::new(V3::splat(-4.0), V3::splat(8.0)));
+                parent.add_child(&node);
+                f.skins.push(Skin {
+                    node,
+                    through: None,
+                });
+            }
+            f.dress(o);
         }
         // crowds do not march in step
         let from = (sub as f32 * 0.37) % 1.0;
         let idle = lib.find(spec.idle);
         f.pose.play(idle, 0.0, 1.0, from * lib.clips[idle].length);
         f
+    }
+
+    /// Put on other things. The figure goes on with what it is doing.
+    pub fn dress(&mut self, o: Outfit) {
+        if !self.kind.is_warden() {
+            return;
+        }
+        self.kind = Kind::Warden(o);
+        let a = self.assets.clone();
+        let r = a.ramp;
+        let cloak = [-1.0, f32::from(r.gold), f32::from(r.ice), f32::from(r.bone)]
+            [usize::from(o.cloak & 3)];
+        // worn, kept, hallowed, ringing (it glows like the bell's own light), relic (like embers)
+        let trim = |rarity: u8| {
+            f32::from([r.bronze, r.steel, r.gold, r.soul, r.ember][usize::from(rarity.min(4))])
+        };
+        let mut rs = RenderingServer::singleton();
+        let mut put = |n: &mut Gd<MeshInstance3D>, mesh: &str, rarity: u8, bones: Option<Rid>| {
+            n.set_mesh(&a.mesh(mesh));
+            param(n, "cloak", cloak);
+            param(n, "trim", trim(rarity));
+            if let Some(b) = bones {
+                // the engine drops the bones together with the old mesh
+                rs.instance_attach_skeleton(n.get_instance(), Rid::Invalid);
+                rs.instance_attach_skeleton(n.get_instance(), b);
+            }
+        };
+        let (own, ghost) = (Some(self.skeleton), self.ghost_skeleton);
+        let mut nodes = vec![(&mut self.body, &mut self.through)];
+        nodes.extend(self.skins.iter_mut().map(|s| (&mut s.node, &mut s.through)));
+        for ((n, g), (mesh, rarity)) in nodes.into_iter().zip(o.body_meshes()) {
+            put(n, &mesh, rarity, own);
+            if let Some(g) = g {
+                put(g, &mesh, rarity, ghost);
+            }
+        }
+        if let Some(h) = self.held.first_mut() {
+            put(&mut h.node, &o.weapon_mesh(), o.wear[0].rarity, None);
+            if let Some(g) = &mut h.through {
+                put(g, &o.weapon_mesh(), o.wear[0].rarity, None);
+            }
+        }
+        if let Some(c) = &mut self.cape {
+            param(&mut c.node, "cloak", cloak);
+            if let Some(g) = &mut c.through {
+                param(g, "cloak", cloak);
+            }
+        }
+        self.tick = -1;
+    }
+    /// How far cuts are drawn, 1 = as made.
+    pub fn sweep(&self) -> f32 {
+        match self.kind {
+            Kind::Warden(o) => o.sweep(),
+            _ => 1.0,
+        }
     }
 
     pub fn free(mut self) {
@@ -419,6 +604,7 @@ impl Figure {
             .into_iter()
             .chain(self.cape.as_mut().and_then(|c| c.through.take()))
             .chain(self.held.iter_mut().filter_map(|h| h.through.take()))
+            .chain(self.skins.iter_mut().filter_map(|h| h.through.take()))
         {
             g.queue_free();
         }
@@ -431,6 +617,7 @@ impl Figure {
     fn each(&mut self, mut f: impl FnMut(&mut Gd<MeshInstance3D>)) {
         f(&mut self.body);
         self.held.iter_mut().for_each(|h| f(&mut h.node));
+        self.skins.iter_mut().for_each(|h| f(&mut h.node));
         if let Some(w) = &mut self.wheel {
             f(w);
         }
@@ -441,6 +628,13 @@ impl Figure {
     pub fn set(&mut self, name: &str, v: f32) {
         self.each(|m| param(m, name, v));
     }
+    /// Half-drawn where it covers the local warden.
+    pub fn veil(&mut self, on: bool) {
+        if on != self.veiled {
+            self.veiled = on;
+            self.set("veil", f32::from(u8::from(on)));
+        }
+    }
     pub fn show(&mut self, on: bool) {
         self.visible = on;
         self.each(|m| m.set_visible(on));
@@ -449,6 +643,7 @@ impl Figure {
             .iter_mut()
             .chain(self.cape.as_mut().and_then(|c| c.through.as_mut()))
             .chain(self.held.iter_mut().filter_map(|h| h.through.as_mut()))
+            .chain(self.skins.iter_mut().filter_map(|h| h.through.as_mut()))
         {
             g.set_visible(on);
         }
@@ -465,7 +660,7 @@ impl Figure {
             if let Some(mat) = m.get_material_override() {
                 g.set_material_override(&mat);
             }
-            for k in ["cls", "cloak"] {
+            for k in ["cls", "cloak", "trim"] {
                 let v = m.get_instance_shader_parameter(k);
                 if !v.is_nil() {
                     g.set_instance_shader_parameter(k, &v);
@@ -487,6 +682,11 @@ impl Figure {
         self.ghost_skeleton = Some(sk);
         self.tick = -1;
         self.through = Some(g);
+        for s in &mut self.skins {
+            let g = ghost(&s.node, parent);
+            rs.instance_attach_skeleton(g.get_instance(), sk);
+            s.through = Some(g);
+        }
         for h in &mut self.held {
             h.through = Some(ghost(&h.node, parent));
         }
@@ -497,8 +697,12 @@ impl Figure {
     pub fn sub(&self) -> usize {
         self.sub
     }
-    pub fn mesh_name(&self) -> &'static str {
-        self.spec.mesh
+    /// The skinned meshes that make up the body.
+    pub fn mesh_names(&self) -> Vec<String> {
+        match self.kind {
+            Kind::Warden(o) => o.body_meshes().map(|m| m.0).to_vec(),
+            _ => vec![self.spec.mesh.into()],
+        }
     }
     pub fn radius(&self) -> f32 {
         self.spec.radius
@@ -667,7 +871,23 @@ impl Figure {
     }
 
     /// Chooses standing, walking or running from the speed the figure really has.
+    /// Stands upright for a mirror, or as in a fight again.
+    pub fn upright(&mut self, on: bool) {
+        const MIRROR: u8 = 9;
+        if on && self.loco != MIRROR {
+            let i = self.assets.lib.find("Idle");
+            self.act = None;
+            self.pose.play(i, 0.22, 1.0, 0.0);
+            self.pose.set_speed(1.0);
+            self.loco = MIRROR;
+        } else if !on && self.loco == MIRROR {
+            self.loco = 255;
+        }
+    }
     fn locomotion(&mut self) {
+        if self.beast.is_some() {
+            return;
+        }
         let lib = &self.assets.lib;
         let s = self.spec;
         let v = self.pose.speed_now();
@@ -766,6 +986,8 @@ impl Figure {
         let walking = self.act.is_none() && self.pose.speed_now() > 0.3;
         self.gait += ((if walking { 1.0 } else { 0.0 }) - self.gait) * (1.0 - (-5.0 * dt).exp());
         self.pose.sim(dt);
+        self.age += dt;
+        self.stride(dt, out);
         // capes need every step, the others only their drawings
         self.acc += dt;
         if let Some(c) = &mut self.cape {
@@ -800,11 +1022,11 @@ impl Figure {
         let fresh = now != self.tick;
         if fresh {
             self.tick = now;
-            if self.cape.is_none() {
+            if self.cape.is_none() && self.beast.is_none() {
                 self.pose.evaluate(&self.assets.lib, self.acc);
                 self.acc = 0.0;
             }
-            if self.dead && !self.pose.foot_ik {
+            if self.dead && self.beast.is_none() && !self.pose.foot_ik {
                 // a lying body rests on whatever part of it is lowest, not on the height the clip had in mind
                 self.pose.lift = 0.0;
                 let root = self.pose.root();
@@ -835,8 +1057,9 @@ impl Figure {
             if off.abs() > st * 0.62 {
                 self.facing = (self.pose.yaw / st).round() * st;
             }
+            self.compose();
             let mut rs = RenderingServer::singleton();
-            for i in 0..BONES {
+            for i in 0..if self.beast.is_some() { 0 } else { BONES } {
                 let x = self.gs[i] * self.assets.lib.rest_g[i].affine_inverse();
                 rs.skeleton_bone_set_transform(self.skeleton, i as i32, x);
                 if let Some(g) = self.ghost_skeleton {
@@ -850,8 +1073,18 @@ impl Figure {
         arm.y = 0.0;
         let o = self.show_pos + turn * arm;
         self.shown = Transform3D::new(turn * self.held_root.basis, snap(V3::new(o.x, up, o.z)));
-        self.body.set_global_transform(self.shown);
-        for h in &mut self.held {
+        if self.beast.is_some() {
+            self.set_out();
+        } else {
+            self.body.set_global_transform(self.shown);
+        }
+        for s in &mut self.skins {
+            s.node.set_global_transform(self.shown);
+            if let Some(g) = &mut s.through {
+                g.set_global_transform(self.shown);
+            }
+        }
+        for h in self.held.iter_mut().filter(|_| self.beast.is_none()) {
             let b = self.gs[h.bone as usize];
             let x = if h.upright {
                 Transform3D::new(h.xf.basis, b.origin + h.xf.origin)
@@ -908,8 +1141,15 @@ impl Figure {
         let rest = if self.dead { -0.9 } else { 0.0 };
         if on != self.flash_on {
             self.flash_on = on;
-            let white = self.white && !soft && self.kind != Kind::Wheelbearer;
-            self.set("lift", if on > 0.0 { 1.3 } else { rest });
+            let white = self.white && !soft && !self.kind.is_boss();
+            self.set(
+                "lift",
+                if on > 0.0 {
+                    if soft { 0.4 } else { 1.3 }
+                } else {
+                    rest
+                },
+            );
             self.set("flash", if white { on } else { 0.0 });
         }
         if let Some((f, rate)) = &mut self.fade {
@@ -932,19 +1172,140 @@ impl Figure {
         self.bone(Bone::Chest).origin
     }
     pub fn weapon_tip(&self) -> V3 {
-        let tip = self.spec.weapon.map_or(0.0, |w| w.2);
+        let tip = match self.kind {
+            Kind::Warden(o) => o.blade().1,
+            _ => self.spec.weapon.map_or(0.0, |w| w.2),
+        };
         self.bone(Bone::HandR) * (grip() * V3::new(0.0, tip, 0.0))
     }
-    pub fn weapon(&self) -> Option<(&'static str, Transform3D)> {
+    pub fn weapon(&self) -> Option<(String, Transform3D)> {
         let h = self.held.first()?;
-        Some((self.spec.weapon?.0, h.node.get_global_transform()))
+        let name = match self.kind {
+            Kind::Warden(o) => o.weapon_mesh(),
+            _ => self.spec.weapon?.0.into(),
+        };
+        Some((name, h.node.get_global_transform()))
     }
     /// The wheel as it is drawn, for the moment it leaves the hands or breaks.
     pub fn wheel_at(&self) -> Option<Transform3D> {
         self.wheel.as_ref().map(|w| w.get_global_transform())
     }
+    /// How a made thing goes on: its steps.
+    fn stride(&mut self, dt: f32, out: &mut Vec<Event>) {
+        let Some(b) = &mut self.beast else { return };
+        let still = self.dead || self.posed;
+        let turning = if dt > 0.0 {
+            ((self.pose.yaw - self.held_yaw + PI).rem_euclid(TAU) - PI)
+                .abs()
+                .min(0.4)
+                * 4.0
+        } else {
+            0.0
+        };
+        let speed = if still { 0.0 } else { self.pose.speed_now() };
+        if b.walk(
+            dt,
+            speed,
+            if self.act.is_some() || still {
+                0.0
+            } else {
+                turning
+            },
+        ) {
+            out.push(Event::Step(self.pose.pos, true));
+        }
+        let (act, u) = phase(self.act);
+        b.pull(self.pose.pos, self.pose.yaw, act, u);
+        // a leg that charges keeps running although an action plays
+        let go = speed > 0.3;
+        if self.act.is_some() && go {
+            self.gait += (1.0 - self.gait) * (1.0 - (-9.0 * dt).exp());
+        }
+    }
+    /// A new drawing of a made thing.
+    fn compose(&mut self) {
+        let (act, u) = phase(self.act);
+        let Some(b) = &mut self.beast else { return };
+        let v = self.pose.velocity();
+        // a speed that has nearly died away has no direction (and dividing by it gives nonsense)
+        let dir = if v.length() > 0.05 {
+            (Basis::from_axis_angle(V3::UP, -self.pose.yaw) * v).normalized()
+        } else {
+            V3::BACK
+        };
+        b.pose(&Now {
+            act,
+            u,
+            t: self.age,
+            gait: self.gait,
+            speed: self.pose.speed_now(),
+            dir,
+            shock: self.pose.shock(),
+            posed: self.posed,
+            flock: self.flock,
+        });
+        for (bone, p) in [
+            (Bone::Hips, b.hips),
+            (Bone::Chest, b.chest),
+            (Bone::Head, b.head),
+            (Bone::HandR, b.hand),
+            (Bone::HandL, b.hand),
+        ] {
+            self.gs[bone as usize] = Transform3D::new(Basis::IDENTITY, p);
+        }
+    }
+    fn set_out(&mut self) {
+        let Some(b) = &mut self.beast else { return };
+        b.hitch(self.shown.affine_inverse());
+        for (n, x) in std::iter::once(&mut self.body)
+            .chain(self.held.iter_mut().map(|h| &mut h.node))
+            .zip(&b.at)
+        {
+            n.set_visible(x.is_some());
+            if let Some(x) = x {
+                n.set_global_transform(self.shown * *x);
+            }
+        }
+    }
+    /// The parts of a made thing as they are drawn now.
+    pub fn made_of(&self) -> Vec<(&'static str, Transform3D)> {
+        let Some(b) = &self.beast else { return vec![] };
+        b.parts
+            .iter()
+            .zip(&b.at)
+            .filter_map(|(n, x)| {
+                let n = charred(n).filter(|_| self.lit).unwrap_or(n);
+                Some((n, self.shown * (*x)?))
+            })
+            .collect()
+    }
+    /// Wind in the cloak: direction times strength.
+    pub fn blow(&mut self, w: V3) {
+        if let Some(c) = &mut self.cape {
+            c.cloth.wind = CALM + w;
+        }
+    }
+    pub fn is_made(&self) -> bool {
+        self.beast.is_some()
+    }
+    /// Where the harrow lies.
+    pub fn dragged(&self) -> Option<(V3, f32)> {
+        self.beast.as_ref()?.drag
+    }
     pub fn ignite(&mut self) {
         self.lit = true;
+        if self.kind == Kind::OldHarrow {
+            let names: Vec<_> = self.beast.iter().flat_map(|b| b.parts.clone()).collect();
+            let a = self.assets.clone();
+            for (n, name) in std::iter::once(&mut self.body)
+                .chain(self.held.iter_mut().map(|h| &mut h.node))
+                .zip(names)
+            {
+                if let Some(l) = charred(name) {
+                    n.set_mesh(&a.mesh(l));
+                }
+            }
+        }
         if let Some(w) = &mut self.wheel {
             w.set_mesh(&self.assets.mesh("wheel_lit"));
         }
@@ -967,6 +1328,38 @@ impl Figure {
     pub fn look_at(&mut self, p: Option<V3>) {
         self.pose.look = p;
     }
+}
+
+/// What a part of Old Harrow looks like once he burns.
+fn charred(name: &str) -> Option<&'static str> {
+    Some(match name {
+        "oh_body" => "oh_body_lit",
+        "oh_neck" => "oh_neck_lit",
+        "oh_head" => "oh_head_lit",
+        "oh_tail" => "oh_tail_lit",
+        "oh_leg_f" => "oh_leg_f_lit",
+        "oh_leg_h" => "oh_leg_h_lit",
+        "oh_leg_l" => "oh_leg_l_lit",
+        _ => return None,
+    })
+}
+
+/// 0..1 the warning, then seconds after the blow.
+fn phase(act: Option<(Act, f32, f32)>) -> (Option<Act>, f32) {
+    let Some((a, t, _)) = act else {
+        return (None, 0.0);
+    };
+    let c = moves::get(a).contact;
+    (
+        Some(a),
+        if t < c {
+            t / c
+        } else if c > 0.0 {
+            1.0 + t - c
+        } else {
+            t
+        },
+    )
 }
 
 impl Cape {

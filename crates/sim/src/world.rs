@@ -4,18 +4,25 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use knell_protocol::{
-    AreaState, ClientMsg, EnemyId, Gone, MAX_PLAYERS, MAX_SNAPSHOT_ENEMIES, PlayerId, PlayerInfo,
-    PlayerState, Reject, SNAPSHOT_HZ, ServerMsg, Sheet, Snapshot,
+    AreaState, ClientMsg, EnemyId, Gone, List, MAX_PLAYERS, MAX_SNAPSHOT_ENEMIES, No, PlayerId,
+    PlayerInfo, PlayerState, Reject, SNAPSHOT_HZ, ServerMsg, Sheet, Snapshot,
 };
 
 use crate::content::Content;
 use crate::foe::{Foe, Prey};
 use crate::geom::{Rng, V2, mix};
 use crate::loot;
-use crate::run::{Blow, Run, Scope};
+use crate::run::{Blow, Ring, Run, Scope};
 
 /// Steps a second.
 pub const TICKS: u32 = 30;
+/// How kind the world is (`World::set_ease`).
+pub const GENTLE: u8 = 0;
+pub const NORMAL: u8 = 1;
+pub const HARD: u8 = 2;
+/// What all damage to players is multiplied with.
+pub(crate) const EASES: [f32; 3] = [0.6, 1.0, 1.35];
+
 /// A longer pause than this is not made up for.
 const LONGEST: f32 = 0.25;
 /// Snapshots hold what is nearer than this; the camera sees some 14 m.
@@ -26,6 +33,8 @@ const EARSHOT: f32 = 36.0;
 const SHARE: f32 = 40.0;
 /// Everybody has been down for so long: they wake at the last resting place.
 pub const WIPE: f32 = 3.0;
+/// Nobody travels with an enemy as near as this.
+const PEACE: f32 = 13.0;
 /// How near one has to be to help a friend up.
 const LIFT: f32 = 3.5;
 
@@ -74,6 +83,13 @@ pub struct World {
     ids: u16,
     /// Where the first players begin.
     start: usize,
+    /// Index into the tiers of the content.
+    tier: usize,
+    ease: u8,
+    /// Waypoints that were open before their area was entered (`Self::open_ways`).
+    ways: BTreeMap<usize, u32>,
+    /// How far the world was when everybody was told.
+    told: Vec<AreaState>,
     joined: u64,
     out: Vec<(Recipient, ServerMsg)>,
 }
@@ -91,6 +107,10 @@ impl World {
             down_for: BTreeMap::new(),
             ids: 0,
             start: 0,
+            tier: 0,
+            ease: NORMAL,
+            ways: BTreeMap::new(),
+            told: Vec::new(),
             joined: 0,
             out: Vec::new(),
         }
@@ -98,12 +118,15 @@ impl World {
 
     /// A world that goes on where another one, of which we only have what a client knows, was lost:
     /// for the guest who has lost the connection. Enemies have the ids they had.
+    ///
+    /// `realm`: what was known of its other areas (`Mirror::realm`), and its tier.
     pub fn go_on(
         content: Arc<Content>,
         seed: u64,
         at: u32,
         area: AreaState,
         snap: &Snapshot,
+        (tier, realm): (u8, &[AreaState]),
     ) -> Self {
         let mut w = Self::new(content.clone(), seed);
         w.tick = (u64::from(at) * u64::from(TICKS) / 1000) as u32;
@@ -111,7 +134,13 @@ impl World {
             return w;
         };
         w.start = index;
-        let mut run = Run::new(&content, index, mix(&[seed, 77]));
+        w.tier = usize::from(tier).min(content.growth.tiers.len() - 1);
+        for s in realm.iter().filter(|s| s.area != area.area) {
+            if let Some(i) = content.areas.iter().position(|a| a.def.id == s.area) {
+                w.run(i).restore(&content, *s, Vec::new());
+            }
+        }
+        let mut run = Run::new(&content, index, w.tier, mix(&[seed, 77]));
         let def = &content.areas[index].def;
         let mut foes = Vec::new();
         for e in snap.enemies.iter().filter(|_| snap.area == area.area) {
@@ -131,12 +160,18 @@ impl World {
             let near = left.min_by(|a, b| off(a.1).total_cmp(&off(b.1)));
             let Some((group, _)) = near else { continue };
             let d = &content.foes[kind];
-            let level = crate::content::level_times(def.level);
-            let mut f = Foe::new(e.id, kind, d, group, pos, (level, e.elite), &mut run.rng);
+            let hp = run.hp_times(&content, 1, d.is_boss());
+            let mut f = Foe::new(e.id, kind, d, group, pos, (hp, e.elite), &mut run.rng);
             f.hp = f.hp_max * f32::from(e.hp) / 255.0;
-            f.armour = f.armour_max * f32::from(e.armour) / 127.0;
+            f.armour = f.armour_max * f32::from(e.armour) / 126.0;
+            if e.lit {
+                f.lit = Some(d.tinder.map_or(f32::INFINITY, |t| t.secs));
+            }
             f.face = e.face.radians();
-            if e.act == knell_protocol::Act::Hidden {
+            if matches!(
+                e.act,
+                knell_protocol::Act::Hidden | knell_protocol::Act::Posed
+            ) {
                 f.begin(e.act, 0.0);
             } else if e.act != knell_protocol::Act::Idle {
                 f.wake(&mut run.rng);
@@ -241,6 +276,13 @@ impl World {
             },
         );
         self.send(self.everybody(None), ServerMsg::Joined(info.clone()));
+        let realm = ServerMsg::Realm {
+            tier: self.tier as u8,
+            ease: self.ease,
+            areas: self.realm(),
+        };
+        self.tell(id, realm);
+        self.tell_ground(id, area);
         if downed {
             self.tell(id, ServerMsg::Downed { player: id });
         }
@@ -293,11 +335,236 @@ impl World {
         }
     }
 
+    /// All areas somebody has been in.
+    fn realm(&self) -> List<AreaState, 16> {
+        let mut all: Vec<AreaState> = self.runs.values().map(|r| r.state(&self.content)).collect();
+        for (i, ways) in self.ways.iter().filter(|w| !self.runs.contains_key(w.0)) {
+            let area = self.content.areas[*i].def.id;
+            all.push(AreaState {
+                area,
+                ways: *ways,
+                ..Default::default()
+            });
+        }
+        all.into_iter().collect()
+    }
+
+    /// Which tier it is played at (index into `GrowthDef::tiers`).
+    pub fn tier(&self) -> u8 {
+        self.tier as u8
+    }
+
+    /// Gentle, normal or hard, at any time and for everybody here. Nothing begins anew.
+    pub fn set_ease(&mut self, ease: u8) {
+        if self.ease != ease.min(HARD) {
+            self.ease = ease.min(HARD);
+            let realm = ServerMsg::Realm {
+                tier: self.tier as u8,
+                ease: self.ease,
+                areas: self.realm(),
+            };
+            self.send(self.everybody(None), realm);
+        }
+    }
+
+    pub fn ease(&self) -> u8 {
+        self.ease
+    }
+
+    /// Everything from the beginning at another tier. For whoever the world belongs to: no message
+    /// does this. Open waypoints stay open.
+    pub fn set_tier(&mut self, tier: u8) {
+        for (i, r) in &self.runs {
+            *self.ways.entry(*i).or_default() |= r.ways;
+        }
+        self.tier = usize::from(tier).min(self.content.growth.tiers.len() - 1);
+        self.runs.clear();
+        self.start = 0;
+        let c = self.content.clone();
+        let realm = ServerMsg::Realm {
+            tier: self.tier as u8,
+            ease: self.ease,
+            areas: self.realm(),
+        };
+        self.send(self.everybody(None), realm);
+        for i in 0..MAX_PLAYERS {
+            let Some(p) = &self.seats[i] else { continue };
+            let (id, down) = (p.info.id, p.info.downed);
+            self.go(id, 0, self.beside(0, c.areas[0].def.start, i));
+            if down {
+                self.lift(id, None, |_| true);
+            }
+        }
+    }
+
+    /// Opens waypoints from the beginning: those the player has been at before, on another day.
+    /// (area id, one bit for each.)
+    pub fn open_ways(&mut self, ways: &[(u8, u32)]) {
+        for (area, bits) in ways {
+            if let Some(i) = self.content.areas.iter().position(|a| a.def.id == *area) {
+                let def = &self.content.areas[i].def;
+                let bits = bits & ((1u64 << def.waypoints.len()) - 1) as u32;
+                *self.ways.entry(i).or_default() |= bits;
+                if let Some(r) = self.runs.get_mut(&i) {
+                    r.ways |= bits;
+                }
+            }
+        }
+    }
+
+    /// A place near `at` for the player in this seat, so that not all stand in one heap.
+    fn beside(&self, area: usize, at: V2, seat: usize) -> V2 {
+        let c = &self.content;
+        let open = self.runs.get(&area).map_or(0, |r| r.open);
+        let off = V2::from_angle(seat as f32 * 2.4) * if seat == 0 { 0.0 } else { 1.3 };
+        let g = &c.areas[area].ground;
+        let p = g.free(at + off, c.hero.radius + 0.1, open);
+        if g.clear(at, p, 0.05, open) { p } else { at }
+    }
+
+    /// Puts a player into another area, or elsewhere in the same one.
+    fn go(&mut self, id: PlayerId, to: usize, pos: V2) {
+        let c = self.content.clone();
+        let run = self.run(to);
+        let (state, zones) = (run.state(&c), run.zones.iter().copied().collect());
+        let area = c.areas[to].def.id;
+        let at = self.now();
+        let Some(p) = self.seats[usize::from(id.0)].as_mut() else {
+            return;
+        };
+        let from = std::mem::replace(&mut p.area, to);
+        (p.info.area, p.pos, p.last_toll) = (area, pos, None);
+        p.state.pos = pos.into();
+        self.tell(
+            id,
+            ServerMsg::Enter {
+                at,
+                pos: pos.into(),
+                area: state,
+                zones,
+            },
+        );
+        self.tell_ground(id, to);
+        if from != to {
+            let others = Recipient(self.everybody(None).0 & !Recipient::one(id).0);
+            self.send(others, ServerMsg::Moved { player: id, area });
+            self.crowd_changed(from);
+            self.crowd_changed(to);
+        }
+    }
+
+    /// For somebody who is new in an area: what burns there and where the ground is torn.
+    fn tell_ground(&mut self, id: PlayerId, area: usize) {
+        let at = self.now();
+        let Some(run) = self.runs.get(&area) else {
+            return;
+        };
+        let mut since: BTreeMap<u32, Vec<u16>> = BTreeMap::new();
+        for (c, t) in &run.fires.burning {
+            since.entry(*t).or_default().push(*c);
+        }
+        let mut all = Vec::new();
+        for (at, cells) in since {
+            for some in cells.chunks(96) {
+                all.push(ServerMsg::Fire {
+                    at,
+                    cells: some.iter().copied().collect(),
+                });
+            }
+        }
+        for (from, to, half) in &run.furrows {
+            let width = (half * 32.0) as u8;
+            all.push(ServerMsg::Furrow {
+                at,
+                from: (*from).into(),
+                to: (*to).into(),
+                width,
+            });
+        }
+        if let Some(g) = run.gust {
+            let dir = knell_protocol::Angle::new(g.dir.angle());
+            all.push(ServerMsg::Gust {
+                at: g.at,
+                hazard: g.hazard as u8,
+                dir,
+            });
+        }
+        for m in all {
+            self.tell(id, m);
+        }
+    }
+
+    /// Whether this player can leave just now: nobody is after them.
+    fn at_peace(&self, id: PlayerId) -> Result<(), No> {
+        let p = self.seats[usize::from(id.0)].as_ref().ok_or(No::Unable)?;
+        if p.info.downed {
+            return Err(No::Unable);
+        }
+        let foes = self.runs.get(&p.area).map_or(&[][..], |r| &r.foes);
+        let near = |f: &Foe| f.awake && f.pos.dist(p.pos) < PEACE;
+        if foes.iter().any(near) {
+            Err(No::Fighting)
+        } else {
+            Ok(())
+        }
+    }
+
+    fn travel(&mut self, id: PlayerId, area: u8, way: u8) -> Result<(), No> {
+        self.at_peace(id)?;
+        let to = self
+            .content
+            .areas
+            .iter()
+            .position(|a| a.def.id == area)
+            .ok_or(No::Unknown)?;
+        let def = self.content.areas[to].def.waypoints.get(usize::from(way));
+        let place = def.ok_or(No::Unknown)?.at;
+        let known = self.runs.get(&to).map_or(0, |r| r.ways) | self.ways.get(&to).unwrap_or(&0);
+        if known >> way & 1 == 0 {
+            return Err(No::Unknown);
+        }
+        self.go(id, to, self.beside(to, place, usize::from(id.0)));
+        Ok(())
+    }
+
+    fn follow(&mut self, id: PlayerId, friend: PlayerId) -> Result<(), No> {
+        self.at_peace(id)?;
+        let f = self
+            .seats
+            .get(usize::from(friend.0))
+            .and_then(Option::as_ref);
+        let f = f.filter(|f| f.info.id != id).ok_or(No::Unable)?;
+        let (area, pos) = (f.area, f.pos);
+        self.go(id, area, self.beside(area, pos, usize::from(id.0)));
+        Ok(())
+    }
+
+    /// Tells everybody how far the world is, if that has changed.
+    fn tell_realm(&mut self) {
+        // (Bosses awake are the business of their area.)
+        let all = self.realm().into_vec().into_iter();
+        let all: Vec<_> = all.map(|a| AreaState { boss: None, ..a }).collect();
+        if all != self.told {
+            self.told.clone_from(&all);
+            let areas = all.into_iter().collect();
+            let realm = ServerMsg::Realm {
+                tier: self.tier as u8,
+                ease: self.ease,
+                areas,
+            };
+            self.send(self.everybody(None), realm);
+        }
+    }
+
     fn run(&mut self, area: usize) -> &mut Run {
-        let seed = mix(&[self.seed, area as u64]);
-        self.runs
-            .entry(area)
-            .or_insert_with(|| Run::new(&self.content, area, seed))
+        let seed = mix(&[self.seed, area as u64, self.tier as u64]);
+        let (c, tier) = (&self.content, self.tier);
+        let ways = self.ways.get(&area).copied().unwrap_or(0);
+        self.runs.entry(area).or_insert_with(|| {
+            let mut run = Run::new(c, area, tier, seed);
+            run.ways = ways;
+            run
+        })
     }
 
     fn crowd_changed(&mut self, area: usize) {
@@ -400,7 +667,36 @@ impl World {
             ClientMsg::Hurt { amount } => {
                 self.send(others(self), ServerMsg::Hurt { player: id, amount });
             }
-            ClientMsg::Toll { pos } => self.toll(id, area, pos.into()),
+            ClientMsg::Toll {
+                pos,
+                radius,
+                damage,
+                crack,
+                small,
+            } => {
+                let r = Ring {
+                    radius: f32::from(radius) / 8.0,
+                    times: 1.0,
+                    crack: f32::from(crack),
+                };
+                self.toll(id, area, pos.into(), r, f32::from(damage), small);
+            }
+            ClientMsg::Spark { pos } => {
+                if let Some(run) = self.runs.get_mut(&area) {
+                    run.ignite(&c.areas[area], at, pos.into(), 1.0);
+                }
+                self.collect(area);
+            }
+            ClientMsg::Travel { area, way } => {
+                if let Err(no) = self.travel(id, area, way) {
+                    self.tell(id, ServerMsg::No(no));
+                }
+            }
+            ClientMsg::Follow { friend } => {
+                if let Err(no) = self.follow(id, friend) {
+                    self.tell(id, ServerMsg::No(no));
+                }
+            }
             ClientMsg::Downed => {
                 if !std::mem::replace(&mut p.info.downed, true) {
                     self.send(self.everybody(Some(area)), ServerMsg::Downed { player: id });
@@ -455,25 +751,30 @@ impl World {
         }
     }
 
-    fn toll(&mut self, id: PlayerId, area: usize, pos: V2) {
+    fn toll(&mut self, id: PlayerId, area: usize, pos: V2, r: Ring, damage: f32, small: bool) {
         let content = self.content.clone();
         let (at, t) = (self.now(), &content.hero.toll);
         let seat = usize::from(id.0);
         let since = |then: u32| at.saturating_sub(then) as f32 / 1000.0;
-        let answers = self.seats.iter().flatten().find_map(|p| {
-            let (then, there) = p.last_toll.filter(|_| p.info.id != id && p.area == area)?;
-            let both = since(then) <= t.peal_secs && there.dist(pos) <= t.peal_apart;
-            both.then_some((p.info.id, there))
-        });
+        let answers = self
+            .seats
+            .iter()
+            .flatten()
+            .filter(|_| !small)
+            .find_map(|p| {
+                let (then, there) = p.last_toll.filter(|_| p.info.id != id && p.area == area)?;
+                let both = since(then) <= t.peal_secs && there.dist(pos) <= t.peal_apart;
+                both.then_some((p.info.id, there))
+            });
         let Some(p) = self.seats[seat].as_mut().filter(|p| !p.info.downed) else {
             return;
         };
-        let power = content.hero.power
-            + content.hero.power_per_level * f32::from(p.info.sheet.level.max(1) - 1);
         // (One toll makes one peal.)
-        p.last_toll = answers.is_none().then_some((at, pos));
+        if !small {
+            p.last_toll = answers.is_none().then_some((at, pos));
+        }
         let blow = Blow {
-            damage: power * t.damage,
+            damage,
             stagger: 0.0,
             crit: false,
             push: V2::ZERO,
@@ -488,8 +789,7 @@ impl World {
             },
         );
         let Some((with, other)) = answers else {
-            self.run(area)
-                .ring(&content, at, pos, (t.radius, 1.0), blow);
+            self.run(area).ring(&content, at, pos, r, blow);
             return self.collect(area);
         };
         if let Some(q) = self.seats[usize::from(with.0)].as_mut() {
@@ -504,9 +804,16 @@ impl World {
         };
         self.send(self.everybody(Some(area)), peal);
         // One ring that holds both.
-        let (middle, radius) = ((pos + other) * 0.5, t.peal_radius + pos.dist(other) * 0.5);
-        self.run(area)
-            .ring(&content, at, middle, (radius, t.peal_times), blow);
+        let (middle, radius) = (
+            (pos + other) * 0.5,
+            t.peal_radius.max(r.radius) + pos.dist(other) * 0.5,
+        );
+        let peal = Ring {
+            radius,
+            times: t.peal_times,
+            crack: r.crack * t.peal_times,
+        };
+        self.run(area).ring(&content, at, middle, peal, blow);
         self.collect(area);
         for friend in (0..MAX_PLAYERS as u8).map(PlayerId) {
             self.lift(friend, Some(id), |f| {
@@ -534,27 +841,7 @@ impl World {
         if !near || !e.after.iter().all(|k| self.run(from).cleared(k, &c)) {
             return;
         }
-        let run = self.run(to);
-        let (state, zones) = (run.state(&c), run.zones.iter().copied().collect());
-        let area = c.areas[to].def.id;
-        if let Some(p) = self.seats[usize::from(id.0)].as_mut() {
-            (p.area, p.info.area, p.pos, p.last_toll) = (to, area, e.arrive, None);
-            p.state.pos = e.arrive.into();
-        }
-        let at = self.now();
-        self.tell(
-            id,
-            ServerMsg::Enter {
-                at,
-                pos: e.arrive.into(),
-                area: state,
-                zones,
-            },
-        );
-        let others = Recipient(self.everybody(None).0 & !Recipient::one(id).0);
-        self.send(others, ServerMsg::Moved { player: id, area });
-        self.crowd_changed(from);
-        self.crowd_changed(to);
+        self.go(id, to, e.arrive);
     }
 
     /// Passes on what has happened in an area, and shares out what the dead leave.
@@ -571,11 +858,24 @@ impl World {
             self.send(to, m);
         }
         let c = self.content.clone();
-        let (at, level) = (self.now(), c.areas[area].def.level);
+        let at = self.now();
+        let level = self.runs.get(&area).map_or(1, |r| r.level);
+        let tier = &c.growth.tiers[self.tier];
         for d in dead {
             let def = &c.foes[d.foe.def];
             let size = if d.foe.elite { 2.5 } else { 1.0 };
-            let xp = def.xp * size * crate::content::level_times(level);
+            let xp = def.xp * size * crate::content::level_times(level) * tier.xp;
+            // The last boss there is: the next tier is open.
+            let last = c.areas[area].def.exits.iter().all(|e| {
+                let to = c.area_by_key(&e.to);
+                to.is_none_or(|t| t.def.level < c.areas[area].def.level)
+            });
+            if def.is_boss() && last && self.tier + 1 < c.growth.tiers.len() {
+                let open = ServerMsg::TierOpen {
+                    tier: self.tier as u8 + 1,
+                };
+                self.send(self.everybody(None), open);
+            }
             let mut drops = Vec::new();
             for p in self.seats.iter_mut().flatten().filter(|p| p.area == area) {
                 let near = p.pos.dist(d.foe.pos) < SHARE;
@@ -591,7 +891,21 @@ impl World {
                     },
                 ));
                 if near {
-                    for item in loot::drops(&c.loot, def.loot * size, level, &mut p.luck) {
+                    let gold =
+                        def.xp * size * c.growth.prices.gold_per_xp * f32::from(level).sqrt();
+                    let amount = (gold * p.luck.range(0.6, 1.4)).round() as u16;
+                    if amount > 0 && p.luck.unit() < 0.5 || def.is_boss() {
+                        let pos = p.luck.around(d.foe.pos, 0.8).into();
+                        drops.push((
+                            p.info.id,
+                            ServerMsg::Gold {
+                                pos,
+                                amount: amount * 2,
+                            },
+                        ));
+                    }
+                    let luck = (def.loot * size, tier.luck);
+                    for item in loot::drops(&c.loot, luck, level, &mut p.luck) {
                         let pos = p.luck.around(d.foe.pos, 1.0).into();
                         drops.push((p.info.id, ServerMsg::Loot { pos, item }));
                     }
@@ -635,6 +949,10 @@ impl World {
                     prey[i] = Some(Prey {
                         pos: p.pos,
                         face: p.state.face.radians(),
+                        vel: crate::geom::v2(
+                            f32::from(p.state.vel[0]) / 8.0,
+                            f32::from(p.state.vel[1]) / 8.0,
+                        ),
                     });
                 }
             }
@@ -655,6 +973,9 @@ impl World {
                 *down = 0.0;
                 self.wake(area);
             }
+        }
+        if self.tick.is_multiple_of(TICKS / 2) {
+            self.tell_realm();
         }
         if self.tick.is_multiple_of(TICKS / SNAPSHOT_HZ) {
             self.snapshots();

@@ -12,7 +12,7 @@ pub const SLOTS: usize = 6;
 /// Goes up when old files have to be read differently.
 const VERSION: u32 = 1;
 /// The newest `Save` inside that this version of the game knows. (The first ones had no number.)
-const SAVE: u64 = 1;
+const SAVE: u64 = knell_sim::SAVE_VERSION as u64;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Character {
@@ -150,6 +150,10 @@ fn read(path: &Path) -> Result<Character, Bad> {
         return Err(Bad::Newer);
     }
     let c: Character = serde_json::from_value(whole.clone()).map_err(|_| Bad::Broken)?;
+    // (An older save has been brought up to date by reading it and looks different for that reason.)
+    if inner != Some(SAVE) {
+        return Ok(c);
+    }
     let again = serde_json::to_value(&c).map_err(|_| Bad::Broken)?;
     if loses(&whole, &again) {
         return Err(Bad::Newer);
@@ -188,6 +192,7 @@ mod tests {
             rarity: 2,
             level: 3,
             affixes: [Affix { id: 1, value: 4 }].into_iter().collect(),
+            relic: 0,
         });
         s.store(3, &c).unwrap();
         assert_eq!(s.load(3), Place::Taken(Box::new(c.clone())));
@@ -245,8 +250,14 @@ mod tests {
         let count = || std::fs::read_dir(&s.dir).unwrap().count();
         // Newer inside, though the outside looks the same; and with a field we don't know.
         let text = serde_json::to_string(&c).unwrap();
-        let inner = text.replacen("\"save\":{", "\"save\":{\"version\":2,", 1);
-        let field = text.replacen("\"save\":{", "\"save\":{\"stash\":[1],", 1);
+        let now = format!("\"version\":{SAVE}");
+        let at = text.find("\"save\":{").unwrap();
+        let (head, tail) = text.split_at(at);
+        let inner = format!("{head}{}", tail.replacen(&now, "\"version\":99", 1));
+        let field = format!(
+            "{head}{}",
+            tail.replacen(&now, &format!("{now},\"unheard_of\":[1]"), 1)
+        );
         assert!(inner != text && field != text);
         for (slot, t) in [inner, field].into_iter().enumerate() {
             s.store(slot, &c).unwrap();

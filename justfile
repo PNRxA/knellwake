@@ -8,18 +8,28 @@ play *args: build
 build:
     cargo build -p knell-client
     mkdir -p godot/bin && cp {{lib}} godot/bin/
-    [ -d godot/.godot/imported ] || godot --headless --path godot --import
+    # (Godot 4.7.1 crashes at the end of the first import of a project with an extension; the work is done by then.)
+    [ -d godot/.godot/imported ] || godot --headless --path godot --import || godot --headless --path godot --import
 
 # What has to pass before a commit
 check:
     cargo fmt --all --check
     cargo clippy --workspace --all-targets -- -D warnings
     cargo test --workspace
+    python3 scripts/test_release.py
+    python3 scripts/test_third_party.py
 
-# The real client plays itself: short, solo, hurt, together
+# The real client plays itself: short, solo, hurt, players, together
 smoke what="short" out="out/smoke": build
     cargo build -p knell-client --example pond
     scripts/smoke.sh {{what}} {{out}}
+
+# The Linux packages, into out/release (docs/RELEASING.md)
+package:
+    cargo build --release -p knell-client
+    cargo build --release -p knell-server --features lilypad
+    python3 scripts/templates.py 4.7.1 linux_release.x86_64
+    scripts/export.sh linux-x86_64
 
 # A server for friends in the same house
 serve *args:

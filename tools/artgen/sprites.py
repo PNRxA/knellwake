@@ -133,4 +133,37 @@ def splat(seed,R):
     for _ in range(11): a=r.normal(0,.55); q=r.uniform(.8,1.5)*R; e=r.uniform(.7,1.8); g=np.maximum(g,1-np.hypot((cx-q*np.cos(a))/1.6,(cy-q*np.sin(a)*.62))/e)
     l=E(); l[g>0]=2.0; l[(g>0)&~(np.roll(g,1,0)>0)]=3.3; put('splat',l)
 for q in (4,5,6): splat(q,9)
+# ------------------------------------------------------------------ open country (new cells go at the end)
+def stub(seed):
+    """cut stalks: short, upright, in a drill"""
+    r=np.random.default_rng(seed); l=E()
+    for k in range(9):
+        x=4+k*3+r.integers(-1,2); h=r.integers(3,7)
+        for s_ in range(h): l[15-s_,np.clip(x+(s_>3)*r.integers(-1,2),0,31)]=1.6+s_*.75
+        l[15-h,np.clip(x,0,31)]=5.6
+    put('stub',l)
+for q in range(4): stub(40+q)
+def wisp(seed):
+    r=np.random.default_rng(seed); l=E()
+    for _ in range(3):
+        x,y,t=16+r.uniform(-4,4),16+r.uniform(-3,3),r.uniform(-.5,.5)
+        for k in range(-5,6): yy=int(y+k*np.sin(t)+.04*k*k); xx=int(x+k*np.cos(t)); l[yy,xx]=4.4+.2*k*.5
+    put('straw',l)
+for q in range(3): wisp(60+q)
+# rooks on the wing (instance ramp = the bird; eye and beak in bone), wings up, level, down, level
+R1={'b':('bone',3),'e':('bone',6)}
+art('rook',["33       33","343     343"," 344   443 "," 2344 4432 ","  23444432 ","   234432  ","    2333be ","    12222bb","   1122    ","  11       "],ramps=R1)
+art('rook',["           ","           ","3333   3333","24444444442"," 2234443322","    3333be ","    22222bb","   1122    ","  11       ","           "],ramps=R1)
+art('rook',["           ","           ","           ","    334    "," 23344433be","2334444422b","34432 2333 ","333    333 ","33      33 ","3        3 "],ramps=R1)
+art('rook',["           ","           ","3333   3333","24444444442"," 2234443322","    3333be ","    22222bb","   1122    ","  11       ","           "],ramps=R1)
+art('perch',["   33  ","  344be","  333bb"," 2443  ","24432  ","2332   "," 221   "," 1b b  "],oy='b',ramps=R1)
+art('perch',["       ","   33  ","  344  "," 2433be","24443bb","2332   "," 221   "," 1b b  "],oy='b',ramps=R1)
+art('apple',[" g  ","4a5 ","aaa "," 3  "],ramps={'a':('apple',4),'5':('apple',6),'4':('apple',5),'3':('apple',2),'g':('grass',2)})
+art('apple',[" g ","45 ","34 "],ramps={'5':('apple',6),'4':('apple',4),'3':('apple',2),'g':('grass',2)})
 Image.fromarray(A).save(D+'tex/atlas.kpng','PNG'); json.dump(IDX,open(D+'sprites.json','w')); print(n[0],'cells')
+# used part of each cell, so that plants need not draw empty card
+from PIL import Image as _I; import numpy as _n
+_a=_n.array(_I.open(D+'tex/atlas.kpng').convert('RGBA'))[...,3]; _b=[]
+for i in range(_a.shape[0]//32*(_a.shape[1]//32)):
+    ys,xs=_n.nonzero(_a[i//16*32:i//16*32+32,i%16*32:i%16*32+32]>127); _b.append([int(xs.min()),int(ys.min()),int(xs.max())+1,int(ys.max())+1] if len(xs) else [0,0,0,0])
+json.dump(_b[:128],open(D+'boxes.json','w'))
