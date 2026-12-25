@@ -100,13 +100,65 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
             P_=np.array(q['points']); d=np.hypot(P_[:,0]-x,P_[:,1]-z).min()
             if d<q['width']/2+2.6: return d<q['width']/2+.5
         return False
-    groves=[(X0+r.uniform(6,WX-6),Z0+r.uniform(6,WZ-6),r.uniform(3,7)) for _ in range(int(WX*WZ/330))]; small=0      # they lie in groups, with nothing between
-    for gx,gz,R in groves:
-        kind=int(r.integers(3))
-        for _ in range(int(R*R*.42)):
+    small=0; taken=[(q[1],q[2],.9) for q in place if q[0] in('grave0','grave1','grave2','tomb','statue_a','statue_b','tree','tree_b','yew','lantern','brazier','coffin','coffin_open','well','cart','column')]; crows=[]
+    free=lambda x,z,m:all((x-a)**2+(z-b)**2>(m+c)**2 for a,b,c in taken)
+    # burying places: rows, more or less crooked, each with a habit of its own
+    KIND=[['grave_s0','grave_s1','grave_s2','grave_s3','grave_s0','grave_broken'],['grave_kerb','grave_kerb','grave_s2','grave_fence','grave_s1'],['grave_cross','grave_cross','grave_wire','grave_sunk','mound'],['grave_sunk','grave_broken','grave_s3','grave_s1','slab_down'],['grave_fresh','grave_cross','grave_fresh','mound_b']]
+    plots=[]; mounds=[]
+    for _ in range(int(WX*WZ/6)):
+        x,z=X0+r.uniform(5,WX-5),Z0+r.uniform(5,WZ-5); w,d=r.uniform(2.6,6.2),r.uniform(1.8,4.6)
+        if walkm(x,z)<1.2 or any(abs(x-a)<w+c+2.2 and abs(z-b)<d+e+2.0 for a,b,c,e in plots): continue
+        plots.append((x,z,w,d)); kind=KIND[int(r.choice(5,p=[.32,.17,.24,.19,.08]))]; crook=r.uniform(.05,.42); turn=r.uniform(-9,9)
+        for rz in np.arange(-d,d+.1,2.35):
+            for rx in np.arange(-w,w+.1,1.42):
+                if r.random()<.20: continue
+                X,Z=x+rx+rz*np.tan(np.radians(turn))+r.normal(0,crook),z+rz+r.normal(0,crook*.7)
+                if walkm(X,Z)<.45 or walkm(X,Z+1.6)<.35 or paved(X,Z+.8,.7) or not free(X,Z+.7,.75): continue
+                m=kind[int(r.integers(len(kind)))]; k=r.uniform(.92,1.12); tw=round(float(turn*.6+r.normal(0,14*crook)),1); soil=dict(grave_sunk=2,grave_fresh=3,mound_b=3,grave_cross=1,grave_wire=1,grave_kerb=4).get(m,int(r.random()<.25)); mounds.append([round(float(X),2),round(float(Z)+.1,2),round(float(r.uniform(1.45,1.85)),2),tw,soil]); m in('mound','mound_b') or put(m,X,Z,tw,round(k,2),round(k*r.uniform(.88,1.1),2),round(k,2)); taken.append((X,Z+.7,.5)); small+=1
+                if r.random()<.10: put('offering',X+r.uniform(-.2,.35),Z+.36,int(r.integers(0,360)))
+                if r.random()<.05: cluster(X-.25,Z+.30,2,.12,r=1.1)
+    # wild places between them: roots, stones, tufts
+    for _ in range(int(WX*WZ/260)):
+        gx,gz,R=X0+r.uniform(6,WX-6),Z0+r.uniform(6,WZ-6),r.uniform(2,5)
+        for _ in range(int(R*R*.40)):
             a,q=r.uniform(0,2*np.pi),R*np.sqrt(r.random()); x,z=gx+q*np.cos(a),gz+q*np.sin(a)*.8
-            if walkm(x,z)<.5 or paved(x,z): continue
-            m=(['mound','mound_b','slab_down','tuft'],['tuft','tuft','slab_down','roots'],['roots','stones','tuft','mound'])[kind][int(r.integers(4))]; s=r.uniform(.8,1.15); put(m,x,z,int(r.integers(-25,25)) if m in('mound','mound_b','slab_down') else int(r.integers(0,360)),round(s,2),round(s,2),round(s,2)); small+=1
-    print(small,'small',n,'thorns',len(place),'things',len(roofs),'roof pieces')
-    g=dict(seed=int(A.get('seed',1)),features={k:v for k,v in A.get('features',{}).items()},wetness=A.get('wetness',.05),windows=wins,fog=dict(inner=1.0,outer=-1.8,amount=.9),ground=[dict(kind=q['kind'],shape=q['shape']) for q in A['ground']],paths=A.get('paths',[]),holes=[b['poly'] for b in geo.get('block',[]) if 'poly' in b],open=A.get('open',.46))
-    return dict(ground=g,roofs=roofs)
+            if walkm(x,z)<.5 or paved(x,z) or not free(x,z,.5): continue
+            put(['tuft','tuft','tuft','stones'][int(r.integers(4))],x,z,int(r.integers(0,360)),round(r.uniform(.8,1.15),2),round(r.uniform(.8,1.15),2),round(r.uniform(.8,1.15),2)); small+=1
+    # the way: small lights beside it, ribbons at the places, crows that sit ahead
+    way=[np.array(p['at'],float) for p in A.get('pieces',[])][:6]; lit=0
+    # the shortest route from place to place over the net of paths (their ends join where they come within 9 m)
+    ps=[np.array(q['points'],float) for q in A.get('paths',[])]; ends=[(n,e) for n in range(len(ps)) for e in(0,-1)]; road=[]
+    def route(a,b):
+        cost={k:np.hypot(*(ps[k[0]][k[1]]-a)) for k in ends}; cost={k:(c if c<9 else 1e9) for k,c in cost.items()}; back={}; todo=set(ends)
+        while todo:
+            k=min(todo,key=cost.get); todo.discard(k); P_=ps[k[0]]
+            for o in todo:
+                step=np.hypot(*np.diff(P_,axis=0).T).sum() if o[0]==k[0] else np.hypot(*(ps[o[0]][o[1]]-P_[k[1]]))*1.5+.1
+                if (o[0]==k[0] or step<13.6) and cost[k]+step<cost[o]: cost[o]=cost[k]+step; back[o]=k
+        k=min((k for k in ends if np.hypot(*(ps[k[0]][k[1]]-b))<9),key=cost.get,default=None); out=[]
+        while k in back: out+=[k[0]]*(back[k][0]==k[0]); k=back[k]
+        return out[::-1]
+    for a,b in zip(way,way[1:]): road+=[n for n in route(a,b) if n not in road]
+    for n in road:
+        for q in [A['paths'][n]]:
+            P_=ps[n]
+            t=np.concatenate([[0],np.cumsum(np.hypot(*np.diff(P_,axis=0).T))]); side=1
+            for u in np.arange(4,t[-1]-2,6.6):
+                k=min(max(int(np.searchsorted(t,u)),1),len(P_)-1); d=P_[k]-P_[k-1]; d=d/(np.hypot(*d)+1e-9); c=P_[k-1]+d*(u-t[k-1]); g=c+np.array([-d[1],d[0]])*side*(q['width']/2+.55); side=-side
+                if walkm(*g)<.3 or not free(g[0],g[1],.25): continue
+                put('gravelight',g[0],g[1],int(r.integers(0,360))); lights.append(dict(p=[round(float(g[0]),2),.45,round(float(g[1])+.12,2)],r=1.75,s=2.3,k=1,cast=0,flick=1)); lit+=1
+                if r.random()<.22: crows.append([round(float(c[0]+d[0]*2),2),round(float(c[1]+d[1]*2),2),int(r.integers(4,9))])
+    for x,z in way[1:5]:
+        for q in ((x-5.5,z+4.6),(x+5.5,z+5.0)):
+            if walkm(*q)>.6 and not paved(*q,.2) and free(q[0],q[1],1.1): put('ribbons',q[0],q[1],int(r.integers(-15,15)))
+    # moonlight comes through rents in the clouds, in slanting bundles, and through what is left of the trees
+    for _ in range(int(WX*WZ/60)):
+        x,z=X0+r.uniform(2,WX-2),Z0+r.uniform(0,WZ-6)
+        if any((x-w['x'])**2+((z-w['z'])*1.2)**2<11.5**2 for w in wins): continue
+        big=r.random()<.35; wins.append(dict(x=round(x,2),z=round(z,2),n=int(r.integers(2,5)),w=round(r.uniform(2.0,3.2) if big else r.uniform(1.2,1.9),2),h=round(r.uniform(6,9.5) if big else r.uniform(3.6,6.2),2),kind='cloud'))
+    for q in place:
+        if q[0] in('tree','tree_b') and walkm(q[1],q[2])>-3: wins.append(dict(x=round(q[1]+2.0,2),z=round(q[2]+.2,2),n=1,w=4.6,h=4.4,kind='leaves'))
+    print(len(plots),'burying places',lit,'lights on the way',len(crows),'flocks',len(wins),'rents')
+    print(small,'small',len(mounds),'mounds',len(place),'things',len(roofs),'roof pieces')
+    g=dict(seed=int(A.get('seed',1)),features={k:v for k,v in A.get('features',{}).items()},wetness=A.get('wetness',.05),windows=wins,fog=dict(inner=1.0,outer=-1.8,amount=.9),ground=[dict(kind=q['kind'],shape=q['shape']) for q in A['ground']],paths=A.get('paths',[]),holes=[b['poly'] for b in geo.get('block',[]) if 'poly' in b],open=A.get('open',0.),mounds=mounds)
+    return dict(ground=g,roofs=roofs,crows=crows)

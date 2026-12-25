@@ -2,7 +2,7 @@
 //! What is not ready when it comes into the picture is shown in plain tones and replaced as soon as it is.
 
 use std::collections::HashMap;
-use std::sync::{Arc, Condvar, Mutex, PoisonError};
+use std::sync::{Arc, Condvar, LazyLock, Mutex, PoisonError};
 
 use godot::classes::image::Format;
 use godot::classes::{Image, ImageTexture, Texture2DArray};
@@ -33,20 +33,24 @@ fn desk(s: &Shared) -> std::sync::MutexGuard<'_, Desk> {
 
 /// The threads and what they have painted. Knows nothing of the engine.
 pub struct Studio {
-    painter: Arc<Painter>,
+    painter: Arc<LazyLock<Painter, Make>>,
     shared: Shared,
     /// painted, and when it was last wanted
     kept: HashMap<Square, (Arc<Painted>, u64)>,
     now: u64,
 }
 
+type Make = Box<dyn FnOnce() -> Painter + Send>;
 impl Studio {
-    pub fn new(painter: Painter, threads: usize) -> Self {
-        let painter = Arc::new(painter);
+    /// The painter is made on the first thread, beside whatever else is being loaded.
+    pub fn new(painter: impl FnOnce() -> Painter + Send + 'static, threads: usize) -> Self {
+        let make: Make = Box::new(painter);
+        let painter = Arc::new(LazyLock::new(make));
         let shared = Shared::default();
         for _ in 0..threads.max(1) {
             let (p, shared) = (painter.clone(), shared.clone());
             std::thread::spawn(move || {
+                LazyLock::force(&p);
                 loop {
                     let mut d = desk(&shared);
                     let s = loop {
@@ -132,11 +136,15 @@ pub fn needed(c: (f32, f32), half: (f32, f32), v: (f32, f32)) -> (Vec<Square>, V
     let a = Painter::square(c.0 - half.0 - EDGE, c.1 - half.1 - EDGE);
     let b = Painter::square(c.0 + half.0 + EDGE, c.1 + half.1 + EDGE);
     let (mut shown, mut next) = (vec![], vec![]);
-    // where the camera will be soon
-    let soon = (c.0 + v.0 * 0.8, c.1 + v.1 * 0.8);
+    // seconds until the edge of the picture reaches a square; whoever runs may turn round at any moment
+    let one = |lo: f32, wide: f32, c: f32, half: f32, v: f32| {
+        const TURN: f32 = 3.0;
+        let (after, before) = (lo - (c + half + EDGE), (c - half - EDGE) - (lo + wide));
+        (after / v.max(TURN)).max(before / (-v).max(TURN)).max(0.0)
+    };
     let far = |s: &Square| {
-        let (x, z) = ((s.0 as f32 + 0.5) * WIDE, (s.1 as f32 + 0.5) * DEEP);
-        (x - soon.0).hypot(z - soon.1)
+        let x = one(s.0 as f32 * WIDE, WIDE, c.0, half.0, v.0);
+        x.max(one(s.1 as f32 * DEEP, DEEP, c.1, half.1, v.1))
     };
     // never more than the texture holds
     let (rx, rz) = ((N - 1 - (b.0 - a.0)) / 2, (N - 1 - (b.1 - a.1)) / 2);
@@ -192,7 +200,10 @@ fn clouds(b: &[u8]) -> Option<Gd<Image>> {
 }
 
 impl Ground {
-    pub fn new(painter: Painter, threads: Option<usize>) -> Result<Self, String> {
+    pub fn new(
+        painter: impl FnOnce() -> Painter + Send + 'static,
+        threads: Option<usize>,
+    ) -> Result<Self, String> {
         let empty = picture(&vec![0; W * H * 4]).ok_or("no picture for the ground")?;
         let all: Array<Gd<Image>> = (0..N * N).map(|_| empty.clone()).collect();
         let mut texture = Texture2DArray::new_gd();
@@ -308,13 +319,34 @@ mod tests {
     use super::*;
 
     /// A warden runs and leaps through the graveyard in real time: how often is a square not ready?
-    /// `cargo test --lib somebody_runs -- --ignored --nocapture`
+    /// At the speed of a leap and with a single thread: at most one in a hundred.
+    #[test]
+    fn somebody_runs_and_the_ground_is_there() {
+        // In real time, while other tests want the processor too: that can only make it worse, so the best of three walks counts.
+        let good = (0..3).any(|_| {
+            let (seen, late) = run(1, 12.0);
+            late * 100 <= seen
+        });
+        assert!(
+            good,
+            "more than one square in a hundred came too late, three times"
+        );
+    }
+
+    /// `cargo test --lib numbers_of_a_run -- --ignored --nocapture`
     #[test]
     #[ignore = "takes a minute, prints numbers"]
-    fn somebody_runs() {
-        for (threads, speed) in [(2, 6.0), (1, 6.0), (1, 12.0), (2, 12.0)] {
+    fn numbers_of_a_run() {
+        for (threads, speed) in [(2, 6.0), (1, 6.0), (2, 12.0)] {
+            run(threads, speed);
+        }
+    }
+
+    /// How many squares came into view, and how many of them were not ready.
+    fn run(threads: usize, speed: f32) -> (u32, u32) {
+        {
             let p = Painter::of_area("graveyard");
-            let mut s = Studio::new(p, threads);
+            let mut s = Studio::new(move || p, threads);
             let half = (7.05, 6.25);
             let mut at = (27.0f32, 119.0f32);
             let (mut late, mut seen, mut slow) = (0, 0, Duration::ZERO);
@@ -362,6 +394,7 @@ mod tests {
             println!(
                 "{threads} threads, {speed} m/s: first picture {first:?}, {seen} squares seen, {late} of them too late, slowest step on the game's side {slow:?}"
             );
+            (seen, late)
         }
     }
 }

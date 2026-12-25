@@ -99,6 +99,9 @@ pub struct Desc {
     /// what lies on top of something: mesh, x y z, stretch, and from which height up it hides somebody behind it
     #[serde(default)]
     roofs: Vec<(String, [f32; 3], [f32; 3], f32)>,
+    /// crows that sit on the way: middle, how many
+    #[serde(default)]
+    crows: Vec<(f32, f32, u8)>,
     lights: Vec<Lamp>,
     /// x, base height, z, size 0..2, phase
     wicks: Vec<(f32, f32, f32, u8, f32)>,
@@ -240,6 +243,8 @@ pub struct Area {
     floor: Option<Gd<Image>>,
     live: Option<Ground>,
     things: Things,
+    /// flocks that still sit there, each with its birds
+    crows: Vec<(V3, Vec<Gd<MeshInstance3D>>)>,
     /// milliseconds of the last frames: handing over the ground, building things
     took: Vec<[f32; 2]>,
     flora: Option<Flora>,
@@ -305,11 +310,10 @@ impl Area {
                 water: a.ramp.water,
                 leaf: a.ramp.leather,
                 pale: a.ramp.bone,
+                dry: a.ramp.wheat,
             };
-            let g = Ground::new(
-                Painter::new(r, &desc.walk, desc.rect, desc.moon, ink),
-                threads,
-            )?;
+            let (walk, rect, moon) = (desc.walk.clone(), desc.rect, desc.moon);
+            let g = Ground::new(move || Painter::new(r, &walk, rect, moon, ink), threads)?;
             for m in [&mut mat, &mut *marks, &mut *resolve] {
                 m.set_shader_parameter("squares", &g.texture.to_variant());
             }
@@ -413,6 +417,21 @@ impl Area {
             let at = Transform3D::new(b, snap(V3::new(p[0], p[1], p[2])));
             things.add(a, mesh, 50 + i % 60, at, *h);
         }
+        let mut crows = Vec::new();
+        for (x, z, n) in &desc.crows {
+            let mut r = Rng::new((x * 100.0) as u64 ^ (((z * 100.0) as u64) << 20));
+            let birds = (0..*n)
+                .map(|i| {
+                    let p = V3::new(x + r.range(-1.3, 1.3), 0.0, z + r.range(-0.9, 0.9));
+                    let mut b = a.named("rk_sit", 13.0, 100 + usize::from(i));
+                    let turn = Basis::from_axis_angle(V3::UP, r.range(0.0, std::f32::consts::TAU));
+                    b.set_transform(Transform3D::new(turn, snap(p)));
+                    root.add_child(&b);
+                    b
+                })
+                .collect();
+            crows.push((V3::new(*x, 0.0, *z), birds));
+        }
         for size in 0..3u8 {
             let of: Vec<_> = desc.wicks.iter().filter(|w| w.3 == size).collect();
             if of.is_empty() {
@@ -467,6 +486,7 @@ impl Area {
             root,
             floor,
             live,
+            crows,
             things,
             took: vec![],
             flora,
@@ -738,6 +758,13 @@ impl Area {
             f.tick(if still { (tk / 4.0).floor() * 4.0 } else { tk }, self.gust);
         }
         self.things.part(wardens);
+        // crows let nobody come near
+        for (p, birds) in &mut self.crows {
+            if !birds.is_empty() && wardens.iter().any(|w| w.distance_to(*p) < 4.6) {
+                fx.rooks(*p + V3::UP * 0.3, birds.len(), true);
+                birds.drain(..).for_each(|mut b| b.queue_free());
+            }
+        }
     }
 
     /// Leaves come down slanting and turning over. Each has its own place in a box that goes along with the picture, so none pops up inside it.

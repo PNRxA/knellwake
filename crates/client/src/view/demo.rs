@@ -831,6 +831,7 @@ impl KnellDemo {
                 self.stage = Some(stage);
             }
             "boss" => self.open_boss(&mut v),
+            "pack" => self.open_pack(&mut v, &area)?,
             "beasts" => {
                 let text = |k: &str, or: &str| self.args.get(k).cloned().unwrap_or(or.into());
                 let at = text("at", "start");
@@ -918,6 +919,60 @@ impl KnellDemo {
             p.add(v, k, c + V3::new(x, 0.0, z));
         }
         self.play = Some(p);
+    }
+
+    /// `--pack=mourners`: a pack of the map where the map has it, and a warden who goes at it
+    fn open_pack(&mut self, v: &mut View, area: &str) -> Result<(), String> {
+        let path = format!("res://data/{area}.json");
+        let text = godot::classes::FileAccess::get_file_as_string(&path).to_string();
+        let map: serde_json::Value =
+            serde_json::from_str(&text).map_err(|e| format!("{path}: {e}"))?;
+        let key = self.args.get("pack").cloned().unwrap_or("first".into());
+        let group = map["groups"]
+            .as_array()
+            .and_then(|g| g.iter().find(|g| g["key"] == key.as_str()))
+            .ok_or(format!("{path} has no pack {key}"))?;
+        let at = |p: &serde_json::Value| {
+            let n = |i: usize| p[i].as_f64().unwrap_or(0.0) as f32;
+            V3::new(n(0), 0.0, n(1))
+        };
+        let c = at(&group["zone"]);
+        let script = vec![
+            (0.0, Do::Go(-1.2, 0.5)),
+            (1.6, Do::Light),
+            (2.15, Do::Light2),
+            (2.7, Do::Heavy),
+            (3.9, Do::Dash(-2.4, 0.8)),
+            (4.6, Do::Shoot(1.0, 0.0)),
+            (5.6, Do::Nova),
+            (7.4, Do::Go(0.4, 0.4)),
+            (8.0, Do::Toll),
+        ];
+        let mut p = Play::new(v, c + V3::new(-5.4, 0.0, 1.4), script);
+        p.centre = c;
+        let mut rng = Rng::new(11);
+        for of in group["waves"][0].as_array().into_iter().flatten() {
+            let kind = match of["foe"].as_str().unwrap_or_default() {
+                "gaunt" => Kind::Gaunt,
+                "mourner" => Kind::Mourner,
+                "penitent" => Kind::Penitent,
+                "pallbearer" => Kind::Pallbearer,
+                "candler" => Kind::Candler,
+                other => return Err(format!("the demo has no {other}")),
+            };
+            let wide = of["within"].as_f64().unwrap_or(1.0) as f32;
+            for i in 0..of["n"].as_u64().unwrap_or(1) {
+                let a = i as f32 * 2.399 + rng.range(0.0, 0.8);
+                let r = wide * rng.range(0.45, 1.0);
+                p.add(
+                    v,
+                    kind,
+                    at(&of["at"]) + V3::new(a.cos() * r, 0.0, a.sin() * r),
+                );
+            }
+        }
+        self.play = Some(p);
+        Ok(())
     }
 
     fn open_crowd(&mut self, v: &mut View, n: usize) {
