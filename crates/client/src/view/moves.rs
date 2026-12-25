@@ -102,10 +102,28 @@ pub enum Act {
     Lash,
     Strand,
     TideFall,
+    // later in the cloister (beast/choir.rs)
+    Alarm,
+    Dig,
+    Spade,
+    Climb,
+    Letters,
+    Blot,
+    CenserDrop,
+    Note,
+    ThrowArm,
+    Embrace,
+    Flail,
+    Rattle,
+    GatherUp,
+    Downbeat,
+    Fermata,
+    Baton,
+    Voices,
 }
 
 impl Act {
-    pub const BEASTS: [Act; 49] = [
+    pub const BEASTS: [Act; 66] = [
         Act::Peck,
         Act::Hop,
         Act::Flare,
@@ -155,6 +173,23 @@ impl Act {
         Act::Lash,
         Act::Strand,
         Act::TideFall,
+        Act::Alarm,
+        Act::Dig,
+        Act::Spade,
+        Act::Climb,
+        Act::Letters,
+        Act::Blot,
+        Act::CenserDrop,
+        Act::Note,
+        Act::ThrowArm,
+        Act::Embrace,
+        Act::Flail,
+        Act::Rattle,
+        Act::GatherUp,
+        Act::Downbeat,
+        Act::Fermata,
+        Act::Baton,
+        Act::Voices,
     ];
     /// The motion for an attack as `godot/data/foes.json` names it (creatures of Rowanfall).
     pub fn of(foe: &str, attack: &str) -> Option<Act> {
@@ -205,6 +240,23 @@ impl Act {
             ("tidewife", "call_flood" | "call_ebb") => Act::CallWater,
             ("tidewife", "drowned") => Act::Drowned,
             ("tidewife", "undertow") => Act::Undertow,
+            ("novice", "alarm") => Act::Alarm,
+            ("delver", "dig") => Act::Dig,
+            ("delver", "spade") => Act::Spade,
+            ("open_grave", "climb") => Act::Climb,
+            ("scrivener", "line") => Act::Letters,
+            ("scrivener", "blot") => Act::Blot,
+            ("thurifer", "drop") => Act::CenserDrop,
+            ("chorister", "note") => Act::Note,
+            ("the_heap", "throw_arm") => Act::ThrowArm,
+            ("the_heap", "embrace") => Act::Embrace,
+            ("the_heap", "flail") => Act::Flail,
+            ("the_heap", "rattle") => Act::Rattle,
+            ("the_heap", "gather") => Act::GatherUp,
+            ("choirmaster", "downbeat") => Act::Downbeat,
+            ("choirmaster", "fermata") => Act::Fermata,
+            ("choirmaster", "baton") => Act::Baton,
+            ("choirmaster", "voices") => Act::Voices,
             _ => return None,
         })
     }
@@ -351,6 +403,23 @@ pub fn get(a: Act) -> &'static Move {
         Act::Stumble => &STUMBLE,
         Act::HarrowFall => &H_FALL,
         Act::Emerge => &S_EMERGE,
+        Act::Alarm => &C_ALARM,
+        Act::Dig => &C_DIG,
+        Act::Spade => &C_SPADE,
+        Act::Climb => &C_CLIMB,
+        Act::Letters => &C_LETTERS,
+        Act::Blot => &C_BLOT,
+        Act::CenserDrop => &C_CENSER_DROP,
+        Act::Note => &C_NOTE,
+        Act::ThrowArm => &C_THROW_ARM,
+        Act::Embrace => &C_EMBRACE,
+        Act::Flail => &C_FLAIL,
+        Act::Rattle => &C_RATTLE,
+        Act::GatherUp => &C_GATHER_UP,
+        Act::Downbeat => &C_DOWNBEAT,
+        Act::Fermata => &C_FERMATA,
+        Act::Baton => &C_BATON,
+        Act::Voices => &C_VOICES,
         Act::Rake => &S_RAKE,
         Act::Shells => &S_SHELLS,
         Act::SetCreel => &S_SET_CREEL,
@@ -493,6 +562,55 @@ static BLAZE: Move = beast(
 );
 // Saltmere
 static S_EMERGE: Move = beast(1.0, 1.0, &[(0.05, Cue::Sand(8)), (0.45, Cue::Sand(22))]);
+static C_ALARM: Move = beast(1.30, 1.90, &[]);
+static C_DIG: Move = beast(
+    1.10,
+    1.80,
+    &[
+        (0.36, Cue::Dust(0.4)),
+        (0.68, Cue::Dust(0.4)),
+        (1.02, Cue::Sand(16)),
+    ],
+);
+static C_SPADE: Move = beast(
+    0.66,
+    1.45,
+    &[(0.66, Cue::Swipe(1.0)), (0.68, Cue::Dust(0.3))],
+);
+static C_CLIMB: Move = beast(0.95, 1.30, &[(0.9, Cue::Dust(0.7))]);
+static C_LETTERS: Move = beast(1.90, 2.40, &[]);
+static C_BLOT: Move = beast(0.86, 1.50, &[(0.84, Cue::Pierce(1.6))]);
+static C_CENSER_DROP: Move = beast(
+    0.95,
+    1.90,
+    &[
+        (0.94, Cue::Chop(1.9)),
+        (0.95, Cue::Dust(0.9)),
+        (0.95, Cue::Stamp(0.6)),
+    ],
+);
+static C_NOTE: Move = beast(0.86, 1.60, &[(0.86, Cue::Round(1.8, 0.9))]);
+static C_THROW_ARM: Move = beast(0.86, 1.50, &[]);
+static C_EMBRACE: Move = beast(
+    1.05,
+    1.80,
+    &[(1.04, Cue::Cut(3.0, 0.8)), (1.05, Cue::Dust(0.6))],
+);
+static C_FLAIL: Move = beast(
+    1.27,
+    2.30,
+    &[
+        (1.26, Cue::Round(4.0, 0.7)),
+        (1.6, Cue::Round(4.0, 0.9)),
+        (1.27, Cue::Dust(1.0)),
+    ],
+);
+static C_RATTLE: Move = beast(1.15, 1.70, &[]);
+static C_GATHER_UP: Move = beast(1.55, 2.10, &[(1.55, Cue::Dust(0.8))]);
+static C_DOWNBEAT: Move = beast(1.10, 1.55, &[]);
+static C_FERMATA: Move = beast(1.95, 2.80, &[]);
+static C_BATON: Move = beast(0.65, 1.20, &[(0.65, Cue::Pierce(6.4))]);
+static C_VOICES: Move = beast(1.10, 1.80, &[]);
 static S_RAKE: Move = beast(0.55, 1.15, &[(0.55, Cue::Swipe(1.0))]);
 static S_SHELLS: Move = beast(
     0.8,

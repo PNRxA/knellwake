@@ -72,11 +72,36 @@ pub enum Kind {
     Strandling,
     /// the boss: ribs of a ship, a bell buoy for a head
     Tidewife,
+    // later in the cloister (beast/choir.rs)
+    /// runs and rings a bell, never strikes
+    Novice,
+    /// walks on two spades that have become its hands
+    Delver,
+    /// a pit with hands in it
+    OpenGrave,
+    /// bent over the desk at its belly, pages round it
+    Scrivener,
+    /// a cope like a bell; `Figure::swing` is where his censer is
+    Thurifer,
+    /// one of three who sing; the ring over its head says that it does
+    Chorister,
+    /// bones that try to be a man; `Figure::arms`
+    TheHeap,
+    /// a thin man on a lectern with wheels
+    Choirmaster,
+    /// somebody stands up again while it burns
+    Candle,
     // those one meets; nobody fights them
     /// the healer: broad, spectacles, a stick with a lantern
     Osk,
     /// the smith
     Tamsin,
+    /// the candle maker
+    Maud,
+    /// somebody who is always a little ahead
+    GreyCloak,
+    /// one of the novices, no longer in a hurry
+    NoviceFree,
     /// the mule
     Penny,
     /// `posed`: somebody has fed it
@@ -109,8 +134,20 @@ impl Kind {
             "shallow_twin" => Self::Twin(Outfit::knight(2)),
             "strandling" => Self::Strandling,
             "tidewife" => Self::Tidewife,
+            "novice" => Self::Novice,
+            "delver" => Self::Delver,
+            "open_grave" => Self::OpenGrave,
+            "scrivener" => Self::Scrivener,
+            "thurifer" => Self::Thurifer,
+            "chorister" => Self::Chorister,
+            "the_heap" => Self::TheHeap,
+            "choirmaster" => Self::Choirmaster,
+            "candle" => Self::Candle,
             "osk" => Self::Osk,
             "tamsin" => Self::Tamsin,
+            "maud" => Self::Maud,
+            "grey_cloak" => Self::GreyCloak,
+            "novice_free" => Self::NoviceFree,
             "penny" => Self::Penny,
             "dog" => Self::Dog,
             _ => return None,
@@ -118,7 +155,16 @@ impl Kind {
     }
     /// One of the living.
     pub fn is_friend(self) -> bool {
-        matches!(self, Self::Osk | Self::Tamsin | Self::Penny | Self::Dog)
+        matches!(
+            self,
+            Self::Osk
+                | Self::Tamsin
+                | Self::Maud
+                | Self::GreyCloak
+                | Self::NoviceFree
+                | Self::Penny
+                | Self::Dog
+        )
     }
     pub fn is_warden(self) -> bool {
         matches!(self, Self::Warden(_))
@@ -424,6 +470,92 @@ fn spec(k: Kind) -> &'static Spec {
             eye: [0.0; 3],
             posture: &[(Head, [-26.0, 0.0, 0.0])],
         },
+        Kind::Novice => &Spec {
+            mesh: "nv_body",
+            scale: 0.95,
+            radius: 0.24,
+            ..MADE
+        },
+        Kind::Delver => &Spec {
+            mesh: "dl_body",
+            scale: 1.05,
+            radius: 0.50,
+            ..MADE
+        },
+        Kind::OpenGrave => &Spec {
+            mesh: "og_pit",
+            scale: 1.0,
+            radius: 0.90,
+            ..MADE
+        },
+        Kind::Scrivener => &Spec {
+            mesh: "sc_body",
+            scale: 1.0,
+            radius: 0.30,
+            ..MADE
+        },
+        Kind::Thurifer => &Spec {
+            mesh: "th_body",
+            scale: 1.08,
+            radius: 0.50,
+            ..MADE
+        },
+        Kind::Chorister => &Spec {
+            mesh: "cs_body",
+            scale: 0.98,
+            radius: 0.30,
+            ..MADE
+        },
+        Kind::TheHeap => &Spec {
+            mesh: "hp_core",
+            scale: 1.15,
+            radius: 0.95,
+            ..MADE
+        },
+        Kind::Choirmaster => &Spec {
+            mesh: "mr_lectern",
+            scale: 1.12,
+            radius: 0.50,
+            ..MADE
+        },
+        Kind::Candle => &Spec {
+            mesh: "cd_stub",
+            scale: 1.0,
+            radius: 0.20,
+            ..MADE
+        },
+        Kind::Maud => &Spec {
+            mesh: "maud",
+            scale: 0.93,
+            idle: "Idle_Torch",
+            walk: "Walk",
+            run: "Jog_Fwd",
+            stride: (1.2, 4.6),
+            run_from: 3.0,
+            weapon: Some(("maud_hand", 0.05, 0.3)),
+            radius: 0.3,
+            eye: [0.0; 3],
+            posture: &[(Head, [-26.0, 0.0, -4.0])],
+        },
+        Kind::GreyCloak => &Spec {
+            mesh: "grey_cloak",
+            scale: 1.14,
+            idle: "Idle",
+            walk: "Walk_Formal",
+            run: "Walk_Formal",
+            stride: (1.4, 1.4),
+            run_from: 99.0,
+            weapon: Some(("grey_lamp", 0.1, 0.4)),
+            radius: 0.3,
+            eye: [0.0; 3],
+            posture: &[(Head, [-14.0, 0.0, 0.0])],
+        },
+        Kind::NoviceFree => &Spec {
+            mesh: "nv_body",
+            scale: 0.95,
+            radius: 0.24,
+            ..MADE
+        },
         Kind::Penny => &Spec {
             mesh: "pn_body",
             scale: 1.04,
@@ -513,8 +645,15 @@ pub struct Figure {
     pub lit: bool,
     /// Tatterjack among the scarecrows
     pub posed: bool,
+    /// says something just now: the hands join in
+    pub talking: bool,
+    chat: f32,
     /// rooks that sit on their mistress
     pub flock: usize,
+    /// Thurifer: where his censer is in the world just now; none: it hangs still
+    pub swing: Option<V3>,
+    /// the Heap: how many arms it has, 0 to 6
+    pub arms: usize,
     beast: Option<Beast>,
     age: f32,
     /// metres under water, and how deep the water is there
@@ -658,6 +797,10 @@ impl Figure {
             lit: false,
             posed: false,
             flock: ROOKS,
+            talking: false,
+            chat: 0.0,
+            swing: None,
+            arms: 2,
             age: (sub as f32 * 0.77) % 5.0,
             beast,
             sunk: 0.0,
@@ -1108,7 +1251,10 @@ impl Figure {
         let v = self.pose.speed_now();
         let fwd = V3::new(self.pose.yaw.sin(), 0.0, self.pose.yaw.cos());
         let back = self.pose.velocity().dot(fwd) < -0.3 * v;
+        // (4: stands and talks)
         let want = match self.loco {
+            _ if self.talking && v < 0.30 && s.weapon.is_none() => 4,
+            4 => 0,
             0 | 255 if v > 0.30 => 1 + u8::from(v > s.run_from),
             1 if v < 0.16 => 0,
             1 if v > s.run_from * 1.05 => 2,
@@ -1119,6 +1265,7 @@ impl Figure {
         };
         let (clip, stride) = match want {
             0 => (s.idle, 0.0),
+            4 => ("Idle_Talking", 0.0),
             1 => (s.walk, s.stride.0),
             _ => (s.run, s.stride.1),
         };
@@ -1129,20 +1276,21 @@ impl Figure {
         };
         if want != self.loco {
             let i = lib.find(clip);
-            let from = if want == 0 {
+            let still = matches!(want, 0 | 4);
+            let from = if still {
                 0.0
             } else {
                 (self.sub as f32 * 0.29) % 1.0 * lib.clips[i].length
             };
             self.pose
-                .play(i, if want == 0 { 0.22 } else { 0.14 }, speed, from);
+                .play(i, if still { 0.22 } else { 0.14 }, speed, from);
             self.loco = want;
         }
         self.pose.set_speed(if back { -speed } else { speed });
         if self.kind.outfit().is_some_and(|o| o.body == 1) {
             // upright, the weight on one hip while standing; the hips lead when walking and running, the shoulders answer
             let ph = self.pose.phase(lib) * TAU;
-            let go = if want == 0 { 0.0 } else { 1.0 };
+            let go = if matches!(want, 0 | 4) { 0.0 } else { 1.0 };
             self.gait += (go - self.gait) * 0.25;
             let g = self.gait;
             let still = if self.act.is_some() { 0.0 } else { 1.0 - g };
@@ -1157,6 +1305,21 @@ impl Figure {
             let head = V3::new(0.0, 0.0, 3.0 * still);
             for (b, e) in [(Bone::Hips, hips), (Bone::Chest, chest), (Bone::Head, head)] {
                 self.pose.offsets.push((b, e * DEG));
+            }
+        }
+        if self.kind.is_friend() && s.weapon.is_some() {
+            // whoever holds something talks with the other hand
+            self.chat += (f32::from(u8::from(self.talking)) - self.chat) * 0.12;
+            let (c, t) = (self.chat, self.age);
+            let beat = (t * 3.1).sin() * (0.6 + 0.4 * (t * 1.3).sin());
+            self.pose.offsets.truncate(s.posture.len());
+            for (b, e) in [
+                (Bone::UpperL, V3::new(-22.0 - 9.0 * beat, 0.0, 0.0)),
+                (Bone::LowerL, V3::new(-48.0 - 26.0 * beat, 0.0, 0.0)),
+                (Bone::Chest, V3::new(3.0 * beat, 5.0 * (t * 0.9).sin(), 0.0)),
+                (Bone::Head, V3::new(6.0 * beat, 0.0, 5.0 * (t * 1.1).sin())),
+            ] {
+                self.pose.offsets.push((b, e * c * DEG));
             }
         }
         if self.kind == Kind::Wheelbearer {
@@ -1495,6 +1658,11 @@ impl Figure {
                 .net
                 .map(|p| Basis::from_axis_angle(V3::UP, -self.pose.yaw) * (p - self.pose.pos)),
             flock: self.flock,
+            swing: self.swing.map(|p| {
+                Basis::from_axis_angle(V3::UP, -self.pose.yaw) * (p - self.pose.pos)
+                    / self.spec.scale
+            }),
+            arms: self.arms,
         });
         for (bone, p) in [
             (Bone::Hips, b.hips),

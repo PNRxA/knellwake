@@ -1368,6 +1368,9 @@ impl KnellDemo {
                     ("Penny", "(She looks at you as if you were late.)"),
                     ("A dog", "(It has decided about you.)"),
                 ][i.min(3)];
+                if let Some(f) = s.actors.get(i).and_then(|a| view.figure_mut(a.id)) {
+                    f.talking = true;
+                }
                 h.talk = Some(super::talk::Talk {
                     who: s.actors.get(i).map(|a| a.id),
                     name: name.into(),

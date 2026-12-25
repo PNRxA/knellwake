@@ -85,6 +85,39 @@ def dg_head(m):           # turns at the neck (origin at .47 up, .20 forward)
     m.add(tube([(.062,.155,.06),(.092,.205,.06),(.120,.215,.085),(.135,.180,.11)],[.036,.036,.028,.005],7,flat=.5),'char',bias=1.4); m.add(tube([(-.066,.150,.06),(-.108,.150,.075),(-.128,.085,.09),(-.122,.035,.095)],[.034,.036,.032,.006],7,flat=.5),b,bias=q0-.5); m.add(tube([(0,.035,.262),(.012,-.005,.268)],[.016,.012],5),'red',bias=.9)
 def dg_leg(m): m.add(tube([(0,.03,0),(0,-.12,.012),(0,-.20,-.015)],[.054,.040,.028],7),'wicker',bias=-1.5); m.add(tube([(0,-.20,-.015),(0,-.31,0),(0,-.34,.025)],[.027,.022,.026],6),'sack',bias=-.6); m.add(ell((0,-.345,.022),(.025,.015,.036)),'sack',bias=-.2)
 def dg_tail(m): m.add(tube([(0,0,0),(0,.07,-.10),(0,.17,-.15),(0,.25,-.13)],[.026,.026,.034,.004],6),'wicker',bias=-1.3); [m.add(tube([(0,.07+.05*i,-.11-.015*i),(0,.03+.05*i,-.15-.02*i)],[.014,.003],4),'sack',bias=.3) for i in range(4)]
+def maud():                # round, quick, wax up to the elbows; unlit candles on a string round her neck, one lit in her hand for her brother
+    m=Model('maud'); leg(m,'plumcloth','x','leather','leather',.075,.060,.070,bias=-.6,toe=.18); m.part='body'
+    cloth(m,[(1.52,.085,.085,-.02),(1.43,.200,.140,-.035),(1.27,.215,.205,.02),(1.10,.180,.165,.0),(1.00,.215,.200,-.01),(.62,.285,.265,-.02),(.17,.335,.315,-.03)],'heather',-.2,n=28,tear=(0,.02,.01,.03),w=torso)
+    for k in range(9): a=-2.7+.68*k; m.add(tube([(.215*np.sin(a),.98,-.01+.200*np.cos(a)),(.290*np.sin(a),.60,-.02+.268*np.cos(a)),(.336*np.sin(a),.22,-.03+.315*np.cos(a))],[.006,.018,.022],5),'heather','pelvis',-1.4 if k%2 else .8,w=skirtw)
+    cloth(m,[(1.30,.13,.222,.01),(1.12,.155,.185,.0),(1.0,.175,.212,-.01),(.62,.215,.280,-.02),(.38,.230,.305,-.02)],'linen',2.0,n=12,open_=(-62,62),tear=(.02,0,.01,.0,.03),w=torso)
+    [m.add(tube([(x,y,z),(x*1.05,y-.07,z+.012),(x*1.02,y-.13,z+.014)],[.012,.016,.022],5),'wax','pelvis',.6,w=skirtw) for x,y,z in ((.06,.90,.235),(-.08,.80,.252),(.11,.66,.268),(-.02,.60,.276))]
+    m.add(tube([(.205*np.sin(t),1.04,-.005+.190*np.cos(t)) for t in np.linspace(0,2*PI,19)],[.022]*19,6),'red','pelvis',.2)
+    S=[(-.16,1.47,.03),(-.13,1.33,.17),(-.05,1.24,.225),(.05,1.24,.225),(.13,1.33,.17),(.16,1.47,.03)]; m.add(tube(S,[.010]*6,4),'leather','spine_03',1.6)
+    for x,y,z,L,c in ((-.145,1.36,.150,.14,'wax'),(-.095,1.285,.205,.18,'red'),(-.035,1.245,.232,.13,'wax'),(.030,1.245,.232,.17,'gold'),(.092,1.285,.206,.12,'wax'),(.145,1.36,.150,.16,'red')): m.add(tube([(x,y,z),(x,y-.03,z+.008),(x,y-L,z+.012)],[.004,.018,.022],6),c,'spine_03',.5)
+    limb_arms(m,'heather','skin','skin',(.074,.066,.058),-.1,roll='linen',skin_b=.3)
+    m.part='head'; h=H0+(0,-.03,.04); head(m,h,'skin',.3,(.015,.027,.148),('leather',.6),('red',.1),wide=1.10); [m.add(ell(h+(q*.066,-.040,.096),(.030,.024,.020)),'skin','Head',1.2) for q in (1,-1)]
+    m.add(ell(h+(0,.055,-.030),(.142,.122,.134)),'red','Head',-.5); m.add(tube([h+(.140*np.sin(t),.060+.015*np.cos(t),-.020+.146*np.cos(t)) for t in np.linspace(0,2*PI,19)],[.020]*19,6),'red','Head',.5); m.add(tube([h+(.02,.04,-.155),h+(.07,-.05,-.20),h+(.05,-.17,-.19)],[.036,.040,.006],6,flat=.5),'red','Head',.2); [m.add(tube([h+(x,.080,.108),h+(x*1.35,.030,.120),h+(x*1.7,-.02,.095)],[.016,.018,.005],5),'straw','Head',-1.) for x in (-.060,.045,.070)]; m.add(ell(h+(-.045,-.045,.128),(.012,.010,.006)),'wax','Head',1.)
+    m.save()
+def maud_hand(m):
+    k=Model('k'); maud_light(k)
+    for v,n,u,b,w,f in zip(k.V,k.N,k.U,k.B,k.W,k.F): m.V.append(v*[1,-1,-1]); m.N.append(n*[1,-1,-1]); m.U.append(u); m.B.append(b); m.W.append(w); m.F.append(f+m.n)
+    m.n+=k.n
+def maud_light(m): m.add(tube([(0,.05,0),(0,.02,0)],[.075,.085],10),'bronze',bias=1.4); m.add(tube([(0,.04,0),(0,.22,0)],[.034,.030],8),'wax',bias=.6); m.add(tube([(0,.23,0),(.004,.29,0),(0,.37,0)],[.012,.030,.002],7),'fire',bias=2.4); m.add(tube([(.07,.03,0),(.12,.06,0),(.09,.0,0)],[.012]*3,5),'bronze',bias=1.8)
+def grey_cloak():          # one never sees more: a cloak to the ground, a hat with a brim, a hand, a lantern. Taller than anybody
+    m=Model('grey_cloak'); m.part='body'; r=np.random.default_rng(720); leg(m,'black','x','leather','leather',.06,.05,.06,bias=-.4)
+    R=[(1.56,.10,.10,-.02),(1.47,.235,.165,-.04),(1.25,.265,.215,-.02),(1.0,.255,.225,-.01),(.55,.275,.255,-.02),(.10,.330,.310,-.05)]; cloth(m,R,'dust',-2.2,n=30,tear=(0,.05,.01,.09,.02,.06),w=torso)
+    for k in range(12): a=-2.9+.52*k; m.add(tube([(1.01*w_*np.sin(a),y,z_+1.01*d_*np.cos(a)) for y,w_,d_,z_ in R[1:]],[.010,.014,.014,.018,.024],5),'dust','spine_01',(-3.4,-1.2,-2.8)[k%3],w=torso)
+    cloth(m,[(1.60,.12,.12,-.01),(1.50,.27,.20,-.03),(1.30,.315,.255,-.03),(1.16,.325,.268,-.04)],'dust',-1.2,n=24,tear=(0,.05,.0,.03,.08),w=chest,bone='spine_03'); m.add(tube([(.05,1.50,.165),(.0,1.46,.20),(-.05,1.50,.165)],[.020,.026,.020],6),'steel','spine_03',.6)
+    for q,S in ((1,'l'),(-1,'r')): m.part='arm'+S; m.add(tube([(q*.15,Y,-.05),(q*.32,Y,-.06),(q*.47,Y,-.07)],[.090,.080,.082],9),'dust','upperarm_'+S,-1.8); m.add(tube([(q*.45,Y,-.07),(q*.60,Y-.02,-.07),(q*.70,Y-.05,-.07)],[.082,.105,.118],9),'dust','lowerarm_'+S,-1.6); m.add(ell((q*.795,Y,-.06),(.064,.040,.050)),'leather','hand_'+S,-.4); m.add(tube([(q*.64,Y,-.066),(q*.75,Y,-.065)],[.046,.044],7),'leather','lowerarm_'+S,-.8)
+    m.part='head'; h=H0+(0,.0,.03); m.add(ell(h+(0,-.01,-.005),(.112,.145,.122)),'black','Head',-1.); m.add(tube([h+(0,-.10,.02),h+(0,-.19,.03),h+(0,-.26,.0)],[.125,.150,.13],10),'dust','Head',-1.6); [m.add(ell(h+(q*.040,.008,.118),(.012,.008,.008)),'dust','Head',2.6) for q in (1,-1)]
+    hood(m,h+(0,.03,-.03),(.205,.225,.225),'dust',bias=-1.7,peak=.02,open_=(.12,-.30,.58)); m.add(tube([h+(.172*np.sin(a),.02+.185*np.cos(a),.125+.03*np.cos(a)) for a in np.linspace(-2.3,2.3,15)],[.034]*15,6),'dust','Head',-1.0)
+    m.add(tube([h+(0,.10,-.20),h+(.03,-.02,-.30),h+(.08,-.22,-.30),h+(.09,-.44,-.26)],[.10,.085,.060,.012],8),'dust','Head',-2.2)           # the hood ends in a long tail
+    for k in range(5): a=-1.3+.65*k; p=A([.285*np.sin(a),1.17,-.02+.255*np.cos(a)]); m.add(tube([p,p-(0,.05,0),p-(0,.10,0)],[.010,.022,.030],7),'steel','spine_03',-.6)                                      # little bells without clappers along the cape
+    m.save()
+def grey_lamp(m): m.add(tube([(0,.0,0),(0,-.10,0)],[.010]*2,4),'iron',bias=1.6); c=A([0,-.24,0]); m.add(tube([c+(0,.15,0),c+(0,.10,0)],[.02,.085],8),'steel',bias=-.8); m.add(tube([c+(0,.10,0),c+(0,-.09,0)],[.062,.062],8),'ice',bias=.6); m.add(tube([c+(0,-.09,0),c+(0,-.12,0)],[.082,.075],8),'steel',bias=-1.); [m.add(tube([c+(.070*np.sin(a),.10,.070*np.cos(a)),c+(.070*np.sin(a),-.09,.070*np.cos(a))],[.009]*2,4),'iron',bias=1.2) for a in np.linspace(.4,5.1,4)]
+def nf_head(m):            # the same novice, at peace: the hood is down, somebody has made a wreath
+    from choirfolk import skull
+    skull(m,(0,.07,.03),.98,b=.9); m.add(tube([(.105*np.sin(t),.0-.02*np.cos(t),-.02+.10*np.cos(t)) for t in np.linspace(.7,2*PI-.7,13)],[.020,.03,.04,.05,.055,.06,.06,.06,.055,.05,.04,.03,.020],6),'sack',bias=-1.); m.add(tube([(.118*np.sin(t),.145+.010*np.sin(5*t),.02+.128*np.cos(t)) for t in np.linspace(0,2*PI,21)],[.018]*21,5),'moss',bias=.8); [m.add(ell((.128*np.sin(a),.155,.02+.138*np.cos(a)),(.028,.024,.028),nu=7,nv=5),c,bias=.8) for a,c in zip(np.linspace(0,5.5,8),('wax','red','wax','gold','wax','red','wax','gold'))]
 if __name__=='__main__':
-    osk(); tamsin()
-    for n,b in dict(osk_staff=osk_staff,pn_body=pn_body,pn_head=pn_head,pn_leg=pn_leg,pn_leg_b=lambda m:pn_leg(m,True),pn_tail=pn_tail,dg_body=dg_body,dg_head=dg_head,dg_leg=dg_leg,dg_tail=dg_tail).items(): weapon(n,b)
+    osk(); tamsin(); maud(); grey_cloak()
+    for n,b in dict(osk_staff=osk_staff,maud_light=maud_light,maud_hand=maud_hand,grey_lamp=grey_lamp,nf_head=nf_head,pn_body=pn_body,pn_head=pn_head,pn_leg=pn_leg,pn_leg_b=lambda m:pn_leg(m,True),pn_tail=pn_tail,dg_body=dg_body,dg_head=dg_head,dg_leg=dg_leg,dg_tail=dg_tail).items(): weapon(n,b)

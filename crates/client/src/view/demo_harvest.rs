@@ -100,6 +100,17 @@ impl Stage {
         }
     }
     pub fn step(&mut self, v: &mut View, t: f32, dt: f32) {
+        // what the game would say: where the censer is
+        for a in &self.actors {
+            let Some(f) = v.figure_mut(a.id) else {
+                continue;
+            };
+            if f.kind == Kind::Thurifer {
+                let at = t * std::f32::consts::TAU / 1.7;
+                let calm = f.act.is_some();
+                f.swing = (!calm).then(|| a.p + V3::new(at.cos(), 0.0, at.sin()) * 3.0);
+            }
+        }
         for f in self.fires.iter().filter(|f| f.0 <= t) {
             v.fx.burn(f.1, 0.5, 4.0);
         }
@@ -211,6 +222,15 @@ fn key(kind: Kind) -> &'static str {
         Kind::Twin(_) => "shallow_twin",
         Kind::Strandling => "strandling",
         Kind::Tidewife => "tidewife",
+        Kind::Novice => "novice",
+        Kind::Delver => "delver",
+        Kind::OpenGrave => "open_grave",
+        Kind::Scrivener => "scrivener",
+        Kind::Thurifer => "thurifer",
+        Kind::Chorister => "chorister",
+        Kind::TheHeap => "the_heap",
+        Kind::Choirmaster => "choirmaster",
+        Kind::Candle => "candle",
         _ => "old_harrow",
     }
 }
@@ -248,6 +268,48 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
         ];
         for (k, x, z, turn) in all {
             s.add(v, k, c + V3::new(x, 0.0, z), turn, vec![]);
+        }
+        return s;
+    }
+    if who == "more" {
+        for (k, x, z) in [
+            (Kind::Maud, -2.8, 0.2),
+            (Kind::NoviceFree, -1.2, 1.0),
+            (Kind::NoviceFree, -0.3, 0.6),
+            (Kind::NoviceFree, 0.5, 1.2),
+            (Kind::GreyCloak, 2.4, 0.0),
+            (Kind::Candle, 1.4, 1.6),
+            (Kind::Osk, -4.4, 0.4),
+        ] {
+            s.add(v, k, c + V3::new(x, 0.0, z), face, vec![]);
+        }
+        return s;
+    }
+    if who == "choir" {
+        let all = [
+            (Kind::Novice, -5.0, 1.5),
+            (Kind::Delver, -3.4, 0.2),
+            (Kind::OpenGrave, -2.6, 2.4),
+            (Kind::Scrivener, -1.4, -0.4),
+            (Kind::Thurifer, 0.6, 0.6),
+            (Kind::Chorister, 2.7, -0.6),
+            (Kind::Chorister, 3.7, 0.2),
+            (Kind::Chorister, 2.6, 1.0),
+            (Kind::Candle, 1.0, 2.6),
+            (Kind::Warden(set(dress)), 5.2, 1.2),
+        ];
+        for (k, x, z) in all {
+            s.add(v, k, c + V3::new(x, 0.0, z), face, vec![]);
+        }
+        return s;
+    }
+    if who == "masters" {
+        for (k, x, z) in [
+            (Kind::TheHeap, -2.6, 0.2),
+            (Kind::Choirmaster, 2.4, 0.0),
+            (Kind::Warden(set(dress)), 0.2, 1.4),
+        ] {
+            s.add(v, k, c + V3::new(x, 0.0, z), face, vec![]);
         }
         return s;
     }
@@ -391,6 +453,13 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
         }
     }
     let i = s.add(v, kind, c, face, script);
+    // `--set=`: how many arms the Heap has
+    if let Some(f) = v
+        .figure_mut(s.actors[i].id)
+        .filter(|f| f.kind == Kind::TheHeap)
+    {
+        f.arms = dress;
+    }
     if kind == Kind::Netmender && what != "alone" {
         let j = s.add(v, kind, c + V3::new(4.6, 0.0, -0.8), face, vec![]);
         v.nets(&[(s.actors[i].id, s.actors[j].id)]);
