@@ -1,0 +1,61 @@
+{
+  "id": 21,
+  "act": 2,
+  "key": "rowan_inn",
+  "name": "The Rowan Inn",
+  "level": 9,
+  "start": [4, 21],
+  "walk": [
+    {"poly": [[0, 12], [38, 12], [38, 30], [0, 30]]},
+    {"poly": [[11, 7], [15, 7], [15, 13], [11, 13]]},
+    {"poly": [[4, -5], [22, -5], [22, 8], [4, 8]]},
+    {"poly": [[29, 8], [33, 8], [33, 13], [29, 13]]},
+    {"poly": [[24, -4], [38, -4], [38, 9], [24, 9]]}
+  ],
+  "block": [],
+  "props": [
+    {"mesh": "inn_hearth", "at": [13, -4.4], "r": 0.7, "to": [1, 0], "mid": true},
+    {"mesh": "kettle", "at": [15.6, -3.6], "r": 0.3},
+    {"mesh": "bar", "at": [6.2, -1], "r": 0.45, "yaw": 90, "to": [1.5, 0], "mid": true},
+    {"mesh": "barrel_rack", "at": [4.9, -4.2], "r": 0.5},
+    {"mesh": "inn_table", "at": [17.6, 2.6], "r": 0.7},
+    {"mesh": "inn_table", "at": [10.6, 2.2], "r": 0.7},
+    {"mesh": "settle", "at": [20.8, 2.6], "r": 0.35, "yaw": 90, "to": [0.8, 0], "mid": true},
+    {"mesh": "bread_oven", "at": [20.6, -3.6], "r": 0.9},
+    {"mesh": "writing_box", "at": [8.6, -4.3], "r": 0.4},
+    {"mesh": "stall", "at": [28, -2.4], "r": 0.15, "yaw": 90, "to": [1, 0], "mid": true},
+    {"mesh": "stall", "at": [31.6, -2.4], "r": 0.15, "yaw": 90, "to": [1, 0], "mid": true},
+    {"mesh": "stall", "at": [35.2, -2.4], "r": 0.15, "yaw": 90, "to": [1, 0], "mid": true},
+    {"mesh": "manger", "at": [25.4, -3.2], "r": 0.45},
+    {"mesh": "well", "at": [20, 20], "r": 1.1},
+    {"mesh": "inn_sign", "at": [3, 17.6], "r": 0.25},
+    {"mesh": "trough", "at": [26.6, 13.4], "r": 0.7},
+    {"mesh": "thatch_pile", "at": [2.4, 13.8], "r": 0.8},
+    {"mesh": "beam_pile", "at": [6.8, 13.2], "r": 0.5, "to": [1, 0], "mid": true},
+    {"mesh": "ladder_lean", "at": [9.6, 12.8], "r": 0.3},
+    {"mesh": "workbench", "at": [34.6, 15.2], "r": 0.45},
+    {"mesh": "anvil", "at": [32, 17.2], "r": 0.4},
+    {"mesh": "cart", "at": [9, 28], "r": 0.6, "yaw": 8, "to": [1.4, 0], "mid": true},
+    {"mesh": "flower_tub", "at": [10.2, 14.2], "r": 0.35},
+    {"mesh": "flower_tub", "at": [15.8, 14.2], "r": 0.35},
+    {"mesh": "rowan_a", "at": [24, 28], "r": 0.5},
+    {"mesh": "lantern", "at": [36.4, 21.6], "r": 0.25},
+    {"mesh": "lantern", "at": [2, 24.4], "r": 0.25}
+  ],
+  "waypoints": [
+    {"key": "hearth", "at": [13.6, -1.8]}
+  ],
+  "groups": [],
+  "people": [
+    {"who": "jory", "at": [10, -1.6], "yaw": 20, "says": [{"text": "act2/inn_meets"}, {"text": "act2/inn_work", "after": ["orchards/home"]}]},
+    {"who": "osk", "at": [17, -1.4], "yaw": 200, "says": [{"text": "act2/inn_osk"}]},
+    {"who": "tamsin", "at": [33.6, 16.8], "yaw": 180, "does": "smith", "says": [{"text": "act2/inn_tamsin"}]},
+    {"who": "penny", "at": [25.8, -0.8], "yaw": 20, "does": "stash", "says": [{"text": "act2/inn_penny"}]},
+    {"who": "dog", "at": [13, 9.4], "yaw": 10, "says": [{"text": "act2/inn_dog"}], "after": ["lych_lane/dog"]},
+    {"who": "ribbon_cow", "at": [29.8, -1.6], "yaw": 20, "after": ["drove_road/cow_1", "drove_road/cow_2", "drove_road/cow_3"], "says": [{"text": "act2/inn_cows"}]}
+  ],
+  "exits": [
+    {"at": [1, 21, 1.5], "to": "drove_road", "arrive": [207.5, 114]},
+    {"at": [37, 24, 1.5], "to": "rowanfall", "arrive": [-6, 7.5]}
+  ]
+}

@@ -121,6 +121,7 @@ fn dance(foes: &str, players: usize, seed: u64, secs: f32, fights: bool, sum: &m
                     rolls: None,
                     slow: 1.0,
                     busy: p.hero.busy(),
+                    about: V2::ZERO,
                 };
                 let all = coming(&c, &p.mirror);
                 let answer = yard.answer(&me, &all);
@@ -156,6 +157,7 @@ fn dance(foes: &str, players: usize, seed: u64, secs: f32, fights: bool, sum: &m
                     rolls: None,
                     slow: 1.0,
                     busy: 0.0,
+                    about: V2::ZERO,
                 };
                 let ahead = Yard {
                     react: 0.35,

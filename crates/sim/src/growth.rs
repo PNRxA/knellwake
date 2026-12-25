@@ -296,6 +296,8 @@ impl Change {
             | Strike::Water { .. }
             | Strike::Roots {}
             | Strike::Alarm { .. }
+            | Strike::Drive { .. }
+            | Strike::Turn {}
             | Strike::Beat {} => {}
         }
         if let Some(l) = self.leaves {

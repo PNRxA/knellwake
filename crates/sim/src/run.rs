@@ -6,7 +6,7 @@ use knell_protocol::{
     Act, AreaState, BossInfo, EnemyId, EventState, HitKind, ServerMsg, Zone, ZoneKind,
 };
 
-use crate::content::{Area, Burden, Content, Mind, Spawn, Strike};
+use crate::content::{Area, Burden, Content, Mind, Spawn, StartleDef, Strike};
 use crate::errand::Going;
 use crate::fair::{Coming, REACT, Runner, Yard};
 use crate::fire::Fires;
@@ -27,6 +27,8 @@ const FLOW_SECS: f32 = 0.25;
 /// Enemies follow over ways of this length.
 const FLOW_REACH: f32 = 80.0;
 
+/// Those who sit look for a post within this distance.
+const SITS: f32 = 16.0;
 /// Fire costs enemies this part of their health every half second (bosses nothing).
 const FIRE: f32 = 0.055;
 /// The second blow of one that is `Echoing` comes so many ms after the first.
@@ -116,6 +118,8 @@ pub struct Run {
     pub fires: Fires,
     pub furrows: VecDeque<(V2, V2, f32)>,
     pub gust: Option<Gust>,
+    /// Where the wind blows to, in radians, for those who live by it (`Mind::Perch`).
+    pub gale: f32,
     /// One bit for each open waypoint.
     pub ways: u32,
     /// Index of the tier of the world, and the level of enemies here with it.
@@ -170,6 +174,8 @@ pub struct Run {
     flights: Vec<Flight>,
     /// Seconds since each player last began to dodge, and whether they are at it.
     rolled: [(f32, bool); 8],
+    /// Where each player is about to go, for so many seconds (`Runner::about`).
+    heads: [(V2, f32); 8],
     /// Who has rolled over whom.
     crushed: BTreeSet<(EnemyId, EnemyId)>,
     /// Walls that come down, and in how many seconds; `None`: it stands, or lies there already.
@@ -203,6 +209,7 @@ impl Run {
             fires: Fires::default(),
             furrows: VecDeque::new(),
             gust: None,
+            gale: 0.0,
             ways: 0,
             tier,
             level: def.level.saturating_add(c.growth.tiers[tier].levels),
@@ -239,6 +246,7 @@ impl Run {
             creaks: Vec::new(),
             flights: Vec::new(),
             rolled: [(9.0, false); 8],
+            heads: [(V2::ZERO, 0.0); 8],
             crushed: BTreeSet::new(),
             falling: Vec::new(),
             flows: Default::default(),
@@ -526,7 +534,17 @@ impl Run {
         (players, elite): (usize, bool),
     ) {
         let (area, d) = (&c.areas[self.area], &c.foes[def]);
-        let pos = area.ground.free(at, d.radius + 0.1, self.open);
+        // (Those who sit take the nearest post that is free.)
+        let sits = d.mind.iter().any(|m| matches!(m, Mind::Perch { .. }));
+        let posts = area
+            .def
+            .perches
+            .iter()
+            .filter(|p| sits && p.dist(at) < SITS);
+        let posts = posts.filter(|p| self.foes.iter().all(|f| f.pos.dist(**p) > 0.8));
+        let post = posts.min_by(|a, b| a.dist(at).total_cmp(&b.dist(at)));
+        let free = || area.ground.free(at, d.radius + 0.1, self.open);
+        let pos = post.copied().unwrap_or_else(free);
         self.ids = self.ids.wrapping_add(1).max(1);
         let hp = self.hp_times(c, players, d.is_boss());
         let id = EnemyId(self.ids);
@@ -698,7 +716,11 @@ impl Run {
     /// Fire and wind.
     fn burn(&mut self, c: &Content, area: &Area, at: u32, dt: f32) {
         let wind = self.wind(area, at);
-        let dir = wind.map_or(V2::ZERO, |w| w.0);
+        // (Without a gust: as the cocks say, if there are any.)
+        let sits = |f: &Foe| f.awake && f.has(&c.foes[f.def], |m| matches!(m, Mind::Perch { .. }));
+        let blows = self.foes.iter().any(sits);
+        let calm = V2::from_angle(self.gale) * if blows { 0.6 } else { 0.0 };
+        let dir = wind.map_or(calm, |w| w.0);
         let new = self.fires.step(&area.stubble, at, dt, dir, &mut self.rng);
         self.tell_fire(at, &new);
         if let Some((dir, speed, hazard)) = wind {
@@ -748,6 +770,14 @@ impl Run {
                 if *left <= 0.0 {
                     dead.push(f.id);
                 }
+            }
+        }
+        // Some are only afraid of it.
+        let burning = self.fires.burning.keys().map(|k| area.stubble.at(*k));
+        let hot: Vec<V2> = burning.chain(lit.iter().map(|l| l.1)).collect();
+        if !hot.is_empty() && self.foes.iter().any(|f| c.foes[f.def].startles.is_some()) {
+            for p in hot {
+                self.startle(c, p, |s| s.fire);
             }
         }
         self.scorch -= dt;
@@ -835,6 +865,7 @@ impl Run {
             buried: f.act == Act::Hidden,
             posed: f.act == Act::Posed,
             hurt: f.hp < f.hp_max * 0.75,
+            shy: c.foes[f.def].startles.is_some() && matches!(f.act, Act::Idle | Act::Move),
         };
         let mates: Vec<Mate> = self.foes.iter().map(mate).collect();
         let mut turns = Turns::default();
@@ -871,6 +902,8 @@ impl Run {
             mates: &mates,
             at,
             dt,
+            gale: self.gale,
+            perches: &area.def.perches,
         };
         let mut order: Vec<usize> = (0..self.foes.len()).collect();
         order.sort_by(|a, b| self.foes[*b].waited.total_cmp(&self.foes[*a].waited));
@@ -902,6 +935,11 @@ impl Run {
             });
         }
         self.gaps = turns.gap;
+        for (mine, new) in self.heads.iter_mut().zip(turns.heads) {
+            if let Some(go) = new {
+                *mine = (go, REACT + 0.1);
+            }
+        }
         self.apart(c, area);
         for g in seen {
             if !self.crowded() {
@@ -980,6 +1018,7 @@ impl Run {
         let mut all = [None; 8];
         for (i, p) in prey.iter().enumerate() {
             self.rolled[i].0 += dt;
+            self.heads[i].1 -= dt;
             let Some(p) = p else { continue };
             if p.rolls && !self.rolled[i].1 {
                 self.rolled[i].0 = 0.0;
@@ -992,6 +1031,11 @@ impl Run {
                 rolls: p.rolls.then_some(self.rolled[i].0),
                 slow: area.waters.takes(p.pos, level).0,
                 busy: 0.0,
+                about: if self.heads[i].1 > 0.0 {
+                    self.heads[i].0
+                } else {
+                    V2::ZERO
+                },
             });
         }
         all
@@ -1008,10 +1052,12 @@ impl Run {
             if a.foes <= 0.0 {
                 continue;
             }
+            let herd = c.foes[f.def].startles.is_some();
             let by = f.dying.flatten();
             for m in self.foes.iter().filter(|m| m.id != f.id) {
                 let near = m.pos.dist(f.pos) < width / 2.0 + c.foes[m.def].radius;
-                if near && !m.untouchable() && !self.crushed.contains(&(f.id, m.id)) {
+                let own = herd && m.def == f.def;
+                if near && !own && !m.untouchable() && !self.crushed.contains(&(f.id, m.id)) {
                     hit.push((f.id, m.id, a.damage * a.foes, f.dir, by));
                 }
             }
@@ -1058,6 +1104,21 @@ impl Run {
                 let share = db.weight / (da.weight + db.weight);
                 a.shift(da, &area.ground, self.open, by * share);
                 b.shift(db, &area.ground, self.open, -by * (1.0 - share));
+            }
+        }
+    }
+
+    /// Whoever can be frightened, and is as near as `far` says, runs away from `from`.
+    fn startle(&mut self, c: &Content, from: V2, far: impl Fn(&StartleDef) -> f32) {
+        for m in &mut self.foes {
+            let d = &c.foes[m.def];
+            let Some(s) = d.startles.as_ref().filter(|s| m.pos.dist(from) < far(s)) else {
+                continue;
+            };
+            if matches!(m.act, Act::Idle | Act::Move) {
+                let i = d.attacks.iter().position(|a| a.key == s.attack);
+                let away = (m.pos - from).unit();
+                m.order = i.map(|i| (i, m.pos + away * 10.0));
             }
         }
     }
@@ -1224,6 +1285,12 @@ impl Run {
                     let i = c.foes[m.def].attacks.iter().position(|a| a.key == *attack);
                     m.order = i.map(|i| (i, from));
                 }
+            }
+            // (Away from whoever it was.)
+            &Strike::Drive { radius } => self.startle(c, from, |_| radius),
+            Strike::Turn {} => {
+                let by = crate::geom::turn(self.gale, dir.angle());
+                self.gale += std::f32::consts::FRAC_PI_2.copysign(by);
             }
             Strike::Water { high } => self.call_water(area, at, *high),
             Strike::Roots {} => self.call_roots(c, area),
@@ -1527,6 +1594,7 @@ impl Run {
             .filter(|f| f.pos.dist(pos) < radius + c.foes[f.def].radius);
         let ids: Vec<EnemyId> = near.map(|f| f.id).collect();
         self.blow_away(at, pos, radius);
+        self.startle(c, pos, |s| s.hears);
         // One bound to a bell gives it on to all around.
         let bound = |f: &&Foe| ids.contains(&f.id) && f.burden == Some(Burden::Bellbound);
         let bells: Vec<V2> = self.foes.iter().filter(bound).map(|f| f.pos).collect();
@@ -1547,6 +1615,9 @@ impl Run {
                 f.begin(Act::Rise, RISE);
             }
             if f.untouchable() {
+                continue;
+            }
+            if c.foes[f.def].startles.is_some() {
                 continue;
             }
             if c.foes[f.def].closes > 0.0 {

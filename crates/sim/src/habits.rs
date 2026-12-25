@@ -10,6 +10,8 @@ use crate::tide::Depth;
 
 /// Off the back of a dead host: so long it lies there.
 pub const THROWN: f32 = 2.6;
+/// From post to post, seconds.
+pub const HOP: f32 = 0.55;
 /// A net has gone over somebody so far when it turns back.
 const PAST: f32 = 3.2;
 
@@ -108,6 +110,48 @@ impl Foe {
             }
         }
         None
+    }
+
+    /// From one post to another, if it was hurt too much on this one, or stands on none.
+    pub(crate) fn hops(&mut self, d: &FoeDef, a: &Around, rng: &mut Rng) -> bool {
+        let sits = d.mind.iter().find_map(|m| match m {
+            Mind::Perch { radius, hurt } => Some((*radius, *hurt)),
+            _ => None,
+        });
+        let Some((radius, hurt)) = sits else {
+            return false;
+        };
+        let here = a.perches.iter().any(|p| p.dist(self.pos) < 0.3);
+        if here && self.sat - self.hp < self.hp_max * hurt {
+            return false;
+        }
+        let taken = |p: V2| {
+            let mut all = a.mates.iter().filter(|m| m.id != self.id);
+            all.any(|m| m.pos.dist(p) < 0.8)
+        };
+        let fits = |p: &&V2| {
+            let far = p.dist(self.pos);
+            far > 0.3 && (!here || far < radius) && !taken(**p)
+        };
+        let all: Vec<V2> = a.perches.iter().filter(fits).copied().collect();
+        let near = |p: &&V2| p.dist(self.pos);
+        let next = if here {
+            (!all.is_empty()).then(|| all[rng.below(all.len())])
+        } else {
+            // (Fallen from it: back to the nearest.)
+            all.iter()
+                .min_by(|x, y| near(x).total_cmp(&near(y)))
+                .filter(|p| p.dist(self.pos) < radius)
+                .copied()
+        };
+        let Some(next) = next else {
+            self.sat = self.hp;
+            return false;
+        };
+        self.turn = None;
+        self.aim = next;
+        self.begin(Act::Hopping, HOP);
+        true
     }
 
     fn partner<'a>(&self, a: &'a Around) -> Option<&'a Mate> {

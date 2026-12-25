@@ -523,7 +523,7 @@ fn escapes_at(
         }
         time += FRAME;
         m.step(c, FRAME);
-        let now = plan.iter().rev().find(|p| time > p.0);
+        let now = plan.iter().rev().find(|p| time >= p.0);
         let (_, go, dodge) = now.copied().unwrap_or((0.0, V2::ZERO, 99.0));
         let input = Input {
             go,
@@ -867,27 +867,38 @@ fn act_out(
                     Strike::Blast { .. } => vec![aim],
                     _ => vec![],
                 };
-                let mut all = fair::Coming::of(a, start, dir, &marks, a.windup);
+                let new = fair::Coming::of(a, start, dir, &marks, a.windup);
+                let mut old = vec![];
                 for (y, o) in wants.iter().zip(&on) {
                     if let Some((from, dir, marks, at)) = o {
                         let b = y.foe.attack(y.attack);
                         let lands = at + b.windup - time;
-                        all.extend(fair::Coming::of(b, *from, *dir, marks, lands));
+                        old.extend(fair::Coming::of(b, *from, *dir, marks, lands));
                     }
                 }
+                // (What they have made up their mind to do.)
+                let about = plan.last().filter(|p| time <= p.0 && time + 0.3 > p.0);
                 let runner = fair::Runner {
                     busy: 0.0,
+                    about: about.map_or(V2::ZERO, |p| p.1),
                     pos: h.pos,
                     vel: h.vel,
                     dodge_in: h.dodge_in.max(0.0),
                     rolls: (h.act == HeroAct::Dodge).then(|| c.hero.dodge.cooldown - h.dodge_in),
                     slow: 1.0,
                 };
-                let Some((go, dodge)) = yard.answer(&runner, &all) else {
+                let all: Vec<_> = old.iter().chain(&new).cloned().collect();
+                let way = yard.answer(&runner, &all);
+                let way = way.filter(|_| yard.leaves_a_way(&runner, &old, &new).is_some());
+                let going = about.map(|p| fair::Runner {
+                    vel: p.1 * c.hero.speed,
+                    ..runner
+                });
+                let way = way.map(|w| going.and_then(|r| yard.answer(&r, &all)).unwrap_or(w));
+                let Some((go, dodge)) = way else {
                     next[k] = time + 0.2;
                     // (Not for ever.)
-                    let alone = fair::Coming::of(a, start, dir, &marks, a.windup);
-                    cornered |= !yard.way_out(&runner, &alone);
+                    cornered |= !yard.way_out(&runner, &new);
                     if time > x.at + 3.0 {
                         next[k] = f32::MAX;
                     }
@@ -935,7 +946,7 @@ fn act_out(
         }
         time += FRAME;
         m.step(c, FRAME);
-        let now = plan.iter().rev().find(|p| time > p.0);
+        let now = plan.iter().rev().find(|p| time >= p.0);
         let (_, go, dodge) = now.copied().unwrap_or((0.0, V2::ZERO, 99.0));
         let input = Input {
             go,

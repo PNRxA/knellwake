@@ -1360,7 +1360,7 @@ impl Game {
         hud.slots = slots;
         hud.mates = Stage::mates(m);
         hud.arrows = self.stage.arrows(m);
-        hud.labels = self.stage.labels(c, h, m);
+        hud.labels = self.stage.labels(c, m);
         if let Some(b) = m.area.boss
             && let (Some(f), Some(id), Some(d)) = (
                 m.foes.get(&b.enemy),

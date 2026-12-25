@@ -30,11 +30,12 @@ of the tests: unknown fields, unknown keys, places out of reach, attacks nobody 
 | `feed {radius, most}` | Grows harder with everybody who dies near it; after `most` of them it bursts (its attack that `ends`) |
 | `ride {reach}` | Sits on another (`Act::Riding`), who is quicker and heals; can't be hit there |
 | `potter {}` | Walks about without any aim |
+| `perch {radius, hurt}` | Sits on a post of the area (`perches`; speed 0), looks where the wind blows, and hops to another within `radius` when it has lost the part `hurt` of its health there (`Act::Hopping`, 0.55 s) |
 | `runs {}` | Strikes nobody: runs to the next pack within 70 m that is not awake, and rings there (its attack with `alarm`). Then it only keeps away |
 
 | Attack | |
 | --- | --- |
-| `strike` | `arc {reach, degrees}`, `dash {length, width}`, `lane {length, width}` (all at once), `blast {radius, at, marks, spread}` (`at`: `{"ahead": m}`, `"target"`, `"around"`), `ring {inner, radius}`, `wave {radius, width}`, `shots {count, degrees, speed, size, reach}`, `aura {radius, heal, haste}`, `call {foe, count, radius, most, places}` (those are its own and end with it; `places`: at the first free one of these), `order {attack}` (its own do this attack now, towards it), `sweep {reach, width, degrees}` (the hand of a clock, over so many degrees while it is active), `water {high}` (calls the tide), `alarm {radius}` (wakes all groups there), `roots {}` (calls the roots of the area that have `again` 0) |
+| `strike` | `arc {reach, degrees}`, `dash {length, width}`, `lane {length, width}` (all at once), `blast {radius, at, marks, spread}` (`at`: `{"ahead": m}`, `"target"`, `"around"`), `ring {inner, radius}`, `wave {radius, width}`, `shots {count, degrees, speed, size, reach}`, `aura {radius, heal, haste}`, `call {foe, count, radius, most, places}` (those are its own and end with it; `places`: at the first free one of these), `order {attack}` (its own do this attack now, towards it), `sweep {reach, width, degrees}` (the hand of a clock, over so many degrees while it is active), `water {high}` (calls the tide), `alarm {radius}` (wakes all groups there), `drive {radius}` (frightens those there who have `startles`, away from it), `turn {}` (turns the wind by a quarter, towards the target), `roots {}` (calls the roots of the area that have `again` 0) |
 | `range` | From how far it is begun |
 | `windup`, `active`, `recover`, `cooldown` | The aim is fixed when `windup` begins. At least 0.25 s |
 | `near`, `far` | What it takes of the attention of its target. A player has 5 of `near` and 2 of `far`, and at least 0.25 s between two attacks: that is what keeps 25 enemies fair |
@@ -43,6 +44,7 @@ of the tests: unknown fields, unknown keys, places out of reach, attacks nobody 
 | `leaves {radius, secs, damage, slick, fire}` | Danger that stays; a dash leaves it all along its way. `slick`: one slides. `fire`: sets fire to stubble |
 | `push` | Metres away from it; negative: towards it |
 | `lit` | `true`: only while it burns, `false`: only while it does not |
+| `wind` | Flies with the wind, not at somebody; only begun if the target stands where it blows (24 degrees to each side) |
 | `ends` | It is the end of the attacker, too |
 | `crash` | A dash into something solid: off balance for so many seconds, armour gone |
 | `ploughs`, `trips` | A dash leaves a furrow this wide; crossing an older one it is off balance for so long. One is slow in furrows (0.6); the last 6 stay |
@@ -84,6 +86,7 @@ Animation: `act` says what a body does; `Windup` lasts `windup`, `Strike` `activ
 
 More keys of a kind: `flies` (no walls, no water), `tinder {secs, speed}` (can be set on fire: faster, sets fire to stubble and its like, and that is its end),
 `fall {secs, times}` (off balance it lies there for so long and takes so many times the damage),
+`startles {attack, hears, fire}` (strikes at nobody; a Toll within `hears`, a fire within `fire` or somebody who drives it makes it do that attack away from there, over friend and foe),
 `leaps` (over railings and water), `swims` (water carries it nowhere, and it is fast there), `strands` (seconds the ebb throws it off balance for, away from stone), `friend` (on the players' side: nobody can hurt it), `thing` (belongs to the place or to somebody; a group is
 cleared without it), `stump {..}` (what it leaves instead of dying, and what grows from that again), `last` (an attack it does when it dies), `warded` (blows do only this part while one it has called lives), `net {..}`, `closes` (a hole: no blow hurts it; standing in it for so many seconds or a Toll ends it), `orbit {radius, size, secs, damage, push}` (goes round it while it is on its feet), `choir` (while so many of these sing in a group, nobody of it dies; a blow silences one for as long as its `fall`). `beat {secs, signs, hushed, part}` (beats time for its group, `beat.rs`: its attacks `signs`, one after the other, each land on a beat, by the clock of the world), `arms {most, first, radius, speed, secs, times}` (its armour is arms; attacks use them with `arms`, negative: gives some, and `needs`). `relic: true` (leaves one for everybody, for certain). `soft` of an attack: while it is announced, blows put off balance so many times as much. `call` with `stalls`: they come out of things of that mesh within 20 m, if there are any (the Choirmaster: `choir_stall`). `call` with `stays`: those called do not end with whoever called them.
 
@@ -96,6 +99,9 @@ cleared without it), `stump {..}` (what it leaves instead of dying, and what gro
 | Gleaner | zoner | on stilts, keeps 3.6-6 m away, drags you in with the rake, sweeps the ring around her | Staggering topples her for 3.2 s; inside the ring is safe |
 | Pressman | bruiser | slow, throws casks that leave slippery must | Don't fight on it: one goes on the way one went |
 | Rookwife | support, shooter | sends four rooks, calls them home through you | The rooks fall at a blow; all end with her |
+| Drover | herdsman | keeps 6 to 12 m away, behind his Straw Cattle | They run away from his whistle, from a fire and from your Toll, 14 m, over everybody. Don't stand on the other side; ring on theirs |
+| Straw Cattle | thing | graze | Harmless until frightened. Nobody has to kill them |
+| Weathercock | shooter | sits on a post, hops to another when it is hurt | Its feathers only fly with the wind. Come from where it blows; every 8 s at the earliest it turns the wind towards you |
 | Tatterjack | ambusher | stands among the scarecrows | Find the one that is none, and strike first |
 | Old Harrow | boss | ploughs 16 m, rears and stamps, swings the harrow; calls stooklings; burns in the end | Lure him over his own furrows: he stumbles for 3 s |
 
@@ -103,6 +109,9 @@ cleared without it), `stump {..}` (what it leaves instead of dying, and what gro
 
 The same attack format, `damage` being a part of the weapon's power. `chain`: three blows, `skills`: four, `toll`. A blow charges the bell by `charge_hit`,
 a wound by `charge_hurt`; full at 100. `mend`: seconds without a wound, and the part of health that then comes back each second; half of it comes back whenever a group is cleared.
+
+**Helping up**: `lift` seconds for one who kneels beside a friend, `lift_many` times as fast with one, two or three. The world counts (`World::help_up`). Light blows (less than 12 % of one's health) don't stop it; heavy ones, a dodge and walking away do, but what was done stays for `lift_grace` seconds and then goes back as slowly as it came.
+In 108 falls in the middle of fights of act 1 (bots, four, middle tier) 80 % got up before, 41 % within ten seconds, and 12 % ended with all four down; now it is 95 %, 73 % and 4 % of 146, after 7 s on the mean instead of 15 (`tests/friends.rs`). A third less damage while kneeling changed nothing in that, so it is not in.
 
 ## loot.json
 

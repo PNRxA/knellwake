@@ -1602,17 +1602,14 @@ impl Stage {
         self.foes.get(&e).map(|b| b.id)
     }
 
-    pub fn labels(&self, c: &Content, hero: &Hero, m: &Mirror) -> Vec<Label> {
+    pub fn labels(&self, c: &Content, m: &Mirror) -> Vec<Label> {
         let mut all = Vec::new();
         for (key, f) in &m.friends {
             if !self.friends.contains_key(key) {
                 continue;
             }
             let color = CLOAKS[usize::from(f.info.sheet.look[0] & 3)];
-            let lifting = hero
-                .lifting
-                .filter(|l| l.0 == *key)
-                .map(|l| l.1 / c.hero.lift);
+            let lifting = m.lifts.get(key).copied().filter(|part| *part > 0.0);
             all.push(Label {
                 at: up(f.pos, if f.info.downed { 1.2 } else { 2.35 }),
                 text: f.info.sheet.name.to_string(),

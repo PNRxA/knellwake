@@ -84,6 +84,8 @@ impl<'a> Coming<'a> {
             | Strike::Water { .. }
             | Strike::Roots {}
             | Strike::Alarm { .. }
+            | Strike::Drive { .. }
+            | Strike::Turn {}
             | Strike::Beat {} => vec![],
             _ => vec![Coming::Blow {
                 def,
@@ -183,6 +185,8 @@ pub struct Runner {
     pub slow: f32,
     /// Seconds until a blow of their own lets them walk again. A dodge breaks it off at once.
     pub busy: f32,
+    /// Where they are about to go because of what they have just seen, if the world can tell.
+    pub about: V2,
 }
 
 pub struct Yard<'a> {
@@ -202,6 +206,29 @@ impl Yard<'_> {
         let vels = &vels[..if goes { 3 } else { 1 }];
         vels.iter()
             .all(|v| self.answer(&Runner { vel: *v, ..*me }, coming).is_some())
+    }
+
+    /// The same for what comes `new` besides what is on its way already, also if they do what they
+    /// are about to do. Where they would go then.
+    pub fn leaves_a_way(&self, me: &Runner, old: &[Coming], new: &[Coming]) -> Option<V2> {
+        let all: Vec<Coming> = old.iter().chain(new).cloned().collect();
+        if !self.way_out(me, &all) {
+            return None;
+        }
+        // (Whoever stands still while something comes is about to go, too.)
+        let stands = me.vel.len() <= 1.0 && !old.is_empty();
+        let about = match me.about {
+            _ if me.rolls.is_some() => V2::ZERO,
+            V2::ZERO if stands => self.answer(me, old).map_or(V2::ZERO, |w| w.0),
+            go => go,
+        };
+        let vel = if about == V2::ZERO {
+            me.vel
+        } else {
+            about * self.hero.speed
+        };
+        let way = self.answer(&Runner { vel, ..*me }, &all);
+        way.map(|(go, _)| go)
     }
 
     /// Which way they can go, and when they have to dodge.

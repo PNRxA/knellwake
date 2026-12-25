@@ -242,3 +242,47 @@ fn osk_notices_whether_one_has_used_the_bell() {
         assert!(!said.is_empty());
     }
 }
+
+/// An inn is mended as far as the host has come, for everybody who is there: also for a guest who
+/// is much farther in their own story, or has never been anywhere.
+#[test]
+fn a_guest_sees_the_hosts_inn() {
+    let c = Content::everything().unwrap();
+    let ways = |keys: &[&str]| -> Vec<(u8, u32)> {
+        let all = keys.iter().map(|k| (c.area_by_key(k).unwrap().def.id, 1));
+        all.collect()
+    };
+    let inn = c.area_by_key("rowan_inn").unwrap().def.id;
+    let mut t = Table::with(c.clone(), 3);
+    t.world.open_ways(&ways(&[
+        "lych_lane",
+        "belfry_court",
+        "drove_road",
+        "rowan_inn",
+    ]));
+    for (n, been) in [
+        ("Ada", ways(&["rowan_inn"])),
+        ("Bryn", ways(&["rowan_inn", "rowanfall", "saltmere"])),
+        ("Cass", vec![]),
+    ] {
+        let id = t.join(n);
+        let hero = &mut t.players.last_mut().unwrap().hero;
+        for (area, bits) in been {
+            hero.save.been_at(area, bits);
+        }
+        t.world.handle(id, ClientMsg::Travel { area: inn, way: 0 });
+        t.players.last_mut().unwrap().passive = true;
+    }
+    t.run(1.5, |_| false);
+    let steps = |t: &Table, act| -> Vec<usize> {
+        t.players.iter().map(|p| p.mirror.behind(&c, act)).collect()
+    };
+    for p in &t.players {
+        assert_eq!(p.mirror.area.area, inn);
+    }
+    assert_eq!(steps(&t, 2), [1, 1, 1]);
+    // The host comes farther, and it is mended for all.
+    t.world.open_ways(&ways(&["rowanfall"]));
+    t.run(1.5, |_| false);
+    assert_eq!(steps(&t, 2), [2, 2, 2]);
+}

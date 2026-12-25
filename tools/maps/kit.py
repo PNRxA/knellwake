@@ -35,13 +35,15 @@ def piece(key,tags,ground,walk,sockets,spots,props=(),block=(),floor="cobble",no
     P.append({"key":key,"tags":tags,"ground":ground,"mirror":mirror,"sockets":[{"at":[x,z],"out":o,"width":w} for x,z,o,w in sockets],"spots":spots,"area":area,"art":a})
 
 def place(key,tags,r,spots,props=(),masses=(),walls=(),ground=(),features=None,lights=(),art=(),mirror=True):
-    """masses: (kind, polygon points); walls: low broken walls; ground: (kind, shape)"""
+    """masses: (kind, polygon points), `pond`: water that shots and eyes go over; walls: low broken walls; ground: (kind, shape)"""
     area={}
-    solid=[poly(*p) for _,p in masses]+[wall(*w) for w in walls]
+    wet=[poly(*p) for k,p in masses if k=="pond"]
+    if wet: area["water"]=wet
+    solid=[poly(*p) for k,p in masses if k!="pond"]+[wall(*w) for w in walls]
     if solid: area["block"]=solid
     if props: area["props"]=list(props)
     a={}
-    if masses: a["masses"]=[{"kind":k,"shape":poly(*p)} for k,p in masses]
+    if masses: a["masses"]=[{"kind":"water" if k=="pond" else k,"shape":poly(*p)} for k,p in masses]
     if ground: a["ground"]=[{"kind":k,"shape":s} for k,s in ground]
     if features: a["features"]=features
     if lights: a["lights"]=[{"candles":[x,z,n,.4]} for x,z,n in lights]
