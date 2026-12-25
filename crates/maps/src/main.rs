@@ -100,7 +100,11 @@ fn one(r: &Kind, pieces: &[Piece], seed: u64, a: &Args) -> Result<Vec<Fault>, Fa
                 above,
             };
             // (One fight is much like dice: the danger is the mean of three, all else is the first.)
-            let more = if a.seeds == 0 { 3 } else { 1 };
+            let more = match (a.seeds, who) {
+                (0, "alone") => 7,
+                (0, _) => 3,
+                _ => 1,
+            };
             let mut all: Vec<Tried> = (0..more)
                 .map(|k| check::bots(&c, id, party, seed + k * 1000, secs[1] * 3.0))
                 .collect();
@@ -165,7 +169,7 @@ fn run(a: &Args) -> Result<bool, Fault> {
     let text = read(&format!("{ROOT}/recipes/{}.json", a.recipe))?;
     let bad = |e: Fault| format!("{}: {e}", a.recipe);
     let r = if text.contains("\"places\"") {
-        Kind::Wild(Box::new(Wild::read(&text).map_err(bad)?))
+        Kind::Wild(Box::new(Wild::load(&text, ROOT).map_err(bad)?))
     } else {
         Kind::Rooms(Box::new(Recipe::read(&text).map_err(bad)?))
     };

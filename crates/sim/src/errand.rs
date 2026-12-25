@@ -152,7 +152,13 @@ impl Run {
             if g.tell <= 0.0 && g.state == EventState::Running || g.state != before {
                 g.tell = TELL;
                 self.out.push((Scope::Area, g.msg(i)));
-                if e.carry.is_some() || e.lead.is_some() || e.outrun.is_some() || e.defend > 0.0 {
+                let counts = (e.hold > 0.0 || e.toll > 0.0) && e.keep < FOR_GOOD;
+                if e.carry.is_some()
+                    || e.lead.is_some()
+                    || e.outrun.is_some()
+                    || e.defend > 0.0
+                    || counts
+                {
                     self.out.push((Scope::Area, g.errand(i)));
                 }
             }
@@ -189,6 +195,10 @@ impl Run {
             }
             any |= p.0 > 0.0;
         }
+        // (How long the first of them goes on, if that is counted.)
+        let full = g.points.iter().filter(|p| p.0 >= 1.0).map(|p| p.1);
+        let first = full.fold(f32::MAX, f32::min);
+        g.left = if first < FOR_GOOD { first } else { 0.0 };
         if any && g.state == EventState::Waiting {
             g.state = EventState::Running;
         }

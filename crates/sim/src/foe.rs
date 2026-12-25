@@ -8,6 +8,7 @@ use knell_protocol::{Act, Angle, EnemyId, EnemySnap, ServerMsg};
 
 use crate::content::Burden;
 use crate::content::{AttackDef, FoeDef, Mind, Strike, Where};
+use crate::fair::{self, Coming, Runner, Yard};
 use crate::geom::{Rng, V2, turn, v2};
 use crate::ground::{Flow, Ground};
 use crate::tide::{Depth, Waters};
@@ -160,6 +161,9 @@ pub struct Mate {
 
 /// Everything around an enemy.
 pub struct Around<'a> {
+    /// What the players could do about a blow.
+    pub yard: Yard<'a>,
+    pub runners: &'a [Option<Runner>; 8],
     pub ground: &'a Ground,
     pub open: u32,
     pub prey: &'a [Option<Prey>; 8],
@@ -177,9 +181,13 @@ pub struct Around<'a> {
     pub dt: f32,
 }
 
-/// Who is being attacked by how much.
+/// Who is being attacked by how much, and all that is on its way.
 #[derive(Debug, Default)]
-pub struct Turns {
+pub struct Turns<'c> {
+    /// (`fair.rs`)
+    pub coming: Vec<Coming<'c>>,
+    /// How many have been looked at in this step.
+    pub looked: u32,
     near: [i32; 8],
     far: [i32; 8],
     /// Of these, those that have begun to strike.
@@ -315,6 +323,16 @@ impl Foe {
         }
     }
 
+    /// What goes round it, and where that is.
+    pub(crate) fn orbits<'c>(
+        &self,
+        d: &'c FoeDef,
+        at: u32,
+    ) -> Option<(&'c crate::content::OrbitDef, f32)> {
+        let o = d.orbit.as_ref()?;
+        crate::content::OrbitDef::goes(self.act).then(|| (o, o.angle(f64::from(at), self.id)))
+    }
+
     pub fn snap(&self, d: &FoeDef) -> EnemySnap {
         let part = |v: f32, max: f32, top: f32| {
             if v <= 0.0 {
@@ -406,7 +424,18 @@ impl Foe {
     }
 
     /// Counts what this one takes of the players' attention.
-    pub fn count(&self, d: &FoeDef, turns: &mut Turns) {
+    pub fn count<'c>(&self, d: &'c FoeDef, turns: &mut Turns<'c>) {
+        if matches!(self.act, Act::Windup | Act::Strike) {
+            let at = d.attack(self.attack);
+            // (A dash that has begun: from where it did.)
+            let lands = match self.act {
+                Act::Windup => self.until - self.since,
+                _ => -self.since,
+            };
+            turns
+                .coming
+                .extend(self.sends(at, self.from, self.dir, &self.marks, lands));
+        }
         let busy = matches!(self.act, Act::Windup | Act::Strike).then_some(self.attack);
         if let (Some(t), Some(a)) = (self.target, busy.or(self.turn.map(|t| t.0))) {
             turns.near[t] += i32::from(d.attack(a).near);
@@ -419,11 +448,11 @@ impl Foe {
     }
 
     /// One step. The order matters for who gets the next turn: those who have waited longest first.
-    pub fn step(
+    pub fn step<'c>(
         &mut self,
-        d: &FoeDef,
+        d: &'c FoeDef,
         a: &Around,
-        turns: &mut Turns,
+        turns: &mut Turns<'c>,
         rng: &mut Rng,
         mut out: impl FnMut(Deed),
     ) {
@@ -505,7 +534,9 @@ impl Foe {
                             let goal = self
                                 .prey(a)
                                 .map_or(self.pos, |p| p.soon(d.attack(next).windup));
-                            self.announce(d, a, next, goal, rng, out);
+                            if !self.announce(d, a, next, goal, (rng, turns), out) {
+                                self.begin(Act::Recover, d.attack(next).recover);
+                            }
                         }
                         _ => self.begin(Act::Recover, at.recover),
                     }
@@ -622,11 +653,11 @@ impl Foe {
     }
 
     /// On its feet and awake: chooses what to do and moves.
-    fn go(
+    fn go<'c>(
         &mut self,
-        d: &FoeDef,
+        d: &'c FoeDef,
         a: &Around,
-        turns: &mut Turns,
+        turns: &mut Turns<'c>,
         rng: &mut Rng,
         out: impl FnMut(Deed),
     ) {
@@ -645,7 +676,11 @@ impl Foe {
         };
         if let Some((i, goal)) = self.order.take() {
             self.turn = None;
-            return self.announce(d, a, i, goal, rng, out);
+            if !self.announce(d, a, i, goal, (rng, turns), out) && d.attack(i).ends {
+                // (It has to be, a little later.)
+                self.order = Some((i, goal));
+            }
+            return;
         }
         let to = prey.pos - self.pos;
         let dist = to.len();
@@ -710,11 +745,18 @@ impl Foe {
             let (near, far) = (i32::from(at.near), i32::from(at.far));
             let room = turns.now[t].0 + near <= NEAR && turns.now[t].1 + far <= FAR;
             if reach && self.sees && faces && room && gap(turns) && self.in_time(d, a, i) {
+                self.turn = None;
+                if !self.announce(d, a, i, prey.soon(at.windup), (rng, turns), out) {
+                    // It waits a moment, or does something else. (A boss has made up its mind.)
+                    let first = d.phases.get(self.phase).and_then(|p| p.first.as_ref());
+                    self.next = first.filter(|k| **k == at.key).map(|_| i);
+                    self.pause = rng.range(0.12, 0.3);
+                    return;
+                }
                 turns.now[t].0 += near;
                 turns.now[t].1 += far;
                 turns.gap[t] = GAP;
-                self.turn = None;
-                return self.announce(d, a, i, prey.soon(at.windup), rng, out);
+                return;
             }
         }
         if self.poses(d, a) {
@@ -826,29 +868,71 @@ impl Foe {
         rng.pick(d.attacks.iter().enumerate().map(weight))
     }
 
-    /// Begins attack `i`: from now on its aim is fixed.
-    fn announce(
+    /// A blow as it comes at the players. One that echoes comes twice.
+    fn sends<'c>(
+        &self,
+        at: &'c AttackDef,
+        from: V2,
+        dir: V2,
+        marks: &[V2],
+        lands: f32,
+    ) -> Vec<Coming<'c>> {
+        let mut all = Coming::of(at, from, dir, marks, lands);
+        let again = matches!(at.strike, Strike::Shots { .. } | Strike::Wave { .. });
+        if self.burden == Some(Burden::Echoing) && !again && !at.ends {
+            let secs = f32::from(crate::run::ECHO) / 1000.0;
+            all.extend(Coming::of(at, from, dir, marks, lands + secs));
+        }
+        all
+    }
+
+    /// Whether everybody near would still get away unhurt, with this one, too.
+    fn fair(a: &Around, turns: &mut Turns, new: &[Coming]) -> bool {
+        if new.is_empty() {
+            return true;
+        }
+        let near = a.runners.iter().flatten();
+        let mut near = near
+            .filter(|r| new.iter().any(|n| n.near(r.pos)))
+            .peekable();
+        if near.peek().is_none() {
+            return true;
+        }
+        if turns.looked >= fair::LOOKS {
+            return false;
+        }
+        turns.looked += 1;
+        // (Whoever stands in a corner from which there is no way even from this one alone has chosen
+        // that: else nobody could ever strike at them there.)
+        near.all(|r| {
+            let all = turns.coming.iter().chain(new);
+            let all: Vec<Coming> = all.filter(|c| c.near(r.pos)).cloned().collect();
+            a.yard.way_out(r, &all) || !a.yard.way_out(r, new)
+        })
+    }
+
+    /// Begins attack `i`: from now on its aim is fixed. `false`: it would leave somebody no way out,
+    /// and nothing has happened.
+    fn announce<'c>(
         &mut self,
-        d: &FoeDef,
+        d: &'c FoeDef,
         a: &Around,
         i: usize,
         goal: V2,
-        rng: &mut Rng,
+        (rng, turns): (&mut Rng, &mut Turns<'c>),
         mut out: impl FnMut(Deed),
-    ) {
+    ) -> bool {
         let at = d.attack(i);
-
         let to = goal - self.pos;
-        self.dir = if to == V2::ZERO {
+        let dir = if to == V2::ZERO {
             V2::from_angle(self.face)
         } else {
             to.unit()
         };
-        self.face = self.dir.angle();
         // (Not into the target.)
         let step = at.step.min((to.len() - d.radius - 0.4).max(0.0));
-        self.from = a.ground.slide(self.pos, self.dir * step, d.radius, a.open);
-        self.marks.clear();
+        let from = a.ground.slide(self.pos, dir * step, d.radius, a.open);
+        let mut all = vec![];
         if let Strike::Blast {
             at: place,
             marks,
@@ -857,26 +941,31 @@ impl Foe {
         } = at.strike
         {
             match place {
-                Where::Ahead(m) => self.marks.push(self.from + self.dir * m),
-                Where::Target => self.marks.push(goal),
+                Where::Ahead(m) => all.push(from + dir * m),
+                Where::Target => all.push(goal),
                 Where::Line => {
                     // (Across the way to it, so that one can get out on both sides.)
-                    let along = self.dir.side() * if rng.unit() < 0.5 { 1.0 } else { -1.0 };
+                    let along = dir.side() * if rng.unit() < 0.5 { 1.0 } else { -1.0 };
                     let first = -(f32::from(marks) - 1.0) / 2.0;
                     for k in 0..marks {
-                        self.marks
-                            .push(goal + along * ((first + f32::from(k)) * spread));
+                        all.push(goal + along * ((first + f32::from(k)) * spread));
                     }
                 }
                 Where::Around => {
-                    self.marks.push(goal);
+                    all.push(goal);
                     for _ in 1..marks {
-                        let p = rng.around(self.from, spread);
-                        self.marks.push(a.ground.free(p, 0.6, a.open));
+                        let p = rng.around(from, spread);
+                        all.push(a.ground.free(p, 0.6, a.open));
                     }
                 }
             }
         }
+        let new = self.sends(at, from, dir, &all, at.windup);
+        if !Self::fair(a, turns, &new) {
+            return false;
+        }
+        turns.coming.extend(new);
+        (self.dir, self.face, self.from, self.marks) = (dir, dir.angle(), from, all);
         self.attack = i;
         let phase = d.phases.get(self.phase);
         let pause = phase.map_or(1.0, |p| p.pause);
@@ -894,6 +983,7 @@ impl Foe {
             dir: Angle::new(self.dir.angle()),
             marks: self.marks.iter().map(|m| (*m).into()).collect(),
         }));
+        true
     }
 
     fn walk(&mut self, d: &FoeDef, a: &Around, prey: Prey, quick: f32) {

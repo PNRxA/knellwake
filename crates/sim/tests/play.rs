@@ -208,6 +208,12 @@ fn nobody_leaves_the_levels_of_the_first_act_behind() {
                     "thorough {thorough}, {:.0} s: {} (level {}) at level {level}, {} downs",
                     t.time, def.key, def.level, p.downs
                 );
+                // How long one lasts and how fast one is, compared with enemies of that level.
+                let (s, k) = (&p.hero.stats, level_times(def.level));
+                println!(
+                    "    lasts {:.0}, strikes {:.1} (health {:.0}, guard {:.2}, power {:.0}, crit {:.2}, leech {:.1}, haste {:.2}, {} worn)",
+                    s.hp / (1.0 - s.guard) / k, s.power * (1.0 + s.crit) / k, s.hp, s.guard, s.power, s.crit, s.leech, s.haste, p.hero.save.worn.len()
+                );
                 seen.push((def.key.clone(), def.act, def.level, level));
             }
             seen.last().is_some_and(|s| s.1 == 2)

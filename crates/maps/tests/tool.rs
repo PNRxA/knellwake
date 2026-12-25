@@ -169,7 +169,7 @@ mod land {
         for f in std::fs::read_dir(format!("{dir}/recipes")).unwrap() {
             let name = f.unwrap().file_name().into_string().unwrap();
             let key = name.trim_end_matches(".json");
-            let r = Wild::read(&read(format!("recipes/{name}")).unwrap()).unwrap();
+            let r = Wild::load(&read(format!("recipes/{name}")).unwrap(), dir).unwrap();
             let pieces = Piece::read(&read(format!("pieces/{}.json", r.pieces)).unwrap()).unwrap();
             let (made, _) = wild::make(&r, &pieces, r.seed).unwrap();
             let same = |a: String, b: &serde_json::Value| {

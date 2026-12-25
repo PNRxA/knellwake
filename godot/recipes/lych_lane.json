@@ -1,5 +1,5 @@
 {
-  "id": 10, "key": "lych_lane", "name": "The Lych Lane", "level": 1, "danger": 1.2, "pieces": "act1", "seed": 6, "secs": [120, 420],
+  "id": 10, "key": "lych_lane", "name": "The Lych Lane", "level": 1, "danger": 0.75, "pieces": "act1", "seed": 6, "secs": [120, 420],
   "size": [152, 224],
   "ground": ["grass", "mud"],
   "masses": { "thicket": 6, "rock": 3, "ruin": 1, "building": 1, "water": 1 },

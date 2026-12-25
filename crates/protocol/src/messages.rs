@@ -498,6 +498,8 @@ pub enum ZoneKind {
     Hazard(u8),
     /// Left by an attack of this kind of enemy.
     Attack { kind: u8, attack: u8 },
+    /// Under a wall that comes down (`topples` of the area, by index): one for each of its parts.
+    Topple(u8),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

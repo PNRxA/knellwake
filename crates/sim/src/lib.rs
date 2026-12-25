@@ -10,6 +10,7 @@ mod bot;
 mod cloud;
 mod content;
 mod errand;
+pub mod fair;
 mod fire;
 mod foe;
 pub mod geom;
@@ -25,6 +26,7 @@ mod powers;
 mod run;
 mod save;
 mod tide;
+mod topple;
 pub mod trial;
 mod world;
 

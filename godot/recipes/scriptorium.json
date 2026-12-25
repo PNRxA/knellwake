@@ -2,7 +2,7 @@
   "id": 14,
   "key": "scriptorium",
   "name": "The Scriptorium",
-  "level": 5, "danger": 2.0,
+  "level": 5, "danger": 1.5,
   "pieces": "act1",
   "seed": 4,
   "secs": [140, 560],
@@ -47,8 +47,12 @@
     {"who": "osk", "place": "desk", "by": [4, -3], "yaw": 40, "says": [{"text": "act1/osk_book"}, {"text": "act1/osk_kept", "after": ["book=1"]}, {"text": "act1/osk_burnt", "after": ["book=2"]}]},
     {"who": "dead_monk", "place": "desk", "by": [-4, -3.4], "yaw": 100, "until": ["book"], "says": [{"text": "act1/monk_book"}]}
   ],
-  "hazards": [
-    {"key": "books", "place": "shelves", "within": 15, "every": [5, 9], "radius": 1.6, "windup": 1.6, "damage": 24, "near": 4}
+  "topples": [
+    { "place": "shelves", "by": [0, -11], "turn": 0, "many": 3, "wait": 1.2, "near": 5, "damage": 30 },
+    { "place": "burnt", "by": [-1, 1.4], "turn": 0, "many": 2, "wait": 1.2, "near": 5, "damage": 30 },
+    { "place": "maps", "by": [6.4, -9], "turn": 0, "many": 3, "wait": 1.2, "near": 5, "damage": 30 },
+    { "place": "bindery", "by": [-3, 0.4], "turn": 0, "many": 2, "wait": 1.2, "near": 5, "damage": 30 },
+    { "place": "desk", "by": [-9.8, -5.6], "turn": 90, "many": 3, "wait": 1.2, "near": 5, "damage": 30 }
   ],
   "lights": {"mesh": "lantern", "r": 0.25},
   "road": {"kind": "carpet", "width": 3, "hedge": "book_shelf", "off": [3.8, 5.5], "long": [7, 15], "gap": [4, 8], "fields": 46, "skew": 0.02},

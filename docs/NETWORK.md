@@ -45,6 +45,9 @@ are remembered. **Pause**: do not call `update`; only while `session.state() == 
 | What goes round an enemy | `mirror.orbit(&content, foe)`: where it is now, and its size. `None`: it hangs still |
 | Lines of letters | a telegraph with eight marks (`Where::Line`): letter number i is written at `at + 200 ms * (i + 1)`. Show the last place from the beginning: that is where one can stop it |
 | Choir | while three with `choir` are neither `Stagger` nor `Rise`, blows on their group that would kill come back as `Hit` with `blocked` |
+| Falling walls | `ZoneKind::Topple(i)`: the area's `topples[i]` begins to creak; one zone for each part, all at the same `at`. Start the picture with the first: `View::topple(at, turn, many, wait)`. While its bit in `area.open` (after those of gates and roots) is set it stands; not set: it lies there, also for whoever comes later |
+| Time for bells | an event that is filled and whose `keep` is counted: `mirror.errands[i].left` is how long the first full point still is |
+| Places behind us | `mirror.behind(&content, act)`: how many places of an act come before the farthest fire one has been at: 0 to 8 in act 1, for the candles of the gatehouse |
 | People | `mirror.people(&content, my_pos)`: who is here, and what they have to say now (`SayDef`: `content.said(&s.text)` has the speaker and the words, `s.hint` a text with `{toll}` and the like). Nothing of it goes over the network: each client finds it out from the state of the story |
 | Arms | `mirror.arms(&content, foe)`: how many the Heap has just now, 0 to 6 (`None`: not one of those) |
 | Beat | the telegraph of `downbeat`, `voices` (1.125 s) and `fermata` (2.0 s) lands on the beat, within 35 ms; beats are where the time of the world divides by 3000 ms. `Cancel` for him: that beat is silent. `Cracked` for him: a Toll has broken it, 6 s of silence |
