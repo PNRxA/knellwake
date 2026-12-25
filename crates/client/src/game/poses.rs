@@ -5,9 +5,19 @@ use knell_sim::{AttackDef, HeroDef, Strike};
 
 use crate::view::{Act, Kind, Shape};
 
-pub fn kind(key: &str) -> Kind {
-    // (A kind without a figure would be a mistake of ours; the tests look for it.)
-    Kind::by_name(key).unwrap_or(Kind::Gaunt)
+/// What one sees of somebody.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum Shown {
+    Figure(Kind),
+    /// Not somebody, but something that lies there or rolls (`View::barrel`).
+    Barrel,
+}
+
+pub fn shown(key: &str) -> Option<Shown> {
+    match key {
+        "wine_barrel" => Some(Shown::Barrel),
+        _ => Kind::by_name(key).map(Shown::Figure),
+    }
 }
 
 /// How an enemy shows an attack.
@@ -102,8 +112,19 @@ mod tests {
         let mut gaps = vec![];
         // (What is not in this release may still be without a body.)
         for f in c.foes.iter().filter(|f| c.released(f.act)) {
-            if Kind::by_name(&f.key).is_none() {
-                gaps.push(format!("{}: no figure", f.key));
+            match shown(&f.key) {
+                Some(Shown::Figure(_)) => {}
+                // (What it is drawn with, whole and in pieces.)
+                Some(Shown::Barrel) => {
+                    let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../godot/assets/gen/mesh");
+                    for m in ["barrel", "stave", "hoop"] {
+                        if !std::path::Path::new(&format!("{dir}/{m}.kmsh")).exists() {
+                            gaps.push(format!("{}: no {m}", f.key));
+                        }
+                    }
+                    continue;
+                }
+                None => gaps.push(format!("{}: no figure", f.key)),
             }
             for a in &f.attacks {
                 let name = format!("{} {}", f.key, a.key);

@@ -12,7 +12,7 @@ use knell_protocol::{
 };
 use knell_sim::{Content, FindKind, Hero, HeroDef, Mirror, Out, Strike, V2, attack_def};
 
-use super::poses;
+use super::poses::{self, Shown};
 use crate::logic::bag::Around;
 use crate::logic::errands;
 use crate::logic::sounds::{self, Throat, Voice};
@@ -20,9 +20,9 @@ use crate::logic::talk::Line;
 use crate::view::hud::{BONE, CLOAKS, GOLD, GREEN, HOT, Hud, Label, Mate, STRIKES};
 use crate::view::lights::Hue;
 use crate::view::outfit::Outfit;
+use crate::view::topple::{State, Wall};
 use crate::view::{Act, Death, Id, Kind, View, moves};
 
-const BARREL: &str = "wine_barrel";
 /// Numbers of the barrels among what rolls.
 const BARRELS: u32 = 70_000;
 
@@ -958,13 +958,15 @@ impl Stage {
                 continue;
             };
             // A barrel is a thing: it lies there, or it rolls.
-            if def.key == BARREL {
+            // (A kind without a figure would be a mistake of ours; the tests look for it.)
+            let shown = poses::shown(&def.key).unwrap_or(Shown::Figure(Kind::Gaunt));
+            let Shown::Figure(kind) = shown else {
                 let id = BARRELS + u32::from(key.0);
                 view.barrel(id, v3(f.pos), yaw(f.face));
                 let before = self.barrels.insert(*key, f.pos);
                 self.rolls |= before.is_some_and(|p| p.dist(f.pos) > 0.01);
                 continue;
-            }
+            };
             // Under the sand one still sees where it lies.
             let sand = def.key == "cockler";
             if f.snap.act == Does::Hidden && !sand {
@@ -975,7 +977,7 @@ impl Stage {
                 continue;
             }
             if !self.foes.contains_key(key) {
-                let id = view.spawn(poses::kind(&def.key), v3(f.pos), yaw(f.face));
+                let id = view.spawn(kind, v3(f.pos), yaw(f.face));
                 if f.snap.elite
                     && let Some(x) = view.figure_mut(id)
                 {
@@ -1524,7 +1526,6 @@ impl Stage {
                     .area(m.area.area)
                     .and_then(|a| a.def.topples.get(usize::from(i)))
             {
-                view.topple(v3(t.at), t.turn, usize::from(t.many), t.wait);
                 self.hear("thing/shelf_fall", 1.0, Some(v3(t.at)));
             }
             if first && left > 0.0 {
@@ -1614,6 +1615,7 @@ impl Stage {
     pub fn sync_people(&mut self, view: &mut View, c: &Content, at: V2, m: &Mirror) -> Vec<Line> {
         self.sync_finds(view, c, at, m);
         self.sync_clouds(view, m);
+        Self::sync_walls(view, c, m);
         // (A candle in the gatehouse for each place of the act that lies behind us.)
         view.bells(m.behind(c, 1) as u8);
         let here = m.people(c, at);
@@ -1783,6 +1785,42 @@ impl Stage {
                 x.talking = talks == Some(who.as_str());
             }
         }
+    }
+
+    /// Walls that stand, fall or lie: all of them, every frame.
+    fn sync_walls(view: &mut View, c: &Content, m: &Mirror) {
+        let area = c.area(m.area.area);
+        let walls = area.map_or(&[][..], |a| &a.def.topples);
+        // (Their bits come after those of the gates and the roots.)
+        let first = area.map_or(0, |a| a.def.gates.len() + a.def.roots.len());
+        let state = |i: usize| {
+            // The first part of it that comes down.
+            let falls = m
+                .dangers
+                .iter()
+                .filter(|d| d.zone.kind == ZoneKind::Topple(i as u8));
+            let lands = falls.map(|d| f64::from(d.zone.at) + f64::from(d.zone.windup));
+            if let Some(at) = lands.min_by(f64::total_cmp) {
+                let left = ((at - m.now) / 1000.0) as f32;
+                return State::Falls { left };
+            }
+            if m.area.open >> (first + i) & 1 == 1 {
+                State::Stands
+            } else {
+                State::Lies
+            }
+        };
+        let all: Vec<_> = walls
+            .iter()
+            .enumerate()
+            .map(|(i, t)| Wall {
+                at: v3(t.at),
+                turn: t.turn,
+                many: usize::from(t.many),
+                state: state(i),
+            })
+            .collect();
+        view.walls(&all);
     }
 
     /// Smoke and swarms that drift, with the edge of where they hurt.

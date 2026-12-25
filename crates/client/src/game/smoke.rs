@@ -104,6 +104,9 @@ pub struct Smoke {
     /// when they leave it.
     begin: Option<(String, u8)>,
     only: bool,
+    /// Seconds one has knelt beside a friend, and the damage taken until then.
+    lifts: Option<f32>,
+    hurt_then: f32,
     /// When the guest was last made to fall.
     fell: f32,
     /// The area one is in, and since when.
@@ -213,6 +216,8 @@ impl Smoke {
                 (key.to_owned(), level.parse().unwrap_or(1))
             }),
             only: args.contains_key("only"),
+            lifts: None,
+            hurt_then: 0.0,
             fell: -99.0,
             waits_for_end: args.contains_key("orphan"),
             first: HashMap::new(),
@@ -1144,7 +1149,8 @@ impl Smoke {
         }
         let quiet = r.calm > 1.0 && f.pos.dist(r.hero.pos) < 6.0;
         let falls = role == Role::Join && self.seen.contains("peal") && quiet;
-        if f.info.downed {
+        let fallen = f.info.downed;
+        if fallen {
             self.seen.insert("friend down");
         }
         // (Again after a while: the host may have been down, too, and nobody was helped up.)
@@ -1156,6 +1162,20 @@ impl Smoke {
             r.hero.act = HeroAct::Downed;
             r.session.say(knell_protocol::ClientMsg::Downed);
         }
+        // Why somebody is not helped up: told each time it breaks off.
+        let now = r.hero.lifting.map(|l| l.1);
+        if let (Some(was), None) = (self.lifts, now)
+            && fallen
+        {
+            let hurt = self.hurt.1 > self.hurt_then;
+            let why = match () {
+                () if r.hero.downed => "down as well",
+                () if hurt => "struck",
+                () => "moved",
+            };
+            godot_print!("SMOKE: helping broke off after {was:.1} s: {why}");
+        }
+        (self.lifts, self.hurt_then) = (now, self.hurt.1);
         if r.hero.lifting.is_some_and(|l| l.1 > 0.8) {
             self.seen.insert("helped");
             self.shot("lift");
