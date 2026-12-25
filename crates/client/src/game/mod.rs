@@ -957,8 +957,8 @@ impl Game {
             let to = match &self.screen {
                 Screen::None if menu => Some(Do::Go(Screen::Pause)),
                 Screen::None if bag => Some(Do::Go(Screen::Bag { at: 0 })),
-                Screen::None if map => Some(Do::Go(Screen::Map)),
-                Screen::Map if map => Some(Do::Play),
+                Screen::None if map => Some(Do::Go(Screen::Map { all: false })),
+                Screen::Map { .. } if map => Some(Do::Play),
                 Screen::Bag { .. } if bag => Some(Do::Play),
                 Screen::Pause if menu && !self.ui.back => Some(Do::Play),
                 _ => None,
@@ -1053,7 +1053,7 @@ impl Game {
         if let Some((_, s)) = ch.sheet.as_ref().filter(|_| std::mem::take(&mut ch.old)) {
             self.hud.set_chart(s.w, s.h, &s.show(a, &r.seen));
         }
-        if self.screen == Screen::Map {
+        if self.screen == (Screen::Map { all: false }) {
             let (x, z) = self.buttons.go(&self.settings.keys);
             ch.pan += V2 { x, z } * (dt * 60.0);
             // (Not farther than there is something.)
@@ -1068,10 +1068,10 @@ impl Game {
 
     /// Between two maps it is dark for a moment: the picture goes, the map is loaded, the picture comes.
     fn fade(&mut self, dt: f32) {
-        const DARK: f32 = 0.18;
+        const DARK: f32 = 0.12;
         let Some((t, msg)) = &mut self.going else {
             // (The frame that loaded a map is a long one: it counts as a short one.)
-            self.hud.dark = (self.hud.dark - dt.min(0.05) / 0.35).max(0.0);
+            self.hud.dark = (self.hud.dark - dt.min(0.05) / 0.22).max(0.0);
             return;
         };
         let before = *t;

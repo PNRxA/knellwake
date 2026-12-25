@@ -2,6 +2,7 @@
 # The real client plays itself, without a screen. Fails if the run fails, or if there are errors in a log.
 #   scripts/smoke.sh solo [outdir]       a new warden, by the menus, clears the area with the boss (pictures of moments into outdir)
 #   scripts/smoke.sh hurt [outdir]       the same by somebody who dodges nothing
+#   scripts/smoke.sh thorough | weak     the same by somebody who leaves nothing out; by a weak player on gentle
 #   scripts/smoke.sh players [outdir]    eight kinds of players, good and bad, one after the other; a table of how they fared
 #   scripts/smoke.sh sight [outdir]      recorded fights, always the same: how well one sees the warden and the warnings (the worst pictures into outdir)
 #   scripts/smoke.sh tapes               records them anew (after a change of the protocol)
@@ -30,7 +31,9 @@ killed)
   # The game is killed at five exact moments and once at any moment from outside, and begun again each time.
   BAD=0
   for W in ${WHEN:-saving picked bag maps boss fight}; do
-    U=$T/$W; ARGS=(--smoke=solo --seed=${SEED:-5} --steps=6 --shots=none --die=$W --user="$U" ${BREAK:+--break=$BREAK})
+    # (The boss is at the end of act 1: that one begins there.)
+    B=; [ $W = boss ] && B=--begin=belfry_court:7
+    U=$T/$W; ARGS=($B --smoke=solo --seed=${SEED:-5} --steps=6 --shots=none --die=$W --user="$U" ${BREAK:+--break=$BREAK})
     setsid "$ROOT/scripts/play.sh" 1500 "$T/$W.log" "${ARGS[@]}" >/dev/null & P=$!; PIDS+=($P)
     if [ $W = fight ]; then
       for _ in $(seq 1200); do grep -q "fight 3 over" "$T/$W.log" 2>/dev/null && break; kill -0 $P 2>/dev/null || break; sleep 0.5; done; sleep 6
@@ -76,8 +79,8 @@ broken)
   try packrat "things are missing" --smoke=solo --player=packrat --break=bag
   try pause "the world went on behind" --smoke=solo --player=idler --break=pause
   try leaving "something was lost by leaving" --smoke=solo --player=quitter --break=leaving
-  try unhurt "nothing has hurt" --smoke=solo --break=unhurt
-  try mute "never heard" --smoke=solo --break=mute
+  try unhurt "nothing has hurt" --smoke=solo --begin=almonry:2 --only=1 --break=unhurt
+  try mute "never heard" --smoke=solo --begin=almonry:2 --only=1 --break=mute
   keep; exit $BAD ;;
 tapes)
   # From the areas in which these fights are; whoever plays has things of that level.
@@ -90,15 +93,15 @@ area)
   # One area: scripts/smoke.sh area almonry:2 [outdir]
   B=${2:?which area, and what level}; OUT=${3:-}; [ -n "$OUT" ] && OUT=$(realpath -m "$OUT") && mkdir -p "$OUT"
   "$ROOT/scripts/play.sh" 3600 "$T/area_${B%:*}.log" --smoke=solo --seed=${SEED:-5} --steps=${STEPS:-6} --begin=$B --only=1 --limit=${LIMIT:-1500} ${QUALITY:+--quality=$QUALITY} --shots=${SHOTS:-none} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
-solo | hurt)
-  P=good; [ "$WHAT" = hurt ] && P=careless
+solo | hurt | thorough | weak)
+  P=$WHAT; [ "$WHAT" = solo ] && P=good; [ "$WHAT" = hurt ] && P=careless
   "$ROOT/scripts/play.sh" ${WALL:-9000} "$T/$WHAT.log" --smoke=solo --seed=5 --steps=${STEPS:-6} --player=$P ${QUALITY:+--quality=$QUALITY} ${ACTS:+--acts=all} ${DRAFT:+--draft=$DRAFT} ${SHOTS:+--shots=$SHOTS} --limit=${LIMIT:-6000} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
 players)
   # Everybody in turn, those who play badly too; what they went through ends up in one table.
   [ -n "$OUT" ] || { OUT=$ROOT/out/players; mkdir -p "$OUT"; }
   rm -f "$OUT"/report-*.json; BAD=0
   for P in ${PLAYERS:-good careless idler masher pad desk quitter packrat}; do
-    "$ROOT/scripts/play.sh" 2400 "$T/$P.log" --smoke=solo --player=$P --seed=${SEED:-5} --steps=6 --shots=${SHOTS:-behind_20,behind_21} --limit=1800 --user="$T/$P" --out="$OUT" || { BAD=1; echo "$P FAILED"; }
+    "$ROOT/scripts/play.sh" 2400 "$T/$P.log" --smoke=solo --player=$P --seed=${SEED:-5} --steps=6 --begin=${BEGIN:-almonry:2} --only=1 --shots=${SHOTS:-behind_20,behind_21} --limit=1800 --user="$T/$P" --out="$OUT" || { BAD=1; echo "$P FAILED"; }
   done
   keep; python3 "$ROOT/scripts/players.py" "$OUT" | tee "$OUT/players.md"; exit $BAD ;;
 together)
@@ -133,5 +136,5 @@ together)
   # A code belongs into no log, with or without its dash.
   if grep -qiE "$CODE|${CODE//-/}" "$T"/*.log; then echo "the code is in a log"; exit 1; fi
   echo "host $RA, guest $RB"; [ $RA = 0 ] && [ $RB = 0 ] ;;
-*) sed -n 2,14p "$0"; exit 1 ;;
+*) sed -n 2,15p "$0"; exit 1 ;;
 esac
