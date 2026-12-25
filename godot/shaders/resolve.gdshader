@@ -22,7 +22,7 @@ uniform float day = 0.0;        // 1 = sunlight: long cool shade, warm light, no
 uniform float dim = 0.0;        // 1 while a great spell burns: everything it does not touch sinks away
 uniform float tick = 0.0;       // counts 12ths of a second
 uniform float dawn = 0.0;       // with day: light from a pale sky, open water shows that sky
-uniform float sky_ramp = 0.0; uniform bool masked = false; uniform sampler2D mirror : filter_nearest, repeat_disable;   // one texel per 16 px tile: something may be mirrored here
+uniform float sky_ramp = 0.0; uniform vec2 skin_ramps = vec2(-5.0); uniform bool masked = false; uniform sampler2D mirror : filter_nearest, repeat_disable;   // one texel per 16 px tile: something may be mirrored here
 uniform vec2 org;               // world pixel in the corner of the picture: patterns stick to the world, not to the glass
 uniform bool reflections = true;
 uniform bool shafts = true;
@@ -118,7 +118,7 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 	else if (fig) { lv = lv * 0.90 + (cls < 1.5 ? 0.35 : 0.1) - dim * 0.9 + rim * 1.0 + float(st) * (dim > 0.5 ? 0.62 : 0.36); if (moonlit) lv += 0.5; if (inner > 0.0) lv = min(lv - 1.9, 1.2); }
 	else { lv = lv * 0.66 - dim * 0.7 + rim * 0.7 + float(st) * 0.8; if (moonlit) lv += 1.0; if (inner > 0.0) lv = min(lv - 1.6, 0.9); }
 	rc++; vec3 raw = pal(ramp, clamp(lv, 0.0, 6.9)), o = raw; lit = max(st, moonlit ? 1 : 0);
-	if (st > 0) o = toned(o, kind, fig ? max(st - 1, 0) : st); else if (moonlit) o = mix(o, moon_tint * dot(o, vec3(0.38, 0.55, 0.15)), 0.40);
+	if (st > 0) o = toned(o, kind, fig ? max(st - 1, 0) : st); else if (moonlit) o = mix(o, moon_tint * dot(o, vec3(0.38, 0.55, 0.15)), fig && (ramp == skin_ramps.x || ramp == skin_ramps.y) ? 0.10 : 0.40);      // (a face stays warm)
 	if (fig && st > 0) o = mix(o, raw, cls < 1.5 ? 0.70 : 0.45);
 	if (fig && dim > 0.5 && rim > 0.0) o = mix(o, vec3(0.57, 0.95, 0.64), 0.70);      // the spell draws a bright edge
 	return o;

@@ -35,7 +35,9 @@ X=dict(
  sack='2a1c22 4a3533 6e5344 937459 b69a74 d3bc92 ecdcb4 fffbe0', plumcloth='1c0f22 2f1a35 47284a 613860 7e4f76 9f6f8c c49aa6 e8cdc8', blueblack='0b0d18 141a2c 1f2a42 2f3f5c 45597a 647c98 90a8b8 c8d8d8',
  # Saltmere: the sky as water shows it (deep to pearl), sand, weed, shells, the drowned
  sky='262440 3d3a5e 5e567f 8a789c b993a6 e0b0ac f4d2c0 fff2e2', sand='2a2030 4a3a48 6c5560 8c7276 ab8c86 c6a89a dfc6b4 f4e4d2', weed='0c1618 162a2a 24403a 3a5a46 587a56 82985f b4b884 e2e0b4',
- shell='3a2a38 6a5060 967a80 c0a49c dec8b4 f0e2cc fbf4e4 ffffff', drown='0e121c 1a2634 2a3e4e 40606e 608690 88acae b6ccc4 e4ece0')
+ shell='3a2a38 6a5060 967a80 c0a49c dec8b4 f0e2cc fbf4e4 ffffff', drown='0e121c 1a2634 2a3e4e 40606e 608690 88acae b6ccc4 e4ece0',
+ # people: light to brown, brown to dark; warm in every light
+ skin='3a1f22 7a4236 a9664c cf8a66 e8ab84 f5c9a4 fce2c6 fff3e2', skind='1e1012 3c2019 5a3224 794732 9a6143 ba7f5a d6a27c edc9a4')
 # the same places by day: only what the ground, plants, water and stone are made of changes; figures keep their colours
 DAY=dict(
  stone='2a1f2b 4a4150 6b6068 8d8178 ad9f88 cbbd9c e6dab4 fbf3d2', wall='261b27 41374a 5c5160 7a6e70 9a8c7d bba98d d9c9a4 f4e9c4', moss='1a2620 24382c 35523a 557038 7e8c3a aaa646 d2bf5a efdc86', grass='1d2a22 2a4030 44602f 6d7c33 98933a c2a845 e0c35c f6e08c',

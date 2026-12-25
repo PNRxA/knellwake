@@ -27,29 +27,37 @@ def Model(name):
     m=kit.Model(name+('w' if SECOND else '')); m.fit=woman if SECOND else None; return m
 def plait(m,side,start,L,th=.062,out=1.,ramp='straw'):       # hair, only for the second body: out of the hood, over the shoulder, down the front
     if not SECOND: return
-    P=[A(start,float)]; P+=[A([side*(.125-.02*t),1.50-L*t,(.225 if t<.6 else .215)*out]) for t in np.linspace(0,1,6)]; W=lambda p:[('spine_03',1.)]
+    P=[A(start,float)]; P+=[A([side*(.205-.045*t),1.49-L*t,(.150+.075*min(1,t*2.2))*out]) for t in np.linspace(0,1,6)]; W=lambda p:[('spine_03',1.)]
     for i in range(6):
         a,b=P[i],P[i+1]
         for h in (0,.5): c=a+(b-a)*(h+.25); r=th*(1.12-.10*i); m.add(ell(c,(r,r*.95,r*.85),(0,0,side*(28 if (2*i+int(2*h))%2 else -28))),ramp,'spine_03' if i else 'Head',[.6,-.7][int(2*h)])
     e=P[-1]; m.add(ell(e+(0,-.01,0),(th*.55,.022,th*.55)),'gold','spine_03',.6); m.add(tube([e,e+(0,-.05,.01),e+(0,-.12,.0)],[th*.45,th*.6,.004],6),ramp,'spine_03',.9)
 def fringe(m,c,rx,z,ramp='straw'):
-    if SECOND: [m.add(tube([H0+(s*rx*.15,c,z),H0+(s*rx*.75,c-.045,z+.012),H0+(s*rx,c-.15,z-.012)],[.024,.032,.010],6),ramp,'Head',.4) for s in (1,-1)]
+    if not SECOND: m.add(tube([H0+(-rx*.8,c-.045,z-.012),H0+(-rx*.2,c,z+.012),H0+(rx*.75,c-.035,z)],[.020,.032,.014],6),ramp,'Head',.2)
+    else: [m.add(tube([H0+(s*rx*.15,c,z),H0+(s*rx*.75,c-.045,z+.012),H0+(s*rx,c-.15,z-.012)],[.024,.032,.010],6),ramp,'Head',.4) for s in (1,-1)]
 def ring(m,c,rx,rz,ramp,bone,th=.016,bias=1.,n=13,tilt=0.): m.add(tube([(c[0]+rx*np.sin(t),c[1]+tilt*np.cos(t),c[2]+rz*np.cos(t)) for t in np.linspace(0,2*np.pi,n)],[th]*n,5),ramp,bone,bias)
 def bracelet(m,q,x,r,ramp,bone,th=.016,bias=1.,z=-.067): m.add(tube([(q*x,Y+r*np.cos(t),z+r*np.sin(t)) for t in np.linspace(0,2*np.pi,11)],[th]*11,5),ramp,bone,bias)
 # ---------------------------------------------------------------------------- hood
+# 'skin' and 'straw' are replaced by the skin and hair of the player (view/outfit.rs)
+def person(m):            # the face one sees under an open hood
+    m.add(ell(H0+(0,-.005,.0),(.112,.145,.128)),'skin','Head',.2); m.add(tube([(0,1.40,-.02),(0,1.60,.0)],[.085,.075],9),'skin','neck_01',-1.2); m.add(tube([H0+(0,.03,.120),H0+(0,-.030,.150)],[.014,.024],6),'skin','Head',1.0)
+    for q in (1,-1): m.add(ell(H0+(q*.046,.012,.118),(.022,.016,.014)),'ink','Head'); m.add(tube([H0+(q*.020,.045,.128),H0+(q*.075,.050,.108)],[.010,.007],4),'straw','Head',-.6)
+    if SECOND: m.add(ell(H0+(0,-.082,.112),(.026,.010,.014)),'red','Head',-.4)
+    else:                 # a short beard
+        m.add(ell(H0+(0,-.125,.072),(.072,.045,.060)),'straw','Head',-.1); m.add(tube([H0+(-.105,-.05,.045),H0+(-.078,-.105,.085),H0+(0,-.078,.126),H0+(.078,-.105,.085),H0+(.105,-.05,.045)],[.012,.018,.010,.018,.012],6),'straw','Head',.3)
 def face(m): m.add(ell(H0+(0,-.005,.0),(.115,.145,.125)),'black','Head',-1); m.add(tube([(0,1.40,-.02),(0,1.60,.0)],[.085,.075],9),'black','neck_01',0)
 def glint(m):
     for q in (1,-1): m.add(ell(H0+(q*.042,.012,.122),(.016,.011,.012)),'gold','Head',1.4)
 def mantle(m,w=1.,low=1.30,tear=(0,.05,.01,.08),bias=.1): cloth(m,[(1.62,.10,.10,-.0),(1.52,.20*w,.17,-.01),(1.42,.265*w,.205,-.02),(low,.285*w,.225,-.03)],'red',bias,w=lambda p:[('spine_03',1)],bone='spine_03',tear=tear)
 def hood_0():             # a short cowl, a cloth over nose and mouth
-    m=Model('wear_hood_0'); m.part='head'; face(m); glint(m); mantle(m,.80,1.40,(0,.02,0,.03)); m.add(tube([H0+(0,-.02,.07),H0+(0,-.09,.09),H0+(0,-.16,.04)],[.095,.090,.07],9),'linen','Head',.6); fringe(m,.105,.095,.115); plait(m,1,H0+(.10,-.12,.10),.52); hood(m,H0+(0,.005,-.02),(.150,.175,.165),'red',bias=.25,peak=.02); m.save()
+    m=Model('wear_hood_0'); m.part='head'; person(m); mantle(m,.80,1.40,(0,.02,0,.03)); m.add(tube([H0+(0,-.165,.045),H0+(0,-.205,.055),H0+(0,-.26,.03)],[.090,.105,.09],9),'linen','Head',.6); fringe(m,.105,.095,.115); plait(m,1,H0+(.130,-.13,.02),.50); hood(m,H0+(0,.012,-.035),(.150,.180,.160),'red',bias=.25,peak=.02,open_=(.02,-.30,.66)); m.save()
 def hood_1():             # wool hood: wide and soft, a long tail that hangs down the back
-    m=Model('wear_hood_1'); m.part='head'; face(m); glint(m); fringe(m,.115,.110,.135); plait(m,1,H0+(.11,-.12,.12),.56,.066,1.2); mantle(m,1.12,1.24,(0,.03,.0,.05)); hood(m,H0+(0,.005,-.02),(.205,.195,.215),'red',bias=.25,peak=.07,lip='gold')
+    m=Model('wear_hood_1'); m.part='head'; person(m); fringe(m,.115,.110,.135); plait(m,1,H0+(.150,-.13,.03),.54,.064,1.12); mantle(m,1.12,1.24,(0,.03,.0,.05)); hood(m,H0+(0,.020,-.045),(.195,.200,.200),'red',bias=.25,peak=.07,open_=(.05,-.30,.64)); m.add(tube([H0+(np.sin(a)*.158,.020+.150*np.cos(a),.075+.030*np.cos(a)) for a in np.linspace(-2.2,2.2,15)],[.017]*15,6),'gold','Head',1.1)
     m.add(tube([H0+(0,.07,-.17),H0+(.05,.05,-.32),H0+(.13,-.07,-.37),H0+(.19,-.27,-.33),H0+(.20,-.46,-.29)],[.135,.085,.062,.052,.032],8),'red','Head',-.1); m.add(ell(H0+(.20,-.51,-.29),(.052,.062,.052)),'gold','Head',.8)
     for k in range(5): a=-1.2+.6*k; m.add(tube([(.245*np.sin(a)*1.1,1.46,.20*np.cos(a)),(.30*np.sin(a)*1.1,1.28,.24*np.cos(a)-.02)],[.010,.010],4),'gore','spine_03',.8)
     m.save()
 def hood_2():             # visored: a steel beak and a crest that stands up like a gable
-    m=Model('wear_hood_2'); m.part='head'; face(m); plait(m,1,H0+(.12,-.15,.10),.46,.058,1.08); mantle(m,1.0,1.30); m.add(tube([H0+(0,.06,.10),H0+(0,-.04,.185),H0+(0,-.16,.12)],[.105,.095,.035],8,flat=.8),'steel','Head',-.1); m.add(slab([(-.095,.0),(.095,.0),(.080,.034),(-.080,.034)],.012,H0+(0,.012,.180)),'ink','Head')
+    m=Model('wear_hood_2'); m.part='head'; face(m); plait(m,1,H0+(.150,-.15,.02),.46,.058,1.06); mantle(m,1.0,1.30); m.add(tube([H0+(0,.06,.10),H0+(0,-.04,.185),H0+(0,-.16,.12)],[.105,.095,.035],8,flat=.8),'steel','Head',-.1); m.add(slab([(-.095,.0),(.095,.0),(.080,.034),(-.080,.034)],.012,H0+(0,.012,.180)),'ink','Head')
     hood(m,H0+(0,.015,-.02),(.180,.20,.205),'red',bias=.15,peak=.06); m.add(tube([H0+(-.185,-.03,.06),H0+(-.13,.13,.12),H0+(0,.19,.15),H0+(.13,.13,.12),H0+(.185,-.03,.06)],[.026,.032,.036,.032,.026],6),'gold','Head',.6)
     for k in range(6): t=-.35+.42*k; b=H0+(0,.015+.205*np.cos(t),-.02-.21*np.sin(t)); d=A([0,np.cos(t),-np.sin(t)]); L=[.13,.20,.22,.19,.14,.09][k]; m.add(tube([b-d*.03,b+d*L*.6,b+d*L],[.034,.026,.004],5),'steel','Head',.7)
     m.add(tube([H0+(0,.23,.05),H0+(0,.24,-.08),H0+(0,.15,-.20),H0+(0,-.02,-.25)],[.03]*4,6),'gold','Head',.2)
@@ -94,7 +102,7 @@ def forearms(m,ramp,r=.058,bias=.5):
 def hands(m,ramp,r=.075,bias=.7):
     for q,S in Q: m.part='arm'+S; m.add(ell((q*.80,Y-.005,-.06),(r*1.15,r*.8,r)),ramp,'hand_'+S,bias)
 def gloves_0():
-    m=Model('wear_gloves_0'); forearms(m,'linen',.054,1.4); hands(m,'sack',.066,.2)
+    m=Model('wear_gloves_0'); forearms(m,'linen',.054,1.4); hands(m,'skin',.066,.1)
     for q,S in Q: [bracelet(m,q,x,.050-.004*k,'sack','lowerarm_'+S,.012,.9) for k,x in enumerate((.62,.67,.72))]
     m.save()
 def gloves_1():           # wound with bell rope to the elbow, thick as a leg

@@ -190,7 +190,7 @@ fn spec(k: Kind) -> &'static Spec {
             weapon: Some(("blade_2", 0.25, 1.52)),
             radius: 0.27,
             eye: [0.0; 3],
-            posture: &[(Chest, [1.0, 0.0, 0.0])],
+            posture: &[(Chest, [1.0, 0.0, 0.0]), (Head, [-10.0, 0.0, 0.0])],
         },
         Kind::Warden(_) | Kind::Twin(_) => &Spec {
             mesh: "wear_coat_2",
@@ -203,7 +203,7 @@ fn spec(k: Kind) -> &'static Spec {
             weapon: Some(("blade_2", 0.25, 1.52)),
             radius: 0.27,
             eye: [0.0; 3],
-            posture: &[(Chest, [4.0, 0.0, 0.0])],
+            posture: &[(Chest, [4.0, 0.0, 0.0]), (Head, [-18.0, 0.0, 0.0])],
         },
         Kind::Gaunt => &Spec {
             mesh: "gaunt",
@@ -689,6 +689,23 @@ impl Figure {
         let r = a.ramp;
         let cloak = [-1.0, f32::from(r.gold), f32::from(r.ice), f32::from(r.bone)]
             [usize::from(o.cloak & 3)];
+        // a ramp, and in the fraction how much lighter or darker
+        let tone = |ramp: u8, by: f32| f32::from(ramp) + (by + 4.0) / 8.0;
+        let hair = [
+            tone(r.leather, 0.8),
+            tone(r.char, -0.5),
+            tone(r.leafred, -0.6),
+            tone(r.wicker, -0.4),
+            tone(r.straw, 0.0),
+            tone(r.bone, 0.4),
+        ][usize::from(o.hair.min(5))];
+        let skin = [
+            tone(r.skin, 0.9),
+            tone(r.skin, 0.0),
+            tone(r.skin, -1.1),
+            tone(r.skind, 0.7),
+            tone(r.skind, -0.6),
+        ][usize::from(o.skin.min(4))];
         // worn, kept, hallowed, ringing (it glows like the bell's own light), relic (like embers)
         let trim = |rarity: u8| {
             f32::from([r.bronze, r.steel, r.gold, r.soul, r.ember][usize::from(rarity.min(4))])
@@ -697,6 +714,8 @@ impl Figure {
         let mut put = |n: &mut Gd<MeshInstance3D>, mesh: &str, rarity: u8, bones: Option<Rid>| {
             n.set_mesh(&a.mesh(mesh));
             param(n, "cloak", cloak);
+            param(n, "hair", hair);
+            param(n, "skin", skin);
             param(n, "trim", trim(rarity));
             if let Some(b) = bones {
                 // the engine drops the bones together with the old mesh
@@ -704,6 +723,9 @@ impl Figure {
                 rs.instance_attach_skeleton(n.get_instance(), b);
             }
         };
+        if let Some(n) = &mut self.risen {
+            param(n, "cloak", cloak);
+        }
         let (own, ghost) = (Some(self.skeleton), self.ghost_skeleton);
         let mut nodes = vec![(&mut self.body, &mut self.through)];
         nodes.extend(self.skins.iter_mut().map(|s| (&mut s.node, &mut s.through)));

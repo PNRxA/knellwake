@@ -406,9 +406,9 @@ pub fn set(i: usize) -> Outfit {
     ];
     let (looks, cloak, rarity) = SETS[i % SETS.len()];
     Outfit {
-        body: 0,
         cloak,
         wear: looks.map(|look| Wear { look, rarity }),
+        ..Outfit::default()
     }
 }
 /// The six side by side; two of them change places with their things while they stand there.
@@ -454,11 +454,26 @@ pub fn bodies(v: &mut View, c: V3, what: &str, face: f32) -> Stage {
             "strike" => vec![(0.4, Cmd::Act(Act::LightA)), (0.9, Cmd::Act(Act::Heavy))],
             _ => vec![],
         };
-        let o = set(dress).on((i % 2) as u8);
+        let o = set(dress).on((i % 2) as u8, [0, 4, 1, 2, 5, 3][i], [1, 0, 4, 2, 0, 3][i]);
         s.add(v, Kind::Warden(o), p, face, script);
     }
     if matches!(what, "run" | "walk") {
         s.with = Some((2, 1.0));
+    }
+    s
+}
+
+/// Hair along, skin down, the bodies in turn: what one can choose.
+pub fn heads(v: &mut View, c: V3, dress: usize, face: f32) -> Stage {
+    let mut s = Stage {
+        look: c,
+        ..Stage::default()
+    };
+    for i in 0..12u8 {
+        let (x, z) = (f32::from(i % 6) - 2.5, f32::from(i / 6) - 0.5);
+        let p = c + V3::new(x * 1.75, 0.0, z * 3.6 + 0.6);
+        let o = set(dress).on((i + i / 6) % 2, i % 6, (i + i / 6) % 5);
+        s.add(v, Kind::Warden(o), p, face, vec![]);
     }
     s
 }

@@ -11,6 +11,8 @@ instance uniform float over = -1.0;     // ramp override (afterimages)
 instance uniform float lift = 0.0; instance uniform float through = 0.0;
 instance uniform float flip = 0.0;      // a reflection without anybody above it, all of wet glass: 1000 + z of the figure
 instance uniform float trim = -1.0;     // wardens: the ramp of what is 'gold' on the things they wear, by rarity
+instance uniform float hair = -1.0; instance uniform float skin = -1.0;      // wardens: ramp, and in the fraction how much lighter or darker (n/8 - 4)
+uniform float hair_mark = -5.0; uniform float skin_mark = -5.0;
 instance uniform float cloak = -1.0;    // wardens: the ramp that replaces the red of the cloth
 uniform float ember_ramp = -5.0;
 uniform float soul_ramp = -5.0;
@@ -24,6 +26,7 @@ void vertex() {
 	if (over >= 0.0) VERTEX.z -= 0.7;       // afterimages stay behind the figure
 	wn = normalize(mat3(MODEL_MATRIX) * NORMAL); NORMAL = normalize(mat3(VIEW_MATRIX) * wn);
 	ramp = UV.x; bias = UV.y;
+	if (hair >= 0.0 && abs(ramp - hair_mark) < 0.5) { ramp = floor(hair); bias += fract(hair) * 8.0 - 4.0; } else if (skin >= 0.0 && abs(ramp - skin_mark) < 0.5) { ramp = floor(skin); bias += fract(skin) * 8.0 - 4.0; } else
 	if (trim >= 0.0 && abs(ramp - gold_ramp) < 0.5) ramp = trim; else
 	if (cloak >= 0.0) { if (abs(ramp - red_ramp) < 0.5) ramp = cloak; else if (abs(ramp - gore_ramp) < 0.5) { ramp = cloak; bias -= 1.6; } else if (abs(ramp - capeb_ramp) < 0.5) { ramp = cloak; bias -= 2.2; } }
 }

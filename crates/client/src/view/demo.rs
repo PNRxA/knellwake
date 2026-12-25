@@ -797,6 +797,9 @@ impl KnellDemo {
                 v.cut_to(p);
                 self.stage = Some(match self.args.get("bodies") {
                     // `--bodies=stand`, run, walk or strike: the two bodies side by side
+                    Some(x) if x == "heads" => {
+                        super::demo_harvest::heads(&mut v, p, self.num("set", 0.0) as usize, face)
+                    }
                     Some(what) => super::demo_harvest::bodies(&mut v, p, what, face),
                     None => super::demo_harvest::outfits(&mut v, p, face),
                 });

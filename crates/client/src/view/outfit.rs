@@ -1,7 +1,7 @@
 //! What a warden wears, as a picture: a colour, and for each of five places a look and the rarity of its trim. Engine-free.
 //!
 //! It fits into `Sheet.look`, so friends see it without another message:
-//! byte 0 = the player's own colour (0..=3) and, as 4, the second body; bytes 1..=5 = weapon, hood, coat, gloves, boots, each `rarity << 5 | look`, bytes 6 and 7 are free.
+//! byte 0 = the player's own colour (0..=3), as 4 the second body, and in the upper five bits `hair * SKINS + skin`; bytes 1..=5 = weapon, hood, coat, gloves, boots, each `rarity << 5 | look`, bytes 6 and 7 are free.
 //! Whatever arrives there from somebody else is allowed: what is not known is drawn as the plain look.
 
 use knell_protocol::Item;
@@ -18,6 +18,10 @@ pub struct Wear {
 pub struct Outfit {
     /// Which of the two bodies: 0 = the first, broad in the shoulder, 1 = the second, a woman's. Looks only: no rule knows of it.
     pub body: u8,
+    /// 0..HAIRS: brown, black, red, light brown, fair, white
+    pub hair: u8,
+    /// 0..SKINS, from light to dark
+    pub skin: u8,
     /// red, gold, ice, bone
     pub cloak: u8,
     /// weapon, hood, coat, gloves, boots
@@ -25,6 +29,9 @@ pub struct Outfit {
 }
 
 pub const PLACES: usize = 5;
+pub const BODIES: u8 = 2;
+pub const HAIRS: u8 = 6;
+pub const SKINS: u8 = 5;
 const SLOTS: [Slot; PLACES] = [
     Slot::Weapon,
     Slot::Hood,
@@ -47,29 +54,42 @@ const BLADES: [(f32, f32); 4] = [(0.14, 1.20), (0.62, 1.28), (0.25, 1.52), (0.20
 impl Outfit {
     /// Nothing worn yet. Takes the whole first byte of `Sheet.look`: the colour, and the body if one was chosen.
     pub fn plain(first: u8) -> Self {
+        // (What nobody knows is drawn as the first of everything, only the colour stays.)
+        let known = if first >> 3 < HAIRS * SKINS {
+            first
+        } else {
+            first & 3
+        };
         Self {
             cloak: first & 3,
-            // (Bits nobody knows: the body everybody had before there was a choice.)
-            body: if first < 8 { first >> 2 } else { 0 },
+            body: known >> 2 & 1,
+            hair: (known >> 3) / SKINS,
+            skin: (known >> 3) % SKINS,
             ..Self::default()
         }
     }
-    /// The same things on this body.
-    pub fn on(mut self, body: u8) -> Self {
-        self.body = u8::from(body == 1);
-        self
+    /// The same things on this body; what there is not becomes the first.
+    pub fn on(self, body: u8, hair: u8, skin: u8) -> Self {
+        let within = |x: u8, n: u8| if x < n { x } else { 0 };
+        Self {
+            body: within(body, BODIES),
+            hair: within(hair, HAIRS),
+            skin: within(skin, SKINS),
+            ..self
+        }
     }
     /// What belongs into `Sheet.look[0]`.
     pub fn first(&self) -> u8 {
-        self.cloak & 3 | (self.body & 1) << 2
+        let o = self.on(self.body, self.hair, self.skin);
+        o.cloak & 3 | o.body << 2 | (o.hair * SKINS + o.skin) << 3
     }
     /// The warden of the title picture: visor, plates, founder's sword.
     pub fn knight(cloak: u8) -> Self {
         let w = |look| Wear { look, rarity: 2 };
         Self {
-            body: 0,
             cloak: cloak & 3,
             wear: [w(2), w(2), w(2), w(2), w(2)],
+            ..Self::default()
         }
     }
     /// What these things look like, on the colour and body of the first byte of `Sheet.look`. Charms are not seen.
@@ -159,7 +179,7 @@ mod tests {
             assert!(o.wear[p].look > 0, "{} has no look of its own", b.key);
             assert!(seen.insert((p, o.wear[p].look)), "{}", b.key);
             assert!(there(&o.weapon_mesh()), "{}", b.key);
-            for o in [o, o.on(1)] {
+            for o in [o, o.on(1, 0, 0)] {
                 assert!(o.body_meshes().iter().all(|m| there(&m.0)), "{}", b.key);
             }
         }
@@ -180,26 +200,45 @@ mod tests {
     }
 
     #[test]
-    fn a_body_is_chosen_once_and_costs_nobody_theirs() {
+    fn a_body_with_hair_and_skin_travels_and_nobody_loses_theirs() {
         let mut b = [0; 8];
+        let mut seen = std::collections::HashSet::new();
         for cloak in 0..4 {
-            // whoever played before there was a choice keeps the body they had
-            assert_eq!(Outfit::unpack(&[cloak, 0, 0, 0, 0, 0, 0, 0]).body, 0);
-            for body in 0..2 {
-                let o = Outfit::knight(cloak).on(body);
+            // whoever played before there was a choice: the first of everything
+            assert_eq!(
+                Outfit::unpack(&[cloak, 0, 0, 0, 0, 0, 0, 0]),
+                Outfit::plain(cloak)
+            );
+            assert_eq!(Outfit::plain(cloak).on(0, 0, 0), Outfit::plain(cloak));
+            for (body, hair, skin) in (0..BODIES)
+                .flat_map(|b| (0..HAIRS).flat_map(move |h| (0..SKINS).map(move |s| (b, h, s))))
+            {
+                let o = Outfit::knight(cloak).on(body, hair, skin);
                 o.pack(&mut b);
                 assert_eq!(Outfit::unpack(&b), o);
+                assert_eq!((o.body, o.hair, o.skin), (body, hair, skin));
                 assert_eq!((b[0], b[0] & 3), (o.first(), cloak));
+                assert!(seen.insert(b[0]));
                 // only the picture differs
-                assert_eq!(o.blade(), o.on(0).blade());
-                assert_eq!(o.weapon_mesh(), o.on(0).weapon_mesh());
+                let plain = Outfit::knight(cloak);
+                assert_eq!(
+                    (o.blade(), o.weapon_mesh()),
+                    (plain.blade(), plain.weapon_mesh())
+                );
             }
         }
-        for first in 8..=255 {
-            assert_eq!(Outfit::plain(first).body, 0);
+        // the sixteen bytes that mean nothing
+        assert_eq!(seen.len(), 240);
+        for first in (0..=255u8).filter(|x| !seen.contains(x)) {
+            assert_eq!(Outfit::plain(first), Outfit::plain(first & 3));
         }
+        assert_eq!(Outfit::plain(0).on(2, 6, 5), Outfit::plain(0));
         let c = Content::game().unwrap();
-        assert_eq!(Outfit::of(&c.loot, 6, &[]), Outfit::plain(2).on(1));
+        let first = Outfit::plain(2).on(1, 3, 4).first();
+        assert_eq!(
+            Outfit::of(&c.loot, first, &[]),
+            Outfit::plain(2).on(1, 3, 4)
+        );
     }
 
     #[test]

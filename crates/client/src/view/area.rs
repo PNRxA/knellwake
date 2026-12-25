@@ -222,6 +222,8 @@ impl Area {
         }
         resolve.set_shader_parameter("dawn", &desc.dawn.to_variant());
         resolve.set_shader_parameter("sky_ramp", &f32::from(a.ramp.sky).to_variant());
+        let skins = Vector2::new(f32::from(a.ramp.skin), f32::from(a.ramp.skind));
+        resolve.set_shader_parameter("skin_ramps", &skins.to_variant());
         if let Some(mut sun) = stage.try_get_node_as::<Node3D>("Sun") {
             sun.set_visible(desc.dawn < 0.5);
         }
