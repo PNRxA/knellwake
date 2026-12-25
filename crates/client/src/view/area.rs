@@ -318,6 +318,7 @@ impl Area {
                 leaf: a.ramp.leather,
                 pale: a.ramp.bone,
                 dry: a.ramp.wheat,
+                wood: a.ramp.wood,
             };
             let (walk, rect, moon) = (desc.walk.clone(), desc.rect, desc.moon);
             let g = Ground::new(move || Painter::new(r, &walk, rect, moon, ink), threads)?;

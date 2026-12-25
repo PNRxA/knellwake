@@ -210,6 +210,7 @@ pub struct Inks {
     pub leaf: u8,
     pub pale: u8,
     pub dry: u8,
+    pub wood: u8,
 }
 
 fn hash(a: u32, b: i32, c: i32, d: u32) -> u32 {
@@ -546,7 +547,8 @@ fn clean(m: &mut [bool], k: usize, times: usize) {
     }
 }
 
-const KINDS: [&str; 4] = ["slab", "cobble", "garden", "ledger"];
+const KINDS: [&str; 5] = ["slab", "cobble", "garden", "ledger", "plank"];
+const PLANK: usize = 4;
 
 impl Painter {
     pub fn new(
@@ -1232,6 +1234,58 @@ impl Canvas<'_> {
             }
         }
     }
+    /// A board: long grain, a knot, two nails at each end, dry.
+    fn board(&mut self, m: &Mask, l0: f32, seed: u32, [x, w]: [f32; 2]) {
+        let mut r = Dice(seed | 1);
+        let (knot, high) = (x + w * r.range(0.2, 0.8), r.range(0.25, 0.75));
+        let knotty = r.unit() < 0.45;
+        let tall = (m.y.end - m.y.start).max(1) as f32;
+        for j in m.y.clone() {
+            for i in m.x.clone() {
+                if !m.has(i as i32, j as i32) {
+                    continue;
+                }
+                let k = j * BW + i;
+                let at = self.x(i);
+                let row = (j - m.y.start) as f32;
+                // each line of grain goes on for a hand or two and bends round the knot
+                let (dx, dy) = ((at - knot) * 9.0, row - tall * high);
+                let bend = if knotty {
+                    1.6 * (-dx * dx * 0.25).exp() * dy.signum()
+                } else {
+                    0.0
+                };
+                let line = (row + bend).floor() as i32;
+                let piece = (at * 2.6 + line as f32 * 0.37).floor() as i32;
+                let g = hash(seed, line, piece, 9) as f32 / u32::MAX as f32;
+                let mut l = l0
+                    + if g > 0.80 {
+                        0.7
+                    } else if g < 0.24 {
+                        -0.7
+                    } else {
+                        0.0
+                    };
+                if knotty && dx.hypot(dy * 0.8) < 1.3 {
+                    l = l0 - 1.3;
+                }
+                let above = m.has(i as i32, j as i32 - 1);
+                let below = m.has(i as i32, j as i32 + 1);
+                if !above {
+                    l += 0.8;
+                } else if !below {
+                    l -= 0.9;
+                }
+                let end = (at - x).min(x + w - at);
+                if (0.05..0.09).contains(&end) && (row == 2.0 || row == tall - 3.0) {
+                    l = 0.8;
+                }
+                self.ramp[k] = self.p.ink.wood;
+                self.wet[k] = 0;
+                self.lev[k] = l;
+            }
+        }
+    }
     /// A crack runs down from (x, y) in a stone, `n` pixels at most.
     fn crack(&mut self, m: &Mask, mut x: i32, mut y: i32, lean: f32, n: i32, seed: u32) {
         let mut r = Dice::new(seed, 3, 1, 8);
@@ -1299,7 +1353,9 @@ impl Canvas<'_> {
             v.iter_mut().for_each(|q| *q *= STRIP / all);
             v
         };
-        let (rows, wide): (&[f32], &[f32]) = if small {
+        let (rows, wide): (&[f32], &[f32]) = if kind == PLANK {
+            (&[0.26, 0.30, 0.34], &[1.5, 2.1, 2.8, 3.4])
+        } else if small {
             (&[0.30, 0.36], &[0.34, 0.42, 0.55])
         } else {
             (&[0.66, 0.78, 0.92], &[0.72, 0.95, 1.2, 1.5])
@@ -1348,6 +1404,13 @@ impl Canvas<'_> {
         let gap = r.unit();
         let mossy = r.unit();
         match kind {
+            PLANK => {
+                let to = [x + 0.012, z + 0.012, x + w - 0.012, z + h - 0.012];
+                if let Some(m) = self.block(to, 0.015, 0.008) {
+                    let l = r.pick(&[2.2, 2.6, 2.6, 3.0, 3.4]);
+                    self.board(&m, l, id, [x, w]);
+                }
+            }
             1 => {
                 if gap > 0.10
                     && let Some(m) = self.block(
@@ -1524,7 +1587,7 @@ impl Canvas<'_> {
             .collect();
         clean(&mut g, 3, 2);
         for k in 0..BW * BH {
-            if self.s[k] <= -3.2 {
+            if self.s[k] <= -3.2 || self.ramp[k] == ink.wood {
                 continue;
             }
             if e[k] {
@@ -1884,6 +1947,7 @@ impl Painter {
             leaf: 5,
             pale: 6,
             dry: 7,
+            wood: 8,
         };
         let walk: Vec<Vec<[f32; 2]>> = serde_json::from_value(v["walk"].take()).unwrap();
         Self::new(
@@ -1922,6 +1986,7 @@ mod tests {
             leaf: 5,
             pale: 6,
             dry: 7,
+            wood: 8,
         };
         Painter::new(
             recipe,

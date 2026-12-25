@@ -81,6 +81,7 @@ def build(path):
                     v='bay_l' if i==brk else 'bay_r' if i==brk+1 else 'bay_ivy' if r.random()<.2 else 'bay'; put(v,x,z-.42,0,s,1,1,3.0); put('rear_skulls' if r.random()<.25 else 'rear',x,z-2.3,0,s)
                 elif st=='glass': put('glass',x,z-.25,0,s,1,1,4.4) if (i%2==(k//2)%2 or k<3) else put('bay' if i!=brk else 'bay_ivy',x,z-.42,0,s,1,1,3.0); put('rear',x,z-2.3,0,s)
                 elif st=='ossuary': put('ossuary' if i%2 else 'ossuary_b',x,z-.25,0,s,1,1,2.7)
+                elif st=='inn': put(cc.get('bays',['inn_wall'])[i%len(cc.get('bays',['inn_wall']))],x,z-.12,0,s,1,1,2.6)
                 elif st=='ruin': put('ruin' if r.random()<.5 else 'ruin_b',x,z-.22,0,s,1 if not far else .8,1,1.6)
                 if st=='glass' and (i%2==(k//2)%2 or k<3): lights.append(dict(p=[round(x,2),1.0,round(z+.9,2)],r=2.7,s=2.2,k=5,cast=1,flick=0))
                 if st in('arcade','glass','ossuary') and i and (i+int(a[0]))%2==0 and not(st=='glass'): cluster(xa+w*i,z+.05,int(r.integers(4,7)),.34)
@@ -88,10 +89,11 @@ def build(path):
         elif n[1]>.8:     # south
             xa,xb=sorted((a[0],b[0])); z=c[1]; st=cc.get('south','railing'); k=bays(xb-xa); w=(xb-xa)/k
             for i in range(k):
-                kind='railing' if st=='railing' else ('parapet_b' if r.random()<.25 else 'parapet'); put(kind,xa+w*(i+.5),z+.28,0,w/BAY,1,1,0)
-            put('post',xb,z+.28)
+                kind='inn_rail' if st=='inn' else 'railing' if st=='railing' else ('parapet_b' if r.random()<.25 else 'parapet'); put(kind,xa+w*(i+.5),z+.28,0,w/BAY,1,1,0)
+            if st!='inn': put('post',xb,z+.28)
         elif abs(n[0])>.8:
             za,zb=sorted((a[1],b[1])); x=c[0]+np.sign(n[0])*.28; k=bays(zb-za); w=(zb-za)/k
+            if cc.get('north')=='inn': [put('inn_side',x-np.sign(n[0])*.14,za+w*(i+.5),0,1,1,w/BAY) for i in range(k)]; continue
             for i in range(k): put('sidewall' if r.random()<.6 else 'sidewall_b',x,za+w*(i+.5),0,1,1,w/BAY)
             put('post',x,zb)
             for i in range(1,k):
