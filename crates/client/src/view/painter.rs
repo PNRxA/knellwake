@@ -364,9 +364,10 @@ pub struct Painted {
     /// AW x AH: light in the air above 0, 1.2 and 2.4 m, fog
     pub air: Vec<u8>,
 }
-/// pixels of the air: half as many each way
-pub const AW: usize = W / 2;
-pub const AH: usize = H / 2;
+/// pixels of the air: a quarter as many each way, it is soft
+const COARSE: usize = 4;
+pub const AW: usize = W / COARSE;
+pub const AH: usize = H / COARSE;
 
 pub struct Painter {
     /// towards the moon
@@ -487,21 +488,41 @@ fn noise(gx: i32, gy: i32, sc: f32, seed: u32, octaves: u32) -> Vec<f32> {
 /// Rubs out specks: every pixel does as most of the k x k around it do, `times` times.
 fn clean(m: &mut [bool], k: usize, times: usize) {
     let r = k / 2;
-    let need = (k * k / 2) as u16;
-    let mut sum = vec![0u16; BW * BH];
+    let need = (k * k / 2) as i16;
+    let mut sum = vec![0i16; BW * BH];
+    let mut all = vec![0i16; BW];
     for _ in 0..times {
-        for j in 0..BH {
-            let line = &m[j * BW..(j + 1) * BW];
+        // running sums: along the rows, then down the columns
+        for (line, out) in m.chunks_exact(BW).zip(sum.chunks_exact_mut(BW)) {
+            let mut n: i16 = line[..r].iter().map(|x| i16::from(*x)).sum();
             for i in 0..BW {
-                let (a, b) = (i.saturating_sub(r), (i + r + 1).min(BW));
-                sum[j * BW + i] = line[a..b].iter().map(|x| u16::from(*x)).sum();
+                if i + r < BW {
+                    n += i16::from(line[i + r]);
+                }
+                if i > r {
+                    n -= i16::from(line[i - r - 1]);
+                }
+                out[i] = n;
             }
         }
+        all.fill(0);
+        let add = |all: &mut [i16], j: usize, s: i16| {
+            for (a, b) in all.iter_mut().zip(&sum[j * BW..(j + 1) * BW]) {
+                *a += b * s;
+            }
+        };
+        for j in 0..r {
+            add(&mut all, j, 1);
+        }
         for j in 0..BH {
-            let rows = j.saturating_sub(r)..(j + r + 1).min(BH);
-            for i in 0..BW {
-                let n: u16 = rows.clone().map(|q| sum[q * BW + i]).sum();
-                m[j * BW + i] = n > need;
+            if j + r < BH {
+                add(&mut all, j + r, 1);
+            }
+            if j > r {
+                add(&mut all, j - r - 1, -1);
+            }
+            for (q, a) in m[j * BW..(j + 1) * BW].iter_mut().zip(&all) {
+                *q = *a > need;
             }
         }
     }
@@ -573,6 +594,46 @@ impl Painter {
             air: self.air(&c, sx, sz),
         }
     }
+    /// A square in a hurry: the kinds of ground in flat tones, no stones, no light.
+    pub fn plain(&self, sx: i32, sz: i32) -> Painted {
+        const STEP: usize = 8;
+        let ink = self.ink;
+        let mut floor = vec![0; W * H * 4];
+        for j in (0..H).step_by(STEP) {
+            for i in (0..W).step_by(STEP) {
+                let x = sx as f32 * WIDE + (i as f32 + 4.0) / PX;
+                let z = sz as f32 * DEEP + (j as f32 + 4.0) / PZ;
+                let mut on = if self.layers.is_empty() {
+                    Kind::Slab
+                } else {
+                    Kind::Grass
+                };
+                for l in &self.layers {
+                    let near = x > l.lo[0] && z > l.lo[1] && x < l.hi[0] && z < l.hi[1];
+                    if near && l.off(x, z) < 0.0 {
+                        on = l.kind;
+                    }
+                }
+                let (ramp, l) = match on {
+                    _ if self.field.at(x, z) < -0.4 => (ink.earth, 24),
+                    Kind::Grass => (ink.moss, 64),
+                    Kind::Earth | Kind::Mud => (ink.earth, 72),
+                    Kind::Water => (ink.water, 51),
+                    Kind::Slab | Kind::Cobble | Kind::Gravel => (ink.stone, 76),
+                };
+                for q in j..(j + STEP).min(H) {
+                    for p in i..(i + STEP).min(W) {
+                        let k = (q * W + p) * 4;
+                        floor[k..k + 2].copy_from_slice(&[ramp, l]);
+                    }
+                }
+            }
+        }
+        Painted {
+            floor,
+            air: vec![0; AW * AH * 4],
+        }
+    }
     /// Whether light from a window falls on this spot of the floor.
     fn through(&self, x: f32, z: f32) -> bool {
         const SPRING: f32 = 0.58;
@@ -615,7 +676,7 @@ impl Painter {
         let m = self.moon;
         // how far the spot on the floor moves for each metre higher in the air
         let (dx, dz) = (-m[0] / m[1], 0.768_375 * 1.2 / 0.64 - m[2] / m[1]);
-        let (px, pz) = (PX * 0.5, PZ * 0.5);
+        let (px, pz) = (PX / COARSE as f32, PZ / COARSE as f32);
         let far = 2.4 + STEP * STEPS as f32;
         let (ex, ez) = (
             (far * dx.abs() * px) as usize + 2,
@@ -659,7 +720,7 @@ impl Painter {
                     }
                     out.push((all / STEPS as f32 * 255.0) as u8);
                 }
-                let s = c.s[(M + j * 2) * BW + M + i * 2];
+                let s = c.s[(M + j * COARSE + 2) * BW + M + i * COARSE + 2];
                 let u = ((f.inner - s) / (f.inner - f.outer)).clamp(0.0, 1.0);
                 let u = u * u * (3.0 - 2.0 * u) * f.amount;
                 out.push((u.clamp(0.0, 1.0) * 255.0) as u8);
@@ -1540,6 +1601,32 @@ fn round(x: i32, z: i32) -> impl Iterator<Item = (i32, i32)> {
 }
 
 #[cfg(test)]
+impl Painter {
+    /// An area as it is built.
+    pub fn of_area(name: &str) -> Self {
+        let dir = concat!(env!("CARGO_MANIFEST_DIR"), "/../../godot/assets/gen/area");
+        let b = std::fs::read(format!("{dir}/{name}/area.json")).unwrap();
+        let mut v: serde_json::Value = serde_json::from_slice(&b).unwrap();
+        let ink = Inks {
+            stone: 1,
+            moss: 2,
+            earth: 3,
+            water: 4,
+            leaf: 5,
+            pale: 6,
+        };
+        let walk: Vec<Vec<[f32; 2]>> = serde_json::from_value(v["walk"].take()).unwrap();
+        Self::new(
+            serde_json::from_value(v["ground"].take()).unwrap(),
+            &walk,
+            serde_json::from_value(v["rect"].take()).unwrap(),
+            serde_json::from_value(v["moon"].take()).unwrap(),
+            ink,
+        )
+    }
+}
+
+#[cfg(test)]
 mod tests {
     use super::*;
 
@@ -1621,47 +1708,37 @@ mod tests {
     #[test]
     #[ignore = "only prints times"]
     fn how_long_it_takes() {
-        let dir = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../godot/assets/gen/area/cloister/area.json"
-        );
-        let v: serde_json::Value = serde_json::from_slice(&std::fs::read(dir).unwrap()).unwrap();
-        let of = |k: &str| v[k].clone();
-        let recipe: Recipe = serde_json::from_value(of("ground")).unwrap();
-        let walk: Vec<Vec<[f32; 2]>> = serde_json::from_value(of("walk")).unwrap();
-        let ink = Inks {
-            stone: 1,
-            moss: 2,
-            earth: 3,
-            water: 4,
-            leaf: 5,
-            pale: 6,
+        // time this thread has really worked, whatever else the machine does (Linux)
+        let cpu = || -> f64 {
+            let s = std::fs::read_to_string("/proc/thread-self/schedstat").unwrap_or_default();
+            s.split(' ')
+                .next()
+                .and_then(|x| x.parse().ok())
+                .unwrap_or(0.0)
+                / 1e6
         };
-        let t = std::time::Instant::now();
-        let p = Painter::new(
-            recipe,
-            &walk,
-            serde_json::from_value(of("rect")).unwrap(),
-            serde_json::from_value(of("moon")).unwrap(),
-            ink,
-        );
-        println!("distance field {:?}", t.elapsed());
-        let t = std::time::Instant::now();
-        let mut each: Vec<f32> = vec![];
-        for z in -6..4 {
-            for x in -1..12 {
-                let t = std::time::Instant::now();
-                std::hint::black_box(p.paint(x, z));
-                each.push(t.elapsed().as_secs_f32() * 1000.0);
+        for name in ["cloister", "graveyard"] {
+            let t = cpu();
+            let p = Painter::of_area(name);
+            println!("{name}: to begin with {:.1} ms", cpu() - t);
+            let mut each: Vec<f64> = vec![];
+            for z in -2..14 {
+                for x in 0..12 {
+                    let t = cpu();
+                    std::hint::black_box(p.paint(x, z));
+                    each.push(cpu() - t);
+                }
             }
+            each.sort_by(f64::total_cmp);
+            let t = cpu();
+            (0..20).for_each(|x| drop(std::hint::black_box(p.plain(x, 5))));
+            println!(
+                "{} squares: median {:.1} ms, slowest {:.1} ms; plain {:.2} ms",
+                each.len(),
+                each[each.len() / 2],
+                each[each.len() - 1],
+                (cpu() - t) / 20.0
+            );
         }
-        each.sort_by(f32::total_cmp);
-        println!(
-            "{} squares {:?}, median {} ms, slowest {} ms",
-            each.len(),
-            t.elapsed(),
-            each[each.len() / 2],
-            each[each.len() - 1]
-        );
     }
 }

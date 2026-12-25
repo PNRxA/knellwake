@@ -130,8 +130,8 @@ pub struct View {
     /// Footfalls of the last frames, for the ear: where, and whether in water. The game takes them out.
     pub steps: Vec<(V3, bool)>,
     pub opts: Options,
-    /// for comparison: the ground from the stored picture where there still is one
-    pub stored_ground: bool,
+    /// how many threads paint the ground; `None`: as many as the machine can spare
+    pub painters: Option<usize>,
     pub fx: Fx,
     pub time: f32,
     /// Time of `turntable`.
@@ -266,7 +266,7 @@ impl View {
             last_white: -1.0,
             count: false,
             fades: Vec::new(),
-            stored_ground: false,
+            painters: None,
             nets: vec![],
         };
         v.resize((1280, 720));
@@ -317,7 +317,7 @@ impl View {
         let a = Area::load(
             &self.assets,
             name,
-            self.stored_ground,
+            self.painters,
             &mut self.stage,
             &mut self.resolve,
             &mut self.fx.mark_mat,
@@ -870,7 +870,7 @@ impl View {
         if let Some(a) = &mut self.area {
             let (d, k) = self.fx.wind();
             a.gust = Vector4::new(d.x, d.z, k, 1e4);
-            a.tick(&mut self.fx, self.time, self.centre, half, &wardens);
+            a.tick(&mut self.fx, (self.time, dt), self.centre, half, &wardens);
         }
         if let Some(p) = hero_pos {
             self.fx
@@ -1104,8 +1104,13 @@ impl View {
             |t: ViewportRenderInfoType, i: ViewportRenderInfo| rs.viewport_get_render_info(r, t, i);
         use ViewportRenderInfo as I;
         use ViewportRenderInfoType as T;
+        let took = self.area.as_ref().map_or([0.0; 3], Area::took);
         format!(
-            "figures {} | visible: {} objects, {} draw calls, {} triangles | shadow: {} objects, {} draw calls, {} triangles | lights {} (most in a tile {})",
+            "ground and things {:.1} ms, 99 % {:.1}, slowest {:.1}, {} squares late | figures {} | visible: {} objects, {} draw calls, {} triangles | shadow: {} objects, {} draw calls, {} triangles | lights {} (most in a tile {})",
+            took[0],
+            took[1],
+            took[2],
+            self.area.as_ref().map_or(0, Area::late),
             self.figures.len(),
             get(T::VISIBLE, I::OBJECTS_IN_FRAME),
             get(T::VISIBLE, I::DRAW_CALLS_IN_FRAME),

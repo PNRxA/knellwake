@@ -166,22 +166,26 @@ impl Things {
             )
         };
         let (xs, zs) = within(0.0);
-        for z in zs {
-            for x in xs.clone() {
-                if !self.built.insert((x, z)) {
-                    continue;
-                }
-                for i in self.plots.get(&(x, z)).into_iter().flatten() {
-                    let t = &mut self.all[*i];
-                    let mut n = a.named(&t.mesh, 13.0, t.sub);
-                    n.set_transform(t.at);
-                    root.add_child(&n);
-                    t.node = Some(n);
-                    t.faded = false;
-                }
+        let shown = zs.flat_map(|z| xs.clone().map(move |x| (x, z)));
+        let mut todo: Vec<_> = shown.filter(|p| !self.built.contains(p)).collect();
+        if todo.is_empty() {
+            // what comes next, one plot a frame
+            let (xs, zs) = within(PLOT);
+            let next = zs.flat_map(|z| xs.clone().map(move |x| (x, z)));
+            todo.extend(next.into_iter().find(|p| !self.built.contains(p)));
+        }
+        for p in todo {
+            self.built.insert(p);
+            for i in self.plots.get(&p).into_iter().flatten() {
+                let t = &mut self.all[*i];
+                let mut n = a.named(&t.mesh, 13.0, t.sub);
+                n.set_transform(t.at);
+                root.add_child(&n);
+                t.node = Some(n);
+                t.faded = false;
             }
         }
-        let (xs, zs) = within(PLOT);
+        let (xs, zs) = within(PLOT * 1.5);
         let gone: Vec<_> = self
             .built
             .iter()
@@ -236,6 +240,8 @@ pub struct Area {
     floor: Option<Gd<Image>>,
     live: Option<Ground>,
     things: Things,
+    /// milliseconds of the last frames: handing over the ground, building things
+    took: Vec<[f32; 2]>,
     flora: Option<Flora>,
     assets: Rc<Assets>,
     ground: Gd<ShaderMaterial>,
@@ -271,7 +277,7 @@ impl Area {
     pub fn load(
         a: &Rc<Assets>,
         name: &str,
-        stored: bool,
+        threads: Option<usize>,
         stage: &mut Gd<Node3D>,
         resolve: &mut Gd<ShaderMaterial>,
         marks: &mut Gd<ShaderMaterial>,
@@ -291,7 +297,7 @@ impl Area {
         }
         let mut live = None;
         let mut floor = None;
-        if let Some(r) = desc.ground.clone().filter(|_| !stored) {
+        if let Some(r) = desc.ground.clone() {
             let ink = Inks {
                 stone: a.ramp.stone,
                 moss: a.ramp.moss,
@@ -300,7 +306,10 @@ impl Area {
                 leaf: a.ramp.leather,
                 pale: a.ramp.bone,
             };
-            let g = Ground::new(Painter::new(r, &desc.walk, desc.rect, desc.moon, ink))?;
+            let g = Ground::new(
+                Painter::new(r, &desc.walk, desc.rect, desc.moon, ink),
+                threads,
+            )?;
             for m in [&mut mat, &mut *marks, &mut *resolve] {
                 m.set_shader_parameter("squares", &g.texture.to_variant());
             }
@@ -459,6 +468,7 @@ impl Area {
             floor,
             live,
             things,
+            took: vec![],
             flora,
             assets: a.clone(),
             ground: mat,
@@ -480,6 +490,22 @@ impl Area {
         }
     }
 
+    /// How many squares of the ground were seen before they were painted.
+    pub fn late(&self) -> u32 {
+        self.live.as_ref().map_or(0, |g| g.late)
+    }
+    /// What the last frames have cost on the way, without jumps: middle, 99 of 100, slowest.
+    pub fn took(&self) -> [f32; 3] {
+        let mut t: Vec<f32> = self.took.iter().map(|t| t[0] + t[1]).collect();
+        t.sort_by(f32::total_cmp);
+        let at = |k: f32| {
+            let i = (t.len() as f32 * k) as usize;
+            t.get(i.min(t.len().saturating_sub(1)))
+                .copied()
+                .unwrap_or(0.0)
+        };
+        [at(0.5), at(0.99), at(1.0)]
+    }
     /// How high the sea stands (0..=1) and whether it is about to turn: `Some(true)` to rise.
     pub fn tide(&mut self, level: f32, turns: Option<bool>) {
         if let Some(s) = &mut self.sea {
@@ -591,11 +617,30 @@ impl Area {
     }
 
     /// Candles, lamps and rain round the centre of the picture. half = half its width and depth in metres.
-    pub fn tick(&mut self, fx: &mut Fx, t: f32, centre: V3, half: (f32, f32), wardens: &[V3]) {
+    pub fn tick(
+        &mut self,
+        fx: &mut Fx,
+        (t, dt): (f32, f32),
+        centre: V3,
+        half: (f32, f32),
+        wardens: &[V3],
+    ) {
         if let Some(g) = &mut self.live {
-            g.tick(centre, half);
+            let from = std::time::Instant::now();
+            g.tick(centre, half, dt);
+            if !g.jumped {
+                self.took.push([from.elapsed().as_secs_f32() * 1000.0, 0.0]);
+            }
         }
+        let from = std::time::Instant::now();
         self.things.near(&self.assets, &mut self.root, centre, half);
+        if let Some(t) = self.took.last_mut() {
+            t[1] = from.elapsed().as_secs_f32() * 1000.0;
+        }
+        // (the last half minute)
+        if self.took.len() > 2000 {
+            self.took.drain(..1000);
+        }
         for g in &mut self.gates {
             let to = if g.open { 1.0 } else { 0.0 };
             if g.at != to {

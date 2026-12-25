@@ -698,6 +698,13 @@ impl INode for KnellDemo {
     }
 }
 
+/// `--at=x,z`
+fn place_of(args: &HashMap<String, String>) -> V3 {
+    let at = args.get("at").map_or("", String::as_str);
+    let mut c = at.split(',').filter_map(|x| x.parse::<f32>().ok());
+    V3::new(c.next().unwrap_or(0.0), 0.0, c.next().unwrap_or(0.0))
+}
+
 impl KnellDemo {
     fn num(&self, k: &str, or: f32) -> f32 {
         self.args.get(k).and_then(|v| v.parse().ok()).unwrap_or(or)
@@ -776,8 +783,7 @@ impl KnellDemo {
             );
             if land { "rowanfall" } else { "cloister" }.into()
         });
-        // `--stored`: the ground from the picture of the builder, for comparison
-        v.stored_ground = self.args.contains_key("stored");
+        v.painters = self.args.get("painters").and_then(|x| x.parse().ok());
         v.load_area(&area)?;
         if let Some(a) = v.area.as_mut().filter(|_| self.args.contains_key("pan")) {
             a.desc.weather.rain = 0;
@@ -1197,7 +1203,7 @@ impl KnellDemo {
                 .area
                 .as_ref()
                 .and_then(|a| a.spawn("chapter"))
-                .unwrap_or(V3::ZERO);
+                .unwrap_or_else(|| place_of(&self.args));
             view.cut_to(at + V3::new(v * t, 0.0, v * 0.6 * t));
         }
         // the sea to show: --tide=0.4, or --tide=run for a quick ebb and flood
