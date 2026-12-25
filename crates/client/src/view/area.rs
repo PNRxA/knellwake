@@ -1,5 +1,6 @@
 //! An area as `tools/artgen/area.py` built it: floor map, wall modules, props, lights, candles, rain. Any size; only what the picture shows costs anything.
 
+use super::topple::Topple;
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
@@ -259,6 +260,8 @@ pub struct Area {
     /// direction, strength now, where its front is
     pub gust: Vector4,
     sea: Option<Sea>,
+    /// walls of books that fall or have fallen
+    fallen: Vec<Topple>,
 }
 
 /// The water of the area.
@@ -291,6 +294,10 @@ impl Area {
         let turn = Basis::from_axis_angle(V3::UP, turn.to_radians());
         n.set_transform(Transform3D::new(turn, snap(at)));
         self.root.add_child(&n);
+    }
+    pub fn topple(&mut self, at: V3, turn: f32, many: usize, wait: f32) {
+        let new = Topple::new(&self.assets, &mut self.root, at, turn, many, wait);
+        self.fallen.push(new);
     }
     pub fn load(
         a: &Rc<Assets>,
@@ -512,6 +519,7 @@ impl Area {
             ground: mat,
             gust: Vector4::ZERO,
             sea,
+            fallen: vec![],
         })
     }
     pub fn free(mut self) {
@@ -678,6 +686,9 @@ impl Area {
         // (the last half minute)
         if self.took.len() > 2000 {
             self.took.drain(..1000);
+        }
+        for f in &mut self.fallen {
+            f.tick(fx, dt);
         }
         for g in &mut self.gates {
             let to = if g.open { 1.0 } else { 0.0 };

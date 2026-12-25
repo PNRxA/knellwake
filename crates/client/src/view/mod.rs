@@ -38,6 +38,7 @@ pub mod outfit;
 mod painter;
 pub mod pose;
 pub mod talk;
+mod topple;
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -648,6 +649,12 @@ impl View {
     /// Jump there without gliding (a door, a new area).
     pub fn cut_to(&mut self, at: V3) {
         (self.goal, self.look, self.vel) = (at, at, V3::ZERO);
+    }
+    /// A wall of books, `many` parts of 2.25 m, creaks for `wait` seconds and falls on the 3.4 m in front of it.
+    pub fn topple(&mut self, at: V3, turn: f32, many: usize, wait: f32) {
+        if let Some(a) = &mut self.area {
+            a.topple(at, turn, many, wait);
+        }
     }
     pub fn shake(&mut self, trauma: f32) {
         self.fx.trauma = (self.fx.trauma + trauma).min(1.0);

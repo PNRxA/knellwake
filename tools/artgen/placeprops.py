@@ -57,6 +57,11 @@ def shelf(m,v=0,wide=BAY,high=3.35):   # a bay of the wall of books, 3.4 m high
     m.add(box((0,.06,.03),(wide/2,.06,.19),bev=.1),'wood',bias=.4); m.add(box((0,high-.02,.04),(wide/2+.02,.07,.24),bev=.2),'wood',bias=1.6); m.add(box((0,high+.08,.02),(wide/2,.04,.19),bev=.2),'wood',bias=.8)
     if v==1: [m.add(tube([(q*.17+.35,0,.62),(q*.15+.35,3.0,.20)],[.030,.026],6),'wood',bias=1.8) for q in (1,-1)]; [m.add(tube([(.19,y,.62-.14*y),(.51,y,.62-.14*y)],[.020]*2,5),'wood',bias=1.5) for y in np.arange(.3,2.9,.33)]
     if v==2: [m.add(box((r.uniform(-.8,.8),.03,.45+r.uniform(-.1,.2)),(.10,.025,.13),(0,r.uniform(0,180),0),bev=.1),SPINES[i],bias=.5) for i in range(5)]
+def shelf_fall(m,v=0):    # the same bay with a back one gets to see: rough boards, two bars across, wedges
+    shelf(m,v); r=RNG(1160+v); n=9
+    for i in range(n): m.add(box((-BAY/2+BAY*(i+.5)/n,3.35/2+r.uniform(-.03,.03),-.275),(BAY/n/2-.008,3.35/2-.02,.02),bev=.1),'wood',bias=r.choice((-.3,.2,.6,1.)))
+    for y in (.55,1.75,2.90): m.add(box((0,y,-.32),(BAY/2-.03,.075,.03),(0,0,r.uniform(-1.5,1.5)),bev=.1),'wood',bias=1.7); [m.add(ell((x,y,-.352),(.022,.022,.01),nu=6,nv=4),'iron',bias=2.) for x in (-.9,-.3,.3,.9)]
+def loose_book(m,c='red'): m.add(box((0,0,0),(.13,.030,.17),bev=.1),c,bias=.4); m.add(box((.012,0,0),(.125,.020,.158)),'wax',bias=.2)
 def shelf_side(m):       # a rack like a roof, 2.25 m along z: both sides lean, so that from above one reads the backs of the books
     r=RNG(1110); H=1.42; m.add((A([(-.50,0,-BAY/2),(.50,0,-BAY/2),(.12,H,-BAY/2),(-.12,H,-BAY/2),(-.50,0,BAY/2),(.50,0,BAY/2),(.12,H,BAY/2),(-.12,H,BAY/2)]),A([[0,3,7],[0,7,4],[1,5,6],[1,6,2],[3,2,6],[3,6,7],[4,7,6],[4,6,5]])),'wood',bias=-1.4)
     for q in (1,-1):
@@ -130,6 +135,6 @@ def rope_lift(m): [m.add(box((q*.62,1.75,-.1),(.10,1.75,.10),bev=.08),'wood',bia
 def far_wall(m):          # a wall of the court, high, with buttress and blind arch
     r=RNG(1310); courses(m,r,-BAY/2,BAY/2,0,3.7,-.02,.38,d=.15); m.add(box((-BAY/2,1.75,.18),(.24,1.75,.30),bev=.06),'wall',bias=.4); m.add(box((-BAY/2,3.55,.18),(.32,.09,.38),bev=.2),'wall',bias=1.4); m.add(box((0,3.78,.04),(BAY/2,.10,.24),bev=.15),'wall',bias=1.3); m.add(tube([(.1-.62,.4,.10),(.1-.62,1.7,.10),(.1-.45,2.35,.10),(.1,2.75,.10),(.1+.45,2.35,.10),(.1+.62,1.7,.10),(.1+.62,.4,.10)],[.07]*7,6),'wall',bias=1.); m.add(slab([(-.56,0),(.56,0),(.56,1.35),(.40,1.92),(0,2.25),(-.40,1.92),(-.56,1.35)],.02,(.1,.42,.02)),'wall',bias=-1.6,flat=True)
 if __name__=='__main__':
-    P=dict(barrel=barrel,wash_line=wash_line,beehive=beehive,great_oven=great_oven,house=lambda m:house(m,0),house_lit=lambda m:house(m,1),house_door=lambda m:house(m,2),chimney=chimney,shelf=shelf,shelf_b=lambda m:shelf(m,1),shelf_c=lambda m:shelf(m,2),shelf_side=shelf_side,shelf_end=shelf_end,shelf_low=shelf_low,writing_desk=writing_desk,book_pile=book_pile,book_press=book_press,great_globe=great_globe,master_desk=master_desk,lamp_hang=lamp_hang,oak_post=oak_post,candle_stand=candle_stand,
+    P=dict(shelf_fall=shelf_fall,shelf_fall_b=lambda m:shelf_fall(m,2),loose_book=loose_book,loose_book_b=lambda m:loose_book(m,'capeb'),barrel=barrel,wash_line=wash_line,beehive=beehive,great_oven=great_oven,house=lambda m:house(m,0),house_lit=lambda m:house(m,1),house_door=lambda m:house(m,2),chimney=chimney,shelf=shelf,shelf_b=lambda m:shelf(m,1),shelf_c=lambda m:shelf(m,2),shelf_side=shelf_side,shelf_end=shelf_end,shelf_low=shelf_low,writing_desk=writing_desk,book_pile=book_pile,book_press=book_press,great_globe=great_globe,master_desk=master_desk,lamp_hang=lamp_hang,oak_post=oak_post,candle_stand=candle_stand,
         vault_pillar=vault_pillar,vault_wall=vault_wall,vault_wall_b=lambda m:vault_wall(m,1),vault_wall_c=lambda m:vault_wall(m,2),vault_side=vault_side,vault_low=vault_low,rubble=rubble,bell_frame=bell_frame,scaffold=scaffold,rope_lift=rope_lift,far_wall=far_wall)
     for n,b in P.items(): weapon(n,b)
