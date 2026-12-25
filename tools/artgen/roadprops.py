@@ -57,7 +57,7 @@ def hat(m): m.add(tube([(0,.0,0),(0,.012,0),(0,.035,0),(0,.04,0)],[.02,.30,.28,.
 def cow_parsley(m):
     r=RNG(1720)
     for i in range(7):
-        x,z,h=r.normal(0,.22),r.normal(0,.14),r.uniform(.42,.62); m.add(tube([(x,0,z),(x+.03,h*.6,z),(x+r.normal(0,.05),h,z)],[.012,.010,.006],4),'grass',bias=.6); [m.add(tube([(x,h*.25,z),(x+.10*np.cos(a),h*.42,z+.08*np.sin(a)),(x+.18*np.cos(a),h*.36,z+.14*np.sin(a))],[.006,.026,.003],4,flat=.3),'grass',bias=.9) for a in (.5+i,3.+i)]
+        x,z,h=r.normal(0,.22),r.normal(0,.14),r.uniform(.38,.52); m.add(tube([(x,0,z),(x+.03,h*.6,z),(x+r.normal(0,.05),h,z)],[.012,.010,.006],4),'grass',bias=.6); [m.add(tube([(x,h*.25,z),(x+.10*np.cos(a),h*.42,z+.08*np.sin(a)),(x+.18*np.cos(a),h*.36,z+.14*np.sin(a))],[.006,.026,.003],4,flat=.3),'grass',bias=.9) for a in (.5+i,3.+i)]
         [m.add(ell((x+.085*np.cos(a),h+.02,z+.07*np.sin(a)),(.040,.014,.034),nu=7,nv=5),'wax',bias=r.uniform(.2,1.4)) for a in np.arange(0,6.2,1.05)]; m.add(ell((x,h+.03,z),(.045,.014,.04),nu=7,nv=5),'wax',bias=1.4)
 def ribbon_lost(m): m.add(tube([(-.30,.012,.06),(-.16,.03,-.05),(0,.012,.03),(.15,.035,-.03),(.32,.012,.05)],[.012,.032,.030,.032,.006],6,flat=.3),'red',bias=.8); m.add(tube([(0,.012,.03),(.06,.02,.14),(.18,.012,.20)],[.022,.026,.005],5,flat=.3),'red',bias=.2)
 def straw_blown(m): r=RNG(1730); [m.add(tube([(x,.012,z),(x+.12*np.cos(a),.03,z+.10*np.sin(a)),(x+.26*np.cos(a),.012,z+.20*np.sin(a))],[.010,.011,.004],4),'straw',bias=r.uniform(-1.2,.9)) for x,z,a in zip(r.normal(0,.46,26),r.normal(0,.18,26),r.normal(.2,.7,26))]

@@ -30,7 +30,7 @@ pub const WIPE: f32 = 3.0;
 /// Nobody travels with an enemy as near as this.
 const PEACE: f32 = 13.0;
 /// How near one has to be to help a friend up.
-const LIFT: f32 = 3.5;
+const LIFT: f32 = 2.8;
 
 /// Whom a message is for: one bit for each seat.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -69,6 +69,8 @@ pub struct World {
     content: Arc<Content>,
     seed: u64,
     tick: u32,
+    /// Of each player who is down: how far they have been helped up, and for how long nobody has.
+    lifts: [(f32, f32); MAX_PLAYERS],
     left_over: f32,
     seats: [Option<Player>; MAX_PLAYERS],
     /// By index into `Content::areas`.
@@ -103,6 +105,7 @@ impl World {
             content,
             seed,
             tick: 0,
+            lifts: [(0.0, 0.0); MAX_PLAYERS],
             left_over: 0.0,
             seats: Default::default(),
             runs: BTreeMap::new(),
@@ -842,13 +845,6 @@ impl World {
                     self.send(self.everybody(Some(area)), ServerMsg::Downed { player: id });
                 }
             }
-            ClientMsg::Lift { friend } => {
-                if !p.info.downed && friend != id {
-                    self.lift(friend, Some(id), |f| {
-                        f.area == area && f.pos.dist(here) < LIFT
-                    });
-                }
-            }
             ClientMsg::Sheet(sheet) => {
                 p.info.sheet = sheet.clone();
                 let to = Recipient(self.everybody(None).0 & !Recipient::one(id).0);
@@ -869,6 +865,53 @@ impl World {
                         kind,
                     },
                 );
+            }
+        }
+    }
+
+    /// Whoever kneels beside somebody helps them up, the more the quicker. What a blow interrupts is
+    /// not lost at once.
+    fn help_up(&mut self, dt: f32) {
+        let h = self.content.clone();
+        let h = &h.hero;
+        // Whom each of them helps: the nearest.
+        let mut helps: [Vec<PlayerId>; MAX_PLAYERS] = Default::default();
+        for p in self.seats.iter().flatten().filter(|p| !p.info.downed) {
+            if p.state.act != HeroAct::Help {
+                continue;
+            }
+            let near = self.seats.iter().enumerate();
+            let near = near.filter_map(|(i, f)| Some((i, f.as_ref()?)));
+            let near = near.filter(|(_, f)| f.info.downed && f.area == p.area);
+            let near = near.map(|(i, f)| (i, f.pos.dist(p.pos)));
+            let near = near.min_by(|a, b| a.1.total_cmp(&b.1));
+            if let Some((i, _)) = near.filter(|n| n.1 < LIFT) {
+                helps[i].push(p.info.id);
+            }
+        }
+        for (i, by) in helps.iter().enumerate() {
+            let Some(p) = &self.seats[i] else { continue };
+            let (id, area, down) = (p.info.id, p.area, p.info.downed);
+            let (part, idle) = &mut self.lifts[i];
+            let was = *part;
+            if !down {
+                (*part, *idle) = (0.0, 0.0);
+            } else if let Some(times) = by.len().checked_sub(1).map(|n| h.lift_many[n.min(2)]) {
+                *part += times * dt / h.lift;
+                *idle = 0.0;
+            } else {
+                *idle += dt;
+                if *idle > h.lift_grace {
+                    *part = (*part - dt / h.lift).max(0.0);
+                }
+            }
+            let part = *part;
+            if part >= 1.0 {
+                self.lift(id, by.first().copied(), |_| true);
+            } else if down && part != was && (self.tick.is_multiple_of(3) || part == 0.0) {
+                let part = (part * 255.0) as u8;
+                let to = self.everybody(Some(area));
+                self.send(to, ServerMsg::Lifting { player: id, part });
             }
         }
     }
@@ -1229,6 +1272,7 @@ impl World {
                 self.wake(area);
             }
         }
+        self.help_up(dt);
         if self.tick.is_multiple_of(TICKS / 2) {
             self.tell_realm();
         }

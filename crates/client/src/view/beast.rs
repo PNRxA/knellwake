@@ -194,9 +194,11 @@ impl Beast {
                 p
             }
             Kind::Penny | Kind::Dog => Self::home_parts(kind)?,
-            Kind::Drover | Kind::StrawBeast | Kind::RibbonCow | Kind::Weathercock => {
-                Self::road_parts(kind)?
-            }
+            Kind::Drover
+            | Kind::StrawBeast
+            | Kind::RibbonCow
+            | Kind::Weathercock
+            | Kind::Scarecrow => Self::road_parts(kind)?,
             Kind::Novice
             | Kind::Delver
             | Kind::OpenGrave
@@ -374,6 +376,7 @@ impl Beast {
             Kind::StrawBeast => self.strawbeast(n, false),
             Kind::RibbonCow => self.strawbeast(n, true),
             Kind::Weathercock => self.weathercock(n),
+            Kind::Scarecrow => self.waits(n),
             Kind::Novice | Kind::NoviceFree => self.novice(n),
             Kind::Delver => self.delver(n),
             Kind::OpenGrave => self.grave(n),
@@ -1560,7 +1563,7 @@ impl Beast {
 mod tests {
     use super::*;
 
-    const ALL: [Kind; 31] = [
+    const ALL: [Kind; 32] = [
         Kind::Drover,
         Kind::StrawBeast,
         Kind::RibbonCow,
@@ -1576,6 +1579,7 @@ mod tests {
         Kind::Choirmaster,
         Kind::Candle,
         Kind::Penny,
+        Kind::Scarecrow,
         Kind::Dog,
         Kind::Cockler,
         Kind::Creelman,

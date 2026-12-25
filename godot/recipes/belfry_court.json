@@ -62,7 +62,7 @@
   "notes": ["act1/be_1", "act1/be_2", "act1/be_3", "act1/be_4"],
   "ways": [
     {"place": "foot", "to": "undercroft", "arrive": [172, 19.5]},
-    {"place": "court", "to": "rowanfall", "arrive": [-6, 7.5], "after": ["court"]}
+    {"place": "court", "to": "drove_road", "arrive": [20, 114], "after": ["court"]}
   ],
   "art": {"wetness": 0.04, "weather": {"rain": 70}}
 }

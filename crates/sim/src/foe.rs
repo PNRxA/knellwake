@@ -99,9 +99,11 @@ pub struct Foe {
     /// Stagger it has taken, fading.
     off: f32,
     pub(crate) home: V2,
+    /// Its health when it last sat down on a post.
+    pub(crate) sat: f32,
     cooldowns: Vec<f32>,
     /// Which attack comes next, when it is our turn, and for how long it has been.
-    turn: Option<(usize, f32)>,
+    pub(crate) turn: Option<(usize, f32)>,
     /// Since its last attack.
     pub waited: f32,
     /// Seconds before the next attack.
@@ -157,7 +159,12 @@ pub struct Mate {
     pub buried: bool,
     pub posed: bool,
     pub hurt: bool,
+    /// Can be frightened.
+    pub shy: bool,
 }
+
+/// So far beside the wind one is out of it, in radians.
+const LEE: f32 = 0.42;
 
 /// Everything around an enemy.
 pub struct Around<'a> {
@@ -179,6 +186,10 @@ pub struct Around<'a> {
     pub level: f32,
     pub at: u32,
     pub dt: f32,
+    /// Where the wind blows to, in radians.
+    pub gale: f32,
+    /// Posts to sit on.
+    pub perches: &'a [V2],
 }
 
 /// Who is being attacked by how much, and all that is on its way.
@@ -188,6 +199,8 @@ pub struct Turns<'c> {
     pub coming: Vec<Coming<'c>>,
     /// How many have been looked at in this step.
     pub looked: u32,
+    /// Where players will go now because of what has just been announced.
+    pub heads: [Option<V2>; 8],
     near: [i32; 8],
     far: [i32; 8],
     /// Of these, those that have begun to strike.
@@ -209,6 +222,21 @@ pub enum Deed {
 
 impl Foe {
     #[allow(clippy::too_many_arguments)]
+    /// Whether somebody who can be frightened stands between it and its target.
+    fn drives(&self, a: &Around, radius: f32) -> f32 {
+        let Some(p) = self.prey(a) else { return 0.0 };
+        let to = p.pos - self.pos;
+        let between = |m: &&Mate| {
+            let off = m.pos - self.pos;
+            m.shy && off.len() < radius.min(to.len()) && off.unit().dot(to.unit()) > 0.75
+        };
+        if a.mates.iter().any(|m| between(&m)) {
+            1.0
+        } else {
+            0.0
+        }
+    }
+
     pub fn new(
         id: EnemyId,
         def: usize,
@@ -265,6 +293,7 @@ impl Foe {
             aim: V2::ZERO,
             off: 0.0,
             home: pos,
+            sat: d.hp * size * hp,
             cooldowns: d
                 .attacks
                 .iter()
@@ -473,9 +502,22 @@ impl Foe {
         }
         let over = self.until > 0.0 && self.since >= self.until;
         match self.act {
+            // (Whoever is frightened runs, awake or not.)
+            Act::Idle if self.order.is_some() && d.startles.is_some() => {
+                self.awake = true;
+                self.begin(Act::Move, 0.0);
+            }
             Act::Idle => {}
             Act::Posed => self.wait(d, a),
             Act::Riding => self.ride(a),
+            Act::Hopping => {
+                let left = (self.until - self.since).max(dt);
+                self.pos += (self.aim - self.pos) * (dt / left).min(1.0);
+                if over {
+                    (self.pos, self.sat) = (self.aim, self.hp);
+                    self.begin(Act::Move, 0.0);
+                }
+            }
             Act::Hidden if !self.awake => {}
             Act::Hidden => self.burrow(d, a, quick),
             Act::Rise | Act::Stagger | Act::Recover | Act::Change if over => {
@@ -676,7 +718,8 @@ impl Foe {
         };
         if let Some((i, goal)) = self.order.take() {
             self.turn = None;
-            if !self.announce(d, a, i, goal, (rng, turns), out) && d.attack(i).ends {
+            let must = d.attack(i).ends || d.startles.is_some();
+            if !self.announce(d, a, i, goal, (rng, turns), out) && must {
                 // (It has to be, a little later.)
                 self.order = Some((i, goal));
             }
@@ -706,6 +749,9 @@ impl Foe {
             let vel = way * (d.speed * quick * GATHERS) + self.room(d, a);
             self.pos = self.goes(d, a, vel * a.dt);
             return self.turns_to(d, if off.len() < 2.0 { to } else { vel }, a.dt);
+        }
+        if self.hops(d, a, rng) {
+            return;
         }
         self.pause -= a.dt * quick;
 
@@ -740,13 +786,20 @@ impl Foe {
         }
         if let Some((i, _)) = self.turn {
             let at = d.attack(i);
-            let faces = turn(self.face, to.angle()).abs() < 0.45;
+            // (With the wind, not at somebody.)
+            let goal = if at.wind {
+                self.pos + V2::from_angle(a.gale) * dist
+            } else {
+                prey.soon(at.windup)
+            };
+            let blind = at.wind || matches!(at.strike, Strike::Turn {} | Strike::Drive { .. });
+            let faces = blind || turn(self.face, to.angle()).abs() < 0.45;
             let reach = dist <= at.range[1] + 0.35 && dist >= at.range[0] - 0.3;
             let (near, far) = (i32::from(at.near), i32::from(at.far));
             let room = turns.now[t].0 + near <= NEAR && turns.now[t].1 + far <= FAR;
             if reach && self.sees && faces && room && gap(turns) && self.in_time(d, a, i) {
                 self.turn = None;
-                if !self.announce(d, a, i, prey.soon(at.windup), (rng, turns), out) {
+                if !self.announce(d, a, i, goal, (rng, turns), out) {
                     // It waits a moment, or does something else. (A boss has made up its mind.)
                     let first = d.phases.get(self.phase).and_then(|p| p.first.as_ref());
                     self.next = first.filter(|k| **k == at.key).map(|_| i);
@@ -769,7 +822,9 @@ impl Foe {
             return self.begin(Act::Hidden, 0.0);
         }
         if d.speed <= 0.0 {
-            return self.turns_to(d, to, a.dt);
+            let sits = self.has(d, |m| matches!(m, Mind::Perch { .. }));
+            let look = if sits { V2::from_angle(a.gale) } else { to };
+            return self.turns_to(d, look, a.dt);
         }
         let (slow, carried) = if d.swims || d.flies {
             let wet = d.swims && a.waters.depth(self.pos, a.level) > Depth::Dry;
@@ -844,7 +899,15 @@ impl Foe {
             let fits = dist >= at.range[0] - 0.3 && dist <= at.range[1] + 0.35;
             // Those who chase may choose what they can reach by going closer.
             let close = !keeps && dist > at.range[1] && dist < 7.5;
+            // Whether the wind blows at them.
+            let blows = || {
+                let to = self.prey(a).map_or(V2::ZERO, |p| p.pos - self.pos);
+                turn(a.gale, to.angle()).abs() < LEE
+            };
             let sense = match at.strike {
+                _ if at.wind && !blows() => 0.0,
+                Strike::Turn {} if blows() => 0.0,
+                Strike::Drive { radius } => self.drives(a, radius),
                 Strike::Aura { radius, .. } if radius > 0.0 => {
                     let near = mates().filter(|m| m.pos.dist(self.pos) < radius);
                     let (n, hurt) = near.fold((0, 0), |(n, h), m| (n + 1, h + i32::from(m.hurt)));
@@ -891,9 +954,10 @@ impl Foe {
         if new.is_empty() {
             return true;
         }
-        let near = a.runners.iter().flatten();
+        let near = a.runners.iter().enumerate();
         let mut near = near
-            .filter(|r| new.iter().any(|n| n.near(r.pos)))
+            .filter_map(|(i, r)| Some((i, r.as_ref()?)))
+            .filter(|(_, r)| new.iter().any(|n| n.near(r.pos)))
             .peekable();
         if near.peek().is_none() {
             return true;
@@ -904,11 +968,20 @@ impl Foe {
         turns.looked += 1;
         // (Whoever stands in a corner from which there is no way even from this one alone has chosen
         // that: else nobody could ever strike at them there.)
-        near.all(|r| {
-            let all = turns.coming.iter().chain(new);
-            let all: Vec<Coming> = all.filter(|c| c.near(r.pos)).cloned().collect();
-            a.yard.way_out(r, &all) || !a.yard.way_out(r, new)
-        })
+        let mut heads = vec![];
+        let fair = near.all(|(i, r)| {
+            let old = turns.coming.iter().filter(|c| c.near(r.pos));
+            let old: Vec<Coming> = old.cloned().collect();
+            let way = a.yard.leaves_a_way(r, &old, new);
+            heads.extend(way.map(|go| (i, go)));
+            way.is_some() || !a.yard.way_out(r, new)
+        });
+        if fair {
+            for (i, go) in heads {
+                turns.heads[i] = Some(go);
+            }
+        }
+        fair
     }
 
     /// Begins attack `i`: from now on its aim is fixed. `false`: it would leave somebody no way out,
@@ -931,7 +1004,11 @@ impl Foe {
         };
         // (Not into the target.)
         let step = at.step.min((to.len() - d.radius - 0.4).max(0.0));
-        let from = a.ground.slide(self.pos, dir * step, d.radius, a.open);
+        let from = if d.speed > 0.0 {
+            a.ground.slide(self.pos, dir * step, d.radius, a.open)
+        } else {
+            self.pos
+        };
         let mut all = vec![];
         if let Strike::Blast {
             at: place,

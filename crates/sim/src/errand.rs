@@ -28,6 +28,9 @@ const BESIDE: f32 = 2.2;
 const AHEAD: f32 = 7.0;
 /// How often everybody is told how it goes.
 const TELL: f32 = 0.25;
+/// Whoever is led and frightened by bells hears one from so far, and runs so many times as fast.
+const HEARS: f32 = 10.0;
+const BOLTS: f32 = 1.7;
 
 /// An event of the area, as it stands.
 #[derive(Debug, Clone, Default)]
@@ -49,8 +52,10 @@ pub struct Going {
     who: Option<EnemyId>,
     /// The way to where it ends, for gates that were open then.
     way: Option<Flow>,
-    /// How far what comes after them still has to go.
+    /// How far what comes after them still has to go; how far whoever is led still runs away, and
+    /// which way.
     front: f32,
+    away: V2,
 }
 
 impl Going {
@@ -299,6 +304,8 @@ impl Run {
         let close = near(prey, pos, d.near) > 0;
         let f = &mut self.foes[k];
         g.at = pos;
+        // (They get through wherever their friends do.)
+        let body = c.foes[f.def].radius.min(0.4);
         if g.state == EventState::Waiting {
             if close {
                 g.state = EventState::Running;
@@ -312,6 +319,21 @@ impl Run {
             return false;
         }
         if f.act == Act::Stagger && near(prey, pos, BESIDE) == 0 {
+            return false;
+        }
+        if g.front > 0.0 {
+            // Frightened by a bell: off it goes, and waits there.
+            let by = (c.foes[f.def].speed * BOLTS * dt).min(g.front);
+            let to = area.ground.slide(pos, g.away * by, body, self.open);
+            g.front = if to.dist(pos) < by * 0.3 {
+                0.0
+            } else {
+                g.front - by
+            };
+            (f.pos, f.face) = (to, g.away.angle());
+            if f.act != Act::Move {
+                f.begin(Act::Move, 0.0);
+            }
             return false;
         }
         let there = pos.dist(d.to) < e.radius;
@@ -337,18 +359,10 @@ impl Run {
         // (Who does not know the way goes after the nearest friend.)
         let goal = if d.ahead { None } else { nearest };
         let way = match goal {
-            Some(p)
-                if area
-                    .ground
-                    .clear(pos, p, c.foes[f.def].radius + 0.1, self.open) =>
-            {
-                (p - pos).unit()
-            }
+            Some(p) if area.ground.clear(pos, p, body + 0.1, self.open) => (p - pos).unit(),
             _ => g.way.as_ref().and_then(|w| w.next(pos)).unwrap_or_default(),
         };
-        f.pos = area
-            .ground
-            .slide(pos, way * step, c.foes[f.def].radius, self.open);
+        f.pos = area.ground.slide(pos, way * step, body, self.open);
         if way != V2::ZERO {
             f.face = way.angle();
         }
@@ -476,6 +490,13 @@ impl Run {
     pub(crate) fn rung(&mut self, area: &Area, pos: V2, peal: bool) {
         for (i, e) in area.def.events.iter().enumerate() {
             let over = self.events[i].state == EventState::Done;
+            if let Some(l) = e.lead.as_ref().filter(|l| l.bolts > 0.0) {
+                let g = &mut self.events[i];
+                let off = g.at - pos;
+                if g.state == EventState::Running && off.len() < HEARS {
+                    (g.front, g.away) = (l.bolts, off.unit());
+                }
+            }
             if e.toll <= 0.0 || over || !self.ready(area, e) {
                 continue;
             }

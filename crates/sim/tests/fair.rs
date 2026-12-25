@@ -17,6 +17,8 @@ struct Dodger {
     due: Vec<f64>,
     go: V2,
     dodge: Option<f64>,
+    /// Until then they strike at nobody.
+    away: f64,
 }
 
 fn coming<'a>(c: &'a Content, m: &Mirror) -> Vec<Coming<'a>> {
@@ -48,11 +50,32 @@ fn coming<'a>(c: &'a Content, m: &Mirror) -> Vec<Coming<'a>> {
             to: from + 0.1 + f32::from(z.life) / 1000.0,
         });
     }
+    for f in m.foes.values() {
+        let Some((at, o)) = m.orbit(c, f) else {
+            continue;
+        };
+        all.push(Coming::Orbit {
+            middle: f.pos,
+            def: o,
+            angle: (at - f.pos).angle(),
+        });
+    }
     all
 }
 
-/// How often somebody was hurt in so many seconds, and how many blows were announced.
-fn dance(foes: &str, players: usize, seed: u64, secs: f32) -> (u32, usize) {
+#[derive(Debug, Default)]
+struct Sum {
+    hurt: usize,
+    /// Blows that were announced.
+    blows: usize,
+    /// So many of them found somebody in the middle of a blow of their own, and for so many of
+    /// these there was no way out.
+    busy: usize,
+    held: usize,
+}
+
+/// So many seconds of getting out of the way, and if somebody `fights`, of striking in between.
+fn dance(foes: &str, players: usize, seed: u64, secs: f32, fights: bool, sum: &mut Sum) {
     let text = format!(
         r#"{{ "id": 99, "key": "trial", "name": "Trial", "level": 1, "start": [2, 0],
         "walk": [ {{ "poly": [[0,-20],[60,-20],[60,20],[0,20]] }} ],
@@ -67,7 +90,6 @@ fn dance(foes: &str, players: usize, seed: u64, secs: f32) -> (u32, usize) {
         t.world.handle(id, ClientMsg::Travel { area: 99, way: 0 });
     }
     let mut all: Vec<Dodger> = (0..players).map(|_| Dodger::default()).collect();
-    let (mut hurt, mut blows) = (0, 0);
     let ground = &c.areas[0].ground;
     let yard = Yard {
         hero: &c.hero,
@@ -86,7 +108,8 @@ fn dance(foes: &str, players: usize, seed: u64, secs: f32) -> (u32, usize) {
             let n = said.count();
             let now = p.mirror.now;
             if n > d.seen {
-                (d.seen, blows) = (n, blows + n - d.seen);
+                sum.blows += n - d.seen;
+                d.seen = n;
                 d.due.push(now + f64::from(REACT) * 1000.0);
             }
             if d.due.first().is_some_and(|t| now >= *t) {
@@ -97,14 +120,70 @@ fn dance(foes: &str, players: usize, seed: u64, secs: f32) -> (u32, usize) {
                     dodge_in: p.hero.dodge_in.max(0.0),
                     rolls: None,
                     slow: 1.0,
+                    busy: p.hero.busy(),
+                    about: V2::ZERO,
                 };
-                if let Some((go, dodge)) = yard.answer(&me, &coming(&c, &p.mirror)) {
+                let all = coming(&c, &p.mirror);
+                let answer = yard.answer(&me, &all);
+                if me.busy > 0.0 {
+                    sum.busy += 1;
+                    sum.held += usize::from(answer.is_none());
+                }
+                if answer.is_some_and(|(go, dodge)| go != V2::ZERO || dodge.is_some()) {
+                    let ends = all.iter().map(Coming::ends).fold(0.0, f32::max);
+                    d.away = now + f64::from(ends.min(2.0)) * 1000.0;
+                }
+                if let Some((go, dodge)) = answer {
                     d.go = go;
                     d.dodge = dodge.map(|s| now + f64::from(s) * 1000.0);
                 }
             }
+            let near = p.mirror.foes.values().map(|f| f.pos);
+            let near = near.min_by(|a, b| a.dist(p.hero.pos).total_cmp(&b.dist(p.hero.pos)));
+            let strikes = near.filter(|_| fights && now >= d.away);
+            let mut hits = false;
+            if let Some(f) = strikes {
+                let near = f.dist(p.hero.pos) < 2.2;
+                d.go = if near {
+                    V2::ZERO
+                } else {
+                    (f - p.hero.pos).unit()
+                };
+                // (Nobody goes on, or stays, where they see that it will hurt.)
+                let me = Runner {
+                    pos: p.hero.pos,
+                    vel: d.go * c.hero.speed,
+                    dodge_in: p.hero.dodge_in.max(0.0),
+                    rolls: None,
+                    slow: 1.0,
+                    busy: 0.0,
+                    about: V2::ZERO,
+                };
+                let ahead = Yard {
+                    react: 0.35,
+                    ..yard
+                };
+                let all = coming(&c, &p.mirror);
+                hits = near;
+                if !matches!(ahead.answer(&me, &all), Some((V2::ZERO, None))) {
+                    hits = false;
+                    let still = Runner {
+                        vel: V2::ZERO,
+                        busy: p.hero.busy(),
+                        ..me
+                    };
+                    if let Some((go, dodge)) = yard.answer(&still, &all) {
+                        d.go = go;
+                        d.dodge = dodge.map(|s| now + f64::from(s) * 1000.0);
+                        let ends = all.iter().map(Coming::ends).fold(0.0, f32::max);
+                        d.away = now + f64::from(ends.clamp(0.1, 2.0)) * 1000.0;
+                    }
+                }
+            }
             p.input = Some(Input {
                 go: d.go,
+                aim: near.unwrap_or_default(),
+                attack: hits,
                 dodge: d.dodge.is_some_and(|t| now >= t),
                 ..Default::default()
             });
@@ -115,11 +194,10 @@ fn dance(foes: &str, players: usize, seed: u64, secs: f32) -> (u32, usize) {
         let before: Vec<f32> = t.players.iter().map(|p| p.hurt).collect();
         t.frame();
         for (p, b) in t.players.iter_mut().zip(before) {
-            hurt += u32::from(p.hurt > b);
+            sum.hurt += usize::from(p.hurt > b);
             p.hero.hp = p.hero.stats.hp;
         }
     }
-    (hurt, blows)
 }
 
 #[test]
@@ -132,19 +210,21 @@ fn whoever_sees_everything_is_hardly_ever_hit() {
         r#"{ "foe": "the_heap", "at": [38, 0] }, { "foe": "gaunt", "n": 6, "at": [34, 0], "within": 4 }, { "foe": "candler", "at": [40, 4] }"#,
         r#"{ "foe": "wheelbearer", "at": [38, 0] }, { "foe": "gaunt", "n": 4, "at": [34, 0], "within": 4 }"#,
     ];
-    let mut sum = (0, 0);
-    for players in [1, 4] {
-        for foes in all {
-            let (mut hurt, mut blows) = (0, 0);
+    let all_of = |fights: bool| {
+        let mut sum = Sum::default();
+        for (players, foes) in [1, 4].iter().flat_map(|n| all.map(|f| (*n, f))) {
             for seed in 1..=3 {
-                let (h, b) = dance(foes, players, seed, 60.0);
-                (hurt, blows) = (hurt + h, blows + b);
+                dance(foes, players, seed, 60.0, fights, &mut sum);
             }
-            println!("{players}: {hurt} of {blows} blows: {}", &foes[..60]);
-            sum = (sum.0 + hurt, sum.1 + blows);
         }
-    }
-    println!("{sum:?}");
+        println!("fights: {fights}, {sum:?}");
+        sum
+    };
     // (Not none at all: somebody may turn round in the moment in which it is announced.)
-    assert!(sum.0 as usize * 500 < sum.1, "{sum:?}");
+    let sum = all_of(false);
+    assert!(sum.hurt * 500 < sum.blows, "{sum:?}");
+    // Nor does a blow of one's own hold anybody fast: a dodge breaks it off at any moment.
+    let sum = all_of(true);
+    assert!(sum.busy > 300 && sum.held * 100 < sum.busy, "{sum:?}");
+    assert!(sum.hurt * 100 < sum.blows, "{sum:?}");
 }

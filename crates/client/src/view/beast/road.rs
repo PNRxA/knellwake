@@ -31,6 +31,7 @@ impl Beast {
                 p.extend(["wc_feather"; 5]);
                 p
             }
+            Kind::Scarecrow => vec!["scarecrow", "hat"],
             _ => return None,
         })
     }
@@ -220,6 +221,22 @@ impl Beast {
         self.head = head * v(0.0, 0.05, 0.45);
         self.hand = self.head;
         self.shocked(n, 0.0, 0.25);
+    }
+
+    // --- a scarecrow: moves as much as the wind wants, or a little more, so that one is not sure ---------------------------------------------------
+    pub(super) fn waits(&mut self, n: &Now) {
+        let wind = 1.6 * (n.t * 0.9 + self.seed * 9.0).sin() + 0.7 * (n.t * 2.3).sin();
+        let nod = 5.0 * self.whim(n.t, 9.0, 1.4, 0.0) * f32::from(u8::from(n.posed));
+        let root = at(v(0.0, 0.0, 0.0), e(nod, 3.0 * wind, wind));
+        self.at[0] = Some(root);
+        self.at[1] = n
+            .posed
+            .then(|| root * at(v(0.03, 1.87, 0.03), e(-10.0, 24.0, -7.0)));
+        self.hips = root * v(0.0, 0.9, 0.0);
+        self.chest = root * v(0.0, 1.2, 0.0);
+        self.head = root * v(0.0, 1.7, 0.1);
+        self.hand = self.chest;
+        self.shocked(n, 0.0, 0.4);
     }
 
     // --- Weathercock: turns on his pin, never smoothly; what he does he does with the wind -----------------------------------------------------------

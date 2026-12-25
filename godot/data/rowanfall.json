@@ -94,7 +94,7 @@
       "waves": [ [ { "foe": "old_harrow", "at": [76.5, -70], "more": false } ] ] }
   ],
   "exits": [
-    { "at": [-10.6, 7.5, 1.4], "to": "belfry_court", "arrive": [102, 34] },
+    { "at": [-10.6, 7.5, 1.4], "to": "rowan_inn", "arrive": [34, 24] },
     { "at": [76.5, -80, 1.6], "to": "saltmere", "arrive": [0, 5], "after": ["threshing"] }
   ],
   "events": [ { "key": "three_fires", "name": "Three Fires", "text": "Three braziers around the field must burn at once.", "points": [[53, -14.5], [75, 8], [98, -26]], "radius": 1.8, "hold": 2.5, "keep": 24, "loot": 2.2, "gold": 45 } ],
