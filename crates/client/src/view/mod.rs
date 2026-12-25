@@ -29,10 +29,13 @@ mod demo_harvest;
 pub mod figure;
 mod flora;
 pub mod fx;
+mod ground;
 pub mod hud;
 pub mod lights;
+mod mirror;
 pub mod moves;
 pub mod outfit;
+mod painter;
 pub mod pose;
 
 use std::collections::BTreeMap;
@@ -127,6 +130,8 @@ pub struct View {
     /// Footfalls of the last frames, for the ear: where, and whether in water. The game takes them out.
     pub steps: Vec<(V3, bool)>,
     pub opts: Options,
+    /// how many threads paint the ground; `None`: as many as the machine can spare
+    pub painters: Option<usize>,
     pub fx: Fx,
     pub time: f32,
     /// Time of `turntable`.
@@ -145,6 +150,7 @@ pub struct View {
     tables: Tables,
     tiles_tex: Option<Gd<ImageTexture>>,
     lights_tex: Option<Gd<ImageTexture>>,
+    mirror_tex: Option<Gd<ImageTexture>>,
     size: (i32, i32),
     scale: i32,
     /// camera: where it wants to be, where it is, speed
@@ -160,6 +166,8 @@ pub struct View {
     last_white: f32,
     count: bool,
     fades: Vec<(Id, f32)>,
+    /// nets between two figures
+    nets: Vec<(Id, Id)>,
 }
 
 impl View {
@@ -245,6 +253,7 @@ impl View {
             tables: Tables::default(),
             tiles_tex: None,
             lights_tex: None,
+            mirror_tex: None,
             size: (0, 0),
             scale: 1,
             goal: V3::ZERO,
@@ -257,6 +266,8 @@ impl View {
             last_white: -1.0,
             count: false,
             fades: Vec::new(),
+            painters: None,
+            nets: vec![],
         };
         v.resize((1280, 720));
         v.set_options(opts);
@@ -275,6 +286,7 @@ impl View {
             self.screen
                 .set_size(Vector2::new((w + EDGE * 2) as f32, (h + EDGE * 2) as f32) * k as f32);
             self.tiles_tex = None;
+            self.mirror_tex = None;
         }
     }
     /// Low-resolution size and magnification.
@@ -310,6 +322,7 @@ impl View {
         let a = Area::load(
             &self.assets,
             name,
+            self.painters,
             &mut self.stage,
             &mut self.resolve,
             &mut self.fx.mark_mat,
@@ -318,6 +331,35 @@ impl View {
         self.fx.daylight(a.open_land());
         self.area = Some(a);
         Ok(())
+    }
+    /// How high the sea stands, 0..=1, and whether it is about to turn (`Some(true)`: to rise). Every frame, where there is a tide.
+    pub fn tide(&mut self, level: f32, turns: Option<bool>) {
+        if let Some(a) = &mut self.area {
+            a.tide(level, turns);
+        }
+    }
+    /// The nets that hang between two Netmenders now, all of them. A pair that is missing lets its net fall.
+    pub fn nets(&mut self, pairs: &[(Id, Id)]) {
+        self.nets.clear();
+        self.nets.extend_from_slice(pairs);
+    }
+    fn hold_nets(&mut self) {
+        for f in self.figures.values_mut() {
+            f.net = None;
+        }
+        for (a, b) in &self.nets {
+            let live = |i| self.figures.get(i).filter(|f| !f.dead);
+            let Some((x, y)) = live(a).zip(live(b)) else {
+                continue;
+            };
+            let (p, q) = (x.pose.pos, y.pose.pos);
+            self.fx.net((*a, *b), x.net_hand(), y.net_hand());
+            for (i, to) in [(a, q), (b, p)] {
+                if let Some(f) = self.figures.get_mut(i) {
+                    f.net = Some(to);
+                }
+            }
+        }
     }
     /// Stop drawing the world (menus, or fast-forward in the review scenes).
     pub fn set_drawn(&mut self, on: bool) {
@@ -443,7 +485,9 @@ impl View {
         let had = self.fx.trauma;
         let made = f.is_made();
         self.fx.impact(p, dir, power, !made);
-        if made {
+        if f.kind.of_the_sea() {
+            self.fx.splash(p, 6 + (3.0 * power) as usize, 0.2, 2.4);
+        } else if made {
             self.fx
                 .straw(p, 5 + (4.0 * power) as usize, 2.4 + power, dir * 0.8);
         }
@@ -741,6 +785,7 @@ impl View {
         self.slow -= dt;
         let fx_dt = dt * creep;
         self.fx.centre = self.centre;
+        self.fx.sea = self.area.as_ref().is_some_and(|a| a.has_sea());
         // limbs
         let mut events = Vec::new();
         let wind = self.fx.wind();
@@ -757,9 +802,15 @@ impl View {
             f.advance(dt, &mut out);
             events.extend(out.into_iter().map(|e| (*id, e)));
         }
+        if let Some(a) = self.area.as_ref().filter(|a| a.has_sea()) {
+            for f in self.figures.values_mut() {
+                f.wade(a.depth(f.pose.pos), dt);
+            }
+        }
         for f in self.figures.values_mut() {
             f.draw(self.time, dt, snap, self.opts.reduced_flash);
         }
+        self.hold_nets();
         for (id, e) in events {
             let Some(f) = self.figures.get_mut(&id) else {
                 continue;
@@ -859,7 +910,7 @@ impl View {
         if let Some(a) = &mut self.area {
             let (d, k) = self.fx.wind();
             a.gust = Vector4::new(d.x, d.z, k, 1e4);
-            a.tick(&mut self.fx, self.time, self.centre, half, &wardens);
+            a.tick(&mut self.fx, (self.time, dt), self.centre, half, &wardens);
         }
         if let Some(p) = hero_pos {
             self.fx
@@ -876,14 +927,15 @@ impl View {
             let hips = f.bone(Bone::Hips).origin;
             let up = (1.0 - f.pose.air * 0.5).clamp(0.25, 1.0);
             let r = f.radius();
-            if f.fade.is_none_or(|x| x.0 < 0.5) {
+            let floats = f.kind.is_reflection();
+            if !floats && f.fade.is_none_or(|x| x.0 < 0.5) {
                 let long = if f.dead && !f.flying() { 1.8 } else { 1.0 };
                 // (On straw and embers a figure needs a darker place to stand on.)
                 let deep = if self.fx.soil { 2.7 } else { 1.5 };
                 self.fx
                     .mark(hips, r * 1.35 * up * long, r * 0.95 * up, deep);
             }
-            if f.pose.air < 1.2 {
+            if f.pose.air < 1.2 && !floats {
                 bodies.push(lights::Body {
                     x: hips.x,
                     z: hips.z,
@@ -905,6 +957,10 @@ impl View {
                     let c = moves::get(a).contact;
                     !f.kind.is_warden() && c > 0.5 && t < c
                 });
+                for p in f.eyes_below().into_iter().flatten() {
+                    let (white, k) = (self.assets.ramp.white, if hot { 2.0 } else { 0.5 });
+                    self.fx.dot(p, true, white, k, 0.10);
+                }
                 for (p, n) in f.eyes().into_iter().flatten() {
                     if n.dot(V3::new(0.0, 0.45, 0.89)) > 0.12 {
                         let big = hot && f.kind != Kind::Wheelbearer;
@@ -1016,6 +1072,31 @@ impl View {
             "lights",
             &mut self.resolve,
         );
+        let sea = self.area.as_ref().is_some_and(Area::has_sea);
+        self.resolve
+            .set_shader_parameter("masked", &sea.to_variant());
+        if let Some(a) = self.area.as_ref().filter(|_| sea) {
+            let size = (self.size.0 + EDGE * 2, self.size.1 + EDGE * 2);
+            let mut m = mirror::Mask::new(size, [self.org.x, self.org.y]);
+            for f in self.figures.values().filter(|f| f.visible) {
+                let (p, h) = (f.pose.pos, f.bone(Bone::Head).origin.y + 0.6);
+                m.add(p.x, p.z, 1.3 + f.radius() * 1.4, h);
+            }
+            for (p, half, h) in a.tall() {
+                if (p.x - self.centre.x).abs() < 12.0 && (p.z - self.centre.z).abs() < 16.0 {
+                    m.add(p.x, p.z, half, h);
+                }
+            }
+            put(
+                &mut self.mirror_tex,
+                m.across,
+                m.down,
+                Format::L8,
+                &m.bytes,
+                "mirror",
+                &mut self.resolve,
+            );
+        }
         let dim = self.fx.dim_now();
         for (k, v) in [
             ("dim", dim),
@@ -1066,8 +1147,13 @@ impl View {
             |t: ViewportRenderInfoType, i: ViewportRenderInfo| rs.viewport_get_render_info(r, t, i);
         use ViewportRenderInfo as I;
         use ViewportRenderInfoType as T;
+        let took = self.area.as_ref().map_or([0.0; 3], Area::took);
         format!(
-            "figures {} | visible: {} objects, {} draw calls, {} triangles | shadow: {} objects, {} draw calls, {} triangles | lights {} (most in a tile {})",
+            "ground and things {:.1} ms, 99 % {:.1}, slowest {:.1}, {} squares late | figures {} | visible: {} objects, {} draw calls, {} triangles | shadow: {} objects, {} draw calls, {} triangles | lights {} (most in a tile {})",
+            took[0],
+            took[1],
+            took[2],
+            self.area.as_ref().map_or(0, Area::late),
             self.figures.len(),
             get(T::VISIBLE, I::OBJECTS_IN_FRAME),
             get(T::VISIBLE, I::DRAW_CALLS_IN_FRAME),

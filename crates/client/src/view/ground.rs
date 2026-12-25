@@ -1,0 +1,367 @@
+//! Keeps the painted squares round the camera in a texture. Threads paint ahead of it, nearest first; a frame of the game never paints.
+//! What is not ready when it comes into the picture is shown in plain tones and replaced as soon as it is.
+
+use std::collections::HashMap;
+use std::sync::{Arc, Condvar, Mutex, PoisonError};
+
+use godot::classes::image::Format;
+use godot::classes::{Image, ImageTexture, Texture2DArray};
+use godot::prelude::*;
+
+use super::painter::{AH, AW, DEEP, H, Painted, Painter, W, WIDE};
+
+/// squares each way that are in the texture: 48 m by 50 m
+const N: i32 = 8;
+/// Painted squares that are kept for coming back, a quarter of a megabyte each.
+const KEPT: usize = 220;
+type Square = (i32, i32);
+
+#[derive(Default)]
+struct Desk {
+    /// the next one to paint is the last
+    wanted: Vec<Square>,
+    /// being painted now
+    busy: Vec<Square>,
+    done: Vec<(Square, Painted)>,
+    closed: bool,
+}
+type Shared = Arc<(Mutex<Desk>, Condvar)>;
+
+fn desk(s: &Shared) -> std::sync::MutexGuard<'_, Desk> {
+    s.0.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+/// The threads and what they have painted. Knows nothing of the engine.
+pub struct Studio {
+    painter: Arc<Painter>,
+    shared: Shared,
+    /// painted, and when it was last wanted
+    kept: HashMap<Square, (Arc<Painted>, u64)>,
+    now: u64,
+}
+
+impl Studio {
+    pub fn new(painter: Painter, threads: usize) -> Self {
+        let painter = Arc::new(painter);
+        let shared = Shared::default();
+        for _ in 0..threads.max(1) {
+            let (p, shared) = (painter.clone(), shared.clone());
+            std::thread::spawn(move || {
+                loop {
+                    let mut d = desk(&shared);
+                    let s = loop {
+                        if d.closed {
+                            return;
+                        }
+                        if let Some(s) = d.wanted.pop() {
+                            break s;
+                        }
+                        d = shared.1.wait(d).unwrap_or_else(PoisonError::into_inner);
+                    };
+                    d.busy.push(s);
+                    drop(d);
+                    let b = p.paint(s.0, s.1);
+                    let mut d = desk(&shared);
+                    d.busy.retain(|x| *x != s);
+                    d.done.push((s, b));
+                }
+            });
+        }
+        Self {
+            painter,
+            shared,
+            kept: HashMap::new(),
+            now: 0,
+        }
+    }
+    /// How many threads there should be: the game and the engine need the others.
+    pub fn hands() -> usize {
+        let all = std::thread::available_parallelism().map_or(2, usize::from);
+        (all / 2).clamp(1, 3)
+    }
+    /// Says what is needed, the most urgent first, and takes in what is finished.
+    pub fn want(&mut self, squares: &[Square]) {
+        self.now += 1;
+        let mut d = desk(&self.shared);
+        for (s, b) in d.done.drain(..) {
+            self.kept.insert(s, (Arc::new(b), self.now));
+        }
+        for s in squares {
+            if let Some(k) = self.kept.get_mut(s) {
+                k.1 = self.now;
+            }
+        }
+        let missing = |s: &&Square| !self.kept.contains_key(s) && !d.busy.contains(s);
+        let wanted: Vec<Square> = squares.iter().rev().filter(missing).copied().collect();
+        let some = !wanted.is_empty();
+        d.wanted = wanted;
+        drop(d);
+        if some {
+            self.shared.1.notify_all();
+        }
+        while self.kept.len() > KEPT {
+            let Some(old) = self.kept.iter().min_by_key(|x| x.1.1).map(|x| *x.0) else {
+                break;
+            };
+            self.kept.remove(&old);
+        }
+    }
+    pub fn get(&self, s: Square) -> Option<Arc<Painted>> {
+        self.kept.get(&s).map(|x| x.0.clone())
+    }
+    /// Waits until all of these are painted. Only while an area is being loaded.
+    fn wait(&mut self, squares: &[Square]) {
+        self.want(squares);
+        while squares.iter().any(|s| !self.kept.contains_key(s)) {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+            self.want(squares);
+        }
+    }
+}
+impl Drop for Studio {
+    fn drop(&mut self) {
+        desk(&self.shared).closed = true;
+        self.shared.1.notify_all();
+    }
+}
+
+/// The squares a picture round `c` shows, and those round it that will come next, the nearest first; the camera moves by `v` metres a second.
+pub fn needed(c: (f32, f32), half: (f32, f32), v: (f32, f32)) -> (Vec<Square>, Vec<Square>) {
+    // (Light falls slantwise: what lies a little beside the picture shines into it.)
+    const EDGE: f32 = 1.0;
+    let a = Painter::square(c.0 - half.0 - EDGE, c.1 - half.1 - EDGE);
+    let b = Painter::square(c.0 + half.0 + EDGE, c.1 + half.1 + EDGE);
+    let (mut shown, mut next) = (vec![], vec![]);
+    // where the camera will be soon
+    let soon = (c.0 + v.0 * 0.8, c.1 + v.1 * 0.8);
+    let far = |s: &Square| {
+        let (x, z) = ((s.0 as f32 + 0.5) * WIDE, (s.1 as f32 + 0.5) * DEEP);
+        (x - soon.0).hypot(z - soon.1)
+    };
+    // never more than the texture holds
+    let (rx, rz) = ((N - 1 - (b.0 - a.0)) / 2, (N - 1 - (b.1 - a.1)) / 2);
+    for z in a.1 - rz..=b.1 + rz {
+        for x in a.0 - rx..=b.0 + rx {
+            if x >= a.0 && x <= b.0 && z >= a.1 && z <= b.1 {
+                shown.push((x, z));
+            } else {
+                next.push((x, z));
+            }
+        }
+    }
+    shown.sort_by(|a, b| far(a).total_cmp(&far(b)));
+    next.sort_by(|a, b| far(a).total_cmp(&far(b)));
+    (shown, next)
+}
+
+#[derive(Clone, Default)]
+struct Slot {
+    at: Option<Square>,
+    /// only plain tones yet
+    plain: bool,
+    painted: Option<Arc<Painted>>,
+}
+
+pub struct Ground {
+    studio: Studio,
+    /// what each layer holds
+    held: Vec<Slot>,
+    was: Option<Vector3>,
+    way: (f32, f32),
+    pub texture: Gd<Texture2DArray>,
+    /// light and fog in the air of all of them; it goes round at the edges, so it can be read softly across the seams
+    pub air: Gd<ImageTexture>,
+    sky: Vec<u8>,
+    stale: bool,
+    /// this frame stood still to wait: a new area, a way stone
+    pub jumped: bool,
+    /// squares that were seen in plain tones, for the tests on the way
+    pub late: u32,
+}
+
+fn layer(s: Square) -> usize {
+    (s.0.rem_euclid(N) + s.1.rem_euclid(N) * N) as usize
+}
+fn picture(b: &[u8]) -> Option<Gd<Image>> {
+    let b = PackedByteArray::from(b);
+    Image::create_from_data(W as i32, H as i32, false, Format::RGBA8, &b)
+}
+fn clouds(b: &[u8]) -> Option<Gd<Image>> {
+    let (w, h) = (AW as i32 * N, AH as i32 * N);
+    Image::create_from_data(w, h, false, Format::RGBA8, &PackedByteArray::from(b))
+}
+
+impl Ground {
+    pub fn new(painter: Painter, threads: Option<usize>) -> Result<Self, String> {
+        let empty = picture(&vec![0; W * H * 4]).ok_or("no picture for the ground")?;
+        let all: Array<Gd<Image>> = (0..N * N).map(|_| empty.clone()).collect();
+        let mut texture = Texture2DArray::new_gd();
+        texture.create_from_images(&all);
+        let sky = vec![0; AW * AH * 4 * (N * N) as usize];
+        let air = clouds(&sky)
+            .and_then(|i| ImageTexture::create_from_image(&i))
+            .ok_or("no picture for the air")?;
+        Ok(Self {
+            studio: Studio::new(painter, threads.unwrap_or_else(Studio::hands)),
+            held: vec![Slot::default(); (N * N) as usize],
+            was: None,
+            way: (0.0, 0.0),
+            texture,
+            air,
+            sky,
+            stale: true,
+            jumped: false,
+            late: 0,
+        })
+    }
+    fn put(&mut self, s: Square, b: Arc<Painted>, plain: bool) {
+        let (x, y) = (
+            s.0.rem_euclid(N) as usize * AW,
+            s.1.rem_euclid(N) as usize * AH,
+        );
+        for (j, row) in b.air.chunks_exact(AW * 4).enumerate() {
+            let at = ((y + j) * AW * N as usize + x) * 4;
+            self.sky[at..at + AW * 4].copy_from_slice(row);
+        }
+        self.stale = true;
+        if let Some(i) = picture(&b.floor) {
+            self.texture.update_layer(&i, layer(s) as i32);
+        }
+        self.held[layer(s)] = Slot {
+            at: Some(s),
+            plain,
+            painted: Some(b),
+        };
+    }
+    /// The picture shows the ground round `c`, `half` metres each way.
+    pub fn tick(&mut self, c: Vector3, half: (f32, f32), dt: f32) {
+        let step = self.was.map_or(V3::ZERO, |w| c - w);
+        // a new area, a way stone: now there is time
+        let jump = self.was.is_none() || step.length() > 8.0;
+        self.was = Some(c);
+        self.jumped = jump;
+        if !jump && dt > 1e-4 {
+            let k = 1.0 - (-6.0 * dt).exp();
+            self.way.0 += (step.x / dt - self.way.0) * k;
+            self.way.1 += (step.z / dt - self.way.1) * k;
+        }
+        let (shown, next) = needed((c.x, c.z), half, self.way);
+        if jump {
+            self.way = (0.0, 0.0);
+            self.studio.wait(&shown);
+            for s in &shown {
+                if let Some(b) = self.studio.get(*s) {
+                    self.put(*s, b, false);
+                }
+            }
+        }
+        let all: Vec<Square> = shown.iter().chain(&next).copied().collect();
+        self.studio.want(&all);
+        // handing one over costs time, too: one in a frame, the visible ones first
+        let mut left = 1;
+        for s in &all {
+            if left == 0 {
+                break;
+            }
+            let h = &self.held[layer(*s)];
+            if h.at == Some(*s) && !h.plain {
+                continue;
+            }
+            if let Some(b) = self.studio.get(*s) {
+                self.put(*s, b, false);
+                left -= 1;
+            }
+        }
+        for s in &shown {
+            if self.held[layer(*s)].at != Some(*s) {
+                let b = Arc::new(self.studio.painter.plain(s.0, s.1));
+                self.put(*s, b, true);
+                self.late += 1;
+            }
+        }
+        if std::mem::take(&mut self.stale)
+            && let Some(i) = clouds(&self.sky)
+        {
+            self.air.update(&i);
+        }
+    }
+    /// 0 dry, 1 damp, 2 water, as far as it is known.
+    pub fn wetness(&self, p: Vector3) -> u8 {
+        let s = Painter::square(p.x, p.z);
+        let h = &self.held[layer(s)];
+        let Some(b) = h.painted.as_ref().filter(|_| h.at == Some(s)) else {
+            return 0;
+        };
+        let x = ((p.x / WIDE).rem_euclid(1.0) * W as f32) as usize;
+        let y = ((p.z / DEEP).rem_euclid(1.0) * H as f32) as usize;
+        b.floor
+            .get((y.min(H - 1) * W + x.min(W - 1)) * 4 + 2)
+            .map_or(0, |w| (f32::from(*w) / 127.5).round() as u8)
+    }
+}
+type V3 = Vector3;
+
+#[cfg(test)]
+mod tests {
+    use std::time::{Duration, Instant};
+
+    use super::*;
+
+    /// A warden runs and leaps through the graveyard in real time: how often is a square not ready?
+    /// `cargo test --lib somebody_runs -- --ignored --nocapture`
+    #[test]
+    #[ignore = "takes a minute, prints numbers"]
+    fn somebody_runs() {
+        for (threads, speed) in [(2, 6.0), (1, 6.0), (1, 12.0), (2, 12.0)] {
+            let p = Painter::of_area("graveyard");
+            let mut s = Studio::new(p, threads);
+            let half = (7.05, 6.25);
+            let mut at = (27.0f32, 119.0f32);
+            let (mut late, mut seen, mut slow) = (0, 0, Duration::ZERO);
+            let mut held: HashMap<Square, bool> = HashMap::new();
+            let first = Instant::now();
+            s.wait(&needed(at, half, (0.0, 0.0)).0);
+            let first = first.elapsed();
+            let begin = Instant::now();
+            let mut n = 0;
+            for to in [
+                (76.0, 126.0),
+                (70.0, 66.0),
+                (120.0, 92.0),
+                (176.0, 126.0),
+                (168.0, 82.0),
+            ] {
+                loop {
+                    let (dx, dz) = (to.0 - at.0, to.1 - at.1);
+                    let l = f32::hypot(dx, dz);
+                    if l < 0.3 {
+                        break;
+                    }
+                    let v = (dx / l * speed, dz / l * speed);
+                    at = (at.0 + v.0 / 60.0, at.1 + v.1 / 60.0);
+                    let t = Instant::now();
+                    let (shown, next) = needed(at, half, v);
+                    let all: Vec<_> = shown.iter().chain(&next).copied().collect();
+                    s.want(&all);
+                    for q in shown {
+                        let ready = s.get(q).is_some();
+                        let was = held.insert(q, ready);
+                        if was.is_none() {
+                            seen += 1;
+                            late += u32::from(!ready);
+                        }
+                    }
+                    slow = slow.max(t.elapsed());
+                    n += 1;
+                    std::thread::sleep(
+                        (begin + Duration::from_millis(n * 1000 / 60))
+                            .saturating_duration_since(Instant::now()),
+                    );
+                }
+            }
+            println!(
+                "{threads} threads, {speed} m/s: first picture {first:?}, {seen} squares seen, {late} of them too late, slowest step on the game's side {slow:?}"
+            );
+        }
+    }
+}

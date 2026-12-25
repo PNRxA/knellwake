@@ -25,7 +25,9 @@ The view knows no rules; it is told who stands where and what happens. Metres, x
 | `warn(Shape, at, yaw, s) -> id`, `fx.unwarn(id)` | circle, cone, lane, ring; the front reaches the rim when the blow lands |
 | `charge(id, s)`, `muzzle(id)`, `fx.bolt(id, p, dir, hostile)`, `fx.bolt_end(id, hit)` | projectiles; call `bolt` every frame |
 | `fx.nova(p, r, s)`, `fx.toll(p, r, peal)`, `fx.loot(p, tier) -> id`, `fx.loot_taken(id)` | spells, the Toll, loot beams |
-| `dress(id, Outfit)` | a warden changes what they wear |
+| `dress(id, Outfit)` | a warden, or their reflection, changes what they wear, or body, hair and skin |
+| `tide(level, turns)` | how high the sea stands, 0..=1; `Some(true)`: about to rise |
+| `nets(&[(id, id)])` | all nets that hang between two figures now; a missing one falls |
 | `fx.wheel(id, p, yaw, lit)`, `fx.wheel_end(id)` | the boss's wheel on its own, between `Act::WheelRoll` and `Act::WheelCatch` |
 | `follow(id)`, `frame(point)`, `cut_to`, `shake` | camera; `frame` every frame to lead towards a threat |
 | `to_window(p)`, `to_floor(pixel)` | for text and for the mouse |
@@ -41,7 +43,8 @@ The view knows no rules; it is told who stands where and what happens. Metres, x
 
 | Call | What |
 | --- | --- |
-| `Outfit::of(&content.loot, colour, &save.worn)` | from the things worn |
+| `Outfit::of(&content.loot, first, &save.worn)` | from the things worn; `first` = the whole first byte of `Sheet.look` (colour, body, hair, skin) |
+| `outfit.on(body, hair, skin)`, `outfit.first()` | choose them (`BODIES` 2, `HAIRS` 6, `SKINS` 5, any mix); the byte to save |
 | `outfit.pack(&mut sheet.look)`, `Outfit::unpack(&sheet.look)` | the eight bytes friends receive; anything unknown becomes the plain look |
 | `spawn(Kind::Warden(outfit), pos, yaw)`, `view.dress(id, outfit)` | `dress` changes a living figure in the middle of whatever it does |
 | `Outfit::plain(c)`, `Outfit::knight(c)` | nothing worn; the warden of the title |
@@ -67,6 +70,14 @@ Feet are placed by the distance walked, knees found by two-bone geometry. `Act::
 States to set on the figure: `lit` through `ignite()` (burns; Old Harrow turns to charcoal), `posed` (Tatterjack among the scarecrows; his pail turns now and then), `flock` (rooks at home, 0..=7).
 They fall to pieces when killed; Old Harrow sinks down first (2.6 s).
 
+## Water before sunrise (Saltmere)
+- One number moves the sea (`View::tide`). `tools/artgen/shore.py` stores for every spot at which level it is covered and at which it is deep; the ground shader makes the foam line, the damp strip that dries, and shallow water that lets the sand show through. Deep water does not: that difference is information for the player.
+- The sky is painted into open water in `resolve.gdshader`; reflections are marched only in tiles that something can be mirrored in (`view/mirror.rs`).
+- The Shallow Twin is class 14: the figure as the eye sees it, turned over at its feet, flat tones, no outline, the sky mixed in. Only `glass_arm` and the blade are bodies.
+- Whoever swims decides alone how deep they lie (`Now::wet`): Strandling and Tidewife. Everybody else sinks in by `Figure::wade`.
+- `Fx::spout(p, r)` is a column of water, `Fx::wave` is a wall of water where there is a sea.
+- Skin (`skin`, `skind`) takes little of the blue of night and shade.
+
 ## Area description
 `godot/assets/areas/<name>.json` -> `tools/artgen/area.py` -> `godot/assets/gen/area/<name>/`. After any change run the build; the floor map is not made at run time.
 
@@ -86,6 +97,7 @@ between a court and the one north of it. What can hide the hero (`occl`) turns i
 ## Reduced flash
 Wired through `Fx::soft`. No white figures, crescents and stars capped below white, light swells over 0.1 s to 60 %, lightning redrawn 4 times a second instead of 15, no candle flicker, dimming eased,
 half the shake. By day light swells even less. Measured with `--soft`: at most 9.7 % of the picture changes by a tenth of full brightness between two pictures (nova, night), 9.5 % in the stubble.
+At dawn on open water, `--soft`: 9.5 % (spouts, breaker), 7.8 % at most for the other attacks of the Tidewife that were measured, under 3 % for Cockler, Grey Angler, Strandling and Shallow Twin.
 In both modes nothing flashes the whole screen and only one struck figure at a time turns white, for 0.06 s.
 
 ## Cost (counted, never timed: there is no GPU on the build machine, so no frame rate is known)
@@ -100,10 +112,12 @@ Draw calls 80 (visible) + 75 (shadow), triangles 390 000 + 406 000 as reported b
 A warden is 6 meshes (4 pieces, weapon, cloak) where it used to be 3: four wardens cost 12 more draws in the picture, 12 more in the shadow map and 3 more for the second drawing of the local one,
 if the engine merges none of them. Six standing side by side took it from 60 objects to 53 draw calls, scenery included.
 Fight in the stubble (`harvest`, 29 figures, a day scene with plants): 23.4 reads per pixel in `resolve` (95 % 39, most 50); 70-88 draw calls + 65-78 in the shadow map, 266 000 + 283 000 triangles; plants are among them, two triangles a card.
+Saltmere, High, mean / 95 % / most: causeway at half tide 27.8 / 105 / 165, flats at high water 40.4 / 106 / 152, its six enemies 49.6 / 114 / 168, Tidewife 40.9 / 103 / 186; the cloister in the same kind of view 23-30 / 100 / 159-177. Open water costs more on average, not at the peaks.
 Passes: shadow map, depth + normals, colour, copy of the picture, resolve, tone mapping, enlargement (from how Godot's Forward+ works, not measured).
 At most 64 lights in the picture, 8 per 16 px tile, 8 shadow bodies per light. Skinned vertices are the likeliest limit on weak hardware: 3 000-5 000 per enemy, 16 000 for the boss.
 
 ## Tools
+- The ramp table holds 128 (`R` = class * 64 + ramp % 64, the rest in `G` as 8 * (ramp / 64)); 61 are used.
 - `tools/artgen/build.sh` rebuilds all generated art. Ramp numbers are baked into the meshes: after a change of the palette always run all of it, and add new ramps at the end.
 - `scripts/render.sh <scene> <outdir> [WxH] ...` renders `gallery crowd boss tour hud beasts harvest harrow outfits` without the game; options are in its head.
 - `scripts/strip.sh` makes contact sheets; `scripts/measure.py crawl|flash|reads|colours` gives the numbers above.

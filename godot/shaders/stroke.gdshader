@@ -1,7 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, skip_vertex_transform, fog_disabled, shadows_disabled;
 #include "common.gdshaderinc"
-// Tapered straight or bent stroke from A to B: INSTANCE_CUSTOM = B.xyz offset + width px, COLOR = ramp/64, level/8, bend, group+flag/4 (/32)
+// Tapered straight or bent stroke from A to B: INSTANCE_CUSTOM = B.xyz offset + width px, COLOR = ramp/255, level/8, bend, group+flag/4 (/32)
 varying flat vec4 co; varying vec2 uv; varying flat float len; varying flat float wd;
 void vertex() {
 	vec3 a = MODEL_MATRIX[3].xyz; vec3 b = a + INSTANCE_CUSTOM.xyz; a.y *= YS; b.y *= YS;

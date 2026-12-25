@@ -698,6 +698,13 @@ impl INode for KnellDemo {
     }
 }
 
+/// `--at=x,z`
+fn place_of(args: &HashMap<String, String>) -> V3 {
+    let at = args.get("at").map_or("", String::as_str);
+    let mut c = at.split(',').filter_map(|x| x.parse::<f32>().ok());
+    V3::new(c.next().unwrap_or(0.0), 0.0, c.next().unwrap_or(0.0))
+}
+
 impl KnellDemo {
     fn num(&self, k: &str, or: f32) -> f32 {
         self.args.get(k).and_then(|v| v.parse().ok()).unwrap_or(or)
@@ -776,6 +783,7 @@ impl KnellDemo {
             );
             if land { "rowanfall" } else { "cloister" }.into()
         });
+        v.painters = self.args.get("painters").and_then(|x| x.parse().ok());
         v.load_area(&area)?;
         if let Some(a) = v.area.as_mut().filter(|_| self.args.contains_key("pan")) {
             a.desc.weather.rain = 0;
@@ -793,11 +801,26 @@ impl KnellDemo {
                 let at = self.args.get("at").cloned().unwrap_or("0,0".into());
                 let mut c = at.split(',').filter_map(|x| x.parse::<f32>().ok());
                 let p = V3::new(c.next().unwrap_or(0.0), 0.0, c.next().unwrap_or(0.0));
-                self.stage = Some(super::demo_harvest::outfits(
-                    &mut v,
-                    p,
-                    self.num("face", 0.35),
-                ));
+                let face = self.num("face", 0.35);
+                v.cut_to(p);
+                self.stage = Some(match self.args.get("bodies") {
+                    // `--bodies=stand`, run, walk or strike: the two bodies side by side
+                    Some(x) if x == "heads" => {
+                        let body = self.num("body", 0.0) as u8;
+                        super::demo_harvest::heads(
+                            &mut v,
+                            p,
+                            self.num("set", 0.0) as usize,
+                            body,
+                            face,
+                        )
+                    }
+                    Some(x) if x == "cloaks" => {
+                        super::demo_harvest::cloaks(&mut v, p, self.num("set", 1.0) as usize, face)
+                    }
+                    Some(what) => super::demo_harvest::bodies(&mut v, p, what, face),
+                    None => super::demo_harvest::outfits(&mut v, p, face),
+                });
             }
             "harvest" => self.open_harvest(&mut v),
             "harrow" => {
@@ -817,6 +840,7 @@ impl KnellDemo {
                     _ => place(&v, &at),
                 };
                 let face = self.num("face", 0.6);
+                let dress = self.num("set", 3.0) as usize;
                 v.cut_to(p);
                 self.stage = Some(super::demo_harvest::beasts(
                     &mut v,
@@ -824,6 +848,7 @@ impl KnellDemo {
                     &text("who", "all"),
                     &text("do", "idle"),
                     face,
+                    dress,
                 ));
             }
             "tour" => {
@@ -1178,8 +1203,19 @@ impl KnellDemo {
                 .area
                 .as_ref()
                 .and_then(|a| a.spawn("chapter"))
-                .unwrap_or(V3::ZERO);
+                .unwrap_or_else(|| place_of(&self.args));
             view.cut_to(at + V3::new(v * t, 0.0, v * 0.6 * t));
+        }
+        // the sea to show: --tide=0.4, or --tide=run for a quick ebb and flood
+        if let Some(a) = self.args.get("tide") {
+            let k = a.parse().unwrap_or_else(|_| {
+                let u = (t * 0.075 + 0.02).fract();
+                let up = |x: f32| {
+                    x.clamp(0.0, 1.0) * x.clamp(0.0, 1.0) * (3.0 - 2.0 * x.clamp(0.0, 1.0))
+                };
+                up((u - 0.12) / 0.32) - up((u - 0.60) / 0.32)
+            });
+            view.tide(k, None);
         }
         // wind to show: announced at 2 s
         if self.args.contains_key("gust") && t >= 2.0 && t - dt < 2.0 {

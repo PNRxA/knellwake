@@ -2,10 +2,10 @@ shader_type spatial;
 render_mode unshaded, cull_disabled, skip_vertex_transform, fog_disabled;
 #include "common.gdshaderinc"
 instance uniform float cls = 1.0; instance uniform float sub = 0.0; instance uniform float flash = 0.0; instance uniform float flag = 1.0; instance uniform float over = -1.0; instance uniform float fade = 0.0;
-instance uniform float cloak = -1.0; instance uniform float through = 0.0; uniform float r_out; uniform float r_in; uniform float r_trim; uniform float r_white;
+instance uniform float flip = 0.0; instance uniform float cloak = -1.0; instance uniform float through = 0.0; uniform float r_out; uniform float r_in; uniform float r_trim; uniform float r_white;
 varying vec3 wn; varying vec2 wpx;
 void vertex() {
-	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; w.y *= YS; VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz; VERTEX.z += through * THROUGH;
+	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; w.y *= YS; if (flip > 0.5) w = mirrored(w, flip - 1000.0); VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz; VERTEX.z += through * THROUGH;
 	wpx = (mat3(VIEW_MATRIX) * w).xy * PPM; wn = normalize(mat3(MODEL_MATRIX) * NORMAL); NORMAL = mat3(VIEW_MATRIX) * wn;
 }
 void fragment() {
@@ -18,6 +18,7 @@ void fragment() {
 	float l = 2.6 + 2.9 * dot(n, normalize(SUN)); float r = cloak >= 0.0 ? cloak : r_out;
 	if (inside) { if (cloak < 0.0) r = r_in; l -= cloak < 0.0 ? 0.4 : 1.7; }
 	if (UV.y > 0.93 - 0.20 * tooth * (0.4 + h2)) l -= 0.9;
+	if (flip > 0.5) l = inside ? 2.2 : 3.4;
 	if (flash > 0.45) { r = r_white; l = 4.0; }
 	ALBEDO = pack(cls, sub, over >= 0.0 ? over : r, l, flag); NORMAL = normalize(NORMAL);
 }
