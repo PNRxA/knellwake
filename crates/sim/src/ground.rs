@@ -1,0 +1,349 @@
+//! Where one can walk, and the way around obstacles.
+//!
+//! Made once for each area: a grid with the distance to the nearest wall at every node. Gates are
+//! looked at separately, since they open.
+
+use std::collections::BinaryHeap;
+
+use crate::content::AreaDef;
+use crate::geom::{Shape, V2, mix, on_segment, v2};
+
+/// Distance between the nodes, in metres.
+const NODE: f32 = 0.25;
+/// Distances to walls are known up to here.
+const FAR: f32 = 3.0;
+/// Path finding works on cells of so many nodes.
+const CELL: usize = 2;
+/// Cells nearer to a wall than this are not walked through.
+const TIGHT: f32 = 0.4;
+
+#[derive(Debug)]
+pub struct Ground {
+    origin: V2,
+    w: usize,
+    h: usize,
+    /// Distance to the nearest wall; negative inside of it.
+    dist: Vec<f32>,
+    gates: Vec<[f32; 5]>,
+}
+
+impl Ground {
+    pub fn new(def: &AreaDef) -> Self {
+        let bounds = def.walk.iter().map(Shape::bounds).reduce(|a, b| {
+            let lo = v2(a.0.x.min(b.0.x), a.0.z.min(b.0.z));
+            (lo, v2(a.1.x.max(b.1.x), a.1.z.max(b.1.z)))
+        });
+        let (lo, hi) = bounds.unwrap_or_default();
+        let origin = lo - v2(1.0, 1.0);
+        let size = hi - origin + v2(1.0, 1.0);
+        let (w, h) = ((size.x / NODE) as usize + 2, (size.z / NODE) as usize + 2);
+        let open = |p: V2| {
+            def.walk.iter().any(|s| s.contains(p)) && !def.block.iter().any(|s| s.contains(p))
+        };
+        let mut dist = vec![FAR; w * h];
+        let reach = (FAR / NODE) as i32;
+        // Every piece of an edge with ground on one side and none on the other is a wall.
+        let mut wall = |p: V2, out: V2| {
+            if open(p + out * 0.02) == open(p - out * 0.02) {
+                return;
+            }
+            let at = (p - origin) * (1.0 / NODE);
+            let (cx, cz) = (at.x as i32, at.z as i32);
+            for z in (cz - reach).max(0)..=(cz + reach).min(h as i32 - 1) {
+                for x in (cx - reach).max(0)..=(cx + reach).min(w as i32 - 1) {
+                    let d = (at - v2(x as f32, z as f32)).len() * NODE;
+                    let n = &mut dist[z as usize * w + x as usize];
+                    *n = n.min(d);
+                }
+            }
+        };
+        for s in def.walk.iter().chain(&def.block) {
+            s.edge(0.1, &mut wall);
+        }
+        for (i, d) in dist.iter_mut().enumerate() {
+            let p = origin + v2((i % w) as f32, (i / w) as f32) * NODE;
+            if !open(p) {
+                *d = -*d;
+            }
+        }
+        let gates = def.gates.iter().map(|g| g.wall).collect();
+        Self {
+            origin,
+            w,
+            h,
+            dist,
+            gates,
+        }
+    }
+
+    /// Distance from `p` to the nearest wall (at most 3 m); negative inside of it. `open`: a bit
+    /// for each gate that does not count.
+    pub fn clearance(&self, p: V2, open: u32) -> f32 {
+        let at = (p - self.origin) * (1.0 / NODE);
+        let max = v2(self.w as f32 - 1.001, self.h as f32 - 1.001);
+        if !(at.x >= 0.0 && at.z >= 0.0 && at.x < max.x && at.z < max.z) {
+            return -FAR;
+        }
+        let (x, z) = (at.x as usize, at.z as usize);
+        let (fx, fz) = (at.x.fract(), at.z.fract());
+        let i = z * self.w + x;
+        let row = |i: usize| self.dist[i] * (1.0 - fx) + self.dist[i + 1] * fx;
+        let mut d = row(i) * (1.0 - fz) + row(i + self.w) * fz;
+        for g in self.shut(open) {
+            d = d.min(p.dist(on_segment(p, v2(g[0], g[1]), v2(g[2], g[3]))) - g[4] / 2.0);
+        }
+        d
+    }
+
+    fn shut(&self, open: u32) -> impl Iterator<Item = &[f32; 5]> {
+        let gates = self.gates.iter().enumerate();
+        gates
+            .filter(move |(i, _)| open >> i & 1 == 0)
+            .map(|(_, g)| g)
+    }
+
+    /// Where the walls push to at `p`.
+    fn away(&self, p: V2, open: u32) -> V2 {
+        let e = NODE * 0.6;
+        let c = |x, z| self.clearance(p + v2(x, z), open);
+        v2(c(e, 0.0) - c(-e, 0.0), c(0.0, e) - c(0.0, -e)).unit()
+    }
+
+    /// Goes from `from` by `by` as far as the walls let a body of radius `r`, sliding along them.
+    pub fn slide(&self, from: V2, by: V2, r: f32, open: u32) -> V2 {
+        let steps = (by.len() / 0.2).ceil().clamp(1.0, 40.0);
+        let mut p = from;
+        for _ in 0..steps as usize {
+            let to = p + by * (1.0 / steps);
+            let next = self.free(to, r, open);
+            // (Never through a wall, whatever it is made of.)
+            if self.clearance(next, open) < r - 0.12 && self.clearance(p, open) > r - 0.12 {
+                break;
+            }
+            p = next;
+        }
+        p
+    }
+
+    /// The nearest place to `p` with room for `r`, if it is not far.
+    pub fn free(&self, mut p: V2, r: f32, open: u32) -> V2 {
+        for _ in 0..6 {
+            let c = self.clearance(p, open);
+            if c >= r {
+                break;
+            }
+            p += self.away(p, open) * (r - c + 0.005);
+        }
+        p
+    }
+
+    /// Whether a body of radius `r` can go straight from `a` to `b`.
+    pub fn clear(&self, a: V2, b: V2, r: f32, open: u32) -> bool {
+        let (d, len) = ((b - a).unit(), a.dist(b));
+        let mut t = 0.0;
+        while t < len {
+            let c = self.clearance(a + d * t, open);
+            if c < r {
+                return false;
+            }
+            t += (c - r).max(0.15);
+        }
+        true
+    }
+
+    /// The way to `goal` from everywhere within `reach` metres of walking.
+    pub fn flow(&self, goal: V2, open: u32, reach: f32) -> Flow {
+        let (w, h) = (self.w / CELL, self.h / CELL);
+        let mut flow = Flow {
+            origin: self.origin,
+            w,
+            h,
+            steps: vec![u16::MAX; w * h],
+            open,
+        };
+        let Some(start) = flow.cell(self.free(goal, TIGHT + 0.1, open)) else {
+            return flow;
+        };
+        let passable = |c: usize| self.clearance(flow.origin + centre(c, w), open);
+        // (Cost in tenths of a cell.)
+        let max = (reach / (NODE * CELL as f32) * 10.0) as u16;
+        let mut queue = BinaryHeap::new();
+        let mut steps = std::mem::take(&mut flow.steps);
+        steps[start] = 0;
+        queue.push(std::cmp::Reverse((0u16, start)));
+        while let Some(std::cmp::Reverse((d, c))) = queue.pop() {
+            if d > steps[c] {
+                continue;
+            }
+            for (dx, dz) in AROUND {
+                let (x, z) = ((c % w) as i32 + dx, (c / w) as i32 + dz);
+                if x < 0 || z < 0 || x >= w as i32 || z >= h as i32 {
+                    continue;
+                }
+                let n = z as usize * w + x as usize;
+                let straight = if dx == 0 || dz == 0 { 10 } else { 14 };
+                if d + straight >= steps[n] || d + straight > max {
+                    continue;
+                }
+                let room = passable(n);
+                if room < TIGHT {
+                    continue;
+                }
+                // Along the middle rather than along the wall.
+                let cost = d + straight + if room < 0.9 { 6 } else { 0 };
+                if cost < steps[n] {
+                    steps[n] = cost;
+                    queue.push(std::cmp::Reverse((cost, n)));
+                }
+            }
+        }
+        flow.steps = steps;
+        flow
+    }
+
+    /// For tests of determinism.
+    pub fn fingerprint(&self) -> u64 {
+        self.dist
+            .iter()
+            .fold(0, |h, d| mix(&[h, u64::from(d.to_bits())]))
+    }
+}
+
+const AROUND: [(i32, i32); 8] = [
+    (1, 0),
+    (-1, 0),
+    (0, 1),
+    (0, -1),
+    (1, 1),
+    (1, -1),
+    (-1, 1),
+    (-1, -1),
+];
+
+fn centre(c: usize, w: usize) -> V2 {
+    v2((c % w) as f32 + 0.5, (c / w) as f32 + 0.5) * (NODE * CELL as f32)
+}
+
+/// For every place the next step towards one goal.
+#[derive(Debug, Clone)]
+pub struct Flow {
+    origin: V2,
+    w: usize,
+    h: usize,
+    steps: Vec<u16>,
+    pub open: u32,
+}
+
+impl Flow {
+    fn cell(&self, p: V2) -> Option<usize> {
+        let at = (p - self.origin) * (1.0 / (NODE * CELL as f32));
+        let ok = at.x >= 0.0 && at.z >= 0.0 && at.x < self.w as f32 && at.z < self.h as f32;
+        ok.then(|| at.z as usize * self.w + at.x as usize)
+    }
+
+    /// Metres to walk from `p`, about. `None`: no way, or too far.
+    pub fn distance(&self, p: V2) -> Option<f32> {
+        let s = self.steps[self.cell(p)?];
+        (s != u16::MAX).then(|| f32::from(s) / 10.0 * NODE * CELL as f32)
+    }
+
+    /// Which way to go from `p`.
+    pub fn next(&self, p: V2) -> Option<V2> {
+        let mut at = self.cell(p)?;
+        // Four steps ahead, which makes the way smooth.
+        let mut found = false;
+        for _ in 0..4 {
+            let mut best = (self.steps[at], at);
+            for (dx, dz) in AROUND {
+                let (x, z) = ((at % self.w) as i32 + dx, (at / self.w) as i32 + dz);
+                if x >= 0 && z >= 0 && x < self.w as i32 && z < self.h as i32 {
+                    let n = z as usize * self.w + x as usize;
+                    best = best.min((self.steps[n], n));
+                }
+            }
+            if best.1 == at {
+                break;
+            }
+            found = true;
+            at = best.1;
+        }
+        let d = (self.origin + centre(at, self.w) - p).unit();
+        (found && d != V2::ZERO).then_some(d)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Two rooms, a doorway between them with a gate, and a pillar.
+    fn ground() -> Ground {
+        let def: AreaDef = serde_json::from_str(
+            r#"{ "id": 9, "key": "t", "name": "T", "level": 1, "start": [2, 2],
+              "walk": [ {"poly": [[0,0],[10,0],[10,10],[0,10]]}, {"poly": [[9.5,6],[12.5,6],[12.5,9],[9.5,9]]},
+                        {"poly": [[12,0],[22,0],[22,10],[12,10]]} ],
+              "block": [ {"circle": [5,5,1]} ],
+              "gates": [ {"wall": [11,5.5,11,9.5,0.5], "after": []} ], "groups": [] }"#,
+        )
+        .unwrap();
+        Ground::new(&def)
+    }
+
+    #[test]
+    fn distances_to_walls_are_right() {
+        let g = ground();
+        for (p, d) in [
+            (v2(2.0, 5.0), 2.0),
+            (v2(5.0, 7.0), 1.0),
+            (v2(1.0, 8.5), 1.0),
+            (v2(-0.5, 5.0), -0.5),
+            (v2(14.0, 3.0), 2.0),
+        ] {
+            assert!(
+                (g.clearance(p, 1) - d).abs() < 0.08,
+                "{p:?}: {}",
+                g.clearance(p, 1)
+            );
+        }
+        // Where the rooms overlap there is no wall.
+        assert!(g.clearance(v2(9.8, 7.5), 1) > 1.2);
+        assert!(g.clearance(v2(11.0, 7.5), 0) < 0.0, "the gate is shut");
+        assert_eq!(g.clearance(v2(f32::NAN, 0.0), 0), -FAR);
+    }
+
+    #[test]
+    fn nobody_goes_through_walls() {
+        let g = ground();
+        let mut rng = crate::geom::Rng::new(1);
+        for _ in 0..2000 {
+            let from = g.free(v2(rng.range(0.5, 9.5), rng.range(0.5, 9.5)), 0.4, 0);
+            let to = g.slide(from, rng.around(V2::ZERO, 8.0), 0.4, 0);
+            assert!(g.clearance(to, 0) > 0.25, "{from:?} {to:?}");
+            assert!(to.x < 10.9, "through the gate: {from:?} {to:?}");
+        }
+        // Along the wall it goes on.
+        let p = g.slide(v2(3.0, 0.5), v2(2.0, -2.0), 0.4, 0);
+        assert!(p.x > 4.5, "{p:?}");
+    }
+
+    #[test]
+    fn a_way_is_found_around_things_and_through_open_gates() {
+        let g = ground();
+        let goal = v2(20.0, 2.0);
+        assert!(
+            g.flow(goal, 0, 60.0).distance(v2(2.0, 2.0)).is_none(),
+            "shut"
+        );
+        let f = g.flow(goal, 1, 60.0);
+        let mut p = v2(2.0, 5.0);
+        let mut walked = 0.0;
+        while p.dist(goal) > 1.0 {
+            let n = g.slide(p, f.next(p).expect("a way") * 0.15, 0.4, 1);
+            walked += n.dist(p);
+            p = n;
+            assert!(walked < 28.0, "stuck at {p:?}");
+        }
+        assert!(!g.clear(v2(2.0, 5.0), v2(8.0, 5.0), 0.3, 0), "the pillar");
+        assert!(g.clear(v2(2.0, 2.0), v2(8.0, 2.0), 0.3, 0));
+    }
+}

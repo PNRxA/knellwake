@@ -12,3 +12,5 @@ mod entry {
     #[gdextension]
     unsafe impl ExtensionLibrary for KnellExtension {}
 }
+
+pub mod net;

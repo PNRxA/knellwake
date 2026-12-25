@@ -1,0 +1,30 @@
+{
+  "radius": 0.38, "speed": 5.2,
+  "hp": 130, "hp_per_level": 14,
+  "power": 17, "power_per_level": 2.6,
+  "crit": [0.06, 1.8],
+  "dodge": { "length": 4.2, "secs": 0.34, "safe": 0.28, "cooldown": 0.75 },
+  "chain_gap": 0.6,
+  "chain": [
+    { "key": "cut", "name": "Cut", "strike": { "arc": { "reach": 2.0, "degrees": 120 } },
+      "windup": 0.12, "recover": 0.26, "damage": 0.9, "stagger": 6, "push": 0.2, "step": 0.5 },
+    { "key": "backcut", "name": "Back Cut", "strike": { "arc": { "reach": 2.0, "degrees": 130 } },
+      "windup": 0.12, "recover": 0.28, "damage": 0.95, "stagger": 6, "push": 0.2, "step": 0.5 },
+    { "key": "cleave", "name": "Cleave", "strike": { "arc": { "reach": 2.4, "degrees": 160 } },
+      "windup": 0.22, "recover": 0.42, "damage": 1.6, "stagger": 16, "push": 0.9, "step": 0.8 }
+  ],
+  "skills": [
+    { "key": "scythe_turn", "name": "Mown Field", "strike": { "ring": { "inner": 0, "radius": 3.0 } },
+      "windup": 0.2, "recover": 0.3, "cooldown": 6, "damage": 1.9, "stagger": 16, "push": 1.0 },
+    { "key": "coffin_nail", "name": "Coffin Nail", "strike": { "shots": { "count": 1, "degrees": 0, "speed": 19, "size": 0.35, "reach": 13 } },
+      "windup": 0.16, "recover": 0.22, "cooldown": 4, "damage": 1.7, "stagger": 12, "push": 0.6 },
+    { "key": "hallowed_ground", "name": "Hallowed Ground", "strike": { "blast": { "radius": 2.6, "at": "target" } }, "range": [0, 8],
+      "windup": 0.3, "recover": 0.25, "cooldown": 11, "damage": 0.9, "stagger": 10, "push": 0, "leaves": { "radius": 2.6, "secs": 4, "damage": 0.38 } },
+    { "key": "warden_leap", "name": "Warden's Leap", "strike": { "dash": { "length": 5.5, "width": 2.4 } },
+      "windup": 0.12, "active": 0.24, "recover": 0.28, "cooldown": 9, "damage": 2.2, "stagger": 26, "push": 1.4 }
+  ],
+  "toll": { "radius": 6, "damage": 0.8, "crack": 90, "peal_secs": 1.0, "peal_apart": 14, "peal_radius": 10, "peal_times": 2.2,
+            "charge_hit": 3, "charge_hurt": 5 },
+  "lift": 2.2, "lifted_hp": 0.45, "mend": [5, 0.06],
+  "xp": { "first": 160, "grow": 1.32, "most_level": 40 }
+}

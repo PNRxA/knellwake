@@ -14,6 +14,14 @@ knell-protocol = { path = "crates/protocol" }
 knell-sim = { path = "crates/sim" }
 knell-server = { path = "crates/server", default-features = false }
 lilypad = { git = "https://github.com/PNRxA/lilypad", tag = "v0.1.6" }
+lilypad-server = { git = "https://github.com/PNRxA/lilypad", tag = "v0.1.6" }
+tokio = { version = "1", features = ["rt", "net", "sync", "time", "macros"] }
+tokio-tungstenite = "0.30"
+# TLS for `wss://` on the client: rustls with the bundled Mozilla roots and `ring`, as Lilypad has it.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
+getrandom = "0.4"
+libc = "0.2"
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
 postcard = { version = "1", features = ["alloc"] }
