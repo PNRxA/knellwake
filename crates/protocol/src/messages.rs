@@ -419,6 +419,12 @@ pub enum ServerMsg {
     Called {
         pos: Pos,
     },
+    /// One enemy hits another: `by` turns to `enemy` at once, and its blow lands at this time.
+    Quarrel {
+        at: u32,
+        by: EnemyId,
+        enemy: EnemyId,
+    },
     /// Things to find in this area, by index: `done` of them are open, broken or taken. All of
     /// them for who comes in, and each new one, with who has found it.
     Found {

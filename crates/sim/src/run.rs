@@ -133,6 +133,8 @@ pub struct Run {
     pub(crate) runs: BTreeMap<EnemyId, (usize, Flow)>,
     /// Groups that were called, and in how many seconds they come.
     pub(crate) called: Vec<(usize, f32)>,
+    /// Who is about to hit whom of their own: in how many seconds, and how much of their health.
+    pub(crate) quarrels: Vec<(f32, EnemyId, EnemyId, f32)>,
     /// Things that are open or taken, one bit for each.
     pub found: u128,
     /// For how long somebody has stood at one of them.
@@ -198,6 +200,7 @@ impl Run {
             won: Vec::new(),
             gathers: Vec::new(),
             called: Vec::new(),
+            quarrels: Vec::new(),
             runs: BTreeMap::new(),
             found: 0,
             opening: BTreeMap::new(),
@@ -355,6 +358,7 @@ impl Run {
         self.runners(c, area, prey);
         self.holes(c, dt, prey);
         self.act(c, area, at, dt, prey);
+        self.quarrel(c, at, dt);
         let state = self.state(c);
         if state != self.told {
             self.told = state;
@@ -1055,8 +1059,16 @@ impl Run {
                 radius,
                 most,
                 places,
+                stalls,
                 stays,
             } => {
+                // (Those that are not too far.)
+                let props = area.def.props.iter().filter(|p| p.mesh == *stalls);
+                let stalls: Vec<V2> = props
+                    .map(|p| p.at)
+                    .filter(|p| p.dist(from) < 20.0)
+                    .collect();
+                let places = if stalls.is_empty() { places } else { &stalls };
                 let (foe, count, radius, most) = (*foe, *count, *radius, *most);
                 let count = count.min(most.saturating_add(count).saturating_sub(brood as u8));
                 let Some(kind) = c.foes.iter().position(|f| f.id == foe.0) else {
@@ -1209,7 +1221,8 @@ impl Run {
             let winds = f.act == Act::Windup;
             let firm = winds && d.attack(f.attack).firm;
             let soft = if winds { d.attack(f.attack).soft } else { 1.0 };
-            if f.shake(d, b.stagger * soft) && !firm && !steady {
+            // (Whoever bares himself is not kept on his feet by anybody.)
+            if f.shake(d, b.stagger * soft) && !firm && !(steady && soft <= 1.0) {
                 self.unbalance(c, at, i, if d.is_boss() { 1.8 } else { 0.8 });
             }
         }

@@ -169,11 +169,9 @@ pub struct OrbitDef {
 pub struct BeatDef {
     /// From beat to beat, by the clock of the world.
     pub secs: f32,
-    /// The attack that is the sign for a beat; it lands on it.
-    pub key: String,
-    /// Before each beat of this number it is this one instead.
-    pub each: u8,
-    pub holds: String,
+    /// The attacks that are the sign for a beat, one after the other; each lands on its beat. A call
+    /// that has nobody left to call is left out, for the first of them.
+    pub signs: Vec<String>,
     /// Seconds of silence after a Toll into the sign, and the part of their health the others lose.
     pub hushed: f32,
     pub part: f32,
@@ -480,6 +478,9 @@ pub enum Strike {
         most: u8,
         #[serde(default)]
         places: Vec<V2>,
+        /// They come from things of this kind (`PropDef::mesh`) that stand near, if there are any.
+        #[serde(default)]
+        stalls: String,
         /// They are not its own: they stay when it is gone.
         #[serde(default)]
         stays: bool,
@@ -1343,7 +1344,7 @@ impl Content {
                     a.is_some_and(|a| a.weight == 0.0 && a.windup + 0.3 < b.secs)
                 };
                 ensure(
-                    sign(&b.key) && sign(&b.holds) && f.is_boss(),
+                    !b.signs.is_empty() && b.signs.iter().all(sign) && f.is_boss(),
                     format!("{k}: beat"),
                 )?;
             }
