@@ -212,6 +212,62 @@ fn travel(p: &mut Pen, f: &Facts, x: f32, out: &mut Vec<Do>) {
     p.hints(&[(p.accept(), "Go there"), (p.back(), "Close")]);
 }
 
+/// What was said and read: the newest first, as many as fit on a page.
+pub fn diary(p: &mut Pen, f: &Facts, page: &mut usize, out: &mut Vec<Do>) {
+    const WIDE: f32 = 400.0;
+    const TALL: f32 = 216.0;
+    let x = head(p, "Diary", WIDE);
+    let row = |p: &Pen, (who, text): &(String, String)| {
+        let lines = p.hud.wrap(Face::Small, text, WIDE).len() as f32;
+        lines * 11.0 + if who.is_empty() { 0.0 } else { 12.0 } + 7.0
+    };
+    // The pages: each begins where the one before was full.
+    let mut starts = vec![0];
+    let mut used = 0.0;
+    for (i, e) in f.diary.iter().rev().enumerate() {
+        let tall = row(p, e);
+        if used + tall > TALL && used > 0.0 {
+            starts.push(i);
+            used = 0.0;
+        }
+        used += tall;
+    }
+    *page = (*page).min(starts.len() - 1);
+    let end = starts.get(*page + 1).copied().unwrap_or(f.diary.len());
+    let mut y = 62.0;
+    for (who, text) in f.diary.iter().rev().take(end).skip(starts[*page]) {
+        if !who.is_empty() {
+            p.text(Face::Small, x, y, who, GOLD);
+            y += 12.0;
+        }
+        y += p.lines(x, y, WIDE, text, PALE) + 7.0;
+    }
+    if f.diary.is_empty() {
+        p.lines(
+            x,
+            y,
+            WIDE,
+            "What people tell you, and what you read, is kept here.",
+            DIM,
+        );
+    }
+    if starts.len() > 1 {
+        let y = 62.0 + TALL + 6.0;
+        if p.button_if(x, y, 90.0, "Newer", *page > 0) {
+            *page -= 1;
+        }
+        let s = format!("Page {} of {}", *page + 1, starts.len());
+        p.centred(Face::Small, x + WIDE / 2.0, y + 11.0, &s, DIM);
+        if p.button_if(x + WIDE - 90.0, y, 90.0, "Older", *page + 1 < starts.len()) {
+            *page += 1;
+        }
+    }
+    if p.ui.back {
+        out.push(Do::Go(Screen::Pause));
+    }
+    p.hints(&[(p.back(), "Back")]);
+}
+
 /// Things in rows of six, beginning with number `from`. Gives the one with the focus and whether it was chosen.
 fn grid(
     p: &mut Pen,

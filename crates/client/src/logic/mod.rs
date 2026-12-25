@@ -7,3 +7,4 @@ pub mod readable;
 pub mod saves;
 pub mod settings;
 pub mod sounds;
+pub mod talk;

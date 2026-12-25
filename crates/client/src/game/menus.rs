@@ -41,6 +41,10 @@ pub enum Screen {
         at: usize,
     },
     Tree,
+    /// What was said, the newest first.
+    Diary {
+        page: usize,
+    },
     Stone {
         tab: usize,
         page: usize,
@@ -115,6 +119,8 @@ pub struct Facts<'a> {
     pub names: Vec<(PlayerId, String)>,
     /// Waystones one can go to: area, number, name.
     pub stones: Vec<(u8, u8, String)>,
+    /// What was said or read, the oldest first: by whom (empty: what one saw), and the words.
+    pub diary: Vec<(String, String)>,
     pub tier: u8,
     /// No enemy is after us: there is time for such things.
     pub at_ease: bool,
@@ -144,6 +150,7 @@ pub fn draw(p: &mut Pen, s: &mut Screen, f: &Facts, set: &mut Settings) -> Vec<D
         Screen::Pause => pause(p, f, &mut out),
         Screen::Bag { at } => bag_screen(p, f, at, set, &mut out),
         Screen::Tree => between::tree(p, f, &mut out),
+        Screen::Diary { page } => between::diary(p, f, page, &mut out),
         Screen::Stone { tab, page, pick } => between::stone(p, f, set, tab, page, pick, &mut out),
         Screen::Invite { shown, copied } => invite(p, f, set, shown, copied, &mut out),
         Screen::Join { typed, from_title } => join(p, f, set, typed, *from_title, &mut out),
@@ -711,6 +718,9 @@ fn pause(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
     }
     if f.at_ease && b(p, "Skills") {
         out.push(Do::Go(Screen::Tree));
+    }
+    if b(p, "Diary") {
+        out.push(Do::Go(Screen::Diary { page: 0 }));
     }
     if f.online
         && !away

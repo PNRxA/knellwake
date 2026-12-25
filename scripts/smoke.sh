@@ -10,7 +10,14 @@
 #   scripts/smoke.sh together [outdir]   two clients through a Lilypad server on this computer; the guest is killed and comes back
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd); WHAT=${1:-short}; OUT=${2:-}; T=$(mktemp -d); PIDS=()
-end() { for p in "${PIDS[@]:-}"; do [ -n "$p" ] && kill -KILL -- "-$p" 2>/dev/null; done; rm -rf "$T"; }
+# Everything that belongs to a run started with setsid. (Not by its group: `timeout` makes a group of its own, and the game
+# would go on without anybody noticing.) Fails if something of it is still there, or if there was no game to kill.
+cut() {
+  local had; had=$(pgrep -s "$1" -f "[-]-smoke=" | wc -l)
+  pkill -KILL -s "$1"; for _ in $(seq 50); do pgrep -s "$1" >/dev/null || break; sleep 0.1; done
+  ! pgrep -s "$1" >/dev/null && [ "$had" -gt 0 ]
+}
+end() { for p in "${PIDS[@]:-}"; do [ -n "$p" ] && pkill -KILL -s "$p" 2>/dev/null; done; rm -rf "$T"; }
 trap end EXIT INT TERM
 [ -n "$OUT" ] && OUT=$(realpath -m "$OUT") && mkdir -p "$OUT"
 keep() { [ -n "$OUT" ] && cp "$T"/*.log "$OUT/"; }
@@ -21,7 +28,7 @@ killed)
   # The game is killed in the middle of a fight (kill -9), and begun again: the warden is as the file says.
   setsid "$ROOT/scripts/play.sh" 900 "$T/one.log" --smoke=solo --seed=5 --steps=6 --shots=none --user="$T/u" & PIDS+=($!); P=$!
   for _ in $(seq 1200); do grep -q "fight 3 over" "$T/one.log" 2>/dev/null && break; kill -0 $P 2>/dev/null || break; sleep 0.5; done; sleep 6
-  kill -KILL -- "-$P" 2>/dev/null; wait $P 2>/dev/null
+  cut $P || { echo "the game was not killed"; exit 1; }; wait $P 2>/dev/null
   WANT=$(python3 -c "
 import json,sys; s=json.load(open(sys.argv[1]))['save']
 print('level', s['sheet']['level'], 'with', len(s.get('worn',[]))+len(s.get('pack',[]))+len(s.get('stash',[])), 'things')" "$T/u/characters/warden-1.json") || exit 1
@@ -53,7 +60,7 @@ together)
   client ada host 5 3; ADA=${PIDS[-1]}
   PLAYER=quitter client bryn join 9 2; BRYN=${PIDS[-1]}
   heard ada "a friend is here"; sleep 14
-  echo "the guest is cut off"; kill -KILL -- "-$BRYN"
+  echo "the guest is cut off"; cut "$BRYN" || { echo "the guest was not killed"; keep; exit 1; }
   grep -q "left while joining" "$T/bryn.log" || { echo "the guest has not left while joining"; keep; exit 1; }
   heard ada "the friend is lost"
   client bryn_again join 11 1; AGAIN=${PIDS[-1]}

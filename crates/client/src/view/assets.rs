@@ -246,13 +246,19 @@ pub struct Assets {
 }
 
 pub fn texture(path: &str) -> Gd<ImageTexture> {
+    texture_and_image(path).0
+}
+
+/// (Asking a texture for its picture would fetch it back from the graphics card.)
+pub fn texture_and_image(path: &str) -> (Gd<ImageTexture>, Gd<Image>) {
     let mut img = Image::new_gd();
     let err = img.load_png_from_buffer(&PackedByteArray::from(bytes(path)));
     if err != godot::global::Error::OK {
         godot_error!("{path} is not a picture");
         img = Image::create(4, 4, false, godot::classes::image::Format::RGBA8).unwrap_or(img);
     }
-    ImageTexture::create_from_image(&img).unwrap_or_else(ImageTexture::new_gd)
+    let t = ImageTexture::create_from_image(&img).unwrap_or_else(ImageTexture::new_gd);
+    (t, img)
 }
 
 pub fn json<T: for<'a> Deserialize<'a>>(path: &str) -> Result<T, String> {

@@ -344,19 +344,26 @@ impl Smoke {
         }
         let all = g.built.clone();
         let memory = || {
-            // Of the whole program, as the system sees it (Linux only); with a renderer in software that is also the pictures.
-            let all = std::fs::read_to_string("/proc/self/statm").unwrap_or_default();
-            let pages: f64 = all
-                .split(' ')
-                .nth(1)
-                .and_then(|p| p.parse().ok())
-                .unwrap_or(0.0);
+            // Of the whole program, as the system sees it (Linux only); with a renderer in software that is also
+            // the pictures. What is mapped from files (the program itself) can be thrown out at any time.
+            let all = std::fs::read_to_string("/proc/self/status").unwrap_or_default();
+            let of = |what: &str| -> f64 {
+                let line = all.lines().find(|l| l.starts_with(what));
+                let kb = line.and_then(|l| l.split_whitespace().nth(1)?.parse::<f64>().ok());
+                kb.unwrap_or(0.0) * 1024.0 / 1e6
+            };
+            use godot::classes::performance::Monitor;
             use godot::classes::rendering_server::RenderingInfo as I;
-            let video = RenderingServer::singleton().get_rendering_info(I::VIDEO_MEM_USED);
+            let info = |i| RenderingServer::singleton().get_rendering_info(i) as f64 / 1e6;
+            let perf = godot::classes::Performance::singleton();
             format!(
-                "{:.0} MB, {:.0} MB of it for the graphics card",
-                pages * 4096.0 / 1e6,
-                video as f64 / 1e6
+                "{:.0} MB and {:.0} MB of files; pictures {:.0} MB, meshes {:.0} MB; the engine's own {:.0} MB in {} objects",
+                of("RssAnon"),
+                of("RssFile"),
+                info(I::TEXTURE_MEM_USED),
+                info(I::BUFFER_MEM_USED),
+                perf.get_monitor(Monitor::MEMORY_STATIC) / 1e6,
+                perf.get_monitor(Monitor::OBJECT_COUNT),
             )
         };
         if self.step > 0 {
@@ -430,7 +437,7 @@ impl Smoke {
         self.inputs = inputs;
         let session = crate::net::Session::replay(g.content.clone(), said, &hero);
         g.stage.clear(&mut g.view, true);
-        g.begin(0, hero, session, (0.0, vec![]));
+        g.begin(0, hero, session, (0.0, vec![], vec![]));
     }
 
     pub fn wants_probe(&mut self) -> bool {

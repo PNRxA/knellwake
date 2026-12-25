@@ -195,6 +195,8 @@ pub struct Hud {
     pub pixel: i32,
     /// Drawn last, over everything: the menus.
     pub over: Vec<Op>,
+    /// 0 to 1: how far the picture has gone dark, between two maps.
+    pub dark: f32,
     /// Whether the gauges are drawn at all.
     pub gauges: bool,
     /// figure, name, health
@@ -249,6 +251,7 @@ impl Hud {
             armour: 0.0,
             pixel: 0,
             over: Vec::new(),
+            dark: 0.0,
             gauges: true,
             boss: None,
             card: None,
@@ -368,6 +371,7 @@ impl Hud {
             ));
         }
     }
+
     /// Dark plate with a one-pixel frame and cut corners.
     pub fn plate(&self, o: &mut Vec<Op>, x: f32, y: f32, w: f32, h: f32, edge: u32) {
         self.fill(o, x + 1.0, y, w - 2.0, h, col(INK, 1.0));
@@ -494,6 +498,9 @@ impl Hud {
             self.tooltip(&mut o, t);
         }
         o.append(&mut self.over);
+        if self.dark > 0.0 {
+            self.fill(&mut o, 0.0, 0.0, w, h, col(0x07080b, self.dark));
+        }
         let mut c = self.canvas.bind_mut();
         c.ops = o;
         drop(c);
@@ -891,6 +898,25 @@ impl Hud {
                 self.text(o, Face::Small, x, y + 62.0, line, col(DIM, 1.0), false);
             }
         }
+    }
+
+    /// Lines no wider than this.
+    pub fn wrap(&self, f: Face, s: &str, wide: f32) -> Vec<String> {
+        let mut lines = vec![String::new()];
+        for word in s.split_whitespace() {
+            let last = lines.last_mut().expect("never empty");
+            let longer = if last.is_empty() {
+                word.to_owned()
+            } else {
+                format!("{last} {word}")
+            };
+            if last.is_empty() || self.width(f, &longer) <= wide {
+                *last = longer;
+            } else {
+                lines.push(word.to_owned());
+            }
+        }
+        lines
     }
 
     pub fn tooltip(&self, o: &mut Vec<Op>, t: &Tip) {

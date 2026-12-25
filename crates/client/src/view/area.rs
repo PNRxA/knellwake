@@ -9,7 +9,7 @@ use godot::obj::NewAlloc;
 use godot::prelude::*;
 use serde::Deserialize;
 
-use super::assets::{Assets, GEN, bytes, json, material, param, texture};
+use super::assets::{Assets, GEN, bytes, json, material, param, texture, texture_and_image};
 use super::flora::Flora;
 use super::fx::{Fx, Rng, snap};
 use super::ground::Ground;
@@ -292,8 +292,19 @@ impl Area {
             "ground",
             &[("rect", rect.clone()), ("flow", desc.day.to_variant())],
         );
-        for m in [&mut *marks, resolve] {
+        for m in [&mut *marks, &mut *resolve] {
             m.set_shader_parameter("rect", &rect);
+            // (These two stay from map to map, and would hold on to the pictures of the last one.)
+            for of_last in [
+                "map",
+                "squares",
+                "live_air",
+                "window_map",
+                "air",
+                "tide_map",
+            ] {
+                m.set_shader_parameter(of_last, &Variant::nil());
+            }
         }
         let mut live = None;
         let mut floor = None;
@@ -316,8 +327,8 @@ impl Area {
             resolve.set_shader_parameter("live_air", &g.air.to_variant());
             live = Some(g);
         } else {
-            let map = texture(&format!("{dir}floor.kpng"));
-            floor = Some(map.get_image().ok_or("no floor map")?);
+            let (map, img) = texture_and_image(&format!("{dir}floor.kpng"));
+            floor = Some(img);
             for m in [&mut mat, &mut *marks] {
                 m.set_shader_parameter("map", &map.to_variant());
             }
@@ -370,7 +381,7 @@ impl Area {
             m.set_shader_parameter("sea", &desc.tide.to_variant());
         }
         let sea = if desc.tide {
-            let t = texture(&format!("{dir}tide.kpng"));
+            let (t, img) = texture_and_image(&format!("{dir}tide.kpng"));
             for m in [&mut mat, &mut *marks] {
                 m.set_shader_parameter("tide_map", &t.to_variant());
                 m.set_shader_parameter("sky_ramp", &f32::from(a.ramp.sky).to_variant());
@@ -387,7 +398,7 @@ impl Area {
                 })
                 .collect();
             Some(Sea {
-                map: t.get_image().ok_or("no tide map")?,
+                map: img,
                 level: 0.0,
                 dry: 0.0,
                 turning: 0.0,

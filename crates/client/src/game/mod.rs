@@ -54,6 +54,7 @@ struct Run {
     slot: usize,
     played: f64,
     felled: Vec<String>,
+    heard: Vec<String>,
     /// Seconds until it is saved, if there is something new.
     save_in: Option<f32>,
     /// Seconds since the last enemy nearby.
@@ -80,6 +81,7 @@ impl Run {
         c.save = self.hero.save.clone();
         c.played = self.played;
         c.felled = self.felled.clone();
+        c.heard = self.heard.clone();
         c
     }
 }
@@ -100,6 +102,8 @@ struct Game {
     run: Option<Run>,
     trouble: String,
     time: f32,
+    /// On the way to another map: seconds since, and what is said once it is dark.
+    going: Option<(f32, ClientMsg)>,
     /// The figure on the screen for a new warden.
     model: Option<crate::view::Id>,
     /// Time of the figure in the bag.
@@ -324,6 +328,7 @@ impl Game {
             run: None,
             trouble: String::new(),
             time: 0.0,
+            going: None,
             model: None,
             turn: 0.0,
             seed,
@@ -524,7 +529,7 @@ impl Game {
         let mut hero = Hero::new(self.content.clone(), c.save, self.seed);
         hero.dress();
         let session = Session::alone(self.content.clone(), self.seed, &hero);
-        self.begin(slot, hero, session, (c.played, c.felled));
+        self.begin(slot, hero, session, (c.played, c.felled, c.heard));
         self.settings.last = Some(slot);
         self.store();
         let a = &self.content.areas[0].def;
@@ -540,7 +545,7 @@ impl Game {
         slot: usize,
         hero: Hero,
         session: Session,
-        (played, felled): (f64, Vec<String>),
+        (played, felled, heard): (f64, Vec<String>, Vec<String>),
     ) {
         let s = &hero.save;
         let began = s.worn.len() + s.pack.len() + s.stash.len();
@@ -551,6 +556,7 @@ impl Game {
             slot,
             played,
             felled,
+            heard,
             save_in: None,
             calm: 9.0,
             won: 0.0,
@@ -725,15 +731,15 @@ impl Game {
                 }
             }
             Do::Travel(area, way) => {
-                if let Some(r) = &mut self.run {
-                    r.session.say(ClientMsg::Travel { area, way });
+                if self.run.is_some() {
+                    self.going = Some((0.0, ClientMsg::Travel { area, way }));
                     self.audio.say(&self.view, "world/travel");
                 }
                 self.go(Screen::None);
             }
             Do::Follow(friend) => {
-                if let Some(r) = &mut self.run {
-                    r.session.say(ClientMsg::Follow { friend });
+                if self.run.is_some() {
+                    self.going = Some((0.0, ClientMsg::Follow { friend }));
                 }
                 self.go(Screen::None);
             }
@@ -867,6 +873,7 @@ impl Game {
             let at = Vector3::new(30.0 + 3.0 * t.sin(), 0.0, -8.6 + 1.2 * (t * 1.7).cos());
             self.view.frame(at);
         }
+        self.fade(dt);
         self.dress();
         self.model();
         if !halted {
@@ -889,6 +896,34 @@ impl Game {
         self.hud.advance(&self.view, dt);
         self.hear(dt);
         self.buttons.next();
+    }
+
+    /// What this warden was told and has read. (A text that is not in the game any more is left out.)
+    fn diary(&self) -> Vec<(String, String)> {
+        Vec::new()
+    }
+
+    /// Between two maps it is dark for a moment: the picture goes, the map is loaded, the picture comes.
+    fn fade(&mut self, dt: f32) {
+        const DARK: f32 = 0.18;
+        let Some((t, msg)) = &mut self.going else {
+            // (The frame that loaded a map is a long one: it counts as a short one.)
+            self.hud.dark = (self.hud.dark - dt.min(0.05) / 0.35).max(0.0);
+            return;
+        };
+        let before = *t;
+        *t += dt;
+        self.hud.dark = (*t / DARK).min(1.0);
+        if before < DARK && *t >= DARK {
+            let msg = msg.clone();
+            match &mut self.run {
+                Some(r) => r.session.say(msg),
+                None => self.going = None,
+            }
+        } else if *t > 2.0 {
+            // (Nobody has answered: it does not stay dark for ever.)
+            self.going = None;
+        }
     }
 
     /// Somebody stands before the title's church for as long as one chooses how a new warden looks.
@@ -1129,6 +1164,12 @@ impl Game {
                     {
                         godot_error!("area: {e}");
                     }
+                    if matches!(&msg, ServerMsg::Enter { .. } | ServerMsg::No(_)) {
+                        self.going = None;
+                    }
+                    if matches!(&msg, ServerMsg::Enter { .. } | ServerMsg::Welcome { .. }) {
+                        self.hud.dark = 1.0;
+                    }
                     if let ServerMsg::Enter { area, .. } = &msg
                         && let Some(a) = c.area(area.area)
                     {
@@ -1207,7 +1248,8 @@ impl Game {
             if let Some(i) = a.def.exits.iter().position(near)
                 && self.built.contains(&a.def.exits[i].to)
             {
-                r.session.say(ClientMsg::Exit { exit: i as u8 });
+                self.going
+                    .get_or_insert((0.0, ClientMsg::Exit { exit: i as u8 }));
             }
         }
         if opens {
@@ -1616,6 +1658,7 @@ impl Game {
                 let realm = &r.session.mirror.realm;
                 between::stones(&self.content, &r.hero, realm, &self.built)
             }),
+            diary: self.diary(),
             tier: run.map_or(0, |r| r.session.mirror.tier),
             at_ease: run.is_some_and(|r| r.hero.at_ease(&r.session.mirror)),
             online: net::server_address(Some(&self.settings.lilypad)).is_some(),

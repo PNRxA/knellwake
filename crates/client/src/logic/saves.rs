@@ -24,6 +24,9 @@ pub struct Character {
     /// Bosses of the areas that have fallen, by key.
     #[serde(default)]
     pub felled: Vec<String>,
+    /// What was said to them or read by them, by key of the text, in this order: the diary.
+    #[serde(default)]
+    pub heard: Vec<String>,
 }
 
 impl Character {
@@ -39,6 +42,7 @@ impl Character {
             save,
             played: 0.0,
             felled: Vec::new(),
+            heard: Vec::new(),
         }
     }
 }
