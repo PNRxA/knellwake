@@ -3,7 +3,8 @@
 **Nobody has listened to these files yet.** They were made, picked and checked by measurement and by looking at spectrograms.
 That finds a silent, clipped, late, mistuned or badly looped file. It does not find an ugly one, or one that sounds like
 something else than its name. Somebody has to play them all; most in doubt are the voices (`hurt`, `death`, `idle`,
-`wheelbearer/intro`, `phase`), `ui/bag_open` and `world/candle`; in act 1 the murmurs of `people`, `house/novices_loop`, the notes of the Choristers,
+`wheelbearer/intro`, `phase`), `ui/bag_open` and `world/candle`; in act 2 the animals (`strawbeast`, `mother_rook`), `weathercock/crow`, `toper` and
+`house/fiddle_loop`; in act 1 the murmurs of `people`, `house/novices_loop`, the notes of the Choristers,
 `dog` and `penny`; in Rowanfall the animal voices (`old_harrow`, `hurdle_ram`, `rook`),
 `gleaner/topple`, `tatterjack/reveal`, `hero/bloom` and `world/smith` (the hiss of the quench may be missing).
 
@@ -28,10 +29,11 @@ One-shots are mono, for playing at a place; music and world beds are stereo. Ogg
 | stookling, rook, cockler: many at once | -23 LUFS (loudest 400 ms) | one-shots |
 | graftling | -22 LUFS (loudest 400 ms) | one-shots |
 | elite, step, thing | -19 LUFS (loudest 400 ms) | one-shots |
-| the_heap, choirmaster | -18 LUFS (loudest 400 ms) | one-shots |
-| novice | -21 LUFS (loudest 400 ms) | one-shots |
+| strawbeast | -19 LUFS (loudest 400 ms) | one-shots |
+| the_heap, choirmaster, the_reeve | -18 LUFS (loudest 400 ms) | one-shots |
+| novice, windfall | -21 LUFS (loudest 400 ms) | one-shots |
 | people, dog, penny, house | -22 LUFS (loudest 400 ms) | one-shots |
-| bell, event, wheelbearer, old_harrow, tidewife, mother_vetch | -17 LUFS (loudest 400 ms) | one-shots |
+| bell, event, wheelbearer, old_harrow, tidewife, mother_vetch, mother_rook | -17 LUFS (loudest 400 ms) | one-shots |
 | world | -22 LUFS (loudest 400 ms) | one-shots |
 | ui | -26 LUFS (loudest 400 ms) | one-shots |
 | loops that are not music | -26 LUFS integrated | `*_loop`, `hero/area_linger` |
@@ -108,6 +110,12 @@ those met together share more than 65 % of their energy by band. Keep them loude
 | Chorister | breathes in, a dull vowel around 420 Hz |
 | The Heap | bones cock like a ratchet, below 1.2 kHz |
 | Choirmaster | the baton twice through the air, around 1 kHz |
+| Drover | iron rings shaken, around 4 kHz; `drover/whistle` for the whistle |
+| Straw Cattle | snort and tearing straw, around 1.5 kHz: they run |
+| Weathercock | iron feathers fan open, 2 to 4 kHz; `weathercock/crow` for the wind |
+| Toper | a wheezing breath, around 1.2 kHz |
+| The Reeve | a scale pan drops, around 2 kHz |
+| Mother Rook | one very deep croak, below 1 kHz |
 
 ## Rowanfall: what is for what
 Every kind has `idle`, `telegraph`, `attack`, `hurt`, `death`. Beyond these:
@@ -126,6 +134,42 @@ Every kind has `idle`, `telegraph`, `attack`, `hurt`, `death`. Beyond these:
 | `world/gust_warn`, `gust`, `wind_loop` | the 1.6 s before a gust; the gust; the open field, louder during a gust |
 | `world/fire_start`, `fire_loop` | stubble or brushfire; once for all burning squares, by how many are near |
 | `world/smith`, `stash`, `gold_spent`, `waypoint`, `travel`, `ui/learn`, `ui/forget` | as named; `waypoint` when it opens |
+
+## Act 2: what is for what
+| Sound | Moment |
+| --- | --- |
+| `drover/whistle` | begins with the wind-up of `whistle` (1.3 s) and is its whole announcement: one long note from D7 upwards |
+| `strawbeast/telegraph`, `attack` | startled; `stampede`. `idle` while they potter |
+| `strawbeast/content` | the ribbon cows, now and then while they follow and in the barn. `step/cow_bolts` when one runs from a bell, `step/cow_home` for each that arrives |
+| `weathercock/crow`, then `world/wind_turn` | the wind-up of `crow`; when the wind has turned. `weathercock/hop` to another post |
+| `windfall/roll_loop`, `bump`, `burst`, `wasps_loop`, `baked` | rolls; `bump`; struck; as long as its cloud lives; fire has reached it. `windfall/idle` tells what is inside |
+| `toper/attack`, `fall`, `home` | `swipe`; `fall`; The Drunk is home |
+| `the_reeve/attack`, `seize`, `tithe`, `reckoning` | `rod`; `seize`; each hit of his; `reckoning`: a C sharp, a half-tone below every bell, on purpose |
+| `the_reeve/count`, `spill` | exactly 3.000 s, stop it when he is struck; everything is spilt |
+| `mother_rook/wing`, `branches`, `attack`, `grounded` | `wing`; `branches` land; `peck`; the nest tree is felled. Its roots: `root/hurt`, `root/death`, `root/grow` |
+| `people/jory`, `haw`, `oldman`, `woman`, `hungry` | one murmur when a text opens; Aunt Haw is `villager_a` |
+| `thing/mill_loop`, `grind_loop`, `mill_stop` | the wheel; inside, while the flour is ground; the wheel stops or starts |
+| `step/bread`, `thing/knock`, `people/hungry` | bread is given; at a door; those who are hungrier |
+| `thing/beam_fall` | flight from the barn, with `world/fire_loop` and `old_harrow/burn_loop` |
+| `step/post_in` | each of the three posts, with the Toll that drives it in |
+| `thing/field_gate`, `straw_search` | gates; ricks and heaps that hide something |
+| `world/bell_missing` | every two to four minutes on the open maps, from far away and to one side: where the evening bell should be, a rope pulls and wood knocks |
+
+**The inn gets livelier.** `step/someone_home` for each person who comes back, `house/roof_mend` with it. After the first, `house/inn_two_loop`; after the third, `house/inn_full_loop` instead, and
+`house/fiddle_loop` from the barn. Music: `safe_place` as long as Jory is alone; then `rowan_inn`, which has the same tempo and key (72 BPM, D major), so change on a beat. Now and then `house/oven`, `hens`, `sign`.
+
+| Map | Ambience | Music |
+| --- | --- | --- |
+| `drove_road` | `world/drove_road_loop` | `drove_road_explore`, `drove_road_combat` |
+| `rowan_inn` | `world/rowan_inn_loop`, inside also `house/hearth_loop` | `safe_place`, then `rowan_inn` |
+| `orchards` | `world/orchards_loop` | `rowanfall_explore`, `rowanfall_combat` |
+| `root_cellar` | `world/root_cellar_loop` | `rookery_explore` |
+| `mill_brook` | `world/orchards_loop` and `world/brook_loop` | `drove_road_explore`, `drove_road_combat` |
+| `rowanfall` | `world/rowanfall_loop` | `rowanfall_explore`, `rowanfall_combat` |
+| `rookery`, `tithe_barn` | `world/rookery_loop`, `world/tithe_barn_loop` | `rookery_explore`, `drove_road_combat`; `mother_rook`; flight: `old_harrow_phase2` |
+| `threshing_hill` | `world/threshing_hill_loop` | `rookery_explore`, `rowanfall_combat`, `old_harrow` |
+
+There is no rain in act 2: turn `world/rain_loop` off. `world/wind_loop` on top only where a gust or the Weathercock's wind blows.
 
 ## The Cloister's late comers, and Saltmere
 | Sound | Attack or moment |
@@ -248,6 +292,9 @@ short (43, 43 and 34 s), so change stage by stage rather than stay long in one.
 
 `cloister_explore_2` and `undercroft_explore` have the tempo and key of `cloister_explore`, so `cloister_combat` answers all three on the beat. `safe_place` is for every safe
 place of the campaign; it is the only track in D major; the bells (D and A) fit it, but the notes with an F in them do not. `mini_boss` is for every mini-boss.
+
+`drove_road_explore`, `drove_road_combat` and `rookery_explore` are at 84, 168 and 84 BPM, like the Rowanfall pair, so any of them can follow any other on a beat (the Rowanfall pair has three beats in
+a bar, these four). They came out in D major. `mother_rook` is at 150 BPM in D minor.
 
 ## Licence
 Read on 2026-12-25. This is a reading of the terms, not legal advice. The account was on the paid Creator plan.

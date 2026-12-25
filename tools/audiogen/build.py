@@ -24,7 +24,7 @@ CEILING = -2.0  # dBTP aimed at before the Vorbis encoder, which overshoots a li
 TARGET = {"hero": -20, "bell": -17, "gaunt": -20, "mourner": -20, "penitent": -20, "wheelbearer": -17,
           "world": -22, "ui": -26,
           "hurdle_ram": -20, "gleaner": -20, "pressman": -20, "rookwife": -20, "tatterjack": -20, "old_harrow": -17,
-          "stookling": -23, "drover": -20, "strawbeast": -19, "weathercock": -20, "novice": -21, "people": -22, "dog": -22, "penny": -22, "house": -22, "step": -19, "thing": -19, "the_heap": -18, "choirmaster": -18,
+          "stookling": -23, "windfall": -21, "toper": -20, "the_reeve": -18, "mother_rook": -17, "drover": -20, "strawbeast": -19, "weathercock": -20, "novice": -21, "people": -22, "dog": -22, "penny": -22, "house": -22, "step": -19, "thing": -19, "the_heap": -18, "choirmaster": -18,
           "delver": -20, "scrivener": -20, "thurifer": -20, "chorister": -20,
           "rook": -23, "cockler": -23, "graftling": -22, "tidewife": -17, "mother_vetch": -17, "event": -17, "elite": -19,
           "boxhound": -20, "trellis_crawler": -20, "pitcher_monk": -20, "skepbearer": -20, "shriekroot": -20, "root": -20, "heartroot": -20,
@@ -140,6 +140,11 @@ def great(n, hz):
 
 
 SUNG = {("d", 1): 293.6, ("d", 2): 294.2, ("d", 3): 294.4, ("f", 3): 347.6, ("a", 1): 440.8, ("a", 2): 437.4, ("a", 3): 437.7}
+
+
+def giant(name, n, ratio, **kw):
+    """A voice slowed to a body many times the size."""
+    return norm(dsp.speed(take(name, n, hp=90, **kw), ratio))
 
 
 def feathers(n):
@@ -485,6 +490,50 @@ RECIPES = {
     "step/cow_home": [lambda: cut(mix((0, 0, layer("strawbeast/content", 3, hp=80, head=-20)), (0.5, -4, note(D5)), (0.68, -4, note(A5)), (0.68, -12, hand(2, D5))), 2.0, 0.6)],
     "step/cow_bolts": [lambda: mix((0, 0, layer("strawbeast/telegraph", 1, hp=80, head=-16)), (0.35, -4, layer("strawbeast/attack", 4, hp=60, max_s=1.1, fade=0.4)))],
     "step/someone_home": [lambda: cut(mix((0, 0, note(D4)), (0.16, 0, note(369.99)), (0.32, 0, note(A5 / 2)), (0.48, -1, hand(10, D5)), (0.48, -8, layer("house/roof_mend", 2, hp=150, lp=5000))), 2.4, 1.1)],
+    # Act 2: orchards to threshing hill.
+    "windfall/idle": [lambda n=n: cut(norm(dsp.lowpass(dsp.speed(take("skepbearer/bees", n, hp=250), 1.35), 1600)), 0.8, 0.3) for n in (1, 2)],
+    "windfall/bump": singles("windfall/bump", (2, 3), hp=80, lp=4000, max_s=0.3),
+    "windfall/burst": [lambda n=n, k=k: mix((0, 0, layer("windfall/burst", n, hp=80, lp=7500, head=-16, max_s=0.5)), (0, -5, layer("pitcher_monk/hurt", k, hp=100, lp=4000)),
+                                            (0.05, -3, cut(norm(dsp.speed(take("skepbearer/bees", 1 + k % 2, hp=300, lp=7000), 1.4)), 0.9, 0.5))) for n, k in ((1, 1), (3, 2), (4, 3))],
+    "windfall/baked": [lambda: mix((0, 0, layer("windfall/baked", 2, hp=120, lp=6000)), (0, -4, layer("step/iron_cold", 1, hp=600, lp=6000, max_s=0.8)))],
+    "toper/idle": [lambda n=n, k=k: mix((0, 0, layer("toper/idle", n, hp=80, max_s=0.5)), (0.3, -4, layer("pressman/idle", k, hp=90, max_s=1.0))) for n, k in ((1, 2), (2, 3), (4, 1))],
+    "toper/telegraph": singles("toper/telegraph", (1, 2, 4), hp=100, lp=3500, head=-16, level=0.4, max_s=0.52),
+    "toper/attack": [lambda n=n, k=k: mix((0, 0, layer("toper/attack", n, hp=150, lp=4000, head=-20)), (0, -1, layer("hero/swing_heavy", k, hp=70, head=-20))) for n, k in ((1, 2), (3, 4))],
+    "toper/fall": [lambda n=n, k=k, h=h: mix((0, 0, layer("toper/fall", n, hp=50)), (0, -4, layer("strawbeast/death", k, hp=400, lp=5000, max_s=0.7)), (0.18, -4, layer("toper/hurt", h, hp=100))) for n, k, h in ((1, 1, 2), (4, 3, 4))],
+    "toper/hurt": singles("toper/hurt", (1, 2, 4), hp=90, head=-24, max_s=0.4),
+    "toper/death": [lambda n=n, k=k: mix((0, 0, layer("toper/death", n, hp=80)), (0.6, -4, layer("toper/fall", k, hp=60, max_s=0.6)), (0.9, -7, layer("pressman/idle", k, hp=200, max_s=0.8))) for n, k in ((1, 2), (2, 3))],
+    "toper/home": singles("toper/home", (2,), hp=80),
+    "the_reeve/intro": [lambda: mix((0, 0, layer("the_reeve/intro", 1, hp=60)), (0.2, -5, layer("the_reeve/idle", 2, hp=400, lp=7000)), (1.4, -6, layer("the_reeve/telegraph", 1, hp=200)))],
+    "the_reeve/idle": singles("the_reeve/idle", (1, 2), hp=300, lp=7000),
+    "the_reeve/telegraph": singles("the_reeve/telegraph", (1, 2, 4), hp=300, lp=6000, head=-18, max_s=0.5),
+    "the_reeve/attack": singles("the_reeve/attack", (1, 3), hp=80, lp=7500, head=-18),
+    "the_reeve/seize": [lambda n=n, k=k: mix((0, 0, layer("the_reeve/seize", n, hp=250, lp=7000, head=-24)), (0.3, -2, layer("pallbearer/lid", k, hp=60, max_s=0.3))) for n, k in ((1, 1), (3, 2))],
+    "the_reeve/tithe": singles("the_reeve/tithe", (1, 2), hp=200, lp=8000),
+    "the_reeve/count": [lambda: dsp.fades(dsp.speed(mix((0, 0, take("the_reeve/count", 1, hp=300, lp=8000)), (0, -2, take("the_reeve/count", 2, hp=300, lp=8000))), 0.88)[:int(3 * SR)], 0, 0.02)],
+    "the_reeve/spill": [lambda: mix((0, 0, layer("the_reeve/spill", 3, hp=70, max_s=0.6)), (0.05, 0, layer("the_reeve/tithe", 1, hp=250, lp=8000)), (0.22, -1, layer("world/gold", 2, hp=300, lp=7500)),
+                                    (0.4, -2, layer("the_reeve/tithe", 2, hp=250, lp=8000)), (0.6, -4, layer("world/gold_spent", 2, hp=300, lp=7500)), (0.85, -6, layer("the_reeve/tithe", 3, hp=300, lp=7500)))],
+    "the_reeve/reckoning": [lambda: cut(mix((0, 0, layer("the_reeve/reckoning", 3, hp=60)), (0, -5, damp(tower(9, D4 * 2 ** (-1 / 12)), 0.9)), (0, -6, layer("the_reeve/attack", 1, hp=300, lp=6000, head=-14))), 2.2, 1.1)],
+    "the_reeve/hurt": singles("the_reeve/hurt", (1, 2, 4), hp=120, lp=7000, max_s=0.35),
+    "the_reeve/death": [lambda: mix((0, 0, layer("the_reeve/death", 1, hp=50)), (0.35, -3, layer("the_reeve/death", 3, hp=200, lp=7500)), (1.7, -6, layer("the_reeve/tithe", 2, hp=300, lp=7000)))],
+    "mother_rook/intro": [lambda: mix((0, 0, giant("mother_rook/intro", 3, 0.55, max_s=0.6)), (0.0, -2, norm(dsp.speed(take("mother_rook/wing", 2, hp=60), 0.8))), (0.75, -2, layer("mother_rook/branches", 1, hp=90)),
+                                      (1.0, -5, norm(dsp.speed(take("mother_rook/wing", 3, hp=60), 0.75))))],
+    "mother_rook/idle": [lambda n=n, k=k: mix((0, 0, norm(dsp.speed(take("rookwife/send", n, hp=200, max_s=0.9), 0.5))), (0.3, -6, layer("mother_rook/branches", k, hp=300, lp=4000, max_s=0.7))) for n, k in ((1, 3), (2, 1))],
+    "mother_rook/telegraph": [lambda n=n: cut(giant("mother_rook/telegraph", n, 0.62), 0.57, 0.15) for n in (1, 3, 4)],
+    "mother_rook/wing": [lambda n=n, k=k: mix((0, 0, layer("mother_rook/wing", n, hp=45, head=-18)), (0, -3, layer("world/gust", k, hp=120, lp=3500, head=-12, max_s=0.9))) for n, k in ((2, 1), (3, 4))],
+    "mother_rook/branches": [lambda a=a, b=b, c=c: mix((0, 0, layer("mother_rook/branches", a, hp=55)), (0.24, -1, layer("mother_rook/branches", b, hp=55)), (0.5, 0, layer("thing/beam_fall", c, hp=70, lp=5000, max_s=0.9))) for a, b, c in ((2, 1, 1), (3, 2, 3))],
+    "mother_rook/attack": [lambda n=n, k=k: mix((0, 0, norm(dsp.speed(take("grey_angler/attack", n, hp=80, head=-18), 0.75))), (0, -3, layer("thing/post", k, hp=60, max_s=0.3))) for n, k in ((2, 2), (3, 3))],
+    "mother_rook/grounded": [lambda: mix((0, 0, layer("mother_rook/grounded", 1, hp=45)), (0.75, -2, giant("mother_rook/telegraph", 2, 0.7)), (0.95, -3, norm(dsp.speed(take("mother_rook/wing", 2, hp=60), 0.9))))],
+    "mother_rook/hurt": [lambda n=n: cut(giant("rook/hurt", n, 0.5, head=-20), 0.55, 0.2) for n in (1, 2, 3)],
+    "mother_rook/death": [lambda: mix((0, 0, slide(giant("mother_rook/intro", 2, 0.6, max_s=0.9), 0.6)), (0.9, 0, layer("toper/fall", 2, hp=45)), (0.6, -2, layer("mother_rook/death", 1, hp=70)), (1.5, -5, layer("mother_rook/death", 2, hp=120)))],
+    "people/oldman": murmurs("oldman", (1, 0.25, 1.09, 0.72), (1, 2.41, 3.16, 0.7), (1, 3.76, 4.02, 0.72), (1, 4.56, 4.84, 0.7)),
+    "people/woman": murmurs("woman", (1, 0.42, 0.97), (1, 1.57, 2.23), (1, 3.46, 3.78)),
+    "people/hungry": [lambda c=c: dsp.hall(murmur("hungry", *c), 0.8, 0.3) for c in ((1, 0.16, 0.70), (1, 3.40, 4.67), (2, 0.35, 0.92), (2, 2.15, 2.96))],
+    "thing/mill_stop": singles("thing/mill_stop", (1,), hp=60),
+    "thing/beam_fall": singles("thing/beam_fall", (1, 3), hp=55),
+    "thing/knock": singles("thing/knock", (1,), hp=80),
+    "thing/post": singles("thing/post", (2, 3), hp=55),
+    "step/post_in": [lambda: cut(mix((0, 0, layer("thing/post", 1, hp=55)), (0, -1, damp(tower(8, D4), 0.9))), 2.0, 1.0)],
+    "step/bread": [lambda: mix((0, 0, layer("house/oven", 1, hp=100, head=-12, max_s=0.4)), (0.25, -3, note(A5 / 2)), (0.4, -3, note(D5)))],
     "novice/idle": singles("novice/idle", (1, 2), hp=120),
     "novice/telegraph": singles("novice/telegraph", (1, 2, 4), hp=150, head=-18, max_s=0.4),
     "novice/alarm": [alarm],
@@ -775,7 +824,8 @@ EXACT = {
                                         (0.1, -13, layer("thurifer/src_swing", 3, hp=1000, lp=5000))),
 }
 # Loops made from the take of another one: name -> (source, speed, low-pass Hz).
-DERIVED = {"tidewife/swim_loop": ("world/current_loop", 0.55, 700), "house/gate_loop": ("world/rain_loop", 0.85, 650)}
+DERIVED = {"windfall/wasps_loop": ("world/bees_loop", 1.45, 7000), "windfall/roll_loop": ("thing/barrel_loop", 1.7, 2500),
+           "tidewife/swim_loop": ("world/current_loop", 0.55, 700), "house/gate_loop": ("world/rain_loop", 0.85, 650)}
 # name: (take, from s, to s, crossfade s, high-pass Hz, dB above the mean level left to single peaks)
 LOOPS = {
     "hero/area_linger": (2, 0.0, 6.0, 0.5, 50, 14),
@@ -792,6 +842,15 @@ LOOPS = {
     "house/fiddle_loop": (2, 0.0, 14.0, 0.5, 200, 12),
     "world/drove_road_loop": (1, 0.0, 20.0, 2.0, 130, 11),
     "world/rowan_inn_loop": (1, 0.0, 16.0, 2.0, 130, 11),
+    "thing/mill_loop": (1, 2.2, 8.0, 0.8, 60, 10),
+    "thing/grind_loop": (1, 0.0, 8.0, 0.8, 50, 10),
+    "world/orchards_loop": (1, 0.0, 18.0, 2.0, 120, 11),
+    "world/rookery_loop": (1, 0.0, 18.0, 2.0, 120, 11),
+    "world/tithe_barn_loop": (1, 0.0, 16.0, 2.0, 70, 11),
+    "world/threshing_hill_loop": (1, 0.0, 16.0, 2.0, 90, 11),
+    "world/root_cellar_loop": (1, 0.0, 12.0, 1.5, 80, 11),
+    "windfall/wasps_loop": (1, 0.0, 6.0, 0.6, 250, 9),
+    "windfall/roll_loop": (1, 0.0, 5.0, 0.5, 90, 10),
     "world/lane_loop": (1, 0.0, 18.0, 2.0, 60, 10),
     "world/kitchen_loop": (1, 0.0, 16.0, 2.0, 60, 11),
     "world/graveyard_loop": (1, 0.0, 18.0, 2.0, 60, 11),
@@ -839,7 +898,7 @@ def bed(name):
     if dull:
         x = dsp.lowpass(dsp.speed(x, ratio), dull)
     if name in ("wheelbearer/roll_loop", "world/wind_loop", "world/current_loop", "tidewife/swim_loop", "world/bees_loop", "mother_vetch/hand_loop",
-                "world/undercroft_loop", "thing/barrel_loop"):  # its loudness wanders: even it out over half seconds
+                "world/undercroft_loop", "thing/barrel_loop", "world/rookery_loop"):  # its loudness wanders: even it out over half seconds
         w = int(0.5 * SR)
         p = x ** 2 if x.ndim == 1 else (x ** 2).mean(1)
         e = dsp.smooth(p, w)
@@ -925,7 +984,7 @@ PITCH = {"bell/toll_weak": "D5, sour (a second partial 80 cents sharp)", "bell/t
          "event/mute_answer_1": "D3, hum D2, choked", "event/mute_answer_2": "D3, hum D2, half free", "event/mute_answer_3": "D3, hum D2", "event/mute_peal": "D and A in five octaves",
          "chorister/note_1_loop": "D4", "chorister/note_2_loop": "F4", "chorister/note_3_loop": "A4", "chorister/attack": "D4, F4, A4", "choirmaster/downbeat": "D3",
          "choirmaster/fermata": "D3 D4 F4 A4", "step/shrine_1": "D4", "step/shrine_2": "F4", "step/shrine_3": "A4", "step/frame_1": "D4", "step/frame_2": "A4",
-         "step/frame_3": "D5 over D3, D4 and A4", "drover/whistle": "D7", "step/cow_home": "D5 A5", "step/someone_home": "D4 F#4 A4 D5", "ui/choice": "D3", "ui/step_done": "D4 A4 D5", "ui/side_done": "A4 D5",
+         "step/frame_3": "D5 over D3, D4 and A4", "drover/whistle": "D7", "the_reeve/reckoning": "C#4: a half-tone below every bell, on purpose", "step/post_in": "D4", "step/bread": "A4 D5", "step/cow_home": "D5 A5", "step/someone_home": "D4 F#4 A4 D5", "ui/choice": "D3", "ui/step_done": "D4 A4 D5", "ui/side_done": "A4 D5",
          **{f"scrivener/letter_{i + 1}": n for i, n in enumerate("D4 E4 F4 G4 A4 Bb4 C5 D5".split())}}
 
 

@@ -24,7 +24,7 @@ LOUD = {"hero": (-20, 4), "bell": (-17, 3), "gaunt": (-20, 4), "mourner": (-20, 
         "netmender": (-20, 4), "grey_angler": (-20, 4), "shallow_twin": (-20, 4), "strandling": (-20, 4), "tidewife": (-17, 3),
         "boxhound": (-20, 4), "trellis_crawler": (-20, 4), "pitcher_monk": (-20, 4), "skepbearer": (-20, 4), "shriekroot": (-20, 4),
         "graftling": (-22, 4), "root": (-20, 4), "heartroot": (-20, 4), "mother_vetch": (-17, 3), "elite": (-19, 4), "event": (-17, 4),
-        "novice": (-21, 4), "people": (-22, 3), "dog": (-22, 4), "penny": (-22, 4), "house": (-22, 4), "step": (-19, 4), "thing": (-19, 4), "the_heap": (-18, 4), "drover": (-20, 4), "strawbeast": (-19, 4), "weathercock": (-20, 4),
+        "novice": (-21, 4), "people": (-22, 3), "dog": (-22, 4), "penny": (-22, 4), "house": (-22, 4), "step": (-19, 4), "thing": (-19, 4), "the_heap": (-18, 4), "drover": (-20, 4), "windfall": (-21, 4), "toper": (-20, 4), "the_reeve": (-18, 4), "mother_rook": (-17, 4), "strawbeast": (-19, 4), "weathercock": (-20, 4),
         "choirmaster": (-18, 4), "delver": (-20, 4), "scrivener": (-20, 4), "thurifer": (-20, 4), "chorister": (-20, 4)}
 BED, MUSIC = -26, -18
 LONGEST = {"hero": 2.7, "bell": 5.1, "gaunt": 2, "mourner": 2, "penitent": 2, "wheelbearer": 4.5, "world": 4.1, "ui": 3.1,
@@ -33,13 +33,14 @@ LONGEST = {"hero": 2.7, "bell": 5.1, "gaunt": 2, "mourner": 2, "penitent": 2, "w
            "shallow_twin": 2, "strandling": 2, "tidewife": 4.6,
            "boxhound": 2, "trellis_crawler": 2, "pitcher_monk": 2.2, "skepbearer": 2, "shriekroot": 2.6, "graftling": 1.2, "root": 1.8,
            "heartroot": 3.6, "mother_vetch": 7, "elite": 3, "event": 11.1,
-           "novice": 1.5, "drover": 2.2, "strawbeast": 2.3, "weathercock": 2.5, "people": 2.6, "dog": 1.6, "penny": 1.8, "house": 2.3, "step": 5.6, "thing": 3, "the_heap": 3.6, "choirmaster": 3, "delver": 2,
+           "novice": 1.5, "drover": 2.2, "windfall": 1.2, "toper": 2.6, "the_reeve": 4.6, "mother_rook": 5, "strawbeast": 2.3, "weathercock": 2.5, "people": 2.6, "dog": 1.6, "penny": 1.8, "house": 2.3, "step": 5.6, "thing": 3, "the_heap": 3.6, "choirmaster": 3, "delver": 2,
            "scrivener": 1.6, "thurifer": 2, "chorister": 2.2}
 # Who is met together: only their telegraphs have to be told apart.
 TOGETHER = [{"gaunt", "mourner", "penitent", "pallbearer", "candler"}, {"gaunt", "wheelbearer"},
             {"gaunt", "mourner", "penitent", "novice"}, {"gaunt", "mourner", "penitent", "pallbearer", "delver"}, {"gaunt", "mourner", "candler", "pallbearer", "scrivener"},
             {"gaunt", "penitent", "delver", "chorister", "thurifer"}, {"gaunt", "chorister", "choirmaster"}, {"gaunt", "mourner", "the_heap"},
-            {"stookling", "hurdle_ram", "gleaner", "pressman", "rookwife", "rook", "tatterjack"}, {"stookling", "old_harrow"}, {"stookling", "drover", "strawbeast", "weathercock", "gaunt"},
+            {"stookling", "hurdle_ram", "gleaner", "pressman", "rookwife", "rook", "tatterjack"}, {"stookling", "old_harrow"}, {"gleaner", "toper", "stookling", "tatterjack"}, {"toper", "pressman", "gleaner"}, {"the_reeve", "stookling"},
+            {"mother_rook", "rook"}, {"stookling", "drover", "strawbeast", "weathercock", "gaunt"},
             {"cockler", "creelman", "netmender", "grey_angler", "shallow_twin", "strandling"},
             {"boxhound", "trellis_crawler", "pitcher_monk", "skepbearer", "shriekroot", "graftling"}, {"mother_vetch", "heartroot", "shriekroot"}]
 TELEGRAPH_MAX_S, TELEGRAPH_AUDIBLE_S = 0.6, 0.06
@@ -64,10 +65,12 @@ NOTES = {"bell/toll_weak": [587.33], "bell/toll_full": [587.33, 293.66], "bell/t
          "choirmaster/fermata": [146.83, 293.66, 349.23, 440.0], "choirmaster/downbeat": [146.83],
          "step/shrine_1": [293.66], "step/shrine_2": [349.23], "step/shrine_3": [440.0],
          "step/frame_1": [293.66], "step/frame_2": [440.0], "step/frame_3": [293.66, 440.0, 587.33],
+         "the_reeve/reckoning": [277.18], "step/post_in": [293.66], "step/bread": [440.0, 587.33],
          "step/cow_home": [587.33, 880.0], "step/someone_home": [293.66, 440.0, 587.33],
          "ui/step_done": [293.66, 440.0, 587.33], "ui/side_done": [440.0, 587.33]}
 # Seconds that something else in the game counts with.
-EXACT_S = {"chorister/note_1_loop": 3.0, "chorister/note_2_loop": 3.0, "chorister/note_3_loop": 3.0, "thurifer/swing_loop": 1.7, "choirmaster/fermata": 2.0, "novice/alarm": 1.4}
+EXACT_S = {"chorister/note_1_loop": 3.0, "chorister/note_2_loop": 3.0, "chorister/note_3_loop": 3.0, "thurifer/swing_loop": 1.7, "choirmaster/fermata": 2.0, "novice/alarm": 1.4,
+           "the_reeve/count": 3.0}
 
 
 def cents(x, hz):

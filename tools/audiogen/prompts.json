@@ -5747,7 +5747,9 @@
     ],
     "like": "music/drove_road_explore",
     "strength": "low"
-   }
+   },
+   "min_loop": 0.72,
+   "key": "D major"
   },
   "music/rowan_inn": {
    "seconds": 106.667,
@@ -5887,7 +5889,8 @@
       ]
      }
     ]
-   }
+   },
+   "min_loop": 0.55
   }
  },
  "built": {
