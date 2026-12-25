@@ -308,6 +308,10 @@ impl Pose {
             self.sv += V3::new(l.z, 0.0, -l.x) * 9.0 * power;
         }
     }
+    /// What the last blow still does to the body: pitch, -, roll in radians.
+    pub fn shock(&self) -> V3 {
+        self.s
+    }
     pub fn take_steps(&mut self) -> Vec<(V3, bool)> {
         std::mem::take(&mut self.steps)
     }

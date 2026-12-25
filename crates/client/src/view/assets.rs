@@ -333,6 +333,33 @@ impl Assets {
         m
     }
 
+    /// A whole mesh round its own middle.
+    pub fn whole(&self, name: &str) -> Piece {
+        let key = format!("{name}+");
+        if let Some(p) = self.pieces.borrow().get(&key).and_then(|p| p.first()) {
+            return p.clone();
+        }
+        let raw = self.raw(name);
+        let (mut lo, mut hi) = (Vector3::splat(1e9), Vector3::splat(-1e9));
+        for q in &raw.v {
+            lo = lo.coord_min(*q);
+            hi = hi.coord_max(*q);
+        }
+        let at = (lo + hi) * 0.5;
+        let v: Vec<_> = raw.v.iter().map(|q| *q - at).collect();
+        let s = hi - lo;
+        let p = Piece {
+            mesh: Raw::arrays(&v, &raw.n, &raw.u, &raw.i, None),
+            bone: 0,
+            at,
+            r: s.x.min(s.y).min(s.z) * 0.5,
+        };
+        self.pieces
+            .borrow_mut()
+            .insert(key, Rc::new(vec![p.clone()]));
+        p
+    }
+
     /// The loose parts of a figure; made once per kind.
     pub fn pieces(&self, name: &str) -> Rc<Vec<Piece>> {
         if let Some(p) = self.pieces.borrow().get(name) {

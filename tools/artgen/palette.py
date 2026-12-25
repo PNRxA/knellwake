@@ -37,7 +37,7 @@ X=dict(
 DAY=dict(
  stone='2a1f2b 4a4150 6b6068 8d8178 ad9f88 cbbd9c e6dab4 fbf3d2', wall='261b27 41374a 5c5160 7a6e70 9a8c7d bba98d d9c9a4 f4e9c4', moss='1a2620 24382c 35523a 557038 7e8c3a aaa646 d2bf5a efdc86', grass='1d2a22 2a4030 44602f 6d7c33 98933a c2a845 e0c35c f6e08c',
  earth='2b1a22 4a2c2c 6c4334 8f5f41 b07f52 cda069 e5c48c f7e4b6', water='1f2c46 2c4768 3c6a8c 5490a8 7ab4bc a6d3cc d4ece0 ffffff', bark='1c1220 2e1f2e 45303a 5f4647 7c6054 9b7d66 bfa080 e2c9a2', wood='24151e 412736 5f3b37 815440 a2734f c09567 dcba88 f4deb2',
- iron='16121e 262433 3a3a4c 525669 6f7788 949fa8 bfc8c4 eef2e2', heather='2c1a34 4a2a4e 6a3c66 8c547c ae7490 cf9ba4 e8c4bc fbe8da', dust='6b5148 8b6d58 a88a68 c4a67c dbc194 ecd8ae f8eaca fffbe6', rain='6d7c33 98933a c2a845 c2a845 e0c35c e0c35c f6e08c fff6cf')
+ iron='16121e 262433 3a3a4c 525669 6f7788 949fa8 bfc8c4 eef2e2', heather='2c1a34 4a2a4e 6a3c66 8c547c ae7490 cf9ba4 e8c4bc fbe8da', dust='5a4440 6f5648 866a55 9d8064 b59876 cbb08a dfc9a0 f3e2bc', rain='6d7c33 98933a c2a845 c2a845 e0c35c e0c35c f6e08c fff6cf')
 hexs=lambda q:[[int(c[i:i+2],16) for i in (0,2,4)] for c in q.split()]
 ramps=list(R)+list(X); json.dump({n:i for i,n in enumerate(ramps)},open(D+'ramps.json','w')); assert len(ramps)<=64
 base={n:[rgb[names.index(c)] for c in R[n].split()] for n in R}|{n:hexs(X[n]) for n in X}

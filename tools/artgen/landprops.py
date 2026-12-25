@@ -95,9 +95,24 @@ def barn(m,door=False):
     m.add(tube([(-BAY/2,3.62,-.66),(BAY/2,3.62,-.66)],[.13,.13],7),'sack',bias=.4)
 def ladder(m): [m.add(tube([(s*.22,0,.5),(s*.17,2.7,-.35)],[.035,.03],5),'wood',bias=1.5) for s in (1,-1)]; [m.add(tube([(-.22,.3+.3*k,.41-.095*k),(.22,.3+.3*k,.41-.095*k)],[.024]*2,5),'wood',bias=1.8) for k in range(8)]
 def basket(m): m.add(tube([(0,0,0),(0,.16,0),(0,.34,0)],[.17,.23,.27],12),'wicker',bias=.2); [m.add(tube([((.18+.27*y)*np.cos(t),y,(.18+.27*y)*np.sin(t)) for t in np.linspace(0,6.283,15)],[.02]*15,4),'wicker',bias=[.9,-.4][k%2]) for k,y in enumerate(np.arange(.03,.36,.055))]; g=np.random.default_rng(1); [m.add(ell((g.uniform(-.16,.16),.35+g.uniform(0,.07),g.uniform(-.16,.16)),(.062,.058,.062)),'apple',bias=g.uniform(-.2,1)) for _ in range(14)]
+def swing(m):            # hangs from a bough that belongs to the tree beside it
+    m.add(tube([(-1.0,2.35,-.12),(-.3,2.52,.0),(.55,2.46,.0)],[.10,.075,.03],7),'bark',bias=.6); [m.add(tube([(x,2.50,0),(x+.02,1.5,.03),(x+.01,.52,.06)],[.022,.02,.022],5),'sack',bias=1.2) for x in (-.24,.24)]; m.add(cube((0,.50,.06),(.33,.028,.12),(0,4,3)),'wood',bias=1.6); m.add(tube([(.24,.52,.06),(.27,.36,.08)],[.03,.012],5),'red',bias=.4)
+def shrine(m):           # a bell without a tongue under a little roof; ribbons for those who are not called
+    m.add(tube([(0,0,0),(.02,.9,0),(0,1.62,0)],[.085,.070,.062],8),'wood',bias=.8); m.add(ell((0,.05,0),(.30,.10,.26),pw=3),'stone',bias=.5); m.add(ell((.16,.10,.17),(.10,.07,.09)),'moss',bias=.4)
+    m.add(cube((0,1.62,0),(.34,.035,.05)),'wood',bias=1.2); [m.add(cube((s*.17,1.86,.02),(.24,.030,.24),(0,0,s*-40)),'wood',bias=[.4,1.4][s>0]) for s in (1,-1)]; [m.add(tube([(s*.31,1.62,0),(s*.29,1.78,0)],[.03,.03],5),'wood',bias=.9) for s in (1,-1)]; m.add(tube([(0,2.0,-.24),(0,2.02,.30)],[.035,.035],6),'wood',bias=1.8)
+    m.add(tube([(0,1.60,.06),(0,1.55,.10),(0,1.42,.12),(0,1.26,.12),(0,1.22,.12)],[.03,.085,.105,.150,.165],12),'bronze',bias=2.2); m.add(tube([(0,1.215,.12),(0,1.235,.12)],[.14,.12],12),'ink')
+    for k,(x,r_) in enumerate(((-.36,'red'),(-.30,'leafgold'),(.31,'red'),(.37,'linen'))): m.add(tube([(x,1.60,.05),(x+.03,1.40,.08),(x-.02,1.16-.05*(k%3),.09)],[.024,.022,.006],4),r_,bias=1.0+.4*(k%2))
+    for k in range(6): m.add(ell((-.25+.09*k,.16+.02*(k%2),.24),(.045,.042,.045)),'apple' if k%2 else 'leafred',bias=.6)
+def flail(m): m.add(tube([(-.75,.03,0),(.45,.03,.10)],[.022,.024],6),'wood',bias=1.6); m.add(tube([(.45,.03,.10),(.52,.04,.16)],[.018,.018],5),'leather',bias=1.2); m.add(tube([(.52,.04,.16),(.86,.04,-.22)],[.036,.040],7),'wood',bias=1.2)
+def fork(m): m.add(tube([(-.8,.03,0),(.5,.03,0)],[.022,.022],6),'wood',bias=1.6); [m.add(tube([(.5,.03,0),(.62,.03,z),(.92,.05,z*1.1)],[.02,.018,.005],5),'iron',bias=2.0) for z in (-.12,0,.12)]
+def sheaf(m): sh=np.random.default_rng(3); m.add(tube([(-.42,.12,0),(0,.13,0),(.40,.12,0)],[.15,.10,.17],9),'straw',bias=-.6); [m.add(tube([(-.5+sh.uniform(-.08,.08),.12+.11*np.sin(a),.15*np.cos(a)),(0,.13+.09*np.sin(a),.10*np.cos(a)),(.52+sh.uniform(-.08,.1),.12+.14*np.sin(a),.20*np.cos(a))],[.02,.022,.01],4),'straw',bias=sh.choice([-.9,.2,.9])) for a in np.linspace(-.3,3.4,17)]; m.add(tube([(.0,.13+.115*np.sin(t),.115*np.cos(t)) for t in np.linspace(0,6.283,11)],[.022]*11,5),'red',bias=.4)
+def wreck(m):            # a hay cart that has lost a wheel
+    k=Model('_'); k.skinned=False; wain(k); R_=rot((-14,0,-9))
+    for v,n,u,b,w,f in zip(k.V,k.N,k.U,k.B,k.W,k.F): m.V.append(np.maximum(v@R_.T+A([0,.02,0]),[-9,.0,-9])); m.N.append(n@R_.T); m.U.append(u); m.B.append(b); m.W.append(w); m.F.append(f+m.n)
+    m.n+=k.n; c=A([1.1,.05,1.15]); m.add(tube([c+(.45*np.sin(t),.03*np.sin(t),.45*np.cos(t)) for t in np.linspace(0,6.283,21)],[.05]*21,6),'wood',bias=1.4); [m.add(tube([c,c+(.45*np.sin(t),.03*np.sin(t),.45*np.cos(t))],[.026]*2,5),'wood',bias=1.0) for t in np.arange(0,6.2,.785)]
 if __name__=='__main__':
     M=dict(dry=lambda m:drystone(m,-BAY/2,BAY/2,.95,1),dry_b=lambda m:drystone(m,-BAY/2,BAY/2,.95,2),dry_gap=lambda m:drystone(m,-BAY/2,BAY/2,.95,3,gap=.2),dry_low=lambda m:drystone(m,-BAY/2,BAY/2,.58,4),dry_low_b=lambda m:drystone(m,-BAY/2,BAY/2,.58,5),
      dry_side=lambda m:drystone(m,-BAY/2,BAY/2,.85,6,ax=1),dry_side_b=lambda m:drystone(m,-BAY/2,BAY/2,.85,7,ax=1),dry_post=post,hurdle=hurdle,rope=rope,ropepost=ropepost,barn=barn,barn_door=lambda m:barn(m,True))
-    P=dict(gatepost=gatepost,rowan_a=lambda m:trunk(m,11),rowan_b=lambda m:trunk(m,23),rowan_dead=lambda m:trunk(m,35,True),stump=stump,haycock=haycock,cider_press=cider_press,cask_stack=cask_stack,trough=trough,wain=wain,cask=lambda m:cask(m,(0,0,0),ax='y'),ladder=ladder,basket=basket)
+    P=dict(gatepost=gatepost,rowan_a=lambda m:trunk(m,11),rowan_b=lambda m:trunk(m,23),rowan_dead=lambda m:trunk(m,35,True),stump=stump,haycock=haycock,cider_press=cider_press,cask_stack=cask_stack,trough=trough,wain=wain,cask=lambda m:cask(m,(0,0,0),ax='y'),ladder=ladder,swing=swing,shrine=shrine,flail=flail,fork=fork,sheaf=sheaf,wreck=wreck,basket=basket)
     for n,b in M.items(): weapon(n,b,True)
     for n,b in P.items(): weapon(n,b)

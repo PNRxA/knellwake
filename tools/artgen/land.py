@@ -102,10 +102,10 @@ def build(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights
     swap=A.get('swap',{}); HIGH=dict(rowan_a=2.6,rowan_b=2.6,rowan_dead=2.4,haycock=1.4,cider_press=2.6,cask_stack=1.6,barn=3.4,gatepost=1.8)
     solid=[(p['at'][0],p['at'][1],p.get('r',.5)) for p in geo.get('props',[])]
     for p in geo.get('props',[])+[dict(mesh=v[0],at=v[1:3],yaw=v[3] if len(v)>3 else 0,scale=v[4] if len(v)>4 else 1) for v in A.get('props',[])]:
-        k=swap.get(p['mesh'],p['mesh']); (x,z),yaw,s=p['at'],p.get('yaw',0),p.get('scale',1); put(k,x,z,yaw,s,s,s,HIGH.get(k,0))
+        k=A.get('swap_at',{}).get('%g,%g'%tuple(p['at']),swap.get(p['mesh'],p['mesh'])); (x,z),yaw,s=p['at'],p.get('yaw',0),p.get('scale',1); put(k,x,z,yaw,s,s,s,HIGH.get(k,0))
         if k in('rowan_a','rowan_b'): tree(k,x,z,s)
         if k=='rowan_dead': [card(x+rng.normal(0,.7),1.9+rng.uniform(-.3,.8),z+rng.normal(0,.5),C('leaf'),'leafred',.5,2,1,15) for _ in range(26)]
-        rr=dict(haycock=1.1,cider_press=1.5,cask_stack=1.0,wain=1.1).get(k)
+        rr=dict(haycock=1.1,cider_press=1.5,cask_stack=1.0,wain=1.1,wreck=1.0).get(k)
         if rr: [shade.append((x+sx*h_,z+sz*h_,rr*(1-.3*h_),rr*.8*(1-.3*h_))) for h_ in ((.2,.6,1.0) if k!='cider_press' else (.3,.8,1.3,1.8,2.3))]
         for _ in range(int(9*max(p.get('r',.4),.4))): t=rng.uniform(-.5,np.pi+.5); w=max(p.get('r',.4),.35)*1.05; card(x+w*np.cos(t)*1.05,0,z+w*.8*np.sin(t),C('grass'),'grass',rng.uniform(-1.3,.2),0,1)
     # trees beyond the walls, only where they hide nobody: north of everything or far to the side
@@ -165,10 +165,18 @@ def build(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights
                         ww,hh=int(w*PX)-2,int(rng.uniform(.34,.42)*PZ)-1; yy_,xx_=np.mgrid[0:hh,0:ww]; o=(np.abs((xx_+.5)/ww*2-1)**3.2+np.abs((yy_+.5)/hh*2-1)**3.2)<1; s=(slice(y0,y0+hh),slice(x0_,x0_+ww)); l=3.0+rng.choice([-.8,0,0,.7]); lv=np.where(yy_<2,l+1.3,np.where(yy_>hh-3,l-1.4,l)); ramp[s][o]=RAMP['stone']; lev[s][o]=lv[o]
                     x+=w
                 z+=.41
-        if c.get('floor')=='threshing':       # beaten floor: rings trodden by the horse, chaff, a rim of laid stones
-            a=c['rect']; mx,mz=(a[0]+a[2])/2,(a[1]+a[3])/2; R=c.get('r',min(a[2]-a[0],a[3]-a[1])*.40); b=sel([mx-R-1,mz-R-1,mx+R+1,mz+R+1]); rad=np.hypot(X[b]-mx,Z[b]-mz)+(n2[b]-.5)*.35; an=np.arctan2(Z[b]-mz,X[b]-mx); disc=rad<R; lb,rb=lev[b],ramp[b]
-            lb[disc]=(3.7+(n1[b]-.5)*1.6-(((rad*.8+(n1[b]-.5)*.9)%1.0<.12)&(n2[b]>.52))*.9+(n3[b]>.66)*.8)[disc]; rb[disc]=RAMP['earth']; ch=disc&(((n3[b]>.60)&(rad>R*.62))|(n3[b]>.74)); rb[ch]=RAMP['straw']; lb[ch]=(2.6+(n2[b]-.5)*3)[ch]
-            rim=np.abs(rad-R)<.22; seg=((an+np.pi)*R/.62)%1; rb[rim]=RAMP['stone']; lb[rim]=np.where(seg<.10,.6,np.where(rad<R-.08,2.4,4.2))[rim]
+        if c.get('floor')=='threshing':       # beaten floor inside a plait of straw, a sun laid in the middle, tracks of old fires
+            a=c['rect']; mx,mz=(a[0]+a[2])/2,(a[1]+a[3])/2; R=c.get('r',min(a[2]-a[0],a[3]-a[1])*.40); b=sel([mx-R-2,mz-R-2,mx+R+2,mz+R+2]); dx,dz=X[b]-mx,Z[b]-mz; rad=np.hypot(dx,dz)+(n2[b]-.5)*.22; an=np.arctan2(dz,dx); lb,rb=lev[b],ramp[b]; N1,N2,N3=n1[b],n2[b],n3[b]
+            disc=rad<R+.5; lb[disc]=(3.6+(N1-.5)*2.2-(((rad*.8+(N1-.5)*.9)%1.0<.12)&(N2>.52))*.9)[disc]; rb[disc]=RAMP['earth']
+            for t in (.35,1.75,2.9,4.4,5.3):        # scorched furrows run in from the rim
+                u=dx*np.cos(t)+dz*np.sin(t); w=-dx*np.sin(t)+dz*np.cos(t)+.5*np.sin(u*.5+t); q_=(u>3.6+t)&(u<R*.93)&(np.abs(w)<.72+(N2-.5)*.7); cut=np.abs(((w*2.6)%1)-.5)*2; k_=q_&((cut<.55)|(N3>.6)); rb[k_]=RAMP['char']; lb[k_]=np.where(cut<.3,1.0,np.where(N3>.55,3.4,2.3))[k_]
+            ch=disc&(((N3>.62)&(rad>R*.70))|(N3>.80)); rb[ch]=RAMP['straw']; lb[ch]=(2.4+(N2-.5)*3)[ch]
+            def plait(r0,w,n):
+                v=(rad-r0)/w; q_=np.abs(v)<1; seg=((an+np.pi)/(2*np.pi)*n+np.abs(v)*.5)%1; l=np.where(seg<.16,.8,np.where(seg<.45,4.9,np.where(seg<.75,3.8,2.7)))-np.where(v>.55,1.2,0); q_&=N3<.86; rb[q_]=RAMP['straw']; lb[q_]=l[q_]; ed_=(np.abs(v)>=1)&(np.abs(v)<1.16); lb[ed_]=np.minimum(lb[ed_],1.0)
+            plait(R-.3,.34,150); plait(R*.52,.20,90)
+            for k in range(16):         # rays of the sun: long and short sheaves in turn
+                t=2*np.pi*k/16; L=5.2 if k%2==0 else 3.6; u=dx*np.cos(t)+dz*np.sin(t); w=-dx*np.sin(t)+dz*np.cos(t); hw=.40*np.sin(np.clip((u-1.75)/(L-1.75),0,1)*np.pi)**.7+.03; q_=(u>1.75)&(u<L)&(np.abs(w)<hw)&(N3<.80); g_=np.floor(w*13+(N2-.5)*3)%4; rb[q_]=RAMP['straw' if k%2==0 else 'leafgold']; lb[q_]=np.select([g_<1,g_<2,g_<3],[2.0,4.8,3.6],3.0)[q_]; e_=(u>1.75)&(u<L)&(np.abs(w)>=hw)&(np.abs(w)<hw+.05); lb[e_]=np.minimum(lb[e_],1.2)
+            plait(1.45,.22,40); q_=(rad<1.0)&(N3<.8); rb[q_]=RAMP['red']; lb[q_]=np.where(((an*3+rad*4)%1)<.3,2.0,np.where(rad<.45,4.6,3.4))[q_]
     # the brook: a stony bed that runs through, wider than the gameplay says by nothing
     shal=np.zeros(ok.shape,bool)
     for a in F.get('shallows',[]): shal|=(cx>=a[0])&(cx<=a[2])&(cz>=a[1])&(cz<=a[3])
@@ -178,7 +186,9 @@ def build(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights
         if -.6<wd[y,x]<.45 or (wa[y,x] and sh_[y,x]>.45 and rng.random()<.8): w,h=rng.integers(5,15),rng.integers(4,8); yy_,xx_=np.mgrid[0:h,0:w]; o=((xx_+.5)/w*2-1)**2+((yy_+.5)/h*2-1)**2<1; s=(slice(y,y+h),slice(x,x+w)); ramp[s][o]=RAMP['stone']; lev[s][o]=np.where(yy_<2,5,np.where(yy_>h-3,1.6,3.4))[o]; wet[s][o]=0
     # where one steps across: flat stones
     for a in F.get('fords',[]):
-        for k in range(int(a[2]/.8)): x,z=a[0]+(k+.5)*.8-a[2]/2,a[1]+rng.uniform(-.25,.25); y0,x0_=J(z),I(x); w,h=int(.62*PX),int(.62*PZ); yy_,xx_=np.mgrid[0:h,0:w]; o=(np.abs((xx_+.5)/w*2-1)**2.6+np.abs((yy_+.5)/h*2-1)**2.6)<1; s=(slice(y0,y0+h),slice(x0_,x0_+w)); ramp[s][o]=RAMP['stone']; lev[s][o]=np.where(yy_<2,5.4,np.where(yy_>h-4,1.8,3.8))[o]; wet[s][o]=0
+        for k in range(int(a[2]/.52)):
+            x,z=a[0]+(k+.5)*.52-a[2]/2,a[1]+(.30 if k%2 else -.30)+rng.uniform(-.08,.08); w,h=int(rng.uniform(.62,.82)*PX),int(rng.uniform(.50,.62)*PZ); y0,x0_=J(z)-h//2,I(x)-w//2; yy_,xx_=np.mgrid[0:h+4,0:w]; o=(np.abs((xx_+.5)/w*2-1)**2.6+np.abs((yy_+.5)/h*2-1)**2.6)<1; o2=(np.abs((xx_+.5)/w*2-1)**2.6+np.abs((yy_-3.5)/h*2-1)**2.6)<1; s=(slice(y0,y0+h+4),slice(x0_,x0_+w)); q_=o2&~o; ramp[s][q_]=RAMP['stone']; lev[s][q_]=1.0; wet[s][o|o2]=0; ramp[s][o]=RAMP['stone']; lev[s][o]=np.where(yy_<2,5.6,np.where((xx_*3+yy_*7)%11<1.5,4.6,3.9))[o]
+    gm0=ramp==RAMP['grass']
     # fallen leaves, thick under the crowns
     LP=[["55","4 "],["5 ","44"],["555"," 4 "],["5","4"],["54"],[" 5","54"]]
     def leaf(y,x,rp,b):
@@ -189,6 +199,18 @@ def build(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights
     for k,x,z,yaw,s,*_ in [p for p in place if p[0] in('rowan_a','rowan_b')]:
         for _ in range(1100): a=rng.uniform(0,6.283); w=abs(rng.normal(0,1.05))*2; leaf(J(z+.3+w*np.sin(a)),I(x+w*np.cos(a)*1.2),'leafred' if k=='rowan_a' else 'leafgold',rng.integers(-1,2)-.5)
         for _ in range(7): a=rng.uniform(0,6.283); w=rng.uniform(.5,2.0); card(x+w*np.cos(a),0,z+w*np.sin(a)*.8,C('apple' if k=='rowan_b' else 'berry'),'red',0,0,0)
+    def drift(x,z,rx,rz,rp,n):          # a heap of leaves: dense in the middle, ragged at the rim
+        for _ in range(n): a=rng.uniform(0,6.283); w=np.sqrt(rng.random())*rng.uniform(.55,1.15); leaf(J(z+rz*w*np.sin(a)),I(x+rx*w*np.cos(a)),rp if rng.random()<.8 else 'straw',rng.integers(-2,2)*.8)
+        for _ in range(int(n/30)): a=rng.uniform(0,6.283); w=np.sqrt(rng.random()); card(x+rx*w*np.cos(a),.02+.10*(1-w),z+rz*w*np.sin(a),C('leaf'),rp,rng.uniform(-1,1.2),0,1)
+    for k,x,z,yaw,s_,*_ in [p for p in place if p[0] in('rowan_a','rowan_b')]:
+        rp='leafred' if k=='rowan_a' else 'leafgold'
+        for _ in range(4): a=rng.uniform(0,6.283); w=rng.uniform(.7,2.3); drift(x+w*np.cos(a),z+.2+w*.7*np.sin(a),rng.uniform(.5,1.1),rng.uniform(.25,.5),rp,int(rng.uniform(90,240)))
+        for _ in range(16): a=rng.uniform(0,6.283); w=rng.uniform(.6,2.9); card(x+w*np.cos(a),0,z+.2+w*np.sin(a)*.75,C('apple'),'red',rng.uniform(-.6,.6),0,0)
+    for k,x,z,yaw,sx_,*_ in [p for p in place if p[0] in('dry','dry_b','dry_gap','hurdle','barn')]:       # the wind has swept them against the walls
+        if rng.random()<.45: drift(x+rng.uniform(-.7,.7),z+.38,rng.uniform(.4,1.0),rng.uniform(.12,.24),rng.choice(['leafred','leafgold']),int(rng.uniform(60,150)))
+    for _ in range(int(WX*WZ/46)):       # islands of long grass
+        x,z=rng.uniform(X0+2,X0+WX-2),rng.uniform(Z0+2,Z0+WZ-2)
+        if gm0[J(z),I(x)] and S[J(z),I(x)]>-4: n=rng.integers(8,26); [card(x+rng.normal(0,.42),0,z+rng.normal(0,.26),C('tall' if rng.random()<.8 else 'thistle'),'stubble' if rng.random()<.35 else 'grass',rng.uniform(-.6,1.0),0,3) for _ in range(n)]
     lf=vn(46,31,2)
     for _ in range(int(WX*WZ*1.6)): y,x=rng.integers(2,H-5),rng.integers(2,W-6); leaf(y,x,rng.choice(['leafred','leafgold','leafgold','straw']),rng.integers(-1,1)) if lf[y,x]>.56 else None
     # ---------------------------------------------------------------- standing grass, stubble, flowers, reeds
@@ -206,6 +228,9 @@ def build(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights
     for x,z,rx,rz in shade:
         b=sel([x-rx*1.3,z-rz*1.3,x+rx*1.3,z+rz*1.3])
         if b[0].stop>b[0].start and b[1].stop>b[1].start: sun[b]=np.maximum(sun[b],1-np.hypot((X[b]-x)/rx,(Z[b]-z)/rz))
+    big,mid=vn(150,81,2),vn(64,82,2)
+    for c in courts:
+        if 'sun' in c: b=sel([c['rect'][0]-3,c['rect'][1]-3,c['rect'][2]+3,c['rect'][3]+3]); f=nd.gaussian_filter(np.pad(np.ones((max(b[0].stop-b[0].start-120,1),max(b[1].stop-b[1].start-160,1)),np.float32),((60,60),(80,80)))[:sun[b].shape[0],:sun[b].shape[1]],24); q_=(big[b]*.55+mid[b]*.45); th=np.quantile(q_,c['sun']); sun[b]=np.maximum(sun[b],np.where(f>.5,(q_-th)*7,-9))
     fleck=np.maximum(vn(9,71,1)-.5,0)*2.2; lit=~clean(sun+(n3-.5)*.55-fleck*(sun<.75)*.9>.03,3,1); Image.fromarray((lit*255).astype(np.uint8)).save(out+'window.kpng','PNG',optimize=True)
     air=np.zeros((H//2,W//2,4),np.float32); Sh=S[::2,::2]; f=A.get('fog',{}); u=np.clip((f.get('inner',1.)-Sh)/(f.get('inner',1.)+f.get('outer',5.)),0,1); air[...,3]=u*u*(3-2*u)*f.get('amount',.6)
     Image.fromarray((np.clip(air,0,1)*255).astype(np.uint8)).save(out+'air.kpng','PNG',optimize=True)

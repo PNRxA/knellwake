@@ -319,6 +319,7 @@ impl Area {
         self.leaves(fx, t, centre, half);
         if let Some(f) = &mut self.flora {
             f.near(&self.assets, centre, half);
+            f.char(&fx.take_burnt());
             f.tick(if still { (tk / 4.0).floor() * 4.0 } else { tk }, self.gust);
         }
         // what stands between the camera and the hero turns to a grid
@@ -360,6 +361,9 @@ impl Area {
             let ramp = if i % 3 == 0 { r.leafred } else { r.leafgold };
             fx.leaf(q, cell, ramp, 0.2 + 1.2 * turn.sin(), i % 2 == 0);
         }
+    }
+    pub fn open_land(&self) -> bool {
+        self.desc.day > 0.5
     }
     /// Crowns open over these: x, z, radius, height of the middle.
     pub fn open(&mut self, at: &[Vector4]) {

@@ -21,9 +21,11 @@
 
 pub mod area;
 pub mod assets;
+mod beast;
 pub mod clips;
 pub mod cloth;
 pub mod demo;
+mod demo_harvest;
 pub mod figure;
 mod flora;
 pub mod fx;
@@ -300,6 +302,7 @@ impl View {
             &mut self.fx.mark_mat,
         )?;
         self.fx.ground = a.desc.walk.clone();
+        self.fx.soil = a.open_land();
         self.area = Some(a);
         Ok(())
     }
@@ -377,7 +380,7 @@ impl View {
         let Some(f) = self.figures.get_mut(&id) else {
             return;
         };
-        let boss = f.kind == Kind::Wheelbearer;
+        let boss = f.kind.is_boss();
         // white is for one figure at a time; when a blow hits many, the others only light up
         let white = self.time - self.last_white > 0.12;
         if white {
@@ -387,7 +390,12 @@ impl View {
         f.pose.recoil(dir, power * if boss { 0.4 } else { 1.0 });
         let p = f.center() - dir * (0.25 * f.scale());
         let had = self.fx.trauma;
-        self.fx.impact(p, dir, power, true);
+        let made = f.is_made();
+        self.fx.impact(p, dir, power, !made);
+        if made {
+            self.fx
+                .straw(p, 5 + (4.0 * power) as usize, 2.4 + power, dir * 0.8);
+        }
         if mine {
             let stop = [0.05, 0.10, 0.18][((power as usize).max(1) - 1).min(2)];
             self.hitstop(&[id], stop);
@@ -418,6 +426,16 @@ impl View {
         };
         f.dead = true;
         f.look_at(None);
+        // what is made falls to pieces; the horse sinks down first
+        let how = match (f.is_made(), f.kind) {
+            (true, Kind::OldHarrow) => {
+                f.play(Act::HarrowFall, 1.0);
+                self.fades.push((id, 2.6));
+                return;
+            }
+            (true, _) if how != Death::Dissolve => Death::Burst,
+            _ => how,
+        };
         match how {
             Death::Burst => {
                 self.fx.burst(f, dir, power);
@@ -489,6 +507,12 @@ impl View {
             self.vel = V3::ZERO;
         }
     }
+    /// Where the followed figure is.
+    pub fn hero_at(&self) -> Option<V3> {
+        self.me
+            .and_then(|m| self.figures.get(&m))
+            .map(|f| f.pose.pos)
+    }
     /// What the camera should frame this frame (hero, or a point between hero and boss). Without a call it is the followed figure.
     pub fn frame(&mut self, at: V3) {
         self.goal = at;
@@ -555,6 +579,36 @@ impl View {
             .set_position(self.shift - Vector2::splat(EDGE as f32) * k);
     }
 
+    /// Whoever burns, burns: flames over the straw.
+    fn fires(&mut self) {
+        for (id, f) in self
+            .figures
+            .iter()
+            .filter(|x| x.1.visible && x.1.lit && x.1.is_made())
+        {
+            let s = *id as f32 * 0.31;
+            let c = f.center();
+            if f.kind == Kind::OldHarrow {
+                let h = f.bone(Bone::Hips).origin;
+                self.fx.blaze(c + V3::new(0.0, 0.45, 0.0), 0.8, 1.05, 9, s);
+                self.fx
+                    .blaze(h + V3::new(0.0, 0.45, 0.0), 0.75, 0.85, 8, s + 0.5);
+                let n = f.bone(Bone::Head).origin;
+                self.fx.blaze(
+                    n.lerp(c, 0.5) + V3::new(0.0, 0.3, 0.0),
+                    0.35,
+                    0.7,
+                    3,
+                    s + 0.2,
+                );
+                self.fx
+                    .light(c + V3::new(0.0, 0.6, 0.8), 5.2, 2.2, Hue::Candle, true);
+            } else {
+                self.fx.blaze(c, f.radius(), 0.55, 3, s);
+                self.fx.light(c, 2.4, 1.3, Hue::Candle, false);
+            }
+        }
+    }
     /// Crowns must not hide the hero nor whoever stands near them.
     fn part_leaves(&mut self, hero: Option<V3>) {
         let Some((h, a)) = hero.zip(self.area.as_mut()) else {
@@ -585,6 +639,7 @@ impl View {
         let creep = if self.slow > 0.0 { 0.3 } else { 1.0 };
         self.slow -= dt;
         let fx_dt = dt * creep;
+        self.fx.centre = self.centre;
         // limbs
         let mut events = Vec::new();
         for (id, f) in &mut self.figures {
@@ -607,7 +662,7 @@ impl View {
                 Event::Cue(c) => self.fx.cue(c, f),
                 Event::Step(p, _) => {
                     let wet = self.area.as_ref().is_some_and(|a| a.wetness(p) == 2);
-                    let heavy = f.kind == Kind::Wheelbearer;
+                    let heavy = f.kind.is_boss();
                     self.fx.step(p, wet, heavy);
                     if heavy {
                         self.fx.trauma = self.fx.trauma.max(0.30);
@@ -627,6 +682,12 @@ impl View {
             };
             if f.visible && !f.flying() {
                 *wait -= dt;
+                if *wait <= 0.0 && f.kind == Kind::OldHarrow {
+                    self.fx.burst(f, V3::ZERO, 2.0);
+                    self.fx.trauma = 1.0;
+                    f.show(false);
+                    continue;
+                }
                 if *wait <= 0.0 && f.fade.is_none() {
                     f.fade = Some((0.0, 1.1));
                 }
@@ -670,6 +731,8 @@ impl View {
             self.size.1 as f32 / 2.0 / (PPM * SP),
         );
         if let Some(a) = &mut self.area {
+            let (d, k) = self.fx.wind();
+            a.gust = Vector4::new(d.x, d.z, k, 1e4);
             a.tick(
                 &mut self.fx,
                 self.time,
@@ -683,6 +746,7 @@ impl View {
                 .light(V3::new(p.x, 1.5, p.z + 0.55), 2.6, 1.25, Hue::Warden, true);
         }
         self.part_leaves(hero_pos);
+        self.fires();
         let mut seen = Vec::new();
         let mut bodies = Vec::new();
         for (id, f) in &self.figures {

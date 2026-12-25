@@ -4,8 +4,11 @@
 use std::rc::Rc;
 
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
+use godot::classes::image::Format;
 use godot::classes::multi_mesh::TransformFormat;
-use godot::classes::{Mesh, MultiMesh, MultiMeshInstance3D, Node3D, ShaderMaterial};
+use godot::classes::{
+    Image, ImageTexture, Mesh, MultiMesh, MultiMeshInstance3D, Node3D, ShaderMaterial,
+};
 use godot::obj::{NewAlloc, NewGd};
 use godot::prelude::*;
 
@@ -24,6 +27,8 @@ pub struct Flora {
     squares: Vec<(f32, f32, usize, usize, bool)>,
     root: Gd<Node3D>,
     mat: Gd<ShaderMaterial>,
+    burnt: Gd<Image>,
+    burnt_tex: Gd<ImageTexture>,
 }
 
 /// One card -> 12 numbers of its place, 4 of colour, 4 of its own, as the engine wants them.
@@ -58,6 +63,22 @@ impl Flora {
     ) -> Self {
         let mut mat = material("foliage", &[("atlas", a.atlas.to_variant())]);
         mat.set_shader_parameter("box", &a.boxes().to_variant());
+        let (w, h) = (rect[2].ceil() as i32, rect[3].ceil() as i32);
+        let blank = PackedByteArray::from(vec![0u8; (w * h) as usize]);
+        let burnt =
+            Image::create_from_data(w, h, false, Format::L8, &blank).unwrap_or_else(Image::new_gd);
+        let burnt_tex =
+            ImageTexture::create_from_image(&burnt).unwrap_or_else(ImageTexture::new_gd);
+        for (k, v) in [
+            ("burnt", burnt_tex.to_variant()),
+            (
+                "rect",
+                Vector4::new(rect[0], rect[1], rect[2], rect[3]).to_variant(),
+            ),
+            ("char_ramp", f32::from(a.ramp.char).to_variant()),
+        ] {
+            mat.set_shader_parameter(k, &v);
+        }
         let squares = squares
             .iter()
             .filter(|s| (s.2 + s.3) * CARD <= data.len())
@@ -69,6 +90,8 @@ impl Flora {
             squares,
             root: root.clone(),
             mat,
+            burnt,
+            burnt_tex,
         }
     }
     /// Build what comes near the picture.
@@ -106,6 +129,18 @@ impl Flora {
                 Vector3::new(SIDE + 1.0, 6.5, SIDE + 1.4),
             ));
             self.root.add_child(&n);
+        }
+    }
+    /// What stood here is charred.
+    pub fn char(&mut self, at: &[Vector3]) {
+        for p in at {
+            let (x, y) = ((p.x - self.rect[0]) as i32, (p.z - self.rect[1]) as i32);
+            if x >= 0 && y >= 0 && x < self.burnt.get_width() && y < self.burnt.get_height() {
+                self.burnt.set_pixel(x, y, Color::WHITE);
+            }
+        }
+        if !at.is_empty() {
+            self.burnt_tex.update(&self.burnt);
         }
     }
     pub fn tick(&mut self, tick: f32, gust: Vector4) {

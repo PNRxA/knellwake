@@ -31,6 +31,11 @@ fn reach(k: Kind) -> f32 {
         Kind::Penitent => 1.9,
         Kind::Candler => 6.0,
         Kind::Wheelbearer => 3.0,
+        Kind::Gleaner => 4.6,
+        Kind::Pressman | Kind::Rookwife => 5.0,
+        Kind::HurdleRam => 5.5,
+        Kind::Rook => 2.2,
+        Kind::Tatterjack => 1.7,
         _ => 1.35,
     }
 }
@@ -41,12 +46,13 @@ fn pace(k: Kind) -> f32 {
         Kind::Penitent => 1.5,
         Kind::Pallbearer => 1.35,
         Kind::Candler => 1.2,
+        Kind::Stookling | Kind::Rook => 3.0,
         _ => 1.6,
     }
 }
 fn health(k: Kind) -> f32 {
     match k {
-        Kind::Gaunt => 1.0,
+        Kind::Gaunt | Kind::Stookling | Kind::Rook => 1.0,
         Kind::Mourner | Kind::Candler => 2.0,
         Kind::Wheelbearer => 1e9,
         _ => 4.0,
@@ -107,6 +113,7 @@ enum Late {
     NovaGoes(V3, f32),
     TollGoes(bool),
     Loot(V3, u8),
+    Spill(V3),
 }
 
 impl Play {
@@ -374,6 +381,9 @@ impl Play {
                         }
                     }
                 }
+                Late::Spill(p) => {
+                    view.fx.slick(p, 2.4, 7.0);
+                }
                 Late::Loot(p, tier) => {
                     view.fx.loot(p, tier);
                 }
@@ -433,9 +443,23 @@ impl Play {
             let to = hero.0 - m.p;
             let dist = to.length();
             if m.busy > 0.0 {
-                m.v *= (-6.0 * dt).exp();
+                let drag = if m.kind == Kind::HurdleRam && m.busy > 0.2 {
+                    0.4
+                } else {
+                    6.0
+                };
+                m.v *= (-drag * dt).exp();
                 if m.lands > 0.0 {
                     m.lands -= dt;
+                    if m.lands <= 0.0 && m.kind == Kind::HurdleRam {
+                        m.v = V3::new(m.yaw.sin(), 0.0, m.yaw.cos()) * 9.0;
+                    }
+                    if m.lands <= 0.0 && m.kind == Kind::Pressman {
+                        let to = m.p + flat(to) * dist.min(5.5);
+                        view.fx
+                            .lob("pm_cask", m.p + V3::new(0.0, 2.0, 0.0), to, 0.7);
+                        self.late.push((t + 0.7, Late::Spill(to)));
+                    }
                     if m.lands <= 0.0 && m.kind == Kind::Candler {
                         let p = view.muzzle(m.id);
                         let id = 1000 + self.next_shot;
@@ -459,7 +483,15 @@ impl Play {
                 }
                 // a few press in, the others circle in a wider ring, as attack tokens in the simulation make them
                 let rank = ranks[i];
-                if rank >= 5 && m.kind != Kind::Candler {
+                let far = matches!(
+                    m.kind,
+                    Kind::Candler
+                        | Kind::Gleaner
+                        | Kind::Pressman
+                        | Kind::Rookwife
+                        | Kind::HurdleRam
+                );
+                if rank >= 5 && !far {
                     let ring = 2.9 + 0.36 * (rank as f32 - 5.0).sqrt();
                     let round = V3::new(to.z, 0.0, -to.x).normalized_or_zero()
                         * if i % 2 == 0 { 0.8 } else { -0.8 };
@@ -497,6 +529,14 @@ impl Play {
                         Kind::Penitent => Act::Thrust,
                         Kind::Pallbearer => Act::Bash,
                         Kind::Candler => Act::Fling,
+                        Kind::Stookling if i % 3 == 0 => Act::Hop,
+                        Kind::Stookling => Act::Peck,
+                        Kind::HurdleRam => Act::Charge,
+                        Kind::Gleaner => Act::RakeIn,
+                        Kind::Pressman => Act::Lob,
+                        Kind::Rookwife => Act::Scold,
+                        Kind::Rook => Act::Stoop,
+                        Kind::Tatterjack => Act::Mow,
                         _ => continue,
                     };
                     m.lands = view.act(m.id, a, 1.0);
@@ -509,6 +549,19 @@ impl Play {
                     match m.kind {
                         Kind::Penitent => {
                             view.warn(Shape::Lane(0.45, 2.7), at, y, m.lands);
+                        }
+                        Kind::HurdleRam => {
+                            view.warn(Shape::Lane(0.7, 9.0), at, y, m.lands);
+                        }
+                        Kind::Gleaner => {
+                            view.warn(Shape::Lane(0.55, 6.6), at, y, m.lands);
+                        }
+                        Kind::Pressman => {
+                            let p = m.p + flat(to) * dist.min(5.5);
+                            view.warn(Shape::Circle(1.6), p, 0.0, m.lands + 0.7);
+                        }
+                        Kind::Tatterjack => {
+                            view.warn(Shape::Cone(2.3, 1.7), m.p, y, m.lands);
                         }
                         Kind::Pallbearer => {
                             view.warn(Shape::Cone(1.9, 0.6), at, y, m.lands);
@@ -579,6 +632,7 @@ pub struct KnellDemo {
     hud: Option<Hud>,
     play: Option<Play>,
     boss: Option<Boss>,
+    stage: Option<super::demo_harvest::Stage>,
     args: HashMap<String, String>,
     t: f32,
     frame: i64,
@@ -715,11 +769,13 @@ impl KnellDemo {
             .map_or(Vector2::new(1280.0, 720.0), |r| r.get_visible_rect().size);
         v.resize((size.x as i32, size.y as i32));
         v.show_reads(self.args.contains_key("reads"));
-        let area = self
-            .args
-            .get("area")
-            .cloned()
-            .unwrap_or_else(|| "cloister".into());
+        let area = self.args.get("area").cloned().unwrap_or_else(|| {
+            let land = matches!(
+                self.show.to_string().as_str(),
+                "beasts" | "harvest" | "harrow"
+            );
+            if land { "rowanfall" } else { "cloister" }.into()
+        });
         v.load_area(&area)?;
         if let Some(a) = v.area.as_mut().filter(|_| self.args.contains_key("pan")) {
             a.desc.weather.rain = 0;
@@ -733,7 +789,33 @@ impl KnellDemo {
         };
         match self.show.to_string().as_str() {
             "crowd" => self.open_crowd(&mut v, 40),
+            "harvest" => self.open_harvest(&mut v),
+            "harrow" => {
+                let c = place(&v, "threshing");
+                let (stage, script) = super::demo_harvest::harrow(&mut v, c);
+                let script = script.into_iter().map(|(t, d)| (t, d.into())).collect();
+                self.play = Some(Play::new(&mut v, c + V3::new(-5.0, 0.0, 3.4), script));
+                self.stage = Some(stage);
+            }
             "boss" => self.open_boss(&mut v),
+            "beasts" => {
+                let text = |k: &str, or: &str| self.args.get(k).cloned().unwrap_or(or.into());
+                let at = text("at", "start");
+                let mut c = at.split(',').filter_map(|x| x.parse::<f32>().ok());
+                let p = match (c.next(), c.next()) {
+                    (Some(x), Some(z)) => V3::new(x, 0.0, z),
+                    _ => place(&v, &at),
+                };
+                let face = self.num("face", 0.6);
+                v.cut_to(p);
+                self.stage = Some(super::demo_harvest::beasts(
+                    &mut v,
+                    p,
+                    &text("who", "all"),
+                    &text("do", "idle"),
+                    face,
+                ));
+            }
             "tour" => {
                 let at = self.args.get("at").cloned().unwrap_or_default();
                 let mut c = at.split(',').filter_map(|x| x.parse::<f32>().ok());
@@ -845,6 +927,55 @@ impl KnellDemo {
         self.play = Some(p);
     }
 
+    fn open_harvest(&mut self, v: &mut View) {
+        let c = V3::new(78.0, 0.0, -13.0);
+        // a strip of the stubble behind them is on fire
+        let mut fire = super::demo_harvest::Stage::default();
+        fire.fire(c + V3::new(3.0, 0.0, -4.5));
+        self.stage = Some(fire);
+        let script = vec![
+            (0.10, Do::Go(-1.6, 0.5)),
+            (0.95, Do::Light),
+            (1.45, Do::Light2),
+            (2.05, Do::Heavy),
+            (3.20, Do::Dash(-2.2, 1.0)),
+            (3.80, Do::Go(0.4, 0.8)),
+            (4.35, Do::Light),
+            (4.90, Do::Light2),
+            (5.55, Do::Roll(2.4, -1.0)),
+            (6.15, Do::Leap),
+            (7.60, Do::Light),
+            (8.15, Do::Peal),
+            (9.10, Do::Go(-0.6, 0.2)),
+            (9.60, Do::Heavy),
+        ];
+        let mut p = Play::new(v, c + V3::new(-3.6, 0.0, 1.2), script);
+        p.centre = c;
+        use Kind as K;
+        for (k, x, z) in [
+            (K::HurdleRam, 5.6, 2.6),
+            (K::Gleaner, 2.2, -4.0),
+            (K::Pressman, 6.6, -1.6),
+            (K::Rookwife, -2.6, -4.6),
+            (K::Tatterjack, 3.4, 3.8),
+            (K::Rook, -0.5, -4.4),
+            (K::Rook, 0.6, -5.0),
+            (K::Rook, 4.4, -4.2),
+        ] {
+            p.add(v, k, c + V3::new(x, 0.0, z));
+        }
+        for i in 0..20 {
+            let a = i as f32 * 2.399;
+            let r = 1.8 + 0.85 * (i as f32).sqrt();
+            p.add(
+                v,
+                K::Stookling,
+                c + V3::new(a.cos() * r + 0.4, 0.0, a.sin() * r * 0.8),
+            );
+        }
+        self.play = Some(p);
+    }
+
     fn open_boss(&mut self, v: &mut View) {
         let c = v
             .area
@@ -908,6 +1039,9 @@ impl KnellDemo {
         };
         if let Some(p) = &mut self.play {
             p.giant = self.boss.as_ref().map(|b| b.p);
+            if self.show == "harrow" {
+                p.giant = self.stage.as_ref().map(|s| s.actors[0].p);
+            }
             p.step(view, t, dt);
             // the camera leads a little towards the thick of it
             let near: Vec<V3> = p
@@ -1017,6 +1151,10 @@ impl KnellDemo {
             };
             view.frame(p.hero.p.lerp(b.p, mix));
         }
+        if let Some(s) = &mut self.stage {
+            s.held = self.play.is_some();
+            s.step(view, t, dt);
+        }
         if let Some(v) = self.args.get("pan").and_then(|v| v.parse::<f32>().ok()) {
             // a slow glide for the crawl test: only the camera moves
             let at = view
@@ -1025,6 +1163,10 @@ impl KnellDemo {
                 .and_then(|a| a.spawn("chapter"))
                 .unwrap_or(V3::ZERO);
             view.cut_to(at + V3::new(v * t, 0.0, v * 0.6 * t));
+        }
+        // wind to show: announced at 2 s
+        if self.args.contains_key("gust") && t >= 2.0 && t - dt < 2.0 {
+            view.fx.gust(V3::new(1.0, 0.0, 0.25), 1.6, 1.6);
         }
         view.advance(dt);
         self.card -= dt;
@@ -1077,6 +1219,19 @@ impl KnellDemo {
             });
             h.tip = (self.show == "hud").then(Tip::sample);
             h.advance(view, dt);
+        }
+    }
+}
+
+impl From<super::demo_harvest::Hero> for Do {
+    fn from(h: super::demo_harvest::Hero) -> Self {
+        use super::demo_harvest::Hero as H;
+        match h {
+            H::Go(x, z) => Do::Go(x, z),
+            H::Roll(x, z) => Do::Roll(x, z),
+            H::Light => Do::Light,
+            H::Heavy => Do::Heavy,
+            H::Leap => Do::Leap,
         }
     }
 }

@@ -35,12 +35,12 @@ def patch(m,p,w,h,e,ramp,bias=.4): m.add(cube(p,(w,h,.012),e,bev=.1),ramp,bias=b
 # ------------------------------------------------------------------------------------------------ Stookling: a sheaf that got up. Origin between the feet
 def st_body(m):
     m.add(tube([(0,.10,0),(0,.30,0),(0,.46,0),(0,.62,0),(0,.80,.02)],[.235,.185,.125,.165,.10],12),'straw',bias=-.7)
-    stalks(m,(0,0,0),.13,.29,.44,.05,26,1,th=.026); stalks(m,(0,0,0),.12,.20,.46,.10,14,2,th=.024,bias=.5); stalks(m,(0,0,0),.11,.20,.46,.90,22,3,th=.024,bias=.3); stalks(m,(0,0,0),.06,.10,.6,1.0,9,4,th=.022,bias=.9)
+    stalks(m,(0,0,0),.13,.35,.44,.03,28,1,th=.028); stalks(m,(0,0,0),.12,.20,.46,.10,14,2,th=.024,bias=.5); stalks(m,(0,0,0),.11,.27,.46,.88,26,3,th=.026,bias=.3); stalks(m,(0,0,0),.06,.10,.6,1.0,9,4,th=.022,bias=.9)
     g=np.random.default_rng(5)
-    for i in range(13): a=2*PI*i/13; r=.20+.03*(i%2); m.add(ell((np.sin(a)*r,.90+.05*(i%3),np.cos(a)*r),(.028,.062,.028),(np.degrees(np.cos(a))*.4,0,-np.degrees(np.sin(a))*.4)),'gold' if i%4 else 'straw',bias=g.uniform(-.3,.9))
+    for i in range(13): a=2*PI*i/13; r=.27+.05*(i%2); m.add(ell((np.sin(a)*r,.90+.03*(i%3),np.cos(a)*r),(.028,.070,.028),(np.degrees(np.cos(a))*1.1,0,-np.degrees(np.sin(a))*1.1)),'gold' if i%4 else 'straw',bias=g.uniform(-.3,.9))
     band(m,(0,.45,0),.150,'red',.036,bias=.8); m.add(tube([(.05,.45,.15),(.16,.36,.21),(.20,.26,.19)],[.03,.026,.006],5),'red',bias=.2); m.add(tube([(-.02,.45,.15),(-.10,.34,.23),(-.09,.24,.22)],[.03,.024,.006],5),'red',bias=.6)
-    for s in (1,-1): m.add(ell((s*.068,.665,.142),(.044,.056,.035),(0,0,s*14)),'ink')
-    m.add(tube([(-.055,.565,.150),(0,.545,.158),(.055,.565,.150)],[.016]*3,5),'ink')
+    for s in (1,-1): m.add(ell((s*.066,.655,.146),(.050,.026,.035),(0,0,s*-24)),'ink')
+    m.add(ell((0,.50,.150),(.022,.030,.03)),'ink')
     for s in (1,-1): m.add(tube([(s*.13,.50,.02),(s*.27,.43,.10),(s*.30,.33,.21)],[.04,.032,.026],6),'straw',bias=-.2); [m.add(tube([(s*.30,.33,.21),(s*(.30+.05*k),.25+.01*k,.27-.02*abs(k))],[.014,.004],4),'straw',bias=.8) for k in (-1,0,1)]
 def st_leg(m): m.add(tube([(0,.02,0),(0,-.10,.01),(0,-.19,0)],[.050,.040,.035],6),'straw',bias=-.6); band(m,(0,-.09,.005),.046,'sack',.014); m.add(ell((0,-.205,.035),(.055,.032,.085)),'straw',bias=.3)
 # ------------------------------------------------------------------------------------------------ Hurdle Ram: hurdles set up like a tent on four posts. Origin = middle of the back, 0.95 above the floor
@@ -78,8 +78,8 @@ def gl_torso(m):
 def gl_head(m):          # origin at the throat
     m.add(ell((0,.13,.03),(.095,.135,.11)),'sack',bias=-.3); m.add(tube([(0,.13,.12),(0,.09,.26),(0,.03,.36)],[.040,.030,.006],6),'wood',bias=1.8)     # a peg for a nose
     [m.add(ell((s*.045,.155,.118),(.025,.030,.02)),'ink') for s in (1,-1)]; m.add(tube([(-.045,.04,.115),(0,.03,.125),(.045,.045,.115)],[.011]*3,4),'ink')
-    V,F=skirt([(.33,.03,.03,-.02),(.32,.105,.105,-.02),(.24,.155,.155,-.01),(.225,.16,.16,.0),(.20,.36,.35,.05),(.17,.45,.44,.07),(.185,.44,.43,.07)],28); [V.__setitem__((j*28+i,1),V[j*28+i,1]+[0,0,0,0,.02,.05,.05][j]*np.sin(2*PI*i/28*3+1)) for j in range(7) for i in range(28)]; m.add((V,F),'straw',bias=-.2)
-    band(m,(0,.235,-.01),.165,'leafred',.030,bias=-.2); m.add(tube([(-.15,.22,.05),(-.12,.02,.06),(0,-.04,.07),(.12,.02,.06),(.15,.22,.05)],[.018]*5,5),'leafred',bias=-.8)
+    V,F=skirt([(.33,.03,.03,-.02),(.32,.105,.105,-.02),(.24,.155,.155,-.01),(.225,.16,.16,.0),(.20,.33,.31,.0),(.17,.42,.38,.0),(.185,.41,.37,.0)],28); [V.__setitem__((j*28+i,1),V[j*28+i,1]+[0,0,0,0,.02,.05,.05][j]*np.sin(2*PI*i/28*3+1)) for j in range(7) for i in range(28)]; V=V@rx(-24).T+(0,.03,-.05); m.add((V,F),'straw',bias=-.2); m.add((V*(.96,1,.96)+(0,-.022,0),F),'stubble',bias=-1.6)
+    m.add(tube([(.165*np.sin(t),.255+.02-.41*.165*np.cos(t)*-1,-.15+.165*np.cos(t)) for t in np.linspace(0,2*PI,17)],[.030]*17,5),'leafred',bias=-.2); m.add(tube([(-.15,.22,.05),(-.12,.02,.06),(0,-.04,.07),(.12,.02,.06),(.15,.22,.05)],[.018]*5,5),'leafred',bias=-.8)
 def gl_leg_u(m): m.add(tube([(0,.03,0),(0,-.30,.01),(0,-.60,0)],[.072,.056,.046],8),'linen',bias=.6); [band(m,(0,-.14-.12*k,.005),.066-.004*k,'sack',.013,bias=.2) for k in range(4)]
 def gl_leg_l(m):         # shin bound to a stilt that goes on far below the foot
     m.add(tube([(0,.03,0),(0,-.22,0),(0,-.38,.02)],[.047,.043,.034],7),'linen',bias=.6); m.add(ell((0,-.40,.06),(.045,.04,.10)),'leather',bias=.9); m.add(cube((0,-.455,.05),(.055,.02,.085)),'wood',bias=1.6); m.add(tube([(.0,.05,-.055),(.0,-.60,-.045),(0,-1.18,0)],[.030,.034,.028],6),'wood',bias=1.5); m.add(tube([(0,-1.08,0),(0,-1.20,0)],[.036,.042],7),'iron',bias=1.6); [band(m,(0,y,-.02),.064,'sack',.018,bias=.5) for y in (-.05,-.18,-.31)]
@@ -92,13 +92,13 @@ def pm_body(m):
     m.add(tube([(0,-.36,0),(0,.30,0)],[.41,.45],14),'ink',bias=2); g=np.random.default_rng(4)
     for k in range(120): a=g.uniform(0,2*PI); y=g.uniform(-.30,.30); r=.405+.04*(y+.36); m.add(ell((np.sin(a)*r,y,np.cos(a)*r),(.062,.058,.062),nu=8,nv=6),'apple',bias=g.uniform(-1.4,.8))
     for i in range(20): a=2*PI*i/20; r0,r1=.455,.50; e=(0,np.degrees(a),0); m.add(tube([(np.sin(a)*r0,-.40,np.cos(a)*r0),(np.sin(a)*(r1+.01),-.02,np.cos(a)*(r1+.01)),(np.sin(a)*r1,.36,np.cos(a)*r1)],[.030,.034,.030],5),'wood',bias=[.9,.2,1.4,.6][i%4])
-    for y,r in ((-.29,.49),(.02,.535),(.27,.525)): band(m,(0,y,0),r,'iron',.034,bias=1.9)
+    for y,r in ((-.29,.49),(.02,.535),(.27,.525)): band(m,(0,y,0),r,'iron',.034,bias=.3)
     m.add(tube([(0,-.36,0),(0,-.43,0),(0,-.47,0)],[.50,.54,.50],18),'wood',bias=.4); m.add(tube([(.0,-.42,.46),(0,-.46,.62),(0,-.51,.66)],[.07,.06,.05],7),'wood',bias=1.2); m.add(tube([(0,-.50,.655),(0,-.62,.67)],[.030,.012],5),'must',bias=1.4)
     for s in (1,-1): m.add(cube((s*.50,.28,-.05),(.075,.52,.085),(0,0,s*-2),bev=.1),'wood',bias=1.0); m.add(ell((s*.53,.38,-.03),(.17,.15,.17)),'leather',bias=.8)      # posts of the press are his shoulders
     m.add(cube((0,.82,-.05),(.66,.095,.12),(0,0,2),bev=.12),'wood',bias=1.3); [m.add(tube([(s*.5,.70,-.17),(s*.5,.93,-.17),(s*.5,.93,.07),(s*.5,.70,.07)],[.022]*4,5),'iron',bias=2) for s in (1,-1)]
     for s in (1,-1): m.add(tube([(s*.18,-.45,0),(s*.24,-.54,0)],[.17,.13],8),'leather',bias=.2)
 def pm_screw(m):         # turns and sinks
-    m.add(tube([(0,-.52,0),(0,.42,0)],[.062,.062],8),'wood',bias=.6); [m.add(tube([(.080*np.cos(t),-.45+.05*k+t*.008,.080*np.sin(t)) for t in np.linspace(0,2*PI,11)],[.020]*11,4),'wood',bias=1.8) for k in range(16)]; m.add(tube([(-.40,.40,0),(.40,.44,0)],[.032,.032],6),'iron',bias=2.2); [m.add(ell((s*.40,.42+s*.02,0),(.055,.055,.055)),'iron',bias=2.4) for s in (1,-1)]; m.add(tube([(0,-.52,0),(0,-.57,0)],[.36,.36],16),'wood',bias=1.2)
+    m.add(tube([(0,-.52,0),(0,.42,0)],[.062,.062],8),'wood',bias=.6); [m.add(tube([(.080*np.cos(t),-.45+.05*k+t*.008,.080*np.sin(t)) for t in np.linspace(0,2*PI,11)],[.020]*11,4),'wood',bias=1.8) for k in range(16)]; m.add(tube([(-.40,.40,0),(.40,.44,0)],[.034,.034],6),'iron',bias=.8); [m.add(ell((s*.40,.42+s*.02,0),(.055,.055,.055)),'iron',bias=1.0) for s in (1,-1)]; m.add(tube([(0,-.52,0),(0,-.57,0)],[.36,.36],16),'wood',bias=1.2)
 def pm_head(m):          # sits low in front of the screw
     m.add(ell((0,.10,.02),(.175,.185,.165),pw=2.4),'sack',bias=.2); m.add(tube([(0,.27,.0),(.03,.36,-.03),(.08,.40,-.06)],[.10,.045,.07],8),'sack',bias=.6); band(m,(.02,.315,-.015),.065,'red',.022,bias=.4); [m.add(ell((s*.068,.135,.155),(.034,.030,.025),(0,0,s*-16)),'ink') for s in (1,-1)]
     m.add(tube([(0,.055,.14),(0,.035,.28)],[.036,.030],7),'wood',bias=1.7); m.add(tube([(0,.105,.24),(0,.02,.24)],[.018,.018],5),'iron',bias=2); m.add(ell((0,.005,.285),(.022,.04,.022)),'must',bias=1.6); V,F=skirt([(.0,.17,.17,0),(-.07,.23,.21,0),(-.14,.25,.23,0)],16); m.add((V,F),'sack',bias=-.4)
@@ -108,36 +108,41 @@ def pm_leg_u(m): m.add(tube([(0,.06,0),(0,-.14,.02),(0,-.28,0)],[.150,.140,.10],
 def pm_leg_l(m): m.add(tube([(0,.03,0),(0,-.12,0),(0,-.22,0)],[.10,.095,.08],8),'linen',bias=.8); m.add(ell((0,-.26,.07),(.105,.085,.19),pw=2.5),'wood',bias=1.5); m.add(tube([(0,-.25,.23),(0,-.19,.32)],[.06,.01],6),'wood',bias=1.9); band(m,(0,-.17,0),.095,'red',.02,bias=.2)
 def pm_cask(m):          # standing on end, origin in the middle
     m.add(tube([(0,-.24,0),(0,-.12,0),(0,.0,0),(0,.12,0),(0,.24,0)],[.155,.195,.205,.195,.155],14),'wood',bias=1.0)
-    for y,r in ((-.19,.182),(-.08,.207),(.08,.207),(.19,.182)): band(m,(0,y,0),r,'iron',.020,bias=2.0)
+    for y,r in ((-.19,.182),(-.08,.207),(.08,.207),(.19,.182)): band(m,(0,y,0),r,'iron',.020,bias=.3)
     for s in (1,-1): m.add(tube([(0,s*.22,0),(0,s*.235,0)],[.13,.13],12),'wood',bias=.1)
     m.add(ell((0,0,.205),(.03,.03,.02)),'must',bias=1.5)
 # ------------------------------------------------------------------------------------------------ Rookwife. Origin on the floor
-def feathers(m,c,rings,ramp,seed,L=.26,w=.05,sq=1.,tilt=.20):
+def feathers(m,c,rings,ramp,seed,L=.26,w=.05,sq=1.,tilt=.20,gap=0.):
     """rows of feathers that overlap like slates; rings = (y, radius, number)"""
     g=np.random.default_rng(seed); c=A(c,float)
     for k,(y,r,n) in enumerate(rings):
         for i in range(n):
-            a=2*PI*(i+.5*(k%2)+g.uniform(-.12,.12))/n; d=A([np.sin(a),0,np.cos(a)*sq]); l=L*g.uniform(.85,1.2); p=c+d*r+(0,y,0); m.add(tube([p,p+d*l*tilt+(0,-l*.55,0),p+d*l*(tilt*1.7+.05)+(0,-l,0)],[w*.55,w,w*.12],5,flat=.35,up=d),ramp,bias=g.choice([-.6,0,.3,1.4],p=[.3,.3,.3,.1]))
+            a=2*PI*(i+.5*(k%2)+g.uniform(-.12,.12))/n; d=A([np.sin(a),0,np.cos(a)*sq])
+            if np.cos(a)>1-gap*(1.6-y): continue
+            l=L*g.uniform(.85,1.2); p=c+d*r+(0,y,0); m.add(tube([p,p+d*l*tilt+(0,-l*.55,0),p+d*l*(tilt*1.7+.05)+(0,-l,0)],[w*.55,w,w*.12],5,flat=.35,up=d),ramp,bias=g.choice([-.6,0,.3,1.4],p=[.3,.3,.3,.1]))
 def rw_cloak(m):
-    V,F=skirt([(1.42,.11,.12,.02),(1.30,.27,.24,.0),(1.02,.38,.33,-.03),(.60,.46,.42,-.05),(.22,.56,.52,-.06)],20); m.add((V,F),'black',bias=.5)
-    feathers(m,(0,0,-.03),[(.42,.51,24),(.60,.47,22),(.78,.43,20),(.94,.40,18),(1.08,.37,17),(1.20,.33,15),(1.30,.27,13)],'rook',3,L=.30,w=.062,sq=.92); feathers(m,(0,0,.0),[(1.40,.15,12),(1.45,.12,10)],'rook',5,L=.17,w=.045,tilt=.75)
+    m.add(tube([(0,.10,.10),(0,.60,.16),(0,1.10,.13),(0,1.34,.08)],[.40,.30,.18,.11],12),'plumcloth',bias=.8); V,F=skirt([(1.42,.11,.12,.02),(1.30,.27,.24,.0),(1.02,.38,.33,-.03),(.60,.46,.42,-.05),(.22,.56,.52,-.06)],20,open_=(24,336)); m.add((V,F),'black',bias=.5)
+    feathers(m,(0,0,-.03),[(.42,.51,24),(.60,.47,22),(.78,.43,20),(.94,.40,18),(1.08,.37,17),(1.20,.33,15),(1.30,.27,13)],'rook',3,L=.30,w=.062,sq=.92,gap=.16); feathers(m,(0,0,.0),[(1.40,.15,12),(1.45,.12,10)],'rook',5,L=.17,w=.045,tilt=.75)
 def rw_body(m):          # what is left when the rooks are away: a wicker cage under a thin dress
     basket(m,[(0,.16,-.02),(0,.55,-.02),(0,.95,.0),(0,1.12,.01)],[.40,.30,.17,.13],[.38,.28,.15,.12],up=(0,0,1),nu=16,step=.10,holes=.30,seed=6,lining=None); m.add(tube([(0,1.0,0),(0,1.2,.0),(0,1.36,.02)],[.13,.16,.10],10),'plumcloth',bias=.6); m.add(tube([(0,.3,0),(0,1.1,0)],[.04,.05],6),'wood',bias=.2); stalks(m,(0,0,0),.17,.42,1.0,.10,15,3,ramp='plumcloth',th=.034)
-def rw_head(m):          # origin at the throat: pale face under a shawl drawn to a beak
-    m.add(ell((0,.13,.05),(.090,.125,.095)),'bone',bias=.2); [m.add(ell((s*.040,.155,.125),(.027,.034,.02)),'ink') for s in (1,-1)]; m.add(tube([(-.022,.055,.135),(.022,.055,.135)],[.010]*2,4),'red',bias=-.4); m.add(tube([(0,.13,.135),(0,.10,.165)],[.016,.012],5),'bone',bias=.7)
-    V=[];n=17
-    for r,(x,y,z,f) in enumerate(((.125,.135,-.02,1.),(.165,.185,.00,1.0),(.155,.175,.10,1.0),(.130,.150,.19,1.0))):
-        for i in range(n): a=np.radians(-150+300*i/(n-1)); V.append((x*np.sin(a),.13+y*np.cos(a)+(.06 if r==3 and abs(a)<.3 else 0),z+(.12*max(0,np.cos(a))**3 if r==3 else 0)))
-    m.add((A(V),grid(n,4,False)),'blueblack',bias=.6); m.add(ell((0,.15,-.07),(.135,.165,.12)),'blueblack',bias=.2); m.add(tube([(0,.29,.24),(0,.235,.36),(0,.165,.42)],[.058,.036,.004],7),'blueblack',bias=1.6)
-    for s in (1,-1): m.add(tube([(s*.09,.06,.08),(s*.12,-.08,.13),(s*.10,-.26,.17),(s*.11,-.36,.17)],[.036,.034,.028,.006],6),'straw',bias=.2); band(m,(s*.10,-.27,.17),.034,'red',.014)
+def rw_head(m):          # origin at the throat: a long pale face, a shawl knotted under the chin, a beak-shaped brim
+    m.add(ell((0,.15,.06),(.105,.155,.105),(-14,0,0)),'bone',bias=.6); m.add(ell((0,.045,.115),(.055,.05,.05)),'bone',bias=.4)
+    for s in (1,-1): m.add(ell((s*.045,.185,.142),(.032,.040,.024),(-14,0,s*-10)),'ink'); m.add(ell((s*.046,.183,.165),(.011,.012,.010)),'gold',bias=1.5); m.add(tube([(s*.05,.10,.150),(s*.055,.03,.140)],[.010,.004],4),'ink')
+    m.add(tube([(0,.17,.155),(0,.13,.21),(0,.10,.20)],[.018,.017,.010],5),'bone',bias=.9); m.add(tube([(-.030,.062,.160),(.030,.062,.160)],[.012]*2,4),'red',bias=-.4)
+    V=[];n=19
+    for (x,y,z) in ((.125,.135,-.10),(.180,.205,-.04),(.185,.215,.05),(.165,.200,.13)):
+        for i in range(n): a=np.radians(-155+310*i/(n-1)); V.append((x*np.sin(a),.16+y*np.cos(a),z+.05*max(0,np.cos(a))))
+    m.add((A(V),grid(n,4,False)),'plumcloth',bias=.4); m.add(ell((0,.18,-.07),(.155,.19,.13)),'plumcloth',bias=.0); m.add(tube([V[3*n+i] for i in range(n)],[.026]*n,5),'red',bias=.3); m.add(tube([(-.10,-.02,.13),(0,-.05,.18),(.10,-.02,.13)],[.05,.055,.05],7),'plumcloth',bias=.9)
+    for s in (1,-1): m.add(tube([(s*.03,-.06,.19),(s*.07,-.16,.23),(s*.08,-.25,.25)],[.034,.032,.008],6),'plumcloth',bias=.8); m.add(tube([(s*.10,.05,.12),(s*.17,-.10,.18),(s*.15,-.30,.24),(s*.16,-.42,.24)],[.040,.040,.032,.006],6),'straw',bias=.6); band(m,(s*.15,-.31,.24),.040,'red',.016,bias=.4)
 def rw_arm(m):           # a long sleeve that ends in feathers and a thin hand
-    m.add(tube([(0,.03,0),(0,-.26,.0),(0,-.50,.0)],[.062,.055,.075],7),'blueblack',bias=.6); feathers(m,(0,-.14,0),[(0,.05,7),(-.13,.05,8),(-.26,.055,8)],'rook',9,L=.22,w=.045,tilt=.35); m.add(tube([(0,-.45,0),(0,-.60,.0)],[.026,.022],6),'bone',bias=-.3); m.add(ell((0,-.64,.01),(.030,.045,.026)),'bone',bias=0); [m.add(tube([(.012*k,-.66,.015),(.03*k,-.75,.03),(.032*k,-.80,.055)],[.011,.010,.003],4),'bone',bias=.4) for k in (-1.4,-.4,.6,1.5)]
+    m.add(tube([(0,.03,0),(0,-.26,.0),(0,-.50,.0)],[.062,.055,.075],7),'blueblack',bias=.6); feathers(m,(0,-.14,0),[(0,.05,7),(-.13,.05,8),(-.26,.055,8)],'rook',9,L=.22,w=.045,tilt=.35); m.add(tube([(0,-.45,0),(0,-.62,.0)],[.034,.030],6),'bone',bias=-.8); m.add(ell((0,-.68,.015),(.044,.075,.034)),'bone',bias=-.3); m.add(tube([(0,-.72,.02),(0,-.80,.05)],[.028,.006],5),'bone',bias=0)
 def bird(m,wings=True):
     m.add(ell((0,.0,-.02),(.085,.085,.17),(-14,0,0)),'rook',bias=.6); m.add(ell((0,.085,.145),(.062,.062,.070)),'rook',bias=1.0); m.add(tube([(0,.085,.19),(0,.070,.27),(0,.045,.32)],[.030,.020,.003],6),'bone',bias=-.9); m.add(slab([(-.05,0),(.05,0),(.085,-.20),(0,-.24),(-.085,-.20)],.012,(0,.01,-.16),(72,0,0)),'rook',bias=.1)
     [m.add(ell((s*.045,.10,.185),(.014,.014,.014)),'gold',bias=1.) for s in (1,-1)]
 def rk_body(m): bird(m)
-def rk_sit(m):           # folded wings, for the shoulders
-    bird(m); [m.add(ell((s*.075,.01,-.06),(.030,.075,.17),(-16,s*8,0)),'rook',bias=-.2) for s in (1,-1)]; [m.add(tube([(s*.03,-.07,.0),(s*.03,-.13,.02)],[.012]*2,4),'bone',bias=-.8) for s in (1,-1)]
+def rk_sit(m):           # folded wings, for the shoulders; a shade lighter than the coat, or nobody would see them
+    m.add(ell((0,.02,-.03),(.105,.125,.19),(-26,0,0)),'blueblack',bias=.35); m.add(ell((0,.165,.115),(.080,.080,.088)),'blueblack',bias=.7); m.add(tube([(0,.165,.18),(0,.15,.28),(0,.115,.35)],[.040,.028,.004],6),'bone',bias=-.4); m.add(tube([(0,-.03,-.15),(0,-.12,-.36)],[.06,.045],6,flat=.4,up=(0,1,0)),'rook',bias=.4)
+    [m.add(ell((s*.058,.185,.165),(.018,.018,.018)),'gold',bias=1.4) for s in (1,-1)]; [m.add(ell((s*.092,.01,-.07),(.034,.090,.19),(-24,s*8,0)),'rook',bias=-.3) for s in (1,-1)]; [m.add(tube([(s*.04,-.08,.0),(s*.04,-.15,.02)],[.014]*2,4),'bone',bias=-.8) for s in (1,-1)]
 def rk_wing(m):          # hinge at the origin, spreads along +x
     m.add(slab([(0,.075),(.22,.105),(.27,.05),(.25,-.13),(.17,-.15),(.08,-.13),(0,-.10)],.012,e=(90,0,0)),'rook',bias=.6)
 def rk_tip(m): m.add(slab([(0,.105),(.20,.055),(.36,-.05),(.30,-.075),(.33,-.115),(.22,-.10),(.23,-.16),(.12,-.12),(.10,-.17),(0,-.13)],.010,e=(90,0,0)),'rook',bias=.1)
@@ -149,15 +154,16 @@ def tj_coat(m):
     patch(m,(.13,.24,.165),.055,.06,(0,28,10),'leafred'); patch(m,(-.15,.06,.165),.06,.05,(0,-32,-8),'stubble',.6); patch(m,(-.12,.30,-.155),.06,.06,(0,205,6),'apple',0.); [m.add(ell((.055,y,.205),(.022,.022,.012)),'bone',bias=1) for y in (.05,.16,.27)]
     m.add(tube([(-.06,.45,.10),(-.10,.30,.185),(-.03,.17,.215)],[.04,.032,.010],6),'red',bias=.3); m.add(tube([(-.15,.43,.0),(-.08,.45,.12),(.08,.45,.12),(.15,.43,.0),(0,.44,-.14),(-.15,.43,0)],[.042]*6,6),'red',bias=.2)
 def tj_head(m):          # a milk pail turned over, straw under the rim
-    stalks(m,(0,.02,0),.09,.20,.05,-.05,16,3,th=.017,bias=.3); m.add(tube([(0,.03,0),(0,.05,0),(0,.32,0),(0,.35,0)],[.200,.205,.155,.145],14),'iron',bias=1.6); band(m,(0,.045,0),.205,'rust',.020,bias=1.4); band(m,(0,.24,0),.172,'iron',.014,bias=2.8)
-    for s in (1,-1): m.add(cube((s*.075,.185,.160),(.036,.026,.030),(0,s*22,s*-14),bev=.1),'ink')
-    m.add(tube([(-.085,.105,.176),(-.03,.090,.198),(.03,.112,.196),(.085,.095,.176)],[.013]*4,4),'ink'); m.add(tube([(.19,.09,0),(.235,.17,-.04),(.13,.40,-.07),(-.13,.40,-.07),(-.235,.17,-.04),(-.19,.09,0)],[.011]*6,4),'iron',bias=2.4); m.add(ell((-.08,.26,.125),(.045,.035,.02),(0,-30,0)),'rust',bias=1.2)
+    stalks(m,(0,.02,0),.10,.24,.06,-.07,18,3,th=.018,bias=.3); m.add(tube([(0,.02,0),(0,.04,0),(0,.40,0),(0,.41,0)],[.205,.215,.150,.150],16),'iron',bias=.3); m.add(tube([(0,.405,0),(0,.425,0)],[.135,.135],14),'iron',bias=1.2)
+    band(m,(0,.04,0),.222,'iron',.024,bias=2.2); band(m,(0,.40,0),.150,'iron',.020,bias=2.2); band(m,(0,.27,0),.178,'rust',.014,bias=1.2)
+    for s in (1,-1): m.add(cube((s*.080,.185,.168),(.040,.030,.030),(0,s*24,s*-16),bev=.1),'ink'); m.add(ell((s*.080,.183,.192),(.012,.012,.012)),'gold',bias=1.4)
+    m.add(tube([(.03,.10,.192),(.075,.075,.185)],[.012]*2,4),'ink'); m.add(tube([(.215,.10,0),(.26,.16,.07),(.20,.02,.21),(0,-.06,.27),(-.20,.02,.21),(-.26,.16,.07),(-.215,.10,0)],[.013]*7,4),'iron',bias=2.6); m.add(ell((-.09,.31,.128),(.05,.045,.03),(0,-30,0)),'rust',bias=1.0); m.add(ell((.13,.06,.155),(.05,.04,.03),(0,40,0)),'rust',bias=.8)
 def tj_arm(m):           # stiff: stick in a sleeve, straw for a hand. Hangs along -y
     m.add(tube([(0,.05,0),(0,-.20,0),(0,-.44,0)],[.095,.082,.105],8),'blueblack',bias=1.5); m.add(tube([(0,-.40,0),(0,-.62,0)],[.022,.018],5),'wood',bias=.9); stalks(m,(0,0,0),.05,.13,-.40,-.66,13,5,th=.018,bias=.3); band(m,(0,-.415,0),.080,'sack',.018,bias=.6); patch(m,(.0,-.16,.088),.05,.05,(0,0,9),'stubble',.4)
-def tj_blade(m):         # an old mowing blade lashed to the stick; origin at the wrist, lies along -y, cuts towards +z
-    a=np.linspace(0,1.0,11); O=[(.02+.30*np.sin(t*1.3)**1.3,-.02-1.02*t) for t in a]; I=[(.02+.30*np.sin(t*1.3)**1.3-.105*(1-t)**.6,-.02-.99*t) for t in a]
-    for i in range(10): m.add(slab([O[i],O[i+1],I[i+1],I[i]],.013,e=(0,-90,0)),'steel' if i>1 else 'rust',bias=.2,flat=True)
-    m.add(tube([(0,.06,0),(0,-.16,0)],[.034,.030],6),'sack',bias=.4)
+def tj_blade(m):         # the blade of an old hay knife lashed to the stick: broad, bowed, eaten by rust; origin at the wrist, lies along -y, cuts towards +z
+    n=12; a=np.linspace(0,1.0,n); mid=[(-.10+.62*t*t,-.02-.98*t+.14*t*t) for t in a]; w=[.050+.075*np.sin(t*PI*.62)*(1-t**3) if t<.97 else .004 for t in a]; O=[(x+q,y+q*.3) for (x,y),q in zip(mid,w)]; I=[(x-q,y-q*.3) for (x,y),q in zip(mid,w)]
+    for i in range(n-1): m.add(slab([O[i],O[i+1],I[i+1],I[i]],.014,e=(0,-90,0)),'rust' if i in(0,1,6) else 'iron',bias=1.0 if i%3 else .5,flat=True); m.add(slab([O[i],O[i+1],(O[i+1][0]-.03,O[i+1][1]),(O[i][0]-.03,O[i][1])],.018,e=(0,-90,0)),'steel',bias=-.3,flat=True)
+    m.add(tube([(0,.10,0),(0,-.14,0)],[.040,.036],6),'sack',bias=.4)
 def assemble(m,parts):
     """parts posed once, as one still mesh: (builder, rotation xyz degrees, place)"""
     for f,e,p in parts:
@@ -215,11 +221,12 @@ def oh_harrow(m):        # what he drags: a frame of beams with iron teeth. Orig
         for x in np.linspace(-.9,.9,7): m.add(tube([(x,.30,z),(x,.14,z),(x+.0,-.10,z+.10)],[.026,.036,.004],5),'iron',bias=2.6); m.add(ell((x,.27,z),(.04,.03,.04)),'iron',bias=1.6)
     for s in (1,-1): m.add(tube([(s*.86,.24,.02),(s*.80,.26,.14)],[.04,.04],6),'iron',bias=2)
     g=np.random.default_rng(3); [m.add(tube([(x,.10,z),(x+g.uniform(-.2,.2),.05,z-.2),(x+g.uniform(-.2,.2),.02,z-.35)],[.02,.024,.004],4),g.choice(['straw','grass','earth']),bias=g.uniform(-1,1)) for x,z in zip(g.uniform(-.8,.8,22),g.uniform(-1.3,-.1,22))]
+def clod(m): v,f=ell((0,0,0),(.12,.09,.11),pw=3,nu=8,nv=6); g=np.random.default_rng(5); m.add((v+g.normal(0,.016,v.shape),f),'earth',bias=.6,flat=True); stalks(m,(0,.04,0),.02,.07,.0,.12,4,2,ramp='grass',th=.02)
 def oh_link(m): m.add(tube([(0,.0,0),(.045,-.07,0),(0,-.15,0),(-.045,-.07,0),(0,0,0)],[.018]*5,5),'iron',bias=2.4)
 if __name__=='__main__':
     P=dict(st_body=st_body,st_leg=st_leg,hr_body=hr_body,hr_head=hr_head,hr_leg_u=hr_leg_u,hr_leg_l=hr_leg_l,hr_tail=hr_tail,gl_torso=gl_torso,gl_head=gl_head,gl_leg_u=gl_leg_u,gl_leg_l=gl_leg_l,gl_arm_u=gl_arm_u,gl_arm_l=gl_arm_l,gl_rake=gl_rake,
      pm_body=pm_body,pm_screw=pm_screw,pm_head=pm_head,pm_arm_u=pm_arm_u,pm_arm_l=pm_arm_l,pm_leg_u=pm_leg_u,pm_leg_l=pm_leg_l,pm_cask=pm_cask,rw_body=rw_body,rw_cloak=rw_cloak,rw_head=rw_head,rw_arm=rw_arm,rk_body=rk_body,rk_sit=rk_sit,rk_wing=rk_wing,rk_tip=rk_tip,
-     tj_pole=tj_pole,tj_coat=tj_coat,tj_head=tj_head,tj_arm=tj_arm,tj_blade=tj_blade,scarecrow=scarecrow,oh_collar=oh_collar,oh_harrow=oh_harrow,oh_link=oh_link,oh_leg_f=oh_leg_u,oh_leg_h=lambda m:oh_leg_u(m,False,True),oh_leg_f_lit=lambda m:oh_leg_u(m,True),oh_leg_h_lit=lambda m:oh_leg_u(m,True,True))
+     tj_pole=tj_pole,tj_coat=tj_coat,tj_head=tj_head,tj_arm=tj_arm,tj_blade=tj_blade,scarecrow=scarecrow,oh_collar=oh_collar,oh_harrow=oh_harrow,oh_link=oh_link,clod=clod,oh_leg_f=oh_leg_u,oh_leg_h=lambda m:oh_leg_u(m,False,True),oh_leg_f_lit=lambda m:oh_leg_u(m,True),oh_leg_h_lit=lambda m:oh_leg_u(m,True,True))
     for n,f in dict(oh_body=oh_body,oh_neck=oh_neck,oh_head=oh_head,oh_leg_l=oh_leg_l,oh_tail=oh_tail).items(): P[n]=f; P[n+'_lit']=lambda m,f=f:f(m,True)
     import sys
     for n,f in P.items():

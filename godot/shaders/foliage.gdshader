@@ -9,6 +9,8 @@ uniform float tick = 0.0;
 uniform vec4 gust = vec4(0.0);  // direction x z, strength 0..1, how far its front has come
 uniform vec4 cut[8];            // who must stay in sight: x z, radius in metres, height of the middle
 uniform int cuts = 0;
+uniform sampler2D burnt : filter_nearest, repeat_disable;   // one texel per metre: 0 whole, 1 charred
+uniform vec4 rect = vec4(0.0, 0.0, 1.0, 1.0); uniform float char_ramp = 0.0;
 varying flat vec4 cu; varying flat float sub; varying vec2 px; varying flat vec3 at; varying vec2 scr;
 void vertex() {
 	vec3 w = MODEL_MATRIX[3].xyz; vec3 g = w; w.y *= YS; vec3 v = (VIEW_MATRIX * vec4(w, 1.0)).xyz; vec2 c = floor(v.xy * PPM + 0.5);
@@ -19,7 +21,9 @@ void vertex() {
 	c.x += floor(lean + 0.5);
 	vec4 b = box[int(INSTANCE_CUSTOM.x + 0.5)]; vec2 q = mix(b.xy, b.zw, vec2(VERTEX.x + 0.5, 0.5 - VERTEX.y)); px = q;
 	vec2 o = vec2(COLOR.b > 0.5 ? 16.0 - q.x : q.x - 16.0, 16.0 - q.y);
-	scr = c + o; VERTEX = vec3(scr / PPM, v.z); NORMAL = vec3(0.0, 0.6, 0.8); cu = INSTANCE_CUSTOM; sub = floor(COLOR.a * 128.0 + 0.5); at = vec3(v.xy, v.z);
+	scr = c + o; VERTEX = vec3(scr / PPM, v.z); NORMAL = vec3(0.0, 0.6, 0.8); cu = INSTANCE_CUSTOM;
+	if (cu.w < 0.5 && texelFetch(burnt, ivec2(floor(g.xz - rect.xy)), 0).r > 0.5) { cu.y = char_ramp; cu.z -= 1.0; if (COLOR.g > 0.45) VERTEX = vec3(0.0); }
+	sub = floor(COLOR.a * 128.0 + 0.5); at = vec3(v.xy, v.z);
 }
 void light() { if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += vec3(step(0.5, ATTENUATION)); }
 void fragment() {

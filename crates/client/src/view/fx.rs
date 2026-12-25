@@ -15,7 +15,10 @@ use super::figure::Figure;
 use super::lights::{CP, Hue, Light, PPM, SP, YS};
 use super::moves::Cue;
 
+mod harvest;
+
 type V3 = Vector3;
+const PPM_F: f32 = PPM;
 const FLOATS: usize = 20;
 /// Loose parts on the floor at one time; the oldest go first.
 const MAX_LOOSE: usize = 110;
@@ -322,6 +325,11 @@ pub struct Fx {
     charges: Vec<Charge>,
     /// times of the last impacts, for the reduced-flash budget
     struck: Vec<f32>,
+    harvest: harvest::Harvest,
+    /// middle of the picture on the ground
+    pub centre: V3,
+    /// earth and grass do not crack like stone
+    pub soil: bool,
     warnings: Vec<Warning>,
     novas: Vec<Nova>,
     tolls: Vec<Toll>,
@@ -398,6 +406,9 @@ impl Fx {
             bolts: vec![],
             charges: vec![],
             struck: vec![],
+            harvest: harvest::Harvest::default(),
+            centre: V3::ZERO,
+            soil: false,
             warnings: vec![],
             novas: vec![],
             tolls: vec![],
@@ -832,6 +843,12 @@ impl Fx {
         });
     }
     pub fn toss(&mut self, name: &str, p: V3, n: usize, v: f32, up: f32) {
+        // out in the open it is clods that fly, not stones
+        let name = if self.soil && name == "rock" {
+            "clod"
+        } else {
+            name
+        };
         let mesh = self.a.mesh(name);
         for _ in 0..n {
             let mut o = self.rng.ball();
@@ -855,6 +872,9 @@ impl Fx {
     }
     /// The body comes apart where it stands.
     pub fn burst(&mut self, f: &Figure, dir: V3, power: f32) {
+        if f.is_made() {
+            return self.break_up(f, dir, power);
+        }
         let ps = self.a.pieces(f.mesh_name());
         let c = f.center();
         for q in ps.iter() {
@@ -1058,6 +1078,7 @@ impl Fx {
                 self.floor_cracks(p, 9, 3.6, 1.0, ramp.ember);
                 self.trauma = (self.trauma + 0.6).min(1.0);
             }
+            _ => self.made_cue(c, f),
         }
     }
     /// Something very heavy meets the floor.
@@ -1492,7 +1513,7 @@ impl Fx {
             );
             if hot {
                 self.stroke(b, a, w + 1.0, c.ramp, if self.soft { 4.2 } else { 5.6 });
-            } else {
+            } else if !self.soil {
                 self.stroke(b, a, (w * 0.55).max(1.0), self.a.ramp.ink, 0.0);
             }
         }
@@ -1501,6 +1522,7 @@ impl Fx {
         self.tick_floor(dt);
         self.tick_novas(dt, seen);
         self.tick_wheels();
+        self.tick_harvest(dt);
         // everything around a great spell sinks away; eased in the reduced-flash mode
         let k = if self.soft {
             1.0 - (-3.0 * dt).exp()
