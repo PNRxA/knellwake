@@ -38,6 +38,8 @@ pub struct Tones {
     char: u8,
     stone: u8,
     water: u8,
+    #[serde(default)]
+    wood: u8,
 }
 #[derive(Deserialize, Clone, Debug, Default)]
 pub struct Land {
@@ -46,6 +48,15 @@ pub struct Land {
     /// middle line and width
     #[serde(default)]
     ways: Vec<(Vec<[f32; 2]>, f32)>,
+    /// under a roof: x0 z0 x1 z1, 0 = boards, 1 = trodden straw
+    #[serde(default)]
+    floors: Vec<(f32, f32, f32, f32, u8)>,
+    /// where herds have gone: middle line and width of a band of short dry grass
+    #[serde(default)]
+    droves: Vec<(Vec<[f32; 2]>, f32)>,
+    /// narrow paths on them: cattle go one behind the other
+    #[serde(default)]
+    tracks: Vec<(Vec<[f32; 2]>, f32)>,
     #[serde(default)]
     yards: Vec<[f32; 4]>,
     #[serde(default)]
@@ -401,22 +412,48 @@ impl Canvas<'_> {
             let g = 2.9 + (self.n1[k] - 0.5) * 4.6 + (self.n2[k] - 0.5) * 2.0;
             self.lev[k] = (g + 0.5).floor().clamp(1.6, 4.6);
         }
+        let herd = self.herds(l);
+        for (k, d) in herd.iter().enumerate() {
+            // cropped, paler towards the middle, with bare patches worn into it
+            let on = -d + (self.n2[k] - 0.5) * 1.4 + (self.n3[k] - 0.5) * 0.4;
+            if on > 0.0 {
+                let up = (on * 0.6).min(0.9);
+                self.lev[k] = (self.lev[k] * 0.45 + 1.7 + up).round().clamp(2.0, 4.0);
+                if self.n3[k] > 0.72 && on > 0.35 {
+                    self.ramp[k] = t.stubble;
+                    self.lev[k] -= 0.6;
+                }
+            }
+        }
         // ways that somebody has trodden, and yards
         let ways: Vec<Layer> = l
             .ways
             .iter()
-            .filter(|w| touches(&w.0, 2.5))
+            .filter(|w| touches(&w.0, w.1 * 0.5 + 2.0))
             .map(|w| Layer::new("earth", w.0.clone(), Some(w.1)))
             .collect();
         let way = self.wide(|x, z| ways.iter().map(|w| w.off(x, z)).fold(9.0, f32::min));
         let mut earth: Vec<bool> = (0..n)
             .map(|k| way[k] < (self.n2[k] - 0.5) * 1.3 + (self.n3[k] - 0.5) * 0.5)
             .collect();
+        let paths: Vec<Layer> = l
+            .tracks
+            .iter()
+            .filter(|w| touches(&w.0, 2.0))
+            .map(|w| Layer::new("earth", w.0.clone(), Some(w.1)))
+            .collect();
+        if !paths.is_empty() {
+            let d = self.wide(|x, z| paths.iter().map(|w| w.off(x, z)).fold(9.0, f32::min));
+            for (k, e) in earth.iter_mut().enumerate() {
+                *e |= d[k] < (self.n2[k] - 0.5) * 0.55 + (self.n3[k] - 0.5) * 0.35 - 0.05;
+            }
+        }
         for r in &l.yards {
             for j in 0..BH {
                 for i in 0..BW {
                     let k = j * BW + i;
-                    earth[k] |= off_rect(r, self.x(i), self.z(j)) < 1.0
+                    let edge = 0.4 + (self.n2[k] - 0.5) * 2.4 + (self.n3[k] - 0.5) * 0.4;
+                    earth[k] |= off_rect(r, self.x(i), self.z(j)) < edge
                         && self.s[k] > 0.25 + (self.n2[k] - 0.5) * 1.6;
                 }
             }
@@ -451,18 +488,18 @@ impl Canvas<'_> {
                     }
                     let along = ((self.x(i) + sway) * 2.2).floor() as i32;
                     let l0 = match (gz + along).rem_euclid(7) {
-                        0 => 1.6,
-                        1 | 2 => 3.0,
-                        3 | 4 => 3.8,
-                        _ => 2.6,
+                        0 => 2.4,
+                        1 | 2 => 3.4,
+                        3 | 4 => 3.9,
+                        _ => 3.0,
                     };
-                    let bright = if self.n3[k] > 0.62 { 0.9 } else { 0.0 };
-                    let soil = self.n3[k] < 0.33;
+                    let bright = if self.n3[k] > 0.62 { 0.4 } else { 0.0 };
+                    let soil = self.n3[k] < 0.26;
                     self.ramp[k] = if soil { t.earth } else { t.stubble };
                     self.lev[k] = if soil {
-                        2.0
+                        2.6
                     } else {
-                        (l0 + (self.n1[k] - 0.5) * 2.2 + bright).clamp(1.0, 5.6)
+                        (l0 + (self.n1[k] - 0.5) * 1.4 + bright).clamp(1.0, 5.6)
                     };
                 }
             }
@@ -511,8 +548,82 @@ impl Canvas<'_> {
         }
         let wd = self.brook(l, sx, sz);
         self.fallen(l, sx, sz);
+        for f in &l.floors {
+            self.indoors(f, t);
+        }
         wd
     }
+    /// Boards that feet have worn pale, or straw on beaten earth.
+    fn indoors(&mut self, &(x0, z0, x1, z1, kind): &(f32, f32, f32, f32, u8), t: &Tones) {
+        const BOARD: i32 = 9;
+        let Some((xs, ys)) = self.part(x0, z0, x1, z1) else {
+            return;
+        };
+        let seed = self.p.recipe.seed;
+        for j in ys {
+            let gy = self.gy + j as i32;
+            let (row, down) = (gy.div_euclid(BOARD), gy.rem_euclid(BOARD));
+            let shift = (Dice::new(seed, row, 0, 470).unit() * 120.0) as i32;
+            for i in xs.clone() {
+                let k = j * BW + i;
+                let gx = self.gx + i as i32 + shift;
+                if kind == 1 {
+                    let straw = self.n3[k] * 0.6 + self.n2[k] * 0.7 > 0.68;
+                    let stalk = Dice::new(seed, gx.div_euclid(9), gy, 473).unit();
+                    self.ramp[k] = match straw {
+                        true if stalk > 0.82 => t.straw,
+                        true => t.stubble,
+                        _ => t.earth,
+                    };
+                    let lines = stalk * 2.0 - 1.0;
+                    self.lev[k] = if straw {
+                        (2.6 + lines + (self.n1[k] - 0.5) * 2.0).clamp(1.4, 4.4)
+                    } else {
+                        (2.6 + (self.n1[k] - 0.5) * 2.4).clamp(1.6, 3.8)
+                    };
+                    continue;
+                }
+                let (one, along) = (gx.div_euclid(120), gx.rem_euclid(120));
+                let mut d = Dice::new(seed, one, row, 471);
+                let tone = d.unit() * 1.3;
+                let grain = Dice::new(seed, gx.div_euclid(11), gy, 472).unit();
+                let nail = (along == 3 || along == 116) && (down == 3 || down == 6);
+                self.ramp[k] = t.wood;
+                self.lev[k] = if down == 0 || along == 0 {
+                    0.8
+                } else if nail {
+                    1.4
+                } else {
+                    let up = if down == 1 { 0.7 } else { 0.0 };
+                    let dark = if grain > 0.86 { 0.9 } else { 0.0 };
+                    (2.9 + tone + up - dark + (self.n1[k] - 0.5) * 1.4).clamp(1.8, 5.4)
+                };
+            }
+        }
+    }
+
+    /// Metres to the nearest drove, negative on it.
+    fn herds(&self, l: &Land) -> Vec<f32> {
+        let near: Vec<Layer> = l
+            .droves
+            .iter()
+            .filter(|w| {
+                let of =
+                    |i: usize, s: f32| w.0.iter().map(|p| p[i] * s).fold(f32::MIN, f32::max) * s;
+                let more = w.1 * 0.5 + 2.0;
+                of(0, -1.0) - more < self.x(BW - 1)
+                    && of(0, 1.0) + more > self.x(0)
+                    && of(1, -1.0) - more < self.z(BH - 1)
+                    && of(1, 1.0) + more > self.z(0)
+            })
+            .map(|w| Layer::new("drove", w.0.clone(), Some(w.1)))
+            .collect();
+        if near.is_empty() {
+            return vec![9.0; BW * BH];
+        }
+        self.wide(|x, z| near.iter().map(|w| w.off(x, z)).fold(9.0, f32::min))
+    }
+
     /// The turf hangs over the edge of the way, and throws a line of shade on it.
     fn turf(&mut self, earth: &[bool], grass: u8) {
         let seed = self.p.recipe.seed;
@@ -1171,7 +1282,8 @@ impl Canvas<'_> {
                 }
             }
         };
-        let meadow = |k: usize| self.ramp[k] == t.grass;
+        let herd = self.herds(l);
+        let meadow = |k: usize| self.ramp[k] == t.grass && herd[k] > -0.2;
         many(7.0, &mut |d, x, z, k| {
             if meadow(k) && lush[k] > 0.47 {
                 let (cell, lev) = (one(d, &c.grass), self.lev[k] - 2.7 + d.range(-0.3, 0.8));

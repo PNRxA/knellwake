@@ -106,6 +106,19 @@ pub enum Kind {
     Penny,
     /// `posed`: somebody has fed it
     Dog,
+    // the drove road (beast/road.rs)
+    /// a coat of straw and a goad twice his height
+    Drover,
+    /// cattle of plaited straw
+    StrawBeast,
+    /// one of the three that belong to the inn: a red ribbon, a bell
+    RibbonCow,
+    /// sits on a post (the prop `vane_post`), 1.2 m above the ground
+    Weathercock,
+    /// ten years old, and runs the inn
+    Jory,
+    /// an old woman in a shawl, a broad man in a cap, a young woman
+    Villager(u8),
 }
 
 impl Kind {
@@ -150,6 +163,14 @@ impl Kind {
             "novice_free" => Self::NoviceFree,
             "penny" => Self::Penny,
             "dog" => Self::Dog,
+            "drover" => Self::Drover,
+            "strawbeast" => Self::StrawBeast,
+            "ribbon_cow" => Self::RibbonCow,
+            "weathercock" => Self::Weathercock,
+            "jory" => Self::Jory,
+            "villager_a" | "villager" => Self::Villager(0),
+            "villager_b" => Self::Villager(1),
+            "villager_c" => Self::Villager(2),
             _ => return None,
         })
     }
@@ -164,6 +185,8 @@ impl Kind {
                 | Self::NoviceFree
                 | Self::Penny
                 | Self::Dog
+                | Self::Jory
+                | Self::Villager(_)
         )
     }
     pub fn is_warden(self) -> bool {
@@ -470,6 +493,82 @@ fn spec(k: Kind) -> &'static Spec {
             eye: [0.0; 3],
             posture: &[(Head, [-26.0, 0.0, 0.0])],
         },
+        Kind::Drover => &Spec {
+            mesh: "dv_body",
+            scale: 1.0,
+            radius: 0.45,
+            ..MADE
+        },
+        Kind::StrawBeast => &Spec {
+            mesh: "sb_body",
+            scale: 1.0,
+            radius: 0.75,
+            ..MADE
+        },
+        Kind::RibbonCow => &Spec {
+            mesh: "rc_body",
+            scale: 1.0,
+            radius: 0.75,
+            ..MADE
+        },
+        Kind::Weathercock => &Spec {
+            mesh: "wc_body",
+            scale: 1.0,
+            radius: 0.40,
+            ..MADE
+        },
+        Kind::Jory => &Spec {
+            mesh: "jory",
+            scale: 0.76,
+            idle: "Idle",
+            walk: "Walk",
+            run: "Jog_Fwd",
+            stride: (1.15, 3.8),
+            run_from: 2.6,
+            weapon: None,
+            radius: 0.24,
+            eye: [0.0; 3],
+            posture: &[(Head, [-22.0, 0.0, 5.0])],
+        },
+        Kind::Villager(0) => &Spec {
+            mesh: "villager_a",
+            scale: 0.90,
+            idle: "Idle_FoldArms",
+            walk: "Walk_Formal",
+            run: "Walk_Formal",
+            stride: (0.95, 0.95),
+            run_from: 99.0,
+            weapon: None,
+            radius: 0.28,
+            eye: [0.0; 3],
+            posture: &[(Chest, [14.0, 0.0, 0.0]), (Head, [-34.0, 0.0, 4.0])],
+        },
+        Kind::Villager(1) => &Spec {
+            mesh: "villager_b",
+            scale: 1.04,
+            idle: "Idle",
+            walk: "Walk",
+            run: "Jog_Fwd",
+            stride: (1.35, 5.0),
+            run_from: 3.0,
+            weapon: None,
+            radius: 0.32,
+            eye: [0.0; 3],
+            posture: &[(Head, [-22.0, 0.0, 0.0])],
+        },
+        Kind::Villager(_) => &Spec {
+            mesh: "villager_c",
+            scale: 0.97,
+            idle: "Idle",
+            walk: "Walk",
+            run: "Jog_Fwd",
+            stride: (1.3, 5.0),
+            run_from: 3.0,
+            weapon: None,
+            radius: 0.28,
+            eye: [0.0; 3],
+            posture: &[(Head, [-22.0, 6.0, -5.0])],
+        },
         Kind::Novice => &Spec {
             mesh: "nv_body",
             scale: 0.95,
@@ -747,7 +846,7 @@ impl Figure {
                 node,
                 bone,
                 xf,
-                upright: name == "lid",
+                upright: matches!(name, "lid" | "basket_arm"),
                 through: None,
             });
         };
@@ -771,6 +870,15 @@ impl Figure {
                     "lid",
                     Bone::HandL,
                     Transform3D::new(b, V3::new(-0.10, -0.02, 0.10)),
+                );
+            }
+            Kind::Jory => hold("ladle", Bone::HandL, grip()),
+            Kind::Villager(2) => {
+                let at = V3::new(0.0, 0.03, 0.0);
+                hold(
+                    "basket_arm",
+                    Bone::HandL,
+                    Transform3D::new(Basis::IDENTITY, at),
                 );
             }
             _ => {}
@@ -1027,7 +1135,7 @@ impl Figure {
             if let Some(mat) = m.get_material_override() {
                 g.set_material_override(&mat);
             }
-            for k in ["cls", "cloak", "trim"] {
+            for k in ["cls", "cloak", "trim", "hair", "skin"] {
                 let v = m.get_instance_shader_parameter(k);
                 if !v.is_nil() {
                     g.set_instance_shader_parameter(k, &v);
@@ -1251,6 +1359,53 @@ impl Figure {
             self.loco = 255;
         }
     }
+    /// Jory waves, wipes both hands on an apron that is too big, or sits (`posed`) on a gate and swings both legs. The basket keeps
+    /// an arm bent.
+    fn gestures(&mut self, still: bool) {
+        let t = self.age + self.sub as f32 * 2.7;
+        let mut add = |b: Bone, x: f32, y: f32, z: f32| {
+            self.pose.offsets.push((b, V3::new(x, y, z) * DEG));
+        };
+        if self.kind != Kind::Jory {
+            add(Bone::UpperL, -8.0, 0.0, 10.0);
+            add(Bone::LowerL, -78.0, 0.0, 0.0);
+            return;
+        }
+        // up, for a while, and down again
+        let some = |every: f32, from: f32, long: f32| {
+            let u = (t.rem_euclid(every) - from) / long;
+            if (0.0..1.0).contains(&u) {
+                (u * 5.0).min((1.0 - u) * 5.0).min(1.0)
+            } else {
+                0.0
+            }
+        };
+        let on = f32::from(u8::from(still && !self.talking));
+        let wave = on * some(13.0, 1.0, 2.2);
+        let wipe = on * some(13.0, 7.0, 2.0);
+        let (fast, rub) = ((t * 13.0).sin(), (t * 11.0).sin());
+        add(Bone::UpperR, -150.0 * wave - 24.0 * wipe, 0.0, 0.0);
+        add(
+            Bone::LowerR,
+            -30.0 * wave - (52.0 + 16.0 * rub) * wipe,
+            0.0,
+            26.0 * fast * wave,
+        );
+        add(Bone::UpperL, -24.0 * wipe, 0.0, 0.0);
+        add(Bone::LowerL, -(52.0 - 16.0 * rub) * wipe, 0.0, 0.0);
+        add(Bone::Head, 8.0 * wipe, 0.0, 7.0 * wave);
+        let sit = self.posed && still;
+        self.pose.hips_offset = V3::new(0.0, if sit { 0.62 } else { 0.0 }, 0.0);
+        if sit {
+            for (thigh, calf, ph) in [
+                (Bone::ThighL, Bone::CalfL, 0.0),
+                (Bone::ThighR, Bone::CalfR, 2.6),
+            ] {
+                add(thigh, -80.0, 0.0, 0.0);
+                add(calf, 62.0 + 18.0 * (t * 2.3 + ph).sin(), 0.0, 0.0);
+            }
+        }
+    }
     fn locomotion(&mut self) {
         if self.beast.is_some() {
             return;
@@ -1331,9 +1486,13 @@ impl Figure {
                 self.pose.offsets.push((b, e * c * DEG));
             }
         }
+        if matches!(self.kind, Kind::Jory | Kind::Villager(2)) {
+            self.pose.offsets.truncate(s.posture.len());
+            self.gestures(matches!(want, 0 | 4));
+        }
         if self.kind == Kind::Wheelbearer {
             // his weight goes from leg to leg, the torso drags behind
-            let ph = self.pose.phase(lib) * TAU;
+            let ph = self.pose.phase(&self.assets.lib) * TAU;
             let w = self.gait;
             let bob = V3::new(
                 0.07 * (ph + 0.5).sin(),
