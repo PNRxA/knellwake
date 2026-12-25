@@ -1,10 +1,10 @@
-# Checks every push. "Run workflow" by hand also makes test builds for Linux and Windows and leaves them with the run for a week:
-# no release, nothing is published anywhere else.
+# Checks every push. "Run workflow" by hand also exports the game for Linux and Windows, starts it, and leaves it with the run for a
+# week: no release, nothing is published anywhere else.
 name: CI
 
 on:
   push:
-    branches: [main, game]
+    branches: [main]
   pull_request:
   workflow_dispatch:
 
@@ -54,14 +54,15 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  test-build:
+  export:
     if: github.event_name == 'workflow_dispatch'
     needs: test
     strategy:
+      fail-fast: false
       matrix:
         include:
-          - { os: ubuntu-22.04, name: linux, lib: libknell_client.so, zip: linux.x86_64 }
-          - { os: windows-latest, name: windows, lib: knell_client.dll, zip: win64.exe }
+          - { os: ubuntu-22.04, preset: Linux, lib: libknell_client.so, godot: linux.x86_64, template: linux_release.x86_64, exe: linux/knellwake }
+          - { os: windows-latest, preset: Windows, lib: knell_client.dll, godot: win64.exe, template: windows_release_x86_64.exe, exe: windows/knellwake.exe }
     runs-on: ${{ matrix.os }}
     timeout-minutes: 60
     steps:
@@ -71,10 +72,33 @@ jobs:
       - run: rustup show
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
       - run: cargo build --locked --release -p knell-client
-      - name: Put it together
-        run: scripts/testbuild.sh ${{ matrix.name }} "target/release/${{ matrix.lib }}" "Godot_v$GODOT-stable_${{ matrix.zip }}"
+      - name: Godot and its template
+        run: |
+          curl -fsSLo godot.zip "https://github.com/godotengine/godot/releases/download/$GODOT-stable/Godot_v$GODOT-stable_${{ matrix.godot }}.zip"
+          unzip -q godot.zip -d engine
+          PY=$(command -v python3 || command -v python); "$PY" scripts/templates.py "$GODOT" ${{ matrix.template }}
+      - name: Export
+        run: |
+          DIR=out/export/$(dirname ${{ matrix.exe }}); mkdir -p godot/bin "$DIR"
+          cp "target/release/${{ matrix.lib }}" godot/bin/
+          G=$(ls engine/Godot* | grep -v console | head -1); chmod +x "$G"
+          "$G" --headless --path godot --import
+          "$G" --headless --path godot --export-release ${{ matrix.preset }} ../out/export/${{ matrix.exe }}
+          cp LICENSE LICENSE-AUDIO.md docs/PLAYING.md "$DIR/"
+      - name: The exported game starts and draws its screens
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update && sudo apt-get install -y xvfb mesa-vulkan-drivers libvulkan1
+          GAME=out/export/${{ matrix.exe }} scripts/smoke.sh short
+      - name: The exported game starts (these machines have no graphics, so nothing is drawn)
+        if: runner.os == 'Windows'
+        run: |
+          mkdir -p out/user
+          "out/export/${{ matrix.exe }}" --headless --audio-driver Dummy --log-file "$PWD/out/smoke.log" -- --smoke=look --user="$PWD/out/user" || { cat out/smoke.log; exit 1; }
+          cat out/smoke.log
+          grep -q "SMOKE ok" out/smoke.log
       - uses: actions/upload-artifact@v4
         with:
-          name: knellwake-test-${{ matrix.name }}
-          path: out/testbuild/${{ matrix.name }}
+          name: knellwake-${{ matrix.preset }}
+          path: out/export
           retention-days: 7
