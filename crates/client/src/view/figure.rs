@@ -246,6 +246,8 @@ pub struct Figure {
     pub visible: bool,
     /// the wheel's second phase
     pub lit: bool,
+    /// the wheel rolls on its own: from the moment it leaves the hands until `Act::WheelCatch`
+    pub away: bool,
     pub name: String,
     pub health: f32,
     spec: &'static Spec,
@@ -368,6 +370,7 @@ impl Figure {
             ghost: false,
             visible: true,
             lit: false,
+            away: false,
             name: String::new(),
             health: 1.0,
             spec,
@@ -505,6 +508,9 @@ impl Figure {
     }
 
     pub fn play(&mut self, act: Act, rate: f32) {
+        if act == Act::WheelCatch {
+            self.away = false;
+        }
         let m: &Move = moves::get(act);
         let lib = &self.assets.lib;
         self.pose.play_keys(lib.find(m.clip), m.keys, m.blend, rate);
@@ -733,6 +739,9 @@ impl Figure {
                     .map(|c| Event::Cue(c.1)),
             );
             done = *t >= m.len;
+            if *act == Act::WheelRoll && *t >= m.contact {
+                self.away = true;
+            }
         }
         if done {
             self.stop();
@@ -841,7 +850,7 @@ impl Figure {
             }
         }
         if let (Some(w), Some(n)) = (self.pose.wheel, &mut self.wheel) {
-            n.set_visible(w.hold > -0.5);
+            n.set_visible(w.hold > -0.5 && !self.away);
             if fresh {
                 let back = self.gs[Bone::Chest as usize]
                     * self.assets.lib.rest_g[Bone::Chest as usize].affine_inverse()

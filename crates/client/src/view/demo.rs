@@ -1,4 +1,4 @@
-//! Scripted, seeded, fixed-step scenes for looking at the view without the game: `gallery`, `crowd`, `boss`, `tour`, `poses`, `hud`.
+//! Scripted, seeded, fixed-step scenes for looking at the view without the game: `gallery`, `crowd`, `boss`, `tour`, `hud`.
 //! They are the scenes in `godot/scenes/` and are rendered by `scripts/render.sh`. The little choreography in here is a stand-in, not a simulation.
 
 use std::collections::HashMap;
@@ -98,6 +98,8 @@ struct Play {
     numbers: Vec<(V3, String, u8)>,
     next_shot: u32,
     centre: V3,
+    /// the boss, who is not one of the crowd
+    giant: Option<V3>,
 }
 enum Late {
     Strike { reach: f32, half: f32, power: f32 },
@@ -136,6 +138,7 @@ impl Play {
             numbers: vec![],
             next_shot: 1,
             centre: at,
+            giant: None,
         }
     }
     fn add(&mut self, view: &mut View, kind: Kind, p: V3) {
@@ -160,6 +163,7 @@ impl Play {
             .iter()
             .filter(|m| m.hp > 0.0)
             .map(|m| m.p)
+            .chain(self.giant)
             .filter(|p| p.distance_to(self.hero.p) < max)
             .min_by(|a, b| {
                 a.distance_to(self.hero.p)
@@ -204,7 +208,8 @@ impl Play {
             }
             Do::Leap => {
                 let f = face(self, 7.0);
-                let to = self.nearest(7.0).unwrap_or(here + f * 3.0) - f * 1.3;
+                let to = self.nearest(7.0).unwrap_or(here + f * 3.0)
+                    - f * if self.giant.is_some() { 1.9 } else { 1.3 };
                 let c = act(self, Act::Leap, 1.0);
                 self.glide = Some((here, to, -0.19, c - 0.19));
                 self.late.push((
@@ -567,7 +572,7 @@ enum BossDo {
 #[derive(GodotClass)]
 #[class(init, base = Node)]
 pub struct KnellDemo {
-    /// gallery, crowd, boss, tour, poses, hud
+    /// gallery, crowd, boss, tour, hud
     #[export]
     show: GString,
     view: Option<View>,
@@ -729,9 +734,6 @@ impl KnellDemo {
         match self.show.to_string().as_str() {
             "crowd" => self.open_crowd(&mut v, 40),
             "boss" => self.open_boss(&mut v),
-            "poses" => {
-                v.cut_to(place(&v, "chapter"));
-            }
             "tour" => {
                 let at = self.args.get("at").cloned().unwrap_or_default();
                 let mut c = at.split(',').filter_map(|x| x.parse::<f32>().ok());
@@ -905,6 +907,7 @@ impl KnellDemo {
             return;
         };
         if let Some(p) = &mut self.play {
+            p.giant = self.boss.as_ref().map(|b| b.p);
             p.step(view, t, dt);
             // the camera leads a little towards the thick of it
             let near: Vec<V3> = p

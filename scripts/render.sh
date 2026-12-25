@@ -1,7 +1,7 @@
 #!/bin/bash
 # Renders a review scene to pictures, and to a clip if asked. No game logic, fixed steps, same result every time.
 #   scripts/render.sh <scene> <outdir> [WxH] [--times=1.2,3.4 | --from=0 --to=8] [--fps=30] [--soft] [--quality=low|medium] [--hud] [--reads] [--stats] [--mp4=file]
-# Scenes: gallery crowd boss tour poses hud. One render at a time on this machine (lock file); a render that stands still for 300 s is killed.
+# Scenes: gallery crowd boss tour hud. One render at a time on this machine (lock file); a render that stands still for 300 s is killed.
 set -uo pipefail
 SCENE=$1; OUT=$(realpath -m "$2"); shift 2; RES=1280x720; [[ ${1:-} =~ ^[0-9]+x[0-9]+$ ]] && { RES=$1; shift; }
 ROOT=$(cd "$(dirname "$0")/.." && pwd); LIB=${CARGO_TARGET_DIR:-$ROOT/target}/${PROFILE:-debug}/libknell_client.so; FPS=30; MP4=
