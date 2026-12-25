@@ -698,6 +698,13 @@ impl INode for KnellDemo {
     }
 }
 
+/// `--at=x,z`
+fn place_of(args: &HashMap<String, String>) -> V3 {
+    let at = args.get("at").map_or("", String::as_str);
+    let mut c = at.split(',').filter_map(|x| x.parse::<f32>().ok());
+    V3::new(c.next().unwrap_or(0.0), 0.0, c.next().unwrap_or(0.0))
+}
+
 impl KnellDemo {
     fn num(&self, k: &str, or: f32) -> f32 {
         self.args.get(k).and_then(|v| v.parse().ok()).unwrap_or(or)
@@ -776,6 +783,7 @@ impl KnellDemo {
             );
             if land { "rowanfall" } else { "cloister" }.into()
         });
+        v.painters = self.args.get("painters").and_then(|x| x.parse().ok());
         v.load_area(&area)?;
         if let Some(a) = v.area.as_mut().filter(|_| self.args.contains_key("pan")) {
             a.desc.weather.rain = 0;
@@ -793,11 +801,26 @@ impl KnellDemo {
                 let at = self.args.get("at").cloned().unwrap_or("0,0".into());
                 let mut c = at.split(',').filter_map(|x| x.parse::<f32>().ok());
                 let p = V3::new(c.next().unwrap_or(0.0), 0.0, c.next().unwrap_or(0.0));
-                self.stage = Some(super::demo_harvest::outfits(
-                    &mut v,
-                    p,
-                    self.num("face", 0.35),
-                ));
+                let face = self.num("face", 0.35);
+                v.cut_to(p);
+                self.stage = Some(match self.args.get("bodies") {
+                    // `--bodies=stand`, run, walk or strike: the two bodies side by side
+                    Some(x) if x == "heads" => {
+                        let body = self.num("body", 0.0) as u8;
+                        super::demo_harvest::heads(
+                            &mut v,
+                            p,
+                            self.num("set", 0.0) as usize,
+                            body,
+                            face,
+                        )
+                    }
+                    Some(x) if x == "cloaks" => {
+                        super::demo_harvest::cloaks(&mut v, p, self.num("set", 1.0) as usize, face)
+                    }
+                    Some(what) => super::demo_harvest::bodies(&mut v, p, what, face),
+                    None => super::demo_harvest::outfits(&mut v, p, face),
+                });
             }
             "harvest" => self.open_harvest(&mut v),
             "harrow" => {
@@ -808,6 +831,7 @@ impl KnellDemo {
                 self.stage = Some(stage);
             }
             "boss" => self.open_boss(&mut v),
+            "pack" => self.open_pack(&mut v, &area)?,
             "beasts" => {
                 let text = |k: &str, or: &str| self.args.get(k).cloned().unwrap_or(or.into());
                 let at = text("at", "start");
@@ -817,6 +841,7 @@ impl KnellDemo {
                     _ => place(&v, &at),
                 };
                 let face = self.num("face", 0.6);
+                let dress = self.num("set", 3.0) as usize;
                 v.cut_to(p);
                 self.stage = Some(super::demo_harvest::beasts(
                     &mut v,
@@ -824,6 +849,7 @@ impl KnellDemo {
                     &text("who", "all"),
                     &text("do", "idle"),
                     face,
+                    dress,
                 ));
             }
             "tour" => {
@@ -833,8 +859,35 @@ impl KnellDemo {
                     (Some(x), Some(z)) => V3::new(x, 0.0, z),
                     _ => place(&v, if at.is_empty() { "start" } else { &at }),
                 };
-                let id = v.spawn(Kind::Warden(Outfit::knight(0)), p, 0.6);
+                // `--plain`: in the clothes one begins with
+                let o = if self.args.contains_key("plain") {
+                    Outfit::plain(0)
+                } else {
+                    Outfit::knight(0)
+                };
+                let id = v.spawn(Kind::Warden(o), p, 0.6);
                 v.follow(id);
+                // `--things=oak:0:-4:20,milestone:2:1`: single things round the warden, for looking at them
+                if let Some(a) = v.area.as_mut() {
+                    for one in self
+                        .args
+                        .get("things")
+                        .into_iter()
+                        .flat_map(|t| t.split(','))
+                    {
+                        let mut q = one.split(':');
+                        let name = q.next().unwrap_or_default();
+                        let mut n = || q.next().and_then(|x| x.parse::<f32>().ok()).unwrap_or(0.0);
+                        let (x, z, turn) = (n(), n(), n());
+                        if name == "bells" {
+                            a.bells = x as u8;
+                        } else if name == "topple" {
+                            a.topple(p + V3::new(x, 0.0, z), turn, 3, 1.2);
+                        } else {
+                            a.show(name, p + V3::new(x, 0.0, z), turn);
+                        }
+                    }
+                }
             }
             _ => self.open_gallery(&mut v),
         }
@@ -893,6 +946,60 @@ impl KnellDemo {
             p.add(v, k, c + V3::new(x, 0.0, z));
         }
         self.play = Some(p);
+    }
+
+    /// `--pack=mourners`: a pack of the map where the map has it, and a warden who goes at it
+    fn open_pack(&mut self, v: &mut View, area: &str) -> Result<(), String> {
+        let path = format!("res://data/{area}.json");
+        let text = godot::classes::FileAccess::get_file_as_string(&path).to_string();
+        let map: serde_json::Value =
+            serde_json::from_str(&text).map_err(|e| format!("{path}: {e}"))?;
+        let key = self.args.get("pack").cloned().unwrap_or("first".into());
+        let group = map["groups"]
+            .as_array()
+            .and_then(|g| g.iter().find(|g| g["key"] == key.as_str()))
+            .ok_or(format!("{path} has no pack {key}"))?;
+        let at = |p: &serde_json::Value| {
+            let n = |i: usize| p[i].as_f64().unwrap_or(0.0) as f32;
+            V3::new(n(0), 0.0, n(1))
+        };
+        let c = at(&group["zone"]);
+        let script = vec![
+            (0.0, Do::Go(-1.2, 0.5)),
+            (1.6, Do::Light),
+            (2.15, Do::Light2),
+            (2.7, Do::Heavy),
+            (3.9, Do::Dash(-2.4, 0.8)),
+            (4.6, Do::Shoot(1.0, 0.0)),
+            (5.6, Do::Nova),
+            (7.4, Do::Go(0.4, 0.4)),
+            (8.0, Do::Toll),
+        ];
+        let mut p = Play::new(v, c + V3::new(-5.4, 0.0, 1.4), script);
+        p.centre = c;
+        let mut rng = Rng::new(11);
+        for of in group["waves"][0].as_array().into_iter().flatten() {
+            let kind = match of["foe"].as_str().unwrap_or_default() {
+                "gaunt" => Kind::Gaunt,
+                "mourner" => Kind::Mourner,
+                "penitent" => Kind::Penitent,
+                "pallbearer" => Kind::Pallbearer,
+                "candler" => Kind::Candler,
+                other => return Err(format!("the demo has no {other}")),
+            };
+            let wide = of["within"].as_f64().unwrap_or(1.0) as f32;
+            for i in 0..of["n"].as_u64().unwrap_or(1) {
+                let a = i as f32 * 2.399 + rng.range(0.0, 0.8);
+                let r = wide * rng.range(0.45, 1.0);
+                p.add(
+                    v,
+                    kind,
+                    at(&of["at"]) + V3::new(a.cos() * r, 0.0, a.sin() * r),
+                );
+            }
+        }
+        self.play = Some(p);
+        Ok(())
     }
 
     fn open_crowd(&mut self, v: &mut View, n: usize) {
@@ -1178,8 +1285,39 @@ impl KnellDemo {
                 .area
                 .as_ref()
                 .and_then(|a| a.spawn("chapter"))
-                .unwrap_or(V3::ZERO);
+                .unwrap_or_else(|| place_of(&self.args));
             view.cut_to(at + V3::new(v * t, 0.0, v * 0.6 * t));
+        }
+        // a barrel that rolls by and breaks: --roll
+        if self.args.contains_key("roll") {
+            let c = view.middle();
+            let at = c + V3::new(-4.6 + 4.6 * t, 0.0, 0.9 + 0.35 * t);
+            let yaw = 4.6f32.atan2(0.35);
+            if t < 1.75 {
+                view.barrel(1, at, yaw);
+            } else if t - dt < 1.75 {
+                view.fx.barrel_end(1, true);
+            }
+        }
+        // --stops=12:40,24:40: half a second at each place, to see what a road looks like
+        if let Some(all) = self.args.get("stops") {
+            let i = (t / 0.5) as usize;
+            let mut q = all.split(',').skip(i).take(1).flat_map(|p| p.split(':'));
+            let mut n = || q.next().and_then(|x| x.parse::<f32>().ok());
+            if let Some((x, z)) = n().zip(n()) {
+                view.cut_to(V3::new(x, 0.0, z));
+            }
+        }
+        // the sea to show: --tide=0.4, or --tide=run for a quick ebb and flood
+        if let Some(a) = self.args.get("tide") {
+            let k = a.parse().unwrap_or_else(|_| {
+                let u = (t * 0.075 + 0.02).fract();
+                let up = |x: f32| {
+                    x.clamp(0.0, 1.0) * x.clamp(0.0, 1.0) * (3.0 - 2.0 * x.clamp(0.0, 1.0))
+                };
+                up((u - 0.12) / 0.32) - up((u - 0.60) / 0.32)
+            });
+            view.tide(k, None);
         }
         // wind to show: announced at 2 s
         if self.args.contains_key("gust") && t >= 2.0 && t - dt < 2.0 {
@@ -1241,6 +1379,32 @@ impl KnellDemo {
                 )
             });
             h.tip = (self.show == "hud").then(Tip::sample);
+            // `--say=2`: the third of those on the stage says something
+            if let (None, Some(i), Some(s)) = (&h.talk, self.args.get("say"), &self.stage) {
+                let i: usize = i.parse().unwrap_or(0);
+                let (name, text) = [
+                    (
+                        "Brother Osk",
+                        "They are not wicked, you know. They are awake, and nobody has told them why. I tell them. It rarely helps, and then I run.",
+                    ),
+                    (
+                        "Tamsin Vane",
+                        "Cracked is not broken. Cracked is a thing that has something to say. Give it here.",
+                    ),
+                    ("Penny", "(She looks at you as if you were late.)"),
+                    ("A dog", "(It has decided about you.)"),
+                ][i.min(3)];
+                if let Some(f) = s.actors.get(i).and_then(|a| view.figure_mut(a.id)) {
+                    f.talking = true;
+                }
+                h.talk = Some(super::talk::Talk {
+                    who: s.actors.get(i).map(|a| a.id),
+                    name: name.into(),
+                    text: text.into(),
+                    hint: "E  go on".into(),
+                    t: 0.0,
+                });
+            }
             h.advance(view, dt);
         }
     }

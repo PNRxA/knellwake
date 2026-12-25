@@ -45,7 +45,7 @@ How dangerous it is: the part of their health a bot loses for each pack that ove
 | --- | --- | --- | --- | --- | --- |
 | `lych_lane` 6 | 152 x 224 | 236 | 385 | 7 % | 10 to 17 |
 | `almonry` 1 | 196 x 156 | 180 | 422 | 15 % | 8 to 18 |
-| `graveyard` 6 | 208 x 164 | 259 | 565 | 13 % | 11 to 24 |
+| `graveyard` 6 | 208 x 164 | 259 | 565 | 18 % | 11 to 24 |
 | `cloister` 2 | 220 x 196 | 225 | 509 | 16 % | 10 to 22 |
 | `scriptorium` 4 | 180 x 150 | 223 | 378 | 19 % | 10 to 16 |
 | `undercroft` 3 | 196 x 164 | 219 | 406 | 21 % | 9 to 18 |

@@ -416,3 +416,14 @@ Before an enemy announces a blow, the world looks at whether everybody within 24
 ## How enemies grow
 
 `level_times`: 14 % more with each level. From level 4 on there is something in every slot, and what one wears and has learned grows a little faster than that; `xp.long.foes` in `hero.json` lets enemies keep up (1 % damage and 2.2 % health a level more). `what_one_wears_keeps_pace_with_the_enemies` holds it within 20 % up to level 25.
+
+**The numbers, for whoever makes later acts** (measured with twelve Wardens of the Blade who had each chosen from 36 things of the last two levels, against enemies of the same level, before `xp.long.foes`):
+
+| From level to level | How long one lasts | How hard one strikes | Why |
+| --- | --- | --- | --- |
+| 2 to 4-6 | about 1.4 times | about 1.4 times | the empty slots are filled, each with something |
+| 4 to 25 | +23 % | +54 % | better things of the same slots, and the tree |
+
+- So enemies above level 4 have 1 % more damage and 2.2 % more health for each level (at 25: 1.21 and 1.46 times), and the two stay together. The first rise is left as it is: that is what the first hour feels like.
+- **`danger` of an area need not rise from act to act.** Differences between maps come from *which* enemies stand there: slow, heavy blows are avoided more often than quick, small ones. In act 1 the factors go from 0.75 (`lych_lane`) to 1.9 (`undercroft`), only to bring the loss a pack to 7 to 23 %.
+- Measured up to level 25 only. **Whatever gives power after that (mastery, relics, runes) has to be measured in the same test before `foes` is trusted for acts 4 to 7**: raise its last level, and look whether one straight line still fits.

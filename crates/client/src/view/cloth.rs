@@ -17,8 +17,8 @@ pub const MESH_ROWS: usize = (ROWS - 1) * SUB + 1;
 const STEP: f32 = 1.0 / 120.0;
 
 const LENGTH: f32 = 1.36;
-const TOP: f32 = 0.60;
-const BOTTOM: f32 = 1.9;
+/// width at the shoulders and at the hem, for the two bodies
+const WIDTHS: [(f32, f32); 2] = [(0.60, 1.9), (0.46, 1.36)];
 const BACK: f32 = 0.17;
 const DROP: f32 = 0.03;
 const BODY: f32 = 1.25;
@@ -39,6 +39,8 @@ pub struct Cloth {
     vel: Vec<V3>,
     links: Vec<Link>,
     s: f32,
+    top: f32,
+    bottom: f32,
     chest_rest: Basis,
     last: V3,
     t: f32,
@@ -57,9 +59,10 @@ fn gust(p: V3, t: f32) -> f32 {
 }
 
 impl Cloth {
-    pub fn new(lib: &Library, pose: &Pose) -> Self {
+    pub fn new(lib: &Library, pose: &Pose, body: u8) -> Self {
         let s = pose.scale;
-        let width = |v: f32| (TOP + (BOTTOM - TOP) * v.powf(0.8)) * s;
+        let (top, bottom) = WIDTHS[usize::from(body.min(1))];
+        let width = |v: f32| (top + (bottom - top) * v.powf(0.8)) * s;
         let rest = |i: usize, j: usize| {
             let v = j as f32 / (ROWS - 1) as f32;
             [
@@ -99,6 +102,8 @@ impl Cloth {
             vel: vec![V3::ZERO; COLS * ROWS],
             links,
             s,
+            top,
+            bottom,
             chest_rest: lib.rest_g[Bone::Chest as usize]
                 .basis
                 .orthonormalized()
@@ -126,7 +131,7 @@ impl Cloth {
     fn pin(&self, f: &[V3; 4], i: usize) -> V3 {
         let u = i as f32 / (COLS - 1) as f32 * 2.0 - 1.0;
         let c = 0.05 * (1.0 - u * u);
-        f[0] - f[1] * (u * TOP * 0.5 * self.s)
+        f[0] - f[1] * (u * self.top * 0.5 * self.s)
             + f[2] * ((DROP + c) * self.s)
             + f[3] * ((BACK + c) * self.s)
     }
@@ -136,7 +141,7 @@ impl Cloth {
             for i in 0..COLS {
                 let v = j as f32 / (ROWS - 1) as f32;
                 let u = i as f32 / (COLS - 1) as f32 - 0.5;
-                let w = (BOTTOM - TOP) * v.powf(0.8) * self.s;
+                let w = (self.bottom - self.top) * v.powf(0.8) * self.s;
                 let mut q = self.pin(&f, i) + f[3] * (v * 0.12 * self.s) - f[1] * (u * w)
                     + V3::DOWN * (v * LENGTH * self.s);
                 q.y = q.y.max(0.02);
@@ -340,7 +345,7 @@ mod tests {
     fn it_survives_running_turning_and_a_dash() {
         let lib = library();
         let mut p = Pose::new(&lib, "Jog_Fwd", 1.06);
-        let mut c = Cloth::new(&lib, &p);
+        let mut c = Cloth::new(&lib, &p, 0);
         let mut worst: f32 = 0.0;
         for i in 0..360 {
             let v = if i % 90 < 12 { 11.0 } else { 5.0 };

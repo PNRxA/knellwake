@@ -1,69 +1,60 @@
 {
  "title": "Saltmere",
- "land": true,
+ "palette": "ramps_dawn",
+ "moon": [-0.5, 0.8, -0.4],
+ "margin": [11, 13, 11, 9],
  "north": "water",
  "south": "water",
  "side": "water",
  "courts": [
-  {
-   "id": "landing",
-   "rect": [
-    -9,
-    -3,
-    9,
-    11
-   ],
-   "north": "quay",
-   "south": "quay",
-   "side": "quay"
-  },
-  {
-   "id": "saltern",
-   "rect": [
-    -11,
-    -48,
-    12,
-    -31
-   ],
-   "north": "quay",
-   "south": "quay",
-   "side": "quay"
-  },
-  {
-   "id": "quay",
-   "rect": [
-    40,
-    -7,
-    62,
-    12
-   ],
-   "north": "quay",
-   "south": "quay",
-   "side": "quay"
-  },
-  {
-   "id": "nave",
-   "rect": [
-    37,
-    -50,
-    64,
-    -28
-   ],
-   "north": "ruin",
-   "south": "quay",
-   "side": "quay"
-  },
-  {
-   "id": "basin",
-   "rect": [
-    31,
-    -94,
-    69,
-    -59
-   ],
-   "north": "ruin",
-   "south": "parapet",
-   "side": "ruin"
-  }
- ]
+  {"id": "landing", "rect": [-9, -3, 9, 11], "north": "quay", "south": "quay", "side": "quay", "floor": "planks"},
+  {"id": "saltern", "rect": [-11, -48, 12, -31], "north": "quay", "south": "quay", "side": "quay"},
+  {"id": "quay", "rect": [40, -7, 62, 12], "north": "quay", "south": "quay", "side": "quay", "floor": "planks"},
+  {"id": "nave", "rect": [37, -50, 64, -28], "north": "ruin", "south": "quay", "side": "quay", "floor": "chapel"},
+  {"id": "basin", "rect": [31, -94, 69, -59], "north": "ruin", "south": "parapet", "side": "ruin", "floor": "basin", "islands": [[41, -70, 3], [59, -70, 3], [41, -86, 3], [59, -86, 3]]}
+ ],
+ "spawns": [
+  {"id": "start", "x": 0, "z": 4},
+  {"id": "landing", "x": -3, "z": 8},
+  {"id": "saltern", "x": 2, "z": -36},
+  {"id": "flats", "x": 16, "z": -24},
+  {"id": "quay", "x": 51, "z": 2},
+  {"id": "nave", "x": 50, "z": -39},
+  {"id": "basin", "x": 50, "z": -77}
+ ],
+ "props": [
+  ["gable_l", 42.4, -50.5],
+  ["gable_r", 57.6, -50.5],
+  ["beacon", -15.6, -18],
+  ["beacon", 79.6, -14],
+  ["beacon", 30, -52],
+  ["beacon", 12, 15.6],
+  ["beacon", 63, 15.4],
+  ["beacon", -15.4, -40],
+  ["beacon", 79.6, -36],
+  ["ropecoil", 6.8, 8.4],
+  ["ropecoil", -4.6, 10.0, 40],
+  ["netheap", -7.2, 5.2],
+  ["netheap", 5.6, -1.6],
+  ["plank", 2.2, 9.6, 12],
+  ["shells", -5, -20],
+  ["shells", 12, -22],
+  ["shells", 31, -14],
+  ["netheap", 44.2, 9.8],
+  ["ropecoil", 60.2, 4.6],
+  ["ropecoil", 49.2, -26, 70],
+  ["netheap", -9.6, -45.6],
+  ["plank", 10, -46, -20],
+  ["shells", 20, -8],
+  ["ropecoil", 36.4, 5.8],
+  ["plank", 28, 2.2, 8],
+  ["netheap", 62.2, -29.6],
+  ["shells", 57, -24],
+  ["plank", 40.6, -6, 60],
+  ["ropecoil", -2.0, -24.0, 20],
+  ["netheap", 33.6, -41.6]
+ ],
+ "fog": {"inner": 1.0, "outer": 9.0, "amount": 0.75, "patches": 0.5},
+ "look": {"moon_tint": [1.0, 0.86, 0.84], "fog_color": [0.93, 0.8, 0.8], "shaft_color": [0, 0, 0]},
+ "weather": {"rain": 0, "leaves": 0}
 }
