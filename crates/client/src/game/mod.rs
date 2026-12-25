@@ -130,7 +130,8 @@ struct Game {
     /// On the way to another map: seconds since, and what is said once it is dark.
     going: Option<(f32, ClientMsg)>,
     /// The last map: when its loading began, and how long that took.
-    loaded: Option<(std::time::Instant, Duration)>,
+    /// And when half of the dark was gone again.
+    loaded: Option<(std::time::Instant, Duration, Option<Duration>)>,
     /// The figure on the screen for a new warden.
     model: Option<crate::view::Id>,
     /// Time of the figure in the bag.
@@ -1068,6 +1069,11 @@ impl Game {
 
     /// Between two maps it is dark for a moment: the picture goes, the map is loaded, the picture comes.
     fn fade(&mut self, dt: f32) {
+        if let Some((from, _, seen @ None)) = &mut self.loaded
+            && self.hud.dark < 0.5
+        {
+            *seen = Some(from.elapsed());
+        }
         const DARK: f32 = 0.12;
         let Some((t, msg)) = &mut self.going else {
             // (The frame that loaded a map is a long one: it counts as a short one.)
@@ -1339,7 +1345,7 @@ impl Game {
                         if let Err(e) = self.view.load_area(&a.def.key) {
                             godot_error!("area: {e}");
                         }
-                        self.loaded = Some((from, from.elapsed()));
+                        self.loaded = Some((from, from.elapsed(), None));
                     }
                     if matches!(&msg, ServerMsg::Enter { .. } | ServerMsg::No(_)) {
                         self.going = None;

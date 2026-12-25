@@ -1402,10 +1402,10 @@ impl Smoke {
         let mut say = |s: &str| moments.push(s.to_owned());
         let key = g.content.area(m.area.area).map(|a| a.def.key.clone());
         // Half of the dark is gone again: how long that was by the clock, and how much of it was loading.
-        if g.hud.dark < 0.5
-            && let Some((from, load)) = g.loaded.take()
+        if g.loaded.is_some_and(|l| l.2.is_some())
+            && let Some((_, load, Some(all))) = g.loaded.take()
         {
-            let all = from.elapsed().as_millis();
+            let all = all.as_millis();
             let (load, key) = (load.as_millis(), key.clone().unwrap_or_default());
             godot_print!("SMOKE: into {key}: loaded in {load} ms, to be seen after {all} ms");
         }
@@ -1432,11 +1432,14 @@ impl Smoke {
                     let s = format!("nothing has hurt in all this time; {was}");
                     return self.end(g, Err(s));
                 }
-                let fights = ["hero/blade_1", "music/cloister_combat"];
-                let act_1 = g.content.area_by_key(&was).is_some_and(|a| a.def.act == 1);
-                if act_1 && let Some(s) = fights.iter().find(|s| !g.audio.played.contains_key(**s))
+                // (Which piece belongs to which area is up to `logic::sounds`.)
+                let music = |k: &String| k.starts_with("music/") && !k.ends_with("_explore");
+                if !g.audio.played.contains_key("hero/blade_1") || !g.audio.played.keys().any(music)
                 {
-                    return self.end(g, Err(format!("never heard: {s}")));
+                    return self.end(
+                        g,
+                        Err("never heard: a blow, or the music of a fight".into()),
+                    );
                 }
                 let s = format!("{was} done after {secs:.0} s, down {} times", self.downs);
                 return self.end(g, Ok(s));

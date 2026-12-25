@@ -119,7 +119,7 @@ impl Broken {
             // The world goes on behind a screen.
             "pause" if screen => r.hero.pos.x += 0.01,
             "mute" => {
-                g.audio.played.remove("music/cloister_combat");
+                g.audio.played.retain(|k, _| !k.starts_with("music/"));
             }
             _ => {}
         }

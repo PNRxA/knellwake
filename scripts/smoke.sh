@@ -10,6 +10,7 @@
 #   scripts/smoke.sh killed              the game is killed at six moments and begun again: nothing is lost
 #   scripts/smoke.sh broken              breaks one thing after the other on purpose: each check has to notice
 #   scripts/smoke.sh short               title, menus, bag, settings: for CI
+#   HOST=almonry:2 GUEST=cloister:4 scripts/smoke.sh together [outdir]   the same, at different points of the story
 #   scripts/smoke.sh together [outdir]   two clients through a Lilypad server on this computer; the guest is killed and comes back
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd); WHAT=${1:-short}; OUT=${2:-}; T=$(mktemp -d); PIDS=()
@@ -110,10 +111,25 @@ together)
   for _ in $(seq 100); do [ -s "$T/pond" ] && break; sleep 0.1; done; [ -s "$T/pond" ] || { echo "no lilypad server"; exit 1; }
   export LILYPAD_SERVER; LILYPAD_SERVER=$(cat "$T/pond")
   export RES=${RES:-960x540} LP_NUM_THREADS=2
-  client() { setsid "$ROOT/scripts/play.sh" 900 "$T/$1.log" --smoke="$2" --quality=0 --limit=520 --seed="$3" --cloak="$4" --user="$T/$1" --player="${PLAYER:-good}" --code-file="$T/code" ${MORE:-} ${OUT:+--out=$OUT/$1} & PIDS+=($!); }
+  client() { setsid "$ROOT/scripts/play.sh" 900 "$T/$1.log" --smoke="$2" --quality=0 --limit=520 --seed="$3" --cloak="$4" --user="$T/${5:-$1}" --player="${PLAYER:-good}" --code-file="$T/code" ${MORE:-} ${OUT:+--out=$OUT/$1} & PIDS+=($!); }
   heard() { for _ in $(seq 600); do grep -q "$2" "$T/$1.log" 2>/dev/null && return 0; sleep 0.5; done; echo "not heard in $1: $2"; keep; exit 1; }
   [ -n "$OUT" ] && mkdir -p "$OUT/ada" "$OUT/bryn" "$OUT/bryn_again"
   now() { date +%s%3N; }
+  if [ -n "${GUEST:-}" ]; then
+    # They are at different points of the story: HOST=almonry:2 GUEST=cloister:4. The guest is killed, too, and comes back.
+    python="python3 $ROOT/scripts/story.py"
+    MORE=--begin=${HOST:-lych_lane:1} client ada host 5 3; ADA=${PIDS[-1]}
+    MORE=--begin=$GUEST client bryn join 9 2; BRYN=${PIDS[-1]}
+    heard bryn "a friend is here"; cp "$T/bryn/characters/warden-1.json" "$T/before.json"; sleep 25
+    cut "$BRYN" || { echo "the guest was not killed"; keep; exit 1; }
+    cp "$T/bryn/characters/warden-1.json" "$T/killed.json"; heard ada "the friend is lost"
+    $python "$GUEST" "$T/before.json" "$T/killed.json" || { keep; exit 1; }
+    client bryn_again join 9 2 bryn; AGAIN=${PIDS[-1]}
+    wait "$ADA"; RA=$?; wait "$AGAIN"; RB=$?; keep
+    $python "$GUEST" "$T/killed.json" "$T/bryn/characters/warden-1.json"; RC=$?
+    $python "${HOST:-lych_lane:1}" "$T/ada/characters/warden-1.json" "$T/ada/characters/warden-1.json"; RD=$?
+    echo "host $RA, guest $RB, stories $RC $RD"; exit $((RA + RB + RC + RD))
+  fi
   if [ -n "${ORPHAN:-}" ]; then
     # It is the host who is killed: the guest has to go on alone.
     client ada host 5 3; ADA=${PIDS[-1]}; MORE=--orphan=1; client bryn join 9 2; BRYN=${PIDS[-1]}
@@ -136,5 +152,5 @@ together)
   # A code belongs into no log, with or without its dash.
   if grep -qiE "$CODE|${CODE//-/}" "$T"/*.log; then echo "the code is in a log"; exit 1; fi
   echo "host $RA, guest $RB"; [ $RA = 0 ] && [ $RB = 0 ] ;;
-*) sed -n 2,15p "$0"; exit 1 ;;
+*) sed -n 2,16p "$0"; exit 1 ;;
 esac
