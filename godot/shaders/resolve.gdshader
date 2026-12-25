@@ -22,7 +22,7 @@ uniform float day = 0.0;        // 1 = sunlight: long cool shade, warm light, no
 uniform float dim = 0.0;        // 1 while a great spell burns: everything it does not touch sinks away
 uniform float tick = 0.0;       // counts 12ths of a second
 uniform float dawn = 0.0;       // with day: light from a pale sky, open water shows that sky
-uniform bool masked = false; uniform sampler2D mirror : filter_nearest, repeat_disable;   // one texel per 16 px tile: something may be mirrored here
+uniform float sky_ramp = 0.0; uniform bool masked = false; uniform sampler2D mirror : filter_nearest, repeat_disable;   // one texel per 16 px tile: something may be mirrored here
 uniform vec2 org;               // world pixel in the corner of the picture: patterns stick to the world, not to the glass
 uniform bool reflections = true;
 uniform bool shafts = true;
@@ -46,13 +46,13 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 	ivec2 mx = ivec2(vs) - 1; rc++; vec3 c = texelFetch(scr, p, 0).rgb; float id = floor(c.r + 0.5); cls = floor(id / 64.0); float ramp = mod(id, 64.0), lv = c.g; float bb = floor(c.b + 0.5), sub = floor(bb / 16.0), fl = mod(bb, 16.0);
 	rc++; float d0 = texelFetch(dep, p, 0).r; vec4 v = ip * vec4((vec2(p) + 0.5) / vs * 2.0 - 1.0, d0, 1.0); v.xyz /= v.w; bool thr = cls == 1.0 && sub == 127.0; if (thr) { v.z -= THROUGH; sub = 126.0; } float z = -v.z; zz = z; wp = (iv * vec4(v.xyz, 1.0)).xyz; wp.y /= YS; lit = 0;
 	bool ground = cls < 0.5; wet = ground ? floor(fl / 4.0) : 0.0; float open_ = ground ? mod(fl, 4.0) : 1.0; if (ground) fl = 0.0;
-	bool line = false; float lramp = 0.0, lcls = 0.0, best = 1e9, inner = 0.0, rim = 0.0; bool fx = cls == 10.0 || cls == 11.0; int near = 0;
+	bool line = false; float lramp = 0.0, lcls = 0.0, best = 1e9, inner = 0.0, rim = 0.0; bool glass = cls == 14.0; bool fx = cls == 10.0 || cls == 11.0 || glass; int near = 0;
 	if (!fx) {
 		ivec2 of[4] = { ivec2(-1, 0), ivec2(0, -1), ivec2(1, 0), ivec2(0, 1) };
 		for (int i = 0; i < 4; i++) {
 			ivec2 q = clamp(p + of[i], ivec2(0), mx); rc++; vec3 nc = texelFetch(scr, q, 0).rgb; float nid = floor(nc.r + 0.5), ng = floor(nid / 64.0), ns = floor((floor(nc.b + 0.5)) / 16.0); bool nt = ng == 1.0 && ns == 127.0; if (nt) { ns = 126.0; if (cls != 1.0) { near++; continue; } }
 			if (ng != cls || (ns != sub && !ground)) {
-				if (ng > 0.5 && ng != 10.0 && ng != 11.0) { float zn = viewz(q, vs, ip, rc) + (nt ? THROUGH : 0.0); if ((zn < z - 0.02 || ground) && zn < best) { line = true; best = zn; lramp = mod(nid, 64.0); lcls = ng; } if (i < 2 && zn > z) rim += 0.5; }
+				if (ng > 0.5 && ng != 10.0 && ng != 11.0 && ng != 14.0) { float zn = viewz(q, vs, ip, rc) + (nt ? THROUGH : 0.0); if ((zn < z - 0.02 || ground) && zn < best) { line = true; best = zn; lramp = mod(nid, 64.0); lcls = ng; } if (i < 2 && zn > z) rim += 0.5; }
 				else if (i < 2 && ng < 0.5) rim += 0.5;
 			} else if (cls > 0.5 && cls < 21.5) { float zn = viewz(q, vs, ip, rc) + (nt ? THROUGH : 0.0); if (zn < z - (cls < 12.5 ? 0.10 : 0.22)) inner = 1.0; }
 		}
@@ -64,6 +64,7 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 	bool fig = cls > 0.5 && cls < 9.5; bool own = fl > 1.5 || line;
 	if (line && hero_line && lcls == 1.0) return vec3(0.96, 0.90, 0.74);
 	if (own) { rc++; lit = fl > 1.5 ? 9 : 0; return line ? texelFetch(ramps, ivec2(0, int(lramp)), 0).rgb : pal(ramp, lv); }
+	float gr = ramp, gl = lv; if (glass) { ground = true; open_ = 1.0; ramp = sky_ramp; lv = 4.0; }      // a picture in the water: the water itself, with somebody in it
 	vec3 wn = vec3(0.0, 1.0, 0.0); if (!ground) { rc++; wn = normalize(mat3(iv) * (texelFetch(nrm, p, 0).rgb * 2.0 - 1.0)); }
 	// pools of light
 	float k[7] = { 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0 }; ivec2 tl = p / 16;
@@ -86,7 +87,7 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 	for (int i = 1; i < 7; i++) { int q = clamp(int(floor(k[i] + cut)), 0, i == 2 ? 4 : 3); if (q > st) { st = q; kind = i; } }
 	rc++; float mo = moon > 0.0 ? window(wp) * open_ * moon * (ground ? 1.0 : clamp(dot(wn, moon_dir) * 1.4 + 0.75, 0.0, 1.0)) : 0.0; bool moonlit = mo > 0.5;
 	if (day > 0.5) {
-		float lv_in = lv; bool by = false; bool leaf = cls > 22.5; if (leaf) moonlit = moon > 0.5; bool pool = wet > 1.5;
+		float lv_in = lv; bool by = false; bool leaf = cls > 22.5; if (leaf) moonlit = moon > 0.5; bool pool = wet > 1.5 || glass;
 		if (ground) {
 			lv = (moonlit ? lv + 0.35 : lv * 0.74 - 0.35) + float(st) * 0.8 - dim * 1.6;
 			// straw on straw: the ground next to a figure is a good step darker, a second line outside the black one
@@ -107,10 +108,12 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 		if (dawn > 0.5) c1 = ground && pool ? c0 : mix(c0, (fig ? vec3(1.0, 0.93, 0.95) : vec3(1.02, 0.90, 0.96)) * g, fig ? 0.10 : 0.18);
 		else if (moonlit) c1 = mix(c0, moon_tint * g * 1.12, 0.16); else c1 = mix(c0, vec3(0.70, 0.74, 1.18) * g, fig ? 0.18 : 0.34);      // the sky fills the shade
 		if (st > 0) c1 = mix(c1, toned(c0, kind, st), 0.6);
+		if (glass) { rc++; c1 = mix(pal(gr, gl), c1, 0.30) * vec3(0.80, 0.84, 0.98); }
 		if (dim > 0.0) c1 *= mix(vec3(1.0), vec3(0.62, 0.66, 0.86), dim);
 		if (fig && dim > 0.5 && rim > 0.0) c1 = mix(c1, vec3(0.57, 0.95, 0.64), 0.70);
 		return c1;
 	}
+	if (glass) { rc++; return pal(gr, gl * 0.8) * vec3(0.66, 0.76, 0.92); }
 	if (ground) { bool pool = wet > 1.5; lv = (pool ? lv * 0.8 : lv * 0.66) - dim * 0.5; if (moonlit) lv += pool ? 0.6 : 1.7 + lv * 0.28; lv += float(st) * (pool ? 0.45 : 0.98); }
 	else if (fig) { lv = lv * 0.90 + (cls < 1.5 ? 0.35 : 0.1) - dim * 0.9 + rim * 1.0 + float(st) * (dim > 0.5 ? 0.62 : 0.36); if (moonlit) lv += 0.5; if (inner > 0.0) lv = min(lv - 1.9, 1.2); }
 	else { lv = lv * 0.66 - dim * 0.7 + rim * 0.7 + float(st) * 0.8; if (moonlit) lv += 1.0; if (inner > 0.0) lv = min(lv - 1.6, 0.9); }

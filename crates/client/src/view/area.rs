@@ -221,6 +221,7 @@ impl Area {
             sun.look_at_from_position(V3::new(m[0], m[1], m[2]), V3::ZERO);
         }
         resolve.set_shader_parameter("dawn", &desc.dawn.to_variant());
+        resolve.set_shader_parameter("sky_ramp", &f32::from(a.ramp.sky).to_variant());
         if let Some(mut sun) = stage.try_get_node_as::<Node3D>("Sun") {
             sun.set_visible(desc.dawn < 0.5);
         }

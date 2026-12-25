@@ -817,6 +817,7 @@ impl KnellDemo {
                     _ => place(&v, &at),
                 };
                 let face = self.num("face", 0.6);
+                let dress = self.num("set", 3.0) as usize;
                 v.cut_to(p);
                 self.stage = Some(super::demo_harvest::beasts(
                     &mut v,
@@ -824,6 +825,7 @@ impl KnellDemo {
                     &text("who", "all"),
                     &text("do", "idle"),
                     face,
+                    dress,
                 ));
             }
             "tour" => {

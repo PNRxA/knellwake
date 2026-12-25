@@ -76,6 +76,8 @@ def sl_head(m): m.add(ell((0,.0,.10),(.105,.105,.150)),'drown',bias=2.4); [m.add
 def sl_chest(m): m.add(tube([(0,.0,.05),(0,.01,-.14),(0,.0,-.40),(0,-.01,-.56)],[.07,.19,.15,.11],10,flat=.72,up=(0,1,0)),'drown',bias=1.0); [m.add(tube([(q*.05,.10,-.10-.09*k),(q*.15,.05,-.13-.09*k),(q*.17,-.05,-.15-.09*k)],[.014]*3,4),'drown',bias=2.4) for q in (1,-1) for k in range(4)]; m.add(tube([(0,.12,.0),(0,.115,-.5)],[.020,.018],5),'drown',bias=2.8)
 def sl_seg(m): m.add(tube([(0,0,.05),(0,.0,-.20),(0,0,-.46)],[.125,.110,.090],9,flat=.8,up=(0,1,0)),'drown',bias=.7); m.add(tube([(0,.09,.0),(0,.075,-.44)],[.018,.016],5),'drown',bias=2.2)
 def sl_tail(m): m.add(tube([(0,0,.05),(0,.0,-.30),(0,0,-.66)],[.09,.055,.02],8),'drown',bias=.4); [m.add(tube([(0,0,-.30),(q*.10,.0,-.66),(q*.20,.0,-1.0)],[.03,.045,.004],6,flat=.3,up=(0,1,0)),'weed',bias=.3) for q in (1,-1,0)]
+def glass_arm(m):        # the arm of the Shallow Twin that comes out of the water, up along +y, the hand at .62
+    m.add(tube([(0,-.30,0),(0,.10,0),(0,.38,0)],[.105,.095,.080],9),'cape',bias=.4); m.add(tube([(0,.34,0),(0,.42,0),(0,.54,0)],[.092,.072,.060],9),'steel',bias=.6); m.add(ell((0,.62,0),(.065,.075,.065)),'steel',bias=1.6)
 def sl_arm_u(m): m.add(tube([(0,.03,0),(0,-.22,0),(0,-.46,0)],[.055,.042,.036],7),'drown',bias=1.3)
 def sl_arm_l(m): m.add(tube([(0,.02,0),(0,-.24,0),(0,-.46,0)],[.040,.034,.026],7),'drown',bias=1.6); m.add(ell((0,-.52,.0),(.05,.07,.025)),'drown',bias=2.2); [m.add(tube([(.018*k,-.56,0),(.036*k,-.68,.02),(.036*k,-.74,.06)],[.015,.013,.003],4),'drown',bias=2.6) for k in (-1.5,-.5,.5,1.5)]
 # ---------------------------------------------------------------- The Tidewife. Waist 2.55 above the ground
@@ -103,6 +105,6 @@ def tw_arm_u(m): m.add(tube([(0,.08,0),(0,-.45,0),(0,-.98,0)],[.17,.13,.115],9),
 def tw_arm_l(m): m.add(tube([(0,.04,0),(0,-.50,0),(0,-.96,0)],[.125,.110,.085],9),'wood',bias=1.4); m.add(ell((0,-1.06,.0),(.12,.15,.09)),'wood',bias=1.8); [m.add(tube([(.045*k,-1.14,.0),(.075*k,-1.34,.05),(.070*k,-1.46,.14)],[.036,.030,.008],5),'wood',bias=1.9) for k in (-1.5,-.5,.5,1.5)]
 def sea_link(m): m.add(tube([(0,.0,0),(.075,-.11,0),(0,-.24,0),(-.075,-.11,0),(0,0,0)],[.030]*5,5),'iron',bias=1.8)
 if __name__=='__main__':
-    P={k:v for k,v in list(globals().items()) if k[:3] in('ck_','cm_','cr_','nm_','ga_','sl_','tw_') or k=='sea_link'}
+    P={k:v for k,v in list(globals().items()) if k[:3] in('ck_','cm_','cr_','nm_','ga_','sl_','tw_') or k in('sea_link','glass_arm')}
     for n,f in P.items():
         if len(sys.argv)<2 or n.startswith(sys.argv[1]): weapon(n,f)

@@ -203,7 +203,7 @@ fn key(kind: Kind) -> &'static str {
 }
 
 /// `who` in the middle does `what` again and again; idle, walk, run, posed, lit, fall and the attacks by the names of the game.
-pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32) -> Stage {
+pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usize) -> Stage {
     let mut s = Stage {
         look: c + V3::new(0.0, 0.0, -0.4),
         ..Stage::default()
@@ -244,7 +244,11 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32) -> Stage {
     }
     let mut kind = Kind::by_name(who).unwrap_or(Kind::Stookling);
     if kind.is_reflection() {
-        kind = Kind::Twin(set(3));
+        // `--set=2`: whose reflection it is; that warden stands beside it, or on it
+        kind = Kind::Twin(set(dress));
+        let beside = if what == "own" { 0.0 } else { -1.5 };
+        let at = c + V3::new(beside, 0.0, 0.0);
+        s.add(v, Kind::Warden(set(dress)), at, face, vec![]);
     }
     let big = kind == Kind::OldHarrow;
     let way = V3::new(face.sin(), 0.0, face.cos());
@@ -263,7 +267,7 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32) -> Stage {
         _ => 1.5,
     };
     match what {
-        "idle" => {}
+        "idle" | "own" => {}
         "posed" => script.push((0.0, Cmd::Posed(true))),
         "lit" => script.push((0.0, Cmd::Lit)),
         "away" => script.push((0.0, Cmd::Flock(0))),

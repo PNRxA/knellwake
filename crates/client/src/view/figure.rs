@@ -447,6 +447,8 @@ pub struct Figure {
     wet: f32,
     /// the other end of her net
     pub net: Option<V3>,
+    /// what comes out of the water when a reflection answers
+    risen: Option<Gd<MeshInstance3D>>,
     /// the wheel rolls on its own: from the moment it leaves the hands until `Act::WheelCatch`
     pub away: bool,
     pub name: String,
@@ -505,6 +507,7 @@ impl Figure {
         let cls = match kind {
             Kind::Warden(_) => 1.0,
             Kind::Wheelbearer | Kind::OldHarrow | Kind::Tidewife => 2.0,
+            Kind::Twin(_) => 14.0,
             _ => 3.0,
         };
         let lib = &assets.lib;
@@ -590,6 +593,7 @@ impl Figure {
             sunk: 0.0,
             wet: 0.0,
             net: None,
+            risen: None,
             away: false,
             name: String::new(),
             health: 1.0,
@@ -632,7 +636,11 @@ impl Figure {
             f.dress(o);
         }
         if kind.is_reflection() {
-            // hangs upside down in the wet floor, all of glass
+            // hangs upside down in the wet floor: a picture, no body
+            let mut arm = assets.named("glass_arm", 3.0, sub);
+            arm.set_visible(false);
+            parent.add_child(&arm);
+            f.risen = Some(arm);
             f.each(|m| m.set_cast_shadows_setting(ShadowCastingSetting::OFF));
             if let Some(c) = &mut f.cape {
                 c.node.set_cast_shadows_setting(ShadowCastingSetting::OFF);
@@ -704,6 +712,9 @@ impl Figure {
 
     pub fn free(mut self) {
         self.each(|m| m.queue_free());
+        if let Some(mut a) = self.risen.take() {
+            a.queue_free();
+        }
         for mut g in self
             .through
             .take()
@@ -737,6 +748,9 @@ impl Figure {
     pub fn show(&mut self, on: bool) {
         self.visible = on;
         self.each(|m| m.set_visible(on));
+        if let Some(a) = &mut self.risen {
+            a.set_visible(false);
+        }
         for g in self
             .through
             .iter_mut()
@@ -1190,6 +1204,7 @@ impl Figure {
                 g.set_global_transform(self.shown * x);
             }
         }
+        self.break_surface();
         if let (Some(w), Some(n)) = (self.pose.wheel, &mut self.wheel) {
             n.set_visible(w.hold > -0.5 && !self.away);
             if fresh {
@@ -1369,6 +1384,77 @@ impl Figure {
             }
         }
     }
+    /// Arm and blade of a reflection that answers: they are real, and rise out of the floor in front of it.
+    fn break_surface(&mut self) {
+        let Some(arm) = &mut self.risen else { return };
+        let Some(h) = self.held.first_mut() else {
+            return;
+        };
+        let (act, u) = phase(self.act);
+        let strikes = act.is_some_and(|a| moves::get(a).contact > 0.3) && !self.dead;
+        let line = |keys: &[(f32, f32)]| -> f32 {
+            let i = keys.partition_point(|k| k.0 <= u);
+            if i == 0 {
+                return keys[0].1;
+            }
+            let Some(b) = keys.get(i) else {
+                return keys[i - 1].1;
+            };
+            let a = keys[i - 1];
+            let x = (u - a.0) / (b.0 - a.0);
+            a.1 + (b.1 - a.1) * x * x * (3.0 - 2.0 * x)
+        };
+        let up = if strikes {
+            line(&[(0.0, 0.0), (0.4, 1.0), (1.2, 1.0), (1.6, 0.0)])
+        } else {
+            0.0
+        };
+        arm.set_visible(up > 0.0);
+        param(&mut h.node, "cls", if up > 0.0 { 3.0 } else { 14.0 });
+        if up <= 0.0 {
+            return;
+        }
+        param(&mut h.node, "flip", 0.0);
+        let lean = line(&[
+            (0.0, 0.0),
+            (0.7, -38.0),
+            (0.93, -42.0),
+            (1.04, 72.0),
+            (1.3, 66.0),
+        ]);
+        let turn = Basis::from_axis_angle(V3::UP, self.facing);
+        let b = turn * Basis::from_axis_angle(V3::RIGHT, lean * DEG);
+        let p = self.show_pos + turn * V3::new(0.0, -1.9 * (1.0 - up), 0.30);
+        let x = Transform3D::new(b, super::fx::snap(p));
+        arm.set_global_transform(x);
+        // the flat of the blade a little to the eye
+        let roll = Basis::from_axis_angle(V3::UP, 42.0 * DEG);
+        h.node
+            .set_global_transform(x * Transform3D::new(roll, V3::new(0.0, 0.62, 0.0)));
+    }
+    /// The eyes of a reflection, where they lie in the water.
+    pub fn eyes_below(&self) -> Option<[V3; 2]> {
+        if !self.kind.is_reflection() {
+            return None;
+        }
+        const YS: f32 = 1.2;
+        let (eye, up) = (
+            V3::new(0.0, 0.64, 0.768_375),
+            V3::new(0.0, 0.768_375, -0.64),
+        );
+        let x = self.shown
+            * self.gs[Bone::Head as usize]
+            * self.assets.lib.rest_g[Bone::Head as usize].affine_inverse();
+        let foot = V3::new(0.0, 0.0, self.show_pos.z);
+        Some([1.0f32, -1.0].map(|q| {
+            // the same as `mirrored` in common.gdshaderinc
+            let mut w = x * V3::new(0.055 * q, 1.66, 0.16);
+            w.y *= YS;
+            w -= up * (2.0 * (w - foot).dot(up));
+            w += eye * ((0.015 - w.y) / 0.64) + eye * 0.12;
+            V3::new(w.x, w.y / YS, w.z)
+        }))
+    }
     /// The parts of a made thing as they are drawn now.
     pub fn made_of(&self) -> Vec<(&'static str, Transform3D)> {
         let Some(b) = &self.beast else { return vec![] };
@@ -1492,7 +1578,6 @@ impl Cape {
                 ("r_in", f(r.gore)),
                 ("r_trim", f(r.cape)),
                 ("r_white", f(r.white)),
-                ("ice_ramp", f(r.ice)),
             ],
         );
         let mesh = ArrayMesh::new_gd();

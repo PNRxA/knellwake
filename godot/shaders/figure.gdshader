@@ -15,7 +15,7 @@ instance uniform float cloak = -1.0;    // wardens: the ramp that replaces the r
 uniform float ember_ramp = -5.0;
 uniform float soul_ramp = -5.0;
 uniform float fire_ramp = -5.0;
-uniform float flash_ramp = 30.0; uniform float red_ramp = -5.0; uniform float gore_ramp = -5.0; uniform float capeb_ramp = -5.0; uniform float gold_ramp = -5.0; uniform float ice_ramp = -5.0;
+uniform float flash_ramp = 30.0; uniform float red_ramp = -5.0; uniform float gore_ramp = -5.0; uniform float capeb_ramp = -5.0; uniform float gold_ramp = -5.0;
 varying flat float ramp; varying flat float bias; varying vec3 wn; varying vec2 wpx;
 void vertex() {
 	vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; w.y *= YS; if (flip > 0.5) w = mirrored(w, flip - 1000.0);
@@ -38,7 +38,7 @@ void fragment() {
 	if (abs(ramp - ember_ramp) < 0.5) { fg = 2.0; l = 2.6 + 1.9 * n.z + bias; } else if (abs(ramp - fire_ramp) < 0.5) { fg = 2.0; l = 1.6 + 1.6 * n.z + 0.8 * bias; }
 	if (trim >= 0.0 && abs(ramp - soul_ramp) < 0.5) { fg = 2.0; l = 3.2 + 1.8 * n.z + 0.5 * bias; }
 	if (edge) { r = fade < 0.0 ? soul_ramp : ember_ramp; l = 5.0; fg = 2.0; }
-	if (flip > 0.5) { if (trim < 0.0 || abs(ramp - trim) > 0.5) r = ice_ramp; l = l > 6.1 ? 5.2 : clamp(l * 0.56, 0.4, 3.0); ivec2 q = ivec2(floor(wpx)); if ((q.y & 3) == 0 && hash1(vec2(floor(wpx.x / 7.0), floor(wpx.y))) > 0.55) discard; }
+	if (flip > 0.5) { fg = 0.0; l = clamp(dot(n, normalize(SUN)) > 0.30 ? 3.9 + 0.4 * bias : 2.3 + 0.4 * bias, 1.0, 5.0); }      // two flat tones, resolve lays the water over them
 	if (flash > 0.45) { r = flash_ramp; l = 4.0; fg = 2.0; }
 	NORMAL = normalize(NORMAL); ROUGHNESS = 1.0; ALBEDO = pack(cls, sub, r, l, fg);
 }

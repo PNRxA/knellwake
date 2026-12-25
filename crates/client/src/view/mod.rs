@@ -884,6 +884,10 @@ impl View {
                     let c = moves::get(a).contact;
                     !f.kind.is_warden() && c > 0.5 && t < c
                 });
+                for p in f.eyes_below().into_iter().flatten() {
+                    let (white, k) = (self.assets.ramp.white, if hot { 2.0 } else { 0.5 });
+                    self.fx.dot(p, true, white, k, 0.10);
+                }
                 for (p, n) in f.eyes().into_iter().flatten() {
                     if n.dot(V3::new(0.0, 0.45, 0.89)) > 0.12 {
                         let big = hot && f.kind != Kind::Wheelbearer;
