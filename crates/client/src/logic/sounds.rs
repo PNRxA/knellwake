@@ -525,6 +525,20 @@ impl Director {
         if calm && self.since < 5.0 {
             return None;
         }
+        // Whoever has a name is announced by the music, too: at once, from the beginning of the piece.
+        let plain = |x: &str| {
+            let others = ["title", "safe_place", "rowan_inn", "victory", "defeat"];
+            let x = x.trim_start_matches("music/");
+            x.contains("_explore") || x.ends_with("_combat") || others.contains(&x)
+        };
+        if plain(&self.now) && !plain(want) {
+            self.now = want.to_owned();
+            return Some(Change {
+                to: want.to_owned(),
+                from: 0.0,
+                over: 0.4,
+            });
+        }
         let beats = |m: &Sound| Some((m.first_beat_s?, m.bpm?));
         let of = |x: &str| m.sounds.get(x).and_then(beats);
         let (mut from, mut over) = (0.0, 1.6);
@@ -794,5 +808,9 @@ mod tests {
         }
         assert_eq!(d.step(0.016, &fight, &m, pos), None);
         assert_eq!(d.now, fight);
+        // A boss does not wait for the beat.
+        let boss = of(Mood::Boss);
+        let c = d.step(0.016, &boss, &m, 21.3).unwrap();
+        assert_eq!((c.to.as_str(), c.from), ("music/wheelbearer", 0.0));
     }
 }
