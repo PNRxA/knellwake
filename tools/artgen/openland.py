@@ -69,9 +69,13 @@ def wayside(name,A,geo,place,lights,walkm,free,taken,r,X0,Z0,WX,WZ,put,ps,way):
     for c in stops:
         if any(abs(c[0]-x)<6.0 and -4.9<z-c[1]<4.4 for x,z in seen): continue
         for _ in range(60):
-            a,q=r.uniform(0,6.28),r.uniform(1.5,4.2); x,z=c[0]+q*np.cos(a),c[1]+q*np.sin(a)*.8; k,R_=next((o for o in LIE[len(lain)%len(LIE):]+LIE if sum(l[0]==o[0] for l in lain)<2 and all(np.hypot(l[1]-x,l[2]-z)>42 for l in lain if l[0]==o[0])),(None,0))
+            a,q=r.uniform(0,6.28),r.uniform(1.5,4.2); x,z=c[0]+q*np.cos(a),c[1]+q*np.sin(a)*.8; k,R_=next((o for o in LIE[len(lain)%len(LIE):]+LIE if (o[0] not in('table_laid','broken_cart') or _<22) and sum(l[0]==o[0] for l in lain)<2 and all(np.hypot(l[1]-x,l[2]-z)>42 for l in lain if l[0]==o[0])),(None,0))
             if k is None: continue
             if any(np.hypot(l[1]-x,l[2]-z)<10.5 for l in lain): continue
+            if k in('table_laid','broken_cart'):       # nobody fights on a laid table: these stand with their back to a hedge or a wall, where one does not get behind them
+                x=c[0]+r.uniform(-3.4,3.4); back=[z_ for z_ in np.arange(c[1]-.4,c[1]-5.4,-.2) if walkm(x,z_)<.62 and walkm(x,z_-.8)<.1]
+                if not back or any(np.hypot(l[1]-x,l[2]-back[0])<10.5 for l in lain) or min(walkm(x+dx*R_*.8,back[0]) for dx in(-1,0,1))<.2 or not free(x,back[0],R_*.6): continue
+                z=back[0]; turn=int(r.integers(-7,8)); put(k,x,z,turn); lain.append((k,x,z,turn,R_)); seen.append((x,z)); taken.append((x,z,R_)); break
             if min(walkm(x+dx*R_,z+dz*R_*.6) for dx in(-1,0,1) for dz in(-1,0,1))<.35 or not free(x,z,R_*.75): continue
             turn=int(r.integers(-24,25))+180*int(r.integers(2)); put(k,x,z,turn); lain.append((k,x,z,turn,R_)); seen.append((x,z)); taken.append((x,z,R_))
             if k=='camp': lights.append(dict(p=[round(float(x),2),.4,round(float(z),2)],r=2.6,s=2.3,k=1,cast=0,flick=1))
