@@ -2201,7 +2201,9 @@ impl Canvas<'_> {
             self.lev[k] = if !there(k.checked_sub(BW)) {
                 0.4
             } else if !there(k.checked_add(BW)) {
-                3.6
+                4.8
+            } else if !there(k.checked_add(2 * BW)) {
+                2.8
             } else {
                 1.6
             };

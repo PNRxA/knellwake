@@ -25,14 +25,17 @@ def mr_head(m):           # origin at the back of the skull; bald around the bea
         if q<0: m.add(ell((q*.200,.114,.276),(.012,.018,.018)),'ink')
     m.add(tube([(.12,.24,.20),(.185,.13,.30),(.17,.00,.36)],[.012,.016,.010],5),'flesh',bias=.8); [plume(m,(.17*np.sin(a),.05+.18*np.cos(a),.05),(np.sin(a)*.6,.35+.5*np.cos(a),-1),r.uniform(.14,.30),.040,'rook',r.uniform(0,1.6),up=(np.sin(a),np.cos(a),0)) for a in np.linspace(-2.2,2.2,13)]
 def mr_jaw(m): m.add(tube([(0,.0,.0),(0,-.02,.26),(0,-.05,.50),(0,-.08,.62)],[.095,.078,.046,.005],9,flat=.7),'bone',bias=-.5); m.add(ell((0,.035,.22),(.045,.018,.20)),'gore',bias=.8)
-def mr_wing(m):           # hinge at the shoulder, spreads along +x, 1.15 m; the hand hangs on its end
-    r=RNG(2104); m.add(tube([(0,0,.06),(.45,.06,.16),(.85,.05,.14),(1.15,.0,.04)],[.150,.120,.090,.075],8,flat=.7),'rook',bias=-0.9)
-    for k in range(9): plume(m,(.10+.125*k,-.02,.06),(.10+.05*k,-.10,-1),r.uniform(.72,.95) if k%4!=2 else .45,.085,'rook',(.2,1.,-.4,.7)[k%4],bend=-.04)
-    for k in range(9): plume(m,(.05+.13*k,.055,.12),(.15,-.02,-1),r.uniform(.34,.46),.070,'blueblack' if k%3 else 'rook',r.uniform(.4,1.5),bend=.03)
-def mr_tip(m):            # nine fingers, one broken, one missing
-    r=RNG(2105); m.add(tube([(0,0,.02),(.30,.02,.04),(.52,.0,-.02)],[.080,.060,.030],7,flat=.7),'rook',bias=-0.7)
-    for k in range(9):
-        if k!=5: a=np.radians(-86+10.5*k); plume(m,(.06*k,-.01,-.02),(np.cos(a),-.06,np.sin(a)),(.85+.055*k)*(.45 if k==3 else r.uniform(.9,1.06)),.072,'rook',(.3,1.1,-.3)[k%3],bend=-.05)
+def mr_wing(m):           # hinge at the shoulder, spreads along +x, 1.15 m; the hand hangs on its end. Feathered all round: raised, one sees it from below and from the front
+    r=RNG(2104); m.add(tube([(0,0,.06),(.45,.06,.16),(.85,.05,.14),(1.15,.0,.04)],[.140,.095,.070,.060],8,flat=.7),'rook',bias=-0.9)
+    for k in range(12): plume(m,(.06+.100*k,-.02,.06),(.10+.05*k*.8,-.10,-1),r.uniform(.78,1.02) if k%5!=3 else .52,.098,'rook',(.2,1.,-.4,.7)[k%4],bend=-.04)
+    for k in range(11): plume(m,(.03+.11*k,.055,.12),(.15,-.02,-1),r.uniform(.40,.54),.080,'blueblack' if k%3 else 'rook',r.uniform(.4,1.5),bend=.03)
+    for k in range(12): plume(m,(.02+.098*k,-.055,.13),(.22,-.10,-1),r.uniform(.36,.58),.078,'rook' if k%3 else 'blueblack',r.uniform(-.2,1.3),bend=-.02)      # its underside
+    for k in range(12): t=k/11; plume(m,(.02+1.08*t,.045*(-1)**k,.13+.10*np.sin(PI*t)),(.62,.10*(-1)**k,-.62),r.uniform(.24,.36),.066,'rook',r.uniform(.2,1.7),bend=.04)      # the leading edge: short ones that lap over the bone
+def mr_tip(m):            # twelve fingers, one broken, one missing
+    r=RNG(2105); m.add(tube([(0,0,.02),(.30,.02,.04),(.52,.0,-.02)],[.066,.048,.024],7,flat=.7),'rook',bias=-0.7)
+    for k in range(12):
+        if k!=7: a=np.radians(-90+8.2*k); plume(m,(.045*k,-.01,-.02),(np.cos(a),-.06,np.sin(a)),(.88+.042*k)*(.45 if k==4 else r.uniform(.9,1.06)),.084,'rook',(.3,1.1,-.3)[k%3],bend=-.05)
+    for k in range(8): a=np.radians(-84+9*k); plume(m,(.05*k,.03*(-1)**k,.03),(np.cos(a),.02,np.sin(a)),r.uniform(.36,.50),.070,'blueblack' if k%3 else 'rook',r.uniform(.2,1.4),bend=.02)
 def mr_tail(m): r=RNG(2106); [plume(m,(.05*k,.0,0),(.16*k,-.12-.02*abs(k),-1),r.uniform(.62,.86) if k!=2 else .40,.090,'rook',(.2,1.,-.3)[k%3],bend=-.05) for k in range(-3,4)]; m.add(ell((0,.02,-.02),(.24,.12,.20)),'rook',bias=-0.9)
 def mr_leg(m):            # along -y, 0.70 long: feathered thigh, scaly shin
     r=RNG(2107); m.add(tube([(0,.10,0),(0,-.10,0),(0,-.30,.02)],[.17,.150,.065],9),'rook',bias=-1.1); [plume(m,(.12*np.sin(a),-.06,.12*np.cos(a)),(np.sin(a)*.3,-1,np.cos(a)*.3),r.uniform(.18,.28),.045,'rook',r.uniform(0,1.4),up=(np.sin(a),0,np.cos(a))) for a in np.arange(0,6,.8)]; m.add(tube([(0,-.28,.02),(0,-.50,-.02),(0,-.70,.0)],[.050,.042,.050],7),'char',bias=1.4); [m.add(tube([(.044*np.sin(t),-.34-.06*k,.044*np.cos(t)) for t in np.linspace(0,2*PI,9)],[.012]*9,4),'char',bias=2.2) for k in range(6)]

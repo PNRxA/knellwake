@@ -195,7 +195,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
                         put(walled['north'][rr%len(walled['north'])],x,z-.42,0,s,1,1,3.0); free_(x,z-3.2) or put('rear_skulls' if rr%4==0 else 'rear',x,z-2.3,0,s)
                         if i and i%3==0: cluster(x-s*BAY/2,z+.05,int(r.integers(4,7)),.34)
                         continue
-                    put(walled['north'][rr%len(walled['north'])],x,z-.14,0,s,1,1,walled['high'])
+                    put(walled['north'][rr%len(walled['north'])],x,z-(.42 if name=='belfry_court' else .14),0,s,1,1,walled['high'])      # (its buttresses stand half a metre out)
                     if walled.get('roof'): roofs.append([walled['roof'],[round(x,3),2.92,round(z-.02,3)],[round(s,3),1.35,2.1],3.2]); roofs.append(['ridge',[round(x,3),4.22,round(z-2.1,3)],[round(s,3),1,1],3.4]); rr%4==0 and roofs.append(['chimney',[round(x,3),3.5,round(z-1.3,3)],[1,1,1],3.6])
                 elif m[1]>.8: put(walled['south'],x,z+.24,0,s,1,1,0)
                 else: put(walled['side'],x+np.sign(m[0])*.26,z,0,1,.62 if walled['side']=='shelf_side' else 1,s,.6)

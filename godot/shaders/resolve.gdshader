@@ -137,6 +137,10 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 	if (ground) { bool pool = wet > 1.5; lv = (pool ? lv * 0.8 : lv * 0.66) - dim * 0.5; if (moonlit) lv += pool ? 0.6 : 1.7 + lv * 0.28; else if (mo > 0.2) lv += pool ? 0.2 : 0.75; lv += float(st) * (pool ? 0.45 : 0.98); if (st == 0) lv -= gloom * 1.5; }
 	else if (fig) { lv = lv * 0.90 + (cls < 1.5 ? 0.35 : 0.1) - dim * 0.9 + rim * 1.0 + float(st) * (dim > 0.5 ? 0.62 : 0.36); if (moonlit) lv += 0.5; if (st == 0) lv -= gloom * 1.0; if (inner > 0.0) lv = min(lv - 1.9, 1.2); }
 	else { lv = lv * 0.66 - dim * 0.7 + rim * 0.7 + float(st) * 0.8; if (moonlit) lv += 1.0; if (st == 0) lv -= gloom * 1.4; if (inner > 0.0) lv = min(lv - 1.6, 0.9); }
+	if (ground && wet > 1.5 && gloom < 0.5) {      // the night sky lies in it, in long flat strips that hardly move: water, not a hole
+		vec2 g = floor(wp.xz * vec2(PPM, PPM * SP)); float n = vnoise(vec2((g.x + tick * 0.22) / 38.0, g.y / 5.5)) * 0.62 + vnoise(vec2((g.x - tick * 0.15) / 15.0, g.y / 2.6) + 11.0) * 0.38;
+		lv += (n > 0.66 ? 2.6 : (n > 0.55 ? 1.5 : (n > 0.44 ? 0.7 : 0.2))) * (moonlit ? 1.25 : 0.85) * (1.0 - gloom) * (1.0 - 0.7 * dim);
+	}
 	rc++; vec3 raw = pal(ramp, clamp(lv, 0.0, 6.9)), o = raw; lit = max(st, moonlit ? 1 : 0);
 	if (st > 0) o = toned(o, kind, fig ? min(max(st - 1, 0), kind == 2 ? 1 : 9) : st); else if (moonlit) o = mix(o, moon_tint * dot(o, vec3(0.38, 0.55, 0.15)), fig && (ramp == skin_ramps.x || ramp == skin_ramps.y) ? 0.10 : 0.40);      // (a face stays warm)
 	if (ground && wet > 1.5 && st > 0) {      // a lamp over standing water: the water keeps its colour, small waves carry the light in short dashes

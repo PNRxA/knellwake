@@ -147,7 +147,11 @@ impl Beast {
         for (i, s) in [1.0f32, -1.0].into_iter().enumerate() {
             let m = Basis::from_scale(v(s, 1.0, 1.0));
             let lift = raise + flap * up.max(f32::from(n.act == Some(Act::Branches)));
-            let wing = X::new(m * e(0.0, 74.0 * fold, lift), v(s * 0.36, 0.26, 0.22));
+            // (raised, it turns about its own length: the feathers hang from the arm like a
+            // cloak, instead of pointing away from whoever stands in front of her)
+            let turn = -58.0 * sm(((raise - 12.0) / 34.0).clamp(0.0, 1.0));
+            let arm = m * e(0.0, 74.0 * fold, lift) * e(turn, 0.0, 0.0);
+            let wing = X::new(arm, v(s * 0.36, 0.26, 0.22));
             self.at[5 + i * 2] = Some(root * wing);
             // the hand of the wing answers late
             let late = 26.0 * ((beat - 0.15) * TAU).cos() * (1.0 - 0.85 * glide) * up;
