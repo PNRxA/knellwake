@@ -602,6 +602,13 @@ mod tests {
     fn nobody_asks_for_only_what_we_know_of() {
         let (m, c) = (manifest(), Content::everything().unwrap());
         let mut asked = quoted();
+        asked.extend(ambience().iter().map(|s| (*s).to_owned()));
+        asked.extend(table().people.values().cloned());
+        for p in table().places.values() {
+            asked.extend([p.explore.clone(), p.combat.clone()]);
+        }
+        let bosses = c.foes.iter().filter(|f| f.is_boss());
+        asked.extend(bosses.map(|f| format!("{}/intro", f.key)));
         asked.extend((1..9).map(|n| format!("scrivener/letter_{n}")));
         for f in &c.foes {
             for a in &f.attacks {
