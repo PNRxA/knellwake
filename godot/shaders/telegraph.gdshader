@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, skip_vertex_transform, fog_disabled, shadows_disabled;
 #include "common.gdshaderinc"
+#include "warned.gdshaderinc"
 // A warning on the floor: a one-pixel rim that stands from the start, a hatch, and a bright front that reaches the rim when the blow falls.
 // INSTANCE: shape 0 circle, 1 cone, 2 lane, 3 ring. Quad spans -1..1 in units of `size`.
 instance uniform float shape = 0.0; instance uniform float prog = 0.0; instance uniform vec2 size = vec2(2.0, 2.0); instance uniform float arg = 0.6; instance uniform float ramp = 30.0; instance uniform float gone = 0.0; instance uniform float own = 0.0; /* own: ground of ours, not a warning */
@@ -14,7 +15,7 @@ void fragment() {
 	else if (shape < 1.5) { float a = abs(atan(q.x, q.y)); d = min(size.x - 0.04 - r, r * sin(clamp(arg - a, -1.5, 1.5))); u = r / size.x; }
 	else if (shape < 2.5) { d = min(size.x - 0.04 - abs(q.x), size.y - 0.04 - abs(q.y)); u = q.y / size.y * 0.5 + 0.5; }
 	else { d = min(size.x - 0.04 - r, r - arg); u = (r - arg) / (size.x - arg); }
-	if (d < 0.0) discard;
+	bool other = on_rim(VERTEX, INV_VIEW_MATRIX); if (d < 0.0) discard;
 	vec2 p = floor(wpx + 0.01); float l = -1.0; float px = 1.0 / PPM; float zs = 1.0 / SP;
 	vec2 g = vec2(dFdx(d), dFdy(d)); float w = length(g) * 1.05;
 	bool dark = false; float r_ = ramp;
@@ -27,6 +28,7 @@ void fragment() {
 	else if (d < w) l = 4.6; else if (d < w * 3.0 && d > w * 2.0) l = 2.4;
 	else if (u < prog) { if (mod(p.x + p.y * 2.0, 6.0) < 2.0) l = 2.6; if (u > prog - 0.11 / max(size.x, size.y)) l = mod(p.x + p.y, 2.0) < 1.0 ? 4.4 : 3.2; }
 	else if (mod(p.x + p.y * 2.0, 12.0) < 1.0) l = 1.6;
+	if (other && (own > 0.5 || d > w * 3.7)) discard;      // the rim of the one lies over the net of the other
 	if (dark) { l = 1.0; r_ = ink; }
 	if (l < 0.0 || (gone > 0.0 && hash1(p / 2.0) < gone)) discard;
 	NORMAL = vec3(0.0, SP, CP); ALBEDO = pack(10.0, own > 0.5 ? 0.0 : 1.0, r_, l, 2.0);

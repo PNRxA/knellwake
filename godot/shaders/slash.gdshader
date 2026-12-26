@@ -1,11 +1,13 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, skip_vertex_transform, fog_disabled, shadows_disabled;
 #include "common.gdshaderinc"
+#include "warned.gdshaderinc"
 // Crescent in the plane of the quad. Key drawings: `key` 0..5, held on twos by the caller. angle 0 = tail, 1 = head
 instance uniform float key = 0.0; instance uniform float ramp = 26.0; instance uniform float sweep = 3.6; instance uniform float thick = 0.42; instance uniform float seed = 0.0; instance uniform float dirn = 1.0; instance uniform float cool = 0.0;
 varying vec2 q; varying flat float R;
 void vertex() { q = VERTEX.xy * 2.0; R = length(MODEL_MATRIX[0].xyz) * 0.5; vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; w.y *= YS; VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz; VERTEX.z += 0.05; NORMAL = vec3(0.0, 0.0, 1.0); }
 void fragment() {
+	if (on_rim(VERTEX, INV_VIEW_MATRIX)) discard;
 	float r = length(q); float a = atan(q.x * dirn, q.y);      // 0 = forward (+y), positive towards the head
 	float u = a / sweep + 0.5; if (u < 0.0 || u > 1.0) discard;
 	int k = int(key + 0.5);

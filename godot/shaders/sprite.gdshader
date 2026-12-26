@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, skip_vertex_transform, fog_disabled, shadows_disabled;
 #include "common.gdshaderinc"
+#include "warned.gdshaderinc"
 // 32x32 px cards of drawn pixels, anchored in the world and snapped to the pixel grid: one texel is one pixel of the screen.
 // INSTANCE_CUSTOM = frame, ramp, level offset, group (+0.25 dusk-proof, +0.5 own light). COLOR.r = sway amount, .g = phase, .b mirror, .a depth bias
 uniform sampler2D atlas : filter_nearest, repeat_disable;
@@ -18,6 +19,7 @@ void vertex() {
 	NORMAL = vec3(0.0, 0.6, 0.8); cu = INSTANCE_CUSTOM;
 }
 void fragment() {
+	if (on_rim(VERTEX, INV_VIEW_MATRIX)) discard;
 	ivec2 cell = ivec2(int(cu.x) % 16, int(cu.x) / 16) * 32;
 	vec4 t = texelFetch(atlas, cell + clamp(ivec2(floor(px)), ivec2(0), ivec2(31)), 0);
 	if (t.a < 0.5) discard;
