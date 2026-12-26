@@ -32,9 +32,19 @@ All can be changed under Settings, Buttons. The names on the screen are those of
 | Warden's Leap: 5.5 m through everybody | 3 | RT |
 | Dodge: nothing hurts for 0.28 s | space | A |
 | Toll the bell, when it is full | Q | LT |
-| Take, help a friend up (hold), go on | E | B |
+| Take, talk, read, help a friend up (hold), go on | E | B |
 | Point at something | middle button | RS |
-| Bag / menu | Tab / Esc | Back / Start |
+| Bag / map / menu | Tab / M / Esc | Back / D-pad up / Start |
+
+## Beginning
+A new warden is a man or a woman, with a colour of hair, skin and cloak and a voice; all of it can be changed later at a
+waystone, under *Mirror*. Under Settings, Playing, the difficulty is *gentle*, *normal* or *hard*, at any time; among friends
+the host's counts. *Gentle* takes less health and forgives one deadly blow in each fight.
+
+**What to do next** stands in the diary (in the menu) and over the map, in one sentence, and the red sign on the map shows
+where. The map is drawn as you go; the small one in the corner can be switched off. People speak by themselves when you come
+near, and again when asked; in a fight only a short line stands over their heads. What they said, and what you read, stays in
+the diary.
 
 ## How a fight goes
 Red marks on the floor show where a blow lands, and when: it falls as the bright front reaches the edge. Walk out, or dodge
@@ -45,7 +55,7 @@ Penitent, a Pallbearer and the boss. When two wardens toll within a second it is
 friends who are down.
 
 Health comes back when nothing has hurt you for 5 s, and half of it when a group is cleared. Whoever is down stays so until a
-friend helps, for as long as one of you stands. When nobody does, all wake after 3 s at the last quiet place, with everything
+friend helps, for as long as one of you stands. Helping takes 2.2 s, and any blow begins it anew. When nobody does, all wake after 3 s at the last quiet place, with everything
 they carry; what has been cleared stays so.
 
 Things lie in a column of light: white, blue, gold, green, and violet for relics. Everybody sees only their own. The bag
@@ -56,11 +66,24 @@ Each level gives a point for the **tree** (in the menu, when no enemy is near). 
 them you can travel to any other that is awake, or to a friend, put things into the **stash**, sell them for gold, have the
 **smith** change one value of a thing, and begin a harder **night** once the boss has fallen.
 
-Behind the cloister's boss a gate leads on to **Rowanfall**. There:
+## The three acts
+**Saint Ebb's Cloister**, eight maps: the Lych Lane, the Gatehouse, the Almonry, the Sisters' Graveyard, the Cloister, the
+Scriptorium, the Undercroft and the Belfry Court. The Gatehouse is the safe place; people you have helped move in there, a
+smith and a mule with your stash among them.
+* Shrines are lit by standing beside them. Some bells want to be answered with yours. What has to be done in a time shows it.
+* While enough Choristers sing, nobody near them dies: green threads show whom they hold. Strike the singers.
+* Walls of books creak before they fall. Barrels roll the way you strike them, over friend and foe.
+
+**Rowanfall**
 * Stubble burns, and the fire spreads. A square hurts from a moment after it catches until it is black; black ground is safe.
 * Furrows slow you down. Spilt must is slippery and hurts nobody.
 * When the wind rises it is announced; get behind something solid.
 * Some scarecrows are not scarecrows.
+
+**Saltmere**
+* The sea rises and falls. At low water the flats lead everywhere; at high water only stone is dry, and rafts float. A line of
+  foam shows that it turns.
+* Cocklers come only out of sand. Between two Netmenders hangs a net.
 
 ## Friends
 Released versions can do this at once. One built from the source needs the address of a [Lilypad](https://github.com/PNRxA/lilypad)
@@ -77,17 +100,22 @@ Alone, the world waits while a screen is open. With friends it does not.
 
 ## Where things are saved
 In Godot's user folder for the game: `characters/warden-N.json`, `settings.json`, each with the version before it as `.bak`. A
-removed warden is only renamed. Wardens keep level, things and looks; so do
-the waystones; what was cleared fills anew each time.
+removed warden is only renamed. Wardens keep level, things, looks, the story, the diary, the maps and the waystones.
 
 ## Checking it
 ```sh
 just check                    # formatting, clippy, tests
 just smoke                    # title, menus, bag, settings in the real client
-just smoke solo               # the real client clears both areas, by a bot; pictures in out/smoke
+just smoke solo               # a bot plays the whole campaign in the real client (hours); time, waits and falls by map
+scripts/smoke.sh area almonry:2 out/smoke   # one map, by somebody of that level
 just smoke hurt               # the same by a bot that dodges nothing
 just smoke players            # eight kinds of players, good and bad, and a table of how they fared
 just smoke together           # two clients through a Lilypad server on this computer; the guest is killed and comes back
+ORPHAN=1 just smoke together  # the host is killed: the guest goes on alone
+just smoke killed             # the game is killed at six moments and begun again: nothing is lost
+just smoke sight              # recorded fights: how well one sees the warden and the warnings; QUALITY=0, 1 or 2
+just smoke tapes              # records those fights anew, after a change of the protocol or of their maps
+just smoke broken             # breaks one thing after the other on purpose: each of these checks has to notice
 ```
 They need xvfb and a Vulkan driver; software is enough. Pictures of moments can be chosen with `--shots=boss_fight,loot`; the
 names are in `crates/client/src/game/smoke.rs`.

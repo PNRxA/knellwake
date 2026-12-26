@@ -138,8 +138,13 @@ pub struct Prey {
 impl Prey {
     /// Where one aims to hit somebody who runs on as they do now. Announced like every blow: who turns or dodges is not there.
     fn soon(&self, windup: f32) -> V2 {
-        self.pos + self.vel.at_most(5.0) * (windup * AHEAD).min(0.4)
+        ahead_of(self.pos, self.vel, windup)
     }
+}
+
+/// Where somebody is aimed at who is at `pos` and runs like this, by a blow with this wind-up.
+pub fn ahead_of(pos: V2, vel: V2, windup: f32) -> V2 {
+    pos + vel.at_most(5.0) * (windup * AHEAD).min(0.4)
 }
 
 /// Another enemy, as it was at the beginning of the step.

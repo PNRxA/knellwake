@@ -16,6 +16,10 @@ pub struct Settings {
     pub effects: f32,
     pub world: f32,
     pub menu: f32,
+    /// How kind one's own world is: 0 gentle, 1 as meant, 2 hard.
+    pub ease: u8,
+    /// Whose voice one's own warden has: 0 = goes with the body, 1 = the first, 2 = the second.
+    pub voice: u8,
     pub reduced_flash: bool,
     pub shake: f32,
     /// 0 low, 1 medium, 2 high
@@ -24,6 +28,8 @@ pub struct Settings {
     pub vsync: bool,
     pub outline: bool,
     pub numbers: bool,
+    /// The small map in the corner.
+    pub corner_map: bool,
     /// -1 smaller, 0, 1 larger
     pub ui: i8,
     /// Nobody in our world sees anybody's internet address.
@@ -44,6 +50,8 @@ impl Default for Settings {
             effects: 0.9,
             world: 0.7,
             menu: 0.7,
+            ease: 1,
+            voice: 0,
             reduced_flash: false,
             shake: 0.8,
             quality: 2,
@@ -51,6 +59,7 @@ impl Default for Settings {
             vsync: true,
             outline: false,
             numbers: true,
+            corner_map: true,
             ui: 0,
             hide_hosting: false,
             hide_joining: false,
@@ -71,13 +80,32 @@ impl Settings {
         let p = path(dir);
         let read = |p: &Path| {
             let text = std::fs::read_to_string(p).ok()?;
-            serde_json::from_str::<Self>(&text).ok()
+            Self::parse(&text)
         };
         let mut s = read(&p)
             .or_else(|| read(&files::older(&p)))
             .unwrap_or_default();
         s.tidy();
         s
+    }
+
+    /// Field by field: one that another version has written differently costs only itself.
+    fn parse(text: &str) -> Option<Self> {
+        if let Ok(s) = serde_json::from_str(text) {
+            return Some(s);
+        }
+        let serde_json::Value::Object(all) = serde_json::from_str(text).ok()? else {
+            return None;
+        };
+        let mut good = serde_json::to_value(Self::default()).ok()?;
+        for (k, v) in all {
+            let mut next = good.clone();
+            next[&k] = v;
+            if serde_json::from_value::<Self>(next.clone()).is_ok() {
+                good = next;
+            }
+        }
+        serde_json::from_value(good).ok()
     }
 
     fn tidy(&mut self) {
@@ -96,6 +124,8 @@ impl Settings {
             };
         }
         self.quality = self.quality.min(2);
+        self.voice = self.voice.min(2);
+        self.ease = self.ease.min(2);
         self.ui = self.ui.clamp(-1, 1);
         self.keys.complete();
     }
@@ -142,6 +172,28 @@ mod tests {
         assert!(m.music == 1.0 && m.quality == 2);
         std::fs::write(path(&dir), "oh").unwrap();
         assert_eq!(Settings::load(&dir), Settings::default());
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// The file is from the first release and never changes; later versions have to understand it.
+    #[test]
+    fn the_first_settings_are_still_read() {
+        use super::super::buttons::{Action, Button};
+        let dir = files::scratch("settings-first");
+        let text = include_str!("../../tests/saves/settings-v1.json");
+        std::fs::write(path(&dir), text).unwrap();
+        let s = Settings::load(&dir);
+        assert_eq!((s.master, s.music, s.voice, s.ui), (0.55, 0.15, 1, 1));
+        assert!(s.reduced_flash && s.fullscreen && !s.vsync && !s.numbers);
+        assert!(s.hide_hosting && s.hide_joining && s.outline);
+        assert_eq!((s.quality, s.last, s.ease), (1, Some(2), 0));
+        assert_eq!(s.keys.desk[&Action::Dodge], Button::Key(86));
+        // One field that a later version has changed beyond recognition.
+        let odd = text.replacen("\"quality\": 1", "\"quality\": \"ultra\"", 1);
+        assert_ne!(odd, text);
+        std::fs::write(path(&dir), odd).unwrap();
+        let s = Settings::load(&dir);
+        assert_eq!((s.quality, s.music, s.last), (2, 0.15, Some(2)));
         std::fs::remove_dir_all(dir).ok();
     }
 

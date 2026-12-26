@@ -17,6 +17,13 @@ use crate::save::{Save, of_tier};
 
 /// Steps a second.
 pub const TICKS: u32 = 30;
+/// How kind the world is (`World::set_ease`).
+pub const GENTLE: u8 = 0;
+pub const NORMAL: u8 = 1;
+pub const HARD: u8 = 2;
+/// What all damage to players is multiplied with.
+pub(crate) const EASES: [f32; 3] = [0.6, 1.0, 1.35];
+
 /// A longer pause than this is not made up for.
 const LONGEST: f32 = 0.25;
 /// Snapshots hold what is nearer than this; the camera sees some 14 m.
@@ -80,6 +87,7 @@ pub struct World {
     start: usize,
     /// Index into the tiers of the content.
     tier: usize,
+    ease: u8,
     /// Waypoints that were open before their area was entered (`Self::open_ways`).
     ways: BTreeMap<usize, u32>,
     /// What has been done of the story (`area/event`), and what was chosen (from 1 on).
@@ -112,6 +120,7 @@ impl World {
             down_for: BTreeMap::new(),
             start: 0,
             tier: 0,
+            ease: NORMAL,
             ways: BTreeMap::new(),
             story: BTreeMap::new(),
             stories: BTreeMap::new(),
@@ -294,6 +303,7 @@ impl World {
         self.send(self.everybody(None), ServerMsg::Joined(info.clone()));
         let realm = ServerMsg::Realm {
             tier: self.tier as u8,
+            ease: self.ease,
             areas: self.realm(),
         };
         self.tell(id, realm);
@@ -373,6 +383,23 @@ impl World {
         self.tier as u8
     }
 
+    /// Gentle, normal or hard, at any time and for everybody here. Nothing begins anew.
+    pub fn set_ease(&mut self, ease: u8) {
+        if self.ease != ease.min(HARD) {
+            self.ease = ease.min(HARD);
+            let realm = ServerMsg::Realm {
+                tier: self.tier as u8,
+                ease: self.ease,
+                areas: self.realm(),
+            };
+            self.send(self.everybody(None), realm);
+        }
+    }
+
+    pub fn ease(&self) -> u8 {
+        self.ease
+    }
+
     /// Everything from the beginning at another tier. For whoever the world belongs to: no message
     /// does this. Open waypoints stay open.
     pub fn set_tier(&mut self, tier: u8) {
@@ -387,6 +414,7 @@ impl World {
         let c = self.content.clone();
         let realm = ServerMsg::Realm {
             tier: self.tier as u8,
+            ease: self.ease,
             areas: self.realm(),
         };
         self.send(self.everybody(None), realm);
@@ -674,6 +702,7 @@ impl World {
             let areas = all.into_iter().collect();
             let realm = ServerMsg::Realm {
                 tier: self.tier as u8,
+                ease: self.ease,
                 areas,
             };
             self.send(self.everybody(None), realm);

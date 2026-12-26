@@ -4,13 +4,14 @@
 use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use knell_protocol::{Bye, ClientMsg, PlayerId, Reject, ServerMsg, Token};
 use knell_server::Entrance;
 use knell_sim::{Content, Hero, Input, Mirror, Out, World};
 
 use crate::net::link::{Link, Own, Status, Why, WsLink};
+use crate::net::tape::Tape;
 use crate::net::tunnel::{Hosting, Joining, Line, Trouble, Tunnels, Way};
 
 /// A lost connection is tried again for so long; then one goes on alone.
@@ -102,8 +103,8 @@ struct Away {
     route: Route,
     link: WsLink,
     name: String,
-    /// Seconds since the connection was lost.
-    lost: Option<f32>,
+    /// When the connection was lost. (By the clock, not by frames: those count for less when they are slow.)
+    lost: Option<Instant>,
     again_in: f32,
 }
 
@@ -124,6 +125,8 @@ pub struct Session {
     seed: u64,
     pub mirror: Mirror,
     notices: Vec<Notice>,
+    /// Being recorded.
+    pub tape: Option<Tape>,
 }
 
 impl Session {
@@ -140,7 +143,19 @@ impl Session {
             seed,
             mirror: Mirror::default(),
             notices: Vec::new(),
+            tape: None,
         }
+    }
+
+    /// Not a world, but what one once said, step by step.
+    pub fn replay(
+        content: Arc<Content>,
+        said: std::collections::VecDeque<Vec<ServerMsg>>,
+        hero: &Hero,
+    ) -> Self {
+        let mut s = Self::alone(content, 1, hero);
+        s.place = Place::Own(Own::tape(said));
+        s
     }
 
     /// Whether the world is ours: by how we got here, never by its address. A world behind
@@ -324,6 +339,9 @@ impl Session {
             Place::Own(o) => o.poll(dt),
             Place::Away(a) => a.link.poll(dt),
         };
+        if let Some(t) = &mut self.tape {
+            t.push(input, messages.clone());
+        }
         self.take(messages, hero, &mut show);
         self.mend(dt, hero, &mut show);
         self.try_to_join(hero, &mut show);
@@ -346,6 +364,15 @@ impl Session {
             own.set_tier(tier);
         }
         ok
+    }
+
+    /// Gentle, normal or hard, for our own world and whoever is in it. In somebody else's it is their choice.
+    pub fn set_ease(&mut self, ease: u8) {
+        if self.mirror.ease != ease
+            && let Place::Own(own) = &mut self.place
+        {
+            own.set_ease(ease);
+        }
     }
 
     /// For everything that is not decided by [`Hero`]: chat, pings, exits, travelling.
@@ -452,8 +479,8 @@ impl Session {
             Status::Up => {}
             status => {
                 let new = a.lost.is_none();
-                let lost = a.lost.unwrap_or(0.0) + dt;
-                a.lost = Some(lost);
+                let lost = a.lost.get_or_insert_with(Instant::now).elapsed();
+                let lost = lost.as_secs_f32();
                 a.again_in -= dt;
                 // Is there any sense in trying again?
                 let over = match &status {

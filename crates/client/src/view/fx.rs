@@ -6,7 +6,10 @@ use std::f32::consts::{PI, TAU};
 use std::rc::Rc;
 
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
-use godot::classes::{ArrayMesh, MeshInstance3D, MultiMesh, Node3D, ShaderMaterial};
+use godot::classes::image::Format;
+use godot::classes::{
+    ArrayMesh, Image, ImageTexture, MeshInstance3D, MultiMesh, Node3D, ShaderMaterial,
+};
 use godot::obj::NewAlloc;
 use godot::prelude::*;
 
@@ -14,6 +17,7 @@ use super::assets::{Assets, material, param};
 use super::figure::Figure;
 use super::lights::{CP, Hue, Light, PPM, SP, YS};
 use super::moves::Cue;
+use super::warned::{self, Rim};
 
 mod choir;
 mod harvest;
@@ -224,6 +228,9 @@ struct Bolt {
     hue: Hue,
     ramp: u8,
     size: f32,
+    /// a feather of sheet iron, not a flame
+    feather: Option<Gd<MeshInstance3D>>,
+    age: f32,
 }
 struct Charge {
     who: u32,
@@ -347,6 +354,10 @@ pub struct Fx {
     waves: Vec<Wave>,
     falling: Vec<Falling>,
     pub soft: bool,
+    /// So many particles at once, at most; loose pieces a tenth of that.
+    pub budget: usize,
+    /// Where anybody stands who is alive.
+    fighters: Vec<V3>,
     pub t: f32,
     pub lights: Vec<Light>,
     /// 1 while a great spell burns
@@ -365,6 +376,11 @@ pub struct Fx {
     ticking: Vec<Gd<ShaderMaterial>>,
     /// effects that leave the rims of warnings free
     cleared: Vec<Gd<ShaderMaterial>>,
+    /// where rims are in this frame, and which of them cross which tile of the picture
+    hot: Vec<Rim>,
+    /// weathercocks that throw their feathers in this moment
+    pub cocks: Vec<V3>,
+    rim_tiles: Option<Gd<ImageTexture>>,
     slash_mat: Gd<ShaderMaterial>,
     ring_mat: Gd<ShaderMaterial>,
     warn_mat: Gd<ShaderMaterial>,
@@ -438,6 +454,8 @@ impl Fx {
             waves: Vec::new(),
             falling: Vec::new(),
             soft: false,
+            budget: 900,
+            fighters: vec![],
             t: 0.0,
             lights: Vec::new(),
             dim: 0.0,
@@ -469,6 +487,9 @@ impl Fx {
                 beam_mat.clone(),
                 slash_mat.clone(),
             ],
+            hot: vec![],
+            cocks: vec![],
+            rim_tiles: None,
             slash_mat,
             ring_mat,
             warn_mat,
@@ -552,6 +573,14 @@ impl Fx {
     }
     /// height and half width in pixels
     pub fn flame(&mut self, p: V3, h: f32, w: f32, seed: f32, ramp: u8, level: f32) {
+        let (mut h, mut w) = (h, w);
+        // fire on the floor burns low and thin where a blow is about to fall
+        if p.y < 0.4 && self.hot.iter().any(|r| r.inside(p.x, p.z) > 0.0) {
+            if (seed * 7.31).fract() < 0.4 {
+                return;
+            }
+            (h, w) = (h * 0.55, w * 0.8);
+        }
         self.flames.push(
             p,
             1.0,
@@ -598,7 +627,10 @@ impl Fx {
         }
     }
     fn part(&mut self, p: V3, v: V3, f: &'static str, ramp: u8, life: f32, o: Look) {
-        if self.parts.len() > 2600 {
+        // What only fills the air goes first when there is much.
+        let filler = f.starts_with("dust");
+        let most = if filler { self.budget / 3 } else { self.budget };
+        if self.parts.len() >= most {
             return;
         }
         let mirror = self.rng.unit() < 0.5;
@@ -901,7 +933,7 @@ impl Fx {
         life: f32,
         trail: bool,
     ) {
-        if self.chunks.len() >= MAX_LOOSE {
+        if self.chunks.len() >= MAX_LOOSE.min(self.budget / 5) {
             let mut c = self.chunks.remove(0);
             c.node.queue_free();
         }
@@ -934,6 +966,7 @@ impl Fx {
             name
         };
         let mesh = self.a.mesh(name);
+        let n = n.min((self.budget / 10).saturating_sub(self.chunks.len()));
         for _ in 0..n {
             let mut o = self.rng.ball();
             o.y = 0.0;
@@ -1230,6 +1263,14 @@ impl Fx {
                 return;
             }
         }
+        // On earth less flies up, and on burning ground there is enough in the air already.
+        let less = if self.on_fire(p) {
+            4
+        } else if self.soil {
+            2
+        } else {
+            1
+        };
         self.hit_star(p, r.slash);
         let k = power.clamp(0.4, 3.0);
         self.sparks(p, dir, (7.0 + 5.0 * k) as usize, 7.0 + k, r.slash, 0.7);
@@ -1247,8 +1288,8 @@ impl Fx {
         }
         if power > 1.6 {
             let g = V3::new(p.x, 0.0, p.z);
-            self.dust(g, 9, 0.5, 5.0, true);
-            self.toss("rock", g + V3::new(0.0, 0.2, 0.0), 5, 3.2, 5.0);
+            self.dust(g, 9 / less, 0.5, 5.0, true);
+            self.toss("rock", g + V3::new(0.0, 0.2, 0.0), 5 / less, 3.2, 5.0);
             self.floor_cracks(g, 5 + k as usize, 1.0 + 0.5 * k, 0.6, r.ember);
             self.glow(p, 3.2 + 0.6 * k, 3.2, Hue::Candle, 0.5);
             self.glow(p, 2.6, 2.4, Hue::White, 0.30);
@@ -1298,7 +1339,15 @@ impl Fx {
         if let Some(b) = self.bolts.iter_mut().find(|b| b.id == id) {
             (b.p, b.dir) = (p, dir);
         } else {
+            let from_him = |c: &V3| (p.x - c.x).hypot(p.z - c.z) < 1.5;
+            let feather = (hostile && self.cocks.iter().any(from_him)).then(|| {
+                let n = self.a.named("wc_feather", 3.0, 100 + (id % 20) as usize);
+                self.root.add_child(&n);
+                n
+            });
             self.bolts.push(Bolt {
+                feather,
+                age: 0.0,
                 id,
                 p,
                 dir,
@@ -1310,7 +1359,12 @@ impl Fx {
     }
     pub fn bolt_end(&mut self, id: u32, hit: bool) {
         if let Some(i) = self.bolts.iter().position(|b| b.id == id) {
-            let b = self.bolts.swap_remove(i);
+            let mut b = self.bolts.swap_remove(i);
+            if let Some(n) = &mut b.feather {
+                n.queue_free();
+                let r = self.a.ramp.steel;
+                self.sparks(b.p, b.dir * -1.0, 7, 4.0, r, 0.4);
+            }
             if hit {
                 self.hit_star(b.p, b.ramp);
                 self.sparks(b.p, b.dir, 22, 8.0, b.ramp, 0.7);
@@ -1375,6 +1429,11 @@ impl Fx {
             all.into_iter().map(|p| w.at * p).collect()
         })
         .collect()
+    }
+    /// Only to see that somebody notices.
+    pub fn unwarn_all(&mut self) {
+        let all: Vec<u32> = self.warnings.iter().map(|w| w.id).collect();
+        all.into_iter().for_each(|id| self.unwarn(id));
     }
     pub fn unwarn(&mut self, id: u32) {
         self.warnings
@@ -1736,7 +1795,13 @@ impl Fx {
     }
 
     // --- every frame -------------------------------------------------------------------------------------------------------------------
+    /// Particles and loose pieces now.
+    pub fn count(&self) -> (usize, usize) {
+        (self.parts.len(), self.chunks.len())
+    }
     pub fn advance(&mut self, dt: f32, seen: &[Seen]) {
+        self.fighters.clear();
+        self.fighters.extend(seen.iter().map(|s| s.p));
         self.t += dt;
         let t = self.t;
         self.step_chunks(dt);
@@ -1990,7 +2055,22 @@ impl Fx {
         }
         self.charges.retain(|c| c.t < c.dur);
         for i in 0..self.bolts.len() {
-            let b = &self.bolts[i];
+            let b = &mut self.bolts[i];
+            b.age += dt;
+            if let Some(n) = &mut b.feather {
+                // it turns about its quill as it flies, so that it flashes, and a thin red line shows where it came from
+                let roll = Basis::from_axis_angle(V3::BACK, (b.age * 24.0).floor() * 0.52);
+                let way = Basis::from_axis_angle(V3::UP, b.dir.x.atan2(b.dir.z));
+                let big = Basis::from_scale(V3::new(2.0, 2.0, 1.5));
+                n.set_transform(Transform3D::new(way * roll * big, snap(b.p)));
+                let (p, d, r) = (b.p, b.dir, b.ramp);
+                let long = (b.age * 9.0).min(1.5);
+                let steel = self.a.ramp.steel;
+                self.stroke(p - d * long, p - d * 0.3, 3.0, r, 4.4);
+                self.stroke(p - d * (long * 0.6), p, 1.5, steel, 6.0);
+                self.mark(p, 0.30, 0.16, 1.4);
+                continue;
+            }
             let (p, d, r, h, s) = (b.p, b.dir, b.ramp, b.hue, b.size);
             for k in 0..5 {
                 let k = k as f32;
@@ -2427,33 +2507,71 @@ impl Fx {
         self.dim = dim;
     }
 
-    /// The rims that everything else has to leave free, for `warned.gdshaderinc`: two for each, the nearest to the middle of the picture.
-    pub fn hot_rims(&self) -> Vec<Vector4> {
-        const MOST: usize = 24;
-        let mut all: Vec<(f32, [Vector4; 2])> = vec![];
+    /// The rims that everything else has to leave free, the nearest to the middle of the picture first.
+    pub fn hot_rims(&self) -> Vec<Rim> {
+        let mut all: Vec<(f32, Rim)> = vec![];
         for w in self.warnings.iter().filter(|w| w.out <= 0.0) {
             let (k, sx, sz, arg, fwd) = w.shape.sizes();
             let p = w.at * V3::new(0.0, 0.0, fwd);
             let turn = w.at.basis.col_c();
-            all.push((
-                p.distance_to(self.centre),
-                [
-                    Vector4::new(k, sx, sz, arg),
-                    Vector4::new(p.x, p.z, turn.x, turn.z),
-                ],
-            ));
+            let rim = Rim {
+                shape: [k, sx, sz, arg],
+                at: [p.x, p.z, turn.x, turn.z],
+            };
+            all.push((p.distance_to(self.centre), rim));
         }
         for w in self.waves.iter().filter(|w| w.hostile && w.r > 0.1) {
-            all.push((
-                w.p.distance_to(self.centre) * 0.5,
-                [
-                    Vector4::new(3.0, w.r, w.r, w.inner),
-                    Vector4::new(w.p.x, w.p.z, 0.0, 1.0),
-                ],
-            ));
+            let rim = Rim {
+                shape: [3.0, w.r, w.r, w.inner],
+                at: [w.p.x, w.p.z, 0.0, 1.0],
+            };
+            all.push((w.p.distance_to(self.centre) * 0.5, rim));
         }
         all.sort_by(|a, b| a.0.total_cmp(&b.0));
-        all.into_iter().take(MOST).flat_map(|a| a.1).collect()
+        all.into_iter().take(warned::MOST).map(|a| a.1).collect()
+    }
+    /// Tells every effect and every plant where the rims are. `size` and `org` of the picture as for the lights.
+    pub fn free_rims(
+        &mut self,
+        size: [usize; 2],
+        org: [f32; 2],
+        plants: Option<&mut Gd<ShaderMaterial>>,
+    ) {
+        let was = !self.hot.is_empty();
+        self.hot = self.hot_rims();
+        if self.hot.is_empty() && !was {
+            return;
+        }
+        let mut t = warned::Tiles::default();
+        t.build(size, org, &self.hot);
+        let bytes = PackedByteArray::from(&t.ids[..]);
+        let (w, h) = (t.across as i32 * 2, t.down as i32);
+        let Some(img) = Image::create_from_data(w, h, false, Format::RGBA8, &bytes) else {
+            return;
+        };
+        let same = self
+            .rim_tiles
+            .as_mut()
+            .filter(|t| t.get_width() == w && t.get_height() == h);
+        match same {
+            Some(t) => t.update(&img),
+            None => self.rim_tiles = ImageTexture::create_from_image(&img),
+        }
+        let mut all = [Vector4::ZERO; warned::MOST * 2];
+        for (i, r) in self.hot.iter().enumerate() {
+            for (k, [x, y, z, w]) in [r.shape, r.at].into_iter().enumerate() {
+                all[i * 2 + k] = Vector4::new(x, y, z, w);
+            }
+        }
+        let all = PackedVector4Array::from(&all[..]).to_variant();
+        let n = (self.hot.len() as i32).to_variant();
+        for m in self.cleared.iter_mut().chain(plants) {
+            m.set_shader_parameter("warns", &all);
+            m.set_shader_parameter("warns_n", &n);
+            if let Some(t) = &self.rim_tiles {
+                m.set_shader_parameter("warn_tiles", &t.to_variant());
+            }
+        }
     }
     /// Hand the lists to the renderer and forget them.
     pub fn flush(&mut self) {
@@ -2461,25 +2579,11 @@ impl Fx {
         self.strokes_mm.flush();
         self.flames.flush();
         self.marks.flush();
-        let rims = self.hot_rims();
-        for m in &mut self.cleared {
-            show_rims(m, &rims);
-        }
         let tick = (self.t * 12.0).floor().to_variant();
         for m in &mut self.ticking {
             m.set_shader_parameter("tick", &tick);
         }
     }
-}
-
-/// Everything drawn with this material leaves the rims of warnings free (`Fx::hot_rims`).
-pub fn show_rims(m: &mut Gd<ShaderMaterial>, rims: &[Vector4]) {
-    if !rims.is_empty() {
-        let mut all = [Vector4::ZERO; 48];
-        all[..rims.len()].copy_from_slice(rims);
-        m.set_shader_parameter("warns", &PackedVector4Array::from(&all[..]).to_variant());
-    }
-    m.set_shader_parameter("warns_n", &(rims.len() as i32 / 2).to_variant());
 }
 
 #[cfg(test)]

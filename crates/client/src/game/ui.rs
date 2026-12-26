@@ -343,6 +343,22 @@ impl Pen<'_> {
         old != *i
     }
 
+    /// One of the pages of a screen. The open one is filled, the one with the focus has a bright frame.
+    pub fn tab(&mut self, x: f32, y: f32, w: f32, s: &str, open: bool) -> bool {
+        let h = self.spot(x, y, w, 18.0);
+        self.ui.names[h.index] = s.into();
+        self.plate(x, y, w, 18.0, if h.on { BONE } else { EDGE });
+        if open {
+            self.fill(x + 1.0, y + 1.0, w - 2.0, 16.0, BRASS, 0.75);
+        }
+        let c = if open || h.on { BONE } else { DIM };
+        self.centred(Face::Small, x + w / 2.0, y + 12.0, s, c);
+        if h.hit {
+            self.ui.sounds.push("ui/confirm");
+        }
+        h.hit
+    }
+
     /// Names of buttons and what they do, along the lower edge.
     pub fn hints(&mut self, all: &[(&str, &str)]) {
         let mut x = 12.0;

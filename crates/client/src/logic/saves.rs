@@ -6,6 +6,7 @@ use knell_protocol::Text;
 use knell_sim::Save;
 use serde::{Deserialize, Serialize};
 
+use super::atlas::Seen;
 use super::files;
 
 pub const SLOTS: usize = 6;
@@ -24,20 +25,29 @@ pub struct Character {
     /// Bosses of the areas that have fallen, by key.
     #[serde(default)]
     pub felled: Vec<String>,
+    /// What was said to them or read by them, by key of the text, in this order: the diary.
+    #[serde(default)]
+    pub heard: Vec<String>,
+    /// What they have seen of each area, for the map.
+    #[serde(default)]
+    pub seen: Seen,
 }
 
 impl Character {
-    pub fn new(name: &str, cloak: u8) -> Self {
+    /// `look`: the first byte of `Sheet::look` (`view::outfit`).
+    pub fn new(name: &str, look: u8) -> Self {
         let mut save = Save::default();
         let name = tidy_name(name);
         save.sheet.name = Text::new(if name.is_empty() { "Warden" } else { &name });
         save.sheet.level = 1;
-        save.sheet.look[0] = cloak & 3;
+        save.sheet.look[0] = look;
         Self {
             version: VERSION,
             save,
             played: 0.0,
             felled: Vec::new(),
+            heard: Vec::new(),
+            seen: Seen::new(),
         }
     }
 }
@@ -283,5 +293,30 @@ mod tests {
         s.remove(3).unwrap();
         assert_eq!((s.load(3), count()), (Place::Free, before + 3));
         std::fs::remove_dir_all(dir).ok();
+    }
+}
+
+#[cfg(test)]
+mod long {
+    use knell_sim::{Content, Hero, Save};
+
+    /// Characters from before the long campaign keep their level, and what they have towards the next one is worth no
+    /// more than one level at once.
+    #[test]
+    fn a_character_of_the_old_table_stays_at_its_level() {
+        let c = Content::game().unwrap();
+        assert!(c.long(), "the experience of the long campaign counts");
+        let x = &c.hero.xp;
+        for level in 1..=x.most_level {
+            let mut save = Save::default();
+            save.sheet.level = level;
+            save.xp = (x.first * x.grow.powi(i32::from(level) - 1)).round() - 1.0;
+            let mut h = Hero::new(c.clone(), save, 1);
+            assert_eq!(h.save.sheet.level, level);
+            // (One more, and it is the next level at most.)
+            assert!(h.save.xp < h.needed(), "level {level}");
+            h.save.xp += 1.0;
+            assert!(h.save.xp <= h.needed(), "level {level}");
+        }
     }
 }

@@ -1403,7 +1403,13 @@ impl Content {
         if let Some(c) = &*game {
             return Ok(c.clone());
         }
-        let c = Self::parse([FILES[0], FILES[1], FILES[2], FILES[3]], &FILES[4..])?;
+        let files = [FILES[0], FILES[1], FILES[2], FILES[3]];
+        // (What is built in cannot change any more: the tests check it, not everybody at every start.)
+        let c = if cfg!(debug_assertions) {
+            Self::parse(files, &FILES[4..])?
+        } else {
+            Self::read(files, &FILES[4..])?
+        };
         Ok(game.insert(Arc::new(c)).clone())
     }
 
@@ -1453,6 +1459,17 @@ impl Content {
         Ok(Arc::new(c))
     }
 
+    /// The game with areas before its first one that are made but not in the game yet: one begins there.
+    pub fn draft(new: &[String]) -> Result<Arc<Content>, ContentError> {
+        let mut areas: Vec<&str> = new.iter().map(String::as_str).collect();
+        areas.extend(&FILES[4..]);
+        let mut c = Self::parse([FILES[0], FILES[1], FILES[2], FILES[3]], &areas)?;
+        for a in &mut c.growth.acts {
+            a.released = true;
+        }
+        Ok(Arc::new(c))
+    }
+
     /// Only this area, with the enemies and things of the game; levels as in the long campaign.
     /// (For tests: nothing in it changes when the game gets another area.)
     pub fn alone(area: &str) -> Result<Arc<Content>, ContentError> {
@@ -1463,7 +1480,14 @@ impl Content {
         Ok(Arc::new(c))
     }
 
-    pub fn parse(
+    /// Reads and checks.
+    pub fn parse(files: [&str; 4], areas: &[&str]) -> Result<Content, ContentError> {
+        let c = Self::read(files, areas)?;
+        c.check().map_err(ContentError::Wrong)?;
+        Ok(c)
+    }
+
+    fn read(
         [foes, hero, loot, growth]: [&str; 4],
         areas: &[&str],
     ) -> Result<Content, ContentError> {
@@ -1481,18 +1505,23 @@ impl Content {
         let growth = serde_json::from_str(growth).map_err(|e| ContentError::Json("growth", e))?;
         let defs: Result<Vec<AreaDef>, _> = areas.iter().map(|a| serde_json::from_str(a)).collect();
         let defs = defs.map_err(|e| ContentError::Json("an area", e))?;
-        let areas = defs
-            .into_iter()
-            .map(|def| {
-                let ground = Ground::new(&def);
-                Area {
-                    waters: Waters::new(&def, &ground),
-                    ground,
-                    stubble: Stubble::new(&def),
-                    def,
-                }
-            })
-            .collect();
+        let area = |def: AreaDef| {
+            let ground = Ground::new(&def);
+            Area {
+                waters: Waters::new(&def, &ground),
+                ground,
+                stubble: Stubble::new(&def),
+                def,
+            }
+        };
+        // (Measuring the ground takes the longest: all areas at once.)
+        let areas = std::thread::scope(|s| {
+            let area = &area;
+            let all: Vec<_> = defs.into_iter().map(|d| s.spawn(move || area(d))).collect();
+            all.into_iter()
+                .map(|t| t.join().expect("an area is measured"))
+                .collect()
+        });
         let mut texts = BTreeMap::new();
         for (act, all) in TEXTS {
             let all: BTreeMap<String, Said> =
@@ -1508,7 +1537,6 @@ impl Content {
             areas,
             hash: mix(&[hash]) as u32,
         };
-        c.check().map_err(ContentError::Wrong)?;
         Ok(c)
     }
 

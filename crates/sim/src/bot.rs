@@ -54,6 +54,8 @@ pub struct Bot {
     /// How often it overlooks a blow, 0..1, when that is the only one; more often when there are several, as people do.
     /// (Whoever sees everything is never hurt: there is a way out of every blow.)
     pub lapse: f32,
+    /// It takes so many ms until it does something about what is announced.
+    pub slow: f64,
 }
 
 /// So far around a friend who is down no enemy may stand when one kneels there.
@@ -81,6 +83,7 @@ impl Bot {
             step: None,
             spot: None,
             lapse: 0.0,
+            slow: 0.0,
         }
     }
 
@@ -500,6 +503,7 @@ impl Bot {
                 continue;
             };
             if left > self.reaction
+                || m.now - f64::from(t.at) < self.slow
                 || t.spent
                 || t.until.is_some()
                 || self.overlooks(m, t.enemy.0, t.at)
@@ -604,7 +608,8 @@ impl Bot {
             }
             let off = h.pos - z.pos.into();
             let left = f64::from(z.at) + f64::from(z.windup) - m.now;
-            if off.len() < f32::from(z.radius) / 16.0 + r && left < 900.0 {
+            let seen = m.now - f64::from(z.at) >= self.slow;
+            if seen && off.len() < f32::from(z.radius) / 16.0 + r && left < 900.0 {
                 return Some(if off.len() < 0.01 {
                     v2(1.0, 0.0)
                 } else {

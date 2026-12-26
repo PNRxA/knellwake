@@ -387,8 +387,12 @@ impl Area {
             "ground",
             &[("rect", rect.clone()), ("flow", desc.day.to_variant())],
         );
-        for m in [&mut *marks, resolve] {
+        for m in [&mut *marks, &mut *resolve] {
             m.set_shader_parameter("rect", &rect);
+            // (These two stay from map to map, and would hold on to the pictures of the last one.)
+            for of_last in ["squares", "live_air", "tides"] {
+                m.set_shader_parameter(of_last, &Variant::nil());
+            }
         }
         let live = {
             let r = desc.ground.clone().ok_or("no ground in the area file")?;
@@ -852,7 +856,6 @@ impl Area {
             f.near(&self.assets, &self.live, self.live.jumped);
             f.char(&fx.take_burnt(), true);
             f.char(&fx.take_grown(), false);
-            f.rims(&fx.hot_rims());
             f.tick(if still { (tk / 4.0).floor() * 4.0 } else { tk }, self.gust);
         }
         self.things.part(behind);
@@ -892,6 +895,9 @@ impl Area {
             let ramp = if i % 3 == 0 { r.leafred } else { r.leafgold };
             fx.leaf(q, cell, ramp, 0.2 + 1.2 * turn.sin(), i % 2 == 0);
         }
+    }
+    pub fn plants(&mut self) -> Option<&mut Gd<ShaderMaterial>> {
+        self.flora.as_mut().map(Flora::material)
     }
     pub fn open_land(&self) -> bool {
         self.desc.day > 0.5

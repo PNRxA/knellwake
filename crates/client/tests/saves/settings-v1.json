@@ -1,0 +1,135 @@
+{
+  "master": 0.55,
+  "music": 0.15,
+  "effects": 0.9,
+  "world": 0.7,
+  "menu": 0.7,
+  "ease": 0,
+  "voice": 1,
+  "reduced_flash": true,
+  "shake": 0.8,
+  "quality": 1,
+  "fullscreen": true,
+  "vsync": false,
+  "outline": true,
+  "numbers": false,
+  "ui": 1,
+  "hide_hosting": true,
+  "hide_joining": true,
+  "lilypad": "",
+  "keys": {
+    "desk": {
+      "up": {
+        "key": 87
+      },
+      "down": {
+        "key": 83
+      },
+      "left": {
+        "key": 65
+      },
+      "right": {
+        "key": 68
+      },
+      "attack": {
+        "mouse": 1
+      },
+      "skill1": {
+        "mouse": 2
+      },
+      "skill2": {
+        "key": 49
+      },
+      "skill3": {
+        "key": 50
+      },
+      "skill4": {
+        "key": 51
+      },
+      "dodge": {
+        "key": 86
+      },
+      "toll": {
+        "key": 81
+      },
+      "use": {
+        "key": 69
+      },
+      "ping": {
+        "mouse": 3
+      },
+      "bag": {
+        "key": 4194306
+      },
+      "menu": {
+        "key": 4194305
+      }
+    },
+    "pad": {
+      "up": {
+        "axis": [
+          1,
+          true
+        ]
+      },
+      "down": {
+        "axis": [
+          1,
+          false
+        ]
+      },
+      "left": {
+        "axis": [
+          0,
+          true
+        ]
+      },
+      "right": {
+        "axis": [
+          0,
+          false
+        ]
+      },
+      "attack": {
+        "pad": 2
+      },
+      "skill1": {
+        "pad": 3
+      },
+      "skill2": {
+        "pad": 10
+      },
+      "skill3": {
+        "pad": 9
+      },
+      "skill4": {
+        "axis": [
+          5,
+          false
+        ]
+      },
+      "dodge": {
+        "pad": 0
+      },
+      "toll": {
+        "axis": [
+          4,
+          false
+        ]
+      },
+      "use": {
+        "pad": 1
+      },
+      "ping": {
+        "pad": 8
+      },
+      "bag": {
+        "pad": 4
+      },
+      "menu": {
+        "pad": 6
+      }
+    }
+  },
+  "last": 2
+}

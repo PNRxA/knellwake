@@ -75,7 +75,14 @@ struct Sum {
 }
 
 /// So many seconds of getting out of the way, and if somebody `fights`, of striking in between.
-fn dance(foes: &str, players: usize, seed: u64, secs: f32, fights: bool, sum: &mut Sum) {
+fn dance(
+    foes: &str,
+    players: usize,
+    seed: u64,
+    secs: f32,
+    (fights, react): (bool, f32),
+    sum: &mut Sum,
+) {
     let text = format!(
         r#"{{ "id": 99, "key": "trial", "name": "Trial", "level": 1, "start": [2, 0],
         "walk": [ {{ "poly": [[0,-20],[60,-20],[60,20],[0,20]] }} ],
@@ -110,7 +117,7 @@ fn dance(foes: &str, players: usize, seed: u64, secs: f32, fights: bool, sum: &m
             if n > d.seen {
                 sum.blows += n - d.seen;
                 d.seen = n;
-                d.due.push(now + f64::from(REACT) * 1000.0);
+                d.due.push(now + f64::from(react) * 1000.0);
             }
             if d.due.first().is_some_and(|t| now >= *t) {
                 d.due.remove(0);
@@ -210,21 +217,26 @@ fn whoever_sees_everything_is_hardly_ever_hit() {
         r#"{ "foe": "the_heap", "at": [38, 0] }, { "foe": "gaunt", "n": 6, "at": [34, 0], "within": 4 }, { "foe": "candler", "at": [40, 4] }"#,
         r#"{ "foe": "wheelbearer", "at": [38, 0] }, { "foe": "gaunt", "n": 4, "at": [34, 0], "within": 4 }"#,
     ];
-    let all_of = |fights: bool| {
+    let all_of = |fights: bool, react: f32| {
         let mut sum = Sum::default();
         for (players, foes) in [1, 4].iter().flat_map(|n| all.map(|f| (*n, f))) {
             for seed in 1..=3 {
-                dance(foes, players, seed, 60.0, fights, &mut sum);
+                dance(foes, players, seed, 60.0, (fights, react), &mut sum);
             }
         }
-        println!("fights: {fights}, {sum:?}");
+        println!("fights: {fights}, after {react} s: {sum:?}");
         sum
     };
+    if std::env::var("SLOW").is_ok() {
+        for react in [0.3, 0.45, 0.6, 0.75] {
+            all_of(true, react);
+        }
+    }
     // (Not none at all: somebody may turn round in the moment in which it is announced.)
-    let sum = all_of(false);
+    let sum = all_of(false, REACT);
     assert!(sum.hurt * 500 < sum.blows, "{sum:?}");
     // Nor does a blow of one's own hold anybody fast: a dodge breaks it off at any moment.
-    let sum = all_of(true);
+    let sum = all_of(true, REACT);
     assert!(sum.busy > 300 && sum.held * 100 < sum.busy, "{sum:?}");
     assert!(sum.hurt * 100 < sum.blows, "{sum:?}");
 }

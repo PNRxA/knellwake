@@ -19,12 +19,12 @@ void vertex() {
 	NORMAL = vec3(0.0, 0.6, 0.8); cu = INSTANCE_CUSTOM;
 }
 void fragment() {
-	if (on_rim(VERTEX, INV_VIEW_MATRIX)) discard;
 	ivec2 cell = ivec2(int(cu.x) % 16, int(cu.x) / 16) * 32;
 	vec4 t = texelFetch(atlas, cell + clamp(ivec2(floor(px)), ivec2(0), ivec2(31)), 0);
 	if (t.a < 0.5) discard;
 	float r = t.r * 255.0; if (r > 254.0) r = cu.y;
 	float g = floor(cu.w); float fl = floor(fract(cu.w) * 4.0 + 0.1);
 	NORMAL = normalize(NORMAL); ROUGHNESS = 1.0;
+	if (on_rim(VERTEX, INV_VIEW_MATRIX, FRAGCOORD.xy)) discard;
 	ALBEDO = pack(g, 0.0, r, t.g * 255.0 / 32.0 + cu.z, fl);
 }

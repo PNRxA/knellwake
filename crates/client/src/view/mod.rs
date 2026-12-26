@@ -40,6 +40,7 @@ mod painter;
 pub mod pose;
 pub mod talk;
 pub mod topple;
+mod warned;
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -137,6 +138,10 @@ pub struct View {
     pub painters: Option<usize>,
     pub fx: Fx,
     pub time: f32,
+    /// Frames until what the last map needed is forgotten: its nodes go at the end of a frame.
+    stale: u8,
+    /// Stands in a menu, turned like this.
+    pub model: Option<(Id, f32)>,
     /// Time of `turntable`.
     turned: f32,
     pub area: Option<Area>,
@@ -243,6 +248,8 @@ impl View {
             opts,
             fx,
             time: 0.0,
+            stale: 0,
+            model: None,
             turned: 0.0,
             area: None,
             assets,
@@ -309,6 +316,11 @@ impl View {
             .set_shader_parameter("shafts", &on(o.quality != Quality::Low));
         self.resolve
             .set_shader_parameter("hero_line", &on(o.outline));
+        self.fx.budget = match o.quality {
+            Quality::Low => 350,
+            Quality::Medium => 650,
+            Quality::High => 900,
+        };
         let px = if o.quality == Quality::Low {
             2048
         } else {
@@ -331,6 +343,7 @@ impl View {
         self.fx.ground = a.desc.walk.clone();
         self.fx.daylight(a.open_land());
         self.area = Some(a);
+        self.stale = 3;
         Ok(())
     }
     /// How high the sea stands, 0..=1, and whether it is about to turn (`Some(true)`: to rise). Every frame, where there is a tide.
@@ -453,6 +466,18 @@ impl View {
         }
     }
     /// Start an action. Returns the seconds until its blow lands, so that game and picture agree.
+    /// A thing on the ground, the first of these that is drawn; none if none of them is.
+    pub fn prop(&mut self, names: &[&str], at: V3, yaw: f32) -> Option<Gd<MeshInstance3D>> {
+        let there = |n: &&&str| {
+            godot::classes::FileAccess::file_exists(&format!("{}mesh/{n}.kmsh", assets::GEN))
+        };
+        let name = names.iter().find(there)?;
+        let mut m = self.assets.named(name, 20.0, 7);
+        self.stage.add_child(&m);
+        m.set_transform(Transform3D::new(Basis::from_axis_angle(V3::UP, yaw), at));
+        Some(m)
+    }
+
     pub fn act(&mut self, id: Id, act: Act, rate: f32) -> f32 {
         if let Some(f) = self.figures.get_mut(&id).filter(|f| !f.dead) {
             f.play(act, rate);
@@ -752,6 +777,15 @@ impl View {
             let s = *id as f32 * 0.31;
             let c = f.center();
             if f.kind == Kind::OldHarrow {
+                // While he gathers for the lanes of fire they are to be seen, not his own flames.
+                let gathers =
+                    matches!(f.act, Some((Act::Blaze, t, _)) if t < moves::get(Act::Blaze).contact);
+                if gathers {
+                    self.fx.blaze(c + V3::new(0.0, 0.9, 0.0), 0.4, 0.6, 5, s);
+                    self.fx
+                        .light(c + V3::new(0.0, 0.6, 0.8), 3.0, 1.4, Hue::Candle, true);
+                    continue;
+                }
                 let h = f.bone(Bone::Hips).origin;
                 self.fx.blaze(c + V3::new(0.0, 0.45, 0.0), 0.8, 1.05, 9, s);
                 self.fx
@@ -770,6 +804,25 @@ impl View {
                 self.fx.blaze(c, f.radius(), 0.55, 3, s);
                 self.fx.light(c, 2.4, 1.3, Hue::Candle, false);
             }
+        }
+    }
+    /// Whoever is larger than the warden and stands before them is half-drawn where he covers them.
+    fn veil(&mut self, hero: Option<V3>) {
+        let Some(h) = hero else { return };
+        // World pixels, as in the shader.
+        let at = |p: V3| Vector2::new(p.x, p.y * 1.2 * 0.768_375 - p.z * SP) * PPM;
+        let mid = at(h + V3::new(0.0, 0.9, 0.0));
+        let size = 34.0;
+        self.assets
+            .figure
+            .clone()
+            .set_shader_parameter("hole", &V3::new(mid.x, mid.y, size).to_variant());
+        let me = self.me;
+        for (id, f) in &mut self.figures {
+            let large = f.radius() > 0.55 || f.bone(Bone::Head).origin.y > 2.15;
+            let before = f.pose.pos.z > h.z - 0.2 && f.pose.pos.z < h.z + 5.0;
+            let near = (f.pose.pos.x - h.x).abs() < f.radius() + 1.3;
+            f.veil(Some(*id) != me && large && before && near);
         }
     }
     /// Crowns must not hide the hero nor whoever stands near them.
@@ -796,6 +849,11 @@ impl View {
     }
 
     /// Only the followed figure goes on, turned to `yaw`: for a mirror while the world waits.
+    /// Whom a menu shows: the figure on its screen, else the followed one.
+    pub fn standing(&self) -> Option<V3> {
+        let model = self.model.and_then(|m| self.figures.get(&m.0));
+        model.map(|f| f.pose.pos).or_else(|| self.hero_at())
+    }
     pub fn turntable(&mut self, dt: f32, yaw: f32) {
         self.turned += dt;
         let (t, soft) = (self.turned, self.opts.reduced_flash);
@@ -812,16 +870,31 @@ impl View {
     pub fn advance(&mut self, dt: f32) {
         let dt = dt.min(0.1);
         self.time += dt;
+        if self.stale > 0 {
+            self.stale -= 1;
+            if self.stale == 0 {
+                self.assets.sweep();
+            }
+        }
         let creep = if self.slow > 0.0 { 0.3 } else { 1.0 };
         self.slow -= dt;
         let fx_dt = dt * creep;
         self.fx.centre = self.centre;
+        let throws = |f: &&Figure| {
+            f.kind == Kind::Weathercock && f.act.is_some_and(|a| a.0 == Act::Feathers)
+        };
+        let cocks = self.figures.values().filter(throws);
+        self.fx.cocks = cocks.map(|f| f.pose.pos).collect();
         self.fx.sea = self.area.as_ref().is_some_and(|a| a.has_sea());
         // limbs
         let mut events = Vec::new();
         let wind = self.fx.wind();
         for (id, f) in &mut self.figures {
-            f.upright(false);
+            let shown = self.model.filter(|m| m.0 == *id);
+            f.upright(shown.is_some());
+            if let Some((_, yaw)) = shown {
+                f.pose.yaw = yaw;
+            }
             // The front of a peal takes hold of bodies and cloaks as it passes.
             let (lean, push) = self.fx.swept(f.pose.pos);
             if lean != 0.0 && !f.dead {
@@ -877,7 +950,13 @@ impl View {
                 continue;
             };
             if f.visible && !f.flying() {
-                *wait -= dt;
+                // (On burning ground nothing lies for long.)
+                *wait -= dt
+                    * if self.fx.on_fire(f.pose.pos) {
+                        5.0
+                    } else {
+                        1.0
+                    };
                 if *wait <= 0.0 && f.kind == Kind::OldHarrow {
                     self.fx.burst(f, V3::ZERO, 2.0);
                     self.fx.trauma = 1.0;
@@ -919,6 +998,7 @@ impl View {
         // where to look
         let hero = self.me.and_then(|m| self.figures.get(&m));
         let hero_pos = hero.map(|h| h.shown.origin);
+        self.veil(hero_pos);
         self.move_camera(dt);
         // light, effects
         self.fx.lights.clear();
@@ -983,7 +1063,10 @@ impl View {
             let floats = f.kind.is_reflection();
             if !floats && f.fade.is_none_or(|x| x.0 < 0.5) {
                 let long = if f.dead && !f.flying() { 1.8 } else { 1.0 };
-                self.fx.mark(hips, r * 1.35 * up * long, r * 0.95 * up, 1.5);
+                // (On straw and embers a figure needs a darker place to stand on.)
+                let deep = if self.fx.soil { 2.7 } else { 1.5 };
+                self.fx
+                    .mark(hips, r * 1.35 * up * long, r * 0.95 * up, deep);
             }
             if f.pose.air < 1.2 && !floats {
                 bodies.push(lights::Body {
@@ -1073,6 +1156,9 @@ impl View {
         self.fx.real = dt;
         self.fx.advance(fx_dt, &foes);
         self.upload(&bodies);
+        let plants = self.area.as_mut().and_then(area::Area::plants);
+        let size = [self.size.0 as usize, self.size.1 as usize];
+        self.fx.free_rims(size, [self.org.x, self.org.y], plants);
         self.fx.flush();
     }
 
@@ -1184,6 +1270,11 @@ impl View {
     }
 
     // --- review ------------------------------------------------------------------------------------------------------------------------
+    /// Without the lines that keep the warden visible: only to see that the check of it notices.
+    pub fn unline(&mut self) {
+        self.resolve
+            .set_shader_parameter("unlined", &true.to_variant());
+    }
     /// Show texture reads per pixel instead of the picture (white = 255).
     pub fn show_reads(&mut self, on: bool) {
         self.count = on;

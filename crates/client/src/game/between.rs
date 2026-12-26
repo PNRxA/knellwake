@@ -1,17 +1,21 @@
 //! What one does between fights: the tree of skills, and at a waystone travelling, stash, smith and harder nights.
 
-use knell_protocol::{AreaState, Item};
+use godot::prelude::{Rect2, Vector2};
+use knell_protocol::{AreaState, EventState, Item};
 use knell_sim::loot::describe;
-use knell_sim::{Content, Hero, Place, open_nodes};
+use knell_sim::{Content, FindKind, Hero, Mirror, Place, V2, open_nodes, v2};
 
-use super::menus::{Do, Facts, Screen, head, rarity_color, sheet, slot_icon};
+use super::menus::{Do, Facts, Screen, head, looks, rarity_color, sheet, slot_icon};
 use super::ui::Pen;
+use crate::logic::atlas::{self, Next, Seen};
 use crate::logic::bag;
+use crate::logic::chart::Sheet;
+use crate::logic::settings::Settings;
 use crate::net::State;
-use crate::view::hud::{BONE, BRASS, DIM, EDGE, Face, GOLD, GREEN, HOT, PALE, PANEL};
+use crate::view::hud::{BONE, BRASS, DIM, EDGE, Face, GOLD, GREEN, HOT, Hud, Op, PALE, PANEL, col};
 
 /// What a waystone offers.
-pub const TABS: [&str; 4] = ["Travel", "Stash", "Smith", "Nights"];
+pub const TABS: [&str; 5] = ["Travel", "Stash", "Smith", "Nights", "Mirror"];
 /// Things on one page of the stash.
 const PAGE: usize = 24;
 const ROW: usize = 6;
@@ -43,10 +47,10 @@ pub fn tree(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
         return out.push(Do::Play);
     };
     let w = 456.0;
-    let x = head(p, "What the bell teaches", w);
+    let x = head(p, "Skills", w);
     let (free, learned) = (hero.save.free_points(), &hero.save.learned);
     let s = match free {
-        0 => "Every level brings a point".to_string(),
+        0 => "You get a point each level".to_string(),
         1 => "1 point to spend".to_string(),
         n => format!("{n} points to spend"),
     };
@@ -125,19 +129,19 @@ pub fn tree(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
         y += p.lines(dx + 9.0, y, dw - 18.0, &n.text, PALE) + 6.0;
         let (word, c) = match (has, open.contains(&n.id)) {
             (true, _) => ("Learned", GOLD),
-            (_, true) if free > 0 => ("Can be learned now", GREEN),
+            (_, true) if free > 0 => ("Available", GREEN),
             (_, true) => ("Needs a point", DIM),
-            _ => ("Needs one of those above it", DIM),
+            _ => ("Learn a skill above it first", DIM),
         };
         p.lines(dx + 9.0, y, dw - 18.0, word, c);
     }
     let price = hero.save.respec_price(f.content);
     let can = !learned.is_empty() && price <= hero.save.gold;
-    if p.button_if(dx, 202.0, dw, &format!("Forget all: {price} gold"), can) {
+    if p.button_if(dx, 202.0, dw, &format!("Reset skills: {price} gold"), can) {
         let gold = hero.save.gold;
         out.push(Do::Go(Screen::Ask {
-            question: "Forget everything?".into(),
-            warning: format!("The points come back. It costs {price} of your {gold} gold"),
+            question: "Reset all skills?".into(),
+            warning: format!("You get all points back. It costs {price} of your {gold} gold."),
             yes: Box::new(Do::Forget),
             back: Box::new(Screen::Tree),
         }));
@@ -151,6 +155,7 @@ pub fn tree(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
 pub fn stone(
     p: &mut Pen,
     f: &Facts,
+    set: &mut Settings,
     tab: &mut usize,
     page: &mut usize,
     pick: &mut Option<Place>,
@@ -165,19 +170,23 @@ pub fn stone(
     let gw = p.width(Face::Small, &gold);
     p.text(Face::Small, x + w - gw, 32.0, &gold, GOLD);
     for (i, t) in TABS.iter().enumerate() {
-        let bx = x + 115.0 * i as f32;
-        if p.button(bx, 44.0, 111.0, t) {
+        let bx = x + 92.0 * i as f32;
+        if p.tab(bx, 44.0, 88.0, t, *tab == i) {
             (*tab, *page, *pick) = (i, 0, None);
-        }
-        if *tab == i {
-            p.fill(bx, 62.0, 111.0, 2.0, GOLD, 1.0);
         }
     }
     match *tab {
         0 => travel(p, f, x, out),
         1 => stash(p, f, hero, x, page, out),
         2 => smith(p, f, hero, x, pick, out),
-        _ => nights(p, f, hero, x, out),
+        3 => nights(p, f, hero, x, out),
+        _ => {
+            let mut look = hero.save.sheet.look[0];
+            if looks(p, f, set, (x + 36.0, 76.0), &mut look) {
+                out.push(Do::Look(look));
+            }
+            p.hints(&[(p.accept(), "Choose"), (p.back(), "Close")]);
+        }
     }
     if p.ui.back {
         out.push(Do::Play);
@@ -200,10 +209,433 @@ fn travel(p: &mut Pen, f: &Facts, x: f32, out: &mut Vec<Do>) {
         y += 19.0;
     }
     if f.names.is_empty() {
-        let s = "Stones you have been at stay awake, in every world of yours.";
+        let s = "You can travel to any waystone you have found.";
         p.lines(x + 276.0, y + 10.0, 180.0, s, DIM);
     }
     p.hints(&[(p.accept(), "Go there"), (p.back(), "Close")]);
+}
+
+/// Something to write on the map.
+struct Mark {
+    at: V2,
+    kind: Sign,
+    name: String,
+}
+
+#[derive(Clone, Copy, PartialEq)]
+enum Sign {
+    Stone,
+    Dark,
+    Chest,
+    Shrine,
+    Task,
+    Exit,
+    Friend,
+    Goal,
+    Me,
+}
+
+const RED: u32 = 0xb8322c;
+const DARK: u32 = 0x352726;
+
+/// Each kind of sign has a shape of its own, not only a colour.
+fn sign(hud: &Hud, o: &mut Vec<Op>, x: f32, y: f32, kind: Sign) {
+    let mut rows = |rows: &[(f32, f32)], top: f32, c: u32| {
+        for (i, (from, wide)) in rows.iter().enumerate() {
+            hud.fill(o, x + from, y + top + i as f32, *wide, 1.0, col(c, 1.0));
+        }
+    };
+    // A diamond, larger in dark below it.
+    let diamond = |r: i32| -> Vec<(f32, f32)> {
+        let row = |i: i32| (-(r - i.abs()) as f32, 2.0 * (r - i.abs()) as f32 + 1.0);
+        (-r..=r).map(row).collect()
+    };
+    match kind {
+        Sign::Goal => {
+            rows(&diamond(6), -6.0, DARK);
+            rows(&diamond(5), -5.0, RED);
+            rows(&diamond(2), -2.0, BONE);
+        }
+        Sign::Task => {
+            rows(&diamond(4), -4.0, DARK);
+            rows(&diamond(3), -3.0, GOLD);
+        }
+        // A flame on a stone.
+        Sign::Stone | Sign::Dark => {
+            let c = if kind == Sign::Stone {
+                0x2f8f63
+            } else {
+                0x7a7266
+            };
+            rows(
+                &[
+                    (-1.0, 3.0),
+                    (-2.0, 5.0),
+                    (-2.0, 5.0),
+                    (-3.0, 7.0),
+                    (-3.0, 7.0),
+                ],
+                -5.0,
+                DARK,
+            );
+            rows(&[(0.0, 1.0), (-1.0, 3.0), (-1.0, 3.0)], -4.0, c);
+            rows(&[(-3.0, 7.0), (-3.0, 7.0)], 0.0, DARK);
+        }
+        Sign::Chest => {
+            rows(&[(-3.0, 7.0); 5], -2.0, DARK);
+            rows(&[(-2.0, 5.0)], -1.0, 0xa6683c);
+            rows(&[(-2.0, 5.0)], 1.0, 0xa6683c);
+        }
+        Sign::Shrine => {
+            rows(
+                &[
+                    (0.0, 1.0),
+                    (-1.0, 3.0),
+                    (-2.0, 5.0),
+                    (-1.0, 3.0),
+                    (-1.0, 3.0),
+                    (-2.0, 5.0),
+                ],
+                -3.0,
+                DARK,
+            );
+        }
+        // An arch.
+        Sign::Exit => {
+            rows(
+                &[
+                    (-1.0, 3.0),
+                    (-3.0, 7.0),
+                    (-3.0, 7.0),
+                    (-3.0, 7.0),
+                    (-3.0, 7.0),
+                    (-3.0, 7.0),
+                ],
+                -4.0,
+                DARK,
+            );
+            rows(
+                &[(-1.0, 3.0), (-1.0, 3.0), (-1.0, 3.0), (-1.0, 3.0)],
+                -2.0,
+                BONE,
+            );
+        }
+        Sign::Friend => {
+            rows(&diamond(3), -3.0, DARK);
+            rows(&diamond(2), -2.0, 0x8fc4e8);
+        }
+        Sign::Me => {
+            rows(&diamond(4), -4.0, DARK);
+            rows(&diamond(3), -3.0, BONE);
+            rows(&diamond(1), -1.0, RED);
+        }
+    }
+}
+
+/// What is to be written on it: whatever has been seen, the friends, and where it goes on.
+fn marks(c: &Content, m: &Mirror, seen: &Seen, built: &[String], next: Option<&Next>) -> Vec<Mark> {
+    let Some(a) = c.area(m.area.area) else {
+        return Vec::new();
+    };
+    let known = |p: V2| atlas::has_seen(seen, a, p);
+    let mut all = Vec::new();
+    let mut put = |at, kind, name: String| all.push(Mark { at, kind, name });
+    for (i, d) in a.def.finds.iter().enumerate() {
+        if known(d.at) && !m.found.contains(&(i as u8)) {
+            match d.kind {
+                FindKind::Chest => put(d.at, Sign::Chest, String::new()),
+                FindKind::Shrine => put(d.at, Sign::Shrine, String::new()),
+                _ => {}
+            }
+        }
+    }
+    for (i, w) in a.def.waypoints.iter().enumerate() {
+        if known(w.at) {
+            let burns = m.area.ways >> i & 1 == 1;
+            let kind = if burns { Sign::Stone } else { Sign::Dark };
+            put(w.at, kind, stone_name(&w.key));
+        }
+    }
+    for (i, e) in a.def.events.iter().enumerate() {
+        let done = m.events.get(i).is_some_and(|e| e.0 == EventState::Done);
+        for q in e.points.iter().filter(|q| known(**q) && !done) {
+            put(*q, Sign::Task, c.words(&e.name).to_owned());
+        }
+    }
+    for e in &a.def.exits {
+        let at = v2(e.at[0], e.at[1]);
+        if known(at) && built.contains(&e.to) {
+            let to = c.area_by_key(&e.to).map_or("", |b| b.def.name.as_str());
+            put(at, Sign::Exit, format!("To {to}"));
+        }
+    }
+    // (Told in words above the map, so it may be shown before one has been there.)
+    if let Some(at) = next.and_then(|n| n.at) {
+        put(at, Sign::Goal, String::new());
+    }
+    for f in m.friends.values().filter(|f| f.state.is_some()) {
+        put(f.pos, Sign::Friend, f.info.sheet.name.to_string());
+    }
+    all
+}
+
+fn stone_name(key: &str) -> String {
+    let s = key.replace('_', " ");
+    let mut c = s.chars();
+    let first = c.next().map(|f| f.to_ascii_uppercase());
+    first.into_iter().chain(c).collect()
+}
+
+const MAP: (f32, f32) = (470.0, 226.0);
+
+/// Where one is, where one has been, and where it goes on. `Facts::pan`: how far the paper has been moved.
+pub fn map(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
+    let (Some(m), Some(hero), Some(seen)) = (f.mirror, f.hero, f.seen) else {
+        return out.push(Do::Play);
+    };
+    let Some(a) = f.content.area(m.area.area) else {
+        return out.push(Do::Play);
+    };
+    let x = head(p, &a.def.name, MAP.0);
+    if let Some(n) = &f.next {
+        p.lines(x, 54.0, MAP.0, &n.words, GOLD);
+    }
+    let y = 64.0;
+    if p.ui.back {
+        out.push(Do::Play);
+    }
+    p.hints(&[
+        (p.back(), "Close"),
+        (if p.ui.pad { "Stick" } else { "WASD" }, "Move the map"),
+    ]);
+    let Some(s) = f.chart else {
+        p.centred(
+            Face::Small,
+            x + MAP.0 / 2.0,
+            y + 100.0,
+            "The map is being drawn ...",
+            DIM,
+        );
+        return;
+    };
+    // The part of the paper that is on the table. A small area lies in the middle.
+    let mid = s.pixel(hero.pos + f.pan);
+    let part = |mid: f32, whole: usize, room: f32| {
+        let whole = whole as f32;
+        if whole <= room {
+            (0.0, whole, ((room - whole) / 2.0).round())
+        } else {
+            (
+                (mid - room / 2.0).clamp(0.0, whole - room).round(),
+                room,
+                0.0,
+            )
+        }
+    };
+    let (sx, w, dx) = part(mid.0, s.w, MAP.0);
+    let (sy, h, dy) = part(mid.1, s.h, MAP.1);
+    let to = Rect2::new(Vector2::new(x + dx, y + dy), Vector2::new(w, h));
+    let from = Rect2::new(Vector2::new(sx, sy), Vector2::new(w, h));
+    p.hud.chart(&mut p.o, to, from);
+    let at = |q: V2| {
+        let (px, py) = s.pixel(q);
+        ((x + dx + px - sx).round(), (y + dy + py - sy).round())
+    };
+    let inside = |(px, py): (f32, f32)| {
+        px > x + dx + 4.0 && py > y + dy + 6.0 && px < x + dx + w - 4.0 && py < y + dy + h - 4.0
+    };
+    let mut written: Vec<(f32, f32, f32)> = Vec::new();
+    for k in marks(f.content, m, seen, f.built, f.next.as_ref()) {
+        let (mut px, mut py) = at(k.at);
+        if !inside((px, py)) {
+            // (Where it goes on is shown at the edge, too.)
+            if k.kind != Sign::Goal {
+                continue;
+            }
+            px = px.clamp(x + dx + 8.0, x + dx + w - 8.0);
+            py = py.clamp(y + dy + 8.0, y + dy + h - 8.0);
+        }
+        sign(p.hud, &mut p.o, px, py, k.kind);
+        if k.name.is_empty() {
+            continue;
+        }
+        // The name beside it, or on the other side, or a line lower: never over another.
+        let wide = p.width(Face::Small, &k.name);
+        let right = x + dx + w - 4.0;
+        let tries = [
+            (px + 7.0, py + 4.0),
+            (px - 7.0 - wide, py + 4.0),
+            (px + 7.0, py + 14.0),
+            (px - wide / 2.0, py - 7.0),
+        ];
+        let free = |t: &&(f32, f32)| {
+            let over = |o: &(f32, f32, f32)| {
+                (o.1 - t.1).abs() < 10.0 && o.0 < t.0 + wide + 3.0 && t.0 < o.0 + o.2 + 3.0
+            };
+            t.0 > x + dx && t.0 + wide < right && !written.iter().any(over)
+        };
+        if let Some(t) = tries.iter().find(free) {
+            p.text(Face::Small, t.0, t.1, &k.name, BONE);
+            written.push((t.0, t.1, wide));
+        }
+    }
+    let me = at(hero.pos);
+    if inside(me) {
+        sign(p.hud, &mut p.o, me.0, me.1, Sign::Me);
+    }
+    // What the signs mean.
+    let mut lx = x;
+    for (k, s) in [
+        (Sign::Me, "You"),
+        (Sign::Goal, "Next step"),
+        (Sign::Task, "To do"),
+        (Sign::Stone, "Waystone"),
+        (Sign::Exit, "Way out"),
+        (Sign::Chest, "Chest"),
+        (Sign::Shrine, "Shrine"),
+    ] {
+        sign(p.hud, &mut p.o, lx + 6.0, 302.0, k);
+        p.text(Face::Small, lx + 15.0, 306.0, s, DIM);
+        lx += 25.0 + p.width(Face::Small, s);
+    }
+}
+
+/// The small one in the corner.
+pub fn corner_map(
+    hud: &Hud,
+    o: &mut Vec<Op>,
+    s: &Sheet,
+    (c, m, seen): (&Content, &Mirror, &Seen),
+    (built, next): (&[String], Option<&Next>),
+    (me, right): (V2, f32),
+) {
+    const SIZE: (f32, f32) = (104.0, 78.0);
+    let (x, y) = (right - SIZE.0 - 8.0, 8.0);
+    hud.fill(
+        o,
+        x - 2.0,
+        y - 2.0,
+        SIZE.0 + 4.0,
+        SIZE.1 + 4.0,
+        col(DARK, 1.0),
+    );
+    hud.fill(o, x, y, SIZE.0, SIZE.1, col(0x5d5240, 1.0));
+    let mid = s.pixel(me);
+    let (sx, sy) = (
+        (mid.0 - SIZE.0 / 2.0).round(),
+        (mid.1 - SIZE.1 / 2.0).round(),
+    );
+    // (What is beyond the paper stays blank.)
+    let (l, t) = (sx.max(0.0), sy.max(0.0));
+    let (r, b) = ((sx + SIZE.0).min(s.w as f32), (sy + SIZE.1).min(s.h as f32));
+    if r > l && b > t {
+        let size = Vector2::new(r - l, b - t);
+        let to = Rect2::new(Vector2::new(x + l - sx, y + t - sy), size);
+        hud.chart(o, to, Rect2::new(Vector2::new(l, t), size));
+    }
+    for k in marks(c, m, seen, built, next) {
+        let q = s.pixel(k.at);
+        let (px, py) = ((x + q.0 - sx).round(), (y + q.1 - sy).round());
+        let within =
+            |m: f32| px > x + m && py > y + m && px < x + SIZE.0 - m && py < y + SIZE.1 - m;
+        if within(6.0) {
+            sign(hud, o, px, py, k.kind);
+        } else if k.kind == Sign::Goal {
+            let (px, py) = (
+                px.clamp(x + 7.0, x + SIZE.0 - 7.0),
+                py.clamp(y + 7.0, y + SIZE.1 - 7.0),
+            );
+            sign(hud, o, px, py, k.kind);
+        }
+    }
+    sign(hud, o, x + SIZE.0 / 2.0, y + SIZE.1 / 2.0, Sign::Me);
+}
+
+/// The story asks. (With friends the world goes on meanwhile, and the first answer counts.)
+pub fn choice(p: &mut Pen, f: &Facts, event: usize, out: &mut Vec<Do>) {
+    let area = f.mirror.and_then(|m| f.content.area(m.area.area));
+    let Some(e) = area.and_then(|a| a.def.events.get(event)) else {
+        return out.push(Do::Play);
+    };
+    if !f.mirror.is_some_and(|m| m.ready(f.content, event)) {
+        return out.push(Do::Play);
+    }
+    const WIDE: f32 = 300.0;
+    let x = head(p, f.content.words(&e.name), WIDE);
+    p.lines(x, 58.0, WIDE, f.content.words(&e.text), PALE);
+    for i in 0..e.choose {
+        let words = e.options.get(usize::from(i));
+        let words = words.map_or("...", |k| f.content.words(k));
+        if p.button(x, 78.0 + 24.0 * f32::from(i), WIDE, words) {
+            out.push(Do::Answer(event as u8, i));
+        }
+    }
+    let y = 90.0 + 24.0 * f32::from(e.choose);
+    if p.button(x, y, WIDE, "Not yet") || p.ui.back {
+        out.push(Do::Play);
+    }
+    p.lines(x, y + 34.0, WIDE, "This can't be undone.", DIM);
+    p.hints(&[(p.accept(), "Choose"), (p.back(), "Not yet")]);
+}
+
+/// What was said and read: the newest first, as many as fit on a page.
+pub fn diary(p: &mut Pen, f: &Facts, page: &mut usize, out: &mut Vec<Do>) {
+    const WIDE: f32 = 400.0;
+    const TALL: f32 = 204.0;
+    let x = head(p, "Diary", WIDE);
+    if let Some(n) = &f.next {
+        let s = format!("Next: {}", n.words);
+        p.lines(x, 54.0, WIDE, &s, GOLD);
+    }
+    let row = |p: &Pen, (who, text): &(String, String)| {
+        let lines = p.hud.wrap(Face::Small, text, WIDE).len() as f32;
+        lines * 11.0 + if who.is_empty() { 0.0 } else { 12.0 } + 7.0
+    };
+    // The pages: each begins where the one before was full.
+    let mut starts = vec![0];
+    let mut used = 0.0;
+    for (i, e) in f.diary.iter().rev().enumerate() {
+        let tall = row(p, e);
+        if used + tall > TALL && used > 0.0 {
+            starts.push(i);
+            used = 0.0;
+        }
+        used += tall;
+    }
+    *page = (*page).min(starts.len() - 1);
+    let end = starts.get(*page + 1).copied().unwrap_or(f.diary.len());
+    let mut y = 74.0;
+    for (who, text) in f.diary.iter().rev().take(end).skip(starts[*page]) {
+        if !who.is_empty() {
+            p.text(Face::Small, x, y, who, GOLD);
+            y += 12.0;
+        }
+        y += p.lines(x, y, WIDE, text, PALE) + 7.0;
+    }
+    if f.diary.is_empty() {
+        p.lines(
+            x,
+            y,
+            WIDE,
+            "What people tell you, and what you read, is kept here.",
+            DIM,
+        );
+    }
+    if starts.len() > 1 {
+        let y = 70.0 + TALL + 6.0;
+        if p.button_if(x, y, 90.0, "Newer", *page > 0) {
+            *page -= 1;
+        }
+        let s = format!("Page {} of {}", *page + 1, starts.len());
+        p.centred(Face::Small, x + WIDE / 2.0, y + 11.0, &s, DIM);
+        if p.button_if(x + WIDE - 90.0, y, 90.0, "Older", *page + 1 < starts.len()) {
+            *page += 1;
+        }
+    }
+    if p.ui.back {
+        out.push(Do::Go(Screen::Pause));
+    }
+    p.hints(&[(p.back(), "Back")]);
 }
 
 /// Things in rows of six, beginning with number `from`. Gives the one with the focus and whether it was chosen.
@@ -269,11 +701,7 @@ fn stash(p: &mut Pen, f: &Facts, hero: &Hero, x: f32, page: &mut usize, out: &mu
         let worth = format!("Sells for {} gold", s.worth(f.content, item));
         p.text(Face::Small, dx, y + 154.0, &worth, GOLD);
     }
-    p.hints(&[
-        (p.accept(), "Put there or here"),
-        ("X", "Sell"),
-        (p.back(), "Close"),
-    ]);
+    p.hints(&[(p.accept(), "Move"), ("X", "Sell"), (p.back(), "Close")]);
 }
 
 fn smith(p: &mut Pen, f: &Facts, hero: &Hero, x: f32, pick: &mut Option<Place>, out: &mut Vec<Do>) {
@@ -291,7 +719,7 @@ fn smith(p: &mut Pen, f: &Facts, hero: &Hero, x: f32, pick: &mut Option<Place>, 
     p.plate(dx, y - 14.0, 280.0, 166.0, EDGE);
     p.hints(&[(p.accept(), "Choose"), (p.back(), "Close")]);
     let Some((at, item)) = pick.and_then(|at| Some((at, s.item(at)?))) else {
-        let t = "The smith puts another virtue in place of one you choose. Which one it will be, nobody knows before. Choose a thing.";
+        let t = "The smith replaces one property of an item with a random new one. Choose an item.";
         p.lines(dx + 9.0, y + 2.0, 262.0, t, DIM);
         return;
     };
@@ -304,7 +732,7 @@ fn smith(p: &mut Pen, f: &Facts, hero: &Hero, x: f32, pick: &mut Option<Place>, 
         rarity_color(item.rarity),
     );
     let Some(price) = s.reroll_price(f.content, at) else {
-        let t = "It is as plain as it looks: there is nothing to replace.";
+        let t = "This item has no properties to replace.";
         p.lines(dx + 9.0, y + 20.0, 262.0, t, DIM);
         return;
     };
@@ -342,7 +770,7 @@ fn nights(p: &mut Pen, f: &Facts, hero: &Hero, x: f32, out: &mut Vec<Do>) {
         if p.button_if(x, y, 200.0, &word, open && own && !now) {
             out.push(Do::Go(Screen::Ask {
                 question: format!("Begin {}?", t.name),
-                warning: "The whole world begins anew, for everybody in it".into(),
+                warning: "The world starts over for everyone in it.".into(),
                 yes: Box::new(Do::Night(i)),
                 back: Box::new(Screen::Stone {
                     tab: 3,
@@ -352,9 +780,9 @@ fn nights(p: &mut Pen, f: &Facts, hero: &Hero, x: f32, out: &mut Vec<Do>) {
             }));
         }
         let s = match (i, open) {
-            (0, _) => "as one begins".to_string(),
-            (_, true) => format!("enemies {} levels higher, better finds", t.levels),
-            _ => "opens when the last bell rings".to_string(),
+            (0, _) => "where everyone starts".to_string(),
+            (_, true) => format!("enemies {} levels higher, better loot", t.levels),
+            _ => "unlocked by the final boss of the night before".to_string(),
         };
         p.text(
             Face::Small,
@@ -366,13 +794,7 @@ fn nights(p: &mut Pen, f: &Facts, hero: &Hero, x: f32, out: &mut Vec<Do>) {
         y += 21.0;
     }
     if !own {
-        p.lines(
-            x,
-            y + 12.0,
-            440.0,
-            "Only the host can choose the night.",
-            DIM,
-        );
+        p.lines(x, y + 12.0, 440.0, "Only the host can choose this.", DIM);
     }
     p.hints(&[(p.accept(), "Choose"), (p.back(), "Close")]);
 }

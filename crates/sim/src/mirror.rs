@@ -230,6 +230,8 @@ pub struct Mirror {
     pub fallen: bool,
     /// How hard the world is, and how far all of its areas are (this one: see `area`).
     pub tier: u8,
+    /// How kind it is: [`crate::GENTLE`], [`crate::NORMAL`], [`crate::HARD`].
+    pub ease: u8,
     pub realm: Vec<AreaState>,
     /// The world time that is shown, in ms.
     pub now: f64,
@@ -266,6 +268,7 @@ impl Default for Mirror {
             story: BTreeMap::new(),
             fallen: false,
             tier: 0,
+            ease: crate::NORMAL,
             realm: Vec::new(),
             now: 0.0,
             ahead: None,
@@ -322,8 +325,8 @@ impl Mirror {
                     (f.info.area, f.state, f.track) = (*area, None, Track::default());
                 }
             }
-            ServerMsg::Realm { tier, areas } => {
-                (self.tier, self.realm) = (*tier, areas.to_vec());
+            ServerMsg::Realm { tier, ease, areas } => {
+                (self.tier, self.ease, self.realm) = (*tier, *ease, areas.to_vec());
             }
             ServerMsg::Fire { at, cells } => {
                 self.fires.extend(cells.iter().map(|c| (*c, *at)));

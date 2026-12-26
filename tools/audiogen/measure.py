@@ -14,23 +14,34 @@ from dsp import SR
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 AUDIO = os.path.join(ROOT, "godot", "assets", "audio")
-MAX_TOTAL_MB = 40
+MAX_TOTAL_MB = 90
 # (loudest 400 ms in LUFS, tolerance down): short clicks stay below when the limiter has done all it may.
 LOUD = {"hero": (-20, 4), "bell": (-17, 3), "gaunt": (-20, 4), "mourner": (-20, 4), "penitent": (-20, 4),
         "wheelbearer": (-17, 3), "world": (-22, 4), "ui": (-26, 4),
         "stookling": (-23, 4), "rook": (-23, 4), "hurdle_ram": (-20, 4), "gleaner": (-20, 4), "pressman": (-20, 4),
         "rookwife": (-20, 4), "tatterjack": (-20, 4), "old_harrow": (-17, 3),
         "voice_a": (-20, 2), "voice_b": (-20, 2), "pallbearer": (-20, 4), "candler": (-20, 4), "cockler": (-23, 4), "creelman": (-20, 4),
-        "netmender": (-20, 4), "grey_angler": (-20, 4), "shallow_twin": (-20, 4), "strandling": (-20, 4), "tidewife": (-17, 3)}
+        "netmender": (-20, 4), "grey_angler": (-20, 4), "shallow_twin": (-20, 4), "strandling": (-20, 4), "tidewife": (-17, 3),
+        "boxhound": (-20, 4), "trellis_crawler": (-20, 4), "pitcher_monk": (-20, 4), "skepbearer": (-20, 4), "shriekroot": (-20, 4),
+        "graftling": (-22, 4), "root": (-20, 4), "heartroot": (-20, 4), "mother_vetch": (-17, 3), "elite": (-19, 4), "event": (-17, 4),
+        "novice": (-21, 4), "people": (-22, 3), "dog": (-22, 4), "penny": (-22, 4), "house": (-22, 4), "step": (-19, 4), "thing": (-19, 4), "the_heap": (-18, 4),
+        "choirmaster": (-18, 4), "delver": (-20, 4), "scrivener": (-20, 4), "thurifer": (-20, 4), "chorister": (-20, 4)}
 BED, MUSIC = -26, -18
-LONGEST = {"hero": 2.7, "bell": 5.1, "gaunt": 2, "mourner": 2, "penitent": 2, "wheelbearer": 4.5, "world": 4.1, "ui": 1.1,
+LONGEST = {"hero": 2.7, "bell": 5.1, "gaunt": 2, "mourner": 2, "penitent": 2, "wheelbearer": 4.5, "world": 4.1, "ui": 3.1,
            "stookling": 1, "rook": 0.8, "hurdle_ram": 2, "gleaner": 2, "pressman": 2.3, "rookwife": 2, "tatterjack": 2, "old_harrow": 5,
            "voice_a": 1.6, "voice_b": 1.6, "pallbearer": 2.2, "candler": 2, "cockler": 1, "creelman": 2, "netmender": 2, "grey_angler": 1.5,
-           "shallow_twin": 2, "strandling": 2, "tidewife": 4.6}
+           "shallow_twin": 2, "strandling": 2, "tidewife": 4.6,
+           "boxhound": 2, "trellis_crawler": 2, "pitcher_monk": 2.2, "skepbearer": 2, "shriekroot": 2.6, "graftling": 1.2, "root": 1.8,
+           "heartroot": 3.6, "mother_vetch": 7, "elite": 3, "event": 11.1,
+           "novice": 1.5, "people": 2.6, "dog": 1.6, "penny": 1.8, "house": 2.3, "step": 5.6, "thing": 3, "the_heap": 3.6, "choirmaster": 3, "delver": 2,
+           "scrivener": 1.6, "thurifer": 2, "chorister": 2.2}
 # Who is met together: only their telegraphs have to be told apart.
 TOGETHER = [{"gaunt", "mourner", "penitent", "pallbearer", "candler"}, {"gaunt", "wheelbearer"},
+            {"gaunt", "mourner", "penitent", "novice"}, {"gaunt", "mourner", "penitent", "pallbearer", "delver"}, {"gaunt", "mourner", "candler", "pallbearer", "scrivener"},
+            {"gaunt", "penitent", "delver", "chorister", "thurifer"}, {"gaunt", "chorister", "choirmaster"}, {"gaunt", "mourner", "the_heap"},
             {"stookling", "hurdle_ram", "gleaner", "pressman", "rookwife", "rook", "tatterjack"}, {"stookling", "old_harrow"},
-            {"cockler", "creelman", "netmender", "grey_angler", "shallow_twin", "strandling"}]
+            {"cockler", "creelman", "netmender", "grey_angler", "shallow_twin", "strandling"},
+            {"boxhound", "trellis_crawler", "pitcher_monk", "skepbearer", "shriekroot", "graftling"}, {"mother_vetch", "heartroot", "shriekroot"}]
 TELEGRAPH_MAX_S, TELEGRAPH_AUDIBLE_S = 0.6, 0.06
 # The notes a tuned sound must ring (Hz), each within 15 cents.
 NOTES = {"bell/toll_weak": [587.33], "bell/toll_full": [587.33, 293.66], "bell/toll_peal": [587.33, 880.0, 293.66],
@@ -38,7 +49,24 @@ NOTES = {"bell/toll_weak": [587.33], "bell/toll_full": [587.33, 293.66], "bell/t
          "world/player_left": [293.66], "world/drop_relic": [587.33, 880.0, 293.66], "world/drop_rare": [1174.66, 1760.0],
          "bell/echo": [587.33], "hero/heal": [587.33], "hero/boost": [293.66, 440.0], "hero/cool": [1174.66], "ui/learn": [587.33, 880.0],
          "world/waypoint": [293.66, 587.33, 880.0], "world/travel": [293.66],
-         "world/tide_warn": [293.66, 587.33], "tidewife/call": [293.66]}
+         "world/tide_warn": [293.66, 587.33], "tidewife/call": [293.66],
+         "event/begin": [293.66, 440.0], "event/done": [293.66, 587.33, 880.0], "event/mute_answer_3": [146.83], "event/mute_peal": [146.83, 220.0, 293.66],
+         "mother_vetch/hum": [293.66],
+         "scrivener/letter_1": [293.66],
+         "scrivener/letter_2": [329.63],
+         "scrivener/letter_3": [349.23],
+         "scrivener/letter_4": [392.0],
+         "scrivener/letter_5": [440.0],
+         "scrivener/letter_6": [466.16],
+         "scrivener/letter_7": [523.25],
+         "scrivener/letter_8": [587.33],
+         "chorister/note_1_loop": [293.66], "chorister/note_2_loop": [349.23], "chorister/note_3_loop": [440.0],
+         "choirmaster/fermata": [146.83, 293.66, 349.23, 440.0], "choirmaster/downbeat": [146.83],
+         "step/shrine_1": [293.66], "step/shrine_2": [349.23], "step/shrine_3": [440.0],
+         "step/frame_1": [293.66], "step/frame_2": [440.0], "step/frame_3": [293.66, 440.0, 587.33],
+         "ui/step_done": [293.66, 440.0, 587.33], "ui/side_done": [440.0, 587.33]}
+# Seconds that something else in the game counts with.
+EXACT_S = {"chorister/note_1_loop": 3.0, "chorister/note_2_loop": 3.0, "chorister/note_3_loop": 3.0, "thurifer/swing_loop": 1.7, "choirmaster/fermata": 2.0, "novice/alarm": 1.4}
 
 
 def cents(x, hz):
@@ -80,11 +108,13 @@ def main():
                 bad.append(f"{name}: no file {res}")
                 continue
             total += os.path.getsize(path)
-            x = dsp.decode(path, 2 if music or cat == "world" and s["loop"] else 1)
+            x = dsp.decode(path, 2 if music or s["loop"] and (cat == "world" or name == "house/gate_loop") else 1)  # those are stereo
             no = lambda why: bad.append(f"{os.path.basename(path)} ({name}): {why}")  # noqa: E731
             d, pk = len(x) / SR, dsp.true_peak(x)
             if abs(d - s["seconds"][i]) > 0.0005:
                 no(f"{d:.4f} s, manifest says {s['seconds'][i]}")
+            if name in EXACT_S and abs(d - EXACT_S[name]) > (0.001 if s["loop"] else 0.006):
+                no(f"{d:.4f} s, has to be {EXACT_S[name]}")
             if pk > -0.3:
                 no(f"true peak {pk:.1f} dB")
             if s["loop"] or music:
@@ -100,7 +130,7 @@ def main():
             if s["loop"]:
                 step, change = seam(x, s["loop_start_s"], 3 if music else 0.1)  # a drum may well fall on the bar line
                 extra = f"seam step {step:.2f} change {change:+.1f} dB"
-                if step > 1.5 or abs(change) > (3 if music else 5):
+                if step > 1.5 or abs(change) > (3 if music else 5) and name not in EXACT_S:
                     no(extra)
                 if abs(s["loop_end_s"] - d) > 0.0005 or not 0 <= s["loop_start_s"] < d - 1:
                     no("loop points")

@@ -48,44 +48,115 @@ pub fn group(name: &str) -> Group {
     }
 }
 
-/// Enemies that have no sounds of their own yet borrow, pitched so that they can be told apart.
-fn borrow(kind: &str) -> Option<(&'static str, f32)> {
-    Some(match kind {
-        "pallbearer" => ("penitent", 0.86),
-        "candler" => ("mourner", 1.22),
-        "stookling" => ("gaunt", 1.3),
-        "hurdle_ram" => ("penitent", 0.95),
-        "gleaner" => ("mourner", 1.1),
-        "pressman" => ("penitent", 0.76),
-        "rookwife" => ("mourner", 1.35),
-        "rook" => ("gaunt", 1.6),
-        "tatterjack" => ("mourner", 0.88),
-        "old_harrow" => ("wheelbearer", 0.88),
-        _ => return None,
-    })
+/// The two voices a warden can have.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum Voice {
+    A,
+    #[default]
+    B,
 }
 
-/// The sound with this name, or what stands in for it, and the pitch that makes up for it.
-pub fn find(m: &Manifest, name: &str) -> Option<(String, f32)> {
-    if m.sounds.contains_key(name) {
-        return Some((name.to_owned(), 1.0));
+/// The one place where it is decided who speaks. `body`: the first byte of `Sheet::look`; `chosen`: the setting, 0 = the one
+/// that goes with the body, 1 and 2 = the first or second whatever the body is.
+pub fn voice(first: u8, chosen: u8) -> Voice {
+    match chosen {
+        1 => Voice::A,
+        2 => Voice::B,
+        // (Bit 2: the woman's body.)
+        _ if first >> 2 & 1 == 1 => Voice::A,
+        _ => Voice::B,
     }
-    let (kind, what) = name.split_once('/')?;
-    let (other, pitch) =
-        borrow(kind).unwrap_or((if kind == "wheelbearer" { kind } else { "" }, 1.0));
-    let what = match (other, what) {
-        ("wheelbearer", "telegraph") => "windup",
-        ("wheelbearer", "attack") => "sweep",
-        ("wheelbearer", "hurt" | "idle") => "stagger",
-        (_, w) => w,
+}
+
+/// When a warden makes a sound with their voice. Not with every blow: that wears off quickly.
+#[derive(Debug, Default)]
+pub struct Throat {
+    blows: u32,
+    dodges: u32,
+}
+
+impl Throat {
+    /// `what`: hurt, effort, dodge, downed, revive, cough, cheer. The name of the sound, if it is to be heard.
+    pub fn says(&mut self, v: Voice, what: &str) -> Option<String> {
+        let now = match what {
+            "effort" => {
+                self.blows += 1;
+                // The first, third, sixth, eighth ...: every second or third.
+                matches!(self.blows % 5, 1 | 3)
+            }
+            "dodge" => {
+                self.dodges += 1;
+                self.dodges % 3 == 1
+            }
+            _ => true,
+        };
+        let who = if v == Voice::A { "voice_a" } else { "voice_b" };
+        now.then(|| format!("{who}/{what}"))
+    }
+}
+
+/// While this sounds, everything else (or only the music) steps back by so many decibels.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Hush {
+    pub db: f32,
+    pub music_only: bool,
+}
+
+pub fn hush(name: &str) -> Option<Hush> {
+    match name {
+        "event/mute_peal" => Some(Hush {
+            db: 8.0,
+            music_only: false,
+        }),
+        "mother_vetch/hum" => Some(Hush {
+            db: 8.0,
+            music_only: true,
+        }),
+        _ => None,
+    }
+}
+
+/// The sound with this name. The first boss has other words for what the rest calls telegraph, attack and hurt.
+pub fn find(m: &Manifest, name: &str) -> Option<String> {
+    if m.sounds.contains_key(name) {
+        return Some(name.to_owned());
+    }
+    let name = match name {
+        "wheelbearer/telegraph" => "wheelbearer/windup",
+        "wheelbearer/attack" => "wheelbearer/sweep",
+        "wheelbearer/hurt" | "wheelbearer/idle" => "wheelbearer/stagger",
+        _ => return None,
     };
-    let name = format!("{other}/{what}");
-    m.sounds.contains_key(&name).then_some((name, pitch))
+    m.sounds.contains_key(name).then(|| name.to_owned())
 }
 
 /// `what`: telegraph, attack, hurt, death or idle. With the pitch it is to be played at.
 pub fn of_foe(kind: &str, what: &str) -> (String, f32) {
-    (format!("{kind}/{what}"), 1.0)
+    // Things that belong to somebody sound like their owner, or like what happens to them.
+    let own = match (kind, what) {
+        ("creel", "hurt" | "death") => "creelman/hurt",
+        ("creel", "attack") => "creelman/snap",
+        ("creel", _) => "creelman/telegraph",
+        ("boxstump", "death") => "boxhound/stump",
+        ("boxstump", _) => "boxhound/grow",
+        ("root", "death") => "root/death",
+        ("root", _) => "root/hurt",
+        // (Its scream is its death.)
+        ("shriekroot", "death") => "shriekroot/attack",
+        ("candle", "death") => "elite/snuff",
+        ("candle", _) => "elite/candle_loop",
+        ("open_grave", "death") => "thing/grave_close",
+        ("open_grave", _) => "thing/grave_open",
+        // (Struck, it creaks and begins to roll: the rolling is a loop of its own.)
+        ("wine_barrel", "death" | "attack") => "thing/barrel_burst",
+        ("wine_barrel", _) => "thing/coffin_open",
+        ("chorister", "idle") => "chorister/note_1_loop",
+        ("novice", "attack") => "novice/alarm",
+        ("novice_free", _) => "people/novice",
+        ("grey_cloak", _) => "people/grey",
+        _ => return (format!("{kind}/{what}"), 1.0),
+    };
+    (own.to_owned(), 1.0)
 }
 
 /// What an attack sounds like when it is announced, and when it lands.
@@ -94,12 +165,13 @@ pub fn of_attack(kind: &str, attack: &str) -> ((String, f32), Option<(String, f3
     // Some attacks have a sound of their own, others the common one of their kind.
     let warns = match (kind, attack) {
         ("old_harrow", "stamp" | "stamp_hard" | "tremor") => own("old_harrow/rear"),
+        ("tidewife", "spouts") => own("tidewife/spout_warn"),
+        ("pitcher_monk", "burst") => own("pitcher_monk/swell"),
         _ => of_foe(kind, "telegraph"),
     };
     let lands = match (kind, attack) {
-        ("candler", "embers") => ("hero/proj_shoot".to_owned(), 0.8),
-        ("candler", "spill") => ("hero/area_release".to_owned(), 1.2),
-        ("candler", "rekindle") => ("world/drop_magic".to_owned(), 0.8),
+        ("candler", "spill" | "rekindle") => own(&format!("candler/{attack}")),
+        ("pallbearer", "lid") => own("pallbearer/lid"),
         ("wheelbearer", "stamp" | "stamp_twice" | "quake" | "skulls") => own("wheelbearer/slam"),
         ("wheelbearer", "summons") => ("wheelbearer/phase".to_owned(), 1.12),
         // (The wheel has a loop of its own.)
@@ -114,6 +186,23 @@ pub fn of_attack(kind: &str, attack: &str) -> ((String, f32), Option<(String, f3
         ("old_harrow", "plough" | "fire_plough") => own("old_harrow/plough"),
         ("old_harrow", "stamp" | "stamp_hard" | "tremor") => own("old_harrow/stamp"),
         ("old_harrow", "chaff" | "blaze") => own("old_harrow/chaff"),
+        ("creelman", "set") => own("creelman/set"),
+        ("tidewife", "anchor") => own("tidewife/anchor"),
+        ("tidewife", "drag" | "undertow") => own("tidewife/drag"),
+        ("tidewife", "spouts") => own("tidewife/spout"),
+        ("tidewife", "breaker") => own("tidewife/wave"),
+        ("tidewife", "call_flood" | "call_ebb" | "drowned") => own("tidewife/call"),
+        ("delver", "dig") => own("delver/dig"),
+        ("scrivener", "line") => own("scrivener/burst"),
+        ("boxhound", "pounce") => own("boxhound/pounce"),
+        ("pitcher_monk", "spit" | "burst") => own(&format!("pitcher_monk/{attack}")),
+        ("skepbearer", "bees") => own("skepbearer/bees"),
+        ("mother_vetch", "embrace" | "part" | "breath" | "children") => {
+            own(&format!("mother_vetch/{attack}"))
+        }
+        ("mother_vetch", "hearts") => own("mother_vetch/children"),
+        ("mother_vetch", "inner" | "outer") => own("mother_vetch/bloom"),
+        ("mother_vetch", "hand" | "hand_back") => own("mother_vetch/hand_loop"),
         ("old_harrow", "gather") => ("rookwife/send".to_owned(), 0.7),
         _ => of_foe(kind, "attack"),
     };
@@ -151,6 +240,8 @@ pub fn of_drop(rarity: u8) -> &'static str {
 /// How important a sound is: a less important one makes room.
 fn rank(name: &str) -> u8 {
     match name {
+        n if n.starts_with("voice_") && !n.ends_with("/effort") && !n.ends_with("/dodge") => 3,
+        n if n.starts_with("event/") || n.starts_with("elite/") => 2,
         n if n.starts_with("bell/") || n.ends_with("/telegraph") || n.ends_with("/windup") => 3,
         "hero/hurt" | "hero/downed" | "hero/revive" | "wheelbearer/intro" | "wheelbearer/phase" => {
             3
@@ -168,6 +259,8 @@ const GAP: f64 = 0.045;
 /// The rules of tree and relics can go off many times a second. That is seen, but not heard each time.
 fn gap(name: &str) -> f64 {
     match name {
+        "voice_a/hurt" | "voice_b/hurt" => 0.6,
+        "voice_a/cough" | "voice_b/cough" => 2.0,
         "hero/after_blow" | "hero/burst" => 0.15,
         "bell/chime" | "world/gold" => 0.25,
         "hero/heal" | "hero/cool" | "hero/bleed" | "hero/boost" | "world/fire_start" => 1.0,
@@ -178,7 +271,7 @@ fn gap(name: &str) -> f64 {
 pub const FAR: f32 = 17.0;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
-struct Voice {
+struct Playing {
     slot: usize,
     ends: f64,
     rank: u8,
@@ -200,7 +293,7 @@ pub struct Play {
 pub struct Chooser {
     last: HashMap<String, (usize, f64)>,
     names: HashMap<String, u32>,
-    voices: Vec<Voice>,
+    voices: Vec<Playing>,
     seed: u64,
 }
 
@@ -219,8 +312,8 @@ impl Chooser {
         far: f32,
         pitch: f32,
     ) -> Option<Play> {
-        let (name, stands_in) = find(m, name)?;
-        let (name, pitch) = (name.as_str(), pitch * stands_in);
+        let name = find(m, name)?;
+        let name = name.as_str();
         let s = m.sounds.get(name)?;
         let rank = rank(name);
         if far > FAR && rank < 3 {
@@ -262,7 +355,7 @@ impl Chooser {
             0.95 + 0.1 * (self.dice() % 1000) as f32 / 1000.0
         };
         let pitch = pitch * wobble;
-        self.voices.push(Voice {
+        self.voices.push(Playing {
             slot,
             ends: now + f64::from(s.seconds.get(i).copied().unwrap_or(1.0) / pitch),
             rank,
@@ -298,9 +391,13 @@ pub enum Mood {
 pub fn piece(mood: Mood, area: &str, boss: &str) -> String {
     match mood {
         Mood::Title => "music/title".into(),
+        Mood::Explore if area == "graveyard" => "music/undercroft_explore".into(),
+        Mood::Combat if area == "graveyard" => "music/cloister_combat".into(),
         Mood::Explore => format!("music/{area}_explore"),
         Mood::Combat => format!("music/{area}_combat"),
         Mood::Boss => format!("music/{boss}"),
+        // (Hers follows the water, not her wounds.)
+        Mood::BossLate if boss == "tidewife" => "music/tidewife".into(),
         Mood::BossLate => format!("music/{boss}_phase2"),
         Mood::Victory => "music/victory".into(),
         Mood::Defeat => "music/defeat".into(),
@@ -390,12 +487,22 @@ mod tests {
                 has(&warns.0);
                 lands.iter().for_each(|l| has(&l.0));
             }
-            for what in ["hurt", "death"] {
+            for what in ["idle", "telegraph", "attack", "hurt", "death"] {
                 has(&of_foe(&f.key, what).0);
             }
             has(of_blow(&f.key, false, false));
             of_fall(&f.key).into_iter().for_each(has);
         }
+        let mut t = Throat::default();
+        for v in [Voice::A, Voice::B] {
+            for what in ["hurt", "downed", "revive", "cough", "cheer"] {
+                has(&t.says(v, what).unwrap());
+            }
+            for what in ["effort", "dodge"] {
+                has(&(0..5).find_map(|_| t.says(v, what)).unwrap());
+            }
+        }
+        has("event/mute_peal");
         (0..4).for_each(|r| has(of_drop(r)));
         for x in [
             Mood::Title,
@@ -406,7 +513,11 @@ mod tests {
             Mood::Victory,
             Mood::Defeat,
         ] {
-            for (a, b) in [("cloister", "wheelbearer"), ("rowanfall", "old_harrow")] {
+            for (a, b) in [
+                ("cloister", "wheelbearer"),
+                ("rowanfall", "old_harrow"),
+                ("saltmere", "tidewife"),
+            ] {
                 has(&piece(x, a, b));
             }
         }
@@ -420,6 +531,18 @@ mod tests {
                 assert!(std::path::Path::new(&p).exists(), "{f}");
             }
         }
+    }
+
+    #[test]
+    fn a_voice_is_heard_now_and_then_and_can_be_chosen() {
+        let mut t = Throat::default();
+        let blows = (0..100).filter(|_| t.says(Voice::B, "effort").is_some());
+        assert_eq!(blows.count(), 40);
+        let dodges = (0..99).filter(|_| t.says(Voice::B, "dodge").is_some());
+        assert_eq!(dodges.count(), 33);
+        assert_eq!((voice(3, 0), voice(4, 0)), (Voice::B, Voice::A));
+        assert_eq!((voice(0, 1), voice(4, 2)), (Voice::A, Voice::B));
+        assert_eq!(t.says(Voice::A, "hurt").unwrap(), "voice_a/hurt");
     }
 
     #[test]
