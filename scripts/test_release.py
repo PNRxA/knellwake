@@ -391,6 +391,10 @@ class Workflows(unittest.TestCase):
         for name, flow in self.flows.items():
             self.assertEqual(flow["permissions"], {"contents": "read"}, name)
             for n, job in flow["jobs"].items():
+                if name == "online.yml":
+                    # (It reads the package of another run.)
+                    self.assertEqual(job["permissions"], {"contents": "read", "actions": "read"})
+                    continue
                 writes = n in ("release", "macos-release")
                 self.assertEqual("permissions" in job, writes, n)
                 if writes:
@@ -399,10 +403,17 @@ class Workflows(unittest.TestCase):
 
     def test_the_same_tools_and_pinned_actions(self):
         for key in ("GODOT", "RUSTUP_TOOLCHAIN"):
-            self.assertEqual(*(flow["env"][key] for flow in self.flows.values()))
+            self.assertEqual(*(self.flows[n]["env"][key] for n in ("ci.yml", "release.yml")))
         for name, path in self.FILES.items():
             for used in re.findall(r"uses: (\S+)", path.read_text()):
                 self.assertRegex(used, r"@[0-9a-f]{40}$|^\./", name)
+
+    def test_the_online_test_is_by_hand_and_keeps_its_logs(self):
+        self.assertEqual(set(self.flows["online.yml"][True]), {"workflow_dispatch"})
+        self.assertNotIn("upload-artifact", self.FILES["online.yml"].read_text())
+        for step in self.flows["online.yml"]["jobs"]["online"]["steps"]:
+            if "smoke.sh" in step.get("run", ""):
+                self.assertRegex(step["run"], r"^ONLINE=1 .* > \S+ 2>&1$")
 
     def test_the_online_servers_address_stands_in_one_line_only(self):
         """Anywhere else it would get into tests or builds made at home."""

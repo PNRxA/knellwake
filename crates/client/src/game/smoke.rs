@@ -129,6 +129,7 @@ pub struct Smoke {
     dealer: Option<dealers::Dealer>,
     /// Travels from waystone to waystone instead.
     tour: Option<tour::Tour>,
+    gates: Option<tour::Gates>,
     /// When the boss got up.
     rose: f32,
     /// Between two maps: when this frame began, and of each frame how long all of it was, our own part up to the figures, and all of our own part, in ms.
@@ -356,6 +357,7 @@ impl Smoke {
             heard: BTreeSet::new(),
             boss: None,
             tour: args.contains_key("tour").then(tour::Tour::default),
+            gates: args.contains_key("gates").then(tour::Gates::default),
             dealer: args.get("trade").map(|t| {
                 let (name, friend) = (args.get("name"), args.get("friend"));
                 dealers::Dealer::new(t, role == Role::Host, name, friend)
@@ -414,6 +416,9 @@ impl Smoke {
     pub fn input(&mut self, c: &Content, h: &Hero, m: &Mirror) -> Option<Input> {
         if self.role == Role::Tapes {
             return Some(self.inputs.pop_front().unwrap_or_default());
+        }
+        if let Some(x) = self.gates.as_mut().filter(|_| self.playing) {
+            return x.input(c, h, m);
         }
         if self.tour.is_some() || self.dealer.as_ref().is_some_and(|d| !d.walks()) {
             return None;
@@ -841,6 +846,10 @@ impl Smoke {
         if let Some(n) = &mut self.film {
             g.settings.reduced_flash = true;
             let changes = g.going.is_some() || g.hud.dark > 0.0;
+            // (A number is left out between one film and the next: these two pictures don't follow each other.)
+            if changes && self.films == 0 {
+                *n += 1;
+            }
             self.films = if changes {
                 6
             } else {
@@ -976,6 +985,9 @@ impl Smoke {
         }
         if self.dealer.is_some() {
             return self.deal(g, dt);
+        }
+        if self.gates.is_some() {
+            return self.gates(g, dt);
         }
         if self.tour.is_some() {
             return self.tour(g, dt);
@@ -1176,8 +1188,8 @@ impl Smoke {
                             if self.dealer.is_some() {
                                 self.furnish(g)?;
                             }
-                            if self.tour.is_some() {
-                                Self::all_ways(g)?;
+                            if self.tour.is_some() || self.gates.is_some() {
+                                Self::all_ways(g, self.gates.is_some())?;
                             }
                             Ok(())
                         })

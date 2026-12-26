@@ -96,6 +96,8 @@ pub enum Do {
     Go(Screen),
     /// Back into the game.
     Play,
+    /// Whether the other window has been closed.
+    TryAgain,
     Start(usize),
     Create {
         slot: usize,
@@ -192,6 +194,8 @@ pub struct Facts<'a> {
     pub joining: bool,
     /// What went wrong, for the screen that asked for it.
     pub trouble: &'a str,
+    /// Another window of the game has the characters.
+    pub shut: bool,
     pub typed: &'a [char],
     pub version: &'a str,
 }
@@ -281,10 +285,14 @@ fn title(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
         y += 21.0;
         hit
     };
-    if line(p, "Play") {
+    if f.shut {
+        if line(p, "Try again") {
+            out.push(Do::TryAgain);
+        }
+    } else if line(p, "Play") {
         out.push(Do::Go(Screen::Wardens));
     }
-    if f.online && line(p, "Join a friend") {
+    if !f.shut && f.online && line(p, "Join a friend") {
         out.push(Do::Go(Screen::Join {
             typed: String::new(),
             from_title: true,
@@ -300,8 +308,13 @@ fn title(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
     if line(p, "Quit") {
         out.push(Do::Quit);
     }
-    if !f.trouble.is_empty() {
-        p.lines(x, y + 8.0, 230.0, f.trouble, HOT);
+    let trouble = if f.shut {
+        crate::logic::saves::RUNNING
+    } else {
+        f.trouble
+    };
+    if !trouble.is_empty() {
+        p.lines(x, y + 8.0, 230.0, trouble, HOT);
     }
     let v = format!("{}   Sounds and music made with ElevenLabs", f.version);
     let w = p.width(Face::Small, &v);

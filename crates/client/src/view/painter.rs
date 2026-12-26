@@ -218,6 +218,8 @@ struct Layer {
     /// outline, or the middle line if there is a thickness
     line: Vec<[f32; 2]>,
     thick: Option<f32>,
+    /// the pieces of a line that matter here, if not all of them do
+    near: Option<Vec<[[f32; 2]; 2]>>,
     lo: [f32; 2],
     hi: [f32; 2],
 }
@@ -231,10 +233,33 @@ impl Layer {
             hi: [far(0, 1.0) + r, far(1, 1.0) + r],
             line,
             thick,
+            near: None,
         }
+    }
+    /// From now on `off` is only asked for places in this rectangle, and whatever is more than `reach` is as good as far away.
+    fn keep_near(&mut self, lo: [f32; 2], hi: [f32; 2], reach: f32) {
+        let Some(w) = self.thick.filter(|_| self.line.len() > 1) else {
+            return;
+        };
+        let far = reach + w * 0.5;
+        let near = |i: usize, a: &[f32; 2], b: &[f32; 2]| {
+            a[i].min(b[i]) - far <= hi[i] && a[i].max(b[i]) + far >= lo[i]
+        };
+        let all = self.line.windows(2).map(|p| [p[0], p[1]]);
+        let some = all.filter(|[a, b]| near(0, a, b) && near(1, a, b));
+        self.near = Some(some.collect());
     }
     /// Metres to its edge, negative inside.
     fn off(&self, x: f32, z: f32) -> f32 {
+        let to = |a: [f32; 2], b: [f32; 2]| {
+            let (ex, ez) = (b[0] - a[0], b[1] - a[1]);
+            let l = (ex * ex + ez * ez).max(1e-9);
+            let t = (((x - a[0]) * ex + (z - a[1]) * ez) / l).clamp(0.0, 1.0);
+            (a[0] + ex * t - x).hypot(a[1] + ez * t - z)
+        };
+        if let (Some(near), Some(w)) = (&self.near, self.thick) {
+            return near.iter().fold(f32::MAX, |d, p| d.min(to(p[0], p[1]))) - w * 0.5;
+        }
         let n = self.line.len();
         let (mut d, mut inside) = (f32::MAX, false);
         for i in 0..n {
@@ -243,9 +268,7 @@ impl Layer {
                 break;
             }
             let (ex, ez) = (b[0] - a[0], b[1] - a[1]);
-            let l = (ex * ex + ez * ez).max(1e-9);
-            let t = (((x - a[0]) * ex + (z - a[1]) * ez) / l).clamp(0.0, 1.0);
-            d = d.min((a[0] + ex * t - x).hypot(a[1] + ez * t - z));
+            d = d.min(to(a, b));
             if (a[1] > z) != (b[1] > z) && x < ex * (z - a[1]) / ez + a[0] {
                 inside = !inside;
             }
@@ -2322,6 +2345,30 @@ mod tests {
 
     /// What two neighbours paint on both sides of their common edge has to be the same picture.
     #[test]
+    fn a_line_cut_to_its_surroundings_is_as_far_as_before() {
+        let line: Vec<_> = (0..200)
+            .map(|i| i as f32 * 0.7)
+            .map(|x| [x, 20.0 + 9.0 * (x * 0.2).sin()])
+            .collect();
+        let all = Layer::new("earth", line.clone(), Some(3.0));
+        let mut cut = Layer::new("earth", line, Some(3.0));
+        cut.keep_near([40.0, 10.0], [46.0, 16.0], 9.0);
+        assert!(cut.near.as_ref().unwrap().len() < 80);
+        let mut close = 0;
+        for i in 0..=60 {
+            for j in 0..=60 {
+                let (x, z) = (40.0 + i as f32 * 0.1, 10.0 + j as f32 * 0.1);
+                assert_eq!(all.off(x, z).min(9.0), cut.off(x, z).min(9.0));
+                close += u32::from(all.off(x, z) < 9.0);
+            }
+        }
+        assert!(close > 1000, "{close}");
+        // Far from everything: as far as one likes, and no crash.
+        cut.keep_near([0.0, 500.0], [6.0, 506.0], 9.0);
+        assert!(cut.off(3.0, 503.0) > 9.0);
+    }
+
+    #[test]
     fn squares_meet_without_a_seam() {
         const NEAR: i32 = 6;
         let fields = Painter::of_area("rowanfall");
@@ -2364,6 +2411,30 @@ mod tests {
 
     /// `cargo test --release -- --ignored --nocapture how_long`
     #[test]
+    #[ignore = "only prints a number for each map: the same before and after a change, if no pixel is another"]
+    fn what_is_painted() {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        for name in [
+            "rowanfall",
+            "drove_road",
+            "orchards",
+            "mill_brook",
+            "threshing_hill",
+            "rookery",
+        ] {
+            let p = Painter::of_area(name);
+            let mut h = DefaultHasher::new();
+            for z in -3..22 {
+                for x in -3..24 {
+                    let b = p.paint(x, z);
+                    (b.floor, b.air, b.cards).hash(&mut h);
+                }
+            }
+            println!("{name}: {:016x}", h.finish());
+        }
+    }
+
+    #[test]
     #[ignore = "only prints times"]
     fn how_long_it_takes() {
         // time this thread has really worked, whatever else the machine does (Linux)
@@ -2375,7 +2446,14 @@ mod tests {
                 .unwrap_or(0.0)
                 / 1e6
         };
-        for name in ["cloister", "graveyard", "rowanfall", "saltmere"] {
+        for name in [
+            "cloister",
+            "graveyard",
+            "rowanfall",
+            "orchards",
+            "mill_brook",
+            "saltmere",
+        ] {
             let t = cpu();
             let p = Painter::of_area(name);
             println!("{name}: to begin with {:.1} ms", cpu() - t);

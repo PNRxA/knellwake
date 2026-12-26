@@ -110,6 +110,7 @@ pub struct Foe {
     pub waited: f32,
     /// Seconds before the next attack.
     pause: f32,
+    /// What its phase begins with, until that has been struck: a stagger only puts it off.
     next: Option<usize>,
     /// Which way it circles.
     pub(crate) side: f32,
@@ -587,6 +588,7 @@ impl Foe {
                 }
                 if over {
                     self.pos = self.from;
+                    self.next = self.next.filter(|i| *i != self.attack);
                     self.begin(Act::Strike, d.attack(self.attack).active);
                     out(Deed::Lands);
                 }
@@ -841,7 +843,8 @@ impl Foe {
         if let Some((_, for_)) = &mut self.turn {
             *for_ += a.dt;
             if *for_ > PATIENCE && a.times.iter().all(|t| t.group != self.group) {
-                self.turn = None;
+                // (Nor does it wait for ever for what a phase begins with.)
+                (self.turn, self.next) = (None, None);
                 self.pause = 0.8;
             }
         }
@@ -853,7 +856,7 @@ impl Foe {
         let gap =
             |turns: &Turns| turns.gap[t] <= 0.0 || a.times.iter().any(|x| x.group == self.group);
         if heeds && self.turn.is_none() && self.pause <= 0.0 && gap(turns) {
-            let pick = self.next.take().or_else(|| self.choose(d, a, dist, rng));
+            let pick = self.next.or_else(|| self.choose(d, a, dist, rng));
             if let Some(i) = pick {
                 let at = d.attack(i);
                 let (near, far) = (i32::from(at.near), i32::from(at.far));
