@@ -40,8 +40,8 @@ All can be changed under Settings, Buttons. The names on the screen are those of
 ## Beginning
 A new warden is a man or a woman, with a colour of hair, skin and cloak and a voice; all of it can be changed later at a
 waystone, under *Mirror*. Under Settings, Playing, the difficulty is *gentle*, *normal* or *hard*, at any time; among friends
-the host's counts. *Gentle* takes less health and forgives one deadly blow in each fight.
-Whoever falls three times at the same place is asked once whether it shall be gentler, and never again.
+the host's counts. *Gentle* takes a quarter of the health and forgives one deadly blow in each fight.
+Whoever falls three times at the same place, or before the same boss, is asked once whether it shall be gentler, and never again.
 
 **What to do next** stands in the diary (in the menu) and over the map, in one sentence, and the red sign on the map shows
 where. The map is drawn as you go; the small one in the corner can be switched off. People speak by themselves when you come

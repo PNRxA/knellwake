@@ -752,7 +752,7 @@ fn nonsense_does_no_harm() {
 /// In a gentle world wounds are lighter, and the first blow of a fight that would be the last is not.
 #[test]
 fn a_gentle_world_gives_a_second_chance() {
-    let blow = |ease: u8, hp: f32| {
+    let blow = |ease: u8, hp: f32, damage: u16| {
         let mut t = Table::new(3);
         t.join("Ada");
         t.world.set_ease(ease);
@@ -770,7 +770,7 @@ fn a_gentle_world_gives_a_second_chance() {
                 radius: 32,
                 windup: 0,
                 life: 0,
-                damage: 100,
+                damage,
             };
             p.mirror.take(&t.content, &ServerMsg::Zone(zone));
             for _ in 0..if i == 0 { 150 } else { 30 } {
@@ -789,17 +789,21 @@ fn a_gentle_world_gives_a_second_chance() {
             })
             .unwrap()
     };
-    let (gentle, normal, hard) = (blow(GENTLE, 900.0), blow(NORMAL, 900.0), blow(HARD, 900.0));
+    let (gentle, normal, hard) = (
+        blow(GENTLE, 900.0, 100),
+        blow(NORMAL, 900.0, 100),
+        blow(HARD, 900.0, 100),
+    );
     assert_eq!(
         (hurt(&gentle.0), hurt(&normal.0), hurt(&hard.0)),
-        (60.0, 100.0, 135.0)
+        (25.0, 100.0, 135.0)
     );
-    let (outs, _, down) = blow(GENTLE, 20.0);
+    let (outs, _, down) = blow(GENTLE, 20.0, 400);
     assert!(
         outs.iter().any(|o| matches!(o, Out::Spared)) && down,
         "once, not twice"
     );
-    let (outs, _, down) = blow(NORMAL, 20.0);
+    let (outs, _, down) = blow(NORMAL, 20.0, 400);
     assert!(!outs.iter().any(|o| matches!(o, Out::Spared)) && down);
 }
 

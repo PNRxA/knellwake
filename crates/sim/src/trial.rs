@@ -13,6 +13,8 @@ pub struct One {
     pub mirror: Mirror,
     pub bot: Bot,
     pub passive: bool,
+    /// Says yes when it is offered a gentler world.
+    pub takes: bool,
     /// What they do if a test says so, instead of their bot.
     pub input: Option<Input>,
     pub downs: u32,
@@ -73,6 +75,7 @@ impl Table {
             mirror: Mirror::default(),
             bot: Bot::new(seed),
             passive: false,
+            takes: false,
             input: None,
             downs: 0,
             hurt: 0.0,
@@ -115,6 +118,11 @@ impl Table {
             }
         }
         for p in &mut self.players {
+            // (As the game does it: it asks when all is quiet, and the answer counts from then on.)
+            if p.takes && p.hero.at_ease(&p.mirror) && p.hero.struggles(&p.mirror) {
+                p.hero.gentle_asked();
+                self.world.set_ease(crate::GENTLE);
+            }
             if p.hero.at_ease(&p.mirror) && !p.passive {
                 p.bot
                     .tidy(&self.content, &mut p.hero, std::mem::take(&mut p.bag));

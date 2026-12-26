@@ -210,6 +210,7 @@ fn how_often_a_boss_is_tried() {
         (1, 450.0, GENTLE),
         (1, 600.0, GENTLE),
         (1, -1.0, GENTLE),
+        (4, -1.0, GENTLE),
         (2, 450.0, NORMAL),
         (4, -1.0, NORMAL),
         (4, 0.0, NORMAL),
@@ -226,6 +227,12 @@ fn how_often_a_boss_is_tried() {
         "eel_father",
         "tidewife",
     ];
+    // (`CLUMSY=1`: only those who never dodge, in a gentle world.)
+    let clumsy = std::env::var("CLUMSY").is_ok();
+    let who = who
+        .into_iter()
+        .filter(|w| !clumsy || w.1 < 0.0 && w.2 == GENTLE);
+    let who: Vec<_> = who.collect();
     let only = std::env::var("BOSS").unwrap_or_default();
     let all = all.into_iter().filter(|b| b.contains(&only));
     let all: Vec<_> = all.collect();
@@ -233,7 +240,7 @@ fn how_often_a_boss_is_tried() {
     let times = some.unwrap_or(24u64);
     std::thread::scope(|s| {
         for part in 0..4 {
-            let (c, all) = (&c, &all);
+            let (c, all, who) = (&c, &all, &who);
             s.spawn(move || {
                 let cases = all.iter().flat_map(|b| who.iter().map(move |w| (b, w)));
                 for (boss, &(n, slow, ease)) in cases.skip(part).step_by(4) {
@@ -348,9 +355,14 @@ fn how_each_map_is() {
     let areas = areas.filter(|a| c.released(a.act) && !a.groups.is_empty() && !a.side);
     let areas: Vec<_> = areas.filter(|a| a.key.contains(&only)).collect();
     let mut cases = Vec::new();
-    for ease in [NORMAL, GENTLE] {
-        for slow in [450.0, -1.0] {
-            cases.extend([1, 2, 4].map(|n| (n, slow, ease)));
+    if std::env::var("FOUR").is_ok() {
+        // (Only what packs cost four, slow ones and good ones.)
+        cases.extend([(4, 450.0, NORMAL), (4, 0.0, NORMAL)]);
+    } else {
+        for ease in [NORMAL, GENTLE] {
+            for slow in [450.0, -1.0] {
+                cases.extend([1, 2, 4].map(|n| (n, slow, ease)));
+            }
         }
     }
     let next = std::sync::atomic::AtomicUsize::new(0);
