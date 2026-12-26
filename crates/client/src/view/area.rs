@@ -1,5 +1,6 @@
 //! An area as `tools/artgen/area.py` built it: recipe of its ground, wall modules, props, lights, candles, rain. Any size; only what the picture shows costs anything.
 
+use super::pose::smooth;
 use super::topple::{Topple, Wall};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
@@ -135,6 +136,9 @@ pub struct Desc {
     pub props: Vec<(String, f32, f32, f32, f32)>,
     #[serde(default)]
     pub gates: Vec<[f32; 5]>,
+    /// which of the gates are a wall of straw: it burns down, and ashes stay
+    #[serde(default)]
+    pub straw: Vec<usize>,
     #[serde(default)]
     pub spawns: Vec<Spawn>,
 }
@@ -265,6 +269,8 @@ struct Gate {
     /// 0 shut .. 1 open
     at: f32,
     open: bool,
+    /// what is left of a wall of straw once it has burnt; none: not straw
+    ash: Vec<Gd<MeshInstance3D>>,
     /// not iron: the brook that stands over its ford (`Area::spill`)
     low: bool,
 }
@@ -347,6 +353,20 @@ fn roof(a: &Rc<Assets>, rect: [f32; 4]) -> Gd<MultiMeshInstance3D> {
 }
 impl Gate {
     fn put(&mut self) {
+        if !self.ash.is_empty() {
+            let gone = self.at > 0.62;
+            // (it leans and sinks before it is gone)
+            for m in &mut self.nodes {
+                let mut p = m.get_position();
+                p.y = -1.5 * smooth(0.35, 0.62, self.at);
+                m.set_position(p);
+                m.set_visible(!gone);
+            }
+            for m in &mut self.ash {
+                m.set_visible(self.at > 0.40);
+            }
+            return;
+        }
         for m in &mut self.nodes {
             let p = m.get_position();
             // (Height on the pixel grid as well, or it would shimmer.)
@@ -625,7 +645,8 @@ impl Area {
             "railing"
         };
         let mut spill = None;
-        for [x0, z0, x1, z1, wide] in desc.gates.iter().copied() {
+        for (gate, [x0, z0, x1, z1, wide]) in desc.gates.iter().copied().enumerate() {
+            let straw = desc.straw.contains(&gate);
             let (dx, dz) = (x1 - x0, z1 - z0);
             let l = dx.hypot(dz);
             let n = (l / 2.25).round().max(1.0);
@@ -645,10 +666,24 @@ impl Area {
                 spill = Some([bed.x, bed.y, bed.z, bed.w]);
             }
             let mut nodes = Vec::new();
+            let mut ash = Vec::new();
             for i in 0..if water { 0 } else { n as usize } {
                 let u = (i as f32 + 0.5) / n;
-                let mut m = a.named(bar, 13.0, 40 + i);
+                let mut m = a.named(if straw { "straw_wall" } else { bar }, 13.0, 40 + i);
                 root.add_child(&m);
+                if straw {
+                    let b = Basis::from_axis_angle(V3::UP, yaw)
+                        * Basis::from_scale(V3::new(l / n / 2.05, 1.0, 1.2));
+                    let p = snap(V3::new(x0 + dx * u, 0.0, z0 + dz * u));
+                    m.set_transform(Transform3D::new(b, p));
+                    let mut left = a.named("straw_wall_ash", 13.0, 60 + i);
+                    left.set_transform(Transform3D::new(b, p));
+                    left.set_visible(false);
+                    root.add_child(&left);
+                    ash.push(left);
+                    nodes.push(m);
+                    continue;
+                }
                 let b = Basis::from_axis_angle(V3::UP, yaw)
                     * Basis::from_scale(V3::new(l / n / 2.25, 1.55, 1.6));
                 let p = V3::new(x0 + dx * u, 0.0, z0 + dz * u);
@@ -658,6 +693,7 @@ impl Area {
             gates.push(Gate {
                 low: water,
                 nodes,
+                ash,
                 at: 0.0,
                 open: false,
             });
@@ -866,9 +902,34 @@ impl Area {
             let to = if g.open { 1.0 } else { 0.0 };
             if g.at != to {
                 // (a flood takes two seconds to come)
-                let by = fx.real * if g.open || g.low { 0.55 } else { 2.5 };
+                let by = fx.real
+                    * match g.open {
+                        _ if !g.ash.is_empty() => 0.25,
+                        o if o || g.low => 0.55,
+                        _ => 2.5,
+                    };
                 g.at += (to - g.at).clamp(-by, by);
                 g.put();
+                if !g.ash.is_empty() {
+                    // four seconds: it catches at one end, stands in flames, sinks together
+                    let n = g.ash.len() as f32;
+                    for (i, m) in g.ash.iter().enumerate() {
+                        let u = (g.at * 1.35 - 0.35 * i as f32 / n).clamp(0.0, 1.0);
+                        let p = m.get_position();
+                        let high = 2.4 * smooth(0.0, 0.3, u) * (1.0 - 0.85 * smooth(0.5, 1.0, u));
+                        if u > 0.0 {
+                            let p = V3::new(p.x, (1.7 * (1.0 - u)).max(0.1), p.z);
+                            fx.blaze(p, 0.95, high, 13, i as f32 * 0.31);
+                            let soot = (fx.ramp_char(), 1.9, true);
+                            let lean = V3::new(1.1, 0.0, 0.0);
+                            let k = (10.0 * (1.0 - u * u)) as usize;
+                            let top = p + V3::UP * (0.6 * high);
+                            fx.plume(720 + i as u32, top, k, (lean, 2.6, 0.5), soot);
+                            fx.light(p + V3::UP, 4.5, 2.2 * (1.0 - u * u), Hue::Candle, i == 1);
+                        }
+                    }
+                    continue;
+                }
                 let n = fx.rng.below(g.nodes.len().max(1));
                 if let Some(m) = g.nodes.get(n).filter(|_| !g.low) {
                     let p = m.get_position();

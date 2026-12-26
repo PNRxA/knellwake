@@ -98,7 +98,7 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 			k[int(lc.y)] += s;
 		}
 	}
-	if (day > 0.5) for (int i = 0; i < 7; i++) k[i] *= i == 6 || i == 3 ? 0.0 : (i == 2 ? 0.8 : (dawn > 0.5 ? 1.0 : 0.5));
+	if (day > 0.5) for (int i = 0; i < 7; i++) k[i] *= i == 6 || i == 3 ? 0.0 : (i == 2 ? 0.8 : (dawn > 0.5 || roofed > 0.5 ? 1.0 : 0.5));
 	ivec2 wpix = p + ivec2(org); float cut = ground ? bayer(wpix) * 0.24 + 0.38 : 0.5; int st = 0, kind = 0;
 	for (int i = 1; i < 7; i++) { int q = clamp(int(floor(k[i] + cut)), 0, i == 2 ? 4 : 3); if (q > st) { st = q; kind = i; } }
 	rc++; float mo = moon > 0.0 ? window(wp) * open_ * moon * (ground ? 1.0 : clamp(dot(wn, moon_dir) * 1.4 + 0.75, 0.0, 1.0)) : 0.0; bool moonlit = mo > 0.5;

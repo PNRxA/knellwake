@@ -160,6 +160,17 @@ art('perch',["   33  ","  344be","  333bb"," 2443  ","24432  ","2332   "," 221  
 art('perch',["       ","   33  ","  344  "," 2433be","24443bb","2332   "," 221   "," 1b b  "],oy='b',ramps=R1)
 art('apple',[" g  ","4a5 ","aaa "," 3  "],ramps={'a':('apple',4),'5':('apple',6),'4':('apple',5),'3':('apple',2),'g':('grass',2)})
 art('apple',[" g ","45 ","34 "],ramps={'5':('apple',6),'4':('apple',4),'3':('apple',2),'g':('grass',2)})
+def smoke(frames=7):
+    """a billow as big as a cell: few flat shades, lit from below by what burns there; it frays into flakes from its edge inwards"""
+    r=np.random.default_rng(71); C=[(-.42,.10,.50),(.40,.16,.48),(.02,-.30,.56),(-.18,-.12,.52),(.24,-.10,.50),(.0,.32,.44)]; N=np.zeros((32,32))
+    for _ in range(26): a,b,q=r.uniform(-15,15),r.uniform(-15,15),r.uniform(2.,4.2); N=np.maximum(N,1-np.hypot(cx-a,cy-b)/q)
+    for f in range(frames):
+        u=f/(frames-1); R=8.5+6.5*np.sqrt(u); t=.5*u; g=np.full((32,32),-9.); top=np.zeros((32,32))
+        for a,b,q in C:
+            x,y=(a*np.cos(t)-b*np.sin(t))*R,(a*np.sin(t)+b*np.cos(t))*R; d=1-np.hypot(cx-x,cy-y)/(R*q); hi=d>g; g=np.where(hi,d,g); top=np.where(hi,(cy-y)/(R*q),top)
+        m=g>0; l=E(); l[m]=np.where(top<-.30,2.3,np.where(top<.42,1.5,.9))[m]; l[m&(top>.62)&(g<.30)]=3.0+.6*(1-u)
+        l[m&(g+.55*(1-N)<1.45*max(0,u-.25))]=-1; put('smoke',l)
+smoke()
 Image.fromarray(A).save(D+'tex/atlas.kpng','PNG'); json.dump(IDX,open(D+'sprites.json','w')); print(n[0],'cells')
 # used part of each cell, so that plants need not draw empty card
 from PIL import Image as _I; import numpy as _n

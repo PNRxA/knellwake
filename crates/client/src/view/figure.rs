@@ -113,6 +113,14 @@ pub enum Kind {
     StrawBeast,
     /// one of the three that belong to the inn: a red ribbon, a bell
     RibbonCow,
+    /// Jory's mother, the twin of that ribbon in her hair
+    MumPell,
+    /// Jory's father; the loop at his belt is empty
+    DadPell,
+    /// has taken his hat off and would like to know what his field is worth
+    FarmerDead,
+    /// nine in a row on a wall; `posed`: they have not forgotten, and go up when somebody comes
+    NineRooks,
     /// a scarecrow that has been waiting for a hat; `posed`: wears it
     Scarecrow,
     /// sits on a post (the prop `vane_post`), 1.2 m above the ground
@@ -191,6 +199,10 @@ impl Kind {
             "toper_home" => Self::ToperHome,
             "scarecrow" => Self::Scarecrow,
             "jory" => Self::Jory,
+            "mum_pell" => Self::MumPell,
+            "dad_pell" => Self::DadPell,
+            "farmer_dead" => Self::FarmerDead,
+            "nine_rooks" => Self::NineRooks,
             "the_reeve" => Self::Reeve,
             "mother_rook" => Self::MotherRook,
             "nest_root" => Self::NestRoot,
@@ -217,6 +229,10 @@ impl Kind {
                 | Self::Penny
                 | Self::Dog
                 | Self::Jory
+                | Self::MumPell
+                | Self::DadPell
+                | Self::FarmerDead
+                | Self::NineRooks
                 | Self::Scarecrow
                 | Self::ToperHome
                 | Self::RookwifeOld
@@ -623,6 +639,51 @@ fn spec(k: Kind) -> &'static Spec {
             eye: [0.0; 3],
             posture: &[(Head, [-22.0, 0.0, 5.0])],
         },
+        Kind::MumPell => &Spec {
+            mesh: "mum_pell",
+            scale: 1.0,
+            idle: "Idle",
+            walk: "Walk",
+            run: "Jog_Fwd",
+            stride: (1.35, 5.0),
+            run_from: 3.0,
+            weapon: None,
+            radius: 0.28,
+            eye: [0.0; 3],
+            posture: &[(Head, [-22.0, 0.0, -3.0])],
+        },
+        Kind::DadPell => &Spec {
+            mesh: "dad_pell",
+            scale: 1.07,
+            idle: "Idle",
+            walk: "Walk",
+            run: "Jog_Fwd",
+            stride: (1.35, 5.0),
+            run_from: 3.0,
+            weapon: None,
+            radius: 0.33,
+            eye: [0.0; 3],
+            posture: &[(Chest, [4.0, 0.0, 0.0]), (Head, [-24.0, 0.0, 3.0])],
+        },
+        Kind::FarmerDead => &Spec {
+            mesh: "farmer_dead",
+            scale: 1.02,
+            idle: "Idle_FoldArms",
+            walk: "Walk",
+            run: "Jog_Fwd",
+            stride: (1.35, 5.0),
+            run_from: 3.0,
+            weapon: None,
+            radius: 0.27,
+            eye: [0.0; 3],
+            posture: &[(Chest, [10.0, 0.0, 0.0]), (Head, [-18.0, 0.0, 5.0])],
+        },
+        Kind::NineRooks => &Spec {
+            mesh: "rook_one",
+            scale: 1.0,
+            radius: 0.5,
+            ..MADE
+        },
         Kind::Villager(0) => &Spec {
             mesh: "villager_a",
             scale: 0.90,
@@ -843,9 +904,14 @@ pub struct Figure {
     pub lit: bool,
     /// Tatterjack among the scarecrows
     pub posed: bool,
+    /// whoever carries this one on their back; `View` puts the two together
+    pub rides: Option<super::Id>,
+    /// somebody hangs on its back: both arms are behind it, the weapon is put away
+    pub bears: bool,
     /// says something just now: the hands join in
     pub talking: bool,
     chat: f32,
+    burdened: bool,
     /// the old woman of the orchards: 1 = sits in her tree, 0 = stands before it
     perch: f32,
     /// Mother Rook: one of her roots still holds (`View` sees to it)
@@ -979,6 +1045,11 @@ impl Figure {
                 );
             }
             Kind::Jory => hold("ladle", Bone::HandL, grip()),
+            Kind::FarmerDead => hold(
+                "farmer_hat",
+                Bone::HandR,
+                Transform3D::new(Basis::IDENTITY, V3::new(0.10, -0.24, 0.06)),
+            ),
             Kind::Villager(2) => {
                 let at = V3::new(0.0, 0.03, 0.0);
                 hold(
@@ -1011,6 +1082,9 @@ impl Figure {
             visible: true,
             lit: false,
             posed: false,
+            rides: None,
+            bears: false,
+            burdened: false,
             perch: if kind == Kind::MotherRook { 1.0 } else { 0.0 },
             scales: 0,
             had: 0,
@@ -1570,6 +1644,41 @@ impl Figure {
             }
             return;
         }
+        // now and then: a hand over the eyes to see how far the light goes; a hand that looks for a hammer and finds a loop
+        let now_and_then = |every: f32, long: f32| {
+            let u = (t.rem_euclid(every) - 2.0) / long;
+            if (0.0..1.0).contains(&u) && still && !self.talking {
+                smooth(0.0, 0.2, u) * (1.0 - smooth(0.8, 1.0, u))
+            } else {
+                0.0
+            }
+        };
+        if self.kind == Kind::MumPell {
+            let k = now_and_then(12.0, 3.4);
+            add(Bone::UpperR, -86.0 * k, 0.0, -16.0 * k);
+            add(Bone::LowerR, -108.0 * k, 0.0, 34.0 * k);
+            add(Bone::Chest, 0.0, 9.0 * k * (t * 0.9).sin(), 0.0);
+            return;
+        }
+        if self.kind == Kind::DadPell {
+            let k = now_and_then(9.0, 2.6);
+            let feel = (t * 6.0).sin();
+            add(Bone::UpperL, 14.0 * k, 0.0, 8.0 * k);
+            add(Bone::LowerL, (-34.0 + 7.0 * feel) * k, 0.0, 0.0);
+            add(Bone::Head, 22.0 * k, 26.0 * k, 0.0);
+            return;
+        }
+        if self.kind == Kind::FarmerDead {
+            // the hat goes round between his fingers; a small bow whenever he has said something
+            let turn = 3.0 * (t * 1.7).sin();
+            let bow = 14.0 * self.chat * (0.5 + 0.5 * (t * 1.9).sin()).powi(3);
+            self.chat += (f32::from(u8::from(self.talking)) - self.chat) * 0.12;
+            add(Bone::Chest, bow, 0.0, 0.0);
+            add(Bone::Head, 0.6 * bow, 0.0, 0.0);
+            add(Bone::LowerL, 24.0 + turn, 0.0, 0.0);
+            add(Bone::LowerR, 24.0 - turn, 0.0, 0.0);
+            return;
+        }
         if self.kind != Kind::Jory {
             add(Bone::UpperL, -8.0, 0.0, 10.0);
             add(Bone::LowerL, -78.0, 0.0, 0.0);
@@ -1598,6 +1707,33 @@ impl Figure {
         add(Bone::UpperL, -24.0 * wipe, 0.0, 0.0);
         add(Bone::LowerL, -(52.0 - 16.0 * rub) * wipe, 0.0, 0.0);
         add(Bone::Head, 8.0 * wipe, 0.0, 7.0 * wave);
+        if self.rides.is_some() != self.burdened {
+            self.burdened = !self.burdened;
+            let on = !self.burdened && self.visible;
+            self.held.iter_mut().for_each(|h| h.node.set_visible(on));
+        }
+        if self.rides.is_some() {
+            // both arms round a neck, knees at somebody's hips, the head on a shoulder
+            self.pose.foot_ik = false;
+            self.pose.offsets.truncate(self.spec.posture.len());
+            for (b, x, y, z) in [
+                (Bone::Hips, 12.0, 0.0, 0.0),
+                (Bone::Chest, 10.0, 0.0, 0.0),
+                (Bone::Head, 16.0, 0.0, 16.0),
+                (Bone::UpperL, -78.0, 0.0, -14.0),
+                (Bone::UpperR, -78.0, 0.0, 14.0),
+                (Bone::LowerL, -34.0, 0.0, -30.0),
+                (Bone::LowerR, -34.0, 0.0, 30.0),
+                (Bone::ThighL, -74.0, 0.0, 24.0),
+                (Bone::ThighR, -74.0, 0.0, -24.0),
+                (Bone::CalfL, 72.0, 0.0, 0.0),
+                (Bone::CalfR, 72.0, 0.0, 0.0),
+            ] {
+                let e = V3::new(x, y, z) * DEG;
+                self.pose.offsets.push((b, e));
+            }
+            return;
+        }
         let sit = self.posed && still;
         self.pose.foot_ik = !sit;
         self.pose.hips_offset = V3::new(0.0, if sit { 0.62 } else { 0.0 }, 0.0);
@@ -1617,7 +1753,11 @@ impl Figure {
         }
         let lib = &self.assets.lib;
         let s = self.spec;
-        let v = self.pose.speed_now();
+        let v = if self.rides.is_some() {
+            0.0
+        } else {
+            self.pose.speed_now()
+        };
         let fwd = V3::new(self.pose.yaw.sin(), 0.0, self.pose.yaw.cos());
         let back = self.pose.velocity().dot(fwd) < -0.3 * v;
         // (4: stands and talks)
@@ -1693,10 +1833,49 @@ impl Figure {
         }
         if matches!(
             self.kind,
-            Kind::Jory | Kind::Villager(0 | 2) | Kind::Hungry(_)
+            Kind::Jory
+                | Kind::MumPell
+                | Kind::DadPell
+                | Kind::FarmerDead
+                | Kind::Villager(0 | 2)
+                | Kind::Hungry(_)
         ) {
             self.pose.offsets.truncate(s.posture.len());
             self.gestures(matches!(want, 0 | 4));
+        }
+        if self.kind.is_warden() && (self.bears || self.burdened) {
+            if self.kind.outfit().is_some_and(|o| o.body != 1) {
+                self.pose.offsets.truncate(s.posture.len());
+            }
+            if self.bears {
+                for (b, x, z) in [
+                    (Bone::Chest, 15.0, 0.0),
+                    (Bone::Head, -10.0, 0.0),
+                    (Bone::UpperL, 30.0, -9.0),
+                    (Bone::UpperR, 30.0, 9.0),
+                    (Bone::LowerL, -62.0, 0.0),
+                    (Bone::LowerR, -62.0, 0.0),
+                ] {
+                    self.pose.offsets.push((b, V3::new(x, 0.0, z) * DEG));
+                }
+            }
+            if self.bears != self.burdened {
+                self.burdened = self.bears;
+                let (on, seen) = (!self.bears, self.visible);
+                // (the cloak would hide who hangs there)
+                if let Some(c) = &mut self.cape {
+                    c.node.set_visible(on && seen);
+                    if let Some(g) = &mut c.through {
+                        g.set_visible(on && seen);
+                    }
+                }
+                for h in self.held.iter_mut().filter(|h| h.bone == Bone::HandR) {
+                    h.node.set_visible(on && seen);
+                    if let Some(g) = &mut h.through {
+                        g.set_visible(on && seen);
+                    }
+                }
+            }
         }
         if self.kind == Kind::Wheelbearer {
             // his weight goes from leg to leg, the torso drags behind

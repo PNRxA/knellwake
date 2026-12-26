@@ -606,17 +606,43 @@ impl Fx {
     }
     /// Smoke that stands over a pot of wet straw and leans with the wind. It needs no memory, and no place among the sparks.
     pub fn reek(&mut self, seed: u32, p: V3, n: usize) {
-        let t = (self.t * 12.0).floor() / 12.0;
         let ramp = self.a.ramp.dust;
+        self.plume(
+            seed,
+            p,
+            n,
+            (V3::new(0.9, 0.0, 0.0), 1.8, 0.16),
+            (ramp, 0.6, false),
+        );
+    }
+    /// The same with a wind of its own: where it leans to, how high it goes, how far it spreads; its colour and shade.
+    pub fn plume(
+        &mut self,
+        seed: u32,
+        p: V3,
+        n: usize,
+        (lean, high, wide): (V3, f32, f32),
+        (ramp, level, big): (u8, f32, bool),
+    ) {
+        let t = (self.t * 12.0).floor() / 12.0;
         for i in 0..n {
             let turn = t * 0.30 + i as f32 / n as f32;
             let mut g = Rng::new(u64::from(seed) * 131 + i as u64 * 7 + turn.floor() as u64 * 7919);
             let u = turn.fract();
-            let q = p + V3::new(
-                0.9 * u * u + (0.03 + 0.16 * u) * g.range(-1.0, 1.0) + 0.08 * (u * 8.0 - t).sin(),
-                0.45 + 1.8 * u + 0.05 * g.unit(),
-                g.range(-0.06, 0.06),
-            );
+            let q = p
+                + lean * (u * u)
+                + V3::new(
+                    (0.03 + wide * u) * g.range(-1.0, 1.0) + 0.08 * (u * 8.0 - t).sin(),
+                    0.45 + high * u + 0.05 * g.unit(),
+                    g.range(-0.06, 0.06),
+                );
+            if big {
+                // billows that grow, turn and fray
+                let of = &self.a.sheet.smoke;
+                let cell = of[((u * of.len() as f32) as usize).min(of.len() - 1)];
+                self.sprite(q, cell, ramp, level, 10.0, 0.0, g.unit() < 0.5, 0.0);
+                continue;
+            }
             let of = if u < 0.18 {
                 &self.a.sheet.dustS
             } else {
@@ -625,7 +651,16 @@ impl Fx {
             // thick where it leaves the pot, a few flakes at the end
             let k = ((u - 0.18).max(0.0) / 0.82 * of.len() as f32) as usize;
             let cell = of[if u < 0.18 { 0 } else { k.min(of.len() - 1) }];
-            self.sprite(q, cell, ramp, 0.6 - 1.4 * u, 10.0, 0.0, g.unit() < 0.5, 0.0);
+            self.sprite(
+                q,
+                cell,
+                ramp,
+                level - 1.4 * u,
+                10.0,
+                0.0,
+                g.unit() < 0.5,
+                0.0,
+            );
         }
     }
     pub fn leaf(&mut self, p: V3, cell: u16, ramp: u8, level: f32, mirror: bool) {
@@ -690,6 +725,7 @@ impl Fx {
         match f {
             "dust" => &s.dust,
             "dustS" => &s.dustS,
+            "smoke" => &s.smoke,
             "dot1" => &s.dot1,
             "dot2" => &s.dot2,
             "dot3" => &s.dot3,
@@ -2020,6 +2056,9 @@ impl Fx {
         self.dim_now += (self.dim - self.dim_now) * k;
         self.trauma = (self.trauma - dt * 1.5).max(0.0);
     }
+    pub fn ramp_char(&self) -> u8 {
+        self.a.ramp.char
+    }
     pub fn ramp_fire(&self) -> u8 {
         self.a.ramp.fire
     }
@@ -2661,7 +2700,9 @@ impl Fx {
         self.strokes_mm.flush();
         self.flames.flush();
         self.marks.flush();
-        let tick = (self.t * 12.0).floor().to_variant();
+        // (reduced flash: fire sways, it does not dance)
+        let rate = if self.soft { 4.0 } else { 12.0 };
+        let tick = (self.t * rate).floor().to_variant();
         for m in &mut self.ticking {
             m.set_shader_parameter("tick", &tick);
         }

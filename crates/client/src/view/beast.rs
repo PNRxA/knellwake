@@ -209,6 +209,7 @@ impl Beast {
             | Kind::StrawBeast
             | Kind::RibbonCow
             | Kind::Weathercock
+            | Kind::NineRooks
             | Kind::Scarecrow => Self::road_parts(kind)?,
             Kind::Novice
             | Kind::Delver
@@ -404,6 +405,7 @@ impl Beast {
             Kind::Toper => self.toper(n, false),
             Kind::ToperHome => self.toper(n, true),
             Kind::Scarecrow => self.waits(n),
+            Kind::NineRooks => self.nine(n),
             Kind::Novice | Kind::NoviceFree => self.novice(n),
             Kind::Delver => self.delver(n),
             Kind::OpenGrave => self.grave(n),
@@ -1590,7 +1592,8 @@ impl Beast {
 mod tests {
     use super::*;
 
-    const ALL: [Kind; 39] = [
+    const ALL: [Kind; 40] = [
+        Kind::NineRooks,
         Kind::Reeve,
         Kind::MotherRook,
         Kind::NestRoot,

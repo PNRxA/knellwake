@@ -60,6 +60,8 @@ pub struct Stage {
     waves: Vec<(V3, f32, f32, f32, f32)>,
     /// squares of stubble and when they catch
     fires: Vec<(f32, V3)>,
+    /// a wall of fire: from where, where to, how fast, how wide
+    pub front: Option<(V3, V3, f32, f32)>,
     /// somebody else holds the camera
     pub held: bool,
     /// the camera goes with this actor
@@ -119,6 +121,28 @@ impl Stage {
             v.fx.burn(f.1, 0.5, 4.0);
         }
         self.fires.retain(|f| f.0 > t);
+        if let Some((a, b, speed, half)) = self.front {
+            let d = b - a;
+            let at = a + d.normalized() * (speed * t).min(d.length());
+            v.fx.fire_front(at, d, half, dt);
+            let q = |x: f32| x.floor() + 0.5;
+            for i in -3..=3 {
+                let side = V3::new(d.z, 0.0, -d.x).normalized() * (i as f32);
+                let p = at - d.normalized() * 1.2 + side;
+                let p = V3::new(q(p.x), 0.0, q(p.z));
+                if !v.fx.on_fire(p) {
+                    v.fx.burn(p, 0.5, 4.0);
+                }
+            }
+            for (k, at) in [(0.5f32, a.lerp(b, 0.62)), (1.6, a.lerp(b, 0.85))] {
+                if t >= k && t - dt < k {
+                    v.fx.beam(at, 1.2);
+                }
+                if t >= k && t < k + 1.2 {
+                    v.fx.wave(9300 + (k * 10.0) as u32, at, 1.6, 0.12, v.assets.ramp.ember);
+                }
+            }
+        }
         for (i, (p, r, mood)) in self.swarms.iter().enumerate() {
             v.fx.swarm(i as u32, *p, *r, 40, *mood);
             let ramp = if *mood == 1 {
@@ -463,6 +487,45 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
             -0.3,
             vec![],
         );
+        return s;
+    }
+    if who == "flight" {
+        // the last leg through the barn: somebody runs with Jory on their back, the fire comes after them
+        let (a, b) = (c + V3::new(-7.5, 0.0, 0.0), c + V3::new(9.0, 0.0, 0.0));
+        s.front = Some((a, b, 1.6, 3.2));
+        let p = c + V3::new(-2.5, 0.0, 0.4);
+        let go = vec![(0.0, Cmd::Go(b.x, p.z, 2.6))];
+        let i = s.add(v, Kind::Warden(set(dress)), p, 1.57, go);
+        let by = s.actors[i].id;
+        let j = s.add(v, Kind::Jory, p, 1.57, vec![]);
+        let id = s.actors[j].id;
+        if let Some(f) = v.figures.get_mut(&id) {
+            f.rides = Some(by);
+        }
+        v.me = Some(by);
+        return s;
+    }
+    if who == "pells" {
+        // Jory's people, somebody dead who is polite, nine on a wall; and Jory on a back
+        for (k, x, z) in [
+            (Kind::MumPell, -4.2, 0.0),
+            (Kind::DadPell, -2.8, 0.2),
+            (Kind::FarmerDead, -1.3, 0.0),
+            (Kind::NineRooks, 3.6, -1.0),
+        ] {
+            s.add(v, k, c + V3::new(x, 0.0, z), 0.3, vec![]);
+        }
+        for (x, yaw) in [(0.4, 0.8), (1.9, 3.6)] {
+            let p = c + V3::new(x, 0.0, 1.2);
+            let i = s.add(v, Kind::Warden(set(dress)), p, yaw, vec![]);
+            let by = s.actors[i].id;
+            let j = s.add(v, Kind::Jory, p, yaw, vec![]);
+            let id = s.actors[j].id;
+            if let Some(f) = v.figures.get_mut(&id) {
+                f.rides = Some(by);
+            }
+            v.me = Some(by);
+        }
         return s;
     }
     if who == "pack" {

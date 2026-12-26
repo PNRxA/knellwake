@@ -63,10 +63,15 @@ def maypole(m):           # ribbons that have hung there through many winters, a
 def village_pump(m): m.add(box((0,.62,0),(.15,.62,.15),bev=.08),'wood',bias=.4); m.add(box((0,1.26,0),(.19,.05,.19),bev=.1),'wood',bias=1.4); m.add(tube([(0,.88,.14),(0,.90,.34),(0,.80,.42)],[.050,.045,.040],8),'iron',bias=.8); m.add(tube([(.14,1.02,0),(.34,1.18,0),(.62,.78,0),(.66,.62,0)],[.026,.030,.024,.034],6),'iron',bias=1.4); m.add(box((0,.17,.46),(.36,.17,.24),bev=.08),'wall',bias=.8); m.add(box((0,.31,.46),(.29,.02,.17)),'water',bias=.8); m.add(ell((-.3,.05,.2),(.16,.06,.12)),'moss',bias=.8)
 def village_bench(m): m.add(box((0,.44,0),(.80,.035,.17),bev=.15),'wood',bias=1.); [m.add(box((x,.21,0),(.05,.21,.14),bev=.1),'wood',bias=.4) for x in (-.6,.6)]; m.add(box((0,.78,-.17),(.80,.10,.025),(-8,0,0),bev=.1),'wood',bias=1.4); [m.add(box((x,.62,-.16),(.035,.26,.025),(-8,0,0)),'wood',bias=.8) for x in (-.6,.6)]
 def straw_wall(m):        # 2 m of it; bales, sheaves, whatever they had
-    r=RNG(2013); m.add(box((0,1.05,0),(1.02,1.05,.40),bev=.03),'must',bias=-1.)
+    r=RNG(2013); m.add(box((0,1.05,0),(1.02,1.05,.40),bev=.03),'straw',bias=-1.4); r2=RNG(2015); [m.add(tube([(x,2.11,z),(x+.16*np.cos(a),2.15,z+.16*np.sin(a)),(x+.34*np.cos(a),2.11,z+.34*np.sin(a))],[.05,.07,.03],5),('straw','stubble')[k%2],bias=r2.uniform(-1.,.9)) for k in range(46) for x,z,a in [(r2.uniform(-1.,.9),r2.uniform(-.42,.36),r2.uniform(0,6.3))]]
     for j in range(5): [m.add(box((-.75+.52*i+(.24 if j%2 else 0),.22+.44*j,.0),(.27,.21,.50+r.uniform(-.05,.05)),(r.uniform(-5,5),r.uniform(-7,7),r.uniform(-6,6)),bev=.16),'straw' if (i+j)%3 else 'stubble',bias=r.uniform(-.6,.6)) for i in range(4)]
     stalks(m,(0,2.1,0),.10,.5,.0,.36,34,seed=81,ramp='straw',th=.018,sq=.8); stalks(m,(0,.3,.3),.7,1.0,-.1,-.3,30,seed=82,ramp='stubble',th=.016,sq=.35); [m.add(tube([(x,.0,.56),(x+.04,1.2,.60),(x-.02,2.25,.34)],[.030]*3,5),'wood',bias=1.4) for x in (-.7,.65)]
-def straw_wall_ash(m): r=RNG(2014); m.add(ell((0,.04,0),(1.05,.16,.55),pw=2.2),'char',bias=-.2); [m.add(ell((r.uniform(-.9,.9),r.uniform(.05,.18),r.uniform(-.4,.4)),(r.uniform(.05,.16),.035,r.uniform(.04,.10)),nu=8,nv=5),'char' if k%3 else 'ember',bias=r.uniform(-.2,1.6) if k%3 else -.4) for k in range(26)]; [m.add(tube([(x,.02,.3),(x+.06,.42+.2*(k%2),.28)],[.034,.016],5),'char',bias=1.) for k,x in enumerate((-.7,.65))]
+def straw_wall_ash(m):    # thin, ragged, spread about; stumps of the poles that held it
+    r=RNG(2014)
+    for k in range(64):
+        x,z=r.uniform(-1.08,1.08),np.clip(r.normal(0,.30),-.75,.75); q=1-abs(z)/.95; m.add(ell((x,.012+.03*q,z),(r.uniform(.07,.20)*(.5+.6*q),.018+.045*q,r.uniform(.05,.13)*(.5+.6*q)),(0,r.uniform(0,180),0),nu=7,nv=4),('char','char','bone','rust')[k%4] if k%4<2 or q>.5 else 'char',bias=(r.uniform(-.6,1.2) if k%4!=2 else -2.2))
+    for _ in range(9): x,z=r.uniform(-.9,.9),r.normal(0,.2); m.add(ell((x,.07,z),(.035,.018,.022),nu=6,nv=4),'fire',bias=-1.4)
+    [m.add(tube([(x,.02,.3),(x+.06,.42+.2*(k%2),.28)],[.034,.016],5),'char',bias=1.) for k,x in enumerate((-.7,.65))]
 def torch(m): bm(m,(0,-.42,0),(0,.30,0),.022,1.4); rope(m,[(0,.22,0),(0,.34,0),(0,.46,0)],.055,'sack',b=-.4,k=4); m.add(ell((0,.48,0),(.06,.06,.06)),'char',bias=.6)
 if __name__=='__main__':
     P={k:v for k,v in globals().items() if callable(v) and (k[:3]=='rv_' or k in 'coin_loose cottage_door village_oven bread_basket toll_post toll_arm toll_booth maypole village_pump village_bench straw_wall straw_wall_ash torch'.split())}
