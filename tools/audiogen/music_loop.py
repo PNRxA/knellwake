@@ -91,6 +91,7 @@ def find_loop(m, bpm=None, meter=4, least=0.55):
             i, j = slice(s - w, s + w, 5), slice(e - w, e + w, 5)
             score = (c[:, i] * c[:, j]).sum(0).mean() - 0.35 * np.abs(b[:, i] - b[:, j]).mean() - 0.05 * abs(level[s] - level[e]) + 0.05 * (bpm is not None and bars % 4 == 0)
             score -= 0.1 * max(0, abs(db3(s) - db3(e - w)) - 2.5)  # a jump in loudness is heard first of all
+            score -= 0.1 * max(0, abs(db3(s - w) - db3(e - w)) - 2.0)  # and a hole where the end fades into a quieter bar
             top.append((score, s, e))
     top.sort(reverse=True)
     best = None
