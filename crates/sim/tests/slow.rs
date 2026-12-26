@@ -229,17 +229,18 @@ fn how_often_a_boss_is_tried() {
     let only = std::env::var("BOSS").unwrap_or_default();
     let all = all.into_iter().filter(|b| b.contains(&only));
     let all: Vec<_> = all.collect();
-    const RUNS: u64 = 24;
+    let some = std::env::var("RUNS").ok().and_then(|n| n.parse().ok());
+    let times = some.unwrap_or(24u64);
     std::thread::scope(|s| {
         for part in 0..4 {
             let (c, all) = (&c, &all);
             s.spawn(move || {
                 let cases = all.iter().flat_map(|b| who.iter().map(move |w| (b, w)));
                 for (boss, &(n, slow, ease)) in cases.skip(part).step_by(4) {
-                    let runs: Vec<_> = (1..=RUNS).map(|k| before(c, boss, n, (slow, ease), k)).collect();
-                    let at = |k: u32| runs.iter().filter(|r| r.0 == k).count() as f32 / RUNS as f32 * 100.0;
+                    let runs: Vec<_> = (1..=times).map(|k| before(c, boss, n, (slow, ease), k)).collect();
+                    let at = |k: u32| runs.iter().filter(|r| r.0 == k).count() as f32 / times as f32 * 100.0;
                     let later = 100.0 - at(1) - at(2) - at(3);
-                    let secs = runs.iter().map(|r| r.1).sum::<f32>() / RUNS as f32;
+                    let secs = runs.iter().map(|r| r.1).sum::<f32>() / times as f32;
                     println!(
                         "{boss:12} players {n}, slow {slow:3}, ease {ease}: 1st {:3.0} %, 2nd {:3.0} %, 3rd {:3.0} %, later {later:3.0} %; the fight {secs:.0} s",
                         at(1), at(2), at(3)
