@@ -62,6 +62,8 @@ pub struct Stage {
     fires: Vec<(f32, V3)>,
     /// a wall of fire: from where, where to, how fast, how wide
     pub front: Option<(V3, V3, f32, f32)>,
+    /// a picture for a cover: nothing is announced on the floor
+    pub plain: bool,
     /// somebody else holds the camera
     pub held: bool,
     /// the camera goes with this actor
@@ -140,7 +142,7 @@ impl Stage {
                 if t >= k && t - dt < k {
                     v.fx.beam(at, 1.2);
                 }
-                if t >= k && t < k + 1.2 {
+                if t >= k && t < k + 1.2 && !self.plain {
                     v.fx.wave(9300 + (k * 10.0) as u32, at, 1.6, 0.12, v.assets.ramp.ember);
                 }
             }
@@ -527,6 +529,78 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
             (Kind::Warden(set(dress)), 5.4, 0.8),
         ] {
             s.add(v, k, c + V3::new(x, 0.0, z), 0.3, vec![]);
+        }
+        return s;
+    }
+    if let Some(which) = who.strip_prefix("cover_") {
+        // pictures for the cover: four wardens from behind, and what they have come for
+        // (room above them for the name)
+        s.look = c + match which {
+            "night" => V3::new(0.0, 0.0, -1.9),
+            "rook" => V3::new(0.0, 0.0, -1.7),
+            _ => V3::new(-1.2, 0.0, -1.7),
+        };
+        let mut four = vec![];
+        for (i, (x, z)) in [(-3.1, 2.5), (-1.1, 3.3), (1.0, 3.2), (3.0, 2.3)]
+            .into_iter()
+            .enumerate()
+        {
+            let (body, hair) = ((i % 2) as u8, [3, 1, 2, 4][i]);
+            let o = Outfit {
+                body,
+                hair,
+                cloak: i as u8,
+                ..set([2, 3, 5, 4][i])
+            };
+            four.push((Kind::Warden(o), x, z));
+        }
+        match which {
+            "night" => {
+                let boss = c + V3::new(0.0, 0.0, -1.6);
+                let i = s.add(v, Kind::Wheelbearer, boss, 0.2, vec![(0.3, Cmd::Lit)]);
+                s.actors[i].script.push((1.0, Cmd::Act(Act::WheelSlam)));
+                for (k, x, z) in four {
+                    let p = c + V3::new(x, 0.0, z - 1.3);
+                    s.add(v, k, p, yaw(boss - p), vec![]);
+                }
+            }
+            "rook" => {
+                let boss = c + V3::new(0.0, 0.0, 0.2);
+                s.add(
+                    v,
+                    Kind::MotherRook,
+                    boss,
+                    0.15,
+                    vec![(1.0, Cmd::Act(Act::WingBlast))],
+                );
+                s.add(v, Kind::NestRoot, c + V3::new(4.4, 0.0, 0.2), 0.4, vec![]);
+                s.add(v, Kind::NestRoot, c + V3::new(-4.6, 0.0, 0.0), 0.9, vec![]);
+                for (k, x, z) in four {
+                    let p = c + V3::new(1.15 * x, 0.0, z - 0.6);
+                    s.add(v, k, p, yaw(boss - p), vec![]);
+                }
+                for (x, z) in [(-2.4, -0.6), (2.6, -0.8), (0.4, -2.6)] {
+                    v.fx.rooks(c + V3::new(x, 2.6, z), 7, true);
+                }
+            }
+            _ => {
+                let (a, b) = (c + V3::new(-9.5, 0.0, 0.0), c + V3::new(9.0, 0.0, 0.0));
+                s.front = Some((a, b, 2.0, 4.6));
+                s.plain = true;
+                for (n, (k, x, z)) in four.into_iter().enumerate() {
+                    let p = c + V3::new(-5.0 + 0.95 * x, 0.0, (z - 2.6) * 2.9);
+                    let go = vec![(0.0, Cmd::Go(b.x, p.z + 0.4, 2.5))];
+                    let i = s.add(v, k, p, 1.5, go);
+                    if n == 1 {
+                        let by = s.actors[i].id;
+                        let j = s.add(v, Kind::Jory, p, 1.5, vec![]);
+                        let id = s.actors[j].id;
+                        if let Some(f) = v.figures.get_mut(&id) {
+                            f.rides = Some(by);
+                        }
+                    }
+                }
+            }
         }
         return s;
     }
