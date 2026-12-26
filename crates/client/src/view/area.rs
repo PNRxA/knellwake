@@ -139,6 +139,9 @@ pub struct Desc {
     /// which of the gates are a wall of straw: it burns down, and ashes stay
     #[serde(default)]
     pub straw: Vec<usize>,
+    /// sea fog behind a way that is shut: middle, half its width, the line it ends at, depth
+    #[serde(default)]
+    pub bank: [f32; 4],
     #[serde(default)]
     pub spawns: Vec<Spawn>,
 }
@@ -623,6 +626,8 @@ impl Area {
             }
             mm.set_visible_instance_count(of.len() as i32);
         }
+        let [x, w, z, d] = desc.bank;
+        resolve.set_shader_parameter("bank", &Vector4::new(x, w, z, d).to_variant());
         let mut gates = Vec::new();
         resolve.set_shader_parameter(
             "roofed",
