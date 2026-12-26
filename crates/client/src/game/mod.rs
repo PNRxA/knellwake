@@ -348,6 +348,11 @@ fn read_content(args: &HashMap<String, String>) -> Reading {
         names.split(',').map(read).collect::<Vec<String>>()
     });
     let all = args.contains_key("acts");
+    // (Whoever plays a release cannot open what is not in it.)
+    let (draft, all) = (
+        draft.filter(|_| cfg!(debug_assertions)),
+        all && cfg!(debug_assertions),
+    );
     std::thread::spawn(move || {
         let c = match draft {
             Some(new) => Content::draft(&new),

@@ -18,7 +18,8 @@ fn plays(c: &std::sync::Arc<Content>, area: &AreaDef, four: bool) -> (f32, u32) 
         p.hero.dress();
         p.hero.hp = p.hero.stats.hp;
         (p.bot.explore, p.bot.thorough, p.bot.lapse) = (true, true, 0.25);
-        // What one has learned and found by then.
+        // What one has learned and found by then. (Without a branch a bot spends no points: once it
+        // stood in a map for level 21 with none of its skills, and the map seemed far too hard.)
         p.bot.branch = Some([Branch::Blade, Branch::Bell, Branch::Rose][usize::from(id.0) % 3]);
         let n = (2 * u32::from(area.level)).min(14) * u32::from(area.level > 1);
         let bag = (0..n).filter_map(|_| loot::roll(&c.loot, area.level, (0, 1.0), &mut rng));
@@ -73,7 +74,11 @@ fn plays(c: &std::sync::Arc<Content>, area: &AreaDef, four: bool) -> (f32, u32) 
     )
 }
 
+/// Maps of an act that is not in the release are not played, until it is.
 fn act(n: u8, four: bool) {
+    if !Content::game().unwrap().released(n) {
+        return println!("act {n} is shut");
+    }
     let c = Content::everything().unwrap();
     for a in c
         .areas
@@ -126,8 +131,12 @@ fn the_side_places() {
         include_str!("../../../godot/data/school.json"),
     ];
     assert_eq!(c.areas.iter().filter(|a| a.def.side).count(), all.len());
+    let game = Content::game().unwrap();
     for text in all {
         let c = Content::alone(text).unwrap();
+        if !game.released(c.areas[0].def.act) {
+            continue;
+        }
         let mut t = Table::with(c, 5);
         t.join("Ada");
         let p = &mut t.players[0];

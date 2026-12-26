@@ -783,6 +783,7 @@ impl Mirror {
         };
         let mut all: Vec<&PersonDef> = area.def.people.iter().collect();
         all.retain(|p| self.all_done(c, &p.after) && !self.any_done(c, &p.until));
+        all.retain(|p| p.before.is_none_or(|act| !c.released(act)));
         all.sort_by(|a, b| a.at.dist(at).total_cmp(&b.at.dist(at)));
         let mut seen = BTreeSet::new();
         all.retain(|p| seen.insert(&p.who));

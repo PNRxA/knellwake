@@ -501,8 +501,9 @@ fn nobody_runs_away_from_the_level_of_the_maps() {
 #[test]
 fn ways_into_later_acts_are_shut() {
     let c = Content::game().unwrap();
-    assert!(c.released(1) && !c.released(4));
-    assert!(c.leads("rowanfall").is_some() && c.leads("glasshouse").is_none());
+    assert!(c.released(1) && c.released(2) && !c.released(3) && !c.released(4));
+    assert!(c.leads("rowanfall").is_some() && c.leads("dunes").is_none());
+    assert!(c.leads("glasshouse").is_none());
     let whole = Content::everything().unwrap();
     assert!(whole.leads("glasshouse").is_some());
     assert_eq!(c.hash, whole.hash);

@@ -1114,6 +1114,8 @@ pub struct PersonDef {
     pub after: Vec<String>,
     #[serde(default)]
     pub until: Vec<String>,
+    /// Only as long as this act is not in the release.
+    pub before: Option<u8>,
     /// What there is to do with them: `smith`, `stash`.
     #[serde(default)]
     pub does: String,
@@ -1403,6 +1405,8 @@ pub struct GateDef {
     pub wall: [f32; 5],
     /// Opens when all these groups are cleared.
     pub after: Vec<String>,
+    /// And not before this act is in the release: the end of what there is to play.
+    pub act: Option<u8>,
     /// Somebody can shut it for a while.
     pub lever: Option<LeverDef>,
     /// It holds back water and nobody: while it is shut this stands under water, and one wades.
@@ -1597,6 +1601,14 @@ impl Content {
     /// Whether this act is in this release.
     pub fn released(&self, act: u8) -> bool {
         self.growth.acts.iter().any(|a| a.act == act && a.released)
+    }
+
+    /// Whether anybody may be in this area. Each host asks this before it lets somebody in: the one
+    /// switch is `released` of the act in `growth.json`.
+    pub fn is_open(&self, area: usize) -> bool {
+        self.areas
+            .get(area)
+            .is_some_and(|a| self.released(a.def.act))
     }
 
     /// Whether the experience of the long campaign counts.

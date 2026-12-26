@@ -32,7 +32,8 @@
   ],
   "events": [
     { "key": "posts", "name": "act2/posts", "text": "act2/posts_do", "place": ["low", "mid", "high"], "radius": 3.2, "toll": 1, "keep": 9999, "story": true, "gold": 40 },
-    { "key": "price", "name": "act2/price", "text": "act2/price_do", "place": ["scare", "well", "rick"], "radius": 2.2, "hold": 2, "keep": 9999, "story": true, "side": true, "gold": 45, "loot": 2 }
+    { "key": "price", "name": "act2/price", "text": "act2/price_do", "place": ["scare", "well", "rick"], "radius": 2.2, "hold": 2, "keep": 9999, "story": true, "side": true, "gold": 45, "loot": 2 },
+    { "key": "clapper", "name": "act2/clapper", "text": "act2/clapper_do", "place": "top", "radius": 2.2, "hold": 1.5, "after": ["threshing"], "keep": 9999, "story": true, "gold": 60 }
   ],
   "people": [
     { "who": "dad_pell", "place": "foot", "by": [-3, -4.4], "yaw": 60, "says": [ { "text": "act2/dad_foot" }, { "text": "act2/dad_posts", "after": ["posts"] }, { "text": "act2/dad_after", "after": ["threshing"] } ] },
@@ -44,8 +45,10 @@
     { "who": "nine_rooks", "place": "low", "by": [-9, -2.6], "yaw": 90, "after": ["rookery/nine_rooks=1"], "says": [ { "text": "act2/rooks_wait" } ] },
     { "who": "nine_rooks", "place": "low", "by": [-9, -2.6], "yaw": 90, "after": ["rookery/nine_rooks=2"], "says": [ { "text": "act2/rooks_gone" } ] },
     { "who": "jory", "place": "top", "by": [4.4, -16], "yaw": 200, "after": ["threshing"], "says": [ { "text": "act2/jory_hill" } ] },
-    { "who": "mum_pell", "place": "top", "by": [6, -15.6], "yaw": 220, "after": ["threshing"], "says": [ { "text": "act2/mum_hill" } ] }
+    { "who": "mum_pell", "place": "top", "by": [6, -15.6], "yaw": 220, "after": ["threshing"], "says": [ { "text": "act2/mum_hill" } ] },
+    { "who": "osk", "place": "top", "by": [-2.2, -17.6], "yaw": 190, "after": ["threshing"], "before": 3, "says": [ { "text": "act2/osk_fog" }, { "text": "act2/osk_wait", "after": ["clapper"] } ] }
   ],
+  "sluices": [ { "place": "top", "key": "to_sea", "wall": [-3.4, -20, 3.4, -20, 0.5], "after": ["threshing"], "act": 3 } ],
   "lights": { "mesh": "lantern", "r": 0.25 },
   "road": { "kind": "mud", "width": 4.4, "hedge": "hedge_gold", "off": [6.2, 8.2], "long": [8, 16], "gap": [8, 14], "fields": 12, "skew": 0.12 },
   "hazards": [

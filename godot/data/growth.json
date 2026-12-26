@@ -2,7 +2,7 @@
   "acts": [
     { "act": 1, "name": "Saint Ebb's Cloister", "released": true, "whole": true },
     { "act": 2, "name": "Rowanfall", "released": true, "whole": true },
-    { "act": 3, "name": "Saltmere", "released": true, "whole": false },
+    { "act": 3, "name": "Saltmere", "released": false, "whole": false },
     { "act": 4, "name": "The Vetch Glasshouse", "released": false, "whole": false }
   ],
   "tiers": [

@@ -1,6 +1,6 @@
 # The campaign
 
-A plan. **First release: acts 1 to 3**, whole, 6 to 7.5 hours for a first playthrough. Acts 4 to 7 come as updates and are here only so that the story knows where it goes. Built so far: **acts 1 to 3**, all maps, steps and bosses; still to come are charms, relics, mastery and the end of the release. What is different from this plan is said where it is. **H**: made by hand. **P**: put together from pieces by the map tool. Times are estimates from counting; only people playing can tell.
+A plan. **First release: acts 1 and 2** (see "Where the first release ends"); act 3 is made as far as its maps, steps and bosses, and comes with the first update. Acts 4 to 7 come as updates and are here only so that the story knows where it goes. Built so far: **acts 1 to 3**, all maps, steps and bosses; charms, relics and mastery wait on the branch `act3-later`. What is different from this plan is said where it is. **H**: made by hand. **P**: put together from pieces by the map tool. Times are estimates from counting; only people playing can tell.
 
 | One act of the release | How much | Minutes |
 | --- | --- | --- |
@@ -139,7 +139,12 @@ times and it comes along; it barks before anything that is hidden.
 **Mini-bosses.** *The Harbourmaster* `harbourmaster` (salt pans): brass coat, keys instead of fingers. Opens and shuts **sluices**: the water of single basins goes up and down as he likes; stands dry himself, and is helpless where he gets wet. The wheels can be turned by the players, too. `key` (thrust, lane 4 x 0.8 m, 0.8 s), `open` (a basin fills in 3 s, 1.4 s), `whistle` (Cocklers).
 *The Eel Father* `eel_father` (sea wall): seen only as a **wave** along the wall; bites up where stones are wet, so the storm shows where next. After four misses he lies across the wall for 5 s. `bite` (circle 2.4 m, 1.1 s), `coil` (two lanes across the wall leave 4 m between them, 1.4 s), `spray` (wets 12 m of wall).
 
-## The end of the first release
+## Where the first release ends
+
+Old Harrow lies down, and the **second clapper** lies in the stubble where he stood: taking it up is the last step (`threshing_hill/clapper`), and it is kept. Behind him the way down to the sea is shut by a hurdle, and Brother Osk stands in front of it: *"The road to the sea goes down there. At the moment it is full of fog, and the fog is full of road."* One can go on playing acts 1 and 2, and the second night is open.
+With the update the hurdle is open for whoever has beaten Old Harrow, also with a character saved before, and Osk is gone from there. The switch is one word, see `CONTENT.md`, "Acts".
+
+## The end of act 3
 
 The Tidewife falls at lowest water, and for the first time in the game **three bells answer each other**: the Cloister's, Rowanfall's, hers, each with one stroke, far apart. The mist over Saltmere lifts, and it is day for as long as one stays. At the lightship all are on deck who came along or were let live; each has one sentence, by what was chosen. Fenn sails, or lights the lamp. Tamsin hangs three clappers over the
 anvil: *"Three. That will do for tonight."* The dead of the three maps lie down where they stand, and nothing gets up in them until somebody wants it to. Then the names of those who played, how long, how many novices lived, what was chosen; the credits; and back to the deck, where one can go on.

@@ -144,6 +144,7 @@ A **relic** is an item of the last rarity with a rule of its own (`effects`, see
 ## Acts, and what is in this release
 
 `growth.json`, `acts`: `released` (its areas can be entered; the ways into others are shut, and the boss of the last open area opens the next tier) and `whole` (all of its maps are in the game). Areas and kinds have an `act` (1 if nothing is said). `content.released(act)` tells which figures and sounds have to be there.
+**The switch for an act** is its `released` in `growth.json`. While it is `false` each host refuses to let anybody into its areas (`Content::is_open`: ways, waypoints, saves from later, friends, worlds that go on without their host), and its maps are not played by the tests. A gate with `act` stays shut until that act is released; a person with `before` is there only until then. `--acts` and `--draft` of the client work in debug builds only. `tests/release.rs` proves all this, and that a character saved at the end goes on after the switch.
 `Content::game()` is this release; `Content::everything()` has all ways open, for tests.
 
 **Experience.** Until act 1 is `whole`, levels come as in the short version (`xp.first`, `grow`). From then on `xp.long` counts: `each` for one level, times what the level makes of enemies, and by how far somebody is above the place: `above` [1, 0.6, 0.25, 0.08, 0.02], `below` 1.25. So one map is about one level, and whoever clears everything

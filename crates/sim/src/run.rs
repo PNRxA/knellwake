@@ -365,7 +365,8 @@ impl Run {
     pub(crate) fn gates(&mut self, c: &Content) {
         let open = |i: usize, g: &crate::content::GateDef| {
             let shut = self.levers.get(i).is_some_and(|l| l.1 > 0.0);
-            !shut && g.after.iter().all(|k| self.cleared(k, c))
+            let there = g.act.is_none_or(|act| c.released(act));
+            there && !shut && g.after.iter().all(|k| self.cleared(k, c))
         };
         let gates = c.areas[self.area].def.gates.iter().enumerate();
         let ours = u32::MAX.checked_shl(gates.len() as u32).unwrap_or(0);
