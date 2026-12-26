@@ -231,8 +231,24 @@ impl Yard<'_> {
         way.map(|(go, _)| go)
     }
 
+    /// Whether not even this alone can be got away from, by dodging twice either. (On open ground
+    /// that must not be: for the tests.)
+    pub fn cornered(&self, me: &Runner, new: &[Coming]) -> bool {
+        let vels = [me.vel, V2::ZERO, -me.vel];
+        let hit = |v: &V2| {
+            let me = Runner { vel: *v, ..*me };
+            self.answer(&me, new).is_none() && self.dodges(&me, new, true).is_none()
+        };
+        vels.iter().any(hit)
+    }
+
     /// Which way they can go, and when they have to dodge.
     pub fn answer(&self, me: &Runner, coming: &[Coming]) -> Option<(V2, Option<f32>)> {
+        self.dodges(me, coming, false)
+    }
+
+    /// `twice`: and once more, as soon as they can.
+    fn dodges(&self, me: &Runner, coming: &[Coming], twice: bool) -> Option<(V2, Option<f32>)> {
         let end = coming.iter().map(Coming::ends).fold(self.react, f32::max);
         // (What comes later than that is seen in time.)
         let end = end.min(4.0) + STEP;
@@ -254,7 +270,7 @@ impl Yard<'_> {
         };
         let coming: Vec<Coming> = coming.iter().filter(burns).cloned().collect();
         let gets = |go: V2, at: Option<f32>| {
-            let ok = self.gets_away(from, go, at, me, &coming, end);
+            let ok = self.gets_away(from, go, (at, twice), me, &coming, end);
             ok.then_some((go, at))
         };
         // To stay is an answer as well; then to walk, and only then to dodge.
@@ -276,7 +292,7 @@ impl Yard<'_> {
         &self,
         from: V2,
         go: V2,
-        dodge: Option<f32>,
+        (dodge, twice): (Option<f32>, bool),
         me: &Runner,
         coming: &[Coming],
         end: f32,
@@ -286,6 +302,11 @@ impl Yard<'_> {
         let (mut p, mut t) = (from, self.react);
         while t < end {
             let since = dodge.map_or(-1.0, |at| t - at);
+            let since = if twice && since >= d.cooldown {
+                since - d.cooldown
+            } else {
+                since
+            };
             let rolls = (0.0..d.secs).contains(&since);
             // (Safe a little shorter than it says: steps are coarse.)
             let safe = since >= 0.0 && since < d.safe - STEP / 2.0;

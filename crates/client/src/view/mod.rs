@@ -40,6 +40,7 @@ mod painter;
 pub mod pose;
 pub mod talk;
 pub mod topple;
+mod warned;
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -902,6 +903,11 @@ impl View {
         self.slow -= dt;
         let fx_dt = dt * creep;
         self.fx.centre = self.centre;
+        let throws = |f: &&Figure| {
+            f.kind == Kind::Weathercock && f.act.is_some_and(|a| a.0 == Act::Feathers)
+        };
+        let cocks = self.figures.values().filter(throws);
+        self.fx.cocks = cocks.map(|f| f.pose.pos).collect();
         self.fx.sea = self.area.as_ref().is_some_and(|a| a.has_sea());
         // limbs
         let mut events = Vec::new();
@@ -1170,6 +1176,9 @@ impl View {
         self.fx.real = dt;
         self.fx.advance(fx_dt, &foes);
         self.upload(&bodies);
+        let plants = self.area.as_mut().and_then(area::Area::plants);
+        let size = [self.size.0 as usize, self.size.1 as usize];
+        self.fx.free_rims(size, [self.org.x, self.org.y], plants);
         self.fx.flush();
     }
 

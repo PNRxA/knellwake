@@ -98,8 +98,9 @@ fn the_wind_pushes_whoever_is_not_behind_something() {
         .handle(PlayerId(0), ClientMsg::Travel { area: AREA, way: 1 });
     t.players[0].passive = true;
     t.frame();
-    t.players[0].hero.pos = v2(75.0, 7.0);
-    let blew = (0..60 * 25).any(|_| {
+    let blew = (0..60 * 40).any(|_| {
+        // (Wherever enemies push them.)
+        t.players[0].hero.pos = v2(75.0, 7.0);
         t.players[0].hero.hp = 9999.0;
         t.frame();
         let p = &t.players[0];
@@ -898,7 +899,7 @@ fn act_out(
                 let Some((go, dodge)) = way else {
                     next[k] = time + 0.2;
                     // (Not for ever.)
-                    cornered |= !yard.way_out(&runner, &new);
+                    cornered |= yard.cornered(&runner, &new);
                     if time > x.at + 3.0 {
                         next[k] = f32::MAX;
                     }

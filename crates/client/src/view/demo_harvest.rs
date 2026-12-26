@@ -232,6 +232,9 @@ fn key(kind: Kind) -> &'static str {
         Kind::StrawBeast => "strawbeast",
         Kind::RibbonCow => "ribbon_cow",
         Kind::Weathercock => "weathercock",
+        Kind::Windfall => "windfall",
+        Kind::Toper => "toper",
+        Kind::ToperHome => "toper_home",
         Kind::Novice => "novice",
         Kind::Delver => "delver",
         Kind::OpenGrave => "open_grave",
@@ -441,6 +444,8 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
             0.6,
             vec![],
         );
+        // (crowns open and large ones give way only for somebody who plays)
+        v.me = s.actors.last().map(|a| a.id);
         return s;
     }
     if who == "warnings" {

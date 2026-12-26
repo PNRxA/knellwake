@@ -1,0 +1,338 @@
+{
+  "version": 3,
+  "sheet": {
+    "name": "Hester",
+    "level": 5,
+    "look": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "xp": 310.0,
+  "gold": 3448,
+  "learned": [],
+  "worn": [
+    {
+      "base": 10,
+      "rarity": 2,
+      "level": 1,
+      "affixes": [
+        {
+          "id": 8,
+          "value": 11
+        },
+        {
+          "id": 4,
+          "value": 5
+        },
+        {
+          "id": 7,
+          "value": 4
+        },
+        {
+          "id": 3,
+          "value": 5
+        }
+      ],
+      "relic": 0
+    },
+    {
+      "base": 30,
+      "rarity": 2,
+      "level": 2,
+      "affixes": [
+        {
+          "id": 6,
+          "value": 4
+        },
+        {
+          "id": 3,
+          "value": 7
+        },
+        {
+          "id": 4,
+          "value": 3
+        },
+        {
+          "id": 2,
+          "value": 3
+        }
+      ],
+      "relic": 0
+    },
+    {
+      "base": 1,
+      "rarity": 1,
+      "level": 2,
+      "affixes": [
+        {
+          "id": 9,
+          "value": 2
+        },
+        {
+          "id": 1,
+          "value": 4
+        }
+      ],
+      "relic": 0
+    },
+    {
+      "base": 52,
+      "rarity": 4,
+      "level": 3,
+      "affixes": [
+        {
+          "id": 1,
+          "value": 4
+        },
+        {
+          "id": 6,
+          "value": 7
+        },
+        {
+          "id": 7,
+          "value": 5
+        }
+      ],
+      "relic": 11
+    },
+    {
+      "base": 41,
+      "rarity": 2,
+      "level": 3,
+      "affixes": [
+        {
+          "id": 3,
+          "value": 15
+        },
+        {
+          "id": 6,
+          "value": 5
+        },
+        {
+          "id": 8,
+          "value": 5
+        }
+      ],
+      "relic": 0
+    },
+    {
+      "base": 21,
+      "rarity": 1,
+      "level": 3,
+      "affixes": [
+        {
+          "id": 3,
+          "value": 14
+        },
+        {
+          "id": 4,
+          "value": 5
+        }
+      ],
+      "relic": 0
+    }
+  ],
+  "pack": [
+    {
+      "base": 21,
+      "rarity": 0,
+      "level": 4,
+      "affixes": [],
+      "relic": 0
+    },
+    {
+      "base": 52,
+      "rarity": 2,
+      "level": 4,
+      "affixes": [
+        {
+          "id": 8,
+          "value": 7
+        },
+        {
+          "id": 1,
+          "value": 4
+        },
+        {
+          "id": 6,
+          "value": 6
+        }
+      ],
+      "relic": 0
+    },
+    {
+      "base": 41,
+      "rarity": 0,
+      "level": 4,
+      "affixes": [],
+      "relic": 0
+    },
+    {
+      "base": 20,
+      "rarity": 0,
+      "level": 4,
+      "affixes": [],
+      "relic": 0
+    },
+    {
+      "base": 50,
+      "rarity": 0,
+      "level": 4,
+      "affixes": [],
+      "relic": 0
+    },
+    {
+      "base": 41,
+      "rarity": 0,
+      "level": 3,
+      "affixes": [],
+      "relic": 0
+    }
+  ],
+  "stash": [
+    {
+      "base": 30,
+      "rarity": 0,
+      "level": 1,
+      "affixes": [],
+      "relic": 0
+    },
+    {
+      "base": 52,
+      "rarity": 1,
+      "level": 1,
+      "affixes": [
+        {
+          "id": 1,
+          "value": 3
+        }
+      ],
+      "relic": 0
+    },
+    {
+      "base": 52,
+      "rarity": 0,
+      "level": 1,
+      "affixes": [],
+      "relic": 0
+    },
+    {
+      "base": 51,
+      "rarity": 2,
+      "level": 1,
+      "affixes": [
+        {
+          "id": 2,
+          "value": 8
+        },
+        {
+          "id": 8,
+          "value": 11
+        },
+        {
+          "id": 5,
+          "value": 2
+        },
+        {
+          "id": 6,
+          "value": 4
+        }
+      ],
+      "relic": 0
+    },
+    {
+      "base": 52,
+      "rarity": 0,
+      "level": 1,
+      "affixes": [],
+      "relic": 0
+    },
+    {
+      "base": 10,
+      "rarity": 0,
+      "level": 1,
+      "affixes": [],
+      "relic": 0
+    },
+    {
+      "base": 1,
+      "rarity": 0,
+      "level": 1,
+      "affixes": [],
+      "relic": 0
+    },
+    {
+      "base": 31,
+      "rarity": 1,
+      "level": 1,
+      "affixes": [
+        {
+          "id": 7,
+          "value": 2
+        }
+      ],
+      "relic": 0
+    },
+    {
+      "base": 50,
+      "rarity": 0,
+      "level": 1,
+      "affixes": [],
+      "relic": 0
+    }
+  ],
+  "tier": 0,
+  "ways": [
+    [
+      11,
+      5
+    ],
+    [
+      12,
+      14
+    ]
+  ],
+  "story": {
+    "almonry/iron": 0,
+    "almonry/novice": 0,
+    "graveyard/loud": 0,
+    "graveyard/novice": 0,
+    "lych_lane/dog": 0,
+    "lych_lane/shrine_1": 0,
+    "lych_lane/shrine_2": 0,
+    "lych_lane/shrine_3": 0
+  },
+  "quiet": [
+    [
+      0,
+      10,
+      262143
+    ],
+    [
+      0,
+      11,
+      262143
+    ],
+    [
+      0,
+      12,
+      33554431
+    ],
+    [
+      0,
+      1,
+      131079
+    ]
+  ],
+  "at": [
+    12,
+    3
+  ]
+}

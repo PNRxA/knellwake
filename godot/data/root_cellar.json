@@ -1,0 +1,45 @@
+{
+  "id": 23,
+  "act": 2,
+  "key": "root_cellar",
+  "name": "The Root Cellar",
+  "level": 10,
+  "side": true,
+  "danger": 1.6,
+  "start": [13, 13],
+  "walk": [
+    {"poly": [[0, 0], [26, 0], [26, 11], [0, 11]]},
+    {"poly": [[10.6, 10], [15.4, 10], [15.4, 16], [10.6, 16]]}
+  ],
+  "props": [
+    {"mesh": "root_shelf", "at": [6.4, 7.6], "r": 0.45, "to": [2.4, 0], "mid": true},
+    {"mesh": "root_shelf", "at": [19.6, 7.6], "r": 0.45, "to": [2.4, 0], "mid": true},
+    {"mesh": "root_shelf", "at": [13, 4.6], "r": 0.45, "to": [2.4, 0], "mid": true},
+    {"mesh": "root_shelf", "at": [3.6, 3.4], "r": 0.45, "to": [1.6, 0], "mid": true},
+    {"mesh": "root_shelf", "at": [22.4, 3.4], "r": 0.45, "to": [1.6, 0], "mid": true},
+    {"mesh": "straw_bin", "at": [1.2, 9.6], "r": 0.6},
+    {"mesh": "straw_bin", "at": [24.8, 9.6], "r": 0.6},
+    {"mesh": "cask_stack", "at": [9, 0.9], "r": 0.8},
+    {"mesh": "basket_stack", "at": [17.4, 0.8], "r": 0.4}
+  ],
+  "waypoints": [],
+  "groups": [
+    {"key": "asleep", "zone": [13, 6, 12], "rest": [13, 13], "side": true, "left": 0, "waves": [[
+      {"foe": "windfall", "n": 5, "at": [6, 5.4], "within": 2.4, "more": false},
+      {"foe": "windfall", "n": 5, "at": [20, 5.4], "within": 2.4, "more": false},
+      {"foe": "windfall", "n": 5, "at": [13, 2], "within": 2.4, "more": false}
+    ]]}
+  ],
+  "events": [
+    {"key": "shelf", "name": "act2/cellar_shelf", "text": "act2/cellar_do", "points": [[13, 1.6]], "radius": 1.4, "hold": 3, "keep": 9999, "story": true, "side": true, "gives": "weapon", "loot": 2, "gold": 60}
+  ],
+  "finds": [
+    {"kind": "note", "at": [11.6, 11.4], "text": "act2/note_cellar"},
+    {"kind": "pot", "at": [2.2, 1.2]},
+    {"kind": "pot", "at": [23.8, 1.2]},
+    {"kind": "gold", "at": [24.6, 5.8]}
+  ],
+  "exits": [
+    {"at": [13, 15.2, 1.2], "to": "orchards", "arrive": [108, 151.6]}
+  ]
+}

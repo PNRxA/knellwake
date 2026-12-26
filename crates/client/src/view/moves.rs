@@ -108,6 +108,14 @@ pub enum Act {
     Startle,
     Feathers,
     Crow,
+    /// a windfall comes at one
+    Bump,
+    /// and goes to pieces
+    Burst,
+    /// a Toper swings his jug
+    JugSwipe,
+    /// and falls flat on whoever is there
+    Totter,
     // later in the cloister (beast/choir.rs)
     Alarm,
     Dig,
@@ -129,7 +137,7 @@ pub enum Act {
 }
 
 impl Act {
-    pub const BEASTS: [Act; 71] = [
+    pub const BEASTS: [Act; 75] = [
         Act::Peck,
         Act::Hop,
         Act::Flare,
@@ -184,6 +192,10 @@ impl Act {
         Act::Startle,
         Act::Feathers,
         Act::Crow,
+        Act::Bump,
+        Act::Burst,
+        Act::JugSwipe,
+        Act::Totter,
         Act::Alarm,
         Act::Dig,
         Act::Spade,
@@ -256,6 +268,10 @@ impl Act {
             ("strawbeast", "startle" | "stampede") => Act::Startle,
             ("weathercock", "feathers") => Act::Feathers,
             ("weathercock", "crow") => Act::Crow,
+            ("windfall", "bump") => Act::Bump,
+            ("windfall", "burst") => Act::Burst,
+            ("toper", "swipe") => Act::JugSwipe,
+            ("toper", "fall") => Act::Totter,
             ("novice", "alarm") => Act::Alarm,
             ("delver", "dig") => Act::Dig,
             ("delver", "spade") => Act::Spade,
@@ -425,6 +441,10 @@ pub fn get(a: Act) -> &'static Move {
         Act::Startle => &R_STARTLE,
         Act::Feathers => &R_FEATHERS,
         Act::Crow => &R_CROW,
+        Act::Bump => &O_BUMP,
+        Act::Burst => &O_BURST,
+        Act::JugSwipe => &O_SWIPE,
+        Act::Totter => &O_TOTTER,
         Act::Dig => &C_DIG,
         Act::Spade => &C_SPADE,
         Act::Climb => &C_CLIMB,
@@ -601,6 +621,23 @@ static R_STARTLE: Move = beast(
 );
 static R_FEATHERS: Move = beast(0.8, 1.45, &[]);
 static R_CROW: Move = beast(1.2, 2.4, &[]);
+static O_BUMP: Move = beast(0.5, 1.0, &[(0.48, Cue::Dust(0.3))]);
+static O_BURST: Move = beast(0.3, 0.7, &[(0.29, Cue::Juice(16)), (0.30, Cue::Dust(0.5))]);
+static O_SWIPE: Move = beast(
+    0.85,
+    1.7,
+    &[(0.80, Cue::Cut(2.2, 0.9)), (0.86, Cue::Juice(6))],
+);
+static O_TOTTER: Move = beast(
+    1.0,
+    3.1,
+    &[
+        (0.99, Cue::Stamp(1.0)),
+        (1.0, Cue::Dust(1.4)),
+        (1.0, Cue::Straw(9)),
+        (1.02, Cue::Juice(12)),
+    ],
+);
 static C_DIG: Move = beast(
     1.10,
     1.80,

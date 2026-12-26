@@ -282,7 +282,7 @@ fn a_guest_sees_the_hosts_inn() {
     }
     assert_eq!(steps(&t, 2), [1, 1, 1]);
     // The host comes farther, and it is mended for all.
-    t.world.open_ways(&ways(&["rowanfall"]));
+    t.world.open_ways(&ways(&["orchards"]));
     t.run(1.5, |_| false);
     assert_eq!(steps(&t, 2), [2, 2, 2]);
 }

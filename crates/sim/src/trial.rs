@@ -103,7 +103,7 @@ impl Table {
                 p.bytes += bytes.len();
                 p.mirror.take(&self.content, &msg);
                 for o in p.hero.take(&p.mirror, &msg) {
-                    if let Out::Send(m) = o {
+                    if let Out::Send(m) | Out::SaveThen(m) = o {
                         self.world.handle(p.id, m);
                     }
                 }
@@ -139,7 +139,7 @@ impl Table {
             };
             for o in p.hero.step(FRAME, &input, &mut p.mirror) {
                 match o {
-                    Out::Send(m) => {
+                    Out::Send(m) | Out::SaveThen(m) => {
                         let bytes = encode(&m).expect("a trial");
                         let m = decode(&bytes, MAX_CLIENT_BYTES).expect("a trial");
                         self.world.handle(p.id, m);

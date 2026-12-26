@@ -7,7 +7,9 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use knell_protocol::{Angle, ClientMsg, EnemyId, HeroAct, Item, PlayerId, PlayerState, ServerMsg};
+use knell_protocol::{
+    Angle, ClientMsg, EnemyId, HeroAct, Item, Laid, PlayerId, PlayerState, ServerMsg,
+};
 
 use crate::content::{AttackDef, Content, FindKind, HeroDef, On, Slot, Stat, Strike, Where};
 use crate::geom::{Rng, V2, turn, v2};
@@ -22,6 +24,8 @@ const MERCY: f32 = 0.35;
 /// A button pressed so shortly before it is possible still counts.
 const EARLY: f32 = 0.35;
 const FLINCH: f32 = 0.22;
+/// Falls are at the same place if they are no farther apart.
+const SAME_PLACE: f32 = 25.0;
 /// A shrine strengthens those who are as near as this.
 const BLESSES: f32 = 9.0;
 /// States a second.
@@ -50,6 +54,11 @@ pub enum Out {
     /// Something has caught up with us, and we were put ahead of it.
     Shoved,
     Send(ClientMsg),
+    /// Write the character to the disk now, and only when that has worked send this. If it has not:
+    /// send what [`Hero::cannot`] says.
+    SaveThen(ClientMsg),
+    /// Write the character to the disk soon.
+    Save,
     /// The chain (0-2) or a skill (0-3) begins: `AttackDef` in `Content::hero`.
     Swing(usize),
     Skill(usize),
@@ -185,7 +194,7 @@ pub struct Burning {
 }
 
 pub struct Hero {
-    content: Arc<Content>,
+    pub(crate) content: Arc<Content>,
     /// The kit as tree and relics have made it. For cooldowns, sizes and names in the picture take
     /// this and not the one of the content.
     pub kit: Arc<HeroDef>,
@@ -193,6 +202,12 @@ pub struct Hero {
     pub(crate) pending: Vec<Pending>,
     /// Seconds until something that goes round can hit us again.
     brushed: f32,
+    /// What we have laid out in a trade, the room we have told, and whether there is one.
+    /// Where we have gone down since we began to play: area and place.
+    falls: Vec<(u8, V2)>,
+    pub(crate) laid: Laid,
+    pub(crate) told_room: u8,
+    pub(crate) trading: bool,
     pub(crate) boosts: Vec<Boost>,
     pub(crate) bleeds: Vec<Bleed>,
     /// How often each skill can be used at once, now.
@@ -262,6 +277,10 @@ impl Hero {
         // (Another table than the one it was won by: never more than the next level at once.)
         let most = needed(&content, save.sheet.level) - 1.0;
         save.xp = save.xp.min(most.max(0.0));
+        if save.mark == 0 {
+            save.mark =
+                crate::geom::mix(&[seed, save.gold.into(), save.xp.to_bits().into()]).max(1);
+        }
         let stats = stats(&content, &save);
         let (kit, rules, _) = crate::growth::build(&content, &save);
         Self {
@@ -270,6 +289,10 @@ impl Hero {
             powers: rules.into_iter().map(Power::from).collect(),
             pending: Vec::new(),
             brushed: 0.0,
+            falls: Vec::new(),
+            laid: Laid::default(),
+            told_room: 0,
+            trading: false,
             boosts: Vec::new(),
             bleeds: Vec::new(),
             scorch_in: 0.0,
@@ -320,6 +343,7 @@ impl Hero {
     /// Takes in what the world says about us.
     pub fn take(&mut self, m: &Mirror, msg: &ServerMsg) -> Vec<Out> {
         let mut out = Vec::new();
+        self.trades(m, msg, &mut out);
         match msg {
             ServerMsg::Shoved { pos } if !self.downed => {
                 self.place((*pos).into());
@@ -395,7 +419,7 @@ impl Hero {
         }
     }
 
-    fn is_host(&self, m: &Mirror) -> bool {
+    pub(crate) fn is_host(&self, m: &Mirror) -> bool {
         !m.friends.values().any(|f| f.info.host)
     }
 
@@ -573,6 +597,23 @@ impl Hero {
         (self.act, self.since) = (act, 0.0);
     }
 
+    /// Whether it is time to offer a gentle world: they have gone down three times at about the same
+    /// place, in a world of their own that is not gentle, and nobody has asked them before. Then
+    /// call [`Self::gentle_asked`], whatever they answer.
+    pub fn struggles(&self, m: &Mirror) -> bool {
+        let Some((area, at)) = self.falls.last() else {
+            return false;
+        };
+        let here = |f: &&(u8, V2)| f.0 == *area && f.1.dist(*at) < SAME_PLACE;
+        let often = self.falls.iter().filter(here).count() >= 3;
+        often && !self.save.asked && m.ease != crate::GENTLE && self.is_host(m)
+    }
+
+    /// They have been asked, and will not be again.
+    pub fn gentle_asked(&mut self) {
+        self.save.asked = true;
+    }
+
     /// Seconds until our own blow lets us walk again. (A dodge breaks it off at once.)
     pub fn busy(&self) -> f32 {
         self.blow.as_ref().map_or(0.0, |b| {
@@ -645,6 +686,7 @@ impl Hero {
         }
         self.fly(dt, m, ground, open, &mut out);
         self.powers_step(dt, &content, m, &mut out);
+        self.room_changes(m, &mut out);
         self.tell_in -= dt;
         if self.tell_in <= 0.0 {
             self.tell_in = (self.tell_in + 1.0 / STATES).max(0.0);
@@ -1343,6 +1385,7 @@ impl Hero {
             self.downed = true;
             (self.blow, self.dodging, self.lifting, self.wants) = (None, None, None, None);
             self.begin(HeroAct::Downed);
+            self.falls.push((m.area.area, self.pos));
             out.push(Out::Down);
             out.push(Out::Send(ClientMsg::Downed));
         }

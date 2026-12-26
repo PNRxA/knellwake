@@ -304,7 +304,7 @@ impl Stage {
         let Some(me) = self.me else { return };
         let here = v3(hero.pos);
         match o {
-            Out::Send(_) => {}
+            Out::Send(_) | Out::SaveThen(_) | Out::Save => {}
             // (A place of its own for this is still to come.)
             Out::Shoved => {
                 view.hit(me, Vector3::UP, 1.0, true);

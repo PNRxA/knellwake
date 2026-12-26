@@ -73,7 +73,7 @@ pub struct FoeView {
     pub snap: EnemySnap,
     /// On our side: nobody can hurt it.
     pub friend: bool,
-    /// Strikes at nobody by itself (`StartleDef`).
+    /// Nobody has to fight it: cattle, barrels, windfalls.
     pub grazes: bool,
     track: Track,
 }
@@ -202,6 +202,8 @@ pub struct Mirror {
     pub friends: BTreeMap<PlayerId, Friend>,
     /// How far each of those who are down has been helped up, 0 to 1. Also oneself.
     pub lifts: BTreeMap<PlayerId, f32>,
+    /// The trade we are in, or are asked for.
+    pub trade: Option<knell_protocol::TradeView>,
     pub threats: Vec<Threat>,
     pub shots: Vec<Shot>,
     pub dangers: Vec<Danger>,
@@ -252,6 +254,7 @@ impl Default for Mirror {
             foes: BTreeMap::new(),
             friends: BTreeMap::new(),
             lifts: BTreeMap::new(),
+            trade: None,
             threats: Vec::new(),
             shots: Vec::new(),
             dangers: Vec::new(),
@@ -478,6 +481,8 @@ impl Mirror {
                     self.gone.pop_front();
                 }
             }
+            ServerMsg::Trade(t) => self.trade = Some(t.clone()),
+            ServerMsg::TradeOver { .. } => self.trade = None,
             ServerMsg::Lifting { player, part } => {
                 self.lifts.insert(*player, f32::from(*part) / 255.0);
             }
@@ -580,7 +585,9 @@ impl Mirror {
                 face,
                 snap: *e,
                 friend: c.foe(e.kind).is_some_and(|d| d.friend),
-                grazes: c.foe(e.kind).is_some_and(|d| d.startles.is_some()),
+                grazes: c
+                    .foe(e.kind)
+                    .is_some_and(|d| d.thing && d.last.is_some() || d.startles.is_some()),
                 track: Track::default(),
             });
             f.track.add(s.at, pos, face);
@@ -742,7 +749,7 @@ impl Mirror {
         };
         let far = c.areas.iter().rposition(been).unwrap_or(0);
         let before = c.areas[..far].iter();
-        before.filter(|a| a.def.act == act).count()
+        before.filter(|a| a.def.act == act && !a.def.side).count()
     }
 
     /// Who is here just now for somebody at `at`, and what they have to say.
