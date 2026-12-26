@@ -841,6 +841,10 @@ impl Smoke {
         if let Some(n) = &mut self.film {
             g.settings.reduced_flash = true;
             let changes = g.going.is_some() || g.hud.dark > 0.0;
+            // (A number is left out between one film and the next: these two pictures don't follow each other.)
+            if changes && self.films == 0 {
+                *n += 1;
+            }
             self.films = if changes {
                 6
             } else {

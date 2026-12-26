@@ -93,7 +93,7 @@ broken)
   try unhurt "nothing has hurt" --smoke=solo --begin=almonry:2 --only=1 --break=unhurt
   try mute "never heard" --smoke=solo --begin=almonry:2 --only=1 --break=mute
   keep; exit $BAD ;;
-tour) "$ROOT/scripts/play.sh" 1200 "$T/tour.log" --smoke=solo --tour=1 ${FILM:+--film=1 --out=$OUT} --begin=${BEGIN:-gatehouse:7} --seed=5 --shots=none ${QUALITY:+--quality=$QUALITY} --user="$T/u"; RC=$?; keep; exit $RC ;;
+tour) "$ROOT/scripts/play.sh" ${WALL:-3600} "$T/tour.log" --smoke=solo --tour=1 ${FILM:+--film=1 --out=$OUT} --begin=${BEGIN:-gatehouse:7} --seed=5 --shots=none ${QUALITY:+--quality=$QUALITY} --user="$T/u"; RC=$?; keep; exit $RC ;;
 tapes)
   # From the areas in which these fights are; whoever plays has things of that level.
   mkdir -p "$ROOT/crates/client/tests/tapes"; BAD=0

@@ -69,8 +69,12 @@ impl Smoke {
                 slow: x.slow,
                 ..Tour::default()
             };
-        } else if x.t > 8.0 {
-            // (Already there: nothing to load.)
+        } else if x.t > 60.0 {
+            let s = format!("no way to {} within a minute, now in {here:?}", a.def.key);
+            return self.end(g, Err(s));
+        } else if x.t > 8.0 && here == Some(a.def.id) && g.going.is_none() && g.loaded.is_none() {
+            // Already there: nothing to load.
+            godot_print!("SMOKE: to {}: was there already", a.def.key);
             x = Tour {
                 n: x.n + 1,
                 slow: x.slow,
@@ -93,6 +97,18 @@ impl Smoke {
         w.save.ways = all
             .map(|a| (a.def.id, (1 << a.def.waypoints.len()) - 1))
             .collect();
+        // (And nobody lies in wait beside it: with enemies near one can't go on. All others are there, and are drawn.)
+        for a in g.content.areas.iter().map(|a| &a.def) {
+            let Some(stone) = a.waypoints.first() else {
+                continue;
+            };
+            let near = |z: &[f32; 3]| (z[0] - stone.at.x).hypot(z[1] - stone.at.z) < z[2] + 30.0;
+            let beside = a.groups.iter().enumerate().filter(|(_, g)| near(&g.zone));
+            let bits = beside.fold(0u32, |b, (i, _)| b | 1 << i);
+            if bits != 0 {
+                w.save.quiet.push((0, a.id, bits));
+            }
+        }
         g.saves.store(0, &w)
     }
 }
