@@ -659,12 +659,12 @@
     "fall": { "secs": 2.4, "times": 1.35 },
     "mind": [ { "stay": { "radius": 15 } } ],
     "attacks": [
-      { "key": "rod", "strike": { "arc": { "reach": 2.6, "degrees": 150 } }, "range": [0, 2.8], "firm": true, "takes": 0.1, "windup": 0.8, "recover": 0.6, "cooldown": 1.4, "damage": 26, "push": 1.4, "step": 0.5 },
-      { "key": "seize", "strike": { "dash": { "length": 6, "width": 1.3 } }, "range": [2.5, 7], "firm": true, "takes": 0.1, "holds": 0.8, "windup": 0.9, "active": 0.5, "recover": 0.8, "cooldown": 5, "damage": 20 },
-      { "key": "reckoning", "strike": { "ring": { "inner": 0, "radius": 6 } }, "range": [0, 6], "firm": true, "takes": 0.1, "windup": 1.4, "recover": 1.0, "cooldown": 9, "damage": 32, "push": 2.4 },
+      { "key": "rod", "strike": { "arc": { "reach": 2.6, "degrees": 150 } }, "range": [0, 2.8], "firm": true, "takes": 0.1, "windup": 0.8, "recover": 0.6, "cooldown": 1.4, "damage": 21, "push": 1.4, "step": 0.5 },
+      { "key": "seize", "strike": { "dash": { "length": 6, "width": 1.3 } }, "range": [2.5, 7], "firm": true, "takes": 0.1, "holds": 0.8, "windup": 0.9, "active": 0.5, "recover": 0.8, "cooldown": 5, "damage": 16 },
+      { "key": "reckoning", "strike": { "ring": { "inner": 0, "radius": 6 } }, "range": [0, 6], "firm": true, "takes": 0.1, "windup": 1.4, "recover": 1.0, "cooldown": 9, "damage": 26, "push": 2.4 },
       { "key": "summon", "strike": { "call": { "foe": 10, "count": 5, "radius": 6, "most": 3 } }, "range": [0, 20], "firm": true, "windup": 1.2, "recover": 0.6, "cooldown": 16 },
       { "key": "count", "strike": { "aura": { "radius": 0, "heal": 0, "haste": 0 } }, "range": [99, 99], "weight": 0, "firm": true, "then": "own_toll", "windup": 3.0, "recover": 0.3 },
-      { "key": "own_toll", "strike": { "wave": { "radius": 11, "width": 1.4 } }, "range": [0, 11], "weight": 0, "firm": true, "windup": 1.6, "active": 1.2, "recover": 1.0, "damage": 36, "push": 3 }
+      { "key": "own_toll", "strike": { "wave": { "radius": 11, "width": 1.4 } }, "range": [0, 11], "weight": 0, "firm": true, "windup": 1.6, "active": 1.2, "recover": 1.0, "damage": 29, "push": 3 }
     ],
     "phases": [
       { "below": 1.0, "attacks": ["rod", "seize", "reckoning"] },
@@ -673,7 +673,7 @@
   },
   {
     "id": 61, "act": 2, "key": "mother_rook", "name": "Mother Rook", "role": "mini-boss: out of reach until the four roots of her tree are cut", "relic": true, "flies": true,
-    "radius": 1.2, "hp": 4600, "poise": 999, "speed": 2.6, "turn": 4, "weight": 9, "xp": 230, "loot": 2, "sight": 16, "warded": 0.03,
+    "radius": 1.2, "hp": 4000, "poise": 999, "speed": 2.6, "turn": 4, "weight": 9, "xp": 230, "loot": 2, "sight": 16, "warded": 0.03,
     "fame": {
       "title": "who has nested in the oldest elm", "bell": false,
       "fall": ["The nest is empty", "Mother Rook will not fly again"],
@@ -685,11 +685,11 @@
     "mind": [ { "stay": { "radius": 7 } } ],
     "attacks": [
       { "key": "roots", "strike": { "call": { "foe": 62, "count": 4, "radius": 6, "most": 1, "stalls": "root_spot" } }, "range": [0, 40], "weight": 9, "firm": true, "ward": false, "windup": 1.2, "recover": 0.5, "cooldown": 22 },
-      { "key": "branches", "strike": { "blast": { "radius": 1.8, "at": "around", "marks": 3, "spread": 6 } }, "range": [0, 30], "firm": true, "ward": true, "windup": 1.1, "recover": 0.7, "cooldown": 2.6, "damage": 28, "push": 1.4 },
-      { "key": "wing", "strike": { "lane": { "length": 9, "width": 5 } }, "range": [0, 12], "firm": true, "ward": true, "windup": 1.0, "recover": 0.8, "cooldown": 7, "damage": 15, "push": 4 },
+      { "key": "branches", "strike": { "blast": { "radius": 1.8, "at": "around", "marks": 3, "spread": 6 } }, "range": [0, 30], "firm": true, "ward": true, "windup": 1.1, "recover": 0.7, "cooldown": 2.6, "damage": 16, "push": 1.4 },
+      { "key": "wing", "strike": { "lane": { "length": 9, "width": 5 } }, "range": [0, 12], "firm": true, "ward": true, "windup": 1.0, "recover": 0.8, "cooldown": 7, "damage": 12, "push": 4 },
       { "key": "send", "strike": { "call": { "foe": 15, "count": 4, "radius": 2, "most": 7 } }, "range": [0, 30], "firm": true, "ward": true, "windup": 1.0, "recover": 0.6, "cooldown": 11 },
-      { "key": "peck", "strike": { "lane": { "length": 3.4, "width": 1.0 } }, "range": [0, 3.4], "firm": true, "ward": false, "windup": 0.7, "recover": 0.5, "cooldown": 1.6, "damage": 30, "push": 1.2 },
-      { "key": "flap", "strike": { "ring": { "inner": 0, "radius": 3.5 } }, "range": [0, 3.4], "firm": true, "ward": false, "windup": 1.2, "recover": 0.7, "cooldown": 5, "damage": 22, "push": 3 }
+      { "key": "peck", "strike": { "lane": { "length": 3.4, "width": 1.0 } }, "range": [0, 3.4], "firm": true, "ward": false, "windup": 0.7, "recover": 0.5, "cooldown": 1.6, "damage": 17, "push": 1.2 },
+      { "key": "flap", "strike": { "ring": { "inner": 0, "radius": 3.5 } }, "range": [0, 3.4], "firm": true, "ward": false, "windup": 1.2, "recover": 0.7, "cooldown": 5, "damage": 16, "push": 3 }
     ],
     "phases": [
       { "below": 1.0, "attacks": ["roots", "branches", "wing", "peck", "flap"], "first": "roots" },

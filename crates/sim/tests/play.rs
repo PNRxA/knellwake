@@ -14,6 +14,14 @@ struct Game {
 }
 
 /// All areas, one after the other. How long it takes, and how often somebody went down.
+/// Whether this is the last map of the release, and everything that stands on its way is cleared.
+fn at_the_end(c: &Content, a: &knell_protocol::AreaState) -> bool {
+    let groups = &c.area(a.area).unwrap().def.groups;
+    let main = groups.iter().enumerate().filter(|(_, g)| !g.side);
+    let main = main.fold(0u32, |b, (i, _)| b | 1 << i);
+    a.area == last_map(c) && a.cleared & main == main
+}
+
 /// The last map of the release.
 fn last_map(c: &Content) -> u8 {
     let mut open = c.areas.iter().filter(|a| c.released(a.def.act));
@@ -29,7 +37,6 @@ fn play_through(g: Game) -> (f32, u32) {
         t.players[i].bot.branch = g.branch;
     }
     let mut told = (0, 0);
-    let last = last_map(&t.content);
     let done = t.run(8000.0, |t| {
         let p = &t.players[0];
         let area = &p.mirror.area;
@@ -42,8 +49,7 @@ fn play_through(g: Game) -> (f32, u32) {
                 p.least, p.dealt, p.crowd, p.hero.save.gold
             );
         }
-        let all = t.content.area(now.0).map_or(9, |a| a.def.groups.len() as u32);
-        now == (last, all)
+        at_the_end(&t.content, &p.mirror.area)
     });
     let p = &t.players[0];
     // (Those that are in the way.)
@@ -138,7 +144,6 @@ fn costs(seeds: std::ops::Range<u64>) -> Vec<(String, f32, u32)> {
     let c = Content::game().unwrap();
     let mut all: std::collections::BTreeMap<(u8, u32), Vec<f32>> = Default::default();
     let mut downs: std::collections::BTreeMap<(u8, u32), u32> = Default::default();
-    let last = last_map(&c);
     for seed in seeds.clone() {
         let mut t = Table::new(seed);
         t.join("Ada");
@@ -159,7 +164,7 @@ fn costs(seeds: std::ops::Range<u64>) -> Vec<(String, f32, u32)> {
             if now != told {
                 (told, hurt, down) = (now, p.hurt, p.downs);
             }
-            now == (last, c.area(last).unwrap().def.groups.len() as u32)
+            at_the_end(&c, &p.mirror.area)
         });
         assert!(done, "seed {seed} gets stuck at {told:?}");
     }
@@ -280,15 +285,12 @@ fn many_worlds_and_all_tiers() {
         let mut t = Table::new(9);
         t.join("Ada");
         t.players[0].bot.branch = Some(branch);
-        let last = &t.content.area(last_map(&t.content)).unwrap().def;
-        let end = (last.id, last.groups.len() as u32);
         for tier in 0..t.content.growth.tiers.len() as u8 {
             t.world.set_tier(tier);
             t.run(0.2, |_| false);
             let from = t.time;
             let done = t.run(8000.0, |t| {
-                let a = &t.players[0].mirror.area;
-                (a.area, a.cleared.count_ones()) == end
+                at_the_end(&t.content, &t.players[0].mirror.area)
             });
             let p = &t.players[0];
             println!(
