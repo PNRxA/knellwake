@@ -1,7 +1,7 @@
 //! The screens. Each draws itself and says what is wanted; `Game` does it.
 
-use knell_protocol::PlayerId;
-use knell_sim::loot::{Described, describe};
+use knell_protocol::{Item, PlayerId};
+use knell_sim::loot::describe;
 use knell_sim::{Content, Hero, Place as Slotted, Slot};
 
 use super::between;
@@ -108,6 +108,9 @@ pub enum Do {
     Forget,
     Stow(Slotted),
     Sell(Slotted),
+    /// All of one rarity that is neither worn, a relic, a charm nor being traded.
+    SellAll(u8),
+    DropAll(u8),
     Reroll(Slotted, usize),
     Travel(u8, u8),
     /// Begins with the ground there, in case they go.
@@ -146,6 +149,8 @@ pub struct Facts<'a> {
     pub hero: Option<&'a Hero>,
     /// Where the own figure is in the living picture.
     pub figure: Option<godot::prelude::Vector2>,
+    /// The point of their weapon in the picture.
+    pub point: Option<godot::prelude::Vector2>,
     pub state: Option<State>,
     pub hosting: Option<HostView>,
     /// Names of everybody here.
@@ -870,90 +875,298 @@ pub fn rarity_color(r: u8) -> u32 {
     [PALE, 0x8fc4e8, GOLD, GREEN, 0xe08cff][usize::from(r.min(4))]
 }
 
+/// A name in at most two lines of small letters: without its article, if it has to be.
+fn short<'a>(wide: &dyn Fn(Face, &str) -> f32, name: &'a str, w: f32) -> &'a str {
+    let long = wrapped(wide, Face::Small, name, w).len() > 2;
+    name.strip_prefix("The ").filter(|_| long).unwrap_or(name)
+}
+
+/// One line of what is said about a thing.
+struct Row {
+    face: Face,
+    /// How far below the line before.
+    down: f32,
+    right: f32,
+    text: String,
+    color: u32,
+    mark: Mark,
+}
+
+#[derive(PartialEq)]
+enum Mark {
+    None,
+    /// What a thing of this kind always has.
+    Own,
+    /// A line across, below.
+    Rule,
+}
+
+/// Lines no wider than `w`.
+fn wrapped(wide: &dyn Fn(Face, &str) -> f32, face: Face, s: &str, w: f32) -> Vec<String> {
+    let mut all = vec![String::new()];
+    for word in s.split(' ') {
+        let last = all.last_mut().expect("never empty");
+        let more = if last.is_empty() {
+            word.to_owned()
+        } else {
+            format!("{last} {word}")
+        };
+        if last.is_empty() || wide(face, &more) <= w {
+            *last = more;
+        } else {
+            all.push(word.to_owned());
+        }
+    }
+    all
+}
+
+/// All that is said about a thing in a column of this width, from the top; `large`: in larger letters.
+fn rows(
+    wide: &dyn Fn(Face, &str) -> f32,
+    c: &Content,
+    item: &Item,
+    old: Option<&Item>,
+    (w, large): (f32, bool),
+) -> Vec<Row> {
+    let loot = &c.loot;
+    let mut all = Vec::new();
+    let mut say =
+        |(face, down, step): (Face, f32, f32), right: f32, text: &str, color: u32, mark: Mark| {
+            let lines = wrapped(wide, face, text, w - right);
+            let n = lines.len();
+            let mut mark = Some(mark);
+            for (i, text) in lines.into_iter().enumerate() {
+                // (A mark stands at the first line, the rule below the last.)
+                let mine = match &mark {
+                    Some(Mark::Rule) if i + 1 < n => Mark::None,
+                    _ => mark.take().unwrap_or(Mark::None),
+                };
+                let down = if i == 0 { down } else { step };
+                all.push(Row {
+                    face,
+                    down,
+                    right,
+                    text,
+                    color,
+                    mark: mine,
+                });
+            }
+        };
+    let Some(d) = describe(loot, item) else {
+        say(
+            (Face::Small, 10.0, 11.0),
+            0.0,
+            "From another version of the game",
+            DIM,
+            Mark::None,
+        );
+        return all;
+    };
+    let (face, step) = if large {
+        (Face::Head, 16.0)
+    } else {
+        (Face::Small, 11.0)
+    };
+    let rarity = loot
+        .rarities
+        .get(usize::from(item.rarity))
+        .map_or("", |r| r.name.as_str());
+    let color = rarity_color(item.rarity);
+    say((Face::Head, 12.0, 14.0), 0.0, &d.name, color, Mark::None);
+    let kind = format!(
+        "{rarity} {}, level {}",
+        bag::slot_name(d.slot).to_lowercase(),
+        item.level
+    );
+    say((face, 12.0, step), 0.0, &kind, DIM, Mark::Rule);
+    // The sum of each, as in the comparison below; what a thing of this kind always has comes first and has a mark.
+    for (i, (s, v)) in bag::sums(&d).into_iter().enumerate() {
+        let (down, c, mark) = if i == 0 {
+            (19.0, BONE, Mark::Own)
+        } else {
+            (step, PALE, Mark::None)
+        };
+        say((face, down, step), 6.0, &bag::stat_line(s, v), c, mark);
+    }
+    if let Some(t) = &d.text {
+        say((face, step + 2.0, step), 0.0, t, color, Mark::None);
+    }
+    if let Some(o) = old.and_then(|i| describe(loot, i)) {
+        say(
+            (face, step + 4.0, step),
+            0.0,
+            &format!("Instead of {}", o.name),
+            DIM,
+            Mark::None,
+        );
+        let changes = bag::compare(&d, Some(&o));
+        if changes.is_empty() {
+            say((face, step, step), 6.0, "just the same", DIM, Mark::None);
+        }
+        for (s, v) in changes {
+            let c = if v > 0.0 { GREEN } else { HOT };
+            say(
+                (face, step, step),
+                6.0,
+                &bag::change_line(s, v),
+                c,
+                Mark::None,
+            );
+        }
+    }
+    all
+}
+
+/// The same in as few lines as it needs, for where there is little room.
+fn close(
+    wide: &dyn Fn(Face, &str) -> f32,
+    c: &Content,
+    item: &Item,
+    old: Option<&Item>,
+    w: f32,
+) -> Vec<Row> {
+    let Some(d) = describe(&c.loot, item) else {
+        return rows(wide, c, item, None, (w, false));
+    };
+    let mut all: Vec<Row> = Vec::new();
+    let mut line = |right: f32, text: &str, color, mark| {
+        let mut mark = Some(mark);
+        for text in wrapped(wide, Face::Small, text, w - right) {
+            all.push(Row {
+                face: Face::Small,
+                down: 9.0,
+                right,
+                text,
+                color,
+                mark: mark.take().unwrap_or(Mark::None),
+            });
+        }
+    };
+    let color = rarity_color(item.rarity);
+    line(0.0, &d.name, color, Mark::None);
+    let kind = format!("{}, level {}", bag::slot_name(d.slot), item.level);
+    line(0.0, &kind, DIM, Mark::None);
+    let has: Vec<_> = bag::sums(&d)
+        .into_iter()
+        .map(|(s, v)| bag::stat_line(s, v))
+        .collect();
+    line(6.0, &has.join(", "), PALE, Mark::Own);
+    if let Some(t) = &d.text {
+        line(0.0, t, color, Mark::None);
+    }
+    let Some(o) = old.and_then(|i| describe(&c.loot, i)) else {
+        return all;
+    };
+    line(0.0, "Against yours:", DIM, Mark::None);
+    let changes = bag::compare(&d, Some(&o));
+    if changes.is_empty() {
+        line(6.0, "just the same", DIM, Mark::None);
+    }
+    for (gain, color) in [(true, GREEN), (false, HOT)] {
+        let mine = changes.iter().filter(|x| (x.1 > 0.0) == gain);
+        let mine: Vec<_> = mine.map(|(s, v)| bag::change_line(*s, *v)).collect();
+        if !mine.is_empty() {
+            line(6.0, &mine.join(", "), color, Mark::None);
+        }
+    }
+    all
+}
+
+/// What there is room for in a column so wide and high: in large letters if one sits far away, in small ones, or close together.
+fn told(
+    wide: &dyn Fn(Face, &str) -> f32,
+    c: &Content,
+    item: &Item,
+    old: Option<&Item>,
+    (w, high, far): (f32, f32, bool),
+) -> Vec<Row> {
+    let fits = |all: &Vec<Row>| all.iter().map(|r| r.down).sum::<f32>() <= high;
+    let large = (far && w > 170.0).then(|| rows(wide, c, item, old, (w, true)));
+    let plain = || Some(rows(wide, c, item, old, (w, false))).filter(fits);
+    large
+        .filter(fits)
+        .or_else(plain)
+        .unwrap_or_else(|| close(wide, c, item, old, w))
+}
+
 /// Name, kind and values of a thing; against what is worn, if that is another one.
 pub fn sheet(
     p: &mut Pen,
     f: &Facts,
     x: f32,
     y: f32,
-    w: f32,
+    (w, high): (f32, f32),
     item: &knell_protocol::Item,
     against: Option<&knell_protocol::Item>,
 ) {
-    let loot = &f.content.loot;
-    let Some(d) = describe(loot, item) else {
-        p.text(
-            Face::Small,
-            x,
-            y + 10.0,
-            "From another version of the game",
-            DIM,
-        );
-        return;
-    };
-    let old: Option<Described> = against.and_then(|i| describe(loot, i));
-    let rarity = loot
-        .rarities
-        .get(usize::from(item.rarity))
-        .map_or("", |r| r.name.as_str());
-    let c = rarity_color(item.rarity);
-    // (From a sofa one reads larger letters.)
-    let (face, step) = if w > 176.0 && p.w >= 900.0 {
-        (Face::Head, 16.0)
-    } else {
-        (Face::Small, 11.0)
-    };
-    let mut at = y + 12.0;
-    // Long names go over two lines.
-    let mut first = d.name.clone();
-    if p.width(Face::Head, &first) > w
-        && let Some(i) = d.name.find(" of ")
-    {
-        first = d.name[..i].to_string();
-        p.text(Face::Head, x, at + 14.0, &d.name[i + 1..], c);
-        p.text(Face::Head, x, at, &first, c);
-        at += 14.0;
-    } else {
-        p.text(Face::Head, x, at, &first, c);
-    }
-    at += 12.0;
-    let kind = format!(
-        "{rarity} {}, level {}",
-        bag::slot_name(d.slot).to_lowercase(),
-        item.level
-    );
-    p.text(face, x, at, &kind, DIM);
-    at += 6.0;
-    p.fill(x, at, w, 1.0, BRASS, 1.0);
-    at += 13.0;
-    // The sum of each, as in the comparison below; what a thing of this kind always has comes first and has a mark.
-    for (i, (s, v)) in bag::sums(&d).into_iter().enumerate() {
-        if i == 0 {
-            p.fill(x, at - 5.0, 3.0, 3.0, GOLD, 1.0);
-        }
-        let c = if i == 0 { BONE } else { PALE };
-        p.text(face, x + 6.0, at, &bag::stat_line(s, v), c);
-        at += step;
-    }
-    if let Some(t) = &d.text {
-        at += 2.0;
-        at += p.lines_of((face, step), (x, at, w), t, c);
-    }
-    if let Some(o) = &old {
-        at += 4.0;
-        let s = format!("Instead of {}", o.name);
-        at += p.lines_of((face, step), (x, at, w), &s, DIM);
-        let all = bag::compare(&d, Some(o));
-        if all.is_empty() {
-            p.text(face, x + 6.0, at, "just the same", DIM);
-        }
-        for (s, v) in all {
-            let c = if v > 0.0 { GREEN } else { HOT };
-            p.text(face, x + 6.0, at, &bag::change_line(s, v), c);
-            at += step;
+    let how = (w, high, p.w >= 900.0);
+    let all = told(&|f, s| p.width(f, s), f.content, item, against, how);
+    let mut at = y;
+    for r in all {
+        at += r.down;
+        p.text(r.face, x + r.right, at, &r.text, r.color);
+        match r.mark {
+            Mark::Own => p.fill(x, at - 5.0, 3.0, 3.0, GOLD, 1.0),
+            Mark::Rule => p.fill(x, at + 6.0, w, 1.0, BRASS, 1.0),
+            Mark::None => {}
         }
     }
 }
+
+/// A button for each rarity of which there is a heap in the bag, `wide` apart and so many in a row. Asks before it does anything.
+pub fn heaps(
+    p: &mut Pen,
+    f: &Facts,
+    hero: &Hero,
+    (x, y): (f32, f32),
+    row: usize,
+    sell: bool,
+) -> Option<Do> {
+    let mut chosen = None;
+    let mut n = 0;
+    for (r, def) in f.content.loot.rarities.iter().enumerate() {
+        let r = r as u8;
+        let all = bag::heap(hero, r);
+        if all.len() < 2 {
+            continue;
+        }
+        let at = (x + 82.0 * (n % row) as f32, y + 20.0 * (n / row) as f32);
+        n += 1;
+        let s = format!("{} {}", def.name, all.len());
+        if !p.button(at.0, at.1, 78.0, &s) {
+            continue;
+        }
+        let save = &hero.save;
+        let gold: u32 = all
+            .iter()
+            .map(|i| save.worth(f.content, &save.pack[*i]))
+            .sum();
+        let what = format!("{} {} things", all.len(), def.name.to_lowercase());
+        chosen = Some(Do::Go(if sell {
+            Screen::Ask {
+                question: format!("Sell {what}?"),
+                warning: format!("For {gold} gold. Relics and charms stay with you."),
+                yes: Box::new(Do::SellAll(r)),
+                back: Box::new(CHEST),
+            }
+        } else {
+            Screen::Ask {
+                question: format!("Drop {what}?"),
+                warning: "Relics and charms stay with you.".into(),
+                yes: Box::new(Do::DropAll(r)),
+                back: Box::new(Screen::Bag { at: 0 }),
+            }
+        }));
+    }
+    chosen
+}
+
+/// The waystone, open at what one carries and keeps.
+pub const CHEST: Screen = Screen::Stone {
+    tab: 1,
+    page: 0,
+    pick: None,
+};
 
 const ROW: usize = 6;
 
@@ -1009,11 +1222,26 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &Settings, out: &mut 
     let w = z.wide;
     let top = 48.0;
     let x = head_of(p, "Bag", w, top + high + 22.0);
+    let n = (0..f.content.loot.rarities.len() as u8)
+        .filter(|r| bag::heap(hero, *r).len() > 1)
+        .count();
+    if n > 0 {
+        let hx = x + w - 82.0 * n as f32 + 4.0;
+        let s = "Drop all";
+        let sw = p.width(Face::Small, s);
+        p.text(Face::Small, hx - sw - 8.0, 32.0, s, DIM);
+        out.extend(heaps(p, f, hero, (hx, 21.0), 9, false));
+    }
     let gap = if fw > 0.0 { 8.0 } else { 0.0 };
     if let Some(at) = f.figure.filter(|_| fw > 0.0) {
         p.plate(x, top, fw, high, EDGE);
         // (The whole of them, from the horns to the feet.)
         let zoom = if big { 3.0 } else { 2.0 };
+        // (And the whole weapon, wherever it points: they make room for it.)
+        let room = (fw - 2.0) / zoom / 2.0 - 5.0;
+        let past = f.point.map_or(0.0, |t| t.x - at.x);
+        let at =
+            godot::prelude::Vector2::new(at.x + (past.abs() - room).max(0.0) * past.signum(), at.y);
         p.picture(x + 1.0, top + 1.0, fw - 2.0, high - 2.0, at, zoom);
     }
     // worn
@@ -1047,13 +1275,27 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &Settings, out: &mut 
             let all = &f.content.loot.bases;
             all.iter().find(|b| b.id == i.base)
         });
-        let below = base.map_or("nothing", |b| b.name.as_str());
+        // (A relic has a name of its own.)
+        let own = known
+            .as_ref()
+            .filter(|_| item.as_ref().is_some_and(|i| i.relic > 0));
+        let below = own
+            .map(|d| d.name.as_str())
+            .or(base.map(|b| b.name.as_str()))
+            .unwrap_or("nothing");
         let (face, down) = if big {
             (Face::Head, 27.0)
         } else {
             (Face::Small, 21.0)
         };
-        p.text(face, tx, y + down, below, c);
+        // (A long name in smaller letters, and in two lines if it has to be.)
+        let wide = wx + ww - 4.0 - tx;
+        let below = short(&|f, s| p.width(f, s), below, wide);
+        if p.width(face, below) <= wide {
+            p.text(face, tx, y + down, below, c);
+        } else {
+            p.lines_of((Face::Small, 9.0), (tx, y + down - 3.0, wide), below, c);
+        }
         if h.on
             && let Some(i) = item
         {
@@ -1139,7 +1381,15 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &Settings, out: &mut 
     let dw = x + w - dx;
     p.plate(dx, top, dw, high, EDGE);
     match &shown {
-        Some((i, old)) => sheet(p, f, dx + 9.0, top + 6.0, dw - 16.0, i, old.as_ref()),
+        Some((i, old)) => sheet(
+            p,
+            f,
+            dx + 9.0,
+            top + 6.0,
+            (dw - 16.0, high - 10.0),
+            i,
+            old.as_ref(),
+        ),
         None => {
             let t = if hero.save.pack.is_empty() {
                 "Empty. Loot is marked by a column of light."
@@ -1390,4 +1640,117 @@ fn join(
         p.lines(x, y + 34.0, w, f.trouble, HOT);
     }
     let _ = RED;
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use knell_protocol::Affix;
+
+    /// How wide the letters of the game are.
+    fn letters() -> impl Fn(Face, &str) -> f32 {
+        let all = include_str!("../../../../godot/assets/gen/font.json");
+        let all: serde_json::Value = serde_json::from_str(all).unwrap();
+        move |f, s| {
+            let f = &all[match f {
+                Face::Small => "small",
+                Face::Head => "head",
+                Face::Title => "title",
+            }]["g"];
+            let one = |c: char| f[c.to_string().as_str()][5].as_f64().unwrap_or(4.0) as f32;
+            s.chars().map(one).sum()
+        }
+    }
+
+    /// Of every kind and rarity one with as many properties and as high numbers as there can be, and every relic.
+    fn things(c: &Content) -> Vec<Item> {
+        let mut all = Vec::new();
+        for b in &c.loot.bases {
+            let of = |rarity: u8, relic: u8, n: usize| {
+                let mut i = Item {
+                    base: b.id,
+                    rarity,
+                    level: 30,
+                    affixes: Default::default(),
+                    relic,
+                };
+                let mut fit: Vec<_> = c
+                    .loot
+                    .affixes
+                    .iter()
+                    .filter(|a| a.slots.is_empty() || a.slots.contains(&b.slot))
+                    .collect();
+                fit.sort_by_key(|a| std::cmp::Reverse(a.name.len()));
+                for a in fit.into_iter().take(n) {
+                    let _ = i.affixes.push(Affix {
+                        id: a.id,
+                        value: 88,
+                    });
+                }
+                i
+            };
+            for (r, d) in c.loot.rarities.iter().enumerate() {
+                all.push(of(r as u8, 0, usize::from(d.affixes[1])));
+            }
+            let mine = c.loot.relics.iter().filter(|r| r.slot == b.slot);
+            all.extend(mine.map(|r| of(4, r.id, 3)));
+        }
+        all
+    }
+
+    #[test]
+    fn all_that_is_said_about_a_thing_has_room() {
+        let c = Content::game().unwrap();
+        let wide = letters();
+        let all = things(&c);
+        // The columns there are, how high they are, and whether something is compared there.
+        let places = [
+            ("chest", 190.0, 178.0, false, false),
+            ("chest, large", 190.0, 178.0, true, false),
+            ("bag, small window", 149.0, 166.0, false, true),
+            ("bag", 125.0, 246.0, false, true),
+            ("bag, large", 173.0, 370.0, true, true),
+        ];
+        let mut bad = std::collections::BTreeMap::new();
+        for (name, w, high, large, against) in places {
+            for i in &all {
+                let slot = describe(&c.loot, i).unwrap().slot;
+                let other = |o: &&Item| describe(&c.loot, o).unwrap().slot == slot;
+                let old = all.iter().rfind(other).filter(|_| against);
+                let rows = told(&wide, &c, i, old, (w, high, large));
+                for r in &rows {
+                    assert!(wide(r.face, &r.text) + r.right <= w, "{name}: {}", r.text);
+                }
+                let tall: f32 = rows.iter().map(|r| r.down).sum();
+                if tall > high {
+                    let n = describe(&c.loot, i).unwrap().name;
+                    let e = bad.entry(name).or_insert((0, 0.0, String::new()));
+                    e.0 += 1;
+                    if tall > e.1 {
+                        (e.1, e.2) = (tall, n);
+                    }
+                }
+            }
+        }
+        assert!(bad.is_empty(), "too tall: {bad:?} of {}", all.len());
+    }
+
+    #[test]
+    fn a_name_has_room_beside_its_picture() {
+        let c = Content::game().unwrap();
+        let wide = letters();
+        let relics = c.loot.relics.iter().map(|r| &r.name);
+        for n in c.loot.bases.iter().map(|b| &b.name).chain(relics) {
+            // (What is left of the box of what is worn, in each of the three sizes.)
+            for w in [
+                118.0 - 24.0 - 12.0,
+                108.0 - 32.0 - 12.0,
+                172.0 - 46.0 - 12.0,
+            ] {
+                let lines = wrapped(&wide, Face::Small, short(&wide, n, w), w);
+                let fits = lines.iter().all(|l| wide(Face::Small, l) <= w);
+                assert!(fits && lines.len() < 3, "{n} in {w}: {lines:?}");
+            }
+        }
+    }
 }

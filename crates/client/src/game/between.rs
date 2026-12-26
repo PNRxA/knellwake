@@ -164,7 +164,8 @@ pub fn stone(
     let Some(hero) = f.hero else {
         return out.push(Do::Play);
     };
-    let w = 456.0;
+    // (Wide enough for all that is said about a thing.)
+    let w = (p.w - 40.0).clamp(456.0, 540.0);
     let x = head(p, "Waystone", w);
     let gold = format!("{} gold", hero.save.gold);
     let gw = p.width(Face::Small, &gold);
@@ -177,7 +178,7 @@ pub fn stone(
     }
     match *tab {
         0 => travel(p, f, x, out),
-        1 => stash(p, f, hero, x, page, out),
+        1 => stash(p, f, hero, (x, w), page, out),
         2 => smith(p, f, hero, x, pick, out),
         3 => nights(p, f, hero, x, out),
         _ => {
@@ -1173,21 +1174,45 @@ fn grid(
     on
 }
 
-fn stash(p: &mut Pen, f: &Facts, hero: &Hero, x: f32, page: &mut usize, out: &mut Vec<Do>) {
+fn stash(
+    p: &mut Pen,
+    f: &Facts,
+    hero: &Hero,
+    (x, w): (f32, f32),
+    page: &mut usize,
+    out: &mut Vec<Do>,
+) {
     let y = 84.0;
     let s = &hero.save;
-    p.text(Face::Small, x, 78.0, "You carry", DIM);
+    p.text(
+        Face::Small,
+        x,
+        78.0,
+        &format!(
+            "You carry {} of {}",
+            s.pack.len(),
+            f.content.growth.prices.pack
+        ),
+        DIM,
+    );
     let mine = grid(p, f, (x, y), &s.pack, 0, 4);
     let pages = f.content.growth.prices.stash.div_ceil(PAGE);
-    let title = format!("Chest {} of {pages}", *page + 1);
+    let title = format!(
+        "Chest {} of {pages}: {} of {} places used",
+        *page + 1,
+        s.stash.len(),
+        f.content.growth.prices.stash
+    );
     p.text(Face::Small, x + 172.0, 78.0, &title, DIM);
     let kept = grid(p, f, (x + 172.0, y), &s.stash, *page * PAGE, 4);
-    if p.button(x + 172.0, y + 112.0, 78.0, "Before") {
+    if p.button(x + 172.0, y + 112.0, 78.0, "Previous") {
         *page = (*page + pages - 1) % pages;
     }
     if p.button(x + 254.0, y + 112.0, 78.0, "Next") {
         *page = (*page + 1) % pages;
     }
+    p.text(Face::Small, x, y + 122.0, "Sell all", DIM);
+    out.extend(super::menus::heaps(p, f, hero, (x, y + 127.0), 2, true));
     let mine = mine.map(|(i, hit)| (Place::Pack(i), hit));
     let looked = mine.or(kept.map(|(i, hit)| (Place::Stash(i), hit)));
     if let Some((at, hit)) = looked
@@ -1200,10 +1225,10 @@ fn stash(p: &mut Pen, f: &Facts, hero: &Hero, x: f32, page: &mut usize, out: &mu
             out.push(Do::Sell(at));
         }
         let dx = x + 344.0;
-        p.plate(dx - 6.0, y - 14.0, 118.0, 176.0, EDGE);
-        sheet(p, f, dx, y - 10.0, 106.0, item, None);
+        p.plate(dx - 6.0, y - 14.0, w - 338.0, 200.0, EDGE);
+        sheet(p, f, dx, y - 10.0, (w - 350.0, 178.0), item, None);
         let worth = format!("Sells for {} gold", s.worth(f.content, item));
-        p.text(Face::Small, dx, y + 154.0, &worth, GOLD);
+        p.text(Face::Small, dx, y + 178.0, &worth, GOLD);
     }
     p.hints(&[(p.accept(), "Move"), ("X", "Sell"), (p.back(), "Close")]);
 }

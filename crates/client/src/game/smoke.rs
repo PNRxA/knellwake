@@ -135,6 +135,11 @@ pub struct Smoke {
     lifts: Option<f32>,
     hurt_then: f32,
     fled_for: f32,
+    to_friend: V2,
+    /// When it was last told how things stand, while friends play a part of the story.
+    told: f32,
+    /// Of which rarity it is about to sell all.
+    sells: Option<u8>,
     /// For how long all that can be done on the way has been done.
     over: f32,
     /// When the guest was last made to fall.
@@ -331,6 +336,9 @@ impl Smoke {
             lifts: None,
             hurt_then: 0.0,
             fled_for: 0.0,
+            to_friend: V2::ZERO,
+            told: 0.0,
+            sells: None,
             over: 0.0,
             fell: -99.0,
             waits_for_end: args.contains_key("orphan"),
@@ -370,10 +378,18 @@ impl Smoke {
         if let Some(f) = down.filter(|_| self.role == Role::Host || !self.until.is_empty()) {
             (i.attack, i.skill) = (false, None);
             i.help = f.pos.dist(h.pos) < 1.6;
+            // (Round what stands between them. Looked for four times a second.)
+            let area = c
+                .area(m.area.area)
+                .filter(|_| (self.t * 60.0) as i32 % 15 == 0);
+            if let Some(a) = area {
+                let way = a.ground.flow(f.pos, m.area.open, 80.0).next(h.pos);
+                self.to_friend = way.unwrap_or((f.pos - h.pos).unit());
+            }
             i.go = if i.help {
                 knell_sim::V2::ZERO
             } else {
-                (f.pos - h.pos).unit()
+                self.to_friend
             };
         }
         // (Those who play by hand get this through the buttons.)
@@ -844,6 +860,10 @@ impl Smoke {
             self.watch(g, dt);
             if g.run.as_ref().is_some_and(|r| r.session.tape.is_some()) {
                 return;
+            }
+            if let Some(rarity) = self.sells.take() {
+                g.act(super::menus::Do::SellAll(rarity));
+                g.go(Screen::None);
             }
             if let Some(msg) = self.door.take() {
                 // (Through the dark, as everybody.)
@@ -1764,6 +1784,14 @@ impl Smoke {
             self.onward = 1.0;
             self.door = Some(msg);
         }
+        // (Whoever has a full bag sells the plain things at the next waystone, as people do.)
+        let stone = g
+            .content
+            .area(m.area.area)
+            .is_some_and(|a| a.def.waypoints.iter().any(|w| w.at.dist(h.pos) < 5.0));
+        let full =
+            stone && !self.player.by_hand() && self.dealer.is_none() && h.save.room(&g.content) < 4;
+        self.sells = (0..2).find(|r| full && !crate::logic::bag::heap(h, *r).is_empty());
         let cleared = m.area.cleared;
         let alive = m.foes.len();
         let bodies = g.view.bodies();
@@ -1806,6 +1834,19 @@ impl Smoke {
                 if has && !self.friend[0] {
                     self.friend[0] = true;
                     godot_print!("SMOKE: a friend is here");
+                }
+                if self.t > self.told + 60.0 {
+                    self.told = self.t;
+                    let far = friend.map(|f| (f.info.downed, f.pos.dist(h.pos)));
+                    godot_print!(
+                        "SMOKE: at {:.0} s: down {}, at {:.0} {:.0}, friend (down, how far) {far:?}, cleared {:b}, {}",
+                        self.t,
+                        h.downed,
+                        h.pos.x,
+                        h.pos.z,
+                        m.area.cleared,
+                        self.leaves
+                    );
                 }
                 // (A little longer: the friend's own client has to hear of it, too.)
                 let all: Option<Vec<_>> = self.until.iter().map(|u| u.1).collect();

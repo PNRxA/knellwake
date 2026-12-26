@@ -836,6 +836,38 @@ impl Game {
                     self.audio.say(&self.view, "world/gold");
                 }
             }
+            Do::SellAll(rarity) => {
+                if let Some(r) = &mut self.run {
+                    let (n, gold) = bag::sell_all(&mut r.hero, rarity);
+                    r.sold += n;
+                    r.save_in = Some(0.3);
+                    if n > 0 {
+                        self.stage
+                            .news
+                            .push((format!("Sold {n} things for {gold} gold"), GOLD));
+                        self.audio.say(&self.view, "world/gold");
+                    }
+                }
+                self.go(menus::CHEST);
+            }
+            Do::DropAll(rarity) => {
+                if let Some(r) = &mut self.run {
+                    let all = bag::empty_out(&mut r.hero, rarity);
+                    let m = &r.session.mirror;
+                    let ground = self.content.area(m.area.area).map(|a| &a.ground);
+                    // (Round about, so that each can be seen and none lies in a wall.)
+                    for (i, item) in all.into_iter().enumerate() {
+                        let (turn, far) = (i as f32 * 2.4, 0.5 + 0.32 * (i as f32).sqrt());
+                        let at = r.hero.pos + knell_sim::v2(turn.cos(), turn.sin()) * far;
+                        let at = ground.map_or(r.hero.pos, |g| g.free(at, 0.2, m.area.open));
+                        let beam = self.view.fx.loot(v3(at), stage::tier(&item));
+                        self.stage.loot.things.push((at, item, beam));
+                    }
+                    r.save_in = Some(0.5);
+                    self.audio.say(&self.view, "world/drop_common");
+                }
+                self.go(Screen::Bag { at: 0 });
+            }
             Do::Reroll(at, i) => {
                 if let Some(r) = &mut self.run {
                     let ok = r.hero.reroll(at, i);
@@ -2201,6 +2233,11 @@ impl Game {
                 .view
                 .standing()
                 .map(|p| self.view.to_picture(p + Vector3::new(0.0, 0.95, 0.0))),
+            point: self
+                .stage
+                .me
+                .and_then(|m| self.view.figure(m))
+                .map(|f| self.view.to_picture(f.weapon_tip())),
             state: run.map(|r| r.session.state()),
             hosting: run.and_then(|r| r.session.hosting()),
             names,

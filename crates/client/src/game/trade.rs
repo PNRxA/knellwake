@@ -293,7 +293,15 @@ pub fn table(p: &mut Pen, f: &Facts, pages: &mut [usize; 3], out: &mut Vec<Do>) 
         Some(i) => {
             let slot = describe(&f.content.loot, i).map(|d| d.slot);
             let old = slot.and_then(|s| bag::worn(f.content, hero, s));
-            sheet(p, f, side + 9.0, top + 6.0, sw - 16.0, i, old.as_ref());
+            sheet(
+                p,
+                f,
+                side + 9.0,
+                top + 6.0,
+                (sw - 16.0, high - 14.0),
+                i,
+                old.as_ref(),
+            );
         }
         None => {
             let s = "Choose things from your bag to lay them out. Nothing changes hands until both of you agree.";
