@@ -383,7 +383,7 @@ pub struct Fx {
     rim_tiles: Option<Gd<ImageTexture>>,
     slash_mat: Gd<ShaderMaterial>,
     ring_mat: Gd<ShaderMaterial>,
-    warn_mat: Gd<ShaderMaterial>,
+    pub warn_mat: Gd<ShaderMaterial>,
     toll_mat: Gd<ShaderMaterial>,
     beam_mat: Gd<ShaderMaterial>,
     pub mark_mat: Gd<ShaderMaterial>,
@@ -2189,7 +2189,13 @@ impl Fx {
                 soul,
                 0.0,
             );
-            self.light(p, 1.6 + 2.0 * u, 1.0 + 2.0 * u, Hue::Soul, true);
+            // (reduced flash: one step of light that grows with the spell, not three at once)
+            let s = if self.soft {
+                0.3 + 0.7 * u
+            } else {
+                1.0 + 2.0 * u
+            };
+            self.light(p, 1.6 + 2.0 * u, s, Hue::Soul, true);
         }
         self.charges.retain(|c| c.t < c.dur);
         for i in 0..self.bolts.len() {
@@ -2209,7 +2215,7 @@ impl Fx {
                 self.mark(p, 0.30, 0.16, 1.4);
                 continue;
             }
-            let (p, d, r, h, s) = (b.p, b.dir, b.ramp, b.hue, b.size);
+            let (p, d, r, h, s, age) = (b.p, b.dir, b.ramp, b.hue, b.size, b.age);
             for k in 0..5 {
                 let k = k as f32;
                 self.flame(
@@ -2228,7 +2234,12 @@ impl Fx {
                 r,
                 if self.soft { 5.0 } else { 6.5 },
             );
-            self.light(p, 3.0 * s, 2.4, h, true);
+            let bright = if self.soft {
+                0.9 * (age / 0.25).min(1.0)
+            } else {
+                2.4
+            };
+            self.light(p, 3.0 * s, bright, h, true);
             if self.rng.unit() < dt * 40.0 {
                 let v = self.rng.ball() * 0.6 - d * 1.5;
                 self.part(
@@ -2256,7 +2267,8 @@ impl Fx {
                 w.out = w.out.max(0.01);
             }
             if w.out > 0.0 {
-                w.out += dt * 7.0;
+                // (a large one that is gone at once is a flash, too)
+                w.out += dt * if self.soft { 2.4 } else { 7.0 };
             }
             param(
                 &mut w.node,
