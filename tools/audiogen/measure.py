@@ -14,10 +14,10 @@ from dsp import SR
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 AUDIO = os.path.join(ROOT, "godot", "assets", "audio")
-MAX_TOTAL_MB = 90
+MAX_TOTAL_MB = 140
 # (loudest 400 ms in LUFS, tolerance down): short clicks stay below when the limiter has done all it may.
 LOUD = {"hero": (-20, 4), "bell": (-17, 3), "gaunt": (-20, 4), "mourner": (-20, 4), "penitent": (-20, 4),
-        "wheelbearer": (-17, 3), "world": (-22, 4), "ui": (-26, 4),
+        "wheelbearer": (-17, 3), "world": (-22, 4), "ui": (-26, 4), "relic": (-22, 4), "nest_root": (-19, 4),
         "stookling": (-23, 4), "rook": (-23, 4), "hurdle_ram": (-20, 4), "gleaner": (-20, 4), "pressman": (-20, 4),
         "rookwife": (-20, 4), "tatterjack": (-20, 4), "old_harrow": (-17, 3),
         "voice_a": (-20, 2), "voice_b": (-20, 2), "pallbearer": (-20, 4), "candler": (-20, 4), "cockler": (-23, 4), "creelman": (-20, 4),
@@ -27,7 +27,7 @@ LOUD = {"hero": (-20, 4), "bell": (-17, 3), "gaunt": (-20, 4), "mourner": (-20, 
         "novice": (-21, 4), "people": (-22, 3), "dog": (-22, 4), "penny": (-22, 4), "house": (-22, 4), "step": (-19, 4), "thing": (-19, 4), "the_heap": (-18, 4), "drover": (-20, 4), "salt_saint": (-20, 4), "oarsman": (-20, 4), "buoyman": (-20, 4), "wrackman": (-20, 4), "harbourmaster": (-18, 4), "eel_father": (-17, 4), "windfall": (-21, 4), "toper": (-20, 4), "the_reeve": (-18, 4), "mother_rook": (-17, 4), "strawbeast": (-19, 4), "weathercock": (-20, 4),
         "choirmaster": (-18, 4), "delver": (-20, 4), "scrivener": (-20, 4), "thurifer": (-20, 4), "chorister": (-20, 4)}
 BED, MUSIC = -26, -18
-LONGEST = {"hero": 2.7, "bell": 5.1, "gaunt": 2, "mourner": 2, "penitent": 2, "wheelbearer": 4.5, "world": 4.1, "ui": 3.1,
+LONGEST = {"relic": 1.4, "nest_root": 1.8, "hero": 2.7, "bell": 5.1, "gaunt": 2, "mourner": 2, "penitent": 2, "wheelbearer": 4.5, "world": 4.1, "ui": 3.1,
            "stookling": 1, "rook": 0.8, "hurdle_ram": 2, "gleaner": 2, "pressman": 2.3, "rookwife": 2, "tatterjack": 2, "old_harrow": 5,
            "voice_a": 1.6, "voice_b": 1.6, "pallbearer": 2.2, "candler": 2, "cockler": 1, "creelman": 2, "netmender": 2, "grey_angler": 1.5,
            "shallow_twin": 2, "strandling": 2, "tidewife": 4.6,
@@ -41,12 +41,13 @@ TOGETHER = [{"gaunt", "mourner", "penitent", "pallbearer", "candler"}, {"gaunt",
             {"gaunt", "penitent", "delver", "chorister", "thurifer"}, {"gaunt", "chorister", "choirmaster"}, {"gaunt", "mourner", "the_heap"},
             {"stookling", "hurdle_ram", "gleaner", "pressman", "rookwife", "rook", "tatterjack"}, {"stookling", "old_harrow"}, {"salt_saint", "cockler", "grey_angler", "netmender"}, {"salt_saint", "wrackman"}, {"oarsman", "buoyman", "creelman", "netmender", "cockler"},
             {"shallow_twin", "wrackman", "buoyman", "salt_saint"}, {"harbourmaster", "cockler"}, {"creelman", "wrackman", "cockler"}, {"gleaner", "toper", "stookling", "tatterjack"}, {"toper", "pressman", "gleaner"}, {"the_reeve", "stookling"},
-            {"mother_rook", "rook"}, {"stookling", "drover", "strawbeast", "weathercock", "gaunt"},
+            {"mother_rook", "rook"}, {"mother_rook", "nest_root"}, {"windfall", "stookling", "tatterjack"}, {"windfall", "drover", "weathercock"}, {"stookling", "drover", "strawbeast", "weathercock", "gaunt"},
             {"cockler", "creelman", "netmender", "grey_angler", "shallow_twin", "strandling"},
             {"boxhound", "trellis_crawler", "pitcher_monk", "skepbearer", "shriekroot", "graftling"}, {"mother_vetch", "heartroot", "shriekroot"}]
 TELEGRAPH_MAX_S, TELEGRAPH_AUDIBLE_S = 0.6, 0.06
 # The notes a tuned sound must ring (Hz), each within 15 cents.
-NOTES = {"bell/toll_weak": [587.33], "bell/toll_full": [587.33, 293.66], "bell/toll_peal": [587.33, 880.0, 293.66],
+NOTES = {"step/clapper_1": [146.83], "step/clapper_2": [440.0], "step/two_bells": [146.83], "the_reeve/own_toll": [277.18], "ui/trade_done": [587.33, 880.0],
+         "bell/toll_weak": [587.33], "bell/toll_full": [587.33, 293.66], "bell/toll_peal": [587.33, 880.0, 293.66],
          "bell/toll_ready": [1174.66], "hero/level_up": [587.33], "hero/revive": [293.66], "world/player_joined": [440.0],
          "world/player_left": [293.66], "world/drop_relic": [587.33, 880.0, 293.66], "world/drop_rare": [1174.66, 1760.0],
          "bell/echo": [587.33], "hero/heal": [587.33], "hero/boost": [293.66, 440.0], "hero/cool": [1174.66], "ui/learn": [587.33, 880.0],

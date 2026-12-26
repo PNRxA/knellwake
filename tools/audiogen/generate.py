@@ -3,6 +3,7 @@
 
   generate.py bell/ hero/dodge      every missing take of the names with these prefixes
   generate.py --more 2 gaunt/idle   two takes on top of those already there
+  generate.py 'mother_rook/send$'   this name alone
   generate.py --dry-run ''          what it would cost
 
 Raw takes go to out/audiogen/raw/<name>.<take>.mp3 (not in git). Every paid request is written to
@@ -25,7 +26,7 @@ SFX_MODEL, MUSIC_MODEL = "eleven_text_to_sound_v3", "music_v2_5"
 # Credits per second. Sound effects report what they cost in a header, which goes into the ledger; music does
 # not, so the ledger has this rate for it, marked "estimated" (measured on the account on 2026-12-25).
 RATE = {"sfx": 11, "music": 13.75}
-KEEP = 1000  # credits that stay on the account
+KEEP = 10000  # credits that stay on the account
 lock = Lock()
 
 
@@ -79,7 +80,7 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("prefix", nargs="+")
     ap.add_argument("--more", type=int, default=0)
-    ap.add_argument("--budget", type=int, default=91089)
+    ap.add_argument("--budget", type=int, default=300000)
     ap.add_argument("--dry-run", action="store_true")
     a = ap.parse_args()
     book = json.load(open(os.path.join(HERE, "prompts.json")))
@@ -87,7 +88,7 @@ def main():
     ledger = json.load(open(LEDGER)) if os.path.exists(LEDGER) else []
     jobs = []
     for name, spec in book.items():
-        if not any(name.startswith(p) for p in a.prefix):
+        if not any(name == p[:-1] if p.endswith("$") else name.startswith(p) for p in a.prefix):
             continue
         have = [int(f.split(".")[-2]) for f in glob.glob(os.path.join(RAW, name + ".*.mp3"))]
         last = max(have, default=0)

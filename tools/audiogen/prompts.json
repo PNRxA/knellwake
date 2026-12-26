@@ -4588,6 +4588,512 @@
    "use": "ambience: the crypt of the bell chapel",
    "prompt": "A flooded crypt by the sea, water rises and falls slowly through a gate, deep echoing gurgles and drops, constant level, no music, no people.",
    "loop": true
+  },
+  "relic/scale": {
+   "seconds": 0.9,
+   "variants": 3,
+   "takes": 5,
+   "volume_db": -10,
+   "use": "The Reeve's Scale: the tenth blow is paid for",
+   "prompt": "Two heavy coins drop into a small brass scale pan, the pan dips and its chain ticks. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "relic/quill": {
+   "seconds": 0.6,
+   "variants": 4,
+   "takes": 6,
+   "volume_db": -9,
+   "use": "Mother Rook's Quill: a critical blow sends a quill on",
+   "prompt": "A giant stiff feather quill shot like a dart, one short sharp airy whizz and a small thud. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "relic/fruit": {
+   "seconds": 0.8,
+   "variants": 3,
+   "takes": 5,
+   "volume_db": -6,
+   "use": "The Core of the Windfall: a dead enemy bursts like fruit",
+   "prompt": "A big overripe pumpkin bursts open with a loud wet pop and splatter. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "relic/button": {
+   "seconds": 1.0,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -6,
+   "use": "Jory's Last Button: does you up again below 40 %",
+   "prompt": "A thick wool coat pulled tight and a big metal button snapped shut hard, a firm loud snap. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "relic/ember": {
+   "seconds": 0.7,
+   "variants": 3,
+   "takes": 5,
+   "volume_db": -10,
+   "use": "Ember in a Tin: a critical blow leaves a small fire",
+   "prompt": "A small tin lid flips open with a click and a little flame puffs up. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "relic/gust": {
+   "seconds": 0.9,
+   "variants": 3,
+   "takes": 5,
+   "volume_db": -9,
+   "use": "Rowan Weathercock: the seventh blow brings a gust",
+   "prompt": "A rusty iron weathercock swings round with one squeak and a hard gust of wind bursts past. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "relic/stove": {
+   "seconds": 1.0,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -10,
+   "use": "Stove Door: Hallowed Ground that burns longer",
+   "prompt": "A small cast iron stove door clanks shut, the fire behind it roars up. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "relic/straw_man": {
+   "seconds": 1.3,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -5,
+   "use": "Little Straw Man: burns in your place",
+   "prompt": "A dry straw doll catches fire all at once, a loud whoosh of flame and fast crackling. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "relic/bellows": {
+   "seconds": 1.1,
+   "variants": 3,
+   "takes": 5,
+   "volume_db": -9,
+   "use": "A Pair of Bellows: three seconds of wind after the bell",
+   "prompt": "A big leather blacksmith's bellows pushed down hard once, a strong blast of air and creaking leather. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "relic/chaff": {
+   "seconds": 0.6,
+   "variants": 4,
+   "takes": 6,
+   "volume_db": -10,
+   "use": "Bag of Chaff: thrown at a dodge",
+   "prompt": "A handful of dry chaff and grain thrown hard out of a cloth bag, a rattling dry spray. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "windfall/telegraph": {
+   "seconds": 0.6,
+   "variants": 3,
+   "takes": 6,
+   "volume_db": -6,
+   "use": "about to burst: its skin swells",
+   "prompt": "The tight skin of a huge rotten fruit stretches and creaks, a wet rubbery squeak that rises. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "windfall/hurt": {
+   "seconds": 0.5,
+   "variants": 4,
+   "takes": 6,
+   "volume_db": -8,
+   "use": "struck: it splits",
+   "prompt": "A stick smacks a big soft rotten apple, a pulpy wet knock. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "windfall/wasps_out": {
+   "seconds": 1.0,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -6,
+   "use": "the wasps come out",
+   "prompt": "A furious swarm of wasps shoots out of a hole, a sudden loud buzzing burst that spreads. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "windfall/sting": {
+   "seconds": 0.5,
+   "variants": 3,
+   "takes": 5,
+   "volume_db": -9,
+   "use": "a wasp stings you",
+   "prompt": "One angry wasp buzzes in very close and stops with a tiny sharp jab. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "windfall/wasps_gone": {
+   "seconds": 1.2,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -12,
+   "use": "the swarm flies off",
+   "prompt": "A small swarm of wasps flies away fast, loud buzzing that gets thinner and farther. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "nest_root/idle": {
+   "seconds": 1.4,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -13,
+   "use": "now and then: the root holds the tree",
+   "prompt": "A thick living tree root under great strain creaks deeply and slowly. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "nest_root/telegraph": {
+   "seconds": 0.7,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -4,
+   "use": "heaves out of the ground",
+   "prompt": "Earth cracks open and a thick root pushes up through it, tearing small roots. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "nest_root/attack": {
+   "seconds": 0.9,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -3,
+   "use": "the root heaves",
+   "prompt": "A tree trunk thick root whips out of the ground and slams down, soil flies. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "nest_root/hurt": {
+   "seconds": 0.5,
+   "variants": 5,
+   "takes": 7,
+   "volume_db": -6,
+   "use": "struck",
+   "prompt": "An axe bites deep into a thick tree root, a solid woody chop. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "nest_root/death": {
+   "seconds": 1.6,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -2,
+   "use": "cut through",
+   "prompt": "A thick tree root under tension snaps with a loud wooden crack, fibres tear, it falls. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "nest_root/grow": {
+   "seconds": 1.4,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -5,
+   "use": "grows again after 20 s",
+   "prompt": "Thick tree roots grow very fast out of soil, winding, creaking and crackling. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mother_rook/roots": {
+   "seconds": 1.6,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -3,
+   "use": "attack `roots`: they come up round the tree",
+   "prompt": "Many thick roots burst from the forest floor in a circle, cracking earth and splitting wood. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mother_rook/fall": {
+   "seconds": 3.2,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": 0,
+   "use": "the last root is cut: the nest tree goes and she comes down",
+   "prompt": "A dead giant elm splits and crashes down through branches, and a huge heavy bird body hits the ground at the end. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mother_rook/rise": {
+   "seconds": 1.8,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -3,
+   "use": "back up into the tree",
+   "prompt": "A gigantic bird beats its heavy wings hard three times and takes off, a storm of feathers and dust. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mother_rook/send_warn": {
+   "seconds": 0.9,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -3,
+   "use": "she calls the four rooks",
+   "prompt": "A gigantic raven gives one very deep throaty rolling croak. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mother_rook/send": {
+   "seconds": 1.2,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -4,
+   "use": "the rooks fly out in fours",
+   "prompt": "Four big crows dive out of a tree together, cawing harshly with fast wings. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mother_rook/flap": {
+   "seconds": 0.8,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -4,
+   "use": "flaps on the ground",
+   "prompt": "A giant bird with a broken wing thrashes its feathers against the ground, two heavy flaps. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "the_reeve/own_toll_warn": {
+   "seconds": 0.9,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -3,
+   "use": "his Toll: he lifts the full scales",
+   "prompt": "A heavy pan full of coins is hoisted up on a chain, links and coins rattle, louder and louder. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "the_reeve/summon": {
+   "seconds": 1.2,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -4,
+   "use": "calls his debtors",
+   "prompt": "A thick leather ledger slammed open on a wooden table, and a hard rap with an iron rod, twice. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "the_reeve/full": {
+   "seconds": 1.2,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -4,
+   "use": "the scales are full",
+   "prompt": "A brass scale pan loaded with coins sinks and lands with a heavy clank, chains go tight. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "the_reeve/sway": {
+   "seconds": 1.6,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -14,
+   "use": "now and then instead of idle",
+   "prompt": "Big brass balance scales sway slowly, thin chains tick and one pan knocks lightly. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "old_harrow/gather": {
+   "seconds": 1.6,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -3,
+   "use": "calls his Stooklings out of the field",
+   "prompt": "Bundles of dry straw all over a field rustle and stand up at once, a rushing dry wave coming closer. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "old_harrow/gather_warn": {
+   "seconds": 1.1,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -3,
+   "use": "about to call",
+   "prompt": "A gigantic undead plough horse neighs very deep and hollow, once. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "old_harrow/blaze": {
+   "seconds": 1.7,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -2,
+   "use": "attack `blaze`: burning chaff",
+   "prompt": "A huge cloud of burning chaff is flung out, a long roaring sweep of flame and crackle. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "wheelbearer/summons": {
+   "seconds": 2.0,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -2,
+   "use": "calls the dead",
+   "prompt": "A giant wooden cart wheel with iron rim turned slowly by hand, a groaning grinding turn that ends in one heavy iron blow. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "wheelbearer/skulls": {
+   "seconds": 1.0,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -3,
+   "use": "throws skulls",
+   "prompt": "Several hollow skulls thrown on stone tiles, clacking and rolling apart. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "wheelbearer/quake": {
+   "seconds": 1.8,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -1,
+   "use": "the floor breaks in a ring",
+   "prompt": "A giant hammers a stone floor, a deep crash, and cracks run outward through the slabs. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "thing/beam_crack": {
+   "seconds": 0.9,
+   "variants": 4,
+   "takes": 5,
+   "volume_db": -5,
+   "use": "a burning beam is about to fall: with its mark",
+   "prompt": "A big burning roof beam cracks loudly and gives way, splitting wood and hissing sparks. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "thing/beam_land": {
+   "seconds": 1.4,
+   "variants": 4,
+   "takes": 5,
+   "volume_db": -3,
+   "use": "a burning beam lands",
+   "prompt": "A heavy burning wooden beam crashes on a barn floor, thud, bounce, flying sparks. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "thing/stone_loose": {
+   "seconds": 0.9,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -7,
+   "use": "masonry is about to fall: with its mark",
+   "prompt": "Old mortar crumbles high above, grit trickles and a stone block grinds loose. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "thing/stone_land": {
+   "seconds": 1.0,
+   "variants": 4,
+   "takes": 5,
+   "volume_db": -4,
+   "use": "masonry lands",
+   "prompt": "A big stone block falls from a tower and smashes on stone paving, splinters scatter. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "thing/pot_break": {
+   "seconds": 0.7,
+   "variants": 5,
+   "takes": 7,
+   "volume_db": -8,
+   "use": "a pot is broken",
+   "prompt": "A clay storage pot smashed with one blow, dull crack and falling shards. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "thing/hurdle_shut": {
+   "seconds": 1.3,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -6,
+   "use": "the hurdle before the way to the sea: shut",
+   "prompt": "A woven willow sheep hurdle dragged across a gravel road and dropped into place against a post, rattling twigs. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "thing/hurdle_rattle": {
+   "seconds": 0.7,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -9,
+   "use": "somebody tries the hurdle",
+   "prompt": "Someone shakes a woven willow fence panel, dry twigs rattle and creak, it stays shut. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "thing/hurdle_open": {
+   "seconds": 1.3,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -6,
+   "use": "the hurdle is taken away",
+   "prompt": "A woven willow fence panel is lifted out and thrown aside on grass, rattle and thump. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "thing/take": {
+   "seconds": 0.6,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -10,
+   "use": "picks a thing of a task up",
+   "prompt": "Hands grab a cloth bundle and lift it to a shoulder, quick rustle and a leather strap. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "thing/put": {
+   "seconds": 0.7,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -9,
+   "use": "a thing of a task is where it belongs",
+   "prompt": "A cloth bundle set down firmly on a wooden table, one thump. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/shrine_light": {
+   "seconds": 1.5,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -7,
+   "use": "a wayside shrine: mends you",
+   "prompt": "A row of small candles catches fire one after the other quickly, warm little puffs of flame. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/fire_wall_loop": {
+   "seconds": 8,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": -6,
+   "use": "the wall of fire behind you: louder the nearer",
+   "prompt": "A huge wall of fire roars through a wooden barn very close, deep roaring, cracking timber, constant level.",
+   "loop": true
+  },
+  "world/fire_wall_surge": {
+   "seconds": 1.8,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -4,
+   "use": "the fire jumps on",
+   "prompt": "A wall of fire surges forward with a deep whoosh, planks burst in the heat. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/barn_burning_loop": {
+   "seconds": 16,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": -12,
+   "use": "ambience: the barn while it burns",
+   "prompt": "Inside a big burning barn, fire eats at the roof all around, crackling straw, groaning beams, embers fall, constant level, no music, no people.",
+   "loop": true
+  },
+  "world/fire_out": {
+   "seconds": 1.0,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -10,
+   "use": "a fire goes out",
+   "prompt": "A camp fire is smothered with earth, a dull thump and a dying hiss. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "people/tree_call": {
+   "seconds": 2.0,
+   "variants": 3,
+   "takes": 5,
+   "volume_db": -7,
+   "use": "the old woman in her tree calls down",
+   "prompt": "An old countrywoman high up in a tree calls down a cheeky wordless hoo-hoo, slightly far away outdoors. Dry close recording, silent background, no music, no words."
+  },
+  "people/tree_down": {
+   "seconds": 2.4,
+   "variants": 1,
+   "takes": 4,
+   "volume_db": -7,
+   "use": "she climbs down",
+   "prompt": "An old woman climbs down out of an apple tree, branches creak, leaves rustle, a wordless grunt and she lands with a small thump. Dry close recording, silent background, no music, no words."
+  },
+  "people/tree_shake": {
+   "seconds": 1.0,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -9,
+   "use": "she stirs in her tree",
+   "prompt": "Somebody shifts on a branch in a leafy apple tree, leaves rustle and one apple drops. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "ui/trade_ask": {
+   "seconds": 0.8,
+   "variants": 1,
+   "takes": 4,
+   "volume_db": -8,
+   "use": "somebody asks for a trade",
+   "prompt": "A knuckle knocks twice on a small wooden counter, friendly. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "ui/trade_open": {
+   "seconds": 0.9,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -9,
+   "use": "the table of a trade opens",
+   "prompt": "A cloth is unrolled on a wooden table and flattened by hand. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "ui/trade_lay": {
+   "seconds": 0.5,
+   "variants": 3,
+   "takes": 5,
+   "volume_db": -11,
+   "use": "something is laid on the table, or their side changes",
+   "prompt": "A small metal object put down on cloth on a wooden table. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "ui/trade_off": {
+   "seconds": 0.7,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -10,
+   "use": "no trade",
+   "prompt": "A cloth quickly folded up and pulled off a wooden table. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "ui/src_shake": {
+   "seconds": 0.7,
+   "variants": 0,
+   "takes": 4,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "Two leather gloves shake hands firmly, one clap and squeeze. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/hit_straw": {
+   "seconds": 0.5,
+   "variants": 6,
+   "takes": 9,
+   "volume_db": -6,
+   "use": "blow lands on straw",
+   "prompt": "A sword chops into a tight bundle of dry straw, a crisp crunchy thump. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/hit_wood": {
+   "seconds": 0.5,
+   "variants": 6,
+   "takes": 9,
+   "volume_db": -6,
+   "use": "blow lands on wood",
+   "prompt": "A sword blade chops into an old hard wooden post, a short solid knock with splinters. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/hit_cloth": {
+   "seconds": 0.5,
+   "variants": 5,
+   "takes": 8,
+   "volume_db": -6,
+   "use": "blow lands on a thin figure in heavy cloth",
+   "prompt": "A sword cuts through heavy hanging cloth and hits something thin beneath, a ripping thud. Dry close recording, one event, silent background, no music, no voice."
   }
  },
  "music": {
@@ -4601,159 +5107,173 @@
    "prompt": "Original instrumental video game music, instrumental only, no vocals with words. Slow, sorrowful and beautiful title theme. A solo viola carries a simple memorable singable melody over low cello drone and soft harmonium, joined by a quiet wordless choir and sparse deep frame drum. Key of D minor (D Aeolian), 66 BPM, strict steady tempo, 4/4, no key change. Full arrangement from the first second, even intensity throughout, no intro, no ending, no fade-out, so that it can loop. No bells and no chimes."
   },
   "music/cloister_explore": {
-   "seconds": 160.0,
-   "takes": 2,
-   "pick": 2,
+   "seconds": 166.667,
+   "takes": 4,
+   "pick": 3,
    "volume_db": -10,
-   "use": "Saint Ebb's Cloister, no fight",
+   "use": "act 1, the cloister: slow, wary",
    "bpm": 72,
+   "quality": 5,
    "loop": true,
-   "prompt": "Composition plan, 4 parts of 12 bars: dark medieval chamber music; ruined cloister on a rainy blue night; sparse, lonely, watchful; plucked psaltery and low lute; bowed viol drone on D; soft far low frame drum",
+   "min_loop": 0.6,
+   "prompt": "Composition plan, 5 parts of 10 bars: clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A; dark medieval chamber music in a rainy monastery; solemn, beautiful, wary; viol consort; psaltery; soft frame drum",
    "plan": {
     "styles": [
      "original video game music",
      "instrumental only",
-     "D minor, D Aeolian, rooted on D",
+     "D minor",
      "72 BPM, strict steady tempo, 4/4",
-     "dark medieval chamber music",
-     "ruined cloister on a rainy blue night",
-     "sparse, lonely, watchful",
-     "plucked psaltery and low lute",
-     "bowed viol drone on D",
-     "soft far low frame drum"
+     "clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A",
+     "dark medieval chamber music in a rainy monastery",
+     "solemn, beautiful, wary",
+     "viol consort",
+     "psaltery",
+     "soft frame drum"
     ],
     "avoid": [
      "vocals with words",
      "lyrics",
      "bells",
      "chimes",
+     "static drone",
+     "one-chord music",
      "key change",
      "tempo change",
      "fade-out",
      "intro",
      "outro",
+     "quiet beginning",
      "synth lead",
      "modern drum kit"
     ],
     "chunks": [
      {
-      "name": "Theme A",
-      "seconds": 40.0,
+      "name": "A",
+      "seconds": 33.333,
       "styles": [
        "full texture from the first second",
-       "psaltery theme over the drone"
+       "solo viol melody, psaltery chords"
       ]
      },
      {
-      "name": "Theme B",
-      "seconds": 40.0,
+      "name": "B",
+      "seconds": 33.333,
       "styles": [
-       "breathy wooden flute phrases with room between them",
-       "lute arpeggios"
+       "new melody phrase",
+       "psaltery takes the melody"
       ]
      },
      {
-      "name": "Theme C",
-      "seconds": 40.0,
+      "name": "C",
+      "seconds": 33.333,
       "styles": [
-       "darker and lower",
-       "soft harmonium swells",
-       "viol melody"
+       "contrast",
+       "low viols alone in slow chords"
       ]
      },
      {
-      "name": "Theme A again",
-      "seconds": 40.0,
+      "name": "D",
+      "seconds": 33.333,
       "styles": [
-       "the psaltery theme of the beginning returns",
+       "melody develops further",
+       "two viols in counterpoint"
+      ]
+     },
+     {
+      "name": "A again",
+      "seconds": 33.333,
+      "styles": [
+       "the melody of the beginning returns: solo viol melody, psaltery chords",
        "same texture as the beginning"
       ]
      }
     ]
-   },
-   "low_shelf_db": -9
+   }
   },
   "music/cloister_combat": {
    "seconds": 133.333,
-   "takes": 2,
-   "pick": 2,
+   "takes": 4,
+   "pick": 4,
    "volume_db": -8,
-   "use": "Saint Ebb's Cloister, fight: twice the tempo of cloister_explore, same key",
+   "use": "act 1, fight; 144 BPM, twice the tempo of every explore piece of act 1",
    "bpm": 144,
+   "quality": 5,
    "loop": true,
-   "prompt": "Composition plan, 5 parts of 16 bars: dark medieval combat music; tense and driving, not heroic; steady low frame drums and struck iron; urgent low viol ostinato on D; hurdy-gurdy drone; short psaltery figures",
+   "min_loop": 0.6,
+   "prompt": "Composition plan, 5 parts of 16 bars: clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A; dark medieval combat music; tense, driving, not heroic; frame drums and struck iron; urgent viol ostinato; hurdy-gurdy melody; psaltery in fast notes",
    "plan": {
     "styles": [
      "original video game music",
      "instrumental only",
-     "D minor, D Aeolian, rooted on D",
+     "D minor",
      "144 BPM, strict steady tempo, 4/4",
+     "clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A",
      "dark medieval combat music",
-     "tense and driving, not heroic",
-     "steady low frame drums and struck iron",
-     "urgent low viol ostinato on D",
-     "hurdy-gurdy drone",
-     "short psaltery figures"
+     "tense, driving, not heroic",
+     "frame drums and struck iron",
+     "urgent viol ostinato",
+     "hurdy-gurdy melody",
+     "psaltery in fast notes"
     ],
     "avoid": [
      "vocals with words",
      "lyrics",
      "bells",
      "chimes",
+     "static drone",
+     "one-chord music",
      "key change",
      "tempo change",
      "fade-out",
      "intro",
      "outro",
+     "quiet beginning",
      "synth lead",
      "modern drum kit"
     ],
     "chunks": [
      {
-      "name": "Fight A",
+      "name": "A",
       "seconds": 26.667,
       "styles": [
        "full energy from the first second",
-       "ostinato and drums"
+       "hurdy-gurdy melody over viol ostinato and drums"
       ]
      },
      {
-      "name": "Fight B",
+      "name": "B",
       "seconds": 26.667,
       "styles": [
-       "sharp viol stabs",
-       "psaltery theme in fast notes"
+       "new melody phrase",
+       "sharp viol stabs and psaltery runs"
       ]
      },
      {
-      "name": "Fight C",
+      "name": "C",
       "seconds": 26.667,
       "styles": [
-       "lower and heavier drums",
-       "hurdy-gurdy melody"
+       "contrast",
+       "drums and low viols, lower and heavier"
       ]
      },
      {
-      "name": "Fight D",
+      "name": "D",
       "seconds": 26.667,
       "styles": [
-       "viols climb in pitch",
-       "rolling frame drums"
+       "melody develops further",
+       "viols climb, rolling drums"
       ]
      },
      {
-      "name": "Fight A again",
+      "name": "A again",
       "seconds": 26.667,
       "styles": [
-       "the ostinato and drums of the beginning return",
+       "the melody of the beginning returns: hurdy-gurdy melody over viol ostinato and drums",
        "same energy as the beginning"
       ]
      }
-    ],
-    "like": "music/cloister_explore",
-    "strength": "medium"
-   },
-   "low_shelf_db": -6
+    ]
+   }
   },
   "music/wheelbearer": {
    "seconds": 116.364,
@@ -5881,148 +6401,172 @@
    }
   },
   "music/cloister_explore_2": {
-   "seconds": 120.0,
-   "takes": 1,
+   "seconds": 166.667,
+   "takes": 3,
+   "pick": 3,
    "volume_db": -10,
-   "use": "Act 1 indoors (almonry, scriptorium): in turn with cloister_explore, same tempo",
+   "use": "act 1, second tune of the cloister, the almonry",
    "bpm": 72,
+   "quality": 5,
    "loop": true,
-   "key": "D minor",
-   "prompt": "Composition plan, 4 parts of 9 bars: abandoned monastery rooms at night by candle light; secretive, curious, dusty; plucked psaltery and muted lute patterns; pizzicato low strings; breathy bass recorder; soft held viol chords",
+   "min_loop": 0.6,
+   "prompt": "Composition plan, 5 parts of 10 bars: clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A; dark medieval music for wandering empty monastery halls; gentle, sad, curious; lute; recorder; low cello",
    "plan": {
     "styles": [
      "original video game music",
      "instrumental only",
-     "D minor, bass on D",
+     "D minor",
      "72 BPM, strict steady tempo, 4/4",
-     "abandoned monastery rooms at night by candle light",
-     "secretive, curious, dusty",
-     "plucked psaltery and muted lute patterns",
-     "pizzicato low strings",
-     "breathy bass recorder",
-     "soft held viol chords"
+     "clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A",
+     "dark medieval music for wandering empty monastery halls",
+     "gentle, sad, curious",
+     "lute",
+     "recorder",
+     "low cello"
     ],
     "avoid": [
      "vocals with words",
      "lyrics",
      "bells",
      "chimes",
+     "static drone",
+     "one-chord music",
      "key change",
      "tempo change",
      "fade-out",
      "intro",
      "outro",
+     "quiet beginning",
      "synth lead",
      "modern drum kit"
     ],
     "chunks": [
      {
-      "name": "Rooms A",
-      "seconds": 30.0,
+      "name": "A",
+      "seconds": 33.333,
       "styles": [
        "full texture from the first second",
-       "psaltery pattern"
+       "recorder melody over lute arpeggios"
       ]
      },
      {
-      "name": "Rooms B",
-      "seconds": 30.0,
+      "name": "B",
+      "seconds": 33.333,
       "styles": [
-       "bass recorder melody"
+       "new melody phrase",
+       "cello sings the melody"
       ]
      },
      {
-      "name": "Rooms C",
-      "seconds": 30.0,
+      "name": "C",
+      "seconds": 33.333,
       "styles": [
-       "lower and sparser, only pizzicato and held viols"
+       "contrast",
+       "lute alone"
       ]
      },
      {
-      "name": "Rooms A again",
-      "seconds": 30.0,
+      "name": "D",
+      "seconds": 33.333,
       "styles": [
-       "the psaltery pattern of the beginning returns",
+       "melody develops further",
+       "recorder and cello answer each other"
+      ]
+     },
+     {
+      "name": "A again",
+      "seconds": 33.333,
+      "styles": [
+       "the melody of the beginning returns: recorder melody over lute arpeggios",
        "same texture as the beginning"
       ]
      }
-    ],
-    "like": "music/cloister_explore",
-    "strength": "medium"
-   },
-   "low_shelf_db": -9
+    ]
+   }
   },
   "music/undercroft_explore": {
-   "seconds": 106.667,
-   "takes": 1,
+   "seconds": 166.667,
+   "takes": 3,
+   "pick": 3,
    "volume_db": -10,
-   "use": "Act 1 below ground and among graves: same tempo as cloister_explore",
+   "use": "act 1, the undercroft",
    "bpm": 72,
+   "quality": 5,
    "loop": true,
-   "key": "D minor",
-   "prompt": "Composition plan, 4 parts of 8 bars: deep dark flooded vaults under a church; slow, cold, sacred, threatening; very low wordless male choir; bowed bass drone on D; single lute notes with space; distant soft frame drum like a heartbeat",
+   "min_loop": 0.6,
+   "prompt": "Composition plan, 5 parts of 10 bars: clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A; music for old vaults under a monastery; dark, hollow, mysterious; cello and double bass; plucked harp; wordless low men's voices",
    "plan": {
     "styles": [
      "original video game music",
      "instrumental only",
-     "D minor, bass on D",
+     "D minor",
      "72 BPM, strict steady tempo, 4/4",
-     "deep dark flooded vaults under a church",
-     "slow, cold, sacred, threatening",
-     "very low wordless male choir",
-     "bowed bass drone on D",
-     "single lute notes with space",
-     "distant soft frame drum like a heartbeat"
+     "clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A",
+     "music for old vaults under a monastery",
+     "dark, hollow, mysterious",
+     "cello and double bass",
+     "plucked harp",
+     "wordless low men's voices"
     ],
     "avoid": [
      "vocals with words",
      "lyrics",
      "bells",
      "chimes",
+     "static drone",
+     "one-chord music",
      "key change",
      "tempo change",
      "fade-out",
      "intro",
      "outro",
+     "quiet beginning",
      "synth lead",
      "modern drum kit"
     ],
     "chunks": [
      {
-      "name": "Vault A",
-      "seconds": 26.667,
+      "name": "A",
+      "seconds": 33.333,
       "styles": [
        "full texture from the first second",
-       "low choir chords"
+       "low cello melody over slow harp notes"
       ]
      },
      {
-      "name": "Vault B",
-      "seconds": 26.667,
+      "name": "B",
+      "seconds": 33.333,
       "styles": [
-       "a lonely viol melody over the drone"
+       "new melody phrase",
+       "men's voices carry the melody"
       ]
      },
      {
-      "name": "Vault C",
-      "seconds": 26.667,
+      "name": "C",
+      "seconds": 33.333,
       "styles": [
-       "choir higher and stranger, close dissonances"
+       "contrast",
+       "harp and bass alone"
       ]
      },
      {
-      "name": "Vault A again",
-      "seconds": 26.667,
+      "name": "D",
+      "seconds": 33.333,
       "styles": [
-       "the low choir chords of the beginning return",
+       "melody develops further",
+       "cello climbs, voices underneath"
+      ]
+     },
+     {
+      "name": "A again",
+      "seconds": 33.333,
+      "styles": [
+       "the melody of the beginning returns: low cello melody over slow harp notes",
        "same texture as the beginning"
       ]
      }
-    ],
-    "like": "music/cloister_explore",
-    "strength": "low"
-   },
-   "low_shelf_db": -9
+    ]
+   }
   },
   "music/mini_boss": {
    "seconds": 120.0,
@@ -6316,25 +6860,26 @@
    "key": "D major"
   },
   "music/rowan_inn": {
-   "seconds": 106.667,
-   "takes": 1,
+   "seconds": 150.0,
+   "takes": 3,
    "volume_db": -12,
-   "use": "the Rowan Inn once people have come back: same tempo as safe_place, cross-fade from one to the other as it is mended",
+   "use": "the Rowan Inn once somebody has come home; tempo of safe_place",
    "bpm": 72,
+   "quality": 5,
    "loop": true,
-   "prompt": "Composition plan, 4 parts of 8 bars: a village inn that comes alive again; kind, funny, warm, a little sad underneath; gut-string guitar, fiddle and wooden recorder together; soft stamping feet and hand claps; small squeezebox; singable tune",
+   "min_loop": 0.7,
+   "prompt": "Composition plan, 5 parts of 9 bars: a warm small inn full of friends at evening; homely, gentle, happy with a little ache; guitar and fiddle duet; soft accordion; quiet foot tapping",
    "plan": {
     "styles": [
      "original video game music",
      "instrumental only",
      "D major, bass on D",
      "72 BPM, strict steady tempo, 4/4",
-     "a village inn that comes alive again",
-     "kind, funny, warm, a little sad underneath",
-     "gut-string guitar, fiddle and wooden recorder together",
-     "soft stamping feet and hand claps",
-     "small squeezebox",
-     "singable tune"
+     "a warm small inn full of friends at evening",
+     "homely, gentle, happy with a little ache",
+     "guitar and fiddle duet",
+     "soft accordion",
+     "quiet foot tapping"
     ],
     "avoid": [
      "vocals with words",
@@ -6351,32 +6896,39 @@
     ],
     "chunks": [
      {
-      "name": "Table A",
-      "seconds": 26.667,
+      "name": "Hearth A",
+      "seconds": 30.0,
       "styles": [
        "full texture from the first second",
-       "fiddle and recorder tune"
+       "fiddle tune over the guitar"
       ]
      },
      {
-      "name": "Table B",
-      "seconds": 26.667,
+      "name": "Hearth B",
+      "seconds": 30.0,
       "styles": [
-       "squeezebox answers, claps"
+       "accordion takes the tune"
       ]
      },
      {
-      "name": "Table C",
-      "seconds": 26.667,
+      "name": "Hearth C",
+      "seconds": 30.0,
       "styles": [
-       "quieter, guitar alone with the tune"
+       "guitar alone"
       ]
      },
      {
-      "name": "Table A again",
-      "seconds": 26.667,
+      "name": "Hearth D",
+      "seconds": 30.0,
       "styles": [
-       "the fiddle and recorder tune of the beginning returns",
+       "fiddle and accordion in two warm voices"
+      ]
+     },
+     {
+      "name": "Hearth A again",
+      "seconds": 30.0,
+      "styles": [
+       "the opening theme returns: fiddle tune over the guitar",
        "same texture as the beginning"
       ]
      }
@@ -6384,28 +6936,29 @@
     "like": "music/safe_place",
     "strength": "medium"
    },
-   "min_loop": 0.6
+   "pick": 3
   },
   "music/mother_rook": {
-   "seconds": 89.6,
-   "takes": 1,
+   "seconds": 128.0,
+   "takes": 3,
    "volume_db": -7,
-   "use": "Mother Rook; also the Reeve, if mini_boss has been heard too often",
+   "use": "Mother Rook",
    "bpm": 150,
+   "quality": 5,
    "loop": true,
-   "prompt": "Composition plan, 4 parts of 14 bars: dark folk boss music; a gigantic raven above a dead wood; beating wings as big frame drums; harsh fiddles in tremolo and croaking low reeds; fast plucked strings; bass on D; dizzy, circling, from above",
+   "min_loop": 0.65,
+   "prompt": "Composition plan, 5 parts of 16 bars: dark folk boss music; a gigantic raven above a dead wood; beating wings as big frame drums; harsh fiddles in tremolo and croaking low reeds; fast plucked strings; dizzy, circling, from above",
    "plan": {
     "styles": [
      "original video game music",
      "instrumental only",
-     "D minor, bass on D",
+     "D minor, D Aeolian, sad minor third, bass on D",
      "150 BPM, strict steady tempo, 4/4",
      "dark folk boss music",
      "a gigantic raven above a dead wood",
      "beating wings as big frame drums",
      "harsh fiddles in tremolo and croaking low reeds",
      "fast plucked strings",
-     "bass on D",
      "dizzy, circling, from above"
     ],
     "avoid": [
@@ -6424,37 +6977,44 @@
     "chunks": [
      {
       "name": "Wing A",
-      "seconds": 22.4,
+      "seconds": 25.6,
       "styles": [
        "full weight from the first second",
-       "croaking reed riff"
+       "croaking reed riff over beating drums"
       ]
      },
      {
       "name": "Wing B",
-      "seconds": 22.4,
+      "seconds": 25.6,
       "styles": [
        "fiddles circle upward"
       ]
      },
      {
       "name": "Wing C",
-      "seconds": 22.4,
+      "seconds": 25.6,
       "styles": [
-       "heavy stamping, tree falling"
+       "heavy stamping, a tree is falling"
+      ]
+     },
+     {
+      "name": "Wing D",
+      "seconds": 25.6,
+      "styles": [
+       "fast plucked strings race under a high wild fiddle"
       ]
      },
      {
       "name": "Wing A again",
-      "seconds": 22.4,
+      "seconds": 25.6,
       "styles": [
-       "the croaking reed riff of the beginning returns",
+       "the opening theme returns: croaking reed riff over beating drums",
        "same weight as the beginning"
       ]
      }
     ]
    },
-   "min_loop": 0.55
+   "pick": 2
   },
   "music/dunes_explore": {
    "seconds": 96.0,
@@ -6864,6 +7424,1551 @@
     "like": "music/lightship",
     "strength": "medium"
    }
+  },
+  "music/lane_explore": {
+   "seconds": 166.667,
+   "takes": 3,
+   "pick": 2,
+   "volume_db": -10,
+   "use": "act 1, the Lych Lane",
+   "bpm": 72,
+   "quality": 5,
+   "loop": true,
+   "min_loop": 0.6,
+   "prompt": "Composition plan, 5 parts of 10 bars: clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A; walking a rainy road at night with one lantern; lonely, a little hope; solo nyckelharpa; walking lute; soft brushed frame drum",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor",
+     "72 BPM, strict steady tempo, 4/4",
+     "clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A",
+     "walking a rainy road at night with one lantern",
+     "lonely, a little hope",
+     "solo nyckelharpa",
+     "walking lute",
+     "soft brushed frame drum"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "static drone",
+     "one-chord music",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "quiet beginning",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "A",
+      "seconds": 33.333,
+      "styles": [
+       "full texture from the first second",
+       "nyckelharpa melody over the walking lute"
+      ]
+     },
+     {
+      "name": "B",
+      "seconds": 33.333,
+      "styles": [
+       "new melody phrase",
+       "wooden flute takes the melody"
+      ]
+     },
+     {
+      "name": "C",
+      "seconds": 33.333,
+      "styles": [
+       "contrast",
+       "lute alone with low viol"
+      ]
+     },
+     {
+      "name": "D",
+      "seconds": 33.333,
+      "styles": [
+       "melody develops further",
+       "nyckelharpa and flute together"
+      ]
+     },
+     {
+      "name": "A again",
+      "seconds": 33.333,
+      "styles": [
+       "the melody of the beginning returns: nyckelharpa melody over the walking lute",
+       "same texture as the beginning"
+      ]
+     }
+    ]
+   }
+  },
+  "music/graveyard_explore": {
+   "seconds": 166.667,
+   "takes": 3,
+   "pick": 2,
+   "volume_db": -10,
+   "use": "act 1, the graveyard, and in turn in the undercroft",
+   "bpm": 72,
+   "quality": 5,
+   "loop": true,
+   "min_loop": 0.6,
+   "prompt": "Composition plan, 5 parts of 10 bars: clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A; an old graveyard in fog; mourning, tender, watchful; bowed psaltery; cello; harp; wordless low women's voices",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor",
+     "72 BPM, strict steady tempo, 4/4",
+     "clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A",
+     "an old graveyard in fog",
+     "mourning, tender, watchful",
+     "bowed psaltery",
+     "cello",
+     "harp",
+     "wordless low women's voices"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "static drone",
+     "one-chord music",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "quiet beginning",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "A",
+      "seconds": 33.333,
+      "styles": [
+       "full texture from the first second",
+       "bowed psaltery melody over cello"
+      ]
+     },
+     {
+      "name": "B",
+      "seconds": 33.333,
+      "styles": [
+       "new melody phrase",
+       "women's voices carry the melody"
+      ]
+     },
+     {
+      "name": "C",
+      "seconds": 33.333,
+      "styles": [
+       "contrast",
+       "harp and cello alone, wide spaces"
+      ]
+     },
+     {
+      "name": "D",
+      "seconds": 33.333,
+      "styles": [
+       "melody develops further",
+       "cello melody rises and sinks"
+      ]
+     },
+     {
+      "name": "A again",
+      "seconds": 33.333,
+      "styles": [
+       "the melody of the beginning returns: bowed psaltery melody over cello",
+       "same texture as the beginning"
+      ]
+     }
+    ]
+   }
+  },
+  "music/scriptorium_explore": {
+   "seconds": 166.667,
+   "takes": 3,
+   "pick": 2,
+   "volume_db": -10,
+   "use": "act 1, the scriptorium",
+   "bpm": 72,
+   "quality": 5,
+   "loop": true,
+   "min_loop": 0.6,
+   "prompt": "Composition plan, 5 parts of 10 bars: clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A; a library of forbidden books by candlelight; clever, curious, uneasy; small portative organ; lute in running notes; soft viol",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor",
+     "72 BPM, strict steady tempo, 4/4",
+     "clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A",
+     "a library of forbidden books by candlelight",
+     "clever, curious, uneasy",
+     "small portative organ",
+     "lute in running notes",
+     "soft viol"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "static drone",
+     "one-chord music",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "quiet beginning",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "A",
+      "seconds": 33.333,
+      "styles": [
+       "full texture from the first second",
+       "organ melody with lute counterpoint"
+      ]
+     },
+     {
+      "name": "B",
+      "seconds": 33.333,
+      "styles": [
+       "new melody phrase",
+       "lute melody in running notes"
+      ]
+     },
+     {
+      "name": "C",
+      "seconds": 33.333,
+      "styles": [
+       "contrast",
+       "organ in strange slow chords"
+      ]
+     },
+     {
+      "name": "D",
+      "seconds": 33.333,
+      "styles": [
+       "melody develops further",
+       "viol melody, the lute follows it"
+      ]
+     },
+     {
+      "name": "A again",
+      "seconds": 33.333,
+      "styles": [
+       "the melody of the beginning returns: organ melody with lute counterpoint",
+       "same texture as the beginning"
+      ]
+     }
+    ]
+   }
+  },
+  "music/belfry_explore": {
+   "seconds": 166.667,
+   "takes": 3,
+   "pick": 3,
+   "volume_db": -10,
+   "use": "act 1, the belfry court",
+   "bpm": 72,
+   "quality": 5,
+   "loop": true,
+   "min_loop": 0.6,
+   "prompt": "Composition plan, 5 parts of 10 bars: clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A; below a huge dark tower before the last fight; grave, resolute, climbing; viol consort in broad chords; slow heavy drum; low men's wordless choir",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor",
+     "72 BPM, strict steady tempo, 4/4",
+     "clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A",
+     "below a huge dark tower before the last fight",
+     "grave, resolute, climbing",
+     "viol consort in broad chords",
+     "slow heavy drum",
+     "low men's wordless choir"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "static drone",
+     "one-chord music",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "quiet beginning",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "A",
+      "seconds": 33.333,
+      "styles": [
+       "full texture from the first second",
+       "broad viol melody over slow drum"
+      ]
+     },
+     {
+      "name": "B",
+      "seconds": 33.333,
+      "styles": [
+       "new melody phrase",
+       "choir carries the melody"
+      ]
+     },
+     {
+      "name": "C",
+      "seconds": 33.333,
+      "styles": [
+       "contrast",
+       "hurdy-gurdy melody, thin and tense"
+      ]
+     },
+     {
+      "name": "D",
+      "seconds": 33.333,
+      "styles": [
+       "melody develops further",
+       "choir and viols climb"
+      ]
+     },
+     {
+      "name": "A again",
+      "seconds": 33.333,
+      "styles": [
+       "the melody of the beginning returns: broad viol melody over slow drum",
+       "same texture as the beginning"
+      ]
+     }
+    ]
+   }
+  },
+  "music/orchards_explore": {
+   "seconds": 171.429,
+   "takes": 3,
+   "pick": 2,
+   "volume_db": -10,
+   "use": "act 2, the orchards; tempo of rowanfall_explore, in three like it",
+   "bpm": 84,
+   "quality": 5,
+   "loop": true,
+   "min_loop": 0.6,
+   "meter": 3,
+   "prompt": "Composition plan, 5 parts of 16 bars: clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A; an overripe orchard in golden evening light; sweet, slow, slightly drunk waltz with something rotten below; wooden flute; small accordion; plucked strings and soft double bass",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor",
+     "84 BPM, strict steady tempo, 3/4",
+     "clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A",
+     "an overripe orchard in golden evening light",
+     "sweet, slow, slightly drunk waltz with something rotten below",
+     "wooden flute",
+     "small accordion",
+     "plucked strings and soft double bass"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "static drone",
+     "one-chord music",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "quiet beginning",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "A",
+      "seconds": 34.286,
+      "styles": [
+       "full texture from the first second",
+       "flute waltz tune over plucked strings"
+      ]
+     },
+     {
+      "name": "B",
+      "seconds": 34.286,
+      "styles": [
+       "new melody phrase",
+       "accordion takes the tune"
+      ]
+     },
+     {
+      "name": "C",
+      "seconds": 34.286,
+      "styles": [
+       "contrast",
+       "plucked strings alone, a sour note now and then"
+      ]
+     },
+     {
+      "name": "D",
+      "seconds": 34.286,
+      "styles": [
+       "melody develops further",
+       "fiddle and flute wind around each other"
+      ]
+     },
+     {
+      "name": "A again",
+      "seconds": 34.286,
+      "styles": [
+       "the melody of the beginning returns: flute waltz tune over plucked strings",
+       "same texture as the beginning"
+      ]
+     }
+    ]
+   }
+  },
+  "music/mill_explore": {
+   "seconds": 171.429,
+   "takes": 1,
+   "volume_db": -10,
+   "use": "act 2, the mill brook; tempo of drove_road_explore",
+   "bpm": 84,
+   "quality": 5,
+   "loop": true,
+   "min_loop": 0.7,
+   "prompt": "Composition plan, 5 parts of 12 bars: a brook and a turning mill wheel in late sun; flowing, busy, content, with a shadow; hammered dulcimer in rolling figures; low whistle melody; bouzouki; light hand drum turning like a wheel",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D Dorian, bass on D",
+     "84 BPM, strict steady tempo, 4/4",
+     "a brook and a turning mill wheel in late sun",
+     "flowing, busy, content, with a shadow",
+     "hammered dulcimer in rolling figures",
+     "low whistle melody",
+     "bouzouki",
+     "light hand drum turning like a wheel"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "Wheel A",
+      "seconds": 34.286,
+      "styles": [
+       "full texture from the first second",
+       "rolling dulcimer and low whistle"
+      ]
+     },
+     {
+      "name": "Wheel B",
+      "seconds": 34.286,
+      "styles": [
+       "bouzouki leads, dulcimer rests"
+      ]
+     },
+     {
+      "name": "Wheel C",
+      "seconds": 34.286,
+      "styles": [
+       "only drum and dulcimer figures, lower and darker"
+      ]
+     },
+     {
+      "name": "Wheel D",
+      "seconds": 34.286,
+      "styles": [
+       "whistle and fiddle in two voices"
+      ]
+     },
+     {
+      "name": "Wheel A again",
+      "seconds": 34.286,
+      "styles": [
+       "the opening theme returns: rolling dulcimer and low whistle",
+       "same texture as the beginning"
+      ]
+     }
+    ],
+    "like": "music/drove_road_explore",
+    "strength": "low"
+   },
+   "pick": 1
+  },
+  "music/barn_explore": {
+   "seconds": 171.429,
+   "takes": 1,
+   "volume_db": -10,
+   "use": "act 2, the tithe barn, and after a while in the rookery; tempo of rookery_explore",
+   "bpm": 84,
+   "quality": 5,
+   "loop": true,
+   "min_loop": 0.7,
+   "prompt": "Composition plan, 5 parts of 12 bars: a huge dark barn full of dry straw; holding the breath, dangerous quiet; low clarinet-like reed pipe; muted plucked bass figure on D; creaking wood percussion; thin high fiddle harmonics",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor, D Aeolian, sad minor third, bass on D",
+     "84 BPM, strict steady tempo, 4/4",
+     "a huge dark barn full of dry straw",
+     "holding the breath, dangerous quiet",
+     "low clarinet-like reed pipe",
+     "muted plucked bass figure on D",
+     "creaking wood percussion",
+     "thin high fiddle harmonics"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "Straw A",
+      "seconds": 34.286,
+      "styles": [
+       "full texture from the first second",
+       "muted bass figure and reed pipe"
+      ]
+     },
+     {
+      "name": "Straw B",
+      "seconds": 34.286,
+      "styles": [
+       "fiddle harmonics over creaking wood"
+      ]
+     },
+     {
+      "name": "Straw C",
+      "seconds": 34.286,
+      "styles": [
+       "reed pipe alone, very low"
+      ]
+     },
+     {
+      "name": "Straw D",
+      "seconds": 34.286,
+      "styles": [
+       "the bass figure doubles, tension rises"
+      ]
+     },
+     {
+      "name": "Straw A again",
+      "seconds": 34.286,
+      "styles": [
+       "the opening theme returns: muted bass figure and reed pipe",
+       "same texture as the beginning"
+      ]
+     }
+    ],
+    "like": "music/rookery_explore",
+    "strength": "low"
+   },
+   "pick": 1
+  },
+  "music/hill_explore": {
+   "seconds": 171.429,
+   "takes": 3,
+   "pick": 3,
+   "volume_db": -10,
+   "use": "act 2, the threshing hill",
+   "bpm": 84,
+   "quality": 5,
+   "loop": true,
+   "min_loop": 0.6,
+   "prompt": "Composition plan, 5 parts of 12 bars: clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A; a bare hill of stubble in the last red light, somebody waits at the top; wide, lonely, brave, climbing; solo fiddle; low strings striding upward; soft big drum; far pipes",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor",
+     "84 BPM, strict steady tempo, 4/4",
+     "clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A",
+     "a bare hill of stubble in the last red light, somebody waits at the top",
+     "wide, lonely, brave, climbing",
+     "solo fiddle",
+     "low strings striding upward",
+     "soft big drum",
+     "far pipes"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "static drone",
+     "one-chord music",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "quiet beginning",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "A",
+      "seconds": 34.286,
+      "styles": [
+       "full texture from the first second",
+       "long fiddle melody over striding strings"
+      ]
+     },
+     {
+      "name": "B",
+      "seconds": 34.286,
+      "styles": [
+       "new melody phrase",
+       "pipes take the melody"
+      ]
+     },
+     {
+      "name": "C",
+      "seconds": 34.286,
+      "styles": [
+       "contrast",
+       "strings and drum alone, heavy steps"
+      ]
+     },
+     {
+      "name": "D",
+      "seconds": 34.286,
+      "styles": [
+       "melody develops further",
+       "fiddle and pipes together"
+      ]
+     },
+     {
+      "name": "A again",
+      "seconds": 34.286,
+      "styles": [
+       "the melody of the beginning returns: long fiddle melody over striding strings",
+       "same texture as the beginning"
+      ]
+     }
+    ]
+   }
+  },
+  "music/cloister_combat_2": {
+   "seconds": 133.333,
+   "takes": 4,
+   "pick": 3,
+   "volume_db": -8,
+   "use": "act 1, fight: in turn with cloister_combat; 144 BPM",
+   "bpm": 144,
+   "quality": 5,
+   "loop": true,
+   "min_loop": 0.6,
+   "prompt": "Composition plan, 5 parts of 16 bars: clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A; fast dark medieval battle dance; sharp, breathless; biting fiddles; fast hurdy-gurdy riff; dry frame drums in sixteenth notes; hand claps",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor",
+     "144 BPM, strict steady tempo, 4/4",
+     "clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A",
+     "fast dark medieval battle dance",
+     "sharp, breathless",
+     "biting fiddles",
+     "fast hurdy-gurdy riff",
+     "dry frame drums in sixteenth notes",
+     "hand claps"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "static drone",
+     "one-chord music",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "quiet beginning",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "A",
+      "seconds": 26.667,
+      "styles": [
+       "full energy from the first second",
+       "biting fiddle melody over the riff"
+      ]
+     },
+     {
+      "name": "B",
+      "seconds": 26.667,
+      "styles": [
+       "new melody phrase",
+       "hurdy-gurdy melody"
+      ]
+     },
+     {
+      "name": "C",
+      "seconds": 26.667,
+      "styles": [
+       "contrast",
+       "drums and claps with low bass stabs"
+      ]
+     },
+     {
+      "name": "D",
+      "seconds": 26.667,
+      "styles": [
+       "melody develops further",
+       "fiddles climb"
+      ]
+     },
+     {
+      "name": "A again",
+      "seconds": 26.667,
+      "styles": [
+       "the melody of the beginning returns: biting fiddle melody over the riff",
+       "same energy as the beginning"
+      ]
+     }
+    ]
+   }
+  },
+  "music/undercroft_combat": {
+   "seconds": 133.333,
+   "takes": 4,
+   "pick": 3,
+   "volume_db": -8,
+   "use": "act 1 below the ground and in the graveyard, fight: 144 BPM",
+   "bpm": 144,
+   "quality": 5,
+   "loop": true,
+   "min_loop": 0.6,
+   "prompt": "Composition plan, 5 parts of 16 bars: clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A; heavy fight in a crypt; crushing, stubborn; huge low drums and stamped stone; growling low viols; bass shawm; short low men's choir shouts without words",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor",
+     "144 BPM, strict steady tempo, 4/4",
+     "clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A",
+     "heavy fight in a crypt",
+     "crushing, stubborn",
+     "huge low drums and stamped stone",
+     "growling low viols",
+     "bass shawm",
+     "short low men's choir shouts without words"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "static drone",
+     "one-chord music",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "quiet beginning",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "A",
+      "seconds": 26.667,
+      "styles": [
+       "full energy from the first second",
+       "growling viol melody over huge drums"
+      ]
+     },
+     {
+      "name": "B",
+      "seconds": 26.667,
+      "styles": [
+       "new melody phrase",
+       "bass shawm melody"
+      ]
+     },
+     {
+      "name": "C",
+      "seconds": 26.667,
+      "styles": [
+       "contrast",
+       "drums and choir shouts"
+      ]
+     },
+     {
+      "name": "D",
+      "seconds": 26.667,
+      "styles": [
+       "melody develops further",
+       "viols in fast repeated notes, rising"
+      ]
+     },
+     {
+      "name": "A again",
+      "seconds": 26.667,
+      "styles": [
+       "the melody of the beginning returns: growling viol melody over huge drums",
+       "same energy as the beginning"
+      ]
+     }
+    ]
+   }
+  },
+  "music/belfry_combat": {
+   "seconds": 133.333,
+   "takes": 4,
+   "pick": 4,
+   "volume_db": -8,
+   "use": "act 1, the belfry court and the scriptorium, fight: 144 BPM",
+   "bpm": 144,
+   "quality": 5,
+   "loop": true,
+   "min_loop": 0.6,
+   "prompt": "Composition plan, 5 parts of 16 bars: clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A; desperate fight in a storm below a tower; urgent, noble, driving; racing cello ostinato; broad viol melody; rolling tenor drums; wordless choir",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor",
+     "144 BPM, strict steady tempo, 4/4",
+     "clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A",
+     "desperate fight in a storm below a tower",
+     "urgent, noble, driving",
+     "racing cello ostinato",
+     "broad viol melody",
+     "rolling tenor drums",
+     "wordless choir"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "static drone",
+     "one-chord music",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "quiet beginning",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "A",
+      "seconds": 26.667,
+      "styles": [
+       "full energy from the first second",
+       "broad viol melody over the racing ostinato"
+      ]
+     },
+     {
+      "name": "B",
+      "seconds": 26.667,
+      "styles": [
+       "new melody phrase",
+       "choir in long notes"
+      ]
+     },
+     {
+      "name": "C",
+      "seconds": 26.667,
+      "styles": [
+       "contrast",
+       "ostinato and drums alone, low"
+      ]
+     },
+     {
+      "name": "D",
+      "seconds": 26.667,
+      "styles": [
+       "melody develops further",
+       "melody an octave higher"
+      ]
+     },
+     {
+      "name": "A again",
+      "seconds": 26.667,
+      "styles": [
+       "the melody of the beginning returns: broad viol melody over the racing ostinato",
+       "same energy as the beginning"
+      ]
+     }
+    ]
+   }
+  },
+  "music/orchards_combat": {
+   "seconds": 171.429,
+   "takes": 4,
+   "pick": 1,
+   "volume_db": -8,
+   "use": "act 2, orchards and mill, fight: 168 BPM, in three",
+   "bpm": 168,
+   "quality": 5,
+   "loop": true,
+   "min_loop": 0.6,
+   "meter": 3,
+   "prompt": "Composition plan, 5 parts of 32 bars: clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A; wild fast folk dance in three, a harvest feast gone wrong; whirling, stamping, dangerous; fast fiddle and accordion; tambourine and big frame drum; strummed bouzouki",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor",
+     "168 BPM, strict steady tempo, 3/4",
+     "clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A",
+     "wild fast folk dance in three, a harvest feast gone wrong",
+     "whirling, stamping, dangerous",
+     "fast fiddle and accordion",
+     "tambourine and big frame drum",
+     "strummed bouzouki"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "static drone",
+     "one-chord music",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "quiet beginning",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "A",
+      "seconds": 34.286,
+      "styles": [
+       "full energy from the first second",
+       "whirling fiddle tune"
+      ]
+     },
+     {
+      "name": "B",
+      "seconds": 34.286,
+      "styles": [
+       "new melody phrase",
+       "accordion tune, low and growling"
+      ]
+     },
+     {
+      "name": "C",
+      "seconds": 34.286,
+      "styles": [
+       "contrast",
+       "drums, bass and stamping"
+      ]
+     },
+     {
+      "name": "D",
+      "seconds": 34.286,
+      "styles": [
+       "melody develops further",
+       "fiddle and accordion at full speed"
+      ]
+     },
+     {
+      "name": "A again",
+      "seconds": 34.286,
+      "styles": [
+       "the melody of the beginning returns: whirling fiddle tune",
+       "same energy as the beginning"
+      ]
+     }
+    ]
+   }
+  },
+  "music/rookery_combat": {
+   "seconds": 114.286,
+   "takes": 2,
+   "volume_db": -8,
+   "use": "act 2 in the dark: rookery, elm, cellar, barn, fight: 168 BPM",
+   "bpm": 168,
+   "quality": 5,
+   "loop": true,
+   "min_loop": 0.65,
+   "prompt": "Composition plan, 5 parts of 16 bars: hunted through a dead wood; dark, scratching, frantic; scratching nyckelharpa riff on D; clattering wooden sticks and big drums; croaking low reeds; sudden high fiddle shrieks",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor, D Aeolian, sad minor third, bass on D",
+     "168 BPM, strict steady tempo, 4/4",
+     "hunted through a dead wood",
+     "dark, scratching, frantic",
+     "scratching nyckelharpa riff on D",
+     "clattering wooden sticks and big drums",
+     "croaking low reeds",
+     "sudden high fiddle shrieks"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "Beak A",
+      "seconds": 22.857,
+      "styles": [
+       "full energy from the first second",
+       "scratching nyckelharpa riff over sticks"
+      ]
+     },
+     {
+      "name": "Beak B",
+      "seconds": 22.857,
+      "styles": [
+       "low reeds growl the melody"
+      ]
+     },
+     {
+      "name": "Beak C",
+      "seconds": 22.857,
+      "styles": [
+       "sticks and drums alone, stalking"
+      ]
+     },
+     {
+      "name": "Beak D",
+      "seconds": 22.857,
+      "styles": [
+       "fiddle shrieks above the riff"
+      ]
+     },
+     {
+      "name": "Beak A again",
+      "seconds": 22.857,
+      "styles": [
+       "the opening theme returns: scratching nyckelharpa riff over sticks",
+       "same energy as the beginning"
+      ]
+     }
+    ],
+    "like": "music/drove_road_combat",
+    "strength": "low"
+   },
+   "pick": 2
+  },
+  "music/hill_combat": {
+   "seconds": 142.857,
+   "takes": 4,
+   "pick": 1,
+   "volume_db": -8,
+   "use": "act 2, the threshing hill, fight: 168 BPM",
+   "bpm": 168,
+   "quality": 5,
+   "loop": true,
+   "min_loop": 0.6,
+   "prompt": "Composition plan, 5 parts of 20 bars: clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A; battle on an open hill at sunset; galloping, proud, furious; galloping drums and low strings; pipes and fiddles; strummed cittern",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor",
+     "168 BPM, strict steady tempo, 4/4",
+     "clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A",
+     "battle on an open hill at sunset",
+     "galloping, proud, furious",
+     "galloping drums and low strings",
+     "pipes and fiddles",
+     "strummed cittern"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "static drone",
+     "one-chord music",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "quiet beginning",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "A",
+      "seconds": 28.571,
+      "styles": [
+       "full energy from the first second",
+       "bold pipe and fiddle melody over galloping drums"
+      ]
+     },
+     {
+      "name": "B",
+      "seconds": 28.571,
+      "styles": [
+       "new melody phrase",
+       "low strings take the melody"
+      ]
+     },
+     {
+      "name": "C",
+      "seconds": 28.571,
+      "styles": [
+       "contrast",
+       "galloping drums and cittern"
+      ]
+     },
+     {
+      "name": "D",
+      "seconds": 28.571,
+      "styles": [
+       "melody develops further",
+       "pipes high, strings drive harder"
+      ]
+     },
+     {
+      "name": "A again",
+      "seconds": 28.571,
+      "styles": [
+       "the melody of the beginning returns: bold pipe and fiddle melody over galloping drums",
+       "same energy as the beginning"
+      ]
+     }
+    ]
+   }
+  },
+  "music/the_heap": {
+   "seconds": 133.333,
+   "takes": 2,
+   "volume_db": -7,
+   "use": "The Heap: its own",
+   "bpm": 126,
+   "quality": 5,
+   "loop": true,
+   "min_loop": 0.65,
+   "prompt": "Composition plan, 5 parts of 14 bars: boss music for a clumsy giant made of bones; heavy lurching march, grotesque; rattling bones and wooden clappers as percussion; huge slow drum; contrabass and bass shawm in a limping riff on D; xylophone-like dry bone melody",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor, D Aeolian, sad minor third, bass on D",
+     "126 BPM, strict steady tempo, 4/4",
+     "boss music for a clumsy giant made of bones",
+     "heavy lurching march, grotesque",
+     "rattling bones and wooden clappers as percussion",
+     "huge slow drum",
+     "contrabass and bass shawm in a limping riff on D",
+     "xylophone-like dry bone melody"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "Bone A",
+      "seconds": 26.667,
+      "styles": [
+       "full weight from the first second",
+       "limping contrabass riff with rattling bones"
+      ]
+     },
+     {
+      "name": "Bone B",
+      "seconds": 26.667,
+      "styles": [
+       "dry bone melody dances above"
+      ]
+     },
+     {
+      "name": "Bone C",
+      "seconds": 26.667,
+      "styles": [
+       "only rattles and huge drum, menacing"
+      ]
+     },
+     {
+      "name": "Bone D",
+      "seconds": 26.667,
+      "styles": [
+       "shawm howls, riff speeds into double figures"
+      ]
+     },
+     {
+      "name": "Bone A again",
+      "seconds": 26.667,
+      "styles": [
+       "the opening theme returns: limping contrabass riff with rattling bones",
+       "same weight as the beginning"
+      ]
+     }
+    ]
+   },
+   "pick": 1
+  },
+  "music/the_reeve": {
+   "seconds": 124.138,
+   "takes": 2,
+   "volume_db": -7,
+   "use": "The Reeve: his own",
+   "bpm": 116,
+   "quality": 5,
+   "loop": true,
+   "min_loop": 0.65,
+   "prompt": "Composition plan, 5 parts of 12 bars: boss music for a cruel tax collector with scales for a head; cold, precise, counting, pompous; strict ticking percussion like coins on a table; harpsichord-like plucked strings in strict figures; snarling low brass and bassoon on D; stiff marching drum",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor, D Aeolian, sad minor third, bass on D",
+     "116 BPM, strict steady tempo, 4/4",
+     "boss music for a cruel tax collector with scales for a head",
+     "cold, precise, counting, pompous",
+     "strict ticking percussion like coins on a table",
+     "harpsichord-like plucked strings in strict figures",
+     "snarling low brass and bassoon on D",
+     "stiff marching drum"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "Tithe A",
+      "seconds": 24.828,
+      "styles": [
+       "full weight from the first second",
+       "strict plucked figure and snarling low brass"
+      ]
+     },
+     {
+      "name": "Tithe B",
+      "seconds": 24.828,
+      "styles": [
+       "bassoon struts with a pompous melody"
+      ]
+     },
+     {
+      "name": "Tithe C",
+      "seconds": 24.828,
+      "styles": [
+       "only ticking coins and bass, counting"
+      ]
+     },
+     {
+      "name": "Tithe D",
+      "seconds": 24.828,
+      "styles": [
+       "brass and plucked strings pile up, louder and greedier"
+      ]
+     },
+     {
+      "name": "Tithe A again",
+      "seconds": 24.828,
+      "styles": [
+       "the opening theme returns: strict plucked figure and snarling low brass",
+       "same weight as the beginning"
+      ]
+     }
+    ]
+   },
+   "pick": 1
+  },
+  "music/barn_flight": {
+   "seconds": 100.0,
+   "takes": 2,
+   "volume_db": -7,
+   "use": "act 2, out of the burning barn, carrying the boy: 168 BPM",
+   "bpm": 168,
+   "quality": 5,
+   "loop": true,
+   "min_loop": 0.65,
+   "prompt": "Composition plan, 5 parts of 14 bars: running through a burning barn with a child on your back; breathless, relentless, desperate; racing low strings on D; fast hand drums like a heartbeat; crackling dry percussion; high fiddle alarm figures",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor, D Aeolian, sad minor third, bass on D",
+     "168 BPM, strict steady tempo, 4/4",
+     "running through a burning barn with a child on your back",
+     "breathless, relentless, desperate",
+     "racing low strings on D",
+     "fast hand drums like a heartbeat",
+     "crackling dry percussion",
+     "high fiddle alarm figures"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "Fire A",
+      "seconds": 20.0,
+      "styles": [
+       "full fury from the first second",
+       "racing string figure and heartbeat drums"
+      ]
+     },
+     {
+      "name": "Fire B",
+      "seconds": 20.0,
+      "styles": [
+       "fiddle alarm figures above"
+      ]
+     },
+     {
+      "name": "Fire C",
+      "seconds": 20.0,
+      "styles": [
+       "heartbeat drums and bass alone, close and dark"
+      ]
+     },
+     {
+      "name": "Fire D",
+      "seconds": 20.0,
+      "styles": [
+       "everything climbs, wide desperate melody"
+      ]
+     },
+     {
+      "name": "Fire A again",
+      "seconds": 20.0,
+      "styles": [
+       "the opening theme returns: racing string figure and heartbeat drums",
+       "same fury as the beginning"
+      ]
+     }
+    ]
+   },
+   "pick": 1
+  },
+  "music/harvest_home": {
+   "seconds": 70.0,
+   "takes": 2,
+   "volume_db": -8,
+   "use": "the end of act 2: the second clapper is home, names. Played once",
+   "bpm": 72,
+   "quality": 5,
+   "prompt": "Composition plan, 3 parts of 7 bars: after the last fight, wind over a quiet field at sunset; tired, grateful, proud and a little sad; solo fiddle, low whistle, warm strings, soft wordless choir",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D major, bass on D",
+     "72 BPM, strict steady tempo, 4/4",
+     "after the last fight, wind over a quiet field at sunset",
+     "tired, grateful, proud and a little sad",
+     "solo fiddle, low whistle, warm strings, soft wordless choir"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "key change",
+     "tempo change",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "Quiet",
+      "seconds": 23.333,
+      "styles": [
+       "begins very quietly with one fiddle"
+      ]
+     },
+     {
+      "name": "Home",
+      "seconds": 23.333,
+      "styles": [
+       "whistle, strings and choir join, the melody opens wide"
+      ]
+     },
+     {
+      "name": "Rest",
+      "seconds": 23.333,
+      "styles": [
+       "grows quiet, slows down, clear peaceful ending on D, the last note rings out"
+      ]
+     }
+    ]
+   },
+   "pick": 1
+  },
+  "music/choirmaster": {
+   "seconds": 120.0,
+   "takes": 3,
+   "volume_db": -7,
+   "use": "the Choirmaster: his own; same beat as mini_boss, every 3 s",
+   "bpm": 160,
+   "quality": 5,
+   "loop": true,
+   "grid_s": 3.0,
+   "count_first_s": 0.06,
+   "prompt": "Composition plan, 5 parts of 16 bars: clear growling melody in front, chords change every two bars: D minor, B flat, G minor, A; mini-boss music for a mad choir conductor among the dead; strong accent on the first beat of every second bar; sly, stamping, grotesque; big frame drums and stamping feet; low fiddles and small organ; men's wordless choir in short sharp chords",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor",
+     "160 BPM, strict steady tempo, 4/4",
+     "clear growling melody in front, chords change every two bars: D minor, B flat, G minor, A",
+     "mini-boss music for a mad choir conductor among the dead",
+     "strong accent on the first beat of every second bar",
+     "sly, stamping, grotesque",
+     "big frame drums and stamping feet",
+     "low fiddles and small organ",
+     "men's wordless choir in short sharp chords"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "static drone",
+     "one-chord music",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "quiet beginning",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "A",
+      "seconds": 24.0,
+      "styles": [
+       "full energy from the first second",
+       "organ and fiddle melody, choir chords on the accents"
+      ]
+     },
+     {
+      "name": "B",
+      "seconds": 24.0,
+      "styles": [
+       "new melody phrase",
+       "fiddles lead"
+      ]
+     },
+     {
+      "name": "C",
+      "seconds": 24.0,
+      "styles": [
+       "contrast",
+       "choir chords and drums alone"
+      ]
+     },
+     {
+      "name": "D",
+      "seconds": 24.0,
+      "styles": [
+       "melody develops further",
+       "organ runs above, choir louder"
+      ]
+     },
+     {
+      "name": "A again",
+      "seconds": 24.0,
+      "styles": [
+       "the melody of the beginning returns",
+       "same energy as the beginning"
+      ]
+     }
+    ]
+   },
+   "pick": 1
   }
  },
  "built": {
@@ -7302,6 +9407,30 @@
   "step/three_bells": {
    "use": "the end of act 3: the Cloister's bell, Rowanfall's and hers answer each other, one stroke each, at 0, 3.5 and 7 s",
    "volume_db": 1
+  },
+  "step/clapper_1": {
+   "use": "the first clapper is taken up: the Cloister's bell answers, one stroke",
+   "volume_db": 0
+  },
+  "step/clapper_2": {
+   "use": "Old Harrow's clapper is taken up out of the stubble: Rowanfall's bell answers, one stroke",
+   "volume_db": 0
+  },
+  "step/two_bells": {
+   "use": "the end of act 2: the Cloister's bell and Rowanfall's answer each other, at 0, 3 and 6 s",
+   "volume_db": 1
+  },
+  "the_reeve/own_toll": {
+   "use": "attack `own_toll`: a bell made of coins, a half-tone below yours",
+   "volume_db": -1
+  },
+  "ui/trade_agree": {
+   "use": "one side has agreed",
+   "volume_db": -9
+  },
+  "ui/trade_done": {
+   "use": "the trade is done: things have changed hands",
+   "volume_db": -7
   }
  }
 }

@@ -177,5 +177,5 @@ def build_track(name, spec, raw, out, target):
     y = y * 10 ** (gain / 20)
     if dsp.true_peak(y) > -1.5:
         y = dsp.limit(y, -1.5)
-    dsp.encode(y, out, 6)
+    dsp.encode(y, out, spec.get("quality", 6))
     return {"seconds": round(len(y) / SR, 4), **more}
