@@ -228,6 +228,10 @@ fn key(kind: Kind) -> &'static str {
         Kind::Twin(_) => "shallow_twin",
         Kind::Strandling => "strandling",
         Kind::Tidewife => "tidewife",
+        Kind::Drover => "drover",
+        Kind::StrawBeast => "strawbeast",
+        Kind::RibbonCow => "ribbon_cow",
+        Kind::Weathercock => "weathercock",
         Kind::Novice => "novice",
         Kind::Delver => "delver",
         Kind::OpenGrave => "open_grave",
@@ -274,6 +278,25 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
         ];
         for (k, x, z, turn) in all {
             s.add(v, k, c + V3::new(x, 0.0, z), turn, vec![]);
+        }
+        return s;
+    }
+    if who == "road" {
+        // everybody of the drove road, and those of the inn
+        let all = [
+            (Kind::Drover, -1.4, -1.0),
+            (Kind::RibbonCow, -4.4, 0.9),
+            (Kind::StrawBeast, 1.6, 0.7),
+            (Kind::Weathercock, 4.4, -0.6),
+            (Kind::Stookling, 3.2, 2.3),
+            (Kind::Jory, -2.4, 2.8),
+            (Kind::Villager(0), -1.1, 3.0),
+            (Kind::Villager(1), 0.1, 2.8),
+            (Kind::Villager(2), 1.3, 3.0),
+            (Kind::Warden(set(dress)), 5.2, 1.7),
+        ];
+        for (k, x, z) in all {
+            s.add(v, k, c + V3::new(x, 0.0, z), face, vec![]);
         }
         return s;
     }
@@ -380,6 +403,46 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
         v.nets(&[(s.actors[3].id, s.actors[4].id)]);
         return s;
     }
+    if who == "pack" {
+        // twelve of the drove road at once: does every one of them stand out from the ground, and every warning?
+        let all = [
+            (Kind::Drover, -4.6, -2.2, 0.9),
+            (Kind::Drover, 3.9, -2.6, -0.7),
+            (Kind::StrawBeast, -2.6, -2.9, 0.7),
+            (Kind::StrawBeast, -5.0, 0.8, 1.5),
+            (Kind::StrawBeast, 1.4, -3.2, -0.2),
+            (Kind::StrawBeast, 4.8, 0.6, -1.4),
+            (Kind::StrawBeast, 2.6, 2.6, -2.4),
+            (Kind::Weathercock, -0.6, -1.9, 0.2),
+            (Kind::Stookling, -2.4, 1.2, 1.2),
+            (Kind::Stookling, -1.6, 2.5, 2.2),
+            (Kind::Stookling, 1.9, 0.1, -1.2),
+            (Kind::Stookling, 0.5, 2.9, 3.0),
+        ];
+        for (i, (k, x, z, turn)) in all.into_iter().enumerate() {
+            let cmd = match i {
+                0 if what != "idle" => vec![(0.3, Cmd::Act(Act::GoadThrust))],
+                1 if what != "idle" => vec![(0.1, Cmd::Act(Act::Whistle))],
+                4 if what != "idle" => vec![
+                    (0.3, Cmd::Act(Act::Startle)),
+                    (0.3, Cmd::Warn(Shape::Lane(0.75, 9.0))),
+                ],
+                5 if what != "idle" => vec![(0.3, Cmd::Warn(Shape::Lane(0.75, 9.0)))],
+                7 if what != "idle" => vec![(0.2, Cmd::Act(Act::Feathers))],
+                9 if what != "idle" => vec![(0.3, Cmd::Warn(Shape::Circle(1.4)))],
+                _ => vec![],
+            };
+            s.add(v, k, c + V3::new(x, 0.0, z), turn, cmd);
+        }
+        s.add(
+            v,
+            Kind::Warden(set(dress)),
+            c + V3::new(0.0, 0.0, 0.6),
+            0.6,
+            vec![],
+        );
+        return s;
+    }
     if who == "warnings" {
         // every shape of warning on this ground, with a hero and an enemy standing in them
         let shapes = [
@@ -421,6 +484,7 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
     let mut script = Vec::new();
     let speed = match (kind, what) {
         (Kind::Stookling, _) => 3.1,
+        (Kind::StrawBeast, "run") => 7.5,
         (Kind::HurdleRam, "run") => 7.0,
         (Kind::OldHarrow, "run") => 9.0,
         (Kind::Rook, _) => 4.0,

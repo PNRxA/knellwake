@@ -466,5 +466,149 @@
  "inn_linnet": {
   "who": "Linnet Ash",
   "text": "I'd like to be useful. I can count eggs. I'd rather never count anything again, though."
+ },
+ "jory_porch": {
+  "who": "Jory Pell",
+  "text": "It's warm in here. Barns aren't warm. Stay close, please. I mean me, I'll stay close."
+ },
+ "jory_far": {
+  "who": "Jory Pell",
+  "text": "I counted everybody. Mum, Dad, and nine more. I've said hello twice."
+ },
+ "mum_barred": {
+  "who": "Marnie Pell",
+  "text": "Is that a bell out there? Then it's the wrong evening, or the right one at last. The bar is on your side."
+ },
+ "mum_out": {
+  "who": "Marnie Pell",
+  "text": "The brazier has gone over. We have the old ones, one each. Take the boy, please. He is lighter than he looks."
+ },
+ "mum_gate": {
+  "who": "Marnie Pell",
+  "text": "Eleven in, eleven out. And one who was told to stay at the inn. We'll speak about that at breakfast."
+ },
+ "dad_gate": {
+  "who": "Col Pell",
+  "text": "I never got to the end of a day's work in there. I'd start again and it was always the same sheaf. Thank you."
+ },
+ "jory_gate": {
+  "who": "Jory Pell",
+  "text": "I didn't look. I held on and I didn't look. Was it big?"
+ },
+ "jory_home_2": {
+  "who": "Jory Pell",
+  "text": "That's all the hooks full. I don't know what I do now. I think I go to bed."
+ },
+ "bar": {
+  "who": "",
+  "text": "The Bar"
+ },
+ "bar_do": {
+  "who": "",
+  "text": "A beam lies across the door of the tithe room, from outside"
+ },
+ "flight": {
+  "who": "",
+  "text": "Out of the Barn"
+ },
+ "flight_do": {
+  "who": "",
+  "text": "Jory holds on to your back. No blows. Run"
+ },
+ "note_threshed": {
+  "who": "Tally on a barn post",
+  "text": "Threshed all of it. Threshed the chaff. Threshed the floor. Waiting to be told to stop."
+ },
+ "note_mice": {
+  "who": "Nailed to a grain bin",
+  "text": "To the mice: you have had your tenth. The parish."
+ },
+ "note_sacks": {
+  "who": "Chalk on a sack",
+  "text": "Forty sacks in. Carried forty out by the back, in at the front. Four hundred sacks. The Reeve is pleased."
+ },
+ "note_lofts": {
+  "who": "Cut into a ladder",
+  "text": "Do not sleep up here. Those who sleep up here are sheaves in the morning, or would be, if there were one."
+ },
+ "note_bar": {
+  "who": "Under the tithe room door",
+  "text": "We were asked to wait in here until he has finished. We were asked very politely, by something with a hat on."
+ },
+ "dad_foot": {
+  "who": "Col Pell",
+  "text": "He ploughs from post to post and turns at each. Ring the three harrow posts into the ground, and he has nowhere left to turn."
+ },
+ "dad_posts": {
+  "who": "Col Pell",
+  "text": "Hear that? He's stopped. He has never stopped. Go up now, while he is wondering."
+ },
+ "dad_after": {
+  "who": "Col Pell",
+  "text": "That's him lying down. I used to work for him, you know. He was all right. He just couldn't leave a field alone."
+ },
+ "posts": {
+  "who": "",
+  "text": "Three Harrow Posts"
+ },
+ "posts_do": {
+  "who": "",
+  "text": "Ring them into the ground, one Toll each"
+ },
+ "farmer_meets": {
+  "who": "A dead farmer",
+  "text": "Good evening. I should like to sell this field, properly, with three hands on the paper. I would sign myself, but I am one of the parties."
+ },
+ "farmer_sold": {
+  "who": "A dead farmer",
+  "text": "Sold, then, for one button. I shall go and lie down in somebody else's field. It's what I have always wanted."
+ },
+ "price": {
+  "who": "",
+  "text": "A Fair Price"
+ },
+ "price_do": {
+  "who": "",
+  "text": "Three neighbours have to put their hand to the paper"
+ },
+ "hungry_aside": {
+  "who": "",
+  "text": "You brought supper out to us. We shall look the other way, now. It is a very fine view."
+ },
+ "jory_hill": {
+  "who": "Jory Pell",
+  "text": "Is he asleep? Dad says I can say asleep."
+ },
+ "mum_hill": {
+  "who": "Marnie Pell",
+  "text": "He walked up on his own feet. I had a word ready about that, and then I hadn't."
+ },
+ "letter_6": {
+  "who": "A letter, not sent",
+  "text": "Dear Mum and Dad, this one is only to see if the pencil still works. You are both by the stove. I checked. Jory"
+ },
+ "note_furrow": {
+  "who": "Scratched on a plough",
+  "text": "The first furrow was straight. The second ran beside it. By the ninetieth I no longer knew where I had left the house."
+ },
+ "note_sale": {
+  "who": "A board by the road",
+  "text": "For sale: one field, good soil, dry in summer. Some residents."
+ },
+ "note_sown": {
+  "who": "On a boundary stone",
+  "text": "He sowed on the day the bell stopped. Nobody has told him what comes up."
+ },
+ "note_hand": {
+  "who": "On a scarecrow's sleeve",
+  "text": "I have looked into it, and I believe I am the one who is ploughed."
+ },
+ "inn_mum": {
+  "who": "Marnie Pell",
+  "text": "I hear he wrote to us. He says he didn't. I found them all behind the flour, and I have not read them, either."
+ },
+ "inn_dad": {
+  "who": "Col Pell",
+  "text": "I've put the table back under the half that has a roof. He'd had it the other way round. He said guests like the weather."
  }
 }

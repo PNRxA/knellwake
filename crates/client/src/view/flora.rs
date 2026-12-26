@@ -144,6 +144,10 @@ impl Flora {
         self.mat.set_shader_parameter("tick", &tick.to_variant());
         self.mat.set_shader_parameter("gust", &gust.to_variant());
     }
+    /// Grass leaves the rims of warnings free.
+    pub fn rims(&mut self, all: &[Vector4]) {
+        super::fx::show_rims(&mut self.mat, all);
+    }
     /// Crowns open over these: x, z, radius, height of the middle.
     pub fn open(&mut self, at: &[Vector4]) {
         let mut v = [Vector4::ZERO; CUTS];

@@ -242,6 +242,17 @@ pub enum Shape {
     /// outer and inner radius
     Ring(f32, f32),
 }
+impl Shape {
+    /// As the shaders have it: number, half width, half length, inner radius or half angle, and how far ahead its middle lies.
+    fn sizes(self) -> (f32, f32, f32, f32, f32) {
+        match self {
+            Shape::Circle(r) => (0.0, r, r, 0.0, 0.0),
+            Shape::Cone(r, a) => (1.0, r, r, a, 0.0),
+            Shape::Lane(w, l) => (2.0, w, l * 0.5, 0.0, l * 0.5),
+            Shape::Ring(r, i) => (3.0, r, r, i, 0.0),
+        }
+    }
+}
 struct Warning {
     id: u32,
     node: Gd<MeshInstance3D>,
@@ -257,6 +268,9 @@ struct Wave {
     node: Gd<MeshInstance3D>,
     p: V3,
     r: f32,
+    inner: f32,
+    /// a warning, not something of ours
+    hostile: bool,
     seen: bool,
 }
 /// Something that comes down from above.
@@ -353,6 +367,8 @@ pub struct Fx {
     flames: Batch,
     marks: Batch,
     ticking: Vec<Gd<ShaderMaterial>>,
+    /// effects that leave the rims of warnings free
+    cleared: Vec<Gd<ShaderMaterial>>,
     slash_mat: Gd<ShaderMaterial>,
     ring_mat: Gd<ShaderMaterial>,
     warn_mat: Gd<ShaderMaterial>,
@@ -393,6 +409,7 @@ pub struct Fx {
 impl Fx {
     pub fn new(a: &Rc<Assets>, root: &Gd<Node3D>) -> Self {
         let mut root = root.clone();
+        let slash_mat = material("slash", &[]);
         let sprite = material("sprite", &[("atlas", a.atlas.to_variant())]);
         let stroke = material("stroke", &[]);
         let flame = material("flame", &[]);
@@ -441,14 +458,24 @@ impl Fx {
             flames,
             marks,
             ticking: vec![
-                sprite,
-                flame,
+                sprite.clone(),
+                flame.clone(),
                 ring_mat.clone(),
                 warn_mat.clone(),
                 toll_mat.clone(),
                 beam_mat.clone(),
             ],
-            slash_mat: material("slash", &[]),
+            cleared: vec![
+                sprite.clone(),
+                stroke.clone(),
+                flame.clone(),
+                ring_mat.clone(),
+                warn_mat.clone(),
+                toll_mat.clone(),
+                beam_mat.clone(),
+                slash_mat.clone(),
+            ],
+            slash_mat,
             ring_mat,
             warn_mat,
             toll_mat,
@@ -1320,12 +1347,7 @@ impl Fx {
         m.set_cast_shadows_setting(ShadowCastingSetting::OFF);
         m.set_custom_aabb(Aabb::new(V3::splat(-20.0), V3::splat(40.0)));
         self.root.add_child(&m);
-        let (k, sx, sz, arg, fwd) = match shape {
-            Shape::Circle(r) => (0.0, r, r, 0.0, 0.0),
-            Shape::Cone(r, a) => (1.0, r, r, a, 0.0),
-            Shape::Lane(w, l) => (2.0, w, l * 0.5, 0.0, l * 0.5),
-            Shape::Ring(r, i) => (3.0, r, r, i, 0.0),
-        };
+        let (k, sx, sz, arg, fwd) = shape.sizes();
         let b = Basis::from_axis_angle(V3::UP, yaw);
         m.set_global_transform(Transform3D::new(
             b,
@@ -1418,6 +1440,8 @@ impl Fx {
                 node,
                 p,
                 r: 0.0,
+                inner: 0.0,
+                hostile: own < 0.5,
                 seen: true,
             });
         }
@@ -1431,6 +1455,7 @@ impl Fx {
         // dust and stones are thrown up along the front
         let (from, p) = (w.r, w.p);
         w.r = r;
+        w.inner = (r - width).max(0.0);
         // (thin rings only mark something)
         if self.sea && own < 0.5 && width > 0.5 {
             return self.wall_of_water(p, r, width);
@@ -2431,17 +2456,59 @@ impl Fx {
         self.dim = dim;
     }
 
+    /// The rims that everything else has to leave free, for `warned.gdshaderinc`: two for each, the nearest to the middle of the picture.
+    pub fn hot_rims(&self) -> Vec<Vector4> {
+        const MOST: usize = 24;
+        let mut all: Vec<(f32, [Vector4; 2])> = vec![];
+        for w in self.warnings.iter().filter(|w| w.out <= 0.0) {
+            let (k, sx, sz, arg, fwd) = w.shape.sizes();
+            let p = w.at * V3::new(0.0, 0.0, fwd);
+            let turn = w.at.basis.col_c();
+            all.push((
+                p.distance_to(self.centre),
+                [
+                    Vector4::new(k, sx, sz, arg),
+                    Vector4::new(p.x, p.z, turn.x, turn.z),
+                ],
+            ));
+        }
+        for w in self.waves.iter().filter(|w| w.hostile && w.r > 0.1) {
+            all.push((
+                w.p.distance_to(self.centre) * 0.5,
+                [
+                    Vector4::new(3.0, w.r, w.r, w.inner),
+                    Vector4::new(w.p.x, w.p.z, 0.0, 1.0),
+                ],
+            ));
+        }
+        all.sort_by(|a, b| a.0.total_cmp(&b.0));
+        all.into_iter().take(MOST).flat_map(|a| a.1).collect()
+    }
     /// Hand the lists to the renderer and forget them.
     pub fn flush(&mut self) {
         self.sprites.flush();
         self.strokes_mm.flush();
         self.flames.flush();
         self.marks.flush();
+        let rims = self.hot_rims();
+        for m in &mut self.cleared {
+            show_rims(m, &rims);
+        }
         let tick = (self.t * 12.0).floor().to_variant();
         for m in &mut self.ticking {
             m.set_shader_parameter("tick", &tick);
         }
     }
+}
+
+/// Everything drawn with this material leaves the rims of warnings free (`Fx::hot_rims`).
+pub fn show_rims(m: &mut Gd<ShaderMaterial>, rims: &[Vector4]) {
+    if !rims.is_empty() {
+        let mut all = [Vector4::ZERO; 48];
+        all[..rims.len()].copy_from_slice(rims);
+        m.set_shader_parameter("warns", &PackedVector4Array::from(&all[..]).to_variant());
+    }
+    m.set_shader_parameter("warns_n", &(rims.len() as i32 / 2).to_variant());
 }
 
 #[cfg(test)]

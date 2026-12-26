@@ -119,7 +119,7 @@ impl Broken {
             // The world goes on behind a screen.
             "pause" if screen => r.hero.pos.x += 0.01,
             "mute" => {
-                g.audio.played.remove("music/cloister_combat");
+                g.audio.played.retain(|k, _| !k.starts_with("music/"));
             }
             _ => {}
         }
@@ -144,7 +144,10 @@ impl Broken {
             }
             "picked" if more && fights >= 2 => die("picked"),
             "maps" if g.going.as_ref().is_some_and(|w| w.0 > 0.1) => die("maps"),
-            "bag" if fights >= 2 && r.calm > 1.0 && s.pack.len() > 1 => {
+            "bag"
+                if g.screen != Screen::None
+                    || fights >= 2 && r.calm > 1.0 && !s.pack.is_empty() =>
+            {
                 if g.screen == Screen::None {
                     // Something is thrown away, and the screen stays open.
                     g.act(Do::Go(Screen::Bag { at: 0 }));

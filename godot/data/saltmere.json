@@ -1,5 +1,5 @@
 {
-  "id": 3, "act": 3, "key": "saltmere", "name": "Saltmere", "level": 10,
+  "id": 3, "act": 3, "key": "saltmere", "name": "Saltmere", "line": "Mind the tide.", "level": 10,
   "start": [0, 4],
   "walk": [
     { "poly": [[-14,-46],[-10,-50],[70,-50],[78,-42],[78,8],[72,14],[-8,14],[-14,8]] },
@@ -49,7 +49,7 @@
         [ { "foe": "shallow_twin", "n": 2, "at": [56, -38], "within": 3 }, { "foe": "grey_angler", "n": 1, "at": [40, -46], "within": 1 } ], [ { "foe": "netmender", "n": 2, "at": [42, -40], "within": 1, "more": false }, { "foe": "cockler", "n": 7, "at": [58, -42], "within": 3 } ] ] },
     { "key": "basin", "zone": [50, -77, 12], "rest": [50, -51.5], "waves": [ [ { "foe": "tidewife", "at": [50, -84], "more": false } ] ] }
   ],
-  "exits": [ { "at": [-12.6, 5, 1.4], "to": "threshing_hill", "arrive": [76.5, -77] }, { "at": [50, -92.6, 1.6], "to": "glasshouse", "arrive": [0, 5], "after": ["basin"] } ],
+  "exits": [ { "at": [-12.6, 5, 1.4], "to": "threshing_hill", "arrive": [136, 23.5] }, { "at": [50, -92.6, 1.6], "to": "glasshouse", "arrive": [0, 5], "after": ["basin"] } ],
   "events": [ { "key": "ferry", "name": "The Ferryman's Rope", "text": "Haul the boat out of the sand while it is dry.", "points": [[31, -31]], "radius": 3, "hold": 38, "keep": 260, "dry": true, "loot": 2.2, "gold": 60,
       "waves": [ [ { "foe": "cockler", "n": 4, "at": [31, -27], "within": 4 } ], [ { "foe": "cockler", "n": 5, "at": [27, -28], "within": 3 } ], [ { "foe": "grey_angler", "n": 1, "at": [35, -26] }, { "foe": "cockler", "n": 3, "at": [31, -25], "within": 3 } ] ] } ]
 }

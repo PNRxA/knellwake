@@ -881,6 +881,8 @@ impl KnellDemo {
                         let (x, z, turn) = (n(), n(), n());
                         if name == "bells" {
                             a.bells = x as u8;
+                        } else if name == "mended" {
+                            a.mended(x as u8);
                         } else {
                             a.show(name, p + V3::new(x, 0.0, z), turn);
                         }
@@ -1324,7 +1326,11 @@ impl KnellDemo {
             let mut q = all.split(',').skip(i).take(1).flat_map(|p| p.split(':'));
             let mut n = || q.next().and_then(|x| x.parse::<f32>().ok());
             if let Some((x, z)) = n().zip(n()) {
-                view.cut_to(V3::new(x, 0.0, z));
+                let at = V3::new(x, 0.0, z);
+                view.cut_to(at);
+                if let Some(me) = view.me.filter(|_| (t % 0.5) < dt * 1.5) {
+                    view.place(me, at, 0.6);
+                }
             }
         }
         // the sea to show: --tide=0.4, or --tide=run for a quick ebb and flood

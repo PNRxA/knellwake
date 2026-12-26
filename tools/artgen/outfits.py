@@ -62,7 +62,7 @@ def hair():               # a full head of it, in locks that start at the crown;
         k=len(end); w=[.036]+[.050]*(k-1)+[.012]; j=r.uniform(-.006,.006,3); out.append(([T]+[H0+A(e)+j for e in end],w,(.7,-.5,.2,-.9)[i%4]))
     return out
 def hood_0():             # nobody has found a hood yet: the bare head, hair, the cloak round the shoulders with its hood thrown back
-    m=Model('wear_hood_0'); m.part='head'; person(m); mantle(m,.80,1.40,(0,.02,0,.03)); m.add(ell(H0+(0,.040,-.018),(.126,.128,.132)),'straw','Head',-.9)
+    m=Model('wear_hood_0'); m.part='head'; person(m); cloth(m,[(1.555,.120,.110,-.012),(1.50,.180,.155,-.01),(1.44,.215,.180,-.02),(1.40,.228,.190,-.03)],'red',.1,w=lambda p:[('spine_03',1)],bone='spine_03',tear=(0,.02,0,.03)); m.add(ell(H0+(0,.040,-.018),(.126,.128,.132)),'straw','Head',-.9)
     for q in (1,-1): m.add(ell(H0+(q*.114,-.018,.012),(.018,.032,.024)),'skin','Head',-.1)
     for P,w,b in hair(): m.add(tube(P,w,6),'straw','Head',b)
     m.add(tube([(.150*np.sin(t),1.535+.010*np.cos(t),-.030+.125*np.cos(t)) for t in np.linspace(.9,2*PI-.9,13)],[.022,.040,.052,.062,.070,.076,.078,.076,.070,.062,.052,.040,.022],7),'red','spine_03',-.2)

@@ -25,6 +25,8 @@ Only places with `after` have a single way in, with a gate: for bosses and steps
 | `lights` | what stands beside the way every 24 m, so that one finds it without a map |
 | `strewn` | things that stand around between the places, `n` of each |
 | `road` | the main way becomes a road (`kind`, `width`) with pieces of `hedge` on both sides (`off` from its middle, `long`, `gap`: least and most metres) and `fields` more between the fields. No path is ever shut by one. In the looks: `hedges` (`kind`, `shape`) |
+| `rows` | between the places everything is planted: `trees` and what is seldom `between` them (`mesh`, `r`, `of`: how often), `under` a tree (nobody bumps into it), `gap` from tree to tree, `lane` from row to row, `block` (each is shifted a little), `off` ways, free around `fights`. Added last: nothing else moves |
+| `calm`, `chaff` | so many legs at the end of the way are left without packs, for a flight; `chaff`: something as wide as that lies on the floor there, and burns |
 | `topples` | walls that fall, as in an area, with `place` and `by`; in a mirrored place they fall to the other side |
 | (`godot/stones/<map>.json`) | many small things that stand close together, as the painter of the picture has put them (props with `mesh`, `at`, `r`): made solid. Two in a row with a narrow gap move together to a couple; whatever still leaves less than 1.25 m, or stands on a path, where one fights, rests, talks or finds something, is left out. For the recipe's own seed only. The graveyard keeps 610 of 913 |
 | `people`, `hums` | as in an area, with `place` and `by` (metres from its middle) instead of `at` |

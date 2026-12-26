@@ -34,6 +34,7 @@ use crate::logic::atlas::{self, Seen};
 use crate::logic::bag;
 use crate::logic::buttons::{Action, Button, Buttons, key, name};
 use crate::logic::chart::Sheet;
+use crate::logic::fame::falls;
 use crate::logic::saves::{Character, Place, Saves};
 use crate::logic::settings::Settings;
 use crate::logic::sounds::{self, Mood, piece};
@@ -122,6 +123,10 @@ struct Game {
     trouble: String,
     time: f32,
     talk: Talk,
+    /// Seconds until something is done in the gatehouse that one hears.
+    chores: f32,
+    /// Who was last up of those with a name on the screen.
+    boss: String,
     /// The event that would ask us something here.
     question: Option<usize>,
     chart: Charts,
@@ -130,7 +135,8 @@ struct Game {
     /// On the way to another map: seconds since, and what is said once it is dark.
     going: Option<(f32, ClientMsg)>,
     /// The last map: when its loading began, and how long that took.
-    loaded: Option<(std::time::Instant, Duration)>,
+    /// And when half of the dark was gone again.
+    loaded: Option<(std::time::Instant, Duration, Option<Duration>)>,
     /// The figure on the screen for a new warden.
     model: Option<crate::view::Id>,
     /// Time of the figure in the bag.
@@ -405,6 +411,8 @@ impl Game {
             time: 0.0,
             talk: Talk::default(),
             question: None,
+            boss: String::new(),
+            chores: 6.0,
             chart: Charts::default(),
             asks: None,
             going: None,
@@ -622,7 +630,7 @@ impl Game {
         let at = self.run.as_ref().and_then(|r| r.hero.save.at);
         let area = at.and_then(|at| self.content.area(at.0));
         let a = &area.unwrap_or(&self.content.areas[0]).def;
-        self.hud.banner = Some((a.name.clone(), area_line(&a.key).into(), 0.0));
+        self.hud.banner = Some((a.name.clone(), a.line.clone(), 0.0));
     }
 
     fn begin(
@@ -957,8 +965,8 @@ impl Game {
             let to = match &self.screen {
                 Screen::None if menu => Some(Do::Go(Screen::Pause)),
                 Screen::None if bag => Some(Do::Go(Screen::Bag { at: 0 })),
-                Screen::None if map => Some(Do::Go(Screen::Map)),
-                Screen::Map if map => Some(Do::Play),
+                Screen::None if map => Some(Do::Go(Screen::Map { all: false })),
+                Screen::Map { .. } if map => Some(Do::Play),
                 Screen::Bag { .. } if bag => Some(Do::Play),
                 Screen::Pause if menu && !self.ui.back => Some(Do::Play),
                 _ => None,
@@ -1053,7 +1061,7 @@ impl Game {
         if let Some((_, s)) = ch.sheet.as_ref().filter(|_| std::mem::take(&mut ch.old)) {
             self.hud.set_chart(s.w, s.h, &s.show(a, &r.seen));
         }
-        if self.screen == Screen::Map {
+        if self.screen == (Screen::Map { all: false }) {
             let (x, z) = self.buttons.go(&self.settings.keys);
             ch.pan += V2 { x, z } * (dt * 60.0);
             // (Not farther than there is something.)
@@ -1068,10 +1076,15 @@ impl Game {
 
     /// Between two maps it is dark for a moment: the picture goes, the map is loaded, the picture comes.
     fn fade(&mut self, dt: f32) {
-        const DARK: f32 = 0.18;
+        if let Some((from, _, seen @ None)) = &mut self.loaded
+            && self.hud.dark < 0.5
+        {
+            *seen = Some(from.elapsed());
+        }
+        const DARK: f32 = 0.12;
         let Some((t, msg)) = &mut self.going else {
             // (The frame that loaded a map is a long one: it counts as a short one.)
-            self.hud.dark = (self.hud.dark - dt.min(0.05) / 0.35).max(0.0);
+            self.hud.dark = (self.hud.dark - dt.min(0.05) / 0.22).max(0.0);
             return;
         };
         let before = *t;
@@ -1278,29 +1291,10 @@ impl Game {
                     let m = &r.session.mirror;
                     if let ServerMsg::Death { kind, .. } = &msg {
                         r.save_in.get_or_insert(6.0);
-                        if c.foe(*kind).is_some_and(FoeDef::is_boss) {
-                            r.won = 9.0;
-                            let a = c.area(m.area.area);
-                            let key = a.map_or("", |a| a.def.key.as_str());
-                            if !r.felled.iter().any(|f| f == key) {
-                                r.felled.push(key.to_owned());
-                            }
+                        if let Some(f) = c.foe(*kind).and_then(|d| falls(d, &mut r.felled)) {
+                            r.won = f.victory;
                             r.save_in = Some(0.5);
-                            self.hud.banner = Some((
-                                if key == "rowanfall" {
-                                    "The second bell rings"
-                                } else {
-                                    "The first bell rings"
-                                }
-                                .into(),
-                                if key == "rowanfall" {
-                                    "Old Harrow lies down in his own furrow"
-                                } else {
-                                    "The Wheelbearer has laid down his wheel"
-                                }
-                                .into(),
-                                -2.2,
-                            ));
+                            self.hud.banner = Some((f.banner.0, f.banner.1, -2.2));
                         }
                     }
                     // The story, and how far an area is.
@@ -1339,7 +1333,7 @@ impl Game {
                         if let Err(e) = self.view.load_area(&a.def.key) {
                             godot_error!("area: {e}");
                         }
-                        self.loaded = Some((from, from.elapsed()));
+                        self.loaded = Some((from, from.elapsed(), None));
                     }
                     if matches!(&msg, ServerMsg::Enter { .. } | ServerMsg::No(_)) {
                         self.going = None;
@@ -1350,8 +1344,8 @@ impl Game {
                     if let ServerMsg::Enter { area, .. } = &msg
                         && let Some(a) = c.area(area.area)
                     {
-                        let line = area_line(&a.def.key);
-                        self.hud.banner = Some((a.def.name.clone(), line.into(), 0.0));
+                        let line = a.def.line.clone();
+                        self.hud.banner = Some((a.def.name.clone(), line, 0.0));
                     }
                     self.stage
                         .world(&mut self.view, &mut self.hud, &c, &r.hero, m, &msg, numbers);
@@ -1396,24 +1390,24 @@ impl Game {
         let free = self.stage.loot.nearest(r.hero.pos).is_none() && !r.stone && !r.hero.downed;
         let press = takes && free && self.smoke.is_none();
         let fight = r.calm < 1.0;
+        let talked = self.talk.open.as_ref().is_some_and(|o| !o.small);
         let came = self
             .talk
             .step(dt, r.hero.pos, &lines, &heard, (fight, press));
+        if talked && self.talk.open.is_none() {
+            self.stage.hear("ui/talk_close", 1.0, None);
+        }
         let takes = takes && !came.took;
         if let Some((key, who)) = came.opened {
+            let opened = key.clone();
             // (The same key twice would be the same page twice.)
             if !heard.contains(&key) {
+                self.stage.hear("ui/diary", 1.0, None);
                 r.heard.push(key);
                 r.save_in = Some(0.5);
             }
-            let murmur = match who.as_str() {
-                "osk" | "tamsin" | "maud" | "novice" | "grey" => format!("people/{who}"),
-                "novice_free" => "people/novice".into(),
-                "grey_cloak" => "people/grey".into(),
-                "dog" => "dog/pant".into(),
-                "penny" => "penny/idle".into(),
-                _ => "ui/page".into(),
-            };
+            let murmur = sounds::murmur(&who, &opened);
+            self.stage.hear("ui/talk_open", 1.0, None);
             let from = lines.iter().find(|l| l.who == who).map(|l| up(l.at, 1.5));
             self.stage.hear(murmur, 1.0, from);
         }
@@ -1494,6 +1488,9 @@ impl Game {
             }
         }
         if let Some(s) = wants {
+            if came.does == "stash" {
+                self.stage.hear("penny/pack", 1.0, None);
+            }
             self.go(s);
         } else if opens {
             self.go(Screen::Stone {
@@ -1527,7 +1524,9 @@ impl Game {
             self.ui.reset();
         }
         // Is there a fight?
-        let up = |f: &&knell_sim::FoeView| !matches!(f.snap.act, Does::Idle | Does::Hidden);
+        let up = |f: &&knell_sim::FoeView| {
+            !matches!(f.snap.act, Does::Idle | Does::Hidden) && !f.is_calm() && !f.friend
+        };
         let near = r.session.mirror.foes.values().filter(up);
         let fight = near.filter(|f| f.pos.dist(r.hero.pos) < 14.0).count() > 0;
         r.calm = if fight { 0.0 } else { r.calm + dt };
@@ -1560,6 +1559,7 @@ impl Game {
         match m.area.boss {
             Some(b) if b.phase > 0 => Mood::BossLate,
             Some(_) => Mood::Boss,
+            None if self.stage.lesser => Mood::Lesser,
             None if r.calm < 1.0 => Mood::Combat,
             None => Mood::Explore,
         }
@@ -1579,7 +1579,8 @@ impl Game {
         let area = area
             .and_then(|a| self.content.area(a))
             .unwrap_or(&self.content.areas[0]);
-        let stony = area.def.key == "cloister";
+        let place = sounds::place(&area.def.key);
+        let stony = place.is_some_and(|p| p.stone);
         for (p, wet) in std::mem::take(&mut self.view.steps) {
             let salt = sea.map(|_| depth != Some(knell_sim::Depth::Dry));
             let name = match (stony, wet || salt == Some(true)) {
@@ -1598,11 +1599,54 @@ impl Game {
         }
         let on = |b: bool, v: f32| if b { v } else { 0.0 };
         let run = self.run.as_ref();
-        self.audio.hold("world/rain_loop", on(stony, 1.0), 2.0);
-        for a in &self.content.areas {
-            let here = run.is_some() && a.def.key == area.def.key;
-            let name = format!("world/{}_loop", a.def.key);
-            self.audio.hold(&name, on(here, 1.0), 2.0);
+        // Of all that belongs to some area only what belongs to this one. (At the title the first one is heard.)
+        for l in sounds::ambience() {
+            let here = place.and_then(|p| p.loops.get(l)).copied();
+            self.audio.hold(l, here.unwrap_or(0.0), 2.0);
+        }
+        // The choir sings one chord: all three notes begin at the same moment, and are silenced by loudness alone.
+        let [one, two, three] = self.stage.notes;
+        let some = one + two + three > 0.0;
+        for (name, part) in [
+            ("chorister/note_1_loop", one),
+            ("chorister/note_2_loop", two),
+            ("chorister/note_3_loop", three),
+        ] {
+            let part = if some { part.max(0.01) } else { 0.0 };
+            self.audio
+                .hold(name, (part * 20.0).round() / 20.0 + on(some, 0.001), 0.15);
+        }
+        // The gatehouse: a kettle, work at the anvil once Tamsin is there, and novices who sing badly.
+        let home = area.def.key == "gatehouse" && run.is_some();
+        let there = |who: &str| home && self.stage.person(who).is_some();
+        let novices = (1..=6).any(|i| there(&format!("novice_{i}")));
+        self.audio.hold("house/kettle_loop", on(home, 0.5), 2.0);
+        self.audio.hold("house/novices_loop", on(novices, 0.6), 2.0);
+        let tamsin = there("tamsin");
+        if home {
+            self.chores -= dt;
+            if self.chores < 0.0 {
+                self.chores = 9.0 + (self.time * 7.3) % 11.0;
+                let n = (self.time * 3.1) as usize % 4;
+                let some = ["house/kettle", "house/pour", "house/anvil", "house/quench"];
+                self.audio
+                    .say(&self.view, some[if tamsin { n } else { n % 2 }]);
+            }
+        }
+        let mended = run.map_or(0, |r| r.session.mirror.behind(&self.content, 2));
+        let inn = area.def.key == "rowan_inn" && run.is_some();
+        let (two, full) = ((1..3).contains(&mended), mended >= 3);
+        self.audio
+            .hold("house/inn_two_loop", on(inn && two, 0.8), 2.0);
+        self.audio
+            .hold("house/inn_full_loop", on(inn && full, 0.8), 2.0);
+        // What is carried and glows, and the lantern one follows: by how near they are.
+        for (name, part) in [
+            ("step/iron_loop", self.stage.glowing),
+            ("step/lantern_loop", self.stage.lantern),
+            ("thurifer/swing_loop", self.stage.censer),
+        ] {
+            self.audio.hold(name, (part * 8.0).round() / 8.0, 0.4);
         }
         self.audio.hold(
             "world/tide_loop",
@@ -1651,16 +1695,22 @@ impl Game {
         );
         self.audio
             .hold("thing/barrel_loop", on(self.stage.rolls, 0.8), 0.2);
-        let spawns = area
-            .def
-            .groups
+        // (An area may have several: the one who is up.)
+        let boss = run.and_then(|r| {
+            let m = &r.session.mirror;
+            let f = m.foes.get(&m.area.boss?.enemy)?;
+            Some(self.content.foe(f.snap.kind)?.key.clone())
+        });
+        if let Some(b) = boss {
+            self.boss = b;
+        }
+        let bell = self
+            .content
+            .foes
             .iter()
-            .flat_map(|g| g.waves.iter().flatten());
-        let boss = spawns
-            .filter_map(|s| self.content.foes.iter().find(|f| f.key == s.foe))
-            .find(|f| f.is_boss())
-            .map_or("wheelbearer", |f| f.key.as_str());
-        let piece = piece(self.mood(), &area.def.key, boss);
+            .any(|f| f.key == self.boss && f.has_bell());
+        let boss = (self.boss.as_str(), bell);
+        let piece = piece(self.mood(), &area.def.key, boss, mended);
         self.audio.step(dt, &piece);
     }
 
@@ -1760,10 +1810,14 @@ impl Game {
         {
             hud.armour = f32::from(f.snap.armour) / 127.0;
             hud.boss = Some((id, d.name.clone(), f32::from(f.snap.hp) / 255.0));
-            hud.card = self
-                .stage
-                .card
-                .map(|t| (id, d.name.clone(), boss_line(&d.key).into(), t));
+            hud.card = self.stage.card.map(|t| {
+                (
+                    id,
+                    d.name.clone(),
+                    d.fame.as_ref().map_or(String::new(), |f| f.title.clone()),
+                    t,
+                )
+            });
         }
         if let Some(e) = r.under
             && let (Some(f), Some(id)) = (m.foes.get(&e), self.stage.figure_of(e))
@@ -1840,7 +1894,12 @@ impl Game {
                 .values()
                 .filter(|f| f.state.is_some() && !f.info.downed);
             let near = up.min_by(|a, b| a.pos.dist(h.pos).total_cmp(&b.pos.dist(h.pos)));
+            let part = m.lifts.get(&m.me).copied().unwrap_or(0.0);
             Some(match near {
+                Some(f) if part > 0.0 => (
+                    format!("{:.0} %", part * 100.0),
+                    format!("{} is helping you up", f.info.sheet.name),
+                ),
                 Some(f) => (
                     "You are down".into(),
                     format!(
@@ -2034,31 +2093,6 @@ fn hints(falls: u32, ease: u8) -> bool {
 
 fn run_look(r: Option<&Run>) -> u8 {
     r.map_or(0, |r| r.hero.save.sheet.look[0])
-}
-
-/// What stands under the name of an area when one comes there.
-fn area_line(key: &str) -> &'static str {
-    match key {
-        "lych_lane" => "Three shrines, and a light at the end.",
-        "gatehouse" => "A fire, a kettle, a door that holds.",
-        "almonry" => "Bread was given here once.",
-        "graveyard" => "Nobody sleeps.",
-        "scriptorium" => "Somebody is still writing.",
-        "undercroft" => "Follow the lantern.",
-        "belfry_court" => "Three frames, and one great wheel.",
-        "rowanfall" => "The harvest was never brought in.",
-        "saltmere" => "Mind the tide.",
-        _ => "Its bell is silent.",
-    }
-}
-
-/// What stands under the name of a boss when he gets up.
-fn boss_line(key: &str) -> &'static str {
-    match key {
-        "wheelbearer" => "bound to what broke him",
-        "old_harrow" => "who ploughs what nobody will sow",
-        _ => "",
-    }
 }
 
 #[cfg(test)]

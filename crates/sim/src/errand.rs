@@ -7,12 +7,12 @@
 
 use knell_protocol::{Act, EnemyId, EventState, PlayerId, Pos, ServerMsg};
 
-use crate::content::{Area, Content, EventDef};
+use crate::content::{Area, Content, EventDef, OutrunDef};
 use crate::foe::Prey;
 use crate::geom::V2;
 use crate::ground::Flow;
 use crate::place::NOBODY;
-use crate::run::{Run, Scope};
+use crate::run::{Run, Scope, Stage};
 use crate::tide::Depth;
 
 /// Those who come against event `i` are of group `EVENT + i`.
@@ -111,9 +111,14 @@ impl Run {
             let here = area.def.event(k);
             match here {
                 Some(i) => self.events[i].state == EventState::Done,
-                None => self.known.contains(k),
+                None => self.known.contains(k) || self.stands_clear(area, k),
             }
         })
+    }
+
+    fn stands_clear(&self, area: &Area, group: &str) -> bool {
+        let i = area.def.groups.iter().position(|g| g.key == group);
+        i.is_some_and(|i| self.stages[i] == Stage::Cleared)
     }
 
     pub(crate) fn errands(&mut self, c: &Content, area: &Area, (at, dt): (u32, f32), prey: &Preys) {
@@ -130,8 +135,8 @@ impl Run {
                 self.carry(area, e, &mut g, (d.to, d.secs), dt, prey)
             } else if e.lead.is_some() {
                 self.lead(c, area, e, &mut g, dt, prey)
-            } else if let Some(d) = e.outrun {
-                self.outrun(area, e, &mut g, (d.to, d.speed, d.wait), dt, prey)
+            } else if let Some(d) = &e.outrun {
+                self.outrun(area, e, &mut g, d, (at, dt), prey)
             } else if e.defend > 0.0 {
                 self.defend(i, e, &mut g, dt, prey)
             } else if e.choose > 0 {
@@ -267,7 +272,8 @@ impl Run {
     /// Player `seat` is hurt: whatever they carry falls.
     pub fn hurt(&mut self, seat: usize) {
         for g in &mut self.events {
-            if g.by == Some(seat) {
+            // (A thing that falls has no way it runs along.)
+            if g.by == Some(seat) && g.front <= 0.0 {
                 (g.by, g.dropped) = (None, DROPPED);
             }
         }
@@ -390,10 +396,11 @@ impl Run {
         area: &Area,
         e: &EventDef,
         g: &mut Going,
-        (to, speed, wait): (V2, f32, f32),
-        dt: f32,
+        d: &OutrunDef,
+        (at, dt): (u32, f32),
         prey: &Preys,
     ) -> bool {
+        let to = d.to;
         let from = e.points[0];
         if g.state == EventState::Waiting {
             if near(prey, from, e.radius) == 0 {
@@ -403,7 +410,8 @@ impl Run {
             let Some(length) = way.distance(area.ground.free(from, 0.6, self.open)) else {
                 return false;
             };
-            (g.state, g.left, g.front) = (EventState::Running, wait * self.patience, length + 3.0);
+            (g.state, g.left, g.front) =
+                (EventState::Running, d.wait * self.patience, length + 3.0);
             g.way = Some(way);
             return false;
         }
@@ -414,17 +422,18 @@ impl Run {
         if g.left > 0.0 {
             g.left -= dt;
         } else {
-            g.front -= speed / self.patience * dt;
+            g.front -= d.speed / self.patience * dt;
         }
+        let open = self.open;
         // The middle of it, for those who draw it.
         let on = |far: f32| {
-            let mut p = area.ground.free(from, 0.6, self.open);
+            let mut p = area.ground.free(from, 0.6, open);
             for _ in 0..4000 {
                 if way.distance(p).is_some_and(|d| d <= far) {
                     break;
                 }
                 let Some(d) = way.next(p) else { break };
-                p = area.ground.slide(p, d * 0.25, 0.35, self.open);
+                p = area.ground.slide(p, d * 0.25, 0.35, open);
             }
             p
         };
@@ -437,6 +446,18 @@ impl Run {
         if here.is_empty() {
             *g = Going::new(e);
             return false;
+        }
+        if d.fire > 0.0 && g.left <= 0.0 {
+            // (Behind it. What lies in front of it is still to be run over.)
+            self.ignite(area, at, on(g.front + d.fire), d.fire);
+        }
+        if d.load && g.by.is_none_or(|i| prey[i].is_none()) {
+            // Nobody is left behind.
+            let nearest = here.iter().min_by(|a, b| {
+                let far = |p: &V2| p.dist(g.at);
+                far(&a.1).total_cmp(&far(&b.1))
+            });
+            g.by = nearest.map(|n| n.0);
         }
         let ends = g.front < AHEAD;
         for (i, p) in &here {

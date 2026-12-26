@@ -35,6 +35,10 @@ pub enum Who {
     Quitter,
     /// Carries as much as there is room for, and wants more.
     Packrat,
+    /// Leaves nothing out: every pack, side story, chest, shrine, note and everything people have to say.
+    Thorough,
+    /// Slow, and overlooks much; on gentle.
+    Weak,
 }
 
 impl Who {
@@ -47,6 +51,8 @@ impl Who {
             "desk" => Self::Desk,
             "quitter" => Self::Quitter,
             "packrat" => Self::Packrat,
+            "thorough" => Self::Thorough,
+            "weak" => Self::Weak,
             _ => Self::Good,
         }
     }

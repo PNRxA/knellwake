@@ -1,5 +1,5 @@
 {
-  "id": 25, "act": 2, "key": "rookery", "name": "The Rookery", "level": 14, "danger": 2.1, "pieces": "act2", "seed": 5, "secs": [180, 600],
+  "id": 25, "act": 2, "key": "rookery", "name": "The Rookery", "line": "Do not look up for too long.", "level": 14, "danger": 2.1, "pieces": "act2", "seed": 5, "secs": [180, 600],
   "size": [204, 188],
   "ground": ["leaf_mould", "mud"],
   "masses": { "thicket": 9, "rock": 3 },
@@ -48,9 +48,9 @@
   "finds": { "chest": 7, "shrine": 2, "note": 4, "gold": 11, "pot": 12 },
   "notes": ["act2/letter_5", "act2/note_rooks", "act2/note_elm", "act2/note_searchers"],
   "ways": [
-    { "place": "edge", "to": "rowanfall", "arrive": [200, 60] },
+    { "place": "edge", "to": "rowanfall", "arrive": [210, 70] },
     { "place": "elm", "to": "hollow_elm", "arrive": [9, 14] },
-    { "place": "barn", "to": "threshing_hill", "arrive": [76.5, -30], "after": ["ribbon", "hook", "mother", "last"] }
+    { "place": "barn", "to": "tithe_barn", "arrive": [20, 157], "after": ["ribbon", "hook", "mother", "last"] }
   ],
   "art": { "wetness": 0.02, "weather": { "leaves": 34 } }
 }

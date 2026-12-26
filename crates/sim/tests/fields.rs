@@ -85,13 +85,13 @@ fn a_lit_stookling_carries_fire_and_ends_in_it() {
 
 #[test]
 fn the_wind_pushes_whoever_is_not_behind_something() {
-    let c = Content::game().unwrap();
+    let c = courts();
     let area = c.area(AREA).unwrap();
     let g = &area.ground;
     // Behind the haycock at (83, -27.5) when it blows along +x, and beside it.
     assert!(sheltered(g, v2(84.8, -27.5), v2(1.0, 0.0), 0));
     assert!(!sheltered(g, v2(84.8, -27.5), v2(0.0, 1.0), 0));
-    let mut t = Table::new(3);
+    let mut t = small(3);
     t.join("Ada");
     t.world.open_ways(&[(AREA, 7)]);
     t.world
@@ -261,7 +261,7 @@ fn a_tatterjack_waits_among_the_scarecrows() {
 
 #[test]
 fn a_gleaner_draws_in_and_can_be_toppled() {
-    let mut t = Table::new(4);
+    let mut t = small(4);
     t.join("Ada");
     t.world.open_ways(&[(AREA, 7)]);
     t.world
@@ -307,8 +307,8 @@ fn a_gleaner_draws_in_and_can_be_toppled() {
 
 #[test]
 fn one_slides_on_must() {
-    let c = Content::game().unwrap();
-    let mut t = Table::new(4);
+    let c = courts();
+    let mut t = small(4);
     t.join("Ada");
     t.world.open_ways(&[(AREA, 7)]);
     t.world
@@ -353,7 +353,7 @@ fn one_slides_on_must() {
 /// unhurt, wherever they stand, in some direction, with a dodge at the latest.
 #[test]
 fn every_attack_can_be_escaped() {
-    let c = Content::game().unwrap();
+    let c = courts();
     let mut tried = 0;
     for foe in &c.foes {
         for (i, a) in foe.attacks.iter().enumerate() {
@@ -544,7 +544,7 @@ fn escapes_at(
 /// answers the first one and sees the second 0.3 s after it is announced still gets away from both.
 #[test]
 fn every_two_attacks_can_be_escaped() {
-    let c = Content::game().unwrap();
+    let c = courts();
     let (mut tried, mut hit, mut stuck) = (0, 0, vec![]);
     for area in &c.areas {
         let groups = area.def.groups.iter().flat_map(|g| g.waves.iter());
@@ -627,7 +627,7 @@ fn every_two_attacks_can_be_escaped() {
 /// Also up to the knees in water, which is where Saltmere fights.
 #[test]
 fn every_attack_of_the_flats_can_be_escaped_in_the_water() {
-    let c = Content::game().unwrap();
+    let c = courts();
     let area = c.area(3).unwrap();
     let basin = v2(50.0, -77.0);
     let wades = |t: &u32| {
@@ -671,7 +671,8 @@ fn every_attack_of_the_flats_can_be_escaped_in_the_water() {
 /// of them 0.3 s after it is announced has to have a way out of all.
 #[test]
 fn three_attacks_can_be_escaped() {
-    let c = Content::game().unwrap();
+    // (Enemies of the whole game, on a floor without anything on it.)
+    let (c, floor) = (Content::game().unwrap(), courts());
     let mut rng = geom::Rng::new(77);
     let (mut tried, mut stuck) = (0, std::collections::BTreeMap::<String, u32>::new());
     let mut out = vec![];
@@ -737,6 +738,7 @@ fn three_attacks_can_be_escaped() {
                 continue;
             }
             n += 1;
+            let on = if narrow { &c } else { &floor };
             let mut place = (AREA, v2(76.5, -62.0));
             if narrow {
                 // (Beside a stone, where there is room to stand.)
@@ -750,7 +752,7 @@ fn three_attacks_can_be_escaped() {
             // Each time they see something new they may change their mind.
             let mut plan: Vec<(f32, V2, f32)> = vec![];
             let ok = (1..=3).all(|m| {
-                let began = act_out(&c, place, &some, &plan, m).1;
+                let began = act_out(on, place, &some, &plan, m).1;
                 // (Somebody has waited until it was no use any more.)
                 let Some(last) = (began.len() == m).then(|| began[m - 1]) else {
                     return true;
@@ -761,7 +763,7 @@ fn three_attacks_can_be_escaped() {
                 let way = thought.into_iter().chain(answers()).find(|(go, at)| {
                     let mut p = plan.clone();
                     p.push((last + 0.3, *go, last + *at));
-                    !act_out(&c, place, &some, &p, m).0
+                    !act_out(on, place, &some, &p, m).0
                 });
                 other += usize::from(way.is_some_and(|w| w.0 != go));
                 way.is_some_and(|(go, at)| {
@@ -769,7 +771,7 @@ fn three_attacks_can_be_escaped() {
                     true
                 })
             });
-            let (_, began, corner) = act_out(&c, place, &some, &plan, 3);
+            let (_, began, corner) = act_out(on, place, &some, &plan, 3);
             if narrow {
                 (among, cornered) = (among + 1, cornered + usize::from(corner));
             } else {

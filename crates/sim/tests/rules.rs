@@ -517,7 +517,7 @@ fn f_rises(w: &World, g: EnemyId) -> bool {
 fn other(foes: &str) -> std::sync::Arc<Content> {
     let area = |id: u8, to: u8| {
         format!(
-            r#"{{ "id": {id}, "key": "a{id}", "name": "A", "level": 1, "start": [2, 2],
+            r#"{{ "id": {id}, "key": "a{id}", "name": "A", "line": "-", "level": 1, "start": [2, 2],
             "walk": [ {{ "poly": [[0,0],[20,0],[20,9],[0,9]] }} ], "groups": [],
             "exits": [ {{ "at": [18, 5, 1], "to": "a{to}", "arrive": [4, 4] }} ] }}"#
         )
@@ -527,6 +527,52 @@ fn other(foes: &str) -> std::sync::Arc<Content> {
     let areas = [area(1, 2), area(2, 9)];
     let areas = areas.each_ref().map(String::as_str);
     std::sync::Arc::new(Content::parse([foes, &hero, &loot, &read("growth")], &areas).unwrap())
+}
+
+/// Without these the client would have nothing to say when one falls, and nobody would notice.
+#[test]
+fn a_boss_without_fame_and_an_area_without_a_line_are_refused() {
+    let read = |f: &str| std::fs::read_to_string(format!("../../godot/data/{f}.json")).unwrap();
+    let (foes, hero, loot, growth) = (read("foes"), read("hero"), read("loot"), read("growth"));
+    let area = r#"{ "id": 1, "key": "a", "name": "A", "line": "-", "level": 1, "start": [2, 2],
+        "walk": [ { "poly": [[0,0],[20,0],[20,9],[0,9]] } ], "groups": [] }"#;
+    let tried = |foes: &str, area: &str| {
+        Content::parse([foes, &hero, &loot, &growth], &[area]).map_err(|e| format!("{e:?}"))
+    };
+    assert!(tried(&foes, area).is_ok());
+    let no_line = tried(&foes, &area.replace("\"-\"", "\" \"")).unwrap_err();
+    assert!(no_line.contains("no line"), "{no_line}");
+    // A boss nobody has heard of, made out of the Heap.
+    type Spoil = fn(&mut serde_json::Value);
+    let with = |spoil: Spoil| {
+        let mut all: Vec<serde_json::Value> = serde_json::from_str(&foes).unwrap();
+        let mut new = all.iter().find(|f| f["key"] == "the_heap").unwrap().clone();
+        (new["key"], new["id"]) = ("the_tallow".into(), 200.into());
+        spoil(&mut new);
+        all.push(new);
+        tried(&serde_json::to_string(&all).unwrap(), area).map(|_| ())
+    };
+    with(|_| ()).unwrap();
+    let wrong: [(Spoil, &str); 5] = [
+        (
+            |f| drop(f.as_object_mut().unwrap().remove("fame")),
+            "without fame",
+        ),
+        (
+            |f| f["fame"]["changes"] = serde_json::json!([]),
+            "one change",
+        ),
+        (|f| f["fame"]["title"] = "".into(), "empty text"),
+        (|f| f["fame"]["fall"][1] = " ".into(), "empty text"),
+        (
+            |f| f["fame"]["changes"][0]["line"] = "".into(),
+            "empty text",
+        ),
+    ];
+    for (spoil, why) in wrong {
+        let e = with(spoil).unwrap_err();
+        assert!(e.contains("the_tallow") && e.contains(why), "{e}");
+    }
 }
 
 #[test]

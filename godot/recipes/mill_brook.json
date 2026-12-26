@@ -1,5 +1,5 @@
 {
-  "id": 24, "act": 2, "key": "mill_brook", "name": "The Mill Brook", "level": 11, "danger": 2.5, "pieces": "act2", "seed": 4, "secs": [200, 620],
+  "id": 24, "act": 2, "key": "mill_brook", "name": "The Mill Brook", "line": "The wheel turns. Nobody is grinding.", "level": 11, "danger": 2.5, "pieces": "act2", "seed": 4, "secs": [200, 620],
   "size": [220, 172],
   "ground": ["grass", "mud"],
   "masses": { "thicket": 8, "rock": 1, "building": 1 },
@@ -61,7 +61,7 @@
   "notes": ["act2/letter_3", "act2/note_miller", "act2/note_bridge", "act2/note_washing", "act2/note_jug"],
   "ways": [
     { "place": "gate", "to": "orchards", "arrive": [166, 55] },
-    { "place": "foot", "to": "rowanfall", "arrive": [-6, 7.5], "after": ["grind", "last"] }
+    { "place": "foot", "to": "rowanfall", "arrive": [20, 93], "after": ["grind", "last"] }
   ],
   "art": { "wetness": 0.08, "weather": { "leaves": 10 } }
 }

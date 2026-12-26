@@ -277,7 +277,8 @@ impl Run {
     /// and groups that stay away (one bit for each).
     pub fn remember(&mut self, c: &Content, all: &BTreeMap<String, u8>, quiet: u32) {
         let def = &c.areas[self.area].def;
-        self.known = all.keys().cloned().collect();
+        let answers = all.iter().map(|(k, n)| format!("{k}={n}"));
+        self.known = all.keys().cloned().chain(answers).collect();
         for (g, e) in self.events.iter_mut().zip(&def.events) {
             let key = format!("{}/{}", def.key, e.key);
             if e.story && g.state != EventState::Done && all.contains_key(&key) {
@@ -537,6 +538,9 @@ impl Run {
         awake: bool,
     ) {
         for s in wave {
+            if s.unless.iter().any(|k| self.known.contains(k)) {
+                continue;
+            }
             let Some(def) = c.foe_index(&s.foe) else {
                 continue;
             };
@@ -627,6 +631,13 @@ impl Run {
 
     fn hazards(&mut self, c: &Content, area: &Area, at: u32, dt: f32, prey: &[Option<Prey>; 8]) {
         for (i, h) in area.def.hazards.iter().enumerate() {
+            let runs = |k: &String| {
+                let i = area.def.event(k);
+                i.is_some_and(|i| self.events[i].state == EventState::Running)
+            };
+            if !h.during.as_ref().is_none_or(runs) {
+                continue;
+            }
             let inside: Vec<V2> = prey
                 .iter()
                 .flatten()

@@ -225,4 +225,81 @@ place("barn_view",["wood","end"],17,{"fire":[-9,8],"fight":[[0,1,8]],"exit":[[12
   props=[post(12,-2),post(12,4),elm(-12,3),elm(-4,-12,True),hay(5,-9),hay(7,11),bench(8,-5,30)],
   walls=[(12,-14,12,-2.8,.9),(12,4.8,12,14,.9)],
   ground=[("grass",{"circle":[0,0,16]}),("mud",{"wall":[-16,1,12,1,4]})])
+
+# ---- The tithe barn: one barn, in bays --------------------------------------------------------------------
+def bpost(x,z): return prop("barn_post",x,z,.45)
+def posts(xs,zs): return [bpost(x,z) for x in xs for z in zs]
+def sacks(x,z,yaw=0): return prop("sack_stack",x,z,.8,yaw)
+def bin_(x,z,yaw=0): return prop("grain_bin",x,z,.7,yaw,[1.6,0],True)
+def flails(x,z,yaw=0): return prop("flail_rack",x,z,.4,yaw,[.8,0],True)
+BOARDS=lambda r:[("boards",{"circle":[0,0,r]})]
+place("barn_porch",["barn","start"],14,{"start":[-4,1],"fire":[-5,-5],"exit":[[-10,1,1.4]],"fight":[[8,2,5]],"event":[[1,-3]],"find":[[4,9]]},
+  props=[prop("barn_door",-10.4,-2.6,.5,90),prop("barn_door",-10.4,4.6,.5,90),sacks(-3,-10),flails(5,-9),lantern(-7,5.6)]+posts((3,),(-5,7)),
+  walls=[(-11,-11,-11,-3.4,.9),(-11,5.4,-11,11,.9)],
+  ground=BOARDS(13))
+place("threshing_floor",["barn","open"],20,{"fire":[-14,9],"fight":[[0,0,9],[9,-8,5]],"event":[[0,0]],"find":[[14,-10]]},
+  props=posts((-12,12),(-11,11))+[flails(-4,-14),flails(4,-14),prop("winnow_fan",9,-13,.8),hay(-13,0),sacks(13,3),lantern(-9,-11),lantern(9,11)],
+  ground=BOARDS(19)+[("chaff",{"circle":[0,0,9]})],lights=[(-8.4,-10.4,5),(8.4,10.4,5)])
+place("sack_store",["barn","yard"],18,{"fire":[0,12],"fight":[[1,3,7]],"event":[[0,0]],"find":[[13,-8]]},
+  props=[bin_(-9,-9),bin_(-3,-9),bin_(3,-9),bin_(9,-9),sacks(-10,2),sacks(-8.4,3.4),sacks(10,4),sacks(11,2.4),sacks(-2,-3)]+posts((-6,6),(-4,10)),
+  ground=BOARDS(17),lights=[(-6,-7.4,4)])
+place("ram_nave",["barn","lane"],21,{"fire":[-15,8],"fight":[[8,0,7],[-7,0,6]],"event":[[0,0]],"find":[[0,-14]]},
+  props=posts((-15,-9,-3,3,9,15),(-6.4,6.4))+[cart(-12,-10,20),hay(7,-11),hay(-6,11),sacks(12,10)],
+  ground=BOARDS(20)+[("chaff",{"wall":[-20,0,20,0,5]})],lights=[(-3,-5.4,5),(9,5.4,5)])
+place("cider_bay",["barn","yard"],18,{"fire":[-12,8],"fight":[[1,1,8]],"event":[[0,0]],"find":[[13,-9]]},
+  props=[prop("cider_press",0,-9,1.5),casks(-9,-8),casks(9,-7,90),casks(12,5,30),bench(-6,9),prop("trestle_table",3,9,.6,0,[1.2,0],True)]+posts((-12,12),(-2,)),
+  ground=BOARDS(17),lights=[(0,-7,6)])
+place("lofts",["barn","landmark"],22,{"fire":[0,15],"fight":[[0,3,9],[-3,-8,5]],"event":[[0,0]],"find":[[17,8]]},
+  masses=[("building",[(-18,-6),(-11,-6),(-11,4),(-18,4)]),("building",[(11,-8),(18,-8),(18,2),(11,2)])],
+  props=[prop("ladder_lean",-10.4,0,.3,90),prop("ladder_lean",10.4,-3,.3,270),bin_(0,-14),hay(-9,11),hay(9,11)]+posts((-6,6),(-10,8)),
+  ground=BOARDS(21),lights=[(-10.4,2.6,5),(10.4,.6,5)],mirror=False)
+place("tithe_room",["barn","landmark"],22,{"fire":[-15,9],"fight":[[-2,4,8]],"event":[[0,-6.6],[2,-9.6],[10,6]],"find":[[-14,-10]]},
+  walls=[(-10,-15,10,-15,.9),(-10,-15,-10,-7,.9),(10,-15,10,-7,.9),(-10,-7,-2.4,-7,.9),(2.4,-7,10,-7,.9)],
+  props=[prop("tithe_table",-5,-11.4,.7,0,[1.6,0],True),sacks(7,-12.6),brazier(12,-3),hay(15,2),hay(14,-7),lantern(-3.6,-5.8),lantern(3.6,-5.8)]+posts((-9,9),(10,)),
+  ground=BOARDS(21)+[("chaff",{"circle":[9,1,7]})],lights=[(-3.6,-6,6),(3.6,-6,6)],mirror=False)
+place("back_door",["barn","end"],15,{"fire":[-2,9],"fight":[[-4,0,6]],"exit":[[10.4,0,1.8]],"event":[[2,0]],"find":[[-8,-8]]},
+  props=[prop("barn_door",11,-3.8,.5,90),prop("barn_door",11,3.8,.5,90),prop("trough",3,-9,.6),lantern(7,-5)],
+  walls=[(11.4,-12,11.4,-4.4,.9),(11.4,4.4,11.4,12,.9)],
+  ground=BOARDS(14))
+place("winnowing",["barn","side"],16,{"fire":[-10,7],"fight":[[0,1,8]],"event":[[0,0]],"find":[[11,-8]]},
+  props=[prop("winnow_fan",-6,-8,.8),prop("winnow_fan",6,-8,.8),sacks(-11,-2),hay(11,4),flails(0,-11)]+posts((-5,5),(6,)),
+  ground=BOARDS(15)+[("chaff",{"circle":[0,0,8]})])
+place("corn_bins",["barn","side"],17,{"fire":[0,11],"fight":[[0,3,7]],"event":[[0,0]],"find":[[0,-13]]},
+  props=[bin_(-9,-3),bin_(-3,-3),bin_(5,-3),bin_(-6,-10),bin_(6,-10),bin_(11,-4,90),sacks(-11,7),sacks(11,7)],
+  ground=BOARDS(16))
+
+# ---- The threshing hill: three terraces and his floor -------------------------------------------------------
+def tw(*w): return (*w,1.0)
+place("hill_foot",["hill","start"],16,{"start":[-6,1],"fire":[-7,-5],"exit":[[-12,1,1.4]],"fight":[[8,2,5]],"event":[[3,-4]],"find":[[4,10]]},
+  props=[post(-11.4,-1.8),post(-11.4,3.8),prop("plough_broken",1,8,.9,30),hay(8,-9),rowan(-3,11,True),lantern(-3,5.4)],
+  walls=[(-13,-12,-13,-2.4,.9),(-13,4.4,-13,12,.9)],
+  ground=[("grass",{"circle":[0,0,15]}),("mud",{"wall":[-12,1,15,1,4]})])
+place("terrace_low",["hill","open"],21,{"fire":[-15,9],"fight":[[3,4,8],[-5,-9,6]],"event":[[0,0]],"find":[[14,-13]]},
+  props=[prop("haycock",-9,10,1.1),hay(12,9),prop("plough_broken",9,-9,.9,120),scarecrow(-11,3,30)],
+  walls=[tw(-17,-4,-5,-4),tw(4,-4,17,-4)],
+  ground=[("furrow",{"circle":[0,0,20]}),stubble((-13,-15),(-3,-16),(-3,-6),(-13,-6))])
+burns([(-13,-15),(-3,-16),(-3,-6),(-13,-6)])
+place("terrace_mid",["hill","open"],21,{"fire":[-15,9],"fight":[[0,5,8],[6,-10,6]],"event":[[0,0]],"find":[[-14,-13]]},
+  props=[scarecrow(-8,8,10),scarecrow(9,9,-40),scarecrow(0,12,80),prop("rowan_dead",14,2,.5),field_gate(0,-4,0),hay(-12,-10)],
+  walls=[tw(-17,-4,-10,-4),tw(-5,-4,-2.4,-4),tw(2.4,-4,8,-4),tw(13,-4,17,-4)],
+  ground=[("furrow",{"circle":[0,0,20]})])
+place("terrace_high",["hill","open"],21,{"fire":[-15,9],"fight":[[0,4,9]],"event":[[0,0]],"find":[[15,-12]]},
+  props=[hay(-9,-9),hay(8,-11),prop("hay_rick",13,8,1.6),scarecrow(-11,6,20),prop("rowan_dead",3,-14,.5)],
+  walls=[tw(-17,-3,-7,-6),tw(-1,-6.6,5,-6),tw(10,-4,17,-2)],
+  ground=[("chalk",{"circle":[0,0,20]}),stubble((2,2),(12,0),(13,6),(4,8))])
+burns([(2,2),(12,0),(13,6),(4,8)])
+place("harrow_floor",["hill","end"],25,{"fire":[0,21],"fight":[[0,0,13]],"exit":[[0,-21.4,1.7]],"event":[[0,14],[-8,17]],"find":[[17,14]]},
+  props=[hay(-10.5,-15),hay(10.5,-15),post(-3.4,-20.6),post(3.4,-20.6)],
+  walls=[(-20,-14,-13,-20,1),(-13,-20,-3.8,-20.6,1),(3.8,-20.6,13,-20,1),(13,-20,20,-14,1),(20,-14,20,10,1),(-20,-14,-20,10,1),(-20,10,-13,17,1),(20,10,13,17,1)],
+  ground=[("furrow",{"circle":[0,0,24]}),stubble((-17.5,-12),(-11.5,-12),(-11.5,8),(-17.5,8)),stubble((11.5,-12),(17.5,-12),(17.5,8),(11.5,8))],mirror=False)
+burns([(-17.5,-12),(-11.5,-12),(-11.5,8),(-17.5,8)],[(11.5,-12),(17.5,-12),(17.5,8),(11.5,8)])
+place("scarecrow_field",["hill","side"],19,{"fire":[-13,8],"fight":[[0,2,8]],"event":[[0,-3]],"find":[[13,-10]]},
+  props=[scarecrow(x,z,(x*17+z*5)%90) for x,z in((-9,-7),(-3,-9),(4,-8),(10,-5),(-10,2),(11,5),(-5,11),(5,12))],
+  ground=[("furrow",{"circle":[0,0,18]})])
+place("dry_well",["hill","side"],16,{"fire":[-10,8],"fight":[[1,3,7]],"event":[[0,-4]],"find":[[10,-8]]},
+  props=[prop("village_pump",0,-7,.5),prop("trough",3,-7,.6),prop("boundary_stone",-4,-5,.35),rowan(-9,-8),pollard(10,5)],
+  ground=[("grass",{"circle":[0,0,15]}),("mud",{"circle":[0,-5,5]})])
+place("last_rick",["hill","side"],17,{"fire":[10,9],"fight":[[0,4,7]],"event":[[0,-3]],"find":[[-11,-9]]},
+  props=[rick(-5,-8),rick(1,-9),rick(7,-7),prop("boundary_stone",3,-4.4,.35),prop("ladder_lean",-3,-6,.3),cart(-9,5,20)],
+  ground=[("stubble",{"circle":[0,0,16]}),("earth",{"circle":[0,0,7]})])
 save("act2")

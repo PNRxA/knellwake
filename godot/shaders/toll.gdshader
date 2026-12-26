@@ -1,12 +1,14 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, skip_vertex_transform, fog_disabled, shadows_disabled;
 #include "common.gdshaderinc"
+#include "warned.gdshaderinc"
 // The Toll: sound made visible. A front of three lines runs outwards, echoes hang behind it, notches of the bell's rim ride on it.
 instance uniform float front = 1.0; instance uniform float size = 6.0; instance uniform float ramp = 31.0; instance uniform float gone = 0.0; instance uniform float peal = 0.0; instance uniform float cool = 0.0;
 uniform float tick = 0.0;
 varying vec2 q; varying vec2 wpx;
 void vertex() { q = VERTEX.xz * 2.0 * size; vec3 w = (MODEL_MATRIX * vec4(VERTEX.x * 2.0 * size, 0.0, VERTEX.z * 2.0 * size, 1.0)).xyz; w.y *= YS; wpx = (mat3(VIEW_MATRIX) * w).xy * PPM; VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz; VERTEX.z += 0.035; NORMAL = vec3(0.0, SP, CP); }
 void fragment() {
+	if (on_rim(VERTEX, INV_VIEW_MATRIX)) discard;
 	float r = length(q), a = atan(q.y, q.x) / TAU; float d = front - r; if (d < -0.10 || d > 2.6) discard;
 	float w = (0.62 + 0.36 * abs(q.y) / max(r, 0.01)) / PPM; float l = -1.0;
 	if (peal > 0.5 && d > 0.0 && d < 1.5 && mod(floor(wpx.x + 0.01) + floor(wpx.y + 0.01) * 2.0, 4.0) < 1.6 - d) l = 3.4 - d;

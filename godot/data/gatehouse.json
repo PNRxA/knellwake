@@ -2,6 +2,7 @@
   "id": 13,
   "key": "gatehouse",
   "name": "The Gatehouse",
+  "line": "A fire, a kettle, a door that holds.",
   "act": 1,
   "level": 1,
   "start": [6, 24],

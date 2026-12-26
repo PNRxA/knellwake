@@ -14,7 +14,7 @@ use crate::ground::Ground;
 pub use crate::growth::*;
 pub use crate::tide::{FlatDef, RaftDef, TideDef, Waters};
 
-const FILES: [&str; 23] = [
+const FILES: [&str; 24] = [
     include_str!("../../../godot/data/foes.json"),
     include_str!("../../../godot/data/hero.json"),
     include_str!("../../../godot/data/loot.json"),
@@ -35,6 +35,7 @@ const FILES: [&str; 23] = [
     include_str!("../../../godot/data/rowanfall.json"),
     include_str!("../../../godot/data/hollow_elm.json"),
     include_str!("../../../godot/data/rookery.json"),
+    include_str!("../../../godot/data/tithe_barn.json"),
     include_str!("../../../godot/data/threshing_hill.json"),
     include_str!("../../../godot/data/saltmere.json"),
     include_str!("../../../godot/data/glasshouse.json"),
@@ -168,11 +169,54 @@ pub struct FoeDef {
     /// Bosses have them.
     #[serde(default)]
     pub phases: Vec<Phase>,
+    /// What is made of a boss on the screen: every boss has it, and nobody else.
+    pub fame: Option<Fame>,
+}
+
+/// How a boss is announced, and what is said when it changes and falls.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Fame {
+    /// Stands under the name.
+    pub title: String,
+    /// Holds one of the bells, and has a piece of its own. The others are lesser bosses.
+    pub bell: bool,
+    /// The large line and the small one.
+    pub fall: [String; 2],
+    /// One for each phase after the first.
+    pub changes: Vec<Change>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Change {
+    pub line: String,
+    /// A name of the audio manifest.
+    pub sound: String,
 }
 
 impl FoeDef {
     pub fn is_boss(&self) -> bool {
         !self.phases.is_empty()
+    }
+
+    /// Holds a bell.
+    pub fn has_bell(&self) -> bool {
+        self.fame.as_ref().is_some_and(|f| f.bell)
+    }
+
+    /// What the check of the content says about its fame, if something is missing.
+    fn unsung(&self) -> Option<&'static str> {
+        let Some(f) = &self.fame else {
+            return self.is_boss().then_some("a boss without fame");
+        };
+        if self.phases.len() != f.changes.len() + 1 {
+            return Some("fame: one change for each phase after the first");
+        }
+        let changes = f.changes.iter().flat_map(|c| [&c.line, &c.sound]);
+        let mut all = f.fall.iter().chain([&f.title]).chain(changes);
+        all.any(|s| s.trim().is_empty())
+            .then_some("fame: an empty text")
     }
 
     pub fn attack(&self, i: usize) -> &AttackDef {
@@ -903,6 +947,9 @@ pub struct AreaDef {
     pub id: u8,
     pub key: String,
     pub name: String,
+    /// Stands under the name when one comes there.
+    #[serde(default)]
+    pub line: String,
     #[serde(default = "one_act")]
     pub act: u8,
     pub level: u8,
@@ -1179,7 +1226,7 @@ pub struct EventDef {
     /// Beside the way: no gate or exit asks for it.
     #[serde(default)]
     pub side: bool,
-    /// Begins only after these: an event of this area, or `area/event`.
+    /// Begins only after these: an event or a group of this area, or `area/event`.
     #[serde(default)]
     pub after: Vec<String>,
     /// Something lies at the first point and has to get to `to`.
@@ -1268,6 +1315,12 @@ pub struct OutrunDef {
     pub speed: f32,
     /// Seconds before it begins to move.
     pub wait: f32,
+    /// Somebody has to be carried: whoever is nearest has them on their back, and cannot strike.
+    #[serde(default)]
+    pub load: bool,
+    /// It is a fire: whatever can burn so far around its front does.
+    #[serde(default)]
+    pub fire: f32,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -1351,6 +1404,9 @@ pub struct Spawn {
     pub lit: bool,
     /// Always this one. (Others have one by chance.)
     pub burden: Option<Burden>,
+    /// Not if one of these was done, or answered so: `area/event`, `area/event=2`.
+    #[serde(default)]
+    pub unless: Vec<String>,
     /// More of them with more players. Off for bosses.
     #[serde(default = "yes")]
     pub more: bool,
@@ -1412,6 +1468,8 @@ pub struct HazardDef {
     /// What can burn there does.
     #[serde(default)]
     pub sets_fire: bool,
+    /// Only while this event runs.
+    pub during: Option<String>,
     /// Not a thing that falls but wind: everybody in the zone is pushed.
     pub gust: Option<GustDef>,
     /// A cloud, from one of `vents`.
@@ -1688,6 +1746,9 @@ impl Content {
                 let ok = a.most > 0 && a.first <= a.most && f.armour > 0.0;
                 ensure(ok, format!("{k}: arms"))?;
             }
+            if let Some(s) = f.unsung() {
+                ensure(false, format!("{k}: {s}"))?;
+            }
             for p in &f.phases {
                 let ok = !p.attacks.is_empty() && p.attacks.iter().chain(&p.first).all(known);
                 ensure(ok, format!("{k}: attacks of a phase"))?;
@@ -1704,6 +1765,7 @@ impl Content {
         self.check_growth()?;
         for a in &self.areas {
             let (k, g) = (&a.def.key, &a.ground);
+            ensure(!a.def.line.trim().is_empty(), format!("{k}: no line"))?;
             ensure(
                 a.def.groups.len() <= 32
                     && a.def.finds.len() <= 128
@@ -1750,7 +1812,8 @@ impl Content {
                         format!("{k}: {} is no friend", l.foe),
                     )?;
                 }
-                for x in &e.after {
+                let group = |x: &&String| a.def.groups.iter().any(|g| g.key == **x);
+                for x in e.after.iter().filter(|x| !group(x)) {
                     let (area, event) = x.split_once('/').unwrap_or((&a.def.key, x));
                     let there = self.area_by_key(area).and_then(|a| a.def.event(event));
                     ensure(
@@ -1778,6 +1841,22 @@ impl Content {
             let notes = a.def.finds.iter().map(|f| &f.text);
             for t in says.chain(of).chain(notes) {
                 ensure(there(t), format!("{k}: no text {t}"))?;
+            }
+            let during = |h: &HazardDef| h.during.as_ref().is_none_or(|e| a.def.event(e).is_some());
+            ensure(
+                a.def.hazards.iter().all(during),
+                format!("{k}: a danger during what?"),
+            )?;
+            let of = a.def.groups.iter().flat_map(|g| g.waves.iter().flatten());
+            for x in of.flat_map(|s| &s.unless) {
+                let (key, n) = answer(x);
+                let there = key.split_once('/').and_then(|(area, event)| {
+                    let a = self.area_by_key(area)?;
+                    Some(&a.def.events[a.def.event(event)?])
+                });
+                let ok =
+                    there.is_some_and(|e| e.story && n.is_none_or(|n| (1..=e.choose).contains(&n)));
+                ensure(ok, format!("{k}: unless {x}?"))?;
             }
             for p in &a.def.people {
                 let k = format!("{k}/{}", p.who);

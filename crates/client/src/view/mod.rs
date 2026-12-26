@@ -30,6 +30,7 @@ pub mod figure;
 mod flora;
 pub mod fx;
 mod ground;
+mod hens;
 pub mod hud;
 pub mod lights;
 mod mirror;
@@ -684,6 +685,12 @@ impl View {
             a.bells = places;
         }
     }
+    /// How far the roof of the Rowan Inn has been mended, 0..=7: beams, laths, thatch, a wreath.
+    pub fn mended(&mut self, steps: u8) {
+        if let Some(a) = &mut self.area {
+            a.mended(steps);
+        }
+    }
     /// A barrel that rolls towards `yaw`, every frame; it throws up water or dust by what lies under it. `Fx::barrel_end` takes it away.
     pub fn barrel(&mut self, id: u32, at: V3, yaw: f32) {
         let wet = self.area.as_ref().is_some_and(|a| a.wetness(at) == 2);
@@ -999,10 +1006,26 @@ impl View {
             .filter(|f| f.kind.is_warden() && f.visible)
             .map(|f| V3::new(f.pose.pos.x, 0.0, f.pose.pos.z))
             .collect();
+        // nothing may stand in front of these: whoever lives, friend or foe, and every warning
+        let near = |p: &V3| {
+            (p.x - self.centre.x).abs() < half.0 + 1.0 && (p.z - self.centre.z).abs() < half.1 + 2.0
+        };
+        let alive = self.figures.values().filter(|f| f.visible && !f.dead);
+        let mut behind: Vec<V3> = alive.map(|f| f.pose.pos).filter(near).collect();
+        for rim in self.fx.rims() {
+            behind.extend(rim.into_iter().step_by(5).filter(near));
+        }
         if let Some(a) = &mut self.area {
             let (d, k) = self.fx.wind();
             a.gust = Vector4::new(d.x, d.z, k, 1e4);
-            a.tick(&mut self.fx, (self.time, dt), self.centre, half, &wardens);
+            a.tick(
+                &mut self.fx,
+                (self.time, dt),
+                self.centre,
+                half,
+                &wardens,
+                &behind,
+            );
         }
         if let Some(p) = hero_pos {
             // deep under the ground one carries a lamp

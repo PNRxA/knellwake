@@ -137,6 +137,7 @@
   "id": 16,
   "key": "belfry_court",
   "level": 7,
+  "line": "Three frames, and one great wheel.",
   "name": "The Belfry Court",
   "people": [
     {"at":[102,156],"says":[{"text":"act1/osk_belfry"},{"after":["frames"],"text":"act1/osk_court"},{"fallen":true,"text":"act1/osk_fell"}],"who":"osk","yaw":40}

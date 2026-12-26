@@ -297,6 +297,124 @@
     "old_harrow/idle"
    ]
   },
+  "buoyman/attack": {
+   "category": "buoyman",
+   "use": "the weight lands",
+   "files": [
+    "res://assets/audio/buoyman/attack_01.ogg",
+    "res://assets/audio/buoyman/attack_02.ogg"
+   ],
+   "seconds": [
+    0.462,
+    0.5967
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 48,
+   "prompt": "A heavy iron sinker drops from high above into wet sand, a deep thud and splatter. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "buoyman/clang": {
+   "category": "buoyman",
+   "use": "attack `clang`: his own bell, cracked",
+   "files": [
+    "res://assets/audio/buoyman/clang_01.ogg",
+    "res://assets/audio/buoyman/clang_02.ogg"
+   ],
+   "seconds": [
+    1.8,
+    1.8
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "pitch": "D4, cracked",
+   "date": "2026-12-25",
+   "credits": 0,
+   "prompt": null,
+   "also_from": [
+    "bell/src_low",
+    "elite/src_chain"
+   ]
+  },
+  "buoyman/death": {
+   "category": "buoyman",
+   "use": "dies",
+   "files": [
+    "res://assets/audio/buoyman/death_01.ogg",
+    "res://assets/audio/buoyman/death_02.ogg"
+   ],
+   "seconds": [
+    1.02,
+    1.02
+   ],
+   "volume_db": -6,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 57,
+   "prompt": "A rope snaps, a heavy wet body and an iron buoy drop to the ground. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "bell/src_low",
+    "buoyman/attack"
+   ]
+  },
+  "buoyman/hurt": {
+   "category": "buoyman",
+   "use": "takes a hit",
+   "files": [
+    "res://assets/audio/buoyman/hurt_01.ogg",
+    "res://assets/audio/buoyman/hurt_02.ogg",
+    "res://assets/audio/buoyman/hurt_03.ogg"
+   ],
+   "seconds": [
+    0.3471,
+    0.2824,
+    0.3471
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 35,
+   "prompt": "A swollen waterlogged body is struck, a dull wet slap and a gurgle. Dry close recording, silent background, no music, no words."
+  },
+  "buoyman/idle": {
+   "category": "buoyman",
+   "use": "now and then: hangs from his buoy",
+   "files": [
+    "res://assets/audio/buoyman/idle_01.ogg",
+    "res://assets/audio/buoyman/idle_02.ogg"
+   ],
+   "seconds": [
+    1.6,
+    1.6
+   ],
+   "volume_db": -13,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 54,
+   "prompt": "A rope creaks under a slowly swinging heavy wet body, water drips far down. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "bell/src_low"
+   ]
+  },
+  "buoyman/telegraph": {
+   "category": "buoyman",
+   "use": "a weight is let go",
+   "files": [
+    "res://assets/audio/buoyman/telegraph_01.ogg",
+    "res://assets/audio/buoyman/telegraph_02.ogg",
+    "res://assets/audio/buoyman/telegraph_03.ogg"
+   ],
+   "seconds": [
+    0.4771,
+    0.4771,
+    0.4771
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 40,
+   "prompt": "A rusty chain slips through a ring link by link, faster. Dry close recording, one event, silent background, no music, no voice."
+  },
   "candler/attack": {
    "category": "candler",
    "use": "throws embers",
@@ -1239,6 +1357,257 @@
    "credits": 33,
    "prompt": "A hungry stray dog whines softly. Dry close recording, one event, silent background, no music, no voice."
   },
+  "drover/attack": {
+   "category": "drover",
+   "use": "goad",
+   "files": [
+    "res://assets/audio/drover/attack_01.ogg",
+    "res://assets/audio/drover/attack_02.ogg",
+    "res://assets/audio/drover/attack_03.ogg"
+   ],
+   "seconds": [
+    0.3523,
+    0.3164,
+    0.2917
+   ],
+   "volume_db": -6,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 32,
+   "prompt": "A very long wooden pole with an iron point is thrust fast, a thin whip of air and a dull stab. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "drover/death": {
+   "category": "drover",
+   "use": "dies",
+   "files": [
+    "res://assets/audio/drover/death_01.ogg",
+    "res://assets/audio/drover/death_02.ogg"
+   ],
+   "seconds": [
+    1.0486,
+    1.3529
+   ],
+   "volume_db": -6,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 36,
+   "prompt": "A tall man in a straw cloak falls, a long pole with iron rings drops and jingles out on dry earth. Dry close recording, silent background, no music, no words.",
+   "also_from": [
+    "drover/telegraph"
+   ]
+  },
+  "drover/hurt": {
+   "category": "drover",
+   "use": "takes a hit",
+   "files": [
+    "res://assets/audio/drover/hurt_01.ogg",
+    "res://assets/audio/drover/hurt_02.ogg",
+    "res://assets/audio/drover/hurt_03.ogg"
+   ],
+   "seconds": [
+    0.3471,
+    0.3471,
+    0.3471
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 28,
+   "prompt": "A man in a thick straw cloak is struck, a dry crunch of straw and a hoarse grunt. Dry close recording, silent background, no music, no words."
+  },
+  "drover/idle": {
+   "category": "drover",
+   "use": "now and then",
+   "files": [
+    "res://assets/audio/drover/idle_01.ogg",
+    "res://assets/audio/drover/idle_02.ogg"
+   ],
+   "seconds": [
+    1.0087,
+    1.1035
+   ],
+   "volume_db": -14,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 30,
+   "prompt": "A tall man in a stiff cloak of plaited straw walks slowly, straw creaks, a long pole knocks the ground once. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "drover/telegraph": {
+   "category": "drover",
+   "use": "goad levelled",
+   "files": [
+    "res://assets/audio/drover/telegraph_01.ogg",
+    "res://assets/audio/drover/telegraph_02.ogg",
+    "res://assets/audio/drover/telegraph_03.ogg"
+   ],
+   "seconds": [
+    0.4971,
+    0.4971,
+    0.4971
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 28,
+   "prompt": "The loose iron rings on a long drover's pole jangle in one hard shake. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "drover/whistle": {
+   "category": "drover",
+   "use": "whistles: all cattle run away from him",
+   "files": [
+    "res://assets/audio/drover/whistle_01.ogg",
+    "res://assets/audio/drover/whistle_02.ogg",
+    "res://assets/audio/drover/whistle_03.ogg"
+   ],
+   "seconds": [
+    1.6432,
+    1.7945,
+    1.7645
+   ],
+   "volume_db": -1,
+   "loop": false,
+   "pitch": "D7",
+   "date": "2026-12-25",
+   "credits": 84,
+   "prompt": "A drover gives one long piercing whistle through his fingers that swings up and bites off at the end, outdoors. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "eel_father/attack": {
+   "category": "eel_father",
+   "use": "bites",
+   "files": [
+    "res://assets/audio/eel_father/attack_01.ogg",
+    "res://assets/audio/eel_father/attack_02.ogg"
+   ],
+   "seconds": [
+    1.1,
+    1.1
+   ],
+   "volume_db": 0,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 65,
+   "prompt": "A gigantic eel bursts from the sea and its jaws clap shut on stone, a huge wet snap and spray. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "pallbearer/lid",
+    "tidewife/spout"
+   ]
+  },
+  "eel_father/coil": {
+   "category": "eel_father",
+   "use": "lays himself across the wall twice",
+   "files": [
+    "res://assets/audio/eel_father/coil.ogg"
+   ],
+   "seconds": [
+    1.7183
+   ],
+   "volume_db": -2,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 68,
+   "prompt": "A gigantic slimy heavy body slaps down across stones, twice, sliding. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "eel_father/death": {
+   "category": "eel_father",
+   "use": "dies",
+   "files": [
+    "res://assets/audio/eel_father/death.ogg"
+   ],
+   "seconds": [
+    3.0291
+   ],
+   "volume_db": 0,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 114,
+   "prompt": "A gigantic eel gives a deep bubbling roar, slides off a sea wall and crashes into the sea, a great wave falls back. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "eel_father/hurt": {
+   "category": "eel_father",
+   "use": "takes a hit",
+   "files": [
+    "res://assets/audio/eel_father/hurt_01.ogg",
+    "res://assets/audio/eel_father/hurt_02.ogg"
+   ],
+   "seconds": [
+    0.4471,
+    0.4471
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 32,
+   "prompt": "An axe cuts into thick wet slimy fish flesh. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "eel_father/spray": {
+   "category": "eel_father",
+   "use": "wets the wall",
+   "files": [
+    "res://assets/audio/eel_father/spray.ogg"
+   ],
+   "seconds": [
+    1.1783
+   ],
+   "volume_db": -5,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 45,
+   "prompt": "A tail sweeps a sheet of sea water over a long stone wall. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "eel_father/stranded": {
+   "category": "eel_father",
+   "use": "four misses: he lies across the wall, hit him",
+   "files": [
+    "res://assets/audio/eel_father/stranded.ogg"
+   ],
+   "seconds": [
+    1.6223
+   ],
+   "volume_db": 0,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 96,
+   "prompt": "A gigantic eel lies out of the water, writhes and slaps heavily on stones, gasping deeply. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "eel_father/telegraph": {
+   "category": "eel_father",
+   "use": "stones get wet: he will bite there",
+   "files": [
+    "res://assets/audio/eel_father/telegraph_01.ogg",
+    "res://assets/audio/eel_father/telegraph_02.ogg",
+    "res://assets/audio/eel_father/telegraph_03.ogg"
+   ],
+   "seconds": [
+    0.5907,
+    0.5907,
+    0.5671
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 45,
+   "prompt": "Water boils up against stones and sucks back, a deep hungry gulp. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "tidewife/spout_warn"
+   ]
+  },
+  "eel_father/wave_loop": {
+   "category": "eel_father",
+   "use": "runs along the wall as a wave: from its place",
+   "files": [
+    "res://assets/audio/eel_father/wave_loop.ogg"
+   ],
+   "seconds": [
+    4.5
+   ],
+   "volume_db": -5,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 4.5,
+   "date": "2026-12-26",
+   "credits": 66,
+   "prompt": "A big fast bow wave runs along a stone sea wall, rushing and slapping, constant level."
+  },
   "elite/appear": {
    "category": "elite",
    "use": "an elite is near, once",
@@ -2116,6 +2485,159 @@
    "credits": 36,
    "prompt": "A big heron's harsh deep croak, very short, a guttural bark. Dry close recording, one event, silent background, no music, no voice."
   },
+  "harbourmaster/attack": {
+   "category": "harbourmaster",
+   "use": "key",
+   "files": [
+    "res://assets/audio/harbourmaster/attack_01.ogg",
+    "res://assets/audio/harbourmaster/attack_02.ogg"
+   ],
+   "seconds": [
+    0.472,
+    0.477
+   ],
+   "volume_db": -4,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 32,
+   "prompt": "A giant iron key thrust like a spear and turned, a clank and a hard lock clack. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "harbourmaster/death": {
+   "category": "harbourmaster",
+   "use": "dies",
+   "files": [
+    "res://assets/audio/harbourmaster/death.ogg"
+   ],
+   "seconds": [
+    1.9665
+   ],
+   "volume_db": 0,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 66,
+   "prompt": "A big man in a brass coat falls backwards into water, hundreds of iron keys pour down stone steps after him. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "harbourmaster/hurt": {
+   "category": "harbourmaster",
+   "use": "takes a hit",
+   "files": [
+    "res://assets/audio/harbourmaster/hurt_01.ogg",
+    "res://assets/audio/harbourmaster/hurt_02.ogg",
+    "res://assets/audio/harbourmaster/hurt_03.ogg"
+   ],
+   "seconds": [
+    0.3313,
+    0.3971,
+    0.3971
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 35,
+   "prompt": "A sword rings short on a brass breastplate, a stern grunt. Dry close recording, silent background, no music, no words."
+  },
+  "harbourmaster/idle": {
+   "category": "harbourmaster",
+   "use": "now and then",
+   "files": [
+    "res://assets/audio/harbourmaster/idle_01.ogg",
+    "res://assets/audio/harbourmaster/idle_02.ogg"
+   ],
+   "seconds": [
+    1.0536,
+    0.9099
+   ],
+   "volume_db": -13,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 30,
+   "prompt": "A big ring of heavy iron keys jingles slowly, stiff leather and brass creak. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "harbourmaster/intro": {
+   "category": "harbourmaster",
+   "use": "he begins",
+   "files": [
+    "res://assets/audio/harbourmaster/intro.ogg"
+   ],
+   "seconds": [
+    2.2858
+   ],
+   "volume_db": -2,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 66,
+   "prompt": "A big man in a stiff brass coat stamps up iron steps, a giant ring of keys slams on a rail, he clears a dry throat. Dry close recording, silent background, no music, no words."
+  },
+  "harbourmaster/open": {
+   "category": "harbourmaster",
+   "use": "opens a sluice",
+   "files": [
+    "res://assets/audio/harbourmaster/open.ogg"
+   ],
+   "seconds": [
+    1.65
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 80,
+   "prompt": "An iron sluice gate wound up fast, gear teeth clatter, water bursts through. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "thing/sluice_open"
+   ]
+  },
+  "harbourmaster/telegraph": {
+   "category": "harbourmaster",
+   "use": "a key is levelled",
+   "files": [
+    "res://assets/audio/harbourmaster/telegraph_01.ogg",
+    "res://assets/audio/harbourmaster/telegraph_02.ogg",
+    "res://assets/audio/harbourmaster/telegraph_03.ogg"
+   ],
+   "seconds": [
+    0.4072,
+    0.4122,
+    0.2575
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 40,
+   "prompt": "A giant iron key is drawn from a ring, one long grating scrape and a clink. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "harbourmaster/wet": {
+   "category": "harbourmaster",
+   "use": "he gets wet and is helpless",
+   "files": [
+    "res://assets/audio/harbourmaster/wet.ogg"
+   ],
+   "seconds": [
+    1.5016
+   ],
+   "volume_db": -2,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 54,
+   "prompt": "A big man in a heavy coat is caught by a rush of cold water, gasps and splashes about. Dry close recording, silent background, no music, no words.",
+   "also_from": [
+    "tidewife/dive"
+   ]
+  },
+  "harbourmaster/whistle": {
+   "category": "harbourmaster",
+   "use": "calls the Cocklers",
+   "files": [
+    "res://assets/audio/harbourmaster/whistle.ogg"
+   ],
+   "seconds": [
+    1.6441
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 65,
+   "prompt": "A shrill old bosun's pipe blown once, a rising and falling command signal. Dry close recording, one event, silent background, no music, no voice."
+  },
   "heartroot/attack": {
    "category": "heartroot",
    "use": "thorns shoot out of the ground",
@@ -2929,6 +3451,29 @@
    "credits": 60,
    "prompt": "A single leather boot footstep on a wet stone floor with a little water, soft and short. Dry close recording, one event, silent background, no music, no voice."
   },
+  "hero/step_wood": {
+   "category": "hero",
+   "use": "footstep on planks and decks",
+   "files": [
+    "res://assets/audio/hero/step_wood_01.ogg",
+    "res://assets/audio/hero/step_wood_02.ogg",
+    "res://assets/audio/hero/step_wood_03.ogg",
+    "res://assets/audio/hero/step_wood_04.ogg",
+    "res://assets/audio/hero/step_wood_05.ogg"
+   ],
+   "seconds": [
+    0.2371,
+    0.2278,
+    0.2126,
+    0.1976,
+    0.2371
+   ],
+   "volume_db": -14,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 54,
+   "prompt": "A single leather boot footstep on an old wooden deck plank, short and hollow. Dry close recording, one event, silent background, no music, no voice."
+  },
   "hero/swing_heavy": {
    "category": "hero",
    "use": "heavy swing skill",
@@ -2988,6 +3533,39 @@
    "credits": 45,
    "prompt": "A blacksmith's hammer strikes hot iron on an anvil once, warm and round, short ring. Dry close recording, one event, silent background, no music, no voice."
   },
+  "house/fiddle_loop": {
+   "category": "house",
+   "use": "somebody practises in the barn",
+   "files": [
+    "res://assets/audio/house/fiddle_loop.ogg"
+   ],
+   "seconds": [
+    13.5
+   ],
+   "volume_db": -18,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 13.5,
+   "date": "2026-12-25",
+   "credits": 308,
+   "prompt": "A beginner practises a slow simple folk tune in D on an old fiddle in the next room, scratchy, stops, starts again, solo fiddle only."
+  },
+  "house/foghorn": {
+   "category": "house",
+   "use": "the lightship calls: rarely, and when it lies somewhere new",
+   "files": [
+    "res://assets/audio/house/foghorn.ogg"
+   ],
+   "seconds": [
+    6.6445
+   ],
+   "volume_db": -5,
+   "loop": false,
+   "pitch": "D3",
+   "date": "2026-12-26",
+   "credits": 140,
+   "prompt": "One long very deep blast of an old ship's foghorn over water, fading in mist. Dry close recording, one event, silent background, no music, no voice."
+  },
   "house/gate_loop": {
    "category": "house",
    "use": "ambience of the gatehouse: rain outside, dull",
@@ -3025,6 +3603,57 @@
    "credits": 110,
    "prompt": "A calm log fire in a stone hearth in a small room, warm soft crackle, constant level."
   },
+  "house/hens": {
+   "category": "house",
+   "use": "the hen house",
+   "files": [
+    "res://assets/audio/house/hens_01.ogg",
+    "res://assets/audio/house/hens_02.ogg"
+   ],
+   "seconds": [
+    1.3569,
+    1.308
+   ],
+   "volume_db": -13,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 45,
+   "prompt": "Two hens cluck contentedly in a yard. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "house/inn_full_loop": {
+   "category": "house",
+   "use": "the inn when all are back",
+   "files": [
+    "res://assets/audio/house/inn_full_loop.ogg"
+   ],
+   "seconds": [
+    14.5
+   ],
+   "volume_db": -15,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 14.5,
+   "date": "2026-12-25",
+   "credits": 352,
+   "prompt": "A small full village inn in the evening, warm wordless chatter of a dozen people, laughter now and then, cups and plates, constant level, no understandable words, no music."
+  },
+  "house/inn_two_loop": {
+   "category": "house",
+   "use": "the inn when the first have come back",
+   "files": [
+    "res://assets/audio/house/inn_two_loop.ogg"
+   ],
+   "seconds": [
+    10.8
+   ],
+   "volume_db": -17,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 10.8,
+   "date": "2026-12-25",
+   "credits": 264,
+   "prompt": "Two or three country people in a small taproom, low wordless friendly murmuring, a cup set down, a chair creaks, constant level, no understandable words, no music."
+  },
   "house/kettle": {
    "category": "house",
    "use": "it is ready",
@@ -3057,6 +3686,42 @@
    "credits": 66,
    "prompt": "A small iron kettle simmers over a fire, quiet bubbling, lid ticks, constant level."
   },
+  "house/lamp_light": {
+   "category": "house",
+   "use": "the lamp of the lightship is lit",
+   "files": [
+    "res://assets/audio/house/lamp_light.ogg"
+   ],
+   "seconds": [
+    1.7
+   ],
+   "volume_db": -4,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 80,
+   "prompt": "A huge ship's lamp is lit, gas puffs and catches, a heavy glass lens door clicks shut, a deep warm hum begins. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "shallow_twin/idle",
+    "world/fire_start"
+   ]
+  },
+  "house/lamp_loop": {
+   "category": "house",
+   "use": "turning the beam",
+   "files": [
+    "res://assets/audio/house/lamp_loop.ogg"
+   ],
+   "seconds": [
+    5.3
+   ],
+   "volume_db": -9,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 5.3,
+   "date": "2026-12-26",
+   "credits": 66,
+   "prompt": "A heavy lighthouse lens turns on iron rollers by a hand crank, steady soft ratchet and low glassy rumble, constant speed."
+  },
   "house/novices_loop": {
    "category": "house",
    "use": "the freed novices sing, badly",
@@ -3073,6 +3738,21 @@
    "date": "2026-12-25",
    "credits": 308,
    "prompt": "Five young men hum and sing ah together in a stone room, a slow old church tune in D minor, badly out of tune and not together, cheerful, one of them always late. No words, no instruments."
+  },
+  "house/oven": {
+   "category": "house",
+   "use": "bread comes out",
+   "files": [
+    "res://assets/audio/house/oven.ogg"
+   ],
+   "seconds": [
+    1.3878
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 36,
+   "prompt": "A wooden peel scrapes in a brick oven, a crusty loaf is pulled out and put down, the crust crackles. Dry close recording, one event, silent background, no music, no voice."
   },
   "house/pour": {
    "category": "house",
@@ -3106,6 +3786,53 @@
    "also_from": [
     "step/iron_cold"
    ]
+  },
+  "house/roof_mend": {
+   "category": "house",
+   "use": "the roof is mended by a piece",
+   "files": [
+    "res://assets/audio/house/roof_mend_01.ogg",
+    "res://assets/audio/house/roof_mend_02.ogg"
+   ],
+   "seconds": [
+    1.2731,
+    1.1983
+   ],
+   "volume_db": -8,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 60,
+   "prompt": "A thatcher lays a bundle of straw on a roof and beats a wooden peg in with three knocks. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "house/sign": {
+   "category": "house",
+   "use": "the inn sign",
+   "files": [
+    "res://assets/audio/house/sign.ogg"
+   ],
+   "seconds": [
+    0.7165
+   ],
+   "volume_db": -12,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 30,
+   "prompt": "A heavy wooden inn sign swings on rusty hooks, one slow creak and a knock. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "house/spar": {
+   "category": "house",
+   "use": "a spar is fitted: the lightship is repaired",
+   "files": [
+    "res://assets/audio/house/spar.ogg"
+   ],
+   "seconds": [
+    0.8601
+   ],
+   "volume_db": -6,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 51,
+   "prompt": "A big wooden spar dropped into its iron fitting and hammered fast with two blows. Dry close recording, one event, silent background, no music, no voice."
   },
   "hurdle_ram/attack": {
    "category": "hurdle_ram",
@@ -3234,6 +3961,186 @@
    "date": "2026-12-25",
    "credits": 40,
    "prompt": "A hoof scrapes hard over dry earth twice with a deep angry animal snort. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mother_rook/attack": {
+   "category": "mother_rook",
+   "use": "attack `peck`, on the ground",
+   "files": [
+    "res://assets/audio/mother_rook/attack_01.ogg",
+    "res://assets/audio/mother_rook/attack_02.ogg"
+   ],
+   "seconds": [
+    0.4108,
+    0.4361
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 0,
+   "prompt": null,
+   "also_from": [
+    "grey_angler/attack",
+    "thing/post"
+   ]
+  },
+  "mother_rook/branches": {
+   "category": "mother_rook",
+   "use": "branches come down",
+   "files": [
+    "res://assets/audio/mother_rook/branches_01.ogg",
+    "res://assets/audio/mother_rook/branches_02.ogg"
+   ],
+   "seconds": [
+    1.4,
+    1.4
+   ],
+   "volume_db": -2,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 42,
+   "prompt": "Three heavy tree branches crack off high up and crash to the ground one after another. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "thing/beam_fall"
+   ]
+  },
+  "mother_rook/death": {
+   "category": "mother_rook",
+   "use": "dies",
+   "files": [
+    "res://assets/audio/mother_rook/death.ogg"
+   ],
+   "seconds": [
+    4.3844
+   ],
+   "volume_db": 0,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 114,
+   "prompt": "A gigantic raven gives a last deep rattling croak, falls with its whole weight, thousands of feathers settle, small birds fly off. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "mother_rook/intro",
+    "toper/fall"
+   ]
+  },
+  "mother_rook/grounded": {
+   "category": "mother_rook",
+   "use": "the nest tree is felled: she is on the ground",
+   "files": [
+    "res://assets/audio/mother_rook/grounded.ogg"
+   ],
+   "seconds": [
+    2.1817
+   ],
+   "volume_db": 0,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 78,
+   "prompt": "A big dead tree falls with a long crack, a gigantic bird crashes down with it, flapping and croaking in panic. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "mother_rook/telegraph",
+    "mother_rook/wing"
+   ]
+  },
+  "mother_rook/hurt": {
+   "category": "mother_rook",
+   "use": "takes a hit on the ground",
+   "files": [
+    "res://assets/audio/mother_rook/hurt_01.ogg",
+    "res://assets/audio/mother_rook/hurt_02.ogg",
+    "res://assets/audio/mother_rook/hurt_03.ogg"
+   ],
+   "seconds": [
+    0.5471,
+    0.5471,
+    0.5471
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 0,
+   "prompt": null,
+   "also_from": [
+    "rook/hurt"
+   ]
+  },
+  "mother_rook/idle": {
+   "category": "mother_rook",
+   "use": "now and then: shifts in the tree",
+   "files": [
+    "res://assets/audio/mother_rook/idle_01.ogg",
+    "res://assets/audio/mother_rook/idle_02.ogg"
+   ],
+   "seconds": [
+    1.8,
+    1.8
+   ],
+   "volume_db": -12,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 0,
+   "prompt": null,
+   "also_from": [
+    "mother_rook/branches",
+    "rookwife/send"
+   ]
+  },
+  "mother_rook/intro": {
+   "category": "mother_rook",
+   "use": "she comes",
+   "files": [
+    "res://assets/audio/mother_rook/intro.ogg"
+   ],
+   "seconds": [
+    2.1787
+   ],
+   "volume_db": -1,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 99,
+   "prompt": "A gigantic raven as big as a cart lands in a tree crown, enormous wings beat, branches break, one tremendously deep hoarse croak. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "mother_rook/branches",
+    "mother_rook/wing"
+   ]
+  },
+  "mother_rook/telegraph": {
+   "category": "mother_rook",
+   "use": "branches, wing or beak follow",
+   "files": [
+    "res://assets/audio/mother_rook/telegraph_01.ogg",
+    "res://assets/audio/mother_rook/telegraph_02.ogg",
+    "res://assets/audio/mother_rook/telegraph_03.ogg"
+   ],
+   "seconds": [
+    0.5907,
+    0.5671,
+    0.5671
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 36,
+   "prompt": "A gigantic raven croaks once, very deep and hoarse, short. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mother_rook/wing": {
+   "category": "mother_rook",
+   "use": "beats her wing: pushes",
+   "files": [
+    "res://assets/audio/mother_rook/wing_01.ogg",
+    "res://assets/audio/mother_rook/wing_02.ogg"
+   ],
+   "seconds": [
+    0.916,
+    0.9215
+   ],
+   "volume_db": -2,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 39,
+   "prompt": "One beat of a gigantic feathered wing, a huge deep rush of air. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "world/gust"
+   ]
   },
   "mother_vetch/attack": {
    "category": "mother_vetch",
@@ -3658,6 +4565,110 @@
    "credits": 332,
    "prompt": "Original. Short defeat cue for a solemn dark fantasy: a solo viola falls slowly over a low cello drone in D minor and fades to silence. Instrumental only, clear quiet ending. No bells."
   },
+  "music/drove_road_combat": {
+   "category": "music",
+   "use": "act 2, open country, fight: twice the tempo of drove_road_explore, same key",
+   "files": [
+    "res://assets/audio/music/drove_road_combat.ogg"
+   ],
+   "seconds": [
+    86.6601
+   ],
+   "volume_db": -8,
+   "loop": true,
+   "key": "D major",
+   "first_beat_s": 0.01,
+   "bpm": 167.99,
+   "loop_bars": 47.99,
+   "meter": 4,
+   "loop_start_s": 18.09336,
+   "loop_end_s": 86.66009,
+   "date": "2026-12-25",
+   "credits": 1258,
+   "prompt": "Composition plan, 4 parts of 16 bars: wild country dance in a trampled field; stamping, galloping, half funny and half frightening; fast fiddle and whistle riffs; strummed bouzouki; big frame drum like cattle hooves; jaw harp drone on D"
+  },
+  "music/drove_road_explore": {
+   "category": "music",
+   "use": "act 2, open country by day: the drove road, orchards, mill brook",
+   "files": [
+    "res://assets/audio/music/drove_road_explore.ogg"
+   ],
+   "seconds": [
+    104.4797
+   ],
+   "volume_db": -10,
+   "loop": true,
+   "key": "D major",
+   "first_beat_s": 0.06,
+   "bpm": 84.0,
+   "loop_bars": 34.0,
+   "meter": 4,
+   "loop_start_s": 7.34091,
+   "loop_end_s": 104.47973,
+   "date": "2026-12-25",
+   "credits": 1572,
+   "prompt": "Composition plan, 4 parts of 10 bars: walking music for a wide green road in golden evening light; open, hopeful, a little lost; fingerpicked bouzouki and guitar; wooden whistle with long breaths; warm fiddle; light hand drum like footsteps"
+  },
+  "music/dunes_explore": {
+   "category": "music",
+   "use": "act 3 in the open: the dunes, the salt pans; same tempo as saltmere_explore",
+   "files": [
+    "res://assets/audio/music/dunes_explore.ogg"
+   ],
+   "seconds": [
+    89.1737
+   ],
+   "volume_db": -10,
+   "loop": true,
+   "key": "D minor",
+   "first_beat_s": 0.99,
+   "bpm": 60.0,
+   "loop_bars": 15.0,
+   "meter": 4,
+   "loop_start_s": 29.17816,
+   "loop_end_s": 89.17374,
+   "date": "2026-12-26",
+   "credits": 1321,
+   "prompt": "Composition plan, 4 parts of 6 bars: wide pale morning over dunes and salt; airy, bright, lonely, walking slowly; open fifths on a small harp; breathy flute and bowed glass; soft low strings on D"
+  },
+  "music/epilogue": {
+   "category": "music",
+   "use": "the end of the first release: day over Saltmere, names, credits. Played once",
+   "files": [
+    "res://assets/audio/music/epilogue.ogg"
+   ],
+   "seconds": [
+    71.7928
+   ],
+   "volume_db": -8,
+   "loop": false,
+   "key": "D major",
+   "date": "2026-12-26",
+   "credits": 991,
+   "prompt": "Composition plan, 3 parts of 6 bars: the first real morning after a long night; wide, grateful, quiet joy with a tear in it; harp, viola, concertina, wooden flute and guitar together; warm full strings; soft wordless choir"
+  },
+  "music/flood_flight": {
+   "category": "music",
+   "use": "outrunning the spring tide, and the Eel Father: storm on the sea wall",
+   "files": [
+    "res://assets/audio/music/flood_flight.ogg"
+   ],
+   "seconds": [
+    61.2366
+   ],
+   "volume_db": -7,
+   "loop": true,
+   "key": "D minor",
+   "first_beat_s": 0.01,
+   "bpm": 144.0,
+   "loop_bars": 24.0,
+   "meter": 4,
+   "loop_start_s": 21.24467,
+   "loop_end_s": 61.23655,
+   "date": "2026-12-26",
+   "credits": 917,
+   "prompt": "Composition plan, 4 parts of 10 bars: running from the sea in a storm; breathless, relentless, wild; racing low strings on D; crashing big drums like breakers; howling pipes; wordless choir gusts"
+  },
   "music/glasshouse_combat": {
    "category": "music",
    "use": "The Vetch Glasshouse, fight: twice the tempo of glasshouse_explore, same key",
@@ -3702,6 +4713,28 @@
    "credits": 1390,
    "prompt": "Composition plan, 4 parts of 8 bars: humid overgrown glasshouse, green light through broken panes; curious, beautiful and poisonous; soft marimba and wooden kalimba patterns; bass clarinet low on D; creeping pizzicato strings; breathy flute"
   },
+  "music/lightship": {
+   "category": "music",
+   "use": "the lightship: the safe place of act 3; same tempo as safe_place",
+   "files": [
+    "res://assets/audio/music/lightship.ogg"
+   ],
+   "seconds": [
+    80.4991
+   ],
+   "volume_db": -12,
+   "loop": true,
+   "key": "D major",
+   "first_beat_s": 0.0,
+   "bpm": 72.0,
+   "loop_bars": 20.0,
+   "meter": 4,
+   "loop_start_s": 13.82798,
+   "loop_end_s": 80.49914,
+   "date": "2026-12-26",
+   "credits": 1284,
+   "prompt": "Composition plan, 4 parts of 7 bars: a lamp-lit cabin on a ship at anchor; calm, kind, homesick; concertina and gut-string guitar in a slow sway; soft low viola; light touches of harp"
+  },
   "music/mini_boss": {
    "category": "music",
    "use": "mini-bosses of every act. Two bars are exactly 3 s: the Choirmaster's beat falls on the first beat of every second bar",
@@ -3725,6 +4758,28 @@
    "date": "2026-12-25",
    "credits": 1651,
    "prompt": "Composition plan, 5 parts of 16 bars: dark folk mini-boss battle music; sly, stamping, grotesque dance; strong accent on the first beat of every second bar; big frame drums, stamping feet and hand claps; growling hurdy-gurdy and low fiddles; bowed bass on D"
+  },
+  "music/mother_rook": {
+   "category": "music",
+   "use": "Mother Rook; also the Reeve, if mini_boss has been heard too often",
+   "files": [
+    "res://assets/audio/music/mother_rook.ogg"
+   ],
+   "seconds": [
+    82.1801
+   ],
+   "volume_db": -7,
+   "loop": true,
+   "key": "D minor",
+   "first_beat_s": 0.2,
+   "bpm": 150.0,
+   "loop_bars": 32.0,
+   "meter": 4,
+   "loop_start_s": 30.97887,
+   "loop_end_s": 82.18009,
+   "date": "2026-12-25",
+   "credits": 1233,
+   "prompt": "Composition plan, 4 parts of 14 bars: dark folk boss music; a gigantic raven above a dead wood; beating wings as big frame drums; harsh fiddles in tremolo and croaking low reeds; fast plucked strings; bass on D; dizzy, circling, from above"
   },
   "music/mother_vetch": {
    "category": "music",
@@ -3835,6 +4890,50 @@
    "date": "2026-12-25",
    "credits": 1148,
    "prompt": "Composition plan, 3 parts of 16 bars: dark folk boss battle music; gigantic plough-horse of wicker dragging chains; galloping triplet rhythm; big frame drums like hooves; rattling iron chain percussion; growling low fiddles and bowed bass on D; shrill reed pipe melody; on fire, frantic, wild; roaring drums in double time"
+  },
+  "music/rookery_explore": {
+   "category": "music",
+   "use": "act 2 where it gets dark: the rookery, the tithe barn, the root cellar",
+   "files": [
+    "res://assets/audio/music/rookery_explore.ogg"
+   ],
+   "seconds": [
+    76.007
+   ],
+   "volume_db": -10,
+   "loop": true,
+   "key": "D major",
+   "first_beat_s": 0.02,
+   "bpm": 84.0,
+   "loop_bars": 24.0,
+   "meter": 4,
+   "loop_start_s": 7.44333,
+   "loop_end_s": 76.00698,
+   "date": "2026-12-25",
+   "credits": 1258,
+   "prompt": "Composition plan, 4 parts of 8 bars: dead elm wood full of birds at sunset; watchful, creaking, uneasy folk music; low nyckelharpa drone on D; sparse plucked strings; wooden clicks and brushes; one lonely reed pipe"
+  },
+  "music/rowan_inn": {
+   "category": "music",
+   "use": "the Rowan Inn once people have come back: same tempo as safe_place, cross-fade from one to the other as it is mended",
+   "files": [
+    "res://assets/audio/music/rowan_inn.ogg"
+   ],
+   "seconds": [
+    101.7572
+   ],
+   "volume_db": -12,
+   "loop": true,
+   "key": "D major",
+   "first_beat_s": 0.41,
+   "bpm": 72.0,
+   "loop_bars": 20.0,
+   "meter": 4,
+   "loop_start_s": 35.08991,
+   "loop_end_s": 101.75719,
+   "date": "2026-12-25",
+   "credits": 1467,
+   "prompt": "Composition plan, 4 parts of 8 bars: a village inn that comes alive again; kind, funny, warm, a little sad underneath; gut-string guitar, fiddle and wooden recorder together; soft stamping feet and hand claps; small squeezebox; singable tune"
   },
   "music/rowanfall_combat": {
    "category": "music",
@@ -4088,6 +5187,50 @@
    "credits": 1601,
    "prompt": "Composition plan, 4 parts of 16 bars: dark medieval boss battle music; gigantic corpse bound to a cartwheel; heavy, turning, relentless; pounding low drums like a rolling wheel; creaking wood and struck anvil percussion; deep low brass and cellos on D; harsh hurdy-gurdy; frantic, unbound, at the edge of collapse; drums in double time"
   },
+  "music/wreck_combat": {
+   "category": "music",
+   "use": "act 3 between wrecks, on planks and roofs, fight: twice the tempo of wreck_explore",
+   "files": [
+    "res://assets/audio/music/wreck_combat.ogg"
+   ],
+   "seconds": [
+    81.0295
+   ],
+   "volume_db": -8,
+   "loop": true,
+   "key": "D minor",
+   "first_beat_s": 0.49,
+   "bpm": 120.0,
+   "loop_bars": 24.0,
+   "meter": 4,
+   "loop_start_s": 33.02807,
+   "loop_end_s": 81.0295,
+   "date": "2026-12-26",
+   "credits": 1321,
+   "prompt": "Composition plan, 4 parts of 12 bars: fight on broken ships; heavy rowing rhythm, a strong blow on every second beat; big wooden drums and rattling chains; fast low fiddles on D; harsh concertina; stamping feet"
+  },
+  "music/wreck_explore": {
+   "category": "music",
+   "use": "act 3 between wrecks and drowned houses, and in the crypt; same tempo as saltmere_explore",
+   "files": [
+    "res://assets/audio/music/wreck_explore.ogg"
+   ],
+   "seconds": [
+    83.1295
+   ],
+   "volume_db": -10,
+   "loop": true,
+   "key": "D minor",
+   "first_beat_s": 0.99,
+   "bpm": 60.0,
+   "loop_bars": 18.0,
+   "meter": 4,
+   "loop_start_s": 11.12798,
+   "loop_end_s": 83.12948,
+   "date": "2026-12-26",
+   "credits": 1321,
+   "prompt": "Composition plan, 4 parts of 6 bars: drowned streets and broken ships at dawn; mournful, slow, hollow; low bowed bass and creaking wood sounds; concertina with long tired chords; distant wordless women's voices; single deep harp notes"
+  },
   "netmender/alone": {
    "category": "netmender",
    "use": "the other one is dead",
@@ -4289,6 +5432,134 @@
    "date": "2026-12-25",
    "credits": 28,
    "prompt": "A young man gasps in fright, one short sharp breath, sandals slip on stone. Dry close recording, silent background, no music, no words."
+  },
+  "oarsman/attack": {
+   "category": "oarsman",
+   "use": "a row strikes: left, then right 1.2 s later",
+   "files": [
+    "res://assets/audio/oarsman/attack_01.ogg",
+    "res://assets/audio/oarsman/attack_02.ogg",
+    "res://assets/audio/oarsman/attack_03.ogg",
+    "res://assets/audio/oarsman/attack_04.ogg"
+   ],
+   "seconds": [
+    0.6307,
+    0.7504,
+    0.6756,
+    0.7903
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 54,
+   "prompt": "Four heavy wooden oars slam down together on wet sand, one exact massive blow with a short joint grunt. Dry close recording, silent background, no music, no words.",
+   "also_from": [
+    "creelman/attack"
+   ]
+  },
+  "oarsman/death": {
+   "category": "oarsman",
+   "use": "dies",
+   "files": [
+    "res://assets/audio/oarsman/death_01.ogg",
+    "res://assets/audio/oarsman/death_02.ogg"
+   ],
+   "seconds": [
+    1.2083,
+    1.2073
+   ],
+   "volume_db": -6,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 51,
+   "prompt": "A broad drowned man falls on wet sand, a long oar drops and knocks. Dry close recording, silent background, no music, no words."
+  },
+  "oarsman/hurt": {
+   "category": "oarsman",
+   "use": "takes a hit",
+   "files": [
+    "res://assets/audio/oarsman/hurt_01.ogg",
+    "res://assets/audio/oarsman/hurt_02.ogg",
+    "res://assets/audio/oarsman/hurt_03.ogg"
+   ],
+   "seconds": [
+    0.3971,
+    0.3971,
+    0.3971
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 35,
+   "prompt": "A broad drowned man grunts, struck on wet leather. Dry close recording, silent background, no music, no words."
+  },
+  "oarsman/idle": {
+   "category": "oarsman",
+   "use": "now and then",
+   "files": [
+    "res://assets/audio/oarsman/idle_01.ogg",
+    "res://assets/audio/oarsman/idle_02.ogg"
+   ],
+   "seconds": [
+    1.1973,
+    1.0137
+   ],
+   "volume_db": -14,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 30,
+   "prompt": "Several heavy wooden oars knock in their rowlocks, wet wood creaks. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "oarsman/lost": {
+   "category": "oarsman",
+   "use": "the row is broken: the count is lost",
+   "files": [
+    "res://assets/audio/oarsman/lost.ogg"
+   ],
+   "seconds": [
+    1.2771
+   ],
+   "volume_db": -4,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 42,
+   "prompt": "Heavy oars clatter against each other and fall in disorder, confused grunts. Dry close recording, silent background, no music, no words."
+  },
+  "oarsman/ram": {
+   "category": "oarsman",
+   "use": "all eight rush forward",
+   "files": [
+    "res://assets/audio/oarsman/ram_01.ogg",
+    "res://assets/audio/oarsman/ram_02.ogg"
+   ],
+   "seconds": [
+    1.298,
+    1.3878
+   ],
+   "volume_db": -2,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 76,
+   "prompt": "Eight heavy men row a boat over sand in one mad rush, stamping feet, scraping keel, a joint shout without words. Dry close recording, silent background, no music, no words."
+  },
+  "oarsman/telegraph": {
+   "category": "oarsman",
+   "use": "a row lifts its oars",
+   "files": [
+    "res://assets/audio/oarsman/telegraph_01.ogg",
+    "res://assets/audio/oarsman/telegraph_02.ogg",
+    "res://assets/audio/oarsman/telegraph_03.ogg"
+   ],
+   "seconds": [
+    0.4971,
+    0.4971,
+    0.4971
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 40,
+   "prompt": "Four men breathe in hard together and lift dripping wooden oars, one common creak. Dry close recording, silent background, no music, no words."
   },
   "old_harrow/attack": {
    "category": "old_harrow",
@@ -4815,6 +6086,93 @@
    "credits": 22,
    "prompt": "A mule shifts its hooves on cobbles, bags creak on its back. Dry close recording, one event, silent background, no music, no voice."
   },
+  "people/children": {
+   "category": "people",
+   "use": "The School: the children in the reflection",
+   "files": [
+    "res://assets/audio/people/children_01.ogg",
+    "res://assets/audio/people/children_02.ogg"
+   ],
+   "seconds": [
+    3.8758,
+    3.9008
+   ],
+   "volume_db": -10,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 112,
+   "prompt": "A small group of children whisper and giggle softly without words, far away and hollow as if under water. Dry close recording, silent background, no music, no words."
+  },
+  "people/fenn": {
+   "category": "people",
+   "use": "Captain Fenn: with a new text, one murmur",
+   "files": [
+    "res://assets/audio/people/fenn_01.ogg",
+    "res://assets/audio/people/fenn_02.ogg",
+    "res://assets/audio/people/fenn_03.ogg",
+    "res://assets/audio/people/fenn_04.ogg",
+    "res://assets/audio/people/fenn_05.ogg"
+   ],
+   "seconds": [
+    0.9197,
+    0.8032,
+    0.4177,
+    0.7793,
+    0.6167
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 0,
+   "prompt": null,
+   "also_from": [
+    "people/src_fenn"
+   ]
+  },
+  "people/fisher_a": {
+   "category": "people",
+   "use": "a fisherman: with a new text, one murmur",
+   "files": [
+    "res://assets/audio/people/fisher_a_01.ogg",
+    "res://assets/audio/people/fisher_a_02.ogg",
+    "res://assets/audio/people/fisher_a_03.ogg"
+   ],
+   "seconds": [
+    0.7663,
+    0.7155,
+    0.3922
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 0,
+   "prompt": null,
+   "also_from": [
+    "people/src_fisher_a"
+   ]
+  },
+  "people/fisher_b": {
+   "category": "people",
+   "use": "a fisherwoman: with a new text, one murmur",
+   "files": [
+    "res://assets/audio/people/fisher_b_01.ogg",
+    "res://assets/audio/people/fisher_b_02.ogg",
+    "res://assets/audio/people/fisher_b_03.ogg"
+   ],
+   "seconds": [
+    0.3074,
+    0.5269,
+    0.4775
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 0,
+   "prompt": null,
+   "also_from": [
+    "people/src_fisher_b"
+   ]
+  },
   "people/grey": {
    "category": "people",
    "use": "the grey cloak: with a new text, one murmur",
@@ -4837,6 +6195,84 @@
    "prompt": null,
    "also_from": [
     "people/src_grey"
+   ]
+  },
+  "people/haw": {
+   "category": "people",
+   "use": "Aunt Haw: with a new text, one murmur",
+   "files": [
+    "res://assets/audio/people/haw_01.ogg",
+    "res://assets/audio/people/haw_02.ogg",
+    "res://assets/audio/people/haw_03.ogg",
+    "res://assets/audio/people/haw_04.ogg",
+    "res://assets/audio/people/haw_05.ogg"
+   ],
+   "seconds": [
+    0.8112,
+    0.7844,
+    0.5269,
+    0.8312,
+    0.3174
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 0,
+   "prompt": null,
+   "also_from": [
+    "people/src_haw"
+   ]
+  },
+  "people/hungry": {
+   "category": "people",
+   "use": "the hungry dead: with a new text, one murmur",
+   "files": [
+    "res://assets/audio/people/hungry_01.ogg",
+    "res://assets/audio/people/hungry_02.ogg",
+    "res://assets/audio/people/hungry_03.ogg",
+    "res://assets/audio/people/hungry_04.ogg"
+   ],
+   "seconds": [
+    1.4196,
+    2.2278,
+    1.3448,
+    1.7588
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 0,
+   "prompt": null,
+   "also_from": [
+    "people/src_hungry"
+   ]
+  },
+  "people/jory": {
+   "category": "people",
+   "use": "Jory Pell: with a new text, one murmur",
+   "files": [
+    "res://assets/audio/people/jory_01.ogg",
+    "res://assets/audio/people/jory_02.ogg",
+    "res://assets/audio/people/jory_03.ogg",
+    "res://assets/audio/people/jory_04.ogg",
+    "res://assets/audio/people/jory_05.ogg",
+    "res://assets/audio/people/jory_06.ogg"
+   ],
+   "seconds": [
+    0.5069,
+    0.7663,
+    0.3224,
+    0.3323,
+    0.6566,
+    0.4271
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 0,
+   "prompt": null,
+   "also_from": [
+    "people/src_jory"
    ]
   },
   "people/maud": {
@@ -4887,6 +6323,30 @@
     "people/src_novice"
    ]
   },
+  "people/oldman": {
+   "category": "people",
+   "use": "an old villager: with a new text, one murmur",
+   "files": [
+    "res://assets/audio/people/oldman_01.ogg",
+    "res://assets/audio/people/oldman_02.ogg",
+    "res://assets/audio/people/oldman_03.ogg",
+    "res://assets/audio/people/oldman_04.ogg"
+   ],
+   "seconds": [
+    1.2832,
+    1.1274,
+    0.3449,
+    0.3905
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 0,
+   "prompt": null,
+   "also_from": [
+    "people/src_oldman"
+   ]
+  },
   "people/osk": {
    "category": "people",
    "use": "Osk: with a new text, one murmur",
@@ -4935,6 +6395,28 @@
    "prompt": null,
    "also_from": [
     "people/src_tamsin"
+   ]
+  },
+  "people/woman": {
+   "category": "people",
+   "use": "a young villager: with a new text, one murmur",
+   "files": [
+    "res://assets/audio/people/woman_01.ogg",
+    "res://assets/audio/people/woman_02.ogg",
+    "res://assets/audio/people/woman_03.ogg"
+   ],
+   "seconds": [
+    0.6616,
+    0.6466,
+    0.3178
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 0,
+   "prompt": null,
+   "also_from": [
+    "people/src_woman"
    ]
   },
   "pitcher_monk/attack": {
@@ -5513,6 +6995,170 @@
    "prompt": "A blade hacks into a thick living root, a dull fibrous chop. Dry close recording, one event, silent background, no music, no voice.",
    "also_from": [
     "mother_vetch/hurt"
+   ]
+  },
+  "salt_saint/attack": {
+   "category": "salt_saint",
+   "use": "a pillar of salt breaks out of the ground",
+   "files": [
+    "res://assets/audio/salt_saint/attack_01.ogg",
+    "res://assets/audio/salt_saint/attack_02.ogg"
+   ],
+   "seconds": [
+    0.8412,
+    0.9215
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 60,
+   "prompt": "A big pillar of rock salt shoots out of the ground and bursts, a hard crunch and rattling crystals. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "thing/post"
+   ]
+  },
+  "salt_saint/crust": {
+   "category": "salt_saint",
+   "use": "one layer of salt more on you",
+   "files": [
+    "res://assets/audio/salt_saint/crust_01.ogg",
+    "res://assets/audio/salt_saint/crust_02.ogg",
+    "res://assets/audio/salt_saint/crust_03.ogg"
+   ],
+   "seconds": [
+    0.487,
+    0.5319,
+    0.5618
+   ],
+   "volume_db": -6,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 40,
+   "prompt": "A crust of salt freezes over cloth and metal in one quick crackle. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "salt_saint/crust_burst": {
+   "category": "salt_saint",
+   "use": "the fifth layer bursts",
+   "files": [
+    "res://assets/audio/salt_saint/crust_burst_01.ogg",
+    "res://assets/audio/salt_saint/crust_burst_02.ogg"
+   ],
+   "seconds": [
+    0.4171,
+    0.4321
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 40,
+   "prompt": "A thick shell of salt shatters off a body, sharp cracking and falling shards. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "salt_saint/death": {
+   "category": "salt_saint",
+   "use": "dies",
+   "files": [
+    "res://assets/audio/salt_saint/death_01.ogg",
+    "res://assets/audio/salt_saint/death_02.ogg"
+   ],
+   "seconds": [
+    1.3928,
+    1.4926
+   ],
+   "volume_db": -6,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 57,
+   "prompt": "A tall salt statue cracks through and collapses into a heap of loose salt. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "salt_saint/gaze_loop": {
+   "category": "salt_saint",
+   "use": "sees you: as long as its line of light lies on you",
+   "files": [
+    "res://assets/audio/salt_saint/gaze_loop.ogg"
+   ],
+   "seconds": [
+    3.5
+   ],
+   "volume_db": -8,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 3.5,
+   "date": "2026-12-26",
+   "credits": 44,
+   "prompt": "A thin high crystalline hum, like a wet finger on many glasses, tense and still, constant level."
+  },
+  "salt_saint/hurt": {
+   "category": "salt_saint",
+   "use": "takes a hit",
+   "files": [
+    "res://assets/audio/salt_saint/hurt_01.ogg",
+    "res://assets/audio/salt_saint/hurt_02.ogg",
+    "res://assets/audio/salt_saint/hurt_03.ogg"
+   ],
+   "seconds": [
+    0.3471,
+    0.3471,
+    0.3471
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 30,
+   "prompt": "A sword chips a block of rock salt, a dry brittle knock. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "salt_saint/idle": {
+   "category": "salt_saint",
+   "use": "now and then: it stands",
+   "files": [
+    "res://assets/audio/salt_saint/idle_01.ogg",
+    "res://assets/audio/salt_saint/idle_02.ogg"
+   ],
+   "seconds": [
+    1.3529,
+    1.1783
+   ],
+   "volume_db": -14,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 30,
+   "prompt": "Dry salt trickles and ticks from a weathered stone statue. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "salt_saint/telegraph": {
+   "category": "salt_saint",
+   "use": "a pillar follows",
+   "files": [
+    "res://assets/audio/salt_saint/telegraph_01.ogg",
+    "res://assets/audio/salt_saint/telegraph_02.ogg",
+    "res://assets/audio/salt_saint/telegraph_03.ogg"
+   ],
+   "seconds": [
+    0.4271,
+    0.4471,
+    0.4471
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 40,
+   "prompt": "Salt crystals crackle and grow very fast, a tight dry creaking that rises. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "salt_saint/wash": {
+   "category": "salt_saint",
+   "use": "water washes the crust off, or it breaks the view",
+   "files": [
+    "res://assets/audio/salt_saint/wash.ogg"
+   ],
+   "seconds": [
+    0.7971
+   ],
+   "volume_db": -8,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 0,
+   "prompt": null,
+   "also_from": [
+    "salt_saint/crust",
+    "tidewife/dive"
    ]
   },
   "scrivener/attack": {
@@ -6122,6 +7768,107 @@
    "credits": 30,
    "prompt": "A big old leather book shut firmly, an iron clasp closed. Dry close recording, one event, silent background, no music, no voice."
   },
+  "step/bread": {
+   "category": "step",
+   "use": "bread given: to a house, or to the hungry dead",
+   "files": [
+    "res://assets/audio/step/bread.ogg"
+   ],
+   "seconds": [
+    0.8986
+   ],
+   "volume_db": -7,
+   "loop": false,
+   "pitch": "A4 D5",
+   "date": "2026-12-25",
+   "credits": 0,
+   "prompt": null,
+   "also_from": [
+    "bell/src_marimba",
+    "house/oven"
+   ]
+  },
+  "step/cow_bolts": {
+   "category": "step",
+   "use": "she has been frightened away: fetch her",
+   "files": [
+    "res://assets/audio/step/cow_bolts.ogg"
+   ],
+   "seconds": [
+    1.45
+   ],
+   "volume_db": -5,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 0,
+   "prompt": null,
+   "also_from": [
+    "strawbeast/attack",
+    "strawbeast/telegraph"
+   ]
+  },
+  "step/cow_home": {
+   "category": "step",
+   "use": "one of the three has come home",
+   "files": [
+    "res://assets/audio/step/cow_home.ogg"
+   ],
+   "seconds": [
+    2.0
+   ],
+   "volume_db": -5,
+   "loop": false,
+   "pitch": "D5 A5",
+   "date": "2026-12-25",
+   "credits": 0,
+   "prompt": null,
+   "also_from": [
+    "bell/src_full",
+    "bell/src_marimba",
+    "strawbeast/content"
+   ]
+  },
+  "step/drowned_bell": {
+   "category": "step",
+   "use": "Ring the drowned bell: under water, it calls her",
+   "files": [
+    "res://assets/audio/step/drowned_bell.ogg"
+   ],
+   "seconds": [
+    5.5
+   ],
+   "volume_db": 0,
+   "loop": false,
+   "pitch": "D3 D4, under water",
+   "date": "2026-12-25",
+   "credits": 0,
+   "prompt": null,
+   "also_from": [
+    "bell/src_full",
+    "event/src_great",
+    "strandling/telegraph"
+   ]
+  },
+  "step/ebb_way": {
+   "category": "step",
+   "use": "the way over the flats is dry, or will soon be shut",
+   "files": [
+    "res://assets/audio/step/ebb_way.ogg"
+   ],
+   "seconds": [
+    1.8
+   ],
+   "volume_db": -6,
+   "loop": false,
+   "pitch": "A4 D4",
+   "date": "2026-12-25",
+   "credits": 0,
+   "prompt": null,
+   "also_from": [
+    "bell/src_marimba",
+    "world/tide_out"
+   ]
+  },
   "step/frame_1": {
    "category": "step",
    "use": "the first of the three bell frames that is rung: D4",
@@ -6309,6 +8056,26 @@
    "credits": 66,
    "prompt": "A dead old monk pleads without words, a trembling hollow moan going up like a question. Dry close recording, silent background, no music, no words."
   },
+  "step/post_in": {
+   "category": "step",
+   "use": "Shut in Old Harrow: a post stands",
+   "files": [
+    "res://assets/audio/step/post_in.ogg"
+   ],
+   "seconds": [
+    2.0
+   ],
+   "volume_db": -2,
+   "loop": false,
+   "pitch": "D4",
+   "date": "2026-12-25",
+   "credits": 0,
+   "prompt": null,
+   "also_from": [
+    "bell/src_low",
+    "thing/post"
+   ]
+  },
   "step/shrine_1": {
    "category": "step",
    "use": "the first wayside shrine: D4",
@@ -6373,6 +8140,47 @@
     "bell/src_marimba",
     "step/shrine",
     "world/candle"
+   ]
+  },
+  "step/someone_home": {
+   "category": "step",
+   "use": "somebody has been brought back to the inn, and mends a piece of it",
+   "files": [
+    "res://assets/audio/step/someone_home.ogg"
+   ],
+   "seconds": [
+    2.4
+   ],
+   "volume_db": -4,
+   "loop": false,
+   "pitch": "D4 F#4 A4 D5",
+   "date": "2026-12-25",
+   "credits": 0,
+   "prompt": null,
+   "also_from": [
+    "bell/src_full",
+    "bell/src_marimba",
+    "house/roof_mend"
+   ]
+  },
+  "step/three_bells": {
+   "category": "step",
+   "use": "the end of act 3: the Cloister's bell, Rowanfall's and hers answer each other, one stroke each, at 0, 3.5 and 7 s",
+   "files": [
+    "res://assets/audio/step/three_bells.ogg"
+   ],
+   "seconds": [
+    13.0
+   ],
+   "volume_db": 1,
+   "loop": false,
+   "pitch": "D3, A3, D4",
+   "date": "2026-12-25",
+   "credits": 0,
+   "prompt": null,
+   "also_from": [
+    "bell/src_low",
+    "event/src_great"
    ]
   },
   "stookling/attack": {
@@ -6605,6 +8413,123 @@
    "date": "2026-12-25",
    "credits": 42,
    "prompt": "A burst of bubbles rises fast to the surface, a deep urgent gurgle. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "strawbeast/attack": {
+   "category": "strawbeast",
+   "use": "runs 14 m over everybody",
+   "files": [
+    "res://assets/audio/strawbeast/attack_01.ogg",
+    "res://assets/audio/strawbeast/attack_02.ogg"
+   ],
+   "seconds": [
+    1.8368,
+    1.8368
+   ],
+   "volume_db": -2,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 84,
+   "prompt": "Heavy cattle stampede past very close, thundering hooves on dry earth and rushing straw. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "hurdle_ram/charge",
+    "strawbeast/death"
+   ]
+  },
+  "strawbeast/content": {
+   "category": "strawbeast",
+   "use": "the inn's cattle: follows, or has come home",
+   "files": [
+    "res://assets/audio/strawbeast/content_01.ogg",
+    "res://assets/audio/strawbeast/content_02.ogg"
+   ],
+   "seconds": [
+    1.2631,
+    1.2232
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 51,
+   "prompt": "A calm friendly cow lows once, short and warm, and chews. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "strawbeast/death": {
+   "category": "strawbeast",
+   "use": "falls apart",
+   "files": [
+    "res://assets/audio/strawbeast/death_01.ogg",
+    "res://assets/audio/strawbeast/death_02.ogg"
+   ],
+   "seconds": [
+    1.4286,
+    1.4286
+   ],
+   "volume_db": -6,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 51,
+   "prompt": "A huge bale of plaited straw bursts and slides apart, a last hollow breath. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "strawbeast/content"
+   ]
+  },
+  "strawbeast/hurt": {
+   "category": "strawbeast",
+   "use": "struck",
+   "files": [
+    "res://assets/audio/strawbeast/hurt_01.ogg",
+    "res://assets/audio/strawbeast/hurt_02.ogg"
+   ],
+   "seconds": [
+    0.3471,
+    0.3471
+   ],
+   "volume_db": -10,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 18,
+   "prompt": "A stick beats a thick bale of straw once. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "strawbeast/idle": {
+   "category": "strawbeast",
+   "use": "now and then: straw cattle",
+   "files": [
+    "res://assets/audio/strawbeast/idle_01.ogg",
+    "res://assets/audio/strawbeast/idle_02.ogg",
+    "res://assets/audio/strawbeast/idle_03.ogg"
+   ],
+   "seconds": [
+    1.7069,
+    1.653,
+    1.6867
+   ],
+   "volume_db": -12,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 72,
+   "prompt": "A big cow made of plaited straw lows softly, hollow and breathy like wind in a barrel, straw creaks. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "strawbeast/content"
+   ]
+  },
+  "strawbeast/telegraph": {
+   "category": "strawbeast",
+   "use": "startled: about to run",
+   "files": [
+    "res://assets/audio/strawbeast/telegraph_01.ogg",
+    "res://assets/audio/strawbeast/telegraph_02.ogg"
+   ],
+   "seconds": [
+    0.5771,
+    0.5771
+   ],
+   "volume_db": -2,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 32,
+   "prompt": "A big frightened cow snorts and throws up its head, dry straw rips and hooves scrape. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "strawbeast/death"
+   ]
   },
   "tatterjack/attack": {
    "category": "tatterjack",
@@ -6949,6 +8874,207 @@
    "credits": 27,
    "prompt": "A long bundle of bones hurled through air, a tumbling rattling whoosh. Dry close recording, one event, silent background, no music, no voice."
   },
+  "the_reeve/attack": {
+   "category": "the_reeve",
+   "use": "rod",
+   "files": [
+    "res://assets/audio/the_reeve/attack_01.ogg",
+    "res://assets/audio/the_reeve/attack_02.ogg"
+   ],
+   "seconds": [
+    0.4122,
+    0.3872
+   ],
+   "volume_db": -4,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 24,
+   "prompt": "A long iron measuring rod swung hard, a heavy hum through the air and a clank. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "the_reeve/count": {
+   "category": "the_reeve",
+   "use": "counts for 3 s: one good blow spills it all",
+   "files": [
+    "res://assets/audio/the_reeve/count.ogg"
+   ],
+   "seconds": [
+    3.0
+   ],
+   "volume_db": -2,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 99,
+   "prompt": "A miser counts coins very fast in a brass pan, coin after coin clicks, faster and faster, dry fingers. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "the_reeve/death": {
+   "category": "the_reeve",
+   "use": "dies",
+   "files": [
+    "res://assets/audio/the_reeve/death.ogg"
+   ],
+   "seconds": [
+    2.5859
+   ],
+   "volume_db": 0,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 99,
+   "prompt": "Giant brass scales come crashing down, chains run out, pans spin on stone until they lie still. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "the_reeve/tithe"
+   ]
+  },
+  "the_reeve/hurt": {
+   "category": "the_reeve",
+   "use": "takes a hit",
+   "files": [
+    "res://assets/audio/the_reeve/hurt_01.ogg",
+    "res://assets/audio/the_reeve/hurt_02.ogg",
+    "res://assets/audio/the_reeve/hurt_03.ogg"
+   ],
+   "seconds": [
+    0.3463,
+    0.3471,
+    0.3471
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 28,
+   "prompt": "A sword strikes brass plates and thick cloth, a short clank. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "the_reeve/idle": {
+   "category": "the_reeve",
+   "use": "now and then",
+   "files": [
+    "res://assets/audio/the_reeve/idle_01.ogg",
+    "res://assets/audio/the_reeve/idle_02.ogg"
+   ],
+   "seconds": [
+    1.4527,
+    1.4427
+   ],
+   "volume_db": -13,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 34,
+   "prompt": "Brass scale pans on chains sway and tick against each other, a chained book drags. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "the_reeve/intro": {
+   "category": "the_reeve",
+   "use": "he begins",
+   "files": [
+    "res://assets/audio/the_reeve/intro.ogg"
+   ],
+   "seconds": [
+    1.9787
+   ],
+   "volume_db": -2,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 99,
+   "prompt": "A huge pair of brass scales swings into balance, a heavy chained ledger slams open, one slow dry cough. Dry close recording, silent background, no music, no words.",
+   "also_from": [
+    "the_reeve/idle",
+    "the_reeve/telegraph"
+   ]
+  },
+  "the_reeve/reckoning": {
+   "category": "the_reeve",
+   "use": "his own Toll",
+   "files": [
+    "res://assets/audio/the_reeve/reckoning.ogg"
+   ],
+   "seconds": [
+    2.2
+   ],
+   "volume_db": -1,
+   "loop": false,
+   "pitch": "C#4: a half-tone below every bell, on purpose",
+   "date": "2026-12-25",
+   "credits": 45,
+   "prompt": "A huge brass scale pan struck like a gong with an iron ledger, a flat ugly crash that spreads. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "bell/src_low",
+    "the_reeve/attack"
+   ]
+  },
+  "the_reeve/seize": {
+   "category": "the_reeve",
+   "use": "seizes somebody",
+   "files": [
+    "res://assets/audio/the_reeve/seize_01.ogg",
+    "res://assets/audio/the_reeve/seize_02.ogg"
+   ],
+   "seconds": [
+    0.7713,
+    0.7364
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 33,
+   "prompt": "A big man lunges, a chain is thrown around a body and pulled tight. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "pallbearer/lid"
+   ]
+  },
+  "the_reeve/spill": {
+   "category": "the_reeve",
+   "use": "the scales are struck: all of it, and more, is yours",
+   "files": [
+    "res://assets/audio/the_reeve/spill.ogg"
+   ],
+   "seconds": [
+    1.713
+   ],
+   "volume_db": 0,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 51,
+   "prompt": "Big brass scales knocked over, hundreds of coins burst out and rain on stone. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "the_reeve/tithe",
+    "world/gold",
+    "world/gold_spent"
+   ]
+  },
+  "the_reeve/telegraph": {
+   "category": "the_reeve",
+   "use": "rod or grasp follows",
+   "files": [
+    "res://assets/audio/the_reeve/telegraph_01.ogg",
+    "res://assets/audio/the_reeve/telegraph_02.ogg",
+    "res://assets/audio/the_reeve/telegraph_03.ogg"
+   ],
+   "seconds": [
+    0.4971,
+    0.476,
+    0.4971
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 32,
+   "prompt": "Brass scale pans tip suddenly to one side, chains run and a pan clanks down. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "the_reeve/tithe": {
+   "category": "the_reeve",
+   "use": "takes a tenth: it falls into the scales",
+   "files": [
+    "res://assets/audio/the_reeve/tithe_01.ogg",
+    "res://assets/audio/the_reeve/tithe_02.ogg"
+   ],
+   "seconds": [
+    0.8896,
+    0.8711
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 30,
+   "prompt": "A handful of coins ripped away and thrown into a brass scale pan. Dry close recording, one event, silent background, no music, no voice."
+  },
   "thing/barrel_burst": {
    "category": "thing",
    "use": "it hits a wall",
@@ -6986,6 +9112,59 @@
    "credits": 55,
    "prompt": "A full wooden wine barrel rolls over a stone cellar floor, heavy hollow rumble, constant speed."
   },
+  "thing/beam_fall": {
+   "category": "thing",
+   "use": "a burning beam falls",
+   "files": [
+    "res://assets/audio/thing/beam_fall_01.ogg",
+    "res://assets/audio/thing/beam_fall_02.ogg"
+   ],
+   "seconds": [
+    1.4816,
+    1.5465
+   ],
+   "volume_db": -2,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 60,
+   "prompt": "A big burning roof beam cracks, falls and crashes on a wooden floor in a burst of sparks. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "thing/bottle": {
+   "category": "thing",
+   "use": "a bottle with a letter",
+   "files": [
+    "res://assets/audio/thing/bottle.ogg"
+   ],
+   "seconds": [
+    0.7171
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 30,
+   "prompt": "A cork pulled from a glass bottle, a paper roll slides out. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "shallow_twin/telegraph",
+    "ui/page"
+   ]
+  },
+  "thing/chalk": {
+   "category": "thing",
+   "use": "chalk on a school slate",
+   "files": [
+    "res://assets/audio/thing/chalk_01.ogg",
+    "res://assets/audio/thing/chalk_02.ogg"
+   ],
+   "seconds": [
+    0.7953,
+    0.7404
+   ],
+   "volume_db": -10,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 27,
+   "prompt": "Chalk writes three quick strokes on a slate. Dry close recording, one event, silent background, no music, no voice."
+  },
   "thing/coffin_open": {
    "category": "thing",
    "use": "a coffin opens",
@@ -7004,6 +9183,39 @@
    "date": "2026-12-25",
    "credits": 80,
    "prompt": "A heavy coffin lid scrapes open slowly from inside and drops to the side. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "thing/dead_wake": {
+   "category": "thing",
+   "use": "the dead of the village wake",
+   "files": [
+    "res://assets/audio/thing/dead_wake.ogg"
+   ],
+   "seconds": [
+    3.1955
+   ],
+   "volume_db": -4,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 66,
+   "prompt": "Many drowned people rise slowly in a drained street, wet cloth, mud and one long common breath. Dry close recording, silent background, no music, no words."
+  },
+  "thing/field_gate": {
+   "category": "thing",
+   "use": "a field gate",
+   "files": [
+    "res://assets/audio/thing/field_gate.ogg"
+   ],
+   "seconds": [
+    2.1279
+   ],
+   "volume_db": -8,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 34,
+   "prompt": "A wooden field gate swings open, a long dry hinge and a knock against its post. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "weathercock/idle"
+   ]
   },
   "thing/grave_close": {
    "category": "thing",
@@ -7043,6 +9255,23 @@
    "credits": 42,
    "prompt": "A grave breaks open, soil cracks and slides, a dead hand scratches at wood. Dry close recording, one event, silent background, no music, no voice."
   },
+  "thing/grind_loop": {
+   "category": "thing",
+   "use": "inside the mill, while the flour is ground",
+   "files": [
+    "res://assets/audio/thing/grind_loop.ogg"
+   ],
+   "seconds": [
+    7.2
+   ],
+   "volume_db": -9,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 7.2,
+   "date": "2026-12-25",
+   "credits": 88,
+   "prompt": "Two heavy millstones grind grain steadily, deep stone rumble and wooden gears clattering in rhythm, constant speed."
+  },
   "thing/key": {
    "category": "thing",
    "use": "a key turns",
@@ -7057,6 +9286,21 @@
    "date": "2026-12-25",
    "credits": 18,
    "prompt": "A big old iron key turned in a stiff lock, two clacks. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "thing/knock": {
+   "category": "thing",
+   "use": "at the door of a house",
+   "files": [
+    "res://assets/audio/thing/knock.ogg"
+   ],
+   "seconds": [
+    0.7205
+   ],
+   "volume_db": -7,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 22,
+   "prompt": "Three quiet knocks on an old cottage door, a bolt moved carefully. Dry close recording, one event, silent background, no music, no voice."
   },
   "thing/lift_loop": {
    "category": "thing",
@@ -7089,6 +9333,55 @@
    "date": "2026-12-25",
    "credits": 22,
    "prompt": "A heavy wooden lift platform bumps to a halt, chain and rope settle. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "thing/mill_loop": {
+   "category": "thing",
+   "use": "the mill wheel turns",
+   "files": [
+    "res://assets/audio/thing/mill_loop.ogg"
+   ],
+   "seconds": [
+    5.0
+   ],
+   "volume_db": -9,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 5.0,
+   "date": "2026-12-25",
+   "credits": 88,
+   "prompt": "A big wooden water wheel turns steadily, water pours from its paddles, the axle groans in rhythm, constant speed."
+  },
+  "thing/mill_stop": {
+   "category": "thing",
+   "use": "the wheel is stopped, or set going",
+   "files": [
+    "res://assets/audio/thing/mill_stop.ogg"
+   ],
+   "seconds": [
+    1.6772
+   ],
+   "volume_db": -6,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 40,
+   "prompt": "A big wooden mill wheel is braked, gears groan and knock to a stop, water runs on. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "thing/post": {
+   "category": "thing",
+   "use": "a post is driven in by a Toll",
+   "files": [
+    "res://assets/audio/thing/post_01.ogg",
+    "res://assets/audio/thing/post_02.ogg"
+   ],
+   "seconds": [
+    0.8352,
+    0.8751
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 30,
+   "prompt": "A big oak post rammed deep into dry ground by one mighty blow. Dry close recording, one event, silent background, no music, no voice."
   },
   "thing/rope_tie": {
    "category": "thing",
@@ -7124,6 +9417,21 @@
     "scrivener/death"
    ]
   },
+  "thing/sluice_open": {
+   "category": "thing",
+   "use": "the sluice of the village is opened",
+   "files": [
+    "res://assets/audio/thing/sluice_open.ogg"
+   ],
+   "seconds": [
+    2.0663
+   ],
+   "volume_db": -2,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 87,
+   "prompt": "A giant old sluice gate grinds up, a mass of water roars out and away. Dry close recording, one event, silent background, no music, no voice."
+  },
   "thing/spoon": {
    "category": "thing",
    "use": "a spoon",
@@ -7141,6 +9449,23 @@
    "credits": 18,
    "prompt": "A silver spoon laid down on a wooden table. Dry close recording, one event, silent background, no music, no voice."
   },
+  "thing/straw_search": {
+   "category": "thing",
+   "use": "something is looked for in straw",
+   "files": [
+    "res://assets/audio/thing/straw_search_01.ogg",
+    "res://assets/audio/thing/straw_search_02.ogg"
+   ],
+   "seconds": [
+    0.8751,
+    0.8751
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 30,
+   "prompt": "Two hands rummage through a heap of dry straw. Dry close recording, one event, silent background, no music, no voice."
+  },
   "thing/wall_break": {
    "category": "thing",
    "use": "a wall breaks open",
@@ -7155,6 +9480,23 @@
    "date": "2026-12-25",
    "credits": 60,
    "prompt": "An old brick wall is smashed in, bricks tumble, dust and mortar trickle. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "thing/wheel_loop": {
+   "category": "thing",
+   "use": "a sluice wheel is turned",
+   "files": [
+    "res://assets/audio/thing/wheel_loop.ogg"
+   ],
+   "seconds": [
+    2.34
+   ],
+   "volume_db": -9,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 2.34,
+   "date": "2026-12-26",
+   "credits": 44,
+   "prompt": "A rusty iron hand wheel turned steadily, squeaking screw thread, constant speed."
   },
   "thurifer/attack": {
    "category": "thurifer",
@@ -7561,6 +9903,143 @@
    "date": "2026-12-25",
    "credits": 104,
    "prompt": "A tall wave rushes past from one side to the other and breaks on stone, a roaring wall of water. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "toper/attack": {
+   "category": "toper",
+   "use": "swipes",
+   "files": [
+    "res://assets/audio/toper/attack_01.ogg",
+    "res://assets/audio/toper/attack_02.ogg"
+   ],
+   "seconds": [
+    0.5618,
+    0.5369
+   ],
+   "volume_db": -4,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 27,
+   "prompt": "A huge wild swing of a heavy arm full of straw, a big clumsy whoosh and a slap. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "hero/swing_heavy"
+   ]
+  },
+  "toper/death": {
+   "category": "toper",
+   "use": "dies",
+   "files": [
+    "res://assets/audio/toper/death_01.ogg",
+    "res://assets/audio/toper/death_02.ogg"
+   ],
+   "seconds": [
+    1.7,
+    1.7
+   ],
+   "volume_db": -6,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 60,
+   "prompt": "A fat drunk man sighs deeply, sits down heavily, a jug tips over and glugs empty. Dry close recording, silent background, no music, no words.",
+   "also_from": [
+    "pressman/idle",
+    "toper/fall"
+   ]
+  },
+  "toper/fall": {
+   "category": "toper",
+   "use": "falls on somebody",
+   "files": [
+    "res://assets/audio/toper/fall_01.ogg",
+    "res://assets/audio/toper/fall_02.ogg"
+   ],
+   "seconds": [
+    0.926,
+    0.7514
+   ],
+   "volume_db": -2,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 56,
+   "prompt": "A very fat man topples over full length, a heavy ground shaking thud, straw bursts, a jug clanks, he groans. Dry close recording, silent background, no music, no words.",
+   "also_from": [
+    "strawbeast/death",
+    "toper/hurt"
+   ]
+  },
+  "toper/home": {
+   "category": "toper",
+   "use": "The Drunk: he is home",
+   "files": [
+    "res://assets/audio/toper/home.ogg"
+   ],
+   "seconds": [
+    2.1511
+   ],
+   "volume_db": -8,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 52,
+   "prompt": "A fat man drops onto a bed of straw with a happy sigh and begins to snore. Dry close recording, silent background, no music, no words."
+  },
+  "toper/hurt": {
+   "category": "toper",
+   "use": "takes a hit",
+   "files": [
+    "res://assets/audio/toper/hurt_01.ogg",
+    "res://assets/audio/toper/hurt_02.ogg",
+    "res://assets/audio/toper/hurt_03.ogg"
+   ],
+   "seconds": [
+    0.3971,
+    0.3971,
+    0.3971
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 28,
+   "prompt": "A fat drunk man says ouf, struck in a belly stuffed with straw. Dry close recording, silent background, no music, no words."
+  },
+  "toper/idle": {
+   "category": "toper",
+   "use": "reels about",
+   "files": [
+    "res://assets/audio/toper/idle_01.ogg",
+    "res://assets/audio/toper/idle_02.ogg",
+    "res://assets/audio/toper/idle_03.ogg"
+   ],
+   "seconds": [
+    1.3,
+    1.3,
+    1.3
+   ],
+   "volume_db": -12,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 68,
+   "prompt": "A fat drunk man hiccups, mumbles without words and staggers, a full jug sloshes. Dry close recording, silent background, no music, no words.",
+   "also_from": [
+    "pressman/idle"
+   ]
+  },
+  "toper/telegraph": {
+   "category": "toper",
+   "use": "swings back",
+   "files": [
+    "res://assets/audio/toper/telegraph_01.ogg",
+    "res://assets/audio/toper/telegraph_02.ogg",
+    "res://assets/audio/toper/telegraph_03.ogg"
+   ],
+   "seconds": [
+    0.5171,
+    0.5171,
+    0.5171
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 32,
+   "prompt": "A fat drunk man takes a big wheezing breath in and a heavy jug swings round, sloshing. Dry close recording, silent background, no music, no words."
   },
   "trellis_crawler/attack": {
    "category": "trellis_crawler",
@@ -8246,6 +10725,134 @@
     "voice_b/src_revive"
    ]
   },
+  "weathercock/attack": {
+   "category": "weathercock",
+   "use": "throws its feathers",
+   "files": [
+    "res://assets/audio/weathercock/attack_01.ogg",
+    "res://assets/audio/weathercock/attack_02.ogg",
+    "res://assets/audio/weathercock/attack_03.ogg"
+   ],
+   "seconds": [
+    0.5473,
+    0.5473,
+    0.5473
+   ],
+   "volume_db": -4,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 36,
+   "prompt": "Five thin iron blades thrown one after another into the wind, short singing metal whizzes. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "weathercock/crow": {
+   "category": "weathercock",
+   "use": "crows: the wind turns by a quarter",
+   "files": [
+    "res://assets/audio/weathercock/crow_01.ogg",
+    "res://assets/audio/weathercock/crow_02.ogg"
+   ],
+   "seconds": [
+    2.223,
+    2.1532
+   ],
+   "volume_db": -1,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 84,
+   "prompt": "A rooster made of rusty iron crows once, harsh and metallic like a bent trumpet and grinding hinges. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "weathercock/idle"
+   ]
+  },
+  "weathercock/death": {
+   "category": "weathercock",
+   "use": "dies",
+   "files": [
+    "res://assets/audio/weathercock/death_01.ogg",
+    "res://assets/audio/weathercock/death_02.ogg"
+   ],
+   "seconds": [
+    1.1384,
+    1.0736
+   ],
+   "volume_db": -6,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 57,
+   "prompt": "A big sheet iron weathercock breaks off its pole, falls and rolls clattering over stones. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "weathercock/hop": {
+   "category": "weathercock",
+   "use": "hops to another post",
+   "files": [
+    "res://assets/audio/weathercock/hop_01.ogg",
+    "res://assets/audio/weathercock/hop_02.ogg"
+   ],
+   "seconds": [
+    0.7996,
+    0.7963
+   ],
+   "volume_db": -5,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 30,
+   "prompt": "A heavy iron figure springs off a wooden post, flaps like sheet metal and lands on another post with a clank. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "weathercock/hurt": {
+   "category": "weathercock",
+   "use": "takes a hit",
+   "files": [
+    "res://assets/audio/weathercock/hurt_01.ogg",
+    "res://assets/audio/weathercock/hurt_02.ogg",
+    "res://assets/audio/weathercock/hurt_03.ogg"
+   ],
+   "seconds": [
+    0.3064,
+    0.4012,
+    0.3712
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 28,
+   "prompt": "A sword strikes a hollow sheet iron figure, a tinny clang. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "weathercock/idle": {
+   "category": "weathercock",
+   "use": "now and then: turns with the wind",
+   "files": [
+    "res://assets/audio/weathercock/idle_01.ogg",
+    "res://assets/audio/weathercock/idle_02.ogg"
+   ],
+   "seconds": [
+    1.323,
+    1.2781
+   ],
+   "volume_db": -13,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 45,
+   "prompt": "A rusty iron weather vane turns slowly on its pole, a long thin squeak that rises and falls. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "weathercock/telegraph": {
+   "category": "weathercock",
+   "use": "spreads its feathers",
+   "files": [
+    "res://assets/audio/weathercock/telegraph_01.ogg",
+    "res://assets/audio/weathercock/telegraph_02.ogg",
+    "res://assets/audio/weathercock/telegraph_03.ogg"
+   ],
+   "seconds": [
+    0.4471,
+    0.4471,
+    0.4471
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 32,
+   "prompt": "Many thin rusty iron plates fan open one after another like a metal peacock, a quick rattling scrape. Dry close recording, one event, silent background, no music, no voice."
+  },
   "wheelbearer/death": {
    "category": "wheelbearer",
    "use": "dies",
@@ -8378,6 +10985,124 @@
    "credits": 45,
    "prompt": "A huge wooden wheel creaks sharply under strain, ropes stretching tight, a fast tense rising creak. Dry close recording, one event, silent background, no music, no voice."
   },
+  "windfall/baked": {
+   "category": "windfall",
+   "use": "fire has reached it: harmless",
+   "files": [
+    "res://assets/audio/windfall/baked.ogg"
+   ],
+   "seconds": [
+    0.7971
+   ],
+   "volume_db": -7,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 22,
+   "prompt": "A juicy apple roasts and splits in a fire, sizzle and a soft pop. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "step/iron_cold"
+   ]
+  },
+  "windfall/bump": {
+   "category": "windfall",
+   "use": "bumps into you",
+   "files": [
+    "res://assets/audio/windfall/bump_01.ogg",
+    "res://assets/audio/windfall/bump_02.ogg"
+   ],
+   "seconds": [
+    0.2971,
+    0.2971
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 18,
+   "prompt": "A big soft rotten apple bumps into a leather boot, a dull squashy thump. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "windfall/burst": {
+   "category": "windfall",
+   "use": "struck: it bursts and lets its wasps out",
+   "files": [
+    "res://assets/audio/windfall/burst_01.ogg",
+    "res://assets/audio/windfall/burst_02.ogg",
+    "res://assets/audio/windfall/burst_03.ogg"
+   ],
+   "seconds": [
+    0.8638,
+    0.7605,
+    0.8638
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 40,
+   "prompt": "A big rotten apple bursts wetly and an angry swarm of wasps shoots out. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "pitcher_monk/hurt",
+    "skepbearer/bees"
+   ]
+  },
+  "windfall/idle": {
+   "category": "windfall",
+   "use": "now and then: something inside",
+   "files": [
+    "res://assets/audio/windfall/idle_01.ogg",
+    "res://assets/audio/windfall/idle_02.ogg"
+   ],
+   "seconds": [
+    0.7329,
+    0.7971
+   ],
+   "volume_db": -17,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 0,
+   "prompt": null,
+   "also_from": [
+    "skepbearer/bees"
+   ]
+  },
+  "windfall/roll_loop": {
+   "category": "windfall",
+   "use": "rolls after somebody",
+   "files": [
+    "res://assets/audio/windfall/roll_loop.ogg"
+   ],
+   "seconds": [
+    2.4412
+   ],
+   "volume_db": -13,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 2.4412,
+   "date": "2026-12-25",
+   "credits": 0,
+   "prompt": null,
+   "also_from": [
+    "thing/barrel_loop"
+   ]
+  },
+  "windfall/wasps_loop": {
+   "category": "windfall",
+   "use": "its wasps, following for 6 s",
+   "files": [
+    "res://assets/audio/windfall/wasps_loop.ogg"
+   ],
+   "seconds": [
+    3.5379
+   ],
+   "volume_db": -8,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 3.5379,
+   "date": "2026-12-25",
+   "credits": 0,
+   "prompt": null,
+   "also_from": [
+    "world/bees_loop"
+   ]
+  },
   "world/bees_loop": {
    "category": "world",
    "use": "the bees that follow, louder the nearer",
@@ -8409,6 +11134,23 @@
    "date": "2026-12-25",
    "credits": 22,
    "prompt": "A swarm of bees is blown apart, the buzz splits up and flies off in all directions. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/bell_missing": {
+   "category": "world",
+   "use": "far off, now and then, where the evening bell should be: nothing rings",
+   "files": [
+    "res://assets/audio/world/bell_missing_01.ogg",
+    "res://assets/audio/world/bell_missing_02.ogg"
+   ],
+   "seconds": [
+    3.5366,
+    3.3121
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 96,
+   "prompt": "Far away an old bell rope is pulled in a wooden belfry, a beam creaks and knocks once, then silence, no bell sounds. Dry close recording, one event, silent background, no music, no voice."
   },
   "world/brook_loop": {
    "category": "world",
@@ -8475,6 +11217,23 @@
    "date": "2026-12-25",
    "credits": 726,
    "prompt": "Night in a ruined stone cloister, low hollow wind through arches, distant drips, a faint chain creak, very quiet and empty, constant level, no music, no animals."
+  },
+  "world/crypt_loop": {
+   "category": "world",
+   "use": "ambience: the crypt of the bell chapel",
+   "files": [
+    "res://assets/audio/world/crypt_loop.ogg"
+   ],
+   "seconds": [
+    12.0
+   ],
+   "volume_db": -14,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 12.0,
+   "date": "2026-12-26",
+   "credits": 154,
+   "prompt": "A flooded crypt by the sea, water rises and falls slowly through a gate, deep echoing gurgles and drops, constant level, no music, no people."
   },
   "world/current_loop": {
    "category": "world",
@@ -8583,6 +11342,57 @@
     "bell/src_low"
    ]
   },
+  "world/drove_road_loop": {
+   "category": "world",
+   "use": "ambience by day: the drove road",
+   "files": [
+    "res://assets/audio/world/drove_road_loop.ogg"
+   ],
+   "seconds": [
+    18.0
+   ],
+   "volume_db": -13,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 18.0,
+   "date": "2026-12-25",
+   "credits": 220,
+   "prompt": "A wide open country road in golden late afternoon light, skylark singing far up, light wind in hedges and dry stubble, grasshoppers, constant level, no music, no people, no bells."
+  },
+  "world/drowned_village_loop": {
+   "category": "world",
+   "use": "ambience: the drowned village",
+   "files": [
+    "res://assets/audio/world/drowned_village_loop.ogg"
+   ],
+   "seconds": [
+    14.0
+   ],
+   "volume_db": -14,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 14.0,
+   "date": "2026-12-26",
+   "credits": 176,
+   "prompt": "A half drowned village, water laps slowly at stone house fronts and inside rooms, a shutter moves, hollow echoes, constant level, no music, no people."
+  },
+  "world/dunes_loop": {
+   "category": "world",
+   "use": "ambience: the dunes",
+   "files": [
+    "res://assets/audio/world/dunes_loop.ogg"
+   ],
+   "seconds": [
+    16.0
+   ],
+   "volume_db": -13,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 16.0,
+   "date": "2026-12-26",
+   "credits": 198,
+   "prompt": "Sand dunes before sunrise, dry marram grass hisses in light wind, sand trickles, surf far away, a lark begins once, constant level, no music, no people."
+  },
   "world/fire_loop": {
    "category": "world",
    "use": "stubble burns",
@@ -8618,6 +11428,23 @@
    "date": "2026-12-25",
    "credits": 44,
    "prompt": "Dry stubble catches fire, a quick whoof and rushing crackle. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/flood_loop": {
+   "category": "world",
+   "use": "the spring tide behind you: louder the nearer",
+   "files": [
+    "res://assets/audio/world/flood_loop.ogg"
+   ],
+   "seconds": [
+    7.0
+   ],
+   "volume_db": -6,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 7.0,
+   "date": "2026-12-26",
+   "credits": 88,
+   "prompt": "A huge mass of sea water rushes in just behind, roaring, foaming and tearing wood along, constant level."
   },
   "world/gate": {
    "category": "world",
@@ -8723,6 +11550,23 @@
    "credits": 198,
    "prompt": "An open old graveyard on a rainy windy night, wind around stones and yew trees, an iron gate creaks far off, one distant raven, constant level, no music, no people."
   },
+  "world/gull": {
+   "category": "world",
+   "use": "now and then",
+   "files": [
+    "res://assets/audio/world/gull_01.ogg",
+    "res://assets/audio/world/gull_02.ogg"
+   ],
+   "seconds": [
+    1.1384,
+    1.0835
+   ],
+   "volume_db": -13,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 60,
+   "prompt": "A single gull calls twice, far over the water. Dry close recording, one event, silent background, no music, no voice."
+  },
   "world/gust": {
    "category": "world",
    "use": "the gust, 1.1 s",
@@ -8790,6 +11634,55 @@
    "date": "2026-12-25",
    "credits": 198,
    "prompt": "Night rain on a muddy sunken country lane between stone walls, water runs in ruts, wind in bare hedges, constant level, no thunder, no music, no people, no animals."
+  },
+  "world/lightship_loop": {
+   "category": "world",
+   "use": "ambience: the lightship",
+   "files": [
+    "res://assets/audio/world/lightship_loop.ogg"
+   ],
+   "seconds": [
+    14.0
+   ],
+   "volume_db": -14,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 14.0,
+   "date": "2026-12-26",
+   "credits": 176,
+   "prompt": "On board an old wooden lightship at anchor, timbers creak softly, water against the hull, a rope taps, constant level, no music, no people."
+  },
+  "world/mist_lifts": {
+   "category": "world",
+   "use": "the end of act 3: the mist lifts, it is day",
+   "files": [
+    "res://assets/audio/world/mist_lifts.ogg"
+   ],
+   "seconds": [
+    3.967
+   ],
+   "volume_db": -5,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 88,
+   "prompt": "Heavy morning mist lifts from a wide calm sea, a long soft breath of wind opening up, first light ripples, far first birds. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/orchards_loop": {
+   "category": "world",
+   "use": "ambience by day: the orchards",
+   "files": [
+    "res://assets/audio/world/orchards_loop.ogg"
+   ],
+   "seconds": [
+    16.0
+   ],
+   "volume_db": -13,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 16.0,
+   "date": "2026-12-25",
+   "credits": 198,
+   "prompt": "An old orchard on a warm windless late afternoon, blackbird and finches near and far, leaves fall, a few wasps, constant level, no music, no people, no bells."
   },
   "world/pickup": {
    "category": "world",
@@ -8878,6 +11771,57 @@
    "credits": 660,
    "prompt": "Steady soft night rain falling on stone courtyards and slate roofs, gentle dripping, constant level, no thunder."
   },
+  "world/rookery_loop": {
+   "category": "world",
+   "use": "ambience: the rookery",
+   "files": [
+    "res://assets/audio/world/rookery_loop.ogg"
+   ],
+   "seconds": [
+    16.0
+   ],
+   "volume_db": -13,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 16.0,
+   "date": "2026-12-25",
+   "credits": 198,
+   "prompt": "A wood of tall dead elms with a huge colony of rooks high above, many calls and wings all the time, dry branches creak, constant level, no music, no people."
+  },
+  "world/root_cellar_loop": {
+   "category": "world",
+   "use": "ambience: the root cellar",
+   "files": [
+    "res://assets/audio/world/root_cellar_loop.ogg"
+   ],
+   "seconds": [
+    10.5
+   ],
+   "volume_db": -14,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 10.5,
+   "date": "2026-12-25",
+   "credits": 132,
+   "prompt": "A dark low earth cellar full of apples, a few wasps hum inside the fruit, a drip, muffled silence, constant level, no music, no people."
+  },
+  "world/rowan_inn_loop": {
+   "category": "world",
+   "use": "ambience: the yard of the inn",
+   "files": [
+    "res://assets/audio/world/rowan_inn_loop.ogg"
+   ],
+   "seconds": [
+    14.0
+   ],
+   "volume_db": -14,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 14.0,
+   "date": "2026-12-25",
+   "credits": 176,
+   "prompt": "A sheltered farm yard on a warm late afternoon, sparrows under the eaves, light wind through an open roof, straw rustles, constant level, no music, no people, no bells."
+  },
   "world/rowanfall_loop": {
    "category": "world",
    "use": "afternoon ambience of area 2",
@@ -8894,6 +11838,23 @@
    "date": "2026-12-25",
    "credits": 484,
    "prompt": "Quiet golden autumn afternoon in an old orchard, light breeze in dry leaves, a few distant small birds, a rope creaking far off, constant level, no music, no people."
+  },
+  "world/salt_pans_loop": {
+   "category": "world",
+   "use": "ambience: the salt pans",
+   "files": [
+    "res://assets/audio/world/salt_pans_loop.ogg"
+   ],
+   "seconds": [
+    14.0
+   ],
+   "volume_db": -14,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 14.0,
+   "date": "2026-12-26",
+   "credits": 176,
+   "prompt": "Wide flat salt basins in still pale morning air, tiny crackling of salt, shallow water laps now and then, thin wind over low walls, constant level, no music, no people."
   },
   "world/saltmere_loop": {
    "category": "world",
@@ -8928,6 +11889,23 @@
    "date": "2026-12-25",
    "credits": 176,
    "prompt": "A huge silent old library at night, wood of tall shelves ticks, a page stirs in a draught, faint rain on high windows, constant level, no music, no people."
+  },
+  "world/sea_wall_loop": {
+   "category": "world",
+   "use": "ambience: the sea wall in the storm",
+   "files": [
+    "res://assets/audio/world/sea_wall_loop.ogg"
+   ],
+   "seconds": [
+    16.0
+   ],
+   "volume_db": -10,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 16.0,
+   "date": "2026-12-26",
+   "credits": 198,
+   "prompt": "A heavy storm on a long sea wall, howling wind and big surf without pause, constant level, no music, no people."
   },
   "world/smith": {
    "category": "world",
@@ -9015,6 +11993,23 @@
    "credits": 33,
    "prompt": "A heavy iron-bound oak trunk unlatched and opened, a deep wooden clunk. Dry close recording, one event, silent background, no music, no voice."
   },
+  "world/threshing_hill_loop": {
+   "category": "world",
+   "use": "ambience: the threshing hill",
+   "files": [
+    "res://assets/audio/world/threshing_hill_loop.ogg"
+   ],
+   "seconds": [
+    14.0
+   ],
+   "volume_db": -13,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 14.0,
+   "date": "2026-12-25",
+   "credits": 176,
+   "prompt": "A bare hilltop field at endless sunset, strong uneven wind in stubble, torn cloth strips flap on poles, no birds at all, constant level, no music, no people."
+  },
   "world/tide_in": {
    "category": "world",
    "use": "the foam runs in: the water rises",
@@ -9081,6 +12076,23 @@
     "bell/src_low"
    ]
   },
+  "world/tithe_barn_loop": {
+   "category": "world",
+   "use": "ambience: the tithe barn",
+   "files": [
+    "res://assets/audio/world/tithe_barn_loop.ogg"
+   ],
+   "seconds": [
+    14.0
+   ],
+   "volume_db": -15,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 14.0,
+   "date": "2026-12-25",
+   "credits": 176,
+   "prompt": "Inside a gigantic old timber barn, warm wind presses against the boards, beams tick, a few swallows under the roof, dust and straw trickle, constant level, no music, no people."
+  },
   "world/travel": {
    "category": "world",
    "use": "off to a waypoint or another area",
@@ -9119,6 +12131,23 @@
    "credits": 198,
    "prompt": "A deep flooded stone vault, slow drips with long echoes, dark still water moves a little, a low hollow draught, constant level, no music, no people."
   },
+  "world/wave_break": {
+   "category": "world",
+   "use": "a storm wave breaks on the wall",
+   "files": [
+    "res://assets/audio/world/wave_break_01.ogg",
+    "res://assets/audio/world/wave_break_02.ogg"
+   ],
+   "seconds": [
+    1.6373,
+    1.8767
+   ],
+   "volume_db": -5,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 96,
+   "prompt": "A heavy storm wave breaks against a stone sea wall, a thundering blow and falling spray. Dry close recording, one event, silent background, no music, no voice."
+  },
   "world/waypoint": {
    "category": "world",
    "use": "a waypoint opens",
@@ -9155,6 +12184,167 @@
    "date": "2026-12-25",
    "credits": 330,
    "prompt": "Steady strong autumn wind over an open stubble field, dry grass hissing, constant level."
+  },
+  "world/wind_turn": {
+   "category": "world",
+   "use": "the wind turns by a quarter",
+   "files": [
+    "res://assets/audio/world/wind_turn_01.ogg",
+    "res://assets/audio/world/wind_turn_02.ogg"
+   ],
+   "seconds": [
+    2.2225,
+    2.2175
+   ],
+   "volume_db": -4,
+   "loop": false,
+   "date": "2026-12-25",
+   "credits": 60,
+   "prompt": "Strong wind over a field dies for a moment and comes back from the other side, dry grass and hanging cloth swing round with it. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "tatterjack/idle",
+    "world/gust"
+   ]
+  },
+  "world/wreck_field_loop": {
+   "category": "world",
+   "use": "ambience: the wreck field",
+   "files": [
+    "res://assets/audio/world/wreck_field_loop.ogg"
+   ],
+   "seconds": [
+    16.0
+   ],
+   "volume_db": -13,
+   "loop": true,
+   "loop_start_s": 0.0,
+   "loop_end_s": 16.0,
+   "date": "2026-12-26",
+   "credits": 198,
+   "prompt": "A field of stranded shipwrecks, big hulls creak and groan, loose ropes tap against masts, small waves in the hulls, constant level, no music, no people."
+  },
+  "wrackman/attack": {
+   "category": "wrackman",
+   "use": "it is tied round you",
+   "files": [
+    "res://assets/audio/wrackman/attack_01.ogg",
+    "res://assets/audio/wrackman/attack_02.ogg"
+   ],
+   "seconds": [
+    0.7314,
+    0.8751
+   ],
+   "volume_db": -4,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 40,
+   "prompt": "A long rope of wet seaweed slaps around a body and pulls tight with a squelch. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "wrackman/cut": {
+   "category": "wrackman",
+   "use": "a blow on the weed",
+   "files": [
+    "res://assets/audio/wrackman/cut_01.ogg",
+    "res://assets/audio/wrackman/cut_02.ogg"
+   ],
+   "seconds": [
+    0.2971,
+    0.3207
+   ],
+   "volume_db": -7,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 24,
+   "prompt": "A blade cuts into a thick wet strand of seaweed, rubbery snap. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "wrackman/death": {
+   "category": "wrackman",
+   "use": "dies",
+   "files": [
+    "res://assets/audio/wrackman/death_01.ogg",
+    "res://assets/audio/wrackman/death_02.ogg"
+   ],
+   "seconds": [
+    0.8162,
+    0.7215
+   ],
+   "volume_db": -6,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 51,
+   "prompt": "A big heap of wet seaweed sinks down, water runs out, an iron hook falls. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "wrackman/haul": {
+   "category": "wrackman",
+   "use": "hauls",
+   "files": [
+    "res://assets/audio/wrackman/haul_01.ogg",
+    "res://assets/audio/wrackman/haul_02.ogg"
+   ],
+   "seconds": [
+    0.9559,
+    0.9958
+   ],
+   "volume_db": -4,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 48,
+   "prompt": "A wet rope is hauled in hard, stretching and dragging a body through sand. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "wrackman/hurt": {
+   "category": "wrackman",
+   "use": "takes a hit",
+   "files": [
+    "res://assets/audio/wrackman/hurt_01.ogg",
+    "res://assets/audio/wrackman/hurt_02.ogg",
+    "res://assets/audio/wrackman/hurt_03.ogg"
+   ],
+   "seconds": [
+    0.2971,
+    0.2971,
+    0.2971
+   ],
+   "volume_db": -9,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 35,
+   "prompt": "A blade chops into a heap of wet seaweed, squelchy crunch. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "wrackman/idle": {
+   "category": "wrackman",
+   "use": "now and then: shuffles",
+   "files": [
+    "res://assets/audio/wrackman/idle_01.ogg",
+    "res://assets/audio/wrackman/idle_02.ogg"
+   ],
+   "seconds": [
+    0.941,
+    0.906
+   ],
+   "volume_db": -14,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 30,
+   "prompt": "A heavy heap of wet seaweed drags itself over sand, slimy and slow. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "wrackman/telegraph": {
+   "category": "wrackman",
+   "use": "winds up his weed",
+   "files": [
+    "res://assets/audio/wrackman/telegraph_01.ogg",
+    "res://assets/audio/wrackman/telegraph_02.ogg",
+    "res://assets/audio/wrackman/telegraph_03.ogg"
+   ],
+   "seconds": [
+    0.5703,
+    0.5703,
+    0.5703
+   ],
+   "volume_db": -3,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 40,
+   "prompt": "A long bundle of wet seaweed swung round overhead, faster and faster, wet flapping whooshes. Dry close recording, one event, silent background, no music, no voice."
   }
  },
  "raw_material_prompts": {
@@ -9163,6 +12353,7 @@
   "bell/src_low": "A deep bronze church tower bell struck once, a solemn low hum tone with a very long decay. Dry close recording, one event, silent background, no music, no voice.",
   "bell/src_marimba": "One single soft low wooden marimba note, warm and round, short decay. Dry close recording, one event, silent background, no music, no voice.",
   "bell/src_weak": "A cracked old bronze hand bell struck once, a dull flat broken clank that dies at once, dead tone. Dry close recording, one event, silent background, no music, no voice.",
+  "buoyman/attack": "A heavy iron sinker drops from high above into wet sand, a deep thud and splatter. Dry close recording, one event, silent background, no music, no voice.",
   "candler/idle": "A small caged flame sputters on a long pole, wax drips and an old man wheezes softly. Dry close recording, silent background, no music, no words.",
   "choirmaster/idle": "A tall wooden lectern on small iron wheels rolls slowly over uneven stone, squeaking. Dry close recording, one event, silent background, no music, no voice.",
   "choirmaster/src_stomp": "Many feet stamp once together on a stone floor in a vault, one exact heavy blow. Dry close recording, one event, silent background, no music, no voice.",
@@ -9171,8 +12362,10 @@
   "chorister/src_a": "One eerie child-like choir singer holds one single steady note A4 (440 Hz) on ah without vibrato, open wide mouth, even loudness, no melody, no words, no instruments, dry.",
   "chorister/src_d": "One eerie child-like choir singer holds one single steady note D4 (294 Hz) on ah without vibrato, open wide mouth, even loudness, no melody, no words, no instruments, dry.",
   "chorister/src_f": "One eerie child-like choir singer holds one single steady note F4 (349 Hz) on ah without vibrato, open wide mouth, even loudness, no melody, no words, no instruments, dry.",
+  "creelman/attack": "A long wooden spear thrust through air into wet sand, a whoosh and a wet stab. Dry close recording, one event, silent background, no music, no voice.",
   "delver/attack": "A huge iron spade chops down into wet soil and stone, a heavy clank and thud. Dry close recording, one event, silent background, no music, no voice.",
   "delver/dive": "A heavy body burrows quickly into loose soil, earth rushes and closes. Dry close recording, one event, silent background, no music, no voice.",
+  "drover/telegraph": "The loose iron rings on a long drover's pole jangle in one hard shake. Dry close recording, one event, silent background, no music, no voice.",
   "elite/src_chain": "A small bronze bell on an iron chain swings once against a chest, dull clank and chain links. Dry close recording, one event, silent background, no music, no voice.",
   "elite/src_crack": "A heavy bronze bell cracks and breaks apart in one blow, metal pieces drop. Dry close recording, one event, silent background, no music, no voice.",
   "event/bud_open": "A giant flower bud opens slowly, soft moist petals unfold one after another with a tender rustle. Dry close recording, one event, silent background, no music, no voice.",
@@ -9181,6 +12374,7 @@
   "gaunt/src_breath": "An old man's last hoarse breath rattling out of his throat, slow and dry. Dry close recording, silent background, no music, no words.",
   "gleaner/attack": "A long wooden rake swung and dragged through dry stubble, whoosh and scratching tines. Dry close recording, one event, silent background, no music, no voice.",
   "gleaner/idle": "Two tall wooden stilts step slowly on hard ground, creak and hollow knock. Dry close recording, one event, silent background, no music, no voice.",
+  "grey_angler/attack": "A huge beak stabs like a spear, a very fast whip of air and a hard crack. Dry close recording, one event, silent background, no music, no voice.",
   "heartroot/idle": "A huge heart beats once inside a hollow tree, a deep double thump with creaking wood. Dry close recording, one event, silent background, no music, no voice.",
   "hero/after_blow": "A ghostly second sword stroke, an airy soft deep whoosh with a faint steel shiver. Dry close recording, one event, silent background, no music, no voice.",
   "hero/hit_flesh": "A mallet smashing into a big side of raw beef, one loud deep wet meaty smack. Dry close recording, one event, silent background, no music, no voice.",
@@ -9189,8 +12383,15 @@
   "hero/step_wade": "A single slow heavy step of a leg wading through knee deep water, a push of water. Dry close recording, one event, silent background, no music, no voice.",
   "hero/swing_heavy": "A massive two-handed weapon heaved through air, a slow low powerful whoosh, no impact. Dry close recording, one event, silent background, no music, no voice.",
   "hero/thorns_grow": "Thorny vines grow rapidly out of soil, creaking twisting stems and rustling leaves. Dry close recording, one event, silent background, no music, no voice.",
+  "house/oven": "A wooden peel scrapes in a brick oven, a crusty loaf is pulled out and put down, the crust crackles. Dry close recording, one event, silent background, no music, no voice.",
+  "house/roof_mend": "A thatcher lays a bundle of straw on a roof and beats a wooden peg in with three knocks. Dry close recording, one event, silent background, no music, no voice.",
   "hurdle_ram/attack": "A heavy wooden ram head thumps hard into a body, a thick hollow knock. Dry close recording, one event, silent background, no music, no voice.",
+  "hurdle_ram/charge": "A heavy wicker beast gallops past at full speed, fast pounding hooves on earth and rattling wood. Dry close recording, one event, silent background, no music, no voice.",
   "hurdle_ram/crash": "A heavy wicker frame crashes into a stone wall, cracking wood and splintering willow rods. Dry close recording, one event, silent background, no music, no voice.",
+  "mother_rook/branches": "Three heavy tree branches crack off high up and crash to the ground one after another. Dry close recording, one event, silent background, no music, no voice.",
+  "mother_rook/intro": "A gigantic raven as big as a cart lands in a tree crown, enormous wings beat, branches break, one tremendously deep hoarse croak. Dry close recording, one event, silent background, no music, no voice.",
+  "mother_rook/telegraph": "A gigantic raven croaks once, very deep and hoarse, short. Dry close recording, one event, silent background, no music, no voice.",
+  "mother_rook/wing": "One beat of a gigantic feathered wing, a huge deep rush of air. Dry close recording, one event, silent background, no music, no voice.",
   "mother_vetch/embrace": "Many thick roots slam together in a ring all at once, a huge wooden crunch. Dry close recording, one event, silent background, no music, no voice.",
   "mother_vetch/hurt": "An axe sinks deep into soft wet heartwood, a heavy thick chop. Dry close recording, one event, silent background, no music, no voice.",
   "mother_vetch/idle": "The wood of a giant old tree creaks slowly in a big glass hall, sap drips and runs inside it. Dry close recording, one event, silent background, no music, no voice.",
@@ -9203,22 +12404,36 @@
   "pallbearer/hurt": "A big man's muffled grunt through a cloth tied over his mouth. Dry close recording, silent background, no music, no words.",
   "pallbearer/idle": "A heavy funeral bearer shifts a wooden coffin lid on his arm, a slow wooden creak and a muffled breath through cloth. Dry close recording, one event, silent background, no music, no voice.",
   "pallbearer/lid": "A big wooden board rammed forward into a body, a rush of air and a broad flat wooden slam. Dry close recording, one event, silent background, no music, no voice.",
+  "people/src_fenn": "A dead old sea captain, a woman with a deep hoarse calm voice like wet rope makes five separate short wordless sounds in a quiet conversation, with a silent pause after each: a hm of greeting, a thoughtful mmh, a short amused breath, a doubtful hum, a soft ah. Never a word, mouth mostly closed. Dry close recording, silent background, no music, no words.",
+  "people/src_fisher_a": "A worried old fisherman with a rough voice makes five separate short wordless sounds in a quiet conversation, with a silent pause after each: a hm of greeting, a thoughtful mmh, a short amused breath, a doubtful hum, a soft ah. Never a word, mouth mostly closed. Dry close recording, silent background, no music, no words.",
+  "people/src_fisher_b": "A sturdy young fisherwoman with a bright voice makes five separate short wordless sounds in a quiet conversation, with a silent pause after each: a hm of greeting, a thoughtful mmh, a short amused breath, a doubtful hum, a soft ah. Never a word, mouth mostly closed. Dry close recording, silent background, no music, no words.",
   "people/src_grey": "A calm mysterious person speaking from inside a deep hood, a very low quiet breathy voice of no clear age or sex makes five separate short wordless sounds in a quiet conversation, with a silent pause after each: a hm of greeting, a thoughtful mmh, a short amused breath, a doubtful hum, a soft ah. Never a word, mouth mostly closed. Dry close recording, silent background, no music, no words.",
+  "people/src_haw": "A cheerful sharp old village woman of seventy five with a creaky warm voice makes five separate short wordless sounds in a quiet conversation, with a silent pause after each: a hm of greeting, a thoughtful mmh, a short amused breath, a doubtful hum, a soft ah. Never a word, mouth mostly closed. Dry close recording, silent background, no music, no words.",
+  "people/src_hungry": "A starving dead villager makes four separate wordless sounds with a silent pause after each: a dry swallow, a thin hungry moan, a sniffing breath, a hollow sigh. Dry close recording, silent background, no music, no words.",
+  "people/src_jory": "A bright serious ten year old boy makes five separate short wordless sounds in a quiet conversation, with a silent pause after each: a hm of greeting, a thoughtful mmh, a short amused breath, a doubtful hum, a soft ah. Never a word, mouth mostly closed. Dry close recording, silent background, no music, no words.",
   "people/src_maud": "A worn sad candle maker woman of sixty with a thin warm voice makes five separate short wordless sounds in a quiet conversation, with a silent pause after each: a hm of greeting, a thoughtful mmh, a short amused breath, a doubtful hum, a soft ah. Never a word, mouth mostly closed. Dry close recording, silent background, no music, no words.",
   "people/src_novice": "A shy relieved young man of eighteen with a light voice makes five separate short wordless sounds in a quiet conversation, with a silent pause after each: a hm of greeting, a thoughtful mmh, a short amused breath, a doubtful hum, a soft ah. Never a word, mouth mostly closed. Dry close recording, silent background, no music, no words.",
+  "people/src_oldman": "A slow shy old farmer with a dry low voice makes five separate short wordless sounds in a quiet conversation, with a silent pause after each: a hm of greeting, a thoughtful mmh, a short amused breath, a doubtful hum, a soft ah. Never a word, mouth mostly closed. Dry close recording, silent background, no music, no words.",
   "people/src_osk": "A gentle nervous old monk with a soft high husky voice makes five separate short wordless sounds in a quiet conversation, with a silent pause after each: a hm of greeting, a thoughtful mmh, a short amused breath, a doubtful hum, a soft ah. Never a word, mouth mostly closed. Dry close recording, silent background, no music, no words.",
   "people/src_tamsin": "A blunt broad-shouldered blacksmith woman of fifty with a deep dry voice makes five separate short wordless sounds in a quiet conversation, with a silent pause after each: a hm of greeting, a thoughtful mmh, a short amused breath, a doubtful hum, a soft ah. Never a word, mouth mostly closed. Dry close recording, silent background, no music, no words.",
+  "people/src_woman": "A tired friendly young countrywoman with a clear voice makes five separate short wordless sounds in a quiet conversation, with a silent pause after each: a hm of greeting, a thoughtful mmh, a short amused breath, a doubtful hum, a soft ah. Never a word, mouth mostly closed. Dry close recording, silent background, no music, no words.",
   "pitcher_monk/burst": "A huge water filled skin bursts with a deep wet explosion, slime rains down. Dry close recording, one event, silent background, no music, no voice.",
   "pitcher_monk/hurt": "A blade stabs a thick fleshy plant, a juicy crunch. Dry close recording, one event, silent background, no music, no voice.",
   "pitcher_monk/spit": "A mouthful of thick slime spat out and splattering on tiles. Dry close recording, one event, silent background, no music, no voice.",
   "pressman/cask_burst": "A full wooden cask smashes on the ground, staves crack and thick liquid splashes out. Dry close recording, one event, silent background, no music, no voice.",
+  "pressman/idle": "A big wooden barrel sloshes heavily, liquid gurgles, iron hoops creak. Dry close recording, one event, silent background, no music, no voice.",
   "pressman/tread": "A giant stamps down with both feet, a deep heavy boom on earth with squelching pulp. Dry close recording, one event, silent background, no music, no voice.",
+  "rook/hurt": "A bird struck by a blow, one short squawk and a puff of feathers. Dry close recording, one event, silent background, no music, no voice.",
+  "rookwife/send": "Four rooks burst up from a cloak at once, loud beating wings and caws. Dry close recording, one event, silent background, no music, no voice.",
   "root/death": "A thick living root splits and tears apart, fibres snap, it drops in pieces. Dry close recording, one event, silent background, no music, no voice.",
   "root/hurt": "A blade hacks into a thick living root, a dull fibrous chop. Dry close recording, one event, silent background, no music, no voice.",
+  "salt_saint/crust": "A crust of salt freezes over cloth and metal in one quick crackle. Dry close recording, one event, silent background, no music, no voice.",
   "scrivener/death": "A tall thin body folds up like paper, hundreds of loose pages flutter down. Dry close recording, one event, silent background, no music, no voice.",
   "scrivener/hurt": "A thick stack of parchment slashed with a blade, a dry papery rip. Dry close recording, one event, silent background, no music, no voice.",
   "scrivener/telegraph": "A dry quill nib screeches once across parchment, a thin nervous rising scratch. Dry close recording, one event, silent background, no music, no voice.",
   "shallow_twin/hurt": "A thick pane of wet glass cracks, short. Dry close recording, one event, silent background, no music, no voice.",
+  "shallow_twin/idle": "A wet finger circles the rim of a glass, a thin wavering tone with water drops. Dry close recording, one event, silent background, no music, no voice.",
+  "shallow_twin/telegraph": "A wine glass flicked once, short, wet and brittle. Dry close recording, one event, silent background, no music, no voice.",
   "skepbearer/bees": "A swarm of bees bursts out of a hive, a sudden loud angry buzz flying off. Dry close recording, one event, silent background, no music, no voice.",
   "step/iron_cold": "A red hot iron ticks and goes dull, a last weak hiss that dies away. Dry close recording, one event, silent background, no music, no voice.",
   "step/shrine": "A small oil lamp in a stone shrine is lit with a taper, a soft puff and a warm steady flame. Dry close recording, one event, silent background, no music, no voice.",
@@ -9228,18 +12443,38 @@
   "strandling/hurt": "A wet slap on slick skin and a short gurgled cry. Dry close recording, silent background, no music, no words.",
   "strandling/idle": "Something long swims just below the surface, a slow slick swirl of water. Dry close recording, one event, silent background, no music, no voice.",
   "strandling/stranded": "A half drowned creature gasps on wet sand, wet choking breaths and slapping. Dry close recording, silent background, no music, no words.",
+  "strandling/telegraph": "A burst of bubbles rises fast to the surface, a deep urgent gurgle. Dry close recording, one event, silent background, no music, no voice.",
+  "strawbeast/attack": "Heavy cattle stampede past very close, thundering hooves on dry earth and rushing straw. Dry close recording, one event, silent background, no music, no voice.",
+  "strawbeast/content": "A calm friendly cow lows once, short and warm, and chews. Dry close recording, one event, silent background, no music, no voice.",
+  "strawbeast/death": "A huge bale of plaited straw bursts and slides apart, a last hollow breath. Dry close recording, one event, silent background, no music, no voice.",
+  "strawbeast/telegraph": "A big frightened cow snorts and throws up its head, dry straw rips and hooves scrape. Dry close recording, one event, silent background, no music, no voice.",
+  "tatterjack/idle": "A ragged cloth figure moves in jerks, rags flutter, wooden joints click. Dry close recording, one event, silent background, no music, no voice.",
   "tatterjack/leap": "Loose rags and wooden limbs fling through the air, cloth flutter and a landing thump. Dry close recording, one event, silent background, no music, no voice.",
   "the_heap/attack": "A big bundle of bones smashes to pieces on stone, a hard dry explosion of bone. Dry close recording, one event, silent background, no music, no voice.",
   "the_heap/gather": "Hundreds of bones ripped out of a stone wall and dragged over the floor, a rising dry rattle. Dry close recording, one event, silent background, no music, no voice.",
+  "the_reeve/attack": "A long iron measuring rod swung hard, a heavy hum through the air and a clank. Dry close recording, one event, silent background, no music, no voice.",
+  "the_reeve/idle": "Brass scale pans on chains sway and tick against each other, a chained book drags. Dry close recording, one event, silent background, no music, no voice.",
+  "the_reeve/telegraph": "Brass scale pans tip suddenly to one side, chains run and a pan clanks down. Dry close recording, one event, silent background, no music, no voice.",
+  "the_reeve/tithe": "A handful of coins ripped away and thrown into a brass scale pan. Dry close recording, one event, silent background, no music, no voice.",
+  "thing/barrel_loop": "A full wooden wine barrel rolls over a stone cellar floor, heavy hollow rumble, constant speed.",
+  "thing/beam_fall": "A big burning roof beam cracks, falls and crashes on a wooden floor in a burst of sparks. Dry close recording, one event, silent background, no music, no voice.",
   "thing/coffin_open": "A heavy coffin lid scrapes open slowly from inside and drops to the side. Dry close recording, one event, silent background, no music, no voice.",
   "thing/grave_close": "A heavy stone slab slides over a grave and drops shut, a deep final thud. Dry close recording, one event, silent background, no music, no voice.",
+  "thing/post": "A big oak post rammed deep into dry ground by one mighty blow. Dry close recording, one event, silent background, no music, no voice.",
   "thing/shelf_fall": "A very tall wooden bookshelf creaks, tips over and crashes down with hundreds of heavy books. Dry close recording, one event, silent background, no music, no voice.",
+  "thing/sluice_open": "A giant old sluice gate grinds up, a mass of water roars out and away. Dry close recording, one event, silent background, no music, no voice.",
   "thurifer/attack": "A heavy iron censer crashes down on stone, a hollow iron clang, hot coals scatter and hiss. Dry close recording, one event, silent background, no music, no voice.",
   "thurifer/src_swing": "A heavy iron censer on a long chain whirls past once in a circle, a low whoosh that comes and goes, chain links hiss. Dry close recording, one event, silent background, no music, no voice.",
   "thurifer/telegraph": "A long iron chain is gathered up fast hand over hand, quick bright clinking links. Dry close recording, one event, silent background, no music, no voice.",
+  "tidewife/dive": "Something enormous plunges under water, a huge deep splash that closes with a rumble of bubbles. Dry close recording, one event, silent background, no music, no voice.",
+  "tidewife/spout": "A powerful column of water bursts upward and crashes back down, a deep explosive splash. Dry close recording, one event, silent background, no music, no voice.",
+  "tidewife/spout_warn": "Water starts to boil and swell up from below, a rising bubbling rumble. Dry close recording, one event, silent background, no music, no voice.",
   "tidewife/stranded": "A giant wrecked ship keels over on sand, timbers crack, a deep pained moan, water drains away. Dry close recording, one event, silent background, no music, no voice.",
+  "toper/fall": "A very fat man topples over full length, a heavy ground shaking thud, straw bursts, a jug clanks, he groans. Dry close recording, silent background, no music, no words.",
+  "toper/hurt": "A fat drunk man says ouf, struck in a belly stuffed with straw. Dry close recording, silent background, no music, no words.",
   "trellis_crawler/hurt": "A knife slashes through a thick curtain of ivy leaves. Dry close recording, one event, silent background, no music, no voice.",
   "ui/learn_src": "A quill scratches one firm stroke on parchment, then a wax seal is pressed. Dry close recording, one event, silent background, no music, no voice.",
+  "ui/page": "One thick parchment page turned by hand. Dry close recording, one event, silent background, no music, no voice.",
   "ui/src_book": "A small leather notebook opened, soft creak and paper. Dry close recording, one event, silent background, no music, no voice.",
   "voice_a/src_cheer": "A tired, brave woman of forty, a seasoned fighter with a low warm slightly rough voice, gives one short hearty shout of triumph, hah, rough and glad. Dry close recording, silent background, no music, no words.",
   "voice_a/src_cough": "A tired, brave woman of forty, a seasoned fighter with a low warm slightly rough voice, coughs three separate times in thick dust, each short, with a pause after each. Dry close recording, silent background, no music, no words.",
@@ -9255,13 +12490,19 @@
   "voice_b/src_effort": "A tired, brave man of forty, a seasoned fighter with a low warm slightly rough voice, swings a heavy sword four separate times with a silent pause after each: four short strong grunts of effort, chest voice, determined. Dry close recording, silent background, no music, no words.",
   "voice_b/src_hurt": "A tired, brave man of forty, a seasoned fighter with a low warm slightly rough voice, takes five separate hits, one after another with a silent pause after each: five short honest grunts of pain, some sharp, some heavy, never a scream. Dry close recording, silent background, no music, no words.",
   "voice_b/src_revive": "A tired, brave man of forty, a seasoned fighter with a low warm slightly rough voice, comes back from the edge, one deep sudden gasp of air and a steadying breath. Dry close recording, silent background, no music, no words.",
+  "weathercock/idle": "A rusty iron weather vane turns slowly on its pole, a long thin squeak that rises and falls. Dry close recording, one event, silent background, no music, no voice.",
+  "world/bees_loop": "A small swarm of angry bees flying close, steady dense buzz, constant level.",
   "world/candle": "A candle flame lights with a tiny soft puff and flutter. Dry close recording, one event, silent background, no music, no voice.",
   "world/current_loop": "Swimming in a strong deep current, water rushing close around the ears, low and full, constant level.",
   "world/fire_start": "Dry stubble catches fire, a quick whoof and rushing crackle. Dry close recording, one event, silent background, no music, no voice.",
   "world/glass_fall": "One old window pane falls and shatters on tiles in a big hall. Dry close recording, one event, silent background, no music, no voice.",
+  "world/gold": "A small handful of gold coins dropped into a leather pouch, short warm clink. Dry close recording, one event, silent background, no music, no voice.",
+  "world/gold_spent": "A stack of gold coins counted out onto a wooden table, quick clinks. Dry close recording, one event, silent background, no music, no voice.",
+  "world/gust": "A violent gust of wind sweeps across a field, a deep roaring rush with flying leaves that dies down. Dry close recording, one event, silent background, no music, no voice.",
   "world/rain_loop": "Steady soft night rain falling on stone courtyards and slate roofs, gentle dripping, constant level, no thunder.",
   "world/spores_scatter": "A cloud of dry dust and tiny seeds is blown apart by a push of air. Dry close recording, one event, silent background, no music, no voice.",
   "world/tide_in": "A long line of sea foam runs in fast over flat sand, hissing and swelling closer. Dry close recording, one event, silent background, no music, no voice.",
+  "world/tide_out": "Sea water drains away over flat wet sand, a long sucking hiss that thins into trickles. Dry close recording, one event, silent background, no music, no voice.",
   "world/travel_src": "A deep soft rush of wind and cloth that pulls away into the distance and vanishes. Dry close recording, one event, silent background, no music, no voice."
  }
 }

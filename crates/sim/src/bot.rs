@@ -38,6 +38,8 @@ pub struct Bot {
     pub explore: bool,
     /// Goes to every pack there is, also those off the way.
     pub thorough: bool,
+    /// Somebody has told it to go there first, when nobody is after it.
+    pub errand: Option<V2>,
     /// What it is going to have a look at, for how long; and what it has given up.
     wants: Option<(u8, f32)>,
     leaves: Vec<(u8, u8)>,
@@ -75,6 +77,7 @@ impl Bot {
             sees: 16.0,
             explore: false,
             thorough: false,
+            errand: None,
             wants: None,
             leaves: vec![],
             answer: 0,
@@ -252,6 +255,10 @@ impl Bot {
                 let last = area.def.groups.last().is_some_and(|l| l.key == g.key);
                 last && left.len() > 1
             };
+            if let Some(to) = self.errand.filter(|p| p.dist(h.pos) > 1.2) {
+                input.go = self.towards(c, h, m, to);
+                return input;
+            }
             // (Which of them can be got to is only looked at when something has changed.)
             let now = (
                 m.area.area,

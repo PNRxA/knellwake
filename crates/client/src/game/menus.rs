@@ -8,6 +8,7 @@ use super::between;
 use super::ui::Pen;
 use crate::logic::bag;
 use crate::logic::buttons::{Action, Bindings, name};
+use crate::logic::fame::bells;
 use crate::logic::saves::{Character, Place, tidy_name};
 use crate::logic::settings::Settings;
 use crate::net::tunnel::{Line, tidy_code};
@@ -41,8 +42,10 @@ pub enum Screen {
         at: usize,
     },
     Tree,
-    /// The area one is in, as far as one has seen it.
-    Map,
+    /// The area one is in, as far as one has seen it; or all places together.
+    Map {
+        all: bool,
+    },
     /// What was said, the newest first.
     Diary {
         page: usize,
@@ -166,7 +169,7 @@ pub fn draw(p: &mut Pen, s: &mut Screen, f: &Facts, set: &mut Settings) -> Vec<D
         Screen::Pause => pause(p, f, &mut out),
         Screen::Bag { at } => bag_screen(p, f, at, set, &mut out),
         Screen::Tree => between::tree(p, f, &mut out),
-        Screen::Map => between::map(p, f, &mut out),
+        Screen::Map { all } => between::map(p, f, *all, &mut out),
         Screen::Diary { page } => between::diary(p, f, page, &mut out),
         Screen::Stone { tab, page, pick } => between::stone(p, f, set, tab, page, pick, &mut out),
         Screen::Invite { shown, copied } => invite(p, f, set, shown, copied, &mut out),
@@ -311,7 +314,7 @@ fn wardens(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
                 }
             }
             Place::Taken(c) => {
-                warden_line(p, x, y, w, c);
+                warden_line(p, x, y, w, c, bells(&f.content.foes, &c.felled));
                 if h.hit {
                     out.push(Do::Start(i));
                 }
@@ -353,7 +356,7 @@ fn wardens(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
     p.hints(&[(accept(p), "Play"), ("X", "Delete"), (back(p), "Back")]);
 }
 
-fn warden_line(p: &mut Pen, x: f32, y: f32, w: f32, c: &Character) {
+fn warden_line(p: &mut Pen, x: f32, y: f32, w: f32, c: &Character, bells: usize) {
     let cloak = c.save.sheet.look[0] & 3;
     p.fill(
         x + 6.0,
@@ -374,8 +377,9 @@ fn warden_line(p: &mut Pen, x: f32, y: f32, w: f32, c: &Character) {
     );
     let tw = p.width(Face::Small, &s);
     p.text(Face::Small, x + w - tw - 10.0, y + 16.0, &s, DIM);
-    if c.felled.iter().any(|a| a == "cloister") {
-        p.icon("bell", x + w - tw - 36.0, y + 3.0);
+    // One for each that has been rung.
+    for i in 0..bells {
+        p.icon("bell", x + w - tw - 36.0 - 18.0 * i as f32, y + 3.0);
     }
 }
 
@@ -747,7 +751,7 @@ fn pause(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
         out.push(Do::Go(Screen::Tree));
     }
     if b(p, "Map") {
-        out.push(Do::Go(Screen::Map));
+        out.push(Do::Go(Screen::Map { all: false }));
     }
     if b(p, "Diary") {
         out.push(Do::Go(Screen::Diary { page: 0 }));

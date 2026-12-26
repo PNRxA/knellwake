@@ -34,15 +34,15 @@ def band(m,c,r,ramp='red',th=.03,sq=1.,bias=0.): m.add(tube([(c[0]+r*np.sin(t),c
 def patch(m,p,w,h,e,ramp,bias=.4): m.add(cube(p,(w,h,.012),e,bev=.1),ramp,bias=bias); [m.add(tube([A(p)+rot(e)@A([sx*w,sy*h*.6,.015]),A(p)+rot(e)@A([sx*w*1.35,sy*h*.6,.012])],[.010]*2,4),'ink',bias=3) for sx in (1,-1) for sy in (1,-1)]
 # ------------------------------------------------------------------------------------------------ Stookling: a sheaf that got up. Origin between the feet
 def st_body(m):
-    m.add(tube([(0,.10,0),(0,.30,0),(0,.46,0),(0,.62,0),(0,.80,.02)],[.235,.185,.125,.165,.10],12),'straw',bias=-.7)
-    stalks(m,(0,0,0),.13,.35,.44,.03,28,1,th=.028); stalks(m,(0,0,0),.12,.20,.46,.10,14,2,th=.024,bias=.5); stalks(m,(0,0,0),.11,.27,.46,.88,26,3,th=.026,bias=.3); stalks(m,(0,0,0),.06,.10,.6,1.0,9,4,th=.022,bias=.9)
+    m.add(tube([(0,.10,0),(0,.30,0),(0,.46,0),(0,.62,0),(0,.80,.02)],[.235,.185,.125,.165,.10],12),'must',bias=-1.8)
+    stalks(m,(0,0,0),.13,.35,.44,.03,28,1,ramp='must',th=.028,bias=-1.3); stalks(m,(0,0,0),.12,.20,.46,.10,14,2,th=.024,bias=.5); stalks(m,(0,0,0),.11,.27,.46,.88,26,3,th=.026,bias=.3); stalks(m,(0,0,0),.06,.10,.6,1.0,9,4,th=.022,bias=.9)
     g=np.random.default_rng(5)
     for i in range(13): a=2*PI*i/13; r=.27+.05*(i%2); m.add(ell((np.sin(a)*r,.90+.03*(i%3),np.cos(a)*r),(.028,.070,.028),(np.degrees(np.cos(a))*1.1,0,-np.degrees(np.sin(a))*1.1)),'gold' if i%4 else 'straw',bias=g.uniform(-.3,.9))
     band(m,(0,.45,0),.150,'red',.036,bias=.8); m.add(tube([(.05,.45,.15),(.16,.36,.21),(.20,.26,.19)],[.03,.026,.006],5),'red',bias=.2); m.add(tube([(-.02,.45,.15),(-.10,.34,.23),(-.09,.24,.22)],[.03,.024,.006],5),'red',bias=.6)
     for s in (1,-1): m.add(ell((s*.066,.655,.146),(.050,.026,.035),(0,0,s*-24)),'ink')
     m.add(ell((0,.50,.150),(.022,.030,.03)),'ink')
     for s in (1,-1): m.add(tube([(s*.13,.50,.02),(s*.27,.43,.10),(s*.30,.33,.21)],[.04,.032,.026],6),'straw',bias=-.2); [m.add(tube([(s*.30,.33,.21),(s*(.30+.05*k),.25+.01*k,.27-.02*abs(k))],[.014,.004],4),'straw',bias=.8) for k in (-1,0,1)]
-def st_leg(m): m.add(tube([(0,.02,0),(0,-.10,.01),(0,-.19,0)],[.050,.040,.035],6),'straw',bias=-.6); band(m,(0,-.09,.005),.046,'sack',.014); m.add(ell((0,-.205,.035),(.055,.032,.085)),'straw',bias=.3)
+def st_leg(m): m.add(tube([(0,.02,0),(0,-.10,.01),(0,-.19,0)],[.050,.040,.035],6),'must',bias=-1.2); band(m,(0,-.09,.005),.046,'sack',.014); m.add(ell((0,-.205,.035),(.055,.032,.085)),'straw',bias=.3)
 # ------------------------------------------------------------------------------------------------ Hurdle Ram: hurdles set up like a tent on four posts. Origin = middle of the back, 0.95 above the floor
 def weave_panel(m,o,ex,ey,w,h,seed=0,ramp='wicker'):
     """a hurdle in the plane of ex, ey"""

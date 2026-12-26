@@ -2,7 +2,7 @@
   "id": 26,
   "act": 2,
   "key": "hollow_elm",
-  "name": "The Hollow Elm",
+  "name": "The Hollow Elm", "line": "Room for one, and a shelf.",
   "level": 14,
   "side": true,
   "start": [9, 14],
@@ -27,6 +27,6 @@
     {"kind": "gold", "at": [4.4, 11]}
   ],
   "exits": [
-    {"at": [9, 17.2, 1.2], "to": "rookery", "arrive": [100, 100]}
+    {"at": [9, 17.2, 1.2], "to": "rookery", "arrive": [144, 26]}
   ]
 }

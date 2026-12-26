@@ -87,6 +87,9 @@ An area with `"palette": "ramps_day"` and `"land": true` (`rowanfall.json`): `to
 - `resolve` has a branch for the sun: warm light, shade filled by a violet sky, no shafts, lamps at half strength. Crowns, hedges and walls throw their shade into the painted square. The sun lamp takes the direction of `moon`.
 - Plants are drawn cards, 12 bytes each, that come with the square they are rooted in and go with it (`view/flora.rs`). Squares are wanted 6.5 m further south than the picture: a crown is seen before its foot. `foliage.gdshader` moves them and opens the crowns over the hero and up to seven others.
 - Warnings on the floor get a black, pale, black rim by day; ground next to a foe is drawn darker. Straw stands out from straw by that, and because the field is browner than the folk.
+- The rim of a warning always wins: every effect, blade of grass and other warning leaves its line free (`godot/shaders/warned.gdshaderinc`, `Fx::hot_rims`); only bodies and things lie over it. Inside a warning flames are lower and fewer. A new effect shader includes that file and calls `on_rim` first; its material goes into `Fx::cleared`.
+- Whoever fights on bright ground is dark: the drove road's cattle are tarred, the Drover's coat is black. Gold is for what belongs to us.
+- `tools/artgen/drove.py` turns the map tool's words (`ground`, `paths`, `masses`, `hedges`) into this daylight for act 2, and lays out the Rowan Inn. `grows` and `hens` in its `area.json` come with `View::mended(0..=7)`.
 - Effects (`view/fx/harvest.rs`): `fx.gust(dir, warn, secs)`; `fx.burn(p, half, secs) -> id` for each square that catches fire and `fx.regrow(id)` when stubble stands there again; `fx.slick(p, r, secs)`; `fx.lob("pm_cask", a, b, secs)`; `fx.furrow(a, b, half, secs, hot) -> id` and `fx.mend(id)`; `fx.tremor(p, r, secs)`.
 
 ## Made things: figures without a skeleton (`view/beast.rs`)
