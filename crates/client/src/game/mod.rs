@@ -135,6 +135,13 @@ struct Game {
     hinted: String,
     /// How many had come home to the inn when we were there last.
     mended: Option<usize>,
+    /// Which of its tunes a map has now.
+    turns: sounds::Turns,
+    /// Seconds since the bells of the end; 0: not yet, or over. And in which area that is.
+    harvest: f32,
+    harvest_in: Option<u8>,
+    /// Until what is shut rattles again.
+    rattle: f32,
     /// In which area we stand, and whether nothing further was open when we came or since.
     ended: Option<(u8, bool)>,
     /// What the rules have sold just now.
@@ -446,6 +453,10 @@ impl Game {
             barter: trade::Barter::default(),
             hinted: String::new(),
             mended: None,
+            turns: sounds::Turns::default(),
+            harvest: 0.0,
+            harvest_in: None,
+            rattle: 0.0,
             ended: None,
             sales: Default::default(),
             beside: None,
@@ -1584,6 +1595,9 @@ impl Game {
             self.stage.hear("ui/talk_open", 1.0, None);
             let from = lines.iter().find(|l| l.who == who).map(|l| up(l.at, 1.5));
             self.stage.hear(murmur, 1.0, from);
+            if opened == "act2/osk_fog" {
+                self.stage.hear("thing/hurdle_shut", 1.0, None);
+            }
         }
         // Somebody works for us, or the story asks.
         let mut wants = match came.does.as_str() {
@@ -1635,6 +1649,11 @@ impl Game {
                 match what {
                     Picked::Kept => {
                         self.stage.hear("world/pickup", 1.0, None);
+                        // (The bell it belongs to answers.)
+                        let mut relics = c.loot.relics.iter();
+                        if relics.any(|r| r.id == item.relic && r.key == "first_clapper") {
+                            self.stage.hear("step/clapper_1", 1.0, None);
+                        }
                         self.stage.news.extend(name.map(|n| (n, color)));
                         // (What is rare is safe at once, whatever happens next.)
                         r.save_in = Some(if item.rarity >= 2 { 0.0 } else { 0.5 });
@@ -1682,6 +1701,13 @@ impl Game {
                 };
                 r.hero.pos.dist(at) < e.at[2] + 1.2
             };
+            // (What is shut rattles.)
+            self.rattle -= dt;
+            let shut = |e: &knell_sim::ExitDef| near(e) && c.leads(&e.to).is_none();
+            if self.rattle < 0.0 && a.def.exits.iter().any(shut) {
+                self.rattle = 4.0;
+                self.stage.hear("thing/hurdle_rattle", 1.0, None);
+            }
             if let Some(i) = a.def.exits.iter().position(near)
                 && self.built.contains(&a.def.exits[i].to)
             {
@@ -1803,7 +1829,9 @@ impl Game {
         let run = self.run.as_ref();
         // Of all that belongs to some area only what belongs to this one. (At the title the first one is heard.)
         for l in sounds::ambience() {
-            let here = place.and_then(|p| p.loops.get(l)).copied();
+            // (While the barn burns nothing else is heard of it.)
+            let here = place.filter(|_| !self.stage.flight);
+            let here = here.and_then(|p| p.loops.get(l)).copied();
             self.audio.hold(l, here.unwrap_or(0.0), 2.0);
         }
         // The choir sings one chord: all three notes begin at the same moment, and are silenced by loudness alone.
@@ -1838,6 +1866,29 @@ impl Game {
                 let n = (self.time * 3.1) as usize % some.len();
                 self.audio.say(&self.view, some[n]);
             }
+        }
+        // Aunt Haw in her tree calls down to whoever comes near, and the tree shakes.
+        let orchards = area.def.key == "orchards";
+        let up = orchards
+            && self
+                .stage
+                .place_of("villager_a")
+                .zip(run)
+                .is_some_and(|(p, r)| {
+                    let needle = ["needle".to_owned()];
+                    let done = r.session.mirror.all_done(&self.content, &needle);
+                    !done && p.dist(r.hero.pos) < 12.0
+                });
+        if up {
+            self.chores -= dt;
+            if self.chores < 0.0 {
+                self.chores = 8.0 + (self.time * 7.3) % 7.0;
+                let calls = !((self.time * 3.1) as usize).is_multiple_of(3);
+                let some = ["people/tree_shake", "people/tree_call"];
+                self.audio.say(&self.view, some[usize::from(calls)]);
+            }
+        } else if orchards {
+            self.chores = 0.0;
         }
         let mended = run.map_or(0, |r| r.session.mirror.behind(&self.content, 2));
         let inn = area.def.key == "rowan_inn" && run.is_some();
@@ -1902,8 +1953,17 @@ impl Game {
             on(run.is_some() && !stony, 0.4 + 0.6 * wind),
             0.6,
         );
+        let flight = self.stage.flight;
+        let wall = match (self.stage.front, run) {
+            (Some(f), Some(r)) if flight => 1.0 - (f.dist(r.hero.pos) / 22.0).min(0.85),
+            _ => 0.0,
+        };
+        let wall = (wall * 8.0).round() / 8.0;
+        self.audio.hold("world/fire_wall_loop", wall, 0.4);
         self.audio
-            .hold("world/fire_loop", (self.stage.blaze / 14.0).min(1.0), 0.4);
+            .hold("world/barn_burning_loop", on(flight, 0.9), 1.0);
+        let blaze = on(!flight, (self.stage.blaze / 14.0).min(1.0));
+        self.audio.hold("world/fire_loop", blaze, 0.4);
         self.audio.hold(
             "old_harrow/burn_loop",
             on(self.stage.burning_boss, 1.0),
@@ -1954,10 +2014,23 @@ impl Game {
         let own = def.and_then(|d| d.fame.as_ref()?.piece.clone());
         let piece = match own.filter(|_| up) {
             // (The barn burns behind everybody.)
-            _ if self.stage.flight && mood != Mood::Defeat => "music/old_harrow_phase2".into(),
+            _ if self.stage.flight && mood != Mood::Defeat => "music/barn_flight".into(),
+            // (The bells of the end have rung.)
+            _ if self.harvest > 7.0 && mood == Mood::Explore => "music/harvest_home".into(),
             Some(own) => own,
-            None => piece(mood, &area.def.key, boss, mended),
+            None => {
+                let long = self.audio.round_of(self.audio.now());
+                self.turns.step(dt, mood, long);
+                piece(mood, &area.def.key, boss, mended, &self.turns)
+            }
         };
+        if self.harvest > 0.0 {
+            self.harvest += dt;
+            let here = run.map(|r| r.session.mirror.area.area);
+            if mood != Mood::Explore || here != self.harvest_in {
+                self.harvest = 0.0;
+            }
+        }
         self.audio.step(dt, &piece);
     }
 
@@ -2051,6 +2124,9 @@ impl Game {
                 *before = true;
                 let more = "What comes after it comes with a later version. All you have left behind still waits for you";
                 hud.banner = Some(("The road ends here for now".into(), more.into(), -1.0));
+                // (Two bells ring to each other, and then there is music.)
+                self.stage.hear("step/two_bells", 1.0, None);
+                (self.harvest, self.harvest_in) = (0.01, Some(m.area.area));
             }
         } else {
             self.ended = Some((m.area.area, ended));

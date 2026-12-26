@@ -117,7 +117,7 @@ fn one() -> f32 {
 }
 
 /// When this happens, that is done.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct Rule {
     pub on: On,
@@ -159,7 +159,7 @@ pub enum On {
 
 /// What a rule does, at the place where its cause was. Damage is a part of the weapon's power. None
 /// of it is the cause of another rule, but for kills.
-#[derive(Debug, Clone, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(rename_all = "snake_case", deny_unknown_fields)]
 pub enum Do {
     /// Hits everybody around, `after` seconds.

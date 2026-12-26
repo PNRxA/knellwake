@@ -1,11 +1,13 @@
 //! Plays out the rules of tree and relics ([`Rule`]): what happens, and what is done about it.
 
-use knell_protocol::{ClientMsg, EnemyId};
+use knell_protocol::{ClientMsg, EnemyId, Item};
 
 use crate::content::{Content, Do, On, Rule};
 use crate::geom::V2;
+use crate::growth::Effect;
 use crate::hero::{Burning, Flying, Hero, Out, Works};
 use crate::mirror::Mirror;
+use crate::save::Save;
 
 /// Patches of our own ground at once, and things that are still to come.
 const PATCHES: usize = 16;
@@ -18,6 +20,8 @@ pub(crate) struct Power {
     ready_in: f32,
     /// Seconds until it is said again that it works: some do many times a second.
     pub(crate) quiet: f32,
+    /// Of what it is, if it is worn.
+    pub(crate) by: Option<String>,
 }
 
 /// Something that comes a moment later.
@@ -57,14 +61,34 @@ pub(crate) struct Bleed {
     part: f32,
 }
 
-impl From<Rule> for Power {
-    fn from(rule: Rule) -> Self {
-        Self {
+impl Power {
+    /// The rules of all that is learned and worn, each with whose it is, if it is of something worn.
+    pub(crate) fn of(c: &Content, save: &Save, rules: Vec<Rule>) -> Vec<Self> {
+        let relic = |i: &Item| {
+            c.loot
+                .relics
+                .iter()
+                .find(|r| i.relic != 0 && r.id == i.relic)
+        };
+        let base = |i: &Item| c.loot.bases.iter().find(|b| b.id == i.base);
+        let relics = save.worn.iter().filter_map(relic);
+        let mut worn: Vec<(&str, &[Effect])> =
+            relics.map(|r| (r.key.as_str(), &r.effects[..])).collect();
+        let bases = save.worn.iter().filter_map(base);
+        worn.extend(bases.map(|b| (b.key.as_str(), &b.effects[..])));
+        let is = |e: &Effect, rule: &Rule| matches!(e, Effect::When(r) if r == rule);
+        let whose = |rule: &Rule| {
+            let one = worn.iter().find(|w| w.1.iter().any(|e| is(e, rule)));
+            one.map(|w| w.0.to_owned())
+        };
+        let one = |rule: Rule| Self {
+            by: whose(&rule),
             rule,
             count: 0,
             ready_in: 0.0,
             quiet: 0.0,
-        }
+        };
+        rules.into_iter().map(one).collect()
     }
 }
 
@@ -115,7 +139,8 @@ impl Hero {
             }
             p.ready_in = r.every;
             if p.quiet <= 0.0 {
-                p.quiet = 1.0;
+                p.quiet = 0.6;
+                out.extend(p.by.clone().map(|by| Out::Worn { at, by }));
                 out.extend(
                     r.does
                         .iter()

@@ -548,7 +548,7 @@
       { "key": "rattle", "strike": { "call": { "foe": 1, "count": 4, "radius": 6, "most": 3 } }, "range": [0, 20], "firm": true, "needs": 1, "windup": 1.2, "recover": 0.6, "cooldown": 11 },
       { "key": "gather", "strike": { "aura": { "radius": 0, "heal": 0, "haste": 0 } }, "range": [0, 30], "arms": -2, "weight": 6, "windup": 1.6, "recover": 0.6, "cooldown": 1, "soft": 3 }
     ],
-    "fame": {
+    "fame": { "piece": "music/the_heap",
       "title": "what the sexton could not bury", "bell": false,
       "fall": ["The Heap lies still", "Every arm in it is at rest"],
       "changes": [
@@ -572,7 +572,7 @@
       { "key": "baton", "strike": { "lane": { "length": 7, "width": 0.6 } }, "range": [0, 7], "firm": true, "windup": 0.7, "recover": 0.3, "cooldown": 1.5, "damage": 27, "push": 0.8 },
       { "key": "voices", "strike": { "call": { "foe": 1, "count": 4, "radius": 7, "most": 4, "stalls": "choir_stall" } }, "range": [0, 30], "firm": true, "weight": 0, "windup": 1.125, "recover": 0.3 }
     ],
-    "fame": {
+    "fame": { "piece": "music/choirmaster",
       "title": "who beats time for the dead", "bell": false,
       "fall": ["Silence", "The Choirmaster has put down his baton"],
       "changes": [
@@ -649,7 +649,7 @@
   {
     "id": 60, "act": 2, "key": "the_reeve", "name": "The Reeve", "role": "mini-boss: takes a tenth of your gold with each blow, and counts it",
     "radius": 0.7, "hp": 5200, "poise": 170, "speed": 2.5, "turn": 4, "weight": 6, "xp": 190, "loot": 1.8, "sight": 14, "counts": "count",
-    "fame": {
+    "fame": { "piece": "music/the_reeve",
       "title": "who counts what is owed", "bell": false,
       "fall": ["The Reeve is paid", "Nobody owes him anything any more"],
       "changes": [

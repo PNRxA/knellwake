@@ -92,6 +92,11 @@ pub enum Out {
         at: V2,
         how: Works,
     },
+    /// The same of something that is worn: the key of the relic or the thing. (It has a sound of its own.)
+    Worn {
+        at: V2,
+        by: String,
+    },
     /// A rule of tree or relic: something bursts here, or a small bell rings.
     Burst {
         at: V2,
@@ -296,7 +301,7 @@ impl Hero {
         Self {
             stock: [0, 1, 2, 3].map(|i| kit.skills[i].charges + 1),
             kit: Arc::new(kit),
-            powers: rules.into_iter().map(Power::from).collect(),
+            powers: Power::of(&content, &save, rules),
             pending: Vec::new(),
             brushed: 0.0,
             falls: Vec::new(),
@@ -538,7 +543,7 @@ impl Hero {
             *s = (*s).min(kit.skills[i].charges + 1);
         }
         self.kit = Arc::new(kit);
-        self.powers = rules.into_iter().map(Power::from).collect();
+        self.powers = Power::of(&self.content, &self.save, rules);
         self.bell = self.bell.min(self.stats.bell_max);
         self.hp = self.stats.hp * part;
     }

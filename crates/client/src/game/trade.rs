@@ -427,7 +427,19 @@ impl Game {
             && let Some(theirs) = trade::changed(a, t)
         {
             b.changed = Some((0.0, theirs));
-            self.audio.say(&self.view, "ui/page");
+            self.audio.say(&self.view, "ui/trade_lay");
+        }
+        // (One of the two has said yes.)
+        let said = |t: &Option<TradeView>| t.as_ref().map(|t| (t.mine.ok, t.theirs.ok));
+        if let (Some(a), Some(t)) = (said(&b.last), said(&now))
+            && (t.0 && !a.0 || t.1 && !a.1)
+        {
+            self.audio.say(&self.view, "ui/trade_agree");
+        }
+        // (Called off or refused. How it went when both had agreed is told by `settled`.)
+        let ends = |t: &TradeView| t.stage != TradeStage::Settling;
+        if now.is_none() && b.last.as_ref().is_some_and(ends) {
+            self.audio.say(&self.view, "ui/trade_off");
         }
         b.ready_in -= dt;
         let turn = |t: &Option<TradeView>| t.as_ref().map(|t| (t.with, t.turn, t.wait));
@@ -473,7 +485,7 @@ impl Game {
             }
             TradeStage::Asked => {
                 if was != Some(TradeStage::Asked) {
-                    self.audio.say(&self.view, "ui/confirm");
+                    self.audio.say(&self.view, "ui/trade_ask");
                 }
                 if no || yes {
                     r.session.say(ClientMsg::TradeAnswer { yes });
@@ -483,6 +495,7 @@ impl Game {
             TradeStage::Asking => {}
             TradeStage::Open if was != Some(TradeStage::Open) => {
                 self.go(Screen::Trade { pages: [0; 2] });
+                self.audio.say(&self.view, "ui/trade_open");
             }
             TradeStage::Open | TradeStage::Settling => {}
         }
@@ -495,7 +508,7 @@ impl Game {
             let (s, c) = match got {
                 Some(l) => {
                     let what = trade::sum(&l, |i| thing(&self.content, i));
-                    self.audio.say(&self.view, "penny/pack");
+                    self.audio.say(&self.view, "ui/trade_done");
                     (format!("From {who}: {what}"), GREEN)
                 }
                 None => {
