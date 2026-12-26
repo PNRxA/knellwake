@@ -470,6 +470,8 @@ So gentle needs no longer announcements: less damage is enough. (A bot is slow h
 
 **Somebody who never dodges** is stuck at bosses on normal: 60 tries and more. That is what the offer is for (`hero.struggles`, `NETWORK.md`). `a_careless_bot_falls_and_gets_there` plays on normal, takes it when the game makes it, may fall 1.2 times a map in all (it is 0.5), and has to get past every boss in three tries after that. In 48 fights each on gentle one alone needed more than three tries at Mother Rook once, four together never.
 
+**Packs for four.** Four people lose about 5 % of their health to a pack of their level, slow or good. Another answering enemy in each wave of act 1, and a second one against four, changed nothing of that (14 maps, 6 runs each, `how_each_map_is` with `FOUR=1`), so it is not in.
+
 ## How enemies grow
 
 `level_times`: 14 % more with each level. From level 4 on there is something in every slot, and what one wears and has learned grows a little faster than that; `xp.long.foes` in `hero.json` lets enemies keep up (1 % damage and 2.2 % health a level more). `what_one_wears_keeps_pace_with_the_enemies` holds it within 20 % up to level 25.

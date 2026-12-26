@@ -355,9 +355,14 @@ fn how_each_map_is() {
     let areas = areas.filter(|a| c.released(a.act) && !a.groups.is_empty() && !a.side);
     let areas: Vec<_> = areas.filter(|a| a.key.contains(&only)).collect();
     let mut cases = Vec::new();
-    for ease in [NORMAL, GENTLE] {
-        for slow in [450.0, -1.0] {
-            cases.extend([1, 2, 4].map(|n| (n, slow, ease)));
+    if std::env::var("FOUR").is_ok() {
+        // (Only what packs cost four, slow ones and good ones.)
+        cases.extend([(4, 450.0, NORMAL), (4, 0.0, NORMAL)]);
+    } else {
+        for ease in [NORMAL, GENTLE] {
+            for slow in [450.0, -1.0] {
+                cases.extend([1, 2, 4].map(|n| (n, slow, ease)));
+            }
         }
     }
     let next = std::sync::atomic::AtomicUsize::new(0);
