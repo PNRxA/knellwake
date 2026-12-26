@@ -154,6 +154,10 @@ pub struct Smoke {
     recent: VecDeque<(f32, f32, V2)>,
     gaps: VecDeque<(f32, f32)>,
     placed: f32,
+    /// Milliseconds this thread has run, and has waited for a processor.
+    ran: [f64; 2],
+    /// Looks now and then whether one sees what one has to.
+    looks: bool,
     seen_at: std::time::Instant,
     /// So many things in the bag and in the stash, for the pictures.
     things: usize,
@@ -372,6 +376,8 @@ impl Smoke {
             recent: VecDeque::new(),
             gaps: VecDeque::new(),
             placed: 0.0,
+            ran: [0.0; 2],
+            looks: !args.contains_key("until") && !args.contains_key("blind"),
             seen_at: std::time::Instant::now(),
             things: num("things", 5000.0) as usize,
             silent: (0.0, 0.0, 0.0),
@@ -848,6 +854,32 @@ impl Smoke {
         self.seen_at = now;
         if gap > 0.05 {
             self.gaps.push_back((self.t, gap));
+        }
+        // What a long frame was made of. (How long this thread ran, and how long it waited for a processor, the system tells.)
+        let ran = std::fs::read_to_string("/proc/thread-self/schedstat").unwrap_or_default();
+        let ran: Vec<f64> = ran
+            .split(' ')
+            .filter_map(|n| n.trim().parse().ok())
+            .collect();
+        let ran = [ran.first(), ran.get(1)].map(|n| n.copied().unwrap_or(0.0) / 1e6);
+        let since = [ran[0] - self.ran[0], ran[1] - self.ran[1]];
+        self.ran = ran;
+        if gap > 0.1 && self.playing && g.hud.dark <= 0.0 && g.run.is_some() {
+            let fights = g.run.as_ref().is_some_and(|r| r.calm < 1.0);
+            let p = g.parts.map(|x| x.round());
+            godot_print!(
+                "SMOKE: long frame at {:.1} s, fighting {fights}: {:.0} ms by the wall; this thread ran {:.0} ms and waited {:.0} ms for a processor; our last step {own:.0} ms: test {}, world {}, saving {}, picture {}, writing {}, sounds {}",
+                self.t,
+                gap * 1000.0,
+                since[0],
+                since[1],
+                p[0],
+                p[1],
+                p[2],
+                p[3],
+                p[4],
+                p[5]
+            );
         }
         if let Some(r) = g.run.as_ref().filter(|_| self.t > self.placed + 0.5) {
             self.placed = self.t;
@@ -1969,7 +2001,9 @@ impl Smoke {
         }
         self.probe_in -= dt;
         let tape = self.role == Role::Tapes;
+        // (Each look costs two more pictures: whoever plays against the clock, or measures the frames, does without.)
         if self.probe_in <= 0.0
+            && self.looks
             && near > 0
             && !h.downed
             && (tape || self.role == Role::Solo && self.player.who == Who::Good)
@@ -2255,24 +2289,34 @@ impl Smoke {
                 *done = Some((self.t, has));
             }
         }
+        if self.t > self.told + 60.0 {
+            self.told = self.t;
+            let far = friend.map(|f| (f.info.downed, f.pos.dist(h.pos)));
+            let mut near: Vec<_> = m.foes.values().collect();
+            near.sort_by(|a, b| a.pos.dist(h.pos).total_cmp(&b.pos.dist(h.pos)));
+            let near = near.iter().take(3).map(|f| {
+                let key = g.content.foe(f.snap.kind).map_or("?", |d| d.key.as_str());
+                (key, f.pos.dist(h.pos) as i32, f.snap.act, f.can_be_hit())
+            });
+            let near: Vec<_> = near.collect();
+            godot_print!(
+                "SMOKE: at {:.0} s: down {}, at {:.0} {:.0}, friend (down, how far) {far:?}, cleared {:b}, {}; near: {near:?}; wants {:?}, goes to {:?}; events {:?}",
+                self.t,
+                h.downed,
+                h.pos.x,
+                h.pos.z,
+                m.area.cleared,
+                self.leaves,
+                self.bot.errand,
+                self.meant.map(|i| i.go),
+                m.events.iter().map(|e| e.0).collect::<Vec<_>>()
+            );
+        }
         match self.role {
             Role::Host | Role::Join if !self.until.is_empty() => {
                 if has && !self.friend[0] {
                     self.friend[0] = true;
                     godot_print!("SMOKE: a friend is here");
-                }
-                if self.t > self.told + 60.0 {
-                    self.told = self.t;
-                    let far = friend.map(|f| (f.info.downed, f.pos.dist(h.pos)));
-                    godot_print!(
-                        "SMOKE: at {:.0} s: down {}, at {:.0} {:.0}, friend (down, how far) {far:?}, cleared {:b}, {}",
-                        self.t,
-                        h.downed,
-                        h.pos.x,
-                        h.pos.z,
-                        m.area.cleared,
-                        self.leaves
-                    );
                 }
                 // (A little longer: the friend's own client has to hear of it, too.)
                 let all: Option<Vec<_>> = self.until.iter().map(|u| u.1).collect();
@@ -2395,7 +2439,7 @@ impl Smoke {
                     Err(format!("{left} bodies are left over; {s}"))
                 } else if self.hurt.1 <= 0.0 {
                     Err(format!("nothing has hurt in all this time; {s}"))
-                } else if self.blind() {
+                } else if self.looks && self.blind() {
                     Err(format!("one can't see enough; {s}"))
                 } else if self.picked == 0
                     && matches!(self.player.who, Who::Good | Who::Pad | Who::Desk)

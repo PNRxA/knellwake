@@ -89,6 +89,9 @@ pub struct Sheet {
     lo: V2,
     all: Vec<Rgb>,
     bare: Vec<Rgb>,
+    /// On which cell of what one has seen each pixel depends; beyond all of them: `u32::MAX`. (Found once: the paper is shown anew
+    /// with every few steps, and in the middle of a fight.)
+    cells: Vec<u32>,
 }
 
 struct Pen<'a> {
@@ -172,6 +175,7 @@ impl Sheet {
             lo,
             all: vec![PAPER; w * h],
             bare: vec![BLANK; w * h],
+            cells: Vec::new(),
         };
         // Ground one can walk on.
         let mut ground = vec![false; w * h];
@@ -285,6 +289,7 @@ impl Sheet {
                 }
             }
         }
+        s.tear(a);
         s
     }
 
@@ -302,8 +307,21 @@ impl Sheet {
     /// The picture for somebody who has seen so much: three bytes for each pixel. The edge of it is uneven, as if one had
     /// drawn as one went.
     pub fn show(&self, a: &Area, seen: &Seen) -> Vec<u8> {
-        let mut out = Vec::with_capacity(self.w * self.h * 3);
+        let bits = seen.get(&a.def.key).map_or(&[][..], Vec::as_slice);
+        let mut out = vec![0; self.cells.len() * 3];
+        let both = self.all.iter().zip(&self.bare).zip(&self.cells);
+        for (to, ((all, bare), cell)) in out.chunks_exact_mut(3).zip(both) {
+            let on = atlas::is_on(bits, *cell as usize);
+            to.copy_from_slice(if on { all } else { bare });
+        }
+        out
+    }
+
+    /// The edge of what one has seen is torn, always the same way.
+    fn tear(&mut self, a: &Area) {
+        let bounds = atlas::bounds(a);
         let mut rng = Rng::new(3);
+        let mut cells = Vec::with_capacity(self.w * self.h);
         for y in 0..self.h {
             // (One throw for a few pixels: shreds, not dust.)
             let mut off = V2::ZERO;
@@ -312,15 +330,10 @@ impl Sheet {
                     off = v2(rng.range(-1.6, 1.6), rng.range(-1.6, 1.6));
                 }
                 let p = self.place(x as i32, y as i32) + off;
-                let from = if atlas::has_seen(seen, a, p) {
-                    &self.all
-                } else {
-                    &self.bare
-                };
-                out.extend(from[y * self.w + x]);
+                cells.push(atlas::cell(bounds, p).map_or(u32::MAX, |c| c as u32));
             }
         }
-        out
+        self.cells = cells;
     }
 }
 
@@ -358,7 +371,9 @@ mod tests {
             // Where one stands is drawn, where nobody was is blank.
             let mut seen = Seen::new();
             atlas::look_around(&mut seen, a, a.def.start);
+            let from = std::time::Instant::now();
             let shown = s.show(a, &seen);
+            println!("  shown in {:.1} ms", from.elapsed().as_secs_f32() * 1000.0);
             assert_eq!(shown.len(), s.w * s.h * 3);
             let new = shown
                 .chunks(3)

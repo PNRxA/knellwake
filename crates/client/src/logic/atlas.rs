@@ -55,14 +55,21 @@ pub fn look_around(seen: &mut Seen, a: &Area, at: V2) -> bool {
 }
 
 pub fn has_seen(seen: &Seen, a: &Area, p: V2) -> bool {
-    let (lo, size) = bounds(a);
-    let (x, z) = ((p.x - lo.x) / CELL, (p.z - lo.z) / CELL);
-    if x < 0.0 || z < 0.0 || x as usize >= columns(size) {
-        return false;
-    }
-    let i = z as usize * columns(size) + x as usize;
     let bits = seen.get(&a.def.key);
-    bits.is_some_and(|b| b.get(i / 32).is_some_and(|w| w >> (i % 32) & 1 == 1))
+    let i = cell(bounds(a), p);
+    i.zip(bits).is_some_and(|(i, b)| is_on(b, i))
+}
+
+/// The number of the cell in which a place lies, in an area with these [`bounds`].
+pub fn cell((lo, size): (V2, V2), p: V2) -> Option<usize> {
+    let (x, z) = ((p.x - lo.x) / CELL, (p.z - lo.z) / CELL);
+    let within = x >= 0.0 && z >= 0.0 && (x as usize) < columns(size);
+    within.then(|| z as usize * columns(size) + x as usize)
+}
+
+pub fn is_on(bits: &[u32], cell: usize) -> bool {
+    bits.get(cell / 32)
+        .is_some_and(|w| w >> (cell % 32) & 1 == 1)
 }
 
 #[derive(Debug, Clone, PartialEq)]

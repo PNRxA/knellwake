@@ -47,6 +47,9 @@ pub struct Bot {
     pub answer: u8,
     /// Whom it is after: also round a corner, for a while.
     after: Option<(knell_protocol::EnemyId, f32)>,
+    /// Where somebody sleeps whom it was after and did not get to: it lets them be for a while. (Or it would go to and fro for
+    /// ever between two places, from one of which they are seen.)
+    bored: Option<(V2, f32)>,
     /// Where it goes next, and what was so when it chose that.
     plan: Option<(Now, Option<usize>)>,
     /// The same for the next step of the story.
@@ -82,6 +85,7 @@ impl Bot {
             leaves: vec![],
             answer: 0,
             after: None,
+            bored: None,
             plan: None,
             step: None,
             spot: None,
@@ -146,6 +150,8 @@ impl Bot {
             c.foe(f.snap.kind)
                 .is_some_and(|d| ["heartroot", "nest_root"].contains(&d.key.as_str()))
         });
+        self.bored = self.bored.map(|b| (b.0, b.1 - dt)).filter(|b| b.1 > 0.0);
+        let bored = self.bored.map(|b| b.0);
         // How far away it seems: what matters comes first, what does not is no target.
         let far = |f: &&crate::mirror::FoeView| {
             let d = c.foe(f.snap.kind)?;
@@ -160,6 +166,12 @@ impl Bot {
                     && off > 5.0
                     && self.after.is_none_or(|a| a.0 != f.snap.id)
                     && !area.ground.sees(h.pos, f.pos, m.area.open) =>
+                {
+                    return None;
+                }
+                _ if f.snap.act == Act::Idle
+                    && off > 5.0
+                    && bored.is_some_and(|b| b.dist(f.pos) < 9.0) =>
                 {
                     return None;
                 }
@@ -196,6 +208,10 @@ impl Bot {
             (Some(id), _) => Some((id, 6.0)),
             (None, _) => None,
         };
+        if self.after.is_some_and(|a| a.1 <= 0.0) {
+            let asleep = near.filter(|f| f.snap.act == Act::Idle);
+            self.bored = asleep.map(|f| (f.pos, 30.0)).or(self.bored);
+        }
         self.after = self.after.filter(|a| a.1 > 0.0);
         input.aim = near.map_or(h.pos + h.vel, |f| f.pos);
 

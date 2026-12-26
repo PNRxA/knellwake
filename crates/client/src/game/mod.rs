@@ -158,6 +158,8 @@ struct Game {
     loaded: Option<(std::time::Instant, Duration, Option<Duration>)>,
     /// How long our own part of the last frame was.
     own: Duration,
+    /// Of that, in ms: the test itself, the world, trades and saving, the picture, what is written on it, sounds.
+    parts: [f32; 6],
     /// The figure on the screen for a new warden.
     model: Option<crate::view::Id>,
     /// Time of the figure in the bag.
@@ -467,6 +469,7 @@ impl Game {
             going: None,
             loaded: None,
             own: Duration::ZERO,
+            parts: [0.0; 6],
             model: None,
             turn: 0.0,
             seed,
@@ -1101,6 +1104,14 @@ impl Game {
             s.before(self, dt);
             self.smoke = Some(s);
         }
+        let mut parts = [0.0f32; 6];
+        let mut last = from;
+        let mut part = |i: usize| {
+            let now = std::time::Instant::now();
+            parts[i] += now.duration_since(last).as_secs_f32() * 1000.0;
+            last = now;
+        };
+        part(0);
         let k = self.hud.pixel_now().max(1.0);
         self.ui.begin(&self.buttons, k, dt);
         // The menu button and the bag work in the game and lead back to it.
@@ -1133,6 +1144,7 @@ impl Game {
         if self.run.is_some() && !halted {
             self.play(dt);
         }
+        part(1);
         self.trades(dt);
         self.kindly();
         self.sales.pass(dt);
@@ -1159,6 +1171,7 @@ impl Game {
             let at = self.title_place() + drift;
             self.view.frame(at);
         }
+        part(2);
         self.fade(dt);
         self.view.mirrored = matches!(self.screen, Screen::Bag { .. });
         // (While the world goes on they turn to us in the picture only: whoever puts something on wants to see it.)
@@ -1181,14 +1194,19 @@ impl Game {
             let yaw = 0.35 + 0.95 * (self.turn * 0.8).sin();
             self.view.turntable(dt, yaw);
         }
+        part(3);
         if let Some(mut s) = self.smoke.take() {
             s.after(self);
             self.smoke = Some(s);
         }
+        part(0);
         self.gauges(dt);
         self.menus(dt);
         self.hud.advance(&self.view, dt);
+        part(4);
         self.hear(dt);
+        part(5);
+        self.parts = parts;
         self.buttons.next();
         self.own = from.elapsed();
     }
