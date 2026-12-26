@@ -202,9 +202,10 @@ The world carries it out and tells everybody (`ServerMsg::Step`), so that it is 
 
 ## Progress, saving, friends
 
-- The save gets `story`: act and step reached, side stories, choices (`key: u8`), besides waypoints and tier as now. `SAVE_VERSION` 3. Older characters keep level and things and begin the story anew, or at the act their waypoints fit, as they like.
+- The save gets `story`: act and step reached, side stories, choices (`key: u8`), besides waypoints and tier as now. `SAVE_VERSION` 4 (with trades: `NETWORK.md`). Older characters keep level and things and begin the story anew, or at the act their waypoints fit, as they like.
 - **Resting**: a fire at each waypoint. Step, gates and waypoints are kept with the character of whoever hosts. Cleared maps stay quiet until somebody rests there *for the night*: then the map is drawn anew, for those who want to fight and find things.
 - **Friends**: a guest helps in the host's story. A step counts for the guest's own story, too, if it was their next one. Whoever is further on gets gold and things, no less than the host. Whoever is behind keeps it as *seen* and can pass it over later, if they wish. The host's choices never overwrite the guest's.
+- **Giving**: anything in the bag and any gold, to anybody in the same world (`DESIGN.md`, "Things"). Low levels may wear what they are given: that is what friends are for, and enemies in a tier are not measured by it.
 - **Levels among friends**: enemies have the level of the place. A guest more than 3 below it is lifted to 3 below for as long as they are there; one more than 3 above is lowered to 3 above. Things are found by the place.
 
 ## Growing: full with three acts, room for seven

@@ -25,5 +25,8 @@ wardens toll within a second of each other it becomes a **peal**: larger, strong
 Five or more per area. Two enemies are different only if silhouette, movement **and** tactic differ. Roles to mix: swarm, bruiser, lunger, shooter,
 support, zoner, ambusher, shield. No recolours as content.
 
+## Things, and giving them away
+What falls is rolled for each warden alone; nobody can take anything from anybody. But **anybody can give anything to anybody**: every thing in the bag, relics too, and gold, whatever its level and wherever it was found, to anyone in the same world, however far away. A gift only has to be accepted. In a trade both lay out what they give and see what the other gives with all its values, and both agree; whoever changes something takes back both agreements, and for one second nobody can agree anew. Only what a step of the story lets one carry is no thing of the bag.
+
 ## Limits
 Nothing from another game: no names, characters, signature designs or assets. Bright flashes always have a reduced-flash option.

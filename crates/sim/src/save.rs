@@ -3,7 +3,7 @@
 
 use std::collections::BTreeMap;
 
-use knell_protocol::{Item, Sheet};
+use knell_protocol::{DealId, Item, Sheet};
 use serde::de::Error;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
@@ -12,9 +12,10 @@ use crate::content::Content;
 use crate::geom::Rng;
 use crate::growth::{open_nodes, points};
 use crate::loot;
+use crate::trade::Deal;
 
 /// Raise it with every change that an older game could not read, and add a step to [`migrate`].
-pub const SAVE_VERSION: u32 = 3;
+pub const SAVE_VERSION: u32 = 4;
 
 /// However it is read (also as a part of something else), one of an older version is brought up to
 /// date, and one of a newer version is an error.
@@ -41,6 +42,16 @@ pub struct Save {
     pub quiet: Vec<(u8, u8, u32)>,
     /// Where they rested last: area and waypoint.
     pub at: Option<(u8, u8)>,
+    /// Names this save among all, once it has one (not 0). For trades (`trade.rs`).
+    pub mark: u64,
+    /// Trades of which it is not known whether they count: what is given is in here and not in the
+    /// pack.
+    pub deals: Vec<Deal>,
+    /// The last ones that counted, and that did not.
+    pub dealt: Vec<DealId>,
+    pub undealt: Vec<DealId>,
+    /// Those that counted in this player's own world, whoever they were between.
+    pub judged: Vec<DealId>,
 }
 
 /// How a part of the story is called in a tier.
@@ -96,6 +107,11 @@ impl Default for Save {
             story: BTreeMap::new(),
             quiet: Vec::new(),
             at: None,
+            mark: 0,
+            deals: Vec::new(),
+            dealt: Vec::new(),
+            undealt: Vec::new(),
+            judged: Vec::new(),
         }
     }
 }
@@ -154,6 +170,12 @@ fn migrate(v: &mut Value) -> Result<(), SaveError> {
     {
         o.insert("version".into(), 3.into());
     }
+    // 3: knew no trades. (An older game would throw away what is put aside for one.)
+    if version < 4
+        && let Some(o) = v.as_object_mut()
+    {
+        o.insert("version".into(), 4.into());
+    }
     Ok(())
 }
 
@@ -186,6 +208,7 @@ impl Save {
         }
         kept.truncate(points(s.sheet.level));
         s.learned = kept;
+        s.judge();
     }
 
     pub fn write(&self) -> String {
@@ -224,7 +247,7 @@ impl Save {
 
     /// Into the pack. `Err`: it is full, here it is again.
     pub fn carry(&mut self, c: &Content, item: Item) -> Result<(), Item> {
-        if self.pack.len() >= c.growth.prices.pack {
+        if self.room(c) == 0 {
             return Err(item);
         }
         self.pack.push(item);
@@ -236,7 +259,7 @@ impl Save {
         let p = &c.growth.prices;
         let room = match at {
             Place::Pack(_) => self.stash.len() < p.stash,
-            Place::Stash(_) => self.pack.len() < p.pack,
+            Place::Stash(_) => self.room(c) > 0,
             Place::Worn(_) => false,
         };
         let Some(item) = room.then(|| self.remove(at)).flatten() else {

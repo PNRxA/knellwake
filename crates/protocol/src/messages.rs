@@ -104,6 +104,115 @@ pub enum ClientMsg {
     },
     /// Goodbye: the seat is free at once.
     Leave,
+    /// I want to trade with them; or here is a gift, which they only have to accept. If they have
+    /// asked me already, this accepts.
+    TradeAsk {
+        with: PlayerId,
+        gift: Option<Laid>,
+    },
+    /// To whoever has asked me.
+    TradeAnswer {
+        yes: bool,
+    },
+    /// All that I lay out, each time it changes, and how many places are free in my bag.
+    TradeOffer {
+        laid: Laid,
+        room: u8,
+    },
+    /// I agree to what I saw in this state of the trade.
+    TradeConfirm {
+        turn: u16,
+    },
+    TradeStop,
+    /// What I give is put aside, and that is on my disk.
+    TradeHeld(DealId),
+    /// I cannot: something is gone, or it could not be written.
+    TradeCannot(DealId),
+    /// (The host.) That this trade counts is on my disk.
+    TradeLogged(DealId),
+    /// On coming in: the mark of my save, and trades of which I do not know how they ended.
+    Deals {
+        mark: u64,
+        open: List<OpenDeal, 8>,
+    },
+    /// How that one ended, as I know it.
+    TradeWas {
+        deal: DealId,
+        yes: bool,
+    },
+}
+
+/// The name of one trade, for ever: by whose world it was judged, and which one it was.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
+pub struct DealId {
+    pub judge: u64,
+    pub number: u64,
+}
+
+/// A trade of which somebody does not know how it ended, and the mark of the save it was with.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct OpenDeal {
+    pub deal: DealId,
+    pub other: u64,
+}
+
+/// Most gold that goes over at once.
+pub const MOST_GOLD: u32 = 999_999_999;
+
+/// What somebody lays out.
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct Laid {
+    pub items: List<Item, 24>,
+    pub gold: u32,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Default, Serialize, Deserialize)]
+pub struct TradeSide {
+    pub laid: Laid,
+    /// They agree.
+    pub ok: bool,
+    /// What they would get does not fit into their bag.
+    pub full: bool,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TradeStage {
+    /// They ask us; with a gift, it lies on their side.
+    Asked,
+    /// We wait for their answer.
+    Asking,
+    Open,
+    /// Both have agreed: it is being written down.
+    Settling,
+}
+
+/// A trade as one of the two sees it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TradeView {
+    pub with: PlayerId,
+    pub stage: TradeStage,
+    /// Goes up with everything that changes what is agreed to.
+    pub turn: u16,
+    pub mine: TradeSide,
+    pub theirs: TradeSide,
+    /// ms until one may agree.
+    pub wait: u16,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum TradeEnd {
+    Done,
+    /// One of the two has closed it.
+    Stopped,
+    Refused,
+    /// They are trading with somebody else, or we are.
+    Busy,
+    Left,
+    Down,
+    /// Nobody has answered.
+    Late,
+    /// Something was no longer there, or there was no room.
+    Unable,
 }
 
 impl ClientMsg {
@@ -440,6 +549,29 @@ pub enum ServerMsg {
         player: PlayerId,
         part: u8,
     },
+    /// Our trade, each time something in it has changed.
+    Trade(TradeView),
+    /// There is no trade any more.
+    TradeOver {
+        why: TradeEnd,
+    },
+    /// Both have agreed. Put this aside, write it down, then say so (`TradeHeld`).
+    TradeDue {
+        deal: DealId,
+        with: Text<24>,
+        /// The mark of their save.
+        other: u64,
+        gives: Laid,
+        gets: Laid,
+    },
+    /// To the host: write down that this one counts, then say so (`TradeLogged`).
+    TradeLog(DealId),
+    /// It counts: what was put aside is gone, and what was promised is yours.
+    TradeDone(DealId),
+    /// It does not count: what was put aside is yours again.
+    TradeOff(DealId),
+    /// Does somebody know how this one ended?
+    TradeAsked(OpenDeal),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
