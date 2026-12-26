@@ -11,7 +11,7 @@ PX=46.; SP=.64; CP=.768375; YS=1.2; PZ=PX*SP; BAY=2.25
 def finish(v,extra):
     """area.json: everything the client needs besides the pictures"""
     A,geo,name,out,X0,Z0,WX,WZ,W,H,MOON,place,lights,wicks,walk,runs=(v[k] for k in 'A geo name out X0 Z0 WX WZ W H MOON place lights wicks walk runs'.split())
-    desc=dict(name=name,title=A.get('title',name),rect=[float(X0),float(Z0),WX,WZ],moon=MOON,look=A.get('look',{}),weather=A.get('weather',{}),place=place,lights=lights,wicks=wicks,walk=[p.tolist() for p in walk],props=[[p['mesh'],*p['at'],p.get('yaw',0),p.get('scale',1)] for p in geo.get('props',[])],gates=[g['wall'] for g in geo.get('gates',[])],dry=[c['rect'] for c in A.get('courts',[]) if c.get('north')=='inn'],walls=[[*map(lambda v:round(float(v),3),(*a,*b))] for a,b,_ in runs],spawns=A.get('spawns',geo.get('spawns',[])),**extra)
+    desc=dict(name=name,title=A.get('title',name),rect=[float(X0),float(Z0),WX,WZ],moon=MOON,look=A.get('look',{}),weather=A.get('weather',{}),place=place,lights=lights,wicks=wicks,walk=[p.tolist() for p in walk],props=[[p['mesh'],*p['at'],p.get('yaw',0),p.get('scale',1)] for p in geo.get('props',[])],straw=[i for i,g in enumerate(geo.get('gates',[])) if g['key']=='straw_wall'],gates=[g['wall'] for g in geo.get('gates',[])],dry=[c['rect'] for c in A.get('courts',[]) if c.get('north')=='inn'],walls=[[*map(lambda v:round(float(v),3),(*a,*b))] for a,b,_ in runs],spawns=A.get('spawns',geo.get('spawns',[])),**extra)
     json.dump(desc,open(out+'area.json','w')); print(name,W,'x',H,'px',len(place),'modules',len(lights),'lights',len(wicks),'wicks',{f:os.path.getsize(out+f)//1024 for f in os.listdir(out)})
 def build(path):
     A=json.load(open(path)); name=os.path.splitext(os.path.basename(path))[0]; out=D+f'area/{name}/'; os.makedirs(out,exist_ok=True)
@@ -19,6 +19,7 @@ def build(path):
     if isinstance(geo,str): geo=json.load(open(os.path.join(os.path.dirname(path),geo)))
     if not geo or 'walk' not in geo: geo={**json.load(open(HERE+f'../../godot/data/{name}.json')),**geo}
     if name=='root_cellar': A.update(title='The Root Cellar',margin=[5.,5.,5.,4.],moon=[-.42,.78,-.46],courts=[dict(id='cellar',rect=[0,0,26,11],floor='cobble',north='inn',south='inn',bays=['vault_wall','vault_wall_b','vault_wall','vault_wall_c']),dict(id='stair',rect=[10.6,10.9,15.4,16],floor='slab',north='none',south='none')],props=[['straw_blown',5,5.4,10],['straw_blown',20.4,4.4,-20],['apple_crates',22.6,8.4,12],['straw_blown',12.2,8.6,0],['basket',14.8,1.0],['sheaf',2.0,1.2,30]],wetness=.12)
+    if name=='hollow_elm': A.update(title='The Hollow Elm',margin=[5.,5.,5.,4.],moon=[-.42,.78,-.46],courts=[dict(id='elm',rect=[.6,-.4,17.4,16.4],floor='garden'),dict(id='way',rect=[6.8,15.6,11.2,18.4],floor='garden')],features={},wetness=0.,indoors=True,masses=[],ground=[dict(kind='earth',shape=dict(poly=[[-2,-3],[20,-3],[20,20],[-2,20]]))],lights=[dict(candles=[9,1.9,9,.9]),dict(candles=[13.4,6.2,5,.3]),dict(candles=[3.6,8.4,5,.3]),dict(candles=[6.6,13.6,4,.25])],props=[['feather_heap',12.6,8.4,20],['feather_heap',5.6,4.0,120],['bone_charm',9,-.1,0]])
     import drove; daylight=drove.day(name,A)      # act 2: the map tool's words, painted like Rowanfall
     shape=lambda p:p if isinstance(p,list) else p['poly'] if 'poly' in p else [[p['circle'][0]+p['circle'][2]*np.sin(a),p['circle'][1]-p['circle'][2]*np.cos(a)] for a in np.linspace(0,2*np.pi,24,endpoint=False)]
     walk=[np.array(shape(p),float) for p in geo['walk']]; courts=A.get('courts',[]); MOON=A.get('moon',[-.42,.78,-.46]); rng=np.random.default_rng(zlib.crc32(name.encode()))
@@ -73,7 +74,14 @@ def build(path):
         import land; extra=land.build(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights,wicks,put,inpoly,cx,cz); return finish(locals(),extra)
     def bays(L): return max(1,int(round(L/BAY)))
     posts=set()
-    for a,b,n in ([] if wide else runs):
+    if name=='hollow_elm':       # round, the inside of a tree
+        for i in range(29):
+            a=2*np.pi*(i+.5)/29; x,z=9+8.3*np.sin(a),8-8.2*np.cos(a)
+            if z>13.6 and 6.6<x<11.4: continue
+            m_=('elm_in_low' if np.cos(a)<-.25 else 'elm_in_b' if i%4==1 else 'elm_in'); put(m_,x,z,round(float(-np.degrees(a)),1),1,1,1,0 if m_=='elm_in_low' else 2.4)
+            if m_=='elm_in_b': lights.append(dict(p=[round(9+7.7*np.sin(a),2),1.2,round(8-7.6*np.cos(a),2)],r=2.3,s=2.4,k=1,cast=0,flick=1))
+        [put('elm_in_low',x,16.8,90) for x in(6.5,11.5)]
+    for a,b,n in ([] if wide or name=='hollow_elm' else runs):
         c=(a+b)/2; L=np.hypot(*(b-a)); cc=court(*(c-n*.5)); r=np.random.default_rng(int(abs(a[0]*13+a[1]*7+b[0]))+5)
         if n[1]<-.8:      # north
             xa,xb=sorted((a[0],b[0])); z=c[1]; far=at(sd,np.linspace(xa+.2,xb-.2,9),np.full(9,z-3.0)).max()>0 or at(sd,np.linspace(xa+.2,xb-.2,9),np.full(9,z-1.6)).max()>0

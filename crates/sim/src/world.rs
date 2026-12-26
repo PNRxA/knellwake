@@ -149,7 +149,8 @@ impl World {
     ) -> Self {
         let mut w = Self::new(content.clone(), seed);
         w.tick = (u64::from(at) * u64::from(TICKS) / 1000) as u32;
-        let Some(index) = content.areas.iter().position(|a| a.def.id == area.area) else {
+        let index = content.areas.iter().position(|a| a.def.id == area.area);
+        let Some(index) = index.filter(|i| content.is_open(*i)) else {
             return w;
         };
         w.start = index;
@@ -283,6 +284,13 @@ impl World {
         // (A friend stands at a wall: not on the other side of it.)
         let through = c.areas[area].ground.clear(near, pos, 0.05, run.open);
         let pos = if through { pos } else { near };
+        // (Whoever comes at high water does not begin in it. Whoever was there before goes on.)
+        let here = &c.areas[area];
+        let pos = if back.is_some() {
+            pos
+        } else {
+            here.waters.ashore(&here.ground, pos, run.open)
+        };
         let (state, zones) = (run.state(&c), run.zones.iter().copied().collect());
         let info = PlayerInfo {
             id,
@@ -444,7 +452,12 @@ impl World {
                 self.quiet.insert((*tier, i), *bits);
             }
         }
-        if let Some((area, way)) = save.at
+        // (Whoever was in an act that is not in this release wakes at the last place that is.)
+        let open = |a: u8| index(a).is_some_and(|i| c.is_open(i));
+        let known = save.ways.iter().filter(|w| open(w.0) && w.1 != 0);
+        let last = known.max_by_key(|w| index(w.0));
+        let last = last.map(|w| (w.0, w.1.trailing_zeros() as u8));
+        if let Some((area, way)) = save.at.filter(|a| open(a.0)).or(save.at.and(last))
             && let Some(i) = index(area)
             && let Some(w) = c.areas[i].def.waypoints.get(usize::from(way))
         {
@@ -560,12 +573,16 @@ impl World {
         let off = V2::from_angle(seat as f32 * 2.4) * if seat == 0 { 0.0 } else { 1.3 };
         let g = &c.areas[area].ground;
         let p = g.free(at + off, c.hero.radius + 0.1, open);
-        if g.clear(at, p, 0.05, open) { p } else { at }
+        let p = if g.clear(at, p, 0.05, open) { p } else { at };
+        c.areas[area].waters.ashore(g, p, open)
     }
 
     /// Puts a player into another area, or elsewhere in the same one.
     fn go(&mut self, id: PlayerId, to: usize, pos: V2) {
         let c = self.content.clone();
+        if !c.is_open(to) {
+            return;
+        }
         let run = self.run(to);
         let (state, zones) = (run.state(&c), run.zones.iter().copied().collect());
         let area = c.areas[to].def.id;
@@ -672,6 +689,7 @@ impl World {
             .areas
             .iter()
             .position(|a| a.def.id == area)
+            .filter(|i| self.content.is_open(*i))
             .ok_or(No::Unknown)?;
         let def = self.content.areas[to].def.waypoints.get(usize::from(way));
         let place = def.ok_or(No::Unknown)?.at;
@@ -789,6 +807,18 @@ impl World {
         let others = |w: &Self| Recipient(w.near(area, here).0 & !Recipient::one(id).0);
         match msg {
             // (The way in is the server's business.)
+            ClientMsg::Tied { enemy, on } => {
+                if let Some(run) = self.runs.get_mut(&area) {
+                    run.tie(c, seat, enemy, on);
+                }
+                self.collect(area);
+            }
+            ClientMsg::Tithe { enemy } => {
+                if let Some(run) = self.runs.get_mut(&area) {
+                    run.tithe(c, enemy);
+                }
+                self.collect(area);
+            }
             // (Trades: `trade.rs`.)
             ClientMsg::Hello { .. } | ClientMsg::Leave => {}
             ClientMsg::TradeAsk { .. }
@@ -1344,6 +1374,8 @@ impl World {
             let pos = c.areas[area]
                 .ground
                 .free(rest + off, c.hero.radius + 0.1, open);
+            let here = &c.areas[area];
+            let pos = here.waters.ashore(&here.ground, pos, open);
             (p.pos, p.state.pos, p.info.downed) = (pos, pos.into(), false);
             let id = p.info.id;
             self.tell(

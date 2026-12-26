@@ -143,8 +143,8 @@ pub fn of_foe(kind: &str, what: &str) -> (String, f32) {
         ("creel", _) => "creelman/telegraph",
         ("boxstump", "death") => "boxhound/stump",
         ("boxstump", _) => "boxhound/grow",
-        ("root", "death") => "root/death",
-        ("root", _) => "root/hurt",
+        ("root" | "nest_root", "death") => "root/death",
+        ("root" | "nest_root", _) => "root/hurt",
         // (Its scream is its death.)
         ("shriekroot", "death") => "shriekroot/attack",
         ("windfall", "attack" | "hurt" | "death") => "windfall/burst",
@@ -182,6 +182,8 @@ pub fn of_attack(kind: &str, attack: &str) -> ((String, f32), Option<(String, f3
         ("the_heap", "gather") => own("the_heap/gather"),
         ("drover", "whistle") => own("drover/whistle"),
         ("weathercock", "crow") => own("weathercock/crow"),
+        ("the_reeve", "count") => own("the_reeve/count"),
+        ("mother_rook", "send") => ("rookwife/send".to_owned(), 0.7),
         _ => of_foe(kind, "telegraph"),
     };
     let lands = match (kind, attack) {
@@ -193,6 +195,11 @@ pub fn of_attack(kind: &str, attack: &str) -> ((String, f32), Option<(String, f3
         ("wheelbearer", _) => own("wheelbearer/sweep"),
         ("stookling", "flare") => own("stookling/flare"),
         ("windfall", "bump") => own("windfall/bump"),
+        ("the_reeve", "seize" | "reckoning") => own(&format!("the_reeve/{attack}")),
+        ("the_reeve", "own_toll") => ("bell/toll_full".to_owned(), 0.8),
+        ("mother_rook", "wing" | "branches") => own(&format!("mother_rook/{attack}")),
+        ("mother_rook", "flap") => own("mother_rook/wing"),
+        ("mother_rook", "roots") | ("nest_root", _) => own("root/grow"),
         ("toper", "fall") => own("toper/fall"),
         ("hurdle_ram", "charge") => own("hurdle_ram/charge"),
         ("gleaner", "sweep") => own("gleaner/sweep"),
@@ -237,6 +244,7 @@ pub fn of_fall(kind: &str) -> Option<&'static str> {
         "gleaner" => Some("gleaner/topple"),
         "old_harrow" => Some("old_harrow/stumble"),
         "wheelbearer" => Some("wheelbearer/stagger"),
+        "mother_rook" => Some("mother_rook/grounded"),
         _ => None,
     }
 }
@@ -516,6 +524,7 @@ pub fn of_point(event: &str, n: usize) -> Option<String> {
         "frames" => Some(format!("step/frame_{}", n.clamp(1, 3))),
         "spoons" => Some("thing/spoon".into()),
         "rope" => Some("thing/rope_tie".into()),
+        "posts" => Some("step/post_in".into()),
         _ => None,
     }
 }
@@ -651,6 +660,7 @@ mod tests {
         }
         for f in c.foes.iter().filter(|f| f.is_boss()) {
             asked.insert(format!("{}/intro", f.key));
+            asked.extend(f.fame.iter().filter_map(|f| f.piece.clone()));
             let changes = f.fame.iter().flat_map(|f| &f.changes);
             asked.extend(changes.map(|c| c.sound.clone()));
         }
@@ -712,7 +722,7 @@ mod tests {
         let has = |n: &str| assert!(find(&m, n).is_some(), "{n}");
         (1..9).for_each(|n| has(&format!("scrivener/letter_{n}")));
         // (Friends strike at nobody, and nobody at them; what they say is a murmur.)
-        for f in c.foes.iter().filter(|f| !f.friend) {
+        for f in c.foes.iter().filter(|f| !f.friend && c.released(f.act)) {
             for a in &f.attacks {
                 let (warns, lands) = of_attack(&f.key, &a.key);
                 has(&warns.0);
@@ -727,6 +737,7 @@ mod tests {
                 has(&format!("{}/intro", f.key));
                 let fame = f.fame.as_ref().unwrap();
                 fame.changes.iter().for_each(|c| has(&c.sound));
+                fame.piece.iter().for_each(|p| has(p));
             }
         }
         let mut t = Throat::default();

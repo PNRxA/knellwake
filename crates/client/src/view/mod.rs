@@ -293,6 +293,39 @@ impl View {
         Ok(v)
     }
 
+    /// Who is carried on a back goes where that back goes; and nine rooks that remember leave when somebody comes.
+    fn pair_up(&mut self) {
+        let riders = self.figures.iter().filter(|x| !x.1.dead);
+        let on: Vec<(Id, Id)> = riders.filter_map(|(id, f)| Some((*id, f.rides?))).collect();
+        for (id, f) in &mut self.figures {
+            f.bears = on.iter().any(|x| x.1 == *id);
+        }
+        for (id, by) in on {
+            let Some(b) = self.figures.get(&by) else {
+                continue;
+            };
+            let (mut p, yaw) = (b.pose.pos, b.pose.yaw);
+            let up = b.pose.bone(Bone::Chest).origin.y - 1.36;
+            p -= V3::new(yaw.sin(), 0.0, yaw.cos()) * 0.31;
+            // (looking over the left shoulder)
+            p += V3::new(yaw.cos(), 0.0, -yaw.sin()) * 0.17;
+            if let Some(f) = self.figures.get_mut(&id) {
+                f.pose.pos = p;
+                f.pose.yaw = yaw;
+                f.pose.hips_offset = V3::new(0.0, 0.78 + up.clamp(-0.4, 0.2), 0.0);
+            }
+        }
+        let wardens = self.figures.values().filter(|f| f.kind.is_warden());
+        let wardens: Vec<V3> = wardens.map(|f| f.pose.pos).collect();
+        for f in self.figures.values_mut() {
+            let p = f.pose.pos;
+            let come = |w: &V3| w.distance_to(p) < 6.0;
+            if f.kind == Kind::NineRooks && f.posed && f.visible && wardens.iter().any(come) {
+                self.fx.rooks(p + V3::UP * 0.9, 9, true);
+                f.show(false);
+            }
+        }
+    }
     // --- the stage ---------------------------------------------------------------------------------------------------------------------
     /// Tell the view the size of the window, in real pixels.
     pub fn resize(&mut self, win: (i32, i32)) {
@@ -614,6 +647,22 @@ impl View {
                 self.fades.push((id, 2.6));
                 return;
             }
+            (true, Kind::NestRoot) => {
+                f.play(Act::Split, 1.0);
+                self.fades.push((id, 1.5));
+                // the whole tree feels it: twigs and must come down, some of her brood go up
+                let at = f.pose.pos;
+                let mother = |f: &&Figure| f.kind == Kind::MotherRook && !f.dead;
+                let nest = self.figures.values().find(mother).map(|f| f.pose.pos);
+                if let Some(p) = nest.filter(|p| p.distance_to(at) < 26.0) {
+                    self.fx.straw(p + V3::UP * 4.2, 26, 1.6, V3::ZERO);
+                    self.fx.rooks(p + V3::UP * 3.4, 6, true);
+                    self.fx.tremor(p, 4.5, 0.7);
+                    let much = if self.opts.reduced_flash { 0.2 } else { 0.55 };
+                    self.fx.trauma = self.fx.trauma.max(much);
+                }
+                return;
+            }
             (true, _) if how != Death::Dissolve => Death::Burst,
             _ => how,
         };
@@ -916,6 +965,33 @@ impl View {
         };
         let cocks = self.figures.values().filter(throws);
         self.fx.cocks = cocks.map(|f| f.pose.pos).collect();
+        // Mother Rook stays up there as long as one root holds her tree; the Reeve's scales spill what was in them
+        let holds: Vec<V3> = self
+            .figures
+            .values()
+            .filter(|f| f.kind == Kind::NestRoot && !f.dead)
+            .map(|f| f.pose.pos)
+            .collect();
+        for f in self.figures.values_mut() {
+            match f.kind {
+                Kind::MotherRook => {
+                    let near = |p: &V3| p.distance_to(f.pose.pos) < 26.0;
+                    f.aloft = holds.iter().any(near);
+                }
+                // (nobody sits on air)
+                Kind::Jory if f.posed => {
+                    f.posed = self.area.as_ref().is_some_and(|a| a.seat(f.pose.pos));
+                }
+                Kind::Reeve => {
+                    let had = std::mem::replace(&mut f.had, f.scales);
+                    if had > f.scales + 1 {
+                        self.fx.coins(f.bone(Bone::Head).origin, 6 + had * 4);
+                    }
+                }
+                _ => {}
+            }
+        }
+        self.pair_up();
         self.fx.sea = self.area.as_ref().is_some_and(|a| a.has_sea());
         // limbs
         let mut events = Vec::new();
@@ -945,6 +1021,7 @@ impl View {
                 }
             }
         }
+        self.pair_up();
         for f in self.figures.values_mut() {
             f.draw(self.time, dt, snap, self.opts.reduced_flash);
         }

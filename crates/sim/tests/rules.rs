@@ -890,3 +890,34 @@ fn friends_who_stand_still_make_room_for_each_other() {
         assert!(off < 0.1, "{off}: {apart:?}");
     }
 }
+
+/// Each of four has as much of a boss as one alone: he stands longer, in health and in armour, and
+/// it is the same part of both when somebody comes in the middle.
+#[test]
+fn a_boss_grows_with_those_who_come() {
+    let mut t = small(3);
+    t.join("Ada");
+    t.world.open_ways(&[(2, 7)]);
+    let go = ClientMsg::Travel { area: 2, way: 1 };
+    t.world.handle(PlayerId(0), go.clone());
+    t.players[0].passive = true;
+    t.run(0.2, |_| false);
+    let id = t.world.put(2, "old_harrow", v2(76.5, -70.0)).unwrap();
+    let of = |t: &Table| {
+        let f = t.world.foes(2).iter().find(|f| f.id == id).unwrap();
+        (f.hp, f.hp_max, f.armour)
+    };
+    let alone = of(&t);
+    let friend = t.join("Bryn");
+    t.world.handle(friend, go);
+    t.players[1].passive = true;
+    t.run(0.2, |_| false);
+    let two = of(&t);
+    for (a, b) in [(alone.0, two.0), (alone.1, two.1), (alone.2, two.2)] {
+        assert!((b / a - 1.85).abs() < 0.02, "{alone:?} {two:?}");
+    }
+    t.leave(friend);
+    t.run(0.2, |_| false);
+    let again = of(&t);
+    assert!((again.2 / alone.2 - 1.0).abs() < 0.01 && (again.1 / alone.1 - 1.0).abs() < 0.01);
+}

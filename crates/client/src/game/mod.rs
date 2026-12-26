@@ -354,6 +354,11 @@ fn read_content(args: &HashMap<String, String>) -> Reading {
         names.split(',').map(read).collect::<Vec<String>>()
     });
     let all = args.contains_key("acts");
+    // (Whoever plays a release cannot open what is not in it.)
+    let (draft, all) = (
+        draft.filter(|_| cfg!(debug_assertions)),
+        all && cfg!(debug_assertions),
+    );
     std::thread::spawn(move || {
         let c = match draft {
             Some(new) => Content::draft(&new),
@@ -1656,7 +1661,7 @@ impl Game {
         match m.area.boss {
             Some(b) if b.phase > 0 => Mood::BossLate,
             Some(_) => Mood::Boss,
-            None if self.stage.lesser => Mood::Lesser,
+            None if self.stage.lesser.is_some() => Mood::Lesser,
             None if r.calm < 1.0 => Mood::Combat,
             None => Mood::Explore,
         }
@@ -1744,6 +1749,7 @@ impl Game {
             ("windfall/roll_loop", self.stage.apples),
             ("step/lantern_loop", self.stage.lantern),
             ("thurifer/swing_loop", self.stage.censer),
+            ("thing/mill_loop", self.stage.mill),
         ] {
             self.audio.hold(name, (part * 8.0).round() / 8.0, 0.4);
         }
@@ -1808,19 +1814,27 @@ impl Game {
         // (An area may have several: the one who is up.)
         let boss = run.and_then(|r| {
             let m = &r.session.mirror;
-            let f = m.foes.get(&m.area.boss?.enemy)?;
+            let f = m.area.boss.and_then(|b| m.foes.get(&b.enemy));
+            let f = f.or_else(|| m.foes.get(&self.stage.lesser?))?;
             Some(self.content.foe(f.snap.kind)?.key.clone())
         });
         if let Some(b) = boss {
             self.boss = b;
         }
-        let bell = self
-            .content
-            .foes
-            .iter()
-            .any(|f| f.key == self.boss && f.has_bell());
-        let boss = (self.boss.as_str(), bell);
-        let piece = piece(self.mood(), &area.def.key, boss, mended);
+        let def = self.content.foes.iter().find(|f| f.key == self.boss);
+        let boss = (
+            self.boss.as_str(),
+            def.is_some_and(knell_sim::FoeDef::has_bell),
+        );
+        let mood = self.mood();
+        let up = matches!(mood, Mood::Boss | Mood::BossLate | Mood::Lesser);
+        let own = def.and_then(|d| d.fame.as_ref()?.piece.clone());
+        let piece = match own.filter(|_| up) {
+            // (The barn burns behind everybody.)
+            _ if self.stage.flight && mood != Mood::Defeat => "music/old_harrow_phase2".into(),
+            Some(own) => own,
+            None => piece(mood, &area.def.key, boss, mended),
+        };
         self.audio.step(dt, &piece);
     }
 

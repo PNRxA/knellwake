@@ -54,6 +54,12 @@ pub enum Depth {
     Deep,
 }
 
+/// Above this the water is high, for those to whom it matters.
+pub const HIGH: f32 = 0.5;
+/// With more shapes than this the wet ground is laid out once, instead of asked each time.
+const MANY: usize = 24;
+/// So far around is looked for dry ground.
+const ASHORE: f32 = 60.0;
 /// How fast one walks there.
 pub const WADE: f32 = 0.66;
 pub const SWIM: f32 = 0.4;
@@ -128,6 +134,11 @@ pub struct Waters {
     w: usize,
     /// For each square metre the way to ground that is never deep.
     shore: Vec<V2>,
+    /// Where there are many flats and mounds: for each piece of a quarter of a square metre from which
+    /// level on one wades and swims there.
+    sheet: Vec<(f32, f32)>,
+    /// What fills while a gate is shut (its bit in `open`).
+    pools: Vec<(usize, Shape)>,
 }
 
 const AROUND: [(i32, i32); 8] = [
@@ -143,8 +154,14 @@ const AROUND: [(i32, i32); 8] = [
 
 impl Waters {
     pub fn new(def: &AreaDef, ground: &Ground) -> Self {
+        let pools = def.gates.iter().enumerate();
+        let pools = pools.filter_map(|(i, g)| Some((i, g.pool.clone()?)));
+        let pools: Vec<(usize, Shape)> = pools.collect();
         let Some(tide) = def.tide else {
-            return Self::default();
+            return Self {
+                pools,
+                ..Self::default()
+            };
         };
         let bounds = def.walk.iter().map(Shape::bounds).reduce(|a, b| {
             let lo = v2(a.0.x.min(b.0.x), a.0.z.min(b.0.z));
@@ -157,25 +174,44 @@ impl Waters {
         );
         // From every dry place outwards, over ground one can walk on.
         let at = |c: usize| lo + v2((c % w) as f32 + 0.5, (c / w) as f32 + 0.5);
-        let deep = |p: V2| def.flats.iter().any(|f| f.deep <= 1.0 && f.contains(p));
+        // (Dry as a whole, or the middle of it could be wet for `depth`.)
+        let deep = |p: V2| {
+            let near = [
+                v2(0.0, 0.0),
+                v2(0.25, 0.25),
+                v2(-0.25, 0.25),
+                v2(0.25, -0.25),
+                v2(-0.25, -0.25),
+            ];
+            let under = |p: V2| def.flats.iter().any(|f| f.deep <= 1.0 && f.contains(p));
+            near.iter().any(|d| under(p + *d))
+        };
         let walks: Vec<bool> = (0..w * h)
             .map(|c| ground.clearance(at(c), u32::MAX) > 0.42)
             .collect();
         let mut near: Vec<bool> = (0..w * h).map(|c| walks[c] && !deep(at(c))).collect();
-        let mut edge: std::collections::VecDeque<usize> = (0..w * h).filter(|c| near[*c]).collect();
         let mut shore = vec![V2::ZERO; w * h];
-        while let Some(c) = edge.pop_front() {
-            for (dx, dz) in AROUND {
-                let (x, z) = ((c % w) as i32 + dx, (c / w) as i32 + dz);
-                if x < 0 || z < 0 || x >= w as i32 || z >= h as i32 {
-                    continue;
-                }
-                let n = z as usize * w + x as usize;
-                if walks[n] && !near[n] {
-                    // Always one step back the way we came: round every corner.
-                    near[n] = true;
-                    shore[n] = (at(c) - at(n)).unit();
-                    edge.push_back(n);
+        // (Never across a corner, where one would hang on it, but for what lies only behind one.)
+        for around in [false, true] {
+            let mut edge: std::collections::VecDeque<usize> =
+                (0..w * h).filter(|c| near[*c]).collect();
+            while let Some(c) = edge.pop_front() {
+                for (dx, dz) in AROUND {
+                    let (x, z) = ((c % w) as i32 + dx, (c / w) as i32 + dz);
+                    if x < 0 || z < 0 || x >= w as i32 || z >= h as i32 {
+                        continue;
+                    }
+                    let n = z as usize * w + x as usize;
+                    let free = walks[z as usize * w + c % w] && walks[(c / w) * w + x as usize];
+                    // (A thin post stands just where four of these meet.)
+                    let between = (at(c) + at(n)) * 0.5;
+                    let free = free && (walks[n] && ground.clearance(between, u32::MAX) > 0.42);
+                    if walks[n] && !near[n] && (free || around) {
+                        // Always one step back the way we came: round every corner.
+                        near[n] = true;
+                        shore[n] = (at(c) - at(n)).unit();
+                        edge.push_back(n);
+                    }
                 }
             }
         }
@@ -189,13 +225,30 @@ impl Waters {
             });
             shore[c] = known.map_or(V2::ZERO, |n| (at(n) - at(c)).unit());
         }
+        let shapes: usize = def.flats.iter().map(|f| 1 + f.without.len()).sum();
+        let wet = |p: V2| {
+            let here = def.flats.iter().filter(|f| f.contains(p));
+            here.fold((f32::MAX, f32::MAX), |a, f| {
+                let deep = f.deep.max(f.wade);
+                (a.0.min(f.wade), a.1.min(deep))
+            })
+        };
+        let sheet = if shapes > MANY {
+            let n = w * 2;
+            let middle = |c: usize| v2((c % n) as f32 + 0.5, (c / n) as f32 + 0.5) * 0.5;
+            (0..w * h * 4).map(|c| wet(lo + middle(c))).collect()
+        } else {
+            vec![]
+        };
         Self {
+            sheet,
             tide: Some(tide),
             flats: def.flats.clone(),
             rafts: def.rafts.clone(),
             origin: lo,
             w,
             shore,
+            pools,
         }
     }
 
@@ -226,6 +279,23 @@ impl Waters {
     }
 
     pub fn depth(&self, p: V2, level: f32) -> Depth {
+        if !self.sheet.is_empty() {
+            let d = p - self.origin;
+            let (x, z) = ((d.x * 2.0) as usize, (d.z * 2.0) as usize);
+            let inside = d.x >= 0.0 && d.z >= 0.0 && x < self.w * 2;
+            let (wade, deep) = self
+                .sheet
+                .get(z * self.w * 2 + x)
+                .filter(|_| inside)
+                .copied()
+                .unwrap_or((f32::MAX, f32::MAX));
+            let wet = level >= wade;
+            return match wet && !self.floats(p, level) {
+                true if level >= deep => Depth::Deep,
+                true => Depth::Wade,
+                false => Depth::Dry,
+            };
+        }
         let mut d = Depth::Dry;
         for f in self
             .flats
@@ -238,16 +308,41 @@ impl Waters {
                 Depth::Wade
             });
         }
-        let on_raft = || {
-            self.rafts
-                .iter()
-                .any(|r| level >= r.floats && r.shape.contains(p))
-        };
-        if d > Depth::Dry && on_raft() {
+        if d > Depth::Dry && self.floats(p, level) {
             Depth::Dry
         } else {
             d
         }
+    }
+
+    fn floats(&self, p: V2, level: f32) -> bool {
+        let rafts = &mut self.rafts.iter();
+        rafts.any(|r| level >= r.floats && r.shape.contains(p))
+    }
+
+    /// Whether this lies in a pool that is full just now.
+    pub fn pool(&self, p: V2, open: u32) -> bool {
+        let full = |i: usize| open >> i & 1 == 0;
+        self.pools.iter().any(|(i, s)| full(*i) && s.contains(p))
+    }
+
+    /// The gate of the pool at `p`, or of the nearest one.
+    pub fn sluice(&self, p: V2) -> Option<usize> {
+        let far = |s: &Shape| {
+            let (lo, hi) = s.bounds();
+            if s.contains(p) {
+                0.0
+            } else {
+                ((lo + hi) * 0.5).dist(p)
+            }
+        };
+        let near = self.pools.iter();
+        let near = near.min_by(|a, b| far(&a.1).total_cmp(&far(&b.1)));
+        near.map(|(i, _)| *i)
+    }
+
+    pub fn wet(&self, p: V2, level: f32, open: u32) -> bool {
+        self.pool(p, open) || self.depth(p, level) > Depth::Dry
     }
 
     /// Whether this is sand (bare now or under water), and no stone.
@@ -275,9 +370,26 @@ impl Waters {
         }
     }
 
+    /// The nearest place to stand that stays dry at the highest water, if `p` does not. Never one that
+    /// cannot be walked to from there.
+    pub fn ashore(&self, ground: &Ground, p: V2, open: u32) -> V2 {
+        let dry = |p: V2| self.depth(p, 1.0) == Depth::Dry;
+        if self.tide.is_none() || dry(p) {
+            return p;
+        }
+        let ways = ground.flow(p, open, ASHORE * 1.6);
+        let rings = (2..=(ASHORE * 2.0) as usize).map(|r| r as f32 * 0.5);
+        let all = rings.flat_map(|r| {
+            (0..24).map(move |k| p + V2::from_angle(k as f32 * std::f32::consts::TAU / 24.0) * r)
+        });
+        let mut all = all.filter(|q| dry(*q) && ground.clearance(*q, open) > 0.6);
+        all.find(|q| ways.distance(*q).is_some()).unwrap_or(p)
+    }
+
     /// What the water does to somebody at `p`: how fast they walk, and where it carries them.
-    pub fn takes(&self, p: V2, level: f32) -> (f32, V2) {
+    pub fn takes(&self, p: V2, level: f32, open: u32) -> (f32, V2) {
         match self.depth(p, level) {
+            Depth::Dry if self.pool(p, open) => (WADE, V2::ZERO),
             Depth::Dry => (1.0, V2::ZERO),
             Depth::Wade => (WADE, V2::ZERO),
             Depth::Deep => (SWIM, self.shore(p) * CURRENT),

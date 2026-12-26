@@ -24,6 +24,10 @@ const MERCY: f32 = 0.35;
 /// A button pressed so shortly before it is possible still counts.
 const EARLY: f32 = 0.35;
 const FLINCH: f32 = 0.22;
+/// So much of the bell goes with a part of one's gold, and so many times as much gold comes back when
+/// it is struck out of the scales.
+const TITHE: f32 = 15.0;
+const MORE: f32 = 1.25;
 /// Falls are at the same place if they are no farther apart.
 const SAME_PLACE: f32 = 25.0;
 /// A shrine strengthens those who are as near as this.
@@ -218,6 +222,13 @@ pub struct Hero {
     breath_in: f32,
     /// Seconds one is still held fast. A dodge frees.
     pub held: f32,
+    /// On whose rope we hang, and how many blows still cut it.
+    pub tied: Option<(EnemyId, u8)>,
+    /// How far we have grown a crust of salt: layers, and what each does. (`GazeDef`)
+    pub crust: f32,
+    salt: Option<crate::content::GazeDef>,
+    /// It has burst: this part of our health.
+    bursts: f32,
     pub save: Save,
     pub stats: Stats,
     pub pos: V2,
@@ -298,6 +309,10 @@ impl Hero {
             scorch_in: 0.0,
             breath_in: 0.0,
             held: 0.0,
+            tied: None,
+            crust: 0.0,
+            salt: None,
+            bursts: 0.0,
             save,
             pos: V2::ZERO,
             vel: V2::ZERO,
@@ -345,6 +360,9 @@ impl Hero {
         let mut out = Vec::new();
         self.trades(m, msg, &mut out);
         match msg {
+            // (He is gone, or we are: it is ours again. Struck out of his hands it is a little more.)
+            ServerMsg::Spill { .. } => self.save.unweigh(MORE),
+            ServerMsg::Tied { player, on, .. } if *player == m.me && !on => self.tied = None,
             ServerMsg::Shoved { pos } if !self.downed => {
                 self.place((*pos).into());
                 // (A lesson, no death.)
@@ -355,11 +373,13 @@ impl Hero {
             ServerMsg::Story(some) => self.goes_on(some, m),
             ServerMsg::Found { by: Some(_), done } => self.blessed(done, m),
             ServerMsg::Welcome { pos, area, .. } | ServerMsg::Enter { pos, area, .. } => {
+                self.save.unweigh(1.0);
                 self.cleared = area.cleared;
                 self.save.been_at(area.area, area.ways);
                 self.place((*pos).into());
             }
             ServerMsg::Wake { pos, .. } => {
+                self.save.unweigh(1.0);
                 self.place((*pos).into());
                 self.rise(1.0);
                 out.push(Out::Up);
@@ -655,6 +675,9 @@ impl Hero {
         }
         if self.downed {
             self.vel = V2::ZERO;
+            // (Deep water carries them ashore, where somebody can kneel beside them.)
+            let (_, carried) = m.takes(&content, self.pos);
+            self.pos = ground.slide(self.pos, carried * dt, content.hero.radius, open);
         } else {
             self.aim = input.aim;
             // (Full hands: nothing but to walk, and to dodge, which drops it.)
@@ -674,7 +697,9 @@ impl Hero {
             self.start(input.attack && !full, m, &mut out);
             self.rest(dt, m, &content);
             self.help(input, m);
+            self.grow_crust(dt, m, &content);
             self.walk(dt, input, m, ground, open);
+            self.hang(dt, m, &content, ground, open);
             self.stay_out(dt, m, ground, open);
             self.kneel_beside(dt, m, ground, open);
             self.strike(dt, m, ground, open, &mut out);
@@ -913,6 +938,7 @@ impl Hero {
             } else {
                 slow
             };
+            let slow = slow * (1.0 - self.salted(|g| g.slow));
             let speed = h.speed * (self.stats.speed + self.boosted(|b| b.speed)) * slow;
             let mut v = input.go.at_most(1.0) * speed;
             if m.slick(&content, self.pos) {
@@ -974,6 +1000,49 @@ impl Hero {
         }
         let by = by.unit() * (DRIFT * dt).min(by.len() * 0.5);
         self.pos = ground.slide(self.pos, by, self.content.hero.radius, open);
+    }
+
+    /// Layers of salt on us just now.
+    pub fn layers(&self) -> u8 {
+        self.crust as u8
+    }
+
+    /// What the layers make of a part that each of them does.
+    fn salted(&self, part: impl Fn(&crate::content::GazeDef) -> f32) -> f32 {
+        let of = |g: &crate::content::GazeDef| part(g) * f32::from(self.layers().min(g.most - 1));
+        self.salt.as_ref().map_or(0.0, of)
+    }
+
+    fn grow_crust(&mut self, dt: f32, m: &Mirror, c: &Content) {
+        let seen = m.gazes(c, self.pos).next().map(|g| *g.1);
+        if m.depth(c, self.pos) > crate::tide::Depth::Dry {
+            self.crust = 0.0;
+        } else if let Some(g) = seen {
+            self.salt = Some(g);
+            self.crust += dt / g.secs;
+            if self.crust >= f32::from(g.most) {
+                (self.crust, self.bursts) = (0.0, g.bursts);
+            }
+        } else {
+            self.crust = (self.crust - dt).max(0.0);
+        }
+    }
+
+    /// On a rope: no farther than it reaches. (Whoever dodges drags him along.)
+    fn hang(&mut self, dt: f32, m: &Mirror, c: &Content, ground: &Ground, open: u32) {
+        let Some((enemy, _)) = self.tied else { return };
+        let f = m.foes.get(&enemy);
+        let rope = f.and_then(|f| c.foe(f.snap.kind)?.attacks.iter().find_map(|a| a.ties));
+        let (Some(f), Some(rope)) = (f, rope) else {
+            self.tied = None;
+            return;
+        };
+        let off = f.pos - self.pos;
+        let over = off.len() - rope.length;
+        if over > 0.0 && self.dodging.is_none() {
+            let by = off.unit() * over.min(7.0 * dt);
+            self.pos = ground.slide(self.pos, by, self.content.hero.radius, open);
+        }
     }
 
     /// Whoever helps kneels beside the friend, not on them, and looks at them.
@@ -1105,6 +1174,12 @@ impl Hero {
                 .collect();
             for (id, pos) in hits {
                 b.hit.push(id);
+                if let Some((enemy, cuts)) = self.tied.filter(|t| t.0 == id) {
+                    self.tied = (cuts > 1).then_some((enemy, cuts - 1));
+                    if self.tied.is_none() {
+                        out.push(Out::Send(ClientMsg::Tied { enemy, on: false }));
+                    }
+                }
                 let number = skill.map_or(0, |s| s as u8 + 1);
                 let s = Source {
                     key: def.key.clone(),
@@ -1242,6 +1317,8 @@ impl Hero {
         let (pos, r) = (self.pos, c.hero.radius * 0.7);
         let mut wounds: Vec<(f32, V2)> = Vec::new();
         let mut holds: f32 = 0.0;
+        let mut takes = None;
+        let mut ties = None;
         let mut evaded = false;
         let safe = self.safe();
         let mercy = self.mercy > 0.0;
@@ -1272,8 +1349,16 @@ impl Hero {
             m.threats[i].spent = !(safe && goes_on);
             if !safe && damage > 0.0 {
                 holds = holds.max(def.holds);
+                ties = ties.or(def.ties.map(|t| (m.threats[i].enemy, t.cuts)));
+                if def.takes > 0.0 {
+                    takes = Some((m.threats[i].enemy, def.takes));
+                }
                 wounds.push((damage, push));
             }
+        }
+        if self.bursts > 0.0 {
+            wounds.push((self.stats.hp * self.bursts, V2::ZERO));
+            self.bursts = 0.0;
         }
         self.brushed -= dt;
         if self.brushed <= 0.0 {
@@ -1383,7 +1468,8 @@ impl Hero {
         let (amount, push) = worst.unwrap_or_default();
         let total = (amount + burns)
             * crate::world::EASES[usize::from(m.ease.min(2))]
-            * (1.0 - (self.stats.guard + self.boosted(|b| b.guard)).min(0.8));
+            * (1.0 - (self.stats.guard + self.boosted(|b| b.guard)).min(0.8))
+            * (1.0 - self.salted(|g| g.guard));
         if total <= 0.0 {
             return;
         }
@@ -1394,6 +1480,17 @@ impl Hero {
         if amount > 0.0 {
             self.mercy = MERCY;
             self.held = self.held.max(holds);
+            if let Some((enemy, cuts)) = ties {
+                self.tied = Some((enemy, cuts));
+                out.push(Out::Send(ClientMsg::Tied { enemy, on: true }));
+            }
+            if let Some((enemy, part)) = takes {
+                let gold = (self.save.gold as f32 * part) as u32;
+                self.save.gold -= gold.min(self.save.gold);
+                self.save.weighed = self.save.weighed.saturating_add(gold);
+                self.bell = (self.bell - TITHE).max(0.0);
+                out.push(Out::Send(ClientMsg::Tithe { enemy }));
+            }
             self.pos = ground.slide(self.pos, push, c.hero.radius, open);
             let charge = c.hero.toll.charge_hurt;
             self.charge(charge);

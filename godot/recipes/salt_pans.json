@@ -1,0 +1,61 @@
+{
+  "id": 32, "act": 3, "key": "salt_pans", "name": "The Salt Pans", "line": "They look at you until you stay.", "level": 19, "danger": 2.1, "sturdy": 1.8, "helpers": ["salt_saint", "creelman"], "pieces": "act3", "seed": 2, "secs": [220, 700],
+  "size": [228, 196],
+  "ground": ["shingle", "salt"],
+  "masses": { "rock": 6, "water": 3 },
+  "tide": { "low": 34, "rise": 12, "high": 26, "fall": 12 },
+  "flats": { "wade": 0.3, "deep": 9, "dry": ["gate", "rakers", "row", "heap", "harbour", "exit"], "bank": 7, "mounds": 14, "mound": 4 },
+  "sluices": [
+    { "key": "pan_nw", "place": "harbour", "wall": [0, 0, 0, 0, 0], "pool": { "poly": [[-17, -15], [-3, -15], [-3, -2], [-17, -2]] }, "lever": { "at": [-21.4, -8], "radius": 1.6, "hold": 0.8, "shut": 9, "again": 1 } },
+    { "key": "pan_ne", "place": "harbour", "wall": [0, 0, 0, 0, 0], "pool": { "poly": [[3, -15], [17, -15], [17, -2], [3, -2]] }, "lever": { "at": [21.4, -8], "radius": 1.6, "hold": 0.8, "shut": 9, "again": 1 } },
+    { "key": "pan_sw", "place": "harbour", "wall": [0, 0, 0, 0, 0], "pool": { "poly": [[-17, 3], [-3, 3], [-3, 15], [-17, 15]] }, "lever": { "at": [-21.4, 9], "radius": 1.6, "hold": 0.8, "shut": 9, "again": 1 } },
+    { "key": "pan_se", "place": "harbour", "wall": [0, 0, 0, 0, 0], "pool": { "poly": [[3, 3], [17, 3], [17, 15], [3, 15]] }, "lever": { "at": [21.4, 9], "radius": 1.6, "hold": 0.8, "shut": 9, "again": 1 } }
+  ],
+  "places": [
+    { "key": "gate", "piece": "pans_gate", "near": [0.06, 0.34], "way": true, "fire": true },
+    { "key": "white", "piece": "white_pans", "near": [0.26, 0.14], "way": true },
+    { "key": "rakers", "piece": "rakers", "near": [0.2, 0.66], "way": true, "fire": true },
+    { "key": "row", "piece": "saint_row", "near": [0.44, 0.42], "way": true },
+    { "key": "still", "piece": "still_pans", "near": [0.4, 0.88], "way": true },
+    { "key": "heap", "piece": "great_heap", "near": [0.7, 0.8], "way": true, "fire": true },
+    { "key": "harbour", "piece": "harbour_pans", "near": [0.76, 0.36], "way": true, "fire": true },
+    { "key": "exit", "piece": "wreck_gate", "near": [0.94, 0.08], "way": true, "fire": true },
+    { "key": "dead", "piece": "dead_pan", "near": [0.5, 0.07] },
+    { "key": "dead_b", "piece": "dead_pan", "near": [0.95, 0.94] }
+  ],
+  "packs": [
+    {"key": "rakes", "left": 1, "waves": [[{"foe": "gaunt", "n": 9, "within": 3.5}, {"foe": "cockler", "n": 4, "within": 3, "place": "far"}], [{"foe": "wrackman", "n": 1, "within": 1, "place": "far"}, {"foe": "cockler", "n": 7, "within": 3, "place": "left"}]]},
+    {"key": "first_saint", "at": "white/0", "new": ["salt_saint"], "left": 1, "waves": [[{"foe": "salt_saint", "n": 1, "within": 1, "place": "far", "more": false}, {"foe": "cockler", "n": 7, "within": 3}], [{"foe": "cockler", "n": 7, "within": 3, "place": "left", "buried": true}]]},
+    {"key": "anglers", "left": 1, "waves": [[{"foe": "grey_angler", "n": 3, "within": 4}, {"foe": "cockler", "n": 6, "within": 4, "buried": true}], [{"foe": "creelman", "n": 1, "within": 1, "place": "far"}, {"foe": "gaunt", "n": 6, "within": 3, "place": "behind"}]]},
+    {"key": "rakers", "at": "rakers", "mood": "busy", "left": 1, "waves": [[{"foe": "netmender", "n": 2, "within": 2, "more": false}, {"foe": "gaunt", "n": 9, "within": 4}], [{"foe": "wrackman", "n": 2, "within": 2, "place": "left"}, {"foe": "cockler", "n": 6, "within": 3}]]},
+    {"key": "row", "at": "row", "left": 1, "waves": [[{"foe": "salt_saint", "n": 3, "within": 6, "more": false}, {"foe": "cockler", "n": 9, "within": 4}], [{"foe": "wrackman", "n": 2, "within": 3, "place": "far"}, {"foe": "cockler", "n": 6, "within": 3, "place": "behind"}]]},
+    {"key": "round", "mood": "walks", "left": 1, "waves": [[{"foe": "creelman", "n": 2, "within": 2}, {"foe": "wrackman", "n": 1, "within": 1}, {"foe": "cockler", "n": 6, "within": 3}], [{"foe": "grey_angler", "n": 2, "within": 2, "place": "far"}]]},
+    {"key": "still", "at": "still/0", "left": 1, "waves": [[{"foe": "grey_angler", "n": 2, "within": 4}, {"foe": "salt_saint", "n": 1, "within": 2, "place": "far", "more": false}, {"foe": "strandling", "n": 2, "within": 3}], [{"foe": "netmender", "n": 2, "within": 2, "place": "far", "more": false}, {"foe": "cockler", "n": 7, "within": 3, "place": "left"}]]},
+    {"key": "walls", "left": 1, "waves": [[{"foe": "netmender", "n": 2, "within": 2, "more": false}, {"foe": "wrackman", "n": 2, "within": 2}, {"foe": "cockler", "n": 6, "within": 3}]]},
+    {"key": "heap", "at": "heap", "mood": "busy", "new": ["spar_2"], "left": 1, "waves": [[{"foe": "salt_saint", "n": 2, "within": 4, "place": "far", "more": false}, {"foe": "wrackman", "n": 2, "within": 3}, {"foe": "cockler", "n": 7, "within": 4}], [{"foe": "creelman", "n": 2, "within": 2, "place": "far"}, {"foe": "gaunt", "n": 8, "within": 3, "place": "behind"}]]},
+    {"key": "harbour", "at": "harbour", "new": ["harbourmaster"], "left": 0, "waves": [[{"foe": "harbourmaster", "n": 1, "within": 0, "more": false}, {"foe": "cockler", "n": 5, "within": 4}]]},
+    {"key": "last", "at": "exit", "left": 0, "waves": [[{"foe": "salt_saint", "n": 1, "within": 1, "place": "far", "more": false}, {"foe": "netmender", "n": 2, "within": 2, "more": false}, {"foe": "cockler", "n": 8, "within": 4}], [{"foe": "wrackman", "n": 2, "within": 2, "place": "left"}, {"foe": "grey_angler", "n": 2, "within": 2, "place": "right"}, {"foe": "cockler", "n": 5, "within": 3}]]},
+    {"key": "dead", "at": "dead", "off": true, "mood": "asleep", "left": 1, "waves": [[{"foe": "salt_saint", "n": 2, "within": 4, "more": false}, {"foe": "gaunt", "n": 10, "within": 4, "buried": true}]]},
+    {"key": "dead_b", "at": "dead_b", "off": true, "mood": "asleep", "left": 1, "waves": [[{"foe": "salt_saint", "n": 1, "within": 2, "more": false}, {"foe": "wrackman", "n": 2, "within": 3}, {"foe": "cockler", "n": 6, "within": 4, "buried": true}]]},
+    {"key": "strays", "off": true, "mood": "walks", "left": 1, "waves": [[{"foe": "creelman", "n": 1, "within": 1}, {"foe": "wrackman", "n": 1, "within": 1}, {"foe": "cockler", "n": 6, "within": 3}]]},
+    {"key": "strays_b", "off": true, "left": 1, "waves": [[{"foe": "grey_angler", "n": 2, "within": 3}, {"foe": "cockler", "n": 7, "within": 3}]]},
+    {"key": "strays_c", "off": true, "left": 1, "waves": [[{"foe": "salt_saint", "n": 1, "within": 1, "more": false}, {"foe": "netmender", "n": 2, "within": 2, "more": false}, {"foe": "gaunt", "n": 6, "within": 3}]]}
+  ],
+  "events": [
+    { "key": "spar_2", "name": "act3/spar_2", "text": "act3/spar_2_do", "place": "heap", "radius": 2.4, "hold": 5, "keep": 9999, "story": true, "after": ["heap"], "gold": 30 },
+    { "key": "salt", "name": "act3/salt", "text": "act3/salt_do", "place": "rakers", "radius": 3, "keep": 9999, "story": true, "side": true, "carry": { "to": "exit" }, "gold": 40, "gives": "charm" }
+  ],
+  "people": [
+    { "who": "fisher_b", "place": "rakers", "by": [-6.4, -4.4], "yaw": 60, "says": [ { "text": "act3/panman" }, { "text": "act3/panman_done", "after": ["harbour"] } ] },
+    { "who": "sign", "place": "harbour", "by": [4, -16.6], "yaw": 180, "says": [ { "text": "act3/hint_wheel" } ] }
+  ],
+  "lights": { "mesh": "lamp_post", "r": 0.25 },
+  "strewn": [ { "mesh": "salt_heap", "r": 1.0, "n": 18 }, { "mesh": "salt_rake", "r": 0.3, "n": 10 }, { "mesh": "mooring_post", "r": 0.3, "n": 8 }, { "mesh": "salt_sacks", "r": 0.7, "n": 6 } ],
+  "finds": { "chest": 7, "shrine": 2, "note": 6, "gold": 11, "pot": 12 },
+  "notes": ["act3/note_pans", "act3/bottle_6", "act3/note_saints", "act3/note_keys", "act3/bottle_3", "act3/note_boots"],
+  "ways": [
+    { "place": "gate", "to": "saltmere", "arrive": [194.2, 29] },
+    { "place": "exit", "to": "wreck_field", "arrive": [28, 45], "after": ["last", "harbour", "spar_2"] }
+  ],
+  "art": { "wetness": 0.25, "weather": { "spray": 10 } }
+}

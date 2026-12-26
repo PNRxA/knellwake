@@ -142,10 +142,10 @@ impl Bot {
             return input;
         }
         let level = m.level(c);
-        let warded = m
-            .foes
-            .values()
-            .any(|f| c.foe(f.snap.kind).is_some_and(|d| d.key == "heartroot"));
+        let warded = m.foes.values().any(|f| {
+            c.foe(f.snap.kind)
+                .is_some_and(|d| ["heartroot", "nest_root"].contains(&d.key.as_str()))
+        });
         // How far away it seems: what matters comes first, what does not is no target.
         let far = |f: &&crate::mirror::FoeView| {
             let d = c.foe(f.snap.kind)?;
@@ -164,7 +164,7 @@ impl Bot {
                     return None;
                 }
                 "candle" | "boxstump" => off - 6.0,
-                "heartroot" => off - 12.0,
+                "heartroot" | "nest_root" => off - 12.0,
                 "root" if off > 3.4 => return None,
                 "creel" if off > 2.6 => return None,
                 "shriekroot" | "wine_barrel" => return None,
@@ -215,6 +215,20 @@ impl Bot {
                 input.go = self.towards(c, h, m, f.pos);
             }
             return input;
+        }
+        // Somebody hangs up there on a bell of his own: it answers ours.
+        let hangs = m.foes.values().filter(|f| {
+            let d = c.foe(f.snap.kind);
+            f.aloft && !f.is_calm() && d.is_some_and(|d| d.aloft)
+        });
+        let hangs = hangs.min_by(|a, b| a.pos.dist(h.pos).total_cmp(&b.pos.dist(h.pos)));
+        let alone = near.is_none_or(|n| n.pos.dist(h.pos) > 6.0);
+        if let Some(f) = hangs.filter(|f| h.bell >= 100.0 && f.pos.dist(h.pos) < 16.0) {
+            input.toll = f.pos.dist(h.pos) < c.hero.toll.radius - 1.0;
+            if input.toll || alone {
+                input.go = self.towards(c, h, m, f.pos);
+                return input;
+            }
         }
         // (Not to and fro at the edge.)
         let up = |f: &&crate::mirror::FoeView| f.snap.act != Act::Idle;
@@ -464,7 +478,8 @@ impl Bot {
                     let full = m.events.get(i).and_then(|g| g.1.get(k));
                     p.dist(h.pos) < e.radius + 1.0 && full.is_none_or(|f| *f < 0.99)
                 };
-                e.toll > 0.0 && m.ready(c, i) && e.points.iter().enumerate().any(near)
+                let wet = e.dry && m.depth(c, h.pos) > Depth::Dry;
+                e.toll > 0.0 && !wet && m.ready(c, i) && e.points.iter().enumerate().any(near)
             })
     }
 

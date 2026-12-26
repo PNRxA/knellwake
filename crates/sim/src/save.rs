@@ -54,6 +54,8 @@ pub struct Save {
     pub judged: Vec<DealId>,
     /// They have been asked once whether they want it gentler (`Hero::struggles`).
     pub asked: bool,
+    /// Gold of theirs that lies in somebody's scales. It comes back, whatever happens.
+    pub weighed: u32,
 }
 
 /// How a part of the story is called in a tier.
@@ -115,6 +117,7 @@ impl Default for Save {
             undealt: Vec::new(),
             judged: Vec::new(),
             asked: false,
+            weighed: 0,
         }
     }
 }
@@ -177,9 +180,35 @@ fn migrate(v: &mut Value) -> Result<(), SaveError> {
     if version < 4
         && let Some(o) = v.as_object_mut()
     {
+        moved(o);
         o.insert("version".into(), 4.into());
     }
     Ok(())
+}
+
+/// Areas whose old, small versions are gone: their numbers belong to other maps now, much later in
+/// the campaign.
+const GONE: [u64; 2] = [2, 3];
+/// Whoever was there goes on where the second act begins.
+const INSTEAD: u64 = 20;
+
+/// What a save of version 3 says about those: nothing there is cleared, and nobody wakes in the
+/// middle of a map they have never seen.
+fn moved(o: &mut serde_json::Map<String, Value>) {
+    let gone = |v: &Value| v.as_u64().is_some_and(|a| GONE.contains(&a));
+    if let Some(Value::Array(quiet)) = o.get_mut("quiet") {
+        quiet.retain(|q| !gone(&q[1]));
+    }
+    if let Some(Value::Array(ways)) = o.get_mut("ways") {
+        let had = ways.len();
+        ways.retain(|w| !gone(&w[0]));
+        if ways.len() < had {
+            ways.push(serde_json::json!([INSTEAD, 1]));
+        }
+    }
+    if let Some(at) = o.get_mut("at").filter(|a| gone(&a[0])) {
+        *at = serde_json::json!([INSTEAD, 0]);
+    }
 }
 
 impl Save {
@@ -212,6 +241,12 @@ impl Save {
         kept.truncate(points(s.sheet.level));
         s.learned = kept;
         s.judge();
+        s.unweigh(1.0);
+    }
+
+    pub(crate) fn unweigh(&mut self, times: f32) {
+        let gold = std::mem::take(&mut self.weighed) as f32 * times;
+        self.gold = self.gold.saturating_add(gold.round() as u32);
     }
 
     pub fn write(&self) -> String {

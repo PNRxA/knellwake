@@ -75,6 +75,8 @@ pub struct FoeView {
     pub friend: bool,
     /// Nobody has to fight it: cattle, barrels, windfalls.
     pub grazes: bool,
+    /// Out of reach just now.
+    pub aloft: bool,
     track: Track,
 }
 
@@ -88,7 +90,9 @@ impl FoeView {
 
     /// Not under the ground, and no boss between two phases.
     pub fn can_be_hit(&self) -> bool {
-        !self.friend && !matches!(self.snap.act, Act::Hidden | Act::Change | Act::Riding)
+        !self.friend
+            && !self.aloft
+            && !matches!(self.snap.act, Act::Hidden | Act::Change | Act::Riding)
     }
 }
 
@@ -202,6 +206,10 @@ pub struct Mirror {
     pub friends: BTreeMap<PlayerId, Friend>,
     /// How far each of those who are down has been helped up, 0 to 1. Also oneself.
     pub lifts: BTreeMap<PlayerId, f32>,
+    /// Who hangs on whose rope.
+    pub ties: BTreeMap<PlayerId, EnemyId>,
+    /// How full the scales of those who weigh are, 0 to [`SCALES`].
+    pub scales: BTreeMap<EnemyId, u8>,
     /// The trade we are in, or are asked for.
     pub trade: Option<knell_protocol::TradeView>,
     pub threats: Vec<Threat>,
@@ -254,6 +262,8 @@ impl Default for Mirror {
             foes: BTreeMap::new(),
             friends: BTreeMap::new(),
             lifts: BTreeMap::new(),
+            ties: BTreeMap::new(),
+            scales: BTreeMap::new(),
             trade: None,
             threats: Vec::new(),
             shots: Vec::new(),
@@ -481,6 +491,15 @@ impl Mirror {
                     self.gone.pop_front();
                 }
             }
+            ServerMsg::Scales { enemy, full } => {
+                self.scales.insert(*enemy, *full);
+            }
+            ServerMsg::Tied { player, enemy, on } => {
+                self.ties.remove(player);
+                if *on {
+                    self.ties.insert(*player, *enemy);
+                }
+            }
             ServerMsg::Trade(t) => self.trade = Some(t.clone()),
             ServerMsg::TradeOver { .. } => self.trade = None,
             ServerMsg::Lifting { player, part } => {
@@ -519,6 +538,8 @@ impl Mirror {
         self.clouds.clear();
         self.flashes.clear();
         self.pairs.clear();
+        self.ties.clear();
+        self.scales.clear();
         self.events.clear();
         self.errands.clear();
         self.found.clear();
@@ -585,6 +606,7 @@ impl Mirror {
                 face,
                 snap: *e,
                 friend: c.foe(e.kind).is_some_and(|d| d.friend),
+                aloft: false,
                 grazes: c
                     .foe(e.kind)
                     .is_some_and(|d| d.thing && d.last.is_some() || d.startles.is_some()),
@@ -608,8 +630,10 @@ impl Mirror {
             to.max(self.now)
         };
         let now = self.now;
+        let level = self.level(c);
         for f in self.foes.values_mut() {
             (f.pos, f.face) = f.track.at(now);
+            f.aloft = Self::aloft(c, f, level);
         }
         for f in self.friends.values_mut() {
             (f.pos, f.face) = f.track.at(now);
@@ -759,6 +783,7 @@ impl Mirror {
         };
         let mut all: Vec<&PersonDef> = area.def.people.iter().collect();
         all.retain(|p| self.all_done(c, &p.after) && !self.any_done(c, &p.until));
+        all.retain(|p| p.before.is_none_or(|act| !c.released(act)));
         all.sort_by(|a, b| a.at.dist(at).total_cmp(&b.at.dist(at)));
         let mut seen = BTreeSet::new();
         all.retain(|p| seen.insert(&p.who));
@@ -803,13 +828,19 @@ impl Mirror {
 
     pub fn depth(&self, c: &Content, p: V2) -> Depth {
         let area = c.area(self.area.area);
-        area.map_or(Depth::Dry, |a| a.waters.depth(p, self.level(c)))
+        area.map_or(Depth::Dry, |a| {
+            let full = a.waters.pool(p, self.area.open);
+            let least = if full { Depth::Wade } else { Depth::Dry };
+            a.waters.depth(p, self.level(c)).max(least)
+        })
     }
 
     /// What the water does to somebody at `p`: how fast they walk, and where it carries them.
     pub(crate) fn takes(&self, c: &Content, p: V2) -> (f32, V2) {
         let area = c.area(self.area.area);
-        area.map_or((1.0, V2::ZERO), |a| a.waters.takes(p, self.level(c)))
+        area.map_or((1.0, V2::ZERO), |a| {
+            a.waters.takes(p, self.level(c), self.area.open)
+        })
     }
 
     /// How many arms this one has, if it is one of those.
@@ -863,11 +894,41 @@ impl Mirror {
         })
     }
 
+    /// Whether this one hangs out of reach just now.
+    fn aloft(c: &Content, f: &FoeView, level: f32) -> bool {
+        let d = c.foe(f.snap.kind);
+        let lies = f.snap.act == Act::Stagger;
+        d.is_some_and(|d| !lies && (d.below || d.aloft && level > crate::tide::HIGH))
+    }
+
+    /// Who sees whoever stands at `p`, so that they grow a crust.
+    pub fn gazes<'a>(
+        &'a self,
+        c: &'a Content,
+        p: V2,
+    ) -> impl Iterator<Item = (&'a FoeView, &'a crate::content::GazeDef)> {
+        let area = c.area(self.area.area);
+        self.foes.values().filter_map(move |f| {
+            let g = c.foe(f.snap.kind)?.gaze.as_ref()?;
+            let sees = |a: &crate::content::Area| a.ground.sees(f.pos, p, self.area.open);
+            let calm = f.is_calm() || f.snap.act == Act::Stagger;
+            (!calm && f.pos.dist(p) < g.reach && area.is_some_and(sees)).then_some((f, g))
+        })
+    }
+
     /// Health that this attack of this enemy costs at the level of the area.
     pub fn damage(&self, c: &Content, enemy: EnemyId, kind: u8, attack: u8) -> f32 {
         let elite = self.foes.get(&enemy).is_some_and(|f| f.snap.elite);
         let base = attack_def(c, kind, attack).map_or(0.0, |a| a.damage);
-        base * self.hits(c) * if elite { 1.35 } else { 1.0 }
+        let boss = c.foe(kind).is_some_and(|d| d.is_boss());
+        let more = self.friends.values().filter(|f| f.state.is_some()).count();
+        // (He has one blow for each of them, so it has to count.)
+        let size = match (boss, elite) {
+            (true, _) => 1.0 + 0.15 * more as f32,
+            (_, true) => 1.35,
+            _ => 1.0,
+        };
+        base * self.hits(c) * size
     }
 }
 

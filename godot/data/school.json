@@ -1,0 +1,41 @@
+{
+  "id": 36,
+  "act": 3,
+  "key": "school",
+  "name": "The School",
+  "line": "Class is nearly over.",
+  "level": 22,
+  "side": true,
+  "danger": 2.3,
+  "start": [8, 13],
+  "walk": [
+    {"poly": [[0, 0], [16, 0], [16, 11], [0, 11]]},
+    {"poly": [[6, 10], [10, 10], [10, 16], [6, 16]]}
+  ],
+  "props": [
+    {"mesh": "blackboard", "at": [8, 0.6], "r": 0.3, "to": [1.6, 0], "mid": true},
+    {"mesh": "teachers_desk", "at": [4, 2], "r": 0.5, "to": [0.7, 0], "mid": true},
+    {"mesh": "school_desk", "at": [2.6, 4.4], "r": 0.4, "to": [0.5, 0], "mid": true},
+    {"mesh": "school_desk", "at": [2.6, 6.6], "r": 0.4, "to": [0.5, 0], "mid": true},
+    {"mesh": "school_desk", "at": [2.6, 8.8], "r": 0.4, "to": [0.5, 0], "mid": true},
+    {"mesh": "school_desk", "at": [13.4, 4.4], "r": 0.4, "to": [0.5, 0], "mid": true},
+    {"mesh": "school_desk", "at": [13.4, 6.6], "r": 0.4, "to": [0.5, 0], "mid": true},
+    {"mesh": "school_desk", "at": [13.4, 8.8], "r": 0.4, "to": [0.5, 0], "mid": true},
+    {"mesh": "coat_hooks", "at": [15.4, 5], "r": 0.2, "yaw": 90, "to": [2, 0], "mid": true}
+  ],
+  "waypoints": [],
+  "groups": [],
+  "events": [
+    {"key": "twelfth", "name": "act3/twelfth", "text": "act3/twelfth_do", "points": [[9.4, 11.4]], "radius": 1.3, "keep": 9999, "story": true, "side": true, "carry": {"to": [14.2, 2.6]}, "gives": "charm", "gold": 60, "loot": 1}
+  ],
+  "people": [
+    {"who": "teacher", "at": [5.6, 2.4], "yaw": 160, "says": [{"text": "act3/teacher_count"}, {"text": "act3/teacher_after", "after": ["twelfth"]}]},
+    {"who": "child_dim", "at": [8, 6], "yaw": 180, "says": [{"text": "act3/children"}, {"text": "act3/children_after", "after": ["twelfth"]}]}
+  ],
+  "finds": [
+    {"kind": "gold", "at": [1.2, 9.8]}
+  ],
+  "exits": [
+    {"at": [8, 15.2, 1.2], "to": "drowned_village", "arrive": [182, 167]}
+  ]
+}

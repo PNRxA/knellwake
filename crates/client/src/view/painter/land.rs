@@ -14,14 +14,14 @@ pub struct Cells {
     birch: Vec<u8>,
     bush: Vec<u8>,
     berry: Vec<u8>,
-    grass: Vec<u8>,
-    tall: Vec<u8>,
+    pub(super) grass: Vec<u8>,
+    pub(super) tall: Vec<u8>,
     reed: Vec<u8>,
-    fern: Vec<u8>,
+    pub(super) fern: Vec<u8>,
     heather: Vec<u8>,
     thistle: Vec<u8>,
-    flower: Vec<u8>,
-    leaf: Vec<u8>,
+    pub(super) flower: Vec<u8>,
+    pub(super) leaf: Vec<u8>,
     stub: Vec<u8>,
     apple: Vec<u8>,
 }
@@ -40,6 +40,10 @@ pub struct Tones {
     water: u8,
     #[serde(default)]
     wood: u8,
+    #[serde(default)]
+    furrow: u8,
+    #[serde(default)]
+    chalk: u8,
 }
 #[derive(Deserialize, Clone, Debug, Default)]
 pub struct Land {
@@ -48,6 +52,14 @@ pub struct Land {
     /// middle line and width
     #[serde(default)]
     ways: Vec<(Vec<[f32; 2]>, f32)>,
+    /// ploughed fields; hill tops where the chalk comes through
+    #[serde(default)]
+    furrows: Vec<Vec<[f32; 2]>>,
+    #[serde(default)]
+    chalk: Vec<Vec<[f32; 2]>>,
+    /// straw that lies on boards: outline, or a line and its width
+    #[serde(default)]
+    chaff: Vec<(Vec<[f32; 2]>, f32)>,
     /// short grass full of fallen apples
     #[serde(default)]
     orchards: Vec<Vec<[f32; 2]>>,
@@ -118,10 +130,10 @@ impl Land {
 }
 
 /// Roughly normal, mean 0.
-fn bell(r: &mut Dice, sd: f32) -> f32 {
+pub(super) fn bell(r: &mut Dice, sd: f32) -> f32 {
     (r.unit() + r.unit() + r.unit() + r.unit() - 2.0) * 1.732 * sd
 }
-fn one(r: &mut Dice, of: &[u8]) -> u8 {
+pub(super) fn one(r: &mut Dice, of: &[u8]) -> u8 {
     let i = (r.unit() * of.len() as f32) as usize;
     of.get(i.min(of.len().saturating_sub(1)))
         .copied()
@@ -201,7 +213,7 @@ fn crown(l: &Land, seed: u32, &(x, z, size, red): &(f32, f32, f32, u8)) -> Vec<L
 }
 
 /// Cards of one square, packed: x z y u16, cell, ramp, level i8/16, class*8 + sway, phase, sub*2 + mirror.
-struct Bed {
+pub(super) struct Bed {
     out: Vec<u8>,
     x0: f32,
     z0: f32,
@@ -209,8 +221,18 @@ struct Bed {
 /// Cards may lie this far outside of the square they belong to.
 pub const OVER: f32 = 3.5;
 impl Bed {
+    pub(super) fn of(sx: i32, sz: i32) -> Self {
+        Self {
+            out: vec![],
+            x0: sx as f32 * WIDE,
+            z0: sz as f32 * DEEP,
+        }
+    }
+    pub(super) fn done(self) -> Vec<u8> {
+        self.out
+    }
     #[allow(clippy::too_many_arguments)]
-    fn card(
+    pub(super) fn card(
         &mut self,
         r: &mut Dice,
         [x, y, z]: [f32; 3],
@@ -526,6 +548,7 @@ impl Canvas<'_> {
             }
         }
         self.turf(&earth, t.grass);
+        self.ploughed(l, &earth);
         // tufts drawn into the meadow
         let dens = self.more(40.0, 7, 2);
         for (a, b) in round(sx, sz) {
@@ -572,7 +595,113 @@ impl Canvas<'_> {
         for f in &l.floors {
             self.indoors(f, t);
         }
+        self.chaff(l);
         wd
+    }
+    /// Ridge and furrow, turned over last week and never harrowed; and chalk that shows through thin grass.
+    fn ploughed(&mut self, l: &Land, earth: &[bool]) {
+        let t = &l.tones;
+        let off = |all: &[Vec<[f32; 2]>], s: &Self| -> Option<Vec<f32>> {
+            let near = |p: &&Vec<[f32; 2]>| {
+                let x = p.iter().map(|q| q[0]);
+                let z = p.iter().map(|q| q[1]);
+                x.clone().fold(f32::MAX, f32::min) - 1.5 < s.x(BW - 1)
+                    && x.fold(f32::MIN, f32::max) + 1.5 > s.x(0)
+                    && z.clone().fold(f32::MAX, f32::min) - 1.5 < s.z(BH - 1)
+                    && z.fold(f32::MIN, f32::max) + 1.5 > s.z(0)
+            };
+            let of: Vec<Layer> = all
+                .iter()
+                .filter(near)
+                .map(|p| Layer::new("field", p.clone(), None))
+                .collect();
+            (!of.is_empty())
+                .then(|| s.wide(|x, z| of.iter().map(|w| w.off(x, z)).fold(9.0, f32::min)))
+        };
+        if let Some(d) = off(&l.furrows, self) {
+            for j in 0..BH {
+                let gy = self.gy + j as i32;
+                for i in 0..BW {
+                    let k = j * BW + i;
+                    let rag = (self.n2[k] - 0.5) * 1.4 + (self.n3[k] - 0.5) * 0.5;
+                    if earth[k] || d[k] > rag - 0.4 {
+                        continue;
+                    }
+                    // the plough went along the slope, and round every stone
+                    let x = self.x(i);
+                    let own = gy.div_euclid(12) as f32 * 1.7;
+                    let bow = 1.3 * (x * 0.23 + own * 0.1).sin() + 0.8 * (x * 0.9 + own).sin();
+                    let row = (gy + bow.round() as i32).rem_euclid(12);
+                    let lump = self.n3[k] > 0.60;
+                    self.ramp[k] = t.furrow;
+                    self.lev[k] = match row {
+                        0 => 0.7,
+                        1 | 2 => 1.5,
+                        3 | 4 if lump => 5.0,
+                        3 | 4 => 4.2,
+                        5..=7 if lump => 4.3,
+                        5..=7 => 3.4,
+                        _ if lump => 3.2,
+                        _ => 2.5,
+                    };
+                    // stubble that was not turned under
+                    if self.n3[k] > 0.80 && row > 4 {
+                        self.ramp[k] = t.stubble;
+                    }
+                }
+            }
+        }
+        if let Some(d) = off(&l.chalk, self) {
+            let thin = self.more(26.0, 91, 2);
+            for k in 0..BW * BH {
+                let more = (-d[k] / 9.0).clamp(0.0, 1.0);
+                let bare = thin[k] + (self.n3[k] - 0.5) * 0.10 > 0.74 - 0.22 * more;
+                if d[k] < 0.0 && bare && self.ramp[k] != t.stubble {
+                    self.ramp[k] = t.chalk;
+                    self.lev[k] = (3.4 + (self.n1[k] - 0.5) * 2.4 - f32::from(self.n3[k] < 0.24))
+                        .clamp(1.2, 5.2);
+                }
+            }
+        }
+    }
+    /// Loose straw over boards, thin at its edges; it burns like stubble.
+    fn chaff(&mut self, l: &Land) {
+        let t = &l.tones;
+        let of: Vec<Layer> = l
+            .chaff
+            .iter()
+            .map(|(p, w)| Layer::new("chaff", p.clone(), (*w > 0.0).then_some(*w)))
+            .filter(|w| {
+                w.lo[0] - 2.0 < self.x(BW - 1)
+                    && w.lo[1] - 2.0 < self.z(BH - 1)
+                    && w.hi[0] + 2.0 > self.x(0)
+                    && w.hi[1] + 2.0 > self.z(0)
+            })
+            .collect();
+        if of.is_empty() {
+            return;
+        }
+        let d = self.wide(|x, z| of.iter().map(|w| w.off(x, z)).fold(9.0, f32::min));
+        let seed = self.p.recipe.seed;
+        let heaps = self.more(30.0, 95, 2);
+        for j in 0..BH {
+            let gy = self.gy + j as i32;
+            for i in 0..BW {
+                let k = j * BW + i;
+                let edge = d[k] + (self.n2[k] - 0.5) * 2.2;
+                let stalk = Dice::new(seed, (self.gx + i as i32).div_euclid(8), gy, 477).unit();
+                if edge > 0.9 || (edge > -0.5 && stalk < 0.45 + 0.4 * (edge + 0.5)) {
+                    continue;
+                }
+                let up = (heaps[k] - 0.5) * 3.2;
+                self.ramp[k] = if stalk > 0.80 || heaps[k] > 0.66 {
+                    t.straw
+                } else {
+                    t.stubble
+                };
+                self.lev[k] = (3.3 + up + (stalk - 0.5) * 2.2 + (self.n1[k] - 0.5)).clamp(1.2, 5.4);
+            }
+        }
     }
     /// Boards that feet have worn pale, or straw on beaten earth.
     fn indoors(&mut self, &(x0, z0, x1, z1, kind): &(f32, f32, f32, f32, u8), t: &Tones) {
@@ -732,7 +861,10 @@ impl Canvas<'_> {
                     continue;
                 };
                 let (mx, mz) = (left + w * 0.5, z + dz + h * 0.5);
-                let k = ys.start * BW + xs.start;
+                // (asked in its middle: its near end may lie beyond this canvas, and the neighbour has to say the same)
+                let ci = self.i(mx).clamp(0, BW as i32 - 1) as usize;
+                let cj = self.j(mz).clamp(0, BH as i32 - 1) as usize;
+                let k = cj * BW + ci;
                 if !earth[k] || self.n1[k] + 0.4 * (self.n2[k] - 0.5) <= 0.50 {
                     continue;
                 }
@@ -1010,6 +1142,11 @@ impl Canvas<'_> {
             for _ in 0..if *red == 2 { 260 } else { 1000 } {
                 let (a, w) = (d.unit() * TAU, bell(&mut d, 1.05).abs() * 2.0);
                 let more = (d.unit() * 3.0).floor() - 1.5;
+                if w > 3.5 {
+                    // (farther than the 4.5 m within which a canvas asks for this tree)
+                    d.unit();
+                    continue;
+                }
                 self.leaf(
                     &mut d,
                     x + w * a.cos() * 1.2,
@@ -1197,11 +1334,7 @@ impl Canvas<'_> {
     fn plants(&self, l: &Land, sx: i32, sz: i32, wd: &[f32]) -> Vec<u8> {
         let (t, c) = (&l.tones, &l.cells);
         let seed = self.p.recipe.seed;
-        let mut b = Bed {
-            out: vec![],
-            x0: sx as f32 * WIDE,
-            z0: sz as f32 * DEEP,
-        };
+        let mut b = Bed::of(sx, sz);
         let home = |x: f32, z: f32| Painter::square(x, z) == (sx, sz);
         for (n, tree) in l.trees.iter().enumerate().filter(|t| home(t.1.0, t.1.1)) {
             let &(x, z, _, red) = tree;

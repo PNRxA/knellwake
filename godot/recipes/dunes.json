@@ -1,0 +1,55 @@
+{
+  "id": 30, "act": 3, "key": "dunes", "name": "The Dunes", "line": "The sea is behind the next hill.", "level": 17, "danger": 1.4, "sturdy": 1.5, "helpers": ["creelman"], "pieces": "act3", "seed": 3, "secs": [200, 640],
+  "size": [232, 192],
+  "ground": ["sand", "wet_sand"],
+  "masses": { "rock": 9, "thicket": 1 },
+  "tide": { "low": 34, "rise": 12, "high": 30, "fall": 12 },
+  "flats": { "wade": 0.25, "deep": 0.6, "dry": [], "only": ["beach", "ship"] },
+  "places": [
+    { "key": "gate", "piece": "dune_gate", "near": [0.06, 0.3], "way": true, "fire": true },
+    { "key": "hollow", "piece": "hollow", "near": [0.2, 0.16], "way": true },
+    { "key": "fences", "piece": "fence_pass", "near": [0.36, 0.42], "way": true },
+    { "key": "yard", "piece": "fisher_yard", "near": [0.2, 0.8], "way": true, "fire": true },
+    { "key": "creels", "piece": "creel_pass", "near": [0.5, 0.84], "way": true },
+    { "key": "bones", "piece": "whale_bones", "near": [0.58, 0.3], "way": true, "fire": true },
+    { "key": "beach", "piece": "beach", "near": [0.8, 0.62], "way": true, "fire": true },
+    { "key": "ship", "piece": "ship_side", "near": [0.94, 0.24], "way": true },
+    { "key": "shells", "piece": "shell_bank", "near": [0.76, 0.07] },
+    { "key": "hut", "piece": "lost_hut", "near": [0.04, 0.6] }
+  ],
+  "packs": [
+    {"key": "first", "at": "hollow", "new": ["cockler", "grey_angler"], "left": 1, "waves": [[{"foe": "cockler", "n": 7, "within": 3.5}], [{"foe": "cockler", "n": 5, "within": 3, "place": "left", "buried": true}, {"foe": "grey_angler", "n": 1, "within": 1, "place": "far"}]]},
+    {"key": "blown", "mood": "walks", "left": 1, "waves": [[{"foe": "stookling", "n": 9, "within": 3.5}, {"foe": "rookwife", "n": 1, "within": 1, "place": "far", "more": false}], [{"foe": "gaunt", "n": 7, "within": 3, "place": "behind"}]]},
+    {"key": "fences", "at": "fences/0", "new": ["creelman"], "left": 1, "waves": [[{"foe": "creelman", "n": 1, "within": 1, "place": "far"}, {"foe": "cockler", "n": 7, "within": 3}], [{"foe": "creelman", "n": 1, "within": 1, "place": "left"}, {"foe": "cockler", "n": 6, "within": 3, "place": "right"}]]},
+    {"key": "lost_boat", "mood": "busy", "left": 1, "waves": [[{"foe": "gaunt", "n": 9, "within": 3.5}, {"foe": "mourner", "n": 2, "within": 2, "place": "far"}], [{"foe": "cockler", "n": 7, "within": 3, "place": "left"}]]},
+    {"key": "yard", "at": "yard", "mood": "busy", "new": ["wrackman"], "left": 1, "waves": [[{"foe": "wrackman", "n": 1, "within": 1}, {"foe": "cockler", "n": 7, "within": 3}], [{"foe": "wrackman", "n": 1, "within": 1, "place": "far"}, {"foe": "stookling", "n": 7, "within": 3, "place": "left"}]]},
+    {"key": "creels", "at": "creels", "left": 1, "waves": [[{"foe": "creelman", "n": 2, "within": 2, "place": "far"}, {"foe": "wrackman", "n": 1, "within": 1}, {"foe": "cockler", "n": 6, "within": 3}]]},
+    {"key": "round", "mood": "walks", "left": 1, "waves": [[{"foe": "grey_angler", "n": 2, "within": 2}, {"foe": "cockler", "n": 6, "within": 3}], [{"foe": "wrackman", "n": 1, "within": 1, "place": "far"}, {"foe": "gaunt", "n": 6, "within": 3, "place": "behind"}]]},
+    {"key": "bones", "at": "bones/0", "left": 1, "waves": [[{"foe": "wrackman", "n": 2, "within": 3}, {"foe": "grey_angler", "n": 1, "within": 1, "place": "far"}, {"foe": "cockler", "n": 7, "within": 4, "buried": true}], [{"foe": "creelman", "n": 1, "within": 1, "place": "far"}, {"foe": "cockler", "n": 7, "within": 3, "place": "behind"}]]},
+    {"key": "last", "at": "beach", "left": 0, "waves": [[{"foe": "cockler", "n": 9, "within": 4, "buried": true}, {"foe": "creelman", "n": 1, "within": 1, "place": "far"}], [{"foe": "wrackman", "n": 2, "within": 2, "place": "left"}, {"foe": "grey_angler", "n": 2, "within": 2, "place": "right"}, {"foe": "cockler", "n": 6, "within": 3}]]},
+    {"key": "shells", "at": "shells", "off": true, "mood": "asleep", "left": 1, "waves": [[{"foe": "cockler", "n": 11, "within": 4, "buried": true}, {"foe": "wrackman", "n": 1, "within": 1, "place": "far"}]]},
+    {"key": "hut", "at": "hut", "off": true, "mood": "busy", "left": 1, "waves": [[{"foe": "gaunt", "n": 9, "within": 4}, {"foe": "creelman", "n": 1, "within": 1, "place": "far"}], [{"foe": "wrackman", "n": 1, "within": 1, "place": "far"}, {"foe": "cockler", "n": 6, "within": 3}]]},
+    {"key": "strays", "off": true, "mood": "walks", "left": 1, "waves": [[{"foe": "creelman", "n": 2, "within": 2}, {"foe": "cockler", "n": 6, "within": 3}]]},
+    {"key": "strays_b", "off": true, "left": 1, "waves": [[{"foe": "grey_angler", "n": 2, "within": 3}, {"foe": "gaunt", "n": 7, "within": 3}]]},
+    {"key": "strays_c", "off": true, "mood": "asleep", "left": 1, "waves": [[{"foe": "wrackman", "n": 2, "within": 2}, {"foe": "stookling", "n": 6, "within": 3}]]},
+    {"key": "strays_d", "off": true, "left": 1, "waves": [[{"foe": "hurdle_ram", "n": 2, "within": 2}, {"foe": "cockler", "n": 7, "within": 3}]]}
+  ],
+  "events": [
+    { "key": "signal", "name": "act3/signal", "text": "act3/signal_do", "place": "beach", "radius": 2.2, "hold": 3, "keep": 9999, "story": true, "after": ["last"], "gold": 30 },
+    { "key": "net", "name": "act3/net", "text": "act3/net_do", "place": "yard", "radius": 2.2, "hold": 8, "keep": 9999, "story": true, "side": true, "gold": 40, "gives": "gloves" }
+  ],
+  "people": [
+    { "who": "osk", "place": "gate", "by": [-2, -3.6], "yaw": 60, "says": [ { "text": "act3/osk_dunes" }, { "text": "act3/osk_dunes_2", "after": ["signal"] } ] },
+    { "who": "fisher_a", "place": "yard", "by": [-6.6, -3.6], "yaw": 60, "says": [ { "text": "act3/fisher_net" }, { "text": "act3/fisher_net_done", "after": ["net"] } ] },
+    { "who": "lampman", "place": "beach", "by": [-9, -6], "yaw": 80, "says": [ { "text": "act3/wick_beach" }, { "text": "act3/wick_lit", "after": ["signal"] } ] }
+  ],
+  "lights": { "mesh": "lamp_post", "r": 0.25 },
+  "strewn": [ { "mesh": "driftwood", "r": 0.35, "to": [1.1, 0], "mid": true, "n": 22 }, { "mesh": "boat_wreck", "r": 1.1, "to": [2, 0], "mid": true, "n": 7 }, { "mesh": "net_rack", "r": 0.4, "to": [1.2, 0], "mid": true, "n": 7 }, { "mesh": "mooring_post", "r": 0.3, "n": 12 } ],
+  "finds": { "chest": 7, "shrine": 2, "note": 7, "gold": 11, "pot": 14 },
+  "notes": ["act3/note_fence", "act3/bottle_7", "act3/note_tides", "act3/note_hut", "act3/bottle_2", "act3/note_shells", "act3/bottle_9"],
+  "ways": [
+    { "place": "gate", "to": "threshing_hill", "arrive": [136, 23.5] },
+    { "place": "ship", "to": "lightship", "arrive": [4, 6], "after": ["last", "signal"] }
+  ],
+  "art": { "wetness": 0.25, "weather": { "spray": 10 } }
+}

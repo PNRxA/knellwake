@@ -25,6 +25,15 @@ struct Lob {
     t: f32,
     dur: f32,
 }
+/// A beam that comes down from a burning roof.
+struct Beam {
+    node: Gd<MeshInstance3D>,
+    p: V3,
+    yaw: f32,
+    t: f32,
+    /// seconds until it lies there
+    fall: f32,
+}
 struct Bird {
     p: V3,
     v: V3,
@@ -38,6 +47,7 @@ pub(super) struct Harvest {
     mat: Option<Gd<ShaderMaterial>>,
     patches: Vec<Patch>,
     lobs: Vec<Lob>,
+    beams: Vec<Beam>,
     birds: Vec<Bird>,
     burnt: Vec<V3>,
     grown: Vec<V3>,
@@ -260,7 +270,7 @@ impl Fx {
     /// Flames that lick over something: `h` metres high, `r` metres wide.
     pub fn blaze(&mut self, p: V3, r: f32, h: f32, n: usize, seed: f32) {
         let fire = self.a.ramp.fire;
-        let k = (self.t * 12.0).floor();
+        let k = self.beat();
         for i in 0..n {
             let f = i as f32;
             let a = f * 2.4 + seed * 7.0;
@@ -288,6 +298,208 @@ impl Fx {
             );
         }
     }
+    /// How fast fire changes its shape. With reduced flash it only sways.
+    fn beat(&self) -> f32 {
+        if self.soft {
+            0.0
+        } else {
+            (self.t * 12.0).floor()
+        }
+    }
+    /// A wall of fire across a way, `half` metres to each side, that goes towards `dir`; what is behind it burns as squares.
+    /// Call it every frame.
+    pub fn fire_front(&mut self, p: V3, dir: V3, half: f32, dt: f32) {
+        let r = self.a.ramp;
+        let on = V3::new(dir.x, 0.0, dir.z).normalized_or_zero();
+        let side = V3::new(on.z, 0.0, -on.x);
+        let k = self.beat();
+        let n = (half / 0.30) as i32;
+        for row in 0..3 {
+            let back = row as f32;
+            for i in -n..=n {
+                let a = i as f32 * 0.30 + back * 0.11;
+                let e = a / half;
+                // (every tongue has its own height and keeps it; the middle runs ahead)
+                let d = ((i * 37 + row * 91).rem_euclid(101)) as f32 / 101.0;
+                let sway = 0.5 + 0.5 * (self.t * 0.8 + d * 9.0 + a).sin();
+                let leap = if self.soft {
+                    sway
+                } else {
+                    (k * (0.4 + 0.4 * d) + d * 40.0).sin().abs()
+                };
+                let tall =
+                    (1.5 - 0.7 * e * e) * (0.45 + 0.75 * d * d + 0.22 * leap) * (1.0 - 0.18 * back);
+                let q = p + side * a - on * (back * 0.42 + 1.3 * e * e + 0.35 * d);
+                let level = if self.soft { -1.7 } else { -0.9 } - 0.5 * back;
+                self.flame(q, tall * PPM_F, 6.0 + 6.0 * d, d * 3.0, r.fire, level);
+            }
+        }
+        for a in [-0.6, 0.0, 0.6] {
+            let q = p + side * (a * half) + on * 0.6 + V3::UP * 1.1;
+            let much = if self.soft {
+                2.6
+            } else {
+                3.0 + 0.3 * (k * 0.9 + a * 5.0).sin()
+            };
+            self.light(q, 5.5, much, Hue::Candle, a == 0.0);
+        }
+        // smoke rolls over it and forwards; sparks and burning straw fly ahead
+        for i in 0..6u8 {
+            let a = (f32::from(i) - 2.5) / 2.9 * half;
+            let e = a / half;
+            let q = p + side * a + on * (-0.7 - 1.3 * e * e) + V3::UP * (1.0 - 0.4 * e * e);
+            let lean = on * (0.9 + 0.5 * f32::from(i % 3));
+            self.plume(
+                700 + u32::from(i),
+                q,
+                12,
+                (lean, 2.9, 0.6),
+                (r.char, 1.9, true),
+            );
+        }
+        if self.rng.unit() < dt * 2.0 {
+            let q =
+                p + side * (self.rng.range(-1.0, 1.0) * half) + V3::UP * self.rng.range(1.2, 1.9);
+            let v = on * self.rng.range(0.2, 1.5) + V3::UP * self.rng.range(1.0, 1.8);
+            let look = Look {
+                drag: 0.35,
+                l0: 2.6,
+                l1: 0.8,
+                flag: 0.0,
+                ..LOOK
+            };
+            self.part(q, v, "smoke", r.char, 2.2, look);
+        }
+        if self.rng.unit() < dt * if self.soft { 9.0 } else { 26.0 } {
+            let q =
+                p + side * (self.rng.range(-1.0, 1.0) * half) + V3::UP * self.rng.range(0.3, 1.6);
+            let v = on * self.rng.range(1.0, 4.0) + V3::UP * self.rng.range(0.8, 2.8);
+            let look = Look {
+                drag: 0.4,
+                l0: if self.soft { 3.4 } else { 5.0 },
+                l1: 1.5,
+                ..LOOK
+            };
+            let shape = if self.rng.unit() < 0.3 {
+                "dot2"
+            } else {
+                "dot1"
+            };
+            self.part(q, v, shape, r.ember, 1.4, look);
+        }
+    }
+    /// A burning beam is about to come down here, in `fall` seconds; it lies and burns, and is gone after a while.
+    pub fn beam(&mut self, p: V3, fall: f32) {
+        let mut node = self
+            .a
+            .named("beam_fallen", 12.0, 90 + self.harvest.beams.len());
+        node.set_visible(false);
+        self.root.add_child(&node);
+        let yaw = self.rng.range(-0.7, 0.7);
+        self.harvest.beams.push(Beam {
+            node,
+            p: V3::new(p.x, 0.0, p.z),
+            yaw,
+            t: 0.0,
+            fall: fall.max(0.3),
+        });
+    }
+    /// Embers and chaff trickle from where it will break; it falls in less than half a second; dust, sparks, a low fire along it.
+    fn tick_beams(&mut self, h: &mut Harvest, dt: f32) {
+        const DROP: f32 = 0.42;
+        const LIES: f32 = 5.5;
+        let r = self.a.ramp;
+        for b in &mut h.beams {
+            let was = b.t;
+            b.t += dt;
+            let left = b.fall - b.t;
+            if left > 0.0 {
+                if self.rng.unit() < dt * 22.0 {
+                    let q = b.p + self.rng.ball() * 0.9;
+                    let q = V3::new(q.x, 3.6, q.z);
+                    let look = Look {
+                        g: 6.0,
+                        l0: 3.2,
+                        l1: 1.6,
+                        ..LOOK
+                    };
+                    let ramp = if self.rng.unit() < 0.5 {
+                        r.ember
+                    } else {
+                        r.straw
+                    };
+                    self.part(q, V3::ZERO, "dot2", ramp, 1.0, look);
+                }
+                if left < DROP {
+                    let u = 1.0 - left / DROP;
+                    let turn = V3::new(0.0, b.yaw, 0.5 * (1.0 - u));
+                    let up = 5.2 * (1.0 - u * u);
+                    b.node.set_visible(true);
+                    b.node.set_global_transform(Transform3D::new(
+                        Basis::from_euler(EulerOrder::YXZ, turn),
+                        snap(b.p + V3::UP * up),
+                    ));
+                }
+                continue;
+            }
+            if was < b.fall {
+                b.node.set_visible(true);
+                self.dust(b.p, 16, 0.8, 3.0, true);
+                self.straw(b.p + V3::UP * 0.3, 14, 3.0, V3::ZERO);
+                let n = if self.soft { 6 } else { 20 };
+                self.sparks(b.p + V3::UP * 0.3, V3::UP, n, 5.5, r.ember, 1.3);
+                self.trauma = self.trauma.max(if self.soft { 0.15 } else { 0.4 });
+            }
+            let lies = b.t - b.fall;
+            let sink = ((lies - LIES) / 1.2).clamp(0.0, 1.0);
+            let hop = 0.10 * (lies * 14.0).sin().max(0.0) * (1.0 - lies * 4.0).max(0.0);
+            let turn = Basis::from_axis_angle(V3::UP, b.yaw);
+            let at = snap(b.p + V3::UP * (hop - 0.42 * sink));
+            b.node.set_global_transform(Transform3D::new(turn, at));
+            let hot = 1.0 - sink;
+            let along = turn * V3::RIGHT;
+            // (most of it in the break and at one end; between them bare, glowing wood)
+            for i in 0..11u8 {
+                let k = f32::from(i);
+                let d = (k * 0.618 + b.yaw * 5.3).fract();
+                let own = (k * 0.377 + b.yaw * 2.1).rem_euclid(1.0);
+                let heart = if i < 5 { 0.05 } else { 1.15 * b.yaw.signum() };
+                let x = if i < 9 {
+                    heart + (own - 0.5) * 0.9 * (0.4 + d)
+                } else {
+                    (own - 0.5) * 2.8
+                };
+                let lick = if self.soft {
+                    0.7
+                } else {
+                    (self.beat() * (0.35 + 0.6 * d) + d * 30.0).sin().abs()
+                };
+                let big = if i % 4 == 0 {
+                    1.0
+                } else {
+                    0.12 + 0.5 * own * own
+                };
+                let tall = big * (0.42 + 0.50 * d + 0.22 * lick) * hot * (lies * 4.0).min(1.0);
+                let q = b.p + along * x + V3::new(0.0, 0.16 + 0.12 * own, 0.10 * (d - 0.5));
+                self.flame(
+                    q,
+                    tall * PPM_F,
+                    2.5 + 5.5 * big,
+                    d * 3.0,
+                    r.fire,
+                    -0.5 - 0.7 * own,
+                );
+            }
+            self.light(b.p + V3::UP * 0.8, 2.8, 1.0 * hot, Hue::Candle, false);
+        }
+        h.beams.retain_mut(|b| {
+            let on = b.t < b.fall + LIES + 1.2;
+            if !on {
+                b.node.queue_free();
+            }
+            on
+        });
+    }
     /// Whether the ground burns here.
     pub fn on_fire(&self, p: V3) -> bool {
         let here = |q: &Patch| (q.p.x - p.x).abs() < 0.7 && (q.p.z - p.z).abs() < 0.7;
@@ -296,7 +508,7 @@ impl Fx {
     /// One burning square: a ragged wall of flame towards whatever is still whole, low fire with gaps behind it.
     fn burning_square(&mut self, q: &Patch, squares: &HashSet<(i32, i32)>, dt: f32) {
         let u = (q.t * 2.5).min(1.0) * ((q.burn - q.t) * 1.2).min(1.0);
-        let k = (self.t * 12.0).floor();
+        let k = self.beat();
         let fire = self.a.ramp.fire;
         let (cx, cz) = (q.p.x.floor() as i32, q.p.z.floor() as i32);
         let dice = |i: i32| {
@@ -318,13 +530,37 @@ impl Fx {
             front = true;
             let n = V3::new(x as f32, 0.0, z as f32);
             let along = V3::new(n.z, 0.0, n.x);
-            for i in 0..if thin { 2 } else { 4 } {
+            // The edge wanders inwards, never out over ground that does not burn: here it stands high and close, there it has
+            // nearly gone out. Neighbours ask the same slow waves, so it is one line and not a row of squares.
+            let wave = |w: V3| {
+                let a = (w.x * 0.83 + w.z * 1.31).sin() + (w.x * 1.9 - w.z * 0.7 + 2.0).sin();
+                0.5 + 0.25 * a
+            };
+            for i in 0..if thin { 2 } else { 5 } {
                 let r = dice(d as i32 * 7 + i);
-                let place = n * (0.30 + 0.34 * r) + along * ((i as f32 + r) * 0.25 - 0.5);
+                let s = dice(d as i32 * 7 + i + 90);
+                let side = (i as f32 + 0.5 + 1.3 * (s - 0.5)) * 0.2 - 0.5;
+                let at = q.p + along * side;
+                let w = wave(at);
+                if r < 0.34 - 0.5 * w {
+                    continue;
+                }
+                let place = n * (0.46 - 0.62 * (1.0 - w) * (0.4 + 0.6 * s) - 0.16 * r);
                 // tongues of very different height; each leaps up in its own time
-                let leap = (k * (0.5 + 0.5 * r) + r * 40.0).sin().abs();
-                let tall = (0.28 + 0.75 * r * r + 0.35 * leap) * u;
-                self.flame(q.p + place, tall * PPM_F, 4.0 + 3.5 * r, r * 3.0, fire, 0.4);
+                let leap = if self.soft {
+                    0.6
+                } else {
+                    (k * (0.35 + 0.65 * r) + r * 40.0).sin().abs()
+                };
+                let tall = (0.16 + (0.95 * r * r + 0.35 * leap) * (0.25 + 1.1 * w)) * u;
+                self.flame(
+                    at + place,
+                    tall * PPM_F,
+                    3.0 + 5.0 * r * w,
+                    r * 3.0 + s,
+                    fire,
+                    -0.5 - 0.6 * s,
+                );
             }
         }
         let low = u * (1.0 - 0.45 * (q.t / q.burn));
@@ -341,7 +577,7 @@ impl Fx {
                 3.0 + 2.5 * r,
                 r,
                 fire,
-                0.0,
+                -0.8,
             );
         }
         if front && q.id.is_multiple_of(2) {
@@ -356,22 +592,22 @@ impl Fx {
         let r = self.a.ramp;
         if self.rng.unit()
             < dt * if thin {
-                0.3
+                0.2
             } else if front {
-                1.6
+                0.7
             } else {
-                0.4
+                0.08
             }
         {
             let look = Look {
                 drag: 0.35,
-                l0: 3.4,
-                l1: 1.2,
+                l0: 2.0,
+                l1: 0.6,
                 flag: 0.0,
                 ..LOOK
             };
             let v = V3::new(self.rng.range(0.3, 1.1), self.rng.range(1.1, 1.9), -0.2);
-            self.part(q.p + V3::new(0.0, 0.7, 0.0), v, "dust", r.char, 1.9, look);
+            self.part(q.p + V3::new(0.0, 0.7, 0.0), v, "smoke", r.char, 1.9, look);
         }
         if self.rng.unit() < dt * if front { 5.0 } else { 1.5 } {
             let look = Look {
@@ -587,6 +823,7 @@ impl Fx {
             on
         });
         let step = (t * 12.0).floor() / 12.0;
+        self.tick_beams(&mut h, dt);
         let mut landed = vec![];
         for l in &mut h.lobs {
             l.t += dt;

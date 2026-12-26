@@ -113,7 +113,16 @@ pub fn next(c: &Content, m: &Mirror, me: V2, open: impl Fn(&str) -> bool) -> Opt
             return say(format!("Find and defeat {}", f.name), None);
         }
     }
-    None
+    // What comes after it is shut: this is as far as it goes in this release.
+    let on = a.def.exits.iter().any(|e| {
+        let to = c.areas.iter().position(|b| b.def.key == e.to);
+        to > place(&a.def.key) && c.leads(&e.to).is_none()
+    });
+    let words = "You have come to the end of the road, for now";
+    on.then(|| Next {
+        words: words.into(),
+        at: None,
+    })
 }
 
 #[cfg(test)]

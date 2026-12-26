@@ -1,0 +1,53 @@
+{
+  "id": 37, "act": 3, "key": "sea_wall", "name": "The Sea Wall", "line": "It has only ever wanted one stone more.", "level": 23, "danger": 3.3, "sturdy": 2.4, "helpers": ["creelman", "buoyman"], "pieces": "act3", "seed": 3, "secs": [170, 620],
+  "size": [376, 124],
+  "ground": ["wet_sand", "wall_top"],
+  "masses": { "rock": 3, "water": 5 },
+  "tide": { "low": 34, "rise": 12, "high": 28, "fall": 12 },
+  "flats": { "wade": 0.3, "deep": 9, "dry": ["start", "run", "steps", "house", "run_b", "breach", "steps_b", "tower"], "bank": 12, "mounds": 6, "mound": 4 },
+  "calm": 1,
+  "places": [
+    { "key": "start", "piece": "wall_start", "near": [0.065, 0.35], "way": true, "fire": true },
+    { "key": "run", "piece": "wall_run", "near": [0.175, 0.35], "way": true },
+    { "key": "steps", "piece": "wall_steps", "near": [0.29, 0.35], "way": true },
+    { "key": "house", "piece": "wall_house", "near": [0.405, 0.35], "way": true, "fire": true },
+    { "key": "run_b", "piece": "wall_run", "near": [0.515, 0.35], "way": true },
+    { "key": "breach", "piece": "breach", "near": [0.64, 0.35], "way": true, "fire": true },
+    { "key": "steps_b", "piece": "wall_steps", "near": [0.77, 0.35], "way": true },
+    { "key": "tower", "piece": "wall_tower", "near": [0.89, 0.35], "way": true, "fire": true },
+    { "key": "flat", "piece": "low_flat", "near": [0.34, 0.86] },
+    { "key": "flat_b", "piece": "low_flat", "near": [0.52, 0.86] }
+  ],
+  "packs": [
+    {"key": "start", "left": 1, "waves": [[{"foe": "strandling", "n": 4, "within": 4}, {"foe": "cockler", "n": 8, "within": 4}], [{"foe": "wrackman", "n": 2, "within": 2, "place": "far"}, {"foe": "cockler", "n": 6, "within": 3, "place": "left"}], [{"foe": "grey_angler", "n": 2, "within": 2, "place": "far"}, {"foe": "cockler", "n": 7, "within": 3, "place": "right"}]]},
+    {"key": "rowers", "at": "run", "left": 1, "waves": [[{"foe": "oarsman", "n": 8, "within": 1.5, "more": false}, {"foe": "creelman", "n": 1, "within": 1, "place": "far"}], [{"foe": "strandling", "n": 3, "within": 3, "place": "behind"}, {"foe": "cockler", "n": 6, "within": 3}], [{"foe": "buoyman", "n": 2, "within": 2, "place": "far"}, {"foe": "wrackman", "n": 1, "within": 1, "place": "left"}, {"foe": "cockler", "n": 5, "within": 3}]]},
+    {"key": "steps", "at": "steps", "left": 1, "waves": [[{"foe": "strandling", "n": 4, "within": 4}, {"foe": "buoyman", "n": 2, "within": 3}], [{"foe": "strandling", "n": 3, "within": 3, "place": "far"}, {"foe": "wrackman", "n": 2, "within": 2, "place": "left"}, {"foe": "cockler", "n": 6, "within": 3, "place": "right"}]]},
+    {"key": "menders", "left": 1, "waves": [[{"foe": "netmender", "n": 2, "within": 2, "more": false}, {"foe": "grey_angler", "n": 2, "within": 3}, {"foe": "cockler", "n": 7, "within": 3}], [{"foe": "creelman", "n": 2, "within": 2, "place": "far"}, {"foe": "wrackman", "n": 1, "within": 1}], [{"foe": "strandling", "n": 4, "within": 3, "place": "left"}, {"foe": "buoyman", "n": 1, "within": 1, "place": "far"}]]},
+    {"key": "watch", "mood": "walks", "left": 1, "waves": [[{"foe": "wrackman", "n": 2, "within": 2}, {"foe": "creelman", "n": 1, "within": 1}, {"foe": "gaunt", "n": 7, "within": 3}], [{"foe": "salt_saint", "n": 1, "within": 1, "place": "far", "more": false}, {"foe": "cockler", "n": 8, "within": 3, "place": "behind"}]]},
+    {"key": "house", "at": "house", "mood": "busy", "new": ["the mason"], "left": 1, "waves": [[{"foe": "netmender", "n": 2, "within": 2, "more": false}, {"foe": "wrackman", "n": 2, "within": 3}, {"foe": "gaunt", "n": 9, "within": 4}], [{"foe": "shallow_twin", "n": 2, "within": 2, "place": "far"}, {"foe": "cockler", "n": 7, "within": 3, "place": "left"}], [{"foe": "wrackman", "n": 2, "within": 2, "place": "right"}, {"foe": "buoyman", "n": 2, "within": 2, "place": "far"}, {"foe": "cockler", "n": 5, "within": 3}]]},
+    {"key": "second_crew", "at": "run_b", "new": ["two crews"], "left": 1, "waves": [[{"foe": "oarsman", "n": 8, "within": 1.5, "more": false}], [{"foe": "oarsman", "n": 8, "within": 1.5, "place": "far", "more": false}]]},
+    {"key": "eel", "at": "breach", "new": ["eel_father"], "left": 0, "waves": [[{"foe": "eel_father", "n": 1, "within": 0, "more": false}, {"foe": "cockler", "n": 5, "within": 4}]]},
+    {"key": "flat", "at": "flat", "off": true, "mood": "asleep", "left": 1, "waves": [[{"foe": "strandling", "n": 4, "within": 3}, {"foe": "buoyman", "n": 2, "within": 3}]]},
+    {"key": "flat_b", "at": "flat_b", "off": true, "mood": "asleep", "left": 1, "waves": [[{"foe": "wrackman", "n": 3, "within": 3}, {"foe": "cockler", "n": 6, "within": 4, "buried": true}]]}
+  ],
+  "events": [
+    { "key": "flood", "name": "act3/flood", "text": "act3/flood_do", "place": "breach/1", "radius": 2.4, "keep": 9999, "story": true, "after": ["eel"], "gold": 50, "loot": 2, "gives": "boots", "outrun": { "to": "tower", "speed": 4.1, "wait": 4 } }
+  ],
+  "people": [
+    { "who": "mason", "place": "house", "by": [-2, -3.6], "yaw": 170, "says": [ { "text": "act3/mason" }, { "text": "act3/mason_after", "after": ["eel"] } ] },
+    { "who": "sign", "place": "breach", "by": [-14, 6], "yaw": 60, "until": ["eel"], "says": [ { "text": "act3/hint_eel" } ] },
+    { "who": "lampman", "place": "breach", "by": [12, 1], "yaw": 250, "after": ["eel"], "until": ["flood"], "says": [ { "text": "act3/tide_runs" } ] }
+  ],
+  "hazards": [
+    { "key": "wave", "during": "flood", "every": [1.4, 2.6], "radius": 1.8, "windup": 1.2, "damage": 22, "near": 7 }
+  ],
+  "lights": { "mesh": "storm_lamp", "r": 0.25 },
+  "strewn": [ { "mesh": "sand_sacks", "r": 0.7, "n": 10 }, { "mesh": "stone_pile", "r": 0.9, "n": 7 }, { "mesh": "wave_break", "r": 0.8, "n": 8 }, { "mesh": "mooring_post", "r": 0.3, "n": 8 } ],
+  "finds": { "chest": 5, "shrine": 2, "note": 4, "gold": 8, "pot": 10 },
+  "notes": ["act3/note_wall", "act3/note_storm", "act3/note_eel", "act3/note_steps"],
+  "ways": [
+    { "place": "start", "to": "drowned_village", "arrive": [194.2, 71] },
+    { "place": "tower", "to": "bell_chapel", "arrive": [20, 155], "after": ["eel", "flood"] }
+  ],
+  "art": { "wetness": 0.25, "weather": { "spray": 10 } }
+}

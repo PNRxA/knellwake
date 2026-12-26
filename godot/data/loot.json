@@ -20,7 +20,19 @@
     { "id": 41, "key": "greaves", "name": "Greaves", "slot": "boots", "stat": "guard", "value": 3, "grow": 0.05, "from_level": 2 },
     { "id": 50, "key": "clapper_charm", "name": "Broken Clapper", "slot": "charm", "stat": "bell", "value": 10, "grow": 0.06 },
     { "id": 51, "key": "tallow_charm", "name": "Tallow Saint", "slot": "charm", "stat": "leech", "value": 1, "grow": 0.12 },
-    { "id": 52, "key": "thimble_charm", "name": "Pilgrim's Thimble", "slot": "charm", "stat": "crit", "value": 2, "grow": 0.05 }
+    { "id": 52, "key": "thimble_charm", "name": "Pilgrim's Thimble", "slot": "charm", "stat": "crit", "value": 2, "grow": 0.05 },
+    { "id": 53, "key": "ember_tin", "name": "Ember in a Tin", "slot": "charm", "stat": "might", "value": 3, "grow": 0.06, "from_level": 9, "text": "One critical blow in two leaves a small fire, and sets light to what is dry.",
+      "effects": [{"when": {"on": "crits", "chance": 0.5, "every": 1, "do": [{"grow": {"radius": 1.3, "secs": 2.5, "damage": 0.3}}, {"spark": {}}]}}] },
+    { "id": 54, "key": "weathercock", "name": "Rowan Weathercock", "slot": "charm", "stat": "haste", "value": 2, "grow": 0.04, "from_level": 9, "text": "Every seventh blow of the chain that lands brings a gust, which pushes them back.",
+      "effects": [{"when": {"on": "lands", "of": ["cut", "backcut", "cleave"], "nth": 7, "do": [{"blast": {"radius": 2.4, "damage": 0.3, "stagger": 12, "push": 1.8}}]}}] },
+    { "id": 55, "key": "stove_door", "name": "Stove Door", "slot": "charm", "stat": "health", "value": 5, "grow": 0.16, "from_level": 9, "text": "Hallowed ground of yours burns two seconds longer.",
+      "effects": [{"kit": {"of": ["hallowed_ground"], "lasts": 2}}] },
+    { "id": 56, "key": "straw_man", "name": "Little Straw Man", "slot": "charm", "stat": "guard", "value": 2, "grow": 0.05, "from_level": 9, "text": "A wound below 40 % of your health burns him instead: a ring of fire around you. He needs 15 seconds to be mended.",
+      "effects": [{"when": {"on": "hurt", "below": 0.4, "every": 15, "do": [{"blast": {"radius": 3.2, "damage": 0.6, "stagger": 20, "push": 1.5}}, {"grow": {"radius": 2.6, "secs": 3, "damage": 0.35}}, {"spark": {}}]}}] },
+    { "id": 57, "key": "bellows_charm", "name": "A Pair of Bellows", "slot": "charm", "stat": "bell", "value": 7, "grow": 0.06, "from_level": 9, "text": "For three seconds after the bell the wind is behind you: faster, and a little stronger.",
+      "effects": [{"when": {"on": "tolls", "do": [{"boost": {"secs": 3, "speed": 0.18, "power": 0.1}}]}}] },
+    { "id": 58, "key": "bag_of_chaff", "name": "Bag of Chaff", "slot": "charm", "stat": "crit", "value": 1.5, "grow": 0.05, "from_level": 9, "text": "A dodge throws a handful of it: whoever is beside you is pushed off balance.",
+      "effects": [{"when": {"on": "dodges", "every": 1.5, "do": [{"blast": {"radius": 2, "damage": 0.15, "stagger": 25, "push": 0.6}}]}}] }
   ],
   "affixes": [
     { "id": 1, "key": "keen", "name": "Keen", "stat": "power", "range": [1, 3], "grow": 0.14, "slots": ["weapon", "gloves", "charm"] },
@@ -61,6 +73,14 @@
     { "id": 13, "key": "blind_oath", "name": "The Blind Oath", "slot": "weapon", "text": "Forty percent more power, thirty percent less health.",
       "effects": [ { "stat": { "stat": "might", "value": 40 } }, { "stat": { "stat": "vigour", "value": -30 } } ] },
     { "id": 14, "key": "last_penny", "name": "The Last Penny", "slot": "charm", "text": "Half as much gold again. Ringing the bell below 40 % of your health heals 35 %.",
-      "effects": [ { "stat": { "stat": "greed", "value": 50 } }, { "when": { "on": "tolls", "below": 0.4, "do": [ { "heal": { "part": 0.35 } } ] } } ] }
+      "effects": [ { "stat": { "stat": "greed", "value": 50 } }, { "when": { "on": "tolls", "below": 0.4, "do": [ { "heal": { "part": 0.35 } } ] } } ] },
+    { "id": 15, "key": "reeves_scale", "name": "The Reeve's Scale", "slot": "gloves", "from_level": 9, "text": "Every tenth blow that lands is paid for: 12 for the bell and 2 % of your health.",
+      "effects": [{"when": {"on": "lands", "nth": 10, "do": [{"charge": {"bell": 12}}, {"heal": {"part": 0.02}}]}}] },
+    { "id": 16, "key": "rooks_quill", "name": "Mother Rook's Quill", "slot": "hood", "from_level": 9, "text": "A critical blow sends a quill on through everybody behind.",
+      "effects": [{"stat": {"stat": "crit", "value": 4}}, {"when": {"on": "crits", "every": 0.4, "do": [{"shots": {"count": 1, "degrees": 0, "damage": 1.0, "reach": 9}}]}}] },
+    { "id": 17, "key": "windfall_core", "name": "The Core of the Windfall", "slot": "charm", "from_level": 9, "text": "One in three who die by you bursts like fruit that has lain too long.",
+      "effects": [{"when": {"on": "kills", "chance": 0.34, "do": [{"blast": {"radius": 2.8, "damage": 1.2, "stagger": 15}}]}}] },
+    { "id": 18, "key": "jorys_button", "name": "Jory's Last Button", "slot": "coat", "from_level": 9, "text": "A wound below 40 % of your health does you up again: 18 % back, and hard to hurt for 3 seconds. Every 12 seconds.",
+      "effects": [{"when": {"on": "hurt", "below": 0.4, "every": 12, "do": [{"heal": {"part": 0.18}}, {"boost": {"secs": 3, "guard": 0.3}}]}}] }
   ]
 }

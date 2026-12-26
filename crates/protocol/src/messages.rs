@@ -135,6 +135,15 @@ pub enum ClientMsg {
         mark: u64,
         open: List<OpenDeal, 8>,
     },
+    /// This one has taken a part of my gold with its blow.
+    Tithe {
+        enemy: EnemyId,
+    },
+    /// Its rope has caught me (`on`), or I am free of it.
+    Tied {
+        enemy: EnemyId,
+        on: bool,
+    },
     /// How that one ended, as I know it.
     TradeWas {
         deal: DealId,
@@ -155,6 +164,9 @@ pub struct OpenDeal {
     pub deal: DealId,
     pub other: u64,
 }
+
+/// Scales are full with so many blows.
+pub const SCALES: u8 = 4;
 
 /// Most gold that goes over at once.
 pub const MOST_GOLD: u32 = 999_999_999;
@@ -572,6 +584,22 @@ pub enum ServerMsg {
     TradeOff(DealId),
     /// Does somebody know how this one ended?
     TradeAsked(OpenDeal),
+    /// How full its scales are, of [`crate::SCALES`].
+    Scales {
+        enemy: EnemyId,
+        full: u8,
+    },
+    /// This player hangs on a rope of this enemy, or no longer.
+    Tied {
+        player: PlayerId,
+        enemy: EnemyId,
+        on: bool,
+    },
+    /// Everything it has taken falls out: each has their own back, and a little more.
+    Spill {
+        at: u32,
+        enemy: EnemyId,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

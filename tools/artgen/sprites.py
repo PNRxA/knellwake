@@ -95,9 +95,12 @@ def puff(name,frames,R0,R1,seed):
         u=f/(frames-1); R=R0+(R1-R0)*np.sqrt(u); g=np.full((32,32),-9.)
         for a,b,s_ in C: g=np.maximum(g,1-np.hypot(cx-a*R*.8,cy-b*R*.6+u*2)/(R*s_*(1-.25*max(0,u-.5)*2)))
         m=g>0; l=E(); hx,hy=-.45,-.75; sh=(cx*hx+(cy+u*2)*hy)/R; l[m]=np.where(sh>.38,5.4,np.where(sh>-.32,4.3,3.0))[m]
-        for a,b,s_ in C[:2]: d=np.hypot(cx-a*R*.8,cy-b*R*.6+u*2); q=m&(np.abs(d-R*s_*.92)<.55)&(cy+u*2>b*R*.6)&(cx*np.sign(a)<abs(a)*R*.8); l[q]=np.minimum(l[q],3.1)
-        if u>.4:
-            for k in range(5): a,b=r.uniform(-.8,.8),r.uniform(-.1,.7); l[np.hypot(cx-a*R,cy-b*R+u*2)<R*.62*(u-.35)]=-1
+        if f==0: N=np.zeros((32,32)); [N.__setitem__(slice(None),np.maximum(N,1-np.hypot(cx-r.uniform(-12,12),cy-r.uniform(-12,12))/r.uniform(1.5,3.))) for _ in range(26)]
+        # it frays from its foot upwards into flakes; no round holes and no inner lines, or one sees faces in it
+        l[m&(g+.5*(1-N)-.35*(cy+u*2)/R<1.75*max(0,u-.22))]=-1
+        # and it is dust, not stone: only its core is dense, round that every other pixel, at the end every fourth
+        two=((X+Y)%2).astype(bool); four=(X%2==0)&(Y%2==0)
+        l[m&(g<.16+.62*u)&two]=-1; l[m&(g<-.35+1.0*u)&~four]=-1
         put(name,l)
 puff('dust',6,3.5,9.5,3); puff('dustS',5,2,5,4)
 def spk(name,rows): art(name,rows)
@@ -160,6 +163,19 @@ art('perch',["   33  ","  344be","  333bb"," 2443  ","24432  ","2332   "," 221  
 art('perch',["       ","   33  ","  344  "," 2433be","24443bb","2332   "," 221   "," 1b b  "],oy='b',ramps=R1)
 art('apple',[" g  ","4a5 ","aaa "," 3  "],ramps={'a':('apple',4),'5':('apple',6),'4':('apple',5),'3':('apple',2),'g':('grass',2)})
 art('apple',[" g ","45 ","34 "],ramps={'5':('apple',6),'4':('apple',4),'3':('apple',2),'g':('grass',2)})
+def smoke(frames=7):
+    """a billow as big as a cell: few flat shades, lit from below by what burns there; it frays into flakes from its edge inwards"""
+    r=np.random.default_rng(71); C=[(-.42,.10,.50),(.40,.16,.48),(.02,-.30,.56),(-.18,-.12,.52),(.24,-.10,.50),(.0,.32,.44)]; N=np.zeros((32,32))
+    for _ in range(26): a,b,q=r.uniform(-15,15),r.uniform(-15,15),r.uniform(2.,4.2); N=np.maximum(N,1-np.hypot(cx-a,cy-b)/q)
+    for f in range(frames):
+        u=f/(frames-1); R=8.5+6.5*np.sqrt(u); t=.5*u; g=np.full((32,32),-9.); top=np.zeros((32,32))
+        for a,b,q in C:
+            x,y=(a*np.cos(t)-b*np.sin(t))*R,(a*np.sin(t)+b*np.cos(t))*R; d=1-np.hypot(cx-x,cy-y)/(R*q); hi=d>g; g=np.where(hi,d,g); top=np.where(hi,(cy-y)/(R*q),top)
+        m=g>0; l=E(); l[m]=np.where(top<-.30,2.3,np.where(top<.42,1.5,.9))[m]; l[m&(top>.62)&(g<.30)]=3.0+.6*(1-u)
+        l[m&(g+.55*(1-N)<1.45*max(0,u-.25))]=-1; l[m&(g<.08+.50*u)&((X+Y)%2).astype(bool)]=-1; put('smoke',l)
+smoke()
+# loose leaves of a book on the floor: flat, one corner up, turned, crumpled
+art('page',["   5555555  ","  53333355  "," 555555555  ","533333555   ","5555555554  "," 344444443  "],oy='b'); art('page',["  44555     "," 55333555   ","553335553355","5555533335  "," 344555555  ","   334443   "],oy='b'); art('page',["55555555555 "," 53333533335","  5555355555","  533335333 ","   34444444 "],oy='b'); art('page',["  555   "," 53355  ","5535345 ","4553554 "," 34443  "],oy='b')
 Image.fromarray(A).save(D+'tex/atlas.kpng','PNG'); json.dump(IDX,open(D+'sprites.json','w')); print(n[0],'cells')
 # used part of each cell, so that plants need not draw empty card
 from PIL import Image as _I; import numpy as _n
