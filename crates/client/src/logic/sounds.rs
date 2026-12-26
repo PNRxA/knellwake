@@ -162,6 +162,8 @@ pub fn of_foe(kind: &str, what: &str) -> (String, f32) {
         ("ribbon_cow", what) => return (format!("strawbeast/{what}"), 1.1),
         ("novice_free", _) => "people/novice",
         ("grey_cloak", _) => "people/grey",
+        // (Led home: they speak on the way as they do elsewhere.)
+        ("villager_a", _) => "people/haw",
         _ => return (format!("{kind}/{what}"), 1.0),
     };
     (own.to_owned(), 1.0)

@@ -72,6 +72,9 @@ pub struct Next {
     pub at: Option<V2>,
 }
 
+/// What is said where nothing further is open.
+pub const END: &str = "You have come to the end of the road, for now";
+
 /// What brings the story on. `open`: whether an area is in this release.
 pub fn next(c: &Content, m: &Mirror, me: V2, open: impl Fn(&str) -> bool) -> Option<Next> {
     let a = c.area(m.area.area)?;
@@ -81,7 +84,19 @@ pub fn next(c: &Content, m: &Mirror, me: V2, open: impl Fn(&str) -> bool) -> Opt
     let place = |key: &str| c.areas.iter().position(|x| x.def.key == key);
     let later = |to: &str| c.leads(to).is_some() && place(to) > place(&a.def.key);
     let on = a.def.exits.iter().find(|e| open(&e.to) && later(&e.to));
-    let needed: Vec<&String> = on.iter().flat_map(|e| &e.after).filter(undone).collect();
+    // (Where the release ends the story of the area is still told to its end.)
+    let shut = a
+        .def
+        .exits
+        .iter()
+        .find(|e| place(&e.to) > place(&a.def.key) && c.leads(&e.to).is_none());
+    let needed = on.iter().flat_map(|e| &e.after);
+    let told = a
+        .def
+        .events
+        .iter()
+        .filter(|e| shut.is_some() && on.is_none() && e.story && !e.side);
+    let needed: Vec<&String> = needed.chain(told.map(|e| &e.key)).filter(undone).collect();
     // Something to do that the way depends on; the nearest first.
     let events = needed.iter().filter_map(|k| a.def.event(k));
     let events = events.filter(|i| m.ready(c, *i));
@@ -114,13 +129,8 @@ pub fn next(c: &Content, m: &Mirror, me: V2, open: impl Fn(&str) -> bool) -> Opt
         }
     }
     // What comes after it is shut: this is as far as it goes in this release.
-    let on = a.def.exits.iter().any(|e| {
-        let to = c.areas.iter().position(|b| b.def.key == e.to);
-        to > place(&a.def.key) && c.leads(&e.to).is_none()
-    });
-    let words = "You have come to the end of the road, for now";
-    on.then(|| Next {
-        words: words.into(),
+    shut.map(|_| Next {
+        words: END.into(),
         at: None,
     })
 }
@@ -172,5 +182,50 @@ mod tests {
                 "{n:?}"
             );
         }
+    }
+
+    #[test]
+    fn where_the_release_ends_the_story_is_told_to_its_end_first() {
+        use knell_protocol::EventState;
+        let c = Content::game().unwrap();
+        let last = |a: &&knell_sim::Area| {
+            let later = |e: &knell_sim::ExitDef| {
+                let place = |k: &str| c.areas.iter().position(|x| x.def.key == k);
+                c.leads(&e.to).is_none() && place(&e.to) > place(&a.def.key)
+            };
+            c.is_open(c.areas.iter().position(|x| x.def.id == a.def.id).unwrap())
+                && a.def.exits.iter().any(later)
+        };
+        let a = c.areas.iter().find(last).expect("something is shut");
+        let mut m = Mirror::default();
+        (m.area.area, m.area.cleared) = (a.def.id, !0);
+        let words = |m: &Mirror| next(&c, m, a.def.start, |_| true).map(|n| n.words);
+        let events = a.def.events.iter();
+        m.events = events
+            .map(|e| {
+                (
+                    if e.side {
+                        EventState::Waiting
+                    } else {
+                        EventState::Done
+                    },
+                    vec![],
+                )
+            })
+            .collect();
+        assert_eq!(words(&m).as_deref(), Some(END));
+        // Everybody is beaten, but the last step waits.
+        let i = a
+            .def
+            .events
+            .iter()
+            .rposition(|e| e.story && !e.side)
+            .unwrap();
+        m.events[i].0 = EventState::Waiting;
+        assert!(
+            words(&m)
+                .unwrap()
+                .starts_with(c.words(&a.def.events[i].name))
+        );
     }
 }

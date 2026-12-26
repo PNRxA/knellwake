@@ -133,6 +133,8 @@ struct Game {
     hinted: String,
     /// How many had come home to the inn when we were there last.
     mended: Option<usize>,
+    /// In which area we stand, and whether nothing further was open when we came or since.
+    ended: Option<(u8, bool)>,
     /// The friend the prompt speaks of.
     beside: Option<knell_protocol::PlayerId>,
     chart: Charts,
@@ -427,6 +429,7 @@ impl Game {
             barter: trade::Barter::default(),
             hinted: String::new(),
             mended: None,
+            ended: None,
             beside: None,
             boss: String::new(),
             chores: 6.0,
@@ -1871,6 +1874,10 @@ impl Game {
         self.beside = None;
         let hud = &mut self.hud;
         for (s, c) in self.stage.news.drain(..) {
+            // (The same warning over and over stands there once.)
+            if c == HOT {
+                hud.news.retain(|n| n.0 != s);
+            }
             hud.news.push((s, c, 0.0));
         }
         // (While somebody talks the news wait.)
@@ -1940,11 +1947,24 @@ impl Game {
         });
         hud.slots = slots;
         hud.mates = Stage::mates(m);
+        let next = atlas::next(c, m, h.pos, |k| self.built.iter().any(|b| b == k));
+        // The last thing there was to do is done: said once, when the feast is over. (Not whenever one comes back.)
+        let ended = next.as_ref().is_some_and(|n| n.words == atlas::END);
+        if let Some((area, before)) = &mut self.ended {
+            if *area != m.area.area {
+                (*area, *before) = (m.area.area, ended);
+            } else if ended && !*before && r.won < 0.0 && r.calm > 2.0 && hud.banner.is_none() {
+                *before = true;
+                let more = "What comes after it comes with a later version. All you have left behind still waits for you";
+                hud.banner = Some(("The road ends here for now".into(), more.into(), -1.0));
+            }
+        } else {
+            self.ended = Some((m.area.area, ended));
+        }
         if let Some((_, s)) = self.chart.sheet.as_ref()
             && self.settings.corner_map
             && self.screen == Screen::None
         {
-            let next = atlas::next(c, m, h.pos, |k| self.built.iter().any(|b| b == k));
             let mut o = Vec::new();
             let (of, to) = ((&**c, m, &r.seen), (&*self.built, next.as_ref()));
             let right = hud.room(&self.view).0;

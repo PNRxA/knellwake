@@ -20,6 +20,7 @@ use super::Game;
 use super::broken::Broken;
 use super::menus::Screen;
 use super::players::{Player, Report, Who};
+use crate::logic::atlas;
 use crate::logic::buttons::{Button, key};
 use crate::logic::readable::{self, Pixels};
 use crate::logic::saves::Place;
@@ -134,6 +135,8 @@ pub struct Smoke {
     lifts: Option<f32>,
     hurt_then: f32,
     fled_for: f32,
+    /// For how long all that can be done on the way has been done.
+    over: f32,
     /// When the guest was last made to fall.
     fell: f32,
     /// The area one is in, and since when.
@@ -328,6 +331,7 @@ impl Smoke {
             lifts: None,
             hurt_then: 0.0,
             fled_for: 0.0,
+            over: 0.0,
             fell: -99.0,
             waits_for_end: args.contains_key("orphan"),
             first: HashMap::new(),
@@ -1735,8 +1739,10 @@ impl Smoke {
         let groups = g
             .content
             .area(m.area.area)
-            .map_or(0, |a| a.def.groups.len());
-        let all = (1u32 << groups) - 1;
+            .map_or(&[][..], |a| &a.def.groups);
+        // (What lies off the way is for whoever wants to: the thorough do it, and are asked about it elsewhere.)
+        let main = groups.iter().enumerate().filter(|(_, g)| !g.side);
+        let all = main.fold(0u32, |b, (i, _)| b | 1 << i);
         // The last there is in this release.
         let last = g.content.area(m.area.area).is_some_and(|a| {
             // (They are in the order of the campaign; several have the same level.)
@@ -1761,7 +1767,20 @@ impl Smoke {
         let cleared = m.area.cleared;
         let alive = m.foes.len();
         let bodies = g.view.bodies();
-        let won = last && cleared == all && r.won < 2.0;
+        // (And the story is told to its end, which is said, too: a picture of that.)
+        let told = atlas::next(&g.content, m, h.pos, |k| g.built.iter().any(|b| b == k));
+        let told = told.is_some_and(|n| n.words == atlas::END);
+        let over = last && cleared & all == all && told;
+        self.over = if over { self.over + dt } else { 0.0 };
+        if last
+            && g.hud
+                .banner
+                .as_ref()
+                .is_some_and(|b| b.0.starts_with("The road ends") && b.2 > 1.5)
+        {
+            self.shot("ending");
+        }
+        let won = over && self.over > 14.0;
         let level = h.save.sheet.level;
         let after = f32::from(level) * 1e6 + h.save.xp;
         let alone = r.session.state() == State::Alone;
