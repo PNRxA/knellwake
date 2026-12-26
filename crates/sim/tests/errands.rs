@@ -23,10 +23,11 @@ fn text(job: &str) -> String {
         r#""keep": 30, "#
     };
     format!(
-        r#"{{ "id": 99, "key": "trial", "name": "Trial", "level": 1, "start": [2, 0],
+        r#"{{ "id": 99, "key": "trial", "name": "Trial", "line": "-", "level": 1, "start": [2, 0],
         "walk": [ {{ "poly": [[0,-7],[60,-7],[60,7],[0,7]] }} ],
         "waypoints": [ {{ "key": "in", "at": [2, 0] }} ],
         "gates": [ {{ "key": "door", "wall": [40, -7.5, 40, 7.5, 0.6], "after": ["job"] }} ],
+        "patches": [ {{ "kind": "stubble", "shape": {{ "poly": [[8,-2],[38,-2],[38,2],[8,2]] }} }} ],
         "groups": [], "events": [ {{ "key": "job", "name": "Job", "text": "Do it.", "story": true, {keep}{job} }} ] }}"#
     )
 }
@@ -36,15 +37,17 @@ const FREE: &str = r#""points": [[8, 0]], "radius": 2, "lead": { "foe": "novice_
 const FOLLOW: &str = r#""points": [[8, 0]], "radius": 2, "lead": { "foe": "grey_cloak", "to": [34, 0], "near": 9, "ahead": true }"#;
 const OUTRUN: &str =
     r#""points": [[8, 0]], "radius": 3, "outrun": { "to": [36, 0], "speed": 4, "wait": 2 }"#;
+const FLIGHT: &str = r#""points": [[8, 0]], "radius": 3, "outrun": { "to": [36, 0], "speed": 4, "wait": 2, "load": true, "fire": 3 }"#;
 const DEFEND: &str = r#""points": [[20, 0]], "radius": 3, "defend": 25, "waves": [[{ "foe": "gaunt", "n": 3, "at": [32, 0], "within": 3 }]]"#;
 const CHOOSE: &str = r#""points": [[8, 0]], "radius": 2, "choose": 2"#;
 const LIGHT: &str = r#""points": [[8, 0], [14, 5], [20, -5]], "radius": 1.5, "hold": 2"#;
 const RING: &str = r#""points": [[8, 0], [24, 0]], "radius": 3, "toll": 1.0"#;
-const ALL: [(&str, &str); 8] = [
+const ALL: [(&str, &str); 9] = [
     ("carry", CARRY),
     ("free", FREE),
     ("follow", FOLLOW),
     ("outrun", OUTRUN),
+    ("flight", FLIGHT),
     ("defend", DEFEND),
     ("choose", CHOOSE),
     ("light", LIGHT),
@@ -459,4 +462,65 @@ fn nobody_farms_a_defence() {
     kills(&mut t, 8.0);
     let (more, some) = paid(&t);
     assert!(more > all && some == 3, "{more} {some}");
+}
+
+#[test]
+fn in_a_flight_one_has_the_child_and_no_hands_and_beams_fall_only_then() {
+    let beam = r#""hazards": [ { "key": "beam", "during": "job", "zone": { "poly": [[0,-7],[60,-7],[60,7],[0,7]] }, "every": [0.5, 1], "radius": 1, "windup": 1, "damage": 1, "near": 5 } ], "groups""#;
+    let c = Content::alone(&text(FLIGHT).replacen("\"groups\"", beam, 1)).unwrap();
+    let mut t = table_in(c, 2);
+    for p in &mut t.players {
+        p.passive = true;
+    }
+    let zones = |t: &Table| t.players[0].mirror.dangers.len();
+    t.run(6.0, |_| false);
+    assert_eq!(zones(&t), 0, "nothing falls before");
+    t.players[1].passive = false;
+    assert!(t.run(20.0, |t| state(t) == EventState::Running));
+    let mut fell = false;
+    let mut hands = 0;
+    assert!(t.run(60.0, |t| {
+        fell |= zones(t) > 0;
+        if state(t) == EventState::Running {
+            let full = t.players.iter().filter(|p| p.mirror.carries()).count();
+            assert!(full <= 1, "one child, one back");
+            hands += full;
+        }
+        done(t)
+    }));
+    assert!(fell && hands > 30, "{fell} {hands}");
+    assert!(t.players.iter().all(|p| !p.mirror.carries()));
+}
+
+#[test]
+fn a_step_can_wait_for_a_pack_and_who_was_fed_stays_away() {
+    let pack = r#""groups": [ { "key": "pack", "zone": [20, 0, 9], "rest": [4, 0], "waves": [[
+        { "foe": "gaunt", "n": 2, "at": [20, 0], "within": 1, "more": false },
+        { "foe": "gaunt", "n": 3, "at": [20, 0], "within": 1, "more": false, "unless": ["trial/job=2"] } ]] } ]"#;
+    let after = CHOOSE.replacen("\"choose\"", "\"after\": [\"pack\"], \"choose\"", 1);
+    let c = Content::alone(&text(&after).replacen("\"groups\": []", pack, 1)).unwrap();
+    let mut t = table_in(c.clone(), 1);
+    let choose = ClientMsg::Choose {
+        event: 0,
+        option: 1,
+    };
+    t.players[0].passive = true;
+    t.world.handle(PlayerId(0), choose.clone());
+    t.run(0.5, |_| false);
+    assert!(!done(&t), "not before the pack is gone");
+    assert_eq!(t.world.foes(AREA).len(), 5);
+    t.players[0].passive = false;
+    assert!(t.run(120.0, done));
+    // Those who were given the second answer find two of them, the others five.
+    for (answer, n) in [(1, 5), (2, 2)] {
+        let mut t = Table::with(c.clone(), 3);
+        let story = BTreeMap::from([("trial/job".to_string(), answer)]);
+        t.world.open_story(&story);
+        t.world.open_ways(&[(AREA, 1)]);
+        let id = t.join("Ada");
+        t.world.handle(id, ClientMsg::Travel { area: AREA, way: 0 });
+        t.players[0].passive = true;
+        t.run(0.2, |_| false);
+        assert_eq!(t.world.foes(AREA).len(), n, "{answer}");
+    }
 }

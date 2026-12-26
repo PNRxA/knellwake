@@ -2,7 +2,7 @@
   "id": 23,
   "act": 2,
   "key": "root_cellar",
-  "name": "The Root Cellar",
+  "name": "The Root Cellar", "line": "Somebody was counting the days.",
   "level": 10,
   "side": true,
   "danger": 1.6,

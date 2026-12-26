@@ -1106,6 +1106,13 @@ impl Fx {
         }
     }
     /// The boss's wheel breaks in pieces.
+    /// Gold comes down like rain.
+    pub fn coins(&mut self, at: V3, n: usize) {
+        self.toss("coin_loose", at, n, 3.6, 4.2);
+        let gold = self.a.ramp.gold;
+        self.twinkle(at, 12, 0.8, gold);
+        self.sparks(at, V3::UP, 16, 5.0, gold, 0.9);
+    }
     pub fn break_wheel(&mut self, x: Transform3D) {
         let c = x.origin;
         self.toss("bone", c, 10, 5.0, 6.0);

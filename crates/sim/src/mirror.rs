@@ -202,6 +202,8 @@ pub struct Mirror {
     pub friends: BTreeMap<PlayerId, Friend>,
     /// How far each of those who are down has been helped up, 0 to 1. Also oneself.
     pub lifts: BTreeMap<PlayerId, f32>,
+    /// How full the scales of those who weigh are, 0 to [`SCALES`].
+    pub scales: BTreeMap<EnemyId, u8>,
     /// The trade we are in, or are asked for.
     pub trade: Option<knell_protocol::TradeView>,
     pub threats: Vec<Threat>,
@@ -254,6 +256,7 @@ impl Default for Mirror {
             foes: BTreeMap::new(),
             friends: BTreeMap::new(),
             lifts: BTreeMap::new(),
+            scales: BTreeMap::new(),
             trade: None,
             threats: Vec::new(),
             shots: Vec::new(),
@@ -480,6 +483,9 @@ impl Mirror {
                 if self.gone.len() > 200 {
                     self.gone.pop_front();
                 }
+            }
+            ServerMsg::Scales { enemy, full } => {
+                self.scales.insert(*enemy, *full);
             }
             ServerMsg::Trade(t) => self.trade = Some(t.clone()),
             ServerMsg::TradeOver { .. } => self.trade = None,

@@ -245,6 +245,9 @@ fn key(kind: Kind) -> &'static str {
         Kind::Weathercock => "weathercock",
         Kind::Windfall => "windfall",
         Kind::Toper => "toper",
+        Kind::Reeve => "the_reeve",
+        Kind::MotherRook => "mother_rook",
+        Kind::NestRoot => "nest_root",
         Kind::ToperHome => "toper_home",
         Kind::Novice => "novice",
         Kind::Delver => "delver",
@@ -442,6 +445,26 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
         v.me = Some(s.actors[i].id);
         return s;
     }
+    if who == "hungry" {
+        // the four of Rowanfall: two ask, one has just been given something, one eats; and she who sits in her tree
+        for q in 0..4u8 {
+            let script = match q {
+                0 | 1 => vec![(0.0, Cmd::Posed(true))],
+                2 => vec![(0.0, Cmd::Posed(true)), (1.0, Cmd::Posed(false))],
+                _ => vec![],
+            };
+            let p = c + V3::new(-3.0 + 1.6 * f32::from(q), 0.0, 0.3 * f32::from(q % 2));
+            s.add(v, Kind::Hungry(q), p, 0.3, script);
+        }
+        s.add(
+            v,
+            Kind::RookwifeOld,
+            c + V3::new(3.6, 0.0, 0.4),
+            -0.3,
+            vec![],
+        );
+        return s;
+    }
     if who == "pack" {
         // twelve of the drove road at once: does every one of them stand out from the ground, and every warning?
         let all = [
@@ -599,6 +622,27 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
         }
     }
     let i = s.add(v, kind, c, face, script);
+    // `--set=`: how full the Reeve's scales are; whoever breaks his balance has it raining
+    if kind == Kind::Reeve
+        && let Some(f) = v.figure_mut(s.actors[i].id)
+    {
+        f.scales = dress;
+        f.had = dress;
+    }
+    // Mother Rook flies while a root stands
+    if kind == Kind::MotherRook
+        && matches!(
+            what,
+            "idle" | "roots" | "branches" | "wing" | "send" | "fall"
+        )
+    {
+        let script = if what == "fall" {
+            vec![(1.2, Cmd::Kill(0.0, 1.0))]
+        } else {
+            vec![]
+        };
+        s.add(v, Kind::NestRoot, c + V3::new(3.4, 0.0, 1.6), 0.4, script);
+    }
     // `--set=`: how many arms the Heap has
     if let Some(f) = v
         .figure_mut(s.actors[i].id)

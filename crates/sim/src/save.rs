@@ -54,6 +54,8 @@ pub struct Save {
     pub judged: Vec<DealId>,
     /// They have been asked once whether they want it gentler (`Hero::struggles`).
     pub asked: bool,
+    /// Gold of theirs that lies in somebody's scales. It comes back, whatever happens.
+    pub weighed: u32,
 }
 
 /// How a part of the story is called in a tier.
@@ -115,6 +117,7 @@ impl Default for Save {
             undealt: Vec::new(),
             judged: Vec::new(),
             asked: false,
+            weighed: 0,
         }
     }
 }
@@ -212,6 +215,12 @@ impl Save {
         kept.truncate(points(s.sheet.level));
         s.learned = kept;
         s.judge();
+        s.unweigh(1.0);
+    }
+
+    pub(crate) fn unweigh(&mut self, times: f32) {
+        let gold = std::mem::take(&mut self.weighed) as f32 * times;
+        self.gold = self.gold.saturating_add(gold.round() as u32);
     }
 
     pub fn write(&self) -> String {

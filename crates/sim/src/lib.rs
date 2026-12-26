@@ -44,6 +44,6 @@ pub use mirror::{
     BEHIND, Danger, Errand, Flash, FoeView, Friend, Furrow, Gust, Mirror, Shot, Threat, Tide,
     attack_def,
 };
-pub use save::{Place, SAVE_VERSION, Save, SaveError};
+pub use save::{Place, SAVE_VERSION, Save, SaveError, of_tier};
 pub use tide::{CURRENT, Depth, FOAM, SWIM, WADE};
 pub use world::{GENTLE, HARD, NORMAL, Recipient, Seat, TICKS, WIPE, World};

@@ -108,7 +108,10 @@ fn the_second_act_with_people_coming_and_going() {
 #[test]
 fn the_side_places() {
     let c = Content::everything().unwrap();
-    let all = [include_str!("../../../godot/data/root_cellar.json")];
+    let all = [
+        include_str!("../../../godot/data/root_cellar.json"),
+        include_str!("../../../godot/data/hollow_elm.json"),
+    ];
     assert_eq!(c.areas.iter().filter(|a| a.def.side).count(), all.len());
     for text in all {
         let c = Content::alone(text).unwrap();

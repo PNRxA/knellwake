@@ -88,6 +88,14 @@
       { "key": "stamp_twice", "strike": { "blast": { "radius": 2.6, "at": { "ahead": 2.6 } } }, "range": [0, 5], "firm": true, "then": "stamp",
         "windup": 0.9, "recover": 0.2, "cooldown": 8, "damage": 34, "push": 2, "step": 1.2 }
     ],
+    "fame": {
+      "title": "bound to what broke him", "bell": true,
+      "fall": ["The first bell rings", "The Wheelbearer has laid down his wheel"],
+      "changes": [
+        { "line": "He calls those who lie below", "sound": "wheelbearer/phase" },
+        { "line": "The floor itself obeys the wheel", "sound": "wheelbearer/phase" }
+      ]
+    },
     "phases": [
       { "below": 1.0, "attacks": ["yoke", "stamp", "roll", "charge"] },
       { "below": 0.66, "attacks": ["yoke", "stamp", "roll", "charge", "spokes", "summons", "skulls"], "speed": 1.1, "pause": 0.85, "armour": 0.7, "first": "summons" },
@@ -211,6 +219,14 @@
       { "key": "blaze", "strike": { "shots": { "count": 12, "degrees": 360, "speed": 6.5, "size": 0.32, "reach": 18 } }, "range": [0, 15], "firm": true,
         "windup": 1.15, "recover": 0.9, "cooldown": 8, "damage": 13, "push": 0.6 }
     ],
+    "fame": {
+      "title": "who ploughs what nobody will sow", "bell": true,
+      "fall": ["The second bell rings", "Old Harrow lies down in his own furrow"],
+      "changes": [
+        { "line": "What was bound in sheaves gets up for him", "sound": "old_harrow/idle" },
+        { "line": "Old Harrow is alight. Keep off the stubble", "sound": "old_harrow/ignite" }
+      ]
+    },
     "phases": [
       { "below": 1.0, "attacks": ["plough", "stamp", "swing"] },
       { "below": 0.66, "attacks": ["plough", "stamp_hard", "swing", "chaff", "gather"], "speed": 1.12, "pause": 0.85, "armour": 0.7, "first": "gather" },
@@ -319,6 +335,14 @@
       { "key": "undertow", "strike": { "ring": { "inner": 3.4, "radius": 9 } }, "range": [0, 9], "firm": true,
         "windup": 1.3, "recover": 0.9, "cooldown": 9, "damage": 31, "push": -2.5 }
     ],
+    "fame": {
+      "title": "who will not let the drowned go", "bell": true,
+      "fall": ["The third bell rings", "The Tidewife lets the water go"],
+      "changes": [
+        { "line": "She calls the water", "sound": "tidewife/call" },
+        { "line": "She calls the drowned", "sound": "tidewife/call" }
+      ]
+    },
     "phases": [
       { "below": 1.0, "attacks": ["anchor", "cast", "spouts", "lash", "call_flood", "call_ebb"] },
       { "below": 0.66, "attacks": ["anchor", "cast", "spouts", "lash", "breaker", "drowned", "call_flood", "call_ebb"], "speed": 1.1, "pause": 0.8, "armour": 0.7, "first": "call_flood" },
@@ -439,6 +463,14 @@
       { "key": "outer", "strike": { "ring": { "inner": 8, "radius": 20 } }, "range": [0, 18], "firm": true, "weight": 0,
         "windup": 1.9, "recover": 0.8, "damage": 34, "push": 1 }
     ],
+    "fame": {
+      "title": "who grows again what she has lost", "bell": true,
+      "fall": ["The fourth bell rings", "Mother Vetch lets her children go"],
+      "changes": [
+        { "line": "She comes apart, and every part is hers", "sound": "mother_vetch/part" },
+        { "line": "Her heart is open", "sound": "mother_vetch/exposed" }
+      ]
+    },
     "phases": [
       { "below": 1.0, "attacks": ["hearts", "hand", "lash", "embrace"], "first": "hearts" },
       { "below": 0.66, "attacks": ["hearts", "hand", "hand_back", "lash", "embrace", "part", "breath", "children"], "pause": 0.85, "armour": 0.7, "first": "part" },
@@ -516,6 +548,13 @@
       { "key": "rattle", "strike": { "call": { "foe": 1, "count": 4, "radius": 6, "most": 3 } }, "range": [0, 20], "firm": true, "needs": 1, "windup": 1.2, "recover": 0.6, "cooldown": 11 },
       { "key": "gather", "strike": { "aura": { "radius": 0, "heal": 0, "haste": 0 } }, "range": [0, 30], "arms": -2, "weight": 6, "windup": 1.6, "recover": 0.6, "cooldown": 1, "soft": 3 }
     ],
+    "fame": {
+      "title": "what the sexton could not bury", "bell": false,
+      "fall": ["The Heap lies still", "Every arm in it is at rest"],
+      "changes": [
+        { "line": "It rattles, and what lies about crawls to it", "sound": "the_heap/gather" }
+      ]
+    },
     "phases": [
       { "below": 1.0, "attacks": ["throw_arm", "embrace", "rattle", "gather"] },
       { "below": 0.5, "attacks": ["throw_arm", "embrace", "flail", "rattle", "gather"], "speed": 1.2, "pause": 0.75, "first": "rattle" }
@@ -533,6 +572,13 @@
       { "key": "baton", "strike": { "lane": { "length": 7, "width": 0.6 } }, "range": [0, 7], "firm": true, "windup": 0.7, "recover": 0.3, "cooldown": 1.5, "damage": 27, "push": 0.8 },
       { "key": "voices", "strike": { "call": { "foe": 1, "count": 4, "radius": 7, "most": 4, "stalls": "choir_stall" } }, "range": [0, 30], "firm": true, "weight": 0, "windup": 1.125, "recover": 0.3 }
     ],
+    "fame": {
+      "title": "who beats time for the dead", "bell": false,
+      "fall": ["Silence", "The Choirmaster has put down his baton"],
+      "changes": [
+        { "line": "He beats faster", "sound": "choirmaster/intro" }
+      ]
+    },
     "phases": [
       { "below": 1.0, "attacks": ["baton"] },
       { "below": 0.5, "attacks": ["baton"], "speed": 1.25, "pause": 0.6 }
@@ -599,5 +645,62 @@
     "id": 59, "act": 2, "key": "toper_home", "name": "A Toper", "role": "wants to go home", "friend": true, "thing": true,
     "radius": 0.55, "hp": 100, "poise": 999, "speed": 3.6, "turn": 5, "weight": 2, "xp": 0, "loot": 0, "sight": 1,
     "mind": [], "attacks": [ { "key": "none", "strike": { "ring": { "inner": 0, "radius": 0.1 } }, "range": [99, 99], "windup": 1, "recover": 1 } ]
+  },
+  {
+    "id": 60, "act": 2, "key": "the_reeve", "name": "The Reeve", "role": "mini-boss: takes a tenth of your gold with each blow, and counts it",
+    "radius": 0.7, "hp": 5200, "poise": 170, "speed": 2.5, "turn": 4, "weight": 6, "xp": 190, "loot": 1.8, "sight": 14, "counts": "count",
+    "fame": {
+      "title": "who counts what is owed", "bell": false,
+      "fall": ["The Reeve is paid", "Nobody owes him anything any more"],
+      "changes": [
+        { "line": "He calls in his debtors", "sound": "the_reeve/count" }
+      ]
+    },
+    "fall": { "secs": 2.4, "times": 1.35 },
+    "mind": [ { "stay": { "radius": 15 } } ],
+    "attacks": [
+      { "key": "rod", "strike": { "arc": { "reach": 2.6, "degrees": 150 } }, "range": [0, 2.8], "firm": true, "takes": 0.1, "windup": 0.8, "recover": 0.6, "cooldown": 1.4, "damage": 34, "push": 1.4, "step": 0.5 },
+      { "key": "seize", "strike": { "dash": { "length": 6, "width": 1.3 } }, "range": [2.5, 7], "firm": true, "takes": 0.1, "holds": 0.8, "windup": 0.9, "active": 0.5, "recover": 0.8, "cooldown": 5, "damage": 26 },
+      { "key": "reckoning", "strike": { "ring": { "inner": 0, "radius": 6 } }, "range": [0, 6], "firm": true, "takes": 0.1, "windup": 1.4, "recover": 1.0, "cooldown": 9, "damage": 42, "push": 2.4 },
+      { "key": "summon", "strike": { "call": { "foe": 10, "count": 5, "radius": 6, "most": 3 } }, "range": [0, 20], "firm": true, "windup": 1.2, "recover": 0.6, "cooldown": 16 },
+      { "key": "count", "strike": { "aura": { "radius": 0, "heal": 0, "haste": 0 } }, "range": [99, 99], "weight": 0, "firm": true, "then": "own_toll", "windup": 3.0, "recover": 0.3 },
+      { "key": "own_toll", "strike": { "wave": { "radius": 11, "width": 1.4 } }, "range": [0, 11], "weight": 0, "firm": true, "windup": 1.6, "active": 1.2, "recover": 1.0, "damage": 48, "push": 3 }
+    ],
+    "phases": [
+      { "below": 1.0, "attacks": ["rod", "seize", "reckoning"] },
+      { "below": 0.5, "attacks": ["rod", "seize", "reckoning", "summon"], "speed": 1.15, "pause": 0.8, "first": "summon" }
+    ]
+  },
+  {
+    "id": 61, "act": 2, "key": "mother_rook", "name": "Mother Rook", "role": "mini-boss: out of reach until the four roots of her tree are cut", "relic": true, "flies": true,
+    "radius": 1.2, "hp": 4600, "poise": 999, "speed": 2.6, "turn": 4, "weight": 9, "xp": 230, "loot": 2, "sight": 16, "warded": 0.03,
+    "fame": {
+      "title": "who has nested in the oldest elm", "bell": false,
+      "fall": ["The nest is empty", "Mother Rook will not fly again"],
+      "changes": [
+        { "line": "She calls the flock home", "sound": "mother_rook/intro" }
+      ]
+    },
+    "fall": { "secs": 5, "times": 1.5 },
+    "mind": [ { "stay": { "radius": 7 } } ],
+    "attacks": [
+      { "key": "roots", "strike": { "call": { "foe": 62, "count": 4, "radius": 6, "most": 1, "stalls": "root_spot" } }, "range": [0, 40], "weight": 9, "firm": true, "ward": false, "windup": 1.2, "recover": 0.5, "cooldown": 22 },
+      { "key": "branches", "strike": { "blast": { "radius": 1.8, "at": "around", "marks": 3, "spread": 6 } }, "range": [0, 30], "firm": true, "ward": true, "windup": 1.1, "recover": 0.7, "cooldown": 2.6, "damage": 38, "push": 1.4 },
+      { "key": "wing", "strike": { "lane": { "length": 9, "width": 5 } }, "range": [0, 12], "firm": true, "ward": true, "windup": 1.0, "recover": 0.8, "cooldown": 7, "damage": 20, "push": 4 },
+      { "key": "send", "strike": { "call": { "foe": 15, "count": 4, "radius": 2, "most": 7 } }, "range": [0, 30], "firm": true, "ward": true, "windup": 1.0, "recover": 0.6, "cooldown": 11 },
+      { "key": "peck", "strike": { "lane": { "length": 3.4, "width": 1.0 } }, "range": [0, 3.4], "firm": true, "ward": false, "windup": 0.7, "recover": 0.5, "cooldown": 1.6, "damage": 40, "push": 1.2 },
+      { "key": "flap", "strike": { "ring": { "inner": 0, "radius": 3.5 } }, "range": [0, 3.4], "firm": true, "ward": false, "windup": 1.2, "recover": 0.7, "cooldown": 5, "damage": 30, "push": 3 }
+    ],
+    "phases": [
+      { "below": 1.0, "attacks": ["roots", "branches", "wing", "peck", "flap"], "first": "roots" },
+      { "below": 0.5, "attacks": ["roots", "branches", "wing", "send", "peck", "flap"], "speed": 1.15, "pause": 0.75, "first": "roots" }
+    ]
+  },
+  {
+    "id": 62, "act": 2, "key": "nest_root", "name": "Nest Root", "role": "holds up the nest tree and Mother Rook with it", "thing": true,
+    "radius": 0.6, "hp": 300, "poise": 999, "speed": 0, "turn": 9, "weight": 900, "xp": 6, "loot": 0, "sight": 6, "mind": [],
+    "attacks": [
+      { "key": "heave", "strike": { "ring": { "inner": 0, "radius": 2.2 } }, "range": [0, 2.2], "near": 2, "firm": true, "windup": 1.1, "recover": 0.8, "cooldown": 5, "damage": 24, "push": 1.6 }
+    ]
   }
 ]

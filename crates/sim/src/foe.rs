@@ -94,6 +94,8 @@ pub struct Foe {
     pub host: Option<EnemyId>,
     /// How many have died beside it.
     pub fed: u8,
+    /// Blows with which it has taken something, since it last counted.
+    pub weighs: u8,
     /// Where an odd habit wants to go.
     pub(crate) aim: V2,
     /// Stagger it has taken, fading.
@@ -166,6 +168,7 @@ pub struct Mate {
     pub hurt: bool,
     /// Can be frightened.
     pub shy: bool,
+    pub thing: bool,
 }
 
 /// So far beside the wind one is out of it, in radians.
@@ -295,6 +298,7 @@ impl Foe {
             root: None,
             host: None,
             fed: 0,
+            weighs: 0,
             aim: V2::ZERO,
             off: 0.0,
             home: pos,
@@ -723,7 +727,7 @@ impl Foe {
         };
         if let Some((i, goal)) = self.order.take() {
             self.turn = None;
-            let must = d.attack(i).ends || d.startles.is_some();
+            let must = d.attack(i).ends || d.startles.is_some() || d.counts.is_some();
             if !self.announce(d, a, i, goal, (rng, turns), out) && must {
                 // (It has to be, a little later.)
                 self.order = Some((i, goal));
@@ -888,10 +892,15 @@ impl Foe {
         let phase = d.phases.get(self.phase);
         let keeps = d.mind.iter().any(|m| matches!(m, Mind::Keep { .. }));
         let mates = || a.mates.iter().filter(|m| m.awake && !m.buried);
+        // (Things it has called keep it from harm, not others.)
+        let kept = || a.mates.iter().any(|m| m.owner == Some(self.id) && m.thing);
         let own = || a.mates.iter().filter(|m| m.owner == Some(self.id)).count();
         let weight = |(i, at): (usize, &AttackDef)| {
             let mine = phase.is_none_or(|p| p.attacks.contains(&at.key));
             if at.water.is_some_and(|w| w != (a.level > 0.5)) {
+                return 0.0;
+            }
+            if at.ward.is_some_and(|w| w != kept()) {
                 return 0.0;
             }
             if !mine || self.cooldowns[i] > 0.0 || at.lit.is_some_and(|l| l != self.lit.is_some()) {

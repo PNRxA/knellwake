@@ -24,6 +24,10 @@ const MERCY: f32 = 0.35;
 /// A button pressed so shortly before it is possible still counts.
 const EARLY: f32 = 0.35;
 const FLINCH: f32 = 0.22;
+/// So much of the bell goes with a part of one's gold, and so many times as much gold comes back when
+/// it is struck out of the scales.
+const TITHE: f32 = 15.0;
+const MORE: f32 = 1.25;
 /// Falls are at the same place if they are no farther apart.
 const SAME_PLACE: f32 = 25.0;
 /// A shrine strengthens those who are as near as this.
@@ -326,6 +330,8 @@ impl Hero {
         let mut out = Vec::new();
         self.trades(m, msg, &mut out);
         match msg {
+            // (He is gone, or we are: it is ours again. Struck out of his hands it is a little more.)
+            ServerMsg::Spill { .. } => self.save.unweigh(MORE),
             ServerMsg::Shoved { pos } if !self.downed => {
                 self.place((*pos).into());
                 // (A lesson, no death.)
@@ -336,11 +342,13 @@ impl Hero {
             ServerMsg::Story(some) => self.goes_on(some, m),
             ServerMsg::Found { by: Some(_), done } => self.blessed(done, m),
             ServerMsg::Welcome { pos, area, .. } | ServerMsg::Enter { pos, area, .. } => {
+                self.save.unweigh(1.0);
                 self.cleared = area.cleared;
                 self.save.been_at(area.area, area.ways);
                 self.place((*pos).into());
             }
             ServerMsg::Wake { pos, .. } => {
+                self.save.unweigh(1.0);
                 self.place((*pos).into());
                 self.rise(1.0);
                 out.push(Out::Up);
@@ -1187,6 +1195,7 @@ impl Hero {
         let (pos, r) = (self.pos, c.hero.radius * 0.7);
         let mut wounds: Vec<(f32, V2)> = Vec::new();
         let mut holds: f32 = 0.0;
+        let mut takes = None;
         let mut evaded = false;
         let safe = self.safe();
         let mercy = self.mercy > 0.0;
@@ -1217,6 +1226,9 @@ impl Hero {
             m.threats[i].spent = !(safe && goes_on);
             if !safe && damage > 0.0 {
                 holds = holds.max(def.holds);
+                if def.takes > 0.0 {
+                    takes = Some((m.threats[i].enemy, def.takes));
+                }
                 wounds.push((damage, push));
             }
         }
@@ -1339,6 +1351,13 @@ impl Hero {
         if amount > 0.0 {
             self.mercy = MERCY;
             self.held = self.held.max(holds);
+            if let Some((enemy, part)) = takes {
+                let gold = (self.save.gold as f32 * part) as u32;
+                self.save.gold -= gold.min(self.save.gold);
+                self.save.weighed = self.save.weighed.saturating_add(gold);
+                self.bell = (self.bell - TITHE).max(0.0);
+                out.push(Out::Send(ClientMsg::Tithe { enemy }));
+            }
             self.pos = ground.slide(self.pos, push, c.hero.radius, open);
             let charge = c.hero.toll.charge_hurt;
             self.charge(charge);

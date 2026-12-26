@@ -17,6 +17,8 @@ pub const KINDS: [&str; 6] = ["building", "ruin", "rock", "thicket", "graves", "
 const ROOM: f32 = 19.0;
 /// Packs keep away from where one starts or rests.
 const PEACE: f32 = 17.0;
+/// And from the calm part of the way.
+const CALM: f32 = 20.0;
 
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -24,6 +26,9 @@ pub struct Wild {
     pub id: u8,
     pub key: String,
     pub name: String,
+    /// Stands under the name when one comes there.
+    #[serde(default)]
+    pub line: String,
     #[serde(default = "first")]
     pub act: u8,
     pub level: u8,
@@ -48,9 +53,20 @@ pub struct Wild {
     pub lights: Option<Map<String, Value>>,
     /// The main way is a road with hedges on both sides, where no other path crosses.
     pub road: Option<Road>,
+    /// So many legs of the way at its end are left without packs, for a flight.
+    #[serde(default)]
+    pub calm: usize,
+    /// There something lies on the floor that burns: how wide.
+    #[serde(default)]
+    pub chaff: f32,
     /// Water all across the map.
     pub brook: Option<Brook>,
-    /// Gates that somebody shuts for a while (`LeverDef`): `place`, `wall` and `lever` with `at`, in
+    /// As in an area: how the water comes and goes, and what it comes over.
+    pub tide: Option<Value>,
+    pub flats: Option<Flats>,
+    /// Between the places everything is planted in rows.
+    pub rows: Option<crate::rows::Rows>,
+    /// Gates in a place, that open `after` something or are shut for a while (`LeverDef`): `place`, `wall` and `lever` with `at`, in
     /// metres from its middle.
     #[serde(default)]
     pub sluices: Vec<Map<String, Value>>,
@@ -99,6 +115,29 @@ pub struct Road {
     pub fields: usize,
     #[serde(default = "skew")]
     pub skew: f32,
+}
+
+/// The tide comes over the whole map, but for what is high.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Flats {
+    /// As in an area.
+    pub wade: f32,
+    pub deep: f32,
+    /// Places that are never wet.
+    pub dry: Vec<String>,
+    /// How wide the bank is on which the way goes from place to place. 0: there is none.
+    #[serde(default)]
+    pub bank: f32,
+    /// Legs of the way without a bank (0: from the first place to the second): one has to wait for
+    /// the ebb, or go round.
+    #[serde(default)]
+    pub sunk: Vec<usize>,
+    /// Hillocks beside the way, where one is dry for a while: how many, and how large.
+    #[serde(default)]
+    pub mounds: usize,
+    #[serde(default)]
+    pub mound: f32,
 }
 
 /// It goes through these: places (by key; there one gets across, their pieces see to that), or
@@ -477,9 +516,11 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
             "wall".into(),
             json!([short(a.x), short(a.z), short(b.x), short(b.z), short(thick)]),
         );
-        let lever = of(&s["lever"]["at"])?;
-        s["lever"]["at"] = at(put.at(lever));
-        s.insert("after".into(), json!([]));
+        if s.contains_key("lever") {
+            let lever = of(&s["lever"]["at"])?;
+            s["lever"]["at"] = at(put.at(lever));
+        }
+        s.entry("after").or_insert_with(|| json!([]));
         gates.push(Value::Object(s));
     }
 
@@ -494,6 +535,7 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
         ("id", json!(r.id)),
         ("key", json!(r.key)),
         ("name", json!(r.name)),
+        ("line", json!(r.line)),
         ("level", json!(r.level)),
         ("danger", json!(r.danger)),
         ("start", at(start)),
@@ -516,12 +558,18 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
     let ground = Ground::new(&def);
 
     // The way, and trodden paths between all places that are joined.
-    let mut way = vec![start];
+    let (mut way, mut legs) = (vec![start], vec![]);
     let stops = r.places.iter().zip(&land.places).filter(|(d, _)| d.way);
     for (_, put) in stops.skip(1) {
         let from = way[way.len() - 1];
+        legs.push(way.len());
         way.extend(walk(&ground, from, ground.free(put.by, 0.8, u32::MAX)));
     }
+    // Where the calm part begins.
+    let calm = match r.calm {
+        0 => way.len(),
+        n => legs[legs.len().saturating_sub(n)],
+    };
     let mut paths = vec![];
     for (a, b) in &land.joined {
         let (a, b) = (land.places[*a].by, land.places[*b].by);
@@ -534,6 +582,18 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
         let width = short(rng.range(1.8, 3.2));
         paths.push(json!({ "kind": r.ground[1], "points": points, "width": width }));
     }
+    if r.chaff > 0.0 && calm < way.len() {
+        let line: Vec<V2> = way[calm..].iter().step_by(6).copied().collect();
+        let points: Vec<Value> = line.iter().map(|p| at(*p)).collect();
+        paths.push(json!({ "kind": "chaff", "points": points, "width": r.chaff }));
+        let one = |w: &[V2]| {
+            let wall = [w[0].x, w[0].z, w[1].x, w[1].z, r.chaff].map(short);
+            json!({ "kind": "stubble", "shape": { "wall": wall } })
+        };
+        let patches = out.entry("patches").or_insert_with(|| json!([]));
+        let patches = patches.as_array_mut().ok_or("patches")?;
+        patches.extend(line.windows(2).map(one));
+    }
 
     let free = |room: f32| -> Vec<V2> {
         let flow = ground.flow(start, u32::MAX, 4000.0);
@@ -541,6 +601,48 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
         all.filter(|p| ground.clearance(*p, u32::MAX) > room && flow.distance(*p).is_some())
             .collect()
     };
+    if let Some(t) = &r.tide {
+        out.insert("tide".into(), t.clone());
+    }
+    if let Some(f) = &r.flats {
+        let mut high: Vec<Value> = vec![];
+        for k in &f.dry {
+            let i = r.places.iter().position(|p| p.key == *k);
+            let i = i.ok_or(format!("dry: where is {k}?"))?;
+            let q = land.places[i].by;
+            let wide = sites[i].piece.land.unwrap_or(10.0) * 0.82;
+            high.push(json!({ "circle": [short(q.x), short(q.z), short(wide)] }));
+        }
+        if f.bank > 0.0 {
+            let ends = legs.iter().skip(1).copied().chain([way.len()]);
+            for (k, (from, to)) in legs.iter().copied().zip(ends).enumerate() {
+                if f.sunk.contains(&k) {
+                    continue;
+                }
+                let mut line: Vec<V2> = way[from..to].iter().step_by(6).copied().collect();
+                line.push(way[to - 1]);
+                for w in line.windows(2).filter(|w| w[0].dist(w[1]) > 0.1) {
+                    let wall = [w[0].x, w[0].z, w[1].x, w[1].z, f.bank].map(short);
+                    high.push(json!({ "wall": wall }));
+                }
+            }
+        }
+        for _ in 0..f.mounds {
+            let p = v2(
+                rng.range(8.0, r.size.x - 8.0),
+                rng.range(8.0, r.size.z - 8.0),
+            );
+            let wide = f.mound * rng.range(0.7, 1.3);
+            high.push(json!({ "circle": [short(p.x), short(p.z), short(wide)] }));
+        }
+        let sheet = json!([[0, 0], [r.size.x, 0], [r.size.x, r.size.z], [0, r.size.z]]);
+        let flat = json!({
+            "shape": { "poly": sheet }, "wade": f.wade, "deep": f.deep, "without": high
+        });
+        let flats = out.entry("flats").or_insert_with(|| json!([]));
+        flats.as_array_mut().ok_or("flats")?.insert(0, flat);
+    }
+
     // Things that stand around. (They are part of the ground: everything after them keeps clear.)
     let open: Vec<V2> = free(2.6);
     let trodden: Vec<V2> = paths
@@ -651,7 +753,11 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
         taken: vec![],
     };
     let shut = |p: V2| shut_in(&land, &sites, &r.places, p);
-    let quiet = |p: V2| p.dist(start) > PEACE + 4.0 && fires.iter().all(|f| f.1.dist(p) > PEACE);
+    let quiet = |p: V2| {
+        p.dist(start) > PEACE + 4.0
+            && fires.iter().all(|f| f.1.dist(p) > PEACE)
+            && way[calm..].iter().all(|q| q.dist(p) > CALM)
+    };
     let to_way = |p: V2| way.iter().map(|q| q.dist(p)).fold(f32::MAX, f32::min);
     let mut groups: Vec<(usize, Value)> = vec![];
     let mut posts: Vec<V2> = vec![];
@@ -685,7 +791,7 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
         } else if !pack.off {
             // Along the way, one after the other, a little beside it.
             n += 1;
-            let k = (n as f32 - 0.35) / on as f32 * (way.len() - 1) as f32;
+            let k = (n as f32 - 0.35) / on as f32 * (calm - 1) as f32;
             let near = way[(k as usize).min(way.len() - 1)];
             // (Closer together or farther off the way, if there is no better place.)
             [(0.85, 17.0), (0.75, 26.0), (0.65, 40.0)]
@@ -888,7 +994,8 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
     }
     out.insert("hazards".into(), hazards.into());
 
-    if let Some(text) = r.stones.as_ref().filter(|_| seed == r.seed) {
+    let stones = r.stones.as_ref().filter(|_| seed == r.seed);
+    if stones.is_some() || r.rows.is_some() {
         let v2_of = |v: &Value| -> Option<V2> {
             Some(v2(v.get(0)?.as_f64()? as f32, v.get(1)?.as_f64()? as f32))
         };
@@ -929,7 +1036,18 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
                 clear.extend(at.chain(points.filter_map(v2_of)).map(|p| (p, room)));
             }
         }
-        let new = crate::stones::thin(text, &ground, &clear)?;
+        let mut new = match stones {
+            Some(text) => crate::stones::thin(text, &ground, &clear)?,
+            None => vec![],
+        };
+        if let Some(rows) = &r.rows {
+            // (More room than for stones: one sees less among trees.)
+            clear.extend(way.iter().chain(&trodden).map(|p| (*p, rows.off)));
+            clear.extend(put.taken.iter().map(|p| (*p, rows.fights)));
+            let places = land.places.iter().zip(&sites);
+            clear.extend(places.map(|(q, s)| (q.by, s.piece.land.unwrap_or(10.0) * 0.85)));
+            new.extend(rows.plant(r.size, &ground, &clear, seed)?);
+        }
         let props = out.entry("props").or_insert_with(|| json!([]));
         props.as_array_mut().ok_or("props")?.extend(new);
     }

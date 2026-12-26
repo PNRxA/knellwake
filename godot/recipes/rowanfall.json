@@ -1,0 +1,71 @@
+{
+  "id": 2, "act": 2, "key": "rowanfall", "name": "Rowanfall", "line": "The harvest was never brought in.", "level": 12, "danger": 2.1, "pieces": "act2", "seed": 4, "secs": [200, 620],
+  "size": [228, 188],
+  "ground": ["grass", "mud"],
+  "masses": { "thicket": 7, "building": 4, "rock": 1 },
+  "sluices": [ { "key": "straw_wall", "place": "straw", "wall": [9.6, -4.6, 9.6, 4.6, 1.6], "after": ["torch"] } ],
+  "places": [
+    { "key": "gate", "piece": "village_gate", "near": [0.06, 0.5], "way": true, "fire": true },
+    { "key": "orchard", "piece": "old_orchard", "near": [0.18, 0.18], "way": true },
+    { "key": "green", "piece": "green", "near": [0.42, 0.42], "way": true, "fire": true },
+    { "key": "ford", "piece": "far_ford", "near": [0.2, 0.84], "way": true },
+    { "key": "cider", "piece": "cider_yard", "near": [0.46, 0.84], "way": true },
+    { "key": "fields", "piece": "stubble_fields", "near": [0.7, 0.62], "way": true, "fire": true },
+    { "key": "toll", "piece": "toll_gate", "near": [0.7, 0.2], "way": true, "fire": true },
+    { "key": "straw", "piece": "straw_barrier", "near": [0.93, 0.36], "way": true },
+    { "key": "church", "piece": "church_yard", "near": [0.44, 0.08] },
+    { "key": "ricks", "piece": "ricks", "near": [0.92, 0.88] }
+  ],
+  "packs": [
+    {"key": "windfall", "at": "orchard/0", "left": 2, "waves": [[{"foe": "hurdle_ram", "n": 1, "within": 1, "place": "far"}, {"foe": "stookling", "n": 8, "within": 3.5}], [{"foe": "hurdle_ram", "n": 1, "within": 1, "place": "left"}, {"foe": "stookling", "n": 6, "within": 3}]], "new": ["hurdle_ram"]},
+    {"key": "scarecrows", "mood": "busy", "left": 1, "waves": [[{"foe": "tatterjack", "n": 2, "within": 3}, {"foe": "gaunt", "n": 8, "within": 3}]]},
+    {"key": "neighbours", "at": "green/0", "mood": "busy", "left": 2, "waves": [[{"foe": "gaunt", "n": 11, "within": 4}, {"foe": "mourner", "n": 2, "within": 2, "place": "far"}], [{"foe": "hurdle_ram", "n": 2, "within": 2, "place": "right"}]]},
+    {"key": "dancers", "at": "green/1", "left": 1, "waves": [[{"foe": "toper", "n": 2, "within": 2}, {"foe": "stookling", "n": 7, "within": 3}]]},
+    {"key": "fords", "at": "ford/0", "left": 1, "waves": [[{"foe": "gleaner", "n": 2, "within": 3}, {"foe": "stookling", "n": 8, "within": 3}]]},
+    {"key": "far_bank", "at": "ford/1", "left": 1, "waves": [[{"foe": "rookwife", "n": 1, "within": 1, "more": false}, {"foe": "hurdle_ram", "n": 1, "within": 1}, {"foe": "gaunt", "n": 7, "within": 3}]], "new": ["rookwife"]},
+    {"key": "cider", "at": "cider", "left": 2, "waves": [[{"foe": "pressman", "n": 1, "within": 1, "more": false}, {"foe": "stookling", "n": 8, "within": 4}], [{"foe": "pressman", "n": 1, "within": 1, "place": "far"}, {"foe": "toper", "n": 1, "within": 1, "place": "left"}, {"foe": "stookling", "n": 6, "within": 3}]], "new": ["pressman"]},
+    {"key": "drove", "mood": "walks", "left": 1, "waves": [[{"foe": "drover", "n": 2, "within": 1.5}, {"foe": "strawbeast", "n": 4, "within": 3, "more": false}, {"foe": "stookling", "n": 6, "within": 3}]]},
+    {"key": "stubble", "at": "fields/0", "left": 3, "waves": [[{"foe": "stookling", "n": 9, "within": 5}, {"foe": "stookling", "n": 3, "within": 3, "lit": true}, {"foe": "gleaner", "n": 1, "within": 1, "place": "far"}], [{"foe": "hurdle_ram", "n": 2, "within": 2, "place": "right"}, {"foe": "tatterjack", "n": 1, "within": 1}, {"foe": "stookling", "n": 6, "within": 4}]]},
+    {"key": "vane", "posts": 3, "left": 1, "waves": [[{"foe": "weathercock", "n": 2, "within": 1, "more": false}, {"foe": "hurdle_ram", "n": 1, "within": 1}, {"foe": "gaunt", "n": 7, "within": 3}]]},
+    {"key": "reeve", "at": "toll", "left": 0, "new": ["reeve"], "waves": [[{"foe": "the_reeve", "n": 1, "within": 0, "more": false}, {"foe": "gaunt", "n": 5, "within": 4}]]},
+    {"key": "last", "at": "straw", "left": 3, "waves": [[{"foe": "rookwife", "n": 1, "within": 1, "more": false}, {"foe": "tatterjack", "n": 2, "within": 2}, {"foe": "stookling", "n": 9, "within": 4}], [{"foe": "pressman", "n": 1, "within": 1}, {"foe": "hurdle_ram", "n": 1, "within": 1, "place": "left"}, {"foe": "gaunt", "n": 7, "within": 3, "place": "right"}]]},
+    {"key": "graves", "at": "church", "off": true, "mood": "asleep", "left": 1, "waves": [[{"foe": "gaunt", "n": 10, "within": 4, "buried": true}, {"foe": "mourner", "n": 2, "within": 2}]]},
+    {"key": "stacks", "at": "ricks", "off": true, "mood": "asleep", "left": 2, "waves": [[{"foe": "stookling", "n": 12, "within": 5}, {"foe": "tatterjack", "n": 2, "within": 3}]]},
+    {"key": "strays", "off": true, "mood": "walks", "waves": [[{"foe": "hurdle_ram", "n": 2, "within": 2}, {"foe": "stookling", "n": 6, "within": 3}]]},
+    {"key": "strays_b", "off": true, "left": 1, "waves": [[{"foe": "rookwife", "n": 1, "within": 1, "more": false}, {"foe": "gaunt", "n": 8, "within": 3}]]},
+    {"key": "strays_c", "off": true, "mood": "busy", "waves": [[{"foe": "toper", "n": 2, "within": 2}, {"foe": "gleaner", "n": 1, "within": 1}, {"foe": "stookling", "n": 5, "within": 3}]]}
+  ],
+  "events": [
+    { "key": "bread", "name": "act2/bread", "text": "act2/bread_do", "place": "gate", "radius": 3, "keep": 9999, "story": true, "gold": 12, "carry": { "to": "green" } },
+    { "key": "house_1", "name": "act2/house", "text": "act2/house_1", "options": ["act2/give_in", "act2/give_out"], "place": "green/1", "radius": 2.2, "keep": 9999, "story": true, "choose": 2, "after": ["bread"], "gold": 10 },
+    { "key": "house_2", "name": "act2/house", "text": "act2/house_2", "options": ["act2/give_in", "act2/give_out"], "place": "green/2", "radius": 2.2, "keep": 9999, "story": true, "choose": 2, "after": ["bread"], "gold": 10 },
+    { "key": "house_3", "name": "act2/house", "text": "act2/house_3", "options": ["act2/give_in", "act2/give_out"], "place": "green/3", "radius": 2.2, "keep": 9999, "story": true, "choose": 2, "after": ["bread"], "gold": 10 },
+    { "key": "house_4", "name": "act2/house", "text": "act2/house_4", "options": ["act2/give_in", "act2/give_out"], "place": "green/4", "radius": 2.2, "keep": 9999, "story": true, "choose": 2, "after": ["bread"], "gold": 10, "gives": "hood" },
+    { "key": "torch", "name": "act2/torch", "text": "act2/torch_do", "place": "fields/1", "radius": 2.4, "keep": 9999, "story": true, "gold": 20, "fire": 5, "carry": { "to": "straw" } },
+    { "key": "three_fires", "name": "act2/three_fires", "text": "act2/three_fires_do", "place": ["fields", "fields", "fields"], "radius": 2, "hold": 2.5, "keep": 24, "loot": 2.2, "gold": 45 }
+  ],
+  "people": [
+    { "who": "jory", "place": "gate", "by": [-2, -3.4], "yaw": 60, "says": [
+      { "text": "act2/jory_bread" }, { "text": "act2/jory_village", "after": ["bread"] } ] },
+    { "who": "hungry_1", "place": "green", "by": [-12.6, -9.4], "yaw": 160, "says": [ { "text": "act2/hungry_1" }, { "text": "act2/hungry_fed", "after": ["house_1=2"] }, { "text": "act2/hungry_waits", "after": ["house_1=1"] } ] },
+    { "who": "hungry_2", "place": "green", "by": [12.6, -9.4], "yaw": 200, "says": [ { "text": "act2/hungry_2" }, { "text": "act2/hungry_fed", "after": ["house_2=2"] }, { "text": "act2/hungry_waits", "after": ["house_2=1"] } ] },
+    { "who": "hungry_3", "place": "green", "by": [-11.6, 9.6], "yaw": 90, "says": [ { "text": "act2/hungry_3" }, { "text": "act2/hungry_fed", "after": ["house_3=2"] }, { "text": "act2/hungry_waits", "after": ["house_3=1"] } ] },
+    { "who": "hungry_4", "place": "green", "by": [11.4, 15.4], "yaw": 270, "says": [ { "text": "act2/hungry_4" }, { "text": "act2/hungry_fed", "after": ["house_4=2"] }, { "text": "act2/hungry_waits", "after": ["house_4=1"] } ] },
+    { "who": "villager_c", "place": "toll", "by": [-9, -9.4], "yaw": 160, "says": [
+      { "text": "act2/linnet_reeve" }, { "text": "act2/linnet_free", "after": ["reeve"] } ] }
+  ],
+  "lights": { "mesh": "lantern", "r": 0.25 },
+  "road": { "kind": "cobble", "width": 4.4, "hedge": "hedge_gold", "off": [6.2, 8.2], "long": [9, 19], "gap": [6, 12], "fields": 14, "skew": 0.12 },
+  "hazards": [
+    { "key": "gust", "place": "fields", "within": 23, "every": [11, 18], "windup": 1.6, "gust": { "metres": 5, "secs": 1.1 } },
+    { "key": "brushfire", "place": "fields", "within": 22, "every": [16, 26], "radius": 1.2, "windup": 1.8, "damage": 14, "near": 8, "sets_fire": true }
+  ],
+  "strewn": [ { "mesh": "rowan_a", "r": 0.5, "n": 16 }, { "mesh": "rowan_b", "r": 0.5, "n": 14 }, { "mesh": "haycock", "r": 1.1, "n": 8 }, { "mesh": "scarecrow", "r": 0.3, "n": 6 } ],
+  "finds": { "chest": 7, "shrine": 2, "note": 6, "gold": 11, "pot": 16 },
+  "notes": ["act2/letter_4", "act2/note_tithe", "act2/note_oven", "act2/note_church", "act2/note_maypole", "act2/note_door"],
+  "ways": [
+    { "place": "gate", "to": "mill_brook", "arrive": [178, 115] },
+    { "place": "straw", "to": "rookery", "arrive": [20, 105], "after": ["house_1", "house_2", "house_3", "house_4", "reeve", "last", "torch"] }
+  ],
+  "art": { "wetness": 0.0, "weather": { "leaves": 20 } }
+}

@@ -147,6 +147,7 @@
   "id": 15,
   "key": "undercroft",
   "level": 6,
+  "line": "Follow the lantern.",
   "name": "The Undercroft",
   "people": [
     {"at":[28,23],"says":[{"text":"act1/osk_crypt"},{"fallen":true,"text":"act1/osk_fell"}],"who":"osk","yaw":40},

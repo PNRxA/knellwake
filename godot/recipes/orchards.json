@@ -1,5 +1,5 @@
 {
-  "id": 22, "act": 2, "key": "orchards", "name": "The Orchards", "level": 10, "danger": 1.8, "pieces": "act2", "seed": 4, "secs": [150, 480],
+  "id": 22, "act": 2, "key": "orchards", "name": "The Orchards", "line": "Nobody picked them. They fell anyway.", "level": 10, "danger": 1.8, "pieces": "act2", "seed": 4, "secs": [150, 480],
   "size": [208, 176],
   "ground": ["orchard", "mud"],
   "masses": { "thicket": 9, "rock": 2, "building": 1 },
@@ -49,6 +49,12 @@
   ],
   "lights": { "mesh": "smudge_pot", "r": 0.3 },
   "road": { "kind": "mud", "width": 4, "hedge": "hedge_gold", "off": [6.4, 8.4], "long": [11, 22], "gap": [6, 11], "fields": 16, "skew": 0.1 },
+  "rows": {
+    "trees": [ { "mesh": "apple_tree_a", "r": 0.5, "of": 7 }, { "mesh": "apple_tree_b", "r": 0.5, "of": 5 }, { "mesh": "apple_tree_old", "r": 0.5, "of": 1 }, { "mesh": "apple_broken", "r": 0.5, "of": 1 }, { "mesh": "stump", "r": 0.5, "of": 1 } ],
+    "between": [ { "mesh": "picker_ladder", "r": 0.5, "of": 1 }, { "mesh": "basket_stack", "r": 0.4, "of": 2 } ], "often": 0.09,
+    "under": [ { "mesh": "picking_net", "r": 0, "of": 1 } ],
+    "gap": [4.5, 5], "lane": [7, 8], "block": [30, 25], "off": 3.5, "fights": 8
+  },
   "strewn": [ { "mesh": "apple_tree_a", "r": 0.5, "n": 34 }, { "mesh": "apple_tree_b", "r": 0.5, "n": 26 }, { "mesh": "apple_heap", "r": 0.8, "n": 8 }, { "mesh": "basket_stack", "r": 0.4, "n": 8 } ],
   "finds": { "chest": 6, "shrine": 2, "note": 4, "gold": 10, "pot": 14 },
   "notes": ["act2/letter_2", "act2/note_picker", "act2/note_press", "act2/note_skeps"],

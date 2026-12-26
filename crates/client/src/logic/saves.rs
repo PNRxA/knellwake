@@ -160,15 +160,23 @@ fn read(path: &Path) -> Result<Character, Bad> {
         return Err(Bad::Newer);
     }
     let c: Character = serde_json::from_value(whole.clone()).map_err(|_| Bad::Broken)?;
+    // (The first builds entered the place instead of the boss.)
+    let renamed = |mut c: Character| {
+        for f in c.felled.iter_mut().filter(|f| *f == "cloister") {
+            *f = "wheelbearer".into();
+        }
+        c.felled.dedup();
+        c
+    };
     // (An older save has been brought up to date by reading it and looks different for that reason.)
     if inner != Some(SAVE) {
-        return Ok(c);
+        return Ok(renamed(c));
     }
     let again = serde_json::to_value(&c).map_err(|_| Bad::Broken)?;
     if loses(&whole, &again) {
         return Err(Bad::Newer);
     }
-    Ok(c)
+    Ok(renamed(c))
 }
 
 /// Whether `a` has a field that `b` lacks.
@@ -246,7 +254,10 @@ mod tests {
         };
         assert_eq!((&*c.save.sheet.name, c.save.sheet.level), ("Ada", 4));
         assert_eq!((c.save.worn.len(), c.save.pack.len()), (1, 2));
-        assert_eq!((c.played, c.felled.len()), (1234.5, 1));
+        assert_eq!(c.played, 1234.5);
+        // Its entry has an older name, and still shows its bell.
+        let game = knell_sim::Content::game().unwrap();
+        assert_eq!(super::super::fame::bells(&game.foes, &c.felled), 1);
         s.store(0, &c).unwrap();
         assert_eq!(s.load(0), Place::Taken(c));
         std::fs::remove_dir_all(dir).ok();

@@ -756,6 +756,12 @@ impl Area {
     pub fn has_sea(&self) -> bool {
         self.sea.is_some()
     }
+    /// Something one can sit on: a gate in a field, within reach.
+    pub fn seat(&self, p: V3) -> bool {
+        let near = |m: &Place| (m.1 - p.x).hypot(m.2 - p.z) < 1.3;
+        let place = self.desc.place.iter();
+        place.filter(|m| m.0 == "field_gate").any(near)
+    }
     /// One can stand in water here.
     pub fn has_water(&self) -> bool {
         self.sea.is_some() || self.desc.day > 0.5

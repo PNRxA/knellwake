@@ -588,6 +588,11 @@ impl View {
                 self.fades.push((id, 2.6));
                 return;
             }
+            (true, Kind::NestRoot) => {
+                f.play(Act::Split, 1.0);
+                self.fades.push((id, 1.5));
+                return;
+            }
             (true, _) if how != Death::Dissolve => Death::Burst,
             _ => how,
         };
@@ -886,6 +891,32 @@ impl View {
         };
         let cocks = self.figures.values().filter(throws);
         self.fx.cocks = cocks.map(|f| f.pose.pos).collect();
+        // Mother Rook stays up there as long as one root holds her tree; the Reeve's scales spill what was in them
+        let holds: Vec<V3> = self
+            .figures
+            .values()
+            .filter(|f| f.kind == Kind::NestRoot && !f.dead)
+            .map(|f| f.pose.pos)
+            .collect();
+        for f in self.figures.values_mut() {
+            match f.kind {
+                Kind::MotherRook => {
+                    let near = |p: &V3| p.distance_to(f.pose.pos) < 26.0;
+                    f.aloft = holds.iter().any(near);
+                }
+                // (nobody sits on air)
+                Kind::Jory if f.posed => {
+                    f.posed = self.area.as_ref().is_some_and(|a| a.seat(f.pose.pos));
+                }
+                Kind::Reeve => {
+                    let had = std::mem::replace(&mut f.had, f.scales);
+                    if had > f.scales + 1 {
+                        self.fx.coins(f.bone(Bone::Head).origin, 6 + had * 4);
+                    }
+                }
+                _ => {}
+            }
+        }
         self.fx.sea = self.area.as_ref().is_some_and(|a| a.has_sea());
         // limbs
         let mut events = Vec::new();

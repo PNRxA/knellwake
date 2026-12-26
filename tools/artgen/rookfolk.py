@@ -9,40 +9,41 @@ from roadprops import bm
 PI=np.pi; RNG=np.random.default_rng
 def quill(m,p,d,L,w,ramp='rook',bias=0.,up=(0,1,0),bend=.10): d=A(d,float)/np.linalg.norm(d); p=A(p,float); m.add(tube([p,p+d*L*.45+A(up)*bend*L*.6,p+d*L*.85+A(up)*bend*L*.3,p+d*L],[w*.45,w,w*.75,w*.10],5,flat=.22,up=up),ramp,bias=bias)
 # ---------------------------------------------------------------- Mother Rook: as large as a cart, ragged; one eye is white. Origin in the middle of the body, beak towards +z
+def plume(m,p,d,L,w,ramp,bias,**k): quill(m,p,d,L,w,ramp,bias-1.5,**k)      # black by day as well
 def mr_body(m):
-    r=RNG(2101); m.add(ell((0,.02,-.05),(.52,.50,.88),(-10,0,0),pw=2.1,nu=22,nv=15),'rook',bias=.3); m.add(ell((0,.18,.45),(.40,.42,.46)),'rook',bias=.7); m.add(ell((0,-.22,.20),(.36,.30,.52)),'blueblack',bias=.4)
+    r=RNG(2101); m.add(ell((0,.02,-.05),(.52,.50,.88),(-10,0,0),pw=2.1,nu=22,nv=15),'rook',bias=-1.2); m.add(ell((0,.18,.45),(.40,.42,.46)),'rook',bias=-0.8); m.add(ell((0,-.22,.20),(.36,.30,.52)),'blueblack',bias=-1.1)
     for z,n,R in ((-.75,7,.34),(-.50,9,.46),(-.25,11,.51),(.0,11,.51),(.25,10,.46),(.50,9,.40)):
-        for a in np.linspace(-2.2,2.2,n): s=np.sin(a); c=np.cos(a); quill(m,(R*s,.10+.46*c*(R/.51),z),(s*.35,-.10+.22*c,-1),r.uniform(.30,.46),r.uniform(.055,.085),'rook' if r.random()<.75 else 'blueblack',r.choice([-.4,.3,.9,1.6]),up=(s,c,.2))
-    for a in np.linspace(-1.2,1.2,9): quill(m,(.34*np.sin(a),-.18-.18*np.cos(a),.62),(np.sin(a)*.4,-1,-.25),r.uniform(.22,.36),.055,'blueblack',r.uniform(0,1.4),up=(0,0,1))
+        for a in np.linspace(-2.2,2.2,n): s=np.sin(a); c=np.cos(a); plume(m,(R*s,.10+.46*c*(R/.51),z),(s*.35,-.10+.22*c,-1),r.uniform(.30,.46),r.uniform(.055,.085),'rook' if r.random()<.75 else 'blueblack',r.choice([-.4,.3,.9,1.6]),up=(s,c,.2))
+    for a in np.linspace(-1.2,1.2,9): plume(m,(.34*np.sin(a),-.18-.18*np.cos(a),.62),(np.sin(a)*.4,-1,-.25),r.uniform(.22,.36),.055,'blueblack',r.uniform(0,1.4),up=(0,0,1))
     [m.add(tube([(x,y,z),(x*1.2,y+.16,z-.10),(x*1.25,y+.24,z-.22)],[.030,.020,.004],5),'bark',bias=1.) for x,y,z in ((.16,.46,-.10),(-.20,.44,.15),(.05,.50,-.35))]      # twigs of her nest still stick in her back
-def mr_neck(m): r=RNG(2102); m.add(tube([(0,-.10,-.10),(0,.10,.10),(0,.30,.28)],[.30,.24,.19],11),'rook',bias=.6); [quill(m,(R*np.sin(a),y+R*np.cos(a)*.7,z),(np.sin(a)*.7,-.35+.4*np.cos(a),-.8),r.uniform(.16,.28),.045,'rook',r.uniform(-.2,1.6),up=(np.sin(a),np.cos(a),0)) for y,z,R in ((.02,.05,.24),(.16,.18,.21),(.27,.27,.17)) for a in np.linspace(-2.6,2.6,10)]
+def mr_neck(m): r=RNG(2102); m.add(tube([(0,-.10,-.10),(0,.10,.10),(0,.30,.28)],[.30,.24,.19],11),'rook',bias=-0.9); [plume(m,(R*np.sin(a),y+R*np.cos(a)*.7,z),(np.sin(a)*.7,-.35+.4*np.cos(a),-.8),r.uniform(.16,.28),.045,'rook',r.uniform(-.2,1.6),up=(np.sin(a),np.cos(a),0)) for y,z,R in ((.02,.05,.24),(.16,.18,.21),(.27,.27,.17)) for a in np.linspace(-2.6,2.6,10)]
 def mr_head(m):           # origin at the back of the skull; bald around the beak, like an old rook; the white eye is on her left
-    r=RNG(2103); m.add(ell((0,.05,.12),(.215,.205,.27)),'rook',bias=.9); m.add(ell((0,.00,.31),(.155,.150,.16)),'bone',bias=-.6); m.add(tube([(0,.03,.38),(0,.03,.62),(0,-.02,.88),(0,-.10,1.06)],[.125,.098,.060,.006],10,flat=1.15),'bone',bias=.2); m.add(tube([(0,.128,.42),(0,.120,.62),(0,.04,.90)],[.022,.020,.006],5),'bone',bias=1.4)
+    r=RNG(2103); m.add(ell((0,.05,.12),(.215,.205,.27)),'rook',bias=-0.6); m.add(ell((0,.00,.31),(.155,.150,.16)),'bone',bias=-.6); m.add(tube([(0,.03,.38),(0,.03,.62),(0,-.02,.88),(0,-.10,1.06)],[.125,.098,.060,.006],10,flat=1.15),'bone',bias=.2); m.add(tube([(0,.128,.42),(0,.120,.62),(0,.04,.90)],[.022,.020,.006],5),'bone',bias=1.4)
     [m.add(tube([(q*.05,.09,.44),(q*.045,.075,.54)],[.016,.008],5),'ink') for q in (1,-1)]
     for q in (1,-1):
         m.add(ell((q*.150,.105,.245),(.050,.062,.060)),'ink'); m.add(ell((q*.178,.112,.262),(.032,.044,.044)),'white' if q>0 else 'gold',bias=1.6 if q>0 else .8)
         if q<0: m.add(ell((q*.200,.114,.276),(.012,.018,.018)),'ink')
-    m.add(tube([(.12,.24,.20),(.185,.13,.30),(.17,.00,.36)],[.012,.016,.010],5),'flesh',bias=.8); [quill(m,(.17*np.sin(a),.05+.18*np.cos(a),.05),(np.sin(a)*.6,.35+.5*np.cos(a),-1),r.uniform(.14,.30),.040,'rook',r.uniform(0,1.6),up=(np.sin(a),np.cos(a),0)) for a in np.linspace(-2.2,2.2,13)]
+    m.add(tube([(.12,.24,.20),(.185,.13,.30),(.17,.00,.36)],[.012,.016,.010],5),'flesh',bias=.8); [plume(m,(.17*np.sin(a),.05+.18*np.cos(a),.05),(np.sin(a)*.6,.35+.5*np.cos(a),-1),r.uniform(.14,.30),.040,'rook',r.uniform(0,1.6),up=(np.sin(a),np.cos(a),0)) for a in np.linspace(-2.2,2.2,13)]
 def mr_jaw(m): m.add(tube([(0,.0,.0),(0,-.02,.26),(0,-.05,.50),(0,-.08,.62)],[.095,.078,.046,.005],9,flat=.7),'bone',bias=-.5); m.add(ell((0,.035,.22),(.045,.018,.20)),'gore',bias=.8)
 def mr_wing(m):           # hinge at the shoulder, spreads along +x, 1.15 m; the hand hangs on its end
-    r=RNG(2104); m.add(tube([(0,0,.06),(.45,.06,.16),(.85,.05,.14),(1.15,.0,.04)],[.150,.120,.090,.075],8,flat=.7),'rook',bias=.6)
-    for k in range(9): quill(m,(.10+.125*k,-.02,.06),(.10+.05*k,-.10,-1),r.uniform(.72,.95) if k%4!=2 else .45,.085,'rook',(.2,1.,-.4,.7)[k%4],bend=-.04)
-    for k in range(9): quill(m,(.05+.13*k,.055,.12),(.15,-.02,-1),r.uniform(.34,.46),.070,'blueblack' if k%3 else 'rook',r.uniform(.4,1.5),bend=.03)
+    r=RNG(2104); m.add(tube([(0,0,.06),(.45,.06,.16),(.85,.05,.14),(1.15,.0,.04)],[.150,.120,.090,.075],8,flat=.7),'rook',bias=-0.9)
+    for k in range(9): plume(m,(.10+.125*k,-.02,.06),(.10+.05*k,-.10,-1),r.uniform(.72,.95) if k%4!=2 else .45,.085,'rook',(.2,1.,-.4,.7)[k%4],bend=-.04)
+    for k in range(9): plume(m,(.05+.13*k,.055,.12),(.15,-.02,-1),r.uniform(.34,.46),.070,'blueblack' if k%3 else 'rook',r.uniform(.4,1.5),bend=.03)
 def mr_tip(m):            # nine fingers, one broken, one missing
-    r=RNG(2105); m.add(tube([(0,0,.02),(.30,.02,.04),(.52,.0,-.02)],[.080,.060,.030],7,flat=.7),'rook',bias=.8)
+    r=RNG(2105); m.add(tube([(0,0,.02),(.30,.02,.04),(.52,.0,-.02)],[.080,.060,.030],7,flat=.7),'rook',bias=-0.7)
     for k in range(9):
-        if k!=5: a=np.radians(-86+10.5*k); quill(m,(.06*k,-.01,-.02),(np.cos(a),-.06,np.sin(a)),(.85+.055*k)*(.45 if k==3 else r.uniform(.9,1.06)),.072,'rook',(.3,1.1,-.3)[k%3],bend=-.05)
-def mr_tail(m): r=RNG(2106); [quill(m,(.05*k,.0,0),(.16*k,-.12-.02*abs(k),-1),r.uniform(.62,.86) if k!=2 else .40,.090,'rook',(.2,1.,-.3)[k%3],bend=-.05) for k in range(-3,4)]; m.add(ell((0,.02,-.02),(.24,.12,.20)),'rook',bias=.6)
+        if k!=5: a=np.radians(-86+10.5*k); plume(m,(.06*k,-.01,-.02),(np.cos(a),-.06,np.sin(a)),(.85+.055*k)*(.45 if k==3 else r.uniform(.9,1.06)),.072,'rook',(.3,1.1,-.3)[k%3],bend=-.05)
+def mr_tail(m): r=RNG(2106); [plume(m,(.05*k,.0,0),(.16*k,-.12-.02*abs(k),-1),r.uniform(.62,.86) if k!=2 else .40,.090,'rook',(.2,1.,-.3)[k%3],bend=-.05) for k in range(-3,4)]; m.add(ell((0,.02,-.02),(.24,.12,.20)),'rook',bias=-0.9)
 def mr_leg(m):            # along -y, 0.70 long: feathered thigh, scaly shin
-    r=RNG(2107); m.add(tube([(0,.10,0),(0,-.10,0),(0,-.30,.02)],[.17,.150,.065],9),'rook',bias=.4); [quill(m,(.12*np.sin(a),-.06,.12*np.cos(a)),(np.sin(a)*.3,-1,np.cos(a)*.3),r.uniform(.18,.28),.045,'rook',r.uniform(0,1.4),up=(np.sin(a),0,np.cos(a))) for a in np.arange(0,6,.8)]; m.add(tube([(0,-.28,.02),(0,-.50,-.02),(0,-.70,.0)],[.050,.042,.050],7),'char',bias=1.4); [m.add(tube([(.044*np.sin(t),-.34-.06*k,.044*np.cos(t)) for t in np.linspace(0,2*PI,9)],[.012]*9,4),'char',bias=2.2) for k in range(6)]
+    r=RNG(2107); m.add(tube([(0,.10,0),(0,-.10,0),(0,-.30,.02)],[.17,.150,.065],9),'rook',bias=-1.1); [plume(m,(.12*np.sin(a),-.06,.12*np.cos(a)),(np.sin(a)*.3,-1,np.cos(a)*.3),r.uniform(.18,.28),.045,'rook',r.uniform(0,1.4),up=(np.sin(a),0,np.cos(a))) for a in np.arange(0,6,.8)]; m.add(tube([(0,-.28,.02),(0,-.50,-.02),(0,-.70,.0)],[.050,.042,.050],7),'char',bias=1.4); [m.add(tube([(.044*np.sin(t),-.34-.06*k,.044*np.cos(t)) for t in np.linspace(0,2*PI,9)],[.012]*9,4),'char',bias=2.2) for k in range(6)]
 def mr_foot(m):           # three toes forward, one back
     for a,L in ((-32,.36),(0,.42),(32,.36),(180,.26)): t=np.radians(a); d=A((np.sin(t),0,np.cos(t))); m.add(tube([(0,.05,0),d*L*.4+(0,.085,0),d*L*.8+(0,.04,0),d*L*.95+(0,.03,0)],[.045,.042,.034,.030],6),'char',bias=1.5); m.add(tube([d*L*.92+(0,.035,0),d*L*1.10+(0,.055,0),d*L*1.25+(0,-.005,0)],[.028,.020,.002],5),'bone',bias=.4)
 # ---------------------------------------------------------------- a nest root: comes up like a knee, thick as a barrel, beats like something with a heart. Origin on the ground
 def nr_root(m):
-    r=RNG(2110); m.add(tube([(-1.05,-.12,.10),(-.75,.28,.08),(-.32,.85,.0),(.08,1.12,-.04),(.45,.88,.0),(.78,.30,.06),(1.02,-.12,.12)],[.24,.29,.33,.35,.31,.27,.22],13),'bark',bias=.4)
+    r=RNG(2110); m.add(tube([(-1.22,-.55,.10),(-.80,.26,.08),(-.32,.85,.0),(.08,1.12,-.04),(.45,.88,.0),(.82,.28,.06),(1.20,-.55,.12)],[.26,.29,.33,.35,.31,.27,.22],13),'bark',bias=.4)
     f=lambda t:A((-.95+1.9*t,1.12*np.sin(PI*t)**.8,.0))
     for k in range(5): m.add(tube([f(t)+.30*A((0,np.cos(1.25*k+5*t),np.sin(1.25*k+5*t))) for t in np.linspace(.06,.94,11)],[.030,.055,.070,.060,.075,.065,.070,.055,.060,.045,.02],6),'bark',bias=(.0,1.3,.6,1.6,-.3)[k])
-    for x,y in ((-.40,.92),(.05,1.14),(.42,.90)): m.add(ell((x,y,.27),(.13,.10,.10)),'ink'); m.add(ell((x,y,.30),(.090,.065,.080)),'ember',bias=.6); m.add(ell((x,y+.01,.355),(.045,.030,.035)),'fire',bias=.8)      # what beats in it shows through
+    for P in ([(-.62,.62,.24),(-.44,.80,.31),(-.30,.90,.27),(-.12,1.08,.33)],[(.0,1.02,.32),(.14,1.10,.31),(.24,.98,.34),(.40,.92,.27)],[(.44,.72,.27),(.55,.66,.29),(.60,.50,.25)]): m.add(tube(P,[.02]+[.062]*(len(P)-2)+[.02],6),'ink'); m.add(tube([A(q)+(0,0,.028) for q in P],[.010]+[.036]*(len(P)-2)+[.010],6),'ember',bias=.9)      # what beats in it shows through the cracks
     [m.add(tube([(x,.02,z),(x*1.35,.14,z*1.35),(x*1.8,-.02,z*1.8)],[.07,.055,.012],6),'bark',bias=.8) for x,z in ((-.55,.42),(.6,.40),(-.7,-.35),(.75,-.35),(.05,.55))]; stalks(m,(.0,1.36,-.05),.10,.32,.02,.20,16,seed=71,ramp='bark',th=.020,bias=.8); [m.add(ell((r.uniform(-.9,.9),.03,r.uniform(-.4,.7)),(r.uniform(.05,.14),.06,.08),nu=7,nv=5),'earth',bias=r.uniform(0,1.4)) for _ in range(16)]
 def half(m,q):            # split: pale inside, still smoking
     r=RNG(2112+q); m.add(tube([(q*1.02,-.12,.12),(q*.78,.25,.08),(q*.52,.52,.02),(q*.40,.72,.0)],[.23,.28,.30,.26],12),'bark',bias=.3); m.add(ell((q*.37,.74,.0),(.22,.17,.23),(0,0,-q*28)),'wax',bias=-.2); m.add(ell((q*.36,.78,.02),(.11,.07,.12),(0,0,-q*28)),'char',bias=.8); [m.add(tube([(q*.36+r.normal(0,.10),.74,r.normal(0,.10)),(q*.28+r.normal(0,.12),.98+r.uniform(0,.12),r.normal(0,.14))],[.035,.004],4),'wood',bias=2.) for _ in range(9)]; [m.add(tube([(x*q,.02,z),(x*1.35*q,.12,z*1.35),(x*1.8*q,-.02,z*1.8)],[.07,.05,.01],6),'bark',bias=.8) for x,z in ((.6,.40),(.75,-.35))]

@@ -1,5 +1,5 @@
 {
-  "id": 12, "key": "graveyard", "name": "The Sisters' Graveyard", "level": 3, "danger": 0.8, "pieces": "act1", "seed": 6, "secs": [140, 420],
+  "id": 12, "key": "graveyard", "name": "The Sisters' Graveyard", "line": "Nobody sleeps.", "level": 3, "danger": 0.8, "pieces": "act1", "seed": 6, "secs": [140, 420],
   "size": [208, 164],
   "ground": ["grass", "earth"],
   "masses": { "graves": 4, "thicket": 4, "ruin": 2, "building": 2, "rock": 1, "water": 1 },

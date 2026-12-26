@@ -24,7 +24,7 @@ fn play_through(g: Game) -> (f32, u32) {
     }
     let mut told = (0, 0);
     let last = t.content.areas.last().unwrap().def.id;
-    let done = t.run(4000.0, |t| {
+    let done = t.run(8000.0, |t| {
         let p = &t.players[0];
         let area = &p.mirror.area;
         let now = (area.area, area.cleared.count_ones());
@@ -117,7 +117,7 @@ fn a_careless_bot_falls_and_gets_there() {
         println!("alone and careless: {secs:.0} s, {d} downs");
         downs += d;
     }
-    // (Five times through eleven maps.)
+    // (Five times through three acts.)
     assert!((5..90).contains(&downs), "{downs}");
 }
 
@@ -136,7 +136,7 @@ fn costs(seeds: std::ops::Range<u64>) -> Vec<(String, f32, u32)> {
         t.players[0].bot.branch =
             Some([Branch::Blade, Branch::Bell, Branch::Rose][seed as usize % 3]);
         let (mut told, mut hurt, mut down) = ((1, 0), 0.0, 0);
-        let done = t.run(3000.0, |t| {
+        let done = t.run(8000.0, |t| {
             let p = &t.players[0];
             let now = (p.mirror.area.area, p.mirror.area.cleared.count_ones());
             if now != told && now.1 > 0 {
@@ -269,7 +269,7 @@ fn many_worlds_and_all_tiers() {
             t.world.set_tier(tier);
             t.run(0.2, |_| false);
             let from = t.time;
-            let done = t.run(4000.0, |t| {
+            let done = t.run(8000.0, |t| {
                 let a = &t.players[0].mirror.area;
                 (a.area, a.cleared.count_ones()) == end
             });

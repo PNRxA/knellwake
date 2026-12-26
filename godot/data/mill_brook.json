@@ -57,7 +57,7 @@
   ],
   "exits": [
     {"after":[],"arrive":[166,55],"at":[14,67,1.4],"to":"orchards"},
-    {"after":["grind","last"],"arrive":[-6,7.5],"at":[181.6,115,1.8],"to":"rowanfall"}
+    {"after":["grind","last"],"arrive":[20,93],"at":[181.6,115,1.8],"to":"rowanfall"}
   ],
   "finds": [
     {"at":[71,163],"kind":"chest"},
@@ -154,7 +154,7 @@
   "id": 24,
   "key": "mill_brook",
   "level": 11,
-  "name": "The Mill Brook",
+  "name": "The Mill Brook", "line": "The wheel turns. Nobody is grinding.",
   "people": [
     {"at":[21,63],"says":[{"text":"act2/jory_brook"},{"after":["eelers"],"text":"act2/jory_toper"}],"who":"jory","yaw":60},
     {"at":[119.84,140.12],"says":[{"hint":"act2/hint_sluice","text":"act2/miller_meets"},{"after":["grind"],"text":"act2/miller_done"}],"who":"villager_b","yaw":180},

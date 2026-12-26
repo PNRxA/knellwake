@@ -124,6 +124,16 @@ pub enum Kind {
     Toper,
     /// one who wants to go home: a flower in his hat
     ToperHome,
+    // Rowanfall and its rookery (beast/village.rs, beast/nest.rs)
+    /// a pair of scales on a long black coat
+    Reeve,
+    /// as large as a cart; circles as long as one root holds her tree
+    MotherRook,
+    NestRoot,
+    /// sits in the Hollow Elm and collects what shines
+    RookwifeOld,
+    /// one of the four who are always hungry; `posed`: holds out both hands
+    Hungry(u8),
     /// ten years old, and runs the inn
     Jory,
     /// an old woman in a shawl, a broad man in a cap, a young woman
@@ -181,6 +191,14 @@ impl Kind {
             "toper_home" => Self::ToperHome,
             "scarecrow" => Self::Scarecrow,
             "jory" => Self::Jory,
+            "the_reeve" => Self::Reeve,
+            "mother_rook" => Self::MotherRook,
+            "nest_root" => Self::NestRoot,
+            "rookwife_old" => Self::RookwifeOld,
+            "hungry_1" => Self::Hungry(0),
+            "hungry_2" => Self::Hungry(1),
+            "hungry_3" => Self::Hungry(2),
+            "hungry_4" => Self::Hungry(3),
             "villager_a" | "villager" => Self::Villager(0),
             "villager_b" => Self::Villager(1),
             "villager_c" => Self::Villager(2),
@@ -201,6 +219,8 @@ impl Kind {
                 | Self::Jory
                 | Self::Scarecrow
                 | Self::ToperHome
+                | Self::RookwifeOld
+                | Self::Hungry(_)
                 | Self::Villager(_)
         )
     }
@@ -538,6 +558,52 @@ fn spec(k: Kind) -> &'static Spec {
             radius: 0.60,
             ..MADE
         },
+        Kind::Reeve => &Spec {
+            mesh: "rv_coat",
+            scale: 0.92,
+            radius: 0.70,
+            ..MADE
+        },
+        Kind::MotherRook => &Spec {
+            mesh: "mr_body",
+            scale: 1.15,
+            radius: 1.20,
+            ..MADE
+        },
+        Kind::NestRoot => &Spec {
+            mesh: "nr_root",
+            scale: 1.0,
+            radius: 0.60,
+            ..MADE
+        },
+        Kind::RookwifeOld => &Spec {
+            mesh: "rw_body",
+            scale: 1.0,
+            radius: 0.45,
+            ..MADE
+        },
+        Kind::Hungry(v) => {
+            const fn one(mesh: &'static str, scale: f32) -> Spec {
+                Spec {
+                    mesh,
+                    scale,
+                    idle: "Idle_FoldArms",
+                    walk: "Walk_Formal",
+                    run: "Walk_Formal",
+                    stride: (1.1, 1.1),
+                    radius: 0.26,
+                    posture: &[(Chest, [9.0, 0.0, 0.0]), (Head, [-20.0, 0.0, 6.0])],
+                    ..MADE
+                }
+            }
+            static FOUR: [Spec; 4] = [
+                one("hungry_a", 1.04),
+                one("hungry_b", 0.94),
+                one("hungry_c", 0.99),
+                one("hungry_d", 0.90),
+            ];
+            &FOUR[usize::from(v.min(3))]
+        }
         Kind::Weathercock => &Spec {
             mesh: "wc_body",
             scale: 1.0,
@@ -782,6 +848,11 @@ pub struct Figure {
     chat: f32,
     /// the old woman of the orchards: 1 = sits in her tree, 0 = stands before it
     perch: f32,
+    /// Mother Rook: one of her roots still holds (`View` sees to it)
+    pub aloft: bool,
+    /// the Reeve: how full his scales are, 0 to 5
+    pub scales: usize,
+    pub had: usize,
     /// rooks that sit on their mistress
     pub flock: usize,
     /// Thurifer: where his censer is in the world just now; none: it hangs still
@@ -940,13 +1011,21 @@ impl Figure {
             visible: true,
             lit: false,
             posed: false,
-            perch: 0.0,
+            perch: if kind == Kind::MotherRook { 1.0 } else { 0.0 },
+            scales: 0,
+            had: 0,
+            aloft: false,
             flock: ROOKS,
             talking: false,
             chat: 0.0,
             swing: None,
             arms: 2,
-            age: (sub as f32 * 0.77) % 5.0,
+            // (a root comes up when it comes, not a while ago)
+            age: if kind == Kind::NestRoot {
+                0.0
+            } else {
+                (sub as f32 * 0.77) % 5.0
+            },
             beast,
             sunk: 0.0,
             wet: 0.0,
@@ -1446,6 +1525,51 @@ impl Figure {
             add(Bone::Head, 30.0 * sit, 0.0, 0.0);
             return;
         }
+        if matches!(self.kind, Kind::Hungry(_)) {
+            // both hands held out like a bowl; when something was put into them a bow, very low, and then they eat
+            let ask = if self.posed {
+                smooth(0.0, 1.0, self.perch)
+            } else {
+                0.0
+            };
+            let bow = if self.posed {
+                0.0
+            } else {
+                (self.perch * PI).sin()
+            };
+            let eats = f32::from(u8::from(!self.posed && self.perch <= 0.0 && still));
+            let bite = eats
+                * (0.5 + 0.5 * (t * 2.6).sin())
+                * f32::from(u8::from((t * 0.13).fract() < 0.7));
+            let shy = 3.0 * (t * 1.1).sin() * ask;
+            add(Bone::Hips, 24.0 * bow, 0.0, 0.0);
+            add(Bone::Chest, 26.0 * bow + 6.0 * ask + shy, 0.0, 0.0);
+            add(
+                Bone::Head,
+                16.0 * bow - 10.0 * ask + 14.0 * bite,
+                0.0,
+                4.0 * ask,
+            );
+            // (from folded arms to open hands, and from the hands to the mouth)
+            for (up, low, q) in [
+                (Bone::UpperL, Bone::LowerL, 1.0),
+                (Bone::UpperR, Bone::LowerR, -1.0),
+            ] {
+                add(
+                    up,
+                    -14.0 * ask - 10.0 * eats - 14.0 * bite,
+                    0.0,
+                    q * 10.0 * ask,
+                );
+                add(
+                    low,
+                    26.0 * ask - 4.0 * eats - 26.0 * bite,
+                    q * 46.0 * (ask + 0.6 * eats),
+                    0.0,
+                );
+            }
+            return;
+        }
         if self.kind != Kind::Jory {
             add(Bone::UpperL, -8.0, 0.0, 10.0);
             add(Bone::LowerL, -78.0, 0.0, 0.0);
@@ -1567,7 +1691,10 @@ impl Figure {
                 self.pose.offsets.push((b, e * c * DEG));
             }
         }
-        if matches!(self.kind, Kind::Jory | Kind::Villager(0 | 2)) {
+        if matches!(
+            self.kind,
+            Kind::Jory | Kind::Villager(0 | 2) | Kind::Hungry(_)
+        ) {
             self.pose.offsets.truncate(s.posture.len());
             self.gestures(matches!(want, 0 | 4));
         }
@@ -1608,10 +1735,15 @@ impl Figure {
             dt *= 0.03;
         }
         self.fly(dt, out);
-        if self.kind == Kind::Villager(0) {
-            let to = if self.posed { 1.0 } else { 0.0 };
-            self.perch += (to - self.perch).clamp(-dt / 1.5, dt / 1.5);
-        }
+        // slowly up, slowly down; only Mother Rook falls
+        let (to, up, down) = match self.kind {
+            Kind::Villager(0) => (self.posed, 1.5, 1.5),
+            Kind::Hungry(_) => (self.posed, 0.6, 2.4),
+            Kind::MotherRook => (self.aloft, 1.6, 0.8),
+            _ => (false, 1.0, 1.0),
+        };
+        let to = if to { 1.0 } else { 0.0 };
+        self.perch += (to - self.perch).clamp(-dt / down, dt / up);
         let mut done = false;
         if let Some((act, t, rate)) = &mut self.act {
             let m = moves::get(*act);
@@ -1916,6 +2048,9 @@ impl Figure {
                     / self.spec.scale
             }),
             arms: self.arms,
+            scales: self.scales,
+            lift: self.perch,
+            falls: !self.aloft,
         });
         for (bone, p) in [
             (Bone::Hips, b.hips),
@@ -2030,7 +2165,7 @@ impl Figure {
         // some fly, some swim, one is only seen in it, and the Tidewife sees to it herself
         let own = matches!(
             self.kind,
-            Kind::Rook | Kind::Strandling | Kind::Tidewife | Kind::Twin(_)
+            Kind::Rook | Kind::MotherRook | Kind::Strandling | Kind::Tidewife | Kind::Twin(_)
         );
         self.sunk += (if own { 0.0 } else { depth.0 } - self.sunk) * k;
     }

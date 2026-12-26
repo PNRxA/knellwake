@@ -8,7 +8,7 @@ use knell_sim::*;
 
 fn field(more: &str) -> Table {
     let text = format!(
-        r#"{{ "id": 99, "key": "trial", "name": "Trial", "level": 1, "start": [2, 0],
+        r#"{{ "id": 99, "key": "trial", "name": "Trial", "line": "-", "level": 1, "start": [2, 0],
         "walk": [ {{ "poly": [[0,-12],[60,-12],[60,12],[0,12]] }} ],
         "waypoints": [ {{ "key": "in", "at": [2, 0] }} ], {more} }}"#
     );
@@ -69,7 +69,7 @@ fn a_wall_that_would_cut_something_off_is_refused() {
         "groups": [ { "key": "g", "zone": [50, 0, 5], "rest": [2, 0], "waves": [[{ "foe": "gaunt", "at": [50, 0] }]] } ],
         "topples": [ { "at": [30, -3.8], "turn": 0, "many": 2, "wait": 1.2, "near": 5, "damage": 30 } ]"#;
     let text = format!(
-        r#"{{ "id": 99, "key": "trial", "name": "Trial", "level": 1, "start": [2, 0],
+        r#"{{ "id": 99, "key": "trial", "name": "Trial", "line": "-", "level": 1, "start": [2, 0],
         "walk": [ {{ "poly": [[0,-12],[60,-12],[60,12],[0,12]] }} ], {shut} }}"#
     );
     let why = Content::alone(&text).unwrap_err().to_string();
@@ -341,4 +341,119 @@ fn a_sluice_shuts_a_ford_for_a_while() {
     assert!(t.run(6.0, open), "and open again");
     assert!(!t.run(2.0, |t| !open(t)));
     assert!(t.run(3.0, |t| !open(t)), "once more");
+}
+
+/// The Reeve takes with each blow, and counts when his scales are full. Struck while he does,
+/// everybody has it back and more; and it is never lost, whatever happens.
+#[test]
+fn the_reeve_takes_counts_and_spills() {
+    let mut t = field(r#""groups": []"#);
+    let reeve = t.world.put(99, "the_reeve", v2(33.0, 0.0)).unwrap();
+    let c = t.content.clone();
+    let count = c.foes[c.foe_index("the_reeve").unwrap()]
+        .attacks
+        .iter()
+        .position(|a| a.key == "count")
+        .unwrap() as u8;
+    t.players[0].hero.save.gold = 1000;
+    let counts = |t: &Table| {
+        let all = t.players[0].mirror.threats.iter();
+        all.filter(|x| x.attack == count && x.until.is_none())
+            .count()
+            > 0
+    };
+    let mut least = 1000;
+    let mut began = false;
+    for _ in 0..60 * 90 {
+        let p = &mut t.players[0];
+        (p.hero.pos, p.hero.hp) = (v2(30.0, 0.0), 9999.0);
+        t.frame();
+        let s = &t.players[0].hero.save;
+        assert_eq!(s.gold + s.weighed, 1000, "it is in his scales");
+        least = least.min(s.gold);
+        if counts(&t) {
+            began = true;
+            break;
+        }
+    }
+    assert!(began && least < 700, "{least}");
+    assert_eq!(t.players[0].mirror.scales.get(&reeve), Some(&SCALES));
+    // (What is in the scales is saved as ours.)
+    let text = t.players[0].hero.save.write();
+    assert_eq!(Save::read(&c, &text).unwrap().gold, 1000);
+    let light = |stagger| ClientMsg::Hit {
+        enemy: reeve,
+        source: 0,
+        damage: 9,
+        stagger,
+        crit: false,
+        dir: Angle::new(0.0),
+        push: 0,
+    };
+    t.world.handle(PlayerId(0), light(6));
+    t.run(0.2, |_| false);
+    assert!(t.players[0].hero.save.weighed > 0, "that was too light");
+    t.world.handle(PlayerId(0), light(16));
+    t.run(0.2, |_| false);
+    let s = &t.players[0].hero.save;
+    assert!(s.weighed == 0 && s.gold > 1050, "{}", s.gold);
+    assert_eq!(t.players[0].mirror.scales.get(&reeve), Some(&0));
+}
+
+/// She cannot be got at while a root stands; when the last is cut she lies there. They grow again.
+#[test]
+fn mother_rook_falls_with_her_tree() {
+    let spots = r#""groups": [], "props": [
+        { "mesh": "root_spot", "at": [34, -5], "r": 0 }, { "mesh": "root_spot", "at": [34, 5], "r": 0 },
+        { "mesh": "root_spot", "at": [44, -5], "r": 0 }, { "mesh": "root_spot", "at": [44, 5], "r": 0 } ]"#;
+    let mut t = field(spots);
+    let rook = t.world.put(99, "mother_rook", v2(39.0, 0.0)).unwrap();
+    let roots = |t: &Table| -> Vec<(EnemyId, V2)> {
+        let all = t.world.foes(99).iter();
+        let all = all.filter(|f| t.content.foes[f.def].key == "nest_root");
+        all.map(|f| (f.id, f.pos)).collect()
+    };
+    let hold = |t: &mut Table, secs: f32, until: &dyn Fn(&Table) -> bool| {
+        for _ in 0..(secs * 60.0) as usize {
+            let p = &mut t.players[0];
+            (p.hero.pos, p.hero.hp) = (v2(28.0, 0.0), 9999.0);
+            t.frame();
+            if until(t) {
+                return true;
+            }
+        }
+        false
+    };
+    assert!(hold(&mut t, 12.0, &|t| roots(t).len() == 4), "four roots");
+    for (_, at) in roots(&t) {
+        assert!((at.z.abs() - 5.0).abs() < 1.0, "at their places: {at:?}");
+    }
+    let hit = |enemy, damage| ClientMsg::Hit {
+        enemy,
+        source: 0,
+        damage,
+        stagger: 5,
+        crit: false,
+        dir: Angle::new(0.0),
+        push: 0,
+    };
+    let hp = |t: &Table| {
+        let f = t.world.foes(99).iter().find(|f| f.id == rook).unwrap();
+        (f.hp, f.act)
+    };
+    let had = hp(&t).0;
+    t.world.handle(PlayerId(0), hit(rook, 500));
+    assert!(had - hp(&t).0 < 30.0, "out of reach");
+    for (id, _) in roots(&t) {
+        t.world.handle(PlayerId(0), hit(id, 60_000));
+    }
+    hold(&mut t, 0.1, &|_| false);
+    assert_eq!(hp(&t).1, Act::Stagger, "down she comes");
+    let had = hp(&t).0;
+    t.world.handle(PlayerId(0), hit(rook, 500));
+    assert!(had - hp(&t).0 > 400.0);
+    assert!(
+        hold(&mut t, 40.0, &|t| roots(t).len() == 4),
+        "they grow again"
+    );
 }

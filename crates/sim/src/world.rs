@@ -789,6 +789,12 @@ impl World {
         let others = |w: &Self| Recipient(w.near(area, here).0 & !Recipient::one(id).0);
         match msg {
             // (The way in is the server's business.)
+            ClientMsg::Tithe { enemy } => {
+                if let Some(run) = self.runs.get_mut(&area) {
+                    run.tithe(c, enemy);
+                }
+                self.collect(area);
+            }
             // (Trades: `trade.rs`.)
             ClientMsg::Hello { .. } | ClientMsg::Leave => {}
             ClientMsg::TradeAsk { .. }

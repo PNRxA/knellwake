@@ -8,9 +8,11 @@ use std::f32::consts::{PI, TAU};
 
 pub mod choir;
 mod home;
+mod nest;
 mod orchard;
 mod road;
 mod salt;
+mod village;
 
 use godot::builtin::{Basis, EulerOrder, Transform3D, Vector3};
 
@@ -49,6 +51,11 @@ pub struct Now {
     pub swing: Option<V3>,
     /// the Heap: how many arms it has
     pub arms: usize,
+    /// the Reeve: how full his scales are, 0..=5
+    pub scales: usize,
+    /// Mother Rook: 1 = up in the air, 0 = on the ground; and whether she is on her way down
+    pub lift: f32,
+    pub falls: bool,
 }
 
 pub const ROOKS: usize = 7;
@@ -194,6 +201,8 @@ impl Beast {
                 p.extend(["oh_link"; LINKS * 2]);
                 p
             }
+            Kind::Reeve => Self::village_parts(kind)?,
+            Kind::MotherRook | Kind::NestRoot | Kind::RookwifeOld => Self::nest_parts(kind)?,
             Kind::Penny | Kind::Dog => Self::home_parts(kind)?,
             Kind::Windfall | Kind::Toper | Kind::ToperHome => Self::orchard_parts(kind)?,
             Kind::Drover
@@ -242,6 +251,8 @@ impl Beast {
             Kind::Gleaner => 2.3,
             Kind::Pressman => 1.05,
             Kind::Rookwife => 0.8,
+            Kind::Reeve => 1.25,
+            Kind::MotherRook => 1.3,
             Kind::Tatterjack => 1.25,
             Kind::Cockler | Kind::Dog => 0.62,
             Kind::Penny => 1.1,
@@ -288,6 +299,9 @@ impl Beast {
             self.kind,
             Kind::Rook
                 | Kind::Rookwife
+                | Kind::RookwifeOld
+                | Kind::MotherRook
+                | Kind::NestRoot
                 | Kind::Netmender
                 | Kind::Strandling
                 | Kind::Creel
@@ -371,6 +385,10 @@ impl Beast {
             Kind::Pressman => self.pressman(n),
             Kind::Rookwife => self.rookwife(n),
             Kind::Rook => self.rook(n),
+            Kind::Reeve => self.reeve(n),
+            Kind::MotherRook => self.mother_rook(n),
+            Kind::NestRoot => self.nest_root(n),
+            Kind::RookwifeOld => self.rookwife_old(n),
             Kind::Tatterjack => self.tatterjack(n),
             Kind::OldHarrow => self.harrow(n),
             Kind::Cockler => self.cockler(n),
@@ -1572,7 +1590,11 @@ impl Beast {
 mod tests {
     use super::*;
 
-    const ALL: [Kind; 35] = [
+    const ALL: [Kind; 39] = [
+        Kind::Reeve,
+        Kind::MotherRook,
+        Kind::NestRoot,
+        Kind::RookwifeOld,
         Kind::Drover,
         Kind::StrawBeast,
         Kind::RibbonCow,
@@ -1624,6 +1646,9 @@ mod tests {
             flock: ROOKS,
             swing: None,
             arms: 4,
+            scales: 3,
+            lift: 0.5,
+            falls: true,
         }
     }
 
