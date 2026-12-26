@@ -45,7 +45,7 @@
         [ { "foe": "graftling", "n": 2, "at": [45, -60], "within": 2 }, { "foe": "boxhound", "n": 5, "at": [30, -47], "within": 3 }, { "foe": "pitcher_monk", "n": 1, "at": [46, -53], "elite": true, "more": false } ] ] },
     { "key": "palm_house", "zone": [36, -85, 13], "rest": [36, -64.3], "waves": [ [ { "foe": "mother_vetch", "at": [36, -88], "more": false } ] ] }
   ],
-  "exits": [ { "at": [0, 6.8, 1.2], "to": "saltmere", "arrive": [50, -88] }, { "at": [36, -104.4, 1.4], "to": "kilns", "arrive": [0, 0], "after": ["palm_house"] } ],
+  "exits": [ { "at": [0, 6.8, 1.2], "to": "bell_chapel", "arrive": [154, 23.6] }, { "at": [36, -104.4, 1.4], "to": "kilns", "arrive": [0, 0], "after": ["palm_house"] } ],
   "hazards": [
     { "key": "spores", "zone": { "poly": [[-24,-63],[54,-63],[54,-15],[-24,-15]] }, "every": [9, 15], "windup": 0, "cloud": { "radius": 2.3, "secs": 14, "speed": 1.0, "damage": 5, "flash": 20 },
       "vents": [ [-15.5, -31.5], [0, -24], [15.5, -16.5], [-11, -57], [6, -51], [-20, -50], [26, -15], [47, -25], [32, -34], [22, -60], [36, -60], [52, -52] ] }

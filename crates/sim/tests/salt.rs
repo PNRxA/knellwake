@@ -283,8 +283,104 @@ fn the_eel_father_can_be_hurt_only_when_he_lies_there() {
         bites += u32::from(strikes && !was);
         was = strikes;
     }
-    assert_eq!(bites, 4);
+    assert_eq!(bites, 3);
     hit(&mut t, eel, 50, 0);
     t.frame();
     assert!(foe(&t, eel).hp < foe(&t, eel).hp_max);
+}
+
+/// Water never takes anybody out of the game: whoever comes at the flood stands on dry ground, and
+/// whoever goes down on the flats is washed ashore, where a friend gets at them.
+#[test]
+fn a_guest_at_the_flood_and_a_friend_who_is_down() {
+    let deep = TIDE.replace("\"deep\": 9", "\"deep\": 0.6");
+    let mut t = field(&deep);
+    live(&mut t, 15.0, |_| false);
+    // The host stands far out, on the way to the shore.
+    t.players[0].hero.pos = v2(26.0, 5.0);
+    t.run(0.1, |_| false);
+    let c = t.content.clone();
+    let depth = |t: &Table, i: usize| {
+        let p = &t.players[i];
+        p.mirror.depth(&c, p.hero.pos)
+    };
+    assert_eq!(depth(&t, 0), Depth::Deep);
+    let bryn = t.join("Bryn");
+    t.players[1].passive = true;
+    t.run(0.3, |_| false);
+    assert_eq!(t.players[1].mirror.area.area, AREA);
+    assert_eq!(depth(&t, 1), Depth::Dry, "{:?}", t.players[1].hero.pos);
+    // And whoever follows a friend.
+    t.players[0].hero.pos = v2(30.0, 5.0);
+    let to = ClientMsg::Follow {
+        friend: PlayerId(0),
+    };
+    t.run(0.1, |_| false);
+    t.world.handle(bryn, to);
+    t.run(0.2, |_| false);
+    assert_eq!(depth(&t, 1), Depth::Dry);
+    // Down on the flats while the water rises.
+    t.run(20.0, |t| t.players[0].mirror.level(&c) < 0.1);
+    let far = v2(18.0, 6.0);
+    t.players[1].hero.pos = far;
+    t.run(0.2, |_| false);
+    t.players[1].hero.hp = 0.5;
+    let saint = put(&mut t, "cockler", 19.0, 6.0);
+    assert!(t.run(20.0, |t| t.players[1].hero.downed));
+    hit(&mut t, saint, 60_000, 0);
+    let ashore = |t: &Table| {
+        let p = &t.players[1];
+        p.hero.pos.dist(far) > 4.0
+            && c.area(AREA).unwrap().waters.depth(p.hero.pos, 1.0) == Depth::Dry
+    };
+    t.players[0].hero.pos = v2(3.0, 0.0);
+    assert!(live(&mut t, 40.0, ashore), "{:?}", t.players[1].hero.pos);
+    // The friend helps them up, at high water.
+    for _ in 0..60 * 12 {
+        let (h, at) = (&t.players[0].hero, t.players[1].hero.pos);
+        let off = at - h.pos;
+        let near = off.len() < 1.4;
+        let go = if near { V2::ZERO } else { off.unit() };
+        let input = Input {
+            go,
+            aim: at,
+            help: near,
+            ..Input::default()
+        };
+        t.players[0].input = Some(input);
+        t.frame();
+        if !t.players[1].hero.downed {
+            return;
+        }
+    }
+    panic!("nobody helps them up");
+}
+
+#[test]
+fn with_three_somebody_comes_who_wants_an_answer() {
+    let more = r#""helpers": ["creelman"], "exits": []"#;
+    let text = |g: &str| {
+        format!(
+            r#"{{ "id": 99, "key": "trial", "name": "Trial", "line": "-", "level": 1, "start": [4, 0],
+            "walk": [ {{ "poly": [[0,-14],[60,-14],[60,14],[0,14]] }} ],
+            "waypoints": [ {{ "key": "in", "at": [4, 0] }} ], "groups": [ {g} ], {more} }}"#
+        )
+    };
+    let pack = r#"{ "key": "a", "zone": [55, 0, 4], "rest": [4, 0], "waves": [[{ "foe": "gaunt", "n": 4, "at": [55, 0], "within": 2 }]] }"#;
+    for (players, n) in [(2, 0), (3, 1), (4, 1)] {
+        let c = Content::alone(&text(pack)).unwrap();
+        let mut t = Table::with(c.clone(), 3);
+        for i in 0..players {
+            t.join(["Ada", "Bryn", "Cass", "Dorn"][i]);
+            t.players[i].passive = true;
+        }
+        t.run(0.5, |_| false);
+        for p in &mut t.players {
+            p.hero.pos = v2(40.0, 0.0);
+        }
+        t.run(0.5, |_| false);
+        let man = c.foe_index("creelman").unwrap();
+        let there = t.world.foes(AREA).iter().filter(|f| f.def == man).count();
+        assert_eq!(there, n, "with {players}");
+    }
 }

@@ -135,6 +135,10 @@
   "who": "A letter, sent",
   "text": "Dear all, please bring salt. The table is long now, and the soup is only as good as it is. It is quite good. Jory"
  },
+ "fisher_thanks": {
+  "who": "A fisherwoman",
+  "text": "We steered by you. I had nets out for four days. I think it was four days. Is there any soup?"
+ },
  "salt_ask": {
   "who": "",
   "text": "Salt for the Table"
@@ -343,10 +347,6 @@
   "who": "Carved into a plank",
   "text": "This plank held four. Then it held three. We drew for it, and nobody cheated."
  },
- "teacher_door": {
-  "who": "A teacher",
-  "text": "Quietly, please. They are only here as long as nobody stirs the water."
- },
  "teacher_count": {
   "who": "A teacher",
   "text": "I count eleven in the glass and twelve hooks on the wall. I have counted every day. It is always evening when I am done."
@@ -441,7 +441,7 @@
  },
  "hint_eel": {
   "who": "",
-  "text": "He bites where the stones are wet. Four times, and then he has to lie down"
+  "text": "He bites where the stones are wet. Three times, and then he has to lie down"
  },
  "note_wall": {
   "who": "Cut into the sea wall",

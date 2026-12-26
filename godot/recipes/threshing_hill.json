@@ -1,5 +1,5 @@
 {
-  "id": 27, "act": 2, "key": "threshing_hill", "name": "The Threshing Hill", "line": "He is still at work up there.", "level": 16, "danger": 2.7, "sturdy": 1.85, "pieces": "act2", "seed": 1, "secs": [200, 640],
+  "id": 27, "act": 2, "key": "threshing_hill", "name": "The Threshing Hill", "line": "He is still at work up there.", "level": 16, "danger": 2.7, "sturdy": 1.85, "helpers": ["drover", "mourner"], "pieces": "act2", "seed": 1, "secs": [200, 640],
   "size": [208, 184],
   "ground": ["grass", "mud"],
   "masses": { "thicket": 6, "rock": 4 },

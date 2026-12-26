@@ -612,7 +612,7 @@ impl Foe {
                     if let Some(secs) = trips.or(at.crash.filter(|_| stopped)) {
                         self.dashed = None;
                         out(Deed::Dashed(from));
-                        return out(Deed::Falls(secs));
+                        out(Deed::Falls(secs));
                     }
                 }
                 if over {
@@ -633,7 +633,7 @@ impl Foe {
                     self.bouts += 1;
                     if let Some((_, secs)) = d.tires.filter(|t| self.bouts >= t.0) {
                         self.bouts = 0;
-                        return out(Deed::Falls(secs));
+                        out(Deed::Falls(secs));
                     }
                 }
             }

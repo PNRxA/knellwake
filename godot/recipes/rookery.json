@@ -1,5 +1,5 @@
 {
-  "id": 25, "act": 2, "key": "rookery", "name": "The Rookery", "line": "Do not look up for too long.", "level": 14, "danger": 2.3, "sturdy": 1.3, "pieces": "act2", "seed": 5, "secs": [180, 600],
+  "id": 25, "act": 2, "key": "rookery", "name": "The Rookery", "line": "Do not look up for too long.", "level": 14, "danger": 2.3, "sturdy": 1.3, "helpers": ["rookwife", "mourner"], "pieces": "act2", "seed": 5, "secs": [180, 600],
   "size": [204, 188],
   "ground": ["leaf_mould", "mud"],
   "masses": { "thicket": 9, "rock": 3 },

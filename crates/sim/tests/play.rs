@@ -253,15 +253,21 @@ fn nobody_leaves_the_levels_of_the_first_act_behind() {
 #[test]
 #[ignore]
 fn many_worlds_and_all_tiers() {
-    for seed in 100..130 {
+    // (`WORLDS=8`: only so many, and no other tiers.)
+    let some = std::env::var("WORLDS").ok().and_then(|n| n.parse().ok());
+    for seed in 100..100 + some.unwrap_or(30u64) {
         let branch = Some([Branch::Blade, Branch::Bell, Branch::Rose][seed as usize % 3]);
         let players = [1, 1, 2, 4][seed as usize % 4];
-        play_through(Game {
+        let (secs, downs) = play_through(Game {
             players,
             seed,
             reaction: 300.0,
             branch,
         });
+        println!("world {seed}: {players} players, {branch:?}: {secs:.0} s, {downs} downs");
+    }
+    if some.is_some() {
+        return;
     }
     for branch in [Branch::Blade, Branch::Bell, Branch::Rose] {
         let mut t = Table::new(9);

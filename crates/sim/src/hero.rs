@@ -656,6 +656,9 @@ impl Hero {
         }
         if self.downed {
             self.vel = V2::ZERO;
+            // (Deep water carries them ashore, where somebody can kneel beside them.)
+            let (_, carried) = m.takes(&content, self.pos);
+            self.pos = ground.slide(self.pos, carried * dt, content.hero.radius, open);
         } else {
             self.aim = input.aim;
             // (Full hands: nothing but to walk, and to dodge, which drops it.)

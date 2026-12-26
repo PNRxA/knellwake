@@ -283,6 +283,13 @@ impl World {
         // (A friend stands at a wall: not on the other side of it.)
         let through = c.areas[area].ground.clear(near, pos, 0.05, run.open);
         let pos = if through { pos } else { near };
+        // (Whoever comes at high water does not begin in it. Whoever was there before goes on.)
+        let here = &c.areas[area];
+        let pos = if back.is_some() {
+            pos
+        } else {
+            here.waters.ashore(&here.ground, pos, run.open)
+        };
         let (state, zones) = (run.state(&c), run.zones.iter().copied().collect());
         let info = PlayerInfo {
             id,
@@ -560,7 +567,8 @@ impl World {
         let off = V2::from_angle(seat as f32 * 2.4) * if seat == 0 { 0.0 } else { 1.3 };
         let g = &c.areas[area].ground;
         let p = g.free(at + off, c.hero.radius + 0.1, open);
-        if g.clear(at, p, 0.05, open) { p } else { at }
+        let p = if g.clear(at, p, 0.05, open) { p } else { at };
+        c.areas[area].waters.ashore(g, p, open)
     }
 
     /// Puts a player into another area, or elsewhere in the same one.
@@ -1356,6 +1364,8 @@ impl World {
             let pos = c.areas[area]
                 .ground
                 .free(rest + off, c.hero.radius + 0.1, open);
+            let here = &c.areas[area];
+            let pos = here.waters.ashore(&here.ground, pos, open);
             (p.pos, p.state.pos, p.info.downed) = (pos, pos.into(), false);
             let id = p.info.id;
             self.tell(

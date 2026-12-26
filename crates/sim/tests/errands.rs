@@ -524,3 +524,26 @@ fn a_step_can_wait_for_a_pack_and_who_was_fed_stays_away() {
         assert_eq!(t.world.foes(AREA).len(), n, "{answer}");
     }
 }
+
+/// Whoever cannot hold something is asked for less the next time, and in the end for less than half.
+#[test]
+fn what_was_lost_twice_is_easier_to_hold() {
+    let mut t = table(DEFEND, 1);
+    t.players[0].passive = true;
+    let mut asked = vec![];
+    for _ in 0..5 {
+        t.players[0].hero.pos = v2(20.0, 0.0);
+        assert!(t.run(3.0, |t| state(t) == EventState::Running));
+        t.run(0.4, |_| false);
+        asked.push(t.players[0].mirror.errands[&0].left);
+        // (Down: from the beginning.)
+        t.players[0].hero.hp = 0.0;
+        t.players[0].hero.downed = true;
+        t.world.handle(PlayerId(0), ClientMsg::Downed);
+        assert!(t.run(12.0, |t| state(t) == EventState::Waiting
+            && !t.players[0].hero.downed));
+        t.run(0.5, |_| false);
+    }
+    assert!(asked.windows(2).all(|w| w[1] <= w[0] + 0.3), "{asked:?}");
+    assert!(asked[4] < asked[0] * 0.5, "{asked:?}");
+}

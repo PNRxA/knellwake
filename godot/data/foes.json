@@ -205,9 +205,9 @@
       { "key": "stamp", "strike": { "blast": { "radius": 2.9, "at": { "ahead": 2.3 } } }, "range": [0, 4.8], "firm": true,
         "windup": 1.0, "recover": 0.9, "cooldown": 3, "damage": 26, "push": 2.5 },
       { "key": "stamp_hard", "strike": { "blast": { "radius": 2.9, "at": { "ahead": 2.3 } } }, "range": [0, 4.8], "firm": true, "then": "tremor",
-        "windup": 1.0, "recover": 0.2, "cooldown": 6, "damage": 26, "push": 2.5 },
+        "windup": 1.0, "recover": 0.2, "cooldown": 6, "damage": 20, "push": 2.5 },
       { "key": "tremor", "strike": { "wave": { "radius": 11, "width": 1.3 } }, "range": [0, 9], "firm": true, "weight": 0.5,
-        "windup": 0.7, "active": 1.3, "recover": 1.2, "cooldown": 10, "damage": 18, "push": 1.2 },
+        "windup": 0.7, "active": 1.3, "recover": 1.2, "cooldown": 10, "damage": 10, "push": 1.2 },
       { "key": "swing", "strike": { "arc": { "reach": 4.8, "degrees": 230 } }, "range": [0, 4.4], "firm": true,
         "windup": 0.85, "recover": 0.7, "cooldown": 1.8, "damage": 18, "push": 2.5, "step": 0.6 },
       { "key": "chaff", "strike": { "blast": { "radius": 1.8, "at": "around", "marks": 8, "spread": 8 } }, "range": [0, 18], "firm": true,
@@ -230,7 +230,7 @@
     "phases": [
       { "below": 1.0, "attacks": ["plough", "stamp", "swing"] },
       { "below": 0.66, "attacks": ["plough", "stamp_hard", "swing", "chaff", "gather"], "speed": 1.12, "pause": 0.85, "armour": 0.7, "first": "gather" },
-      { "below": 0.33, "attacks": ["fire_plough", "stamp_hard", "swing", "blaze", "chaff"], "speed": 1.25, "pause": 0.7, "armour": 0.6, "first": "blaze", "lit": true }
+      { "below": 0.33, "attacks": ["fire_plough", "stamp_hard", "swing", "blaze", "chaff"], "speed": 1.25, "pause": 0.8, "armour": 0.6, "first": "blaze", "lit": true }
     ]
   },
   {
@@ -754,8 +754,8 @@
     "fall": { "secs": 2.4, "times": 1.6 },
     "mind": [ { "stay": { "radius": 17 } } ],
     "attacks": [
-      { "key": "key", "strike": { "lane": { "length": 4, "width": 0.8 } }, "range": [0, 3.8], "firm": true, "windup": 0.8, "recover": 0.6, "cooldown": 1.5, "damage": 36, "push": 1.2, "step": 0.6 },
-      { "key": "ring_of_keys", "strike": { "ring": { "inner": 0, "radius": 4.4 } }, "range": [0, 4.2], "firm": true, "windup": 1.2, "recover": 0.8, "cooldown": 6, "damage": 34, "push": 2.4 },
+      { "key": "key", "strike": { "lane": { "length": 4, "width": 0.8 } }, "range": [0, 3.8], "firm": true, "windup": 0.8, "recover": 0.6, "cooldown": 1.5, "damage": 29, "push": 1.2, "step": 0.6 },
+      { "key": "ring_of_keys", "strike": { "ring": { "inner": 0, "radius": 4.4 } }, "range": [0, 4.2], "firm": true, "windup": 1.2, "recover": 0.8, "cooldown": 6, "damage": 27, "push": 2.4 },
       { "key": "open", "strike": { "sluice": {} }, "range": [0, 20], "firm": true, "windup": 1.4, "recover": 0.5, "cooldown": 9 },
       { "key": "whistle", "strike": { "call": { "foe": 22, "count": 5, "radius": 6, "most": 3 } }, "range": [0, 20], "firm": true, "windup": 1.2, "recover": 0.6, "cooldown": 15 }
     ],
@@ -765,8 +765,8 @@
     ]
   },
   {
-    "id": 68, "act": 3, "key": "eel_father", "name": "The Eel Father", "role": "mini-boss: a wave along the wall that bites, and lies there after four bites", "relic": true, "below": true, "leaps": true, "swims": true,
-    "radius": 1.3, "hp": 5600, "poise": 999, "speed": 4.6, "turn": 6, "weight": 9, "xp": 300, "loot": 2, "sight": 18, "tires": [4, 5],
+    "id": 68, "act": 3, "key": "eel_father", "name": "The Eel Father", "role": "mini-boss: a wave along the wall that bites, and lies there after three bites", "relic": true, "below": true, "leaps": true, "swims": true,
+    "radius": 1.3, "hp": 2600, "poise": 999, "speed": 4.6, "turn": 6, "weight": 9, "xp": 300, "loot": 2, "sight": 18, "tires": [3, 6],
     "fame": {
       "title": "who has never let anybody across", "bell": false,
       "fall": ["The wave goes out", "The Eel Father goes down where it is deep"],
@@ -774,12 +774,12 @@
         { "line": "He winds himself round the wall", "sound": "eel_father/coil" }
       ]
     },
-    "fall": { "secs": 5, "times": 1.5 },
+    "fall": { "secs": 6, "times": 1.5 },
     "mind": [ { "stay": { "radius": 22 } } ],
     "attacks": [
-      { "key": "bite", "strike": { "blast": { "radius": 2.4, "at": "target" } }, "range": [0, 9], "firm": true, "windup": 1.1, "recover": 0.7, "cooldown": 1.6, "damage": 40, "push": 2 },
-      { "key": "spray", "strike": { "blast": { "radius": 1.8, "at": "around", "marks": 4, "spread": 6 } }, "range": [0, 12], "firm": true, "windup": 1.2, "recover": 0.6, "cooldown": 7, "damage": 22, "leaves": { "radius": 1.8, "secs": 7, "slick": true } },
-      { "key": "coil", "strike": { "blast": { "radius": 1.7, "at": "line", "marks": 5, "spread": 3 } }, "range": [0, 12], "firm": true, "windup": 1.4, "recover": 0.8, "cooldown": 6, "damage": 36, "push": 2 }
+      { "key": "bite", "strike": { "blast": { "radius": 2.4, "at": "target" } }, "range": [0, 9], "firm": true, "windup": 1.1, "recover": 0.7, "cooldown": 1.6, "damage": 27, "push": 2 },
+      { "key": "spray", "strike": { "blast": { "radius": 1.8, "at": "around", "marks": 4, "spread": 6 } }, "range": [0, 12], "firm": true, "windup": 1.2, "recover": 0.6, "cooldown": 7, "damage": 14, "leaves": { "radius": 1.8, "secs": 7, "slick": true } },
+      { "key": "coil", "strike": { "blast": { "radius": 1.7, "at": "line", "marks": 5, "spread": 3 } }, "range": [0, 12], "firm": true, "windup": 1.4, "recover": 0.8, "cooldown": 6, "damage": 24, "push": 2 }
     ],
     "phases": [
       { "below": 1.0, "attacks": ["bite", "spray"] },

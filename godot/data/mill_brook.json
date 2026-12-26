@@ -150,6 +150,7 @@
     {"ground":"open","key":"strays_c","left":0,"new":[],"pack":true,"rest":[19,61],"side":true,"sight":0.35,"walks":[],"waves":[[{"at":[17,9],"foe":"toper","n":2,"within":2},{"at":[17,9],"foe":"gaunt","n":6,"within":3}]],"zone":[17,9,7]}
   ],
   "hazards": [],
+  "helpers": ["drover","mourner"],
   "hums": [],
   "id": 24,
   "key": "mill_brook",

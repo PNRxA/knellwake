@@ -1,5 +1,5 @@
 {
-  "id": 30, "act": 3, "key": "dunes", "name": "The Dunes", "line": "The sea is behind the next hill.", "level": 17, "danger": 1.4, "sturdy": 1.5, "pieces": "act3", "seed": 3, "secs": [200, 640],
+  "id": 30, "act": 3, "key": "dunes", "name": "The Dunes", "line": "The sea is behind the next hill.", "level": 17, "danger": 1.4, "sturdy": 1.5, "helpers": ["creelman"], "pieces": "act3", "seed": 3, "secs": [200, 640],
   "size": [232, 192],
   "ground": ["sand", "wet_sand"],
   "masses": { "rock": 9, "thicket": 1 },

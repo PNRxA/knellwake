@@ -173,4 +173,56 @@ place("school_yard",["drowned","side"],18,{"fire":[-11,9],"fight":[[1,5,7]],"exi
   masses=[dhouse(-9,-14,9,-5.6)],props=[prop("school_bell",4,-4.6,.3),slamp(-6,-4),prop("chapel_bench",10,2,.3,90,[.9,0],True)],ground=STREET(17),lights=[(0,-4.8,6)])
 place("roof_row",["drowned","side"],18,{"fire":[0,13],"fight":[[0,2,8]],"event":[[0,0]],"find":[[-12,-9]]},
   masses=[dhouse(-14,-14,-5,-8),dhouse(3,-15,13,-8)],props=[prop("plank_walk",-1,-10,.3,0,[2,0],True),slamp(8,7)],ground=STREET(17))
+
+# ---- The sea wall: long and narrow, storm on one side, flats on the other ------------------------------------------------
+def parapet(x0,x1,z):
+    """Low stones along the edge, two metres each, with gaps where steps go down."""
+    n=int((x1-x0)/2); return [prop("wall_parapet",x0+2*k+1,z,.35,0,[.65,0],True) for k in range(n) if (k%5)!=3]
+def storm(x,z): return prop("storm_lamp",x,z,.25)
+WALL=lambda r:[("wall_top",{"wall":[-r,0,r,0,15]})]
+start("wall_start",["seawall"],WALL(13),[storm(4,-8),prop("wave_break",7,9,.8)])
+place("wall_run",["seawall","open"],18,{"fire":[-11,5],"fight":[[1,0,7]],"event":[[0,0]],"find":[[10,-6]]},
+  props=parapet(-15,15,-9)+parapet(-15,15,9)+[storm(-9,-6),storm(9,6),prop("sand_sacks",3,-6,.7),prop("sand_sacks",-5,6,.7)],ground=WALL(17))
+place("wall_steps",["seawall","open"],19,{"fire":[-12,-5],"fight":[[0,2,8]],"event":[[0,0]],"find":[[11,9]]},
+  props=parapet(-16,-5,-9)+parapet(5,16,-9)+[prop("wall_stairs",0,9,.4),storm(-8,5),storm(8,-6),wreck(9,8,20)],ground=WALL(18)+[("wet_sand",rect(-7,8,7,17))],features={"puddles":[[2,5,2.4,1]]})
+place("wall_house",["seawall","yard"],19,{"fire":[-13,4],"fight":[[2,3,7]],"event":[[-4,-1]],"find":[[13,-5]]},
+  masses=[("building",[(-9,-12),(1,-12),(1,-5),(-9,-5)])],props=[storm(4,-6),prop("stone_pile",7,-7,.9),prop("stone_pile",9,-6,.8),nets(-8,8,0),prop("fish_barrel",3,-9,.45)]+parapet(3,16,9),ground=WALL(18),lights=[(-4,-4.4,5)])
+place("breach",["seawall","landmark"],24,{"fire":[-18,4],"fight":[[0,0,9]],"event":[[0,0],[9,3]],"find":[[18,6]]},
+  props=[prop("wave_break",x,z,.8) for x,z in((-12,-12),(-5,-14),(4,-14),(12,-12),(-11,13),(11,13))]+[prop("stone_pile",-15,-8,.9),prop("stone_pile",15,9,.9),storm(-14,8),storm(14,-8)],
+  ground=[("wall_top",{"circle":[0,0,22]})],features={"puddles":[[-6,-5,3,1.6],[5,6,3,1.6],[7,-6,2.4,1.4],[-7,6,2.4,1.4]]},mirror=False)
+place("wall_tower",["seawall","end"],17,{"fire":[-8,8],"fight":[[-3,0,6]],"exit":[[12,0,1.8]],"event":[[5,0]],"find":[[-9,-9]]},
+  props=[gate_post(11.6,-3),gate_post(11.6,3),storm(8,7),prop("chapel_bench",0,-9,.3,0,[1,0],True)],
+  walls=[(11.6,-14,11.6,-3.6,.9),(11.6,3.6,11.6,14,.9)],ground=WALL(16))
+place("low_flat",["seawall","side"],16,{"fire":[0,-10],"fight":[[0,0,7]],"event":[[0,0]],"find":[[-10,6]]},
+  props=[wreck(-6,-6,40),post(6,-7),drift(6,7,-20)],ground=WET(15),features={"puddles":[[2,2,3,1.6]]})
+
+# ---- The bell chapel: a crypt, a nave without a roof, a basin ---------------------------------------------------------------
+def pil(x,z): return prop("chapel_pillar",x,z,.6)
+def cpil(x,z): return prop("crypt_pillar",x,z,.55)
+def pew(x,z,yaw=0): return prop("chapel_bench",x,z,.3,yaw,[1,0],True)
+FLAG=lambda r:[("flagstone",{"circle":[0,0,r]})]
+start("chapel_porch",["chapel"],FLAG(13),[prop("votive_ship",5,-9,.5),pew(6,8)])
+place("nave_west",["chapel","open"],22,{"fire":[-16,9],"fight":[[0,2,9]],"event":[[0,0]],"find":[[16,-10]]},
+  props=[pil(x,z) for x in(-12,-4,4,12) for z in(-8,8)]+[pew(x,z) for x in(-8,0,8) for z in(-2.4,3)][:4]+[prop("votive_ship",14,0,.5)],ground=FLAG(21),lights=[(0,-9,6)])
+place("nave_east",["chapel","landmark"],22,{"fire":[-16,9],"fight":[[0,3,9],[9,-6,6]],"event":[[0,-9]],"find":[[15,10]]},
+  walls=[(-12,-14,-3,-14,.9),(3,-14,12,-14,.9)],props=[pil(-11,-6),pil(11,-6),pil(-11,6),pil(11,6),prop("altar_drowned",0,-10.6,.8,0,[1,0],True),pew(-6,8),pew(6,8)],ground=FLAG(21),lights=[(-2,-12,6),(2,-12,6)])
+place("crypt_hall",["chapel","open"],20,{"fire":[-13,-9],"fight":[[0,0,8]],"event":[[0,0]],"find":[[13,-10]]},
+  props=[cpil(x,z) for x in(-10,-4,4,10) for z in(-5,5)]+[tomb(-7,-12),tomb(7,-12)],ground=FLAG(19),features={"puddles":[[0,0,4,2.4],[-8,9,2,1]]},lights=[(0,-13,5)])
+place("ossuary_wet",["chapel","yard"],19,{"fire":[-12,9],"fight":[[1,2,8]],"event":[[0,0]],"find":[[12,-10]]},
+  walls=[(-13,-10,-4,-10,.9),(4,-10,13,-10,.9),(-13,-10,-13,-2,.9)],props=[cpil(-5,-4),cpil(6,-4),tomb(9,6,90),tomb(-8,5,90),prop("tide_bell",0,9,.5)],ground=FLAG(18),features={"puddles":[[3,3,3,1.8]]})
+place("choir_wet",["chapel","yard"],19,{"fire":[13,8],"fight":[[-1,2,8]],"event":[[0,0]],"find":[[-13,-9]]},
+  props=[pew(-8,z,90) for z in(-6,-2,2,6)]+[pew(8,z,90) for z in(-6,-2,2,6)]+[pil(-12,-9),pil(12,-9)],ground=FLAG(18),lights=[(0,-10,5)])
+place("bell_shaft",["chapel","landmark"],21,{"fire":[-15,9],"fight":[[0,5,8]],"event":[[0,-2.6]],"find":[[15,-9]]},
+  props=[prop("drowned_bell",0,-6.4,2.0),cpil(-9,-9),cpil(9,-9),cpil(-10,3),cpil(10,3)],ground=FLAG(20),lights=[(0,-9.6,8)],features={"puddles":[[0,-1,5,2.4]]},mirror=False)
+place("basin",["chapel","end"],25,{"fire":[0,21],"fight":[[0,0,13]],"exit":[[0,-21,1.7]],"event":[[0,14]],"find":[[17,15]]},
+  props=[prop("chapel_pillar",-15,3,.7),prop("chapel_pillar",15,3,.7),prop("chapel_pillar",0,-14.6,.7)],
+  walls=[(-20,-14,-12,-21,1),(-12,-21,-3.6,-21,1),(3.6,-21,12,-21,1),(12,-21,20,-14,1),(20,-14,20,10,1),(-20,-14,-20,10,1),(-20,10,-13,17,1),(20,10,13,17,1)],
+  ground=[("flagstone",{"circle":[0,0,24]})],mirror=False)
+P[-1]["area"]["flats"]=[
+  {"shape":{"circle":[0,-1,19]},"wade":.2,"deep":9,"without":[{"circle":[x,z,3]} for x in(-9,9) for z in(-9,7)]},
+  {"shape":{"circle":[0,-1,17.5]},"wade":.65,"deep":.65,"without":[{"circle":[x,z,4.6]} for x in(-9,9) for z in(-9,7)]}]
+place("votive_room",["chapel","side"],16,{"fire":[9,8],"fight":[[0,2,7]],"event":[[0,-3]],"find":[[-10,-8]]},
+  props=[prop("votive_ship",x,-7,.5) for x in(-7,-2.4,2.4,7)]+[pew(-4,8),pew(4,8)],ground=FLAG(15),lights=[(0,-8,8)])
+place("sexton_yard",["chapel","side"],17,{"fire":[0,12],"fight":[[0,1,8]],"event":[[0,0]],"find":[[11,-9]]},
+  props=[grave(x,z,(x+z)%3,(x*z)%13-6) for x in(-8,-3,3,8) for z in(-9,-4)]+[statue(-11,4,True)],ground=[("shingle",{"circle":[0,0,16]})])
 save("act3")

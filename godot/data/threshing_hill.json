@@ -146,6 +146,7 @@
     {"every":[11,18],"gust":{"metres":5,"secs":1.1},"key":"gust","windup":1.6,"zone":{"circle":[86,82,24.0]}}
   ],
   "hums": [],
+  "helpers": ["drover","mourner"],
   "id": 27,
   "key": "threshing_hill",
   "level": 16,

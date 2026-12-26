@@ -121,6 +121,8 @@ fn the_side_places() {
     let all = [
         include_str!("../../../godot/data/root_cellar.json"),
         include_str!("../../../godot/data/hollow_elm.json"),
+        include_str!("../../../godot/data/captains_cabin.json"),
+        include_str!("../../../godot/data/school.json"),
     ];
     assert_eq!(c.areas.iter().filter(|a| a.def.side).count(), all.len());
     for text in all {
