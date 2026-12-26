@@ -377,6 +377,14 @@ impl Canvas<'_> {
         }
         out
     }
+    /// Of a line with a thickness only what lies within `reach` metres of its edge from anywhere on this canvas: a lane goes
+    /// through the whole map in a hundred short pieces, and each place asks all of them.
+    fn nearby(&self, mut line: Layer, reach: f32) -> Layer {
+        // (`wide` works a few pixels beyond the edge)
+        let to = [self.x(BW - 1) + 0.5, self.z(BH - 1) + 0.5];
+        line.keep_near([self.x(0), self.z(0)], to, reach);
+        line
+    }
     pub(super) fn more(&self, sc: f32, k: u32, octaves: u32) -> Vec<f32> {
         noise(
             self.gx,
@@ -473,7 +481,7 @@ impl Canvas<'_> {
             .ways
             .iter()
             .filter(|w| touches(&w.0, w.1 * 0.5 + 2.0))
-            .map(|w| Layer::new("earth", w.0.clone(), Some(w.1)))
+            .map(|w| self.nearby(Layer::new("earth", w.0.clone(), Some(w.1)), 9.0))
             .collect();
         // metres from the middle of the next lane that carts have used
         let half: Vec<(&Layer, f32)> = l
@@ -514,14 +522,18 @@ impl Canvas<'_> {
             .tracks
             .iter()
             .filter(|w| touches(&w.0, 2.0))
-            .map(|w| Layer::new("earth", w.0.clone(), Some(w.1)))
+            .map(|w| self.nearby(Layer::new("earth", w.0.clone(), Some(w.1)), 9.0))
             .collect();
         // a drove is one broad band: worn bare in the middle, thin grass towards its sides
         let bands: Vec<(Layer, f32)> = l
             .droves
             .iter()
             .filter(|w| touches(&w.0, w.1 * 0.5 + 2.0))
-            .map(|w| (Layer::new("drove", w.0.clone(), Some(w.1)), w.1 * 0.5))
+            .map(|w| {
+                // (nothing asks for more than the half of its width)
+                let all = Layer::new("drove", w.0.clone(), Some(w.1));
+                (self.nearby(all, w.1 * 0.5 + 1.0), w.1 * 0.5)
+            })
             .collect();
         if !bands.is_empty() {
             let q = self.wide(|x, z| {
@@ -912,7 +924,7 @@ impl Canvas<'_> {
                     && of(1, -1.0) - more < self.z(BH - 1)
                     && of(1, 1.0) + more > self.z(0)
             })
-            .map(|w| Layer::new("drove", w.0.clone(), Some(w.1)))
+            .map(|w| self.nearby(Layer::new("drove", w.0.clone(), Some(w.1)), 9.0))
             .collect();
         if near.is_empty() {
             return vec![9.0; BW * BH];
