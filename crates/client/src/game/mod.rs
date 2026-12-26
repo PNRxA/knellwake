@@ -779,10 +779,18 @@ impl Game {
                     .say(&self.view, if bag { "ui/bag_close" } else { "ui/back" });
                 self.go(Screen::None);
             }
+            Do::TryAgain => {
+                self.saves.try_again();
+                self.places = self.saves.all();
+                let good = !self.saves.shut();
+                self.audio
+                    .say(&self.view, if good { "ui/confirm" } else { "ui/error" });
+            }
             Do::Start(i) => self.start(i),
             Do::Create { slot, name, look } => {
-                if let Err(e) = self.saves.store(slot, &Character::new(&name, look)) {
+                if let Err(e) = self.saves.create(slot, &Character::new(&name, look)) {
                     self.trouble = format!("Saving failed: {e}");
+                    self.places = self.saves.all();
                     return self.go(Screen::Wardens);
                 }
                 self.places = self.saves.all();
@@ -2429,6 +2437,7 @@ impl Game {
             online: net::server_address(Some(&self.settings.lilypad)).is_some(),
             joining: run.is_some_and(|r| r.session.is_joining()),
             trouble: &self.trouble,
+            shut: self.saves.shut(),
             typed: &typed,
             version,
         };

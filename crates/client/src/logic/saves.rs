@@ -1,6 +1,9 @@
-//! The characters on this computer. One file each; a damaged one falls back to the one before.
+//! The characters on this computer. One file each; a damaged one falls back to the one before. Only one running game has
+//! them at a time (`Lock`), and what somebody else has changed in the meantime is never written over (`put`).
 
 use std::collections::{BTreeMap, HashMap};
+use std::fs::{File, TryLockError};
+use std::hash::{DefaultHasher, Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
 use std::time::SystemTime;
@@ -78,6 +81,46 @@ fn stamp(path: &Path) -> Option<Stamp> {
     Some((m.len(), m.modified().ok()?))
 }
 
+/// A file as we know it. (By its text as well: some drives round the time later, and some programs only touch it.)
+type Known = HashMap<PathBuf, (Stamp, u64)>;
+
+fn sum(text: &str) -> u64 {
+    let mut h = DefaultHasher::new();
+    text.hash(&mut h);
+    h.finish()
+}
+
+/// Whether a running game has this folder. The system lets go of it when the program ends, however that comes.
+enum Lock {
+    /// Ours for as long as this file is open.
+    Ours { _file: File },
+    /// Another window of the game has it.
+    Theirs,
+    /// Nothing can be locked here (some network drives): then without.
+    None,
+}
+
+impl Lock {
+    fn take(dir: &Path) -> Self {
+        let open = || {
+            std::fs::create_dir_all(dir)?;
+            let mut how = File::options();
+            how.read(true).write(true).create(true).truncate(false);
+            how.open(dir.join("in-use.lock"))
+        };
+        let Ok(file) = open() else {
+            return Self::None;
+        };
+        match file.try_lock() {
+            Ok(()) => Self::Ours { _file: file },
+            Err(TryLockError::WouldBlock) => Self::Theirs,
+            Err(TryLockError::Error(_)) => Self::None,
+        }
+    }
+}
+
+pub const RUNNING: &str = "Knellwake is already running. Close the other window first.";
+
 /// What is to be written, and what is there.
 #[derive(Default)]
 struct Desk {
@@ -87,11 +130,14 @@ struct Desk {
     busy: bool,
     troubles: Vec<String>,
     /// Files that were read or written by us and found good, as they were then.
-    good: HashMap<PathBuf, Stamp>,
+    good: Known,
+    /// Characters whose file somebody else has changed since we read it, and where ours is kept from then on.
+    apart: HashMap<PathBuf, PathBuf>,
 }
 
 pub struct Saves {
     dir: PathBuf,
+    lock: Lock,
     desk: Arc<(Mutex<Desk>, Condvar)>,
 }
 
@@ -107,9 +153,23 @@ impl Drop for Saves {
 
 impl Saves {
     pub fn new(dir: &Path) -> Self {
+        let dir = dir.join("characters");
         Self {
-            dir: dir.join("characters"),
+            lock: Lock::take(&dir),
+            dir,
             desk: Arc::default(),
+        }
+    }
+
+    /// Another window of the game has the characters: this one neither reads nor writes them.
+    pub fn shut(&self) -> bool {
+        matches!(self.lock, Lock::Theirs)
+    }
+
+    /// Looks whether the other one has gone.
+    pub fn try_again(&mut self) {
+        if self.shut() {
+            self.lock = Lock::take(&self.dir);
         }
     }
 
@@ -126,6 +186,9 @@ impl Saves {
     /// after it, and only the latest. Whether it worked: `troubles`.
     pub fn later(&self, slot: usize, c: Character) {
         let mut d = open(&self.desk);
+        if self.shut() {
+            return d.troubles.push(RUNNING.into());
+        }
         d.waiting.insert(slot, Box::new(c));
         if std::mem::replace(&mut d.busy, true) {
             return;
@@ -140,12 +203,16 @@ impl Saves {
                     desk.1.notify_all();
                     return;
                 };
-                let mut good = std::mem::take(&mut d.good);
+                let (mut good, mut apart) =
+                    (std::mem::take(&mut d.good), std::mem::take(&mut d.apart));
                 drop(d);
-                let done = put(&path(&dir, slot), &c, &mut good);
+                let path = path(&dir, slot);
+                // (Told once, not with every save.)
+                let told = apart.contains_key(&path);
+                let done = put(&path, &c, &mut good, &mut apart);
                 let mut d = open(&desk);
-                d.good = good;
-                d.troubles.extend(done.err());
+                (d.good, d.apart) = (good, apart);
+                d.troubles.extend(done.err().filter(|_| !told));
             }
         };
         let name = std::thread::Builder::new().name("saves".into());
@@ -154,8 +221,9 @@ impl Saves {
             let mut d = open(&self.desk);
             d.busy = false;
             let waiting = std::mem::take(&mut d.waiting);
+            let d = &mut *d;
             for (slot, c) in waiting {
-                let done = put(&self.path(slot), &c, &mut d.good);
+                let done = put(&self.path(slot), &c, &mut d.good, &mut d.apart);
                 d.troubles.extend(done.err());
             }
         }
@@ -171,9 +239,14 @@ impl Saves {
     }
 
     pub fn load(&self, slot: usize) -> Place {
-        let _all = self.quiet();
+        if self.shut() {
+            return Place::Unreadable("Another window has it".into());
+        }
+        let mut d = self.quiet();
         let path = self.path(slot);
         let old = files::older(&path);
+        d.apart.remove(&path);
+        let mut read = |p: &Path| know(p, &mut d.good);
         if !path.exists() && !old.exists() {
             return Place::Free;
         }
@@ -193,16 +266,32 @@ impl Saves {
         (0..SLOTS).map(|i| self.load(i)).collect()
     }
 
+    /// Somebody new, in a place where nobody is: not only when we last looked.
+    pub fn create(&self, slot: usize, c: &Character) -> Result<(), String> {
+        match self.load(slot) {
+            Place::Free => self.store(slot, c),
+            _ if self.shut() => Err(RUNNING.into()),
+            _ => Err("somebody has this place by now".into()),
+        }
+    }
+
     /// Here and now, for when something else depends on it: it is on the disk once this is over.
     pub fn store(&self, slot: usize, c: &Character) -> Result<(), String> {
+        if self.shut() {
+            return Err(RUNNING.into());
+        }
         // (What waits is older than this.)
         open(&self.desk).waiting.remove(&slot);
         let mut d = self.quiet();
-        put(&self.path(slot), c, &mut d.good)
+        let d = &mut *d;
+        put(&self.path(slot), c, &mut d.good, &mut d.apart)
     }
 
     /// The files are only renamed, so that a mistake can be mended by hand.
     pub fn remove(&self, slot: usize) -> Result<(), String> {
+        if self.shut() {
+            return Err(RUNNING.into());
+        }
         open(&self.desk).waiting.remove(&slot);
         let _all = self.quiet();
         let path = self.path(slot);
@@ -219,30 +308,64 @@ fn path(dir: &Path, slot: usize) -> PathBuf {
     dir.join(format!("warden-{}.json", slot + 1))
 }
 
-/// Never writes over something this version can't read: a newer character stops it, a damaged file is set aside first. A
+/// Reads it, and remembers it as it is now.
+fn know(path: &Path, good: &mut Known) -> Result<Character, Bad> {
+    // (Before reading: whatever comes in between is seen as a change.)
+    let now = stamp(path);
+    let text = std::fs::read_to_string(path).map_err(|_| Bad::Broken)?;
+    let c = parse(&text)?;
+    good.extend(now.map(|s| (path.to_owned(), (s, sum(&text)))));
+    Ok(c)
+}
+
+/// Never writes over something this version can't read: a newer character stops it, a damaged file is set aside first. Nor
+/// over what somebody else has put there since we read it: that one stays, and ours goes beside it, now and from then on. A
 /// file that is still as we have left it need not be read again.
-fn put(path: &Path, c: &Character, good: &mut HashMap<PathBuf, Stamp>) -> Result<(), String> {
+fn put(
+    path: &Path,
+    c: &Character,
+    good: &mut Known,
+    apart: &mut HashMap<PathBuf, PathBuf>,
+) -> Result<(), String> {
+    let text = serde_json::to_string_pretty(c).map_err(|e| e.to_string())?;
     let old = files::older(path);
     for p in [path, &old] {
         let now = stamp(p);
-        if now.is_some() && good.get(p) == now.as_ref() {
+        if now.is_none() || now == good.get(p).map(|k| k.0) {
             continue;
         }
-        match read(p) {
+        let there = std::fs::read_to_string(p).ok();
+        let same = |t: &String| good.get(p).is_some_and(|k| k.1 == sum(t));
+        if there.as_ref().is_some_and(same) {
+            continue;
+        }
+        match there.map_or(Err(Bad::Broken), |t| parse(&t)) {
             Err(Bad::Newer) => {
                 return Err("this place holds a character of a newer version".into());
             }
-            Err(Bad::Broken) if p.exists() => set_aside(p, "damaged")?,
-            _ => {}
+            Err(Bad::Broken) => set_aside(p, "damaged")?,
+            Ok(_) if p == path && !apart.contains_key(path) => {
+                let stem = path.file_stem().unwrap_or_default().to_string_lossy();
+                let free =
+                    (1..10_000).map(|i| path.with_file_name(format!("{stem}-ours-{i}.json")));
+                let to = free.into_iter().find(|p| !p.exists());
+                apart.insert(path.to_owned(), to.ok_or("no free name")?);
+            }
+            Ok(_) => {}
         }
     }
-    good.remove(path);
-    good.remove(&old);
-    let text = serde_json::to_string_pretty(c).map_err(|e| e.to_string())?;
-    files::write(path, &text).map_err(|e| e.to_string())?;
-    for p in [path, &old] {
-        good.extend(stamp(p).map(|s| (p.to_owned(), s)));
+    if let Some(to) = apart.get(path) {
+        files::write(to, &text).map_err(|e| e.to_string())?;
+        let name = to.file_name().unwrap_or_default().to_string_lossy();
+        return Err(format!(
+            "something else has changed this warden's file. That one is left as it is, and yours is kept beside it: {name}"
+        ));
     }
+    good.remove(&old);
+    let before = good.remove(path).map_or(0, |k| k.1);
+    files::write(path, &text).map_err(|e| e.to_string())?;
+    good.extend(stamp(path).map(|s| (path.to_owned(), (s, sum(&text)))));
+    good.extend(stamp(&old).map(|s| (old, (s, before))));
     Ok(())
 }
 
@@ -263,10 +386,9 @@ enum Bad {
 
 /// Newer is what says so, outside or in the save itself, and also what has something in it that this version would lose by
 /// writing it again.
-fn read(path: &Path) -> Result<Character, Bad> {
+fn parse(text: &str) -> Result<Character, Bad> {
     use serde_json::Value;
-    let text = std::fs::read_to_string(path).map_err(|_| Bad::Broken)?;
-    let whole: Value = serde_json::from_str(&text).map_err(|_| Bad::Broken)?;
+    let whole: Value = serde_json::from_str(text).map_err(|_| Bad::Broken)?;
     let outer = whole.get("version").and_then(Value::as_u64);
     let inner = whole.pointer("/save/version").and_then(Value::as_u64);
     if outer.ok_or(Bad::Broken)? > u64::from(VERSION) || inner.unwrap_or(0) > SAVE {
@@ -353,6 +475,138 @@ mod tests {
             std::fs::read_to_string(s.path(1)).unwrap().contains("99"),
             "written over"
         );
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn only_one_window_has_the_characters() {
+        let dir = files::scratch("two");
+        let one = Saves::new(&dir);
+        let c = Character::new("Ada", 0);
+        one.store(0, &c).unwrap();
+        let text = std::fs::read_to_string(one.path(0)).unwrap();
+        let mut two = Saves::new(&dir);
+        assert!(!one.shut() && two.shut());
+        // It neither shows, writes, makes nor removes any.
+        assert!(two.all().iter().all(|p| matches!(p, Place::Unreadable(_))));
+        let other = Character::new("Bryn", 1);
+        assert!(two.store(0, &other).is_err() && two.create(1, &other).is_err());
+        assert!(two.remove(0).is_err());
+        two.later(0, other);
+        assert_eq!(two.troubles(), [RUNNING]);
+        assert_eq!(std::fs::read_to_string(one.path(0)).unwrap(), text);
+        two.try_again();
+        assert!(two.shut());
+        drop(one);
+        two.try_again();
+        assert!(!two.shut());
+        assert_eq!(two.load(0), Place::Taken(Box::new(c)));
+        // Another folder is another matter.
+        assert!(!Saves::new(&dir.join("elsewhere")).shut());
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// The other game is another program, which is killed in the middle of it.
+    #[test]
+    fn a_game_that_was_killed_shuts_nobody_out() {
+        const WHERE: &str = "KNELL_TEST_HOLDS";
+        if let Some(dir) = std::env::var_os(WHERE) {
+            let s = Saves::new(Path::new(&dir));
+            s.store(0, &Character::new("Ada", 0)).unwrap();
+            std::thread::sleep(std::time::Duration::from_secs(60));
+            return;
+        }
+        let dir = files::scratch("killed");
+        let me = std::env::current_exe().unwrap();
+        let name = "logic::saves::tests::a_game_that_was_killed_shuts_nobody_out";
+        let mut child = std::process::Command::new(me)
+            .args([name, "--exact"])
+            .env(WHERE, &dir)
+            .stdout(std::process::Stdio::null())
+            .spawn()
+            .unwrap();
+        let file = dir.join("characters/warden-1.json");
+        for _ in 0..600 {
+            if file.exists() {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(50));
+        }
+        let mut s = Saves::new(&dir);
+        let shut = s.shut();
+        child.kill().unwrap();
+        child.wait().unwrap();
+        assert!(shut);
+        s.try_again();
+        assert!(!s.shut() && matches!(s.load(0), Place::Taken(_)));
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn where_nothing_can_be_locked_one_plays_all_the_same() {
+        let dir = files::scratch("no-lock");
+        // (A folder where the file of the lock should be.)
+        std::fs::create_dir_all(dir.join("characters/in-use.lock")).unwrap();
+        let s = Saves::new(&dir);
+        assert!(matches!(s.lock, Lock::None) && !s.shut());
+        s.create(0, &Character::new("Ada", 0)).unwrap();
+        assert!(matches!(s.load(0), Place::Taken(_)));
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// Without a lock, or by hand: a character that somebody else has written stays, and nothing of ours is lost either.
+    #[test]
+    fn what_somebody_else_has_written_is_not_written_over() {
+        let dir = files::scratch("theirs");
+        let s = Saves::new(&dir);
+        let mut ours = Character::new("Ada", 0);
+        s.store(0, &ours).unwrap();
+        ours.played = 5.0;
+        s.store(0, &ours).unwrap();
+        let mut theirs = ours.clone();
+        theirs.played = 36_000.0;
+        let text = serde_json::to_string_pretty(&theirs).unwrap();
+        std::fs::write(s.path(0), &text).unwrap();
+        for played in [6.0, 7.0, 8.0] {
+            ours.played = played;
+            s.later(0, ours.clone());
+            drop(s.quiet());
+        }
+        // Said once.
+        let told = s.troubles();
+        assert_eq!(told.len(), 1, "{told:?}");
+        assert!(told[0].contains("warden-1-ours-1.json"));
+        ours.played = 9.0;
+        assert!(s.store(0, &ours).is_err(), "nothing may rely on it");
+        assert_eq!(std::fs::read_to_string(s.path(0)).unwrap(), text);
+        let old = std::fs::read_to_string(files::older(&s.path(0))).unwrap();
+        assert_eq!(parse(&old).ok().unwrap().played, 0.0);
+        let beside = std::fs::read_to_string(s.dir.join("warden-1-ours-1.json")).unwrap();
+        assert_eq!(parse(&beside).ok(), Some(ours.clone()));
+        // Whoever begins again has the one that is there, and goes on with it.
+        assert_eq!(s.load(0), Place::Taken(Box::new(theirs.clone())));
+        theirs.played += 1.0;
+        s.store(0, &theirs).unwrap();
+        assert_eq!(s.load(0), Place::Taken(Box::new(theirs)));
+        // Never read, and somebody is there: the same.
+        std::fs::copy(s.path(0), s.path(4)).unwrap();
+        assert!(s.store(4, &ours).is_err());
+        assert!(s.create(4, &ours).is_err());
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_file_that_was_only_touched_is_still_ours() {
+        let dir = files::scratch("touched");
+        let s = Saves::new(&dir);
+        let mut c = Character::new("Ada", 0);
+        s.store(0, &c).unwrap();
+        let f = File::options().write(true).open(s.path(0)).unwrap();
+        f.set_modified(SystemTime::UNIX_EPOCH).unwrap();
+        drop(f);
+        c.played = 1.0;
+        s.store(0, &c).unwrap();
+        assert_eq!(s.load(0), Place::Taken(Box::new(c)));
         std::fs::remove_dir_all(dir).ok();
     }
 
