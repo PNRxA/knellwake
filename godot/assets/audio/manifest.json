@@ -3240,6 +3240,29 @@
    "credits": 78,
    "prompt": "A blade cracking dry old bone, a sharp brittle snap with a thump. Dry close recording, one event, silent background, no music, no voice."
   },
+  "hero/hit_cloth": {
+   "category": "hero",
+   "use": "blow lands on a thin figure in heavy cloth",
+   "files": [
+    "res://assets/audio/hero/hit_cloth_01.ogg",
+    "res://assets/audio/hero/hit_cloth_02.ogg",
+    "res://assets/audio/hero/hit_cloth_03.ogg",
+    "res://assets/audio/hero/hit_cloth_04.ogg",
+    "res://assets/audio/hero/hit_cloth_05.ogg"
+   ],
+   "seconds": [
+    0.2771,
+    0.2771,
+    0.3004,
+    0.2771,
+    0.2771
+   ],
+   "volume_db": -6,
+   "loop": false,
+   "date": "2026-12-26",
+   "credits": 48,
+   "prompt": "A sword cuts through heavy hanging cloth and hits something thin beneath, a ripping thud. Dry close recording, one event, silent background, no music, no voice."
+  },
   "hero/hit_flesh": {
    "category": "hero",
    "use": "blow lands on flesh",
