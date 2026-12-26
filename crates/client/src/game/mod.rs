@@ -131,6 +131,8 @@ struct Game {
     barter: trade::Barter,
     /// Of which line the hint has been given.
     hinted: String,
+    /// How many had come home to the inn when we were there last.
+    mended: Option<usize>,
     /// The friend the prompt speaks of.
     beside: Option<knell_protocol::PlayerId>,
     chart: Charts,
@@ -424,6 +426,7 @@ impl Game {
             question: None,
             barter: trade::Barter::default(),
             hinted: String::new(),
+            mended: None,
             beside: None,
             boss: String::new(),
             chores: 6.0,
@@ -1729,15 +1732,38 @@ impl Game {
             self.chores -= dt;
             if self.chores < 0.0 {
                 self.chores = 9.0 + (self.time * 7.3) % 11.0;
-                let n = (self.time * 3.1) as usize % 4;
-                let some = ["house/kettle", "house/pour", "house/anvil", "house/quench"];
-                self.audio
-                    .say(&self.view, some[if tamsin { n } else { n % 2 }]);
+                let mut some = vec!["house/kettle", "house/pour"];
+                if tamsin {
+                    some.extend(["house/anvil", "house/quench"]);
+                }
+                some.extend(there("dog").then_some("dog/pant"));
+                some.extend(there("penny").then_some("penny/bray"));
+                let n = (self.time * 3.1) as usize % some.len();
+                self.audio.say(&self.view, some[n]);
             }
         }
         let mended = run.map_or(0, |r| r.session.mirror.behind(&self.content, 2));
         let inn = area.def.key == "rowan_inn" && run.is_some();
         let (two, full) = ((1..3).contains(&mended), mended >= 3);
+        // The more have come home the more there is to be heard: an oven, hens, the sign in the wind, a fiddle.
+        if inn && self.mended != Some(mended) {
+            if self.mended.is_some_and(|m| m < mended) {
+                self.audio.say(&self.view, "step/someone_home");
+                self.audio.say(&self.view, "house/roof_mend");
+            }
+            self.mended = Some(mended);
+        }
+        if inn {
+            self.chores -= dt;
+            if self.chores < 0.0 {
+                self.chores = 8.0 + (self.time * 7.3) % 13.0;
+                let some = ["house/sign", "house/hens", "house/oven", "penny/step"];
+                let n = (self.time * 3.1) as usize % (1 + mended.min(3));
+                self.audio.say(&self.view, some[n]);
+            }
+        }
+        self.audio
+            .hold("house/fiddle_loop", on(inn && full, 0.35), 2.0);
         self.audio
             .hold("house/inn_two_loop", on(inn && two, 0.8), 2.0);
         self.audio
@@ -1862,6 +1888,7 @@ impl Game {
         hud.arrows.clear();
         hud.mates.clear();
         (hud.boss, hud.card, hud.plate, hud.prompt) = (None, None, None, None);
+        hud.prompt_of = None;
         hud.task = None;
         hud.gauges = self.run.is_some() && self.screen == Screen::None;
         let Some(r) = &self.run else { return };
@@ -2057,8 +2084,11 @@ impl Game {
         } else if r.stone && near.is_none() {
             let s = "Waystone: travel, stash, smith";
             Some((key_of(Action::Use), s.into()))
-        } else if near.is_some() {
-            Some((key_of(Action::Use), "Take it".into()))
+        } else if let Some(item) = near.and_then(|i| Some(&self.stage.loot.things.get(i)?.1)) {
+            let what = describe(&c.loot, item).map_or("Take it".into(), |d| d.name);
+            let icon = menus::item_icon(hud, c, item);
+            hud.prompt_of = Some((icon, menus::rarity_color(item.rarity)));
+            Some((key_of(Action::Use), what))
         } else if let Some(e) = self
             .question
             .and_then(|i| c.area(m.area.area)?.def.events.get(i))

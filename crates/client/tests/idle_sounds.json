@@ -2,15 +2,9 @@
  "Act 2 after the Mill Brook: comes with its bosses and places": [
   "event/boat_free",
   "event/haul",
-  "house/fiddle_loop",
-  "house/hens",
   "house/lamp_light",
   "house/lamp_loop",
-  "house/oven",
-  "house/roof_mend",
-  "house/sign",
   "house/spar",
-  "step/someone_home",
   "thing/chalk",
   "thing/post",
   "thing/straw_search"
@@ -62,12 +56,9 @@
  "Not wired yet: no moment in the messages tells it, or nobody has got to it": [
   "bell/echo",
   "dog/found",
-  "dog/pant",
   "elite/bell_ward",
   "event/brazier_out",
   "hero/proj_charge",
-  "penny/bray",
-  "penny/step",
   "pitcher_monk/drink",
   "step/cow_bolts",
   "weathercock/hop",

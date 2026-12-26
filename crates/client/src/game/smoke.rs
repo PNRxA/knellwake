@@ -57,6 +57,9 @@ pub struct Smoke {
     /// Friend seen, lost, seen again.
     friend: [bool; 3],
     together: f32,
+    /// With `--until=<area/step>,...`: friends play the story until these steps are done. Each with when that was, and whether the
+    /// friend was there.
+    until: Vec<(String, Option<(f32, bool)>)>,
     done: Option<Result<String, String>>,
     release: Vec<Button>,
     kinds: HashSet<u8>,
@@ -130,6 +133,7 @@ pub struct Smoke {
     /// Seconds one has knelt beside a friend, and the damage taken until then.
     lifts: Option<f32>,
     hurt_then: f32,
+    fled_for: f32,
     /// When the guest was last made to fall.
     fell: f32,
     /// The area one is in, and since when.
@@ -303,6 +307,9 @@ impl Smoke {
                 (key.to_owned(), level.parse().unwrap_or(1))
             }),
             only: args.contains_key("only"),
+            until: args.get("until").map_or(Vec::new(), |u| {
+                u.split(',').map(|s| (s.to_owned(), None)).collect()
+            }),
             leaves: String::new(),
             heard: BTreeSet::new(),
             boss: None,
@@ -320,6 +327,7 @@ impl Smoke {
             gave_up: Vec::new(),
             lifts: None,
             hurt_then: 0.0,
+            fled_for: 0.0,
             fell: -99.0,
             waits_for_end: args.contains_key("orphan"),
             first: HashMap::new(),
@@ -355,7 +363,7 @@ impl Smoke {
             .friends
             .values()
             .find(|f| f.info.downed && f.state.is_some());
-        if let Some(f) = down.filter(|_| self.role == Role::Host) {
+        if let Some(f) = down.filter(|_| self.role == Role::Host || !self.until.is_empty()) {
             (i.attack, i.skill) = (false, None);
             i.help = f.pos.dist(h.pos) < 1.6;
             i.go = if i.help {
@@ -480,8 +488,8 @@ impl Smoke {
             ("cloister", 0) if near >= 5 && m.area.cleared != 0 => "garth",
             ("belfry_court", 1..) => "wheelbearer",
             // (In the middle of it.)
-            ("rowanfall", 0) if near >= 4 && hot > 8 => "stubble",
-            ("rowanfall", 2..) => "old_harrow",
+            ("rowanfall" | "threshing_hill", _) if near >= 4 && hot > 8 => "stubble",
+            ("threshing_hill", 2..) => "old_harrow",
             _ => return,
         };
         if r.session.tape.is_none() && !r.hero.downed && !self.reels.iter().any(|n| n == name) {
@@ -1381,7 +1389,7 @@ impl Smoke {
     /// is made weak, so that she goes down and is helped up.
     fn be_a_friend(&mut self, g: &mut Game) {
         let role = self.role;
-        let two = matches!(role, Role::Host | Role::Join);
+        let two = matches!(role, Role::Host | Role::Join) && self.until.is_empty();
         let Some(r) = g.run.as_mut().filter(|_| two) else {
             return;
         };
@@ -1600,6 +1608,9 @@ impl Smoke {
             && t.t > 1.8
         {
             say(if t.who.is_some() { "talk" } else { "note" });
+            if let Some(a) = g.content.area(m.area.area) {
+                say(&format!("talk_{}", a.def.key));
+            }
         }
         if g.talk.open.as_ref().is_some_and(|o| o.small && o.t > 0.5) {
             say("talk_in_fight");
@@ -1646,6 +1657,15 @@ impl Smoke {
         if h.downed {
             say("down");
         }
+        // (The way out of the barn, at its beginning, in the middle and near its end.)
+        if g.stage.flight {
+            self.fled_for += dt;
+            for at in [3, 10, 18, 26] {
+                if self.fled_for > at as f32 {
+                    say(&format!("flight_{at}"));
+                }
+            }
+        }
         let fire = m
             .fires
             .keys()
@@ -1666,6 +1686,11 @@ impl Smoke {
         }
         if g.stage.card.is_some_and(|t| t > 1.6) {
             say("boss_card");
+            if let Some((_, b)) = boss
+                && let Some(d) = g.content.foe(b.snap.kind)
+            {
+                say(&format!("boss_card_{}", d.key));
+            }
         }
         for t in &m.threats {
             let left = f64::from(t.lands) - m.now;
@@ -1746,7 +1771,39 @@ impl Smoke {
                 break;
             }
         }
+        for (step, done) in &mut self.until {
+            if done.is_none() && h.save.story.contains_key(step) {
+                let far = friend.map(|f| f.pos.dist(h.pos));
+                godot_print!(
+                    "SMOKE: step {step} done after {:.0} s, the friend {}",
+                    self.t,
+                    far.map_or("is not there".into(), |d| format!("is {d:.0} m away"))
+                );
+                *done = Some((self.t, has));
+            }
+        }
         match self.role {
+            Role::Host | Role::Join if !self.until.is_empty() => {
+                if has && !self.friend[0] {
+                    self.friend[0] = true;
+                    godot_print!("SMOKE: a friend is here");
+                }
+                // (A little longer: the friend's own client has to hear of it, too.)
+                let all: Option<Vec<_>> = self.until.iter().map(|u| u.1).collect();
+                if let Some(all) = all.filter(|a| a.iter().all(|x| self.t > x.0 + 12.0)) {
+                    let s = format!(
+                        "played together for {:.0} s, {} times down, {:.0} damage taken, level {level}, done: {:?}",
+                        self.t, self.downs, self.hurt.1, self.until
+                    );
+                    let how = if all.iter().all(|x| x.1) {
+                        Ok(s)
+                    } else {
+                        Err(format!("a step without the friend: {s}"))
+                    };
+                    self.shot("end");
+                    self.end(g, how);
+                }
+            }
             Role::Host | Role::Join => {
                 let before = self.friend;
                 match self.friend {

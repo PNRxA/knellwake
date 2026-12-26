@@ -204,6 +204,8 @@ pub struct Hud {
     pub banner: Option<(String, String, f32)>,
     /// What one can do here.
     pub prompt: Option<(String, String)>,
+    /// The picture and the colour of the thing it speaks of.
+    pub prompt_of: Option<(String, u32)>,
     /// Something to do nearby: its name, what to do, how far it is (0 to 1).
     pub task: Option<(String, String, f32)>,
     /// Level, and the part of the way to the next.
@@ -270,6 +272,7 @@ impl Hud {
             news: Vec::new(),
             banner: None,
             prompt: None,
+            prompt_of: None,
             task: None,
             level: (1, 0.0),
             alarm: 0.0,
@@ -714,8 +717,16 @@ impl Hud {
         }
         if let Some((key, what)) = &self.prompt {
             let kw = self.width(Face::Small, key) + 8.0;
+            // (A thing on the ground: what it is, and how rare.)
+            let icon = self.prompt_of.as_ref();
+            let kw = kw + if icon.is_some() { 24.0 } else { 0.0 };
             let all = kw + 5.0 + self.width(Face::Small, what);
             let (x, y) = (((w - all) / 2.0).round(), h - 62.0);
+            if let Some((n, c)) = icon {
+                let side = x + kw - 22.0;
+                self.plate(o, side - 1.0, y - 7.0, 23.0, 23.0, *c);
+                self.icon(o, n, side, y - 6.0, 1.0, col(0xffffff, 1.0));
+            }
             self.fill(o, x - 6.0, y - 4.0, all + 12.0, 19.0, col(INK, 0.6));
             self.key(o, x, y, key);
             self.text(
@@ -724,7 +735,7 @@ impl Hud {
                 x + kw + 5.0,
                 y + 8.0,
                 what,
-                col(PALE, 1.0),
+                col(icon.map_or(PALE, |i| i.1), 1.0),
                 true,
             );
         }
