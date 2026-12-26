@@ -243,11 +243,11 @@ A map takes about 20 minutes. Play the first tune three times round, let the sec
 
 | Map | Explore | Fight |
 | --- | --- | --- |
-| `lych_lane` | `lane_explore`, `cloister_explore` | `cloister_combat`, `cloister_combat_2` |
-| `almonry` | `cloister_explore_2`, `lane_explore` | `cloister_combat_2`, `cloister_combat` |
+| `lych_lane` | `lane_explore`, `cloister_explore` | `cloister_combat`, `almonry_combat` |
+| `almonry` | `cloister_explore_2`, `lane_explore` | `almonry_combat`, `cloister_combat` |
 | `graveyard` | `graveyard_explore`, `undercroft_explore` | `undercroft_combat`, `cloister_combat` |
-| `cloister` | `cloister_explore`, `cloister_explore_2` | `cloister_combat`, `cloister_combat_2` |
-| `scriptorium` | `scriptorium_explore`, `cloister_explore_2` | `belfry_combat`, `cloister_combat_2` |
+| `cloister` | `cloister_explore`, `cloister_explore_2` | `cloister_combat`, `almonry_combat` |
+| `scriptorium` | `scriptorium_explore`, `cloister_explore_2` | `belfry_combat`, `almonry_combat` |
 | `undercroft` | `undercroft_explore`, `graveyard_explore` | `undercroft_combat`, `belfry_combat` |
 | `belfry_court` | `belfry_explore`, `cloister_explore` | `belfry_combat`, `cloister_combat` |
 | `drove_road` | `drove_road_explore`, `mill_explore` | `drove_road_combat`, `orchards_combat` |

@@ -883,7 +883,8 @@ mod tests {
         let of = |x| piece(x, "cloister", ("wheelbearer", true), 0);
         let (quiet, fight) = (of(Mood::Explore), of(Mood::Combat));
         assert!(d.step(0.016, &quiet, &m, 3.0).is_some());
-        let (first, beat) = (0.42, 60.0 / 72.0);
+        let first_of = |x: &str| m.sounds[x].first_beat_s.unwrap();
+        let (first, beat) = (first_of(&quiet), 60.0 / 72.0);
         let mut pos = 20.0;
         let change = loop {
             pos += 0.016;
@@ -892,7 +893,7 @@ mod tests {
             }
             assert!(pos < 21.0);
         };
-        let off = (pos + (0.41 - change.from) - first) / beat;
+        let off = (pos + (first_of(&fight) - change.from) - first) / beat;
         assert!((off - off.round()).abs() * beat < 0.002, "{off}");
         // A short pause between two groups does not change it.
         for _ in 0..100 {

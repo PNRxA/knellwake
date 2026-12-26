@@ -136,6 +136,11 @@ def under_water(x, surf, bpm):
     return y + s[:, None]
 
 
+def early(first, beat):
+    """The beat after it, if the first is on the start of the file: a change that aims at it needs a little room before it."""
+    return first if first >= 0.05 else round(first + beat, 2)
+
+
 def build_track(name, spec, raw, out, target):
     x, a = analyse(os.path.join(raw, f"{name}.{spec.get('pick', 1)}.mp3"), spec.get("bpm"))
     if spec.get("low_shelf_db"):  # a drone that small speakers cannot play would eat the loudness
@@ -164,7 +169,7 @@ def build_track(name, spec, raw, out, target):
         # Aligned material is alike but not the same: fades that add up to more than 1 keep its level.
         y[-k:] = y[-k:] * np.cos(t) + x[i - k:i] * np.sin(t)
         if steady:
-            more |= {"first_beat_s": round((a["beat"] - lead / SR) % (60 / a["bpm"]), 2), "bpm": round(a["bpm"], 2), "loop_bars": round((j - i) / SR * a["bpm"] / 60 / spec.get("meter", 4), 2), "meter": spec.get("meter", 4)}
+            more |= {"first_beat_s": early(round((a["beat"] - lead / SR) % (60 / a["bpm"]), 2), 60 / a["bpm"]), "bpm": round(a["bpm"], 2), "loop_bars": round((j - i) / SR * a["bpm"] / 60 / spec.get("meter", 4), 2), "meter": spec.get("meter", 4)}
         if "grid_s" in spec:
             more |= {"count_first_s": spec["count_first_s"], "count_every_s": spec["grid_s"]}
         more |= {"loop_start_s": round((i - lead) / SR, 5), "loop_end_s": round(len(y) / SR, 5)}
