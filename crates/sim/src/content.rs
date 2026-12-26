@@ -14,7 +14,7 @@ use crate::ground::Ground;
 pub use crate::growth::*;
 pub use crate::tide::{FlatDef, RaftDef, TideDef, Waters};
 
-const FILES: [&str; 20] = [
+const FILES: [&str; 33] = [
     include_str!("../../../godot/data/foes.json"),
     include_str!("../../../godot/data/hero.json"),
     include_str!("../../../godot/data/loot.json"),
@@ -33,14 +33,28 @@ const FILES: [&str; 20] = [
     include_str!("../../../godot/data/orchards.json"),
     include_str!("../../../godot/data/mill_brook.json"),
     include_str!("../../../godot/data/rowanfall.json"),
+    include_str!("../../../godot/data/hollow_elm.json"),
+    include_str!("../../../godot/data/rookery.json"),
+    include_str!("../../../godot/data/tithe_barn.json"),
+    include_str!("../../../godot/data/threshing_hill.json"),
+    include_str!("../../../godot/data/dunes.json"),
+    include_str!("../../../godot/data/lightship.json"),
     include_str!("../../../godot/data/saltmere.json"),
+    include_str!("../../../godot/data/salt_pans.json"),
+    include_str!("../../../godot/data/captains_cabin.json"),
+    include_str!("../../../godot/data/wreck_field.json"),
+    include_str!("../../../godot/data/school.json"),
+    include_str!("../../../godot/data/drowned_village.json"),
+    include_str!("../../../godot/data/sea_wall.json"),
+    include_str!("../../../godot/data/bell_chapel.json"),
     include_str!("../../../godot/data/glasshouse.json"),
 ];
 
 /// All that is said and read in an act. A key of it is written `act1/osk_meets`.
-const TEXTS: [(&str, &str); 2] = [
+const TEXTS: [(&str, &str); 3] = [
     ("act1", include_str!("../../../godot/text/act1.json")),
     ("act2", include_str!("../../../godot/text/act2.json")),
+    ("act3", include_str!("../../../godot/text/act3.json")),
 ];
 
 #[derive(Debug, thiserror::Error)]
@@ -143,6 +157,25 @@ pub struct FoeDef {
     /// Leaves a relic for everybody, for certain.
     #[serde(default)]
     pub relic: bool,
+    /// Whom it sees grows a crust ([`GazeDef`]).
+    pub gaze: Option<GazeDef>,
+    /// Hangs over the water while it is high, out of reach. A Toll brings it down.
+    #[serde(default)]
+    pub aloft: bool,
+    /// Always below: nothing reaches it but when it is off balance.
+    #[serde(default)]
+    pub below: bool,
+    /// At the highest water it goes somewhere else, at most so far from where it began.
+    #[serde(default)]
+    pub moves: f32,
+    /// It does not go into the water; if that comes to it, it is off balance for so many seconds.
+    #[serde(default)]
+    pub soaks: f32,
+    /// After so many attacks it lies there for so many seconds.
+    pub tires: Option<(u8, f32)>,
+    /// It weighs what it takes from those it strikes ([`AttackDef::takes`]). When its scales are full
+    /// it does this attack: it counts. A good blow or a Toll meanwhile, and everything spills.
+    pub counts: Option<String>,
     /// Its armour is arms, made of those who fall beside it.
     pub arms: Option<ArmsDef>,
     /// It strikes at nobody, but runs away from whatever frightens it.
@@ -174,6 +207,8 @@ pub struct Fame {
     pub title: String,
     /// Holds one of the bells, and has a piece of its own. The others are lesser bosses.
     pub bell: bool,
+    /// A lesser one with a piece of its own all the same: its name in the audio manifest.
+    pub piece: Option<String>,
     /// The large line and the small one.
     pub fall: [String; 2],
     /// One for each phase after the first.
@@ -384,6 +419,8 @@ pub enum Mind {
     /// Strikes nobody: runs to the next pack that is not awake and rings (its attack `alarm`). When
     /// there is none it only keeps away.
     Runs {},
+    /// Sits in a boat that is not there any more: eight in two rows (`crew.rs`).
+    Row {},
     /// Always about to fall: one step to where it wants, two somewhere else.
     Reel {},
     /// Stands on a post of the area (`AreaDef::perches`), looks where the wind blows, and hops to
@@ -472,6 +509,11 @@ pub struct AttackDef {
     pub ploughs: Option<f32>,
     /// A dash that crosses an older furrow: off balance for so long.
     pub trips: Option<f32>,
+    /// Whoever is hit hangs on a rope.
+    pub ties: Option<TieDef>,
+    /// Only while somebody hangs on its rope.
+    #[serde(default)]
+    pub tied: bool,
     /// Whoever is hit is held for so long. A dodge frees.
     #[serde(default)]
     pub holds: f32,
@@ -492,6 +534,11 @@ pub struct AttackDef {
     /// While it is announced, blows put off balance so many times as much.
     #[serde(default = "one")]
     pub soft: f32,
+    /// The part of their gold that whoever is hit loses for now.
+    #[serde(default)]
+    pub takes: f32,
+    /// Only while some of those it has called live (`true`), or none.
+    pub ward: Option<bool>,
     /// It flies with the wind (`Run::gale`), whoever is there.
     #[serde(default)]
     pub wind: bool,
@@ -507,6 +554,30 @@ pub struct AttackDef {
 
 fn short() -> f32 {
     0.12
+}
+
+/// Neither gets farther than `length` metres from the other: whoever walks is held, but a dodge
+/// drags the enemy along. So many blows on it cut the rope.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TieDef {
+    pub length: f32,
+    pub secs: f32,
+    pub cuts: u8,
+}
+
+/// Whoever is in sight within `reach` gets a layer of salt each `secs` seconds. Each makes slower
+/// and harder to hurt, by this part. With the last of `most` it bursts, for this part of their
+/// health. Water washes it off; out of sight it crumbles, one a second.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GazeDef {
+    pub reach: f32,
+    pub secs: f32,
+    pub slow: f32,
+    pub guard: f32,
+    pub most: u8,
+    pub bursts: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
@@ -620,6 +691,8 @@ pub enum Strike {
     },
     /// The wind turns by a quarter, towards the target.
     Turn {},
+    /// Opens a sluice: the pool where the target stands, or the nearest to it, fills.
+    Sluice {},
 }
 
 fn eight() -> u8 {
@@ -693,6 +766,7 @@ impl AttackDef {
             | Strike::Beat {}
             | Strike::Drive { .. }
             | Strike::Turn {}
+            | Strike::Sluice {}
             | Strike::Shots { .. }
             | Strike::Aura { .. }
             | Strike::Call { .. }
@@ -895,6 +969,11 @@ pub struct BaseDef {
     /// Its value at level 1, and how much of that each level adds.
     pub value: f32,
     pub grow: f32,
+    /// A small rule of its own (charms), and how it is said.
+    #[serde(default)]
+    pub effects: Vec<crate::growth::Effect>,
+    #[serde(default)]
+    pub text: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -949,6 +1028,14 @@ pub struct AreaDef {
     /// grows faster than they do: the map tool measures it.)
     #[serde(default = "one")]
     pub danger: f32,
+    /// How much they stand, compared with others of their level. (Those who play strike harder with
+    /// each act than their level says.)
+    #[serde(default = "one")]
+    pub sturdy: f32,
+    /// Kinds that want an answer: with three players or more one of them comes with each wave that
+    /// has none, instead of only more of the same.
+    #[serde(default)]
+    pub helpers: Vec<String>,
     pub start: V2,
     /// Ground: the union of these.
     pub walk: Vec<Shape>,
@@ -1034,6 +1121,8 @@ pub struct PersonDef {
     pub after: Vec<String>,
     #[serde(default)]
     pub until: Vec<String>,
+    /// Only as long as this act is not in the release.
+    pub before: Option<u8>,
     /// What there is to do with them: `smith`, `stash`.
     #[serde(default)]
     pub does: String,
@@ -1198,6 +1287,9 @@ pub struct EventDef {
     /// Only while the ground there is dry.
     #[serde(default)]
     pub dry: bool,
+    /// Only while the water is high: it lifts one up to it.
+    #[serde(default)]
+    pub high: bool,
     /// Those who come against it, one wave after the other.
     #[serde(default)]
     pub waves: Vec<Vec<Spawn>>,
@@ -1214,13 +1306,16 @@ pub struct EventDef {
     /// Beside the way: no gate or exit asks for it.
     #[serde(default)]
     pub side: bool,
-    /// Begins only after these: an event of this area, or `area/event`.
+    /// Begins only after these: an event or a group of this area, or `area/event`.
     #[serde(default)]
     pub after: Vec<String>,
     /// Something lies at the first point and has to get to `to`.
     pub carry: Option<CarryDef>,
     /// Somebody at the first point has to get to `to`.
     pub lead: Option<LeadDef>,
+    /// What is carried burns: when it is there it sets fire to what can burn so far around.
+    #[serde(default)]
+    pub fire: f32,
     /// Something comes after everybody from the first point on, all the way to `to`.
     pub outrun: Option<OutrunDef>,
     /// The points are held against those who come, for so many seconds.
@@ -1300,6 +1395,12 @@ pub struct OutrunDef {
     pub speed: f32,
     /// Seconds before it begins to move.
     pub wait: f32,
+    /// Somebody has to be carried: whoever is nearest has them on their back, and cannot strike.
+    #[serde(default)]
+    pub load: bool,
+    /// It is a fire: whatever can burn so far around its front does.
+    #[serde(default)]
+    pub fire: f32,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -1311,8 +1412,12 @@ pub struct GateDef {
     pub wall: [f32; 5],
     /// Opens when all these groups are cleared.
     pub after: Vec<String>,
+    /// And not before this act is in the release: the end of what there is to play.
+    pub act: Option<u8>,
     /// Somebody can shut it for a while.
     pub lever: Option<LeverDef>,
+    /// It holds back water and nobody: while it is shut this stands under water, and one wades.
+    pub pool: Option<Shape>,
 }
 
 /// Whoever stands at it for `hold` seconds shuts the gate for `shut` seconds; `again` after that it
@@ -1383,6 +1488,9 @@ pub struct Spawn {
     pub lit: bool,
     /// Always this one. (Others have one by chance.)
     pub burden: Option<Burden>,
+    /// Not if one of these was done, or answered so: `area/event`, `area/event=2`.
+    #[serde(default)]
+    pub unless: Vec<String>,
     /// More of them with more players. Off for bosses.
     #[serde(default = "yes")]
     pub more: bool,
@@ -1444,6 +1552,8 @@ pub struct HazardDef {
     /// What can burn there does.
     #[serde(default)]
     pub sets_fire: bool,
+    /// Only while this event runs.
+    pub during: Option<String>,
     /// Not a thing that falls but wind: everybody in the zone is pushed.
     pub gust: Option<GustDef>,
     /// A cloud, from one of `vents`.
@@ -1498,6 +1608,14 @@ impl Content {
     /// Whether this act is in this release.
     pub fn released(&self, act: u8) -> bool {
         self.growth.acts.iter().any(|a| a.act == act && a.released)
+    }
+
+    /// Whether anybody may be in this area. Each host asks this before it lets somebody in: the one
+    /// switch is `released` of the act in `growth.json`.
+    pub fn is_open(&self, area: usize) -> bool {
+        self.areas
+            .get(area)
+            .is_some_and(|a| self.released(a.def.act))
     }
 
     /// Whether the experience of the long campaign counts.
@@ -1701,6 +1819,7 @@ impl Content {
                     ensure((1..=24).contains(&count), format!("{k}/{}: shots", a.key))?;
                 }
             }
+            ensure(f.counts.iter().all(known), format!("{k}: counts"))?;
             let afraid = f.startles.as_ref().is_none_or(|s| known(&s.attack));
             ensure(afraid, format!("{k}: startles"))?;
             let sits = f.mind.iter().any(|m| matches!(m, Mind::Perch { .. }));
@@ -1754,8 +1873,9 @@ impl Content {
                 g.clearance(a.def.start, 0) > 0.6,
                 format!("{k}: starts in a wall"),
             )?;
-            let known =
-                |x: &String| a.def.groups.iter().any(|g| g.key == *x) || a.def.event(x).is_some();
+            let known = |x: &String| {
+                a.def.groups.iter().any(|g| g.key == *x) || a.def.event(answer(x).0).is_some()
+            };
             let mut needed = a
                 .def
                 .gates
@@ -1785,7 +1905,10 @@ impl Content {
                         format!("{k}: {} is no friend", l.foe),
                     )?;
                 }
-                for x in &e.after {
+                let itself = e.after.contains(&e.key);
+                ensure(!itself, format!("{k}: waits for itself"))?;
+                let group = |x: &&String| a.def.groups.iter().any(|g| g.key == **x);
+                for x in e.after.iter().filter(|x| !group(x)) {
                     let (area, event) = x.split_once('/').unwrap_or((&a.def.key, x));
                     let there = self.area_by_key(area).and_then(|a| a.def.event(event));
                     ensure(
@@ -1813,6 +1936,27 @@ impl Content {
             let notes = a.def.finds.iter().map(|f| &f.text);
             for t in says.chain(of).chain(notes) {
                 ensure(there(t), format!("{k}: no text {t}"))?;
+            }
+            for h in &a.def.helpers {
+                let d = self.foe_index(h).map(|i| &self.foes[i]);
+                let ok = d.is_some_and(|d| !d.is_boss() && !d.thing);
+                ensure(ok, format!("{k}: {h} is no helper"))?;
+            }
+            let during = |h: &HazardDef| h.during.as_ref().is_none_or(|e| a.def.event(e).is_some());
+            ensure(
+                a.def.hazards.iter().all(during),
+                format!("{k}: a danger during what?"),
+            )?;
+            let of = a.def.groups.iter().flat_map(|g| g.waves.iter().flatten());
+            for x in of.flat_map(|s| &s.unless) {
+                let (key, n) = answer(x);
+                let there = key.split_once('/').and_then(|(area, event)| {
+                    let a = self.area_by_key(area)?;
+                    Some(&a.def.events[a.def.event(event)?])
+                });
+                let ok =
+                    there.is_some_and(|e| e.story && n.is_none_or(|n| (1..=e.choose).contains(&n)));
+                ensure(ok, format!("{k}: unless {x}?"))?;
             }
             for p in &a.def.people {
                 let k = format!("{k}/{}", p.who);

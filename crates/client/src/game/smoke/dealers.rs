@@ -16,6 +16,9 @@ pub struct Dealer {
     meet: bool,
     pad: bool,
     full: bool,
+    /// In the middle of a fight: both walk into one first. So long somebody has been after us at the table.
+    fight: bool,
+    fought: f32,
     far: bool,
     /// Asks first, and is called Ada or Cyd.
     asks: bool,
@@ -40,6 +43,11 @@ pub struct Dealer {
 }
 
 impl Dealer {
+    /// Their bot still has the legs.
+    pub fn walks(&self) -> bool {
+        self.fight && self.met && self.fought < 1.0
+    }
+
     pub fn with(self, pad: bool) -> Self {
         Self { pad, ..self }
     }
@@ -52,6 +60,7 @@ impl Dealer {
         let name = name.map_or(me, String::as_str).to_owned();
         Self {
             full: how == "full",
+            fight: how == "fight",
             far: how == "far",
             asks: matches!(name.as_str(), "Ada" | "Cyd"),
             name,
@@ -137,6 +146,16 @@ impl Smoke {
         };
         self.pad = d.pad;
         d.wait -= dt;
+        let hot = g
+            .run
+            .as_ref()
+            .is_some_and(|r| r.calm < 0.2 && !r.hero.downed);
+        if d.fight && d.met && hot && (d.walks() || matches!(g.screen, Screen::Trade { .. })) {
+            d.fought += dt;
+        }
+        if d.walks() {
+            d.since = 0.0;
+        }
         d.since += dt;
         let there = g.run.as_ref().is_some_and(|r| {
             let mut all = r.session.mirror.friends.values();
@@ -164,7 +183,7 @@ impl Smoke {
                 godot_print!("SMOKE: a friend is here");
             }
             (d.since, d.wait) = (0.0, 1.5);
-        } else if d.wait <= 0.0 {
+        } else if d.wait <= 0.0 && !d.walks() {
             match self.deals(g, &mut d) {
                 Ok(true) => {
                     godot_print!("SMOKE: trade step {} at {:.1} s", d.n, self.t);
@@ -244,7 +263,7 @@ impl Smoke {
         let t = trade.as_ref();
         let ready = g.barter.ready_in <= 0.0;
         let is = |n: usize, g: u32| -> Result<bool, String> {
-            if now == (n, g) {
+            if now == (n, g) || d.fight && now.0 == n && now.1 >= g {
                 return Ok(true);
             }
             // (With somebody killed in the middle it may just as well not have happened: who counts is scripts/trade.py.)
@@ -259,7 +278,7 @@ impl Smoke {
         Ok(match (host, d.n) {
             // Ada walks up to Bryn and presses the button for using things; Bryn takes the hand.
             // (In a crowd by the list.)
-            (true, 0) if d.far || d.name != "Ada" || crowd => {
+            (true, 0) if d.far || d.fight || d.name != "Ada" || crowd => {
                 if d.far && near {
                     return Ok(false);
                 }
@@ -324,7 +343,8 @@ impl Smoke {
             (true, 5) => {
                 t.is_some_and(|t| t.theirs.laid.items.len() == 2) && ready && self.name(g, "Agree")
             }
-            (true, 6) => t.is_some_and(|t| t.mine.ok),
+            // (Bryn may have been quicker than the eye.)
+            (true, 6) => t.is_some_and(|t| t.mine.ok || t.theirs.laid.gold == 100),
             (false, 5) => t.is_some_and(|t| t.theirs.ok) && self.name(g, "+100"),
             (false, 6) => t.is_some_and(|t| t.mine.laid.gold == 100),
             (true, 7) => {
@@ -401,6 +421,9 @@ impl Smoke {
             }
             (true, 15) => d.since > 4.0,
             (true, 16) | (false, 18) => {
+                if d.fight && d.fought < 3.0 {
+                    return Err("nobody was after us at the table".into());
+                }
                 let s = format!(
                     "traded, given and refused: {} things and {} gold; {} changes, and no word outlived one",
                     now.0, now.1, d.changes

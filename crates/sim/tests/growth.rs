@@ -216,7 +216,7 @@ fn with(learned: Vec<u8>, relic: Option<&RelicDef>, c: &Content) -> Save {
 fn every_node_and_relic_changes_the_fight() {
     let c = content();
     assert_eq!(c.growth.tree.len(), 24);
-    assert!(c.loot.relics.len() >= 12);
+    assert_eq!(c.loot.relics.len(), 18);
     let bare = fight(with(vec![], None, &c));
     assert!(bare.lines().count() > 200 && bare == fight(with(vec![], None, &c)));
     for n in &c.growth.tree {
@@ -260,6 +260,45 @@ fn every_node_and_relic_changes_the_fight() {
         .filter(|n| n.effects.iter().any(new))
         .count();
     assert!(nodes >= 16, "{nodes}");
+}
+
+fn worn(base: u8, relic: u8) -> Item {
+    Item {
+        base,
+        rarity: 1,
+        level: 20,
+        affixes: List::default(),
+        relic,
+    }
+}
+
+/// Charms with a rule of their own: the fight goes differently from one with a charm that only has
+/// the same number.
+#[test]
+fn every_charm_changes_the_fight() {
+    let c = content();
+    let charms = c.loot.bases.iter().filter(|b| !b.effects.is_empty());
+    let mut n = 0;
+    for b in charms {
+        n += 1;
+        assert!(b.slot == Slot::Charm && b.from_level >= 9);
+        let mut save = with(vec![], None, &c);
+        save.worn.push(worn(b.id, 0));
+        let ruled = Hero::new(c.clone(), save.clone(), 3);
+        let words = loot::describe(&c.loot, &save.worn[0]).unwrap();
+        assert_eq!(words.text, b.text);
+        // What it says as a rule and what it adds as a number are two things.
+        let (kit, rules, _) = build(&c, &save);
+        let bare = build(&c, &with(vec![], None, &c));
+        assert!(rules.len() > bare.1.len() || format!("{kit:?}") != format!("{:?}", bare.0));
+        assert!(ruled.stats != Hero::new(c.clone(), with(vec![], None, &c), 3).stats);
+        assert!(
+            fight(save) != fight(with(vec![], None, &c)),
+            "{} does nothing",
+            b.key
+        );
+    }
+    assert!(n >= 5, "{n}");
 }
 
 #[test]
@@ -501,8 +540,9 @@ fn nobody_runs_away_from_the_level_of_the_maps() {
 #[test]
 fn ways_into_later_acts_are_shut() {
     let c = Content::game().unwrap();
-    assert!(c.released(1) && !c.released(4));
-    assert!(c.leads("rowanfall").is_some() && c.leads("glasshouse").is_none());
+    assert!(c.released(1) && c.released(2) && !c.released(3) && !c.released(4));
+    assert!(c.leads("rowanfall").is_some() && c.leads("dunes").is_none());
+    assert!(c.leads("glasshouse").is_none());
     let whole = Content::everything().unwrap();
     assert!(whole.leads("glasshouse").is_some());
     assert_eq!(c.hash, whole.hash);
@@ -577,4 +617,41 @@ fn a_character_of_version_3_goes_on() {
         (again.pack, again.stash, again.story),
         (s.pack, s.stash, s.story)
     );
+}
+
+/// The first Rowanfall was small and came straight after the cloister. Whoever stood in it then does
+/// not wake up in the middle of the new one.
+#[test]
+fn whoever_stood_in_the_old_rowanfall_goes_on_where_the_second_act_begins() {
+    let mut old: serde_json::Value =
+        serde_json::from_str(include_str!("data/save_v3.json")).unwrap();
+    let c = Content::game().unwrap();
+    for area in [2, 3] {
+        old["at"] = serde_json::json!([area, 1]);
+        old["ways"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!([area, 7]));
+        let quiet = serde_json::json!([0, area, 127]);
+        old["quiet"].as_array_mut().unwrap().push(quiet);
+        let s = Save::read(&c, &old.to_string()).unwrap();
+        assert_eq!(s.at, Some((20, 0)));
+        assert!(s.ways.contains(&(20, 1)) && s.ways.contains(&(11, 5)));
+        assert!(s.ways.iter().all(|w| w.0 != 2 && w.0 != 3));
+        assert!(s.quiet.iter().all(|q| q.1 != 2 && q.1 != 3) && s.quiet.len() == 4);
+        // And that is where they are, among enemies that are all still there.
+        let mut w = World::new(c.clone(), 1);
+        w.begin(&s);
+        let id = w.join(s.sheet.clone(), true, None).unwrap();
+        let mut m = Mirror::default();
+        for (to, msg) in w.drain() {
+            if to.includes(id) {
+                m.take(&c, &msg);
+            }
+        }
+        assert_eq!((m.area.area, m.area.cleared), (20, 0));
+        let road = &c.area(20).unwrap().def;
+        let here = w.foes(20).len();
+        assert!(here > 0 || !road.groups.is_empty());
+    }
 }

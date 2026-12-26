@@ -1347,6 +1347,12 @@ impl KnellDemo {
             view.tide(k, None);
         }
         // wind to show: announced at 2 s
+        if self.args.contains_key("burn")
+            && t >= 1.0
+            && let Some(a) = &mut view.area
+        {
+            a.open(1, false);
+        }
         if self.args.contains_key("gust") && t >= 2.0 && t - dt < 2.0 {
             view.fx.gust(V3::new(1.0, 0.0, 0.25), 1.6, 1.6);
         }

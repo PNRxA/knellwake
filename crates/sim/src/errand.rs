@@ -7,12 +7,12 @@
 
 use knell_protocol::{Act, EnemyId, EventState, PlayerId, Pos, ServerMsg};
 
-use crate::content::{Area, Content, EventDef};
+use crate::content::{Area, Content, EventDef, OutrunDef};
 use crate::foe::Prey;
 use crate::geom::V2;
 use crate::ground::Flow;
 use crate::place::NOBODY;
-use crate::run::{Run, Scope};
+use crate::run::{Run, Scope, Stage};
 use crate::tide::Depth;
 
 /// Those who come against event `i` are of group `EVENT + i`.
@@ -111,9 +111,14 @@ impl Run {
             let here = area.def.event(k);
             match here {
                 Some(i) => self.events[i].state == EventState::Done,
-                None => self.known.contains(k),
+                None => self.known.contains(k) || self.stands_clear(area, k),
             }
         })
+    }
+
+    fn stands_clear(&self, area: &Area, group: &str) -> bool {
+        let i = area.def.groups.iter().position(|g| g.key == group);
+        i.is_some_and(|i| self.stages[i] == Stage::Cleared)
     }
 
     pub(crate) fn errands(&mut self, c: &Content, area: &Area, (at, dt): (u32, f32), prey: &Preys) {
@@ -130,15 +135,20 @@ impl Run {
                 self.carry(area, e, &mut g, (d.to, d.secs), dt, prey)
             } else if e.lead.is_some() {
                 self.lead(c, area, e, &mut g, dt, prey)
-            } else if let Some(d) = e.outrun {
-                self.outrun(area, e, &mut g, (d.to, d.speed, d.wait), dt, prey)
+            } else if let Some(d) = &e.outrun {
+                self.outrun(area, e, &mut g, d, (at, dt), prey)
             } else if e.defend > 0.0 {
                 self.defend(i, e, &mut g, dt, prey)
             } else if e.choose > 0 {
                 g.state == EventState::Done
             } else {
                 let level = self.level(area, at);
-                let dry = |p: V2| area.waters.depth(p, level) == Depth::Dry;
+                let high = level > crate::tide::HIGH;
+                let dry = |p: V2| match (e.dry, e.high) {
+                    (_, true) => high,
+                    (true, _) => area.waters.depth(p, level) == Depth::Dry,
+                    _ => true,
+                };
                 Self::fill(e, &mut g, dt, prey, dry)
             };
             // Nobody cares any more.
@@ -148,6 +158,9 @@ impl Run {
             let carried = g.by.is_some() || e.lead.is_some() || e.outrun.is_some() || kept;
             if g.state == EventState::Running && there == 0 && !carried && !done {
                 g = Going::new(e);
+                if e.defend > 0.0 {
+                    self.lost(i);
+                }
                 self.foes.retain(|f| f.group != EVENT + i);
             }
             if done {
@@ -171,6 +184,9 @@ impl Run {
             self.events[i] = g;
             if done {
                 self.won.push(i);
+                if let Some(d) = e.carry.as_ref().filter(|_| e.fire > 0.0) {
+                    self.ignite(area, at, d.to, e.fire);
+                }
                 self.foes
                     .retain(|f| f.group != EVENT + i || f.awake && f.act == Act::Riding);
                 self.gates(c);
@@ -184,7 +200,7 @@ impl Run {
     fn fill(e: &EventDef, g: &mut Going, dt: f32, prey: &Preys, dry: impl Fn(V2) -> bool) -> bool {
         let mut any = false;
         for (p, at) in g.points.iter_mut().zip(&e.points) {
-            let n = if e.dry && !dry(*at) {
+            let n = if !dry(*at) {
                 0
             } else {
                 near(prey, *at, e.radius)
@@ -264,7 +280,8 @@ impl Run {
     /// Player `seat` is hurt: whatever they carry falls.
     pub fn hurt(&mut self, seat: usize) {
         for g in &mut self.events {
-            if g.by == Some(seat) {
+            // (A thing that falls has no way it runs along.)
+            if g.by == Some(seat) && g.front <= 0.0 {
                 (g.by, g.dropped) = (None, DROPPED);
             }
         }
@@ -387,10 +404,11 @@ impl Run {
         area: &Area,
         e: &EventDef,
         g: &mut Going,
-        (to, speed, wait): (V2, f32, f32),
-        dt: f32,
+        d: &OutrunDef,
+        (at, dt): (u32, f32),
         prey: &Preys,
     ) -> bool {
+        let to = d.to;
         let from = e.points[0];
         if g.state == EventState::Waiting {
             if near(prey, from, e.radius) == 0 {
@@ -400,7 +418,8 @@ impl Run {
             let Some(length) = way.distance(area.ground.free(from, 0.6, self.open)) else {
                 return false;
             };
-            (g.state, g.left, g.front) = (EventState::Running, wait * self.patience, length + 3.0);
+            (g.state, g.left, g.front) =
+                (EventState::Running, d.wait * self.patience, length + 3.0);
             g.way = Some(way);
             return false;
         }
@@ -411,17 +430,18 @@ impl Run {
         if g.left > 0.0 {
             g.left -= dt;
         } else {
-            g.front -= speed / self.patience * dt;
+            g.front -= d.speed / self.patience * dt;
         }
+        let open = self.open;
         // The middle of it, for those who draw it.
         let on = |far: f32| {
-            let mut p = area.ground.free(from, 0.6, self.open);
+            let mut p = area.ground.free(from, 0.6, open);
             for _ in 0..4000 {
                 if way.distance(p).is_some_and(|d| d <= far) {
                     break;
                 }
                 let Some(d) = way.next(p) else { break };
-                p = area.ground.slide(p, d * 0.25, 0.35, self.open);
+                p = area.ground.slide(p, d * 0.25, 0.35, open);
             }
             p
         };
@@ -434,6 +454,18 @@ impl Run {
         if here.is_empty() {
             *g = Going::new(e);
             return false;
+        }
+        if d.fire > 0.0 && g.left <= 0.0 {
+            // (Behind it. What lies in front of it is still to be run over.)
+            self.ignite(area, at, on(g.front + d.fire), d.fire);
+        }
+        if d.load && g.by.is_none_or(|i| prey[i].is_none()) {
+            // Nobody is left behind.
+            let nearest = here.iter().min_by(|a, b| {
+                let far = |p: &V2| p.dist(g.at);
+                far(&a.1).total_cmp(&far(&b.1))
+            });
+            g.by = nearest.map(|n| n.0);
         }
         let ends = g.front < AHEAD;
         for (i, p) in &here {
@@ -451,7 +483,7 @@ impl Run {
     fn defend(&mut self, i: usize, e: &EventDef, g: &mut Going, dt: f32, prey: &Preys) -> bool {
         if g.state == EventState::Waiting {
             if e.points.iter().any(|p| near(prey, *p, e.radius) > 0) {
-                (g.state, g.left) = (EventState::Running, e.defend);
+                (g.state, g.left) = (EventState::Running, e.defend * self.eased(i));
             }
             return false;
         }
@@ -473,10 +505,23 @@ impl Run {
         }
         if g.points.iter().any(|p| p.0 <= 0.0) {
             *g = Going::new(e);
+            self.lost(i);
             self.foes.retain(|f| f.group != EVENT + i);
             return false;
         }
         g.left <= 0.0
+    }
+
+    /// Something was not held. It is asked for a little less each time.
+    pub(crate) fn lost(&mut self, i: usize) {
+        let n = self.failed.entry(i).or_default();
+        *n = n.saturating_add(1);
+    }
+
+    /// For which part of its time it has to be held now.
+    fn eased(&self, i: usize) -> f32 {
+        let n = self.failed.get(&i).copied().unwrap_or(0);
+        (1.0 - 0.2 * f32::from(n)).max(0.4)
     }
 
     /// Those who come to stop it.
@@ -488,7 +533,9 @@ impl Run {
         let n = self.events[i].waves;
         // (As long as something is held they go on coming.)
         let n = if e.defend > 0.0 { n % e.waves.len() } else { n };
-        if alive <= 2
+        // (After a second try they come one wave after the other.)
+        let tried = self.failed.get(&i).is_some_and(|n| *n >= 2);
+        if alive <= if tried { 0 } else { 2 }
             && let Some(wave) = e.waves.get(n)
         {
             // (Nobody grows by failing again and again, or by holding on for ever: each wave is worth
@@ -518,9 +565,11 @@ impl Run {
             if e.toll <= 0.0 || over || !self.ready(area, e) {
                 continue;
             }
+            let level = self.level(area, self.now);
+            let wet = |p: &V2| e.dry && area.waters.depth(*p, level) > Depth::Dry;
             let keep = e.keep * if e.story { self.patience } else { 1.0 };
             for (p, at) in self.events[i].points.iter_mut().zip(&e.points) {
-                if at.dist(pos) < e.radius + 3.0 {
+                if at.dist(pos) < e.radius + 3.0 && !wet(at) {
                     p.0 = (p.0 + if peal { 1.0 } else { e.toll }).min(1.0);
                     p.1 = if p.0 >= 1.0 { keep } else { 0.0 };
                 }
@@ -549,6 +598,11 @@ impl Run {
 
     /// Everybody was down, or it is given up: it begins anew.
     pub(crate) fn errands_anew(&mut self, area: &Area) {
+        for (i, e) in area.def.events.iter().enumerate() {
+            if e.defend > 0.0 && self.events[i].state == EventState::Running {
+                self.lost(i);
+            }
+        }
         for (i, (g, e)) in self.events.iter_mut().zip(&area.def.events).enumerate() {
             if !matches!(g.state, EventState::Done | EventState::Waiting) {
                 // (Whoever was led hides where they are.)

@@ -233,6 +233,28 @@ impl Foe {
         dry
     }
 
+    /// Is somewhere else once the water has been over it.
+    pub(crate) fn moves(&mut self, d: &FoeDef, a: &Around, rng: &mut Rng) {
+        if a.level < 0.5 {
+            self.moved = false;
+        }
+        let rests = matches!(self.act, Act::Idle | Act::Move);
+        if a.level < 0.97 || self.moved || !rests {
+            return;
+        }
+        self.moved = true;
+        for _ in 0..8 {
+            let p = a
+                .ground
+                .free(rng.around(self.home, d.moves), d.radius + 0.2, a.open);
+            let near = |x: &Prey| x.pos.dist(p) < 4.0;
+            if !a.prey.iter().flatten().any(near) {
+                self.pos = p;
+                return;
+            }
+        }
+    }
+
     /// Turns towards `look` as fast as it can.
     pub(crate) fn turns_to(&mut self, d: &FoeDef, look: V2, dt: f32) {
         let most = d.turn * dt;

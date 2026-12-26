@@ -11,7 +11,7 @@ use godot::prelude::*;
 
 use super::stage::Heard;
 use crate::logic::settings::{Settings, decibels};
-use crate::logic::sounds::{self, Chooser, Director, Group, Hush, Manifest, group};
+use crate::logic::sounds::{self, Chooser, Director, Group, Hush, Manifest, group, off_beat};
 use crate::view::View;
 
 /// Sounds for which the others step back have a way of their own, as loud as those of fighting.
@@ -51,6 +51,10 @@ pub struct Audio {
     down: (f32, f32),
     /// Two pieces as long as each other that run side by side, and how much of the second is heard.
     pub pair: Option<(&'static str, &'static str, f32)>,
+    /// Somebody beats time: the clock of the world, in seconds.
+    pub time_of: Option<f64>,
+    /// By how much the music was off his beat lately, and how many seconds it has been held to it.
+    pub off: Option<(f64, f32)>,
     level: Vec<(&'static str, Group, f32)>,
     /// What has been played, for the smoke run.
     pub played: HashMap<String, u32>,
@@ -96,6 +100,8 @@ impl Audio {
             root,
             time: 0.0,
             begun: false,
+            time_of: None,
+            off: None,
             hush: None,
             down: (0.0, 0.0),
             pair: None,
@@ -261,6 +267,13 @@ impl Audio {
         let Some(s) = self.m.sounds.get(name).cloned() else {
             return self.missing(name);
         };
+        // (Whoever beats time leads: the piece begins where his next stroke is its strong beat.)
+        let from = match (self.time_of, s.count_first_s, s.count_every_s) {
+            (Some(now), Some(first), Some(every)) => {
+                from + first + now.rem_euclid(every) + Self::late()
+            }
+            _ => from,
+        };
         let Some(stream) = s.files.first().and_then(|f| self.stream(f)) else {
             return self.missing(name);
         };
@@ -288,7 +301,38 @@ impl Audio {
         }
     }
 
+    /// So long after it is played something is heard.
+    fn late() -> f64 {
+        AudioServer::singleton().get_output_latency()
+    }
+
+    /// Keeps the piece on the beat of whoever beats time. Clocks run apart a little, and a guest's is set anew now and then: the
+    /// piece goes a hundredth faster or slower until they are together again, which nobody hears.
+    fn keep_time(&mut self, dt: f32) {
+        let held = self.off.take();
+        let Some(now) = self.time_of else { return };
+        let since = AudioServer::singleton().get_time_since_last_mix();
+        for (name, l) in self.loops.iter_mut().filter(|(_, l)| l.to > 0.0) {
+            let Some(s) = self.m.sounds.get(name) else {
+                continue;
+            };
+            let (Some(first), Some(every)) = (s.count_first_s, s.count_every_s) else {
+                continue;
+            };
+            let heard = f64::from(l.node.get_playback_position()) + since - Self::late();
+            let off = off_beat(heard, first, every, now);
+            let pace = if off.abs() < 0.012 {
+                0.0
+            } else {
+                (off * 0.2).clamp(-0.012, 0.012)
+            };
+            l.node.set_pitch_scale(1.0 + pace as f32);
+            self.off = Some((off, held.map_or(0.0, |h| h.1 + dt)));
+        }
+    }
+
     pub fn step(&mut self, dt: f32, want: &str) {
+        self.keep_time(dt);
         self.time += f64::from(dt);
         self.step_back(dt);
         if !self.begun {

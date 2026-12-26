@@ -113,7 +113,14 @@ pub struct Stage {
     /// One of them rolls.
     pub rolls: bool,
     /// One of the lesser bosses is awake.
-    pub lesser: bool,
+    pub lesser: Option<EnemyId>,
+    /// Somebody is carried out of a fire that comes after them: their figure, and where the fire was.
+    pub flight: bool,
+    rider: Option<Id>,
+    front: Option<V2>,
+    /// The mill grinds: by how near it is.
+    pub mill: f32,
+    full: u8,
     /// How loud the glowing iron is, and the lantern in the dark.
     /// The three notes of the choir, and the censer of a Thurifer.
     pub notes: [f32; 3],
@@ -253,6 +260,10 @@ impl Stage {
             view.fx.barrel_end(BARRELS + u32::from(k.0), false);
         }
         self.falls.clear();
+        (self.flight, self.front, self.full) = (false, None, 0);
+        if let Some(id) = self.rider.take() {
+            view.despawn(id);
+        }
         self.filled.clear();
         self.answer = 0.0;
         self.hands.clear();
@@ -778,6 +789,15 @@ impl Stage {
                     self.news.push((x.line.clone(), GOLD));
                 }
             }
+            ServerMsg::Spill { enemy, .. } => {
+                let at = m.foes.get(enemy).map(|f| f.pos);
+                if let Some(p) = at {
+                    view.fx.twinkle(up(p, 1.2), 26, 1.4, view.assets.ramp.gold);
+                }
+                self.hear("the_reeve/spill", 1.0, at.map(v3));
+                self.news
+                    .push(("All he has taken falls out of his scales".into(), GOLD));
+            }
             ServerMsg::Area(a) => {
                 let new = a.cleared & !self.cleared;
                 self.cleared = a.cleared;
@@ -882,8 +902,13 @@ impl Stage {
                     let at = Vector3::new((x0 + x1) / 2.0, 0.0, (z0 + z1) / 2.0);
                     // (Heard from far away: it says that there is a way on.)
                     let near = v3(hero.pos) + (at - v3(hero.pos)).limit_length(Some(9.0));
-                    self.hear("world/gate", 1.0, Some(near));
-                    self.news.push(("A gate opens".into(), GOLD));
+                    // (One of them is a wall of straw.)
+                    let (s, line) = match g.key.as_str() {
+                        "straw_wall" => ("world/fire_start", "The wall of straw burns"),
+                        _ => ("world/gate", "A gate opens"),
+                    };
+                    self.hear(s, 1.0, Some(near));
+                    self.news.push((line.into(), GOLD));
                 }
             }
             self.open = Some(m.area.open);
@@ -972,10 +997,11 @@ impl Stage {
             }
         }
         self.rolls = false;
-        self.lesser = m.foes.values().any(|f| {
+        self.lesser = m.foes.iter().find_map(|(id, f)| {
             let awake = !matches!(f.snap.act, Does::Idle | Does::Hidden);
             let d = c.foe(f.snap.kind);
-            awake && d.is_some_and(|d| d.is_boss() && !d.has_bell())
+            let up = awake && d.is_some_and(|d| d.is_boss() && !d.has_bell());
+            up.then_some(*id)
         });
         // (Out of sight, not broken.)
         self.barrels.retain(|k, _| {
@@ -1191,6 +1217,23 @@ impl Stage {
                 }
             }
             view.place(b.id, p, yaw(f.face));
+        }
+        // The Reeve's scales: what he takes makes them full, and at the end all of it falls out.
+        for (id, full) in &m.scales {
+            if let Some(f) = self.foes.get(id).and_then(|b| view.figure_mut(b.id)) {
+                f.scales = usize::from(*full);
+            }
+            if *full != self.full {
+                let at = m.foes.get(id).map(|f| v3(f.pos));
+                if *full > self.full {
+                    self.sounds.push(Heard {
+                        name: "the_reeve/tithe".into(),
+                        pitch: 1.0,
+                        at,
+                    });
+                }
+                self.full = *full;
+            }
         }
         // A reflection wears what one wears oneself.
         if let Some(o) = self.wears {
@@ -1646,9 +1689,17 @@ impl Stage {
             if first && left > 0.0 {
                 view.warn(crate::view::Shape::Circle(radius), v3(p), 0.0, left);
                 if matches!(z.kind, ZoneKind::Hazard(_)) {
-                    view.fx.fall("rock", v3(p), 6.0, left, false);
-                    view.fx.dust(up(p, 5.0), 3, 0.6, 0.6, false);
-                    self.hear("world/door", 0.7, Some(v3(p)));
+                    let area = c.area(m.area.area);
+                    let of = |i: u8| area?.def.hazards.get(usize::from(i));
+                    let beam = matches!(z.kind, ZoneKind::Hazard(i) if of(i).is_some_and(|h| h.key == "beam"));
+                    if beam {
+                        view.fx.beam(v3(p), left);
+                        self.hear("thing/beam_fall", 1.0, Some(v3(p)));
+                    } else {
+                        view.fx.fall("rock", v3(p), 6.0, left, false);
+                        view.fx.dust(up(p, 5.0), 3, 0.6, 0.6, false);
+                        self.hear("world/door", 0.7, Some(v3(p)));
+                    }
                 }
             }
             let slick = matches!(z.kind, ZoneKind::Attack { kind, attack } if attack_def(c, kind, attack)
@@ -1735,7 +1786,9 @@ impl Stage {
         // (A candle in the gatehouse for each place of the act that lies behind us.)
         view.bells(m.behind(c, 1) as u8);
         view.mended(m.behind(c, 2) as u8);
-        let here = m.people(c, at);
+        let mut here = m.people(c, at);
+        // (Whoever is on somebody's back stands nowhere.)
+        here.retain(|(p, _)| !(self.flight && p.who == "jory"));
         let gone: Vec<String> = self
             .people
             .keys()
@@ -1774,6 +1827,12 @@ impl Stage {
             let posed = match p.who.as_str() {
                 "villager_a" => say.is_some_and(|s| s.text == "act2/aunt_up"),
                 "scarecrow" => m.all_done(c, &["hat".to_owned()]),
+                // (They hold out their hands until somebody has been at their door.)
+                "hungry_1" | "hungry_2" | "hungry_3" | "hungry_4" => {
+                    let house = p.who.replace("hungry", "rowanfall/house");
+                    !m.all_done(c, &[house])
+                }
+                "nine_rooks" => m.all_done(c, &["rookery/nine_rooks=2".to_owned()]),
                 _ => false,
             };
             if let Some(f) = id.and_then(|i| view.figure_mut(i)) {
@@ -2069,6 +2128,84 @@ impl Stage {
         }
     }
 
+    /// Somebody hangs on the back of whoever was nearest, and a wall of fire comes after all of them.
+    fn sync_flight(
+        &mut self,
+        view: &mut View,
+        (i, e): (usize, &knell_sim::EventDef),
+        m: &Mirror,
+        runs: bool,
+        dt: f32,
+    ) {
+        if e.outrun.is_none() {
+            return;
+        }
+        let errand = m.errands.get(&(i as u8)).filter(|_| runs);
+        self.flight = errand.is_some();
+        let Some(x) = errand else {
+            if let Some(id) = self.rider.take() {
+                view.despawn(id);
+            }
+            self.front = None;
+            return;
+        };
+        let by = x.by.and_then(|p| {
+            let other = self.friends.get(&p).map(|f| f.id);
+            if p == m.me { self.me } else { other }
+        });
+        if e.outrun.is_some_and(|o| o.load) {
+            let id = *self
+                .rider
+                .get_or_insert_with(|| view.spawn(Kind::Jory, v3(x.at), 0.0));
+            if let Some(f) = view.figure_mut(id) {
+                f.rides = by;
+            }
+        }
+        // (It stands still at first; then it goes where it has gone.)
+        let was = self.front.unwrap_or(x.at);
+        let way = x.at - was;
+        if way.len() > 0.02 || self.front.is_none() {
+            self.front = Some(x.at);
+        }
+        let to = e.outrun.map_or(x.at, |o| o.to);
+        let dir = if way.len() > 0.02 { way } else { to - x.at };
+        view.fx.fire_front(v3(x.at), v3(dir.unit()), 3.0, dt);
+        self.blaze = self.blaze.max(8.0);
+    }
+
+    /// Things that stand for how far a task is: the posts for the harrow, and the clapper it has left.
+    fn sync_marks(&mut self, view: &mut View, c: &Content, m: &Mirror) {
+        let events = c.area(m.area.area).map_or(&[][..], |a| &a.def.events);
+        for (i, e) in events.iter().enumerate() {
+            let kinds: [&[&str]; 2] = match e.key.as_str() {
+                "posts" => [&["harrow_post"], &["harrow_post_in"]],
+                "clapper" => [&["bell_clapper"], &[]],
+                _ => continue,
+            };
+            let (state, full) = m
+                .events
+                .get(i)
+                .map_or((EventState::Waiting, &[][..]), |x| (x.0, &x.1[..]));
+            let over = state == EventState::Done || m.all_done(c, std::slice::from_ref(&e.key));
+            for (k, p) in e.points.iter().enumerate() {
+                let done = over || full.get(k).is_some_and(|x| *x >= 1.0);
+                // (The clapper lies there from the end of the fight on.)
+                let there = e.key != "clapper" || m.ready(c, i) || over;
+                let names = kinds[usize::from(done)];
+                let key = 3000 + i * 8 + k;
+                if self.finds.get(&key).is_some_and(|x| x.0 == done) || !there {
+                    continue;
+                }
+                for mut old in self.finds.remove(&key).into_iter().flat_map(|x| x.1) {
+                    old.queue_free();
+                }
+                let new = (!names.is_empty()).then(|| view.prop(names, v3(*p), 0.3));
+                let new = new.flatten().into_iter().collect();
+                self.finds.insert(key, (done, new));
+            }
+        }
+    }
+
     /// The figure of somebody who talks.
     pub fn person(&self, who: &str) -> Option<Id> {
         self.people.get(who).map(|p| p.0)
@@ -2076,7 +2213,8 @@ impl Stage {
 
     /// Things to do that are no fight: rings at their places, how far they are, and a line about them for whoever is near.
     fn sync_events(&mut self, view: &mut View, c: &Content, hero: &Hero, m: &Mirror, dt: f32) {
-        (self.glowing, self.lantern) = (0.0, 0.0);
+        (self.glowing, self.lantern, self.mill) = (0.0, 0.0, 0.0);
+        self.sync_marks(view, c, m);
         self.task = errands::task(c, m, m.me, hero.pos).map(|t| {
             let text = match t.left {
                 Some(s) => format!("{}. {} left", t.text, errands::clock(s)),
@@ -2123,6 +2261,12 @@ impl Stage {
                     "step/lantern_out"
                 } else if e.lead.is_some() && state == EventState::Running {
                     "step/freed"
+                } else if e.key.starts_with("house_") && state == EventState::Done {
+                    "step/bread"
+                } else if e.key == "bar" && state == EventState::Done {
+                    "thing/field_gate"
+                } else if e.key == "grind" && state != EventState::Running {
+                    "thing/mill_stop"
                 } else if e.key.starts_with("cow_") && state == EventState::Done {
                     "step/cow_home"
                 } else if e.key == "dog" && state == EventState::Done {
@@ -2181,7 +2325,13 @@ impl Stage {
                     .steady
                     .push((up(*p, 0.8), e.radius + 0.6, 0.8 + part, Hue::Candle));
             }
-            self.sync_errand(view, (i, e), hero, m, state == EventState::Running);
+            let runs = state == EventState::Running;
+            self.sync_errand(view, (i, e), hero, m, runs);
+            self.sync_flight(view, (i, e), m, runs, dt);
+            if e.key == "grind" && runs {
+                let far = e.points.first().map_or(99.0, |p| p.dist(hero.pos));
+                self.mill = (1.0 - far / 40.0).max(0.2);
+            }
             // The mute bell strains while it waits for its answer.
             if e.key == "mute_bell" && state == EventState::Running {
                 self.strain -= dt;

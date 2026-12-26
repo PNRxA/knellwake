@@ -18,6 +18,9 @@ pub struct Sound {
     pub bpm: Option<f64>,
     #[serde(default)]
     pub first_beat_s: Option<f64>,
+    /// The strong beat of a piece somebody beats time to: the first, and from one to the next.
+    pub count_first_s: Option<f64>,
+    pub count_every_s: Option<f64>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -140,8 +143,8 @@ pub fn of_foe(kind: &str, what: &str) -> (String, f32) {
         ("creel", _) => "creelman/telegraph",
         ("boxstump", "death") => "boxhound/stump",
         ("boxstump", _) => "boxhound/grow",
-        ("root", "death") => "root/death",
-        ("root", _) => "root/hurt",
+        ("root" | "nest_root", "death") => "root/death",
+        ("root" | "nest_root", _) => "root/hurt",
         // (Its scream is its death.)
         ("shriekroot", "death") => "shriekroot/attack",
         ("windfall", "attack" | "hurt" | "death") => "windfall/burst",
@@ -159,6 +162,8 @@ pub fn of_foe(kind: &str, what: &str) -> (String, f32) {
         ("ribbon_cow", what) => return (format!("strawbeast/{what}"), 1.1),
         ("novice_free", _) => "people/novice",
         ("grey_cloak", _) => "people/grey",
+        // (Led home: they speak on the way as they do elsewhere.)
+        ("villager_a", _) => "people/haw",
         _ => return (format!("{kind}/{what}"), 1.0),
     };
     (own.to_owned(), 1.0)
@@ -179,6 +184,8 @@ pub fn of_attack(kind: &str, attack: &str) -> ((String, f32), Option<(String, f3
         ("the_heap", "gather") => own("the_heap/gather"),
         ("drover", "whistle") => own("drover/whistle"),
         ("weathercock", "crow") => own("weathercock/crow"),
+        ("the_reeve", "count") => own("the_reeve/count"),
+        ("mother_rook", "send") => ("rookwife/send".to_owned(), 0.7),
         _ => of_foe(kind, "telegraph"),
     };
     let lands = match (kind, attack) {
@@ -190,6 +197,11 @@ pub fn of_attack(kind: &str, attack: &str) -> ((String, f32), Option<(String, f3
         ("wheelbearer", _) => own("wheelbearer/sweep"),
         ("stookling", "flare") => own("stookling/flare"),
         ("windfall", "bump") => own("windfall/bump"),
+        ("the_reeve", "seize" | "reckoning") => own(&format!("the_reeve/{attack}")),
+        ("the_reeve", "own_toll") => ("bell/toll_full".to_owned(), 0.8),
+        ("mother_rook", "wing" | "branches") => own(&format!("mother_rook/{attack}")),
+        ("mother_rook", "flap") => own("mother_rook/wing"),
+        ("mother_rook", "roots") | ("nest_root", _) => own("root/grow"),
         ("toper", "fall") => own("toper/fall"),
         ("hurdle_ram", "charge") => own("hurdle_ram/charge"),
         ("gleaner", "sweep") => own("gleaner/sweep"),
@@ -234,6 +246,7 @@ pub fn of_fall(kind: &str) -> Option<&'static str> {
         "gleaner" => Some("gleaner/topple"),
         "old_harrow" => Some("old_harrow/stumble"),
         "wheelbearer" => Some("wheelbearer/stagger"),
+        "mother_rook" => Some("mother_rook/grounded"),
         _ => None,
     }
 }
@@ -513,6 +526,7 @@ pub fn of_point(event: &str, n: usize) -> Option<String> {
         "frames" => Some(format!("step/frame_{}", n.clamp(1, 3))),
         "spoons" => Some("thing/spoon".into()),
         "rope" => Some("thing/rope_tie".into()),
+        "posts" => Some("step/post_in".into()),
         _ => None,
     }
 }
@@ -539,6 +553,13 @@ pub struct Director {
     pub now: String,
     want: String,
     since: f32,
+}
+
+/// By how many seconds a piece is late (below 0: early) for whoever strikes each time the clock of the world is a multiple of
+/// `every`. `heard`: which place of the piece is heard at the time `now`.
+pub fn off_beat(heard: f64, first: f64, every: f64, now: f64) -> f64 {
+    let off = (now - (heard - first)).rem_euclid(every);
+    if off > every / 2.0 { off - every } else { off }
 }
 
 impl Director {
@@ -641,6 +662,7 @@ mod tests {
         }
         for f in c.foes.iter().filter(|f| f.is_boss()) {
             asked.insert(format!("{}/intro", f.key));
+            asked.extend(f.fame.iter().filter_map(|f| f.piece.clone()));
             let changes = f.fame.iter().flat_map(|f| &f.changes);
             asked.extend(changes.map(|c| c.sound.clone()));
         }
@@ -702,7 +724,7 @@ mod tests {
         let has = |n: &str| assert!(find(&m, n).is_some(), "{n}");
         (1..9).for_each(|n| has(&format!("scrivener/letter_{n}")));
         // (Friends strike at nobody, and nobody at them; what they say is a murmur.)
-        for f in c.foes.iter().filter(|f| !f.friend) {
+        for f in c.foes.iter().filter(|f| !f.friend && c.released(f.act)) {
             for a in &f.attacks {
                 let (warns, lands) = of_attack(&f.key, &a.key);
                 has(&warns.0);
@@ -717,6 +739,7 @@ mod tests {
                 has(&format!("{}/intro", f.key));
                 let fame = f.fame.as_ref().unwrap();
                 fame.changes.iter().for_each(|c| has(&c.sound));
+                fame.piece.iter().for_each(|p| has(p));
             }
         }
         let mut t = Throat::default();
@@ -833,6 +856,27 @@ mod tests {
         // A warning is heard whatever else goes on, also from afar.
         assert!(c.pick(&m, "penitent/telegraph", 304.5, 25.0, 1.0).is_some());
         assert!(c.pick(&m, "gaunt/hurt", 304.5, 25.0, 1.0).is_none());
+    }
+
+    #[test]
+    fn the_choirmaster_strikes_on_the_beat_of_his_music() {
+        let (m, c) = (manifest(), Content::game().unwrap());
+        let piece = &m.sounds["music/mini_boss"];
+        let (first, every) = (piece.count_first_s.unwrap(), piece.count_every_s.unwrap());
+        let him = c.foes.iter().find(|f| f.key == "choirmaster").unwrap();
+        // The piece and he have the same time, and its loop does not break it.
+        let secs = f64::from(him.beat.as_ref().unwrap().secs);
+        assert!((secs - every).abs() < 1e-6);
+        let turns = (f64::from(piece.seconds[0]) - piece.loop_start_s) / every;
+        assert!((turns - turns.round()).abs() < 1e-3, "{turns}");
+        // Begun where it should be it is on time, and stays so.
+        for now in [0.0, 1.0, 2.99, 3.0, 125.4] {
+            let from = first + f64::rem_euclid(now, every);
+            assert!(off_beat(from, first, every, now).abs() < 1e-9);
+            assert!(off_beat(from + 60.0, first, every, now + 60.0).abs() < 1e-9);
+            assert!((off_beat(from - 0.2, first, every, now) - 0.2).abs() < 1e-9);
+            assert!((off_beat(from + 0.2, first, every, now) + 0.2).abs() < 1e-9);
+        }
     }
 
     #[test]

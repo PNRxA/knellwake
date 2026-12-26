@@ -1,0 +1,64 @@
+{
+  "id": 28, "act": 2, "key": "tithe_barn", "name": "The Tithe Barn", "line": "There is light in it.", "level": 15, "danger": 3.2, "sturdy": 2.1, "helpers": ["pressman", "mourner"], "pieces": "act2", "seed": 4, "secs": [180, 600],
+  "size": [216, 188],
+  "ground": ["boards", "chaff"],
+  "masses": { "building": 8 },
+  "calm": 1, "chaff": 5,
+  "places": [
+    { "key": "porch", "piece": "barn_porch", "near": [0.08, 0.85], "way": true, "fire": true },
+    { "key": "floor", "piece": "threshing_floor", "near": [0.36, 0.82], "way": true },
+    { "key": "sacks", "piece": "sack_store", "near": [0.62, 0.86], "way": true },
+    { "key": "nave", "piece": "ram_nave", "near": [0.84, 0.6], "way": true, "fire": true },
+    { "key": "cider", "piece": "cider_bay", "near": [0.55, 0.5], "way": true },
+    { "key": "lofts", "piece": "lofts", "near": [0.26, 0.5], "way": true, "fire": true },
+    { "key": "tithe", "piece": "tithe_room", "near": [0.2, 0.14], "way": true, "fire": true },
+    { "key": "back", "piece": "back_door", "near": [0.8, 0.12], "way": true, "fire": true },
+    { "key": "winnow", "piece": "winnowing", "near": [0.05, 0.62] },
+    { "key": "bins", "piece": "corn_bins", "near": [0.94, 0.94] }
+  ],
+  "packs": [
+    {"key": "sheaves", "left": 1, "waves": [[{"foe": "stookling", "n": 9, "within": 3.5}, {"foe": "mourner", "n": 2, "within": 2, "place": "far"}], [{"foe": "hurdle_ram", "n": 1, "within": 1, "place": "far"}, {"foe": "gaunt", "n": 7, "within": 3, "place": "left"}]]},
+    {"key": "floor", "at": "floor/0", "mood": "busy", "left": 3, "waves": [[{"foe": "toper", "n": 1, "within": 1}, {"foe": "stookling", "n": 9, "within": 4}], [{"foe": "hurdle_ram", "n": 1, "within": 1, "place": "left"}, {"foe": "gaunt", "n": 7, "within": 3, "place": "far"}]]},
+    {"key": "flails", "left": 1, "waves": [[{"foe": "gleaner", "n": 1, "within": 1, "place": "far"}, {"foe": "gaunt", "n": 7, "within": 3}], [{"foe": "toper", "n": 1, "within": 1, "place": "left"}, {"foe": "stookling", "n": 8, "within": 3, "place": "behind"}]]},
+    {"key": "sacks", "at": "sacks", "mood": "busy", "left": 1, "waves": [[{"foe": "pressman", "n": 1, "within": 1, "place": "far", "more": false}, {"foe": "tatterjack", "n": 2, "within": 2}, {"foe": "stookling", "n": 6, "within": 3}], [{"foe": "gleaner", "n": 1, "within": 1, "place": "left"}, {"foe": "gaunt", "n": 8, "within": 3, "place": "right"}]]},
+    {"key": "cattle", "mood": "busy", "left": 1, "waves": [[{"foe": "drover", "n": 1, "within": 1}, {"foe": "strawbeast", "n": 3, "within": 3, "more": false}, {"foe": "stookling", "n": 6, "within": 3}], [{"foe": "tatterjack", "n": 2, "within": 2, "place": "behind"}]]},
+    {"key": "nave", "at": "nave/0", "left": 2, "waves": [[{"foe": "hurdle_ram", "n": 2, "within": 2, "place": "far"}, {"foe": "stookling", "n": 8, "within": 3}], [{"foe": "hurdle_ram", "n": 2, "within": 2, "place": "behind"}, {"foe": "gaunt", "n": 5, "within": 3, "place": "far"}], [{"foe": "tatterjack", "n": 2, "within": 2, "place": "left"}, {"foe": "stookling", "n": 7, "within": 3, "place": "right"}]]},
+    {"key": "porters", "mood": "walks", "left": 1, "waves": [[{"foe": "toper", "n": 2, "within": 2}, {"foe": "gaunt", "n": 6, "within": 3}], [{"foe": "hurdle_ram", "n": 1, "within": 1, "place": "far"}, {"foe": "mourner", "n": 3, "within": 2, "place": "behind"}]]},
+    {"key": "carters", "left": 2, "waves": [[{"foe": "hurdle_ram", "n": 1, "within": 1}, {"foe": "gleaner", "n": 1, "within": 1, "place": "far"}, {"foe": "gaunt", "n": 6, "within": 3}], [{"foe": "stookling", "n": 6, "within": 3, "place": "behind"}, {"foe": "toper", "n": 1, "within": 1}]]},
+    {"key": "cider", "at": "cider", "mood": "busy", "left": 1, "waves": [[{"foe": "toper", "n": 3, "within": 3}, {"foe": "pressman", "n": 1, "within": 1, "place": "far", "more": false}], [{"foe": "stookling", "n": 9, "within": 4}], [{"foe": "hurdle_ram", "n": 1, "within": 1, "place": "left"}, {"foe": "gaunt", "n": 7, "within": 3, "place": "right"}]]},
+    {"key": "lofts", "at": "lofts/0", "left": 2, "waves": [[{"foe": "gleaner", "n": 2, "within": 5}, {"foe": "stookling", "n": 8, "within": 4}], [{"foe": "tatterjack", "n": 3, "within": 3}, {"foe": "gleaner", "n": 1, "within": 1, "place": "far"}]]},
+    {"key": "asleep", "mood": "asleep", "left": 1, "waves": [[{"foe": "gaunt", "n": 10, "within": 4}, {"foe": "tatterjack", "n": 2, "within": 3}, {"foe": "mourner", "n": 1, "within": 1, "place": "far"}], [{"foe": "hurdle_ram", "n": 2, "within": 2, "place": "far"}, {"foe": "stookling", "n": 5, "within": 3}]]},
+    {"key": "under", "left": 1, "waves": [[{"foe": "hurdle_ram", "n": 1, "within": 1}, {"foe": "rookwife", "n": 1, "within": 1, "place": "far", "more": false}, {"foe": "gaunt", "n": 7, "within": 3}], [{"foe": "gleaner", "n": 1, "within": 1, "place": "left"}, {"foe": "stookling", "n": 8, "within": 3, "place": "behind"}]]},
+    {"key": "last", "at": "tithe", "new": ["bar", "flight"], "left": 0, "waves": [[{"foe": "toper", "n": 2, "within": 2}, {"foe": "pressman", "n": 1, "within": 1, "place": "far", "more": false}, {"foe": "stookling", "n": 9, "within": 4}], [{"foe": "hurdle_ram", "n": 2, "within": 2, "place": "left"}, {"foe": "tatterjack", "n": 2, "within": 2, "place": "right"}, {"foe": "gaunt", "n": 6, "within": 3}]]},
+    {"key": "winnow", "at": "winnow", "off": true, "mood": "asleep", "left": 1, "waves": [[{"foe": "gaunt", "n": 11, "within": 4}, {"foe": "mourner", "n": 2, "within": 2}]]},
+    {"key": "bins", "at": "bins", "off": true, "mood": "busy", "left": 1, "waves": [[{"foe": "tatterjack", "n": 3, "within": 3}, {"foe": "stookling", "n": 7, "within": 3}]]},
+    {"key": "strays", "off": true, "mood": "walks", "left": 1, "waves": [[{"foe": "hurdle_ram", "n": 2, "within": 2}, {"foe": "stookling", "n": 5, "within": 3}]]},
+    {"key": "strays_b", "off": true, "left": 1, "waves": [[{"foe": "gleaner", "n": 2, "within": 2}, {"foe": "gaunt", "n": 7, "within": 3}]]},
+    {"key": "strays_c", "off": true, "mood": "asleep", "left": 1, "waves": [[{"foe": "toper", "n": 1, "within": 1}, {"foe": "rookwife", "n": 1, "within": 1, "more": false}, {"foe": "gaunt", "n": 6, "within": 3}]]}
+  ],
+  "events": [
+    { "key": "bar", "name": "act2/bar", "text": "act2/bar_do", "place": "tithe", "radius": 2, "hold": 3, "keep": 9999, "story": true, "after": ["last"], "gold": 20, "gives": "gloves" },
+    { "key": "flight", "name": "act2/flight", "text": "act2/flight_do", "place": "tithe/2", "radius": 1.6, "keep": 9999, "story": true, "after": ["bar"], "gold": 40, "loot": 2, "outrun": { "to": "back", "speed": 3.9, "wait": 4, "load": true, "fire": 4 } }
+  ],
+  "people": [
+    { "who": "jory", "place": "porch", "by": [-2, -3.4], "yaw": 60, "until": ["last"], "says": [ { "text": "act2/jory_porch" } ] },
+    { "who": "mum_pell", "place": "tithe", "by": [4, -9.6], "yaw": 200, "until": ["flight"], "says": [ { "text": "act2/mum_barred" }, { "text": "act2/mum_out", "after": ["bar"] } ] },
+    { "who": "jory", "place": "tithe", "by": [10.6, 7], "yaw": 200, "after": ["bar"], "until": ["flight"], "says": [ { "text": "act2/jory_far" } ] },
+    { "who": "mum_pell", "place": "back", "by": [4, -5], "yaw": 160, "after": ["flight"], "says": [ { "text": "act2/mum_gate" } ] },
+    { "who": "dad_pell", "place": "back", "by": [6, 6], "yaw": 30, "after": ["flight"], "says": [ { "text": "act2/dad_gate" } ] },
+    { "who": "jory", "place": "back", "by": [5.6, -5.4], "yaw": 160, "after": ["flight"], "says": [ { "text": "act2/jory_gate" } ] }
+  ],
+  "lights": { "mesh": "lantern", "r": 0.25 },
+  "road": { "kind": "boards", "width": 5, "hedge": "hay_wall", "off": [4.6, 6.4], "long": [7, 15], "gap": [4, 8], "fields": 34, "skew": 0.03 },
+  "hazards": [
+    { "key": "beam", "during": "flight", "every": [1.6, 3], "radius": 1.6, "windup": 1.2, "damage": 20, "near": 6 }
+  ],
+  "strewn": [ { "mesh": "barn_post", "r": 0.45, "n": 34 }, { "mesh": "sack_stack", "r": 0.8, "n": 14 }, { "mesh": "haycock", "r": 1.1, "n": 8 }, { "mesh": "basket_stack", "r": 0.4, "n": 10 } ],
+  "finds": { "chest": 7, "shrine": 2, "note": 5, "gold": 10, "pot": 14 },
+  "notes": ["act2/note_threshed", "act2/note_mice", "act2/note_sacks", "act2/note_lofts", "act2/note_bar"],
+  "ways": [
+    { "place": "porch", "to": "rookery", "arrive": [161, 43] },
+    { "place": "back", "to": "threshing_hill", "arrive": [32, 161], "after": ["flight"] }
+  ],
+  "art": { "wetness": 0, "indoors": true, "fog": { "inner": 3.2, "outer": 0.2, "amount": 0.6 } }
+}

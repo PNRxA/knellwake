@@ -223,20 +223,31 @@ impl Pen<'_> {
     }
     /// Text in lines of at most so many pixels. Returns the height.
     pub fn lines(&mut self, x: f32, y: f32, w: f32, s: &str, c: u32) -> f32 {
+        self.lines_of((Face::Small, 11.0), (x, y, w), s, c)
+    }
+
+    /// The same in letters of this kind, with so much from line to line.
+    pub fn lines_of(
+        &mut self,
+        (face, step): (Face, f32),
+        (x, y, w): (f32, f32, f32),
+        s: &str,
+        c: u32,
+    ) -> f32 {
         let mut at = y;
         let mut line = String::new();
         for word in s.split(' ') {
             let more = format!("{line}{}{word}", if line.is_empty() { "" } else { " " });
-            if self.width(Face::Small, &more) > w && !line.is_empty() {
-                self.text(Face::Small, x, at, &line, c);
-                at += 11.0;
+            if self.width(face, &more) > w && !line.is_empty() {
+                self.text(face, x, at, &line, c);
+                at += step;
                 line = word.into();
             } else {
                 line = more;
             }
         }
-        self.text(Face::Small, x, at, &line, c);
-        at + 11.0 - y
+        self.text(face, x, at, &line, c);
+        at + step - y
     }
 
     /// Something that can have the focus.

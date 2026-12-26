@@ -51,7 +51,7 @@ macro_rules! sheet {
 }
 sheet!(
     dust, dustS, dot1, dot2, dot3, twinkle, hit, splash, ripple, splat, shard, leaf, glow2, rook,
-    perch, straw, apple
+    perch, straw, apple, smoke
 );
 
 #[derive(Deserialize)]

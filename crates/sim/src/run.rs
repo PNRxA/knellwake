@@ -7,6 +7,7 @@ use knell_protocol::{
 };
 
 use crate::content::{Area, Burden, Content, Mind, Spawn, StartleDef, Strike};
+use crate::errand::EVENT;
 use crate::errand::Going;
 use crate::fair::{Coming, REACT, Runner, Yard};
 use crate::fire::Fires;
@@ -27,6 +28,8 @@ const FLOW_SECS: f32 = 0.25;
 /// Enemies follow over ways of this length.
 const FLOW_REACH: f32 = 80.0;
 
+/// A blow with so much weight is a good one.
+const GOOD: f32 = 12.0;
 /// Those who sit look for a post within this distance.
 const SITS: f32 = 16.0;
 /// Fire costs enemies this part of their health every half second (bosses nothing).
@@ -37,6 +40,8 @@ pub const ECHO: u16 = 900;
 const BOUND: f32 = 7.0;
 /// `id` of the candle in `foes.json`.
 const CANDLE: u8 = 40;
+/// Health, armour and poise a boss has more for each further player.
+pub(crate) const BOSSES: f32 = 0.85;
 /// Torn ground stays until so many newer furrows are there.
 pub const FURROWS: usize = 6;
 /// A waypoint is open once somebody has been so near.
@@ -172,6 +177,12 @@ pub struct Run {
     pub(crate) shoved: Vec<(usize, V2)>,
     /// So many times as much time for all that is counted.
     pub patience: f32,
+    /// Boats that are not there any more (`crew.rs`), by group.
+    pub(crate) crews: BTreeMap<(usize, usize), crate::crew::Crew>,
+    /// Who hangs on whose rope, and for how many seconds more.
+    pub(crate) ties: Vec<(usize, EnemyId, f32)>,
+    /// How often each event that is held (`EventDef::defend`) was lost.
+    pub(crate) failed: BTreeMap<usize, u8>,
     /// Players here.
     pub(crate) crowd: usize,
     hazards: Vec<f32>,
@@ -244,6 +255,9 @@ impl Run {
             chosen: Vec::new(),
             shoved: Vec::new(),
             patience: 1.0,
+            crews: BTreeMap::new(),
+            ties: vec![],
+            failed: BTreeMap::new(),
             crowd: 1,
             hazards: def
                 .hazards
@@ -275,7 +289,8 @@ impl Run {
     /// and groups that stay away (one bit for each).
     pub fn remember(&mut self, c: &Content, all: &BTreeMap<String, u8>, quiet: u32) {
         let def = &c.areas[self.area].def;
-        self.known = all.keys().cloned().collect();
+        let answers = all.iter().map(|(k, n)| format!("{k}={n}"));
+        self.known = all.keys().cloned().chain(answers).collect();
         for (g, e) in self.events.iter_mut().zip(&def.events) {
             let key = format!("{}/{}", def.key, e.key);
             if e.story && g.state != EventState::Done && all.contains_key(&key) {
@@ -306,7 +321,12 @@ impl Run {
         self.told = self.state(c);
     }
 
+    /// (`sluice=1`: only if that was the answer.)
     pub fn cleared(&self, key: &str, c: &Content) -> bool {
+        if key.contains('=') {
+            let area = &c.areas[self.area].def.key;
+            return self.known.contains(&format!("{area}/{key}"));
+        }
         let groups = &c.areas[self.area].def.groups;
         let i = groups.iter().position(|g| g.key == key);
         let event = || c.areas[self.area].def.event(key);
@@ -345,7 +365,8 @@ impl Run {
     pub(crate) fn gates(&mut self, c: &Content) {
         let open = |i: usize, g: &crate::content::GateDef| {
             let shut = self.levers.get(i).is_some_and(|l| l.1 > 0.0);
-            !shut && g.after.iter().all(|k| self.cleared(k, c))
+            let there = g.act.is_none_or(|act| c.released(act));
+            there && !shut && g.after.iter().all(|k| self.cleared(k, c))
         };
         let gates = c.areas[self.area].def.gates.iter().enumerate();
         let ours = u32::MAX.checked_shl(gates.len() as u32).unwrap_or(0);
@@ -393,6 +414,16 @@ impl Run {
                     f.pos = area.ground.free(f.pos, r, self.open);
                 }
             }
+        }
+    }
+
+    /// The pool of this gate fills, for as long as its wheel says.
+    fn opens(&mut self, c: &Content, area: &Area, gate: usize) {
+        self.levers
+            .resize(area.def.gates.len().max(self.levers.len()), (0.0, f32::MIN));
+        if let Some(l) = area.def.gates[gate].lever {
+            self.levers[gate] = (0.0, l.shut);
+            self.gates(c);
         }
     }
 
@@ -452,6 +483,8 @@ impl Run {
         self.packs(c, dt, prey);
         self.runners(c, area, prey);
         self.holes(c, dt, prey);
+        self.row(c, area, dt, prey);
+        self.pulls(c, area, dt, prey);
         self.act(c, area, at, dt, prey);
         self.quarrel(c, at, dt);
         self.crush(c, at);
@@ -535,6 +568,9 @@ impl Run {
         awake: bool,
     ) {
         for s in wave {
+            if s.unless.iter().any(|k| self.known.contains(k)) {
+                continue;
+            }
             let Some(def) = c.foe_index(&s.foe) else {
                 continue;
             };
@@ -568,6 +604,32 @@ impl Run {
                 }
             }
         }
+        self.helper(c, group, wave, players, awake);
+    }
+
+    /// One more who wants an answer, against three or more.
+    fn helper(&mut self, c: &Content, group: usize, wave: &[Spawn], players: usize, awake: bool) {
+        let all = &c.areas[self.area].def.helpers;
+        let boss = |s: &Spawn| c.foe_index(&s.foe).is_some_and(|i| c.foes[i].is_boss());
+        let (Some(first), false) = (wave.first(), all.is_empty()) else {
+            return;
+        };
+        if players < 3 || group >= EVENT || wave.iter().any(|s| all.contains(&s.foe) || boss(s)) {
+            return;
+        }
+        let one = Spawn {
+            foe: all[self.rng.below(all.len())].clone(),
+            n: 1,
+            within: 2.0,
+            more: false,
+            burden: None,
+            unless: vec![],
+            elite: false,
+            posed: false,
+            lit: false,
+            ..first.clone()
+        };
+        self.spawn(c, group, &[one], players, awake);
     }
 
     /// A burden for this one, by chance: rare, and rather in hard nights.
@@ -607,6 +669,9 @@ impl Run {
         let id = EnemyId(self.ids);
         self.foes
             .push(Foe::new(id, def, d, group, pos, (hp, elite), &mut self.rng));
+        if let Some(f) = self.foes.last_mut() {
+            f.stands_against(players);
+        }
     }
 
     /// The number of players here has changed: enemies keep the part of their health they have.
@@ -618,6 +683,7 @@ impl Run {
             let max = d.hp * size * times[usize::from(d.is_boss())];
             f.hp *= max / f.hp_max;
             f.hp_max = max;
+            f.stands_against(players);
         }
     }
 
@@ -625,6 +691,13 @@ impl Run {
 
     fn hazards(&mut self, c: &Content, area: &Area, at: u32, dt: f32, prey: &[Option<Prey>; 8]) {
         for (i, h) in area.def.hazards.iter().enumerate() {
+            let runs = |k: &String| {
+                let i = area.def.event(k);
+                i.is_some_and(|i| self.events[i].state == EventState::Running)
+            };
+            if !h.during.as_ref().is_none_or(runs) {
+                continue;
+            }
             let inside: Vec<V2> = prey
                 .iter()
                 .flatten()
@@ -922,6 +995,7 @@ impl Run {
             buried: f.act == Act::Hidden,
             posed: f.act == Act::Posed,
             hurt: f.hp < f.hp_max * 0.75,
+            thing: c.foes[f.def].thing,
             shy: c.foes[f.def].startles.is_some() && matches!(f.act, Act::Idle | Act::Move),
         };
         let mates: Vec<Mate> = self.foes.iter().map(mate).collect();
@@ -1099,7 +1173,7 @@ impl Run {
                 vel: p.vel,
                 dodge_in: (c.hero.dodge.cooldown - self.rolled[i].0).max(0.0),
                 rolls: p.rolls.then_some(self.rolled[i].0),
-                slow: area.waters.takes(p.pos, level).0,
+                slow: area.waters.takes(p.pos, level, self.open).0,
                 busy: 0.0,
                 about: if self.heads[i].1 > 0.0 {
                     self.heads[i].0
@@ -1176,6 +1250,42 @@ impl Run {
                 b.shift(db, &area.ground, self.open, -by * (1.0 - share));
             }
         }
+    }
+
+    /// It has struck somebody, and has a part of their gold in its scales.
+    pub fn tithe(&mut self, c: &Content, enemy: EnemyId) {
+        let Some(f) = self.foes.iter_mut().find(|f| f.id == enemy) else {
+            return;
+        };
+        let d = &c.foes[f.def];
+        let counts = d.counts.as_ref();
+        let Some(i) = counts.and_then(|k| d.attacks.iter().position(|a| a.key == *k)) else {
+            return;
+        };
+        f.weighs = (f.weighs + 1).min(knell_protocol::SCALES);
+        if f.weighs == knell_protocol::SCALES {
+            f.order = Some((i, f.pos + V2::from_angle(f.face)));
+        }
+        let full = f.weighs;
+        self.out
+            .push((Scope::Area, ServerMsg::Scales { enemy, full }));
+    }
+
+    /// Whether it bends over its scales just now.
+    fn counting(&self, c: &Content, i: usize) -> bool {
+        let f = &self.foes[i];
+        let d = &c.foes[f.def];
+        let key = &d.attack(f.attack).key;
+        f.act == Act::Windup && d.counts.as_ref() == Some(key)
+    }
+
+    fn spill(&mut self, c: &Content, at: u32, i: usize) {
+        let enemy = self.foes[i].id;
+        self.foes[i].weighs = 0;
+        self.out.push((Scope::Area, ServerMsg::Spill { at, enemy }));
+        self.out
+            .push((Scope::Area, ServerMsg::Scales { enemy, full: 0 }));
+        self.unbalance(c, at, i, 2.6);
     }
 
     /// Whoever can be frightened, and is as near as `far` says, runs away from `from`.
@@ -1358,6 +1468,13 @@ impl Run {
             }
             // (Away from whoever it was.)
             &Strike::Drive { radius } => self.startle(c, from, |_| radius),
+            Strike::Sluice {} => {
+                // (Where whoever it means stands, or stood.)
+                let near = marks.first().copied().unwrap_or(from);
+                if let Some(i) = area.waters.sluice(near) {
+                    self.opens(c, area, i);
+                }
+            }
             Strike::Turn {} => {
                 let by = crate::geom::turn(self.gale, dir.angle());
                 self.gale += std::f32::consts::FRAC_PI_2.copysign(by);
@@ -1381,7 +1498,11 @@ impl Run {
                     .filter(|p| p.dist(from) < 20.0)
                     .collect();
                 let places = if stalls.is_empty() { places } else { &stalls };
-                let (foe, count, radius, most) = (*foe, *count, *radius, *most);
+                // (A boss calls more against more.)
+                let more =
+                    self.crowd.saturating_sub(1) as f32 * if d.is_boss() { 0.35 } else { 0.0 };
+                let times = |n: u8| (f32::from(n) * (1.0 + more)).round() as u8;
+                let (foe, count, radius, most) = (*foe, times(*count), *radius, times(*most));
                 let count = count.min(most.saturating_add(count).saturating_sub(brood as u8));
                 let Some(kind) = c.foes.iter().position(|f| f.id == foe.0) else {
                     return;
@@ -1477,7 +1598,8 @@ impl Run {
             self.unbalance(c, at, i, 0.0);
         }
         let sung = self.sung(c, i);
-        let warded = self.foes.iter().any(|w| w.owner == Some(id));
+        let keeps = |w: &Foe| w.owner == Some(id) && c.foes[w.def].thing;
+        let warded = self.foes.iter().any(keeps);
         let steady = b.by.is_some() && self.bellbound(self.foes[i].pos).is_some();
         let f = &mut self.foes[i];
         let guard = f.guarded(d, b.push).filter(|_| b.by.is_some());
@@ -1531,6 +1653,10 @@ impl Run {
             f.push(d, ground, self.open, b.push);
         }
         let (pos, group) = (f.pos, f.group);
+        if f.hp > 0.0 && b.stagger >= GOOD && self.counting(c, i) {
+            self.spill(c, at, i);
+        }
+        let f = &mut self.foes[i];
         if f.hp <= 0.0 {
             return self.fall(c, at, i, b.by, b.push);
         }
@@ -1648,9 +1774,13 @@ impl Run {
         if !c.foes[foe.def].thing {
             self.feed(c, foe.pos);
         }
-        let boss = c.foes[foe.def].is_boss();
+        let (boss, thing) = (c.foes[foe.def].is_boss(), c.foes[foe.def].thing);
         let (group, id) = (foe.group, foe.id);
         let owner = foe.owner;
+        if c.foes[foe.def].counts.is_some() {
+            let (at, enemy) = (self.now, id);
+            self.out.push((Scope::Area, ServerMsg::Spill { at, enemy }));
+        }
         self.dead.push(Death { foe, by });
         self.wake(c, group);
         // Those it has called fall with it, and with a boss everybody.
@@ -1660,7 +1790,11 @@ impl Run {
         }
         // The last of those that kept somebody from harm.
         if let Some(o) = owner
-            && !self.foes.iter().any(|f| f.owner == Some(o))
+            && thing
+            && !self
+                .foes
+                .iter()
+                .any(|f| f.owner == Some(o) && c.foes[f.def].thing)
             && let Some(k) = self.foes.iter().position(|f| f.id == o)
             && c.foes[self.foes[k].def].warded.is_some()
         {
@@ -1702,12 +1836,22 @@ impl Run {
                 // Sound goes under the ground, too.
                 f.begin(Act::Rise, RISE);
             }
+            if f.aloft && c.foes[f.def].aloft {
+                // (It hangs on a bell, too.)
+                self.unbalance(c, at, i, crate::crew::DOWN);
+                self.foes[i].aloft = false;
+                continue;
+            }
             if f.untouchable() {
                 continue;
             }
             if c.foes[f.def].startles.is_some() {
                 continue;
             }
+            if self.counting(c, i) {
+                self.spill(c, at, i);
+            }
+            let f = &mut self.foes[i];
             if c.foes[f.def].closes > 0.0 {
                 self.die(c, i, None);
                 continue;
@@ -1756,7 +1900,7 @@ impl Run {
     pub fn hp_times(&self, c: &Content, players: usize, boss: bool) -> f32 {
         let more = players.saturating_sub(1) as f32;
         let tier = c.growth.tiers[self.tier].hp;
-        let more = 1.0 + more * if boss { 0.85 } else { 0.35 };
-        c.foe_times(self.level).1 * tier * more
+        let more = 1.0 + more * if boss { BOSSES } else { 0.35 };
+        c.foe_times(self.level).1 * tier * more * c.areas[self.area].def.sturdy
     }
 }

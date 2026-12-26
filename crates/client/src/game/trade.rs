@@ -6,7 +6,7 @@ use knell_sim::loot::describe;
 
 use super::Game;
 use super::menus::{
-    Do, Facts, Screen, Size, head, head_of, place, rarity_color, sheet, size, slot_icon,
+    Do, Facts, Screen, Size, head, head_of, item_icon, place, rarity_color, sheet, size,
 };
 use super::ui::Pen;
 use crate::logic::bag;
@@ -104,8 +104,8 @@ fn things(
         if h.hit {
             hit = Some(i);
         }
-        let slot = describe(&f.content.loot, item).map(|d| d.slot);
-        let icon = (slot.map_or("bones", slot_icon), rarity_color(item.rarity));
+        let icon = item_icon(p.hud, f.content, item);
+        let icon = (icon.as_str(), rarity_color(item.rarity));
         place(p, cx, cy, z, Some(icon), h.on);
     }
     (on, hit)
@@ -293,7 +293,15 @@ pub fn table(p: &mut Pen, f: &Facts, pages: &mut [usize; 3], out: &mut Vec<Do>) 
         Some(i) => {
             let slot = describe(&f.content.loot, i).map(|d| d.slot);
             let old = slot.and_then(|s| bag::worn(f.content, hero, s));
-            sheet(p, f, side + 9.0, top + 6.0, sw - 16.0, i, old.as_ref());
+            sheet(
+                p,
+                f,
+                side + 9.0,
+                top + 6.0,
+                (sw - 16.0, high - 14.0),
+                i,
+                old.as_ref(),
+            );
         }
         None => {
             let s = "Choose things from your bag to lay them out. Nothing changes hands until both of you agree.";

@@ -25,7 +25,7 @@ fn wait(f: &mut Field, high: bool) {
 
 #[test]
 fn the_tide_is_the_same_for_everybody_and_is_announced() {
-    let c = Content::game().unwrap();
+    let c = courts();
     let w = waters(&c);
     let (mut most, mut least, mut foam) = (0.0f32, 1.0f32, 0);
     for s in 0..184 {
@@ -66,7 +66,7 @@ fn the_tide_is_the_same_for_everybody_and_is_announced() {
 /// From everywhere, at every water, one gets to a dry place, by doing nothing at all.
 #[test]
 fn nobody_is_trapped_or_hurt_by_the_water() {
-    let c = Content::game().unwrap();
+    let c = courts();
     let area = c.area(AREA).unwrap();
     let mut wet = 0;
     for level in [0.0, 0.5, 1.0] {
@@ -102,7 +102,7 @@ fn nobody_is_trapped_or_hurt_by_the_water() {
 /// high and at low water.
 #[test]
 fn every_water_has_its_ways() {
-    let c = Content::game().unwrap();
+    let c = courts();
     let area = c.area(AREA).unwrap();
     let way = |level: f32| {
         let dry = |p| area.waters.depth(p, level) < Depth::Deep;
@@ -149,7 +149,7 @@ fn a_cockler_comes_over_the_stone_on_foot() {
 
 #[test]
 fn a_creel_holds_until_one_dodges() {
-    let mut t = Table::new(4);
+    let mut t = small(4);
     t.join("Ada");
     t.world.open_ways(&[(AREA, 7)]);
     t.world
@@ -327,7 +327,7 @@ fn the_tidewife_calls_the_water_and_is_caught_by_it() {
 #[test]
 fn the_ferryman_wants_hands_and_dry_sand() {
     let secs = |hands: usize| {
-        let mut w = World::new(Content::game().unwrap(), 5);
+        let mut w = World::new(courts(), 5);
         w.open_ways(&[(AREA, 7)]);
         let all: Vec<_> = (0..hands)
             .map(|_| w.join(Sheet::default(), false, None).unwrap())

@@ -12,6 +12,7 @@ uniform sampler2DArray squares : filter_nearest, repeat_disable; uniform sampler
 uniform sampler2D tiles : filter_nearest, repeat_disable;  // two texels per tile: 8 light numbers, 255 = none
 uniform sampler2D lights : filter_nearest, repeat_disable; // column = light; row 0 xyz radius, row 1 strength kind bodies -, rows 2.. bodies xz radius height
 uniform vec4 rect;
+uniform vec4 bank = vec4(0.0);   // by day: a bank of sea fog behind a way that is shut: middle, half its width, the line it ends at, how far it goes back
 uniform vec3 moon_dir = vec3(-0.42, 0.78, -0.46);
 uniform vec3 moon_tint = vec3(0.66, 0.92, 1.08);
 uniform vec3 fog_color = vec3(0.150, 0.205, 0.290);
@@ -21,6 +22,7 @@ uniform float day = 0.0;        // 1 = sunlight: long cool shade, warm light, no
 uniform float gloom = 0.0;      // 1 = deep under the ground: what no light reaches sinks away
 uniform float dim = 0.0;        // 1 while a great spell burns: everything it does not touch sinks away
 uniform float tick = 0.0;       // counts 12ths of a second
+uniform float roofed = 0.0;      // with day: under a roof the shade is brown and warm, dust hangs in it
 uniform float dawn = 0.0;       // with day: light from a pale sky, open water shows that sky
 uniform float sky_ramp = 0.0; uniform vec2 skin_ramps = vec2(-5.0); uniform bool masked = false; uniform sampler2D mirror : filter_nearest, repeat_disable;   // one texel per 16 px tile: something may be mirrored here
 uniform vec2 org;               // world pixel in the corner of the picture: patterns stick to the world, not to the glass
@@ -97,7 +99,7 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 			k[int(lc.y)] += s;
 		}
 	}
-	if (day > 0.5) for (int i = 0; i < 7; i++) k[i] *= i == 6 || i == 3 ? 0.0 : (i == 2 ? 0.8 : (dawn > 0.5 ? 1.0 : 0.5));
+	if (day > 0.5) for (int i = 0; i < 7; i++) k[i] *= i == 6 || i == 3 ? 0.0 : (i == 2 ? 0.8 : (dawn > 0.5 || roofed > 0.5 ? 1.0 : 0.5));
 	ivec2 wpix = p + ivec2(org); float cut = ground ? bayer(wpix) * 0.24 + 0.38 : 0.5; int st = 0, kind = 0;
 	for (int i = 1; i < 7; i++) { int q = clamp(int(floor(k[i] + cut)), 0, i == 2 ? 4 : 3); if (q > st) { st = q; kind = i; } }
 	rc++; float mo = moon > 0.0 ? window(wp) * open_ * moon * (ground ? 1.0 : clamp(dot(wn, moon_dir) * 1.4 + 0.75, 0.0, 1.0)) : 0.0; bool moonlit = mo > 0.5;
@@ -125,7 +127,7 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 		}
 		rc++; vec3 c0 = pal(ramp, clamp(lv, 0.0, 6.9)), c1 = c0; float g = dot(c0, vec3(0.36, 0.52, 0.12)); lit = max(st, moonlit ? 1 : 0);
 		if (dawn > 0.5) c1 = ground && pool ? c0 : mix(c0, (fig ? vec3(1.0, 0.93, 0.95) : vec3(1.02, 0.90, 0.96)) * g, fig ? 0.10 : 0.18);
-		else if (moonlit) c1 = mix(c0, moon_tint * g * 1.12, 0.16); else c1 = mix(c0, vec3(0.70, 0.74, 1.18) * g, fig ? (ramp == skin_ramps.x || ramp == skin_ramps.y ? 0.05 : 0.18) : 0.34);      // the sky fills the shade
+		else if (moonlit) c1 = mix(c0, moon_tint * g * 1.12, 0.16); else if (roofed > 0.5) c1 = mix(c0, vec3(1.12, 0.78, 0.46) * g, fig ? 0.12 : 0.42) * (fig ? 1.0 : 0.88); else c1 = mix(c0, vec3(0.70, 0.74, 1.18) * g, fig ? (ramp == skin_ramps.x || ramp == skin_ramps.y ? 0.05 : 0.18) : 0.34);      // the sky fills the shade
 		if (st > 0) c1 = mix(c1, toned(c0, kind, fig && kind == 2 ? 1 : st), fig && kind == 2 ? 0.35 : 0.6);      // whoever stands in our light keeps his colours
 		if (glass) { rc++; c1 = mix(pal(gr, gl), c1, 0.30) * vec3(0.80, 0.84, 0.98); }
 		if (dim > 0.0) c1 *= mix(vec3(1.0), vec3(0.62, 0.66, 0.86), dim);
@@ -136,6 +138,10 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 	if (ground) { bool pool = wet > 1.5; lv = (pool ? lv * 0.8 : lv * 0.66) - dim * 0.5; if (moonlit) lv += pool ? 0.6 : 1.7 + lv * 0.28; else if (mo > 0.2) lv += pool ? 0.2 : 0.75; lv += float(st) * (pool ? 0.45 : 0.98); if (st == 0) lv -= gloom * 1.5; }
 	else if (fig) { lv = lv * 0.90 + (cls < 1.5 ? 0.35 : 0.1) - dim * 0.9 + rim * 1.0 + float(st) * (dim > 0.5 ? 0.62 : 0.36); if (moonlit) lv += 0.5; if (st == 0) lv -= gloom * 1.0; if (inner > 0.0) lv = min(lv - 1.9, 1.2); }
 	else { lv = lv * 0.66 - dim * 0.7 + rim * 0.7 + float(st) * 0.8; if (moonlit) lv += 1.0; if (st == 0) lv -= gloom * 1.4; if (inner > 0.0) lv = min(lv - 1.6, 0.9); }
+	if (ground && wet > 1.5 && gloom < 0.5) {      // the night sky lies in it, in long flat strips that hardly move: water, not a hole
+		vec2 g = floor(wp.xz * vec2(PPM, PPM * SP)); float n = vnoise(vec2((g.x + tick * 0.22) / 38.0, g.y / 5.5)) * 0.62 + vnoise(vec2((g.x - tick * 0.15) / 15.0, g.y / 2.6) + 11.0) * 0.38;
+		lv += (n > 0.66 ? 2.6 : (n > 0.55 ? 1.5 : (n > 0.44 ? 0.7 : 0.2))) * (moonlit ? 1.25 : 0.85) * (1.0 - gloom) * (1.0 - 0.7 * dim);
+	}
 	rc++; vec3 raw = pal(ramp, clamp(lv, 0.0, 6.9)), o = raw; lit = max(st, moonlit ? 1 : 0);
 	if (st > 0) o = toned(o, kind, fig ? min(max(st - 1, 0), kind == 2 ? 1 : 9) : st); else if (moonlit) o = mix(o, moon_tint * dot(o, vec3(0.38, 0.55, 0.15)), fig && (ramp == skin_ramps.x || ramp == skin_ramps.y) ? 0.10 : 0.40);      // (a face stays warm)
 	if (ground && wet > 1.5 && st > 0) {      // a lamp over standing water: the water keeps its colour, small waves carry the light in short dashes
@@ -182,6 +188,11 @@ void fragment() {
 			rc++; vec4 a = airy(vec2(wp.x, wp.z - wp.y * YS * CP / SP)); float y = wp.y / 1.2;
 			float s = y < 1.0 ? mix(a.r, a.g, clamp(y, 0.0, 1.0)) : (y < 2.0 ? mix(a.g, a.b, y - 1.0) : a.b * clamp(3.2 - y, 0.0, 1.0));
 			float e = s * moon + (bayer(w) - 0.5) * 0.035; o += shaft_color * (e > 0.27 ? 2.0 : (e > 0.13 ? 1.0 : 0.0));
+		}
+		if (bank.y > 0.0 && wp.z < bank.z - 0.4 && wp.y < 2.0 && abs(wp.x - bank.x) < bank.y + 9.0) {      // it lies low and even, thicker the further back; crowns stand out of it, and the first of the road is seen
+			vec2 g = floor(wp.xz * vec2(PPM, PPM * SP)); float n = vnoise(vec2((g.x + tick * 0.5) / 150.0, g.y / 30.0)) * 0.65 + vnoise(vec2((g.x - tick * 0.35) / 64.0, g.y / 15.0) + 7.0) * 0.35;
+			float e = smoothstep(0.2, bank.w * 1.5, bank.z - wp.z) * smoothstep(bank.y + 9.0, bank.y - 1.0, abs(wp.x - bank.x)) * (1.0 - smoothstep(0.7, 2.0, wp.y)) * (0.64 + 0.34 * n);
+			o = mix(o, vec3(0.80, 0.78, 0.76), floor(e * 9.0 + bayer(w)) / 9.0);
 		}
 		if (day > 0.5) {       // the land fades into bright haze behind the edge
 			rc++; float far = airy(wp.xz).a; float e = far + (bayer(w) - 0.5) * 0.10; o = mix(o, fog_color, e > 0.62 ? 0.42 : (e > 0.40 ? 0.26 : (e > 0.20 ? 0.12 : 0.0)));

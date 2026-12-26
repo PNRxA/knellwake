@@ -5,6 +5,7 @@
 //! the screens. Fixed steps and a fixed seed give the same pictures every time, as long as one plays alone.
 
 mod dealers;
+mod tour;
 
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 
@@ -19,6 +20,7 @@ use super::Game;
 use super::broken::Broken;
 use super::menus::Screen;
 use super::players::{Player, Report, Who};
+use crate::logic::atlas;
 use crate::logic::buttons::{Button, key};
 use crate::logic::readable::{self, Pixels};
 use crate::logic::saves::Place;
@@ -40,6 +42,8 @@ enum Role {
 
 pub struct Smoke {
     pub steps: usize,
+    /// Plays at the speed of the clock and draws only now and then.
+    pub live: bool,
     role: Role,
     bot: Bot,
     out: String,
@@ -56,6 +60,9 @@ pub struct Smoke {
     /// Friend seen, lost, seen again.
     friend: [bool; 3],
     together: f32,
+    /// With `--until=<area/step>,...`: friends play the story until these steps are done. Each with when that was, and whether the
+    /// friend was there.
+    until: Vec<(String, Option<(f32, bool)>)>,
     done: Option<Result<String, String>>,
     release: Vec<Button>,
     kinds: HashSet<u8>,
@@ -116,6 +123,8 @@ pub struct Smoke {
     boss: Option<(String, f32, Vec<String>)>,
     /// Trades instead of fighting.
     dealer: Option<dealers::Dealer>,
+    /// Travels from waystone to waystone instead.
+    tour: Option<tour::Tour>,
     /// When the boss got up.
     rose: f32,
     /// Between two maps: when this frame began, and of each frame how long all of it was, our own part up to the figures, and all of our own part, in ms.
@@ -127,6 +136,15 @@ pub struct Smoke {
     /// Seconds one has knelt beside a friend, and the damage taken until then.
     lifts: Option<f32>,
     hurt_then: f32,
+    fled_for: f32,
+    asked: f32,
+    to_friend: V2,
+    /// When it was last told how things stand, while friends play a part of the story.
+    told: f32,
+    /// Of which rarity it is about to sell all.
+    sells: Option<u8>,
+    /// For how long all that can be done on the way has been done.
+    over: f32,
     /// When the guest was last made to fall.
     fell: f32,
     /// The area one is in, and since when.
@@ -182,6 +200,15 @@ impl Smoke {
         let Some((key, _, told)) = &mut self.boss else {
             return;
         };
+        // (Only as fast as the clock on the wall: a world that runs ahead leaves its music behind.)
+        if self.steps == 1
+            && let Some((off, held)) = g.audio.off.filter(|o| o.1 > 1.0)
+        {
+            let at = format!("ms after {} s", (held / 10.0) as u32 * 10);
+            if !told.iter().any(|t| t.ends_with(&at)) {
+                told.push(format!("music off the beat by {:.0} {at}", off * 1000.0));
+            }
+        }
         let mut now: Vec<String> = g.audio.loops().map(str::to_owned).collect();
         now.retain(|n| n.starts_with("music/"));
         let own = |n: &&String| n.split('/').next() == Some(key.as_str());
@@ -230,6 +257,7 @@ impl Smoke {
         }
         Self {
             steps: num("steps", 1.0) as usize,
+            live: args.contains_key("until"),
             role,
             bot,
             out: args.get("out").cloned().unwrap_or_default(),
@@ -291,9 +319,13 @@ impl Smoke {
                 (key.to_owned(), level.parse().unwrap_or(1))
             }),
             only: args.contains_key("only"),
+            until: args.get("until").map_or(Vec::new(), |u| {
+                u.split(',').map(|s| (s.to_owned(), None)).collect()
+            }),
             leaves: String::new(),
             heard: BTreeSet::new(),
             boss: None,
+            tour: args.contains_key("tour").then(tour::Tour::default),
             dealer: args.get("trade").map(|t| {
                 let (name, friend) = (args.get("name"), args.get("friend"));
                 dealers::Dealer::new(t, role == Role::Host, name, friend)
@@ -307,6 +339,12 @@ impl Smoke {
             gave_up: Vec::new(),
             lifts: None,
             hurt_then: 0.0,
+            fled_for: 0.0,
+            asked: 0.0,
+            to_friend: V2::ZERO,
+            told: 0.0,
+            sells: None,
+            over: 0.0,
             fell: -99.0,
             waits_for_end: args.contains_key("orphan"),
             first: HashMap::new(),
@@ -330,7 +368,7 @@ impl Smoke {
         if self.role == Role::Tapes {
             return Some(self.inputs.pop_front().unwrap_or_default());
         }
-        if self.dealer.is_some() {
+        if self.tour.is_some() || self.dealer.as_ref().is_some_and(|d| !d.walks()) {
             return None;
         }
         let mut i = self.playing.then(|| self.bot.think(1.0 / 60.0, c, h, m))?;
@@ -342,13 +380,21 @@ impl Smoke {
             .friends
             .values()
             .find(|f| f.info.downed && f.state.is_some());
-        if let Some(f) = down.filter(|_| self.role == Role::Host) {
+        if let Some(f) = down.filter(|_| self.role == Role::Host || !self.until.is_empty()) {
             (i.attack, i.skill) = (false, None);
             i.help = f.pos.dist(h.pos) < 1.6;
+            // (Round what stands between them. Looked for four times a second.)
+            let area = c
+                .area(m.area.area)
+                .filter(|_| (self.t * 60.0) as i32 % 15 == 0);
+            if let Some(a) = area {
+                let way = a.ground.flow(f.pos, m.area.open, 80.0).next(h.pos);
+                self.to_friend = way.unwrap_or((f.pos - h.pos).unit());
+            }
             i.go = if i.help {
                 knell_sim::V2::ZERO
             } else {
-                (f.pos - h.pos).unit()
+                self.to_friend
             };
         }
         // (Those who play by hand get this through the buttons.)
@@ -367,7 +413,10 @@ impl Smoke {
 
     /// Whether it wants to take up what lies there.
     pub fn takes(&self) -> bool {
-        self.playing && !self.player.by_hand() && (self.t * 4.0) as i32 % 2 == 0
+        self.playing
+            && self.dealer.is_none()
+            && !self.player.by_hand()
+            && (self.t * 4.0) as i32 % 2 == 0
     }
 
     /// Takes the picture of this moment, if it is wanted and has not been taken.
@@ -464,8 +513,8 @@ impl Smoke {
             ("cloister", 0) if near >= 5 && m.area.cleared != 0 => "garth",
             ("belfry_court", 1..) => "wheelbearer",
             // (In the middle of it.)
-            ("rowanfall", 0) if near >= 4 && hot > 8 => "stubble",
-            ("rowanfall", 2..) => "old_harrow",
+            ("rowanfall" | "threshing_hill", _) if near >= 4 && hot > 8 => "stubble",
+            ("threshing_hill", 2..) => "old_harrow",
             _ => return,
         };
         if r.session.tape.is_none() && !r.hero.downed && !self.reels.iter().any(|n| n == name) {
@@ -802,6 +851,9 @@ impl Smoke {
         if self.dealer.is_some() {
             return self.deal(g, dt);
         }
+        if self.tour.is_some() {
+            return self.tour(g, dt);
+        }
         let meant = self.meant.take();
         let ok = self.player.before(g, meant, dt);
         let ok = ok.and_then(|()| self.player.check(g, dt));
@@ -809,10 +861,27 @@ impl Smoke {
             return self.end(g, Err(s));
         }
         // (The quitter is at the title now and then, the masher anywhere.)
+        // (Whoever falls often is asked whether it shall be gentler. The bots say no: they are here to see how it is.)
+        if matches!(g.screen, Screen::Ask { .. })
+            && self.role != Role::Look
+            && !self.player.by_hand()
+        {
+            self.asked += dt;
+            if self.asked > 1.0 {
+                godot_print!("SMOKE: asked whether it shall be gentler, and says no");
+                g.go(Screen::None);
+            }
+        } else {
+            self.asked = 0.0;
+        }
         if g.run.is_some() {
             self.watch(g, dt);
             if g.run.as_ref().is_some_and(|r| r.session.tape.is_some()) {
                 return;
+            }
+            if let Some(rarity) = self.sells.take() {
+                g.act(super::menus::Do::SellAll(rarity));
+                g.go(Screen::None);
             }
             if let Some(msg) = self.door.take() {
                 // (Through the dark, as everybody.)
@@ -936,6 +1005,9 @@ impl Smoke {
                     && let Err(e) = Self::somebody_at(g, &key, level).and_then(|()| {
                         if self.dealer.is_some() {
                             self.furnish(g)?;
+                        }
+                        if self.tour.is_some() {
+                            Self::all_ways(g)?;
                         }
                         Ok(())
                     })
@@ -1359,7 +1431,7 @@ impl Smoke {
     /// is made weak, so that she goes down and is helped up.
     fn be_a_friend(&mut self, g: &mut Game) {
         let role = self.role;
-        let two = matches!(role, Role::Host | Role::Join);
+        let two = matches!(role, Role::Host | Role::Join) && self.until.is_empty();
         let Some(r) = g.run.as_mut().filter(|_| two) else {
             return;
         };
@@ -1578,6 +1650,9 @@ impl Smoke {
             && t.t > 1.8
         {
             say(if t.who.is_some() { "talk" } else { "note" });
+            if let Some(a) = g.content.area(m.area.area) {
+                say(&format!("talk_{}", a.def.key));
+            }
         }
         if g.talk.open.as_ref().is_some_and(|o| o.small && o.t > 0.5) {
             say("talk_in_fight");
@@ -1624,6 +1699,15 @@ impl Smoke {
         if h.downed {
             say("down");
         }
+        // (The way out of the barn, at its beginning, in the middle and near its end.)
+        if g.stage.flight {
+            self.fled_for += dt;
+            for at in [3, 10, 18, 26] {
+                if self.fled_for > at as f32 {
+                    say(&format!("flight_{at}"));
+                }
+            }
+        }
         let fire = m
             .fires
             .keys()
@@ -1644,6 +1728,11 @@ impl Smoke {
         }
         if g.stage.card.is_some_and(|t| t > 1.6) {
             say("boss_card");
+            if let Some((_, b)) = boss
+                && let Some(d) = g.content.foe(b.snap.kind)
+            {
+                say(&format!("boss_card_{}", d.key));
+            }
         }
         for t in &m.threats {
             let left = f64::from(t.lands) - m.now;
@@ -1688,8 +1777,10 @@ impl Smoke {
         let groups = g
             .content
             .area(m.area.area)
-            .map_or(0, |a| a.def.groups.len());
-        let all = (1u32 << groups) - 1;
+            .map_or(&[][..], |a| &a.def.groups);
+        // (What lies off the way is for whoever wants to: the thorough do it, and are asked about it elsewhere.)
+        let main = groups.iter().enumerate().filter(|(_, g)| !g.side);
+        let all = main.fold(0u32, |b, (i, _)| b | 1 << i);
         // The last there is in this release.
         let last = g.content.area(m.area.area).is_some_and(|a| {
             // (They are in the order of the campaign; several have the same level.)
@@ -1711,10 +1802,31 @@ impl Smoke {
             self.onward = 1.0;
             self.door = Some(msg);
         }
+        // (Whoever has a full bag sells the plain things at the next waystone, as people do.)
+        let stone = g
+            .content
+            .area(m.area.area)
+            .is_some_and(|a| a.def.waypoints.iter().any(|w| w.at.dist(h.pos) < 5.0));
+        let full =
+            stone && !self.player.by_hand() && self.dealer.is_none() && h.save.room(&g.content) < 4;
+        self.sells = (0..2).find(|r| full && !crate::logic::bag::heap(h, *r).is_empty());
         let cleared = m.area.cleared;
         let alive = m.foes.len();
         let bodies = g.view.bodies();
-        let won = last && cleared == all && r.won < 2.0;
+        // (And the story is told to its end, which is said, too: a picture of that.)
+        let told = atlas::next(&g.content, m, h.pos, |k| g.built.iter().any(|b| b == k));
+        let told = told.is_some_and(|n| n.words == atlas::END);
+        let over = last && cleared & all == all && told;
+        self.over = if over { self.over + dt } else { 0.0 };
+        if last
+            && g.hud
+                .banner
+                .as_ref()
+                .is_some_and(|b| b.0.starts_with("The road ends") && b.2 > 1.5)
+        {
+            self.shot("ending");
+        }
+        let won = over && self.over > 14.0;
         let level = h.save.sheet.level;
         let after = f32::from(level) * 1e6 + h.save.xp;
         let alone = r.session.state() == State::Alone;
@@ -1724,7 +1836,52 @@ impl Smoke {
                 break;
             }
         }
+        for (step, done) in &mut self.until {
+            if done.is_none() && h.save.story.contains_key(step) {
+                let far = friend.map(|f| f.pos.dist(h.pos));
+                godot_print!(
+                    "SMOKE: step {step} done after {:.0} s, the friend {}",
+                    self.t,
+                    far.map_or("is not there".into(), |d| format!("is {d:.0} m away"))
+                );
+                *done = Some((self.t, has));
+            }
+        }
         match self.role {
+            Role::Host | Role::Join if !self.until.is_empty() => {
+                if has && !self.friend[0] {
+                    self.friend[0] = true;
+                    godot_print!("SMOKE: a friend is here");
+                }
+                if self.t > self.told + 60.0 {
+                    self.told = self.t;
+                    let far = friend.map(|f| (f.info.downed, f.pos.dist(h.pos)));
+                    godot_print!(
+                        "SMOKE: at {:.0} s: down {}, at {:.0} {:.0}, friend (down, how far) {far:?}, cleared {:b}, {}",
+                        self.t,
+                        h.downed,
+                        h.pos.x,
+                        h.pos.z,
+                        m.area.cleared,
+                        self.leaves
+                    );
+                }
+                // (A little longer: the friend's own client has to hear of it, too.)
+                let all: Option<Vec<_>> = self.until.iter().map(|u| u.1).collect();
+                if let Some(all) = all.filter(|a| a.iter().all(|x| self.t > x.0 + 12.0)) {
+                    let s = format!(
+                        "played together for {:.0} s, {} times down, {:.0} damage taken, level {level}, done: {:?}",
+                        self.t, self.downs, self.hurt.1, self.until
+                    );
+                    let how = if all.iter().all(|x| x.1) {
+                        Ok(s)
+                    } else {
+                        Err(format!("a step without the friend: {s}"))
+                    };
+                    self.shot("end");
+                    self.end(g, how);
+                }
+            }
             Role::Host | Role::Join => {
                 let before = self.friend;
                 match self.friend {

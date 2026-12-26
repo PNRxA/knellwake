@@ -1,0 +1,56 @@
+{
+  "id": 25, "act": 2, "key": "rookery", "name": "The Rookery", "line": "Do not look up for too long.", "level": 14, "danger": 2.3, "sturdy": 1.3, "helpers": ["rookwife", "mourner"], "pieces": "act2", "seed": 5, "secs": [180, 600],
+  "size": [204, 188],
+  "ground": ["leaf_mould", "mud"],
+  "masses": { "thicket": 9, "rock": 3 },
+  "places": [
+    { "key": "edge", "piece": "wood_edge", "near": [0.06, 0.55], "way": true, "fire": true },
+    { "key": "ring", "piece": "nest_ring", "near": [0.22, 0.24], "way": true },
+    { "key": "giants", "piece": "fallen_giants", "near": [0.46, 0.14], "way": true },
+    { "key": "dell", "piece": "feather_dell", "near": [0.4, 0.48], "way": true, "fire": true },
+    { "key": "roots", "piece": "root_hollow", "near": [0.22, 0.82], "way": true },
+    { "key": "clearing", "piece": "clearing", "near": [0.5, 0.84], "way": true },
+    { "key": "nest", "piece": "nest_hill", "near": [0.74, 0.6], "way": true, "fire": true },
+    { "key": "barn", "piece": "barn_view", "near": [0.92, 0.24], "way": true, "fire": true },
+    { "key": "elm", "piece": "hollow_elm", "near": [0.72, 0.1] },
+    { "key": "far_ring", "piece": "nest_ring", "near": [0.9, 0.9] }
+  ],
+  "packs": [
+    {"key": "first", "at": "ring", "left": 1, "waves": [[{"foe": "rookwife", "n": 1, "within": 1, "more": false}, {"foe": "gaunt", "n": 9, "within": 3.5}]]},
+    {"key": "charge", "left": 1, "waves": [[{"foe": "rookwife", "n": 1, "within": 1, "more": false}, {"foe": "hurdle_ram", "n": 2, "within": 2}, {"foe": "stookling", "n": 5, "within": 3}]]},
+    {"key": "logs", "at": "giants/0", "left": 2, "waves": [[{"foe": "tatterjack", "n": 3, "within": 3}, {"foe": "gaunt", "n": 7, "within": 3}], [{"foe": "hurdle_ram", "n": 1, "within": 1, "place": "behind"}, {"foe": "stookling", "n": 6, "within": 3, "place": "behind"}]]},
+    {"key": "hanging", "at": "dell", "mood": "busy", "left": 1, "waves": [[{"foe": "rookwife", "n": 2, "within": 3, "more": false}, {"foe": "tatterjack", "n": 2, "within": 3}, {"foe": "mourner", "n": 2, "within": 2}]]},
+    {"key": "under", "at": "roots", "new": ["under roots"], "left": 2, "waves": [[{"foe": "gaunt", "n": 11, "within": 4, "buried": true}, {"foe": "gleaner", "n": 1, "within": 1, "place": "far"}]]},
+    {"key": "vane", "posts": 3, "left": 1, "waves": [[{"foe": "weathercock", "n": 2, "within": 1, "more": false}, {"foe": "rookwife", "n": 1, "within": 1, "more": false}, {"foe": "gaunt", "n": 6, "within": 3}]]},
+    {"key": "press", "at": "clearing", "left": 2, "waves": [[{"foe": "pressman", "n": 2, "within": 2, "more": false}, {"foe": "stookling", "n": 8, "within": 4}], [{"foe": "toper", "n": 2, "within": 2, "place": "left"}, {"foe": "gaunt", "n": 6, "within": 3}]]},
+    {"key": "climb", "mood": "walks", "left": 1, "waves": [[{"foe": "hurdle_ram", "n": 2, "within": 1.5}, {"foe": "gleaner", "n": 1, "within": 1}, {"foe": "gaunt", "n": 7, "within": 3}]]},
+    {"key": "mother", "at": "nest", "left": 0, "new": ["mother"], "waves": [[{"foe": "mother_rook", "n": 1, "within": 0, "more": false}, {"foe": "gaunt", "n": 5, "within": 4}]]},
+    {"key": "last", "at": "barn", "left": 3, "waves": [[{"foe": "tatterjack", "n": 2, "within": 2}, {"foe": "hurdle_ram", "n": 1, "within": 1}, {"foe": "stookling", "n": 8, "within": 4}], [{"foe": "pressman", "n": 1, "within": 1, "place": "far"}, {"foe": "rookwife", "n": 1, "within": 1, "more": false, "place": "far"}, {"foe": "gaunt", "n": 8, "within": 3, "place": "left"}]]},
+    {"key": "nests", "at": "far_ring", "off": true, "mood": "asleep", "left": 1, "waves": [[{"foe": "rookwife", "n": 2, "within": 3, "more": false}, {"foe": "gaunt", "n": 9, "within": 4}]]},
+    {"key": "elm", "at": "elm", "off": true, "mood": "busy", "left": 1, "waves": [[{"foe": "gleaner", "n": 2, "within": 2}, {"foe": "stookling", "n": 6, "within": 3}]]},
+    {"key": "strays", "off": true, "mood": "walks", "waves": [[{"foe": "gaunt", "n": 10, "within": 3}]]},
+    {"key": "strays_b", "off": true, "left": 1, "waves": [[{"foe": "tatterjack", "n": 2, "within": 2}, {"foe": "rookwife", "n": 1, "within": 1, "more": false}, {"foe": "stookling", "n": 5, "within": 3}]]},
+    {"key": "strays_c", "off": true, "mood": "asleep", "waves": [[{"foe": "hurdle_ram", "n": 2, "within": 2}, {"foe": "gaunt", "n": 7, "within": 3}]]},
+    {"key": "strays_d", "off": true, "waves": [[{"foe": "drover", "n": 1, "within": 1}, {"foe": "strawbeast", "n": 3, "within": 3, "more": false}, {"foe": "mourner", "n": 3, "within": 2}, {"foe": "gaunt", "n": 4, "within": 3}]]}
+  ],
+  "events": [
+    { "key": "ribbon", "name": "act2/ribbon", "text": "act2/ribbon_do", "place": "giants", "radius": 2.2, "hold": 2.5, "keep": 9999, "story": true, "gold": 20 },
+    { "key": "hook", "name": "act2/hook", "text": "act2/hook_do", "place": "clearing", "radius": 2.2, "hold": 2.5, "keep": 9999, "story": true, "gold": 20, "gives": "boots" },
+    { "key": "nine_rooks", "name": "act2/nine_rooks", "text": "act2/nine_rooks_do", "options": ["act2/rooks_feed", "act2/rooks_chase"], "place": "ring", "radius": 2.6, "keep": 9999, "story": true, "side": true, "choose": 2, "gold": 25, "loot": 1 }
+  ],
+  "people": [
+    { "who": "jory", "place": "edge", "by": [-2, -3.4], "yaw": 60, "says": [
+      { "text": "act2/jory_wood" }, { "text": "act2/jory_ribbon", "after": ["ribbon"] }, { "text": "act2/jory_hook", "after": ["ribbon", "hook"] } ] },
+    { "who": "jory", "place": "barn", "by": [6, -3.6], "yaw": 200, "after": ["mother"], "says": [ { "text": "act2/jory_barn" } ] }
+  ],
+  "lights": { "mesh": "nest_low", "r": 0.6 },
+  "strewn": [ { "mesh": "elm_a", "r": 0.7, "n": 38 }, { "mesh": "elm_b", "r": 0.7, "n": 30 }, { "mesh": "elm_stump", "r": 0.8, "n": 8 }, { "mesh": "nest_low", "r": 0.6, "n": 6 } ],
+  "finds": { "chest": 7, "shrine": 2, "note": 4, "gold": 11, "pot": 12 },
+  "notes": ["act2/letter_5", "act2/note_rooks", "act2/note_elm", "act2/note_searchers"],
+  "ways": [
+    { "place": "edge", "to": "rowanfall", "arrive": [210, 70] },
+    { "place": "elm", "to": "hollow_elm", "arrive": [9, 14] },
+    { "place": "barn", "to": "tithe_barn", "arrive": [20, 157], "after": ["ribbon", "hook", "mother", "last"] }
+  ],
+  "art": { "wetness": 0.02, "weather": { "leaves": 34 } }
+}

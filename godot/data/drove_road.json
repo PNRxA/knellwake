@@ -58,7 +58,7 @@
     {"wall":[117,155,138.57,153.77,1.100000023841858]},
     {"wall":[17,123,31.5,123.09,1.100000023841858]}
   ],
-  "danger": 2.299999952316284,
+  "danger": 1.7000000476837158,
   "events": [
     {"gold":14,"keep":9999,"key":"cow_1","lead":{"bolts":12,"foe":"ribbon_cow","near":10,"to":[207,112]},"name":"act2/cow_1","points":[[33,57]],"radius":4,"story":true,"text":"act2/lead_her"},
     {"gives":"gloves","gold":14,"keep":9999,"key":"cow_2","lead":{"bolts":12,"foe":"ribbon_cow","near":10,"to":[207,112]},"name":"act2/cow_2","points":[[95,109]],"radius":4,"story":true,"text":"act2/lead_her"},

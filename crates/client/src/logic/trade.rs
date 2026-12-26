@@ -67,7 +67,8 @@ pub fn stands(t: &TradeView, who: &str, room: usize, new: Option<bool>) -> Optio
     let (mine, theirs) = (&t.mine, &t.theirs);
     if mine.full {
         let n = lacks(room, &mine.laid, &theirs.laid).max(1);
-        let s = format!("Your bag is too full by {n}. Give something, or make room first.");
+        let things = if n == 1 { "thing" } else { "things" };
+        let s = format!("No room in your bag for {n} more {things}.");
         return Some((s, true));
     }
     if theirs.full {

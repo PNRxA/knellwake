@@ -2,7 +2,7 @@
 
 use knell_protocol::Item;
 use knell_sim::loot::{Described, describe};
-use knell_sim::{Content, Hero, Slot, Stat, V2};
+use knell_sim::{Content, Hero, Place, Slot, Stat, V2};
 
 pub const ROOM: usize = 24;
 /// From so near a thing can be taken up.
@@ -76,6 +76,18 @@ pub fn worn(c: &Content, hero: &Hero, slot: Slot) -> Option<Item> {
     hero.save.worn.iter().find(here).cloned()
 }
 
+/// What it has of each stat, all together, in the order in which they are named: first what its kind always has.
+pub fn sums(d: &Described) -> Vec<(Stat, f32)> {
+    let mut all: Vec<(Stat, f32)> = Vec::new();
+    for (s, v) in &d.stats {
+        match all.iter_mut().find(|x| x.0 == *s) {
+            Some(x) => x.1 += v,
+            None => all.push((*s, *v)),
+        }
+    }
+    all
+}
+
 /// Every stat that would change if `new` were put on in place of `old`.
 pub fn compare(new: &Described, old: Option<&Described>) -> Vec<(Stat, f32)> {
     let sum = |d: Option<&Described>, s: Stat| -> f32 {
@@ -89,6 +101,43 @@ pub fn compare(new: &Described, old: Option<&Described>) -> Vec<(Stat, f32)> {
     stats.dedup();
     let of = |s: Stat| (s, sum(Some(new), s) - sum(old, s));
     stats.into_iter().map(of).filter(|d| d.1 != 0.0).collect()
+}
+
+/// What of this rarity lies in the bag and can go all at once. Never what is worn, a relic, a charm, or what lies on the table of a
+/// trade; nor what this version does not know.
+pub fn heap(hero: &Hero, rarity: u8) -> Vec<usize> {
+    let lies = crate::logic::trade::placed(&hero.save.pack, hero.laid());
+    let loot = &hero.content().loot;
+    let plain = |i: &Item| {
+        i.rarity == rarity
+            && i.relic == 0
+            && describe(loot, i).is_some_and(|d| d.slot != Slot::Charm)
+    };
+    let all = hero.save.pack.iter().enumerate();
+    all.filter(|(n, i)| plain(i) && !lies.get(*n).copied().unwrap_or(false))
+        .map(|(n, _)| n)
+        .collect()
+}
+
+/// Sells that; how many it was, and for how much.
+pub fn sell_all(hero: &mut Hero, rarity: u8) -> (usize, u32) {
+    let c = hero.content().clone();
+    let all = heap(hero, rarity);
+    let sold = all
+        .iter()
+        .rev()
+        .filter_map(|i| hero.save.sell(&c, Place::Pack(*i)));
+    let gold: Vec<u32> = sold.collect();
+    (gold.len(), gold.iter().sum())
+}
+
+/// Takes that out of the bag.
+pub fn empty_out(hero: &mut Hero, rarity: u8) -> Vec<Item> {
+    let all = heap(hero, rarity);
+    all.iter()
+        .rev()
+        .map(|i| hero.save.pack.remove(*i))
+        .collect()
 }
 
 /// Puts on the thing at `i`; the old one takes its place in the bag.
@@ -180,6 +229,41 @@ mod tests {
     }
 
     #[test]
+    fn a_heap_goes_at_once_and_what_is_dear_to_one_stays() {
+        let c = Content::game().unwrap();
+        let mut h = Hero::new(c.clone(), Save::default(), 1);
+        let kept = Item {
+            rarity: 1,
+            ..item(1, 5)
+        };
+        let relic = Item {
+            relic: 1,
+            ..item(1, 5)
+        };
+        let (charm, unknown) = (item(50, 5), item(99, 5));
+        let all = [
+            item(1, 5),
+            kept.clone(),
+            relic.clone(),
+            charm.clone(),
+            unknown.clone(),
+            item(20, 7),
+            item(1, 5),
+        ];
+        h.save.pack = all.to_vec();
+        assert!(put_on(&mut h, 5));
+        assert_eq!(heap(&h, 0), [0, 5]);
+        let worth = 2 * h.save.worth(&c, &item(1, 5));
+        assert_eq!(sell_all(&mut h, 0), (2, worth));
+        assert_eq!(h.save.gold, worth);
+        let left = [kept.clone(), relic, charm, unknown];
+        assert_eq!(h.save.pack, left);
+        assert_eq!(h.save.worn, [item(20, 7)]);
+        assert_eq!(empty_out(&mut h, 1), [kept]);
+        assert_eq!((h.save.pack.len(), sell_all(&mut h, 1)), (3, (0, 0)));
+    }
+
+    #[test]
     fn the_bag_has_an_end() {
         let c = Content::game().unwrap();
         assert_eq!(c.growth.prices.pack, ROOM);
@@ -206,6 +290,14 @@ mod tests {
         assert!(d.iter().any(|x| x.0 == Stat::Health && x.1 > 0.0));
         assert!(d.iter().any(|x| x.0 == Stat::Guard && x.1 < 0.0));
         assert!(compare(&a, Some(&a)).is_empty());
+        // What is compared is what is shown: for each stat one line, and the change is the difference of the two lines.
+        let mut twice = a.clone();
+        twice.stats.extend(a.stats.clone());
+        let of = |all: &[(Stat, f32)], s| all.iter().find(|x| x.0 == s).map_or(0.0, |x| x.1);
+        for (s, v) in compare(&twice, Some(&b)) {
+            assert_eq!(v, of(&sums(&twice), s) - of(&sums(&b), s));
+            assert_eq!(sums(&twice).iter().filter(|x| x.0 == s).count().max(1), 1);
+        }
         assert_eq!(stat_line(Stat::Guard, 3.0), "+3% guard");
         assert_eq!(change_line(Stat::Guard, -3.0), "3% less guard");
         assert_eq!(change_line(Stat::Health, 12.0), "12 more health");

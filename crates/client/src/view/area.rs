@@ -1,11 +1,13 @@
 //! An area as `tools/artgen/area.py` built it: recipe of its ground, wall modules, props, lights, candles, rain. Any size; only what the picture shows costs anything.
 
+use super::pose::smooth;
 use super::topple::{Topple, Wall};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
-use godot::classes::{MeshInstance3D, Node3D, ShaderMaterial};
+use godot::classes::multi_mesh::TransformFormat;
+use godot::classes::{MeshInstance3D, MultiMesh, MultiMeshInstance3D, Node3D, ShaderMaterial};
 use godot::obj::NewAlloc;
 use godot::prelude::*;
 use serde::Deserialize;
@@ -16,6 +18,7 @@ use super::fx::{Fx, Rng, snap};
 use super::ground::{Ground, Studio};
 use super::hens::Hen;
 use super::lights::{Hue, PPM};
+use super::over::Over;
 use super::painter::{Inks, Painter, Recipe};
 
 type V3 = Vector3;
@@ -136,6 +139,9 @@ pub struct Desc {
     /// what is mended step by step: mesh, x, z, yaw, there from so many steps on, and until so many
     #[serde(default)]
     grows: Vec<(String, f32, f32, f32, u8, u8)>,
+    /// under one roof: the sun only comes through the gaps between its boards
+    #[serde(default)]
+    roofed: bool,
     /// the wheel of a mill: its hub. It turns as long as the first gate is open; shut, the brook stands over the ford
     #[serde(default)]
     wheel: Option<[f32; 3]>,
@@ -163,6 +169,12 @@ pub struct Desc {
     pub props: Vec<(String, f32, f32, f32, f32)>,
     #[serde(default)]
     pub gates: Vec<[f32; 5]>,
+    /// which of the gates are a wall of straw: it burns down, and ashes stay
+    #[serde(default)]
+    pub straw: Vec<usize>,
+    /// sea fog behind a way that is shut: middle, half its width, the line it ends at, depth
+    #[serde(default)]
+    pub bank: [f32; 4],
     #[serde(default)]
     pub spawns: Vec<Spawn>,
 }
@@ -293,6 +305,8 @@ struct Gate {
     /// 0 shut .. 1 open
     at: f32,
     open: bool,
+    /// what is left of a wall of straw once it has burnt; none: not straw
+    ash: Vec<Gd<MeshInstance3D>>,
     /// not iron: the brook that stands over its ford (`Area::spill`)
     low: bool,
 }
@@ -304,6 +318,8 @@ pub struct Area {
     root: Gd<Node3D>,
     live: Ground,
     things: Things,
+    /// what lies in the way and is stepped on
+    over: Over,
     /// flocks that still sit there, each with its birds
     crows: Vec<(V3, Vec<Gd<MeshInstance3D>>)>,
     /// milliseconds of the last frames: handing over the ground, building things
@@ -337,8 +353,58 @@ struct Sea {
     rafts: Vec<(Gd<MeshInstance3D>, [f32; 5])>,
 }
 
+/// A roof nobody sees: it only keeps the sun out, in long boards with a gap here and there. So the light comes down in bundles, and lies on whoever
+/// walks through them.
+fn roof(a: &Rc<Assets>, rect: [f32; 4]) -> Gd<MultiMeshInstance3D> {
+    const HIGH: f32 = 6.0;
+    const BOARD: f32 = 0.45;
+    let mut at: Vec<[f32; 3]> = Vec::new();
+    let (x0, x1) = (rect[0] - 12.0, rect[0] + rect[2] + 12.0);
+    for j in 0..((rect[3] + 24.0) / BOARD) as i32 {
+        let z = rect[1] - 12.0 + (j as f32 + 0.5) * BOARD;
+        // nine boards share their gaps, each a little further on: together they are one slanted slit
+        let mut g = Rng::new(9000 + (j / 11) as u64);
+        let (row, shut) = ((j % 11) as f32, j % 11 > 8);
+        let mut x = x0;
+        while x < x1 {
+            let long = g.range(5.0, 15.0);
+            let gap = g.range(0.35, 1.0);
+            let lean = row * BOARD * 1.1;
+            let to = if shut { long + gap } else { long };
+            at.push([x + lean + to * 0.5, z, to]);
+            x += long + gap;
+        }
+    }
+    let mut mm = MultiMesh::new_gd();
+    mm.set_transform_format(TransformFormat::TRANSFORM_3D);
+    mm.set_mesh(&a.plane);
+    mm.set_instance_count(at.len() as i32);
+    for (i, [x, z, long]) in at.into_iter().enumerate() {
+        // (they overlap: no light between two boards that lie close)
+        let b = Basis::from_scale(V3::new(long, 1.0, BOARD * 1.12));
+        mm.set_instance_transform(i as i32, Transform3D::new(b, V3::new(x, HIGH, z)));
+    }
+    let mut n = MultiMeshInstance3D::new_alloc();
+    n.set_multimesh(&mm);
+    n.set_cast_shadows_setting(ShadowCastingSetting::SHADOWS_ONLY);
+    n
+}
 impl Gate {
     fn put(&mut self) {
+        if !self.ash.is_empty() {
+            let gone = self.at > 0.62;
+            // (it leans and sinks before it is gone)
+            for m in &mut self.nodes {
+                let mut p = m.get_position();
+                p.y = -1.5 * smooth(0.35, 0.62, self.at);
+                m.set_position(p);
+                m.set_visible(!gone);
+            }
+            for m in &mut self.ash {
+                m.set_visible(self.at > 0.40);
+            }
+            return;
+        }
         for m in &mut self.nodes {
             let p = m.get_position();
             // (Height on the pixel grid as well, or it would shimmer.)
@@ -520,15 +586,17 @@ impl Area {
         };
         let flora = desc.plants.then(|| Flora::new(a, r, &root));
         let mut live = live;
-        if desc.plants {
+        if desc.plants && desc.day > 0.5 {
             live.tall = CROWNS;
         }
         let mut things = Things::default();
+        let mut over = Over::default();
         for (i, (mesh, x, z, yaw, sx, sy, sz, h)) in desc.place.iter().enumerate() {
             let b = Basis::from_axis_angle(V3::UP, yaw.to_radians())
                 * Basis::from_scale(V3::new(*sx, *sy, *sz));
             let at = Transform3D::new(b, snap(V3::new(*x, 0.0, *z)));
             things.add(a, mesh, i, at, *h);
+            over.add(a, mesh, at);
         }
         for (i, (mesh, p, s, h)) in desc.roofs.iter().enumerate() {
             let b = Basis::from_scale(V3::new(s[0], s[1], s[2]));
@@ -583,7 +651,16 @@ impl Area {
             }
             mm.set_visible_instance_count(of.len() as i32);
         }
+        let [x, w, z, d] = desc.bank;
+        resolve.set_shader_parameter("bank", &Vector4::new(x, w, z, d).to_variant());
         let mut gates = Vec::new();
+        resolve.set_shader_parameter(
+            "roofed",
+            &if desc.roofed { 1.0f32 } else { 0.0 }.to_variant(),
+        );
+        if desc.roofed {
+            root.add_child(&roof(a, desc.rect));
+        }
         let wheel = desc.wheel.map(|[x, y, z]| {
             let mut n = a.named("mill_wheel", 13.0, 39);
             n.set_position(snap(V3::new(x, y, z)));
@@ -598,7 +675,8 @@ impl Area {
             "railing"
         };
         let mut spill = None;
-        for [x0, z0, x1, z1, wide] in desc.gates.iter().copied() {
+        for (gate, [x0, z0, x1, z1, wide]) in desc.gates.iter().copied().enumerate() {
+            let straw = desc.straw.contains(&gate);
             let (dx, dz) = (x1 - x0, z1 - z0);
             let l = dx.hypot(dz);
             let n = (l / 2.25).round().max(1.0);
@@ -618,10 +696,24 @@ impl Area {
                 spill = Some([bed.x, bed.y, bed.z, bed.w]);
             }
             let mut nodes = Vec::new();
+            let mut ash = Vec::new();
             for i in 0..if water { 0 } else { n as usize } {
                 let u = (i as f32 + 0.5) / n;
-                let mut m = a.named(bar, 13.0, 40 + i);
+                let mut m = a.named(if straw { "straw_wall" } else { bar }, 13.0, 40 + i);
                 root.add_child(&m);
+                if straw {
+                    let b = Basis::from_axis_angle(V3::UP, yaw)
+                        * Basis::from_scale(V3::new(l / n / 2.05, 1.0, 1.2));
+                    let p = snap(V3::new(x0 + dx * u, 0.0, z0 + dz * u));
+                    m.set_transform(Transform3D::new(b, p));
+                    let mut left = a.named("straw_wall_ash", 13.0, 60 + i);
+                    left.set_transform(Transform3D::new(b, p));
+                    left.set_visible(false);
+                    root.add_child(&left);
+                    ash.push(left);
+                    nodes.push(m);
+                    continue;
+                }
                 let b = Basis::from_axis_angle(V3::UP, yaw)
                     * Basis::from_scale(V3::new(l / n / 2.25, 1.55, 1.6));
                 let p = V3::new(x0 + dx * u, 0.0, z0 + dz * u);
@@ -631,6 +723,7 @@ impl Area {
             gates.push(Gate {
                 low: water,
                 nodes,
+                ash,
                 at: 0.0,
                 open: false,
             });
@@ -642,6 +735,7 @@ impl Area {
             live,
             crows,
             things,
+            over,
             took: vec![],
             flora,
             assets: a.clone(),
@@ -776,6 +870,16 @@ impl Area {
     pub fn has_sea(&self) -> bool {
         self.sea.is_some()
     }
+    /// Something one can sit on: a gate in a field, within reach.
+    pub fn seat(&self, p: V3) -> bool {
+        let near = |m: &Place| (m.1 - p.x).hypot(m.2 - p.z) < 1.3;
+        let place = self.desc.place.iter();
+        place.filter(|m| m.0 == "field_gate").any(near)
+    }
+    /// How high one stands on what lies there.
+    pub fn step(&self, p: V3) -> f32 {
+        self.over.at(p)
+    }
     /// One can stand in water here.
     pub fn has_water(&self) -> bool {
         self.sea.is_some() || self.desc.day > 0.5
@@ -799,6 +903,11 @@ impl Area {
             return 2;
         }
         self.live.wetness(p)
+    }
+
+    /// How long the last arrival has waited for its ground.
+    pub fn waited(&self) -> std::time::Duration {
+        self.live.waited
     }
 
     /// Candles, lamps and rain round the centre of the picture. half = half its width and depth in metres.
@@ -833,9 +942,34 @@ impl Area {
             let to = if g.open { 1.0 } else { 0.0 };
             if g.at != to {
                 // (a flood takes two seconds to come)
-                let by = fx.real * if g.open || g.low { 0.55 } else { 2.5 };
+                let by = fx.real
+                    * match g.open {
+                        _ if !g.ash.is_empty() => 0.25,
+                        o if o || g.low => 0.55,
+                        _ => 2.5,
+                    };
                 g.at += (to - g.at).clamp(-by, by);
                 g.put();
+                if !g.ash.is_empty() {
+                    // four seconds: it catches at one end, stands in flames, sinks together
+                    let n = g.ash.len() as f32;
+                    for (i, m) in g.ash.iter().enumerate() {
+                        let u = (g.at * 1.35 - 0.35 * i as f32 / n).clamp(0.0, 1.0);
+                        let p = m.get_position();
+                        let high = 2.4 * smooth(0.0, 0.3, u) * (1.0 - 0.85 * smooth(0.5, 1.0, u));
+                        if u > 0.0 {
+                            let p = V3::new(p.x, (1.7 * (1.0 - u)).max(0.1), p.z);
+                            fx.blaze(p, 0.95, high, 13, i as f32 * 0.31);
+                            let soot = (fx.ramp_char(), 1.9, true);
+                            let lean = V3::new(1.1, 0.0, 0.0);
+                            let k = (10.0 * (1.0 - u * u)) as usize;
+                            let top = p + V3::UP * (0.6 * high);
+                            fx.plume(720 + i as u32, top, k, (lean, 2.6, 0.5), soot);
+                            fx.light(p + V3::UP, 4.5, 2.2 * (1.0 - u * u), Hue::Candle, i == 1);
+                        }
+                    }
+                    continue;
+                }
                 let n = fx.rng.below(g.nodes.len().max(1));
                 if let Some(m) = g.nodes.get(n).filter(|_| !g.low) {
                     let p = m.get_position();
@@ -1056,7 +1190,8 @@ mod tests {
         // travel to; the game wants nothing solid there.
         const PASSED: [&str; 5] = ["gatehouse_front", "lamp_hang", "swing", "ribbons", "shrine"];
         let mut ghosts = vec![];
-        for a in &c.areas {
+        // (What this release keeps shut need not be drawn from its newest data yet.)
+        for a in c.areas.iter().filter(|a| c.released(a.def.act)) {
             let path = format!("{gen_}area/{}/area.json", a.def.key);
             if !std::path::Path::new(&path).exists() {
                 // (Not built yet: the game keeps the way there shut.)

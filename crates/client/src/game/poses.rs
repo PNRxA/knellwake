@@ -72,6 +72,7 @@ pub fn warning(def: &AttackDef) -> Option<(Shape, bool)> {
         | Strike::Alarm { .. }
         | Strike::Drive { .. }
         | Strike::Turn {}
+        | Strike::Sluice { .. }
         | Strike::Beat {} => return None,
     })
 }
@@ -151,6 +152,7 @@ mod tests {
                         | Strike::Alarm { .. }
                         | Strike::Drive { .. }
                         | Strike::Turn {}
+                        | Strike::Sluice { .. }
                         | Strike::Beat {}
                 );
                 if warning(a).is_none() && !seen {

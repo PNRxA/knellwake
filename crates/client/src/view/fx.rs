@@ -410,6 +410,8 @@ pub struct Fx {
     pub centre: V3,
     /// earth and grass do not crack like stone
     pub soil: bool,
+    /// what falls out of the sky where the game says it is skulls
+    pub sky: Option<&'static str>,
     warnings: Vec<Warning>,
     novas: Vec<Nova>,
     tolls: Vec<Toll>,
@@ -514,6 +516,7 @@ impl Fx {
             sea: false,
             centre: V3::ZERO,
             soil: false,
+            sky: None,
             warnings: vec![],
             novas: vec![],
             tolls: vec![],
@@ -606,17 +609,43 @@ impl Fx {
     }
     /// Smoke that stands over a pot of wet straw and leans with the wind. It needs no memory, and no place among the sparks.
     pub fn reek(&mut self, seed: u32, p: V3, n: usize) {
-        let t = (self.t * 12.0).floor() / 12.0;
         let ramp = self.a.ramp.dust;
+        self.plume(
+            seed,
+            p,
+            n,
+            (V3::new(0.9, 0.0, 0.0), 1.8, 0.16),
+            (ramp, 0.6, false),
+        );
+    }
+    /// The same with a wind of its own: where it leans to, how high it goes, how far it spreads; its colour and shade.
+    pub fn plume(
+        &mut self,
+        seed: u32,
+        p: V3,
+        n: usize,
+        (lean, high, wide): (V3, f32, f32),
+        (ramp, level, big): (u8, f32, bool),
+    ) {
+        let t = (self.t * 12.0).floor() / 12.0;
         for i in 0..n {
             let turn = t * 0.30 + i as f32 / n as f32;
             let mut g = Rng::new(u64::from(seed) * 131 + i as u64 * 7 + turn.floor() as u64 * 7919);
             let u = turn.fract();
-            let q = p + V3::new(
-                0.9 * u * u + (0.03 + 0.16 * u) * g.range(-1.0, 1.0) + 0.08 * (u * 8.0 - t).sin(),
-                0.45 + 1.8 * u + 0.05 * g.unit(),
-                g.range(-0.06, 0.06),
-            );
+            let q = p
+                + lean * (u * u)
+                + V3::new(
+                    (0.03 + wide * u) * g.range(-1.0, 1.0) + 0.08 * (u * 8.0 - t).sin(),
+                    0.45 + high * u + 0.05 * g.unit(),
+                    g.range(-0.06, 0.06),
+                );
+            if big {
+                // billows that grow, turn and fray
+                let of = &self.a.sheet.smoke;
+                let cell = of[((u * of.len() as f32) as usize).min(of.len() - 1)];
+                self.sprite(q, cell, ramp, level, 10.0, 0.0, g.unit() < 0.5, 0.0);
+                continue;
+            }
             let of = if u < 0.18 {
                 &self.a.sheet.dustS
             } else {
@@ -625,7 +654,16 @@ impl Fx {
             // thick where it leaves the pot, a few flakes at the end
             let k = ((u - 0.18).max(0.0) / 0.82 * of.len() as f32) as usize;
             let cell = of[if u < 0.18 { 0 } else { k.min(of.len() - 1) }];
-            self.sprite(q, cell, ramp, 0.6 - 1.4 * u, 10.0, 0.0, g.unit() < 0.5, 0.0);
+            self.sprite(
+                q,
+                cell,
+                ramp,
+                level - 1.4 * u,
+                10.0,
+                0.0,
+                g.unit() < 0.5,
+                0.0,
+            );
         }
     }
     pub fn leaf(&mut self, p: V3, cell: u16, ramp: u8, level: f32, mirror: bool) {
@@ -690,6 +728,7 @@ impl Fx {
         match f {
             "dust" => &s.dust,
             "dustS" => &s.dustS,
+            "smoke" => &s.smoke,
             "dot1" => &s.dot1,
             "dot2" => &s.dot2,
             "dot3" => &s.dot3,
@@ -1106,6 +1145,13 @@ impl Fx {
         }
     }
     /// The boss's wheel breaks in pieces.
+    /// Gold comes down like rain.
+    pub fn coins(&mut self, at: V3, n: usize) {
+        self.toss("coin_loose", at, n, 3.6, 4.2);
+        let gold = self.a.ramp.gold;
+        self.twinkle(at, 12, 0.8, gold);
+        self.sparks(at, V3::UP, 16, 5.0, gold, 0.9);
+    }
     pub fn break_wheel(&mut self, x: Transform3D) {
         let c = x.origin;
         self.toss("bone", c, 10, 5.0, 6.0);
@@ -1584,6 +1630,11 @@ impl Fx {
     }
     /// Something falls from high above and is on the floor in `dur` seconds.
     pub fn fall(&mut self, mesh: &str, p: V3, size: f32, dur: f32, hot: bool) {
+        // by day nobody throws skulls: a bough out of her tree, a sheaf off his back
+        let (mesh, size, hot) = match self.sky.filter(|_| mesh == "skull") {
+            Some(m) => (m, 1.0, false),
+            None => (mesh, size, hot),
+        };
         let mut node = self.a.named(mesh, 13.0, 90 + self.falling.len() % 20);
         self.root.add_child(&node);
         node.set_visible(false);
@@ -2013,6 +2064,9 @@ impl Fx {
         self.dim_now += (self.dim - self.dim_now) * k;
         self.trauma = (self.trauma - dt * 1.5).max(0.0);
     }
+    pub fn ramp_char(&self) -> u8 {
+        self.a.ramp.char
+    }
     pub fn ramp_fire(&self) -> u8 {
         self.a.ramp.fire
     }
@@ -2066,9 +2120,18 @@ impl Fx {
             }
             if c.t > c.life {
                 c.fade += dt * 2.2;
-                param(&mut c.node, "fade", c.fade.clamp(0.001, 1.0));
             }
             let long = c.half.x.max(c.half.y).max(c.half.z);
+            // Small ones shrink away: eaten into, a clod of ten pixels has two holes and looks at us.
+            let small = long < 0.32;
+            if c.fade > 0.0 && !small {
+                param(&mut c.node, "fade", c.fade.clamp(0.001, 1.0));
+            }
+            let shape = if small {
+                c.b * Basis::from_scale(V3::splat((1.0 - c.fade).max(0.02)))
+            } else {
+                c.b
+            };
             let near = 1.0 - (c.p.y / 1.6).min(1.0);
             if near > 0.05 && c.fade < 0.5 && long > 0.08 {
                 shades.push((c.p, long * near, (long * 0.55).max(c.r * 1.3) * near));
@@ -2078,7 +2141,7 @@ impl Fx {
             if k != c.tick {
                 c.tick = k;
                 c.node
-                    .set_global_transform(Transform3D::new(c.b, snap(c.p)));
+                    .set_global_transform(Transform3D::new(shape, snap(c.p)));
             } else if !c.rest {
                 c.node.set_global_position(snap(c.p));
             }
@@ -2654,7 +2717,9 @@ impl Fx {
         self.strokes_mm.flush();
         self.flames.flush();
         self.marks.flush();
-        let tick = (self.t * 12.0).floor().to_variant();
+        // (reduced flash: fire sways, it does not dance)
+        let rate = if self.soft { 4.0 } else { 12.0 };
+        let tick = (self.t * rate).floor().to_variant();
         for m in &mut self.ticking {
             m.set_shader_parameter("tick", &tick);
         }

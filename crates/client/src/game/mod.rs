@@ -131,6 +131,10 @@ struct Game {
     barter: trade::Barter,
     /// Of which line the hint has been given.
     hinted: String,
+    /// How many had come home to the inn when we were there last.
+    mended: Option<usize>,
+    /// In which area we stand, and whether nothing further was open when we came or since.
+    ended: Option<(u8, bool)>,
     /// The friend the prompt speaks of.
     beside: Option<knell_protocol::PlayerId>,
     chart: Charts,
@@ -200,6 +204,8 @@ pub struct KnellGame {
     /// Being looked at: frames left, the first of two pictures.
     probe: Option<(u8, Option<Gd<godot::classes::Image>>)>,
     frames: u64,
+    /// Time that has passed and has not been played yet, in a test with friends.
+    late: f32,
     base: Base<Node>,
 }
 
@@ -304,9 +310,20 @@ impl INode for KnellGame {
             g.view.resize((size.x, size.y));
             g.apply();
         }
-        let steps = g.smoke.as_ref().map_or(1, |s| s.steps);
-        let dt = if steps > 1 { 1.0 / 60.0 } else { dt as f32 };
-        if steps > 1 {
+        let live = g.smoke.as_ref().is_some_and(|s| s.live);
+        let mut steps = g.smoke.as_ref().map_or(1, |s| s.steps);
+        if live {
+            // As many steps as time has passed: the world of a friend waits for nobody, however slowly this machine draws.
+            self.late = (self.late + dt as f32).min(1.0);
+            steps = (self.late * 60.0) as usize;
+            self.late -= steps as f32 / 60.0;
+        }
+        let dt = if steps > 1 || live {
+            1.0 / 60.0
+        } else {
+            dt as f32
+        };
+        if steps > 1 || live {
             // Playing fast: only now and then a frame is drawn, and those that are wanted.
             self.frames += 1;
             g.view.set_drawn(self.frames.is_multiple_of(12));
@@ -354,6 +371,11 @@ fn read_content(args: &HashMap<String, String>) -> Reading {
         names.split(',').map(read).collect::<Vec<String>>()
     });
     let all = args.contains_key("acts");
+    // (Whoever plays a release cannot open what is not in it.)
+    let (draft, all) = (
+        draft.filter(|_| cfg!(debug_assertions)),
+        all && cfg!(debug_assertions),
+    );
     std::thread::spawn(move || {
         let c = match draft {
             Some(new) => Content::draft(&new),
@@ -419,6 +441,8 @@ impl Game {
             question: None,
             barter: trade::Barter::default(),
             hinted: String::new(),
+            mended: None,
+            ended: None,
             beside: None,
             boss: String::new(),
             chores: 6.0,
@@ -824,6 +848,38 @@ impl Game {
                     r.save_in = Some(0.3);
                     self.audio.say(&self.view, "world/gold");
                 }
+            }
+            Do::SellAll(rarity) => {
+                if let Some(r) = &mut self.run {
+                    let (n, gold) = bag::sell_all(&mut r.hero, rarity);
+                    r.sold += n;
+                    r.save_in = Some(0.3);
+                    if n > 0 {
+                        self.stage
+                            .news
+                            .push((format!("Sold {n} things for {gold} gold"), GOLD));
+                        self.audio.say(&self.view, "world/gold");
+                    }
+                }
+                self.go(menus::CHEST);
+            }
+            Do::DropAll(rarity) => {
+                if let Some(r) = &mut self.run {
+                    let all = bag::empty_out(&mut r.hero, rarity);
+                    let m = &r.session.mirror;
+                    let ground = self.content.area(m.area.area).map(|a| &a.ground);
+                    // (Round about, so that each can be seen and none lies in a wall.)
+                    for (i, item) in all.into_iter().enumerate() {
+                        let (turn, far) = (i as f32 * 2.4, 0.5 + 0.32 * (i as f32).sqrt());
+                        let at = r.hero.pos + knell_sim::v2(turn.cos(), turn.sin()) * far;
+                        let at = ground.map_or(r.hero.pos, |g| g.free(at, 0.2, m.area.open));
+                        let beam = self.view.fx.loot(v3(at), stage::tier(&item));
+                        self.stage.loot.things.push((at, item, beam));
+                    }
+                    r.save_in = Some(0.5);
+                    self.audio.say(&self.view, "world/drop_common");
+                }
+                self.go(Screen::Bag { at: 0 });
             }
             Do::Reroll(at, i) => {
                 if let Some(r) = &mut self.run {
@@ -1656,7 +1712,7 @@ impl Game {
         match m.area.boss {
             Some(b) if b.phase > 0 => Mood::BossLate,
             Some(_) => Mood::Boss,
-            None if self.stage.lesser => Mood::Lesser,
+            None if self.stage.lesser.is_some() => Mood::Lesser,
             None if r.calm < 1.0 => Mood::Combat,
             None => Mood::Explore,
         }
@@ -1724,15 +1780,38 @@ impl Game {
             self.chores -= dt;
             if self.chores < 0.0 {
                 self.chores = 9.0 + (self.time * 7.3) % 11.0;
-                let n = (self.time * 3.1) as usize % 4;
-                let some = ["house/kettle", "house/pour", "house/anvil", "house/quench"];
-                self.audio
-                    .say(&self.view, some[if tamsin { n } else { n % 2 }]);
+                let mut some = vec!["house/kettle", "house/pour"];
+                if tamsin {
+                    some.extend(["house/anvil", "house/quench"]);
+                }
+                some.extend(there("dog").then_some("dog/pant"));
+                some.extend(there("penny").then_some("penny/bray"));
+                let n = (self.time * 3.1) as usize % some.len();
+                self.audio.say(&self.view, some[n]);
             }
         }
         let mended = run.map_or(0, |r| r.session.mirror.behind(&self.content, 2));
         let inn = area.def.key == "rowan_inn" && run.is_some();
         let (two, full) = ((1..3).contains(&mended), mended >= 3);
+        // The more have come home the more there is to be heard: an oven, hens, the sign in the wind, a fiddle.
+        if inn && self.mended != Some(mended) {
+            if self.mended.is_some_and(|m| m < mended) {
+                self.audio.say(&self.view, "step/someone_home");
+                self.audio.say(&self.view, "house/roof_mend");
+            }
+            self.mended = Some(mended);
+        }
+        if inn {
+            self.chores -= dt;
+            if self.chores < 0.0 {
+                self.chores = 8.0 + (self.time * 7.3) % 13.0;
+                let some = ["house/sign", "house/hens", "house/oven", "penny/step"];
+                let n = (self.time * 3.1) as usize % (1 + mended.min(3));
+                self.audio.say(&self.view, some[n]);
+            }
+        }
+        self.audio
+            .hold("house/fiddle_loop", on(inn && full, 0.35), 2.0);
         self.audio
             .hold("house/inn_two_loop", on(inn && two, 0.8), 2.0);
         self.audio
@@ -1744,6 +1823,7 @@ impl Game {
             ("windfall/roll_loop", self.stage.apples),
             ("step/lantern_loop", self.stage.lantern),
             ("thurifer/swing_loop", self.stage.censer),
+            ("thing/mill_loop", self.stage.mill),
         ] {
             self.audio.hold(name, (part * 8.0).round() / 8.0, 0.4);
         }
@@ -1755,6 +1835,17 @@ impl Game {
         let deep = depth == Some(knell_sim::Depth::Deep) && sea.is_some();
         self.audio.hold("world/current_loop", on(deep, 0.8), 0.8);
         // The Tidewife's two pieces are one: which of them one hears is up to the water.
+        let conducts = |f: &knell_sim::FoeView| {
+            let beats = self
+                .content
+                .foe(f.snap.kind)
+                .is_some_and(|d| d.beat.is_some());
+            beats && !matches!(f.snap.act, Does::Idle | Does::Hidden)
+        };
+        self.audio.time_of = run.and_then(|r| {
+            let m = &r.session.mirror;
+            m.foes.values().any(conducts).then_some(m.now / 1000.0)
+        });
         self.audio.pair = sea.map(|s| ("music/tidewife", "music/tidewife_high", s.level));
         let wind = self.stage.wind;
         self.audio.hold(
@@ -1797,19 +1888,27 @@ impl Game {
         // (An area may have several: the one who is up.)
         let boss = run.and_then(|r| {
             let m = &r.session.mirror;
-            let f = m.foes.get(&m.area.boss?.enemy)?;
+            let f = m.area.boss.and_then(|b| m.foes.get(&b.enemy));
+            let f = f.or_else(|| m.foes.get(&self.stage.lesser?))?;
             Some(self.content.foe(f.snap.kind)?.key.clone())
         });
         if let Some(b) = boss {
             self.boss = b;
         }
-        let bell = self
-            .content
-            .foes
-            .iter()
-            .any(|f| f.key == self.boss && f.has_bell());
-        let boss = (self.boss.as_str(), bell);
-        let piece = piece(self.mood(), &area.def.key, boss, mended);
+        let def = self.content.foes.iter().find(|f| f.key == self.boss);
+        let boss = (
+            self.boss.as_str(),
+            def.is_some_and(knell_sim::FoeDef::has_bell),
+        );
+        let mood = self.mood();
+        let up = matches!(mood, Mood::Boss | Mood::BossLate | Mood::Lesser);
+        let own = def.and_then(|d| d.fame.as_ref()?.piece.clone());
+        let piece = match own.filter(|_| up) {
+            // (The barn burns behind everybody.)
+            _ if self.stage.flight && mood != Mood::Defeat => "music/old_harrow_phase2".into(),
+            Some(own) => own,
+            None => piece(mood, &area.def.key, boss, mended),
+        };
         self.audio.step(dt, &piece);
     }
 
@@ -1820,6 +1919,10 @@ impl Game {
         self.beside = None;
         let hud = &mut self.hud;
         for (s, c) in self.stage.news.drain(..) {
+            // (The same warning over and over stands there once.)
+            if c == HOT {
+                hud.news.retain(|n| n.0 != s);
+            }
             hud.news.push((s, c, 0.0));
         }
         // (While somebody talks the news wait.)
@@ -1837,6 +1940,7 @@ impl Game {
         hud.arrows.clear();
         hud.mates.clear();
         (hud.boss, hud.card, hud.plate, hud.prompt) = (None, None, None, None);
+        hud.prompt_of = None;
         hud.task = None;
         hud.gauges = self.run.is_some() && self.screen == Screen::None;
         let Some(r) = &self.run else { return };
@@ -1888,11 +1992,24 @@ impl Game {
         });
         hud.slots = slots;
         hud.mates = Stage::mates(m);
+        let next = atlas::next(c, m, h.pos, |k| self.built.iter().any(|b| b == k));
+        // The last thing there was to do is done: said once, when the feast is over. (Not whenever one comes back.)
+        let ended = next.as_ref().is_some_and(|n| n.words == atlas::END);
+        if let Some((area, before)) = &mut self.ended {
+            if *area != m.area.area {
+                (*area, *before) = (m.area.area, ended);
+            } else if ended && !*before && r.won < 0.0 && r.calm > 2.0 && hud.banner.is_none() {
+                *before = true;
+                let more = "What comes after it comes with a later version. All you have left behind still waits for you";
+                hud.banner = Some(("The road ends here for now".into(), more.into(), -1.0));
+            }
+        } else {
+            self.ended = Some((m.area.area, ended));
+        }
         if let Some((_, s)) = self.chart.sheet.as_ref()
             && self.settings.corner_map
             && self.screen == Screen::None
         {
-            let next = atlas::next(c, m, h.pos, |k| self.built.iter().any(|b| b == k));
             let mut o = Vec::new();
             let (of, to) = ((&**c, m, &r.seen), (&*self.built, next.as_ref()));
             let right = hud.room(&self.view).0;
@@ -2032,8 +2149,11 @@ impl Game {
         } else if r.stone && near.is_none() {
             let s = "Waystone: travel, stash, smith";
             Some((key_of(Action::Use), s.into()))
-        } else if near.is_some() {
-            Some((key_of(Action::Use), "Take it".into()))
+        } else if let Some(item) = near.and_then(|i| Some(&self.stage.loot.things.get(i)?.1)) {
+            let what = describe(&c.loot, item).map_or("Take it".into(), |d| d.name);
+            let icon = menus::item_icon(hud, c, item);
+            hud.prompt_of = Some((icon, menus::rarity_color(item.rarity)));
+            Some((key_of(Action::Use), what))
         } else if let Some(e) = self
             .question
             .and_then(|i| c.area(m.area.area)?.def.events.get(i))
@@ -2126,6 +2246,11 @@ impl Game {
                 .view
                 .standing()
                 .map(|p| self.view.to_picture(p + Vector3::new(0.0, 0.95, 0.0))),
+            point: self
+                .stage
+                .me
+                .and_then(|m| self.view.figure(m))
+                .map(|f| self.view.to_picture(f.weapon_tip())),
             state: run.map(|r| r.session.state()),
             hosting: run.and_then(|r| r.session.hosting()),
             names,

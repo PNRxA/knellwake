@@ -54,9 +54,12 @@
   ],
   "groups": [],
   "people": [
-    {"who": "jory", "at": [10, -1.6], "yaw": 20, "says": [{"text": "act2/inn_meets"}, {"text": "act2/inn_work", "after": ["orchards/home"]}]},
+    {"who": "jory", "at": [10, -1.6], "yaw": 20, "says": [{"text": "act2/inn_meets"}, {"text": "act2/inn_work", "after": ["orchards/home"]}, {"text": "act2/jory_home_2", "after": ["tithe_barn/flight"]}]},
     {"who": "villager_a", "at": [7.6, 12.9], "yaw": 160, "after": ["orchards/home"], "says": [{"text": "act2/inn_aunt"}]},
     {"who": "villager_b", "at": [19, -2.6], "yaw": 220, "after": ["mill_brook/grind"], "says": [{"text": "act2/inn_miller"}]},
+    {"who": "villager_c", "at": [12.6, 14.6], "yaw": 200, "after": ["rowanfall/torch"], "says": [{"text": "act2/inn_linnet"}]},
+    {"who": "mum_pell", "at": [14.6, 11.6], "yaw": 190, "after": ["tithe_barn/flight"], "says": [{"text": "act2/inn_mum"}]},
+    {"who": "dad_pell", "at": [21, 13], "yaw": 250, "after": ["tithe_barn/flight"], "says": [{"text": "act2/inn_dad"}]},
     {"who": "osk", "at": [17, -1.4], "yaw": 200, "says": [{"text": "act2/inn_osk"}]},
     {"who": "tamsin", "at": [33.6, 16.8], "yaw": 180, "does": "smith", "says": [{"text": "act2/inn_tamsin"}]},
     {"who": "penny", "at": [25.8, -0.8], "yaw": 20, "does": "stash", "says": [{"text": "act2/inn_penny"}]},
