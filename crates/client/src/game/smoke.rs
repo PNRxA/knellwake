@@ -4,6 +4,8 @@
 //! the log), expects a friend who comes, is lost, and comes back. `--smoke=join --code-file=F`: joins. `--smoke=look`: pictures of
 //! the screens. Fixed steps and a fixed seed give the same pictures every time, as long as one plays alone.
 
+mod dealers;
+
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 
 use godot::classes::image::{Format, Interpolation};
@@ -112,6 +114,8 @@ pub struct Smoke {
     heard: BTreeSet<String>,
     /// The boss who is up: its key, when it was last seen up, and all that was shown and played, each once and in order.
     boss: Option<(String, f32, Vec<String>)>,
+    /// Trades instead of fighting.
+    dealer: Option<dealers::Dealer>,
     /// When the boss got up.
     rose: f32,
     /// Between two maps: when this frame began, and of each frame how long all of it was, our own part up to the figures, and all of our own part, in ms.
@@ -289,6 +293,7 @@ impl Smoke {
             leaves: String::new(),
             heard: BTreeSet::new(),
             boss: None,
+            dealer: args.get("trade").map(|t| dealers::Dealer::new(t)),
             rose: 0.0,
             frame: std::time::Instant::now(),
             frames: Vec::new(),
@@ -319,6 +324,9 @@ impl Smoke {
     pub fn input(&mut self, c: &Content, h: &Hero, m: &Mirror) -> Option<Input> {
         if self.role == Role::Tapes {
             return Some(self.inputs.pop_front().unwrap_or_default());
+        }
+        if self.dealer.is_some() {
+            return None;
         }
         let mut i = self.playing.then(|| self.bot.think(1.0 / 60.0, c, h, m))?;
         if self.ring_in < 1.2 {
@@ -778,6 +786,9 @@ impl Smoke {
             self.walk_menus(g);
             return;
         }
+        if self.dealer.is_some() {
+            return self.deal(g, dt);
+        }
         let meant = self.meant.take();
         let ok = self.player.before(g, meant, dt);
         let ok = ok.and_then(|()| self.player.check(g, dt));
@@ -909,7 +920,12 @@ impl Smoke {
                     g.settings.ease = 0;
                 }
                 if let Some((key, level)) = self.begin.clone()
-                    && let Err(e) = Self::somebody_at(g, &key, level)
+                    && let Err(e) = Self::somebody_at(g, &key, level).and_then(|()| {
+                        if self.dealer.is_some() {
+                            self.furnish(g)?;
+                        }
+                        Ok(())
+                    })
                 {
                     self.end(g, Err(e));
                 }

@@ -35,6 +35,8 @@ pub struct Settings {
     /// Nobody in our world sees anybody's internet address.
     pub hide_hosting: bool,
     pub hide_joining: bool,
+    /// Whoever asks to trade is refused without asking.
+    pub no_trades: bool,
     /// Instead of the one the game was built with.
     pub lilypad: String,
     pub keys: Bindings,
@@ -63,6 +65,7 @@ impl Default for Settings {
             ui: 0,
             hide_hosting: false,
             hide_joining: false,
+            no_trades: false,
             lilypad: String::new(),
             keys: Bindings::default(),
             last: None,

@@ -107,7 +107,7 @@ pub fn take_off(hero: &mut Hero, slot: Slot) -> bool {
     let Some(item) = worn(&c, hero, slot) else {
         return false;
     };
-    if hero.save.pack.len() >= ROOM {
+    if hero.save.room(&c) == 0 {
         return false;
     }
     hero.save.worn.retain(|w| *w != item);
@@ -132,7 +132,7 @@ impl<T> Around<T> {
 
     /// Takes it up, if there is room.
     pub fn take(&mut self, i: usize, hero: &mut Hero) -> Option<(Item, T)> {
-        if i >= self.things.len() || hero.save.pack.len() >= ROOM {
+        if i >= self.things.len() || hero.save.room(hero.content()) == 0 {
             return None;
         }
         let (_, item, t) = self.things.remove(i);

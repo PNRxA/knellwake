@@ -5,6 +5,7 @@ use knell_sim::loot::{Described, describe};
 use knell_sim::{Content, Hero, Place as Slotted, Slot};
 
 use super::between;
+use super::trade;
 use super::ui::Pen;
 use crate::logic::bag;
 use crate::logic::buttons::{Action, Bindings, name};
@@ -63,6 +64,14 @@ pub enum Screen {
         typed: String,
         from_title: bool,
     },
+    /// Whom to trade with, or whom to give this thing of the bag.
+    Friends {
+        gift: Option<usize>,
+    },
+    /// Both sides of a trade, and which page of each and of the bag is open.
+    Trade {
+        pages: [usize; 3],
+    },
     /// A question of the story, by number of the event.
     Choice {
         event: usize,
@@ -116,6 +125,17 @@ pub enum Do {
     ToTitle,
     Quit,
     Paste,
+    /// Asks this friend to trade.
+    Trade(PlayerId),
+    /// Gives them this thing of the bag.
+    Give(PlayerId, usize),
+    /// All that lies on our side of the table from now on.
+    Lay(knell_protocol::Laid),
+    Say(knell_protocol::ClientMsg),
+    /// The world is gentle from now on.
+    Gentle,
+    /// Ends a trade that was cut off without knowing how it ended for the other one.
+    Settle(usize),
 }
 
 pub struct Facts<'a> {
@@ -138,6 +158,10 @@ pub struct Facts<'a> {
     pub seen: Option<&'a crate::logic::atlas::Seen>,
     pub built: &'a [String],
     pub mirror: Option<&'a knell_sim::Mirror>,
+    /// Seconds since the offer on the table has changed, and whether it was their side.
+    pub changed: Option<(f32, bool)>,
+    /// One may agree to it by now.
+    pub ready: bool,
     /// What brings the story on.
     pub next: Option<crate::logic::atlas::Next>,
     pub tier: u8,
@@ -155,7 +179,9 @@ pub struct Facts<'a> {
 pub fn draw(p: &mut Pen, s: &mut Screen, f: &Facts, set: &mut Settings) -> Vec<Do> {
     let mut out = Vec::new();
     match s {
-        Screen::None => {}
+        Screen::None => trade::request(p, f, set),
+        Screen::Friends { gift } => trade::friends(p, f, *gift, &mut out),
+        Screen::Trade { pages } => trade::table(p, f, pages, &mut out),
         Screen::Title => title(p, f, &mut out),
         Screen::Wardens => wardens(p, f, &mut out),
         Screen::NewWarden { slot, name, look } => {
@@ -669,7 +695,14 @@ fn settings(
             {
                 changed |= p.tick(x, y + step * (i as f32 + 1.0), w, s, v);
             }
-            p.lines(x + 7.0, y + step * 3.0 + 14.0, w - 14.0, "While you host, your friends' addresses are hidden too. The connection server always sees everyone's address. In a shared game the host's difficulty applies.", DIM);
+            changed |= p.tick(
+                x,
+                y + step * 3.0,
+                w,
+                "Nobody asks me to trade",
+                &mut set.no_trades,
+            );
+            p.lines(x + 7.0, y + step * 4.0 + 14.0, w - 14.0, "While you host, your friends' addresses are hidden too. The connection server always sees everyone's address. In a shared game the host's difficulty applies.", DIM);
         }
         _ => {
             let rows = Action::ALL.len().div_ceil(2);
@@ -771,6 +804,9 @@ fn pause(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
             shown: false,
             copied: 9.0,
         }));
+    }
+    if !f.names.is_empty() && b(p, "Trade") {
+        out.push(Do::Go(Screen::Friends { gift: None }));
     }
     if f.online && b(p, "Join a friend") {
         out.push(Do::Go(Screen::Join {
@@ -967,6 +1003,12 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &Settings, out: &mut 
     let gx = x + 136.0;
     let gw = cell * ROW as f32 + 8.0;
     p.plate(gx, top, gw, 124.0, EDGE);
+    let lies = crate::logic::trade::placed(&hero.save.pack, hero.laid());
+    let to = match f.names.as_slice() {
+        [] => None,
+        [one] => Some(format!("Give to {}", one.1)),
+        _ => Some("Give to ...".to_owned()),
+    };
     for i in 0..bag::ROOM {
         let (cx, cy) = (
             gx + 5.0 + cell * (i % ROW) as f32,
@@ -974,6 +1016,7 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &Settings, out: &mut 
         );
         let h = p.spot(cx, cy, 25.0, 25.0);
         let item = hero.save.pack.get(i);
+        p.ui.names[h.index] = format!("bag {i}");
         let c = item.map_or(0x1a2038, |i| rarity_color(i.rarity));
         if h.on {
             p.fill(cx - 1.0, cy - 1.0, 27.0, 27.0, BONE, 1.0);
@@ -983,17 +1026,29 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &Settings, out: &mut 
         let slot = describe(&f.content.loot, item).map(|d| d.slot);
         p.icon(slot.map_or("bones", slot_icon), cx + 2.0, cy + 2.0);
         p.fill(cx + 2.0, cy + 21.0, 21.0, 2.0, c, 1.0);
+        // (What is being given to somebody stays where it is until that is decided.)
+        let away = lies.get(i).copied().unwrap_or(false);
+        if away {
+            p.fill(cx + 1.0, cy + 1.0, 23.0, 23.0, PANEL, 0.72);
+        }
         if h.on {
             *at = i;
             shown = Some((
                 item.clone(),
                 slot.and_then(|s| bag::worn(f.content, hero, s)),
             ));
-            if p.ui.other {
+            if p.ui.other && !away {
                 out.push(Do::Drop(i));
             }
+            if p.ui.third && !away {
+                match f.names.as_slice() {
+                    [] => {}
+                    [one] => out.push(Do::Give(one.0, i)),
+                    _ => out.push(Do::Go(Screen::Friends { gift: Some(i) })),
+                }
+            }
         }
-        if h.hit {
+        if h.hit && !away {
             out.push(Do::PutOn(i));
         }
     }
@@ -1045,7 +1100,40 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &Settings, out: &mut 
         .of(Action::Bag, p.ui.pad)
         .map_or(String::new(), name);
     let b = if p.ui.pad { "A" } else { "LMB" };
-    p.hints(&[(b, "Put on, take off"), ("X", "Drop"), (&k, "Close")]);
+    let mut all = vec![(b, "Put on, take off"), ("X", "Drop")];
+    if let Some(to) = &to {
+        all.push((if p.ui.pad { "Y" } else { "G" }, to));
+    }
+    all.push((&k, "Close"));
+    p.hints(&all);
+    aside(p, f, hero, (x, top + 180.0, w), out);
+}
+
+/// Trades that were cut off in the middle: what we gave is neither here nor there until we meet again.
+fn aside(p: &mut Pen, f: &Facts, hero: &Hero, (x, y, w): (f32, f32, f32), out: &mut Vec<Do>) {
+    let now = f.mirror.and_then(|m| m.trade.as_ref());
+    if now.is_some_and(|t| t.stage == knell_protocol::TradeStage::Settling) {
+        return;
+    }
+    let Some(d) = hero.save.deals.first() else {
+        return;
+    };
+    let what = crate::logic::trade::sum(&d.gives, |i| trade::thing(f.content, i));
+    let more = match hero.save.deals.len() {
+        1 => String::new(),
+        n => format!(" ({} more)", n - 1),
+    };
+    p.plate(x, y, w, 23.0, HOT);
+    let s = format!("Put aside for a trade with {}: {what}{more}", d.with);
+    p.text(Face::Small, x + 8.0, y + 14.0, &s, BONE);
+    if p.button(x + w - 134.0, y + 3.0, 130.0, "Settle without them") {
+        out.push(Do::Go(Screen::Ask {
+            question: format!("Settle without {}?", d.with),
+            warning: "You keep both sides. Better: meet once more.".into(),
+            yes: Box::new(Do::Settle(0)),
+            back: Box::new(Screen::Bag { at: 0 }),
+        }));
+    }
 }
 
 fn invite(

@@ -389,7 +389,7 @@ fn stone_name(key: &str) -> String {
 const MAP: (f32, f32) = (470.0, 226.0);
 
 /// Where the places of the vale lie on its map, as parts of the paper, and which way leads to them.
-const VALE: [(&str, f32, f32, &str); 12] = [
+const VALE: [(&str, f32, f32, &str); 15] = [
     ("lych_lane", 0.10, 0.86, ""),
     ("gatehouse", 0.17, 0.60, "lych_lane"),
     ("almonry", 0.36, 0.72, "gatehouse"),
@@ -400,7 +400,10 @@ const VALE: [(&str, f32, f32, &str); 12] = [
     ("belfry_court", 0.52, 0.22, "undercroft"),
     ("drove_road", 0.32, 0.32, "belfry_court"),
     ("rowan_inn", 0.12, 0.36, "drove_road"),
-    ("rowanfall", 0.24, 0.12, "rowan_inn"),
+    ("orchards", 0.05, 0.13, "rowan_inn"),
+    ("root_cellar", 0.13, 0.05, "orchards"),
+    ("mill_brook", 0.22, 0.20, "orchards"),
+    ("rowanfall", 0.33, 0.09, "mill_brook"),
     ("saltmere", 0.89, 0.14, "rowanfall"),
 ];
 

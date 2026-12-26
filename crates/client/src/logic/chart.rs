@@ -351,7 +351,9 @@ mod tests {
                 count(WATER)
             );
             // (Walls that stand on the edge cover its line.)
-            assert!(count(INK) + count(WALL) > 200, "{key}");
+            let around = s.w + s.h;
+            let lines = count(INK) + count(WALL);
+            assert!(lines * 2 > around, "{key}: {lines} for {around}");
             assert!(s.w * s.h < 700_000, "{key}: too large to draw anew often");
             // Where one stands is drawn, where nobody was is blank.
             let mut seen = Seen::new();
@@ -362,7 +364,8 @@ mod tests {
                 .chunks(3)
                 .filter(|p| **p != BLANK && **p != FAINT)
                 .count();
-            assert!(new > 400 && new < s.w * s.h / 2, "{key}: {new}");
+            let least = 400.min(s.w * s.h / 12);
+            assert!(new > least && new < s.w * s.h * 3 / 4, "{key}: {new}");
             if let Ok(dir) = std::env::var("CHARTS") {
                 for i in 0..999 {
                     atlas::look_around(

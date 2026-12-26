@@ -77,10 +77,10 @@ pub fn next(c: &Content, m: &Mirror, me: V2, open: impl Fn(&str) -> bool) -> Opt
     let a = c.area(m.area.area)?;
     let say = |words: String, at| Some(Next { words, at });
     let undone = |k: &&String| !m.all_done(c, std::slice::from_ref(*k));
-    let on = a.def.exits.iter().find(|e| {
-        let to = c.leads(&e.to);
-        open(&e.to) && to.is_some_and(|b| b.def.level >= a.def.level && b.def.id != a.def.id)
-    });
+    // (They are in the order of the campaign; the level says nothing, several have the same.)
+    let place = |key: &str| c.areas.iter().position(|x| x.def.key == key);
+    let later = |to: &str| c.leads(to).is_some() && place(to) > place(&a.def.key);
+    let on = a.def.exits.iter().find(|e| open(&e.to) && later(&e.to));
     let needed: Vec<&String> = on.iter().flat_map(|e| &e.after).filter(undone).collect();
     // Something to do that the way depends on; the nearest first.
     let events = needed.iter().filter_map(|k| a.def.event(k));
@@ -149,6 +149,15 @@ mod tests {
             let n = next(&c, &m, a.def.start, |_| true);
             let n = n.unwrap_or_else(|| panic!("{}: nothing to do", a.def.key));
             println!("{}: {}", a.def.key, n.words);
+            // Nobody is sent back.
+            let here = c.areas.iter().position(|x| x.def.key == a.def.key);
+            for b in c.areas.iter().take(here.unwrap()) {
+                let back = [
+                    format!("Go on to {}", b.def.name),
+                    format!("Fight your way through to {}", b.def.name),
+                ];
+                assert!(!back.contains(&n.words), "{}: {}", a.def.key, n.words);
+            }
             assert!(
                 !n.words.contains("act1/") && !n.words.ends_with(' '),
                 "{n:?}"

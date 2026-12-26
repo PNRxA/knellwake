@@ -8,6 +8,7 @@ mod players;
 pub mod poses;
 mod smoke;
 mod stage;
+mod trade;
 mod ui;
 
 use std::cell::RefCell;
@@ -77,8 +78,6 @@ struct Run {
     /// Things one had at the beginning, and things sold since: nothing else may disappear.
     began: usize,
     sold: usize,
-    /// How often all were down since the last group was cleared.
-    falls: u32,
 }
 
 impl Run {
@@ -129,6 +128,9 @@ struct Game {
     boss: String,
     /// The event that would ask us something here.
     question: Option<usize>,
+    barter: trade::Barter,
+    /// The friend the prompt speaks of.
+    beside: Option<knell_protocol::PlayerId>,
     chart: Charts,
     /// Whom one could ask to speak.
     asks: Option<Line>,
@@ -413,6 +415,8 @@ impl Game {
             time: 0.0,
             talk: Talk::default(),
             question: None,
+            barter: trade::Barter::default(),
+            beside: None,
             boss: String::new(),
             chores: 6.0,
             chart: Charts::default(),
@@ -664,7 +668,6 @@ impl Game {
             stone: false,
             began,
             sold: 0,
-            falls: 0,
         });
         self.trouble.clear();
         self.go(Screen::None);
@@ -886,6 +889,33 @@ impl Game {
                     self.trouble = e.0;
                 }
             }
+            Do::Trade(p) => self.ask_friend(p, None),
+            Do::Give(p, i) => self.ask_friend(p, Some(i)),
+            Do::Lay(laid) => {
+                if let Some(r) = &mut self.run {
+                    let msg = r.hero.offer(laid);
+                    r.session.say(msg);
+                }
+            }
+            Do::Say(msg) => {
+                if let Some(r) = &mut self.run {
+                    r.session.say(msg);
+                }
+            }
+            Do::Gentle => {
+                self.settings.ease = knell_sim::GENTLE;
+                self.store();
+                self.go(Screen::None);
+            }
+            Do::Settle(i) => {
+                if let Some(r) = &mut self.run
+                    && r.hero.save.settle_alone(i)
+                {
+                    r.save_in = Some(0.0);
+                    self.audio.say(&self.view, "penny/pack");
+                }
+                self.go(Screen::Bag { at: 0 });
+            }
             Do::Copy(s) => DisplayServer::singleton().clipboard_set(&s),
             Do::Kick(p) => {
                 self.trouble.clear();
@@ -993,6 +1023,8 @@ impl Game {
         if self.run.is_some() && !halted {
             self.play(dt);
         }
+        self.trades(dt);
+        self.kindly();
         // (Also while the world waits: what is put on, sold or thrown away in the bag is saved with the bag still open.)
         if let Some(r) = &mut self.run
             && let Some(t) = &mut r.save_in
@@ -1282,8 +1314,27 @@ impl Game {
             self.stage.hear("bell/toll_weak", 1.0, None);
         }
         let c = self.content.clone();
+        let deals = r.hero.save.deals.clone();
+        let whom = r.session.mirror.trade.as_ref().map(|t| t.with);
         for s in r.session.update(dt, &input, &mut r.hero) {
             match s {
+                // What is given to somebody is on the disk before they hear of it.
+                Show::Own(Out::SaveThen(msg)) => {
+                    let host = matches!(msg, ClientMsg::TradeLogged(_));
+                    broken::moment(if host { "log" } else { "aside" });
+                    r.save_in = None;
+                    let msg = match self.saves.store(r.slot, &r.character()) {
+                        Ok(()) => msg,
+                        Err(e) => {
+                            self.stage.news.push((format!("Saving failed: {e}"), HOT));
+                            r.hero.cannot(&msg)
+                        }
+                    };
+                    broken::moment(if host { "logged" } else { "held" });
+                    r.session.say(msg);
+                    broken::said();
+                }
+                Show::Own(Out::Save) => r.save_in = Some(0.0),
                 Show::Own(o) => {
                     if matches!(o, Out::Level(_)) {
                         r.save_in = Some(0.2);
@@ -1313,17 +1364,13 @@ impl Game {
                         }
                         _ => {}
                     }
-                    match &msg {
-                        ServerMsg::Area(a) if a.cleared != self.stage.cleared => r.falls = 0,
-                        ServerMsg::Wake { .. } => {
-                            r.falls += 1;
-                            let own = !matches!(r.session.state(), State::Away { .. });
-                            if own && hints(r.falls, self.settings.ease) {
-                                let s = "Too hard? You can lower the difficulty in the settings at any time";
-                                self.stage.news.push((s.into(), GREEN));
-                            }
+                    if let ServerMsg::TradeOver { why } = &msg {
+                        let who = whom.and_then(|w| m.friends.get(&w));
+                        let who =
+                            who.map_or("Your friend".into(), |f| f.info.sheet.name.to_string());
+                        if let Some(s) = crate::logic::trade::why(*why, &who) {
+                            self.stage.news.push((s, DIM));
                         }
-                        _ => {}
                     }
                     if let ServerMsg::Left { player, why } = &msg {
                         let _ = (player, why);
@@ -1384,6 +1431,13 @@ impl Game {
                 }
             }
         }
+        let still = |d: &knell_sim::Deal| r.hero.save.deals.iter().any(|x| x.id == d.id);
+        let over = !deals.iter().all(still);
+        if over {
+            broken::moment("done");
+            self.settled(&deals);
+        }
+        let Some(r) = &mut self.run else { return };
         if let Some(a) = c.area(r.session.mirror.area.area)
             && atlas::look_around(&mut r.seen, a, r.hero.pos)
         {
@@ -1735,6 +1789,8 @@ impl Game {
     // ---- Gauges --------------------------------------------------------------------------------
 
     fn gauges(&mut self, dt: f32) {
+        let beside = self.beside();
+        self.beside = None;
         let hud = &mut self.hud;
         for (s, c) in self.stage.news.drain(..) {
             hud.news.push((s, c, 0.0));
@@ -1966,7 +2022,7 @@ impl Game {
             };
             Some((key_of(Action::Use), s))
         } else {
-            c.area(m.area.area).and_then(|a| {
+            let way = c.area(m.area.area).and_then(|a| {
                 let e = a.def.exits.iter().find(|e| {
                     h.pos.dist(V2 {
                         x: e.at[0],
@@ -1987,7 +2043,11 @@ impl Game {
                     },
                     s.to_string(),
                 ))
-            })
+            });
+            let friend = beside.filter(|_| way.is_none() && r.calm > 1.0);
+            self.beside = friend.as_ref().map(|f| f.0);
+            let trade = friend.map(|f| (key_of(Action::Use), format!("Trade with {}", f.1)));
+            way.or(trade)
         };
         // The pointer of the game: a small cross, lighter over an enemy.
         if !pad && self.smoke.is_none() {
@@ -2050,6 +2110,8 @@ impl Game {
             seen: run.map(|r| &r.seen),
             built: &self.built,
             mirror: run.map(|r| &r.session.mirror),
+            changed: self.barter.changed,
+            ready: self.barter.ready_in <= 0.0,
             next: run.and_then(|r| {
                 let m = &r.session.mirror;
                 atlas::next(&self.content, m, r.hero.pos, |k| {
@@ -2104,23 +2166,6 @@ impl Game {
     }
 }
 
-/// Whether the game says that it can be made easier: at the third fall in the same fight, once.
-fn hints(falls: u32, ease: u8) -> bool {
-    falls == 3 && ease > 0
-}
-
 fn run_look(r: Option<&Run>) -> u8 {
     r.map_or(0, |r| r.hero.save.sheet.look[0])
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn the_hint_comes_once_in_a_fight_and_not_in_a_gentle_game() {
-        let said = |ease| (1..20).filter(|f| hints(*f, ease)).count();
-        assert_eq!((said(0), said(1), said(2)), (0, 1, 1));
-        assert!(hints(3, 1));
-    }
 }

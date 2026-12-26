@@ -144,6 +144,9 @@ pub fn of_foe(kind: &str, what: &str) -> (String, f32) {
         ("root", _) => "root/hurt",
         // (Its scream is its death.)
         ("shriekroot", "death") => "shriekroot/attack",
+        ("windfall", "attack" | "hurt" | "death") => "windfall/burst",
+        ("windfall", _) => "windfall/idle",
+        ("toper_home", _) => "toper/home",
         ("candle", "death") => "elite/snuff",
         ("candle", _) => "elite/candle_loop",
         ("open_grave", "death") => "thing/grave_close",
@@ -186,6 +189,8 @@ pub fn of_attack(kind: &str, attack: &str) -> ((String, f32), Option<(String, f3
         // (The wheel has a loop of its own.)
         ("wheelbearer", _) => own("wheelbearer/sweep"),
         ("stookling", "flare") => own("stookling/flare"),
+        ("windfall", "bump") => own("windfall/bump"),
+        ("toper", "fall") => own("toper/fall"),
         ("hurdle_ram", "charge") => own("hurdle_ram/charge"),
         ("gleaner", "sweep") => own("gleaner/sweep"),
         ("pressman", "cask") => own("pressman/cask_burst"),
@@ -613,6 +618,7 @@ mod tests {
             include_str!("../game/menus.rs"),
             include_str!("../game/between.rs"),
             include_str!("../game/ui.rs"),
+            include_str!("../game/trade.rs"),
         ];
         let lines = code.iter().flat_map(|c| c.lines());
         let lines = lines.filter(|l| !l.trim_start().starts_with("//"));
@@ -684,7 +690,8 @@ mod tests {
         let (m, c) = (manifest(), Content::game().unwrap());
         let has = |n: &str| assert!(find(&m, n).is_some(), "{n}");
         (1..9).for_each(|n| has(&format!("scrivener/letter_{n}")));
-        for f in &c.foes {
+        // (Friends strike at nobody, and nobody at them; what they say is a murmur.)
+        for f in c.foes.iter().filter(|f| !f.friend) {
             for a in &f.attacks {
                 let (warns, lands) = of_attack(&f.key, &a.key);
                 has(&warns.0);

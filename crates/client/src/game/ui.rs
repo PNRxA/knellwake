@@ -20,6 +20,8 @@ pub struct Ui {
     accept: bool,
     pub back: bool,
     pub other: bool,
+    /// Giving something away: Y, or G.
+    pub third: bool,
     go: (i32, i32),
     /// Which thing is being dragged.
     drag: Option<usize>,
@@ -90,6 +92,7 @@ impl Ui {
         self.other = b.was(Button::Pad(2))
             || b.was(Button::Key(key::SPECIAL | 8))
             || letters && b.was(Button::Key('X' as i32));
+        self.third = b.was(Button::Pad(3)) || letters && b.was(Button::Key('G' as i32));
         if self.go != (0, 0) && !self.last.is_empty() {
             let before = self.focus;
             self.walk();
