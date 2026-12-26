@@ -112,6 +112,8 @@ Friends can be in different areas of one world at once; an area without anybody 
 To say something that is not fighting: `session.say(ClientMsg::Chat(Text::new(..)))`, `Ping`, `Exit { exit }` (index in the area; the
 world checks distance and groups). After changing looks: `ClientMsg::Sheet(hero.save.sheet.clone())`.
 
+`hero.struggles(&mirror)`: they have gone down three times at about the same place (25 m), in their own world, which is not gentle: a good moment to offer it, once. Then call `hero.gentle_asked()`, whatever they answer; it is kept in the save, and nobody asks again.
+
 ### Playing with friends
 
 ```rust

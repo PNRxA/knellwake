@@ -24,6 +24,8 @@ const MERCY: f32 = 0.35;
 /// A button pressed so shortly before it is possible still counts.
 const EARLY: f32 = 0.35;
 const FLINCH: f32 = 0.22;
+/// Falls are at the same place if they are no farther apart.
+const SAME_PLACE: f32 = 25.0;
 /// A shrine strengthens those who are as near as this.
 const BLESSES: f32 = 9.0;
 /// States a second.
@@ -182,6 +184,8 @@ pub struct Hero {
     /// Seconds until something that goes round can hit us again.
     brushed: f32,
     /// What we have laid out in a trade, the room we have told, and whether there is one.
+    /// Where we have gone down since we began to play: area and place.
+    falls: Vec<(u8, V2)>,
     pub(crate) laid: Laid,
     pub(crate) told_room: u8,
     pub(crate) trading: bool,
@@ -266,6 +270,7 @@ impl Hero {
             powers: rules.into_iter().map(Power::from).collect(),
             pending: Vec::new(),
             brushed: 0.0,
+            falls: Vec::new(),
             laid: Laid::default(),
             told_room: 0,
             trading: false,
@@ -571,6 +576,23 @@ impl Hero {
 
     fn begin(&mut self, act: HeroAct) {
         (self.act, self.since) = (act, 0.0);
+    }
+
+    /// Whether it is time to offer a gentle world: they have gone down three times at about the same
+    /// place, in a world of their own that is not gentle, and nobody has asked them before. Then
+    /// call [`Self::gentle_asked`], whatever they answer.
+    pub fn struggles(&self, m: &Mirror) -> bool {
+        let Some((area, at)) = self.falls.last() else {
+            return false;
+        };
+        let here = |f: &&(u8, V2)| f.0 == *area && f.1.dist(*at) < SAME_PLACE;
+        let often = self.falls.iter().filter(here).count() >= 3;
+        often && !self.save.asked && m.ease != crate::GENTLE && self.is_host(m)
+    }
+
+    /// They have been asked, and will not be again.
+    pub fn gentle_asked(&mut self) {
+        self.save.asked = true;
     }
 
     /// Seconds until our own blow lets us walk again. (A dodge breaks it off at once.)
@@ -1344,6 +1366,7 @@ impl Hero {
             self.downed = true;
             (self.blow, self.dodging, self.lifting, self.wants) = (None, None, None, None);
             self.begin(HeroAct::Downed);
+            self.falls.push((m.area.area, self.pos));
             out.push(Out::Down);
             out.push(Out::Send(ClientMsg::Downed));
         }

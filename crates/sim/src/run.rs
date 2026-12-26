@@ -144,6 +144,8 @@ pub struct Run {
     pub(crate) root_in: Vec<f32>,
     pub nets: Vec<(EnemyId, EnemyId)>,
     pub events: Vec<Going>,
+    /// Waves of events that have been worth something: event and wave.
+    pub(crate) paid: BTreeSet<(usize, usize)>,
     /// Events that were won in this step.
     pub won: Vec<usize>,
     /// Packs that have just woken.
@@ -212,6 +214,7 @@ impl Run {
             fires: Fires::default(),
             furrows: VecDeque::new(),
             levers: vec![],
+            paid: BTreeSet::new(),
             gust: None,
             gale: 0.0,
             ways: 0,

@@ -61,7 +61,7 @@ How dangerous it is: the part of their health a bot loses for each pack that ove
 | --- | --- | --- | --- | --- | --- |
 | `drove_road` 6 | 224 x 168 | 226 | 424 | 12 % | 10 to 18 |
 | `orchards` 4 | 208 x 176 | 227 | 353 | 15 % | 10 to 15 |
-| `mill_brook` 4 | 220 x 172 | 380 | 472 | 12 % | 16 to 20 |
+| `mill_brook` 4 | 220 x 172 | 251 | 432 | 12 % | 11 to 19 |
 
 `rowan_inn` and the side place `root_cellar` are made by hand.
 

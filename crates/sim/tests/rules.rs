@@ -756,3 +756,56 @@ fn a_gentle_world_gives_a_second_chance() {
     let (outs, _, down) = blow(NORMAL, 20.0);
     assert!(!outs.iter().any(|o| matches!(o, Out::Spared)) && down);
 }
+
+/// Whoever goes down three times at one place is asked once whether they want it gentler.
+#[test]
+fn a_gentle_world_is_offered_once() {
+    let mut t = small(3);
+    t.join("Ada");
+    t.join("Bryn");
+    t.players.iter_mut().for_each(|p| p.passive = true);
+    t.run(0.3, |_| false);
+    let falls = |t: &mut Table, k: usize, at: V2| {
+        let p = &mut t.players[k];
+        (p.hero.pos, p.hero.hp) = (at, 1.0);
+        let me = p.id;
+        let blow = Zone {
+            at: p.mirror.now as u32,
+            kind: ZoneKind::Attack { kind: 1, attack: 0 },
+            pos: at.into(),
+            radius: 40,
+            windup: 0,
+            life: 500,
+            damage: 200,
+        };
+        let c = t.content.clone();
+        p.mirror.take(&c, &ServerMsg::Zone(blow));
+        assert!(t.run(4.0, |t| t.players[k].hero.downed), "down");
+        // (Until the world has heard of it.)
+        t.run(0.3, |_| false);
+        let up = ServerMsg::Lifted {
+            player: me,
+            by: None,
+        };
+        let p = &mut t.players[k];
+        p.hero.take(&p.mirror, &up);
+        p.mirror.dangers.clear();
+        p.hero.hp = 9999.0;
+        t.run(2.0, |_| false);
+        assert!(!t.players[k].hero.downed);
+    };
+    let here = v2(-4.0, 4.0);
+    falls(&mut t, 0, here);
+    falls(&mut t, 0, here + v2(3.0, 0.0));
+    assert!(!t.players[0].hero.struggles(&t.players[0].mirror));
+    falls(&mut t, 0, here);
+    let p = &mut t.players[0];
+    assert!(p.hero.struggles(&p.mirror));
+    p.hero.gentle_asked();
+    assert!(!p.hero.struggles(&p.mirror));
+    // (A guest has no say in it.)
+    for _ in 0..3 {
+        falls(&mut t, 1, here);
+    }
+    assert!(!t.players[1].hero.struggles(&t.players[1].mirror));
+}

@@ -491,8 +491,16 @@ impl Run {
         if alive <= 2
             && let Some(wave) = e.waves.get(n)
         {
+            // (Nobody grows by failing again and again, or by holding on for ever: each wave is worth
+            // something once, and of those who only come to be held off, the first.)
+            let round = self.events[i].waves;
+            let pays = self.paid.insert((i, n)) && (e.defend <= 0.0 || round == 0);
             self.events[i].waves += 1;
+            let from = self.foes.len();
             self.spawn(c, EVENT + i, wave, there, true);
+            for f in &mut self.foes[from..] {
+                f.spent |= !pays;
+            }
         }
     }
 

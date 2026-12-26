@@ -52,6 +52,8 @@ pub struct Save {
     pub undealt: Vec<DealId>,
     /// Those that counted in this player's own world, whoever they were between.
     pub judged: Vec<DealId>,
+    /// They have been asked once whether they want it gentler (`Hero::struggles`).
+    pub asked: bool,
 }
 
 /// How a part of the story is called in a tier.
@@ -112,6 +114,7 @@ impl Default for Save {
             dealt: Vec::new(),
             undealt: Vec::new(),
             judged: Vec::new(),
+            asked: false,
         }
     }
 }

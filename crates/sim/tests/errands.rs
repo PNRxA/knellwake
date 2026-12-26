@@ -413,3 +413,50 @@ fn it_is_shown_how_long_a_bell_still_rings() {
     rings(&mut t, 24.0);
     assert!(done(&t));
 }
+
+/// Of those who come again and again only the first are worth anything: nobody farms a defence, and
+/// nobody grows by beginning it anew.
+#[test]
+fn nobody_farms_a_defence() {
+    let mut t = table(DEFEND, 1);
+    let paid = |t: &Table| {
+        let all = t.players[0].heard.iter().filter_map(|m| match m {
+            ServerMsg::Death { xp, .. } => Some(*xp),
+            _ => None,
+        });
+        all.fold((0, 0), |(n, some), xp| (n + 1, some + usize::from(xp > 0)))
+    };
+    let kills = |t: &mut Table, secs: f32| {
+        let end = t.time + secs;
+        while t.time < end && !done(t) {
+            t.players[0].hero.pos = v2(20.0, 0.0);
+            t.players[0].hero.hp = 500.0;
+            let ids: Vec<EnemyId> = t.world.foes(AREA).iter().map(|f| f.id).collect();
+            for enemy in ids {
+                let hit = ClientMsg::Hit {
+                    enemy,
+                    source: 0,
+                    damage: 9999,
+                    stagger: 1,
+                    crit: false,
+                    dir: Angle::new(0.0),
+                    push: 0,
+                };
+                t.world.handle(PlayerId(0), hit);
+            }
+            t.run(0.5, |_| false);
+        }
+    };
+    t.players[0].passive = true;
+    kills(&mut t, 12.0);
+    let (all, some) = paid(&t);
+    assert!(all > 9 && some == 3, "{all} {some}");
+    // They go away, it begins anew, and still.
+    t.players[0].hero.pos = v2(2.0, 0.0);
+    t.world.handle(PlayerId(0), ClientMsg::Downed);
+    t.run(6.0, |_| false);
+    assert_eq!(state(&t), EventState::Waiting);
+    kills(&mut t, 8.0);
+    let (more, some) = paid(&t);
+    assert!(more > all && some == 3, "{more} {some}");
+}
