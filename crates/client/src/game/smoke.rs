@@ -1790,7 +1790,7 @@ impl Smoke {
             .area(m.area.area)
             .is_some_and(|a| a.def.waypoints.iter().any(|w| w.at.dist(h.pos) < 5.0));
         let full =
-            stone && !self.player.by_hand() && self.dealer.is_none() && h.save.room(&g.content) < 4;
+            stone && !self.player.by_hand() && self.dealer.is_none() && h.save.pack.len() > 20;
         self.sells = (0..2).find(|r| full && !crate::logic::bag::heap(h, *r).is_empty());
         let cleared = m.area.cleared;
         let alive = m.foes.len();

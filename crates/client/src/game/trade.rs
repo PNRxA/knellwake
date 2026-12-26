@@ -63,8 +63,6 @@ pub fn request(p: &mut Pen, f: &Facts, set: &Settings) {
         TradeStage::Open | TradeStage::Settling => return,
     };
     let keys = match t.stage {
-        // (A gift that does not fit can only be refused.)
-        TradeStage::Asked if t.mine.full => format!("Your bag is full   {no}  Refuse"),
         TradeStage::Asked => format!("{yes}  Accept   {no}  Refuse"),
         _ => format!("{no}  Never mind"),
     };
@@ -77,8 +75,7 @@ pub fn request(p: &mut Pen, f: &Facts, set: &Settings) {
     if !below.is_empty() {
         p.text(Face::Small, x + 8.0, y + 25.0, &below, GOLD);
     }
-    let c = if t.mine.full { HOT } else { PALE };
-    p.text(Face::Small, x + 8.0, y + h - 8.0, &keys, c);
+    p.text(Face::Small, x + 8.0, y + h - 8.0, &keys, PALE);
 }
 
 /// Things in rows. The one looked at, and the one that was chosen.
@@ -263,13 +260,11 @@ pub fn table(p: &mut Pen, f: &Facts, pages: &mut [usize; 3], out: &mut Vec<Do>) 
     };
     word(p, right, y, col, s, t.mine.ok);
     y += 20.0;
-    let room = hero.save.room(f.content);
-    if let Some((s, bad)) = trade::stands(t, &who, room, new.map(|c| c.1)) {
+    if let Some((s, bad)) = trade::stands(t, &who, new.map(|c| c.1)) {
         p.lines(right, y + 9.0, col, &s, if bad { HOT } else { PALE });
     }
     let nothing = t.mine.laid == Laid::default() && t.theirs.laid == Laid::default();
-    let can =
-        open && !t.mine.ok && !t.mine.full && !t.theirs.full && f.ready && !f.word && !nothing;
+    let can = open && !t.mine.ok && f.ready && !f.word && !nothing;
     let y = top + high - 21.0;
     let s = match t.stage {
         TradeStage::Settling => "Changing hands ...",
@@ -470,7 +465,7 @@ impl Game {
                 if was != Some(TradeStage::Asked) {
                     self.audio.say(&self.view, "ui/confirm");
                 }
-                if no || yes && !t.mine.full {
+                if no || yes {
                     r.session.say(ClientMsg::TradeAnswer { yes });
                 }
             }

@@ -104,7 +104,7 @@ Anybody can give anything to anybody, wherever the two are.
   cross, right or left). Both sides lie on one table: things from the bag, and gold by steps or typed. The field at the right shows whatever you point
   at, theirs as well, compared with what you wear.
 * Nothing changes hands until both agree. **Whoever changes something takes back both words**, and that is said.
-* What does not fit into a bag is said before anybody can agree.
+* Bag and stash have no end. At most 24 things lie on one side of the table at once.
 * Settings, Playing: "Nobody asks me to trade".
 * If the line breaks or a game ends in the middle, nothing is lost. What you gave is "put aside" at the foot of the bag until the two of you meet
   again, and then it is settled by itself. "Settle without them" ends it at once; that is the one case in which things can exist twice

@@ -153,7 +153,7 @@ session.say(ClientMsg::TradeConfirm { turn });      // the `turn` of the view th
 session.say(ClientMsg::TradeStop);
 ```
 
-`mirror.trade` is what the window shows (`TradeView`): who, how far it is, both sides (`laid`, `ok`: agrees, `full`: what they would get does not fit), and `wait`, ms until one may agree. `ServerMsg::TradeOver { why }` ends it. The hero tells the world by itself how much room is in the bag. `hero.laid()` still lies in the bag: if something of it is worn or sold meanwhile the trade fails with `Unable`, and nobody has lost anything.
+`mirror.trade` is what the window shows (`TradeView`): who, how far it is, both sides (`laid`, `ok`: agrees), and `wait`, ms until one may agree. `ServerMsg::TradeOver { why }` ends it. A bag has no end; one side holds 24 things at once. `hero.laid()` still lies in the bag: if something of it is worn or sold meanwhile the trade fails with `Unable`, and nobody has lost anything.
 
 **When it counts.** Two saves on two computers cannot change in the same moment. So:
 

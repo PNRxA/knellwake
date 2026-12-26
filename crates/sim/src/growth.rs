@@ -244,8 +244,6 @@ pub struct Prices {
     pub respec: f32,
     /// What one gets for an item, by rarity, times its level.
     pub sale: [f32; 5],
-    pub pack: usize,
-    pub stash: usize,
 }
 
 /// How hard the whole world is. The first one is the beginning.

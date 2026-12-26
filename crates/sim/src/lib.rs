@@ -46,7 +46,7 @@ pub use mirror::{
     attack_def,
 };
 pub use run::ECHO;
-pub use save::{Place, SAVE_VERSION, Save, SaveError, of_tier};
+pub use save::{BUY_BACK, Picked, Place, SAVE_VERSION, Save, SaveError, SellRule, Sold, of_tier};
 pub use tide::{CURRENT, Depth, FOAM, SWIM, WADE};
 pub use trade::Deal;
 pub use world::{GENTLE, HARD, NORMAL, Recipient, Seat, TICKS, WIPE, World};

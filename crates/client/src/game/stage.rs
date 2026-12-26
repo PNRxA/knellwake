@@ -662,7 +662,7 @@ impl Stage {
                     self.card = None;
                 }
             }
-            ServerMsg::Loot { pos, item } => {
+            ServerMsg::Loot { pos, item, .. } => {
                 let p: V2 = (*pos).into();
                 // Several things of one enemy lie beside each other.
                 let n = self

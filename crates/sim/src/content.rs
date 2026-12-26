@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use knell_protocol::{Act, EnemyId};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
 pub use crate::cloud::CloudDef;
 use crate::fire::Stubble;
@@ -916,7 +916,7 @@ pub struct LootDef {
     pub relics: Vec<RelicDef>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Slot {
     Weapon,

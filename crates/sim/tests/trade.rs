@@ -389,56 +389,6 @@ fn a_gift_only_has_to_be_accepted() {
     assert_eq!(n.sum(), before);
 }
 
-/// A full bag is seen before anybody can agree, and nothing leaves anybody.
-#[test]
-fn what_does_not_fit_is_not_given() {
-    let mut n = Net::new(3, 2);
-    let mut rng = geom::Rng::new(9);
-    let c = n.c.clone();
-    let h = &mut n.pcs[1].on.as_mut().unwrap().1;
-    while h.save.room(&c) > 0 {
-        h.save.pack.push(thing(&c, &mut rng));
-    }
-    if n.save(0).pack.is_empty() {
-        n.pcs[0]
-            .on
-            .as_mut()
-            .unwrap()
-            .1
-            .save
-            .pack
-            .push(thing(&c, &mut rng));
-    }
-    let before = n.sum();
-    n.ask(0, 1, Some((vec![0], 0)));
-    n.settle();
-    assert!(n.view(1).unwrap().mine.full && n.view(0).unwrap().theirs.full);
-    n.say(1, ClientMsg::TradeAnswer { yes: true });
-    n.settle();
-    assert!(n.view(0).is_none());
-    n.ask(0, 1, None);
-    n.settle();
-    n.say(1, ClientMsg::TradeAnswer { yes: true });
-    n.settle();
-    n.offer(0, &[0], 0);
-    n.settle();
-    n.wait(1.2);
-    n.agree(0);
-    n.agree(1);
-    n.settle();
-    assert!(n.view(0).unwrap().theirs.full && n.view(0).unwrap().stage == TradeStage::Open);
-    // One thing for another fits.
-    n.offer(1, &[3], 0);
-    n.settle();
-    assert!(!n.view(0).unwrap().theirs.full);
-    n.wait(1.2);
-    n.agree(0);
-    n.agree(1);
-    n.settle();
-    assert!(n.view(0).is_none());
-    assert_eq!((n.sum(), n.save(1).pack.len()), (before, 24));
-}
-
 /// Whatever a broken game says: the world and the other one are not harmed by it.
 #[test]
 fn nonsense_is_refused() {
@@ -564,6 +514,55 @@ fn cut_off_at_any_moment() {
     assert!(tried > 60 && late > 10, "{tried} {late}");
 }
 
+/// Bags with 5,000 things in them: as many as one side holds go over at once, and wherever the game of
+/// one of them is killed, nothing is lost or doubled.
+#[test]
+fn trades_out_of_very_large_bags() {
+    let mut rng = geom::Rng::new(4);
+    let mut cuts = 0;
+    for at in (0..60).step_by(3) {
+        let mut n = Net::new(5, 2);
+        for p in &mut n.pcs {
+            let (_, h, _) = p.on.as_mut().unwrap();
+            while h.save.pack.len() < 5000 {
+                h.save.pack.push(thing(&n.c, &mut rng));
+            }
+            p.disk = h.save.write();
+        }
+        let before = n.sum();
+        n.ask(0, 1, None);
+        n.settle();
+        n.say(1, ClientMsg::TradeAnswer { yes: true });
+        n.settle();
+        let last: Vec<usize> = (4970..5000).collect();
+        n.offer(0, &last, 20);
+        n.offer(1, &[4999, 0, 2500], 5);
+        n.settle();
+        assert_eq!(n.view(1).unwrap().theirs.laid.items.len(), 24);
+        n.wait(1.2);
+        n.fuse = Some((at, Cut::Kill(at % 2)));
+        let from = std::time::Instant::now();
+        n.agree(0);
+        n.agree(1);
+        n.settle();
+        let took = from.elapsed();
+        if n.fuse.take().is_some() {
+            println!("one trade, with all that is written for it: {took:?}");
+            assert_eq!(n.save(0).pack.len(), 5000 - 24 + 3);
+            assert_eq!((n.open_deals(), n.sum()), (0, before));
+            break;
+        }
+        cuts += 1;
+        for i in 0..2 {
+            n.start(i);
+        }
+        n.settle();
+        n.wait(0.5);
+        assert_eq!((n.open_deals(), n.sum()), (0, before), "at {at}");
+    }
+    assert!(cuts > 3, "{cuts}");
+}
+
 /// The host is never seen again, but the other one is: what one of them knows is enough. And if
 /// nobody ever comes again nothing is lost.
 #[test]
@@ -612,7 +611,7 @@ fn without_the_host_and_without_anybody() {
 #[test]
 fn four_who_trade_at_random() {
     let (mut done, mut cuts) = (0, 0);
-    for seed in 0..120 {
+    for seed in 0..150 {
         let mut n = Net::new(1000 + seed, 4);
         let mut rng = geom::Rng::new(seed);
         let before = n.sum();
@@ -687,9 +686,6 @@ fn four_who_trade_at_random() {
         }
         assert_eq!(n.open_deals(), 0, "seed {seed}");
         assert_eq!(n.sum(), before, "seed {seed}");
-        for i in 0..4 {
-            assert!(n.save(i).pack.len() <= 24, "seed {seed}");
-        }
         let all: usize = (0..4).map(|i| n.save(i).dealt.len()).sum();
         done += all / 2;
     }
