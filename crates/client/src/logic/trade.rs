@@ -59,6 +59,36 @@ pub fn changed(before: &TradeView, now: &TradeView) -> Option<bool> {
     (before.mine.laid != now.mine.laid && (before.mine.ok || before.theirs.ok)).then_some(false)
 }
 
+/// How it stands now, in words, and whether something is in the way. `new`: something was changed lately, and whether by them.
+pub fn stands(t: &TradeView, who: &str, room: usize, new: Option<bool>) -> Option<(String, bool)> {
+    if t.stage != TradeStage::Open {
+        return None;
+    }
+    let (mine, theirs) = (&t.mine, &t.theirs);
+    if mine.full {
+        let n = lacks(room, &mine.laid, &theirs.laid).max(1);
+        let s = format!("Your bag is too full by {n}. Give something, or make room first.");
+        return Some((s, true));
+    }
+    if theirs.full {
+        return Some((format!("{who} has no room for all of this."), true));
+    }
+    // (Whose word stands is said first of all: a change that was before it is over.)
+    match (mine.ok, theirs.ok, new) {
+        (true, _, _) => Some((format!("Waiting for {who}."), false)),
+        (_, true, _) => Some((format!("{who} waits for your word."), false)),
+        (_, _, Some(true)) => {
+            let s = format!("{who} has changed the offer. Nobody has agreed to it yet.");
+            Some((s, true))
+        }
+        (_, _, Some(false)) => {
+            let s = "You have changed the offer. Nobody has agreed to it yet.";
+            Some((s.into(), true))
+        }
+        _ => None,
+    }
+}
+
 /// How trades have ended that were put aside before: with whom, and what we have got (`None`: ours came back).
 pub fn ended(before: &[Deal], save: &Save) -> Vec<(String, Option<Laid>)> {
     let over = |d: &&Deal| !save.deals.iter().any(|x| x.id == d.id);
@@ -178,6 +208,25 @@ mod tests {
         assert_eq!(changed(&view(1, 5, true), &view(2, 5, false)), Some(false));
         assert_eq!(changed(&view(1, 5, false), &view(2, 5, false)), None);
         assert_eq!(changed(&view(1, 5, true), &view(1, 5, true)), None);
+    }
+
+    #[test]
+    fn what_is_said_is_always_how_it_stands() {
+        for (mine, theirs, new) in [(false, true), (true, false), (true, true), (false, false)]
+            .into_iter()
+            .flat_map(|(a, b)| [None, Some(true), Some(false)].map(|n| (a, b, n)))
+        {
+            let mut t = view(1, 5, false);
+            (t.mine.ok, t.theirs.ok) = (mine, theirs);
+            let s = stands(&t, "Bryn", 3, new).map_or(String::new(), |s| s.0);
+            let nobody = s.contains("Nobody has agreed");
+            assert_eq!(nobody, !mine && !theirs && new.is_some(), "{s}");
+            assert_eq!(s.contains("waits for your word"), theirs && !mine, "{s}");
+            assert_eq!(s.contains("Waiting for"), mine, "{s}");
+        }
+        let mut t = view(1, 5, false);
+        t.mine.full = true;
+        assert!(stands(&t, "Bryn", 0, None).unwrap().1);
     }
 
     #[test]

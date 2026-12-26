@@ -322,6 +322,26 @@ fn two_trade_and_see_what_they_agree_to() {
     n.agree(1);
     n.settle();
     assert!(n.view(2).unwrap().theirs.ok);
+    // Whoever changes something, the one who has agreed or the other, a thing or only gold: both words are gone, for both.
+    for (k, items, gold) in [
+        (2, &[1, 2][..], 0),
+        (2, &[1, 2], 7),
+        (1, &[0, 2], 51),
+        (1, &[2], 51),
+        (2, &[1], 0),
+        (1, &[0, 2], 50),
+    ] {
+        n.offer(k, items, gold);
+        n.settle();
+        for i in [1, 2] {
+            let v = n.view(i).unwrap();
+            assert!(!v.mine.ok && !v.theirs.ok, "{k} has changed something");
+        }
+        n.wait(1.2);
+        n.agree(1);
+        n.settle();
+        assert!(n.view(1).unwrap().mine.ok && n.view(2).unwrap().theirs.ok);
+    }
     // One changes something: nobody has agreed any more, and what was seen before does not count.
     let old = n.view(2).unwrap().turn;
     n.offer(1, &[0], 50);

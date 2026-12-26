@@ -104,18 +104,18 @@ impl Ui {
 
     /// The nearest thing in the direction of the press. (Sideways steps are for sliders, too.)
     fn walk(&mut self) {
-        let Some(from) = self.last.get(self.focus).copied() else {
-            self.focus = 0;
-            return;
+        self.focus = self.beyond(self.focus, self.go);
+    }
+
+    /// Where a press on the cross leads from there.
+    fn beyond(&self, focus: usize, go: (i32, i32)) -> usize {
+        let Some(from) = self.last.get(focus).copied() else {
+            return 0;
         };
-        let (dx, dy) = (self.go.0 as f32, self.go.1 as f32);
+        let (dx, dy) = (go.0 as f32, go.1 as f32);
         let c = from.center();
-        let best = self
-            .last
-            .iter()
-            .enumerate()
-            .filter(|(i, _)| *i != self.focus);
-        let best = best.filter_map(|(i, r)| {
+        let others = self.last.iter().enumerate().filter(|(i, _)| *i != focus);
+        let best = others.filter_map(|(i, r)| {
             let d = r.center() - c;
             let along = d.x * dx + d.y * dy;
             // Things in the same row are not above each other.
@@ -128,17 +128,42 @@ impl Ui {
             (along > 2.0).then_some((i, along + over * 2.5 + side * 0.3))
         });
         if let Some((i, _)) = best.min_by(|a, b| a.1.total_cmp(&b.1)) {
-            self.focus = i;
-        } else if dx == 0.0 {
+            return i;
+        }
+        if dx == 0.0 {
             // From the last to the first, and back.
             let edge = self.last.iter().enumerate();
             let far = edge.min_by(|a, b| (a.1.center().y * dy).total_cmp(&(b.1.center().y * dy)));
             if let Some((i, r)) = far
                 && (r.center().y - c.y).abs() > 2.0
             {
-                self.focus = i;
+                return i;
             }
         }
+        focus
+    }
+
+    /// The first press on the shortest way to that thing by the cross alone; (0, 0): there. `None`: no way leads to it.
+    pub fn way_to(&self, to: usize) -> Option<(i32, i32)> {
+        if self.focus == to {
+            return Some((0, 0));
+        }
+        let mut seen = vec![self.focus];
+        let mut open = std::collections::VecDeque::from([(self.focus, None)]);
+        while let Some((at, first)) = open.pop_front() {
+            for go in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+                let next = self.beyond(at, go);
+                let first = first.or(Some(go));
+                if next == to {
+                    return first;
+                }
+                if !seen.contains(&next) {
+                    seen.push(next);
+                    open.push_back((next, first));
+                }
+            }
+        }
+        None
     }
 }
 
@@ -185,6 +210,16 @@ impl Pen<'_> {
     }
     pub fn icon(&mut self, n: &str, x: f32, y: f32) {
         self.hud.icon(&mut self.o, n, x, y, 1.0, col(0xffffff, 1.0));
+    }
+    /// The same, so many times as large.
+    pub fn icon_of(&mut self, n: &str, x: f32, y: f32, zoom: f32) {
+        let from = self.o.len();
+        self.icon(n, x, y);
+        for o in &mut self.o[from..] {
+            if let Op::Icon(to, ..) = o {
+                to.size *= zoom;
+            }
+        }
     }
     /// Text in lines of at most so many pixels. Returns the height.
     pub fn lines(&mut self, x: f32, y: f32, w: f32, s: &str, c: u32) -> f32 {

@@ -255,7 +255,8 @@ impl Smoke {
             downs: 0,
             was_down: false,
             most: 0,
-            pad: args.contains_key("pad"),
+            // (Dealers take the pad into their hands when they have met: the code is typed.)
+            pad: args.contains_key("pad") && !args.contains_key("trade"),
             hurt: (0.0, 0.0),
             least: 1.0,
             groups: 0,
@@ -293,7 +294,11 @@ impl Smoke {
             leaves: String::new(),
             heard: BTreeSet::new(),
             boss: None,
-            dealer: args.get("trade").map(|t| dealers::Dealer::new(t)),
+            dealer: args.get("trade").map(|t| {
+                let (name, friend) = (args.get("name"), args.get("friend"));
+                dealers::Dealer::new(t, role == Role::Host, name, friend)
+                    .with(args.contains_key("pad"))
+            }),
             rose: 0.0,
             frame: std::time::Instant::now(),
             frames: Vec::new(),
@@ -382,6 +387,14 @@ impl Smoke {
             ENTER if self.pad => Button::Pad(0),
             DOWN if self.pad => Button::Pad(12),
             ESC if self.pad => Button::Pad(1),
+            Button::Key(key::TAB) if self.pad => Button::Pad(4),
+            Button::Key(k) if self.pad => match u8::try_from(k).map(char::from) {
+                Ok('E') => Button::Pad(1),
+                Ok('T') => Button::Pad(14),
+                Ok('N') => Button::Pad(13),
+                Ok('G') => Button::Pad(3),
+                _ => b,
+            },
             b => b,
         };
         g.buttons.down(b);
@@ -1279,8 +1292,14 @@ impl Smoke {
             42 => {
                 if let Some(r) = &mut g.run {
                     // (As if one had come as far as the Cloister.)
-                    for a in g.content.areas.iter().take(5) {
+                    for (i, a) in g.content.areas.iter().take(5).enumerate() {
                         crate::logic::atlas::look_around(&mut r.seen, a, a.def.start);
+                        for e in a.def.events.iter().filter(|e| e.story && i < 4) {
+                            let of = format!("{}/{}", a.def.key, e.key);
+                            if !e.side || i == 0 {
+                                r.hero.save.story.insert(of, 1);
+                            }
+                        }
                     }
                 }
                 g.act(super::Do::Go(Screen::Map { all: true }));

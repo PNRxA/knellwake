@@ -5,7 +5,9 @@ use knell_protocol::{ClientMsg, Item, Laid, PlayerId, TradeStage, TradeView};
 use knell_sim::loot::describe;
 
 use super::Game;
-use super::menus::{Do, Facts, Screen, head, rarity_color, sheet, slot_icon};
+use super::menus::{
+    Do, Facts, Screen, Size, head, head_of, place, rarity_color, sheet, size, slot_icon,
+};
 use super::ui::Pen;
 use crate::logic::bag;
 use crate::logic::buttons::{Action, name};
@@ -24,6 +26,8 @@ pub struct Barter {
     pub changed: Option<(f32, bool)>,
     /// Seconds until one may agree: the world says it once, with each change.
     pub ready_in: f32,
+    /// We have agreed to this state of it, and seconds until that is said again. (The world may have thought it too early.)
+    pub word: Option<(u16, f32)>,
 }
 
 /// One can stand beside a friend and press the button for using things.
@@ -76,36 +80,32 @@ pub fn request(p: &mut Pen, f: &Facts, set: &Settings) {
     p.text(Face::Small, x + 8.0, y + h - 8.0, &keys, c);
 }
 
-/// Things in rows of eight. The one looked at, and the one that was chosen.
+/// Things in rows. The one looked at, and the one that was chosen.
 fn things(
     p: &mut Pen,
     f: &Facts,
     (x, y): (f32, f32),
     all: &[Item],
-    what: &str,
+    (what, z, places): (&str, Size, usize),
 ) -> (Option<usize>, Option<usize>) {
-    const CELL: f32 = 26.0;
     let (mut on, mut hit) = (None, None);
-    for i in 0..SHOWN {
-        let (cx, cy) = (x + CELL * (i % 7) as f32, y + CELL * (i / 7) as f32);
+    for i in 0..places {
+        let (cx, cy) = (x + z.cell * (i % ROW) as f32, y + z.cell * (i / ROW) as f32);
         let Some(item) = all.get(i) else {
-            p.plate(cx, cy, 25.0, 25.0, 0x1a2038);
+            place(p, cx, cy, z, None, false);
             continue;
         };
-        let h = p.spot(cx, cy, 25.0, 25.0);
+        let h = p.spot(cx, cy, z.cell - 2.0, z.cell - 2.0);
         p.ui.names[h.index] = format!("{what} {i}");
-        let c = rarity_color(item.rarity);
         if h.on {
-            p.fill(cx - 1.0, cy - 1.0, 27.0, 27.0, BONE, 1.0);
             on = Some(i);
         }
         if h.hit {
             hit = Some(i);
         }
-        p.plate(cx, cy, 25.0, 25.0, if h.on { BONE } else { c });
         let slot = describe(&f.content.loot, item).map(|d| d.slot);
-        p.icon(slot.map_or("bones", slot_icon), cx + 2.0, cy + 2.0);
-        p.fill(cx + 2.0, cy + 21.0, 21.0, 2.0, c, 1.0);
+        let icon = (slot.map_or("bones", slot_icon), rarity_color(item.rarity));
+        place(p, cx, cy, z, Some(icon), h.on);
     }
     (on, hit)
 }
@@ -125,22 +125,24 @@ fn word(p: &mut Pen, x: f32, y: f32, w: f32, s: &str, ok: bool) {
     );
 }
 
-/// How many things a side shows before one has to turn the page: there may be 24.
-const SHOWN: usize = 14;
+/// So many of a side are shown before one has to turn the page, and so many of the bag. (There may be 24.)
+const SHOWN: usize = 2 * ROW;
+const CARRIED: usize = 3 * ROW;
+const ROW: usize = 6;
 
-fn page(all: &[Item], page: &mut usize) -> Vec<Item> {
-    let pages = all.len().div_ceil(SHOWN).max(1);
-    *page = (*page).min(pages - 1);
+fn page(all: &[Item], now: &mut usize, places: usize) -> Vec<Item> {
+    let pages = all.len().div_ceil(places).max(1);
+    *now = (*now).min(pages - 1);
     all.iter()
-        .skip(*page * SHOWN)
-        .take(SHOWN)
+        .skip(*now * places)
+        .take(places)
         .cloned()
         .collect()
 }
 
-fn turn_page(p: &mut Pen, x: f32, y: f32, all: usize, now: &mut usize) {
-    let pages = all.div_ceil(SHOWN);
-    if pages > 1 && p.button(x, y, 46.0, &format!("{} of {pages}", *now + 1)) {
+fn turn_page(p: &mut Pen, (x, y): (f32, f32), all: usize, now: &mut usize, places: usize) {
+    let pages = all.div_ceil(places);
+    if pages > 1 && p.button(x - 46.0, y, 46.0, &format!("{} of {pages}", *now + 1)) {
         *now = (*now + 1) % pages;
     }
 }
@@ -150,38 +152,36 @@ pub fn table(p: &mut Pen, f: &Facts, pages: &mut [usize; 3], out: &mut Vec<Do>) 
         return;
     };
     let who = called(f, t.with);
-    let wide = 604.0;
-    let x = head(p, &format!("Trade with {who}"), wide);
+    let z = size(p.w, p.h);
+    let col = z.cell * ROW as f32 - 2.0;
+    let (top, two, three) = (44.0, z.cell * 2.0, z.cell * 3.0);
+    // From above: what one gives (two rows), the gold, the bag (three).
+    let gy = top + 16.0 + two;
+    let by = gy + 40.0;
+    let high = by + 16.0 + three - top;
+    let x = head_of(p, &format!("Trade with {who}"), z.wide, top + high + 2.0);
     let open = t.stage == TradeStage::Open;
-    let col = 188.0;
-    let (left, right, side) = (x, x + col + 8.0, x + 2.0 * (col + 8.0));
-    let top = 44.0;
+    let (left, right, side) = (x, x + col + 12.0, x + 2.0 * (col + 12.0));
     let mut shown: Option<Item> = None;
     let mut lay: Option<Laid> = None;
 
     // What we give, and out of what.
-    p.text(Face::Small, left, top + 8.0, "You give", GOLD);
-    let mine = page(&t.mine.laid.items, &mut pages[0]);
-    let (on, hit) = things(p, f, (left, top + 14.0), &mine, "mine");
+    p.text(Face::Small, left, top + 9.0, "You give", GOLD);
+    let mine = page(&t.mine.laid.items, &mut pages[0], SHOWN);
+    let (on, hit) = things(p, f, (left, top + 14.0), &mine, ("mine", z, SHOWN));
     shown = on.map(|i| mine[i].clone()).or(shown);
-    turn_page(
-        p,
-        left + 136.0,
-        top - 4.0,
-        t.mine.laid.items.len(),
-        &mut pages[0],
-    );
+    let all = t.mine.laid.items.len();
+    turn_page(p, (left + col, top - 5.0), all, &mut pages[0], SHOWN);
     let placed = trade::placed(&hero.save.pack, hero.laid());
-    let place = |i: &Item| {
-        let all = hero.save.pack.iter().zip(&placed);
-        all.into_iter().position(|(x, on)| *on && x == i)
+    let lying = |i: &Item| {
+        let mut all = hero.save.pack.iter().zip(&placed);
+        all.position(|(x, on)| *on && x == i)
     };
-    if let Some(i) = hit.filter(|_| open).and_then(|i| place(&mine[i])) {
+    if let Some(i) = hit.filter(|_| open).and_then(|i| lying(&mine[i])) {
         lay = Some(trade::turned(hero, i));
     }
-    let gy = top + 72.0;
     let gold = hero.laid().gold;
-    p.plate(left, gy, 182.0, 17.0, EDGE);
+    p.plate(left, gy, col, 17.0, EDGE);
     p.text(
         Face::Small,
         left + 6.0,
@@ -191,7 +191,7 @@ pub fn table(p: &mut Pen, f: &Facts, pages: &mut [usize; 3], out: &mut Vec<Do>) 
     );
     let have = format!("of {}", hero.save.gold);
     let hw = p.width(Face::Small, &have);
-    p.text(Face::Small, left + 176.0 - hw, gy + 11.0, &have, DIM);
+    p.text(Face::Small, left + col - 6.0 - hw, gy + 11.0, &have, DIM);
     // (By steps, or typed.)
     let mut to = trade::typed(gold, f.typed);
     let steps: [(&str, i64); 6] = [
@@ -202,8 +202,10 @@ pub fn table(p: &mut Pen, f: &Facts, pages: &mut [usize; 3], out: &mut Vec<Do>) 
         ("all", i64::from(u32::MAX)),
         ("none", -i64::from(u32::MAX)),
     ];
+    let step = (col + 1.0) / 6.0;
     for (i, (s, by)) in steps.into_iter().enumerate() {
-        if p.button_if(left + 30.5 * i as f32, gy + 20.0, 29.5, s, open) {
+        let bx = left + (step * i as f32).round();
+        if p.button_if(bx, gy + 19.0, step.floor() - 1.0, s, open) {
             to = (i64::from(gold) + by).clamp(0, i64::from(u32::MAX)) as u32;
         }
     }
@@ -211,13 +213,13 @@ pub fn table(p: &mut Pen, f: &Facts, pages: &mut [usize; 3], out: &mut Vec<Do>) 
     if open && to.gold != gold {
         lay = Some(to);
     }
-    let by = gy + 42.0;
-    p.text(Face::Small, left, by + 10.0, "Your bag", GOLD);
+    p.text(Face::Small, left, by + 9.0, "Your bag", GOLD);
     let free = hero.save.pack.iter().zip(&placed).filter(|(_, on)| !**on);
     let free: Vec<Item> = free.map(|(i, _)| i.clone()).collect();
-    let bag = page(&free, &mut pages[2]);
-    let (on, hit) = things(p, f, (left, by + 16.0), &bag, "bag");
-    turn_page(p, left + 136.0, by - 2.0, free.len(), &mut pages[2]);
+    let bag = page(&free, &mut pages[2], CARRIED);
+    let (on, hit) = things(p, f, (left, by + 14.0), &bag, ("bag", z, CARRIED));
+    let at = (left + col, by - 4.0);
+    turn_page(p, at, free.len(), &mut pages[2], CARRIED);
     shown = on.map(|i| bag[i].clone()).or(shown);
     if let Some(chosen) = hit.filter(|_| open).map(|i| &bag[i]) {
         let mut all = hero.save.pack.iter().zip(&placed);
@@ -232,93 +234,59 @@ pub fn table(p: &mut Pen, f: &Facts, pages: &mut [usize; 3], out: &mut Vec<Do>) 
     }
 
     // What they give.
-    p.text(Face::Small, right, top + 8.0, &format!("{who} gives"), GOLD);
-    let theirs = page(&t.theirs.laid.items, &mut pages[1]);
-    let (on, _) = things(p, f, (right, top + 14.0), &theirs, "theirs");
+    p.text(Face::Small, right, top + 9.0, &format!("{who} gives"), GOLD);
+    let theirs = page(&t.theirs.laid.items, &mut pages[1], SHOWN);
+    let (on, _) = things(p, f, (right, top + 14.0), &theirs, ("theirs", z, SHOWN));
     shown = on.map(|i| theirs[i].clone()).or(shown);
-    turn_page(
-        p,
-        right + 136.0,
-        top - 4.0,
-        t.theirs.laid.items.len(),
-        &mut pages[1],
-    );
-    let agreed = t.mine.ok || t.theirs.ok;
-    let news = f.changed.filter(|c| c.0 < TOLD && !agreed);
-    let theirs_new = news.is_some_and(|c| c.1);
-    p.plate(right, gy, 182.0, 17.0, if theirs_new { HOT } else { EDGE });
+    let all = t.theirs.laid.items.len();
+    turn_page(p, (right + col, top - 5.0), all, &mut pages[1], SHOWN);
+    let new = f.changed.filter(|c| c.0 < TOLD);
+    let edge = if new.is_some_and(|c| c.1) { HOT } else { EDGE };
+    p.plate(right, gy, col, 17.0, edge);
     let s = format!("{} gold", t.theirs.laid.gold);
     p.text(Face::Small, right + 6.0, gy + 11.0, &s, GOLD);
 
-    // Both words, below each other, and what stands in the way.
-    let mut y = gy + 24.0;
+    // Both words, below each other, and how it stands.
+    let mut y = gy + 20.0;
     let s = if t.theirs.ok {
         format!("{who} agrees")
     } else {
         format!("{who} has not agreed")
     };
-    word(p, right, y, 182.0, &s, t.theirs.ok);
-    y += 20.0;
-    word(
-        p,
-        right,
-        y,
-        182.0,
-        if t.mine.ok {
-            "You agree"
-        } else {
-            "You have not agreed"
-        },
-        t.mine.ok,
-    );
-    y += 22.0;
-    let room = hero.save.room(f.content);
-    let lacks = trade::lacks(room, hero.laid(), &t.theirs.laid);
-    let warn = if t.mine.full {
-        Some(format!(
-            "Your bag is too full: {} too many. Give something, or drop it first.",
-            lacks.max(1)
-        ))
-    } else if t.theirs.full {
-        Some(format!("{who} has no room for all of this."))
+    word(p, right, y, col, &s, t.theirs.ok);
+    y += 19.0;
+    let s = if t.mine.ok {
+        "You agree"
     } else {
-        news.map(|c| {
-            let whose = if c.1 {
-                format!("{who} has changed the offer.")
-            } else {
-                "You have changed the offer.".into()
-            };
-            format!("{whose} Nobody has agreed to it yet.")
-        })
+        "You have not agreed"
     };
-    if let Some(s) = warn {
-        p.lines(right, y + 8.0, 182.0, &s, HOT);
+    word(p, right, y, col, s, t.mine.ok);
+    y += 20.0;
+    let room = hero.save.room(f.content);
+    if let Some((s, bad)) = trade::stands(t, &who, room, new.map(|c| c.1)) {
+        p.lines(right, y + 9.0, col, &s, if bad { HOT } else { PALE });
     }
     let nothing = t.mine.laid == Laid::default() && t.theirs.laid == Laid::default();
-    let can = open && !t.mine.ok && !t.mine.full && !t.theirs.full && f.ready && !nothing;
-    let y = by + 72.0;
+    let can =
+        open && !t.mine.ok && !t.mine.full && !t.theirs.full && f.ready && !f.word && !nothing;
+    let y = top + high - 21.0;
     let s = match t.stage {
         TradeStage::Settling => "Changing hands ...",
-        _ if t.mine.ok => "Waiting ...",
+        _ if t.mine.ok || f.word => "Waiting ...",
         _ => "Agree",
     };
-    if p.button_if(right, y, 88.0, s, can) {
+    let half = (col / 2.0).floor() - 2.0;
+    if p.button_if(right, y, half, s, can) {
         out.push(Do::Say(ClientMsg::TradeConfirm { turn: t.turn }));
     }
-    if p.button_if(
-        right + 94.0,
-        y,
-        88.0,
-        "Call it off",
-        t.stage != TradeStage::Settling,
-    ) || p.ui.back && t.stage != TradeStage::Settling
-    {
+    let stop = t.stage != TradeStage::Settling;
+    if p.button_if(right + col - half, y, half, "Call it off", stop) || p.ui.back && stop {
         out.push(Do::Say(ClientMsg::TradeStop));
     }
 
-    // The thing looked at, compared with what we wear, whoever it belongs to.
-    let sw = x + wide - side;
-    p.plate(side, top, sw, 206.0, EDGE);
+    // The thing looked at, whoever it belongs to, compared with what we wear.
+    let sw = x + z.wide - side;
+    p.plate(side, top, sw, high - 4.0, EDGE);
     // (While nothing is looked at: what one would get.)
     match shown.as_ref().or(t.theirs.laid.items.first()) {
         Some(i) => {
@@ -454,6 +422,17 @@ impl Game {
             b.ready_in = now
                 .as_ref()
                 .map_or(0.0, |t| f32::from(t.wait) / 1000.0 + 0.1);
+        }
+        // (Only to what we have seen: any change is another turn.)
+        let open = |t: &&TradeView| t.stage == TradeStage::Open && !t.mine.ok;
+        let of = now.as_ref().filter(open).map(|t| t.turn);
+        b.word = b.word.filter(|w| Some(w.0) == of);
+        if let Some((turn, left)) = &mut b.word {
+            *left -= dt;
+            if *left < 0.0 {
+                *left = 0.4;
+                r.session.say(ClientMsg::TradeConfirm { turn: *turn });
+            }
         }
         let was = std::mem::replace(&mut b.last, now.clone()).map(|t| t.stage);
         let table = matches!(self.screen, Screen::Trade { .. });

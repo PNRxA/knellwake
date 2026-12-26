@@ -138,6 +138,8 @@ pub struct View {
     pub painters: Option<usize>,
     /// The area one is likely to go to next: its ground is painted while one still walks towards the way out.
     ahead: Option<(String, ground::Studio)>,
+    /// The followed figure is looked at in a menu: no friend stands before it.
+    pub mirrored: bool,
     pub fx: Fx,
     pub time: f32,
     /// Frames until what the last map needed is forgotten: its nodes go at the end of a frame.
@@ -282,6 +284,7 @@ impl View {
             fades: Vec::new(),
             painters: None,
             ahead: None,
+            mirrored: false,
             nets: vec![],
             choir: (vec![], vec![]),
         };
@@ -845,7 +848,11 @@ impl View {
             let large = f.radius() > 0.55 || f.bone(Bone::Head).origin.y > 2.15;
             let before = f.pose.pos.z > h.z - 0.2 && f.pose.pos.z < h.z + 5.0;
             let near = (f.pose.pos.x - h.x).abs() < f.radius() + 1.3;
-            f.veil(Some(*id) != me && large && before && near);
+            // (Never the living: a friend is no wall.)
+            let foe = !f.kind.is_warden() && !f.kind.is_friend();
+            f.veil(Some(*id) != me && foe && large && before && near);
+            let close = f.pose.pos.distance_to(h) < 2.0;
+            f.tuck(self.mirrored && close && Some(*id) != me && !foe);
         }
     }
     /// Crowns must not hide the hero nor whoever stands near them.

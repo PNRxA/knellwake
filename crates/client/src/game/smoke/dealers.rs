@@ -1,32 +1,61 @@
 //! Two who trade by the buttons, as people would: `--trade=1` with the roles host and join. With `--die=trade_<moment>` one of
 //! them is killed in the middle of it, and the other goes on; with `--trade=meet` they meet once more, and all has to be settled.
+//! `--trade=full`: the bag of the one who asks is full. `--trade=far`: the other one is in the next area. `--name=` and `--friend=`:
+//! who one is and with whom, for several pairs at once. `--pad=1`: all of it with a pad, by its cross, without pointing at anything.
 
 use godot::prelude::*;
-use knell_protocol::{Laid, TradeStage, TradeView};
+use knell_protocol::{ClientMsg, Laid, TradeStage, TradeView};
 
 use super::super::Game;
 use super::super::menus::Screen;
-use super::{ENTER, ESC, Role, Smoke};
+use super::{ENTER, ESC_OR_START, Smoke};
 use crate::logic::buttons::{Button, key};
 
 #[derive(Default)]
 pub struct Dealer {
     meet: bool,
+    pad: bool,
+    full: bool,
+    far: bool,
+    /// Asks first, and is called Ada or Cyd.
+    asks: bool,
+    name: String,
+    friend: String,
     /// One of the two will be killed.
     cut: bool,
+    last: Option<TradeView>,
+    /// How often something was changed on the table.
+    changes: u32,
     n: usize,
     wait: f32,
     /// Since the last step, and since the friend was seen.
     since: f32,
     lone: f32,
+    /// With a full bag: how far the detour is.
+    laid: u8,
+    gone: bool,
     met: bool,
     /// Things and gold before the trade.
     had: (usize, u32),
 }
 
 impl Dealer {
-    pub fn new(how: &str) -> Self {
+    pub fn with(self, pad: bool) -> Self {
+        Self { pad, ..self }
+    }
+    pub fn new(how: &str, host: bool, name: Option<&String>, friend: Option<&String>) -> Self {
+        let (me, other) = if host {
+            ("Ada", "Bryn")
+        } else {
+            ("Bryn", "Ada")
+        };
+        let name = name.map_or(me, String::as_str).to_owned();
         Self {
+            full: how == "full",
+            far: how == "far",
+            asks: matches!(name.as_str(), "Ada" | "Cyd"),
+            name,
+            friend: friend.map_or(other, String::as_str).to_owned(),
             meet: how == "meet",
             cut: how == "cut",
             ..Self::default()
@@ -44,14 +73,38 @@ fn owns(g: &Game) -> (usize, u32) {
 }
 
 impl Smoke {
-    /// Presses the button or the thing with this name. `false`: it is not there.
-    fn name(&mut self, g: &mut Game, name: &str) -> bool {
+    /// Goes to the button or the thing with this name. `true`: there.
+    fn goes_to(&mut self, g: &mut Game, name: &str) -> bool {
         let Some(i) = g.ui.names.iter().position(|n| n == name) else {
             return false;
         };
-        g.ui.focus = i;
-        self.press(g, ENTER);
-        true
+        if !self.pad {
+            g.ui.focus = i;
+            return true;
+        }
+        // (By the cross, as people do: whatever can't be reached that way is not usable with a pad.)
+        match g.ui.way_to(i) {
+            Some((0, 0)) => return true,
+            Some(way) => {
+                let cross = [((-1, 0), 13), ((1, 0), 14), ((0, -1), 11), ((0, 1), 12)];
+                let b = cross.iter().find(|c| c.0 == way).map_or(12, |c| c.1);
+                self.press(g, Button::Pad(b));
+            }
+            None => {
+                let s = format!("the cross does not lead to {name:?} among {:?}", g.ui.names);
+                self.end(g, Err(s));
+            }
+        }
+        false
+    }
+
+    /// And presses it. `false`: it is not there, or not reached yet.
+    fn name(&mut self, g: &mut Game, name: &str) -> bool {
+        let there = self.goes_to(g, name);
+        if there {
+            self.press(g, ENTER);
+        }
+        there
     }
 
     /// Something to give away: three things in the bag, and gold.
@@ -59,11 +112,17 @@ impl Smoke {
         let crate::logic::saves::Place::Taken(mut c) = g.saves.load(0) else {
             return Err("nobody to furnish".into());
         };
-        let host = self.role == Role::Host;
-        c.save.sheet.name = knell_protocol::Text::new(if host { "Ada" } else { "Bryn" });
-        c.save.gold = if host { 500 } else { 300 };
-        let mut rng = knell_sim::geom::Rng::new(if host { 5 } else { 9 });
-        for i in 0..3 {
+        let Some(d) = &self.dealer else {
+            return Err("nobody who trades".into());
+        };
+        c.save.sheet.name = knell_protocol::Text::new(&d.name);
+        c.save.gold = if d.asks { 500 } else { 300 };
+        // (Everybody has things of their own: so one sees whose is whose.)
+        let seed = d.name.bytes().map(u64::from).sum();
+        let mut rng = knell_sim::geom::Rng::new(seed);
+        let many = if d.full && d.asks { 24 } else { 3 };
+        while c.save.pack.len() < many {
+            let i = c.save.pack.len();
             let item = knell_sim::loot::roll(&g.content.loot, 6, (i % 4, 1.0), &mut rng);
             c.save.pack.extend(item);
         }
@@ -76,12 +135,28 @@ impl Smoke {
         let Some(mut d) = self.dealer.take() else {
             return;
         };
+        self.pad = d.pad;
         d.wait -= dt;
         d.since += dt;
         let there = g.run.as_ref().is_some_and(|r| {
             let mut all = r.session.mirror.friends.values();
-            all.any(|f| f.state.is_some())
+            // (Away in the other area they are still there.)
+            all.any(|f| (f.state.is_some() || d.far && d.met) && *f.info.sheet.name == *d.friend)
         });
+        // Whoever changes something takes back both words, at once and on both screens.
+        let now = g.run.as_ref().and_then(|r| r.session.mirror.trade.clone());
+        if let (Some(a), Some(b)) = (&d.last, &now)
+            && a.stage == TradeStage::Open
+            && b.stage == TradeStage::Open
+            && (a.mine.laid != b.mine.laid || a.theirs.laid != b.theirs.laid)
+        {
+            d.changes += 1;
+            if b.mine.ok || b.theirs.ok {
+                let s = "the offer has changed, and a word still stands";
+                return self.end(g, Err(s.into()));
+            }
+        }
+        d.last = now;
         d.lone = if there { 0.0 } else { d.lone + dt };
         if !d.met {
             d.met = there;
@@ -141,7 +216,31 @@ impl Smoke {
             return Ok(false);
         }
         let key = |c: char| Button::Key(c as i32);
-        let host = self.role == Role::Host;
+        let host = d.asks;
+        let friends = &r.session.mirror.friends;
+        let crowd = friends.len() > 1;
+        let near = friends
+            .values()
+            .any(|f| f.state.is_some() && *f.info.sheet.name == *d.friend);
+        // Bryn goes on to the next area first.
+        let area = g.content.area(r.session.mirror.area.area);
+        let way = area.filter(|a| a.def.key == "gatehouse").and_then(|a| {
+            let e = a.def.exits.iter().position(|e| e.to == "almonry")?;
+            Some((e as u8, a.def.exits[e].at))
+        });
+        if !host && d.far && !d.gone {
+            let Some((exit, at)) = way else {
+                d.gone = true;
+                return Ok(false);
+            };
+            if let Some(r) = &mut g.run {
+                r.hero.pos = knell_sim::v2(at[0], at[1]);
+            }
+            if d.since > 1.0 {
+                g.going.get_or_insert((0.0, ClientMsg::Exit { exit }));
+            }
+            return Ok(false);
+        }
         let t = trade.as_ref();
         let ready = g.barter.ready_in <= 0.0;
         let is = |n: usize, g: u32| -> Result<bool, String> {
@@ -154,9 +253,27 @@ impl Smoke {
             }
             Err(format!("{now:?} things and gold instead of {:?}", (n, g)))
         };
+        // (With a full bag two go for two.)
+        let more = usize::from(!d.full);
         let gift = t.is_some_and(|t| t.theirs.laid != Laid::default());
         Ok(match (host, d.n) {
             // Ada walks up to Bryn and presses the button for using things; Bryn takes the hand.
+            // (In a crowd by the list.)
+            (true, 0) if d.far || d.name != "Ada" || crowd => {
+                if d.far && near {
+                    return Ok(false);
+                }
+                d.had = now;
+                match g.screen {
+                    Screen::None => self.press(g, ESC_OR_START[usize::from(self.pad)]),
+                    Screen::Pause => {
+                        self.name(g, "Trade");
+                    }
+                    Screen::Friends { .. } => return Ok(self.name(g, &d.friend)),
+                    _ => return Err("the way to the list".into()),
+                }
+                false
+            }
             (true, 0) => {
                 d.had = now;
                 let beside = g.beside.is_some();
@@ -180,6 +297,29 @@ impl Smoke {
             (true, 2) | (false, 3 | 4) => self.name(g, "bag 0"),
             (true, 3) => self.name(g, "+100"),
             (true, 4) => self.name(g, "+10"),
+            // A full bag: two against one do not fit. It is said, nobody can agree, and one thing more solves it.
+            (true, 5) if d.full && d.laid < 2 => {
+                let t = t.ok_or("the trade is gone")?;
+                if t.theirs.laid.items.len() == 2 && t.mine.laid.items.len() == 1 && ready {
+                    if !t.mine.full {
+                        return Err("the bag is full, and nobody has noticed".into());
+                    }
+                    if d.laid == 0 {
+                        self.shot("trade_full");
+                        d.laid = 1;
+                        self.name(g, "Agree");
+                    } else if d.since > 2.0 {
+                        if t.mine.ok {
+                            return Err("agreed to what does not fit".into());
+                        }
+                        if self.name(g, "bag 0") {
+                            d.laid = 2;
+                        }
+                    }
+                }
+                false
+            }
+            (true, 5) if d.full && t.is_some_and(|t| t.mine.laid.items.len() < 2) => false,
             // Ada agrees too early; Bryn lays out more, and that takes back her word.
             (true, 5) => {
                 t.is_some_and(|t| t.theirs.laid.items.len() == 2) && ready && self.name(g, "Agree")
@@ -209,23 +349,26 @@ impl Smoke {
                 true
             }
             (false, 9) => self.name(g, "Agree"),
-            (true, 10) if t.is_none() && open == 0 => is(d.had.0 + 1, d.had.1 - 10)?,
-            (false, 10) if t.is_none() && open == 0 => is(d.had.0 - 1, d.had.1 + 10)?,
+            (true, 10) if t.is_none() && open == 0 => is(d.had.0 + more, d.had.1 - 10)?,
+            (false, 10) if t.is_none() && open == 0 => is(d.had.0 - more, d.had.1 + 10)?,
             // A gift straight from the bag: Bryn only has to accept.
             (true, 11) => {
                 self.press(g, Button::Key(key::TAB));
                 d.wait = 0.5;
                 matches!(g.screen, Screen::None)
             }
+            (true, 12) if matches!(g.screen, Screen::Friends { .. }) => self.name(g, &d.friend),
             (true, 12) => {
-                let i = g.ui.names.iter().position(|n| n == "bag 0");
-                g.ui.focus = i.ok_or("no thing in the bag")?;
-                self.press(g, key('G'));
-                self.shot("trade_give");
-                true
+                let there = self.goes_to(g, "bag 0");
+                if there {
+                    self.shot("trade_give");
+                    self.press(g, key('G'));
+                }
+                // (Several friends: the list again.)
+                there && !crowd
             }
-            (true, 13) if stage.is_none() && open == 0 && now.0 != d.had.0 + 1 => {
-                is(d.had.0, d.had.1 - 10)?
+            (true, 13) if stage.is_none() && open == 0 && now.0 != d.had.0 + more => {
+                is(d.had.0 + more - 1, d.had.1 - 10)?
             }
             (false, 11) if gift && d.since > 1.0 => {
                 self.shot("trade_gift");
@@ -235,22 +378,22 @@ impl Smoke {
                 self.press(g, key('T'));
                 true
             }
-            (false, 13) if stage.is_none() && open == 0 && now.0 != d.had.0 - 1 => {
-                is(d.had.0, d.had.1 + 10)?
+            (false, 13) if stage.is_none() && open == 0 && now.0 != d.had.0 - more => {
+                is(d.had.0 + 1 - more, d.had.1 + 10)?
             }
             // Bryn asks by the list, and Ada does not want to.
             (false, 14) => {
-                self.press(g, ESC);
+                self.press(g, ESC_OR_START[usize::from(self.pad)]);
                 g.screen == Screen::None
             }
             (false, 15) => self.name(g, "Trade"),
-            (false, 16) => self.name(g, "Ada"),
+            (false, 16) => self.name(g, &d.friend),
             (false, 17) if stage.is_none() && d.since > 0.8 => {
                 let said = |n: &(String, u32, f32)| n.0.contains("does not want to trade");
                 if !g.hud.news.iter().any(said) {
-                    return Err("nobody says that Ada does not want to".into());
+                    return Err("nobody says that they do not want to".into());
                 }
-                is(d.had.0, d.had.1 + 10)?
+                is(d.had.0 + 1 - more, d.had.1 + 10)?
             }
             (true, 14) if stage == Some(TradeStage::Asked) => {
                 self.press(g, key('N'));
@@ -259,8 +402,8 @@ impl Smoke {
             (true, 15) => d.since > 4.0,
             (true, 16) | (false, 18) => {
                 let s = format!(
-                    "traded, given and refused: {} things and {} gold",
-                    now.0, now.1
+                    "traded, given and refused: {} things and {} gold; {} changes, and no word outlived one",
+                    now.0, now.1, d.changes
                 );
                 self.end(g, Ok(s));
                 false

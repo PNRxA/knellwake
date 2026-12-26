@@ -37,7 +37,7 @@ pub fn stat_name(s: Stat) -> (&'static str, bool) {
         Stat::Guard => ("guard", true),
         Stat::Speed => ("speed", true),
         Stat::Haste => ("shorter cooldowns", true),
-        Stat::Crit => ("critical blows", true),
+        Stat::Crit => ("chance of a critical blow", true),
         Stat::Bell => ("charge for the bell", true),
         Stat::Leech => ("health for each blow", false),
         Stat::Vigour => ("health", true),
@@ -47,12 +47,20 @@ pub fn stat_name(s: Stat) -> (&'static str, bool) {
 }
 
 pub fn stat_line(s: Stat, v: f32) -> String {
+    if s == Stat::Haste {
+        return change_line(s, v);
+    }
     let (name, percent) = stat_name(s);
     format!("{v:+.0}{} {name}", if percent { "%" } else { "" })
 }
 
 /// What one gains or loses, in words that can be read one way only: "1% less guard".
 pub fn change_line(s: Stat, v: f32) -> String {
+    // (Shorter is better: "less shorter" is what nobody says.)
+    if s == Stat::Haste {
+        let how = if v < 0.0 { "longer" } else { "shorter" };
+        return format!("cooldowns {:.0}% {how}", v.abs());
+    }
     let (name, percent) = stat_name(s);
     let much = if v < 0.0 { "less" } else { "more" };
     format!(
@@ -201,5 +209,33 @@ mod tests {
         assert_eq!(stat_line(Stat::Guard, 3.0), "+3% guard");
         assert_eq!(change_line(Stat::Guard, -3.0), "3% less guard");
         assert_eq!(change_line(Stat::Health, 12.0), "12 more health");
+        assert_eq!(change_line(Stat::Haste, -5.0), "cooldowns 5% longer");
+        assert_eq!(stat_line(Stat::Haste, 5.0), "cooldowns 5% shorter");
+        // Read them all once: `cargo test one_reads -- --nocapture`.
+        let all = [
+            Stat::Power,
+            Stat::Might,
+            Stat::Health,
+            Stat::Guard,
+            Stat::Speed,
+            Stat::Haste,
+            Stat::Crit,
+            Stat::Bell,
+            Stat::Leech,
+            Stat::Vigour,
+            Stat::Greed,
+            Stat::Throat,
+        ];
+        for s in all {
+            let (plain, more, less) =
+                (stat_line(s, 5.0), change_line(s, 5.0), change_line(s, -5.0));
+            println!("{plain:36} {more:36} {less}");
+            // One word of comparison in each, no two against each other.
+            for l in [&more, &less] {
+                let words = l.split(' ');
+                let much = ["more", "less", "shorter", "longer"];
+                assert_eq!(words.filter(|w| much.contains(w)).count(), 1, "{l}");
+            }
+        }
     }
 }

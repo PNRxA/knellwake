@@ -855,3 +855,38 @@ fn a_gentle_world_is_offered_once() {
     }
     assert!(!t.players[1].hero.struggles(&t.players[1].mirror));
 }
+
+/// Two who stand still on the very same spot are a heap nobody can read.
+#[test]
+fn friends_who_stand_still_make_room_for_each_other() {
+    let foes = std::fs::read_to_string("../../godot/data/foes.json").unwrap();
+    let mut t = Table::with(other(&foes), 4);
+    for n in ["Ada", "Bryn", "Cass"] {
+        t.join(n);
+    }
+    for p in &mut t.players {
+        p.passive = true;
+    }
+    // (They come in beside each other; and only when all is quiet does it matter how one stands.)
+    t.run(2.5, |_| false);
+    t.players
+        .iter_mut()
+        .for_each(|p| p.hero.pos = v2(10.0, 5.0));
+    let gaps = |t: &Table| {
+        let at: Vec<V2> = t.players.iter().map(|p| p.hero.pos).collect();
+        [at[0].dist(at[1]), at[1].dist(at[2]), at[0].dist(at[2])]
+    };
+    assert!(t.players.iter().all(|p| p.hero.at_ease(&p.mirror)));
+    t.run(0.4, |_| false);
+    assert!(gaps(&t).iter().any(|g| *g < 0.6), "gently: {:?}", gaps(&t));
+    t.run(6.0, |_| false);
+    let apart = gaps(&t);
+    assert!(apart.iter().all(|g| (0.8..3.0).contains(g)), "{apart:?}");
+    // And then they stand.
+    let was: Vec<V2> = t.players.iter().map(|p| p.hero.pos).collect();
+    t.run(2.0, |_| false);
+    for (p, was) in t.players.iter().zip(was) {
+        let off = p.hero.pos.dist(was);
+        assert!(off < 0.1, "{off}: {apart:?}");
+    }
+}

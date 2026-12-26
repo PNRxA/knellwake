@@ -938,6 +938,42 @@ impl Hero {
             }
         }
         self.vel = (self.pos - before) * (1.0 / dt.max(1e-3));
+        // (Not with enemies about: there it matters where one stands.)
+        let calm = self.act == HeroAct::Idle && self.lifting.is_none() && self.at_ease(m);
+        if self.vel.len() < 0.05 && calm {
+            self.make_room(dt, m, ground, open);
+        }
+    }
+
+    /// Two who stand still on the same spot drift apart, each a little, until one can tell them from each other.
+    fn make_room(&mut self, dt: f32, m: &Mirror, ground: &Ground, open: u32) {
+        const APART: f32 = 0.95;
+        const DRIFT: f32 = 0.7;
+        let still = |f: &&crate::mirror::Friend| {
+            f.state.as_ref().is_some_and(|s| {
+                s.act == HeroAct::Idle && s.vel.iter().all(|v| v.unsigned_abs() < 3)
+            })
+        };
+        let mut by = V2::ZERO;
+        for f in m.friends.values().filter(still) {
+            let off = self.pos - f.pos;
+            let gap = APART - off.len();
+            // (Close enough is good enough, or they would never come to rest.)
+            if gap > 0.1 {
+                let way = if off.len() < 0.05 {
+                    // (Each into a direction of their own.)
+                    V2::from_angle(f32::from(m.me.0) * 2.4)
+                } else {
+                    off.unit()
+                };
+                by += way * gap;
+            }
+        }
+        if by.len() < 0.01 {
+            return;
+        }
+        let by = by.unit() * (DRIFT * dt).min(by.len() * 0.5);
+        self.pos = ground.slide(self.pos, by, self.content.hero.radius, open);
     }
 
     /// Whoever helps kneels beside the friend, not on them, and looks at them.

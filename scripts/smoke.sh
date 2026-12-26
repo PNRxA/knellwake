@@ -114,13 +114,33 @@ together|trade)
   export RES=${RES:-960x540} LP_NUM_THREADS=2
   client() { setsid "$ROOT/scripts/play.sh" 900 "$T/$1.log" --smoke="$2" --quality=0 --limit=520 --seed="$3" --cloak="$4" --user="$T/${5:-$1}" --player="${PLAYER:-good}" --code-file="$T/code" ${MORE:-} ${OUT:+--out=$OUT/$1} & PIDS+=($!); }
   heard() { for _ in $(seq 600); do grep -q "$2" "$T/$1.log" 2>/dev/null && return 0; sleep 0.5; done; echo "not heard in $1: $2"; keep; exit 1; }
-  [ -n "$OUT" ] && mkdir -p "$OUT/ada" "$OUT/bryn" "$OUT/bryn_again"
+  [ -n "$OUT" ] && mkdir -p "$OUT"/{ada,bryn,bryn_again,cyd,dara}
   now() { date +%s%3N; }
   if [ "$WHAT" = trade ]; then
     # Who dies when: nobody; the guest or the host before their part is written, after it, when they have said so, and when they hear the
     # end; the host also before and after writing down that the trade counts.
     BAD=0
-    for W in ${WHEN:-none bryn:aside bryn:held bryn:said bryn:done ada:aside ada:held ada:said ada:log ada:logged ada:done}; do
+    # First that it works: plainly, with a pad, with a full bag, with one of them in another area, and two pairs at once.
+    trades() {
+      local D=$T/$1; shift; mkdir -p "$D"; rm -f "$T/code"; local P N=() R=0
+      for P in "$@"; do
+        local ME=${P%%:*} ROLE=join; [ "$ME" = ada ] && ROLE=host
+        MORE="--begin=gatehouse:7 ${P#*:}" client "$ME" $ROLE 5 3 "${D##*/}/$ME"; N+=("${PIDS[-1]}:$ME")
+      done
+      for P in "${N[@]}"; do heard "${P#*:}" "a friend is here"; cp "$D/${P#*:}/characters/warden-1.json" "$D/${P#*:}.before.json"; done
+      for P in "${N[@]}"; do wait "${P%%:*}" || { echo "${D##*/}: ${P#*:} failed"; R=1; }; mv "$T/${P#*:}.log" "$T/${D##*/}-${P#*:}.log"; done; keep
+      set -- "${N[@]#*:}"
+      while [ $# -gt 1 ]; do echo -n "${D##*/}: "; "$ROOT/scripts/trade.py" "$D/$1.before.json" "$D/$2.before.json" "$D/$1/characters/warden-1.json" "$D/$2/characters/warden-1.json" || R=1; shift 2; done
+      return $R
+    }
+    for W in ${HOW-pad full far four}; do
+      case $W in
+      four) trades four "ada:--trade=1 --name=Ada --friend=Bryn" "bryn:--trade=1 --name=Bryn --friend=Ada" "cyd:--trade=1 --name=Cyd --friend=Dara" "dara:--trade=1 --name=Dara --friend=Cyd" || BAD=1 ;;
+      pad) trades pad "ada:--trade=1 --pad=1" "bryn:--trade=1 --pad=1" || BAD=1 ;;
+      full|far) trades $W "ada:--trade=$W" "bryn:--trade=$W" || BAD=1 ;;
+      esac
+    done
+    for W in ${WHEN-none bryn:aside bryn:held bryn:said bryn:done ada:aside ada:held ada:said ada:log ada:logged ada:done}; do
       WHO=${W%:*}; AT=${W#*:}; D=$T/$WHO-$AT; mkdir -p "$D"; rm -f "$T/code"; A=; B=; H=cut; [ "$WHO" = none ] && H=1
       [ "$WHO" = ada ] && A=--die=trade_$AT; [ "$WHO" = bryn ] && B=--die=trade_$AT
       MORE="--begin=gatehouse:7 --trade=$H $A" client ada host 5 3 "$WHO-$AT/ada"; ADA=${PIDS[-1]}

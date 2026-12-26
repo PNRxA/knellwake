@@ -683,6 +683,17 @@ mod tests {
             m.sounds.len()
         );
         idle.iter().for_each(|n| println!("  {n}"));
+        // Each has a reason. Whoever wires one takes it out here: the list only gets shorter.
+        let reasons = include_str!("../../tests/idle_sounds.json");
+        let reasons: BTreeMap<String, Vec<String>> = serde_json::from_str(reasons).unwrap();
+        let allowed: Vec<&String> = reasons.values().flatten().collect();
+        let new: Vec<_> = idle.iter().filter(|n| !allowed.contains(*n)).collect();
+        let old: Vec<_> = allowed.iter().filter(|n| !idle.contains(*n)).collect();
+        assert!(new.is_empty(), "nobody asks for these: {new:?}");
+        assert!(
+            old.is_empty(),
+            "take these out of idle_sounds.json: {old:?}"
+        );
     }
 
     #[test]

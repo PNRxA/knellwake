@@ -779,6 +779,8 @@ pub struct Figure {
     pub posed: bool,
     /// says something just now: the hands join in
     pub talking: bool,
+    /// how far the face of whoever speaks is lifted
+    lifts: f32,
     chat: f32,
     /// the old woman of the orchards: 1 = sits in her tree, 0 = stands before it
     perch: f32,
@@ -821,6 +823,7 @@ pub struct Figure {
     white: bool,
     flash_on: f32,
     veiled: bool,
+    tucked: bool,
     tick: i64,
     sub: usize,
     loco: u8,
@@ -943,6 +946,7 @@ impl Figure {
             perch: 0.0,
             flock: ROOKS,
             talking: false,
+            lifts: 0.0,
             chat: 0.0,
             swing: None,
             arms: 2,
@@ -973,6 +977,7 @@ impl Figure {
             white: false,
             flash_on: 0.0,
             veiled: false,
+            tucked: false,
             tick: -1,
             sub,
             loco: 0,
@@ -1141,6 +1146,14 @@ impl Figure {
         if on != self.veiled {
             self.veiled = on;
             self.set("veil", f32::from(u8::from(on)));
+        }
+    }
+    /// Out of the picture for a while, though they are there: somebody looks at themselves in the bag.
+    pub fn tuck(&mut self, on: bool) {
+        if on != self.tucked {
+            self.tucked = on;
+            let seen = self.visible && !on;
+            self.each(|m| m.set_visible(seen));
         }
     }
     pub fn show(&mut self, on: bool) {
@@ -1570,6 +1583,15 @@ impl Figure {
         if matches!(self.kind, Kind::Jory | Kind::Villager(0 | 2)) {
             self.pose.offsets.truncate(s.posture.len());
             self.gestures(matches!(want, 0 | 4));
+        }
+        if self.kind.is_friend() {
+            // Whoever speaks lifts their face: we look down on them, and see it large beside their words.
+            self.lifts += (f32::from(u8::from(self.talking)) - self.lifts) * 0.15;
+            if s.weapon.is_none() && !matches!(self.kind, Kind::Jory | Kind::Villager(0 | 2)) {
+                self.pose.offsets.truncate(s.posture.len());
+            }
+            let up = V3::new(-34.0 * self.lifts, 0.0, 0.0);
+            self.pose.offsets.push((Bone::Head, up * DEG));
         }
         if self.kind == Kind::Wheelbearer {
             // his weight goes from leg to leg, the torso drags behind

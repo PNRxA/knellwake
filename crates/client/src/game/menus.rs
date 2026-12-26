@@ -110,6 +110,8 @@ pub enum Do {
     Sell(Slotted),
     Reroll(Slotted, usize),
     Travel(u8, u8),
+    /// Begins with the ground there, in case they go.
+    Ahead(u8, u8),
     /// The answer to the question of an event: event, option.
     Answer(u8, u8),
     Follow(PlayerId),
@@ -162,6 +164,8 @@ pub struct Facts<'a> {
     pub changed: Option<(f32, bool)>,
     /// One may agree to it by now.
     pub ready: bool,
+    /// We have agreed, and the world has not heard it yet.
+    pub word: bool,
     /// What brings the story on.
     pub next: Option<crate::logic::atlas::Next>,
     pub tier: u8,
@@ -307,10 +311,16 @@ fn big(p: &mut Pen, x: f32, y: f32, s: &str) {
 }
 
 pub fn head(p: &mut Pen, s: &str, w: f32) -> f32 {
+    let h = p.h - 40.0;
+    head_of(p, s, w, h)
+}
+
+/// The same, only as high as it has to be.
+pub fn head_of(p: &mut Pen, s: &str, w: f32, h: f32) -> f32 {
     p.shade(0.5);
     let x = ((p.w - w) / 2.0).round();
     // A calm ground for everything there is to read.
-    p.plate(x - 14.0, 12.0, w + 28.0, p.h - 40.0, EDGE);
+    p.plate(x - 14.0, 12.0, w + 28.0, h, EDGE);
     p.title(x, 34.0, s);
     x
 }
@@ -876,6 +886,12 @@ pub fn sheet(
         .get(usize::from(item.rarity))
         .map_or("", |r| r.name.as_str());
     let c = rarity_color(item.rarity);
+    // (From a sofa one reads larger letters.)
+    let (face, step) = if w > 176.0 && p.w >= 900.0 {
+        (Face::Head, 16.0)
+    } else {
+        (Face::Small, 11.0)
+    };
     let mut at = y + 12.0;
     // Long names go over two lines.
     let mut first = d.name.clone();
@@ -901,13 +917,13 @@ pub fn sheet(
     at += 13.0;
     for (i, (s, v)) in d.stats.iter().enumerate() {
         p.text(
-            Face::Small,
+            face,
             x + 2.0,
             at,
             &bag::stat_line(*s, *v),
             if i == 0 { BONE } else { PALE },
         );
-        at += 11.0;
+        at += step;
     }
     let relic = loot.relics.iter().find(|r| r.id == item.relic && r.id != 0);
     if let Some(r) = relic {
@@ -916,80 +932,121 @@ pub fn sheet(
     }
     if let Some(o) = &old {
         at += 4.0;
-        at += p.lines(x, at, w, &format!("Instead of {}", o.name), DIM);
+        at += p.lines(x, at, w, &format!("Instead of {}", o.name), DIM) + step - 11.0;
         let all = bag::compare(&d, Some(o));
         if all.is_empty() {
             p.text(Face::Small, x + 2.0, at, "just the same", DIM);
         }
         for (s, v) in all {
             p.text(
-                Face::Small,
+                face,
                 x + 2.0,
                 at,
                 &bag::change_line(s, v),
                 if v > 0.0 { GREEN } else { HOT },
             );
-            at += 11.0;
+            at += step;
         }
     }
 }
 
 const ROW: usize = 6;
 
+/// How large things are drawn where there are many of them, by how much room there is.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Size {
+    pub wide: f32,
+    pub cell: f32,
+    /// Icons, so many times as large.
+    pub zoom: f32,
+}
+
+pub fn size(w: f32, h: f32) -> Size {
+    let of = |wide, cell, zoom| Size { wide, cell, zoom };
+    if w >= 900.0 && h >= 500.0 {
+        of(892.0, 46.0, 2.0)
+    } else if w >= 640.0 && h >= 350.0 {
+        of(612.0, 32.0, 1.0)
+    } else {
+        // (Larger letters on a small window.)
+        of(452.0, 24.0, 1.0)
+    }
+}
+
+/// A place for a thing: its icon in the middle, how rare it is below.
+pub fn place(p: &mut Pen, x: f32, y: f32, z: Size, icon: Option<(&str, u32)>, on: bool) {
+    let side = z.cell - 2.0;
+    if on {
+        p.fill(x - 1.0, y - 1.0, z.cell, z.cell, BONE, 1.0);
+    }
+    let edge = icon.map_or(0x1a2038, |i| i.1);
+    p.plate(x, y, side, side, if on { BONE } else { edge });
+    if let Some((n, c)) = icon {
+        let off = ((side - 21.0 * z.zoom) / 2.0).floor();
+        p.icon_of(n, x + off, y + off, z.zoom);
+        p.fill(x + 2.0, y + side - 4.0, side - 4.0, 2.0, c, 1.0);
+    }
+}
+
 fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &Settings, out: &mut Vec<Do>) {
     let Some(hero) = f.hero else {
         out.push(Do::Play);
         return;
     };
-    // Beside it stands who wears all this, if there is room.
-    let side = if p.w >= 580.0 { 100.0 } else { 0.0 };
-    let w = 452.0;
-    let left = head(p, "Bag", w + side);
-    let x = left + side;
+    let z = size(p.w, p.h);
+    let big = z.zoom > 1.0;
+    // Who wears all this, what they wear, what they carry, and the thing looked at.
+    let (fw, ww, high) = match (big, z.wide > 600.0) {
+        (true, _) => (206.0, 178.0, 380.0),
+        (_, true) => (124.0, 118.0, 256.0),
+        _ => (0.0, 118.0, 176.0),
+    };
+    let w = z.wide;
     let top = 48.0;
-    if let Some(at) = f.figure.filter(|_| side > 0.0) {
-        p.plate(left, top, side - 8.0, 176.0, EDGE);
-        p.picture(left + 1.0, top + 1.0, side - 10.0, 174.0, at, 2.0);
+    let x = head_of(p, "Bag", w, top + high + 22.0);
+    let gap = if fw > 0.0 { 8.0 } else { 0.0 };
+    if let Some(at) = f.figure.filter(|_| fw > 0.0) {
+        p.plate(x, top, fw, high, EDGE);
+        // (The whole of them, from the horns to the feet.)
+        let zoom = if big { 3.0 } else { 2.0 };
+        p.picture(x + 1.0, top + 1.0, fw - 2.0, high - 2.0, at, zoom);
     }
-    let cell = 27.0;
     // worn
-    p.plate(x, top, 128.0, 176.0, EDGE);
+    let wx = x + fw + gap;
+    p.plate(wx, top, ww, high, EDGE);
     let mut shown = None;
+    let row = ((high - 6.0) / bag::SLOTS.len() as f32).floor();
     for (i, s) in bag::SLOTS.iter().enumerate() {
-        let y = top + 6.0 + 28.0 * i as f32;
+        let y = top + 5.0 + row * i as f32;
         let item = bag::worn(f.content, hero, *s);
-        let h = p.spot(x + 5.0, y, 118.0, 25.0);
+        let h = p.spot(wx + 5.0, y, ww - 10.0, row - 3.0);
         let c = item.as_ref().map_or(0x2a3348, |i| rarity_color(i.rarity));
-        if h.on {
-            p.fill(x + 4.0, y - 1.0, 27.0, 27.0, BONE, 1.0);
-        }
-        p.plate(x + 5.0, y, 25.0, 25.0, if h.on { BONE } else { c });
-        p.icon(slot_icon(*s), x + 7.0, y + 2.0);
+        place(p, wx + 5.0, y, z, Some((slot_icon(*s), c)), h.on);
         if item.is_none() {
-            p.fill(x + 7.0, y + 2.0, 21.0, 21.0, PANEL, 0.72);
+            let side = z.cell - 4.0;
+            p.fill(wx + 6.0, y + 1.0, side, side, PANEL, 0.72);
         }
-        let name = item
-            .as_ref()
-            .and_then(|i| describe(&f.content.loot, i))
-            .map(|d| d.slot);
+        let known = item.as_ref().and_then(|i| describe(&f.content.loot, i));
+        let tx = wx + z.cell + 8.0;
+        let c = c.max(0x4a5468);
         p.text(
             Face::Small,
-            x + 34.0,
+            tx,
             y + 10.0,
             bag::slot_name(*s),
             if h.on { BONE } else { DIM },
         );
-        let below = match (&item, name) {
-            (Some(i), Some(_)) => f
-                .content
-                .loot
-                .bases
-                .iter()
-                .find(|b| b.id == i.base)
-                .map_or("", |b| b.name.as_str()),
-            _ => "nothing",
+        let base = item.as_ref().filter(|_| known.is_some()).and_then(|i| {
+            let all = &f.content.loot.bases;
+            all.iter().find(|b| b.id == i.base)
+        });
+        let below = base.map_or("nothing", |b| b.name.as_str());
+        let (face, down) = if big {
+            (Face::Head, 27.0)
+        } else {
+            (Face::Small, 21.0)
         };
-        p.text(Face::Small, x + 34.0, y + 21.0, below, c.max(0x4a5468));
+        p.text(face, tx, y + down, below, c);
         if h.on
             && let Some(i) = item
         {
@@ -1000,9 +1057,10 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &Settings, out: &mut 
         }
     }
     // carried
-    let gx = x + 136.0;
-    let gw = cell * ROW as f32 + 8.0;
-    p.plate(gx, top, gw, 124.0, EDGE);
+    let gx = wx + ww + 8.0;
+    let gw = z.cell * ROW as f32 + 9.0;
+    let gh = z.cell * (bag::ROOM / ROW) as f32 + 9.0;
+    p.plate(gx, top, gw, gh, EDGE);
     let lies = crate::logic::trade::placed(&hero.save.pack, hero.laid());
     let to = match f.names.as_slice() {
         [] => None,
@@ -1011,25 +1069,22 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &Settings, out: &mut 
     };
     for i in 0..bag::ROOM {
         let (cx, cy) = (
-            gx + 5.0 + cell * (i % ROW) as f32,
-            top + 6.0 + cell * (i / ROW) as f32 + (i / ROW) as f32,
+            gx + 5.0 + z.cell * (i % ROW) as f32,
+            top + 5.0 + z.cell * (i / ROW) as f32,
         );
-        let h = p.spot(cx, cy, 25.0, 25.0);
+        let h = p.spot(cx, cy, z.cell - 2.0, z.cell - 2.0);
         let item = hero.save.pack.get(i);
         p.ui.names[h.index] = format!("bag {i}");
-        let c = item.map_or(0x1a2038, |i| rarity_color(i.rarity));
-        if h.on {
-            p.fill(cx - 1.0, cy - 1.0, 27.0, 27.0, BONE, 1.0);
-        }
-        p.plate(cx, cy, 25.0, 25.0, if h.on { BONE } else { c });
+        let slot = item
+            .and_then(|i| describe(&f.content.loot, i))
+            .map(|d| d.slot);
+        let icon = item.map(|i| (slot.map_or("bones", slot_icon), rarity_color(i.rarity)));
+        place(p, cx, cy, z, icon, h.on);
         let Some(item) = item else { continue };
-        let slot = describe(&f.content.loot, item).map(|d| d.slot);
-        p.icon(slot.map_or("bones", slot_icon), cx + 2.0, cy + 2.0);
-        p.fill(cx + 2.0, cy + 21.0, 21.0, 2.0, c, 1.0);
         // (What is being given to somebody stays where it is until that is decided.)
         let away = lies.get(i).copied().unwrap_or(false);
         if away {
-            p.fill(cx + 1.0, cy + 1.0, 23.0, 23.0, PANEL, 0.72);
+            p.fill(cx + 1.0, cy + 1.0, z.cell - 4.0, z.cell - 4.0, PANEL, 0.72);
         }
         if h.on {
             *at = i;
@@ -1053,9 +1108,10 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &Settings, out: &mut 
         }
     }
     // who one is
-    let sy = top + 130.0;
+    let sy = top + gh + 8.0;
     let st = &hero.stats;
-    p.plate(gx, sy, gw, 46.0, EDGE);
+    let sh = high - gh - 8.0;
+    p.plate(gx, sy, gw, sh, EDGE);
     let left = [
         format!("Lv {}, {} gold", hero.save.sheet.level, hero.save.gold),
         format!("{:.0} health", st.hp),
@@ -1067,20 +1123,15 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &Settings, out: &mut 
         format!("{:.0}% haste", st.haste * 100.0),
     ];
     for (i, (l, r)) in left.iter().zip(&right).enumerate() {
-        let y = sy + 13.0 + 12.0 * i as f32;
-        p.text(
-            Face::Small,
-            gx + 8.0,
-            y,
-            l,
-            if i == 0 { GOLD } else { PALE },
-        );
-        p.text(Face::Small, gx + 92.0, y, r, PALE);
+        let face = if big { Face::Head } else { Face::Small };
+        let y = sy + 16.0 + (sh / 3.4).min(22.0).floor() * i as f32;
+        p.text(face, gx + 8.0, y, l, if i == 0 { GOLD } else { PALE });
+        p.text(face, gx + (gw * 0.56).floor(), y, r, PALE);
     }
     // the thing looked at
     let dx = gx + gw + 8.0;
     let dw = x + w - dx;
-    p.plate(dx, top, dw, 176.0, EDGE);
+    p.plate(dx, top, dw, high, EDGE);
     match &shown {
         Some((i, old)) => sheet(p, f, dx + 9.0, top + 6.0, dw - 16.0, i, old.as_ref()),
         None => {
@@ -1106,7 +1157,7 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &Settings, out: &mut 
     }
     all.push((&k, "Close"));
     p.hints(&all);
-    aside(p, f, hero, (x, top + 180.0, w), out);
+    aside(p, f, hero, (x, top + high + 4.0, w), out);
 }
 
 /// Trades that were cut off in the middle: what we gave is neither here nor there until we meet again.

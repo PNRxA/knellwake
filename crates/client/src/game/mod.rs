@@ -129,6 +129,8 @@ struct Game {
     /// The event that would ask us something here.
     question: Option<usize>,
     barter: trade::Barter,
+    /// Of which line the hint has been given.
+    hinted: String,
     /// The friend the prompt speaks of.
     beside: Option<knell_protocol::PlayerId>,
     chart: Charts,
@@ -416,6 +418,7 @@ impl Game {
             talk: Talk::default(),
             question: None,
             barter: trade::Barter::default(),
+            hinted: String::new(),
             beside: None,
             boss: String::new(),
             chores: 6.0,
@@ -833,6 +836,16 @@ impl Game {
                     }
                 }
             }
+            Do::Ahead(area, way) => {
+                let to = self.content.area(area).filter(|a| {
+                    let here = self.view.area.as_ref();
+                    here.is_none_or(|v| v.desc.name != a.def.key)
+                });
+                let at = to.and_then(|a| Some((a, a.def.waypoints.get(usize::from(way))?.at)));
+                if let Some((a, at)) = at {
+                    self.view.prepare(&a.def.key, v3(at));
+                }
+            }
             Do::Travel(area, way) => {
                 if self.run.is_some() {
                     self.going = Some((0.0, ClientMsg::Travel { area, way }));
@@ -898,6 +911,9 @@ impl Game {
                 }
             }
             Do::Say(msg) => {
+                if let ClientMsg::TradeConfirm { turn } = msg {
+                    self.barter.word = Some((turn, 0.4));
+                }
                 if let Some(r) = &mut self.run {
                     r.session.say(msg);
                 }
@@ -1041,6 +1057,13 @@ impl Game {
             self.view.frame(at);
         }
         self.fade(dt);
+        self.view.mirrored = matches!(self.screen, Screen::Bag { .. });
+        // (While the world goes on they turn to us in the picture only: whoever puts something on wants to see it.)
+        if self.view.mirrored
+            && let Some(f) = self.stage.me.and_then(|m| self.view.figure_mut(m))
+        {
+            f.pose.yaw = 0.35;
+        }
         self.draw_map(dt);
         self.dress();
         self.model();
@@ -1531,7 +1554,9 @@ impl Game {
             }
         }
         // Before somebody is there the next area is begun, so that it is not dark for long.
-        if let Some(a) = c.area(r.session.mirror.area.area) {
+        // (Not while they look at some other place.)
+        let looks = matches!(self.screen, Screen::Stone { .. } | Screen::Map { .. });
+        if let Some(a) = c.area(r.session.mirror.area.area).filter(|_| !looks) {
             const NEAR: f32 = 50.0;
             let far = |e: &knell_sim::ExitDef| r.hero.pos.dist(v2(e.at[0], e.at[1]));
             let ways = a.def.exits.iter().filter(|e| self.built.contains(&e.to));
@@ -1715,6 +1740,8 @@ impl Game {
         // What is carried and glows, and the lantern one follows: by how near they are.
         for (name, part) in [
             ("step/iron_loop", self.stage.glowing),
+            ("windfall/wasps_loop", self.stage.wasps),
+            ("windfall/roll_loop", self.stage.apples),
             ("step/lantern_loop", self.stage.lantern),
             ("thurifer/swing_loop", self.stage.censer),
         ] {
@@ -1944,15 +1971,17 @@ impl Game {
                         _ => return None,
                     })
                 };
+                // (What we say about buttons is no word of theirs: it stands with the news.)
+                if !o.line.hint.is_empty() && self.hinted != o.line.key {
+                    self.hinted.clone_from(&o.line.key);
+                    let s = talk::with_keys(&o.line.hint, key);
+                    hud.news.push((s, GOLD, 0.0));
+                }
                 hud.talk = Some(crate::view::talk::Talk {
                     who: id,
                     name: o.line.name.clone(),
                     text: o.line.text.clone(),
-                    hint: if o.line.hint.is_empty() {
-                        format!("{}: close", key_of(Action::Use))
-                    } else {
-                        talk::with_keys(&o.line.hint, key)
-                    },
+                    hint: format!("{}: close", key_of(Action::Use)),
                     t: o.t,
                 });
             }
@@ -2112,6 +2141,7 @@ impl Game {
             mirror: run.map(|r| &r.session.mirror),
             changed: self.barter.changed,
             ready: self.barter.ready_in <= 0.0,
+            word: self.barter.word.is_some(),
             next: run.and_then(|r| {
                 let m = &r.session.mirror;
                 atlas::next(&self.content, m, r.hero.pos, |k| {

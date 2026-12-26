@@ -3,7 +3,7 @@
 //! Decides nothing. World things keep the time of `mirror.now`, the own warden the time of this frame.
 
 use std::collections::{BTreeMap, BTreeSet};
-use std::f32::consts::{FRAC_PI_2, TAU};
+use std::f32::consts::{FRAC_PI_2, PI, TAU};
 
 use godot::classes::MeshInstance3D;
 use godot::prelude::*;
@@ -118,6 +118,9 @@ pub struct Stage {
     /// The three notes of the choir, and the censer of a Thurifer.
     pub notes: [f32; 3],
     pub censer: f32,
+    /// Wasps, and apples that roll.
+    pub wasps: f32,
+    pub apples: f32,
     pub glowing: f32,
     pub lantern: f32,
     /// Places of each task that are done, and in whose hands a thing is.
@@ -128,7 +131,7 @@ pub struct Stage {
     /// Walls that have been seen falling: which, and when.
     falls: BTreeSet<(u8, u32)>,
     /// By kind: the figure, and where they stand.
-    people: BTreeMap<String, (Id, V2)>,
+    people: BTreeMap<String, (Id, V2, f32)>,
     told: BTreeMap<(EnemyId, u32), Told>,
     shots: BTreeMap<ShotKey, (u32, bool, V2)>,
     own_shots: BTreeMap<(usize, i32), (u32, V2)>,
@@ -223,7 +226,7 @@ impl Stage {
         {
             m.queue_free();
         }
-        for (id, _) in std::mem::take(&mut self.people).into_values() {
+        for (id, ..) in std::mem::take(&mut self.people).into_values() {
             view.despawn(id);
         }
         for t in std::mem::take(&mut self.told).into_values() {
@@ -1726,7 +1729,7 @@ impl Stage {
     /// Whoever lives here, and what each of them would say now. Notes speak, too: for whoever stands before them.
     pub fn sync_people(&mut self, view: &mut View, c: &Content, at: V2, m: &Mirror) -> Vec<Line> {
         self.sync_finds(view, c, at, m);
-        self.sync_clouds(view, m);
+        self.sync_clouds(view, c, at, m);
         self.voices(c, at, m);
         Self::sync_walls(view, c, m);
         // (A candle in the gatehouse for each place of the act that lies behind us.)
@@ -1740,7 +1743,7 @@ impl Stage {
             .cloned()
             .collect();
         for w in gone {
-            if let Some((id, _)) = self.people.remove(&w) {
+            if let Some((id, ..)) = self.people.remove(&w) {
                 view.despawn(id);
             }
         }
@@ -1748,9 +1751,9 @@ impl Stage {
         for (p, say) in here {
             let id = match self.people.get(&p.who) {
                 // (The same one at another place: they are there, nobody sees them walk.)
-                Some((id, was)) if *was == p.at => Some(*id),
+                Some((id, was, _)) if *was == p.at => Some(*id),
                 other => {
-                    if let Some((id, _)) = other {
+                    if let Some((id, ..)) = other {
                         view.despawn(*id);
                     }
                     // (Somebody without a figure of their own is a hooded traveller.)
@@ -1762,10 +1765,20 @@ impl Stage {
                     };
                     let kind = Kind::by_name(who).unwrap_or(Kind::Warden(Outfit::plain(3)));
                     let id = view.spawn(kind, v3(p.at), p.yaw.to_radians());
-                    self.people.insert(p.who.clone(), (id, p.at));
+                    self.people
+                        .insert(p.who.clone(), (id, p.at, p.yaw.to_radians()));
                     Some(id)
                 }
             };
+            // (Aunt Haw sits in her tree as long as she asks for help; the scarecrow has got a hat.)
+            let posed = match p.who.as_str() {
+                "villager_a" => say.is_some_and(|s| s.text == "act2/aunt_up"),
+                "scarecrow" => m.all_done(c, &["hat".to_owned()]),
+                _ => false,
+            };
+            if let Some(f) = id.and_then(|i| view.figure_mut(i)) {
+                f.posed = posed;
+            }
             let said = say.and_then(|s| Some((s, c.said(&s.text)?)));
             if let (Some(_), Some((s, said))) = (id, said) {
                 lines.push(Line {
@@ -1894,9 +1907,13 @@ impl Stage {
 
     /// Whoever talks moves their hands.
     pub fn gestures(&self, view: &mut View, talks: Option<&str>) {
-        for (who, (id, _)) in &self.people {
+        for (who, (id, _, yaw)) in &self.people {
             if let Some(x) = view.figure_mut(*id) {
                 x.talking = talks == Some(who.as_str());
+                // (And turns to us, the shorter way round; not in a tree.)
+                let to = if x.talking && !x.posed { 0.25 } else { *yaw };
+                let off = (to - x.pose.yaw + PI).rem_euclid(TAU) - PI;
+                x.pose.yaw += off * 0.12;
             }
         }
     }
@@ -1941,7 +1958,7 @@ impl Stage {
         // Voices and the censer: by how near the nearest of them is.
         let near = |f: &knell_sim::FoeView| (1.0 - f.pos.dist(at) / 16.0).clamp(0.0, 1.0);
         self.notes = [0.0; 3];
-        self.censer = 0.0;
+        (self.censer, self.apples) = (0.0, 0.0);
         for f in m.foes.values() {
             let key = c.foe(f.snap.kind).map_or("", |d| d.key.as_str());
             let up = !matches!(
@@ -1953,13 +1970,17 @@ impl Stage {
                 *n = n.max(near(f));
             } else if key == "thurifer" && m.orbit(c, f).is_some() {
                 self.censer = self.censer.max(near(f));
+            } else if key == "windfall" && f.snap.act == Does::Move {
+                self.apples = self.apples.max(near(f));
             }
         }
     }
 
     /// Smoke and swarms that drift, with the edge of where they hurt.
-    fn sync_clouds(&mut self, view: &mut View, m: &Mirror) {
+    fn sync_clouds(&mut self, view: &mut View, all: &Content, me: V2, m: &Mirror) {
+        self.wasps = 0.0;
         for c in &m.clouds {
+            let wasps = all.foe(c.kind).is_some_and(|f| f.key == "windfall");
             let at = c.pos(m.now);
             let hurts = m.now >= f64::from(c.stunned);
             let ramp = if hurts {
@@ -1969,7 +1990,13 @@ impl Stage {
             };
             view.fx
                 .wave(64_000 + u32::from(c.id), v3(at), c.radius, 0.10, ramp);
-            view.fx.dust(up(at, 0.4), 2, c.radius * 0.6, 0.3, true);
+            if wasps {
+                let mood = if hurts { 1 } else { 2 };
+                self.wasps = self.wasps.max(1.0 - at.dist(me) / 16.0);
+                view.fx.swarm(u32::from(c.id), v3(at), c.radius, 40, mood);
+            } else {
+                view.fx.dust(up(at, 0.4), 2, c.radius * 0.6, 0.3, true);
+            }
         }
     }
 
@@ -2011,6 +2038,9 @@ impl Stage {
         let names: &[&str] = match e.key.as_str() {
             "iron" => &["find_iron", "kettle"],
             "dog" => &["find_bone", "bone"],
+            "needle" => &["needle"],
+            "hat" => &["hat"],
+            "flour" => &["flour_sack"],
             _ => &["find_note"],
         };
         let make = || (false, view.prop(names, at, 0.4).into_iter().collect());
@@ -2093,6 +2123,8 @@ impl Stage {
                     "step/lantern_out"
                 } else if e.lead.is_some() && state == EventState::Running {
                     "step/freed"
+                } else if e.key.starts_with("cow_") && state == EventState::Done {
+                    "step/cow_home"
                 } else if e.key == "dog" && state == EventState::Done {
                     "dog/eat"
                 } else if e.story && state == EventState::Done {
