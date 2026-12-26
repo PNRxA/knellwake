@@ -95,9 +95,9 @@ def puff(name,frames,R0,R1,seed):
         u=f/(frames-1); R=R0+(R1-R0)*np.sqrt(u); g=np.full((32,32),-9.)
         for a,b,s_ in C: g=np.maximum(g,1-np.hypot(cx-a*R*.8,cy-b*R*.6+u*2)/(R*s_*(1-.25*max(0,u-.5)*2)))
         m=g>0; l=E(); hx,hy=-.45,-.75; sh=(cx*hx+(cy+u*2)*hy)/R; l[m]=np.where(sh>.38,5.4,np.where(sh>-.32,4.3,3.0))[m]
-        for a,b,s_ in C[:2]: d=np.hypot(cx-a*R*.8,cy-b*R*.6+u*2); q=m&(np.abs(d-R*s_*.92)<.55)&(cy+u*2>b*R*.6)&(cx*np.sign(a)<abs(a)*R*.8); l[q]=np.minimum(l[q],3.1)
-        if u>.4:
-            for k in range(5): a,b=r.uniform(-.8,.8),r.uniform(-.1,.7); l[np.hypot(cx-a*R,cy-b*R+u*2)<R*.62*(u-.35)]=-1
+        if f==0: N=np.zeros((32,32)); [N.__setitem__(slice(None),np.maximum(N,1-np.hypot(cx-r.uniform(-12,12),cy-r.uniform(-12,12))/r.uniform(1.5,3.))) for _ in range(26)]
+        # it frays from its foot upwards into flakes; no round holes and no inner lines, or one sees faces in it
+        l[m&(g+.5*(1-N)-.35*(cy+u*2)/R<1.75*max(0,u-.22))]=-1
         put(name,l)
 puff('dust',6,3.5,9.5,3); puff('dustS',5,2,5,4)
 def spk(name,rows): art(name,rows)

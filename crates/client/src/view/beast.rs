@@ -12,6 +12,7 @@ mod nest;
 mod orchard;
 mod road;
 mod salt;
+mod tide;
 mod village;
 
 use godot::builtin::{Basis, EulerOrder, Transform3D, Vector3};
@@ -203,6 +204,13 @@ impl Beast {
             }
             Kind::Reeve => Self::village_parts(kind)?,
             Kind::MotherRook | Kind::NestRoot | Kind::RookwifeOld => Self::nest_parts(kind)?,
+            Kind::SaltSaint
+            | Kind::Oarsman
+            | Kind::Buoyman
+            | Kind::Wrackman
+            | Kind::Harbourmaster
+            | Kind::Children
+            | Kind::EelFather => Self::tide_parts(kind)?,
             Kind::Penny | Kind::Dog => Self::home_parts(kind)?,
             Kind::Windfall | Kind::Toper | Kind::ToperHome => Self::orchard_parts(kind)?,
             Kind::Drover
@@ -419,6 +427,13 @@ impl Beast {
             Kind::GreyAngler => self.angler(n),
             Kind::Strandling => self.strandling(n),
             Kind::Tidewife => self.tidewife(n),
+            Kind::SaltSaint => self.salt_saint(n),
+            Kind::Children => self.children(n),
+            Kind::Oarsman => self.oarsman(n),
+            Kind::Buoyman => self.buoyman(n),
+            Kind::Wrackman => self.wrackman(n),
+            Kind::Harbourmaster => self.harbourmaster(n),
+            Kind::EelFather => self.eel_father(n),
             _ => {}
         }
     }
@@ -1592,7 +1607,14 @@ impl Beast {
 mod tests {
     use super::*;
 
-    const ALL: [Kind; 40] = [
+    const ALL: [Kind; 47] = [
+        Kind::Children,
+        Kind::SaltSaint,
+        Kind::Oarsman,
+        Kind::Buoyman,
+        Kind::Wrackman,
+        Kind::Harbourmaster,
+        Kind::EelFather,
         Kind::NineRooks,
         Kind::Reeve,
         Kind::MotherRook,

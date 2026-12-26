@@ -117,6 +117,36 @@ pub enum Act {
     /// and falls flat on whoever is there
     Totter,
     // Rowanfall and its rookery (beast/village.rs, beast/nest.rs)
+    /// both arms up: a pillar of salt
+    SaltRise,
+    /// oar over the head and down
+    Stroke,
+    /// all of them at once, oar levelled
+    Ram,
+    /// what hangs from his hands goes down
+    DropWeight,
+    /// bell and buoy round him
+    Clang,
+    /// a rope of weed
+    ThrowRope,
+    /// hand over hand
+    HaulRope,
+    /// a boat hook, from the side
+    HookSwing,
+    /// a key into a lock that is somebody
+    KeyStab,
+    /// the whole ring, round
+    KeyRing,
+    /// a lock that nobody else sees
+    OpenSluice,
+    /// he whistles for his hands
+    PipeUp,
+    /// out of the wave and down
+    EelBite,
+    /// a neck that spits
+    EelSpray,
+    /// a hoop of him across the wall
+    EelCoil,
     /// the Reeve's rod, flat
     RodSweep,
     /// he is there and holds one
@@ -159,7 +189,7 @@ pub enum Act {
 }
 
 impl Act {
-    pub const BEASTS: [Act; 90] = [
+    pub const BEASTS: [Act; 105] = [
         Act::Peck,
         Act::Hop,
         Act::Flare,
@@ -218,6 +248,21 @@ impl Act {
         Act::Burst,
         Act::JugSwipe,
         Act::Totter,
+        Act::SaltRise,
+        Act::Stroke,
+        Act::Ram,
+        Act::DropWeight,
+        Act::Clang,
+        Act::ThrowRope,
+        Act::HaulRope,
+        Act::HookSwing,
+        Act::KeyStab,
+        Act::KeyRing,
+        Act::OpenSluice,
+        Act::PipeUp,
+        Act::EelBite,
+        Act::EelSpray,
+        Act::EelCoil,
         Act::RodSweep,
         Act::Seize,
         Act::Reckon,
@@ -309,6 +354,21 @@ impl Act {
             ("windfall", "burst") => Act::Burst,
             ("toper", "swipe") => Act::JugSwipe,
             ("toper", "fall") => Act::Totter,
+            ("salt_saint", "pillar") => Act::SaltRise,
+            ("oarsman", "stroke") => Act::Stroke,
+            ("oarsman", "ram") => Act::Ram,
+            ("buoyman", "weight") => Act::DropWeight,
+            ("buoyman", "clang") => Act::Clang,
+            ("wrackman", "tie") => Act::ThrowRope,
+            ("wrackman", "haul") => Act::HaulRope,
+            ("wrackman", "hook") => Act::HookSwing,
+            ("harbourmaster", "key") => Act::KeyStab,
+            ("harbourmaster", "ring_of_keys") => Act::KeyRing,
+            ("harbourmaster", "open") => Act::OpenSluice,
+            ("harbourmaster", "whistle") => Act::PipeUp,
+            ("eel_father", "bite") => Act::EelBite,
+            ("eel_father", "spray") => Act::EelSpray,
+            ("eel_father", "coil") => Act::EelCoil,
             ("the_reeve", "rod") => Act::RodSweep,
             ("the_reeve", "seize") => Act::Seize,
             ("the_reeve", "reckoning") => Act::Reckon,
@@ -496,6 +556,21 @@ pub fn get(a: Act) -> &'static Move {
         Act::Burst => &O_BURST,
         Act::JugSwipe => &O_SWIPE,
         Act::Totter => &O_TOTTER,
+        Act::SaltRise => &T_SALTRISE,
+        Act::Stroke => &T_STROKE,
+        Act::Ram => &T_RAM,
+        Act::DropWeight => &T_DROPWEIGHT,
+        Act::Clang => &T_CLANG,
+        Act::ThrowRope => &T_THROWROPE,
+        Act::HaulRope => &T_HAULROPE,
+        Act::HookSwing => &T_HOOKSWING,
+        Act::KeyStab => &T_KEYSTAB,
+        Act::KeyRing => &T_KEYRING,
+        Act::OpenSluice => &T_OPENSLUICE,
+        Act::PipeUp => &T_PIPEUP,
+        Act::EelBite => &T_EELBITE,
+        Act::EelSpray => &T_EELSPRAY,
+        Act::EelCoil => &T_EELCOIL,
         Act::RodSweep => &V_ROD,
         Act::Seize => &V_SEIZE,
         Act::Reckon => &V_RECKON,
@@ -701,6 +776,54 @@ static O_TOTTER: Move = beast(
         (1.0, Cue::Dust(1.4)),
         (1.0, Cue::Straw(9)),
         (1.02, Cue::Juice(12)),
+    ],
+);
+static T_SALTRISE: Move = beast(1.0, 1.9, &[(1.0, Cue::Dust(0.4))]);
+static T_STROKE: Move = beast(0.8, 1.5, &[(0.74, Cue::Chop(2.4)), (0.80, Cue::Splash(8))]);
+static T_RAM: Move = beast(
+    1.2,
+    2.2,
+    &[(1.18, Cue::Pierce(3.0)), (1.22, Cue::Splash(10))],
+);
+static T_DROPWEIGHT: Move = beast(1.1, 2.0, &[(1.1, Cue::Toll)]);
+static T_CLANG: Move = beast(
+    1.0,
+    1.9,
+    &[
+        (0.94, Cue::Round(2.4, 1.0)),
+        (1.0, Cue::Toll),
+        (1.0, Cue::Stamp(0.8)),
+    ],
+);
+static T_THROWROPE: Move = beast(0.9, 1.8, &[(0.9, Cue::Splash(8))]);
+static T_HAULROPE: Move = beast(1.0, 1.8, &[(1.0, Cue::Dust(0.8)), (1.0, Cue::Splash(8))]);
+static T_HOOKSWING: Move = beast(
+    0.8,
+    1.7,
+    &[(0.76, Cue::Cut(2.1, 0.9)), (0.8, Cue::Splash(6))],
+);
+static T_KEYSTAB: Move = beast(0.8, 1.7, &[(0.76, Cue::Pierce(3.2)), (0.8, Cue::Lane(3.6))]);
+static T_KEYRING: Move = beast(
+    1.2,
+    2.1,
+    &[
+        (0.80, Cue::Round(1.8, 2.2)),
+        (1.14, Cue::Round(3.2, 1.4)),
+        (1.2, Cue::Stamp(1.0)),
+        (1.2, Cue::Dust(2.4)),
+    ],
+);
+static T_OPENSLUICE: Move = beast(1.4, 2.0, &[(1.4, Cue::Stamp(0.6)), (1.4, Cue::Splash(16))]);
+static T_PIPEUP: Move = beast(1.2, 2.1, &[]);
+static T_EELBITE: Move = beast(1.1, 1.9, &[(0.10, Cue::Splash(20)), (1.1, Cue::Splash(24))]);
+static T_EELSPRAY: Move = beast(1.2, 2.1, &[(0.12, Cue::Splash(18)), (1.2, Cue::Splash(12))]);
+static T_EELCOIL: Move = beast(
+    1.4,
+    2.2,
+    &[
+        (0.2, Cue::Splash(20)),
+        (1.38, Cue::Splash(24)),
+        (1.42, Cue::Stamp(1.0)),
     ],
 );
 static V_ROD: Move = beast(0.8, 1.7, &[(0.75, Cue::Cut(2.6, 1.0))]);

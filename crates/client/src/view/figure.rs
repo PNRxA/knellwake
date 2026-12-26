@@ -72,6 +72,41 @@ pub enum Kind {
     Strandling,
     /// the boss: ribs of a ship, a bell buoy for a head
     Tidewife,
+    // the third act (beast/tide.rs)
+    /// white, out of a church front, open arms, no face
+    SaltSaint,
+    /// rows through the air, eight in two rows
+    Oarsman,
+    /// `aloft`: his buoy swims above everybody and he hangs from it
+    Buoyman,
+    /// a heap of weed with a hook
+    Wrackman,
+    /// brass, and keys for fingers
+    Harbourmaster,
+    /// `aloft`: below, only a wave; `net`: where he bites
+    EelFather,
+    /// Abel Wick, who has oiled the lamp every evening
+    Lampman,
+    /// the captain, dead for some time
+    Fenn,
+    /// an old man who mends nets
+    FisherA,
+    /// a woman with a blue scarf
+    FisherB,
+    /// has taken them across, always
+    Ferryman,
+    /// a friendly man with a lantern in the wrong place
+    Wrecker,
+    /// counts to eleven
+    Teacher,
+    /// does not look up much
+    SluiceKeeper,
+    /// forty years on one wall
+    Mason,
+    /// rang for the drowned, then was one
+    Sister,
+    /// eleven of them (`posed`: twelve), only to be seen in the water
+    Children,
     // later in the cloister (beast/choir.rs)
     /// runs and rings a bell, never strikes
     Novice,
@@ -198,6 +233,23 @@ impl Kind {
             "toper" => Self::Toper,
             "toper_home" => Self::ToperHome,
             "scarecrow" => Self::Scarecrow,
+            "salt_saint" => Self::SaltSaint,
+            "oarsman" => Self::Oarsman,
+            "buoyman" => Self::Buoyman,
+            "wrackman" => Self::Wrackman,
+            "harbourmaster" => Self::Harbourmaster,
+            "eel_father" => Self::EelFather,
+            "lampman" => Self::Lampman,
+            "fenn" => Self::Fenn,
+            "fisher_a" => Self::FisherA,
+            "fisher_b" => Self::FisherB,
+            "ferryman" => Self::Ferryman,
+            "wrecker" => Self::Wrecker,
+            "teacher" => Self::Teacher,
+            "sluice_keeper" => Self::SluiceKeeper,
+            "mason" => Self::Mason,
+            "sister" => Self::Sister,
+            "child_dim" => Self::Children,
             "jory" => Self::Jory,
             "mum_pell" => Self::MumPell,
             "dad_pell" => Self::DadPell,
@@ -229,6 +281,17 @@ impl Kind {
                 | Self::Penny
                 | Self::Dog
                 | Self::Jory
+                | Self::Lampman
+                | Self::Fenn
+                | Self::FisherA
+                | Self::FisherB
+                | Self::Ferryman
+                | Self::Wrecker
+                | Self::Teacher
+                | Self::SluiceKeeper
+                | Self::Mason
+                | Self::Sister
+                | Self::Children
                 | Self::MumPell
                 | Self::DadPell
                 | Self::FarmerDead
@@ -255,7 +318,7 @@ impl Kind {
     }
     /// Only to be seen in the wet floor.
     pub fn is_reflection(self) -> bool {
-        matches!(self, Self::Twin(_))
+        matches!(self, Self::Twin(_) | Self::Children)
     }
     /// Made of driftwood, cloth and weed: drops fly, no straw.
     pub fn of_the_sea(self) -> bool {
@@ -267,6 +330,11 @@ impl Kind {
                 | Self::Netmender
                 | Self::GreyAngler
                 | Self::Strandling
+                | Self::Oarsman
+                | Self::Buoyman
+                | Self::Wrackman
+                | Self::Harbourmaster
+                | Self::EelFather
                 | Self::Tidewife
         )
     }
@@ -815,6 +883,178 @@ fn spec(k: Kind) -> &'static Spec {
             radius: 0.3,
             ..MADE
         },
+        Kind::SaltSaint => &Spec {
+            mesh: "ss_body",
+            scale: 1.0,
+            radius: 0.50,
+            ..MADE
+        },
+        Kind::Oarsman => &Spec {
+            mesh: "om_body",
+            scale: 1.06,
+            radius: 0.40,
+            ..MADE
+        },
+        Kind::Buoyman => &Spec {
+            mesh: "bo_body",
+            scale: 1.0,
+            radius: 0.50,
+            ..MADE
+        },
+        Kind::Wrackman => &Spec {
+            mesh: "wm_heap",
+            scale: 1.12,
+            radius: 0.70,
+            ..MADE
+        },
+        Kind::Harbourmaster => &Spec {
+            mesh: "hm_coat",
+            scale: 1.10,
+            radius: 0.75,
+            ..MADE
+        },
+        Kind::EelFather => &Spec {
+            mesh: "ef_head",
+            scale: 1.05,
+            radius: 1.30,
+            ..MADE
+        },
+        Kind::Lampman => &Spec {
+            mesh: "lampman",
+            scale: 0.90,
+            idle: "Idle",
+            walk: "Walk",
+            run: "Walk",
+            stride: (1.3, 1.3),
+            run_from: 99.0,
+            weapon: Some(("lamp_oil", 0.05, 0.3)),
+            radius: 0.28,
+            eye: [0.0; 3],
+            posture: &[(Chest, [8.0, 0.0, 0.0]), (Head, [-26.0, 0.0, -4.0])],
+        },
+        Kind::Fenn => &Spec {
+            mesh: "fenn",
+            scale: 1.06,
+            idle: "Idle",
+            walk: "Walk",
+            run: "Walk",
+            stride: (1.3, 1.3),
+            run_from: 99.0,
+            weapon: None,
+            radius: 0.28,
+            eye: [0.0; 3],
+            posture: &[(Head, [-14.0, 0.0, 0.0])],
+        },
+        Kind::FisherA => &Spec {
+            mesh: "fisher_a",
+            scale: 0.98,
+            idle: "Idle",
+            walk: "Walk",
+            run: "Walk",
+            stride: (1.3, 1.3),
+            run_from: 99.0,
+            weapon: None,
+            radius: 0.32,
+            eye: [0.0; 3],
+            posture: &[(Chest, [7.0, 0.0, 0.0]), (Head, [-26.0, 0.0, 3.0])],
+        },
+        Kind::FisherB => &Spec {
+            mesh: "fisher_b",
+            scale: 1.0,
+            idle: "Idle_FoldArms",
+            walk: "Walk",
+            run: "Walk",
+            stride: (1.3, 1.3),
+            run_from: 99.0,
+            weapon: None,
+            radius: 0.32,
+            eye: [0.0; 3],
+            posture: &[(Head, [-22.0, 0.0, -3.0])],
+        },
+        Kind::Ferryman => &Spec {
+            mesh: "ferryman",
+            scale: 1.10,
+            idle: "Idle",
+            walk: "Walk",
+            run: "Walk",
+            stride: (1.3, 1.3),
+            run_from: 99.0,
+            weapon: None,
+            radius: 0.28,
+            eye: [0.0; 3],
+            posture: &[(Chest, [10.0, 0.0, 0.0]), (Head, [-24.0, 0.0, 4.0])],
+        },
+        Kind::Wrecker => &Spec {
+            mesh: "wrecker",
+            scale: 0.98,
+            idle: "Idle",
+            walk: "Walk",
+            run: "Walk",
+            stride: (1.3, 1.3),
+            run_from: 99.0,
+            weapon: Some(("lamp_oil", 0.05, 0.3)),
+            radius: 0.34,
+            eye: [0.0; 3],
+            posture: &[(Head, [-20.0, 0.0, 8.0])],
+        },
+        Kind::Teacher => &Spec {
+            mesh: "teacher",
+            scale: 1.02,
+            idle: "Idle_FoldArms",
+            walk: "Walk",
+            run: "Walk",
+            stride: (1.3, 1.3),
+            run_from: 99.0,
+            weapon: None,
+            radius: 0.26,
+            eye: [0.0; 3],
+            posture: &[(Head, [-14.0, 0.0, 0.0])],
+        },
+        Kind::SluiceKeeper => &Spec {
+            mesh: "sluice_keeper",
+            scale: 1.03,
+            idle: "Idle_FoldArms",
+            walk: "Walk",
+            run: "Walk",
+            stride: (1.3, 1.3),
+            run_from: 99.0,
+            weapon: None,
+            radius: 0.34,
+            eye: [0.0; 3],
+            posture: &[(Chest, [6.0, 0.0, 0.0]), (Head, [-10.0, 0.0, 0.0])],
+        },
+        Kind::Mason => &Spec {
+            mesh: "mason",
+            scale: 1.02,
+            idle: "Idle",
+            walk: "Walk",
+            run: "Walk",
+            stride: (1.3, 1.3),
+            run_from: 99.0,
+            weapon: None,
+            radius: 0.34,
+            eye: [0.0; 3],
+            posture: &[(Head, [-22.0, 0.0, 0.0])],
+        },
+        Kind::Sister => &Spec {
+            mesh: "sister",
+            scale: 1.0,
+            idle: "Idle_FoldArms",
+            walk: "Walk",
+            run: "Walk",
+            stride: (1.3, 1.3),
+            run_from: 99.0,
+            weapon: None,
+            radius: 0.27,
+            eye: [0.0; 3],
+            posture: &[(Head, [-12.0, 0.0, 5.0])],
+        },
+        Kind::Children => &Spec {
+            mesh: "child_a",
+            scale: 1.0,
+            radius: 0.5,
+            ..MADE
+        },
         Kind::Penny => &Spec {
             mesh: "pn_body",
             scale: 1.04,
@@ -1085,7 +1325,11 @@ impl Figure {
             rides: None,
             bears: false,
             burdened: false,
-            perch: if kind == Kind::MotherRook { 1.0 } else { 0.0 },
+            perch: if matches!(kind, Kind::MotherRook | Kind::Buoyman | Kind::EelFather) {
+                1.0
+            } else {
+                0.0
+            },
             scales: 0,
             had: 0,
             aloft: false,
@@ -1919,6 +2163,8 @@ impl Figure {
             Kind::Villager(0) => (self.posed, 1.5, 1.5),
             Kind::Hungry(_) => (self.posed, 0.6, 2.4),
             Kind::MotherRook => (self.aloft, 1.6, 0.8),
+            Kind::Buoyman => (self.aloft, 2.0, 0.7),
+            Kind::EelFather => (self.aloft, 0.8, 0.5),
             _ => (false, 1.0, 1.0),
         };
         let to = if to { 1.0 } else { 0.0 };

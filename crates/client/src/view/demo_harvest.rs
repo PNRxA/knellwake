@@ -269,6 +269,12 @@ fn key(kind: Kind) -> &'static str {
         Kind::Weathercock => "weathercock",
         Kind::Windfall => "windfall",
         Kind::Toper => "toper",
+        Kind::SaltSaint => "salt_saint",
+        Kind::Oarsman => "oarsman",
+        Kind::Buoyman => "buoyman",
+        Kind::Wrackman => "wrackman",
+        Kind::Harbourmaster => "harbourmaster",
+        Kind::EelFather => "eel_father",
         Kind::Reeve => "the_reeve",
         Kind::MotherRook => "mother_rook",
         Kind::NestRoot => "nest_root",
@@ -489,6 +495,39 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
         );
         return s;
     }
+    if who == "shore" {
+        let all = [
+            Kind::Lampman,
+            Kind::Fenn,
+            Kind::FisherA,
+            Kind::FisherB,
+            Kind::Ferryman,
+            Kind::Wrecker,
+            Kind::Teacher,
+            Kind::SluiceKeeper,
+            Kind::Mason,
+            Kind::Sister,
+        ];
+        for (i, k) in all.into_iter().enumerate() {
+            let (col, row) = ((i % 5) as f32, (i / 5) as f32);
+            let p = c + V3::new(-3.2 + 1.6 * col + 0.5 * row, 0.0, -1.2 + 2.0 * row);
+            s.add(v, k, p, 0.3, vec![]);
+        }
+        return s;
+    }
+    if who == "tide" {
+        for (k, x, z) in [
+            (Kind::SaltSaint, -4.8, -1.0),
+            (Kind::Oarsman, -2.9, 0.4),
+            (Kind::Buoyman, -1.0, -0.6),
+            (Kind::Wrackman, 1.3, 0.6),
+            (Kind::Harbourmaster, 3.6, -0.8),
+            (Kind::Warden(set(dress)), 5.4, 0.8),
+        ] {
+            s.add(v, k, c + V3::new(x, 0.0, z), 0.3, vec![]);
+        }
+        return s;
+    }
     if who == "flight" {
         // the last leg through the barn: somebody runs with Jory on their back, the fire comes after them
         let (a, b) = (c + V3::new(-7.5, 0.0, 0.0), c + V3::new(9.0, 0.0, 0.0));
@@ -691,6 +730,12 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
     {
         f.scales = dress;
         f.had = dress;
+    }
+    // `--set=1`: high water
+    if matches!(kind, Kind::Buoyman | Kind::EelFather)
+        && let Some(f) = v.figure_mut(s.actors[i].id)
+    {
+        f.aloft = dress > 0;
     }
     // Mother Rook flies while a root stands
     if kind == Kind::MotherRook
