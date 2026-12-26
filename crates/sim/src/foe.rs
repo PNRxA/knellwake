@@ -114,6 +114,18 @@ pub struct Foe {
     /// Which way it circles.
     pub(crate) side: f32,
     think: f32,
+    /// Out of reach just now.
+    pub(crate) aloft: bool,
+    /// Attacks since it last lay down.
+    bouts: u8,
+    /// Has gone somewhere else with this high water.
+    pub(crate) moved: bool,
+    /// Seconds before water throws it off balance again.
+    soaked: f32,
+    /// Somebody hangs on its rope.
+    pub(crate) ties: bool,
+    /// Its place in the boat, and which way that goes (`crew.rs`).
+    pub(crate) seat: Option<(V2, f32)>,
     /// Where it waits until its pack comes (`pack.rs`).
     pub(crate) slot: Option<V2>,
     /// On the players' side (`errand.rs` moves it).
@@ -175,6 +187,8 @@ pub struct Mate {
 
 /// ([`Foe::tempo`])
 const CROWDED: f32 = 0.6;
+/// So many times as fast they get to their place in the boat.
+const SEATED: f32 = 2.2;
 /// So far beside the wind one is out of it, in radians.
 const LEE: f32 = 0.42;
 
@@ -323,6 +337,12 @@ impl Foe {
             boss: d.is_boss(),
             stout: 1.0,
             friend: d.friend,
+            aloft: false,
+            bouts: 0,
+            moved: false,
+            soaked: 0.0,
+            ties: false,
+            seat: None,
             slot: None,
         }
     }
@@ -334,6 +354,7 @@ impl Foe {
     /// Can't be hit.
     pub fn untouchable(&self) -> bool {
         self.friend
+            || self.aloft
             || matches!(self.act, Act::Hidden | Act::Change | Act::Riding)
             || self.dying.is_some()
     }
@@ -434,6 +455,7 @@ impl Foe {
     pub fn stagger(&mut self, secs: f32) {
         self.dashed = None;
         self.turn = None;
+        self.aloft = false;
         // (What a phase begins with is still to come.)
         self.begin(Act::Stagger, secs);
     }
@@ -515,6 +537,17 @@ impl Foe {
         if self.gasps(d, a) && self.act == Act::Stagger {
             return;
         }
+        let high = d.aloft && a.level > crate::tide::HIGH;
+        self.aloft = (high || d.below) && self.act != Act::Stagger;
+        if d.moves > 0.0 {
+            self.moves(d, a, rng);
+        }
+        self.soaked -= dt;
+        let wet = || a.waters.wet(self.pos, a.level, a.open);
+        if d.soaks > 0.0 && self.awake && self.soaked <= 0.0 && wet() {
+            self.soaked = d.soaks + 5.0;
+            return out(Deed::Falls(d.soaks));
+        }
         let over = self.until > 0.0 && self.since >= self.until;
         match self.act {
             // (Whoever is frightened runs, awake or not.)
@@ -591,11 +624,16 @@ impl Foe {
                             let goal = self
                                 .prey(a)
                                 .map_or(self.pos, |p| p.soon(d.attack(next).windup));
-                            if !self.announce(d, a, next, goal, (rng, turns), out) {
+                            if !self.announce(d, a, next, goal, (rng, turns), &mut out) {
                                 self.begin(Act::Recover, d.attack(next).recover);
                             }
                         }
                         _ => self.begin(Act::Recover, at.recover),
+                    }
+                    self.bouts += 1;
+                    if let Some((_, secs)) = d.tires.filter(|t| self.bouts >= t.0) {
+                        self.bouts = 0;
+                        return out(Deed::Falls(secs));
                     }
                 }
             }
@@ -645,6 +683,8 @@ impl Foe {
         // (Those who live in the water turn at the shore.)
         let lives = self.has(d, |m| matches!(m, Mind::Water {}));
         let leaves = lives && a.waters.depth(to, a.level) == Depth::Dry;
+        let wet = |p| a.waters.wet(p, a.level, a.open);
+        let leaves = leaves || d.soaks > 0.0 && wet(to) && !wet(self.pos);
         if leaves { self.pos } else { to }
     }
 
@@ -772,6 +812,12 @@ impl Foe {
                 self.filled + a.dt
             };
         }
+        if let Some((seat, face)) = self.seat {
+            self.turn = None;
+            let vel = (seat - self.pos).at_most(1.0) * (d.speed * SEATED);
+            self.pos = self.goes(d, a, vel * a.dt);
+            return self.turns_to(d, V2::from_angle(face), a.dt);
+        }
         if let Some(slot) = self.slot {
             // With the others, not alone. (At a run: whoever is still on the way is no danger.)
             self.turn = None;
@@ -831,7 +877,11 @@ impl Foe {
             } else {
                 prey.soon(at.windup)
             };
-            let blind = at.wind || matches!(at.strike, Strike::Turn {} | Strike::Drive { .. });
+            let blind = at.wind
+                || matches!(
+                    at.strike,
+                    Strike::Turn {} | Strike::Drive { .. } | Strike::Sluice {}
+                );
             let faces = blind || turn(self.face, to.angle()).abs() < 0.45;
             let reach = dist <= at.range[1] + 0.35 && dist >= at.range[0] - 0.3;
             let (near, far) = (i32::from(at.near), i32::from(at.far));
@@ -869,7 +919,7 @@ impl Foe {
             let wet = d.swims && a.waters.depth(self.pos, a.level) > Depth::Dry;
             (if wet { 1.6 } else { 1.0 }, V2::ZERO)
         } else {
-            a.waters.takes(self.pos, a.level)
+            a.waters.takes(self.pos, a.level, a.open)
         };
         if carried != V2::ZERO {
             self.pos = self.goes(d, a, carried * a.dt);
@@ -925,6 +975,9 @@ impl Foe {
         let weight = |(i, at): (usize, &AttackDef)| {
             let mine = phase.is_none_or(|p| p.attacks.contains(&at.key));
             if at.water.is_some_and(|w| w != (a.level > 0.5)) {
+                return 0.0;
+            }
+            if at.tied && !self.ties || at.ties.is_some() && self.ties {
                 return 0.0;
             }
             if at.ward.is_some_and(|w| w != kept()) {
@@ -1054,6 +1107,9 @@ impl Foe {
             self.pos
         };
         let mut all = vec![];
+        if matches!(at.strike, Strike::Sluice {}) {
+            all.push(goal);
+        }
         if let Strike::Blast {
             at: place,
             marks,

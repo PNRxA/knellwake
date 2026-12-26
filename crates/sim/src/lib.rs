@@ -9,6 +9,7 @@ mod beat;
 mod bot;
 mod cloud;
 mod content;
+mod crew;
 mod errand;
 pub mod fair;
 mod fire;

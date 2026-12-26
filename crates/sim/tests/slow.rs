@@ -163,7 +163,8 @@ fn before(
         p.hero.save.sheet.level = area.level;
         p.hero.dress();
         p.hero.hp = p.hero.stats.hp;
-        (p.bot.lapse, p.bot.slow) = (0.25, slow);
+        // (Below 0: they never get out of the way at all.)
+        (p.bot.lapse, p.bot.slow, p.bot.careless) = (0.25, slow.max(0.0), slow < 0.0);
         p.bot.branch = Some([Branch::Blade, Branch::Bell, Branch::Rose][(k + seed as usize) % 3]);
         let bag = (0..14).filter_map(|_| loot::roll(&c.loot, area.level, (0, 1.0), &mut rng));
         p.bag = bag.collect();
@@ -195,12 +196,14 @@ fn before(
     (falls + 1, t.time - began.unwrap_or(t.time))
 }
 
-/// `cargo test --release -p knell-sim --test slow how_often -- --ignored --nocapture`
+/// `BOSS=the_reeve cargo test --release -p knell-sim --test slow how_often -- --ignored --nocapture`
+/// (without `BOSS`: all of them)
 #[test]
 #[ignore = "only measures"]
 fn how_often_a_boss_is_tried() {
     let c = Content::everything().unwrap();
     let who = [
+        (1, -1.0, NORMAL),
         (1, 0.0, NORMAL),
         (1, 450.0, NORMAL),
         (1, 600.0, NORMAL),
@@ -217,10 +220,13 @@ fn how_often_a_boss_is_tried() {
         "mother_rook",
         "old_harrow",
     ];
+    let only = std::env::var("BOSS").unwrap_or_default();
+    let all = all.into_iter().filter(|b| b.contains(&only));
+    let all: Vec<_> = all.collect();
     const RUNS: u64 = 24;
     std::thread::scope(|s| {
         for part in 0..4 {
-            let c = &c;
+            let (c, all) = (&c, &all);
             s.spawn(move || {
                 let cases = all.iter().flat_map(|b| who.iter().map(move |w| (b, w)));
                 for (boss, &(n, slow, ease)) in cases.skip(part).step_by(4) {

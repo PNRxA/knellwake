@@ -70,8 +70,9 @@ pub fn ground(a: &Area) -> Vec<Fault> {
             faults.push(format!("{}: nobody ever gets there", gr.key));
         }
     }
-    // A gate that one can go round is none.
-    for (i, gate) in d.gates.iter().enumerate() {
+    // A gate that one can go round is none. (But for sluices, which only hold back water.)
+    let gates = d.gates.iter().enumerate();
+    for (i, gate) in gates.filter(|(_, g)| g.pool.is_none()) {
         let shut = all(!(1 << i));
         let behind = cells(a).any(|p| {
             g.clearance(p, u32::MAX) > TIGHT
@@ -153,7 +154,7 @@ fn water(a: &Area) -> Vec<Fault> {
             }
             if secs >= 12.0 {
                 faults.push(format!(
-                    "the water does not let go at {from:?}, level {level}"
+                    "the water does not let go at {from:?}, level {level}: it holds at {p:?}"
                 ));
                 break;
             }

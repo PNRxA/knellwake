@@ -27,6 +27,8 @@ Only places with `after` have a single way in, with a gate: for bosses and steps
 | `road` | the main way becomes a road (`kind`, `width`) with pieces of `hedge` on both sides (`off` from its middle, `long`, `gap`: least and most metres) and `fields` more between the fields. No path is ever shut by one. In the looks: `hedges` (`kind`, `shape`) |
 | `rows` | between the places everything is planted: `trees` and what is seldom `between` them (`mesh`, `r`, `of`: how often), `under` a tree (nobody bumps into it), `gap` from tree to tree, `lane` from row to row, `block` (each is shifted a little), `off` ways, free around `fights`. Added last: nothing else moves |
 | `calm`, `chaff` | so many legs at the end of the way are left without packs, for a flight; `chaff`: something as wide as that lies on the floor there, and burns |
+| `tide`, `flats {wade, deep, dry, bank, sunk, mounds, mound, only}` | the water comes over the whole map (or `only` around some places and between them), but for the `dry` places, a `bank` so wide along the way (but not on the legs `sunk`), and some `mounds` |
+| `sluices` with `pool` | a sluice: the shape (metres from the middle of the place) fills while it is shut |
 | `topples` | walls that fall, as in an area, with `place` and `by`; in a mirrored place they fall to the other side |
 | (`godot/stones/<map>.json`) | many small things that stand close together, as the painter of the picture has put them (props with `mesh`, `at`, `r`): made solid. Two in a row with a narrow gap move together to a couple; whatever still leaves less than 1.25 m, or stands on a path, where one fights, rests, talks or finds something, is left out. For the recipe's own seed only. The graveyard keeps 610 of 913 |
 | `people`, `hums` | as in an area, with `place` and `by` (metres from its middle) instead of `at` |
@@ -71,7 +73,15 @@ How dangerous it is: the part of their health a bot loses for each pack that ove
 | `tithe_barn` 4 | 216 x 188 | 215 | 384 | 22 % | 10 % | 9 to 17 |
 | `threshing_hill` 1 | 208 x 184 | 251 | 507 | 21 % | 18 % | 11 to 22 |
 
-They begin easier than act 1 ends, and climb past it: aimed at 9, 14, 16, 18, 20, 22, 24 %. `rowan_inn` and the side places `root_cellar` and `hollow_elm` are made by hand. The first Rowanfall is a map of the tests now (`crates/sim/tests/data`); a save of version 3 that stood in it, or in the first Saltmere, goes on at the beginning of the Drove Road (`save.rs`, `moved`).
+**The maps of act 3**, measured in the same way. The tide comes over them; `lightship` is made by hand.
+
+| Map, seed | Metres | Hurried, s | Everywhere, s | Lost a pack | Each of four | Person, min |
+| --- | --- | --- | --- | --- | --- | --- |
+| `dunes` 3 | 232 x 192 | 204 | 479 | 11 % | 4 % | 9 to 21 |
+| `saltmere` 2 | 228 x 196 | 377 | 722 | 14 % | 3 % | 16 to 31 |
+| `salt_pans` 2 | 228 x 196 | 272 | 458 | 18 % | 7 % | 12 to 20 |
+
+Act 2: they begin easier than act 1 ends, and climb past it: aimed at 9, 14, 16, 18, 20, 22, 24 %. `rowan_inn` and the side places `root_cellar` and `hollow_elm` are made by hand. The first Rowanfall is a map of the tests now (`crates/sim/tests/data`); a save of version 3 that stood in it, or in the first Saltmere, goes on at the beginning of the Drove Road (`save.rs`, `moved`).
 
 (What is lost a pack is the mean of seven runs; one run differs from the next by several percent.) One after the other (`nobody_leaves_the_levels_of_the_first_act_behind`): about 1700 s hurried and 3200 s everywhere, 75 to 140 minutes for a person; each map is entered at its own level or at most one off. `gatehouse` is made by hand (no enemies). The first cloister is the middle of the new one (piece `abbey`), its court is that of the belfry (`tools/maps/old`).
 `lane.rs` keeps what the first minutes promise: two Gaunts in sight at once, no words before the first blow, a full bell at the first Penitent, short lines. The files of the game have to be what the recipes make (`the_maps_are_made_of_their_recipes`): change the recipe, then `--keep`.

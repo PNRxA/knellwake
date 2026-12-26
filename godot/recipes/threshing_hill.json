@@ -57,7 +57,7 @@
   "notes": ["act2/letter_6", "act2/note_furrow", "act2/note_sale", "act2/note_sown", "act2/note_hand"],
   "ways": [
     { "place": "foot", "to": "tithe_barn", "arrive": [168, 24] },
-    { "place": "top", "to": "saltmere", "arrive": [0, 5], "after": ["threshing"] }
+    { "place": "top", "to": "dunes", "arrive": [20, 55], "after": ["threshing"] }
   ],
   "art": { "wetness": 0, "weather": { "leaves": 12 } }
 }

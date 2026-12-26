@@ -128,6 +128,9 @@ pub struct Flats {
     pub deep: f32,
     /// Places that are never wet.
     pub dry: Vec<String>,
+    /// Only around these places and on the way between them, not everywhere.
+    #[serde(default)]
+    pub only: Vec<String>,
     /// How wide the bank is on which the way goes from place to place. 0: there is none.
     #[serde(default)]
     pub bank: f32,
@@ -522,6 +525,9 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
             let lever = of(&s["lever"]["at"])?;
             s["lever"]["at"] = at(put.at(lever));
         }
+        if let Some(p) = s.get_mut("pool") {
+            crate::piece::move_shape(p, &put).ok_or(format!("{k}: a pool is a shape"))?;
+        }
         s.entry("after").or_insert_with(|| json!([]));
         gates.push(Value::Object(s));
     }
@@ -640,12 +646,37 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
             let wide = f.mound * rng.range(0.7, 1.3);
             high.push(json!({ "circle": [short(p.x), short(p.z), short(wide)] }));
         }
-        let sheet = json!([[0, 0], [r.size.x, 0], [r.size.x, r.size.z], [0, r.size.z]]);
-        let flat = json!({
-            "shape": { "poly": sheet }, "wade": f.wade, "deep": f.deep, "without": high
-        });
+        let mut sheets = vec![];
+        let mut before: Option<V2> = None;
+        for k in &f.only {
+            let i = r.places.iter().position(|p| p.key == *k);
+            let i = i.ok_or(format!("only: where is {k}?"))?;
+            let q = land.places[i].by;
+            let wide = sites[i].piece.land.unwrap_or(10.0) + 7.0;
+            sheets.push(json!({ "circle": [short(q.x), short(q.z), short(wide)] }));
+            if let Some(b) = before {
+                let wall = [b.x, b.z, q.x, q.z, wide * 1.6].map(short);
+                sheets.push(json!({ "wall": wall }));
+            }
+            before = Some(q);
+        }
+        if sheets.is_empty() {
+            let all = [
+                [0.0, 0.0],
+                [r.size.x, 0.0],
+                [r.size.x, r.size.z],
+                [0.0, r.size.z],
+            ];
+            sheets.push(json!({ "poly": all }));
+        }
         let flats = out.entry("flats").or_insert_with(|| json!([]));
-        flats.as_array_mut().ok_or("flats")?.insert(0, flat);
+        let flats = flats.as_array_mut().ok_or("flats")?;
+        for (i, shape) in sheets.into_iter().enumerate() {
+            let flat = json!({
+                "shape": shape, "wade": f.wade, "deep": f.deep, "without": high
+            });
+            flats.insert(i, flat);
+        }
     }
 
     // Things that stand around. (They are part of the ground: everything after them keeps clear.)

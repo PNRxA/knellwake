@@ -133,7 +133,10 @@ impl Ground {
                 *d = -*d;
             }
         }
-        let gates = def.gates.iter().map(|g| g.wall);
+        // (A sluice stops nobody.)
+        const NOWHERE: [f32; 5] = [f32::MIN / 4.0, 0.0, f32::MIN / 4.0, 0.0, 0.0];
+        let wall = |g: &crate::content::GateDef| if g.pool.is_some() { NOWHERE } else { g.wall };
+        let gates = def.gates.iter().map(wall);
         let gates = gates.chain(def.roots.iter().map(|r| r.wall));
         let gates = gates
             .chain(def.topples.iter().map(crate::content::ToppleDef::lies))

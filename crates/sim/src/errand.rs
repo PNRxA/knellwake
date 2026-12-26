@@ -143,7 +143,12 @@ impl Run {
                 g.state == EventState::Done
             } else {
                 let level = self.level(area, at);
-                let dry = |p: V2| area.waters.depth(p, level) == Depth::Dry;
+                let high = level > crate::tide::HIGH;
+                let dry = |p: V2| match (e.dry, e.high) {
+                    (_, true) => high,
+                    (true, _) => area.waters.depth(p, level) == Depth::Dry,
+                    _ => true,
+                };
                 Self::fill(e, &mut g, dt, prey, dry)
             };
             // Nobody cares any more.
@@ -192,7 +197,7 @@ impl Run {
     fn fill(e: &EventDef, g: &mut Going, dt: f32, prey: &Preys, dry: impl Fn(V2) -> bool) -> bool {
         let mut any = false;
         for (p, at) in g.points.iter_mut().zip(&e.points) {
-            let n = if e.dry && !dry(*at) {
+            let n = if !dry(*at) {
                 0
             } else {
                 near(prey, *at, e.radius)

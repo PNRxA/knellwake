@@ -216,6 +216,20 @@ impl Bot {
             }
             return input;
         }
+        // Somebody hangs up there on a bell of his own: it answers ours.
+        let hangs = m.foes.values().filter(|f| {
+            let d = c.foe(f.snap.kind);
+            f.aloft && !f.is_calm() && d.is_some_and(|d| d.aloft)
+        });
+        let hangs = hangs.min_by(|a, b| a.pos.dist(h.pos).total_cmp(&b.pos.dist(h.pos)));
+        let alone = near.is_none_or(|n| n.pos.dist(h.pos) > 6.0);
+        if let Some(f) = hangs.filter(|f| h.bell >= 100.0 && f.pos.dist(h.pos) < 16.0) {
+            input.toll = f.pos.dist(h.pos) < c.hero.toll.radius - 1.0;
+            if input.toll || alone {
+                input.go = self.towards(c, h, m, f.pos);
+                return input;
+            }
+        }
         // (Not to and fro at the edge.)
         let up = |f: &&crate::mirror::FoeView| f.snap.act != Act::Idle;
         let chased = near

@@ -298,6 +298,7 @@ impl Change {
             | Strike::Alarm { .. }
             | Strike::Drive { .. }
             | Strike::Turn {}
+            | Strike::Sluice {}
             | Strike::Beat {} => {}
         }
         if let Some(l) = self.leaves {
