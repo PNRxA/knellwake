@@ -219,6 +219,9 @@ fn how_often_a_boss_is_tried() {
         "the_reeve",
         "mother_rook",
         "old_harrow",
+        "harbourmaster",
+        "eel_father",
+        "tidewife",
     ];
     let only = std::env::var("BOSS").unwrap_or_default();
     let all = all.into_iter().filter(|b| b.contains(&only));

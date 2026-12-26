@@ -18,7 +18,8 @@ fn plays(c: &std::sync::Arc<Content>, area: &AreaDef, four: bool) -> (f32, u32) 
         p.hero.dress();
         p.hero.hp = p.hero.stats.hp;
         (p.bot.explore, p.bot.thorough, p.bot.lapse) = (true, true, 0.25);
-        // What one has found by then.
+        // What one has learned and found by then.
+        p.bot.branch = Some([Branch::Blade, Branch::Bell, Branch::Rose][usize::from(id.0) % 3]);
         let n = (2 * u32::from(area.level)).min(14) * u32::from(area.level > 1);
         let bag = (0..n).filter_map(|_| loot::roll(&c.loot, area.level, (0, 1.0), &mut rng));
         p.bag = bag.collect();
