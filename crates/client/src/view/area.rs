@@ -13,7 +13,7 @@ use serde::Deserialize;
 use super::assets::{Assets, GEN, json, material, param, texture};
 use super::flora::Flora;
 use super::fx::{Fx, Rng, snap};
-use super::ground::Ground;
+use super::ground::{Ground, Studio};
 use super::hens::Hen;
 use super::lights::{Hue, PPM};
 use super::painter::{Inks, Painter, Recipe};
@@ -65,6 +65,38 @@ pub struct Spawn {
     pub x: f32,
     pub z: f32,
 }
+/// A crown is five metres up and hides what lies six further north.
+pub const CROWNS: f32 = 6.5;
+
+/// Whoever paints the ground of this area, with one thread. The description is read aside, too: that of a large area takes a while.
+pub fn studio_of(a: &Assets, name: &str) -> Studio {
+    #[derive(Deserialize)]
+    struct Part {
+        ground: Recipe,
+        walk: Vec<Vec<[f32; 2]>>,
+        rect: [f32; 4],
+        moon: [f32; 3],
+    }
+    let ink = Inks {
+        stone: a.ramp.stone,
+        moss: a.ramp.moss,
+        earth: a.ramp.earth,
+        water: a.ramp.water,
+        leaf: a.ramp.leather,
+        pale: a.ramp.bone,
+        dry: a.ramp.wheat,
+        wood: a.ramp.wood,
+        red: a.ramp.red,
+        gold: a.ramp.gold,
+    };
+    let text = super::assets::bytes(&format!("{GEN}area/{name}/area.json"));
+    let make = move || {
+        let p: Part = serde_json::from_slice(&text).expect("the tests read them all");
+        Painter::new(p.ground, &p.walk, p.rect, p.moon, ink)
+    };
+    Studio::new(make, 1)
+}
+
 /// The built description. The gameplay part (`walk`, `walls`, `spawns`) is carried through unchanged for whoever needs it.
 #[derive(Deserialize, Clone, Debug)]
 pub struct Desc {
@@ -104,6 +136,9 @@ pub struct Desc {
     /// what is mended step by step: mesh, x, z, yaw, there from so many steps on, and until so many
     #[serde(default)]
     grows: Vec<(String, f32, f32, f32, u8, u8)>,
+    /// the wheel of a mill: its hub. It turns as long as the first gate is open; shut, the brook stands over the ford
+    #[serde(default)]
+    wheel: Option<[f32; 3]>,
     /// hens: where they like to be, there from so many steps on
     #[serde(default)]
     hens: Vec<(f32, f32, u8)>,
@@ -258,6 +293,8 @@ struct Gate {
     /// 0 shut .. 1 open
     at: f32,
     open: bool,
+    /// not iron: the brook that stands over its ford (`Area::spill`)
+    low: bool,
 }
 const GATE: f32 = 2.6;
 
@@ -277,11 +314,15 @@ pub struct Area {
     /// direction, strength now, where its front is
     pub gust: Vector4,
     sea: Option<Sea>,
+    /// where a brook can stand over its ford: x0 z0 x1 z1
+    spill: Option<[f32; 4]>,
     /// how many candles burn on the hearse in the gatehouse
     pub bells: u8,
     /// what comes and goes with the steps of mending
     grown: Vec<(Gd<MeshInstance3D>, u8, u8)>,
     hens: Vec<Hen>,
+    /// the mill's wheel, how far it has turned, how fast it goes
+    wheel: Option<(Gd<MeshInstance3D>, f32, f32)>,
     /// walls of books that fall or have fallen
     fallen: Vec<Topple>,
 }
@@ -372,7 +413,7 @@ impl Area {
     pub fn load(
         a: &Rc<Assets>,
         name: &str,
-        threads: Option<usize>,
+        (threads, ahead): (Option<usize>, Option<Studio>),
         stage: &mut Gd<Node3D>,
         resolve: &mut Gd<ShaderMaterial>,
         marks: &mut Gd<ShaderMaterial>,
@@ -395,25 +436,14 @@ impl Area {
             }
         }
         let live = {
-            let r = desc.ground.clone().ok_or("no ground in the area file")?;
-            let ink = Inks {
-                stone: a.ramp.stone,
-                moss: a.ramp.moss,
-                earth: a.ramp.earth,
-                water: a.ramp.water,
-                leaf: a.ramp.leather,
-                pale: a.ramp.bone,
-                dry: a.ramp.wheat,
-                wood: a.ramp.wood,
-                red: a.ramp.red,
-                gold: a.ramp.gold,
+            if desc.ground.is_none() {
+                return Err("no ground in the area file".into());
+            }
+            let studio = match ahead {
+                Some(s) => s.at_full_strength(threads, 1),
+                None => studio_of(a, name).at_full_strength(threads, 1),
             };
-            let (walk, rect, moon) = (desc.walk.clone(), desc.rect, desc.moon);
-            let g = Ground::new(
-                move || Painter::new(r, &walk, rect, moon, ink),
-                threads,
-                desc.tide,
-            )?;
+            let g = Ground::new(studio, desc.tide)?;
             for m in [&mut mat, &mut *marks, &mut *resolve] {
                 m.set_shader_parameter("squares", &g.texture.to_variant());
             }
@@ -491,8 +521,7 @@ impl Area {
         let flora = desc.plants.then(|| Flora::new(a, r, &root));
         let mut live = live;
         if desc.plants {
-            // (a crown is five metres up and hides what lies six further north)
-            live.tall = 6.5;
+            live.tall = CROWNS;
         }
         let mut things = Things::default();
         for (i, (mesh, x, z, yaw, sx, sy, sz, h)) in desc.place.iter().enumerate() {
@@ -555,18 +584,41 @@ impl Area {
             mm.set_visible_instance_count(of.len() as i32);
         }
         let mut gates = Vec::new();
-        let bar = if desc.day > 0.5 && !desc.tide {
+        let wheel = desc.wheel.map(|[x, y, z]| {
+            let mut n = a.named("mill_wheel", 13.0, 39);
+            n.set_position(snap(V3::new(x, y, z)));
+            root.add_child(&n);
+            (n, 0.0, 1.0)
+        });
+        let bar = if desc.wheel.is_some() {
+            "flood"
+        } else if desc.day > 0.5 && !desc.tide {
             "hurdle"
         } else {
             "railing"
         };
-        for [x0, z0, x1, z1, _] in desc.gates.iter().copied() {
+        let mut spill = None;
+        for [x0, z0, x1, z1, wide] in desc.gates.iter().copied() {
             let (dx, dz) = (x1 - x0, z1 - z0);
             let l = dx.hypot(dz);
             let n = (l / 2.25).round().max(1.0);
             let yaw = (-dz).atan2(dx);
+            let water = bar == "flood";
+            if water {
+                // (no thing at all: the painted brook itself rises over its stones)
+                let (z, w) = (z0, wide * 0.5);
+                let bed = Vector4::new(x0.min(x1), z - w, x0.max(x1), z + w);
+                for (k, v) in [
+                    ("spill", bed.to_variant()),
+                    ("water_ramp", f32::from(a.ramp.weed).to_variant()),
+                    ("white_ramp", f32::from(a.ramp.foam).to_variant()),
+                ] {
+                    mat.set_shader_parameter(k, &v);
+                }
+                spill = Some([bed.x, bed.y, bed.z, bed.w]);
+            }
             let mut nodes = Vec::new();
-            for i in 0..n as usize {
+            for i in 0..if water { 0 } else { n as usize } {
                 let u = (i as f32 + 0.5) / n;
                 let mut m = a.named(bar, 13.0, 40 + i);
                 root.add_child(&m);
@@ -577,6 +629,7 @@ impl Area {
                 nodes.push(m);
             }
             gates.push(Gate {
+                low: water,
                 nodes,
                 at: 0.0,
                 open: false,
@@ -595,10 +648,12 @@ impl Area {
             ground: mat,
             gust: Vector4::ZERO,
             sea,
+            spill,
             bells: 0,
             fallen: vec![],
             grown,
             hens,
+            wheel,
         })
     }
     pub fn free(mut self) {
@@ -641,7 +696,22 @@ impl Area {
     /// Metres of water over the ground there, and whether one swims.
     pub fn depth(&self, p: V3) -> (f32, bool) {
         let Some(s) = &self.sea else {
-            return (0.0, false);
+            // a brook, a pond: to the ankles; where it stands over its ford, to the knees
+            let up = self.gates.iter().find(|g| g.low).map_or(1.0, |g| g.at);
+            let over = self.spill.is_some_and(|q| {
+                p.x > q[0] + 0.3 && p.x < q[2] - 0.3 && p.z > q[1] && p.z < q[3] && up < 0.5
+            });
+            let wet = self.desc.day > 0.5 && self.live.wetness(p) == 2;
+            return (
+                if over {
+                    0.34
+                } else if wet {
+                    0.13
+                } else {
+                    0.0
+                },
+                false,
+            );
         };
         let Some(c) = self.live.tide(p) else {
             return (0.0, false);
@@ -706,6 +776,10 @@ impl Area {
     pub fn has_sea(&self) -> bool {
         self.sea.is_some()
     }
+    /// One can stand in water here.
+    pub fn has_water(&self) -> bool {
+        self.sea.is_some() || self.desc.day > 0.5
+    }
     /// What stands here and may be mirrored: middle, half width, height.
     pub fn tall(&self) -> impl Iterator<Item = (V3, f32, f32)> {
         let a = self.assets.clone();
@@ -758,11 +832,12 @@ impl Area {
         for g in &mut self.gates {
             let to = if g.open { 1.0 } else { 0.0 };
             if g.at != to {
-                let by = fx.real * if g.open { 0.55 } else { 2.5 };
+                // (a flood takes two seconds to come)
+                let by = fx.real * if g.open || g.low { 0.55 } else { 2.5 };
                 g.at += (to - g.at).clamp(-by, by);
                 g.put();
                 let n = fx.rng.below(g.nodes.len().max(1));
-                if let Some(m) = g.nodes.get(n) {
+                if let Some(m) = g.nodes.get(n).filter(|_| !g.low) {
                     let p = m.get_position();
                     fx.dust(V3::new(p.x, 0.0, p.z + 0.1), 1, 0.9, 1.2, false);
                 }
@@ -850,16 +925,49 @@ impl Area {
         }
         self.ground
             .set_shader_parameter("tick", &(t * 12.0).floor().to_variant());
+        if self.spill.is_some() {
+            let come = self
+                .gates
+                .iter()
+                .find(|g| g.low)
+                .map_or(0.0, |g| 1.0 - g.at);
+            self.ground
+                .set_shader_parameter("spill_k", &come.to_variant());
+        }
         self.sea_tick(t, &mut fx.mark_mat);
         self.leaves(fx, t, centre, half);
         if let Some(f) = &mut self.flora {
             f.near(&self.assets, &self.live, self.live.jumped);
             f.char(&fx.take_burnt(), true);
             f.char(&fx.take_grown(), false);
-            f.rims(&fx.hot_rims());
             f.tick(if still { (tk / 4.0).floor() * 4.0 } else { tk }, self.gust);
         }
+        // the pots smoke, the bees have work to do
+        let homes = self.desc.place.iter().enumerate();
+        for (i, m) in homes.filter(|(_, m)| near(m.1, m.2, 2.5)) {
+            let p = V3::new(m.1, 0.0, m.2);
+            match &*m.0 {
+                "smudge_pot" => fx.reek(i as u32, p, 24),
+                "bee_skeps" => fx.swarm(i as u32, p + V3::new(0.0, 0.2, 0.3), 1.0, 9, 0),
+                _ => {}
+            }
+        }
         self.things.part(behind);
+        let turns = self.gates.first().is_none_or(|g| g.open);
+        if let Some((n, turned, speed)) = &mut self.wheel {
+            // (heavy: it needs a while to stand, and longer to go again)
+            let want = if turns { 1.0 } else { 0.0 };
+            *speed += (want - *speed).clamp(-0.6 * dt, 0.35 * dt);
+            *turned = (*turned + *speed * 0.8 * dt) % std::f32::consts::TAU;
+            // in key drawings, like everything
+            let a = (*turned * 24.0).floor() / 24.0;
+            n.set_basis(Basis::from_axis_angle(V3::RIGHT, a));
+            let p = n.get_position();
+            if *speed > 0.2 && fx.rng.unit() < dt * 4.0 * *speed {
+                let x = p.x + fx.rng.range(-0.4, 0.4);
+                fx.splash(V3::new(x, 0.1, p.z + 1.2), 2, 0.2, 0.9);
+            }
+        }
         for h in &mut self.hens {
             h.tick(t, dt, wardens);
         }
@@ -896,6 +1004,9 @@ impl Area {
             let ramp = if i % 3 == 0 { r.leafred } else { r.leafgold };
             fx.leaf(q, cell, ramp, 0.2 + 1.2 * turn.sin(), i % 2 == 0);
         }
+    }
+    pub fn plants(&mut self) -> Option<&mut Gd<ShaderMaterial>> {
+        self.flora.as_mut().map(Flora::material)
     }
     pub fn open_land(&self) -> bool {
         self.desc.day > 0.5

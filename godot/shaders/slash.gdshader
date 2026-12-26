@@ -7,7 +7,6 @@ instance uniform float key = 0.0; instance uniform float ramp = 26.0; instance u
 varying vec2 q; varying flat float R;
 void vertex() { q = VERTEX.xy * 2.0; R = length(MODEL_MATRIX[0].xyz) * 0.5; vec3 w = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; w.y *= YS; VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz; VERTEX.z += 0.05; NORMAL = vec3(0.0, 0.0, 1.0); }
 void fragment() {
-	if (on_rim(VERTEX, INV_VIEW_MATRIX)) discard;
 	float r = length(q); float a = atan(q.x * dirn, q.y);      // 0 = forward (+y), positive towards the head
 	float u = a / sweep + 0.5; if (u < 0.0 || u > 1.0) discard;
 	int k = int(key + 0.5);
@@ -24,5 +23,6 @@ void fragment() {
 	if (st < tear * (0.55 + 0.6 * v)) discard;
 	float l = v < 0.10 ? 4.6 : (v < 0.40 ? 6.8 : (v < 0.54 ? 5.4 : (v < 0.70 ? 3.4 : (v < 0.88 ? 2.3 : 1.2))));
 	if (st > 0.82 && v > 0.42) l += 1.4; if (k >= 3) l -= 0.8; l = min(l, 7.0 - cool * 3.0); if (s < 0.25) l -= 1.2;
+	if (on_rim(VERTEX, INV_VIEW_MATRIX, FRAGCOORD.xy)) discard;
 	NORMAL = vec3(0.0, 0.0, 1.0); ALBEDO = pack(11.0, 0.0, ramp, l, 2.0);
 }

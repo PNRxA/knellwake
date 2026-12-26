@@ -14,7 +14,7 @@ use crate::ground::Ground;
 pub use crate::growth::*;
 pub use crate::tide::{FlatDef, RaftDef, TideDef, Waters};
 
-const FILES: [&str; 17] = [
+const FILES: [&str; 20] = [
     include_str!("../../../godot/data/foes.json"),
     include_str!("../../../godot/data/hero.json"),
     include_str!("../../../godot/data/loot.json"),
@@ -29,6 +29,9 @@ const FILES: [&str; 17] = [
     include_str!("../../../godot/data/belfry_court.json"),
     include_str!("../../../godot/data/drove_road.json"),
     include_str!("../../../godot/data/rowan_inn.json"),
+    include_str!("../../../godot/data/root_cellar.json"),
+    include_str!("../../../godot/data/orchards.json"),
+    include_str!("../../../godot/data/mill_brook.json"),
     include_str!("../../../godot/data/rowanfall.json"),
     include_str!("../../../godot/data/saltmere.json"),
     include_str!("../../../godot/data/glasshouse.json"),
@@ -159,11 +162,54 @@ pub struct FoeDef {
     /// Bosses have them.
     #[serde(default)]
     pub phases: Vec<Phase>,
+    /// What is made of a boss on the screen: every boss has it, and nobody else.
+    pub fame: Option<Fame>,
+}
+
+/// How a boss is announced, and what is said when it changes and falls.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Fame {
+    /// Stands under the name.
+    pub title: String,
+    /// Holds one of the bells, and has a piece of its own. The others are lesser bosses.
+    pub bell: bool,
+    /// The large line and the small one.
+    pub fall: [String; 2],
+    /// One for each phase after the first.
+    pub changes: Vec<Change>,
+}
+
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Change {
+    pub line: String,
+    /// A name of the audio manifest.
+    pub sound: String,
 }
 
 impl FoeDef {
     pub fn is_boss(&self) -> bool {
         !self.phases.is_empty()
+    }
+
+    /// Holds a bell.
+    pub fn has_bell(&self) -> bool {
+        self.fame.as_ref().is_some_and(|f| f.bell)
+    }
+
+    /// What the check of the content says about its fame, if something is missing.
+    fn unsung(&self) -> Option<&'static str> {
+        let Some(f) = &self.fame else {
+            return self.is_boss().then_some("a boss without fame");
+        };
+        if self.phases.len() != f.changes.len() + 1 {
+            return Some("fame: one change for each phase after the first");
+        }
+        let changes = f.changes.iter().flat_map(|c| [&c.line, &c.sound]);
+        let mut all = f.fall.iter().chain([&f.title]).chain(changes);
+        all.any(|s| s.trim().is_empty())
+            .then_some("fame: an empty text")
     }
 
     pub fn attack(&self, i: usize) -> &AttackDef {
@@ -338,6 +384,8 @@ pub enum Mind {
     /// Strikes nobody: runs to the next pack that is not awake and rings (its attack `alarm`). When
     /// there is none it only keeps away.
     Runs {},
+    /// Always about to fall: one step to where it wants, two somewhere else.
+    Reel {},
     /// Stands on a post of the area (`AreaDef::perches`), looks where the wind blows, and hops to
     /// another one within `radius` when it has lost this part of its health there.
     Perch { radius: f32, hurt: f32 },
@@ -412,7 +460,7 @@ pub struct AttackDef {
     pub leaves: Option<Leaves>,
     /// Only while it burns (`true`) or does not.
     pub lit: Option<bool>,
-    /// A dash that hurts whoever of its own side is in its way, so many times as much.
+    /// It hurts whoever of its own side is there as well, so many times as much.
     #[serde(default)]
     pub foes: f32,
     /// It is the end of the attacker, too.
@@ -447,6 +495,9 @@ pub struct AttackDef {
     /// It flies with the wind (`Run::gale`), whoever is there.
     #[serde(default)]
     pub wind: bool,
+    /// So many degrees it may miss its aim, to both sides together. (Announced as it comes.)
+    #[serde(default)]
+    pub wild: f32,
     /// A cloud goes out from where it comes down.
     pub cloud: Option<CloudDef>,
     /// Hero only: times it can be used more before it has to recover.
@@ -884,9 +935,16 @@ pub struct AreaDef {
     pub id: u8,
     pub key: String,
     pub name: String,
+    /// Stands under the name when one comes there.
+    #[serde(default)]
+    pub line: String,
     #[serde(default = "one_act")]
     pub act: u8,
     pub level: u8,
+    /// A side place: it lies before the one it is entered from in the order of the areas, and is no
+    /// step of the act ([`crate::Mirror::behind`]).
+    #[serde(default)]
+    pub side: bool,
     /// How hard its enemies and dangers hit, compared with others of their level. (What one wears
     /// grows faster than they do: the map tool measures it.)
     #[serde(default = "one")]
@@ -1253,6 +1311,20 @@ pub struct GateDef {
     pub wall: [f32; 5],
     /// Opens when all these groups are cleared.
     pub after: Vec<String>,
+    /// Somebody can shut it for a while.
+    pub lever: Option<LeverDef>,
+}
+
+/// Whoever stands at it for `hold` seconds shuts the gate for `shut` seconds; `again` after that it
+/// can be used once more. (A sluice: the wheel stands still, and the ford is under water.)
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LeverDef {
+    pub at: V2,
+    pub radius: f32,
+    pub hold: f32,
+    pub shut: f32,
+    pub again: f32,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -1647,6 +1719,9 @@ impl Content {
                 let ok = a.most > 0 && a.first <= a.most && f.armour > 0.0;
                 ensure(ok, format!("{k}: arms"))?;
             }
+            if let Some(s) = f.unsung() {
+                ensure(false, format!("{k}: {s}"))?;
+            }
             for p in &f.phases {
                 let ok = !p.attacks.is_empty() && p.attacks.iter().chain(&p.first).all(known);
                 ensure(ok, format!("{k}: attacks of a phase"))?;
@@ -1663,6 +1738,7 @@ impl Content {
         self.check_growth()?;
         for a in &self.areas {
             let (k, g) = (&a.def.key, &a.ground);
+            ensure(!a.def.line.trim().is_empty(), format!("{k}: no line"))?;
             ensure(
                 a.def.groups.len() <= 32
                     && a.def.finds.len() <= 128

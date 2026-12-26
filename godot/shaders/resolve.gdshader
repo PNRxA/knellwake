@@ -97,7 +97,7 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 			k[int(lc.y)] += s;
 		}
 	}
-	if (day > 0.5) for (int i = 0; i < 7; i++) k[i] *= i == 6 ? 0.0 : (i == 2 ? 0.8 : (dawn > 0.5 ? 1.0 : 0.5));
+	if (day > 0.5) for (int i = 0; i < 7; i++) k[i] *= i == 6 || i == 3 ? 0.0 : (i == 2 ? 0.8 : (dawn > 0.5 ? 1.0 : 0.5));
 	ivec2 wpix = p + ivec2(org); float cut = ground ? bayer(wpix) * 0.24 + 0.38 : 0.5; int st = 0, kind = 0;
 	for (int i = 1; i < 7; i++) { int q = clamp(int(floor(k[i] + cut)), 0, i == 2 ? 4 : 3); if (q > st) { st = q; kind = i; } }
 	rc++; float mo = moon > 0.0 ? window(wp) * open_ * moon * (ground ? 1.0 : clamp(dot(wn, moon_dir) * 1.4 + 0.75, 0.0, 1.0)) : 0.0; bool moonlit = mo > 0.5;
@@ -118,6 +118,10 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 			float r0 = floor(g.y / 3.0), h = hash1(vec2(floor((g.x + hash1(vec2(r0, 5.0)) * 90.0 + floor(tick * 0.35)) / 46.0), r0)); float x = mod(g.x + hash1(vec2(r0, 5.0)) * 90.0 + floor(tick * 0.35), 46.0);
 			if (mod(g.y, 3.0) < 1.0 && x < 8.0 + h * 30.0 && h > 0.72) s += h > 0.86 ? 1.0 : -0.9;      // the lightest breath of wind
 			lv = clamp(s, 0.4, 6.9) + float(st) * 0.4; if (by) lv = min(lv, 1.6);
+		}
+		if (ground && wet > 1.5 && dawn < 0.5) {      // running water: short glints go down with it, each lane at its own pace
+			vec2 g = floor(wp.xz * vec2(PPM, PPM * SP)); float c = floor((g.x + 2.0 * sin(g.y * 0.07)) / 3.0), h = hash1(vec2(c, 3.0)), y = g.y - floor(tick * (0.8 + 1.4 * h)) + h * 90.0;
+			if (h > 0.30 && mod(y, 58.0) < 4.0 + 13.0 * h && hash1(vec2(c, floor(y / 58.0))) > 0.62) lv += moonlit ? 1.2 : 0.7;
 		}
 		rc++; vec3 c0 = pal(ramp, clamp(lv, 0.0, 6.9)), c1 = c0; float g = dot(c0, vec3(0.36, 0.52, 0.12)); lit = max(st, moonlit ? 1 : 0);
 		if (dawn > 0.5) c1 = ground && pool ? c0 : mix(c0, (fig ? vec3(1.0, 0.93, 0.95) : vec3(1.02, 0.90, 0.96)) * g, fig ? 0.10 : 0.18);

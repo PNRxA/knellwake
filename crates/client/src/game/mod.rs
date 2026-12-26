@@ -8,6 +8,7 @@ mod players;
 pub mod poses;
 mod smoke;
 mod stage;
+mod trade;
 mod ui;
 
 use std::cell::RefCell;
@@ -28,15 +29,15 @@ use godot::obj::{EngineEnum, NewAlloc};
 use godot::prelude::*;
 use knell_protocol::{Act as Does, ClientMsg, HeroAct, ServerMsg};
 use knell_sim::loot::describe;
-use knell_sim::{Content, FoeDef, Hero, Input, Out, Strike, V2};
+use knell_sim::{Content, FoeDef, Hero, Input, Out, Strike, V2, v2};
 
 use crate::logic::atlas::{self, Seen};
 use crate::logic::bag;
 use crate::logic::buttons::{Action, Button, Buttons, key, name};
 use crate::logic::chart::Sheet;
+use crate::logic::fame::falls;
 use crate::logic::saves::{Character, Place, Saves};
 use crate::logic::settings::Settings;
-use crate::logic::sounds::LESSER;
 use crate::logic::sounds::{self, Mood, piece};
 use crate::logic::talk::{self, Line, Talk};
 use crate::net::{self, Notice, Session, Show, State};
@@ -77,8 +78,6 @@ struct Run {
     /// Things one had at the beginning, and things sold since: nothing else may disappear.
     began: usize,
     sold: usize,
-    /// How often all were down since the last group was cleared.
-    falls: u32,
 }
 
 impl Run {
@@ -129,6 +128,11 @@ struct Game {
     boss: String,
     /// The event that would ask us something here.
     question: Option<usize>,
+    barter: trade::Barter,
+    /// Of which line the hint has been given.
+    hinted: String,
+    /// The friend the prompt speaks of.
+    beside: Option<knell_protocol::PlayerId>,
     chart: Charts,
     /// Whom one could ask to speak.
     asks: Option<Line>,
@@ -137,6 +141,8 @@ struct Game {
     /// The last map: when its loading began, and how long that took.
     /// And when half of the dark was gone again.
     loaded: Option<(std::time::Instant, Duration, Option<Duration>)>,
+    /// How long our own part of the last frame was.
+    own: Duration,
     /// The figure on the screen for a new warden.
     model: Option<crate::view::Id>,
     /// Time of the figure in the bag.
@@ -411,12 +417,16 @@ impl Game {
             time: 0.0,
             talk: Talk::default(),
             question: None,
-            boss: "wheelbearer".into(),
+            barter: trade::Barter::default(),
+            hinted: String::new(),
+            beside: None,
+            boss: String::new(),
             chores: 6.0,
             chart: Charts::default(),
             asks: None,
             going: None,
             loaded: None,
+            own: Duration::ZERO,
             model: None,
             turn: 0.0,
             seed,
@@ -630,7 +640,7 @@ impl Game {
         let at = self.run.as_ref().and_then(|r| r.hero.save.at);
         let area = at.and_then(|at| self.content.area(at.0));
         let a = &area.unwrap_or(&self.content.areas[0]).def;
-        self.hud.banner = Some((a.name.clone(), area_line(&a.key).into(), 0.0));
+        self.hud.banner = Some((a.name.clone(), a.line.clone(), 0.0));
     }
 
     fn begin(
@@ -661,7 +671,6 @@ impl Game {
             stone: false,
             began,
             sold: 0,
-            falls: 0,
         });
         self.trouble.clear();
         self.go(Screen::None);
@@ -822,6 +831,19 @@ impl Game {
                     r.save_in = Some(0.3);
                     let s = if ok { "world/smith" } else { "ui/error" };
                     self.audio.say(&self.view, s);
+                    if ok {
+                        self.audio.say(&self.view, "world/gold_spent");
+                    }
+                }
+            }
+            Do::Ahead(area, way) => {
+                let to = self.content.area(area).filter(|a| {
+                    let here = self.view.area.as_ref();
+                    here.is_none_or(|v| v.desc.name != a.def.key)
+                });
+                let at = to.and_then(|a| Some((a, a.def.waypoints.get(usize::from(way))?.at)));
+                if let Some((a, at)) = at {
+                    self.view.prepare(&a.def.key, v3(at));
                 }
             }
             Do::Travel(area, way) => {
@@ -879,6 +901,36 @@ impl Game {
                 if let Some(Err(e)) = self.run.as_ref().map(|r| r.session.new_code()) {
                     self.trouble = e.0;
                 }
+            }
+            Do::Trade(p) => self.ask_friend(p, None),
+            Do::Give(p, i) => self.ask_friend(p, Some(i)),
+            Do::Lay(laid) => {
+                if let Some(r) = &mut self.run {
+                    let msg = r.hero.offer(laid);
+                    r.session.say(msg);
+                }
+            }
+            Do::Say(msg) => {
+                if let ClientMsg::TradeConfirm { turn } = msg {
+                    self.barter.word = Some((turn, 0.4));
+                }
+                if let Some(r) = &mut self.run {
+                    r.session.say(msg);
+                }
+            }
+            Do::Gentle => {
+                self.settings.ease = knell_sim::GENTLE;
+                self.store();
+                self.go(Screen::None);
+            }
+            Do::Settle(i) => {
+                if let Some(r) = &mut self.run
+                    && r.hero.save.settle_alone(i)
+                {
+                    r.save_in = Some(0.0);
+                    self.audio.say(&self.view, "penny/pack");
+                }
+                self.go(Screen::Bag { at: 0 });
             }
             Do::Copy(s) => DisplayServer::singleton().clipboard_set(&s),
             Do::Kick(p) => {
@@ -943,6 +995,7 @@ impl Game {
     // ---- Every frame ---------------------------------------------------------------------------
 
     fn tick(&mut self, dt: f32) {
+        let from = std::time::Instant::now();
         self.time += dt;
         if self.tested && self.smoke.is_none() {
             // (Whoever checks the game fell over a mistake in the last frame, and is gone.)
@@ -986,6 +1039,8 @@ impl Game {
         if self.run.is_some() && !halted {
             self.play(dt);
         }
+        self.trades(dt);
+        self.kindly();
         // (Also while the world waits: what is put on, sold or thrown away in the bag is saved with the bag still open.)
         if let Some(r) = &mut self.run
             && let Some(t) = &mut r.save_in
@@ -1002,6 +1057,13 @@ impl Game {
             self.view.frame(at);
         }
         self.fade(dt);
+        self.view.mirrored = matches!(self.screen, Screen::Bag { .. });
+        // (While the world goes on they turn to us in the picture only: whoever puts something on wants to see it.)
+        if self.view.mirrored
+            && let Some(f) = self.stage.me.and_then(|m| self.view.figure_mut(m))
+        {
+            f.pose.yaw = 0.35;
+        }
         self.draw_map(dt);
         self.dress();
         self.model();
@@ -1025,6 +1087,7 @@ impl Game {
         self.hud.advance(&self.view, dt);
         self.hear(dt);
         self.buttons.next();
+        self.own = from.elapsed();
     }
 
     /// What this warden was told and has read. (A text that is not in the game any more is left out.)
@@ -1274,8 +1337,27 @@ impl Game {
             self.stage.hear("bell/toll_weak", 1.0, None);
         }
         let c = self.content.clone();
+        let deals = r.hero.save.deals.clone();
+        let whom = r.session.mirror.trade.as_ref().map(|t| t.with);
         for s in r.session.update(dt, &input, &mut r.hero) {
             match s {
+                // What is given to somebody is on the disk before they hear of it.
+                Show::Own(Out::SaveThen(msg)) => {
+                    let host = matches!(msg, ClientMsg::TradeLogged(_));
+                    broken::moment(if host { "log" } else { "aside" });
+                    r.save_in = None;
+                    let msg = match self.saves.store(r.slot, &r.character()) {
+                        Ok(()) => msg,
+                        Err(e) => {
+                            self.stage.news.push((format!("Saving failed: {e}"), HOT));
+                            r.hero.cannot(&msg)
+                        }
+                    };
+                    broken::moment(if host { "logged" } else { "held" });
+                    r.session.say(msg);
+                    broken::said();
+                }
+                Show::Own(Out::Save) => r.save_in = Some(0.0),
                 Show::Own(o) => {
                     if matches!(o, Out::Level(_)) {
                         r.save_in = Some(0.2);
@@ -1291,19 +1373,10 @@ impl Game {
                     let m = &r.session.mirror;
                     if let ServerMsg::Death { kind, .. } = &msg {
                         r.save_in.get_or_insert(6.0);
-                        let boss = c.foe(*kind).filter(|d| d.is_boss());
-                        if let Some((d, (name, line))) =
-                            boss.and_then(|d| Some((d, fallen(&d.key)?)))
-                        {
-                            // (Those who hold a bell; the lesser ones have a word, but no bell rings.)
-                            if !LESSER.contains(&d.key.as_str()) {
-                                r.won = 9.0;
-                                if !r.felled.contains(&d.key) {
-                                    r.felled.push(d.key.clone());
-                                }
-                            }
+                        if let Some(f) = c.foe(*kind).and_then(|d| falls(d, &mut r.felled)) {
+                            r.won = f.victory;
                             r.save_in = Some(0.5);
-                            self.hud.banner = Some((name.into(), line.into(), -2.2));
+                            self.hud.banner = Some((f.banner.0, f.banner.1, -2.2));
                         }
                     }
                     // The story, and how far an area is.
@@ -1314,17 +1387,13 @@ impl Game {
                         }
                         _ => {}
                     }
-                    match &msg {
-                        ServerMsg::Area(a) if a.cleared != self.stage.cleared => r.falls = 0,
-                        ServerMsg::Wake { .. } => {
-                            r.falls += 1;
-                            let own = !matches!(r.session.state(), State::Away { .. });
-                            if own && hints(r.falls, self.settings.ease) {
-                                let s = "Too hard? You can lower the difficulty in the settings at any time";
-                                self.stage.news.push((s.into(), GREEN));
-                            }
+                    if let ServerMsg::TradeOver { why } = &msg {
+                        let who = whom.and_then(|w| m.friends.get(&w));
+                        let who =
+                            who.map_or("Your friend".into(), |f| f.info.sheet.name.to_string());
+                        if let Some(s) = crate::logic::trade::why(*why, &who) {
+                            self.stage.news.push((s, DIM));
                         }
-                        _ => {}
                     }
                     if let ServerMsg::Left { player, why } = &msg {
                         let _ = (player, why);
@@ -1353,8 +1422,8 @@ impl Game {
                     if let ServerMsg::Enter { area, .. } = &msg
                         && let Some(a) = c.area(area.area)
                     {
-                        let line = area_line(&a.def.key);
-                        self.hud.banner = Some((a.def.name.clone(), line.into(), 0.0));
+                        let line = a.def.line.clone();
+                        self.hud.banner = Some((a.def.name.clone(), line, 0.0));
                     }
                     self.stage
                         .world(&mut self.view, &mut self.hud, &c, &r.hero, m, &msg, numbers);
@@ -1385,6 +1454,13 @@ impl Game {
                 }
             }
         }
+        let still = |d: &knell_sim::Deal| r.hero.save.deals.iter().any(|x| x.id == d.id);
+        let over = !deals.iter().all(still);
+        if over {
+            broken::moment("done");
+            self.settled(&deals);
+        }
+        let Some(r) = &mut self.run else { return };
         if let Some(a) = c.area(r.session.mirror.area.area)
             && atlas::look_around(&mut r.seen, a, r.hero.pos)
         {
@@ -1475,6 +1551,18 @@ impl Game {
             } else {
                 self.stage.news.push(("Your bag is full".into(), HOT));
                 self.stage.hear("ui/error", 1.0, None);
+            }
+        }
+        // Before somebody is there the next area is begun, so that it is not dark for long.
+        // (Not while they look at some other place.)
+        let looks = matches!(self.screen, Screen::Stone { .. } | Screen::Map { .. });
+        if let Some(a) = c.area(r.session.mirror.area.area).filter(|_| !looks) {
+            const NEAR: f32 = 50.0;
+            let far = |e: &knell_sim::ExitDef| r.hero.pos.dist(v2(e.at[0], e.at[1]));
+            let ways = a.def.exits.iter().filter(|e| self.built.contains(&e.to));
+            let next = ways.min_by(|a, b| far(a).total_cmp(&far(b)));
+            if let Some(e) = next.filter(|e| far(e) < NEAR) {
+                self.view.prepare(&e.to, v3(e.arrive));
             }
         }
         // (A bot takes whatever there is at every moment, and would go back and forth: it says itself when it wants through.)
@@ -1589,15 +1677,15 @@ impl Game {
             .and_then(|a| self.content.area(a))
             .unwrap_or(&self.content.areas[0]);
         let place = sounds::place(&area.def.key);
-        let stony = place.is_some_and(|p| p.stone);
+        let stony = place.is_some_and(|p| p.steps == "wet_stone");
         for (p, wet) in std::mem::take(&mut self.view.steps) {
             let salt = sea.map(|_| depth != Some(knell_sim::Depth::Dry));
-            let name = match (stony, wet || salt == Some(true)) {
-                _ if salt == Some(true) => "hero/step_wade",
-                _ if salt == Some(false) => "hero/step_sand",
-                (true, _) => "hero/step_wet_stone",
-                (_, true) => "hero/step_water",
-                _ => "hero/step_grass",
+            let name = match (place.map_or("grass", |p| p.steps.as_str()), wet) {
+                _ if salt == Some(true) => "hero/step_wade".to_owned(),
+                _ if salt == Some(false) => "hero/step_sand".to_owned(),
+                // (Wet stone has a sound of its own.)
+                ("grass" | "earth", true) => "hero/step_water".to_owned(),
+                (ground, _) => format!("hero/step_{ground}"),
             };
             self.stage.hear(name, 1.0, Some(p));
         }
@@ -1652,6 +1740,8 @@ impl Game {
         // What is carried and glows, and the lantern one follows: by how near they are.
         for (name, part) in [
             ("step/iron_loop", self.stage.glowing),
+            ("windfall/wasps_loop", self.stage.wasps),
+            ("windfall/roll_loop", self.stage.apples),
             ("step/lantern_loop", self.stage.lantern),
             ("thurifer/swing_loop", self.stage.censer),
         ] {
@@ -1713,13 +1803,21 @@ impl Game {
         if let Some(b) = boss {
             self.boss = b;
         }
-        let piece = piece(self.mood(), &area.def.key, &self.boss, mended);
+        let bell = self
+            .content
+            .foes
+            .iter()
+            .any(|f| f.key == self.boss && f.has_bell());
+        let boss = (self.boss.as_str(), bell);
+        let piece = piece(self.mood(), &area.def.key, boss, mended);
         self.audio.step(dt, &piece);
     }
 
     // ---- Gauges --------------------------------------------------------------------------------
 
     fn gauges(&mut self, dt: f32) {
+        let beside = self.beside();
+        self.beside = None;
         let hud = &mut self.hud;
         for (s, c) in self.stage.news.drain(..) {
             hud.news.push((s, c, 0.0));
@@ -1813,10 +1911,14 @@ impl Game {
         {
             hud.armour = f32::from(f.snap.armour) / 127.0;
             hud.boss = Some((id, d.name.clone(), f32::from(f.snap.hp) / 255.0));
-            hud.card = self
-                .stage
-                .card
-                .map(|t| (id, d.name.clone(), boss_line(&d.key).into(), t));
+            hud.card = self.stage.card.map(|t| {
+                (
+                    id,
+                    d.name.clone(),
+                    d.fame.as_ref().map_or(String::new(), |f| f.title.clone()),
+                    t,
+                )
+            });
         }
         if let Some(e) = r.under
             && let (Some(f), Some(id)) = (m.foes.get(&e), self.stage.figure_of(e))
@@ -1869,15 +1971,17 @@ impl Game {
                         _ => return None,
                     })
                 };
+                // (What we say about buttons is no word of theirs: it stands with the news.)
+                if !o.line.hint.is_empty() && self.hinted != o.line.key {
+                    self.hinted.clone_from(&o.line.key);
+                    let s = talk::with_keys(&o.line.hint, key);
+                    hud.news.push((s, GOLD, 0.0));
+                }
                 hud.talk = Some(crate::view::talk::Talk {
                     who: id,
                     name: o.line.name.clone(),
                     text: o.line.text.clone(),
-                    hint: if o.line.hint.is_empty() {
-                        format!("{}: close", key_of(Action::Use))
-                    } else {
-                        talk::with_keys(&o.line.hint, key)
-                    },
+                    hint: format!("{}: close", key_of(Action::Use)),
                     t: o.t,
                 });
             }
@@ -1947,7 +2051,7 @@ impl Game {
             };
             Some((key_of(Action::Use), s))
         } else {
-            c.area(m.area.area).and_then(|a| {
+            let way = c.area(m.area.area).and_then(|a| {
                 let e = a.def.exits.iter().find(|e| {
                     h.pos.dist(V2 {
                         x: e.at[0],
@@ -1968,7 +2072,11 @@ impl Game {
                     },
                     s.to_string(),
                 ))
-            })
+            });
+            let friend = beside.filter(|_| way.is_none() && r.calm > 1.0);
+            self.beside = friend.as_ref().map(|f| f.0);
+            let trade = friend.map(|f| (key_of(Action::Use), format!("Trade with {}", f.1)));
+            way.or(trade)
         };
         // The pointer of the game: a small cross, lighter over an enemy.
         if !pad && self.smoke.is_none() {
@@ -2031,6 +2139,9 @@ impl Game {
             seen: run.map(|r| &r.seen),
             built: &self.built,
             mirror: run.map(|r| &r.session.mirror),
+            changed: self.barter.changed,
+            ready: self.barter.ready_in <= 0.0,
+            word: self.barter.word.is_some(),
             next: run.and_then(|r| {
                 let m = &r.session.mirror;
                 atlas::next(&self.content, m, r.hero.pos, |k| {
@@ -2085,84 +2196,6 @@ impl Game {
     }
 }
 
-/// Whether the game says that it can be made easier: at the third fall in the same fight, once.
-fn hints(falls: u32, ease: u8) -> bool {
-    falls == 3 && ease > 0
-}
-
 fn run_look(r: Option<&Run>) -> u8 {
     r.map_or(0, |r| r.hero.save.sheet.look[0])
-}
-
-/// What stands under the name of an area when one comes there.
-fn area_line(key: &str) -> &'static str {
-    match key {
-        "lych_lane" => "Three shrines, and a light at the end.",
-        "gatehouse" => "A fire, a kettle, a door that holds.",
-        "almonry" => "Bread was given here once.",
-        "graveyard" => "Nobody sleeps.",
-        "scriptorium" => "Somebody is still writing.",
-        "undercroft" => "Follow the lantern.",
-        "belfry_court" => "Three frames, and one great wheel.",
-        "drove_road" => "Cattle that nobody drives any more.",
-        "rowan_inn" => "Half a roof, and a full table.",
-        "rowanfall" => "The harvest was never brought in.",
-        "saltmere" => "Mind the tide.",
-        _ => "Its bell is silent.",
-    }
-}
-
-/// What stands under the name of a boss when he gets up.
-fn boss_line(key: &str) -> &'static str {
-    match key {
-        "wheelbearer" => "bound to what broke him",
-        "old_harrow" => "who ploughs what nobody will sow",
-        "tidewife" => "who will not let the drowned go",
-        "the_heap" => "what the sexton could not bury",
-        "choirmaster" => "who beats time for the dead",
-        _ => "",
-    }
-}
-
-/// What is said when a boss has fallen.
-fn fallen(key: &str) -> Option<(&'static str, &'static str)> {
-    Some(match key {
-        "wheelbearer" => (
-            "The first bell rings",
-            "The Wheelbearer has laid down his wheel",
-        ),
-        "old_harrow" => (
-            "The second bell rings",
-            "Old Harrow lies down in his own furrow",
-        ),
-        "tidewife" => ("The third bell rings", "The Tidewife lets the water go"),
-        "the_heap" => ("The Heap lies still", "Every arm in it is at rest"),
-        "choirmaster" => ("Silence", "The Choirmaster has put down his baton"),
-        _ => return None,
-    })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn everybody_with_a_name_has_a_line_when_they_rise_and_when_they_fall() {
-        let c = Content::game().unwrap();
-        let released = c.foes.iter().filter(|f| c.released(f.act) && f.is_boss());
-        for f in released {
-            assert!(
-                fallen(&f.key).is_some() && !boss_line(&f.key).is_empty(),
-                "{}",
-                f.key
-            );
-        }
-    }
-
-    #[test]
-    fn the_hint_comes_once_in_a_fight_and_not_in_a_gentle_game() {
-        let said = |ease| (1..20).filter(|f| hints(*f, ease)).count();
-        assert_eq!((said(0), said(1), said(2)), (0, 1, 1));
-        assert!(hints(3, 1));
-    }
 }

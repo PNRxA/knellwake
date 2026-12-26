@@ -35,11 +35,13 @@ All can be changed under Settings, Buttons. The names on the screen are those of
 | Take, talk, read, help a friend up (hold), go on | E | B |
 | Point at something | middle button | RS |
 | Bag / map / menu | Tab / M / Esc | Back / D-pad up / Start |
+| Accept, refuse what a friend asks | T, N | D-pad right, left |
 
 ## Beginning
 A new warden is a man or a woman, with a colour of hair, skin and cloak and a voice; all of it can be changed later at a
 waystone, under *Mirror*. Under Settings, Playing, the difficulty is *gentle*, *normal* or *hard*, at any time; among friends
 the host's counts. *Gentle* takes less health and forgives one deadly blow in each fight.
+Whoever falls three times at the same place is asked once whether it shall be gentler, and never again.
 
 **What to do next** stands in the diary (in the menu) and over the map, in one sentence, and the red sign on the map shows
 where. The map is drawn as you go; the small one in the corner can be switched off. People speak by themselves when you come
@@ -98,6 +100,20 @@ server (`LILYPAD_SERVER` when building or starting, or `lilypad` in `settings.js
 
 Alone, the world waits while a screen is open. With friends it does not.
 
+### Giving and trading
+Anybody can give anything to anybody, wherever the two are.
+
+* **A gift**: open the bag, point at a thing and press **G** (pad: **Y**). Your friend sees it at the side of the screen and only has to accept.
+* **A trade**: walk up to a friend and press **E** (pad: **B**), or Menu, Trade, and a name. They accept with **T** or refuse with **N** (pad: the
+  cross, right or left). Both sides lie on one table: things from the bag, and gold by steps or typed. The field at the right shows whatever you point
+  at, theirs as well, compared with what you wear.
+* Nothing changes hands until both agree. **Whoever changes something takes back both words**, and that is said.
+* What does not fit into a bag is said before anybody can agree.
+* Settings, Playing: "Nobody asks me to trade".
+* If the line breaks or a game ends in the middle, nothing is lost. What you gave is "put aside" at the foot of the bag until the two of you meet
+  again, and then it is settled by itself. "Settle without them" ends it at once; that is the one case in which things can exist twice
+  ([NETWORK.md](NETWORK.md), "Trading").
+
 ## Where things are saved
 In Godot's user folder for the game: `characters/warden-N.json`, `settings.json`, each with the version before it as `.bak`. A
 removed warden is only renamed. Wardens keep level, things, looks, the story, the diary, the maps and the waystones.
@@ -112,6 +128,7 @@ just smoke hurt               # the same by a bot that dodges nothing
 just smoke players            # eight kinds of players, good and bad, and a table of how they fared
 just smoke together           # two clients through a Lilypad server on this computer; the guest is killed and comes back
 ORPHAN=1 just smoke together  # the host is killed: the guest goes on alone
+just smoke trade              # two trade, with a pad, a full bag, far apart, two pairs at once; then one is killed at each of ten moments: nothing is lost
 just smoke killed             # the game is killed at six moments and begun again: nothing is lost
 just smoke sight              # recorded fights: how well one sees the warden and the warnings; QUALITY=0, 1 or 2
 just smoke tapes              # records those fights anew, after a change of the protocol or of their maps

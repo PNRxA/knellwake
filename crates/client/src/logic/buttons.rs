@@ -23,6 +23,7 @@ actions! {
     Up "Walk up", Down "Walk down", Left "Walk left", Right "Walk right",
     Attack "Attack", Skill1 "Mown Field", Skill2 "Coffin Nail", Skill3 "Hallowed Ground", Skill4 "Warden's Leap",
     Dodge "Dodge", Toll "Toll the bell", Use "Take, help, open", Ping "Point at something", Bag "Bag", Map "Map", Menu "Menu",
+    Yes "Accept a request", No "Refuse a request",
 }
 
 /// Something that can be pressed.
@@ -147,6 +148,8 @@ impl Default for Bindings {
                 (A::Bag, Key(key::TAB)),
                 (A::Map, c('M')),
                 (A::Menu, Key(key::ESCAPE)),
+                (A::Yes, c('T')),
+                (A::No, c('N')),
             ]),
             pad: BTreeMap::from([
                 (A::Up, Axis(1, true)),
@@ -165,6 +168,8 @@ impl Default for Bindings {
                 (A::Bag, Pad(4)),
                 (A::Map, Pad(11)),
                 (A::Menu, Pad(6)),
+                (A::Yes, Pad(14)),
+                (A::No, Pad(13)),
             ]),
         }
     }

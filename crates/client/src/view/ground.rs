@@ -47,8 +47,25 @@ impl Studio {
         let make: Make = Box::new(painter);
         let painter = Arc::new(LazyLock::new(make));
         let shared = Shared::default();
-        for _ in 0..threads.max(1) {
-            let (p, shared) = (painter.clone(), shared.clone());
+        let new = Self {
+            painter,
+            shared,
+            kept: HashMap::new(),
+            now: 0,
+        };
+        new.hire(threads.max(1));
+        new
+    }
+    /// With as many threads as the machine can spare, or so many. It may have begun with one, beside a game that goes on.
+    pub fn at_full_strength(self, threads: Option<usize>, had: usize) -> Self {
+        let most = threads.unwrap_or_else(Self::hands);
+        self.hire(most.saturating_sub(had));
+        self
+    }
+    /// So many threads more.
+    fn hire(&self, threads: usize) {
+        for _ in 0..threads {
+            let (p, shared) = (self.painter.clone(), self.shared.clone());
             std::thread::spawn(move || {
                 LazyLock::force(&p);
                 loop {
@@ -71,15 +88,14 @@ impl Studio {
                 }
             });
         }
-        Self {
-            painter,
-            shared,
-            kept: HashMap::new(),
-            now: 0,
-        }
+    }
+    /// Begins with what one sees on arriving at `at`, while everybody is still somewhere else.
+    pub fn look_ahead(&mut self, at: (f32, f32), half: (f32, f32), tall: f32) {
+        let (at, half) = higher(at, half, tall);
+        self.want(&arrival(at, half));
     }
     /// How many threads there should be: the game and the engine need the others.
-    pub fn hands() -> usize {
+    fn hands() -> usize {
         let all = std::thread::available_parallelism().map_or(2, usize::from);
         (all / 2).clamp(1, 3)
     }
@@ -169,6 +185,11 @@ pub fn arrival(c: (f32, f32), half: (f32, f32)) -> Vec<Square> {
     shown
 }
 
+/// What is tall enters the picture before its foot does.
+fn higher(at: (f32, f32), half: (f32, f32), tall: f32) -> ((f32, f32), (f32, f32)) {
+    ((at.0, at.1 + tall * 0.5), (half.0, half.1 + tall * 0.5))
+}
+
 #[derive(Clone, Default)]
 struct Slot {
     at: Option<Square>,
@@ -218,11 +239,7 @@ fn clouds(b: &[u8]) -> Option<Gd<Image>> {
 }
 
 impl Ground {
-    pub fn new(
-        painter: impl FnOnce() -> Painter + Send + 'static,
-        threads: Option<usize>,
-        sea: bool,
-    ) -> Result<Self, String> {
+    pub fn new(studio: Studio, sea: bool) -> Result<Self, String> {
         let empty = picture(&vec![0; W * H * 4]).ok_or("no picture for the ground")?;
         let all: Array<Gd<Image>> = (0..N * N).map(|_| empty.clone()).collect();
         let mut texture = Texture2DArray::new_gd();
@@ -239,7 +256,7 @@ impl Ground {
             .and_then(|i| ImageTexture::create_from_image(&i))
             .ok_or("no picture for the air")?;
         Ok(Self {
-            studio: Studio::new(painter, threads.unwrap_or_else(Studio::hands)),
+            studio,
             held: vec![Slot::default(); (N * N) as usize],
             was: None,
             way: (0.0, 0.0),
@@ -287,11 +304,7 @@ impl Ground {
             self.way.0 += (step.x / dt - self.way.0) * k;
             self.way.1 += (step.z / dt - self.way.1) * k;
         }
-        // (what is tall enters the picture before its foot does)
-        let (at, half) = (
-            (c.x, c.z + self.tall * 0.5),
-            (half.0, half.1 + self.tall * 0.5),
-        );
+        let (at, half) = higher((c.x, c.z), half, self.tall);
         let (shown, next) = needed(at, half, self.way);
         if jump {
             self.way = (0.0, 0.0);

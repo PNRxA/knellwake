@@ -7,6 +7,7 @@ use knell_protocol::{Act, ServerMsg};
 use crate::content::{Area, Content, Mind, Strike};
 use crate::foe::Prey;
 use crate::geom::V2;
+use crate::place::NOBODY;
 use crate::run::{Run, Scope, Stage};
 
 /// They gather at this distance from whom they are after.
@@ -35,7 +36,9 @@ pub struct Gather {
 impl Run {
     /// Whether no more should wake just now.
     pub(crate) fn crowded(&self) -> bool {
-        let up = self.foes.iter().filter(|f| f.awake && !f.friend).count();
+        // (What belongs to the place does not count: it may be many.)
+        let up = self.foes.iter();
+        let up = up.filter(|f| f.awake && f.group != NOBODY).count();
         up >= AWAKE + EACH * self.crowd
     }
 

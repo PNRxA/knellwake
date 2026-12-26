@@ -48,7 +48,10 @@ pub struct Land {
     /// middle line and width
     #[serde(default)]
     ways: Vec<(Vec<[f32; 2]>, f32)>,
-    /// under a roof: x0 z0 x1 z1, 0 = boards, 1 = trodden straw
+    /// short grass full of fallen apples
+    #[serde(default)]
+    orchards: Vec<Vec<[f32; 2]>>,
+    /// under a roof: x0 z0 x1 z1, 0 = boards, 1 = trodden straw; 2 = a bridge, planks laid across
     #[serde(default)]
     floors: Vec<(f32, f32, f32, f32, u8)>,
     /// where herds have gone: middle line and width of a band of short dry grass
@@ -75,7 +78,7 @@ pub struct Land {
     /// shade of clouds: where, and how much of it is in the sun
     #[serde(default)]
     suns: Vec<[f32; 5]>,
-    /// foot, size, 1 = rowan (red), 0 = apple (gold)
+    /// foot, size, 1 = rowan (red), 0 = birch (gold), 2 = apple (green, full of fruit)
     #[serde(default)]
     trees: Vec<(f32, f32, f32, u8)>,
     /// a few last leaves on these
@@ -150,13 +153,26 @@ const STEM: f32 = 1.95;
 fn crown(l: &Land, seed: u32, &(x, z, size, red): &(f32, f32, f32, u8)) -> Vec<Lobe> {
     let mut d = seeded(seed, x, z, 401);
     let row = red == 1;
-    let r = if row { 2.0 } else { 1.85 } * size * d.range(0.94, 1.06);
+    let fruit = red == 2;
+    let r = if row {
+        2.0
+    } else if fruit {
+        1.55
+    } else {
+        1.85
+    } * size
+        * d.range(0.94, 1.06);
     let ramp = if row {
         l.tones.leafred
+    } else if fruit {
+        l.tones.grass
     } else {
         l.tones.leafgold
     };
-    let (h, n) = (STEM * size, if row { 15 } else { 13 });
+    let (h, n) = (
+        if fruit { 1.55 } else { STEM } * size,
+        if row { 15 } else { 13 },
+    );
     let cy = h + r * 0.45;
     (0..n)
         .map(|k| {
@@ -172,7 +188,12 @@ fn crown(l: &Land, seed: u32, &(x, z, size, red): &(f32, f32, f32, u8)) -> Vec<L
                 } else {
                     d.range(0.30, 0.40)
                 },
-                ramp: if d.unit() < 0.86 { ramp } else { l.tones.grass },
+                ramp: match d.unit() {
+                    u if u < 0.72 => ramp,
+                    _ if fruit => l.tones.leafgold,
+                    u if u < 0.86 => ramp,
+                    _ => l.tones.grass,
+                },
                 lift: (y - cy) / r * 1.1 - (px - x) / r * 0.8 + d.range(-0.35, 0.35),
             }
         })
@@ -583,6 +604,36 @@ impl Canvas<'_> {
                     };
                     continue;
                 }
+                if kind == 2 {
+                    // planks across, worn in the middle, grey at the ends; a beam along either side
+                    const WIDE_: i32 = 15;
+                    let gx = self.gx + i as i32;
+                    let (n, over) = (gx.div_euclid(WIDE_), gx.rem_euclid(WIDE_));
+                    let mut d = Dice::new(seed, n, 7, 474);
+                    let tone = d.unit() * 1.5;
+                    let z = self.z(j);
+                    let rim = (z - z0).min(z1 - z);
+                    let short = d.range(0.0, 0.10);
+                    if rim < short {
+                        continue;
+                    }
+                    let grain = Dice::new(seed, gx, gy.div_euclid(9), 475).unit();
+                    self.ramp[k] = t.wood;
+                    self.wet[k] = 0;
+                    self.lev[k] = if over == 0 {
+                        0.6
+                    } else if (0.22..0.30).contains(&rim) && (over == 4 || over == 11) {
+                        1.0
+                    } else if (0.34..0.38).contains(&rim) {
+                        1.4
+                    } else {
+                        let up = if over == 1 { 0.7 } else { 0.0 };
+                        let dark = if grain > 0.86 { 0.9 } else { 0.0 };
+                        let worn = if rim > 1.0 { 0.6 } else { 0.0 };
+                        (2.7 + tone + up + worn - dark + (self.n1[k] - 0.5) * 1.4).clamp(1.6, 5.6)
+                    };
+                    continue;
+                }
                 let (one, along) = (gx.div_euclid(120), gx.rem_euclid(120));
                 let mut d = Dice::new(seed, one, row, 471);
                 let tone = d.unit() * 1.3;
@@ -956,7 +1007,7 @@ impl Canvas<'_> {
             }
             let ramp = if *red == 1 { t.leafred } else { t.leafgold };
             let mut d = seeded(seed, *x, *z, 440);
-            for _ in 0..1000 {
+            for _ in 0..if *red == 2 { 260 } else { 1000 } {
                 let (a, w) = (d.unit() * TAU, bell(&mut d, 1.05).abs() * 2.0);
                 let more = (d.unit() * 3.0).floor() - 1.5;
                 self.leaf(
@@ -967,7 +1018,7 @@ impl Canvas<'_> {
                     more,
                 );
             }
-            for _ in 0..4 {
+            for _ in 0..if *red == 2 { 1 } else { 4 } {
                 let (a, w) = (d.unit() * TAU, d.range(0.7, 2.3));
                 let at = [
                     x + w * a.cos(),
@@ -1051,7 +1102,8 @@ impl Canvas<'_> {
             for i in 0..=n {
                 let u = i as f32 / n as f32;
                 let (x, z) = (w[0] + (w[2] - w[0]) * u, w[1] + (w[3] - w[1]) * u);
-                if !self.here(x, z, 4.0) {
+                // (the shade of a house reaches much further than that of a wall)
+                if !self.here(x, z, 2.0 + w[4] * sx.abs().max(sz.abs())) {
                     continue;
                 }
                 for [f, rx, rz] in of {
@@ -1069,6 +1121,28 @@ impl Canvas<'_> {
         }
         for w in &l.walls {
             along(w, 0.3, &[0.25, 0.6, 0.95].map(|f| [f, 0.24, 0.22]));
+        }
+        for w in &l.walls {
+            let much = if w[4] > 2.0 { 1.0 } else { 0.4 };
+            // the eaves have no edge like a ruler: moss, tiles that slipped, grass that takes the light above the ground. So the
+            // painted shade reaches a little further than the cast one, now more, now less
+            let n = ((w[2] - w[0]).hypot(w[3] - w[1]) / 0.42).max(1.0) as usize;
+            let mut d = seeded(self.p.recipe.seed, w[0] + w[2], w[1] + w[3], 460);
+            for i in 0..=n {
+                let u = i as f32 / n as f32;
+                let (x, z) = (w[0] + (w[2] - w[0]) * u, w[1] + (w[3] - w[1]) * u);
+                let h = w[4] + d.range(0.80, 1.60) * much;
+                let r = d.range(0.26, 0.52);
+                if self.here(x, z, 3.0 + h) {
+                    spot(x + sx * h, z + sz * h, r, 0.30);
+                    spot(
+                        x + sx * (w[4] + 0.6 * much),
+                        z + sz * (w[4] + 0.6 * much),
+                        0.30,
+                        0.30,
+                    );
+                }
+            }
         }
         for h in &l.heaps {
             for q in 1..=4 {
@@ -1133,8 +1207,11 @@ impl Canvas<'_> {
             let &(x, z, _, red) = tree;
             let mut d = seeded(seed, x, z, 450);
             let sub = 20 + (n % 60) as u8;
+            let fruit = red == 2;
             let red = red == 1;
-            let (cells, ramp) = if red {
+            let (cells, ramp) = if fruit {
+                (&c.bush, t.grass)
+            } else if red {
                 (&c.rowan, t.leafred)
             } else {
                 (&c.birch, t.leafgold)
@@ -1148,6 +1225,22 @@ impl Canvas<'_> {
                     (if red { 0.62 } else { 0.85 }, 0.19),
                 );
                 let [px, y, pz] = q.p;
+                if fruit {
+                    // the fruit hangs outside, where one sees it
+                    for _ in 0..5 {
+                        let (a, up) = (d.range(-1.3, 1.3), d.range(-0.5, 0.6));
+                        let w = q.r * (1.0 - up * up).sqrt() * 1.12;
+                        let at = [
+                            px + w * a.sin(),
+                            y + q.r * up * 0.8,
+                            pz + w * a.cos() + 0.06,
+                        ];
+                        let of = if d.unit() < 0.5 { &c.berry } else { &c.apple };
+                        let cell = one(&mut d, of);
+                        let lev = d.range(-0.4, 1.2);
+                        b.card(&mut d, at, cell, t.red, lev, (2, 0, sub));
+                    }
+                }
                 for _ in 0..2 {
                     let a = d.range(-1.2, 1.2);
                     let at = [
@@ -1169,7 +1262,7 @@ impl Canvas<'_> {
                     b.card(&mut d, at, cell, ramp, lev, (2, 1, sub));
                 }
             }
-            for _ in 0..20 {
+            for _ in 0..if fruit { 34 } else { 20 } {
                 let (a, w) = (d.unit() * TAU, d.range(0.5, 2.9));
                 let at = [x + w * a.cos(), 0.0, z + 0.2 + w * a.sin() * 0.75];
                 let cell = one(&mut d, &c.apple);
@@ -1282,7 +1375,30 @@ impl Canvas<'_> {
                 }
             }
         };
-        let herd = self.herds(l);
+        let mut herd = self.herds(l);
+        let groves: Vec<Layer> = l
+            .orchards
+            .iter()
+            .map(|p| Layer::new("orchard", p.clone(), None))
+            .collect();
+        let near = |w: &&Layer| {
+            w.lo[0] - 1.0 < self.x(BW - 1)
+                && w.lo[1] - 1.0 < self.z(BH - 1)
+                && w.hi[0] + 1.0 > self.x(0)
+                && w.hi[1] + 1.0 > self.z(0)
+        };
+        let groves: Vec<&Layer> = groves.iter().filter(near).collect();
+        let grove = if groves.is_empty() {
+            vec![]
+        } else {
+            self.wide(|x, z| groves.iter().map(|w| w.off(x, z)).fold(9.0, f32::min))
+        };
+        // (cropped by whoever comes for the apples)
+        for (h, g) in herd.iter_mut().zip(&grove) {
+            if *g < -0.5 {
+                *h = h.min(*g);
+            }
+        }
         let meadow = |k: usize| self.ramp[k] == t.grass && herd[k] > -0.2;
         many(7.0, &mut |d, x, z, k| {
             if meadow(k) && lush[k] > 0.47 {
@@ -1318,13 +1434,22 @@ impl Canvas<'_> {
             }
         });
         many(5.0, &mut |d, x, z, k| {
-            if wd[k] > -0.7 && wd[k] < 0.02 {
+            if wd[k] > -0.7 && wd[k] < 0.02 && self.ramp[k] != t.wood {
                 let of = if d.unit() < 0.6 { &c.reed } else { &c.fern };
                 let cell = one(d, of);
                 let lev = d.range(-0.8, 0.6);
                 b.card(d, [x, 0.0, z], cell, t.grass, lev, (0, 2, 0));
             }
         });
+        if !grove.is_empty() {
+            many(2.6, &mut |d, x, z, k| {
+                if grove[k] < 0.0 && self.ramp[k] != t.water {
+                    let (cell, lev) = (one(d, &c.apple), d.range(-1.4, 0.6));
+                    let ramp = if d.unit() < 0.8 { t.red } else { t.leafgold };
+                    b.card(d, [x, 0.0, z], cell, ramp, lev, (0, 0, 0));
+                }
+            });
+        }
         // islands of long grass
         many(1.0 / 46.0, &mut |d, x, z, k| {
             if meadow(k) && self.s[k] > -4.0 {

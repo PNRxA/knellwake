@@ -12,6 +12,9 @@ pub struct Recipe {
     pub id: u8,
     pub key: String,
     pub name: String,
+    /// Stands under the name when one comes there.
+    #[serde(default)]
+    pub line: String,
     pub level: u8,
     /// The file of pieces to draw from.
     pub pieces: String,

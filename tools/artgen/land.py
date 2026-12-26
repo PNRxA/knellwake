@@ -16,7 +16,7 @@ def build(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights
     LAND=dict(cells={k:CELLS[k] for k in 'rowan birch bush berry grass tall reed fern heather thistle flower leaf stub apple'.split()},tones={k:RAMP[k] for k in 'grass earth stubble straw leafred leafgold red char stone water wood'.split()},stubble=polys('stubble'),
         water=[np.round(np.array(shape(p['poly'] if isinstance(p.get('poly'),dict) else p),float),2).tolist() for p in geo.get('water',[])],shallows=F.get('shallows',[]),fords=F.get('fords',[]),ways=[],yards=[],threshing=[],suns=[],trees=[],bare=[],hedges=[],walls=[],heaps=[],feet=[],swept=[],tufts=[])
     n2=lambda *v:[round(float(x),2) for x in v]
-    tree=lambda kind,x,z,sc=1.:LAND['trees'].append(n2(x,z,sc)+[int(kind=='rowan_a')])
+    tree=lambda kind,x,z,sc=1.:LAND['trees'].append(n2(x,z,sc)+[dict(rowan_a=1,apple_tree_a=2,apple_tree_b=2).get(kind,0)])
     hedge=lambda xa,za,xb,zb,h,seed:LAND['hedges'].append(n2(xa,za,xb,zb,h))
     wall_shade=lambda xa,za,xb,zb,h:LAND['walls'].append(n2(xa,za,xb,zb,h))
     tuft=lambda x,z,kind,n,sp_=.35,ramp='grass':LAND['tufts'].append(n2(x,z)+[int(n),round(float(sp_),2),int(ramp=='stubble')])
@@ -59,12 +59,13 @@ def build(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights
         wall_shade(x0,z0,x1,z1,.95); tuft((x0+x1)/2,(z0+z1)/2+.45,'tall',int(L*2),L*.28)
         for x,z in ((x0,z0),(x1,z1)): put('dry_post',x,z)
     for g in geo.get('gates',[]):
+        if name=='mill_brook': continue      # a ford under water has no posts
         x0,z0,x1,z1,_=g['wall']; put('gatepost',min(x0,x1)-.1,z0,0,1.1,1.1,1.1); put('gatepost',max(x0,x1)+.1,z0,0,1.1,1.1,1.1)
-    swap=A.get('swap',{}); HIGH=dict(rowan_a=2.6,rowan_b=2.6,rowan_dead=2.4,haycock=1.4,cider_press=2.6,cask_stack=1.6,barn=3.4,gatepost=1.8)
+    swap=A.get('swap',{}); HIGH=dict(cellar_mound=1.3,rowan_a=2.6,rowan_b=2.6,rowan_dead=2.4,haycock=1.4,cider_press=2.6,cask_stack=1.6,barn=3.4,gatepost=1.8)
     solid=[(p['at'][0],p['at'][1],p.get('r',.5)) for p in geo.get('props',[])]
     for p in geo.get('props',[])+[dict(mesh=v[0],at=v[1:3],yaw=v[3] if len(v)>3 else 0,scale=v[4] if len(v)>4 else 1) for v in A.get('props',[])]:
         k=A.get('swap_at',{}).get('%g,%g'%tuple(p['at']),swap.get(p['mesh'],p['mesh'])); (x,z),yaw,s=p['at'],p.get('yaw',0),p.get('scale',1); put(k,x,z,yaw,s,s,s,HIGH.get(k,0))
-        if k in('rowan_a','rowan_b'): tree(k,x,z,s)
+        if k in('rowan_a','rowan_b','apple_tree_a','apple_tree_b'): tree(k,x,z,s)
         if k=='rowan_dead': LAND['bare'].append(n2(x,z))
         rr=dict(haycock=1.1,cider_press=1.5,cask_stack=1.0,wain=1.1,wreck=1.0).get(k)
         if rr: LAND['heaps'].append(n2(x,z,rr,2.6 if k=='cider_press' else 1.1))

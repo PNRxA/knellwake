@@ -32,7 +32,7 @@ const SITS: f32 = 16.0;
 /// Fire costs enemies this part of their health every half second (bosses nothing).
 const FIRE: f32 = 0.055;
 /// The second blow of one that is `Echoing` comes so many ms after the first.
-pub(crate) const ECHO: u16 = 900;
+pub const ECHO: u16 = 900;
 /// How far one that is `Bellbound` steadies the others.
 const BOUND: f32 = 7.0;
 /// `id` of the candle in `foes.json`.
@@ -137,10 +137,15 @@ pub struct Run {
     pub(crate) cloud_ids: u16,
     /// Where something has set fire to the air in this step.
     pub(crate) sparks: Vec<V2>,
+    /// Of each gate with a lever: how far it has been turned, and for how many seconds it stays shut
+    /// (below 0: until it can be used again).
+    levers: Vec<(f32, f32)>,
     /// Seconds until each root grows again.
     pub(crate) root_in: Vec<f32>,
     pub nets: Vec<(EnemyId, EnemyId)>,
     pub events: Vec<Going>,
+    /// Waves of events that have been worth something: event and wave.
+    pub(crate) paid: BTreeSet<(usize, usize)>,
     /// Events that were won in this step.
     pub won: Vec<usize>,
     /// Packs that have just woken.
@@ -182,7 +187,7 @@ pub struct Run {
     pub(crate) creaks: Vec<Option<f32>>,
 
     pub(crate) falling: Vec<Falling>,
-    flows: [Option<Flow>; 8],
+    pub(crate) flows: [Option<Flow>; 8],
     flow_age: [f32; 8],
     /// Gates and water when the ways were found.
     ways_for: (u32, u8),
@@ -208,6 +213,8 @@ impl Run {
             zones: Vec::new(),
             fires: Fires::default(),
             furrows: VecDeque::new(),
+            levers: vec![],
+            paid: BTreeSet::new(),
             gust: None,
             gale: 0.0,
             ways: 0,
@@ -336,15 +343,57 @@ impl Run {
     }
 
     pub(crate) fn gates(&mut self, c: &Content) {
-        let open = |g: &crate::content::GateDef| g.after.iter().all(|k| self.cleared(k, c));
+        let open = |i: usize, g: &crate::content::GateDef| {
+            let shut = self.levers.get(i).is_some_and(|l| l.1 > 0.0);
+            !shut && g.after.iter().all(|k| self.cleared(k, c))
+        };
         let gates = c.areas[self.area].def.gates.iter().enumerate();
         let ours = u32::MAX.checked_shl(gates.len() as u32).unwrap_or(0);
         // (The rest belongs to the roots.)
         let roots = self.open & ours;
         self.open = roots
             | gates
-                .filter(|(_, g)| open(g))
+                .filter(|(i, g)| open(*i, g))
                 .fold(0, |b, (i, _)| b | 1 << i);
+    }
+
+    /// Gates that somebody shuts for a while.
+    fn levers(&mut self, c: &Content, area: &Area, dt: f32, prey: &[Option<Prey>; 8]) {
+        self.levers.resize(area.def.gates.len(), (0.0, f32::MIN));
+        for (i, g) in area.def.gates.iter().enumerate() {
+            let Some(l) = g.lever else { continue };
+            let there = prey.iter().flatten().any(|p| p.pos.dist(l.at) < l.radius);
+            let (turned, left) = &mut self.levers[i];
+            let was = *left > 0.0;
+            *left = (*left - dt).max(-l.again);
+            *turned = if there && *left <= -l.again {
+                *turned + dt / l.hold
+            } else {
+                0.0
+            };
+            if *turned >= 1.0 {
+                (*turned, *left) = (0.0, l.shut);
+            }
+            if was == (*left > 0.0) {
+                continue;
+            }
+            self.gates(c);
+            // Nobody stays in it.
+            let r = c.hero.radius;
+            for (seat, p) in prey.iter().enumerate() {
+                let Some(p) = p.map(|p| p.pos) else { continue };
+                if area.ground.clearance(p, self.open) < r {
+                    let to = area.ground.free(p, r + 0.05, self.open);
+                    self.shoved.push((seat, to));
+                }
+            }
+            for f in &mut self.foes {
+                let r = c.foes[f.def].radius;
+                if area.ground.clearance(f.pos, self.open) < r * 0.8 && !c.foes[f.def].flies {
+                    f.pos = area.ground.free(f.pos, r, self.open);
+                }
+            }
+        }
     }
 
     /// Everybody was down: what is not cleared begins anew.
@@ -356,6 +405,8 @@ impl Run {
         self.fires.clear();
         self.furrows.clear();
         self.gust = None;
+        self.levers.clear();
+        self.gates(c);
         self.clouds.clear();
         self.nets.clear();
         self.errands_anew(&c.areas[self.area]);
@@ -388,6 +439,7 @@ impl Run {
         self.water(c, area, at);
         self.roots(c, area, dt, here);
         self.topple(c, area, at, dt, prey);
+        self.levers(c, area, dt, prey);
         self.come_down(c, at, dt);
         self.hazards(c, area, at, dt, prey);
         self.burn(c, area, at, dt);
@@ -443,7 +495,8 @@ impl Run {
                     }
                     let awake = self.foes.iter().any(|f| f.group == i && f.awake);
                     let more = waves < g.waves.len() && alive <= g.left && (awake || alive == 0);
-                    if more && self.foes.len() < CROWD && !self.crowded() {
+                    let all = self.foes.iter().filter(|f| f.group != NOBODY).count();
+                    if more && (alive == 0 || all < CROWD && !self.crowded()) {
                         self.stages[i] = Stage::Fighting(waves + 1);
                         self.spawn(c, i, &g.waves[waves], here.len(), true);
                     }
@@ -919,6 +972,14 @@ impl Run {
             if f.friend {
                 continue;
             }
+            if d.thing && f.awake && f.act == Act::Move {
+                // (What belongs to the place forgets those who have gone.)
+                let far = |p: &Prey| p.pos.dist(f.pos) > d.sight + 12.0;
+                if prey.iter().flatten().all(far) {
+                    f.awake = false;
+                    f.begin(Act::Idle, 0.0);
+                }
+            }
             if !f.awake && matches!(f.act, Act::Idle | Act::Move) {
                 let group = area.def.groups.get(f.group);
                 let sight = d.sight * group.map_or(1.0, |g| g.sight);
@@ -927,7 +988,12 @@ impl Run {
                     r < sight && area.ground.sees(f.pos, p.pos, self.open)
                 };
                 if prey.iter().flatten().any(sees) {
-                    seen.push(f.group);
+                    if d.thing {
+                        // (Belongs to no group: each for itself.)
+                        f.wake(&mut self.rng);
+                    } else {
+                        seen.push(f.group);
+                    }
                 }
             }
             let (id, pos) = (f.id, f.pos);
@@ -1352,6 +1418,24 @@ impl Run {
         if let Some(cloud) = &def.cloud {
             let at_ = if marks.is_empty() { from } else { marks[0] };
             self.cloud(c, at, d.id, at_, cloud);
+        }
+        if def.foes > 0.0 && !matches!(def.strike, Strike::Dash { .. }) {
+            // Friends who stand too near.
+            let touched = self.foes.iter().filter(|m| {
+                let r = c.foes[m.def].radius;
+                m.id != id && def.touches(from, dir, &marks, 0.0, m.pos, r)
+            });
+            let touched: Vec<(EnemyId, V2)> = touched.map(|m| (m.id, m.pos)).collect();
+            for (who, pos) in touched {
+                let blow = Blow {
+                    damage: def.damage * def.foes * c.foe_times(self.level).1,
+                    stagger: 30.0,
+                    crit: false,
+                    push: (pos - from).unit(),
+                    by: None,
+                };
+                self.blow(c, at, who, blow);
+            }
         }
         if def.downs > 0.0 {
             // Friend and foe.

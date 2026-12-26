@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use knell_sim::Works;
 use serde::Deserialize;
 
 #[derive(Debug, Clone, Deserialize)]
@@ -143,6 +144,9 @@ pub fn of_foe(kind: &str, what: &str) -> (String, f32) {
         ("root", _) => "root/hurt",
         // (Its scream is its death.)
         ("shriekroot", "death") => "shriekroot/attack",
+        ("windfall", "attack" | "hurt" | "death") => "windfall/burst",
+        ("windfall", _) => "windfall/idle",
+        ("toper_home", _) => "toper/home",
         ("candle", "death") => "elite/snuff",
         ("candle", _) => "elite/candle_loop",
         ("open_grave", "death") => "thing/grave_close",
@@ -185,6 +189,8 @@ pub fn of_attack(kind: &str, attack: &str) -> ((String, f32), Option<(String, f3
         // (The wheel has a loop of its own.)
         ("wheelbearer", _) => own("wheelbearer/sweep"),
         ("stookling", "flare") => own("stookling/flare"),
+        ("windfall", "bump") => own("windfall/bump"),
+        ("toper", "fall") => own("toper/fall"),
         ("hurdle_ram", "charge") => own("hurdle_ram/charge"),
         ("gleaner", "sweep") => own("gleaner/sweep"),
         ("pressman", "cask") => own("pressman/cask_burst"),
@@ -232,8 +238,32 @@ pub fn of_fall(kind: &str) -> Option<&'static str> {
     }
 }
 
+/// And when its armour breaks.
+pub fn of_break(kind: &str) -> Option<&'static str> {
+    match kind {
+        "choirmaster" => Some("choirmaster/broken"),
+        _ => of_fall(kind),
+    }
+}
+
+/// What a rule of a skill or a relic sounds like (docs/AUDIO.md, "Skills and relics").
+pub fn of_rule(how: Works) -> &'static str {
+    match how {
+        Works::Grow => "hero/thorns_grow",
+        Works::Bloom => "hero/bloom",
+        Works::Shots => "hero/nails",
+        Works::Spark => "hero/spark",
+        Works::Draws => "hero/draw_in",
+        Works::Bleed => "hero/bleed",
+        Works::Heal => "hero/heal",
+        Works::Boost => "hero/boost",
+        Works::Cool => "hero/cool",
+    }
+}
+
 pub fn of_blow(kind: &str, armoured: bool, blocked: bool) -> &'static str {
     match kind {
+        "pallbearer" if blocked => "pallbearer/block",
         _ if armoured || blocked => "hero/hit_iron",
         "gaunt" => "hero/hit_bone",
         _ => "hero/hit_flesh",
@@ -401,21 +431,6 @@ pub enum Mood {
     Defeat,
 }
 
-/// Those with a name on the screen who hold no bell.
-pub const LESSER: [&str; 3] = ["the_heap", "choirmaster", "the_reeve"];
-
-/// When a boss changes.
-pub fn of_phase(boss: &str, phase: u8) -> &'static str {
-    match boss {
-        "old_harrow" if phase > 1 => "old_harrow/ignite",
-        "old_harrow" => "old_harrow/idle",
-        "tidewife" => "tidewife/call",
-        "the_heap" => "the_heap/gather",
-        "choirmaster" => "choirmaster/intro",
-        _ => "wheelbearer/phase",
-    }
-}
-
 /// What an area sounds like: docs/AUDIO.md has the reasons.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -425,8 +440,8 @@ pub struct Place {
     pub loops: BTreeMap<String, f32>,
     pub explore: String,
     pub combat: String,
-    /// Steps ring on stone.
-    pub stone: bool,
+    /// What one walks on: `hero/step_...`.
+    pub steps: String,
 }
 
 #[derive(Deserialize)]
@@ -458,7 +473,7 @@ pub fn ambience() -> std::collections::BTreeSet<&'static str> {
 
 /// The piece for this mood in this area, with this boss (the first one of an area's data).
 /// `mended`: how many steps of the inn are done. When the first has come home it has a piece of its own.
-pub fn piece(mood: Mood, area: &str, boss: &str, mended: usize) -> String {
+pub fn piece(mood: Mood, area: &str, (boss, bell): (&str, bool), mended: usize) -> String {
     // (An area without a place asks for what cannot be there: that is heard of in the log.)
     let own =
         |f: fn(&Place) -> &String| place(area).map_or(format!("music/of {area}"), |p| f(p).clone());
@@ -468,7 +483,7 @@ pub fn piece(mood: Mood, area: &str, boss: &str, mended: usize) -> String {
         Mood::Explore => own(|p| &p.explore),
         Mood::Combat => own(|p| &p.combat),
         Mood::Lesser => "music/mini_boss".into(),
-        Mood::Boss | Mood::BossLate if LESSER.contains(&boss) => "music/mini_boss".into(),
+        Mood::Boss | Mood::BossLate if !bell => "music/mini_boss".into(),
         Mood::Boss => format!("music/{boss}"),
         // (Hers follows the water, not her wounds.)
         Mood::BossLate if boss == "tidewife" => "music/tidewife".into(),
@@ -540,12 +555,27 @@ impl Director {
         if calm && self.since < 5.0 {
             return None;
         }
+        // Whoever has a name is announced by the music, too: at once, from the beginning of the piece.
+        let plain = |x: &str| {
+            let others = ["title", "safe_place", "rowan_inn", "victory", "defeat"];
+            let x = x.trim_start_matches("music/");
+            x.contains("_explore") || x.ends_with("_combat") || others.contains(&x)
+        };
+        if plain(&self.now) && !plain(want) {
+            self.now = want.to_owned();
+            return Some(Change {
+                to: want.to_owned(),
+                from: 0.0,
+                over: 0.4,
+            });
+        }
         let beats = |m: &Sound| Some((m.first_beat_s?, m.bpm?));
         let of = |x: &str| m.sounds.get(x).and_then(beats);
         let (mut from, mut over) = (0.0, 1.6);
         if let (Some((first, bpm)), Some((to, _))) = (of(&self.now), of(want)) {
             let left = to_beat(pos, first, bpm);
-            if left > f64::from(dt) {
+            // (Slow frames can miss every beat: it does not wait for ever.)
+            if left > f64::from(dt) && self.since < 2.0 {
                 return None;
             }
             from = (to - left).max(0.0);
@@ -588,6 +618,7 @@ mod tests {
             include_str!("../game/menus.rs"),
             include_str!("../game/between.rs"),
             include_str!("../game/ui.rs"),
+            include_str!("../game/trade.rs"),
         ];
         let lines = code.iter().flat_map(|c| c.lines());
         let lines = lines.filter(|l| !l.trim_start().starts_with("//"));
@@ -606,10 +637,15 @@ mod tests {
         asked.extend(table().people.values().cloned());
         for p in table().places.values() {
             asked.extend([p.explore.clone(), p.combat.clone()]);
+            asked.insert(format!("hero/step_{}", p.steps));
         }
-        let bosses = c.foes.iter().filter(|f| f.is_boss());
-        asked.extend(bosses.map(|f| format!("{}/intro", f.key)));
+        for f in c.foes.iter().filter(|f| f.is_boss()) {
+            asked.insert(format!("{}/intro", f.key));
+            let changes = f.fame.iter().flat_map(|f| &f.changes);
+            asked.extend(changes.map(|c| c.sound.clone()));
+        }
         asked.extend((1..9).map(|n| format!("scrivener/letter_{n}")));
+        asked.extend((1..=3).map(|n| format!("event/mute_answer_{n}")));
         for f in &c.foes {
             for a in &f.attacks {
                 let (warns, lands) = of_attack(&f.key, &a.key);
@@ -620,6 +656,7 @@ mod tests {
                 asked.insert(of_foe(&f.key, what).0);
             }
             asked.insert(of_blow(&f.key, false, false).to_owned());
+            asked.insert(of_blow(&f.key, false, true).to_owned());
             asked.extend(of_fall(&f.key).map(str::to_owned));
         }
         for a in &c.areas {
@@ -628,7 +665,7 @@ mod tests {
             }
             for f in &c.foes {
                 for x in [Mood::Explore, Mood::Combat, Mood::Boss, Mood::BossLate] {
-                    asked.insert(piece(x, &a.def.key, &f.key, 0));
+                    asked.insert(piece(x, &a.def.key, (&f.key, f.has_bell()), 0));
                 }
             }
         }
@@ -646,6 +683,17 @@ mod tests {
             m.sounds.len()
         );
         idle.iter().for_each(|n| println!("  {n}"));
+        // Each has a reason. Whoever wires one takes it out here: the list only gets shorter.
+        let reasons = include_str!("../../tests/idle_sounds.json");
+        let reasons: BTreeMap<String, Vec<String>> = serde_json::from_str(reasons).unwrap();
+        let allowed: Vec<&String> = reasons.values().flatten().collect();
+        let new: Vec<_> = idle.iter().filter(|n| !allowed.contains(*n)).collect();
+        let old: Vec<_> = allowed.iter().filter(|n| !idle.contains(*n)).collect();
+        assert!(new.is_empty(), "nobody asks for these: {new:?}");
+        assert!(
+            old.is_empty(),
+            "take these out of idle_sounds.json: {old:?}"
+        );
     }
 
     #[test]
@@ -653,7 +701,8 @@ mod tests {
         let (m, c) = (manifest(), Content::game().unwrap());
         let has = |n: &str| assert!(find(&m, n).is_some(), "{n}");
         (1..9).for_each(|n| has(&format!("scrivener/letter_{n}")));
-        for f in &c.foes {
+        // (Friends strike at nobody, and nobody at them; what they say is a murmur.)
+        for f in c.foes.iter().filter(|f| !f.friend) {
             for a in &f.attacks {
                 let (warns, lands) = of_attack(&f.key, &a.key);
                 has(&warns.0);
@@ -666,7 +715,8 @@ mod tests {
             of_fall(&f.key).into_iter().for_each(has);
             if f.is_boss() && c.released(f.act) {
                 has(&format!("{}/intro", f.key));
-                (1..3).for_each(|p| has(of_phase(&f.key, p)));
+                let fame = f.fame.as_ref().unwrap();
+                fame.changes.iter().for_each(|c| has(&c.sound));
             }
         }
         let mut t = Throat::default();
@@ -724,13 +774,17 @@ mod tests {
             for a in c.areas.iter().filter(|a| c.released(a.def.act)) {
                 let spawns = a.def.groups.iter().flat_map(|g| g.waves.iter().flatten());
                 let foes = spawns.filter_map(|s| c.foes.iter().find(|f| f.key == s.foe));
-                let bosses = foes.filter(|f| f.is_boss()).map(|f| f.key.as_str());
-                for boss in bosses.chain(["wheelbearer"]) {
+                let bosses = foes.filter(|f| f.is_boss());
+                let bosses = bosses.map(|f| (f.key.as_str(), f.has_bell()));
+                for boss in bosses.chain([("", false)]) {
                     for mended in [0, 3] {
                         has(&piece(x, &a.def.key, boss, mended));
                     }
                 }
             }
+        }
+        for p in table().places.values() {
+            has(&format!("hero/step_{}", p.steps));
         }
         for s in m.sounds.values() {
             assert_eq!(s.files.len(), s.seconds.len());
@@ -784,7 +838,7 @@ mod tests {
     #[test]
     fn the_music_changes_on_a_beat() {
         let (m, mut d) = (manifest(), Director::default());
-        let of = |x| piece(x, "cloister", "wheelbearer", 0);
+        let of = |x| piece(x, "cloister", ("wheelbearer", true), 0);
         let (quiet, fight) = (of(Mood::Explore), of(Mood::Combat));
         assert!(d.step(0.016, &quiet, &m, 3.0).is_some());
         let (first, beat) = (0.42, 60.0 / 72.0);
@@ -804,5 +858,9 @@ mod tests {
         }
         assert_eq!(d.step(0.016, &fight, &m, pos), None);
         assert_eq!(d.now, fight);
+        // A boss does not wait for the beat.
+        let boss = of(Mood::Boss);
+        let c = d.step(0.016, &boss, &m, 21.3).unwrap();
+        assert_eq!((c.to.as_str(), c.from), ("music/wheelbearer", 0.0));
     }
 }

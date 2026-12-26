@@ -7,7 +7,7 @@ use knell_protocol::*;
 use knell_sim::*;
 
 fn place() -> Table {
-    let text = r#"{ "id": 99, "key": "trial", "name": "Trial", "level": 1, "start": [2, 0],
+    let text = r#"{ "id": 99, "key": "trial", "name": "Trial", "line": "-", "level": 1, "start": [2, 0],
         "walk": [ { "poly": [[0,-14],[90,-14],[90,14],[0,14]] } ],
         "waypoints": [ { "key": "in", "at": [2, 0] }, { "key": "lamp", "at": [32, 0], "after": ["lamp"] } ],
         "events": [ { "key": "lamp", "name": "act1/shrine_1", "text": "act1/light_it", "points": [[30, 0]], "radius": 2, "hold": 1, "keep": 999, "story": true, "gives": "hood" }, { "key": "book", "name": "act1/book", "text": "act1/book_do", "options": ["act1/book_keep", "act1/book_burn"], "points": [[32, -2]], "radius": 2, "keep": 9, "story": true, "choose": 2 } ],
@@ -282,7 +282,7 @@ fn a_guest_sees_the_hosts_inn() {
     }
     assert_eq!(steps(&t, 2), [1, 1, 1]);
     // The host comes farther, and it is mended for all.
-    t.world.open_ways(&ways(&["rowanfall"]));
+    t.world.open_ways(&ways(&["orchards"]));
     t.run(1.5, |_| false);
     assert_eq!(steps(&t, 2), [2, 2, 2]);
 }

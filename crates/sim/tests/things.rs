@@ -8,7 +8,7 @@ use knell_sim::*;
 
 fn field(more: &str) -> Table {
     let text = format!(
-        r#"{{ "id": 99, "key": "trial", "name": "Trial", "level": 1, "start": [2, 0],
+        r#"{{ "id": 99, "key": "trial", "name": "Trial", "line": "-", "level": 1, "start": [2, 0],
         "walk": [ {{ "poly": [[0,-12],[60,-12],[60,12],[0,12]] }} ],
         "waypoints": [ {{ "key": "in", "at": [2, 0] }} ], {more} }}"#
     );
@@ -69,7 +69,7 @@ fn a_wall_that_would_cut_something_off_is_refused() {
         "groups": [ { "key": "g", "zone": [50, 0, 5], "rest": [2, 0], "waves": [[{ "foe": "gaunt", "at": [50, 0] }]] } ],
         "topples": [ { "at": [30, -3.8], "turn": 0, "many": 2, "wait": 1.2, "near": 5, "damage": 30 } ]"#;
     let text = format!(
-        r#"{{ "id": 99, "key": "trial", "name": "Trial", "level": 1, "start": [2, 0],
+        r#"{{ "id": 99, "key": "trial", "name": "Trial", "line": "-", "level": 1, "start": [2, 0],
         "walk": [ {{ "poly": [[0,-12],[60,-12],[60,12],[0,12]] }} ], {shut} }}"#
     );
     let why = Content::alone(&text).unwrap_err().to_string();
@@ -261,4 +261,84 @@ fn whoever_is_led_can_be_frightened_and_fetched() {
         t.players[0].mirror.has_done(&t.content, "trial/cow"),
         "it is home"
     );
+}
+
+/// Left alone it only bumps; struck, it has wasps in it, and they follow. In a fire it is baked.
+#[test]
+fn a_windfall_is_better_left_alone() {
+    let mut t = field(r#""groups": []"#);
+    let one = t.world.put(99, "windfall", v2(33.0, 0.0)).unwrap();
+    t.players[0].hero.pos = v2(30.0, 0.0);
+    t.run(5.0, |_| false);
+    assert!(at(&t, one).dist(v2(30.0, 0.0)) < 2.0, "it comes along");
+    assert!(t.players[0].mirror.clouds.is_empty());
+    let lost = t.players[0].hurt / t.players[0].hero.stats.hp;
+    assert!(lost < 0.2, "it only bumps: {lost}");
+    let m = &t.players[0].mirror;
+    assert!(m.foes.values().any(|f| f.snap.kind == 56));
+    let hit = |enemy| ClientMsg::Hit {
+        enemy,
+        source: 0,
+        damage: 5,
+        stagger: 5,
+        crit: false,
+        dir: Angle::new(0.0),
+        push: 4,
+    };
+    t.world.handle(PlayerId(0), hit(one));
+    assert!(t.run(1.0, |t| !t.players[0].mirror.clouds.is_empty()));
+    assert!(at(&t, one) == V2::ZERO, "it is gone");
+    t.players[0].hero.pos = v2(20.0, 0.0);
+    let far = |t: &Table| {
+        let m = &t.players[0].mirror;
+        m.clouds.first().map(|c| c.pos(m.now).dist(v2(20.0, 0.0)))
+    };
+    let was = far(&t).unwrap();
+    t.run(1.5, |_| false);
+    assert!(far(&t).unwrap() < was - 3.0, "they follow");
+    assert!(t.run(6.0, |t| t.players[0].mirror.clouds.is_empty()));
+}
+
+/// He strikes hard and somewhere: his friends had better not stand there.
+#[test]
+fn a_toper_hits_his_friends() {
+    let mut t = field(r#""groups": []"#);
+    t.world.put(99, "toper", v2(32.0, 0.0)).unwrap();
+    for k in 0..5 {
+        t.world.put(99, "penitent", v2(32.0, -2.0 + k as f32));
+    }
+    let hp = |t: &Table| -> f32 {
+        let all = t.world.foes(99).iter();
+        all.filter(|f| t.content.foes[f.def].key == "penitent")
+            .map(|f| f.hp)
+            .sum()
+    };
+    let had = hp(&t);
+    for _ in 0..1200 {
+        t.players[0].hero.pos = v2(30.0, 0.0);
+        t.players[0].hero.hp = 100.0;
+        t.frame();
+    }
+    assert!(hp(&t) < had * 0.9, "{had} {}", hp(&t));
+}
+
+/// Whoever stands at the wheel shuts the ford for a while; it opens again by itself.
+#[test]
+fn a_sluice_shuts_a_ford_for_a_while() {
+    let mut t = field(
+        r#""groups": [], "gates": [ { "key": "ford", "wall": [30, -12, 30, 12, 3], "after": [],
+        "lever": { "at": [10, 0], "radius": 1.5, "hold": 1, "shut": 5, "again": 3 } } ]"#,
+    );
+    let open = |t: &Table| t.players[0].mirror.area.open & 1 == 1;
+    assert!(open(&t));
+    let foe = t.world.put(99, "gaunt", v2(30.0, 0.0)).unwrap();
+    t.players[0].hero.pos = v2(10.0, 0.0);
+    assert!(t.run(1.6, |t| !open(t)), "shut");
+    let p = at(&t, foe);
+    let room = t.content.areas[0].ground.clearance(p, 0);
+    assert!(room > 0.25, "nobody stays in it: {p:?}");
+    // (Standing there on and on does not keep it shut.)
+    assert!(t.run(6.0, open), "and open again");
+    assert!(!t.run(2.0, |t| !open(t)));
+    assert!(t.run(3.0, |t| !open(t)), "once more");
 }

@@ -40,6 +40,7 @@ mod painter;
 pub mod pose;
 pub mod talk;
 pub mod topple;
+mod warned;
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -135,6 +136,10 @@ pub struct View {
     pub opts: Options,
     /// how many threads paint the ground; `None`: as many as the machine can spare
     pub painters: Option<usize>,
+    /// The area one is likely to go to next: its ground is painted while one still walks towards the way out.
+    ahead: Option<(String, ground::Studio)>,
+    /// The followed figure is looked at in a menu: no friend stands before it.
+    pub mirrored: bool,
     pub fx: Fx,
     pub time: f32,
     /// Frames until what the last map needed is forgotten: its nodes go at the end of a frame.
@@ -278,6 +283,8 @@ impl View {
             count: false,
             fades: Vec::new(),
             painters: None,
+            ahead: None,
+            mirrored: false,
             nets: vec![],
             choir: (vec![], vec![]),
         };
@@ -331,10 +338,12 @@ impl View {
         if let Some(a) = self.area.take() {
             a.free();
         }
+        // (What has been begun for some other area is of no use any more.)
+        let ahead = self.ahead.take().filter(|x| x.0 == name).map(|x| x.1);
         let a = Area::load(
             &self.assets,
             name,
-            self.painters,
+            (self.painters, ahead),
             &mut self.stage,
             &mut self.resolve,
             &mut self.fx.mark_mat,
@@ -344,6 +353,24 @@ impl View {
         self.area = Some(a);
         self.stale = 3;
         Ok(())
+    }
+    /// Half the width and half the depth of the picture, in metres.
+    fn half(&self) -> (f32, f32) {
+        (
+            self.size.0 as f32 / 2.0 / PPM,
+            self.size.1 as f32 / 2.0 / (PPM * SP),
+        )
+    }
+    /// Somebody comes near a way to this area, and would stand at `at` there. Call it as long as that is so.
+    pub fn prepare(&mut self, name: &str, at: V3) {
+        if self.ahead.as_ref().is_none_or(|x| x.0 != name) {
+            self.ahead = Some((name.to_owned(), area::studio_of(&self.assets, name)));
+        }
+        let half = self.half();
+        if let Some((_, s)) = &mut self.ahead {
+            // (Whether there are trees nobody has read yet: a row more does no harm.)
+            s.look_ahead((at.x, at.z), half, area::CROWNS);
+        }
     }
     /// How high the sea stands, 0..=1, and whether it is about to turn (`Some(true)`: to rise). Every frame, where there is a tide.
     pub fn tide(&mut self, level: f32, turns: Option<bool>) {
@@ -821,7 +848,11 @@ impl View {
             let large = f.radius() > 0.55 || f.bone(Bone::Head).origin.y > 2.15;
             let before = f.pose.pos.z > h.z - 0.2 && f.pose.pos.z < h.z + 5.0;
             let near = (f.pose.pos.x - h.x).abs() < f.radius() + 1.3;
-            f.veil(Some(*id) != me && large && before && near);
+            // (Never the living: a friend is no wall.)
+            let foe = !f.kind.is_warden() && !f.kind.is_friend();
+            f.veil(Some(*id) != me && foe && large && before && near);
+            let close = f.pose.pos.distance_to(h) < 2.0;
+            f.tuck(self.mirrored && close && Some(*id) != me && !foe);
         }
     }
     /// Crowns must not hide the hero nor whoever stands near them.
@@ -834,10 +865,11 @@ impl View {
             .iter()
             .filter(|(id, f)| !f.dead && f.visible && Some(**id) != self.me)
             .map(|(_, f)| {
-                let (p, r) = (f.pose.pos, 0.55 + f.radius() * 0.9);
+                // (where it is seen: somebody may sit in the tree)
+                let (p, r) = (f.center(), 0.55 + f.radius() * 0.9);
                 (
-                    p.distance_squared_to(h),
-                    Vector4::new(p.x, p.z, r, f.center().y),
+                    f.pose.pos.distance_squared_to(h),
+                    Vector4::new(p.x, p.z, r, p.y),
                 )
             })
             .collect();
@@ -879,6 +911,11 @@ impl View {
         self.slow -= dt;
         let fx_dt = dt * creep;
         self.fx.centre = self.centre;
+        let throws = |f: &&Figure| {
+            f.kind == Kind::Weathercock && f.act.is_some_and(|a| a.0 == Act::Feathers)
+        };
+        let cocks = self.figures.values().filter(throws);
+        self.fx.cocks = cocks.map(|f| f.pose.pos).collect();
         self.fx.sea = self.area.as_ref().is_some_and(|a| a.has_sea());
         // limbs
         let mut events = Vec::new();
@@ -900,9 +937,12 @@ impl View {
             f.advance(dt, &mut out);
             events.extend(out.into_iter().map(|e| (*id, e)));
         }
-        if let Some(a) = self.area.as_ref().filter(|a| a.has_sea()) {
+        if let Some(a) = self.area.as_ref().filter(|a| a.has_water()) {
             for f in self.figures.values_mut() {
                 f.wade(a.depth(f.pose.pos), dt);
+                if !a.has_sea() && f.wet > 0.05 && !f.dead {
+                    self.fx.wades(f.pose.pos, f.radius(), f.wet);
+                }
             }
         }
         for f in self.figures.values_mut() {
@@ -996,10 +1036,7 @@ impl View {
         self.move_camera(dt);
         // light, effects
         self.fx.lights.clear();
-        let half = (
-            self.size.0 as f32 / 2.0 / PPM,
-            self.size.1 as f32 / 2.0 / (PPM * SP),
-        );
+        let half = self.half();
         let wardens: Vec<V3> = self
             .figures
             .values()
@@ -1150,6 +1187,9 @@ impl View {
         self.fx.real = dt;
         self.fx.advance(fx_dt, &foes);
         self.upload(&bodies);
+        let plants = self.area.as_mut().and_then(area::Area::plants);
+        let size = [self.size.0 as usize, self.size.1 as usize];
+        self.fx.free_rims(size, [self.org.x, self.org.y], plants);
         self.fx.flush();
     }
 

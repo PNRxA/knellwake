@@ -4,6 +4,8 @@
 //! the log), expects a friend who comes, is lost, and comes back. `--smoke=join --code-file=F`: joins. `--smoke=look`: pictures of
 //! the screens. Fixed steps and a fixed seed give the same pictures every time, as long as one plays alone.
 
+mod dealers;
+
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 
 use godot::classes::image::{Format, Interpolation};
@@ -112,6 +114,13 @@ pub struct Smoke {
     heard: BTreeSet<String>,
     /// The boss who is up: its key, when it was last seen up, and all that was shown and played, each once and in order.
     boss: Option<(String, f32, Vec<String>)>,
+    /// Trades instead of fighting.
+    dealer: Option<dealers::Dealer>,
+    /// When the boss got up.
+    rose: f32,
+    /// Between two maps: when this frame began, and of each frame how long all of it was, our own part up to the figures, and all of our own part, in ms.
+    frame: std::time::Instant,
+    frames: Vec<(u128, u128, u128)>,
     look_in: f32,
     goes: Option<(knell_sim::V2, f32)>,
     gave_up: Vec<knell_sim::V2>,
@@ -165,6 +174,9 @@ impl Smoke {
             godot_print!("SMOKE: boss {key}: {}", told.join(" | "));
         }
         if let Some(key) = up {
+            if self.boss.is_none() {
+                self.rose = self.t;
+            }
             self.boss.get_or_insert((key, 0.0, Vec::new())).1 = self.t;
         }
         let Some((key, _, told)) = &mut self.boss else {
@@ -185,8 +197,9 @@ impl Smoke {
         let gold = g.hud.news.iter().filter(|n| n.1 == GOLD);
         now.extend(gold.map(|n| format!("line \"{}\"", n.0)));
         for n in now {
-            if !told.contains(&n) {
-                told.push(n);
+            // (Each with the seconds since the boss got up.)
+            if !told.iter().any(|t| t.starts_with(&format!("{n} @"))) {
+                told.push(format!("{n} @{:.1}", self.t - self.rose));
             }
         }
     }
@@ -242,7 +255,8 @@ impl Smoke {
             downs: 0,
             was_down: false,
             most: 0,
-            pad: args.contains_key("pad"),
+            // (Dealers take the pad into their hands when they have met: the code is typed.)
+            pad: args.contains_key("pad") && !args.contains_key("trade"),
             hurt: (0.0, 0.0),
             least: 1.0,
             groups: 0,
@@ -280,6 +294,14 @@ impl Smoke {
             leaves: String::new(),
             heard: BTreeSet::new(),
             boss: None,
+            dealer: args.get("trade").map(|t| {
+                let (name, friend) = (args.get("name"), args.get("friend"));
+                dealers::Dealer::new(t, role == Role::Host, name, friend)
+                    .with(args.contains_key("pad"))
+            }),
+            rose: 0.0,
+            frame: std::time::Instant::now(),
+            frames: Vec::new(),
             look_in: 0.0,
             goes: None,
             gave_up: Vec::new(),
@@ -307,6 +329,9 @@ impl Smoke {
     pub fn input(&mut self, c: &Content, h: &Hero, m: &Mirror) -> Option<Input> {
         if self.role == Role::Tapes {
             return Some(self.inputs.pop_front().unwrap_or_default());
+        }
+        if self.dealer.is_some() {
+            return None;
         }
         let mut i = self.playing.then(|| self.bot.think(1.0 / 60.0, c, h, m))?;
         if self.ring_in < 1.2 {
@@ -362,6 +387,14 @@ impl Smoke {
             ENTER if self.pad => Button::Pad(0),
             DOWN if self.pad => Button::Pad(12),
             ESC if self.pad => Button::Pad(1),
+            Button::Key(key::TAB) if self.pad => Button::Pad(4),
+            Button::Key(k) if self.pad => match u8::try_from(k).map(char::from) {
+                Ok('E') => Button::Pad(1),
+                Ok('T') => Button::Pad(14),
+                Ok('N') => Button::Pad(13),
+                Ok('G') => Button::Pad(3),
+                _ => b,
+            },
             b => b,
         };
         g.buttons.down(b);
@@ -703,6 +736,9 @@ impl Smoke {
 
     /// A press has to change something in the frame it comes in.
     pub fn after(&mut self, g: &mut Game) {
+        if g.loaded.is_some_and(|l| l.2.is_none()) {
+            self.frames.push((0, self.frame.elapsed().as_millis(), 0));
+        }
         if std::mem::take(&mut self.pressed) {
             let h = g.run.as_ref().map(|r| (r.hero.act, r.hero.vel.len()));
             let shown = g.stage.me.and_then(|m| g.view.figure(m)?.act).map(|a| a.0);
@@ -725,6 +761,10 @@ impl Smoke {
     }
 
     pub fn before(&mut self, g: &mut Game, dt: f32) {
+        let whole = std::mem::replace(&mut self.frame, std::time::Instant::now()).elapsed();
+        if let Some(f) = self.frames.last_mut().filter(|f| f.0 == 0) {
+            *f = (whole.as_millis(), f.1, g.own.as_millis());
+        }
         for b in std::mem::take(&mut self.release) {
             g.buttons.up(b);
         }
@@ -758,6 +798,9 @@ impl Smoke {
         if !self.playing {
             self.walk_menus(g);
             return;
+        }
+        if self.dealer.is_some() {
+            return self.deal(g, dt);
         }
         let meant = self.meant.take();
         let ok = self.player.before(g, meant, dt);
@@ -890,7 +933,12 @@ impl Smoke {
                     g.settings.ease = 0;
                 }
                 if let Some((key, level)) = self.begin.clone()
-                    && let Err(e) = Self::somebody_at(g, &key, level)
+                    && let Err(e) = Self::somebody_at(g, &key, level).and_then(|()| {
+                        if self.dealer.is_some() {
+                            self.furnish(g)?;
+                        }
+                        Ok(())
+                    })
                 {
                     self.end(g, Err(e));
                 }
@@ -1244,8 +1292,14 @@ impl Smoke {
             42 => {
                 if let Some(r) = &mut g.run {
                     // (As if one had come as far as the Cloister.)
-                    for a in g.content.areas.iter().take(5) {
+                    for (i, a) in g.content.areas.iter().take(5).enumerate() {
                         crate::logic::atlas::look_around(&mut r.seen, a, a.def.start);
+                        for e in a.def.events.iter().filter(|e| e.story && i < 4) {
+                            let of = format!("{}/{}", a.def.key, e.key);
+                            if !e.side || i == 0 {
+                                r.hero.save.story.insert(of, 1);
+                            }
+                        }
                     }
                 }
                 g.act(super::Do::Go(Screen::Map { all: true }));
@@ -1461,7 +1515,14 @@ impl Smoke {
         {
             let all = all.as_millis();
             let (load, key) = (load.as_millis(), key.clone().unwrap_or_default());
-            godot_print!("SMOKE: into {key}: loaded in {load} ms, to be seen after {all} ms");
+            let frames: Vec<String> = std::mem::take(&mut self.frames)
+                .iter()
+                .map(|(all, world, own)| format!("{all}/{world}/{own}"))
+                .collect();
+            godot_print!(
+                "SMOKE: into {key}: loaded in {load} ms, to be seen after {all} ms; its frames, ms in all/to the figures/all of our own: {}",
+                frames.join(" ")
+            );
         }
         if let Some(key) = key.filter(|k| self.stay.as_ref().is_none_or(|s| s.0 != *k))
             && let Some((was, since)) = self.stay.replace((key, self.t))
@@ -1631,10 +1692,13 @@ impl Smoke {
         let all = (1u32 << groups) - 1;
         // The last there is in this release.
         let last = g.content.area(m.area.area).is_some_and(|a| {
+            // (They are in the order of the campaign; several have the same level.)
+            let place = |key: &str| g.content.areas.iter().position(|a| a.def.key == key);
+            let here = place(&a.def.key);
             let on = |e: &knell_sim::ExitDef| {
                 g.content
                     .leads(&e.to)
-                    .is_some_and(|b| b.def.level > a.def.level && g.built.contains(&b.def.key))
+                    .is_some_and(|b| place(&b.def.key) > here && g.built.contains(&b.def.key))
             };
             !a.def.exits.iter().any(on)
         });

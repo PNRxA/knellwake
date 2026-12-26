@@ -74,6 +74,17 @@ impl Foe {
                         V2::ZERO
                     });
                 }
+                Mind::Reel {} => {
+                    // (Every half second anew, and for each of them otherwise.)
+                    let k = a.at / 500 + u32::from(self.id.0) * 7;
+                    let dice = crate::geom::mix(&[u64::from(k), u64::from(self.id.0)]) % 628;
+                    let way = if k.is_multiple_of(3) {
+                        self.way(a, prey.pos)
+                    } else {
+                        V2::from_angle(dice as f32 / 100.0)
+                    };
+                    return Some(way * speed);
+                }
                 Mind::Potter {} => {
                     let back = self.home - self.pos;
                     if back.len() > 6.0 {

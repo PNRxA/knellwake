@@ -101,6 +101,7 @@ pub fn write(r: &Recipe, laid: &Layout, seed: u64) -> Result<Made, Fault> {
         ("id", json!(r.id)),
         ("key", json!(r.key)),
         ("name", json!(r.name)),
+        ("line", json!(r.line)),
         ("level", json!(r.level)),
         ("start", at(first.put.at(start))),
     ] {

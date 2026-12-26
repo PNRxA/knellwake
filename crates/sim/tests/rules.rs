@@ -517,7 +517,7 @@ fn f_rises(w: &World, g: EnemyId) -> bool {
 fn other(foes: &str) -> std::sync::Arc<Content> {
     let area = |id: u8, to: u8| {
         format!(
-            r#"{{ "id": {id}, "key": "a{id}", "name": "A", "level": 1, "start": [2, 2],
+            r#"{{ "id": {id}, "key": "a{id}", "name": "A", "line": "-", "level": 1, "start": [2, 2],
             "walk": [ {{ "poly": [[0,0],[20,0],[20,9],[0,9]] }} ], "groups": [],
             "exits": [ {{ "at": [18, 5, 1], "to": "a{to}", "arrive": [4, 4] }} ] }}"#
         )
@@ -527,6 +527,52 @@ fn other(foes: &str) -> std::sync::Arc<Content> {
     let areas = [area(1, 2), area(2, 9)];
     let areas = areas.each_ref().map(String::as_str);
     std::sync::Arc::new(Content::parse([foes, &hero, &loot, &read("growth")], &areas).unwrap())
+}
+
+/// Without these the client would have nothing to say when one falls, and nobody would notice.
+#[test]
+fn a_boss_without_fame_and_an_area_without_a_line_are_refused() {
+    let read = |f: &str| std::fs::read_to_string(format!("../../godot/data/{f}.json")).unwrap();
+    let (foes, hero, loot, growth) = (read("foes"), read("hero"), read("loot"), read("growth"));
+    let area = r#"{ "id": 1, "key": "a", "name": "A", "line": "-", "level": 1, "start": [2, 2],
+        "walk": [ { "poly": [[0,0],[20,0],[20,9],[0,9]] } ], "groups": [] }"#;
+    let tried = |foes: &str, area: &str| {
+        Content::parse([foes, &hero, &loot, &growth], &[area]).map_err(|e| format!("{e:?}"))
+    };
+    assert!(tried(&foes, area).is_ok());
+    let no_line = tried(&foes, &area.replace("\"-\"", "\" \"")).unwrap_err();
+    assert!(no_line.contains("no line"), "{no_line}");
+    // A boss nobody has heard of, made out of the Heap.
+    type Spoil = fn(&mut serde_json::Value);
+    let with = |spoil: Spoil| {
+        let mut all: Vec<serde_json::Value> = serde_json::from_str(&foes).unwrap();
+        let mut new = all.iter().find(|f| f["key"] == "the_heap").unwrap().clone();
+        (new["key"], new["id"]) = ("the_tallow".into(), 200.into());
+        spoil(&mut new);
+        all.push(new);
+        tried(&serde_json::to_string(&all).unwrap(), area).map(|_| ())
+    };
+    with(|_| ()).unwrap();
+    let wrong: [(Spoil, &str); 5] = [
+        (
+            |f| drop(f.as_object_mut().unwrap().remove("fame")),
+            "without fame",
+        ),
+        (
+            |f| f["fame"]["changes"] = serde_json::json!([]),
+            "one change",
+        ),
+        (|f| f["fame"]["title"] = "".into(), "empty text"),
+        (|f| f["fame"]["fall"][1] = " ".into(), "empty text"),
+        (
+            |f| f["fame"]["changes"][0]["line"] = "".into(),
+            "empty text",
+        ),
+    ];
+    for (spoil, why) in wrong {
+        let e = with(spoil).unwrap_err();
+        assert!(e.contains("the_tallow") && e.contains(why), "{e}");
+    }
 }
 
 #[test]
@@ -755,4 +801,92 @@ fn a_gentle_world_gives_a_second_chance() {
     );
     let (outs, _, down) = blow(NORMAL, 20.0);
     assert!(!outs.iter().any(|o| matches!(o, Out::Spared)) && down);
+}
+
+/// Whoever goes down three times at one place is asked once whether they want it gentler.
+#[test]
+fn a_gentle_world_is_offered_once() {
+    let mut t = small(3);
+    t.join("Ada");
+    t.join("Bryn");
+    t.players.iter_mut().for_each(|p| p.passive = true);
+    t.run(0.3, |_| false);
+    let falls = |t: &mut Table, k: usize, at: V2| {
+        let p = &mut t.players[k];
+        (p.hero.pos, p.hero.hp) = (at, 1.0);
+        let me = p.id;
+        let blow = Zone {
+            at: p.mirror.now as u32,
+            kind: ZoneKind::Attack { kind: 1, attack: 0 },
+            pos: at.into(),
+            radius: 40,
+            windup: 0,
+            life: 500,
+            damage: 200,
+        };
+        let c = t.content.clone();
+        p.mirror.take(&c, &ServerMsg::Zone(blow));
+        assert!(t.run(4.0, |t| t.players[k].hero.downed), "down");
+        // (Until the world has heard of it.)
+        t.run(0.3, |_| false);
+        let up = ServerMsg::Lifted {
+            player: me,
+            by: None,
+        };
+        let p = &mut t.players[k];
+        p.hero.take(&p.mirror, &up);
+        p.mirror.dangers.clear();
+        p.hero.hp = 9999.0;
+        t.run(2.0, |_| false);
+        assert!(!t.players[k].hero.downed);
+    };
+    let here = v2(-4.0, 4.0);
+    falls(&mut t, 0, here);
+    falls(&mut t, 0, here + v2(3.0, 0.0));
+    assert!(!t.players[0].hero.struggles(&t.players[0].mirror));
+    falls(&mut t, 0, here);
+    let p = &mut t.players[0];
+    assert!(p.hero.struggles(&p.mirror));
+    p.hero.gentle_asked();
+    assert!(!p.hero.struggles(&p.mirror));
+    // (A guest has no say in it.)
+    for _ in 0..3 {
+        falls(&mut t, 1, here);
+    }
+    assert!(!t.players[1].hero.struggles(&t.players[1].mirror));
+}
+
+/// Two who stand still on the very same spot are a heap nobody can read.
+#[test]
+fn friends_who_stand_still_make_room_for_each_other() {
+    let foes = std::fs::read_to_string("../../godot/data/foes.json").unwrap();
+    let mut t = Table::with(other(&foes), 4);
+    for n in ["Ada", "Bryn", "Cass"] {
+        t.join(n);
+    }
+    for p in &mut t.players {
+        p.passive = true;
+    }
+    // (They come in beside each other; and only when all is quiet does it matter how one stands.)
+    t.run(2.5, |_| false);
+    t.players
+        .iter_mut()
+        .for_each(|p| p.hero.pos = v2(10.0, 5.0));
+    let gaps = |t: &Table| {
+        let at: Vec<V2> = t.players.iter().map(|p| p.hero.pos).collect();
+        [at[0].dist(at[1]), at[1].dist(at[2]), at[0].dist(at[2])]
+    };
+    assert!(t.players.iter().all(|p| p.hero.at_ease(&p.mirror)));
+    t.run(0.4, |_| false);
+    assert!(gaps(&t).iter().any(|g| *g < 0.6), "gently: {:?}", gaps(&t));
+    t.run(6.0, |_| false);
+    let apart = gaps(&t);
+    assert!(apart.iter().all(|g| (0.8..3.0).contains(g)), "{apart:?}");
+    // And then they stand.
+    let was: Vec<V2> = t.players.iter().map(|p| p.hero.pos).collect();
+    t.run(2.0, |_| false);
+    for (p, was) in t.players.iter().zip(was) {
+        let off = p.hero.pos.dist(was);
+        assert!(off < 0.1, "{off}: {apart:?}");
+    }
 }

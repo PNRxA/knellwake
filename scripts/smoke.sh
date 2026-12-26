@@ -11,6 +11,7 @@
 #   scripts/smoke.sh broken              breaks one thing after the other on purpose: each check has to notice
 #   scripts/smoke.sh short               title, menus, bag, settings: for CI
 #   HOST=almonry:2 GUEST=cloister:4 scripts/smoke.sh together [outdir]   the same, at different points of the story
+#   scripts/smoke.sh trade [outdir]      two clients trade by the buttons; then one of them is killed at each moment of a trade, and nothing is lost or doubled
 #   scripts/smoke.sh together [outdir]   two clients through a Lilypad server on this computer; the guest is killed and comes back
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd); WHAT=${1:-short}; OUT=${2:-}; T=$(mktemp -d); PIDS=()
@@ -96,7 +97,7 @@ area)
   "$ROOT/scripts/play.sh" 3600 "$T/area_${B%:*}.log" --smoke=solo --seed=${SEED:-5} --steps=${STEPS:-6} --begin=$B --only=1 --limit=${LIMIT:-1500} ${QUALITY:+--quality=$QUALITY} --shots=${SHOTS:-none} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
 solo | hurt | thorough | weak)
   P=$WHAT; [ "$WHAT" = solo ] && P=good; [ "$WHAT" = hurt ] && P=careless
-  "$ROOT/scripts/play.sh" ${WALL:-9000} "$T/$WHAT.log" --smoke=solo --seed=5 --steps=${STEPS:-6} --player=$P ${QUALITY:+--quality=$QUALITY} ${ACTS:+--acts=all} ${DRAFT:+--draft=$DRAFT} ${SHOTS:+--shots=$SHOTS} --limit=${LIMIT:-6000} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
+  "$ROOT/scripts/play.sh" ${WALL:-9000} "$T/$WHAT.log" --smoke=solo --seed=5 --steps=${STEPS:-6} --player=$P ${BEGIN:+--begin=$BEGIN} ${QUALITY:+--quality=$QUALITY} ${ACTS:+--acts=all} ${DRAFT:+--draft=$DRAFT} ${SHOTS:+--shots=$SHOTS} --limit=${LIMIT:-6000} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
 players)
   # Everybody in turn, those who play badly too; what they went through ends up in one table.
   [ -n "$OUT" ] || { OUT=$ROOT/out/players; mkdir -p "$OUT"; }
@@ -105,7 +106,7 @@ players)
     "$ROOT/scripts/play.sh" 2400 "$T/$P.log" --smoke=solo --player=$P --seed=${SEED:-5} --steps=6 --begin=${BEGIN:-almonry:2} --only=1 --shots=${SHOTS:-behind_20,behind_21} --limit=1800 --user="$T/$P" --out="$OUT" || { BAD=1; echo "$P FAILED"; }
   done
   keep; python3 "$ROOT/scripts/players.py" "$OUT" | tee "$OUT/players.md"; exit $BAD ;;
-together)
+together|trade)
   TARGET=${CARGO_TARGET_DIR:-$ROOT/target}/debug/examples/pond; [ -x "$TARGET" ] || { echo "first: cargo build -p knell-client --example pond"; exit 1; }
   setsid "$TARGET" "$T/pond" >"$T/pond.log" 2>&1 & PIDS+=($!)
   for _ in $(seq 100); do [ -s "$T/pond" ] && break; sleep 0.1; done; [ -s "$T/pond" ] || { echo "no lilypad server"; exit 1; }
@@ -113,8 +114,59 @@ together)
   export RES=${RES:-960x540} LP_NUM_THREADS=2
   client() { setsid "$ROOT/scripts/play.sh" 900 "$T/$1.log" --smoke="$2" --quality=0 --limit=520 --seed="$3" --cloak="$4" --user="$T/${5:-$1}" --player="${PLAYER:-good}" --code-file="$T/code" ${MORE:-} ${OUT:+--out=$OUT/$1} & PIDS+=($!); }
   heard() { for _ in $(seq 600); do grep -q "$2" "$T/$1.log" 2>/dev/null && return 0; sleep 0.5; done; echo "not heard in $1: $2"; keep; exit 1; }
-  [ -n "$OUT" ] && mkdir -p "$OUT/ada" "$OUT/bryn" "$OUT/bryn_again"
+  [ -n "$OUT" ] && mkdir -p "$OUT"/{ada,bryn,bryn_again,cyd,dara}
   now() { date +%s%3N; }
+  if [ "$WHAT" = trade ]; then
+    # Who dies when: nobody; the guest or the host before their part is written, after it, when they have said so, and when they hear the
+    # end; the host also before and after writing down that the trade counts.
+    BAD=0
+    # First that it works: plainly, with a pad, with a full bag, with one of them in another area, and two pairs at once.
+    trades() {
+      local D=$T/$1; shift; mkdir -p "$D"; rm -f "$T/code"; local P N=() R=0
+      for P in "$@"; do
+        local ME=${P%%:*} ROLE=join; [ "$ME" = ada ] && ROLE=host
+        MORE="--begin=gatehouse:7 ${P#*:}" client "$ME" $ROLE 5 3 "${D##*/}/$ME"; N+=("${PIDS[-1]}:$ME")
+      done
+      for P in "${N[@]}"; do heard "${P#*:}" "a friend is here"; cp "$D/${P#*:}/characters/warden-1.json" "$D/${P#*:}.before.json"; done
+      for P in "${N[@]}"; do wait "${P%%:*}" || { echo "${D##*/}: ${P#*:} failed"; R=1; }; mv "$T/${P#*:}.log" "$T/${D##*/}-${P#*:}.log"; done; keep
+      set -- "${N[@]#*:}"
+      while [ $# -gt 1 ]; do echo -n "${D##*/}: "; "$ROOT/scripts/trade.py" "$D/$1.before.json" "$D/$2.before.json" "$D/$1/characters/warden-1.json" "$D/$2/characters/warden-1.json" || R=1; shift 2; done
+      return $R
+    }
+    for W in ${HOW-pad full far four}; do
+      case $W in
+      four) trades four "ada:--trade=1 --name=Ada --friend=Bryn" "bryn:--trade=1 --name=Bryn --friend=Ada" "cyd:--trade=1 --name=Cyd --friend=Dara" "dara:--trade=1 --name=Dara --friend=Cyd" || BAD=1 ;;
+      pad) trades pad "ada:--trade=1 --pad=1" "bryn:--trade=1 --pad=1" || BAD=1 ;;
+      full|far) trades $W "ada:--trade=$W" "bryn:--trade=$W" || BAD=1 ;;
+      esac
+    done
+    for W in ${WHEN-none bryn:aside bryn:held bryn:said bryn:done ada:aside ada:held ada:said ada:log ada:logged ada:done}; do
+      WHO=${W%:*}; AT=${W#*:}; D=$T/$WHO-$AT; mkdir -p "$D"; rm -f "$T/code"; A=; B=; H=cut; [ "$WHO" = none ] && H=1
+      [ "$WHO" = ada ] && A=--die=trade_$AT; [ "$WHO" = bryn ] && B=--die=trade_$AT
+      MORE="--begin=gatehouse:7 --trade=$H $A" client ada host 5 3 "$WHO-$AT/ada"; ADA=${PIDS[-1]}
+      MORE="--begin=gatehouse:7 --trade=$H $B" client bryn join 9 2 "$WHO-$AT/bryn"; BRYN=${PIDS[-1]}
+      # (Before anything has changed hands.)
+      heard ada "a friend is here"; heard bryn "a friend is here"
+      for P in ada bryn; do cp "$D/$P/characters/warden-1.json" "$D/$P.before.json"; done
+      wait "$ADA"; RA=$?; wait "$BRYN"; RB=$?
+      for P in ada bryn; do mv "$T/$P.log" "$T/$WHO-$AT-$P.log"; done; keep
+      if [ "$WHO" = none ]; then [ $RA = 0 ] && [ $RB = 0 ] || { echo "$W: host $RA, guest $RB"; BAD=1; continue; }
+      else
+        grep -q "SMOKE: dies $AT" "$T/$WHO-$AT-$WHO.log" || { echo "$W: nobody was killed"; BAD=1; continue; }
+        # Whoever is left goes on, and is not caught behind the table.
+        LEFT=ada; [ "$WHO" = ada ] && LEFT=bryn
+        grep -q "SMOKE ok" "$T/$WHO-$AT-$LEFT.log" || { echo "$W: $LEFT does not go on"; BAD=1; }
+        rm -f "$T/code"
+        MORE=--trade=meet client ada host 5 3 "$WHO-$AT/ada"; ADA=${PIDS[-1]}
+        MORE=--trade=meet client bryn join 9 2 "$WHO-$AT/bryn"; BRYN=${PIDS[-1]}
+        wait "$ADA"; RA=$?; wait "$BRYN"; RB=$?
+        for P in ada bryn; do mv "$T/$P.log" "$T/$WHO-$AT-$P-again.log"; done; keep
+        [ $RA = 0 ] && [ $RB = 0 ] || { echo "$W: the next time: host $RA, guest $RB"; BAD=1; }
+      fi
+      echo -n "$W: "; "$ROOT/scripts/trade.py" "$D/ada.before.json" "$D/bryn.before.json" "$D/ada/characters/warden-1.json" "$D/bryn/characters/warden-1.json" || BAD=1
+    done
+    exit $BAD
+  fi
   if [ -n "${GUEST:-}" ]; then
     # They are at different points of the story: HOST=almonry:2 GUEST=cloister:4. The guest is killed, too, and comes back.
     python="python3 $ROOT/scripts/story.py"
@@ -152,5 +204,5 @@ together)
   # A code belongs into no log, with or without its dash.
   if grep -qiE "$CODE|${CODE//-/}" "$T"/*.log; then echo "the code is in a log"; exit 1; fi
   echo "host $RA, guest $RB"; [ $RA = 0 ] && [ $RB = 0 ] ;;
-*) sed -n 2,16p "$0"; exit 1 ;;
+*) sed -n 2,17p "$0"; exit 1 ;;
 esac

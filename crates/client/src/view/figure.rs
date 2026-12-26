@@ -16,7 +16,7 @@ use super::clips::{BONES, Bone};
 use super::cloth::{CALM, Cloth, MESH_COLS, MESH_ROWS};
 use super::moves::{self, Act, Cue, Move};
 use super::outfit::Outfit;
-use super::pose::{DEG, Pose, Tracks, WheelPose};
+use super::pose::{DEG, Pose, Tracks, WheelPose, smooth};
 
 type V3 = Vector3;
 pub const HOLD_FPS: f32 = 12.0;
@@ -117,6 +117,13 @@ pub enum Kind {
     Scarecrow,
     /// sits on a post (the prop `vane_post`), 1.2 m above the ground
     Weathercock,
+    // the orchards and the brook (beast/orchard.rs)
+    /// a rotten apple that rolls after one; `lit`: baked
+    Windfall,
+    /// stuffed with straw, a jug on his finger, never upright
+    Toper,
+    /// one who wants to go home: a flower in his hat
+    ToperHome,
     /// ten years old, and runs the inn
     Jory,
     /// an old woman in a shawl, a broad man in a cap, a young woman
@@ -169,6 +176,9 @@ impl Kind {
             "strawbeast" => Self::StrawBeast,
             "ribbon_cow" => Self::RibbonCow,
             "weathercock" => Self::Weathercock,
+            "windfall" => Self::Windfall,
+            "toper" => Self::Toper,
+            "toper_home" => Self::ToperHome,
             "scarecrow" => Self::Scarecrow,
             "jory" => Self::Jory,
             "villager_a" | "villager" => Self::Villager(0),
@@ -190,6 +200,7 @@ impl Kind {
                 | Self::Dog
                 | Self::Jory
                 | Self::Scarecrow
+                | Self::ToperHome
                 | Self::Villager(_)
         )
     }
@@ -515,6 +526,18 @@ fn spec(k: Kind) -> &'static Spec {
             radius: 0.75,
             ..MADE
         },
+        Kind::Windfall => &Spec {
+            mesh: "wf_apple",
+            scale: 1.0,
+            radius: 0.35,
+            ..MADE
+        },
+        Kind::Toper | Kind::ToperHome => &Spec {
+            mesh: "tp_body",
+            scale: 1.08,
+            radius: 0.60,
+            ..MADE
+        },
         Kind::Weathercock => &Spec {
             mesh: "wc_body",
             scale: 1.0,
@@ -756,7 +779,11 @@ pub struct Figure {
     pub posed: bool,
     /// says something just now: the hands join in
     pub talking: bool,
+    /// how far the face of whoever speaks is lifted
+    lifts: f32,
     chat: f32,
+    /// the old woman of the orchards: 1 = sits in her tree, 0 = stands before it
+    perch: f32,
     /// rooks that sit on their mistress
     pub flock: usize,
     /// Thurifer: where his censer is in the world just now; none: it hangs still
@@ -767,7 +794,7 @@ pub struct Figure {
     age: f32,
     /// metres under water, and how deep the water is there
     sunk: f32,
-    wet: f32,
+    pub wet: f32,
     /// the other end of her net
     pub net: Option<V3>,
     /// what comes out of the water when a reflection answers
@@ -796,6 +823,7 @@ pub struct Figure {
     white: bool,
     flash_on: f32,
     veiled: bool,
+    tucked: bool,
     tick: i64,
     sub: usize,
     loco: u8,
@@ -915,8 +943,10 @@ impl Figure {
             visible: true,
             lit: false,
             posed: false,
+            perch: 0.0,
             flock: ROOKS,
             talking: false,
+            lifts: 0.0,
             chat: 0.0,
             swing: None,
             arms: 2,
@@ -947,6 +977,7 @@ impl Figure {
             white: false,
             flash_on: 0.0,
             veiled: false,
+            tucked: false,
             tick: -1,
             sub,
             loco: 0,
@@ -1115,6 +1146,14 @@ impl Figure {
         if on != self.veiled {
             self.veiled = on;
             self.set("veil", f32::from(u8::from(on)));
+        }
+    }
+    /// Out of the picture for a while, though they are there: somebody looks at themselves in the bag.
+    pub fn tuck(&mut self, on: bool) {
+        if on != self.tucked {
+            self.tucked = on;
+            let seen = self.visible && !on;
+            self.each(|m| m.set_visible(seen));
         }
     }
     pub fn show(&mut self, on: bool) {
@@ -1376,6 +1415,50 @@ impl Figure {
         let mut add = |b: Bone, x: f32, y: f32, z: f32| {
             self.pose.offsets.push((b, V3::new(x, y, z) * DEG));
         };
+        if self.kind == Kind::Villager(0) {
+            // she sits on the lowest branch with her legs hanging down; climbs down backwards, a hand and a foot at a time
+            let u = self.perch;
+            // (off the ground nothing holds the feet)
+            self.pose.foot_ik = u < 0.02;
+            let sit = smooth(0.72, 1.0, u);
+            let climb = smooth(0.0, 0.12, u) * (1.0 - sit);
+            let up = 0.80 * smooth(0.08, 0.72, u);
+            let back = -0.62 * smooth(0.0, 0.14, u) - 0.50 * sit;
+            // (the tree stands to the north of her, however she is turned)
+            let yaw = self.pose.yaw;
+            self.pose.hips_offset =
+                V3::new(-back * yaw.sin(), up, back * yaw.cos()) / self.spec.scale;
+            let step = (u * 26.0).sin();
+            let swing = (t * 1.7).sin();
+            add(
+                Bone::ThighL,
+                -78.0 * sit - (34.0 + 30.0 * step) * climb,
+                0.0,
+                0.0,
+            );
+            add(
+                Bone::ThighR,
+                -84.0 * sit - (34.0 - 30.0 * step) * climb,
+                0.0,
+                0.0,
+            );
+            add(
+                Bone::CalfL,
+                (66.0 + 13.0 * swing) * sit + 40.0 * climb,
+                0.0,
+                0.0,
+            );
+            add(
+                Bone::CalfR,
+                (60.0 - 11.0 * swing) * sit + 40.0 * climb,
+                0.0,
+                0.0,
+            );
+            add(Bone::UpperL, -(96.0 - 26.0 * step) * climb, 0.0, 0.0);
+            add(Bone::UpperR, -(96.0 + 26.0 * step) * climb, 0.0, 0.0);
+            add(Bone::Head, 30.0 * sit, 0.0, 0.0);
+            return;
+        }
         if self.kind != Kind::Jory {
             add(Bone::UpperL, -8.0, 0.0, 10.0);
             add(Bone::LowerL, -78.0, 0.0, 0.0);
@@ -1405,6 +1488,7 @@ impl Figure {
         add(Bone::LowerL, -(52.0 - 16.0 * rub) * wipe, 0.0, 0.0);
         add(Bone::Head, 8.0 * wipe, 0.0, 7.0 * wave);
         let sit = self.posed && still;
+        self.pose.foot_ik = !sit;
         self.pose.hips_offset = V3::new(0.0, if sit { 0.62 } else { 0.0 }, 0.0);
         if sit {
             for (thigh, calf, ph) in [
@@ -1496,9 +1580,18 @@ impl Figure {
                 self.pose.offsets.push((b, e * c * DEG));
             }
         }
-        if matches!(self.kind, Kind::Jory | Kind::Villager(2)) {
+        if matches!(self.kind, Kind::Jory | Kind::Villager(0 | 2)) {
             self.pose.offsets.truncate(s.posture.len());
             self.gestures(matches!(want, 0 | 4));
+        }
+        if self.kind.is_friend() {
+            // Whoever speaks lifts their face: we look down on them, and see it large beside their words.
+            self.lifts += (f32::from(u8::from(self.talking)) - self.lifts) * 0.15;
+            if s.weapon.is_none() && !matches!(self.kind, Kind::Jory | Kind::Villager(0 | 2)) {
+                self.pose.offsets.truncate(s.posture.len());
+            }
+            let up = V3::new(-34.0 * self.lifts, 0.0, 0.0);
+            self.pose.offsets.push((Bone::Head, up * DEG));
         }
         if self.kind == Kind::Wheelbearer {
             // his weight goes from leg to leg, the torso drags behind
@@ -1537,6 +1630,10 @@ impl Figure {
             dt *= 0.03;
         }
         self.fly(dt, out);
+        if self.kind == Kind::Villager(0) {
+            let to = if self.posed { 1.0 } else { 0.0 };
+            self.perch += (to - self.perch).clamp(-dt / 1.5, dt / 1.5);
+        }
         let mut done = false;
         if let Some((act, t, rate)) = &mut self.act {
             let m = moves::get(*act);
@@ -1974,7 +2071,7 @@ impl Figure {
     }
     pub fn ignite(&mut self) {
         self.lit = true;
-        if self.kind == Kind::OldHarrow {
+        if matches!(self.kind, Kind::OldHarrow | Kind::Windfall) {
             let names: Vec<_> = self.beast.iter().flat_map(|b| b.parts.clone()).collect();
             let a = self.assets.clone();
             for (n, name) in std::iter::once(&mut self.body)
@@ -2014,6 +2111,7 @@ impl Figure {
 fn charred(name: &str) -> Option<&'static str> {
     Some(match name {
         "oh_body" => "oh_body_lit",
+        "wf_apple" => "wf_baked",
         "oh_neck" => "oh_neck_lit",
         "oh_head" => "oh_head_lit",
         "oh_tail" => "oh_tail_lit",

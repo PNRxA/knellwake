@@ -1,0 +1,67 @@
+{
+  "id": 24, "act": 2, "key": "mill_brook", "name": "The Mill Brook", "line": "The wheel turns, and grinds nothing.", "level": 11, "danger": 2.5, "pieces": "act2", "seed": 4, "secs": [200, 620],
+  "size": [220, 172],
+  "ground": ["grass", "mud"],
+  "masses": { "thicket": 8, "rock": 1, "building": 1 },
+  "brook": { "through": [[0.4, -0.02], "upper", "bridge", "mill", [0.5, 1.02]], "width": 9 },
+  "sluices": [ { "key": "ford", "place": "mill", "wall": [-4.6, 6.6, 4.6, 6.6, 6.4], "lever": { "at": [7.4, 1.6], "radius": 1.5, "hold": 1.6, "shut": 22, "again": 14 } } ],
+  "places": [
+    { "key": "gate", "piece": "brook_gate", "near": [0.06, 0.4], "way": true, "fire": true },
+    { "key": "reeds", "piece": "reed_banks", "near": [0.2, 0.12], "way": true },
+    { "key": "upper", "piece": "upper_ford", "near": [0.41, 0.14], "way": true },
+    { "key": "weir", "piece": "weir", "near": [0.62, 0.1], "way": true },
+    { "key": "wash", "piece": "washing_place", "near": [0.72, 0.4], "way": true, "fire": true },
+    { "key": "bridge", "piece": "long_bridge", "near": [0.47, 0.48], "way": true },
+    { "key": "ditch", "piece": "drunkards_ditch", "near": [0.22, 0.66], "way": true },
+    { "key": "mill", "piece": "mill", "near": [0.46, 0.85], "way": true, "fire": true },
+    { "key": "foot", "piece": "village_foot", "near": [0.93, 0.66], "way": true, "fire": true },
+    { "key": "far", "piece": "bare_field", "near": [0.92, 0.1] },
+    { "key": "ricks", "piece": "ricks", "near": [0.72, 0.9] }
+  ],
+  "packs": [
+    {"key": "eelers", "at": "reeds/0", "left": 1, "waves": [[{"foe": "gleaner", "n": 1, "within": 1, "place": "far"}, {"foe": "stookling", "n": 8, "within": 3}]], "new": ["gleaner"]},
+    {"key": "both_banks", "at": "upper/1", "left": 1, "waves": [[{"foe": "gleaner", "n": 2, "within": 3}, {"foe": "gaunt", "n": 9, "within": 3}]]},
+    {"key": "alone", "at": "upper/0", "waves": [[{"foe": "toper", "n": 1, "within": 1, "more": false}, {"foe": "stookling", "n": 5, "within": 3}]], "new": ["toper"]},
+    {"key": "weir", "at": "weir", "mood": "busy", "left": 2, "waves": [[{"foe": "gaunt", "n": 10, "within": 3.5}, {"foe": "mourner", "n": 2, "within": 1, "place": "far"}], [{"foe": "gleaner", "n": 1, "within": 1, "place": "behind"}, {"foe": "stookling", "n": 6, "within": 3, "place": "behind"}]]},
+    {"key": "walkers", "mood": "walks", "left": 1, "waves": [[{"foe": "toper", "n": 2, "within": 1.5}, {"foe": "stookling", "n": 6, "within": 3}]]},
+    {"key": "washers", "at": "wash", "mood": "busy", "left": 1, "waves": [[{"foe": "mourner", "n": 4, "within": 2.5}, {"foe": "gaunt", "n": 9, "within": 3.5}]]},
+    {"key": "vane", "posts": 3, "left": 1, "waves": [[{"foe": "weathercock", "n": 2, "within": 1, "more": false}, {"foe": "stookling", "n": 9, "within": 3}]]},
+    {"key": "bridge_east", "at": "bridge/1", "left": 1, "waves": [[{"foe": "toper", "n": 1, "within": 1}, {"foe": "stookling", "n": 8, "within": 3}]]},
+    {"key": "bridge_west", "at": "bridge/0", "left": 2, "waves": [[{"foe": "gleaner", "n": 2, "within": 2}, {"foe": "gaunt", "n": 7, "within": 3}]]},
+    {"key": "drinkers", "at": "ditch", "mood": "busy", "left": 1, "waves": [[{"foe": "toper", "n": 3, "within": 3}, {"foe": "stookling", "n": 7, "within": 3.5}]]},
+    {"key": "drove", "mood": "walks", "left": 1, "waves": [[{"foe": "drover", "n": 2, "within": 1.5}, {"foe": "strawbeast", "n": 4, "within": 3, "more": false}, {"foe": "gaunt", "n": 7, "within": 3}]]},
+    {"key": "jacks", "left": 1, "waves": [[{"foe": "tatterjack", "n": 2, "within": 2}, {"foe": "gleaner", "n": 1, "within": 1, "place": "far"}, {"foe": "stookling", "n": 7, "within": 3}]]},
+    {"key": "last", "at": "foot", "left": 3, "waves": [[{"foe": "toper", "n": 2, "within": 2}, {"foe": "gaunt", "n": 9, "within": 3.5}], [{"foe": "gleaner", "n": 2, "within": 2, "place": "far"}, {"foe": "stookling", "n": 9, "within": 3, "place": "left"}, {"foe": "tatterjack", "n": 1, "within": 1, "place": "right"}]]},
+    {"key": "stacks", "at": "ricks", "off": true, "mood": "asleep", "left": 2, "waves": [[{"foe": "stookling", "n": 13, "within": 5}, {"foe": "tatterjack", "n": 1, "within": 1}]]},
+    {"key": "crows", "at": "far", "off": true, "left": 1, "waves": [[{"foe": "weathercock", "n": 1, "within": 1, "more": false}, {"foe": "tatterjack", "n": 2, "within": 4}, {"foe": "stookling", "n": 6, "within": 3}]], "posts": 3},
+    {"key": "strays", "off": true, "mood": "walks", "waves": [[{"foe": "gaunt", "n": 10, "within": 3}]]},
+    {"key": "strays_b", "off": true, "left": 1, "waves": [[{"foe": "gleaner", "n": 2, "within": 2}, {"foe": "stookling", "n": 6, "within": 3}]]},
+    {"key": "strays_c", "off": true, "mood": "asleep", "waves": [[{"foe": "toper", "n": 2, "within": 2}, {"foe": "gaunt", "n": 6, "within": 3}]]}
+  ],
+  "events": [
+    { "key": "grind", "name": "act2/grind", "text": "act2/grind_do", "place": ["mill", "mill", "mill"], "radius": 2.6, "keep": 16, "defend": 90, "story": true, "gold": 40, "gives": "coat", "loot": 1,
+      "waves": [
+        [{ "foe": "stookling", "n": 7, "within": 2.5, "by": [-10, 6.6] }],
+        [{ "foe": "gaunt", "n": 6, "within": 2.5, "by": [9, 18] }, { "foe": "toper", "n": 1, "within": 1, "by": [-10, 6.6], "more": false }],
+        [{ "foe": "stookling", "n": 6, "within": 2.5, "by": [-10, 6.6] }, { "foe": "gleaner", "n": 1, "within": 1, "by": [19, 8] }]
+      ] },
+    { "key": "drunk", "name": "act2/drunk", "text": "act2/drunk_do", "place": "ditch", "radius": 4, "keep": 9999, "story": true, "side": true, "gold": 30, "loot": 2, "lead": { "foe": "toper_home", "to": "foot", "near": 10 } }
+  ],
+  "people": [
+    { "who": "jory", "place": "gate", "by": [-3, -3], "yaw": 60, "says": [
+      { "text": "act2/jory_brook" }, { "text": "act2/jory_toper", "after": ["eelers"] } ] },
+    { "who": "villager_b", "place": "mill", "by": [12, -2], "yaw": 180, "says": [
+      { "text": "act2/miller_meets", "hint": "act2/hint_sluice" }, { "text": "act2/miller_done", "after": ["grind"] } ] },
+    { "who": "toper_home", "place": "foot", "by": [6, 6], "yaw": 220, "after": ["drunk"], "says": [ { "text": "act2/drunk_home" } ] }
+  ],
+  "lights": { "mesh": "lantern", "r": 0.25 },
+  "road": { "kind": "mud", "width": 4, "hedge": "hedge_gold", "off": [6, 8], "long": [9, 18], "gap": [6, 12], "fields": 10, "skew": 0.15 },
+  "strewn": [ { "mesh": "pollard", "r": 0.55, "n": 22 }, { "mesh": "rowan_a", "r": 0.5, "n": 12 }, { "mesh": "rowan_b", "r": 0.5, "n": 12 }, { "mesh": "haycock", "r": 1.1, "n": 6 } ],
+  "finds": { "chest": 6, "shrine": 2, "note": 5, "gold": 10, "pot": 14 },
+  "notes": ["act2/letter_3", "act2/note_miller", "act2/note_bridge", "act2/note_washing", "act2/note_jug"],
+  "ways": [
+    { "place": "gate", "to": "orchards", "arrive": [166, 55] },
+    { "place": "foot", "to": "rowanfall", "arrive": [-6, 7.5], "after": ["grind", "last"] }
+  ],
+  "art": { "wetness": 0.08, "weather": { "leaves": 10 } }
+}

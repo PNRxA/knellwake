@@ -18,6 +18,7 @@ def build(path):
     geo=A.get('geometry',{})
     if isinstance(geo,str): geo=json.load(open(os.path.join(os.path.dirname(path),geo)))
     if not geo or 'walk' not in geo: geo={**json.load(open(HERE+f'../../godot/data/{name}.json')),**geo}
+    if name=='root_cellar': A.update(title='The Root Cellar',margin=[5.,5.,5.,4.],moon=[-.42,.78,-.46],courts=[dict(id='cellar',rect=[0,0,26,11],floor='cobble',north='inn',south='inn',bays=['vault_wall','vault_wall_b','vault_wall','vault_wall_c']),dict(id='stair',rect=[10.6,10.9,15.4,16],floor='slab',north='none',south='none')],props=[['straw_blown',5,5.4,10],['straw_blown',20.4,4.4,-20],['apple_crates',22.6,8.4,12],['straw_blown',12.2,8.6,0],['basket',14.8,1.0],['sheaf',2.0,1.2,30]],wetness=.12)
     import drove; daylight=drove.day(name,A)      # act 2: the map tool's words, painted like Rowanfall
     shape=lambda p:p if isinstance(p,list) else p['poly'] if 'poly' in p else [[p['circle'][0]+p['circle'][2]*np.sin(a),p['circle'][1]-p['circle'][2]*np.cos(a)] for a in np.linspace(0,2*np.pi,24,endpoint=False)]
     walk=[np.array(shape(p),float) for p in geo['walk']]; courts=A.get('courts',[]); MOON=A.get('moon',[-.42,.78,-.46]); rng=np.random.default_rng(zlib.crc32(name.encode()))

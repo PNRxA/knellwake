@@ -182,6 +182,7 @@
   "id": 11,
   "key": "almonry",
   "level": 2,
+  "line": "Bread was given here once.",
   "name": "The Almonry",
   "people": [
     {"at":[19,126],"says":[{"text":"act1/osk_almonry"},{"fallen":true,"text":"act1/osk_fell"}],"who":"osk","yaw":40},

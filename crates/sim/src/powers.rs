@@ -4,7 +4,7 @@ use knell_protocol::{ClientMsg, EnemyId};
 
 use crate::content::{Content, Do, On, Rule};
 use crate::geom::V2;
-use crate::hero::{Burning, Flying, Hero, Out};
+use crate::hero::{Burning, Flying, Hero, Out, Works};
 use crate::mirror::Mirror;
 
 /// Patches of our own ground at once, and things that are still to come.
@@ -16,6 +16,8 @@ pub(crate) struct Power {
     pub rule: Rule,
     count: u32,
     ready_in: f32,
+    /// Seconds until it is said again that it works: some do many times a second.
+    pub(crate) quiet: f32,
 }
 
 /// Something that comes a moment later.
@@ -61,8 +63,25 @@ impl From<Rule> for Power {
             rule,
             count: 0,
             ready_in: 0.0,
+            quiet: 0.0,
         }
     }
+}
+
+/// What there is to hear of it. (A blast and a chime say so when they come.)
+fn heard(what: &Do) -> Option<Works> {
+    Some(match what {
+        Do::Blast { push, .. } if *push < 0.0 => Works::Draws,
+        Do::Shots { .. } => Works::Shots,
+        Do::Grow { .. } => Works::Grow,
+        Do::Bloom { .. } => Works::Bloom,
+        Do::Bleed { .. } => Works::Bleed,
+        Do::Heal { .. } => Works::Heal,
+        Do::Boost { .. } => Works::Boost,
+        Do::Cool { .. } => Works::Cool,
+        Do::Spark {} => Works::Spark,
+        Do::Blast { .. } | Do::Chime { .. } | Do::Charge { .. } => return None,
+    })
 }
 
 impl Hero {
@@ -95,6 +114,15 @@ impl Hero {
                 continue;
             }
             p.ready_in = r.every;
+            if p.quiet <= 0.0 {
+                p.quiet = 1.0;
+                out.extend(
+                    r.does
+                        .iter()
+                        .filter_map(heard)
+                        .map(|how| Out::Works { at, how }),
+                );
+            }
             all.extend(r.does.iter().cloned());
         }
         for d in all {
@@ -243,6 +271,7 @@ impl Hero {
     pub(crate) fn powers_step(&mut self, dt: f32, c: &Content, m: &Mirror, out: &mut Vec<Out>) {
         for p in &mut self.powers {
             p.ready_in -= dt;
+            p.quiet -= dt;
         }
         self.boosts.retain_mut(|b| {
             b.left -= dt;

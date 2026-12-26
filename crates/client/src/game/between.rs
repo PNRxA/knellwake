@@ -196,8 +196,13 @@ pub fn stone(
 fn travel(p: &mut Pen, f: &Facts, x: f32, out: &mut Vec<Do>) {
     let mut y = 74.0;
     for (area, way, name) in &f.stones {
+        let nth = p.ui.names.len();
         if p.button(x, y, 260.0, name) {
             out.push(Do::Travel(*area, *way));
+        }
+        // (Whoever looks at a place is likely to go there.)
+        if p.ui.focus == nth {
+            out.push(Do::Ahead(*area, *way));
         }
         y += 19.0;
     }
@@ -389,20 +394,185 @@ fn stone_name(key: &str) -> String {
 const MAP: (f32, f32) = (470.0, 226.0);
 
 /// Where the places of the vale lie on its map, as parts of the paper, and which way leads to them.
-const VALE: [(&str, f32, f32, &str); 12] = [
-    ("lych_lane", 0.10, 0.86, ""),
-    ("gatehouse", 0.17, 0.60, "lych_lane"),
-    ("almonry", 0.36, 0.72, "gatehouse"),
-    ("graveyard", 0.55, 0.88, "almonry"),
-    ("cloister", 0.52, 0.52, "graveyard"),
-    ("scriptorium", 0.70, 0.66, "cloister"),
-    ("undercroft", 0.74, 0.38, "scriptorium"),
-    ("belfry_court", 0.52, 0.22, "undercroft"),
-    ("drove_road", 0.32, 0.32, "belfry_court"),
-    ("rowan_inn", 0.12, 0.36, "drove_road"),
-    ("rowanfall", 0.24, 0.12, "rowan_inn"),
-    ("saltmere", 0.89, 0.14, "rowanfall"),
+const VALE: [(&str, f32, f32, &str); 15] = [
+    ("lych_lane", 0.08, 0.84, ""),
+    ("gatehouse", 0.23, 0.70, "lych_lane"),
+    ("almonry", 0.42, 0.85, "gatehouse"),
+    ("graveyard", 0.62, 0.83, "almonry"),
+    ("cloister", 0.57, 0.58, "graveyard"),
+    ("scriptorium", 0.80, 0.70, "cloister"),
+    ("undercroft", 0.82, 0.44, "scriptorium"),
+    ("belfry_court", 0.61, 0.32, "undercroft"),
+    ("drove_road", 0.42, 0.44, "belfry_court"),
+    ("rowan_inn", 0.21, 0.45, "drove_road"),
+    ("orchards", 0.07, 0.36, "rowan_inn"),
+    ("root_cellar", 0.07, 0.12, "orchards"),
+    ("mill_brook", 0.22, 0.20, "orchards"),
+    ("rowanfall", 0.41, 0.13, "mill_brook"),
+    ("saltmere", 0.90, 0.13, "rowanfall"),
 ];
+
+/// What stands there, small: `#` ink, `+` wood, `o` light, `r` red, `g` green, `w` water.
+fn drawing(key: &str) -> &'static [&'static str] {
+    match key {
+        // A coach without horses.
+        "lych_lane" => &[
+            "   #########   ",
+            "  #+++++++++#  ",
+            "  #+oo+++oo+#  ",
+            "  #+oo+++oo+###",
+            "  #+++++++++#  ",
+            "   #########   ",
+            "  #o#     #o#  ",
+            "   #       #   ",
+        ],
+        "gatehouse" => &[
+            " # # #   # # # ",
+            " #####   ##### ",
+            " #+++#####+++# ",
+            " #+o+#+++#+o+# ",
+            " #+++#+###+++# ",
+            " #+++##ooo#++# ",
+            " #+++##ooo#++# ",
+            " #####ooooo### ",
+        ],
+        // The bakehouse, with smoke.
+        "almonry" => &[
+            "         oo    ",
+            "        o      ",
+            "    #   ##     ",
+            "   #+#####     ",
+            "  #+++++++#    ",
+            " ###########   ",
+            "  #oo#+++#     ",
+            "  #oo#+++#     ",
+        ],
+        "graveyard" => &[
+            "      #        ",
+            "  ## ###   ##  ",
+            " #oo# #   #oo# ",
+            " #oo# #   #oo# ",
+            " #oo#   ##oo## ",
+            " #oo#  #oo#o#  ",
+            " #oo#  #oo#    ",
+            "gggggggggggggg ",
+        ],
+        // Arches round a court.
+        "cloister" => &[
+            "###############",
+            "#+++++++++++++#",
+            "###############",
+            "#oo#oo#oo#oo#o#",
+            "#oo#oo#oo#oo#o#",
+            "#oo#oo#oo#oo#o#",
+            "ggggggggggggggg",
+        ],
+        // An open book.
+        "scriptorium" => &[
+            "  ####   ####  ",
+            " #oooo# #oooo# ",
+            "#o##oo###oo##o#",
+            "#oooooo#oooooo#",
+            "#o###oo#oo###o#",
+            "#oooooo#oooooo#",
+            " ####oo#oo#### ",
+            "     #####     ",
+        ],
+        // Steps down into the dark.
+        "undercroft" => &[
+            "    #######    ",
+            "  ##+++++++##  ",
+            " #++#######++# ",
+            " #+#ooooooo#+# ",
+            " #+####ooo##+# ",
+            " #+#######o#+# ",
+            " #+#########+# ",
+        ],
+        "belfry_court" => &[
+            "       #       ",
+            "      ###      ",
+            "     #+++#     ",
+            "    #######    ",
+            "    #o#o#o#    ",
+            "    #oo#oo#    ",
+            "    #######    ",
+            "    #+++++#    ",
+            "    #++#++#    ",
+            "    #++#++#    ",
+        ],
+        // A signpost, and a road.
+        "drove_road" => &[
+            "      #        ",
+            "  #######      ",
+            " #+++++++#     ",
+            "  #########    ",
+            "      #+++##   ",
+            "      ####     ",
+            "      #        ",
+            "gg ooo#ooo ggg ",
+        ],
+        "rowan_inn" => &[
+            "      rr       ",
+            "     rrrr   #  ",
+            "   #####r  ##  ",
+            "  #+++++#####  ",
+            " #+++++++++++# ",
+            "  #o#+###+o##  ",
+            "  #o#+#o#+o#   ",
+            "  ####o####    ",
+        ],
+        "orchards" => &[
+            "  ggg    ggg   ",
+            " grggg  gggrg  ",
+            " gggrg  grggg  ",
+            "  ggg    ggg   ",
+            "   #      #    ",
+            "   #  r   #  r ",
+            "ggggggggggggggg",
+        ],
+        "root_cellar" => &[
+            "    ggggggg    ",
+            "  gggggggggg   ",
+            " ggg#####gggg  ",
+            "ggg#+#+#+#gggg ",
+            "ggg#+#+#+#gggg ",
+            "ggg#+#+#+#ggggg",
+        ],
+        "mill_brook" => &[
+            "     ##        ",
+            "   ##++##      ",
+            "  #++++++#  #  ",
+            "   #+oo+# ###+ ",
+            "   #+oo+##+#+# ",
+            "   #++++###### ",
+            "   #++++##+#+# ",
+            " wwwwwwwww###w ",
+            "  ww wwww www  ",
+        ],
+        // Sheaves on the field.
+        "rowanfall" => &[
+            "  o o    o o   ",
+            "  ooo    ooo   ",
+            "   #      #    ",
+            "  ooo #  ooo   ",
+            " ooooo##ooooo  ",
+            " o o o  o o o  ",
+            "+ + + + + + + +",
+        ],
+        // A boat that lies on the sand.
+        "saltmere" => &[
+            "      #        ",
+            "      #o       ",
+            "      #ooo     ",
+            "      #oooo    ",
+            " ##   #    ##  ",
+            "  #+++++++++#  ",
+            "   #########   ",
+            "w www wwww wwww",
+        ],
+        _ => &["  ##  ", " #++# ", " #### "],
+    }
+}
 
 /// What one knows of a place of the vale.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -441,36 +611,93 @@ pub fn known(c: &Content, hero: &Hero, m: &Mirror, seen: &Seen, key: &str) -> Kn
     }
 }
 
+/// How it is there, in words.
+fn told(k: &Known) -> String {
+    let mut all = Vec::new();
+    if !k.been {
+        return "nobody of you has been there".into();
+    }
+    if k.done {
+        all.push("story done".to_owned());
+    }
+    if k.side.1 > 0 {
+        all.push(format!("side stories {} of {}", k.side.0, k.side.1));
+    }
+    if all.is_empty() {
+        "something is still to be done".into()
+    } else {
+        all.join(", ")
+    }
+}
+
 /// All places together, and the ways between them.
 fn vale(p: &mut Pen, f: &Facts, (m, hero, seen): (&Mirror, &Hero, &Seen), out: &mut Vec<Do>) {
+    const HIGH: f32 = 240.0;
+    const BLANK: u32 = 0xdccca6;
+    const PAPER: u32 = 0xc2ab7c;
+    const FAINT: u32 = 0x8d7a58;
     let x = head(p, "The Vale", MAP.0);
-    let y = 50.0;
-    p.fill(x, y, MAP.0, 240.0, 0xc2ab7c, 1.0);
-    p.fill(x, y, MAP.0, 1.0, DARK, 1.0);
-    p.fill(x, y + 239.0, MAP.0, 1.0, DARK, 1.0);
+    let y = 44.0;
+    let at =
+        |v: &(&str, f32, f32, &str)| ((x + v.1 * MAP.0).round(), (y + 6.0 + v.2 * 216.0).round());
+    let places: Vec<_> = VALE
+        .iter()
+        .filter(|v| f.built.iter().any(|b| b == v.0))
+        .collect();
+    let what = |key: &str| known(f.content, hero, m, seen, key);
+    let been: Vec<(f32, f32)> = places
+        .iter()
+        .filter(|v| what(v.0).been)
+        .map(|v| at(v))
+        .collect();
+    // Land that nobody has seen is blank paper; the edge between them is torn, always the same way.
+    p.fill(x, y, MAP.0, HIGH, BLANK, 1.0);
+    let rough = |a: f32, b: f32| 7.0 * (a * 0.13).sin() + 5.0 * (b * 0.21 + a * 0.05).sin();
+    let drawn = |q: (f32, f32)| {
+        let far = |b: &(f32, f32)| ((q.0 - b.0) * 0.82).hypot(q.1 - b.1);
+        let near = been.iter().map(far).fold(f32::MAX, f32::min);
+        near + rough(q.0, q.1) < 62.0
+    };
+    const ROW: f32 = 2.0;
+    const STEP: f32 = 4.0;
+    for i in 0..(HIGH / ROW) as i32 {
+        let qy = y + i as f32 * ROW;
+        let mut from = None;
+        for k in 0..=(MAP.0 / STEP) as i32 {
+            let qx = x + k as f32 * STEP;
+            let on = qx < x + MAP.0 && drawn((qx, qy));
+            match (from, on) {
+                (None, true) => from = Some(qx),
+                (Some(a), false) => {
+                    let to = qx.min(x + MAP.0);
+                    p.fill(a, qy, to - a, ROW, PAPER, 1.0);
+                    p.fill(a, qy, 1.0, ROW, FAINT, 1.0);
+                    p.fill(to - 1.0, qy, 1.0, ROW, FAINT, 1.0);
+                    from = None;
+                }
+                _ => {}
+            }
+        }
+    }
     // Land between them, always the same: woods, hills and the river that comes from the mill.
     let mut rng = knell_sim::geom::Rng::new(11);
     let free = |q: (f32, f32)| {
-        let far = |v: &(&str, f32, f32, &str)| {
-            let (dx, dy) = (q.0 - v.1 * MAP.0, q.1 - 8.0 - v.2 * 216.0);
-            dx.abs() > 46.0 || !(-18.0..30.0).contains(&dy)
+        let clear = |v: &(&str, f32, f32, &str)| {
+            let to = at(v);
+            let (dx, dy) = (q.0 - to.0, q.1 - to.1);
+            dx.abs() > 44.0 || !(-24.0..22.0).contains(&dy)
         };
-        VALE.iter().all(far)
+        VALE.iter().all(clear)
     };
-    for i in 0..90 {
-        let u = i as f32 / 90.0;
-        let (dx, dy) = (
-            MAP.0 * (0.40 + 0.03 * (u * 9.0).sin() + 0.24 * u),
-            236.0 * u,
+    for i in 0..120 {
+        let u = i as f32 / 120.0;
+        let q = (
+            (x + MAP.0 * (0.315 + 0.012 * (u * 11.0).sin())).round(),
+            (y + (HIGH - 2.0) * u).round(),
         );
-        p.fill(
-            (x + dx).round(),
-            (y + dy + 1.0).round(),
-            5.0,
-            3.0,
-            0x7d9a9c,
-            1.0,
-        );
+        if drawn(q) {
+            p.fill(q.0, q.1, 5.0, 2.0, 0x7d9a9c, 1.0);
+        }
     }
     const HILL: [(f32, f32); 8] = [
         (0.0, 3.0),
@@ -482,29 +709,25 @@ fn vale(p: &mut Pen, f: &Facts, (m, hero, seen): (&Mirror, &Hero, &Seen), out: &
         (9.0, 2.0),
         (10.0, 3.0),
     ];
-    for i in 0..230 {
-        let q = (rng.range(6.0, MAP.0 - 14.0), rng.range(8.0, 226.0));
-        if !free(q) {
+    for i in 0..300 {
+        let q = (
+            (x + rng.range(6.0, MAP.0 - 14.0)).round(),
+            (y + rng.range(6.0, HIGH - 8.0)).round(),
+        );
+        let river = (q.0 - x - MAP.0 * 0.32).abs() < 12.0;
+        if river || !free(q) || !drawn(q) || !drawn((q.0 + 10.0, q.1)) {
             continue;
         }
-        let (tx, ty) = ((x + q.0).round(), (y + q.1).round());
         if i % 7 == 0 {
             for (dx, dy) in HILL {
-                p.fill(tx + dx, ty + dy, 2.0, 1.0, 0x8d7a58, 1.0);
+                p.fill(q.0 + dx, q.1 + dy, 2.0, 1.0, FAINT, 1.0);
             }
         } else {
-            p.fill(tx, ty, 3.0, 1.0, 0x7f8a55, 1.0);
-            p.fill(tx - 1.0, ty + 1.0, 5.0, 2.0, 0x6d7a49, 1.0);
-            p.fill(tx + 1.0, ty + 3.0, 1.0, 2.0, DARK, 1.0);
+            p.fill(q.0, q.1, 3.0, 1.0, 0x7f8a55, 1.0);
+            p.fill(q.0 - 1.0, q.1 + 1.0, 5.0, 2.0, 0x6d7a49, 1.0);
+            p.fill(q.0 + 1.0, q.1 + 3.0, 1.0, 2.0, DARK, 1.0);
         }
     }
-    let places: Vec<_> = VALE
-        .iter()
-        .filter(|v| f.built.iter().any(|b| b == v.0))
-        .collect();
-    let at =
-        |v: &(&str, f32, f32, &str)| ((x + v.1 * MAP.0).round(), (y + 8.0 + v.2 * 216.0).round());
-    let what = |key: &str| known(f.content, hero, m, seen, key);
     // The ways: dashes, only to where one has been, and one step further.
     for v in &places {
         let Some(from) = places
@@ -520,7 +743,7 @@ fn vale(p: &mut Pen, f: &Facts, (m, hero, seen): (&Mirror, &Hero, &Seen), out: &
             let u = i as f32 / n as f32;
             let bend = (u * std::f32::consts::PI).sin() * 6.0;
             let (dx, dy) = (a.0 + (b.0 - a.0) * u, a.1 + (b.1 - a.1) * u + bend);
-            let c = if what(v.0).been { DARK } else { 0x8d7a58 };
+            let c = if what(v.0).been { DARK } else { FAINT };
             p.fill(dx.round(), dy.round(), 3.0, 1.0, c, 1.0);
         }
     }
@@ -528,40 +751,84 @@ fn vale(p: &mut Pen, f: &Facts, (m, hero, seen): (&Mirror, &Hero, &Seen), out: &
         .content
         .area(m.area.area)
         .map_or("", |a| a.def.key.as_str());
-    for v in &places {
+    let of = |key: &str| {
+        let a = f.content.area_by_key(key);
+        a.map_or("", |a| a.def.name.as_str())
+    };
+    // (The place one is at comes first: it is the one that is told of when the paper is unfolded.)
+    let mut known: Vec<_> = places
+        .iter()
+        .filter(|v| what(v.0).been || places.iter().any(|w| w.0 == v.3 && what(w.0).been))
+        .collect();
+    known.sort_by_key(|v| v.0 != here);
+    let mut line = String::new();
+    for v in known {
         let (px, py) = at(v);
         let k = what(v.0);
-        let reached = places.iter().any(|w| w.0 == v.3 && what(w.0).been) || k.been;
-        if !reached {
-            continue;
+        let art = drawing(v.0);
+        let h = p.spot(px - 30.0, py - 14.0, 60.0, 34.0);
+        if h.on {
+            let name = if k.been { of(v.0) } else { "Unknown" };
+            line = format!("{name}: {}", told(&k));
         }
-        let kind = if k.been { Sign::Stone } else { Sign::Dark };
-        sign(p.hud, &mut p.o, px, py, kind);
+        if h.hit && v.0 == here {
+            out.push(Do::Go(Screen::Map { all: false }));
+        }
+        if k.been {
+            let left = px - art[0].len() as f32;
+            let top = py + 6.0 - 2.0 * art.len() as f32;
+            for (j, row) in art.iter().enumerate() {
+                for (i, ch) in row.chars().enumerate() {
+                    let c = match ch {
+                        '#' => DARK,
+                        '+' => 0xa6683c,
+                        'o' => 0xf0e2bc,
+                        'r' => RED,
+                        'g' => 0x6d7a49,
+                        'w' => 0x7d9a9c,
+                        _ => continue,
+                    };
+                    let (ax, ay) = (left + 2.0 * i as f32, top + 2.0 * j as f32);
+                    p.fill(ax, ay, 2.0, 2.0, c, 1.0);
+                }
+            }
+        } else {
+            sign(p.hud, &mut p.o, px, py, Sign::Dark);
+        }
         if v.0 == here {
-            sign(p.hud, &mut p.o, px, py - 13.0, Sign::Me);
+            let above = py - 2.0 * art.len() as f32;
+            sign(p.hud, &mut p.o, px, above, Sign::Me);
         }
-        let name = f
-            .content
-            .area_by_key(v.0)
-            .map_or("", |a| a.def.name.as_str());
-        let name = if k.been { name } else { "?" };
-        p.centred(Face::Small, px, py + 14.0, name, BONE);
-        let mut line = String::new();
+        let name = if k.been { of(v.0) } else { "?" };
+        let wide = p.width(Face::Small, name);
+        let ground = if drawn((px, py + 12.0)) { PAPER } else { BLANK };
+        p.fill(
+            (px - wide / 2.0 - 2.0).round(),
+            py + 7.0,
+            wide + 4.0,
+            10.0,
+            ground,
+            1.0,
+        );
+        if h.on {
+            let c = if k.done { 0x2f8f63 } else { RED };
+            p.fill((px - wide / 2.0).round(), py + 17.0, wide, 1.0, c, 1.0);
+        }
+        p.text(Face::Small, px - wide / 2.0, py + 14.0, name, DARK);
+        // Done: a tick; and a dot for each side story, full when it is done.
+        let mut dx = (px - (k.side.1 as f32 * 5.0 + if k.done { 7.0 } else { 0.0 }) / 2.0).round();
         if k.done {
-            line += "done";
+            for (i, d) in [2.0, 3.0, 2.0, 1.0, 0.0].into_iter().enumerate() {
+                p.fill(dx + i as f32, py + 19.0 + d, 1.0, 2.0, 0x2f8f63, 1.0);
+            }
+            dx += 8.0;
         }
-        if k.been && k.side.1 > 0 {
-            let sep = if line.is_empty() { "" } else { ", " };
-            line += &format!("{sep}{} of {} side stories", k.side.0, k.side.1);
-        }
-        if !line.is_empty() {
-            p.centred(
-                Face::Small,
-                px,
-                py + 24.0,
-                &line,
-                if k.done { GOLD } else { PALE },
-            );
+        for i in 0..if k.been { k.side.1 } else { 0 } {
+            p.fill(dx, py + 20.0, 3.0, 3.0, DARK, 1.0);
+            if i >= k.side.0 {
+                p.fill(dx + 1.0, py + 21.0, 1.0, 1.0, ground, 1.0);
+            }
+            dx += 5.0;
         }
     }
     // Friends stand beside the place they are at.
@@ -569,18 +836,14 @@ fn vale(p: &mut Pen, f: &Facts, (m, hero, seen): (&Mirror, &Hero, &Seen), out: &
         let key = f.content.area(fr.info.area).map(|a| a.def.key.clone());
         if let Some(v) = places.iter().find(|v| Some(v.0) == key.as_deref()) {
             let (px, py) = at(v);
-            sign(
-                p.hud,
-                &mut p.o,
-                px + 14.0 + 10.0 * i as f32,
-                py - 4.0,
-                Sign::Friend,
-            );
+            let dx = 14.0 + 10.0 * i as f32;
+            sign(p.hud, &mut p.o, px + dx, py - 4.0, Sign::Friend);
         }
     }
-    if p.button(x, 296.0, 120.0, "This place") {
+    if p.button(x, 292.0, 100.0, "This place") {
         out.push(Do::Go(Screen::Map { all: false }));
     }
+    p.text(Face::Small, x + 112.0, 303.0, &line, PALE);
     if p.ui.back {
         out.push(Do::Play);
     }

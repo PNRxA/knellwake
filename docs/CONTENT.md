@@ -30,6 +30,7 @@ of the tests: unknown fields, unknown keys, places out of reach, attacks nobody 
 | `feed {radius, most}` | Grows harder with everybody who dies near it; after `most` of them it bursts (its attack that `ends`) |
 | `ride {reach}` | Sits on another (`Act::Riding`), who is quicker and heals; can't be hit there |
 | `potter {}` | Walks about without any aim |
+| `reel {}` | Every half second another way: one in three to its target, the others anywhere |
 | `perch {radius, hurt}` | Sits on a post of the area (`perches`; speed 0), looks where the wind blows, and hops to another within `radius` when it has lost the part `hurt` of its health there (`Act::Hopping`, 0.55 s) |
 | `runs {}` | Strikes nobody: runs to the next pack within 70 m that is not awake, and rings there (its attack with `alarm`). Then it only keeps away |
 
@@ -44,6 +45,8 @@ of the tests: unknown fields, unknown keys, places out of reach, attacks nobody 
 | `leaves {radius, secs, damage, slick, fire}` | Danger that stays; a dash leaves it all along its way. `slick`: one slides. `fire`: sets fire to stubble |
 | `push` | Metres away from it; negative: towards it |
 | `lit` | `true`: only while it burns, `false`: only while it does not |
+| `wild` | May miss its aim by so many degrees, to both sides together; announced as it comes |
+| `foes` | Hurts its own side as well, so many times as much (all strikes that touch something) |
 | `wind` | Flies with the wind, not at somebody; only begun if the target stands where it blows (24 degrees to each side) |
 | `ends` | It is the end of the attacker, too |
 | `crash` | A dash into something solid: off balance for so many seconds, armour gone |
@@ -56,6 +59,8 @@ of the tests: unknown fields, unknown keys, places out of reach, attacks nobody 
 
 `armour` takes 60 % of each blow until it has burst; `poise` is the stagger that throws it off balance (it fades). `phases` make a boss:
 `below` (part of health), `lit` (burns from then on), `attacks`, `speed`, `pause`, `armour`, `first`.
+
+Every boss has `fame`, and nobody else: `title` (under the name when it gets up), `bell` (holds a bell and has the pieces `music/<key>` and `music/<key>_phase2`; the others are lesser bosses with `music/mini_boss`), `fall` (the large and the small line when it falls) and `changes`, one `{ "line", "sound" }` for each phase after the first. Every area has a `line` that stands under its name; for a map from a recipe it is in the recipe. The check of the content refuses whatever lacks one of them.
 
 Health grows with the area's level (14 % each) and the players there (35 % each, bosses 85 %), groups by 30 % each.
 
@@ -102,6 +107,8 @@ cleared without it), `stump {..}` (what it leaves instead of dying, and what gro
 | Drover | herdsman | keeps 6 to 12 m away, behind his Straw Cattle | They run away from his whistle, from a fire and from your Toll, 14 m, over everybody. Don't stand on the other side; ring on theirs |
 | Straw Cattle | thing | graze | Harmless until frightened. Nobody has to kill them |
 | Weathercock | shooter | sits on a post, hops to another when it is hurt | Its feathers only fly with the wind. Come from where it blows; every 8 s at the earliest it turns the wind towards you |
+| Windfall | thing | rolls after you, 14 m from its place at most | It only bumps. Struck, it bursts into wasps that follow for 6 s (a Toll scatters them). Fire bakes it. Nobody has to kill it |
+| Toper | bruiser | reels | Strikes hard, but somewhere, and his friends three times as hard: stand so that they are there |
 | Tatterjack | ambusher | stands among the scarecrows | Find the one that is none, and strike first |
 | Old Harrow | boss | ploughs 16 m, rears and stamps, swings the harrow; calls stooklings; burns in the end | Lure him over his own furrows: he stumbles for 3 s |
 
@@ -161,7 +168,11 @@ What a rule does sets off no other rule, except by killing. The tests refuse a n
 | `rafts` | `{shape, floats}`: dry from this level on, whatever is below |
 | `roots` | `{key, wall, foe, again}`: a passage that grows shut (never onto a player) and is cut open by killing `foe`; grows again after `again` seconds, or with 0 only when called |
 | `flames` | Places where a flame sets off clouds |
+| `perches` | Posts to sit on. They stop feet, no shots |
+| `gates` with `lever {at, radius, hold, shut, again}` | Open, until somebody has stood at `at` for `hold` seconds: then shut for `shut` seconds, and after `again` more it can be used once more. Whoever stands in it is put beside it. In the mill the bit of the gate in `area.open` says whether the wheel turns |
+| `side` | A side place (`root_cellar`): in the order of the areas it lies before the one it is entered from, has no fire of its own and is no step of the act |
 | `events` | `points` with a `radius` have to be full all at the same time: by standing there (`hold` seconds for one; more are faster), or by Tolls (`toll`: the part each fills; a peal fills it). `keep`: how long a full one stays full. `dry`: only while the ground is. `waves` come against it. `loot`, `gold` for everybody there |
+| `events`, what they are worth | Each wave of an event gives experience and things once, however often it begins anew; of a `defend` only the first one does. So nobody farms a defence |
 | `events`, more | One thing each: `hold` or `toll` (above); `carry {to, secs}` (the thing lies at the first point; full hands, a dodge or a wound drops it, after `secs` it is back there; 0: no hurry); `lead {foe, to, near, ahead}` (a figure with `friend`: goes while somebody is within `near`; `ahead`: it knows the way and waits, else it follows; it cowers from enemies and never dies); `outrun {to, speed, wait}` (comes from the first point along the way to `to`; whoever is caught is put 7 m ahead for a tenth of their health); `defend` (seconds; `waves` come again and again; a point that is lost begins anew); `choose` (so many answers; the host decides) |
 | `events`: `story`, `after` | `story`: stays done, is saved with the character (`area/event`), counts in `after` of gates and exits like a group. `after`: events that have to be done before, here or `area/event`. **None can get stuck:** whatever goes wrong begins again close by. `crates/sim/tests/errands.rs` tries each kind alone, with four, with people coming and going, without the host, and done badly |
 | `finds` | Things that lie around, at most 128: `chest` (things and gold for everybody near), `pot` (breaks at a blow), `gold`, `shrine` (half the health back, a full bell, 45 s of strength for those within 9 m), `note` (`text`: key of a text). `after` as for gates. Each once |
@@ -419,7 +430,7 @@ In hints `{toll}`, `{tree}`, `{use}`, `{dodge}`, `{strike}` stand for the button
 
 ## Always a way out (`fair.rs`)
 
-Before an enemy announces a blow, the world looks at whether everybody within 24 m could still get away unhurt from that one **and** from all that is on its way (blows, echoes, shots, falling things, fires, a censer), if they begin to react 0.3 s from now, from where they are, with the dodge they have; also if they stop or turn round before they have seen it. If not, the enemy waits 0.1 to 0.3 s or does something else; a boss keeps the first strike of a phase in mind. Whoever stands in a corner from which not even that single blow leaves a way has chosen that: it comes all the same.
+Before an enemy announces a blow, the world looks at whether everybody within 24 m could still get away unhurt from that one **and** from all that is on its way (blows, echoes, shots, falling things, fires, a censer), if they begin to react 0.3 s from now, from where they are, with the dodge they have; also if they stop or turn round before they have seen it. If not, the enemy waits 0.1 to 0.3 s or does something else; a boss keeps the first strike of a phase in mind. Whoever stands where not even that single blow leaves a way (in a corner, or right beside a boss while running away from him) has chosen that: it comes all the same. On open ground dodging twice gets one out of each (`Yard::cornered`, tested).
 `tests/fields.rs` draws 7700 threesomes at random, bosses and their helpers among them, and wants a way out of each; `tests/fair.rs` lets one and four perfect dodgers live through mixed packs and mini-bosses (fewer than one blow in 500 may hit).
 
 **Slower people** (`tests/slow.rs`, three times straight through act 1, alone, one blow in four overlooked). So much later than the announcement the bot does something:
