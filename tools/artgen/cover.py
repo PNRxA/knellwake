@@ -1,5 +1,5 @@
 """Covers: a picture from the game itself (demo scenes cover_night, cover_rook, cover_barn, 1280x720) and the name in the game's own letters.
-    python3 cover.py in.png out.png   -> 1920x1080, and out_wide.png 1200x630, out_square.png 1080x1080, every pixel of the game a square of pixels"""
+    python3 cover.py in.png out.png   -> 1920x1080, and out_wide.png 1200x630, out_square.png 1080x1080, out_launcher.png 960x540 (half the first), every pixel of the game a square of pixels"""
 import json,sys
 import numpy as np
 from PIL import Image
@@ -23,6 +23,8 @@ def shade(im,band):             # the corners sink into the night, and so does w
 def cover(src,W,H,k,z,cx=.5,cy=.5):       # k: pixels of one game pixel; z: how large the letters are, in game pixels
     im=Image.open(src).convert('RGB'); im=im.resize((im.width//2,im.height//2),0); w,h=-(-W//k),-(-H//k); x=int((im.width-w)*cx); y=int((im.height-h)*cy); im=im.crop((x,y,x+w,y+h)); m=np.kron(word('Knellwake'),np.ones((z,z),bool))
     im=shade(im,m.shape[0]+18); im=put(im,(w-m.shape[1])//2,12,m,(255,236,160),(232,120,44)); return im.resize((w*k,h*k),0).crop((0,0,W,H))
+def half(im): return im.resize((im.width//2,im.height//2),Image.BOX)      # three pixels become one and a half: the letters stay whole, the picture is averaged
 if __name__=='__main__':
     s,o=sys.argv[1:3]; cx=float(sys.argv[3]) if len(sys.argv)>3 else .5; b=o[:-4]
     cover(s,1920,1080,3,2,.5,.5).save(o); cover(s,1200,630,2,2,cx,.35).save(b+'_wide.png'); cover(s,1080,1080,3,2,cx,.5).save(b+'_square.png')
+    half(cover(s,1920,1080,3,2,.5,.5)).save(b+'_launcher.png')

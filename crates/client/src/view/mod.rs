@@ -36,6 +36,7 @@ pub mod lights;
 mod mirror;
 pub mod moves;
 pub mod outfit;
+mod over;
 mod painter;
 pub mod pose;
 pub mod talk;
@@ -965,6 +966,11 @@ impl View {
         };
         let cocks = self.figures.values().filter(throws);
         self.fx.cocks = cocks.map(|f| f.pose.pos).collect();
+        self.fx.sky = self.figures.values().find_map(|f| match f.kind {
+            Kind::MotherRook => Some("fall_bough"),
+            Kind::OldHarrow => Some("fall_sheaf"),
+            _ => None,
+        });
         // Mother Rook stays up there as long as one root holds her tree; the Reeve's scales spill what was in them
         let holds: Vec<V3> = self
             .figures
@@ -1013,10 +1019,22 @@ impl View {
             f.advance(dt, &mut out);
             events.extend(out.into_iter().map(|e| (*id, e)));
         }
-        if let Some(a) = self.area.as_ref().filter(|a| a.has_water()) {
+        if let Some(a) = &self.area {
+            let water = a.has_water();
             for f in self.figures.values_mut() {
-                f.wade(a.depth(f.pose.pos), dt);
-                if !a.has_sea() && f.wet > 0.05 && !f.dead {
+                let depth = if water {
+                    a.depth(f.pose.pos)
+                } else {
+                    (0.0, false)
+                };
+                // (whoever is as large as a cart does not notice)
+                let step = if f.dead || f.kind.is_boss() {
+                    0.0
+                } else {
+                    a.step(f.pose.pos)
+                };
+                f.wade(depth, step, dt);
+                if water && !a.has_sea() && f.wet > 0.05 && !f.dead {
                     self.fx.wades(f.pose.pos, f.radius(), f.wet);
                 }
             }

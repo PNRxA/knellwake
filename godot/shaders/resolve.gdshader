@@ -12,6 +12,7 @@ uniform sampler2DArray squares : filter_nearest, repeat_disable; uniform sampler
 uniform sampler2D tiles : filter_nearest, repeat_disable;  // two texels per tile: 8 light numbers, 255 = none
 uniform sampler2D lights : filter_nearest, repeat_disable; // column = light; row 0 xyz radius, row 1 strength kind bodies -, rows 2.. bodies xz radius height
 uniform vec4 rect;
+uniform vec4 bank = vec4(0.0);   // by day: a bank of sea fog behind a way that is shut: middle, half its width, the line it ends at, how far it goes back
 uniform vec3 moon_dir = vec3(-0.42, 0.78, -0.46);
 uniform vec3 moon_tint = vec3(0.66, 0.92, 1.08);
 uniform vec3 fog_color = vec3(0.150, 0.205, 0.290);
@@ -187,6 +188,11 @@ void fragment() {
 			rc++; vec4 a = airy(vec2(wp.x, wp.z - wp.y * YS * CP / SP)); float y = wp.y / 1.2;
 			float s = y < 1.0 ? mix(a.r, a.g, clamp(y, 0.0, 1.0)) : (y < 2.0 ? mix(a.g, a.b, y - 1.0) : a.b * clamp(3.2 - y, 0.0, 1.0));
 			float e = s * moon + (bayer(w) - 0.5) * 0.035; o += shaft_color * (e > 0.27 ? 2.0 : (e > 0.13 ? 1.0 : 0.0));
+		}
+		if (bank.y > 0.0 && wp.z < bank.z - 0.4 && wp.y < 2.0 && abs(wp.x - bank.x) < bank.y + 9.0) {      // it lies low and even, thicker the further back; crowns stand out of it, and the first of the road is seen
+			vec2 g = floor(wp.xz * vec2(PPM, PPM * SP)); float n = vnoise(vec2((g.x + tick * 0.5) / 150.0, g.y / 30.0)) * 0.65 + vnoise(vec2((g.x - tick * 0.35) / 64.0, g.y / 15.0) + 7.0) * 0.35;
+			float e = smoothstep(0.2, bank.w * 1.5, bank.z - wp.z) * smoothstep(bank.y + 9.0, bank.y - 1.0, abs(wp.x - bank.x)) * (1.0 - smoothstep(0.7, 2.0, wp.y)) * (0.64 + 0.34 * n);
+			o = mix(o, vec3(0.80, 0.78, 0.76), floor(e * 9.0 + bayer(w)) / 9.0);
 		}
 		if (day > 0.5) {       // the land fades into bright haze behind the edge
 			rc++; float far = airy(wp.xz).a; float e = far + (bayer(w) - 0.5) * 0.10; o = mix(o, fog_color, e > 0.62 ? 0.42 : (e > 0.40 ? 0.26 : (e > 0.20 ? 0.12 : 0.0)));
