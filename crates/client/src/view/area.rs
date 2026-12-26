@@ -13,7 +13,7 @@ use serde::Deserialize;
 use super::assets::{Assets, GEN, json, material, param, texture};
 use super::flora::Flora;
 use super::fx::{Fx, Rng, snap};
-use super::ground::Ground;
+use super::ground::{Ground, Studio};
 use super::hens::Hen;
 use super::lights::{Hue, PPM};
 use super::painter::{Inks, Painter, Recipe};
@@ -65,6 +65,38 @@ pub struct Spawn {
     pub x: f32,
     pub z: f32,
 }
+/// A crown is five metres up and hides what lies six further north.
+pub const CROWNS: f32 = 6.5;
+
+/// Whoever paints the ground of this area, with one thread. The description is read aside, too: that of a large area takes a while.
+pub fn studio_of(a: &Assets, name: &str) -> Studio {
+    #[derive(Deserialize)]
+    struct Part {
+        ground: Recipe,
+        walk: Vec<Vec<[f32; 2]>>,
+        rect: [f32; 4],
+        moon: [f32; 3],
+    }
+    let ink = Inks {
+        stone: a.ramp.stone,
+        moss: a.ramp.moss,
+        earth: a.ramp.earth,
+        water: a.ramp.water,
+        leaf: a.ramp.leather,
+        pale: a.ramp.bone,
+        dry: a.ramp.wheat,
+        wood: a.ramp.wood,
+        red: a.ramp.red,
+        gold: a.ramp.gold,
+    };
+    let text = super::assets::bytes(&format!("{GEN}area/{name}/area.json"));
+    let make = move || {
+        let p: Part = serde_json::from_slice(&text).expect("the tests read them all");
+        Painter::new(p.ground, &p.walk, p.rect, p.moon, ink)
+    };
+    Studio::new(make, 1)
+}
+
 /// The built description. The gameplay part (`walk`, `walls`, `spawns`) is carried through unchanged for whoever needs it.
 #[derive(Deserialize, Clone, Debug)]
 pub struct Desc {
@@ -372,7 +404,7 @@ impl Area {
     pub fn load(
         a: &Rc<Assets>,
         name: &str,
-        threads: Option<usize>,
+        (threads, ahead): (Option<usize>, Option<Studio>),
         stage: &mut Gd<Node3D>,
         resolve: &mut Gd<ShaderMaterial>,
         marks: &mut Gd<ShaderMaterial>,
@@ -395,25 +427,14 @@ impl Area {
             }
         }
         let live = {
-            let r = desc.ground.clone().ok_or("no ground in the area file")?;
-            let ink = Inks {
-                stone: a.ramp.stone,
-                moss: a.ramp.moss,
-                earth: a.ramp.earth,
-                water: a.ramp.water,
-                leaf: a.ramp.leather,
-                pale: a.ramp.bone,
-                dry: a.ramp.wheat,
-                wood: a.ramp.wood,
-                red: a.ramp.red,
-                gold: a.ramp.gold,
+            if desc.ground.is_none() {
+                return Err("no ground in the area file".into());
+            }
+            let studio = match ahead {
+                Some(s) => s.at_full_strength(threads, 1),
+                None => studio_of(a, name).at_full_strength(threads, 1),
             };
-            let (walk, rect, moon) = (desc.walk.clone(), desc.rect, desc.moon);
-            let g = Ground::new(
-                move || Painter::new(r, &walk, rect, moon, ink),
-                threads,
-                desc.tide,
-            )?;
+            let g = Ground::new(studio, desc.tide)?;
             for m in [&mut mat, &mut *marks, &mut *resolve] {
                 m.set_shader_parameter("squares", &g.texture.to_variant());
             }
@@ -491,8 +512,7 @@ impl Area {
         let flora = desc.plants.then(|| Flora::new(a, r, &root));
         let mut live = live;
         if desc.plants {
-            // (a crown is five metres up and hides what lies six further north)
-            live.tall = 6.5;
+            live.tall = CROWNS;
         }
         let mut things = Things::default();
         for (i, (mesh, x, z, yaw, sx, sy, sz, h)) in desc.place.iter().enumerate() {

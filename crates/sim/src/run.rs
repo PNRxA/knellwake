@@ -32,7 +32,7 @@ const SITS: f32 = 16.0;
 /// Fire costs enemies this part of their health every half second (bosses nothing).
 const FIRE: f32 = 0.055;
 /// The second blow of one that is `Echoing` comes so many ms after the first.
-pub(crate) const ECHO: u16 = 900;
+pub const ECHO: u16 = 900;
 /// How far one that is `Bellbound` steadies the others.
 const BOUND: f32 = 7.0;
 /// `id` of the candle in `foes.json`.

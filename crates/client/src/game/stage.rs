@@ -10,7 +10,7 @@ use godot::prelude::*;
 use knell_protocol::{
     Act as Does, EnemyId, EventState, HeroAct, Item, PlayerId, ServerMsg, ZoneKind,
 };
-use knell_sim::{Content, FindKind, Hero, HeroDef, Mirror, Out, Strike, V2, attack_def};
+use knell_sim::{Burden, Content, FindKind, Hero, HeroDef, Mirror, Out, Strike, V2, attack_def};
 
 use super::poses::{self, Shown};
 use crate::logic::bag::Around;
@@ -55,6 +55,9 @@ struct Body {
     last: (Vector3, f32),
     elite: bool,
     asleep: bool,
+    /// A rare one: whether one has heard it, and seconds until its bell sways.
+    met: bool,
+    sways: f32,
 }
 
 struct Person {
@@ -119,6 +122,8 @@ pub struct Stage {
     pub lantern: f32,
     /// Places of each task that are done, and in whose hands a thing is.
     filled: BTreeMap<usize, usize>,
+    /// How far the mute bell is.
+    answer: f32,
     hands: BTreeMap<usize, bool>,
     /// Walls that have been seen falling: which, and when.
     falls: BTreeSet<(u8, u32)>,
@@ -246,6 +251,7 @@ impl Stage {
         }
         self.falls.clear();
         self.filled.clear();
+        self.answer = 0.0;
         self.hands.clear();
         self.glows.clear();
         self.zones.clear();
@@ -432,6 +438,8 @@ impl Stage {
                 view.fx.toll(v3(*at), *radius, false);
                 self.hear("bell/chime", 1.0, Some(v3(*at)));
             }
+            // What skills and relics do of their own accord, and what one hears of it.
+            Out::Works { at, how } => self.hear(sounds::of_rule(*how), 1.0, Some(v3(*at))),
             Out::Evaded => self.hear("hero/dodge", 1.3, None),
             Out::Dodge => {
                 self.begin_own(view, &hero.kit, HeroAct::Dodge);
@@ -584,13 +592,10 @@ impl Stage {
                     hud.number(p + Vector3::new(0.0, 0.9, 0.0), "armour broken", 1);
                     view.shake(0.3);
                     self.hear("hero/hit_iron", 0.62, Some(p));
-                    let beats = m.foes.get(enemy).and_then(|f| c.foe(f.snap.kind));
-                    let s = if beats.is_some_and(|d| d.key == "choirmaster") {
-                        "choirmaster/broken"
-                    } else {
-                        "wheelbearer/stagger"
-                    };
-                    self.hear(s, 1.1, Some(p));
+                    let kind = m.foes.get(enemy).and_then(|f| c.foe(f.snap.kind));
+                    if let Some(s) = kind.and_then(|d| sounds::of_break(&d.key)) {
+                        self.hear(s, 1.1, Some(p));
+                    }
                 }
             }
             ServerMsg::Death {
@@ -1030,6 +1035,8 @@ impl Stage {
                     last: (Vector3::new(0.0, 0.0, -1.0), 1.0),
                     elite: f.snap.elite,
                     asleep,
+                    met: false,
+                    sways: 0.0,
                 };
                 self.foes.insert(*key, body);
             }
@@ -1037,8 +1044,43 @@ impl Stage {
                 continue;
             };
             b.since += dt;
+            // One hears a rare one before one knows it, once; and the bell on whoever is bound to one.
+            let awake = !matches!(f.snap.act, Does::Hidden | Does::Idle);
+            if f.snap.elite && awake && f.pos.dist(hero.pos) < 13.0 {
+                b.sways -= dt;
+                let bell = f.snap.burden == Burden::Bellbound as u8 && f.snap.act == Does::Move;
+                let s = match b.met {
+                    false => Some("elite/appear"),
+                    true if bell && b.sways < 0.0 => Some("elite/bell_sway"),
+                    true => None,
+                };
+                if let Some(s) = s {
+                    (b.met, b.sways) = (true, 2.6);
+                    self.sounds.push(Heard {
+                        name: s.into(),
+                        pitch: 1.0,
+                        at: Some(v3(f.pos)),
+                    });
+                }
+            }
             if b.act != f.snap.act {
                 let before = std::mem::replace(&mut b.act, f.snap.act);
+                // A voice of the choir breaks off; somebody whose candle nobody snuffed gets up again;
+                // and whoever is bound to a bell gives a Toll on to all around.
+                let burden = f.snap.burden;
+                let s = match f.snap.act {
+                    Does::Stagger if def.key == "chorister" => Some("chorister/silenced"),
+                    Does::Stagger if burden == Burden::Bellbound as u8 => Some("elite/bell_break"),
+                    Does::Rise if burden == Burden::Candlebound as u8 => Some("elite/stand_up"),
+                    _ => None,
+                };
+                if let Some(s) = s {
+                    self.sounds.push(Heard {
+                        name: s.into(),
+                        pitch: 1.0,
+                        at: Some(v3(f.pos)),
+                    });
+                }
                 if sand && before == Does::Hidden {
                     view.act(b.id, Act::Emerge, 1.0);
                     self.sounds.push(Heard {
@@ -1281,7 +1323,14 @@ impl Stage {
                     _ => {}
                 }
                 let ((s, p), _) = sounds::of_attack(&foe.key, &def.key);
+                // (What falls a second time on the same place is announced as short as this, and sounds like it.)
+                let echoes =
+                    m.foes.get(&t.enemy).map(|f| f.snap.burden) == Some(Burden::Echoing as u8);
+                let again = echoes && t.lands - t.at == u32::from(knell_sim::ECHO);
                 self.hear(s, p, Some(from));
+                if again {
+                    self.hear("elite/echo", 1.0, Some(from));
+                }
                 self.told.insert(
                     key,
                     Told {
@@ -1310,6 +1359,11 @@ impl Stage {
                             view.fx.arm(from, v3(*to), secs);
                         } else {
                             view.fx.lob("pm_cask", from, v3(*to), secs);
+                            self.sounds.push(Heard {
+                                name: "pressman/cask_throw".into(),
+                                pitch: 1.0,
+                                at: Some(from),
+                            });
                         }
                     }
                     told.flies = 0.0;
@@ -2031,6 +2085,8 @@ impl Stage {
                     ["step/shrine_1", "step/shrine_2", "step/shrine_3"][nth.clamp(1, 3) - 1]
                 } else if bell {
                     "event/mute_peal"
+                } else if e.key == "mute_bell" && state == EventState::Waiting {
+                    "event/mute_silent"
                 } else if e.key == "frames" && state == EventState::Waiting {
                     "step/frames_lost"
                 } else if e.lead.as_ref().is_some_and(|l| l.ahead) && state == EventState::Done {
@@ -2062,6 +2118,15 @@ impl Stage {
             let full = m.events.get(i).map_or(&[][..], |x| &x.1);
             let n = full.iter().filter(|p| **p >= 0.99).count();
             let before = self.filled.insert(i, n).unwrap_or(n);
+            // (The mute bell answers each Toll: a dead blow, half a note, and at last all of the bell.)
+            if e.key == "mute_bell" {
+                let part = full.first().copied().unwrap_or(0.0);
+                let was = std::mem::replace(&mut self.answer, part);
+                if part > was + 0.2 {
+                    let n = ((part * 3.0).round() as usize).clamp(1, 3);
+                    self.hear(format!("event/mute_answer_{n}"), 1.0, None);
+                }
+            }
             if n > before
                 && let Some(s) = sounds::of_point(&e.key, n)
             {

@@ -2,6 +2,7 @@
 
 use std::collections::{BTreeMap, HashMap};
 
+use knell_sim::Works;
 use serde::Deserialize;
 
 #[derive(Debug, Clone, Deserialize)]
@@ -232,8 +233,32 @@ pub fn of_fall(kind: &str) -> Option<&'static str> {
     }
 }
 
+/// And when its armour breaks.
+pub fn of_break(kind: &str) -> Option<&'static str> {
+    match kind {
+        "choirmaster" => Some("choirmaster/broken"),
+        _ => of_fall(kind),
+    }
+}
+
+/// What a rule of a skill or a relic sounds like (docs/AUDIO.md, "Skills and relics").
+pub fn of_rule(how: Works) -> &'static str {
+    match how {
+        Works::Grow => "hero/thorns_grow",
+        Works::Bloom => "hero/bloom",
+        Works::Shots => "hero/nails",
+        Works::Spark => "hero/spark",
+        Works::Draws => "hero/draw_in",
+        Works::Bleed => "hero/bleed",
+        Works::Heal => "hero/heal",
+        Works::Boost => "hero/boost",
+        Works::Cool => "hero/cool",
+    }
+}
+
 pub fn of_blow(kind: &str, armoured: bool, blocked: bool) -> &'static str {
     match kind {
+        "pallbearer" if blocked => "pallbearer/block",
         _ if armoured || blocked => "hero/hit_iron",
         "gaunt" => "hero/hit_bone",
         _ => "hero/hit_flesh",
@@ -410,8 +435,8 @@ pub struct Place {
     pub loops: BTreeMap<String, f32>,
     pub explore: String,
     pub combat: String,
-    /// Steps ring on stone.
-    pub stone: bool,
+    /// What one walks on: `hero/step_...`.
+    pub steps: String,
 }
 
 #[derive(Deserialize)]
@@ -544,7 +569,8 @@ impl Director {
         let (mut from, mut over) = (0.0, 1.6);
         if let (Some((first, bpm)), Some((to, _))) = (of(&self.now), of(want)) {
             let left = to_beat(pos, first, bpm);
-            if left > f64::from(dt) {
+            // (Slow frames can miss every beat: it does not wait for ever.)
+            if left > f64::from(dt) && self.since < 2.0 {
                 return None;
             }
             from = (to - left).max(0.0);
@@ -605,6 +631,7 @@ mod tests {
         asked.extend(table().people.values().cloned());
         for p in table().places.values() {
             asked.extend([p.explore.clone(), p.combat.clone()]);
+            asked.insert(format!("hero/step_{}", p.steps));
         }
         for f in c.foes.iter().filter(|f| f.is_boss()) {
             asked.insert(format!("{}/intro", f.key));
@@ -612,6 +639,7 @@ mod tests {
             asked.extend(changes.map(|c| c.sound.clone()));
         }
         asked.extend((1..9).map(|n| format!("scrivener/letter_{n}")));
+        asked.extend((1..=3).map(|n| format!("event/mute_answer_{n}")));
         for f in &c.foes {
             for a in &f.attacks {
                 let (warns, lands) = of_attack(&f.key, &a.key);
@@ -622,6 +650,7 @@ mod tests {
                 asked.insert(of_foe(&f.key, what).0);
             }
             asked.insert(of_blow(&f.key, false, false).to_owned());
+            asked.insert(of_blow(&f.key, false, true).to_owned());
             asked.extend(of_fall(&f.key).map(str::to_owned));
         }
         for a in &c.areas {
@@ -735,6 +764,9 @@ mod tests {
                     }
                 }
             }
+        }
+        for p in table().places.values() {
+            has(&format!("hero/step_{}", p.steps));
         }
         for s in m.sounds.values() {
             assert_eq!(s.files.len(), s.seconds.len());

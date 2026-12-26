@@ -135,6 +135,8 @@ pub struct View {
     pub opts: Options,
     /// how many threads paint the ground; `None`: as many as the machine can spare
     pub painters: Option<usize>,
+    /// The area one is likely to go to next: its ground is painted while one still walks towards the way out.
+    ahead: Option<(String, ground::Studio)>,
     pub fx: Fx,
     pub time: f32,
     /// Frames until what the last map needed is forgotten: its nodes go at the end of a frame.
@@ -278,6 +280,7 @@ impl View {
             count: false,
             fades: Vec::new(),
             painters: None,
+            ahead: None,
             nets: vec![],
             choir: (vec![], vec![]),
         };
@@ -331,10 +334,12 @@ impl View {
         if let Some(a) = self.area.take() {
             a.free();
         }
+        // (What has been begun for some other area is of no use any more.)
+        let ahead = self.ahead.take().filter(|x| x.0 == name).map(|x| x.1);
         let a = Area::load(
             &self.assets,
             name,
-            self.painters,
+            (self.painters, ahead),
             &mut self.stage,
             &mut self.resolve,
             &mut self.fx.mark_mat,
@@ -344,6 +349,24 @@ impl View {
         self.area = Some(a);
         self.stale = 3;
         Ok(())
+    }
+    /// Half the width and half the depth of the picture, in metres.
+    fn half(&self) -> (f32, f32) {
+        (
+            self.size.0 as f32 / 2.0 / PPM,
+            self.size.1 as f32 / 2.0 / (PPM * SP),
+        )
+    }
+    /// Somebody comes near a way to this area, and would stand at `at` there. Call it as long as that is so.
+    pub fn prepare(&mut self, name: &str, at: V3) {
+        if self.ahead.as_ref().is_none_or(|x| x.0 != name) {
+            self.ahead = Some((name.to_owned(), area::studio_of(&self.assets, name)));
+        }
+        let half = self.half();
+        if let Some((_, s)) = &mut self.ahead {
+            // (Whether there are trees nobody has read yet: a row more does no harm.)
+            s.look_ahead((at.x, at.z), half, area::CROWNS);
+        }
     }
     /// How high the sea stands, 0..=1, and whether it is about to turn (`Some(true)`: to rise). Every frame, where there is a tide.
     pub fn tide(&mut self, level: f32, turns: Option<bool>) {
@@ -996,10 +1019,7 @@ impl View {
         self.move_camera(dt);
         // light, effects
         self.fx.lights.clear();
-        let half = (
-            self.size.0 as f32 / 2.0 / PPM,
-            self.size.1 as f32 / 2.0 / (PPM * SP),
-        );
+        let half = self.half();
         let wardens: Vec<V3> = self
             .figures
             .values()

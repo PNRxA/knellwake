@@ -74,6 +74,11 @@ pub enum Out {
     },
     /// The dodge has saved us from something: worth a sound.
     Evaded,
+    /// A rule of a skill or a relic has done something that has no message of its own.
+    Works {
+        at: V2,
+        how: Works,
+    },
     /// A rule of tree or relic: something bursts here, or a small bell rings.
     Burst {
         at: V2,
@@ -93,6 +98,20 @@ pub enum Out {
 }
 
 /// Everything worn and learned, summed up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Works {
+    Grow,
+    Bloom,
+    Shots,
+    Spark,
+    /// Pulls together instead of pushing.
+    Draws,
+    Bleed,
+    Heal,
+    Boost,
+    Cool,
+}
+
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Stats {
     pub hp: f32,

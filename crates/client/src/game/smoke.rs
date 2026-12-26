@@ -114,9 +114,9 @@ pub struct Smoke {
     boss: Option<(String, f32, Vec<String>)>,
     /// When the boss got up.
     rose: f32,
-    /// Between two maps: when this frame began, and of each frame how long all of it was and how long our own part, in ms.
+    /// Between two maps: when this frame began, and of each frame how long all of it was, our own part up to the figures, and all of our own part, in ms.
     frame: std::time::Instant,
-    frames: Vec<(u128, u128)>,
+    frames: Vec<(u128, u128, u128)>,
     look_in: f32,
     goes: Option<(knell_sim::V2, f32)>,
     gave_up: Vec<knell_sim::V2>,
@@ -716,7 +716,7 @@ impl Smoke {
     /// A press has to change something in the frame it comes in.
     pub fn after(&mut self, g: &mut Game) {
         if g.loaded.is_some_and(|l| l.2.is_none()) {
-            self.frames.push((0, self.frame.elapsed().as_millis()));
+            self.frames.push((0, self.frame.elapsed().as_millis(), 0));
         }
         if std::mem::take(&mut self.pressed) {
             let h = g.run.as_ref().map(|r| (r.hero.act, r.hero.vel.len()));
@@ -742,7 +742,7 @@ impl Smoke {
     pub fn before(&mut self, g: &mut Game, dt: f32) {
         let whole = std::mem::replace(&mut self.frame, std::time::Instant::now()).elapsed();
         if let Some(f) = self.frames.last_mut().filter(|f| f.0 == 0) {
-            f.0 = whole.as_millis();
+            *f = (whole.as_millis(), f.1, g.own.as_millis());
         }
         for b in std::mem::take(&mut self.release) {
             g.buttons.up(b);
@@ -1482,10 +1482,10 @@ impl Smoke {
             let (load, key) = (load.as_millis(), key.clone().unwrap_or_default());
             let frames: Vec<String> = std::mem::take(&mut self.frames)
                 .iter()
-                .map(|(all, own)| format!("{all}/{own}"))
+                .map(|(all, world, own)| format!("{all}/{world}/{own}"))
                 .collect();
             godot_print!(
-                "SMOKE: into {key}: loaded in {load} ms, to be seen after {all} ms; its frames, ms in all/in our own code: {}",
+                "SMOKE: into {key}: loaded in {load} ms, to be seen after {all} ms; its frames, ms in all/to the figures/all of our own: {}",
                 frames.join(" ")
             );
         }

@@ -28,7 +28,7 @@ use godot::obj::{EngineEnum, NewAlloc};
 use godot::prelude::*;
 use knell_protocol::{Act as Does, ClientMsg, HeroAct, ServerMsg};
 use knell_sim::loot::describe;
-use knell_sim::{Content, FoeDef, Hero, Input, Out, Strike, V2};
+use knell_sim::{Content, FoeDef, Hero, Input, Out, Strike, V2, v2};
 
 use crate::logic::atlas::{self, Seen};
 use crate::logic::bag;
@@ -137,6 +137,8 @@ struct Game {
     /// The last map: when its loading began, and how long that took.
     /// And when half of the dark was gone again.
     loaded: Option<(std::time::Instant, Duration, Option<Duration>)>,
+    /// How long our own part of the last frame was.
+    own: Duration,
     /// The figure on the screen for a new warden.
     model: Option<crate::view::Id>,
     /// Time of the figure in the bag.
@@ -417,6 +419,7 @@ impl Game {
             asks: None,
             going: None,
             loaded: None,
+            own: Duration::ZERO,
             model: None,
             turn: 0.0,
             seed,
@@ -822,6 +825,9 @@ impl Game {
                     r.save_in = Some(0.3);
                     let s = if ok { "world/smith" } else { "ui/error" };
                     self.audio.say(&self.view, s);
+                    if ok {
+                        self.audio.say(&self.view, "world/gold_spent");
+                    }
                 }
             }
             Do::Travel(area, way) => {
@@ -943,6 +949,7 @@ impl Game {
     // ---- Every frame ---------------------------------------------------------------------------
 
     fn tick(&mut self, dt: f32) {
+        let from = std::time::Instant::now();
         self.time += dt;
         if self.tested && self.smoke.is_none() {
             // (Whoever checks the game fell over a mistake in the last frame, and is gone.)
@@ -1025,6 +1032,7 @@ impl Game {
         self.hud.advance(&self.view, dt);
         self.hear(dt);
         self.buttons.next();
+        self.own = from.elapsed();
     }
 
     /// What this warden was told and has read. (A text that is not in the game any more is left out.)
@@ -1468,6 +1476,16 @@ impl Game {
                 self.stage.hear("ui/error", 1.0, None);
             }
         }
+        // Before somebody is there the next area is begun, so that it is not dark for long.
+        if let Some(a) = c.area(r.session.mirror.area.area) {
+            const NEAR: f32 = 50.0;
+            let far = |e: &knell_sim::ExitDef| r.hero.pos.dist(v2(e.at[0], e.at[1]));
+            let ways = a.def.exits.iter().filter(|e| self.built.contains(&e.to));
+            let next = ways.min_by(|a, b| far(a).total_cmp(&far(b)));
+            if let Some(e) = next.filter(|e| far(e) < NEAR) {
+                self.view.prepare(&e.to, v3(e.arrive));
+            }
+        }
         // (A bot takes whatever there is at every moment, and would go back and forth: it says itself when it wants through.)
         if takes
             && self.smoke.is_none()
@@ -1580,15 +1598,15 @@ impl Game {
             .and_then(|a| self.content.area(a))
             .unwrap_or(&self.content.areas[0]);
         let place = sounds::place(&area.def.key);
-        let stony = place.is_some_and(|p| p.stone);
+        let stony = place.is_some_and(|p| p.steps == "wet_stone");
         for (p, wet) in std::mem::take(&mut self.view.steps) {
             let salt = sea.map(|_| depth != Some(knell_sim::Depth::Dry));
-            let name = match (stony, wet || salt == Some(true)) {
-                _ if salt == Some(true) => "hero/step_wade",
-                _ if salt == Some(false) => "hero/step_sand",
-                (true, _) => "hero/step_wet_stone",
-                (_, true) => "hero/step_water",
-                _ => "hero/step_grass",
+            let name = match (place.map_or("grass", |p| p.steps.as_str()), wet) {
+                _ if salt == Some(true) => "hero/step_wade".to_owned(),
+                _ if salt == Some(false) => "hero/step_sand".to_owned(),
+                // (Wet stone has a sound of its own.)
+                ("grass" | "earth", true) => "hero/step_water".to_owned(),
+                (ground, _) => format!("hero/step_{ground}"),
             };
             self.stage.hear(name, 1.0, Some(p));
         }
