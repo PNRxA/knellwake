@@ -2583,8 +2583,8 @@ impl Figure {
             })
             .collect()
     }
-    /// The water takes the feet, or everything up to the chest.
-    pub fn wade(&mut self, depth: (f32, bool), dt: f32) {
+    /// The water takes the feet, or everything up to the chest; what lies in the way lifts them.
+    pub fn wade(&mut self, depth: (f32, bool), step: f32, dt: f32) {
         let k = 1.0 - (-7.0 * dt).exp();
         self.wet += (depth.0 - self.wet) * k;
         // some fly, some swim, one is only seen in it, and the Tidewife sees to it herself
@@ -2592,7 +2592,14 @@ impl Figure {
             self.kind,
             Kind::Rook | Kind::MotherRook | Kind::Strandling | Kind::Tidewife | Kind::Twin(_)
         );
-        self.sunk += (if own { 0.0 } else { depth.0 } - self.sunk) * k;
+        // (up in one stride, down a little slower)
+        let to = if own { 0.0 } else { depth.0 - step };
+        let k = if to < self.sunk && step > 0.0 {
+            1.0 - (-16.0 * dt).exp()
+        } else {
+            k
+        };
+        self.sunk += (to - self.sunk) * k;
     }
     /// Wind in the cloak: direction times strength.
     pub fn blow(&mut self, w: V3) {

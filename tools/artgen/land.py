@@ -65,7 +65,7 @@ def build(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights
     swap=A.get('swap',{}); HIGH=dict(cellar_mound=1.3,rowan_a=2.6,rowan_b=2.6,rowan_dead=2.4,haycock=1.4,elm_a=2.6,elm_b=2.6,nest_tree=3.6,hollow_elm=3.,root_arch=2.4,maypole=2.6,barn_post=3.2,grain_bin=.9,village_oven=1.4,toll_booth=2.0,harrow_post=2.4,hay_rick=2.2,cider_press=2.6,cask_stack=1.6,barn=3.4,gatepost=1.8)
     solid=[(p['at'][0],p['at'][1],p.get('r',.5)) for p in geo.get('props',[])]
     for p in geo.get('props',[])+[dict(mesh=v[0],at=v[1:3],yaw=v[3] if len(v)>3 else 0,scale=v[4] if len(v)>4 else 1) for v in A.get('props',[])]:
-        k=A.get('swap_at',{}).get('%g,%g'%tuple(p['at']),swap.get(p['mesh'],p['mesh'])); (x,z),yaw,s=p['at'],p.get('yaw',0),p.get('scale',1); put(k,x,z,yaw+(26 if int(z//2)%2 else -26)*(k=='hurdle' and abs(yaw)==90),s*(1.09 if k=='hurdle' and abs(yaw)==90 else 1),s,s,HIGH.get(k,0))      # (a row that leads away from us stands in zigzag: edge on nobody would see it)
+        k=A.get('swap_at',{}).get('%g,%g'%tuple(p['at']),swap.get(p['mesh'],p['mesh'])); (x,z),yaw,s=p['at'],p.get('yaw',0),p.get('scale',1); put(k,x,z,yaw+(10.5 if int(z//2)%2 else -10.5)*(k=='hurdle' and abs(yaw)==90),s*(1.02 if k=='hurdle' and abs(yaw)==90 else 1),s,s,HIGH.get(k,0))      # (a row that leads away from us stands in zigzag: edge on nobody would see it)
         if k in('rowan_a','rowan_b','apple_tree_a','apple_tree_b'): tree(k,x,z,s)
         if k=='rowan_dead': LAND['bare'].append(n2(x,z))
         rr=dict(haycock=1.1,cider_press=1.5,cask_stack=1.0,wain=1.1,wreck=1.0).get(k)

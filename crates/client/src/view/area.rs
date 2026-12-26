@@ -18,6 +18,7 @@ use super::fx::{Fx, Rng, snap};
 use super::ground::Ground;
 use super::hens::Hen;
 use super::lights::{Hue, PPM};
+use super::over::Over;
 use super::painter::{Inks, Painter, Recipe};
 
 type V3 = Vector3;
@@ -285,6 +286,8 @@ pub struct Area {
     root: Gd<Node3D>,
     live: Ground,
     things: Things,
+    /// what lies in the way and is stepped on
+    over: Over,
     /// flocks that still sit there, each with its birds
     crows: Vec<(V3, Vec<Gd<MeshInstance3D>>)>,
     /// milliseconds of the last frames: handing over the ground, building things
@@ -567,11 +570,13 @@ impl Area {
             live.tall = 6.5;
         }
         let mut things = Things::default();
+        let mut over = Over::default();
         for (i, (mesh, x, z, yaw, sx, sy, sz, h)) in desc.place.iter().enumerate() {
             let b = Basis::from_axis_angle(V3::UP, yaw.to_radians())
                 * Basis::from_scale(V3::new(*sx, *sy, *sz));
             let at = Transform3D::new(b, snap(V3::new(*x, 0.0, *z)));
             things.add(a, mesh, i, at, *h);
+            over.add(a, mesh, at);
         }
         for (i, (mesh, p, s, h)) in desc.roofs.iter().enumerate() {
             let b = Basis::from_scale(V3::new(s[0], s[1], s[2]));
@@ -710,6 +715,7 @@ impl Area {
             live,
             crows,
             things,
+            over,
             took: vec![],
             flora,
             assets: a.clone(),
@@ -849,6 +855,10 @@ impl Area {
         let near = |m: &Place| (m.1 - p.x).hypot(m.2 - p.z) < 1.3;
         let place = self.desc.place.iter();
         place.filter(|m| m.0 == "field_gate").any(near)
+    }
+    /// How high one stands on what lies there.
+    pub fn step(&self, p: V3) -> f32 {
+        self.over.at(p)
     }
     /// One can stand in water here.
     pub fn has_water(&self) -> bool {
