@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Has somebody kept their own story in a friend's world? story.py <area:level where they stood> <file before> <file after>
+"""Has somebody kept their own story in a friend's world? story.py <area:level where they stood> <file before> <file after> [own]
 
 Nothing done may be missing or changed, their level may not fall, they still stand in their own area, and of the friend's story
-they have only what would have come next for them (whatever a step needs is there, too)."""
+they have only what would have come next for them (whatever a step needs is there, too). `own`: the friend is far ahead, so there
+is nothing at all of what is not in their own area."""
 import json, os, sys
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "../godot/data")
@@ -20,6 +21,8 @@ if not new.get("at") or new["at"][0] != mine["id"]:
     bad.append(f"stands in area {new.get('at')} instead of {area}")
 for k in set(after) - set(before):
     key, step = k.split("/")[-2:]
+    if "own" in sys.argv[4:] and key != area:
+        bad.append(f"{k} is the friend's")
     d = json.load(open(f"{ROOT}/{key}.json"))
     e = next(e for e in d["events"] if e["key"] == step)
     for need in e.get("after", []):
