@@ -489,6 +489,23 @@ impl Canvas<'_> {
                 .map(|(w, h)| w.off(x, z) + h)
                 .fold(9.0, f32::min)
         });
+        // where a second lane comes in, or this one ends, all wheels go their own way
+        let meet = self.wide(|x, z| {
+            let (mut one, mut two) = (9.0f32, 9.0f32);
+            for (w, h) in &half {
+                let d = w.off(x, z) + h;
+                let end = |p: &[f32; 2]| (p[0] - x).hypot(p[1] - z) - 0.9;
+                let ends = [w.line.first(), w.line.last()];
+                two = ends.into_iter().flatten().map(end).fold(two, f32::min);
+                if d < one {
+                    two = two.min(one);
+                    one = d;
+                } else {
+                    two = two.min(d);
+                }
+            }
+            two
+        });
         let way = self.wide(|x, z| ways.iter().map(|w| w.off(x, z)).fold(9.0, f32::min));
         let mut earth: Vec<bool> = (0..n)
             .map(|k| way[k] < (self.n2[k] - 0.5) * 1.3 + (self.n3[k] - 0.5) * 0.5)
@@ -499,12 +516,29 @@ impl Canvas<'_> {
             .filter(|w| touches(&w.0, 2.0))
             .map(|w| Layer::new("earth", w.0.clone(), Some(w.1)))
             .collect();
-        if !paths.is_empty() {
-            let d = self.wide(|x, z| paths.iter().map(|w| w.off(x, z)).fold(9.0, f32::min));
+        // a drove is one broad band: worn bare in the middle, thin grass towards its sides
+        let bands: Vec<(Layer, f32)> = l
+            .droves
+            .iter()
+            .filter(|w| touches(&w.0, w.1 * 0.5 + 2.0))
+            .map(|w| (Layer::new("drove", w.0.clone(), Some(w.1)), w.1 * 0.5))
+            .collect();
+        if !bands.is_empty() {
+            let q = self.wide(|x, z| {
+                let of = bands.iter().map(|(w, h)| (w.off(x, z) + h) / h);
+                of.fold(9.0, f32::min)
+            });
+            let slow = self.more(190.0, 25, 2);
             for (k, e) in earth.iter_mut().enumerate() {
-                *e |= d[k] < (self.n2[k] - 0.5) * 0.55 + (self.n3[k] - 0.5) * 0.35 - 0.05;
+                *e |= q[k] < 0.60 + (slow[k] - 0.5) * 0.7 + (self.n3[k] - 0.5) * 0.07;
             }
         }
+        // metres from the next rut that goes along with it
+        let rut = if paths.is_empty() {
+            vec![9.0; n]
+        } else {
+            self.wide(|x, z| paths.iter().map(|w| w.off(x, z)).fold(9.0, f32::min))
+        };
         for r in &l.yards {
             for j in 0..BH {
                 for i in 0..BW {
@@ -516,11 +550,8 @@ impl Canvas<'_> {
             }
         }
         // between the wheels the grass has been left alone, here and there
-        let crown = self.more(54.0, 27, 2);
-        for (k, e) in earth.iter_mut().enumerate() {
-            *e &= lane[k] > 0.34 + (self.n3[k] - 0.5) * 0.3 || crown[k] < 0.55;
-        }
-        clean(&mut earth, 5, 2);
+        let crown = self.more(170.0, 27, 2);
+        clean(&mut earth, 13, 5);
         // trodden earth: two broad tones, calm enough to fight on; what tells of its use are the ruts
         let grain = self.more(7.0, 23, 1);
         for k in 0..n {
@@ -532,13 +563,17 @@ impl Canvas<'_> {
                     b if b < 0.33 => 2.6,
                     _ => 3.3,
                 };
-                let off = lane[k] - 0.74 + (self.n2[k] - 0.5) * 0.22;
-                if self.n2[k] + crown[k] * 0.5 > 0.58 {
-                    if off.abs() < 0.085 {
-                        lev = 2.0;
-                    } else if off > 0.0 && off < 0.17 {
-                        lev = 4.4;
-                    }
+                let off = if meet[k] < 1.9 {
+                    9.0
+                } else {
+                    lane[k] - 0.74 + (self.n2[k] - 0.5) * 0.22
+                };
+                let deep = rut[k] + (self.n2[k] - 0.5) * 0.16;
+                let kept = self.n2[k] + crown[k] * 0.5 > 0.50;
+                if kept && (off.abs() < 0.085 || deep < 0.0) {
+                    lev -= 1.1;
+                } else if kept && ((off > 0.0 && off < 0.15) || deep < 0.035) {
+                    lev += 0.8;
                 }
                 if grain[k] > 0.80 {
                     lev -= 1.0;
@@ -557,15 +592,16 @@ impl Canvas<'_> {
             let weeds = self.more(64.0, 29, 3);
             let d = self.wide(|x, z| field.iter().map(|w| w.off(x, z)).fold(9.0, f32::min));
             for j in 0..BH {
-                let (gz, z) = (self.gy + j as i32, self.z(j));
-                let sway = (z * 0.35).sin() * 0.25;
+                let z = self.z(j);
                 for i in 0..BW {
                     let k = j * BW + i;
                     if earth[k] || d[k] > (self.n2[k] - 0.5) * 0.9 + (self.n3[k] - 0.5) * 0.5 {
                         continue;
                     }
-                    let along = ((self.x(i) + sway) * 2.2).floor() as i32;
-                    let turn = gz + along + bow(self.x(i), z);
+                    let x = self.x(i);
+                    let row = Row::at(x, z);
+                    let along = ((x * row.dir.1 - z * row.dir.0) * 2.2).floor() as i32;
+                    let turn = row.px.floor() as i32 + along;
                     // up the field and down again: every other swathe lies the other way
                     let swathe = 0.35 - 0.7 * f32::from(turn.div_euclid(98) % 2 != 0);
                     let l0 = match turn.rem_euclid(7) {
@@ -575,7 +611,7 @@ impl Canvas<'_> {
                         _ => 3.0,
                     };
                     let bright = if self.n3[k] > 0.62 { 0.4 } else { 0.0 };
-                    let soil = self.n3[k] < 0.26 || (turn.rem_euclid(98) < 3 && self.n3[k] < 0.6);
+                    let soil = self.n3[k] < 0.26 || (row.edge < 0.10 + self.n3[k] * 0.35);
                     if weeds[k] + (self.n3[k] - 0.5) * 0.12 > 0.67 {
                         // the grass comes back first
                         continue;
@@ -590,6 +626,17 @@ impl Canvas<'_> {
             }
         }
         self.turf(&earth, t.grass);
+        // between the wheels it is left alone, in long strips that no edge sets off; and the ruts go on
+        // where the band is green
+        for k in 0..n {
+            let strip = lane[k] < 0.33 + (self.n3[k] - 0.5) * 0.34 - (1.9 - meet[k]).max(0.0);
+            if earth[k] && strip && crown[k] + (self.n3[k] - 0.5) * 0.2 > 0.52 {
+                self.ramp[k] = t.grass;
+                self.lev[k] = 2.7 + (self.n2[k] - 0.5) * 1.8;
+            } else if !earth[k] && self.ramp[k] == t.grass && rut[k] < 0.0 {
+                self.lev[k] = (self.lev[k] - 1.1).max(1.4);
+            }
+        }
         self.ploughed(l, &earth);
         // tufts drawn into the meadow
         let dens = self.more(40.0, 7, 2);
@@ -1638,8 +1685,9 @@ impl Canvas<'_> {
         many(9.0, &mut |d, x, z, k| {
             if self.ramp[k] == t.stubble {
                 let (cell, lev) = (one(d, &c.stub), d.range(-1.0, 0.7));
-                let by = bow(x, z) as f32 / PZ;
-                let z = ((z + by) / 0.36).round() * 0.36 - by;
+                let row = Row::at(x, z);
+                let to = ((row.px / 10.5).round() * 10.5 - row.px) / PZ;
+                let (x, z) = (x + row.dir.0 * to, z + row.dir.1 * to);
                 b.card(d, [x, 0.0, z], cell, t.stubble, lev, (0, 0, 0));
             }
         });
@@ -1674,6 +1722,14 @@ impl Canvas<'_> {
                 }
             });
         }
+        // what grows again on the trodden band, thicker towards its sides
+        let of_old = self.herds(l);
+        many(3.4, &mut |d, x, z, k| {
+            if self.ramp[k] == t.earth && of_old[k] < 0.0 && d.unit() < 0.75 + of_old[k] * 0.22 {
+                let (cell, lev) = (one(d, &c.grass), d.range(-0.8, 0.6));
+                b.card(d, [x, 0.0, z], cell, t.grass, lev, (0, 1, 0));
+            }
+        });
         // islands of long grass
         many(1.0 / 46.0, &mut |d, x, z, k| {
             if meadow(k) && self.s[k] > -4.0 {
@@ -1693,4 +1749,30 @@ type Square = (i32, i32);
 /// How far the plough has strayed from a straight line, in pixels: no field is ruled with a ruler.
 fn bow(x: f32, z: f32) -> i32 {
     (13.0 * (x * 0.085 + z * 0.021).sin() + 6.0 * (x * 0.23 - z * 0.05).sin()).round() as i32
+}
+/// Where a place lies in a stubble field: it was cut in strips, each in a direction of its own.
+struct Row {
+    /// across the rows, in pixels
+    px: f32,
+    /// that way, as x and z
+    dir: (f32, f32),
+    /// metres to the next strip
+    edge: f32,
+}
+impl Row {
+    fn at(x: f32, z: f32) -> Self {
+        let u = x * 0.93 + z * 0.37 + 0.6 * (z * 0.21).sin();
+        let turn: f32 = match (u / 12.0).floor().rem_euclid(3.0) as i32 {
+            0 => 0.16,
+            1 => 1.02,
+            _ => -0.52,
+        };
+        let dir = turn.sin_cos();
+        let own = u.rem_euclid(12.0);
+        Self {
+            px: (x * dir.0 + z * dir.1) * PZ + bow(x, z) as f32 * 0.6,
+            dir,
+            edge: own.min(12.0 - own),
+        }
+    }
 }

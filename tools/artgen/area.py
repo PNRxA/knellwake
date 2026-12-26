@@ -11,6 +11,8 @@ PX=46.; SP=.64; CP=.768375; YS=1.2; PZ=PX*SP; BAY=2.25
 def finish(v,extra):
     """area.json: everything the client needs besides the pictures"""
     A,geo,name,out,X0,Z0,WX,WZ,W,H,MOON,place,lights,wicks,walk,runs=(v[k] for k in 'A geo name out X0 Z0 WX WZ W H MOON place lights wicks walk runs'.split())
+    for p in place:        # no two tables next to each other laid alike
+        if p[0]=='trestle_table': p[0]=('trestle_table','table_alms','table_linen')[int(p[1]*.27+p[2]*.13)%3]
     desc=dict(name=name,title=A.get('title',name),rect=[float(X0),float(Z0),WX,WZ],moon=MOON,look=A.get('look',{}),weather=A.get('weather',{}),place=place,lights=lights,wicks=wicks,walk=[p.tolist() for p in walk],props=[[p['mesh'],*p['at'],p.get('yaw',0),p.get('scale',1)] for p in geo.get('props',[])],straw=[i for i,g in enumerate(geo.get('gates',[])) if g['key']=='straw_wall'],bank=next(([round((g['wall'][0]+g['wall'][2])/2,2),round(abs(g['wall'][2]-g['wall'][0])/2,2),g['wall'][1],3.2] for g in geo.get('gates',[]) if g['key']=='to_sea'),[0,0,0,0]),gates=[g['wall'] for g in geo.get('gates',[])],dry=[c['rect'] for c in A.get('courts',[]) if c.get('north')=='inn'],walls=[[*map(lambda v:round(float(v),3),(*a,*b))] for a,b,_ in runs],spawns=A.get('spawns',geo.get('spawns',[])),**extra)
     json.dump(desc,open(out+'area.json','w')); print(name,W,'x',H,'px',len(place),'modules',len(lights),'lights',len(wicks),'wicks',{f:os.path.getsize(out+f)//1024 for f in os.listdir(out)})
 def build(path):

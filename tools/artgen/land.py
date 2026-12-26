@@ -61,10 +61,11 @@ def build(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights
     for g in geo.get('gates',[]):
         if name=='mill_brook': continue      # a ford under water has no posts
         x0,z0,x1,z1,_=g['wall']; put('gatepost',min(x0,x1)-.1,z0,0,1.1,1.1,1.1); put('gatepost',max(x0,x1)+.1,z0,0,1.1,1.1,1.1)
+        if g['key']=='to_sea': LAND['ways'].append([[[(x0+x1)/2,z0+3],[(x0+x1)/2-.4,z0-2.5],[(x0+x1)/2+.6,z0-6],[(x0+x1)/2+.2,z0-13]],3.6])      # the road goes on
     swap=A.get('swap',{}); HIGH=dict(cellar_mound=1.3,rowan_a=2.6,rowan_b=2.6,rowan_dead=2.4,haycock=1.4,elm_a=2.6,elm_b=2.6,nest_tree=3.6,hollow_elm=3.,root_arch=2.4,maypole=2.6,barn_post=3.2,grain_bin=.9,village_oven=1.4,toll_booth=2.0,harrow_post=2.4,hay_rick=2.2,cider_press=2.6,cask_stack=1.6,barn=3.4,gatepost=1.8)
     solid=[(p['at'][0],p['at'][1],p.get('r',.5)) for p in geo.get('props',[])]
     for p in geo.get('props',[])+[dict(mesh=v[0],at=v[1:3],yaw=v[3] if len(v)>3 else 0,scale=v[4] if len(v)>4 else 1) for v in A.get('props',[])]:
-        k=A.get('swap_at',{}).get('%g,%g'%tuple(p['at']),swap.get(p['mesh'],p['mesh'])); (x,z),yaw,s=p['at'],p.get('yaw',0),p.get('scale',1); put(k,x,z,yaw,s,s,s,HIGH.get(k,0))
+        k=A.get('swap_at',{}).get('%g,%g'%tuple(p['at']),swap.get(p['mesh'],p['mesh'])); (x,z),yaw,s=p['at'],p.get('yaw',0),p.get('scale',1); put(k,x,z,yaw+(26 if int(z//2)%2 else -26)*(k=='hurdle' and abs(yaw)==90),s*(1.09 if k=='hurdle' and abs(yaw)==90 else 1),s,s,HIGH.get(k,0))      # (a row that leads away from us stands in zigzag: edge on nobody would see it)
         if k in('rowan_a','rowan_b','apple_tree_a','apple_tree_b'): tree(k,x,z,s)
         if k=='rowan_dead': LAND['bare'].append(n2(x,z))
         rr=dict(haycock=1.1,cider_press=1.5,cask_stack=1.0,wain=1.1,wreck=1.0).get(k)

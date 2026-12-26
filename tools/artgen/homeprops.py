@@ -45,6 +45,20 @@ def table(m):             # bread, a jug, a candle, five cups: one too many, or 
         for z in (-.32,.32): m.add(tube([(x,.70,z),(x*1.04,0,z*1.08)],[.055,.045],6),'wood',bias=.7)
     m.add(box((0,.22,0),(.78,.03,.03)),'wood',bias=.6); m.add(ell((-.28,.82,.05),(.20,.085,.13)),'must',bias=.9); m.add(ell((-.12,.80,.10),(.06,.05,.09)),'wax',bias=-.4); m.add(tube([(.30,.77,-.12),(.30,.86,-.12),(.30,.98,-.12),(.30,1.03,-.12)],[.075,.105,.075,.085],10),'bronze',bias=1.2); m.add(tube([(.38,.96,-.12),(.46,.92,-.12),(.40,.83,-.12)],[.016]*3,5),'bronze',bias=1.4)
     [m.add(tube([(x,.77,z),(x,.86,z)],[.040,.046],8),'wood',bias=2.) for x,z in ((-.70,.25),(-.62,-.24),(.05,-.26),(.62,.20),(.12,.27))]; m.add(tube([(.58,.77,-.14),(.58,.79,-.14)],[.09,.09],9),'iron',bias=1.4); m.add(tube([(.58,.78,-.14),(.58,.95,-.14)],[.036,.030],7),'wax',bias=.6); m.add(tube([(.58,.96,-.14),(.585,1.03,-.14),(.58,1.10,-.14)],[.012,.026,.002],7),'fire',bias=2.4)
+def boards(m):            # the bare table
+    m.add(box((0,.72,0),(.98,.045,.46),bev=.12),'wood',bias=1.1); [m.add(box((0,.767,z),(.96,.004,.006)),'ink') for z in (-.15,.15)]; m.add(box((0,.22,0),(.78,.03,.03)),'wood',bias=.6)
+    [m.add(tube([(x,.70,z),(x*1.04,0,z*1.08)],[.055,.045],6),'wood',bias=.7) for x in (-.78,.78) for z in (-.32,.32)]
+def table_alms(m):        # loaves in a row for whoever comes, a basket, a stack of bowls; one loaf is gone
+    boards(m); [m.add(ell((-.74+.27*k,.83,-.10),(.115,.075,.15)),'must',bias=.7+.3*(k%2)) for k in (0,1,3)]; [m.add(box((-.74+.27*k,.895,-.10),(.07,.006,.012),(0,30,0)),'wax',bias=.2) for k in (0,1,3)]
+    m.add(tube([(.60,.77,-.05),(.60,.88,-.05),(.60,.95,-.05)],[.16,.21,.20],12),'wicker',bias=.8); [m.add(ell((.60+a,.97,-.05+b),(.075,.065,.075)),'apple',bias=.6) for a,b in ((-.08,-.05),(.08,-.03),(.0,.08))]
+    for k in range(4): m.add(tube([(-.30,.77+.032*k,.24),(-.30,.80+.032*k,.24)],[.075,.105],10),'bone',bias=.3+.5*(k%2))
+    [m.add(tube([(x,.77,z),(x,.80,z)],[.07,.10],10),'bone',bias=.9) for x,z in ((.05,.24),(.36,.28))]
+def table_linen(m):       # where they bound up wounds: rolls of linen, a bowl, a strip that hangs down, herbs, a candle
+    boards(m); m.add(box((-.45,.772,.0),(.40,.008,.36)),'wax',bias=.2); m.add(box((-.62,.60,.468),(.12,.17,.008),(0,0,3)),'wax',bias=-.1)
+    for x,z,y in ((-.70,-.16,.83),(-.52,-.16,.83),(-.61,-.16,.94)): m.add(tube([(x,y,z-.11),(x,y,z+.11)],[.075,.075],10),'wax',bias=.9); m.add(ell((x,y,z+.112),(.03,.03,.006)),'bone',bias=-1.)
+    m.add(tube([(.12,.77,.08),(.12,.84,.08),(.12,.87,.08)],[.12,.20,.21],14),'bronze',bias=.8); m.add(ell((.12,.862,.08),(.17,.012,.17)),'glassb',bias=.4); m.add(box((.33,.79,.22),(.10,.012,.05),(0,24,0)),'gore',bias=.4)
+    [m.add(tube([(.62+.05*k,.78,.20-.03*k),(.70+.05*k,.80,-.02-.03*k),(.72+.06*k,.80,-.20)],[.012,.020,.006],5),'moss',bias=.6+.3*(k%2)) for k in range(5)]
+    m.add(tube([(-.18,.77,-.22),(-.18,.93,-.22)],[.036,.030],7),'wax',bias=.6); m.add(tube([(-.18,.94,-.22),(-.175,1.01,-.22),(-.18,1.08,-.22)],[.012,.026,.002],7),'fire',bias=2.4)
 def bench(m): m.add(box((0,.42,0),(.90,.04,.16),bev=.2),'wood',bias=1.2); [m.add(box((x,.20,0),(.04,.20,.13)),'wood',bias=.5) for x in (-.66,.66)]
 def stool(m): m.add(tube([(0,.42,0),(0,.49,0)],[.20,.21],11),'wood',bias=1.5); [m.add(tube([(.12*np.sin(a),.43,.12*np.cos(a)),(.21*np.sin(a),0,.21*np.cos(a))],[.030,.026],5),'wood',bias=.8) for a in (.4,2.5,4.6)]
 def bunk(m):              # somebody has got up in a hurry
@@ -125,7 +139,7 @@ def toys(m):              # a horse, a cart, three knights and a bell; somebody 
     m.add(tube([(.05,0,.26),(.05,.05,.26),(.05,.075,.26)],[.050,.032,.012],9),'gold',bias=.8)
 if __name__=='__main__':
     M=dict(inn_wall=lambda m:inn_wall(m,0),inn_window=lambda m:inn_wall(m,1),inn_shelf=lambda m:inn_wall(m,2),inn_pegs=lambda m:inn_wall(m,3),inn_side=inn_side,inn_rail=inn_rail)
-    P=dict(hearth=hearth,table=table,bench=bench,stool=stool,bunk=bunk,anvil=anvil,workbench=workbench,rug=rug,trestle_table=table,pallet=bunk,kettle=kettle_stool,woodpile=woodpile,herbs=herbs,trapdoor=trapdoor,manger=manger,kettle_stool=kettle_stool,
+    P=dict(hearth=hearth,table=table,bench=bench,stool=stool,bunk=bunk,anvil=anvil,workbench=workbench,rug=rug,trestle_table=table,table_alms=table_alms,table_linen=table_linen,pallet=bunk,kettle=kettle_stool,woodpile=woodpile,herbs=herbs,trapdoor=trapdoor,manger=manger,kettle_stool=kettle_stool,
         hearse=hearse,wax_table=wax_table,osk_shelf=osk_shelf,tool_wall=tool_wall,dresser=dresser,bedroll=bedroll,bedroll_b=lambda m:bedroll(m,'plumcloth',.3),bedroll_c=lambda m:bedroll(m,'moss',.6),dog_bed=dog_bed,runner=runner,toys=toys)
     for n,b in M.items(): weapon(n,b,False)
     for n,b in P.items(): weapon(n,b)

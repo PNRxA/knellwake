@@ -1276,8 +1276,8 @@ impl Canvas<'_> {
                         }
                     }
                     (Kind::Mud, d) => {
-                        let l = 3.4 + (self.n3[k] - 0.5) * 2.2 + (self.n2[k] - 0.5) * 1.6;
-                        (ink.earth, if d > -0.2 { l + 1.0 } else { l.max(2.3) }, 128)
+                        let l = 3.75 + (self.n3[k] - 0.5) * 2.6 + (self.n2[k] - 0.5) * 2.2;
+                        (ink.earth, if d > -0.2 { l + 1.0 } else { l.max(3.05) }, 128)
                     }
                     // trodden: pale and bare in the middle, darker towards the grass; under laid stones it is dark
                     (kind, d) => {
@@ -1294,7 +1294,7 @@ impl Canvas<'_> {
                         // an open place, not a way: hollows and backs in soft steps, clods, grass that comes in from the rim
                         if !laid && middle.is_none() {
                             let land = self.n1[k] * 0.55 + self.n2[k] * 0.30 + self.n3[k] * 0.22;
-                            l = 2.9 + ((land - 0.34) * 7.0).clamp(0.0, 3.0);
+                            l = 3.05 + ((land - 0.36) * 7.0).clamp(0.0, 2.8);
                             let g = grain(5, 3, 48);
                             if g < 0.07 {
                                 l += if gy.rem_euclid(3) == 0 { 1.5 } else { -0.8 };
@@ -2191,13 +2191,15 @@ impl Canvas<'_> {
             // (boards stay dry)
             *w &= *r != p.ink.wood;
         }
+        // (what stands under water already has no edge of its own)
+        let old: Vec<bool> = self.ramp.iter().map(|r| *r == p.ink.water).collect();
         for k in 0..BW * BH {
-            if !wa[k] {
+            if !wa[k] || old[k] {
                 continue;
             }
             self.ramp[k] = p.ink.water;
             self.wet[k] = 255;
-            let there = |o: Option<usize>| o.is_none_or(|q| wa.get(q).is_none_or(|x| *x));
+            let there = |o: Option<usize>| o.is_none_or(|q| wa.get(q).is_none_or(|x| *x) || old[q]);
             self.lev[k] = if !there(k.checked_sub(BW)) {
                 0.4
             } else if !there(k.checked_add(BW)) {

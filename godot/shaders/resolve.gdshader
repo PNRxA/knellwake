@@ -189,10 +189,10 @@ void fragment() {
 			float s = y < 1.0 ? mix(a.r, a.g, clamp(y, 0.0, 1.0)) : (y < 2.0 ? mix(a.g, a.b, y - 1.0) : a.b * clamp(3.2 - y, 0.0, 1.0));
 			float e = s * moon + (bayer(w) - 0.5) * 0.035; o += shaft_color * (e > 0.27 ? 2.0 : (e > 0.13 ? 1.0 : 0.0));
 		}
-		if (bank.y > 0.0 && wp.z < bank.z + 1.6 && (wp.y < 0.06 || wp.z < bank.z - 0.4) && abs(wp.x - bank.x) < bank.y + 3.0) {      // it lies there in slow flat billows, and a tongue of it licks out under the hurdle
-			vec2 g = floor(wp.xz * vec2(PPM, PPM * SP)); float n = vnoise(vec2((g.x + tick * 0.7) / 90.0, g.y / 24.0)) * 0.6 + vnoise(vec2((g.x - tick * 0.5) / 34.0, g.y / 9.0) + 7.0) * 0.4;
-			float e = min((bank.y + 2.0 - abs(wp.x - bank.x)) / 2.6, (bank.z - wp.z) / bank.w + 0.42) + (n - 0.5) * 1.5 - max(wp.y - 0.5, 0.0) * 0.30 - max(wp.z - bank.z, 0.0) * 0.55 + (bayer(w) - 0.5) * 0.08;
-			o = mix(o, n > 0.56 ? vec3(0.90, 0.88, 0.87) : vec3(0.76, 0.76, 0.81), e > 1.05 ? 0.94 : (e > 0.72 ? 0.74 : (e > 0.44 ? 0.46 : (e > 0.20 ? 0.20 : 0.0))));
+		if (bank.y > 0.0 && wp.z < bank.z - 0.4 && wp.y < 2.0 && abs(wp.x - bank.x) < bank.y + 9.0) {      // it lies low and even, thicker the further back; crowns stand out of it, and the first of the road is seen
+			vec2 g = floor(wp.xz * vec2(PPM, PPM * SP)); float n = vnoise(vec2((g.x + tick * 0.5) / 150.0, g.y / 30.0)) * 0.65 + vnoise(vec2((g.x - tick * 0.35) / 64.0, g.y / 15.0) + 7.0) * 0.35;
+			float e = smoothstep(0.2, bank.w * 1.5, bank.z - wp.z) * smoothstep(bank.y + 9.0, bank.y - 1.0, abs(wp.x - bank.x)) * (1.0 - smoothstep(0.7, 2.0, wp.y)) * (0.64 + 0.34 * n);
+			o = mix(o, vec3(0.80, 0.78, 0.76), floor(e * 9.0 + bayer(w)) / 9.0);
 		}
 		if (day > 0.5) {       // the land fades into bright haze behind the edge
 			rc++; float far = airy(wp.xz).a; float e = far + (bayer(w) - 0.5) * 0.10; o = mix(o, fog_color, e > 0.62 ? 0.42 : (e > 0.40 ? 0.26 : (e > 0.20 ? 0.12 : 0.0)));
