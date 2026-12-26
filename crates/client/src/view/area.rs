@@ -856,6 +856,7 @@ impl Area {
             f.near(&self.assets, &self.live, self.live.jumped);
             f.char(&fx.take_burnt(), true);
             f.char(&fx.take_grown(), false);
+            f.rims(&fx.hot_rims());
             f.tick(if still { (tk / 4.0).floor() * 4.0 } else { tk }, self.gust);
         }
         self.things.part(behind);

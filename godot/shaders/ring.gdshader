@@ -1,12 +1,14 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, skip_vertex_transform, fog_disabled, shadows_disabled;
 #include "common.gdshaderinc"
+#include "warned.gdshaderinc"
 // Rose window of light on the floor: two rims, twelve lancets with tracery, a small inner rose. One-pixel lines.
 instance uniform float draw = 0.0; instance uniform float heat = 0.0; instance uniform float gone = 0.0; instance uniform float thin = 0.0; /* 1: only the rim is left */ uniform float tick = 0.0; uniform float r_a; instance uniform float R = 5.0;
 varying vec2 q;
 void vertex() { q = VERTEX.xz * 2.4 * R; vec3 w = (MODEL_MATRIX * vec4(q.x, 0.0, q.y, 1.0)).xyz; w.y *= YS; VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz; VERTEX.z += 0.03; NORMAL = vec3(0.0, SP, CP); }
 float ln(float d, float w) { return step(abs(d), w); }
 void fragment() {
+	if (on_rim(VERTEX, INV_VIEW_MATRIX)) discard;
 	float r = length(q) / R, a = atan(q.y, q.x); float px = 0.60 / PPM / R * (1.0 + 0.55 * abs(q.y) / max(length(q), 0.01)); float prog = abs(fract(a / TAU + 0.25) * 2.0 - 1.0); if (prog > draw * 1.25) discard;
 	if (gone > 0.0 && hash1(FRAGCOORD.xy / 2.0) < gone * 1.2) discard;
 	float on = 0.0, l = 3.0;
