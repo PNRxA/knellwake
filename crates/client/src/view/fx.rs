@@ -410,6 +410,8 @@ pub struct Fx {
     pub centre: V3,
     /// earth and grass do not crack like stone
     pub soil: bool,
+    /// what falls out of the sky where the game says it is skulls
+    pub sky: Option<&'static str>,
     warnings: Vec<Warning>,
     novas: Vec<Nova>,
     tolls: Vec<Toll>,
@@ -514,6 +516,7 @@ impl Fx {
             sea: false,
             centre: V3::ZERO,
             soil: false,
+            sky: None,
             warnings: vec![],
             novas: vec![],
             tolls: vec![],
@@ -1627,6 +1630,11 @@ impl Fx {
     }
     /// Something falls from high above and is on the floor in `dur` seconds.
     pub fn fall(&mut self, mesh: &str, p: V3, size: f32, dur: f32, hot: bool) {
+        // by day nobody throws skulls: a bough out of her tree, a sheaf off his back
+        let (mesh, size, hot) = match self.sky.filter(|_| mesh == "skull") {
+            Some(m) => (m, 1.0, false),
+            None => (mesh, size, hot),
+        };
         let mut node = self.a.named(mesh, 13.0, 90 + self.falling.len() % 20);
         self.root.add_child(&node);
         node.set_visible(false);
@@ -2112,9 +2120,18 @@ impl Fx {
             }
             if c.t > c.life {
                 c.fade += dt * 2.2;
-                param(&mut c.node, "fade", c.fade.clamp(0.001, 1.0));
             }
             let long = c.half.x.max(c.half.y).max(c.half.z);
+            // Small ones shrink away: eaten into, a clod of ten pixels has two holes and looks at us.
+            let small = long < 0.32;
+            if c.fade > 0.0 && !small {
+                param(&mut c.node, "fade", c.fade.clamp(0.001, 1.0));
+            }
+            let shape = if small {
+                c.b * Basis::from_scale(V3::splat((1.0 - c.fade).max(0.02)))
+            } else {
+                c.b
+            };
             let near = 1.0 - (c.p.y / 1.6).min(1.0);
             if near > 0.05 && c.fade < 0.5 && long > 0.08 {
                 shades.push((c.p, long * near, (long * 0.55).max(c.r * 1.3) * near));
@@ -2124,7 +2141,7 @@ impl Fx {
             if k != c.tick {
                 c.tick = k;
                 c.node
-                    .set_global_transform(Transform3D::new(c.b, snap(c.p)));
+                    .set_global_transform(Transform3D::new(shape, snap(c.p)));
             } else if !c.rest {
                 c.node.set_global_position(snap(c.p));
             }

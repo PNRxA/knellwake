@@ -936,6 +936,11 @@ impl View {
         };
         let cocks = self.figures.values().filter(throws);
         self.fx.cocks = cocks.map(|f| f.pose.pos).collect();
+        self.fx.sky = self.figures.values().find_map(|f| match f.kind {
+            Kind::MotherRook => Some("fall_bough"),
+            Kind::OldHarrow => Some("fall_sheaf"),
+            _ => None,
+        });
         // Mother Rook stays up there as long as one root holds her tree; the Reeve's scales spill what was in them
         let holds: Vec<V3> = self
             .figures
