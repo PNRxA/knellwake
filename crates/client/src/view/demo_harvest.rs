@@ -733,6 +733,24 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
         f.scales = dress;
         f.had = dress;
     }
+    // the eel in the whole picture: whom he means, and what is announced
+    if kind == Kind::EelFather && matches!(what, "bite" | "coil" | "spray") {
+        let (f, side) = (way, V3::new(way.z, 0.0, -way.x));
+        let at = c + f * 5.0;
+        let marks: Vec<V3> = match what {
+            "coil" => (-2..=2).map(|k| at + side * (k as f32 * 3.0)).collect(),
+            _ => vec![at],
+        };
+        let size = if what == "coil" { 1.7 } else { 2.4 };
+        for m in &marks {
+            v.fx.warn(Shape::Circle(size), *m, 0.0, 1.5);
+        }
+        let j = s.add(v, Kind::Warden(set(2)), at, face + 3.1, vec![]);
+        v.me = Some(s.actors[j].id);
+        if let Some(e) = v.figure_mut(s.actors[i].id) {
+            e.net = Some(marks[0]);
+        }
+    }
     // `--set=1`: high water
     if matches!(kind, Kind::Buoyman | Kind::EelFather)
         && let Some(f) = v.figure_mut(s.actors[i].id)

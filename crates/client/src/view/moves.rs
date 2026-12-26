@@ -819,7 +819,7 @@ static T_EELBITE: Move = beast(1.1, 1.9, &[(0.10, Cue::Splash(20)), (1.1, Cue::S
 static T_EELSPRAY: Move = beast(1.2, 2.1, &[(0.12, Cue::Splash(18)), (1.2, Cue::Splash(12))]);
 static T_EELCOIL: Move = beast(
     1.4,
-    2.2,
+    2.9,
     &[
         (0.2, Cue::Splash(20)),
         (1.38, Cue::Splash(24)),

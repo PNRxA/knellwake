@@ -3,6 +3,8 @@
 
 use super::*;
 
+/// Seconds between two marks of a row, as in the rules.
+const LETTER: f32 = knell_sim::LETTER;
 /// Pieces of the Eel Father between head and tail.
 const EEL: usize = 11;
 /// Links from the buoy down to whoever hangs from it.
@@ -622,18 +624,9 @@ impl Beast {
                 wave *= 0.6;
             }
             Some(Act::EelCoil) => {
-                // a hoop of him stands across the wall, higher and higher, and comes down
-                hoop = Some(tr(
-                    n.u,
-                    &[
-                        (0.0, -0.5),
-                        (1.0, 1.0),
-                        (1.14, 1.08),
-                        (1.30, 0.04),
-                        (1.7, 0.0),
-                        (2.1, -0.6),
-                    ],
-                ));
+                // a hoop of him stands across the way, over whoever he means; it comes down from one end to the other, as the
+                // marks do (`net`: the first of them)
+                hoop = Some(n.u);
                 wave = 0.0;
             }
             _ => {}
@@ -644,21 +637,38 @@ impl Beast {
             self.at[3] = Some(x);
         }
         let size = |k: f32| 0.98 - 0.42 * k * k;
-        if let Some(rise) = hoop {
+        if let Some(u) = hoop {
+            let first = n.pull.unwrap_or(v(-6.0, 0.0, 4.2)).limit_length(Some(11.0));
+            let (half, over) = (first.x.abs().clamp(3.0, 6.4) + 0.5, first.z);
+            let from = if first.x < 0.0 { -1.0 } else { 1.0 };
+            let c = |k: f32| {
+                // (every place on it comes down a little later than the one before)
+                let u = u - k * 4.0 * LETTER;
+                let rise = tr(
+                    u,
+                    &[
+                        (0.0, -0.5),
+                        (0.9, 1.0),
+                        (1.14, 1.08),
+                        (1.32, 0.04),
+                        (1.7, 0.0),
+                        (2.1, -0.6),
+                    ],
+                );
+                let a = PI * k;
+                v(
+                    from * half * a.cos(),
+                    2.9 * rise * a.sin().powf(0.7) + 0.25 * (rise - 1.0),
+                    over + 0.25 * (k * 9.0).sin(),
+                )
+            };
             for i in 0..EEL {
-                let c = |k: f32| {
-                    let a = PI * k;
-                    v(
-                        -3.6 * a.cos(),
-                        2.7 * rise * a.sin() + 0.2 * (rise - 1.0),
-                        0.25 * (k * 9.0).sin(),
-                    )
-                };
                 let (p, q) = (c(i as f32 / EEL as f32), c((i + 1) as f32 / EEL as f32));
                 self.at[4 + i] = body(p, q, 0.92);
             }
+            let rise = c(0.5).y / 2.9;
             self.at[2] = None;
-            self.head = v(0.0, 1.6 * rise.max(0.3), 0.0);
+            self.head = v(0.0, 1.6 * rise.max(0.3), over);
         } else if let Some((a, m, h, gape)) = neck {
             let c = |k: f32| a.lerp(m, k).lerp(m.lerp(h, k), k);
             for i in 0..EEL {

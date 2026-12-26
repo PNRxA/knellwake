@@ -2590,7 +2590,13 @@ impl Figure {
         // some fly, some swim, one is only seen in it, and the Tidewife sees to it herself
         let own = matches!(
             self.kind,
-            Kind::Rook | Kind::MotherRook | Kind::Strandling | Kind::Tidewife | Kind::Twin(_)
+            Kind::Rook
+                | Kind::MotherRook
+                | Kind::Strandling
+                | Kind::Tidewife
+                | Kind::Twin(_)
+                | Kind::EelFather
+                | Kind::Buoyman
         );
         self.sunk += (if own { 0.0 } else { depth.0 } - self.sunk) * k;
     }
