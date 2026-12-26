@@ -677,17 +677,19 @@ fn three_attacks_can_be_escaped() {
     let (mut tried, mut stuck) = (0, std::collections::BTreeMap::<String, u32>::new());
     let mut out = vec![];
     let (mut waited, mut other) = (0, 0);
-    // (And once more in the graveyard, among its stones: how often is one cornered there?)
-    let yard = c.area_by_key("graveyard").unwrap();
-    let stones = yard
-        .def
-        .props
-        .iter()
-        .filter(|p| p.mesh.starts_with("grave_"));
-    let stones: Vec<V2> = stones.map(|p| p.at).collect();
-    let rounds = c.areas.iter().map(|a| (a, false)).chain([(yard, true)]);
+    // (And once more in the graveyard, among its stones, and in the orchards, among the trees: how
+    // often is one cornered there?)
+    let narrow = [("graveyard", "grave_"), ("orchards", "apple_")];
+    let narrow = narrow.map(|(k, mesh)| {
+        let area = c.area_by_key(k).unwrap();
+        let of = area.def.props.iter().filter(|p| p.mesh.starts_with(mesh));
+        (area, of.map(|p| p.at).collect::<Vec<V2>>())
+    });
+    let open = c.areas.iter().map(|a| (a, vec![]));
+    let rounds = open.chain(narrow);
     let (mut among, mut cornered) = (0, 0);
-    for (area, narrow) in rounds {
+    for (area, stones) in rounds {
+        let narrow = !stones.is_empty();
         let groups = area
             .def
             .groups

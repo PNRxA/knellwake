@@ -207,6 +207,8 @@ pub struct Tried {
     pub downs: u32,
     /// Part of their health that each lost, over all.
     pub lost: f32,
+    /// The same for each group, until it was cleared.
+    pub each: Vec<(usize, f32)>,
     pub done: bool,
     /// Their level in the end.
     pub level: u8,
@@ -262,12 +264,19 @@ pub fn bots(c: &Arc<Content>, area: u8, party: Party, seed: u64, most: f32) -> T
     let main = main.fold(0u32, |b, (i, _)| b | 1 << i);
     let from = t.time;
     let mut tried = Tried::default();
+    let hurt = |t: &Table| {
+        let lost = |p: &knell_sim::trial::One| p.hurt / p.hero.stats.hp;
+        t.players.iter().map(lost).sum::<f32>() / players.max(1) as f32
+    };
+    let mut before = 0.0;
     while t.time - from < most && !tried.done {
         t.frame();
         let now = t.players[0].mirror.area.cleared;
         for i in 0..all {
             if now >> i & 1 == 1 && !tried.cleared.iter().any(|c| c.0 == i) {
                 tried.cleared.push((i, t.time - from));
+                tried.each.push((i, hurt(&t) - before));
+                before = hurt(&t);
             }
         }
         // (And the story of this place.)
@@ -286,8 +295,7 @@ pub fn bots(c: &Arc<Content>, area: u8, party: Party, seed: u64, most: f32) -> T
     tried.downs = t.players.iter().map(|p| p.downs).sum();
     tried.found = t.players[0].mirror.found.len();
     tried.crowd = t.players.iter().map(|p| p.crowd).max().unwrap_or(0);
-    let lost = |p: &knell_sim::trial::One| p.hurt / p.hero.stats.hp;
-    tried.lost = t.players.iter().map(lost).sum::<f32>() / players.max(1) as f32;
+    tried.lost = hurt(&t);
     if !tried.done {
         let p = &t.players[0];
         let foes = p

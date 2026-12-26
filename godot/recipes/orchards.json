@@ -1,5 +1,5 @@
 {
-  "id": 22, "act": 2, "key": "orchards", "name": "The Orchards", "line": "Nobody picked them. They fell anyway.", "level": 10, "danger": 1.8, "pieces": "act2", "seed": 4, "secs": [150, 480],
+  "id": 22, "act": 2, "key": "orchards", "name": "The Orchards", "line": "Nobody picked them. They fell anyway.", "level": 10, "danger": 1.7, "pieces": "act2", "seed": 4, "secs": [150, 480],
   "size": [208, 176],
   "ground": ["orchard", "mud"],
   "masses": { "thicket": 9, "rock": 2, "building": 1 },

@@ -41,6 +41,8 @@ The looks (`godot/assets/areas/<map>.json`) get: `masses` (each hole in the grou
 
 Bots play it three ways: one who only looks at what is seen on the way, one who goes to every pack, and four. A person is taken to be somewhere in between, 2.6 times as slow: **a guess, since nobody has played any of it**, so the length of a map is always given as a range (the graveyard: 8 to 20 minutes).
 
+`--cost`: only how much of their health each fight costs one alone and each of four (the mean of eight runs), to set `danger` (how hard they hit) and `sturdy` (how much they stand). Longer fights are fairer than harder blows: with `danger` alone the falls grow faster than the losses.
+
 How dangerous it is: the part of their health a bot loses for each pack that overlooks one blow in four (`Bot::lapse` 0.25), at the level of the map. Aim: about 10 % in the first map, 15 to 20 % in the graveyard, 30 % at the end of act 1. The mean of three runs, since one is much like dice. The tool always counts with the experience of the long campaign (`CONTENT.md`, "Acts"). It also sends bots three levels above the map (there should still be something to do) and two below (possible, but hard: in the graveyard 43 % a pack and 8 falls in three runs).
 
 `road.fields`, `road.skew`: more pieces between the fields, and how far they are turned from square. A pack `at` `abbey/2` is at the third spot of that place. `hazards` with `place`, `by`, `within`: only there. `danger`: as in an area.
@@ -59,13 +61,17 @@ How dangerous it is: the part of their health a bot loses for each pack that ove
 
 **The maps of act 2**, measured in the same way.
 
-| Map, seed | Metres | Hurried, s | Everywhere, s | Lost a pack | Person, min |
-| --- | --- | --- | --- | --- | --- |
-| `drove_road` 6 | 224 x 168 | 226 | 424 | 12 % | 10 to 18 |
-| `orchards` 4 | 208 x 176 | 227 | 353 | 15 % | 10 to 15 |
-| `mill_brook` 4 | 220 x 172 | 251 | 432 | 12 % | 11 to 19 |
+| Map, seed | Metres | Hurried, s | Everywhere, s | Lost a pack | Each of four | Person, min |
+| --- | --- | --- | --- | --- | --- | --- |
+| `drove_road` 6 | 224 x 168 | 226 | 424 | 9 % | 4 % | 10 to 18 |
+| `orchards` 4 | 208 x 176 | 218 | 345 | 15 % | 7 % | 9 to 15 |
+| `mill_brook` 4 | 220 x 172 | 477 | 519 | 15 % | 3 % | 21 to 22 |
+| `rowanfall` 4 | 228 x 188 | 271 | 369 | 19 % | 6 % | 12 to 16 |
+| `rookery` 5 | 204 x 188 | 305 | 436 | 18 % | 6 % | 13 to 19 |
+| `tithe_barn` 4 | 216 x 188 | 215 | 384 | 22 % | 10 % | 9 to 17 |
+| `threshing_hill` 1 | 208 x 184 | 251 | 507 | 21 % | 18 % | 11 to 22 |
 
-`rowan_inn` and the side place `root_cellar` are made by hand.
+They begin easier than act 1 ends, and climb past it: aimed at 9, 14, 16, 18, 20, 22, 24 %. `rowan_inn` and the side places `root_cellar` and `hollow_elm` are made by hand. The first Rowanfall is a map of the tests now (`crates/sim/tests/data`); a save of version 3 that stood in it, or in the first Saltmere, goes on at the beginning of the Drove Road (`save.rs`, `moved`).
 
 (What is lost a pack is the mean of seven runs; one run differs from the next by several percent.) One after the other (`nobody_leaves_the_levels_of_the_first_act_behind`): about 1700 s hurried and 3200 s everywhere, 75 to 140 minutes for a person; each map is entered at its own level or at most one off. `gatehouse` is made by hand (no enemies). The first cloister is the middle of the new one (piece `abbey`), its court is that of the belfry (`tools/maps/old`).
 `lane.rs` keeps what the first minutes promise: two Gaunts in sight at once, no words before the first blow, a full bell at the first Penitent, short lines. The files of the game have to be what the recipes make (`the_maps_are_made_of_their_recipes`): change the recipe, then `--keep`.

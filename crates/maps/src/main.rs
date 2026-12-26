@@ -1,4 +1,4 @@
-//! `cargo run -p knell-maps -- <recipe> [--seeds N] [--draw folder] [--keep]`
+//! `cargo run -p knell-maps -- <recipe> [--seeds N] [--draw folder] [--keep] [--cost]`
 //!
 //! Without `--seeds`: the map of the recipe's own seed, checked. With it: tries so many seeds and
 //! says how each does. `--keep` writes the files of the recipe's seed.
@@ -25,6 +25,8 @@ struct Args {
     seeds: u64,
     draw: Option<String>,
     keep: bool,
+    /// Only what each fight costs.
+    cost: bool,
 }
 
 fn args() -> Option<Args> {
@@ -34,12 +36,14 @@ fn args() -> Option<Args> {
         seeds: 0,
         draw: None,
         keep: false,
+        cost: false,
     };
     while let Some(k) = all.next() {
         match k.as_str() {
             "--seeds" => a.seeds = all.next()?.parse().ok()?,
             "--draw" => a.draw = Some(all.next()?),
             "--keep" => a.keep = true,
+            "--cost" => a.cost = true,
             _ => return None,
         }
     }
@@ -69,6 +73,48 @@ impl Kind {
     }
 }
 
+/// What each fight costs one alone and each of four who go straight on, as part of their health: the
+/// mean of eight runs.
+fn costs(c: &std::sync::Arc<Content>, area: &knell_sim::Area, seed: u64, most: f32) {
+    const RUNS: u64 = 8;
+    let (id, groups) = (area.def.id, &area.def.groups);
+    let of = |players: usize| {
+        let party = Party {
+            players,
+            thorough: false,
+            above: 0,
+        };
+        let runs: Vec<_> = (0..RUNS)
+            .map(|k| {
+                std::thread::spawn({
+                    let c = c.clone();
+                    move || check::bots(&c, id, party, seed + k * 1000, most)
+                })
+            })
+            .filter_map(|t| t.join().ok())
+            .collect();
+        let n = runs.len() as f32;
+        let part = |t: &Tried| t.lost / t.cleared.len().max(1) as f32;
+        let mean = runs.iter().map(part).sum::<f32>() / n * 100.0;
+        let falls = runs.iter().map(|t| t.downs).sum::<u32>() as f32 / n;
+        let secs = runs.iter().map(|t| t.secs).sum::<f32>() / n;
+        let each = (0..groups.len()).map(|i| {
+            let mine = runs.iter().flat_map(|t| &t.each).filter(|e| e.0 == i);
+            mine.map(|e| e.1).sum::<f32>() / n * 100.0
+        });
+        let each: Vec<f32> = each.collect();
+        println!("  {players}: {mean:.0} % a pack, {falls:.1} falls a run, {secs:.0} s");
+        each
+    };
+    let (one, four) = (of(1), of(4));
+    for (i, g) in groups.iter().enumerate() {
+        println!(
+            "    {:12} {:4.0} % alone, {:4.0} % with four",
+            g.key, one[i], four[i]
+        );
+    }
+}
+
 /// Makes the map of one seed, and says what is wrong with it.
 fn one(r: &Kind, pieces: &[Piece], seed: u64, a: &Args) -> Result<Vec<Fault>, Fault> {
     let (id, key, _, _, secs) = r.head();
@@ -83,6 +129,10 @@ fn one(r: &Kind, pieces: &[Piece], seed: u64, a: &Args) -> Result<Vec<Fault>, Fa
     let mut faults = check::ground(area);
     if let Kind::Rooms(r) = r {
         faults.extend(check::rests(r));
+    }
+    if a.cost && faults.is_empty() {
+        costs(&c, area, seed, secs[1] * 3.0);
+        return Ok(faults);
     }
     if faults.is_empty() {
         let mut least = 0.0;

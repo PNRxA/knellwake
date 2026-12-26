@@ -35,6 +35,8 @@ pub struct Wild {
     /// As in an area.
     #[serde(default = "even")]
     pub danger: f32,
+    #[serde(default = "even")]
+    pub sturdy: f32,
     pub pieces: String,
     pub seed: u64,
     /// Metres each way.
@@ -601,6 +603,9 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
         all.filter(|p| ground.clearance(*p, u32::MAX) > room && flow.distance(*p).is_some())
             .collect()
     };
+    if r.sturdy != 1.0 {
+        out.insert("sturdy".into(), json!(r.sturdy));
+    }
     if let Some(t) = &r.tide {
         out.insert("tide".into(), t.clone());
     }

@@ -873,7 +873,15 @@ impl Mirror {
     pub fn damage(&self, c: &Content, enemy: EnemyId, kind: u8, attack: u8) -> f32 {
         let elite = self.foes.get(&enemy).is_some_and(|f| f.snap.elite);
         let base = attack_def(c, kind, attack).map_or(0.0, |a| a.damage);
-        base * self.hits(c) * if elite { 1.35 } else { 1.0 }
+        let boss = c.foe(kind).is_some_and(|d| d.is_boss());
+        let more = self.friends.values().filter(|f| f.state.is_some()).count();
+        // (He has one blow for each of them, so it has to count.)
+        let size = match (boss, elite) {
+            (true, _) => 1.0 + 0.15 * more as f32,
+            (_, true) => 1.35,
+            _ => 1.0,
+        };
+        base * self.hits(c) * size
     }
 }
 

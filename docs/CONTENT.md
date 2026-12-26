@@ -116,6 +116,8 @@ cleared without it), `stump {..}` (what it leaves instead of dying, and what gro
 | Mother Rook | lesser boss | nearly out of reach while one of the four roots of her tree stands (blows do 3 %); branches fall on marks, a wing pushes, rooks come in fours | Cut the four roots: she lies on the ground for 5 s, and fights as a bird until they grow again after 22 s |
 | Old Harrow | boss | ploughs 16 m, rears and stamps, swings the harrow; calls stooklings; burns in the end | Lure him over his own furrows: he stumbles for 3 s |
 
+(Against more players a boss has 85 % more health, armour and poise for each, strikes more often, calls more helpers and hits 15 % harder for each: each of four should have as much to do as one alone. `a_boss_grows_with_those_who_come`.)
+
 ## hero.json
 
 The same attack format, `damage` being a part of the weapon's power. `chain`: three blows, `skills`: four, `toll`. A blow charges the bell by `charge_hit`,
@@ -185,6 +187,7 @@ What a rule does sets off no other rule, except by killing. The tests refuse a n
 | `hums` | fill the bells of all near: `at`, `radius`, `charge` a second (of 100), `until` |
 | `topples` | walls that creak and come down once on whoever comes near: `at` (middle of the foot), `turn` (0: to the south, 90: to the east), `many` parts of 2.25 m, `wait` seconds until they fall (0.55 s more until they hit), `near`, `damage` (twice that for enemies). They reach 3.4 m, then lie there and block: gate bits after those of the roots, open while they stand. The content is refused if anything could be cut off by them (`topple.rs`; the picture: `view/topple.rs`) |
 | `danger` | how hard enemies and dangers hit here, compared with others of their level (1). It evens out which enemies a map has: many slow strikes hurt less than many quick ones. It is not there for what one wears; the map tool measures it |
+| `sturdy` | how much its enemies stand, compared with others of their level (1): so many times the health. From the second act on, those who play have grown faster than their level says |
 | `waypoints`, more | `after`: does not burn before. In maps with packs one gets up at the last fire one has been at |
 | `events`, more | `gives`: a thing for this slot for certain, besides `loot`. `side`: nobody has to. `options`: the answers of `choose`, as texts. A point with nobody near stays full for its `keep` if no waves come. `name` and `text` may be keys of texts |
 | `groups`, more | `side`: nobody has to clear it. `sight`: how far they see before they are awake, as part of what their kind sees. `walks`: places they go round to until they see somebody. `pack`: they gather out of reach first, up to 2.6 s, on two sides and with one or two behind, then come together; one pack in eight calls the nearest one (`ServerMsg::Called`). In all maps no more wake while 12 + 7 for each player are awake; the last pack may go beyond that. `ground`, `new`: for the check of variety only |

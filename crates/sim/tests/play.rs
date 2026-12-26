@@ -117,8 +117,12 @@ fn a_careless_bot_falls_and_gets_there() {
         println!("alone and careless: {secs:.0} s, {d} downs");
         downs += d;
     }
-    // (Five times through three acts.)
-    assert!((5..90).contains(&downs), "{downs}");
+    // (Per map with enemies in it, so that it means the same however long the campaign gets.)
+    let c = Content::everything().unwrap();
+    let maps = c.areas.iter().filter(|a| !a.def.groups.is_empty()).count();
+    let each = downs as f32 / (5 * maps) as f32;
+    println!("careless: {each:.2} falls a map");
+    assert!((0.05..1.2).contains(&each), "{each}");
 }
 
 /// What each group costs somebody who plays well but does not see everything, on the first night, as a part of all their

@@ -578,3 +578,40 @@ fn a_character_of_version_3_goes_on() {
         (s.pack, s.stash, s.story)
     );
 }
+
+/// The first Rowanfall was small and came straight after the cloister. Whoever stood in it then does
+/// not wake up in the middle of the new one.
+#[test]
+fn whoever_stood_in_the_old_rowanfall_goes_on_where_the_second_act_begins() {
+    let mut old: serde_json::Value =
+        serde_json::from_str(include_str!("data/save_v3.json")).unwrap();
+    let c = Content::game().unwrap();
+    for area in [2, 3] {
+        old["at"] = serde_json::json!([area, 1]);
+        old["ways"]
+            .as_array_mut()
+            .unwrap()
+            .push(serde_json::json!([area, 7]));
+        let quiet = serde_json::json!([0, area, 127]);
+        old["quiet"].as_array_mut().unwrap().push(quiet);
+        let s = Save::read(&c, &old.to_string()).unwrap();
+        assert_eq!(s.at, Some((20, 0)));
+        assert!(s.ways.contains(&(20, 1)) && s.ways.contains(&(11, 5)));
+        assert!(s.ways.iter().all(|w| w.0 != 2 && w.0 != 3));
+        assert!(s.quiet.iter().all(|q| q.1 != 2 && q.1 != 3) && s.quiet.len() == 4);
+        // And that is where they are, among enemies that are all still there.
+        let mut w = World::new(c.clone(), 1);
+        w.begin(&s);
+        let id = w.join(s.sheet.clone(), true, None).unwrap();
+        let mut m = Mirror::default();
+        for (to, msg) in w.drain() {
+            if to.includes(id) {
+                m.take(&c, &msg);
+            }
+        }
+        assert_eq!((m.area.area, m.area.cleared), (20, 0));
+        let road = &c.area(20).unwrap().def;
+        let here = w.foes(20).len();
+        assert!(here > 0 || !road.groups.is_empty());
+    }
+}

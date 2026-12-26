@@ -39,6 +39,8 @@ pub(crate) const ECHO: u16 = 900;
 const BOUND: f32 = 7.0;
 /// `id` of the candle in `foes.json`.
 const CANDLE: u8 = 40;
+/// Health, armour and poise a boss has more for each further player.
+pub(crate) const BOSSES: f32 = 0.85;
 /// Torn ground stays until so many newer furrows are there.
 pub const FURROWS: usize = 6;
 /// A waypoint is open once somebody has been so near.
@@ -613,6 +615,9 @@ impl Run {
         let id = EnemyId(self.ids);
         self.foes
             .push(Foe::new(id, def, d, group, pos, (hp, elite), &mut self.rng));
+        if let Some(f) = self.foes.last_mut() {
+            f.stands_against(players);
+        }
     }
 
     /// The number of players here has changed: enemies keep the part of their health they have.
@@ -624,6 +629,7 @@ impl Run {
             let max = d.hp * size * times[usize::from(d.is_boss())];
             f.hp *= max / f.hp_max;
             f.hp_max = max;
+            f.stands_against(players);
         }
     }
 
@@ -1431,7 +1437,11 @@ impl Run {
                     .filter(|p| p.dist(from) < 20.0)
                     .collect();
                 let places = if stalls.is_empty() { places } else { &stalls };
-                let (foe, count, radius, most) = (*foe, *count, *radius, *most);
+                // (A boss calls more against more.)
+                let more =
+                    self.crowd.saturating_sub(1) as f32 * if d.is_boss() { 0.35 } else { 0.0 };
+                let times = |n: u8| (f32::from(n) * (1.0 + more)).round() as u8;
+                let (foe, count, radius, most) = (*foe, times(*count), *radius, times(*most));
                 let count = count.min(most.saturating_add(count).saturating_sub(brood as u8));
                 let Some(kind) = c.foes.iter().position(|f| f.id == foe.0) else {
                     return;
@@ -1823,7 +1833,7 @@ impl Run {
     pub fn hp_times(&self, c: &Content, players: usize, boss: bool) -> f32 {
         let more = players.saturating_sub(1) as f32;
         let tier = c.growth.tiers[self.tier].hp;
-        let more = 1.0 + more * if boss { 0.85 } else { 0.35 };
-        c.foe_times(self.level).1 * tier * more
+        let more = 1.0 + more * if boss { BOSSES } else { 0.35 };
+        c.foe_times(self.level).1 * tier * more * c.areas[self.area].def.sturdy
     }
 }

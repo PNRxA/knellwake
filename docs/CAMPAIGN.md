@@ -81,13 +81,13 @@ times and it comes along; it barks before anything that is hidden.
 **Steps**
 1. *Lead* three Straw Cattle to the inn (they follow, and bolt at a Toll or fire). (`drove_road`)
 2. *Defend* the mill while a sack of flour is ground: 90 s, three sides, the wheel can be stopped and set going to shut the ford.
-3. *Carry* bread to four houses; at each stands somebody dead who is hungrier than those who hide inside. *Choose* each time (`bread`: 0 to 4 for the living). The dead who were fed stand aside at the hill.
+3. *Give* bread at four houses; at each stands somebody dead who is hungrier than those who hide inside. *Choose* each time (`house_1` to `house_4`). The dead who were fed stand aside at the hill.
 4. *Burn* a way through the stubble, when the wind is behind you.
 5. *Outrun* the fire in the tithe barn with Jory on your back (no blows, dodging allowed), 60 m, beams that fall.
 6. *Shut in* Old Harrow: three posts on the hill are to be driven in (a Toll each) so that he cannot leave it.
 
-**Side stories**: *The Scarecrow's Hat*. *A Fair Price*: a dead farmer wants to sell his field properly; three signatures, one of them from a Tatterjack. *Nine Rooks*: shoot them, or feed them three times: later they circle above hidden things (`rooks`). *The Drunk*: bring a Toper home without striking him. *What Jory Wrote*: letters to parents, unsent.
-**Side places**: *The Root Cellar*: dark, full of Windfalls: get through without breaking one. *The Hollow Elm*: a stair inside a tree, one Rookwife who only wants to be left alone, and what she keeps. *The Press House* (seed: open in one world of two): casks to be rolled into the order of their marks.
+**Side stories**: *The Scarecrow's Hat*. *A Fair Price*: a dead farmer wants to sell his field properly; three signatures, one of them from a Tatterjack. *Nine Rooks*: feed them, or chase them off. Whoever fed them meets no rookwives on the threshing hill: the rooks sit on a wall there and look the other way. *The Drunk*: bring a Toper home without striking him. *What Jory Wrote*: letters to parents, unsent.
+**Side places**: *The Root Cellar*: dark, full of Windfalls: get through without breaking one. *The Hollow Elm*: a stair inside a tree, one Rookwife who only wants to be left alone, and what she keeps.
 
 **New enemies**
 

@@ -269,19 +269,11 @@
  },
  "jory_bread": {
   "who": "Jory Pell",
-  "text": "I baked for the four houses on the green. They don't open the door any more, they only knock back. Would you carry it?"
+  "text": "I baked for the four houses on the green. They don't open the door any more, they only knock back. Here, it's still warm. Would you take it to them?"
  },
  "jory_village": {
   "who": "Jory Pell",
   "text": "There are some who stand outside and don't knock. They used to live here, too. I didn't know how many to bake for."
- },
- "bread": {
-  "who": "",
-  "text": "Bread for the Green"
- },
- "bread_do": {
-  "who": "",
-  "text": "Carry the basket to the maypole. Your hands are full: no blows"
  },
  "house": {
   "who": "",
@@ -602,6 +594,14 @@
  "note_hand": {
   "who": "On a scarecrow's sleeve",
   "text": "I have looked into it, and I believe I am the one who is ploughed."
+ },
+ "rooks_wait": {
+  "who": "",
+  "text": "Nine rooks sit on the wall in a row. When she calls, they look the other way, all nine."
+ },
+ "rooks_gone": {
+  "who": "",
+  "text": "Nine rooks go up from the wall as you come. They have not forgotten the clapping."
  },
  "inn_mum": {
   "who": "Marnie Pell",

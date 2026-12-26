@@ -961,6 +961,10 @@ pub struct AreaDef {
     /// grows faster than they do: the map tool measures it.)
     #[serde(default = "one")]
     pub danger: f32,
+    /// How much they stand, compared with others of their level. (Those who play strike harder with
+    /// each act than their level says.)
+    #[serde(default = "one")]
+    pub sturdy: f32,
     pub start: V2,
     /// Ground: the union of these.
     pub walk: Vec<Shape>,

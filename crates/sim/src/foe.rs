@@ -122,6 +122,8 @@ pub struct Foe {
     walks: bool,
     sees: bool,
     boss: bool,
+    /// A boss has more armour and stands more firmly before more players: so many times.
+    stout: f32,
 }
 
 /// A player, as enemies see them.
@@ -171,6 +173,8 @@ pub struct Mate {
     pub thing: bool,
 }
 
+/// ([`Foe::tempo`])
+const CROWDED: f32 = 0.6;
 /// So far beside the wind one is out of it, in radians.
 const LEE: f32 = 0.42;
 
@@ -317,6 +321,7 @@ impl Foe {
             walks: true,
             sees: true,
             boss: d.is_boss(),
+            stout: 1.0,
             friend: d.friend,
             slot: None,
         }
@@ -419,7 +424,7 @@ impl Foe {
     pub fn shake(&mut self, d: &FoeDef, by: f32) -> bool {
         self.off += by;
         let size = if self.elite { 1.5 } else { 1.0 };
-        let falls = self.off >= d.poise * size && self.act != Act::Stagger;
+        let falls = self.off >= d.poise * size * self.stout && self.act != Act::Stagger;
         if falls {
             self.off = 0.0;
         }
@@ -500,8 +505,9 @@ impl Foe {
         self.haste = (self.haste - dt).max(0.0);
         self.off = (self.off - d.poise * 0.35 * dt).max(0.0);
         let quick = self.quick(d);
+        let tempo = self.tempo(a);
         for c in &mut self.cooldowns {
-            *c -= dt * quick;
+            *c -= dt * quick * tempo;
         }
         for x in &mut self.anger {
             *x *= 1.0 - 0.15 * dt;
@@ -607,6 +613,27 @@ impl Foe {
         let haste = if self.haste > 0.0 { 1.35 } else { 1.0 };
         let burns = d.tinder.filter(|_| self.lit.is_some());
         haste * burns.map_or(1.0, |t| t.speed)
+    }
+
+    /// (Whoever comes in the middle finds the same part of its armour left.)
+    pub(crate) fn stands_against(&mut self, players: usize) {
+        if self.boss {
+            let stout = 1.0 + crate::run::BOSSES * players.saturating_sub(1) as f32;
+            self.armour *= stout / self.stout;
+            self.armour_max *= stout / self.stout;
+            self.stout = stout;
+        }
+    }
+
+    /// How much sooner a boss strikes again when there are several to strike at: each of four
+    /// should have as much to do as one alone. (What is on its way is still counted, `fair.rs`.)
+    fn tempo(&self, a: &Around) -> f32 {
+        let more = a.prey.iter().flatten().count().saturating_sub(1);
+        if self.boss {
+            1.0 + CROWDED * more as f32
+        } else {
+            1.0
+        }
     }
 
     /// As far as walls let it. (Those that fly know none.)
@@ -762,7 +789,7 @@ impl Foe {
         if self.hops(d, a, rng) {
             return;
         }
-        self.pause -= a.dt * quick;
+        self.pause -= a.dt * quick * self.tempo(a);
 
         // Is it our turn?
         if let Some((_, for_)) = &mut self.turn {
