@@ -210,11 +210,14 @@ def chalk_ring(m):        # somebody has drawn a ring of names on the floor, put
     for i in range(24): a=PI*2*i/24+.05; x,z=1.01*np.sin(a),1.0*np.cos(a); m.add(box((x,.010,z),(.012+.03*r.random(),.004,.045),(0,57*a+r.uniform(-20,20),0)),'wax',bias=.1)
     for i in range(6): a=PI*2*i/6+.3; x,z=1.24*np.sin(a),1.2*np.cos(a); h=r.uniform(.05,.16); m.add(ell((x,.015,z),(.075,.018,.065)),'wax',bias=-.4); m.add(tube([(x,.0,z),(x,h,z)],[.036,.030],7),'wax',bias=.5); i%3==0 and m.add(tube([(x,h+.005,z),(x+.004,h+.05,z),(x,h+.12,z)],[.010,.026,.002],7),'fire',bias=2.4)
     [m.add(ell((q*.10,.02,.05),(.040,.022,.115),(0,q*8,0)),'leather',bias=1.) for q in (1,-1)]
-def table_laid(m):        # a cloth on the ground, bread, a jug, bowls for four, nobody has touched it; three spoons
-    r=RNG(1550); m.add(box((0,.012,0),(1.05,.012,.70),(0,7,0),bev=.05),'linen',bias=.4); [m.add(box((0,.026,z),(1.05,.003,.02),(0,7,0)),'capeb',bias=1.4) for z in (-.5,.5)]
-    for x,z in ((-.62,-.30),(.55,-.36),(-.55,.34),(.62,.28)): m.add(tube([(x,.02,z),(x,.075,z),(x,.07,z)],[.07,.13,.10],12),'wood',bias=1.4); m.add(ell((x,.070,z),(.10,.010,.10)),'sack',bias=-.4)
-    for x,z in ((-.38,-.28),(.32,-.32),(-.30,.36)): m.add(tube([(x,.03,z-.09),(x,.03,z+.06)],[.010,.012],4),'steel',bias=1.8); m.add(ell((x,.032,z+.09),(.028,.012,.042)),'steel',bias=2.2)
-    m.add(ell((-.05,.09,-.05),(.21,.09,.14),(0,30,0)),'wicker',bias=.8); m.add(tube([(.14,.02,.18),(.14,.16,.18),(.14,.26,.18),(.14,.30,.18)],[.07,.10,.06,.07],10),'bronze',bias=.7); [m.add(ell((-.20+r.normal(0,.05),.05,.16+r.normal(0,.05)),(.045,.040,.045),nu=8,nv=6),'apple',bias=r.uniform(-.4,.7)) for _ in range(4)]
+def table_laid(m):        # a low board on trestles in the grass, a cloth over it, bread, a jug, bowls for four, nobody has touched it; three spoons
+    r=RNG(1550); T=.47; [m.add(box((0,T-.03,-.42+.21*k),(1.12,.028,.10),bev=.12),'wood',bias=(1.2,.5,1.5,.8,1.1)[k]) for k in range(5)]
+    for x in (-.80,.80): m.add(box((x,T-.085,0),(.045,.035,.44),bev=.1),'wood',bias=.4); [m.add(tube([(x,T-.08,q*.30),(x*1.03,-.02,q*.47)],[.042,.036],6),'wood',bias=.9) for q in (1,-1)]; m.add(box((x,.17,0),(.028,.024,.36)),'wood',bias=.2)
+    m.add(box((-.10,T+.008,0),(.72,.010,.515),bev=.04),'wax',bias=.2); [m.add(box((-.10,T-.075,q*.520),(.72,.085,.010),bev=.05),'wax',bias=-.3) for q in (1,-1)]; [m.add(box((-.10,T-.13,q*.532),(.72,.012,.004)),'red',bias=.4) for q in (1,-1)]; [m.add(box((-.10+q*.60,T+.019,0),(.018,.003,.515)),'red',bias=.4) for q in (1,-1)]
+    for x,z in ((-.62,-.28),(.42,-.32),(-.55,.30),(.50,.30)): m.add(tube([(x,T+.01,z),(x,T+.055,z),(x,T+.05,z)],[.06,.115,.09],12),'wood',bias=1.4); m.add(ell((x,T+.050,z),(.088,.010,.088)),'must',bias=.4)
+    for x,z in ((-.40,-.26),(.22,-.30),(-.32,.32)): m.add(tube([(x,T+.022,z-.09),(x,T+.022,z+.06)],[.010,.012],4),'steel',bias=1.8); m.add(ell((x,T+.024,z+.09),(.028,.010,.042)),'steel',bias=2.2)
+    m.add(ell((-.07,T+.07,-.02),(.21,.075,.13),(0,30,0)),'wicker',bias=.8); [m.add(box((-.07+.07*k,T+.135,-.02-.03*k),(.012,.006,.075),(0,30,0)),'wax',bias=.4) for k in (-1,0,1)]; m.add(tube([(.90,T,.10),(.90,T+.06,.10),(.90,T+.11,.10),(.90,T+.135,.10)],[.055,.085,.050,.058],10),'bronze',bias=1.); [m.add(ell((.16+r.normal(0,.05),T+.045,.16+r.normal(0,.05)),(.042,.038,.042),nu=8,nv=6),'apple',bias=r.uniform(-.2,.9)) for _ in range(4)]
+    for q in (1,-1): m.add(tube([(-.72,.13,q*.88),(.66,.12,q*.92)],[.125,.110],9),'bark',bias=.9); [m.add(ell((x,.13,q*(.88+.02*(x>0))),(.012,.108,.108)),'wood',bias=1.8) for x in (-.725,.665)]      # logs to sit on
 def net_of_bells(m):      # little hand bells, tied together and thrown away, so that nobody could ring them
     r=RNG(1560); m.add(tube([(1.0*np.sin(t)*(1+.12*np.sin(3*t)),.03,.55*np.cos(t)*(1+.15*np.cos(2*t))) for t in np.linspace(0,6.2832,25)],[.018]*25,5),'sack',bias=.6)
     for i in range(13):

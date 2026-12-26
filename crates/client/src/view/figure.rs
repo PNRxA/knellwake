@@ -16,7 +16,7 @@ use super::clips::{BONES, Bone};
 use super::cloth::{CALM, Cloth, MESH_COLS, MESH_ROWS};
 use super::moves::{self, Act, Cue, Move};
 use super::outfit::Outfit;
-use super::pose::{DEG, Pose, Tracks, WheelPose};
+use super::pose::{DEG, Pose, Tracks, WheelPose, smooth};
 
 type V3 = Vector3;
 pub const HOLD_FPS: f32 = 12.0;
@@ -780,6 +780,8 @@ pub struct Figure {
     /// says something just now: the hands join in
     pub talking: bool,
     chat: f32,
+    /// the old woman of the orchards: 1 = sits in her tree, 0 = stands before it
+    perch: f32,
     /// rooks that sit on their mistress
     pub flock: usize,
     /// Thurifer: where his censer is in the world just now; none: it hangs still
@@ -790,7 +792,7 @@ pub struct Figure {
     age: f32,
     /// metres under water, and how deep the water is there
     sunk: f32,
-    wet: f32,
+    pub wet: f32,
     /// the other end of her net
     pub net: Option<V3>,
     /// what comes out of the water when a reflection answers
@@ -938,6 +940,7 @@ impl Figure {
             visible: true,
             lit: false,
             posed: false,
+            perch: 0.0,
             flock: ROOKS,
             talking: false,
             chat: 0.0,
@@ -1399,6 +1402,50 @@ impl Figure {
         let mut add = |b: Bone, x: f32, y: f32, z: f32| {
             self.pose.offsets.push((b, V3::new(x, y, z) * DEG));
         };
+        if self.kind == Kind::Villager(0) {
+            // she sits on the lowest branch with her legs hanging down; climbs down backwards, a hand and a foot at a time
+            let u = self.perch;
+            // (off the ground nothing holds the feet)
+            self.pose.foot_ik = u < 0.02;
+            let sit = smooth(0.72, 1.0, u);
+            let climb = smooth(0.0, 0.12, u) * (1.0 - sit);
+            let up = 0.80 * smooth(0.08, 0.72, u);
+            let back = -0.62 * smooth(0.0, 0.14, u) - 0.50 * sit;
+            // (the tree stands to the north of her, however she is turned)
+            let yaw = self.pose.yaw;
+            self.pose.hips_offset =
+                V3::new(-back * yaw.sin(), up, back * yaw.cos()) / self.spec.scale;
+            let step = (u * 26.0).sin();
+            let swing = (t * 1.7).sin();
+            add(
+                Bone::ThighL,
+                -78.0 * sit - (34.0 + 30.0 * step) * climb,
+                0.0,
+                0.0,
+            );
+            add(
+                Bone::ThighR,
+                -84.0 * sit - (34.0 - 30.0 * step) * climb,
+                0.0,
+                0.0,
+            );
+            add(
+                Bone::CalfL,
+                (66.0 + 13.0 * swing) * sit + 40.0 * climb,
+                0.0,
+                0.0,
+            );
+            add(
+                Bone::CalfR,
+                (60.0 - 11.0 * swing) * sit + 40.0 * climb,
+                0.0,
+                0.0,
+            );
+            add(Bone::UpperL, -(96.0 - 26.0 * step) * climb, 0.0, 0.0);
+            add(Bone::UpperR, -(96.0 + 26.0 * step) * climb, 0.0, 0.0);
+            add(Bone::Head, 30.0 * sit, 0.0, 0.0);
+            return;
+        }
         if self.kind != Kind::Jory {
             add(Bone::UpperL, -8.0, 0.0, 10.0);
             add(Bone::LowerL, -78.0, 0.0, 0.0);
@@ -1428,6 +1475,7 @@ impl Figure {
         add(Bone::LowerL, -(52.0 - 16.0 * rub) * wipe, 0.0, 0.0);
         add(Bone::Head, 8.0 * wipe, 0.0, 7.0 * wave);
         let sit = self.posed && still;
+        self.pose.foot_ik = !sit;
         self.pose.hips_offset = V3::new(0.0, if sit { 0.62 } else { 0.0 }, 0.0);
         if sit {
             for (thigh, calf, ph) in [
@@ -1519,7 +1567,7 @@ impl Figure {
                 self.pose.offsets.push((b, e * c * DEG));
             }
         }
-        if matches!(self.kind, Kind::Jory | Kind::Villager(2)) {
+        if matches!(self.kind, Kind::Jory | Kind::Villager(0 | 2)) {
             self.pose.offsets.truncate(s.posture.len());
             self.gestures(matches!(want, 0 | 4));
         }
@@ -1560,6 +1608,10 @@ impl Figure {
             dt *= 0.03;
         }
         self.fly(dt, out);
+        if self.kind == Kind::Villager(0) {
+            let to = if self.posed { 1.0 } else { 0.0 };
+            self.perch += (to - self.perch).clamp(-dt / 1.5, dt / 1.5);
+        }
         let mut done = false;
         if let Some((act, t, rate)) = &mut self.act {
             let m = moves::get(*act);

@@ -35,10 +35,10 @@ macro_rules! ramps {
     };
 }
 ramps!(
-    sky, sand, weed, shell, drown, red, gore, steel, white, ink, dust, fire, soul, slash, slashb,
-    ember, gold, ice, bone, skin, skind, moss, wheat, wood, leather, cape, capeb, wax, rain,
-    shroud, bronze, stone, water, glassb, leafred, leafgold, straw, stubble, wicker, apple, must,
-    char, rook, earth, grass
+    sky, sand, weed, foam, shell, drown, red, gore, steel, white, ink, dust, fire, soul, slash,
+    slashb, ember, gold, ice, bone, skin, skind, moss, wheat, wood, leather, cape, capeb, wax,
+    rain, shroud, bronze, stone, water, glassb, leafred, leafgold, straw, stubble, wicker, apple,
+    must, char, rook, earth, grass
 );
 
 macro_rules! sheet {
