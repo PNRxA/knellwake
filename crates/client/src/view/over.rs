@@ -4,29 +4,21 @@ use godot::prelude::*;
 
 use super::assets::Assets;
 
-/// All that is low enough for one stride
-const LOW: [&str; 21] = [
+/// All that is low enough for one stride and firm enough to fight on; not tables, carts, baskets
+const LOW: [&str; 13] = [
     "fallen_tree",
-    "broken_cart",
     "fallen_cross",
     "wall_stub",
-    "table_laid",
     "ox_bones",
-    "camp",
-    "apple_crates",
     "flour_sacks",
     "pumpkins",
     "jug_heap",
     "pilgrim_pack",
     "habit_heap",
     "book_drift",
-    "lectern_down",
     "angel_down",
     "bell_shard",
-    "net_of_bells",
     "skull_heap",
-    "eel_basket",
-    "nest_low",
 ];
 /// metres of a cell
 const CELL: f32 = 0.12;
