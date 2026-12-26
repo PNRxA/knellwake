@@ -54,6 +54,8 @@ pub struct Audio {
     level: Vec<(&'static str, Group, f32)>,
     /// What has been played, for the smoke run.
     pub played: HashMap<String, u32>,
+    /// Asked for, and not there.
+    lacks: std::collections::BTreeSet<String>,
 }
 
 impl Audio {
@@ -99,6 +101,7 @@ impl Audio {
             pair: None,
             level: Vec::new(),
             played: HashMap::new(),
+            lacks: std::collections::BTreeSet::new(),
         })
     }
 
@@ -177,14 +180,16 @@ impl Audio {
 
     /// `centre`: the point of the world in the middle of the picture.
     pub fn play(&mut self, view: &View, h: &Heard, centre: Vector3) {
+        if sounds::find(&self.m, &h.name).is_none() {
+            return self.missing(&h.name);
+        }
         let far = h.at.map_or(0.0, |p| (p - centre).length());
         let Some(p) = self.choose.pick(&self.m, &h.name, self.time, far, h.pitch) else {
             return;
         };
         *self.played.entry(h.name.clone()).or_default() += 1;
         let Some(stream) = self.stream(&p.file) else {
-            godot_warn!("no sound: {}", p.file);
-            return;
+            return self.missing(&p.file);
         };
         let bus = Self::bus(&h.name);
         if let Some(q) = sounds::hush(&h.name) {
@@ -237,12 +242,27 @@ impl Audio {
         }
     }
 
+    /// Never passed over in silence: once for each name, and every run of scripts/smoke.sh fails on it.
+    fn missing(&mut self, name: &str) {
+        if self.lacks.insert(name.to_owned()) {
+            godot_warn!("no sound: {name}");
+        }
+    }
+
+    /// The loops that are to be heard now: music, and what belongs to the place.
+    pub fn loops(&self) -> impl Iterator<Item = &str> {
+        self.loops
+            .iter()
+            .filter(|(_, l)| l.to > 0.0 && l.now * l.mix > 0.1)
+            .map(|(n, _)| n.as_str())
+    }
+
     fn start(&mut self, name: &str, from: f64) {
         let Some(s) = self.m.sounds.get(name).cloned() else {
-            return;
+            return self.missing(name);
         };
         let Some(stream) = s.files.first().and_then(|f| self.stream(f)) else {
-            return;
+            return self.missing(name);
         };
         if let Ok(mut ogg) = stream.clone().try_cast::<AudioStreamOggVorbis>() {
             ogg.set_loop(s.loops);

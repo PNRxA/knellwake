@@ -147,15 +147,12 @@ pub fn of_foe(kind: &str, what: &str) -> (String, f32) {
         ("candle", _) => "elite/candle_loop",
         ("open_grave", "death") => "thing/grave_close",
         ("open_grave", _) => "thing/grave_open",
-        // STAND-INS: these four have no sounds of their own yet.
-        ("drover", _) => return (format!("tatterjack/{what}"), 0.85),
-        ("strawbeast" | "ribbon_cow", _) => return (format!("stookling/{what}"), 0.75),
-        ("weathercock", _) => return (format!("gleaner/{what}"), 1.35),
         // (Struck, it creaks and begins to roll: the rolling is a loop of its own.)
         ("wine_barrel", "death" | "attack") => "thing/barrel_burst",
         ("wine_barrel", _) => "thing/coffin_open",
         ("chorister", "idle") => "chorister/note_1_loop",
         ("novice", "attack") => "novice/alarm",
+        ("ribbon_cow", what) => return (format!("strawbeast/{what}"), 1.1),
         ("novice_free", _) => "people/novice",
         ("grey_cloak", _) => "people/grey",
         _ => return (format!("{kind}/{what}"), 1.0),
@@ -171,6 +168,13 @@ pub fn of_attack(kind: &str, attack: &str) -> ((String, f32), Option<(String, f3
         ("old_harrow", "stamp" | "stamp_hard" | "tremor") => own("old_harrow/rear"),
         ("tidewife", "spouts") => own("tidewife/spout_warn"),
         ("pitcher_monk", "burst") => own("pitcher_monk/swell"),
+        // (He beats time: the upbeat fills the time until the blow exactly, the fermata as well.)
+        ("choirmaster", "downbeat" | "voices") => own("choirmaster/upbeat"),
+        ("choirmaster", "fermata") => own("choirmaster/fermata"),
+        ("the_heap", "throw_arm") => own("the_heap/throw"),
+        ("the_heap", "gather") => own("the_heap/gather"),
+        ("drover", "whistle") => own("drover/whistle"),
+        ("weathercock", "crow") => own("weathercock/crow"),
         _ => of_foe(kind, "telegraph"),
     };
     let lands = match (kind, attack) {
@@ -197,6 +201,10 @@ pub fn of_attack(kind: &str, attack: &str) -> ((String, f32), Option<(String, f3
         ("tidewife", "breaker") => own("tidewife/wave"),
         ("tidewife", "call_flood" | "call_ebb" | "drowned") => own("tidewife/call"),
         ("delver", "dig") => own("delver/dig"),
+        ("choirmaster", "downbeat" | "voices") => own("choirmaster/downbeat"),
+        ("the_heap", "embrace") => own("the_heap/embrace"),
+        ("the_heap", "gather") => own("the_heap/arm_on"),
+        ("weathercock", "crow") => own("world/wind_turn"),
         ("scrivener", "line") => own("scrivener/burst"),
         ("boxhound", "pounce") => own("boxhound/pounce"),
         ("pitcher_monk", "spit" | "burst") => own(&format!("pitcher_monk/{attack}")),
@@ -385,26 +393,192 @@ pub enum Mood {
     Title,
     Explore,
     Combat,
+    /// One of those who stand between.
+    Lesser,
     Boss,
     BossLate,
     Victory,
     Defeat,
 }
 
+/// What an area sounds like: docs/AUDIO.md has the reasons.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Place {
+    /// All the time, from everywhere, and how loud.
+    pub loops: &'static [(&'static str, f32)],
+    pub explore: &'static str,
+    pub combat: &'static str,
+    /// Steps ring on stone.
+    pub stone: bool,
+}
+
+/// `None` for an area nobody has thought of: a test notices. (Rain is outside; behind walls there is little left of it, and
+/// under the ground it drips.)
+pub fn place(area: &str) -> Option<Place> {
+    let p = |loops, explore, combat, stone| {
+        Some(Place {
+            loops,
+            explore,
+            combat,
+            stone,
+        })
+    };
+    const ONE: &str = "music/cloister_combat";
+    const ROAD: &str = "music/drove_road_combat";
+    match area {
+        "lych_lane" => p(
+            &[("world/lane_loop", 1.0), ("world/rain_loop", 0.6)],
+            "music/cloister_explore",
+            ONE,
+            false,
+        ),
+        "gatehouse" => p(
+            &[
+                ("house/gate_loop", 1.0),
+                ("house/hearth_loop", 0.8),
+                ("world/rain_loop", 0.25),
+            ],
+            "music/safe_place",
+            ONE,
+            true,
+        ),
+        "almonry" => p(
+            &[("world/kitchen_loop", 1.0), ("world/rain_loop", 0.6)],
+            "music/cloister_explore_2",
+            ONE,
+            true,
+        ),
+        "graveyard" => p(
+            &[("world/graveyard_loop", 1.0), ("world/rain_loop", 0.6)],
+            "music/undercroft_explore",
+            ONE,
+            false,
+        ),
+        "cloister" => p(
+            &[("world/cloister_loop", 1.0), ("world/rain_loop", 1.0)],
+            "music/cloister_explore",
+            ONE,
+            true,
+        ),
+        "scriptorium" => p(
+            &[("world/scriptorium_loop", 1.0), ("world/rain_loop", 0.25)],
+            "music/cloister_explore_2",
+            ONE,
+            true,
+        ),
+        "undercroft" => p(
+            &[("world/undercroft_loop", 1.0)],
+            "music/undercroft_explore",
+            ONE,
+            true,
+        ),
+        "belfry_court" => p(
+            &[("world/cloister_loop", 0.7), ("world/rain_loop", 1.0)],
+            "music/cloister_explore",
+            ONE,
+            true,
+        ),
+        "drove_road" => p(
+            &[("world/drove_road_loop", 1.0)],
+            "music/drove_road_explore",
+            ROAD,
+            false,
+        ),
+        "rowan_inn" => p(
+            &[("world/rowan_inn_loop", 1.0)],
+            "music/safe_place",
+            ROAD,
+            false,
+        ),
+        "orchards" => p(
+            &[("world/orchards_loop", 1.0)],
+            "music/rowanfall_explore",
+            "music/rowanfall_combat",
+            false,
+        ),
+        "root_cellar" => p(
+            &[("world/root_cellar_loop", 1.0)],
+            "music/rookery_explore",
+            ROAD,
+            false,
+        ),
+        "mill_brook" => p(
+            &[("world/orchards_loop", 1.0)],
+            "music/drove_road_explore",
+            ROAD,
+            false,
+        ),
+        "rowanfall" => p(
+            &[("world/rowanfall_loop", 1.0)],
+            "music/rowanfall_explore",
+            "music/rowanfall_combat",
+            false,
+        ),
+        "rookery" => p(
+            &[("world/rookery_loop", 1.0)],
+            "music/rookery_explore",
+            ROAD,
+            false,
+        ),
+        "tithe_barn" => p(
+            &[("world/tithe_barn_loop", 1.0)],
+            "music/rookery_explore",
+            ROAD,
+            false,
+        ),
+        "threshing_hill" => p(
+            &[("world/threshing_hill_loop", 1.0)],
+            "music/rookery_explore",
+            "music/rowanfall_combat",
+            false,
+        ),
+        "saltmere" => p(
+            &[("world/saltmere_loop", 1.0)],
+            "music/saltmere_explore",
+            "music/saltmere_combat",
+            false,
+        ),
+        "glasshouse" => p(
+            &[("world/glasshouse_loop", 1.0)],
+            "music/glasshouse_explore",
+            "music/glasshouse_combat",
+            false,
+        ),
+        _ => None,
+    }
+}
+
 /// The piece for this mood in this area, with this boss (the first one of an area's data).
-pub fn piece(mood: Mood, area: &str, boss: &str) -> String {
+/// `mended`: how many steps of the inn are done. When the first has come home it has a piece of its own.
+pub fn piece(mood: Mood, area: &str, boss: &str, mended: usize) -> String {
+    // (An area without a place asks for what cannot be there: that is heard of in the log.)
+    let own = |f: fn(&Place) -> &'static str| {
+        place(area)
+            .as_ref()
+            .map_or(format!("music/of {area}"), |p| f(p).to_owned())
+    };
     match mood {
         Mood::Title => "music/title".into(),
-        Mood::Explore if area == "graveyard" => "music/undercroft_explore".into(),
-        Mood::Combat if area == "graveyard" => "music/cloister_combat".into(),
-        Mood::Explore => format!("music/{area}_explore"),
-        Mood::Combat => format!("music/{area}_combat"),
+        Mood::Explore if area == "rowan_inn" && mended > 0 => "music/rowan_inn".into(),
+        Mood::Explore => own(|p| p.explore),
+        Mood::Combat => own(|p| p.combat),
+        Mood::Lesser => "music/mini_boss".into(),
         Mood::Boss => format!("music/{boss}"),
         // (Hers follows the water, not her wounds.)
         Mood::BossLate if boss == "tidewife" => "music/tidewife".into(),
         Mood::BossLate => format!("music/{boss}_phase2"),
         Mood::Victory => "music/victory".into(),
         Mood::Defeat => "music/defeat".into(),
+    }
+}
+
+/// What is heard when a place of a task is done (the `n`th, from 1 on); `None`: the ring alone tells.
+pub fn of_point(event: &str, n: usize) -> Option<String> {
+    match event {
+        "frames" => Some(format!("step/frame_{}", n.clamp(1, 3))),
+        "spoons" => Some("thing/spoon".into()),
+        "rope" => Some("thing/rope_tie".into()),
+        _ => None,
     }
 }
 
@@ -481,6 +655,71 @@ mod tests {
         Manifest::parse(&std::fs::read_to_string(p).unwrap()).unwrap()
     }
 
+    /// All that stands between quotes in the parts of the game that make sounds.
+    fn quoted() -> std::collections::BTreeSet<String> {
+        let code = [
+            include_str!("sounds.rs")
+                .split("#[cfg(test)]")
+                .next()
+                .unwrap(),
+            include_str!("../game/mod.rs"),
+            include_str!("../game/stage.rs"),
+            include_str!("../game/audio.rs"),
+            include_str!("../game/menus.rs"),
+            include_str!("../game/between.rs"),
+            include_str!("../game/ui.rs"),
+        ];
+        let lines = code.iter().flat_map(|c| c.lines());
+        let lines = lines.filter(|l| !l.trim_start().starts_with("//"));
+        lines
+            .flat_map(|l| l.split('"').skip(1).step_by(2))
+            .map(str::to_owned)
+            .collect()
+    }
+
+    /// The other way round: what lies there and nobody asks for. (`cargo test nobody_asks -- --nocapture` lists it.)
+    #[test]
+    fn nobody_asks_for_only_what_we_know_of() {
+        let (m, c) = (manifest(), Content::everything().unwrap());
+        let mut asked = quoted();
+        for f in &c.foes {
+            for a in &f.attacks {
+                let (warns, lands) = of_attack(&f.key, &a.key);
+                asked.insert(warns.0);
+                asked.extend(lands.map(|l| l.0));
+            }
+            for what in ["idle", "telegraph", "attack", "hurt", "death"] {
+                asked.insert(of_foe(&f.key, what).0);
+            }
+            asked.insert(of_blow(&f.key, false, false).to_owned());
+            asked.extend(of_fall(&f.key).map(str::to_owned));
+        }
+        for a in &c.areas {
+            for e in &a.def.events {
+                asked.extend((1..=e.points.len()).filter_map(|n| of_point(&e.key, n)));
+            }
+            for f in &c.foes {
+                for x in [Mood::Explore, Mood::Combat, Mood::Boss, Mood::BossLate] {
+                    asked.insert(piece(x, &a.def.key, &f.key, 0));
+                }
+            }
+        }
+        let known: std::collections::BTreeSet<String> =
+            asked.iter().filter_map(|n| find(&m, n)).collect();
+        let voices = |n: &str| n.starts_with("voice_");
+        let idle: Vec<&String> = m
+            .sounds
+            .keys()
+            .filter(|n| !known.contains(*n) && !voices(n))
+            .collect();
+        println!(
+            "{} of {} sounds are asked for by nobody:",
+            idle.len(),
+            m.sounds.len()
+        );
+        idle.iter().for_each(|n| println!("  {n}"));
+    }
+
     #[test]
     fn everything_that_is_asked_for_is_there() {
         let (m, c) = (manifest(), Content::game().unwrap());
@@ -506,23 +745,51 @@ mod tests {
                 has(&(0..5).find_map(|_| t.says(v, what)).unwrap());
             }
         }
-        has("event/mute_peal");
+        for a in c.areas.iter().filter(|a| c.released(a.def.act)) {
+            let p = place(&a.def.key).unwrap_or_else(|| panic!("{} has no sound", a.def.key));
+            assert!(!p.loops.is_empty(), "{}", a.def.key);
+            p.loops.iter().for_each(|l| has(l.0));
+            for e in &a.def.events {
+                (1..=e.points.len())
+                    .filter_map(|n| of_point(&e.key, n))
+                    .for_each(|s| has(&s));
+            }
+        }
+        // Whatever stands between quotes in the code and looks like the name of a sound is one.
+        let groups: std::collections::BTreeSet<&str> = m
+            .sounds
+            .keys()
+            .filter_map(|k| k.split('/').next())
+            .collect();
+        for s in quoted() {
+            let group = s.split('/').next().unwrap_or_default();
+            if s.split('/').count() == 2
+                && groups.contains(group)
+                && !s.contains(['{', ' ', '.'])
+                && !s.ends_with('/')
+            {
+                has(&s);
+            }
+        }
         (0..4).for_each(|r| has(of_drop(r)));
         for x in [
             Mood::Title,
             Mood::Explore,
             Mood::Combat,
+            Mood::Lesser,
             Mood::Boss,
             Mood::BossLate,
             Mood::Victory,
             Mood::Defeat,
         ] {
-            for (a, b) in [
-                ("cloister", "wheelbearer"),
-                ("rowanfall", "old_harrow"),
-                ("saltmere", "tidewife"),
-            ] {
-                has(&piece(x, a, b));
+            // Every area that can be entered, with whoever is its boss.
+            for a in c.areas.iter().filter(|a| c.released(a.def.act)) {
+                let spawns = a.def.groups.iter().flat_map(|g| g.waves.iter().flatten());
+                let mut foes = spawns.filter_map(|s| c.foes.iter().find(|f| f.key == s.foe));
+                let boss = foes.find(|f| f.is_boss()).map_or("wheelbearer", |f| &f.key);
+                for mended in [0, 3] {
+                    has(&piece(x, &a.def.key, boss, mended));
+                }
             }
         }
         for s in m.sounds.values() {
@@ -577,7 +844,7 @@ mod tests {
     #[test]
     fn the_music_changes_on_a_beat() {
         let (m, mut d) = (manifest(), Director::default());
-        let of = |x| piece(x, "cloister", "wheelbearer");
+        let of = |x| piece(x, "cloister", "wheelbearer", 0);
         let (quiet, fight) = (of(Mood::Explore), of(Mood::Combat));
         assert!(d.step(0.016, &quiet, &m, 3.0).is_some());
         let (first, beat) = (0.42, 60.0 / 72.0);

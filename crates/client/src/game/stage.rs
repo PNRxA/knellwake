@@ -107,6 +107,14 @@ pub struct Stage {
     barrels: BTreeMap<EnemyId, V2>,
     /// One of them rolls.
     pub rolls: bool,
+    /// One of the lesser bosses is awake.
+    pub lesser: bool,
+    /// How loud the glowing iron is, and the lantern in the dark.
+    pub glowing: f32,
+    pub lantern: f32,
+    /// Places of each task that are done, and in whose hands a thing is.
+    filled: BTreeMap<usize, usize>,
+    hands: BTreeMap<usize, bool>,
     /// Walls that have been seen falling: which, and when.
     falls: BTreeSet<(u8, u32)>,
     /// By kind: the figure, and where they stand.
@@ -232,6 +240,8 @@ impl Stage {
             view.fx.barrel_end(BARRELS + u32::from(k.0), false);
         }
         self.falls.clear();
+        self.filled.clear();
+        self.hands.clear();
         self.glows.clear();
         self.zones.clear();
         self.wet.clear();
@@ -945,6 +955,11 @@ impl Stage {
             }
         }
         self.rolls = false;
+        self.lesser = m.foes.values().any(|f| {
+            let awake = !matches!(f.snap.act, Does::Idle | Does::Hidden);
+            let key = c.foe(f.snap.kind).map_or("", |d| d.key.as_str());
+            awake && matches!(key, "the_heap" | "choirmaster" | "the_reeve")
+        });
         // (Out of sight, not broken.)
         self.barrels.retain(|k, _| {
             let there = m.foes.contains_key(k);
@@ -1851,6 +1866,12 @@ impl Stage {
     ) {
         let id = 62_500 + i as u32;
         let to = e.carry.map(|d| d.to).or(e.lead.as_ref().map(|d| d.to));
+        let near = |p: V2| (1.0 - p.dist(hero.pos) / 20.0).clamp(0.0, 1.0);
+        if let Some(x) = m.errands.get(&(i as u8)).filter(|_| runs)
+            && e.lead.as_ref().is_some_and(|l| l.ahead)
+        {
+            self.lantern = near(x.at);
+        }
         let gold = view.assets.ramp.gold;
         if let Some(to) = to.filter(|t| runs && t.dist(hero.pos) < 24.0) {
             view.fx.wave(id, v3(to), 1.6, 0.12, gold);
@@ -1881,6 +1902,19 @@ impl Stage {
         if carry.secs > 0.0 {
             // It glows, and less and less.
             let left = errand.map_or(1.0, |x| (x.left / carry.secs).clamp(0.0, 1.0));
+            if let Some(x) = errand {
+                self.glowing = near(x.at) * left;
+            }
+            // Taken, or cold again and back where it was.
+            let held = by.is_some();
+            if self.hands.insert(i, held).unwrap_or(held) != held {
+                let s = if held {
+                    "step/iron_take"
+                } else {
+                    "step/iron_cold"
+                };
+                self.hear(s, 1.0, Some(at));
+            }
             view.fx
                 .steady
                 .push((at, 1.0 + 2.0 * left, 0.4 + 1.6 * left, Hue::Candle));
@@ -1894,6 +1928,7 @@ impl Stage {
 
     /// Things to do that are no fight: rings at their places, how far they are, and a line about them for whoever is near.
     fn sync_events(&mut self, view: &mut View, c: &Content, hero: &Hero, m: &Mirror, dt: f32) {
+        (self.glowing, self.lantern) = (0.0, 0.0);
         self.task = errands::task(c, m, m.me, hero.pos).map(|t| {
             let text = match t.left {
                 Some(s) => format!("{}. {} left", t.text, errands::clock(s)),
@@ -1932,6 +1967,16 @@ impl Stage {
                     ["step/shrine_1", "step/shrine_2", "step/shrine_3"][nth.clamp(1, 3) - 1]
                 } else if bell {
                     "event/mute_peal"
+                } else if e.key == "frames" && state == EventState::Waiting {
+                    "step/frames_lost"
+                } else if e.lead.is_some() && state == EventState::Running {
+                    "step/freed"
+                } else if e.story && state == EventState::Done {
+                    if e.side {
+                        "ui/side_done"
+                    } else {
+                        "ui/step_done"
+                    }
                 } else {
                     s
                 };
@@ -1947,6 +1992,13 @@ impl Stage {
                 continue;
             }
             let full = m.events.get(i).map_or(&[][..], |x| &x.1);
+            let n = full.iter().filter(|p| **p >= 0.99).count();
+            let before = self.filled.insert(i, n).unwrap_or(n);
+            if n > before
+                && let Some(s) = sounds::of_point(&e.key, n)
+            {
+                self.hear(s, 1.0, None);
+            }
             for (k, p) in e
                 .points
                 .iter()

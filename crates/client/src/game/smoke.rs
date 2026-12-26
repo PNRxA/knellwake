@@ -107,6 +107,8 @@ pub struct Smoke {
     only: bool,
     /// What there still is in this area; whoever leaves nothing out goes there: place, seconds, and what was given up.
     leaves: String,
+    /// Music and ambience of this area that has really played.
+    heard: BTreeSet<String>,
     look_in: f32,
     goes: Option<(knell_sim::V2, f32)>,
     gave_up: Vec<knell_sim::V2>,
@@ -229,6 +231,7 @@ impl Smoke {
             }),
             only: args.contains_key("only"),
             leaves: String::new(),
+            heard: BTreeSet::new(),
             look_in: 0.0,
             goes: None,
             gave_up: Vec::new(),
@@ -1420,6 +1423,11 @@ impl Smoke {
             self.gave_up.clear();
             self.goes = None;
             godot_print!("SMOKE: left behind in {was}: {}", self.leaves);
+            let heard = std::mem::take(&mut self.heard);
+            godot_print!(
+                "SMOKE: heard in {was}: {}",
+                heard.into_iter().collect::<Vec<_>>().join(", ")
+            );
             if self.only {
                 if !self.player.done() {
                     let s = format!(
@@ -1444,6 +1452,9 @@ impl Smoke {
                 let s = format!("{was} done after {secs:.0} s, down {} times", self.downs);
                 return self.end(g, Ok(s));
             }
+        }
+        if g.hud.dark <= 0.0 {
+            self.heard.extend(g.audio.loops().map(str::to_owned));
         }
         if let Some((key, since)) = &self.stay
             && self.t - since > 3.0

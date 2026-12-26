@@ -1568,6 +1568,7 @@ impl Game {
         match m.area.boss {
             Some(b) if b.phase > 0 => Mood::BossLate,
             Some(_) => Mood::Boss,
+            None if self.stage.lesser => Mood::Lesser,
             None if r.calm < 1.0 => Mood::Combat,
             None => Mood::Explore,
         }
@@ -1587,7 +1588,8 @@ impl Game {
         let area = area
             .and_then(|a| self.content.area(a))
             .unwrap_or(&self.content.areas[0]);
-        let stony = area.def.key == "cloister";
+        let place = sounds::place(&area.def.key);
+        let stony = place.is_some_and(|p| p.stone);
         for (p, wet) in std::mem::take(&mut self.view.steps) {
             let salt = sea.map(|_| depth != Some(knell_sim::Depth::Dry));
             let name = match (stony, wet || salt == Some(true)) {
@@ -1606,11 +1608,26 @@ impl Game {
         }
         let on = |b: bool, v: f32| if b { v } else { 0.0 };
         let run = self.run.as_ref();
-        self.audio.hold("world/rain_loop", on(stony, 1.0), 2.0);
+        // Of all that belongs to some area only what belongs to this one. (At the title the first one is heard.)
         for a in &self.content.areas {
-            let here = run.is_some() && a.def.key == area.def.key;
-            let name = format!("world/{}_loop", a.def.key);
-            self.audio.hold(&name, on(here, 1.0), 2.0);
+            for (l, _) in sounds::place(&a.def.key).map_or(&[][..], |p| p.loops) {
+                let here = place.and_then(|p| p.loops.iter().find(|x| x.0 == *l));
+                self.audio.hold(l, here.map_or(0.0, |x| x.1), 2.0);
+            }
+        }
+        let mended = run.map_or(0, |r| r.session.mirror.behind(&self.content, 2));
+        let inn = area.def.key == "rowan_inn" && run.is_some();
+        let (two, full) = ((1..3).contains(&mended), mended >= 3);
+        self.audio
+            .hold("house/inn_two_loop", on(inn && two, 0.8), 2.0);
+        self.audio
+            .hold("house/inn_full_loop", on(inn && full, 0.8), 2.0);
+        // What is carried and glows, and the lantern one follows: by how near they are.
+        for (name, part) in [
+            ("step/iron_loop", self.stage.glowing),
+            ("step/lantern_loop", self.stage.lantern),
+        ] {
+            self.audio.hold(name, (part * 8.0).round() / 8.0, 0.4);
         }
         self.audio.hold(
             "world/tide_loop",
@@ -1668,7 +1685,7 @@ impl Game {
             .filter_map(|s| self.content.foes.iter().find(|f| f.key == s.foe))
             .find(|f| f.is_boss())
             .map_or("wheelbearer", |f| f.key.as_str());
-        let piece = piece(self.mood(), &area.def.key, boss);
+        let piece = piece(self.mood(), &area.def.key, boss, mended);
         self.audio.step(dt, &piece);
     }
 
