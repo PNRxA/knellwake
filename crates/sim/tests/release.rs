@@ -203,3 +203,39 @@ fn whoever_was_at_the_end_goes_on_to_the_sea() {
     assert_eq!(now.worn.len(), save.worn.len());
     assert!(save.story.keys().all(|k| now.story.contains_key(k)));
 }
+
+/// Before the first release guests lost the steps that wait for a beaten group. Whoever lacks them has them again as soon as they
+/// come into a world where they are done, and keeps them when they leave; whoever plays on alone can still do them.
+#[test]
+fn a_guest_who_lacks_the_barn_and_the_clapper_can_still_have_them() {
+    let Some(c) = shut() else { return };
+    let mut host = Save::read(&c, AT_THE_END).unwrap();
+    let lost = [
+        "tithe_barn/bar",
+        "tithe_barn/flight",
+        "threshing_hill/clapper",
+    ];
+    let done = lost.iter().map(|k| ((*k).to_string(), 0));
+    host.story.extend(done);
+    let mut mine = host.clone();
+    mine.story.retain(|k, _| !lost.contains(&k.as_str()));
+    let mut t = table(&c, &host);
+    t.join("Bryn");
+    t.players[1].hero = Hero::new(c.clone(), mine.clone(), 4);
+    t.run(0.5, |_| false);
+    let has = |s: &Save| lost.iter().all(|k| s.story.contains_key(*k));
+    assert!(has(&t.players[1].hero.save));
+    t.world.leave(PlayerId(1), Gone::Left);
+    t.run(0.5, |_| false);
+    assert!(has(&t.players[1].hero.save), "kept after leaving");
+    // Alone: the barn is as it was before, and its steps are to be done.
+    let (_, barn) = of(&c, "tithe_barn");
+    mine.at = Some((barn, 0));
+    let t = table(&c, &mine);
+    let m = &t.players[0].mirror;
+    let events = &c.area(barn).unwrap().def.events;
+    for (e, now) in events.iter().zip(&m.events) {
+        assert_eq!(now.0, EventState::Waiting, "{}", e.key);
+    }
+    assert_eq!(m.area.cleared, 0);
+}

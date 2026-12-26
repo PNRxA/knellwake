@@ -39,7 +39,7 @@ fn all(
     out: &mut Vec<Do>,
 ) {
     let x = head_of(p, "Auto-sell", w, 310.0);
-    let s = "What a rule means is sold the moment you pick it up. Rewards, gifts and what you have dropped yourself are never sold.";
+    let s = "What a rule means is sold the moment you pick it up. Never sold: what you wear, rewards, gifts, and what you have dropped yourself. Worn, Kept, Hallowed, Ringing and Relic say how good a thing is.";
     p.lines(x, 52.0, w, s, DIM);
     let mut y = 80.0;
     let list = &hero.save.rules;
@@ -131,7 +131,7 @@ fn one(
     let mut y = 82.0;
     let small = ((left - 8.0) / 3.0).floor();
 
-    p.text(Face::Small, x, y, "Of which rarity", DIM);
+    p.text(Face::Small, x, y, "Of which quality", DIM);
     let names = &f.content.loot.rarities;
     let every: Vec<u8> = (0..names.len() as u8).collect();
     for n in &every {

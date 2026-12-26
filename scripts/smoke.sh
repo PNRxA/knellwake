@@ -14,6 +14,7 @@
 #   HOST=almonry:2 GUEST=cloister:4 scripts/smoke.sh together [outdir]   the same, at different points of the story
 #   scripts/smoke.sh trade [outdir]      two clients trade by the buttons; then one of them is killed at each moment of a trade, and nothing is lost or doubled
 #   scripts/smoke.sh story [outdir]      friends play a part of the story together, until UNTIL (steps) is done: the barn and the end of act 2;
+#                                        CUT=tithe_barn/flight: the guest is killed just after that step, and comes back;
 #                                        with FRIENDS=2 or 3 there are three or four of them
 #   scripts/smoke.sh together [outdir]   two clients through a Lilypad server on this computer; the guest is killed and comes back
 set -uo pipefail
@@ -178,6 +179,15 @@ together|trade|story)
       [ ${#N[@]} -gt ${FRIENDS:-1} ] && break
       set -- $P; MORE="--begin=$B --until=${UNTIL:-tithe_barn/flight,threshing_hill/clapper} ${STEPS:+--steps=$STEPS}" client "$@"; N+=("${PIDS[-1]}:$1")
     done
+    if [ -n "${CUT:-}" ]; then
+      # The guest is killed as soon as this step is done: it is theirs. They come back and see the rest through.
+      BRYN=${N[1]%%:*}
+      for _ in $(seq ${WALL:-900}); do grep -q "step $CUT done" "$T/bryn.log" && break; sleep 1; done
+      sleep 0.7; cut "$BRYN" || { echo "the guest was not killed"; BAD=1; }
+      python3 -c 'import json, sys; sys.exit(sys.argv[2] not in json.load(open(sys.argv[1]))["save"]["story"])' "$T/bryn/characters/warden-1.json" "$CUT" \
+        && echo "bryn has kept $CUT" || { echo "bryn has lost $CUT"; BAD=1; }
+      MORE="--until=${AFTER:-threshing_hill/clapper}" client bryn_again join 9 2 bryn; N[1]=${PIDS[-1]}:bryn_again
+    fi
     for P in "${N[@]}"; do wait "${P%%:*}" || { echo "${P#*:} failed"; BAD=1; }; grep -hE "SMOKE( ok|: step| FAILED)" "$T/${P#*:}.log" | sed "s/^/${P#*:}: /"; done
     keep; exit $BAD
   fi
@@ -218,5 +228,5 @@ together|trade|story)
   # A code belongs into no log, with or without its dash.
   if grep -qiE "$CODE|${CODE//-/}" "$T"/*.log; then echo "the code is in a log"; exit 1; fi
   echo "host $RA, guest $RB"; [ $RA = 0 ] && [ $RB = 0 ] ;;
-*) sed -n 2,20p "$0"; exit 1 ;;
+*) sed -n 2,22p "$0"; exit 1 ;;
 esac

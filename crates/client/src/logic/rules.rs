@@ -13,17 +13,12 @@ fn listed(all: &[String], with: &str) -> String {
     }
 }
 
-/// "Sell worn and kept gloves at least 5 levels below you."
+/// "Sell gloves of quality Worn or Kept at least 5 levels below you."
 pub fn told(c: &Content, r: &SellRule) -> String {
     if r.rarities.is_empty() {
-        return "Sells nothing: no rarity is chosen".into();
+        return "Sells nothing: no quality is chosen".into();
     }
-    let name = |n: &u8| {
-        c.loot
-            .rarities
-            .get(usize::from(*n))
-            .map(|d| d.name.to_lowercase())
-    };
+    let name = |n: &u8| c.loot.rarities.get(usize::from(*n)).map(|d| d.name.clone());
     let rarities: Vec<String> = r.rarities.iter().filter_map(name).collect();
     let slots: Vec<String> = bag::SLOTS
         .into_iter()
@@ -39,7 +34,8 @@ pub fn told(c: &Content, r: &SellRule) -> String {
     } else {
         listed(&slots, "and")
     };
-    let mut s = format!("Sell {} {what}", listed(&rarities, "and"));
+    // (In capitals, and as a quality: "worn" alone would read like what one wears.)
+    let mut s = format!("Sell {what} of quality {}", listed(&rarities, "or"));
     if let Some(n) = r.below {
         s += &match n {
             0 => " of your level or below".to_owned(),
@@ -86,14 +82,16 @@ mod tests {
         let mut r = SellRule::default();
         assert!(told(&c, &r).starts_with("Sells nothing"));
         r.rarities = vec![0];
-        assert_eq!(told(&c, &r), "Sell worn things");
+        assert_eq!(told(&c, &r), "Sell things of quality Worn");
         r.rarities = vec![0, 1];
         r.slots = vec![Slot::Boots, Slot::Weapon, Slot::Gloves];
-        assert_eq!(told(&c, &r), "Sell worn and kept weapons, gloves and boots");
+        assert_eq!(
+            told(&c, &r),
+            "Sell weapons, gloves and boots of quality Worn or Kept"
+        );
         (r.below, r.worse) = (Some(5), true);
         r.slots = vec![Slot::Hood];
-        let s =
-            "Sell worn and kept hoods at least 5 levels below you, if no better than what you wear";
+        let s = "Sell hoods of quality Worn or Kept at least 5 levels below you, if no better than what you wear";
         assert_eq!(told(&c, &r), s);
     }
 

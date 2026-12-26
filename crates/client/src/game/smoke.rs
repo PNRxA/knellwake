@@ -137,6 +137,8 @@ pub struct Smoke {
     lifts: Option<f32>,
     hurt_then: f32,
     fled_for: f32,
+    /// Milliseconds of our own in the slowest frame since a certain moment.
+    slowest: f64,
     asked: f32,
     to_friend: V2,
     /// When it was last told how things stand, while friends play a part of the story.
@@ -340,6 +342,7 @@ impl Smoke {
             lifts: None,
             hurt_then: 0.0,
             fled_for: 0.0,
+            slowest: 0.0,
             asked: 0.0,
             to_friend: V2::ZERO,
             told: 0.0,
@@ -785,6 +788,7 @@ impl Smoke {
 
     /// A press has to change something in the frame it comes in.
     pub fn after(&mut self, g: &mut Game) {
+        self.slowest = self.slowest.max(g.own.as_secs_f64() * 1000.0);
         if g.loaded.is_some_and(|l| l.2.is_none()) {
             self.frames.push((0, self.frame.elapsed().as_millis(), 0));
         }
@@ -1002,15 +1006,16 @@ impl Smoke {
                     g.settings.ease = 0;
                 }
                 if let Some((key, level)) = self.begin.clone()
-                    && let Err(e) = Self::somebody_at(g, &key, level).and_then(|()| {
-                        if self.dealer.is_some() {
-                            self.furnish(g)?;
-                        }
-                        if self.tour.is_some() {
-                            Self::all_ways(g)?;
-                        }
-                        Ok(())
-                    })
+                    && let Err(e) = Self::somebody_at(g, &key, level, self.role == Role::Join)
+                        .and_then(|()| {
+                            if self.dealer.is_some() {
+                                self.furnish(g)?;
+                            }
+                            if self.tour.is_some() {
+                                Self::all_ways(g)?;
+                            }
+                            Ok(())
+                        })
                 {
                     self.end(g, Err(e));
                 }
@@ -1089,7 +1094,7 @@ impl Smoke {
     }
 
     /// Puts a warden into the first place who has come as far as this area, with things of their level.
-    fn somebody_at(g: &mut Game, key: &str, level: u8) -> Result<(), String> {
+    fn somebody_at(g: &mut Game, key: &str, level: u8, guest: bool) -> Result<(), String> {
         let a = g.content.area_by_key(key).ok_or(format!("no area {key}"))?;
         let mut c = crate::logic::saves::Character::new("Ada", 0);
         let s = &mut c.save;
@@ -1102,18 +1107,18 @@ impl Smoke {
                 s.story.insert(format!("{}/{}", b.def.key, e.key), 1);
             }
         }
-        let mut rng = knell_sim::geom::Rng::new(5);
-        let loot = &g.content.loot;
-        for _ in 0..60 {
-            let Some(item) = knell_sim::loot::roll(loot, level, (1, 1.0), &mut rng) else {
-                continue;
-            };
-            let slot =
-                |i: &knell_protocol::Item| knell_sim::loot::describe(loot, i).map(|d| d.slot);
-            if !s.worn.iter().any(|w| slot(w) == slot(&item)) {
-                s.worn.push(item);
-            }
-        }
+        // (What has fallen on the way so far, the best of it worn, and the points spent: as in crates/sim/tests/slow.rs.)
+        let seed = if guest { 9 } else { 5 };
+        let mut rng = knell_sim::geom::Rng::new(seed);
+        let content = g.content.clone();
+        let n = (2 * u32::from(level)).min(14) * u32::from(level > 1);
+        let found =
+            (0..n).filter_map(|_| knell_sim::loot::roll(&content.loot, level, (0, 1.0), &mut rng));
+        let mut h = Hero::new(content.clone(), c.save.clone(), seed);
+        let mut bot = Bot::new(seed);
+        bot.branch = Some(knell_sim::Branch::Blade);
+        bot.tidy(&content, &mut h, found.collect());
+        c.save = h.save.clone();
         g.saves.store(0, &c)?;
         g.places = g.saves.all();
         Ok(())
@@ -1419,9 +1424,67 @@ impl Smoke {
                 (self.pressed, self.turned) = (true, Some((0.0, -1.0)));
                 self.wait = 0.3;
             }
+            // As many things as nobody has yet, and all the screens that show them.
             53 => {
                 g.buttons.axis(1, 0.0);
-                self.end(g, Ok("the screens have been drawn".into()));
+                if let Some(r) = &mut g.run {
+                    let mut rng = knell_sim::geom::Rng::new(8);
+                    let loot = &g.content.loot;
+                    let mut many = |n: usize| -> Vec<knell_protocol::Item> {
+                        let one =
+                            |i| knell_sim::loot::roll(loot, 4 + (i % 9) as u8, (0, 1.0), &mut rng);
+                        (0..n).filter_map(one).collect()
+                    };
+                    let s = &mut r.hero.save;
+                    (s.pack, s.stash) = (many(5000), many(5000));
+                    let rule = |rarities: &[u8], on| knell_sim::SellRule {
+                        on,
+                        rarities: rarities.to_vec(),
+                        ..Default::default()
+                    };
+                    s.rules = vec![rule(&[0], true), rule(&[0, 1], false)];
+                    s.rules[1].below = Some(5);
+                    s.rules[1].slots = vec![knell_sim::Slot::Gloves, knell_sim::Slot::Boots];
+                    crate::logic::bag::sell_all(&mut r.hero, 3);
+                }
+                g.act(super::Do::Go(Screen::Bag { at: 0 }));
+                self.slowest = 0.0;
+            }
+            54 => {
+                let first = g.ui.names.iter().position(|n| n == "bag 0");
+                let Some(first) = first else {
+                    return self.end(g, Err("nothing is in the bag".into()));
+                };
+                g.ui.focus = first + 2;
+                self.press(g, Button::Key('R' as i32));
+            }
+            55 => {
+                if g.settings.bag_order.by != crate::logic::shelf::By::Rarity {
+                    return self.end(g, Err("the key does not sort the bag".into()));
+                }
+                self.press(g, Button::Key(key::PAGE_DOWN));
+            }
+            56 => self.shot("bag_many"),
+            57 => g.act(super::Do::Go(super::menus::CHEST)),
+            58 => self.shot("chest"),
+            59 | 61 => {
+                let at = (n == 61).then_some(1);
+                g.act(super::Do::Go(Screen::Rules { at, from_bag: true }));
+            }
+            60 => self.shot("auto_sell"),
+            62 => self.shot("auto_sell_change"),
+            63 => g.act(super::Do::Go(Screen::Stone {
+                tab: 1,
+                page: 1,
+                pick: None,
+            })),
+            64 => self.shot("buy_back"),
+            65 => {
+                let s = format!(
+                    "the screens have been drawn; with 5000 things in the bag and in the chest a frame of ours took at most {:.1} ms",
+                    self.slowest
+                );
+                self.end(g, Ok(s));
             }
             _ => {}
         }

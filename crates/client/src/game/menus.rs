@@ -1164,7 +1164,7 @@ pub fn heaps(
             .iter()
             .map(|i| save.worth(f.content, &save.pack[*i]))
             .sum();
-        let what = format!("{} {} things", all.len(), def.name.to_lowercase());
+        let what = format!("{} things of quality {}", all.len(), def.name);
         chosen = Some(Do::Go(if sell {
             Screen::Ask {
                 question: format!("Sell {what}?"),
@@ -1399,7 +1399,7 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &mut Settings, out: &
         let face = if big { Face::Head } else { Face::Small };
         let y = sy + 16.0 + (sh / 3.4).min(22.0).floor() * i as f32;
         p.text(face, gx + 8.0, y, l, if i == 0 { GOLD } else { PALE });
-        p.text(face, gx + (gw * 0.56).floor(), y, r, PALE);
+        p.text(face, gx + (gw * 0.6).floor(), y, r, PALE);
     }
     // the thing looked at
     let dx = gx + gw + 8.0;
