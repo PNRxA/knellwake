@@ -74,8 +74,8 @@ struct Player {
 
 pub struct World {
     content: Arc<Content>,
-    seed: u64,
-    tick: u32,
+    pub(crate) seed: u64,
+    pub(crate) tick: u32,
     /// Of each player who is down: how far they have been helped up, and for how long nobody has.
     lifts: [(f32, f32); MAX_PLAYERS],
     left_over: f32,
@@ -103,6 +103,7 @@ pub struct World {
     /// How far the world was when everybody was told.
     told: Vec<AreaState>,
     joined: u64,
+    pub(crate) trades: crate::trade::Trades,
     out: Vec<(Recipient, ServerMsg)>,
 }
 
@@ -129,6 +130,7 @@ impl World {
             wakes: None,
             told: Vec::new(),
             joined: 0,
+            trades: Default::default(),
             out: Vec::new(),
         }
     }
@@ -334,6 +336,7 @@ impl World {
 
     /// Somebody goes. What is returned gets them back to the same place.
     pub fn leave(&mut self, id: PlayerId, why: Gone) -> Option<Seat> {
+        self.trade_ends(id, knell_protocol::TradeEnd::Left);
         let p = self.seats.get_mut(usize::from(id.0))?.take()?;
         self.send(self.everybody(None), ServerMsg::Left { player: id, why });
         self.crowd_changed(p.area);
@@ -760,7 +763,7 @@ impl World {
         }
     }
 
-    fn tell(&mut self, to: PlayerId, m: ServerMsg) {
+    pub(crate) fn tell(&mut self, to: PlayerId, m: ServerMsg) {
         self.send(Recipient::one(to), m);
     }
 
@@ -772,6 +775,9 @@ impl World {
     /// A message of a player who is in. Nothing in it is taken on trust that could break the world.
     pub fn handle(&mut self, id: PlayerId, msg: ClientMsg) {
         let seat = usize::from(id.0);
+        if self.seats.get(seat).is_some_and(Option::is_some) && self.trade(id, &msg) {
+            return;
+        }
         let at = self.now();
         let content = self.content.clone();
         let c = &*content;
@@ -783,7 +789,18 @@ impl World {
         let others = |w: &Self| Recipient(w.near(area, here).0 & !Recipient::one(id).0);
         match msg {
             // (The way in is the server's business.)
+            // (Trades: `trade.rs`.)
             ClientMsg::Hello { .. } | ClientMsg::Leave => {}
+            ClientMsg::TradeAsk { .. }
+            | ClientMsg::TradeAnswer { .. }
+            | ClientMsg::TradeOffer { .. }
+            | ClientMsg::TradeConfirm { .. }
+            | ClientMsg::TradeStop
+            | ClientMsg::TradeHeld(_)
+            | ClientMsg::TradeCannot(_)
+            | ClientMsg::TradeLogged(_)
+            | ClientMsg::Deals { .. }
+            | ClientMsg::TradeWas { .. } => {}
             ClientMsg::State(s) => {
                 p.state = s;
                 p.pos = s.pos.into();
@@ -872,6 +889,7 @@ impl World {
             ClientMsg::Downed => {
                 if !std::mem::replace(&mut p.info.downed, true) {
                     self.send(self.everybody(Some(area)), ServerMsg::Downed { player: id });
+                    self.trade_ends(id, knell_protocol::TradeEnd::Down);
                 }
             }
             ClientMsg::Sheet(sheet) => {
@@ -1302,6 +1320,7 @@ impl World {
             }
         }
         self.help_up(dt);
+        self.trades_step();
         if self.tick.is_multiple_of(TICKS / 2) {
             self.tell_realm();
         }

@@ -548,3 +548,33 @@ fn what_one_wears_keeps_pace_with_the_enemies() {
         }
     }
 }
+
+/// A character of the third version, saved by that game after a bot had played a while with it.
+/// (Never change this file.)
+#[test]
+fn a_character_of_version_3_goes_on() {
+    let text = include_str!("data/save_v3.json");
+    let old: serde_json::Value = serde_json::from_str(text).unwrap();
+    assert_eq!(old["version"], 3);
+    let c = Content::game().unwrap();
+    let s = Save::read(&c, text).unwrap();
+    assert_eq!((s.version, s.sheet.level, s.gold), (SAVE_VERSION, 5, 3448));
+    let many = |k: &str| old[k].as_array().unwrap().len();
+    assert_eq!(s.worn.len(), many("worn"));
+    assert_eq!((s.pack.len(), s.stash.len()), (many("pack"), many("stash")));
+    assert!(!s.worn.is_empty() && !s.pack.is_empty() && !s.stash.is_empty());
+    assert_eq!((s.story.len(), s.ways.len()), (8, 2));
+    assert!(s.deals.is_empty() && !s.asked);
+    // It is played, and saved and read again: everything is there.
+    let h = Hero::new(c.clone(), s.clone(), 3);
+    assert!(h.save.mark != 0);
+    for i in s.pack.iter().chain(&s.stash).chain(&s.worn) {
+        assert!(h.can_give(i), "{i:?}");
+    }
+    let again = Save::read(&c, &h.save.write()).unwrap();
+    assert_eq!(again, h.save);
+    assert_eq!(
+        (again.pack, again.stash, again.story),
+        (s.pack, s.stash, s.story)
+    );
+}

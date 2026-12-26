@@ -112,6 +112,8 @@ Friends can be in different areas of one world at once; an area without anybody 
 To say something that is not fighting: `session.say(ClientMsg::Chat(Text::new(..)))`, `Ping`, `Exit { exit }` (index in the area; the
 world checks distance and groups). After changing looks: `ClientMsg::Sheet(hero.save.sheet.clone())`.
 
+`hero.struggles(&mirror)`: they have gone down three times at about the same place (25 m), in their own world, which is not gentle: a good moment to offer it, once. Then call `hero.gentle_asked()`, whatever they answer; it is kept in the save, and nobody asks again.
+
 ### Playing with friends
 
 ```rust
@@ -136,6 +138,38 @@ session.quit(Duration::from_millis(800));      // when the program ends, last of
 
 Without a screen: `cargo run -p knell-client --example bot -- ADDRESS` joins as a playing bot.
 
+### Trading
+
+One player is in one trade at a time; several trades go on beside each other. It does not matter where the two are, or whether somebody strikes them. It ends if one goes down or leaves.
+
+```rust
+let laid = hero.lay(&[0, 3], 50);                   // of the bag, by index, and gold: as much of it as there is
+session.say(hero.ask(&mirror, friend, None)?);      // or Some(laid): a gift, which they only have to accept. None: we are at it with somebody
+session.say(ClientMsg::TradeAnswer { yes });
+session.say(hero.offer(laid));                      // all of our side, each time it changes
+session.say(ClientMsg::TradeConfirm { turn });      // the `turn` of the view that was looked at
+session.say(ClientMsg::TradeStop);
+```
+
+`mirror.trade` is what the window shows (`TradeView`): who, how far it is, both sides (`laid`, `ok`: agrees, `full`: what they would get does not fit), and `wait`, ms until one may agree. `ServerMsg::TradeOver { why }` ends it. The hero tells the world by itself how much room is in the bag. `hero.laid()` still lies in the bag: if something of it is worn or sold meanwhile the trade fails with `Unable`, and nobody has lost anything.
+
+**When it counts.** Two saves on two computers cannot change in the same moment. So:
+
+1. Both have agreed: each puts aside what they give (`save.deals`), **writes it to the disk**, and only then says so.
+2. When both have, the host writes down that this trade counts (`save.judged`). **That is the moment.** Before it, it does not count, whatever happens; from then on it does.
+3. Both are told, and take what they get.
+
+For 1 and 2 `Hero` returns `Out::SaveThen(msg)`: write the character, wait until that has worked, then send `msg`; if it has not, send `hero.cannot(&msg)`. `Out::Save`: write it soon (nothing depends on when).
+Each trade has a name for ever (`DealId`: the mark of the host's save and a number). Saves remember the last 256 that counted and that did not.
+
+**Whoever is cut off in between** has it put aside in the save, neither given nor lost, and room for what was promised. When they come into a world the hero names it (`ClientMsg::Deals`), and the world asks around. Who knows the end: the host's save, in any world; the other one of the two, in any world; and if neither of the two knows and both are there it counts then. `tests/trade.rs` cuts each of three players off at each message and each writing, and lets four trade at random with over 300 cuts: once those have met, all things and all gold are there exactly once.
+
+**What remains.** Somebody was cut off after they had put it aside and before they heard how it ended, **and never again meets the host or the other one**. Then nobody can tell them. It stays put aside, for as long as they like. `save.settle_alone(i)` ends it: they have back what they gave *and* get what was promised. **So nothing is ever lost, but in this one case things can exist twice.** A save that is put back by hand to an older one can do the same, of course; that is not looked at.
+
+A world without a host among its players (the dedicated server) judges from memory: if it ends in just that moment only the other one of the two knows.
+
+**What the world looks at**: no more than 24 things and 999,999,999 gold on a side (types and `MOST_GOLD`), every thing known to this version, with affixes that exist, each once (`trade::known`). It does not see the bags: whether somebody has what they lay out is found out when it is put aside, by their own game. There are no broken numbers on the wire, since there are no fractions.
+
 ## Below it
 
 * **Mirror** (`knell_sim::Mirror`): a client's picture of the world. **Hero**: the own character. Both know no engine and no network, and the
@@ -159,7 +193,7 @@ Without a screen: `cargo run -p knell-client --example bot -- ADDRESS` joins as 
 
 ### Wire format
 
-postcard, one message per binary frame. 13 bytes per enemy, 16 per player, 1/64 m, 1/256 turn. No floats. A client may send 512 bytes at
+postcard, one message per binary frame. 13 bytes per enemy, 16 per player, 1/64 m, 1/256 turn. No floats. A client may send 1024 bytes at
 once, a server 4096; lists and texts have limits in their types (`List<T, N>`, `Text<N>`). `Hello` and `Rejected` start with bytes that never change, so that every version can be told
 who has to update. `PROTOCOL_VERSION` goes up with every change (a test in `knell-protocol` notices when the messages have changed and the number has not); `Content::hash` must be equal as well.
 

@@ -3,7 +3,7 @@
 use serde::{Serialize, de::DeserializeOwned};
 
 /// Largest message a client may send.
-pub const MAX_CLIENT_BYTES: usize = 512;
+pub const MAX_CLIENT_BYTES: usize = 1024;
 /// Largest message a server may send.
 pub const MAX_SERVER_BYTES: usize = 4096;
 
@@ -136,6 +136,52 @@ mod tests {
             zones: [zone; 32].into_iter().collect(),
         };
         assert!(encode(&welcome).unwrap().len() <= MAX_SERVER_BYTES);
+        let affix = |id| Affix {
+            id,
+            value: u16::MAX,
+        };
+        let item = |_| Item {
+            base: 255,
+            rarity: 255,
+            level: 255,
+            affixes: (250..=255).map(affix).collect(),
+            relic: 255,
+        };
+        let laid = Laid {
+            items: (0..24).map(item).collect(),
+            gold: u32::MAX,
+        };
+        let side = TradeSide {
+            laid: laid.clone(),
+            ok: true,
+            full: true,
+        };
+        let trade = ServerMsg::Trade(TradeView {
+            with: PlayerId(7),
+            stage: TradeStage::Settling,
+            turn: u16::MAX,
+            mine: side.clone(),
+            theirs: side,
+            wait: u16::MAX,
+        });
+        assert!(encode(&trade).unwrap().len() <= MAX_SERVER_BYTES);
+        let offer = ClientMsg::TradeAsk {
+            with: PlayerId(7),
+            gift: Some(laid),
+        };
+        assert!(encode(&offer).unwrap().len() <= MAX_CLIENT_BYTES);
+        let deal = |_| OpenDeal {
+            deal: DealId {
+                judge: u64::MAX,
+                number: u64::MAX,
+            },
+            other: u64::MAX,
+        };
+        let deals = ClientMsg::Deals {
+            mark: u64::MAX,
+            open: (0..8).map(deal).collect(),
+        };
+        assert!(encode(&deals).unwrap().len() <= MAX_CLIENT_BYTES);
         let chat = ClientMsg::Chat(Text::new(&"x".repeat(999)));
         assert!(encode(&chat).unwrap().len() <= MAX_CLIENT_BYTES);
     }

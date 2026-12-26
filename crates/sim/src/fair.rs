@@ -231,8 +231,8 @@ impl Yard<'_> {
         way.map(|(go, _)| go)
     }
 
-    /// Whether not even this can be got away from, by dodging twice either: whoever stands like
-    /// that is hit. (An enemy waits for others.)
+    /// Whether not even this alone can be got away from, by dodging twice either. (On open ground
+    /// that must not be: for the tests.)
     pub fn cornered(&self, me: &Runner, new: &[Coming]) -> bool {
         let vels = [me.vel, V2::ZERO, -me.vel];
         let hit = |v: &V2| {

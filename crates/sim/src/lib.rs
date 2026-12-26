@@ -27,6 +27,7 @@ mod run;
 mod save;
 mod tide;
 mod topple;
+pub mod trade;
 pub mod trial;
 mod world;
 
