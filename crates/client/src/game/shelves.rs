@@ -93,6 +93,11 @@ impl Shelves {
         (all, gold)
     }
 
+    /// The first row of the bag that is seen, and how many things are shown in all.
+    pub fn bag_at(&self) -> (usize, usize) {
+        (self.bag.top, self.bag.order.len())
+    }
+
     /// Whoever has closed the bag has seen what is new.
     pub fn all_seen(&mut self) {
         self.bag.all_seen();

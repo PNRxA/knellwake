@@ -87,7 +87,7 @@ impl Ui {
         let k = |c: i32| b.is(Button::Key(c)) || b.was(Button::Key(c));
         let l = |c: char| letters && k(c as i32);
         let on = |b: bool| i32::from(b);
-        let p = |n: u8| b.is(Button::Pad(n));
+        let p = |n: u8| b.is(Button::Pad(n)) || b.was(Button::Pad(n));
         let x = on(k(key::RIGHT) || l('D') || p(14) || b.is(Button::Axis(0, false)))
             - on(k(key::LEFT) || l('A') || p(13) || b.is(Button::Axis(0, true)));
         let y = on(k(key::DOWN) || l('S') || p(12) || b.is(Button::Axis(1, false)))
@@ -535,5 +535,46 @@ impl Pen<'_> {
         self.text(Face::Title, x, y, s, BONE);
         let w = self.width(Face::Title, s);
         self.fill(x, y + 5.0, w + 24.0, 1.0, BRASS, 1.0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_bar_at_the_side_follows_the_hand_until_it_is_let_go() {
+        let (mut ui, mut b) = (Ui::default(), Buttons::default());
+        let region = Region {
+            name: "bag",
+            first: 0,
+            count: 56,
+            cols: 8,
+            all: 100,
+            above: false,
+            below: true,
+            at: [10.0, 20.0, 200.0, 160.0],
+        };
+        let mut frame = |b: &mut Buttons| {
+            ui.regions = vec![region];
+            ui.begin(b, 2.0, 0.016);
+            b.next();
+            (ui.dragged, ui.wheeled)
+        };
+        // (In pixels of the window, of which one of ours is two.)
+        let bar = |y: f32| (2.0 * 207.0, 2.0 * y);
+        b.point(bar(21.0).0, bar(21.0).1);
+        b.down(Button::Mouse(1));
+        assert_eq!(frame(&mut b).0, Some(("bag", 0.0)));
+        b.point(bar(100.0).0, bar(100.0).1);
+        assert_eq!(frame(&mut b).0, Some(("bag", 0.5)));
+        // Beside it, too, for as long as it is held.
+        b.point(0.0, 2.0 * 400.0);
+        assert_eq!(frame(&mut b).0, Some(("bag", 1.0)));
+        b.up(Button::Mouse(1));
+        assert_eq!(frame(&mut b).0, None);
+        b.point(2.0 * 50.0, 2.0 * 50.0);
+        b.down(Button::Mouse(5));
+        assert_eq!(frame(&mut b).1, Some(("bag", 1)));
     }
 }

@@ -484,7 +484,7 @@ impl Game {
     // ---- Input ---------------------------------------------------------------------------------
 
     fn event(&mut self, e: Gd<InputEvent>) {
-        if self.smoke.is_some() {
+        if self.smoke.as_ref().is_some_and(|s| !s.by_hand) {
             return;
         }
         let e = match e.try_cast::<InputEventMouseMotion>() {
@@ -1247,22 +1247,27 @@ impl Game {
         {
             *seen = Some(from.elapsed());
         }
-        const DARK: f32 = 0.12;
+        // (With reduced flash so slowly that no tenth of a second changes the picture by more than a tenth or so.)
+        let (away, back) = if self.settings.reduced_flash {
+            (0.8, 1.2)
+        } else {
+            (0.12, 0.22)
+        };
         let Some((t, msg)) = &mut self.going else {
             // (The frame that loaded a map is a long one: it counts as a short one.)
-            self.hud.dark = (self.hud.dark - dt.min(0.05) / 0.22).max(0.0);
+            self.hud.dark = (self.hud.dark - dt.min(0.05) / back).max(0.0);
             return;
         };
         let before = *t;
         *t += dt;
-        self.hud.dark = (*t / DARK).min(1.0);
-        if before < DARK && *t >= DARK {
+        self.hud.dark = (*t / away).min(1.0);
+        if before < away && *t >= away {
             let msg = msg.clone();
             match &mut self.run {
                 Some(r) => r.session.say(msg),
                 None => self.going = None,
             }
-        } else if *t > 2.0 {
+        } else if *t > 2.0 + away {
             // (Nobody has answered: it does not stay dark for ever.)
             self.going = None;
         }

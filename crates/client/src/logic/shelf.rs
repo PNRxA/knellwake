@@ -288,8 +288,10 @@ impl Shelf {
         }
     }
 
+    /// All has been looked at; the next time one begins at the top again.
     pub fn all_seen(&mut self) {
         self.fresh.fill(false);
+        (self.at, self.top) = (0, 0);
     }
 
     /// The numbers of the things that are seen in so many rows.

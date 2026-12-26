@@ -766,6 +766,13 @@ impl Hud {
             let a = (t / 0.35).min(1.0).min((4.2 - t) / 0.7).clamp(0.0, 1.0);
             // (Below what there is to do, if that is told just now.)
             let y = (h * 0.15).round().max(under + 20.0);
+            // (On a ground of its own: it has to be read on pale stubble, too.)
+            let wide = self
+                .width(Face::Title, s)
+                .max(self.width(Face::Small, line))
+                + 28.0;
+            let left = ((w - wide) / 2.0).round();
+            self.fill(o, left, y - 15.0, wide, 41.0, col(INK, 0.62 * a));
             self.centred(o, Face::Title, w / 2.0, y, s, col(BONE, a));
             let tw = (self.width(Face::Title, s) + 30.0) * (t / 0.8).min(1.0);
             self.fill(
@@ -797,6 +804,10 @@ impl Hud {
         self.k
     }
     /// Width and height of the picture in the pixels used here.
+    /// So many pixels of the window one of ours is.
+    pub fn scale(&self) -> f32 {
+        self.k
+    }
     pub fn room(&self, view: &View) -> (f32, f32) {
         let (w, h, k) = view.grid();
         let u = if self.pixel > 0 { self.pixel } else { k } as f32;

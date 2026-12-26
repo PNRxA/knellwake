@@ -1259,15 +1259,17 @@ fn stash(
     } else {
         "Back to the stash"
     };
-    if p.button(rx, below, 100.0, word) {
+    // (At the right end, so that there is room for every quality that can be sold.)
+    let bx = rx + grid_wide - 82.0;
+    if p.button(bx, below, 82.0, word) {
         *sold = 1 - (*sold).min(1);
     }
     let sell = "Sell all";
     p.text(Face::Small, x, below + 11.0, sell, DIM);
     let from = p.width(Face::Small, sell) + 6.0;
     // (Beside each other as far as there is room before the next button.)
-    let row = (((plan.apart - from) / 70.0).floor() as usize).max(1);
-    let all = super::menus::heaps(p, f, hero, (x + from, below), (row, 70.0), set, true);
+    let row = (((bx - x - from) / 68.0).floor() as usize).max(1);
+    let all = super::menus::heaps(p, f, hero, (x + from, below), (row, 68.0), set, true);
     out.extend(all);
 
     let dx = x + 2.0 * plan.apart;

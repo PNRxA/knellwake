@@ -10,7 +10,11 @@ mod tour;
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 
 use godot::classes::image::{Format, Interpolation};
-use godot::classes::{Image, RenderingServer};
+use godot::classes::{
+    Image, InputEvent, InputEventJoypadButton, InputEventJoypadMotion, InputEventMouseButton,
+    InputEventMouseMotion, RenderingServer,
+};
+use godot::global::{JoyAxis, JoyButton, MouseButton};
 use godot::prelude::*;
 use knell_protocol::{Act as Does, HeroAct};
 use knell_sim::V2;
@@ -139,6 +143,11 @@ pub struct Smoke {
     fled_for: f32,
     /// Milliseconds of our own in the slowest frame since a certain moment.
     slowest: f64,
+    /// Events of the engine count: they are ours.
+    pub by_hand: bool,
+    kept: usize,
+    tries: u8,
+    frames_to_go: u8,
     /// The last seconds: when, how much was lost, and where one was.
     recent: VecDeque<(f32, f32, V2)>,
     gaps: VecDeque<(f32, f32)>,
@@ -353,6 +362,10 @@ impl Smoke {
             hurt_then: 0.0,
             fled_for: 0.0,
             slowest: 0.0,
+            by_hand: false,
+            kept: 0,
+            tries: 0,
+            frames_to_go: 0,
             recent: VecDeque::new(),
             gaps: VecDeque::new(),
             placed: 0.0,
@@ -1285,6 +1298,173 @@ impl Smoke {
         }
     }
 
+    /// The bag with a mouse and with a pad: what they do comes as events, through the engine.
+    fn hands(&mut self, g: &mut Game, n: usize) -> Result<(), String> {
+        let k = g.hud.scale();
+        let bag = g.ui.regions.iter().find(|r| r.name == "bag").copied();
+        let (top, all) = g.ui.shelves.bag_at();
+        let at = |x: f32, y: f32| Vector2::new(x, y) * k;
+        let bar = |part: f32| {
+            let [x, y, w, h] = bag.map_or([0.0; 4], |r| r.at);
+            at(x + w - 3.0, y + h * part)
+        };
+        let mut input = godot::classes::Input::singleton();
+        let mut send = |e: Gd<InputEvent>| input.parse_input_event(&e);
+        let moved = |p: Vector2| {
+            let mut e = InputEventMouseMotion::new_gd();
+            e.set_position(p);
+            e.upcast::<InputEvent>()
+        };
+        let mouse = |p: Vector2, n: i32, on: bool| {
+            let mut e = InputEventMouseButton::new_gd();
+            e.set_position(p);
+            e.set_button_index(MouseButton::from_ord(n));
+            e.set_pressed(on);
+            e.upcast::<InputEvent>()
+        };
+        let pad = |n: i32, on: bool| {
+            let mut e = InputEventJoypadButton::new_gd();
+            e.set_button_index(JoyButton::from_ord(n));
+            e.set_pressed(on);
+            e.upcast::<InputEvent>()
+        };
+        let trigger = |v: f32| {
+            let mut e = InputEventJoypadMotion::new_gd();
+            e.set_axis(JoyAxis::TRIGGER_RIGHT);
+            e.set_axis_value(v);
+            e.upcast::<InputEvent>()
+        };
+        let ok = |good: bool, s: &str| {
+            if good {
+                Ok(())
+            } else {
+                Err(format!("{s} (row {top} of {all} things)"))
+            }
+        };
+        match n {
+            66 => {
+                ok(
+                    bag.is_some() && top == 0,
+                    "the bag does not begin at the top",
+                )?;
+                send(moved(bar(0.01)));
+                send(mouse(bar(0.01), 1, true));
+            }
+            67 => send(moved(bar(0.5))),
+            68 => {
+                let half = all.div_ceil(8) / 2;
+                ok(
+                    top.abs_diff(half) < half / 4 + 2,
+                    "the bar does not follow the hand",
+                )?;
+                send(moved(bar(0.99)));
+            }
+            69 => {
+                ok(
+                    top + 9 > all.div_ceil(8),
+                    "the bar does not lead to the end",
+                )?;
+                send(mouse(bar(0.99), 1, false));
+                self.kept = top;
+            }
+            70 => {
+                // (Let go: from now on it stays where it is.)
+                send(moved(bar(0.3)));
+                let [x, y, ..] = bag.map_or([0.0; 4], |r| r.at);
+                send(mouse(at(x + 20.0, y + 20.0), 4, true));
+                send(mouse(at(x + 20.0, y + 20.0), 4, false));
+            }
+            71 => {
+                ok(
+                    top + 1 == self.kept || top == self.kept,
+                    "it was let go, and still moves",
+                )?;
+                let [x, y, ..] = bag.map_or([0.0; 4], |r| r.at);
+                send(moved(at(x + 20.0, y + 20.0)));
+                send(mouse(at(x + 20.0, y + 20.0), 4, true));
+                send(mouse(at(x + 20.0, y + 20.0), 4, false));
+                self.kept = top;
+            }
+            72 => {
+                ok(top < self.kept, "the wheel does nothing")?;
+                self.kept = top;
+                send(pad(10, true));
+                send(pad(10, false));
+            }
+            73 => {
+                let by = g.settings.bag_order.by;
+                ok(
+                    by == crate::logic::shelf::By::Rarity && g.buttons.pad,
+                    "RB does not sort",
+                )?;
+                send(pad(9, true));
+                send(pad(9, false));
+            }
+            74 => {
+                ok(
+                    g.settings.bag_order.turned,
+                    "LB does not turn the order round",
+                )?;
+                self.kept = top;
+                send(trigger(1.0));
+            }
+            75 => {
+                ok(
+                    top != self.kept || all < 57,
+                    "the trigger does not turn the page",
+                )?;
+                send(trigger(0.0));
+                // (From the top: farther down the cross goes up through the things first.)
+                g.ui.shelves.all_seen();
+            }
+            // With the cross to a button that drops a whole quality, and pressed: it asks, and stands on No.
+            76 => {
+                let of = g.content.loot.rarities[0].name.as_str();
+                let i = g.ui.names.iter().position(|n| n.starts_with(of));
+                let i = i.ok_or("no button for a whole quality")?;
+                self.tries += 1;
+                if self.tries > 40 {
+                    let on = g.ui.names.get(g.ui.focus);
+                    return Err(format!(
+                        "the cross stays on {on:?}, and the button is {:?}",
+                        g.ui.names[i]
+                    ));
+                }
+                match g.ui.way_to(i).ok_or("the cross does not lead there")? {
+                    (0, 0) => {
+                        self.kept = all;
+                        send(pad(0, true));
+                        send(pad(0, false));
+                    }
+                    way => {
+                        let cross = [((-1, 0), 13), ((1, 0), 14), ((0, -1), 11), ((0, 1), 12)];
+                        let b = cross.iter().find(|c| c.0 == way).map_or(12, |c| c.1);
+                        send(pad(b, true));
+                        send(pad(b, false));
+                        self.step -= 1;
+                    }
+                }
+            }
+            77 => {
+                let asks = matches!(g.screen, Screen::Ask { .. });
+                let no = g.ui.names.get(g.ui.focus).is_some_and(|n| n == "No");
+                ok(asks && no, "it does not ask, or stands on Yes")?;
+                self.shot("drop_all_asks");
+            }
+            78 => {
+                send(pad(0, true));
+                send(pad(0, false));
+            }
+            79 => {
+                let back = matches!(g.screen, Screen::Bag { .. });
+                ok(back && all == self.kept, "No is not no")?;
+                self.by_hand = false;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
     /// Pictures of the screens, with something in the bag.
     fn look(&mut self, g: &mut Game, n: usize) {
         match n {
@@ -1534,7 +1714,25 @@ impl Smoke {
                 pick: None,
             })),
             64 => self.shot("buy_back"),
+            // The same by events, as they come from a mouse and from a pad.
             65 => {
+                self.by_hand = true;
+                g.settings.bag_order = Default::default();
+                g.ui.shelves.all_seen();
+                g.act(super::Do::Go(Screen::Bag { at: 0 }));
+            }
+            // (An event needs a frame to arrive and another to be seen in the picture.)
+            66..=79 if self.frames_to_go > 0 => {
+                self.frames_to_go -= 1;
+                self.step -= 1;
+            }
+            66..=79 => {
+                self.frames_to_go = 3;
+                if let Err(e) = self.hands(g, n) {
+                    self.end(g, Err(format!("by events, at {n}: {e}")));
+                }
+            }
+            80 => {
                 let s = format!(
                     "the screens have been drawn; with {} things in the bag and in the stash a frame of ours took at most {:.1} ms",
                     self.things, self.slowest
