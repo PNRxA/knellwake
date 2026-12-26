@@ -40,9 +40,9 @@ pub struct Settings {
     pub no_trades: bool,
     /// Instead of the one the game was built with.
     pub lilypad: String,
-    /// In which order the things of the bag and of the chest stand.
+    /// In which order the things of the bag and of the stash stand.
     pub bag_order: Sorting,
-    pub chest_order: Sorting,
+    pub stash_order: Sorting,
     pub keys: Bindings,
     /// The character played last.
     pub last: Option<usize>,
@@ -72,7 +72,7 @@ impl Default for Settings {
             no_trades: false,
             lilypad: String::new(),
             bag_order: Sorting::default(),
-            chest_order: Sorting::default(),
+            stash_order: Sorting::default(),
             keys: Bindings::default(),
             last: None,
         }

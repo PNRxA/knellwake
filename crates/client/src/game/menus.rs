@@ -6,7 +6,7 @@ use knell_sim::{Content, Hero, Place as Slotted, Slot};
 
 use super::between;
 use super::rules;
-use super::shelves::{self, Board, HEAD, ROW, Which};
+use super::shelves::{self, BAR, Board, Which, head_high};
 use super::trade;
 use super::ui::Pen;
 use crate::logic::bag;
@@ -116,12 +116,12 @@ pub enum Do {
     Stow(Slotted),
     Sell(Slotted),
     /// All of one rarity that is neither worn, a relic, a charm nor being traded.
-    SellAll(u8),
+    SellAll(u8, Option<Slot>),
     /// The rules are these from now on.
     Rules(Vec<knell_sim::SellRule>),
     /// This sale is taken back.
     BuyBack(usize),
-    DropAll(u8),
+    DropAll(u8, Option<Slot>),
     Reroll(Slotted, usize),
     Travel(u8, u8),
     /// Begins with the ground there, in case they go.
@@ -1109,7 +1109,9 @@ fn told(
     large
         .filter(fits)
         .or_else(plain)
-        .unwrap_or_else(|| close(wide, c, item, old, w))
+        // (In the smallest window the comparison is left to the bag, where there is more room.)
+        .or_else(|| Some(close(wide, c, item, old, w)).filter(fits))
+        .unwrap_or_else(|| close(wide, c, item, None, w))
 }
 
 /// Name, kind and values of a thing; against what is worn, if that is another one.
@@ -1161,19 +1163,26 @@ pub fn heaps(
         if !p.button(at.0, at.1, step - 4.0, &s) {
             continue;
         }
-        let what = format!("{count} things of quality {}", def.name);
+        let only = p.ui.shelves.only();
+        let kind = only.map_or("things".into(), |s| {
+            match bag::slot_name(s).to_lowercase() {
+                n if n.ends_with('s') => n,
+                n => n + "s",
+            }
+        });
+        let what = format!("{count} {} {kind}", def.name);
         chosen = Some(Do::Go(if sell {
             Screen::Ask {
-                question: format!("Sell {what}?"),
-                warning: format!("For {gold} gold. Relics and charms stay with you."),
-                yes: Box::new(Do::SellAll(r)),
-                back: Box::new(CHEST),
+                question: format!("Sell {what} for {gold} gold?"),
+                warning: "Only the last 20 sales can be bought back.".into(),
+                yes: Box::new(Do::SellAll(r, only)),
+                back: Box::new(STASH),
             }
         } else {
             Screen::Ask {
                 question: format!("Drop {what}?"),
-                warning: "Relics and charms stay with you.".into(),
-                yes: Box::new(Do::DropAll(r)),
+                warning: "They lie around you, and are gone when you leave.".into(),
+                yes: Box::new(Do::DropAll(r, only)),
                 back: Box::new(Screen::Bag { at: 0 }),
             }
         }));
@@ -1182,7 +1191,7 @@ pub fn heaps(
 }
 
 /// The waystone, open at what one carries and keeps.
-pub const CHEST: Screen = Screen::Stone {
+pub const STASH: Screen = Screen::Stone {
     tab: 1,
     page: 0,
     pick: None,
@@ -1209,6 +1218,74 @@ pub fn size(w: f32, h: f32) -> Size {
     }
 }
 
+/// How the bag is laid out: who wears it, what they wear, what they carry; what is left is for the thing looked at.
+pub struct Plan {
+    pub figure: f32,
+    pub worn: f32,
+    pub carried: f32,
+    pub high: f32,
+    /// The things and the line above them.
+    pub things: f32,
+    pub size: Size,
+    pub cols: usize,
+    pub rows: usize,
+}
+
+pub fn bag_plan(w: f32, h: f32) -> Plan {
+    let z = size(w, h);
+    let (figure, worn, cell, cols, high) = match (z.zoom > 1.0, z.wide > 600.0) {
+        (true, _) => (222.0, 172.0, 46.0, 6, 424.0),
+        (_, true) => (138.0, 108.0, 24.0, 8, 262.0),
+        _ => (0.0, 118.0, 24.0, 6, 184.0),
+    };
+    let head = head_high(cell * cols as f32 - 2.0);
+    // (Below them there is always room for a line or three about oneself.)
+    let mine = if z.wide > 600.0 { 42.0 } else { 20.0 };
+    let rows = ((high - mine - 9.0 - head) / cell).floor();
+    Plan {
+        figure,
+        worn,
+        carried: cell * cols as f32 + 8.0 + BAR,
+        high,
+        things: rows * cell + 9.0 + head,
+        size: Size { cell, ..z },
+        cols,
+        rows: rows as usize,
+    }
+}
+
+/// How the stash is laid out: what one carries and what one keeps, and beside them the thing looked at.
+pub struct Store {
+    pub wide: f32,
+    pub size: Size,
+    pub cols: usize,
+    pub rows: usize,
+    /// From the one to the other.
+    pub apart: f32,
+    pub told: f32,
+}
+
+pub fn store_plan(w: f32, h: f32) -> Store {
+    let z = size(w, h);
+    let (wide, cell, cols) = match (z.zoom > 1.0, z.wide > 600.0) {
+        (true, _) => ((w - 40.0).min(1000.0), 46.0, 8),
+        (_, true) => ((w - 40.0).min(700.0), 24.0, 8),
+        _ => (452.0, 24.0, 6),
+    };
+    let grid = cell * cols as f32 - 2.0;
+    let apart = grid + BAR + 8.0;
+    // (Above: title, pages, order. Below: selling all, and the edge.)
+    let rows = ((h - 22.0 - 24.0 - 84.0 - head_high(grid)) / cell).floor();
+    Store {
+        wide,
+        size: Size { cell, ..z },
+        cols,
+        rows: rows.max(3.0) as usize,
+        apart,
+        told: wide - 2.0 * apart,
+    }
+}
+
 /// A place for a thing: its icon in the middle, how rare it is below.
 pub fn place(p: &mut Pen, x: f32, y: f32, z: Size, icon: Option<(&str, u32)>, on: bool) {
     let side = z.cell - 2.0;
@@ -1232,14 +1309,11 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &mut Settings, out: &
     let z = size(p.w, p.h);
     let big = z.zoom > 1.0;
     // Who wears all this, what they wear, what they carry, and the thing looked at.
-    let (fw, ww, high) = match (big, z.wide > 600.0) {
-        (true, _) => (222.0, 172.0, 380.0),
-        (_, true) => (138.0, 108.0, 256.0),
-        _ => (0.0, 118.0, 176.0),
-    };
+    let plan = bag_plan(p.w, p.h);
+    let (fw, ww, high) = (plan.figure, plan.worn, plan.high);
     let w = z.wide;
     let top = 48.0;
-    let x = head_of(p, "Bag", w, top + high + 22.0);
+    let x = head_of(p, "Bag", w, (top + high + 22.0).min(p.h - 36.0));
     if p.button(x + 46.0, 21.0, 70.0, "Auto-sell") {
         out.push(Do::Go(Screen::Rules {
             at: None,
@@ -1331,8 +1405,7 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &mut Settings, out: &
     }
     // carried
     let gx = wx + ww + 8.0;
-    let gw = z.cell * ROW as f32 + 11.0;
-    let gh = z.cell * 4.0 + 9.0 + HEAD;
+    let (gw, gh) = (plan.carried, plan.things);
     p.plate(gx, top, gw, gh, EDGE);
     let lies = crate::logic::trade::placed(&hero.save.pack, hero.laid());
     let to = match f.names.as_slice() {
@@ -1345,8 +1418,9 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &mut Settings, out: &
         name: "bag",
         x: gx + 5.0,
         y: top + 5.0,
-        size: z,
-        rows: 4,
+        size: plan.size,
+        cols: plan.cols,
+        rows: plan.rows,
         // (What is being given to somebody stays where it is until that is decided.)
         away: &lies,
         hides: false,
@@ -1377,25 +1451,29 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &mut Settings, out: &
         }
     }
     // who one is
-    let sy = top + gh + 8.0;
+    let sy = top + gh + 4.0;
     let st = &hero.stats;
-    let sh = high - gh - 8.0;
+    let sh = high - gh - 4.0;
     p.plate(gx, sy, gw, sh, EDGE);
-    let left = [
-        format!("{} things, {} gold", hero.save.pack.len(), hero.save.gold),
+    let first = format!("{} things, {} gold", hero.save.pack.len(), hero.save.gold);
+    let parts = [
         format!("{:.0} health", st.hp),
         format!("{:.0} power", st.power),
-    ];
-    let right = [
         format!("{:.0}% guard", st.guard * 100.0),
         format!("{:.0}% critical", st.crit * 100.0),
         format!("{:.0}% haste", st.haste * 100.0),
     ];
-    for (i, (l, r)) in left.iter().zip(&right).enumerate() {
-        let face = if big { Face::Head } else { Face::Small };
-        let y = sy + 16.0 + (sh / 3.4).min(22.0).floor() * i as f32;
-        p.text(face, gx + 8.0, y, l, if i == 0 { GOLD } else { PALE });
-        p.text(face, gx + (gw * 0.6).floor(), y, r, PALE);
+    p.text(Face::Small, gx + 6.0, sy + 11.0, &first, GOLD);
+    // (As many beside each other as there is room for.)
+    let third = ((gw - 8.0) / 3.0).floor();
+    for (i, s) in parts.iter().enumerate() {
+        let (x, y) = (
+            gx + 6.0 + third * (i % 3) as f32,
+            sy + 23.0 + 12.0 * (i / 3) as f32,
+        );
+        if y < sy + sh {
+            p.text(Face::Small, x, y, s, PALE);
+        }
     }
     // the thing looked at
     let dx = gx + gw + 8.0;
@@ -1435,7 +1513,7 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &mut Settings, out: &
     all.extend(shelves::hints(p.ui.pad));
     all.push((&k, "Close"));
     p.hints(&all);
-    aside(p, f, hero, (x, top + high + 4.0, w), out);
+    aside(p, f, hero, (x, top + high + 2.0, w), out);
 }
 
 /// Trades that were cut off in the middle: what we gave is neither here nor there until we meet again.
@@ -1726,19 +1804,37 @@ mod tests {
         let wide = letters();
         let all = things(&c);
         // The columns there are, how high they are, and whether something is compared there.
-        let places = [
-            ("chest", 190.0, 178.0, false, false),
-            ("chest, large", 190.0, 178.0, true, false),
-            ("bag, small window", 149.0, 166.0, false, true),
-            ("bag", 125.0, 246.0, false, true),
-            ("bag, large", 173.0, 370.0, true, true),
-        ];
+        let mut places = Vec::new();
+        for (w, h) in [
+            (480.0, 270.0),
+            (640.0, 360.0),
+            (800.0, 450.0),
+            (960.0, 540.0),
+        ] {
+            let (bag, store, z) = (bag_plan(w, h), store_plan(w, h), size(w, h));
+            let gap = if bag.figure > 0.0 { 8.0 } else { 0.0 };
+            let left = z.wide - bag.figure - gap - bag.worn - bag.carried - 16.0;
+            let big = w >= 900.0;
+            places.push(("bag", left - 16.0, bag.high - 10.0, big));
+            let below =
+                80.0 + head_high(store.apart - BAR - 8.0) + store.rows as f32 * store.size.cell;
+            places.push((
+                "stash",
+                store.told - 14.0,
+                (h - 30.0).max(below) - 92.0,
+                big,
+            ));
+            // As many as there is room for.
+            let shown = (bag.cols * bag.rows, store.cols * store.rows);
+            let least = if w < 600.0 { (24, 18) } else { (42, 48) };
+            assert!(shown.0 >= least.0 && shown.1 >= least.1, "{w}: {shown:?}");
+        }
         let mut bad = std::collections::BTreeMap::new();
-        for (name, w, high, large, against) in places {
+        for (name, w, high, large) in places {
             for i in &all {
                 let slot = describe(&c.loot, i).unwrap().slot;
                 let other = |o: &&Item| describe(&c.loot, o).unwrap().slot == slot;
-                let old = all.iter().rfind(other).filter(|_| against);
+                let old = all.iter().rfind(other);
                 let rows = told(&wide, &c, i, old, (w, high, large));
                 for r in &rows {
                     assert!(wide(r.face, &r.text) + r.right <= w, "{name}: {}", r.text);
@@ -1782,20 +1878,34 @@ mod tests {
         let wide = letters();
         let small = |s: &str| wide(Face::Small, s);
         for (w, h) in [(480.0, 270.0), (640.0, 360.0), (960.0, 540.0)] {
-            // (And the chest, which is the same everywhere.)
-            for cell in [size(w, h).cell, 27.0] {
-                let [sort, slot, rarity] = shelves::parts(cell * ROW as f32 - 2.0);
+            let plans = [bag_plan(w, h).size.cell * bag_plan(w, h).cols as f32];
+            let store = store_plan(w, h);
+            let trade = size(w, h).cell * 6.0;
+            for wide in [
+                plans[0],
+                store.size.cell * store.cols as f32,
+                trade,
+                27.0 * 6.0,
+            ] {
+                let [sort, slot, quality] = shelves::parts(wide - 2.0);
                 for by in ORDERS {
                     for turned in [false, true] {
-                        let s = shelves::sort_word(&small, Sorting { by, turned }, sort);
+                        let s = Sorting { by, turned }.told();
+                        let s = shelves::label(&small, "Sort", s, sort);
                         assert!(small(&s) + 4.0 <= sort, "{s} in {sort}");
                     }
                 }
-                let fits = |s: &str, w: f32| assert!(small(s) + 4.0 <= w, "{s} in {w}");
-                bag::SLOTS
-                    .iter()
-                    .for_each(|s| fits(bag::slot_name(*s), slot));
-                c.loot.rarities.iter().for_each(|r| fits(&r.name, rarity));
+                let fits = |what: &str, s: &str, w: f32| {
+                    let s = shelves::label(&small, what, s, w);
+                    assert!(small(&s) + 4.0 <= w, "{s} in {w}");
+                };
+                let slots = bag::SLOTS.iter().map(|s| bag::slot_name(*s));
+                slots.for_each(|s| fits("Type", s, slot));
+                let all = c.loot.rarities.iter();
+                all.for_each(|r| fits("Quality", &r.name, quality));
+                assert_eq!(shelves::label(&small, "Type", "all", slot), "Type: all");
+                let s = shelves::label(&small, "Quality", "all", quality);
+                assert_eq!(s, "Quality: all");
             }
         }
     }

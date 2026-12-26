@@ -1,4 +1,4 @@
-//! In which order the things of the bag and the chest stand, which of them are shown, and which one is chosen. There may be thousands:
+//! In which order the things of the bag and the stash stand, which of them are shown, and which one is chosen. There may be thousands:
 //! what is known of a thing is looked up once, and only what has changed is looked at anew.
 
 use std::cmp::Ordering;
@@ -134,6 +134,29 @@ impl Shelf {
         }
     }
 
+    /// Looks at up to so many things that it does not know yet, while nobody looks at them. (Whatever is not in order is left for
+    /// `update`.)
+    pub fn look_ahead(&mut self, c: &Content, hero: &Hero, now: &[Item], most: usize) {
+        let from = self.things.len();
+        // (What stands before them is compared only at the beginning and the end: `update` looks at all of it.)
+        let ends = self.things.first() == now.first()
+            && self.things.last() == now[..from.min(now.len())].last();
+        if from >= now.len() || from > 0 && !ends || self.begun && self.worn != hero.save.worn {
+            return;
+        }
+        let worn = bag::SLOTS.map(|s| bag::worn(c, hero, s).and_then(|i| describe(&c.loot, &i)));
+        if !self.begun {
+            self.worn.clone_from(&hero.save.worn);
+        }
+        for i in &now[from..(from + most).min(now.len())] {
+            self.known.push(Self::look(c, hero, &worn, i));
+            self.fresh.push(self.begun);
+            self.things.push(i.clone());
+        }
+        self.version += 1;
+        self.opened = false;
+    }
+
     /// Brings it up to date with what there is. Cheap if nothing has changed.
     pub fn update(&mut self, c: &Content, hero: &Hero, now: &[Item], how: (Sorting, Filter)) {
         let same = self.things == now;
@@ -241,11 +264,12 @@ impl Shelf {
     }
 
     /// How many of this rarity can go all at once, and for how much: as `bag::heap`, but nothing is looked up anew.
-    pub fn heap(&self, rarity: u8, away: &[bool]) -> (usize, u32) {
+    pub fn heap(&self, rarity: u8, only: Option<Slot>, away: &[bool]) -> (usize, u32) {
+        let only = only.and_then(|s| bag::SLOTS.iter().position(|x| *x == s));
         let charm = bag::SLOTS.iter().position(|s| *s == Slot::Charm);
         let all = self.things.iter().zip(&self.known).enumerate();
         let goes = all.filter(|(n, (i, k))| {
-            let plain = i.rarity == rarity && i.relic == 0;
+            let plain = i.rarity == rarity && i.relic == 0 && only.is_none_or(|s| s == k.slot);
             let known = k.slot < bag::SLOTS.len() && Some(k.slot) != charm;
             plain && known && !away.get(*n).copied().unwrap_or(false)
         });
@@ -395,9 +419,13 @@ mod tests {
         s.update(&c, &h, &h.save.pack, by(By::Newest));
         assert_eq!((0..h.save.pack.len()).filter(|i| s.is_new(*i)).count(), 1);
         for r in 0..5 {
-            let all = bag::heap(&h, r);
+            let all = bag::heap(&h, r, None);
             let gold = all.iter().map(|i| h.save.worth(&c, &h.save.pack[*i])).sum();
-            assert_eq!(s.heap(r, &[]), (all.len(), gold), "the same as is sold");
+            assert_eq!(
+                s.heap(r, None, &[]),
+                (all.len(), gold),
+                "the same as is sold"
+            );
         }
         // Only gloves: none; and nothing breaks.
         let gloves = Filter {
@@ -406,6 +434,33 @@ mod tests {
         };
         s.update(&c, &h, &h.save.pack, (Sorting::default(), gloves));
         assert!(s.order.is_empty() && s.at == 0 && s.page(6, 4).is_empty());
+    }
+
+    #[test]
+    fn what_was_looked_at_ahead_is_as_if_it_had_been_looked_at_now() {
+        let mut h = hero((0..100).map(|i| thing(1, i % 3, i)).collect());
+        let c = h.content().clone();
+        let (mut ahead, mut now) = (Shelf::default(), Shelf::default());
+        for _ in 0..3 {
+            ahead.look_ahead(&c, &h, &h.save.pack, 30);
+        }
+        assert_eq!(ahead.things.len(), 90);
+        let how = (
+            Sorting {
+                by: By::Better,
+                turned: false,
+            },
+            Filter::default(),
+        );
+        for _ in 0..2 {
+            ahead.update(&c, &h, &h.save.pack, how);
+            now.update(&c, &h, &h.save.pack, how);
+            assert_eq!((&ahead.order, &ahead.fresh), (&now.order, &now.fresh));
+            // Something new comes, and is known before the bag is opened.
+            h.save.pack.push(thing(10, 2, 9));
+            ahead.look_ahead(&c, &h, &h.save.pack, 30);
+            assert!(ahead.is_new(100));
+        }
     }
 
     #[test]

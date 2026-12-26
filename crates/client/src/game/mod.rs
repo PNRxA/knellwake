@@ -869,9 +869,9 @@ impl Game {
                     self.audio.say(&self.view, "world/gold");
                 }
             }
-            Do::SellAll(rarity) => {
+            Do::SellAll(rarity, only) => {
                 if let Some(r) = &mut self.run {
-                    let (n, gold) = bag::sell_all(&mut r.hero, rarity);
+                    let (n, gold) = bag::sell_all(&mut r.hero, rarity, only);
                     r.sold += n;
                     r.save_in = Some(0.3);
                     if n > 0 {
@@ -881,7 +881,7 @@ impl Game {
                         self.audio.say(&self.view, "world/gold");
                     }
                 }
-                self.go(menus::CHEST);
+                self.go(menus::STASH);
             }
             Do::Rules(all) => {
                 if let Some(r) = &mut self.run {
@@ -900,9 +900,9 @@ impl Game {
                     self.audio.say(&self.view, s);
                 }
             }
-            Do::DropAll(rarity) => {
+            Do::DropAll(rarity, only) => {
                 if let Some(r) = &mut self.run {
-                    let all = bag::empty_out(&mut r.hero, rarity);
+                    let all = bag::empty_out(&mut r.hero, rarity, only);
                     let m = &r.session.mirror;
                     let ground = self.content.area(m.area.area).map(|a| &a.ground);
                     // (Round about, so that each can be seen and none lies in a wall.)
@@ -1136,6 +1136,9 @@ impl Game {
         self.trades(dt);
         self.kindly();
         self.sales.pass(dt);
+        if let Some(r) = self.run.as_ref().filter(|_| self.screen == Screen::None) {
+            self.ui.shelves.look_ahead(&self.content, &r.hero);
+        }
         // (Also while the world waits: what is put on, sold or thrown away in the bag is saved with the bag still open.)
         if let Some(r) = &mut self.run
             && let Some(t) = &mut r.save_in

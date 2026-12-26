@@ -139,6 +139,11 @@ pub struct Smoke {
     fled_for: f32,
     /// Milliseconds of our own in the slowest frame since a certain moment.
     slowest: f64,
+    /// So many things in the bag and in the stash, for the pictures.
+    things: usize,
+    /// Seconds without music: now, and the longest.
+    silent: (f32, f32, f32),
+    all_heard: BTreeSet<String>,
     asked: f32,
     to_friend: V2,
     /// When it was last told how things stand, while friends play a part of the story.
@@ -343,6 +348,9 @@ impl Smoke {
             hurt_then: 0.0,
             fled_for: 0.0,
             slowest: 0.0,
+            things: num("things", 5000.0) as usize,
+            silent: (0.0, 0.0, 0.0),
+            all_heard: BTreeSet::new(),
             asked: 0.0,
             to_friend: V2::ZERO,
             told: 0.0,
@@ -469,6 +477,10 @@ impl Smoke {
             Err(s) => s.clone(),
         };
         self.report.seconds = self.t;
+        self.all_heard.extend(g.audio.played.keys().cloned());
+        let all: Vec<_> = self.all_heard.iter().map(String::as_str).collect();
+        godot_print!("SMOKE: longest without music: {:.1} s", self.silent.1);
+        godot_print!("SMOKE: all that was heard: {}", all.join(" "));
         if let Some(r) = &g.run {
             let s = &r.hero.save;
             self.report.level = s.sheet.level;
@@ -796,6 +808,18 @@ impl Smoke {
             );
         }
         self.slowest = self.slowest.max(own);
+        // (How long there is no music at all while somebody plays.)
+        let music = g.audio.loops().any(|n| n.starts_with("music/"));
+        self.silent.0 = if music || g.run.is_none() {
+            0.0
+        } else {
+            self.silent.0 + self.t - self.silent.2
+        };
+        self.silent.2 = self.t;
+        if self.silent.0 > self.silent.1 {
+            self.silent.1 = self.silent.0;
+        }
+        self.all_heard.extend(g.audio.loops().map(str::to_owned));
         if g.loaded.is_some_and(|l| l.2.is_none()) {
             self.frames.push((0, self.frame.elapsed().as_millis(), 0));
         }
@@ -891,7 +915,7 @@ impl Smoke {
                 return;
             }
             if let Some(rarity) = self.sells.take() {
-                g.act(super::menus::Do::SellAll(rarity));
+                g.act(super::menus::Do::SellAll(rarity, None));
                 g.go(Screen::None);
             }
             if let Some(msg) = self.door.take() {
@@ -1443,7 +1467,7 @@ impl Smoke {
                         (0..n).filter_map(one).collect()
                     };
                     let s = &mut r.hero.save;
-                    (s.pack, s.stash) = (many(5000), many(5000));
+                    (s.pack, s.stash) = (many(self.things), many(self.things));
                     let rule = |rarities: &[u8], on| knell_sim::SellRule {
                         on,
                         rarities: rarities.to_vec(),
@@ -1452,7 +1476,7 @@ impl Smoke {
                     s.rules = vec![rule(&[0], true), rule(&[0, 1], false)];
                     s.rules[1].below = Some(5);
                     s.rules[1].slots = vec![knell_sim::Slot::Gloves, knell_sim::Slot::Boots];
-                    crate::logic::bag::sell_all(&mut r.hero, 3);
+                    crate::logic::bag::sell_all(&mut r.hero, 3, None);
                 }
                 g.act(super::Do::Go(Screen::Bag { at: 0 }));
                 self.slowest = 0.0;
@@ -1472,8 +1496,8 @@ impl Smoke {
                 self.press(g, Button::Key(key::PAGE_DOWN));
             }
             56 => self.shot("bag_many"),
-            57 => g.act(super::Do::Go(super::menus::CHEST)),
-            58 => self.shot("chest"),
+            57 => g.act(super::Do::Go(super::menus::STASH)),
+            58 => self.shot("stash"),
             59 | 61 => {
                 let at = (n == 61).then_some(1);
                 g.act(super::Do::Go(Screen::Rules { at, from_bag: true }));
@@ -1488,8 +1512,8 @@ impl Smoke {
             64 => self.shot("buy_back"),
             65 => {
                 let s = format!(
-                    "the screens have been drawn; with 5000 things in the bag and in the chest a frame of ours took at most {:.1} ms",
-                    self.slowest
+                    "the screens have been drawn; with {} things in the bag and in the stash a frame of ours took at most {:.1} ms",
+                    self.things, self.slowest
                 );
                 self.end(g, Ok(s));
             }
@@ -1879,7 +1903,7 @@ impl Smoke {
             .is_some_and(|a| a.def.waypoints.iter().any(|w| w.at.dist(h.pos) < 5.0));
         let full =
             stone && !self.player.by_hand() && self.dealer.is_none() && h.save.pack.len() > 20;
-        self.sells = (0..2).find(|r| full && !crate::logic::bag::heap(h, *r).is_empty());
+        self.sells = (0..2).find(|r| full && !crate::logic::bag::heap(h, *r, None).is_empty());
         let cleared = m.area.cleared;
         let alive = m.foes.len();
         let bodies = g.view.bodies();

@@ -104,13 +104,14 @@ pub fn compare(new: &Described, old: Option<&Described>) -> Vec<(Stat, f32)> {
 
 /// What of this rarity lies in the bag and can go all at once. Never what is worn, a relic, a charm, or what lies on the table of a
 /// trade; nor what this version does not know.
-pub fn heap(hero: &Hero, rarity: u8) -> Vec<usize> {
+pub fn heap(hero: &Hero, rarity: u8, only: Option<Slot>) -> Vec<usize> {
     let lies = crate::logic::trade::placed(&hero.save.pack, hero.laid());
     let loot = &hero.content().loot;
     let plain = |i: &Item| {
         i.rarity == rarity
             && i.relic == 0
-            && describe(loot, i).is_some_and(|d| d.slot != Slot::Charm)
+            && describe(loot, i)
+                .is_some_and(|d| d.slot != Slot::Charm && only.is_none_or(|s| s == d.slot))
     };
     let all = hero.save.pack.iter().enumerate();
     all.filter(|(n, i)| plain(i) && !lies.get(*n).copied().unwrap_or(false))
@@ -119,9 +120,9 @@ pub fn heap(hero: &Hero, rarity: u8) -> Vec<usize> {
 }
 
 /// Sells that; how many it was, and for how much.
-pub fn sell_all(hero: &mut Hero, rarity: u8) -> (usize, u32) {
+pub fn sell_all(hero: &mut Hero, rarity: u8, only: Option<Slot>) -> (usize, u32) {
     let c = hero.content().clone();
-    let all = heap(hero, rarity);
+    let all = heap(hero, rarity, only);
     let sold = all
         .iter()
         .rev()
@@ -131,8 +132,8 @@ pub fn sell_all(hero: &mut Hero, rarity: u8) -> (usize, u32) {
 }
 
 /// Takes that out of the bag.
-pub fn empty_out(hero: &mut Hero, rarity: u8) -> Vec<Item> {
-    let all = heap(hero, rarity);
+pub fn empty_out(hero: &mut Hero, rarity: u8, only: Option<Slot>) -> Vec<Item> {
+    let all = heap(hero, rarity, only);
     all.iter()
         .rev()
         .map(|i| hero.save.pack.remove(*i))
@@ -298,15 +299,19 @@ mod tests {
         ];
         h.save.pack = all.to_vec();
         assert!(put_on(&mut h, 5));
-        assert_eq!(heap(&h, 0), [0, 5]);
+        assert_eq!(heap(&h, 0, None), [0, 5]);
+        assert_eq!(heap(&h, 0, Some(Slot::Gloves)), [0usize; 0]);
         let worth = 2 * h.save.worth(&c, &item(1, 5));
-        assert_eq!(sell_all(&mut h, 0), (2, worth));
+        assert_eq!(sell_all(&mut h, 0, None), (2, worth));
         assert_eq!(h.save.gold, worth);
         let left = [kept.clone(), relic, charm, unknown];
         assert_eq!(h.save.pack, left);
         assert_eq!(h.save.worn, [item(20, 7)]);
-        assert_eq!(empty_out(&mut h, 1), [kept]);
-        assert_eq!((h.save.pack.len(), sell_all(&mut h, 1)), (3, (0, 0)));
+        assert_eq!(empty_out(&mut h, 1, None), [kept]);
+        assert_eq!(
+            (h.save.pack.len(), sell_all(&mut h, 1, Some(Slot::Weapon))),
+            (3, (0, 0))
+        );
     }
 
     #[test]

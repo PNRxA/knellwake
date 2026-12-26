@@ -2,7 +2,7 @@
 
 use godot::prelude::*;
 
-use super::shelves::{ROW, Region, Shelves};
+use super::shelves::{BAR, Region, Shelves};
 use crate::logic::buttons::{Button, Buttons, key};
 use crate::view::hud::{BONE, BRASS, DIM, EDGE, Face, GOLD, Hud, INK, Op, PALE, PANEL, col};
 
@@ -39,6 +39,9 @@ pub struct Ui {
     /// So many rows by the cross, or by the wheel.
     pub scrolled: Option<(&'static str, i32)>,
     pub wheeled: Option<(&'static str, i32)>,
+    /// The bar at the side is being held; how far down, from 0 to 1.
+    pub dragged: Option<(&'static str, f32)>,
+    holds: Option<&'static str>,
     pub shelves: Shelves,
     /// Something was set that is to be kept.
     pub settings_changed: bool,
@@ -149,10 +152,10 @@ impl Ui {
         let Some((r, k)) = self.region() else {
             return false;
         };
-        let last = (r.count.max(1) - 1) / ROW;
+        let last = (r.count.max(1) - 1) / r.cols;
         let way = match self.go.1 {
-            1 if r.below && k / ROW == last => 1,
-            -1 if r.above && k / ROW == 0 => -1,
+            1 if r.below && k / r.cols == last => 1,
+            -1 if r.above && k / r.cols == 0 => -1,
             _ => return false,
         };
         self.scrolled = Some((r.name, way));
@@ -171,12 +174,34 @@ impl Ui {
             let on = self.regions_before.iter().find(under);
             self.wheeled = on.map(|r| (r.name, by));
         }
+        // The bar at the side, by the hand.
+        let bar = |r: &&Region| {
+            let [x, y, w, h] = r.at;
+            (x + w - BAR..x + w + 2.0).contains(&m.x) && (y..y + h).contains(&m.y)
+        };
+        if self.click {
+            self.holds = self.regions_before.iter().find(bar).map(|r| r.name);
+        }
+        self.holds = self.holds.filter(|_| self.held);
+        let held = self
+            .regions_before
+            .iter()
+            .find(|r| Some(r.name) == self.holds);
+        self.dragged = held.map(|r| {
+            let part =
+                (r.at[3] * (r.count.div_ceil(r.cols)) as f32 / r.all.max(1) as f32).max(14.0);
+            let room = (r.at[3] - part).max(1.0);
+            (
+                r.name,
+                ((m.y - r.at[1] - part / 2.0) / room).clamp(0.0, 1.0),
+            )
+        });
         let on = |k: i32, a: u8| i32::from(b.was(Button::Key(k)) || b.was(Button::Axis(a, false)));
         let pages = on(key::PAGE_DOWN, 5) - on(key::PAGE_UP, 4);
         if pages != 0 {
             let with = self.region().map(|r| r.0);
             let r = with.or(self.regions_before.first().copied());
-            self.scrolled = r.map(|r| (r.name, pages * (r.count.div_ceil(ROW) as i32)));
+            self.scrolled = r.map(|r| (r.name, pages * (r.count.div_ceil(r.cols) as i32)));
         }
     }
 

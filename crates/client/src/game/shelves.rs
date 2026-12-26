@@ -1,4 +1,4 @@
-//! Things in rows, without end: the bag and the chest, wherever they are looked at. Above them always stands in which order they are
+//! Things in rows, without end: the bag and the stash, wherever they are looked at. Above them always stands in which order they are
 //! and which of them are shown. Only what is seen is drawn.
 
 use knell_sim::{Hero, SellRule};
@@ -7,24 +7,29 @@ use super::menus::{Facts, Size, item_icon, place, rarity_color};
 use super::ui::Pen;
 use crate::logic::bag;
 use crate::logic::settings::Settings;
-use crate::logic::shelf::{Filter, Shelf, Sorting};
+use crate::logic::shelf::{Filter, Shelf};
 use crate::view::hud::{DIM, EDGE, Face, GOLD, GREEN, PANEL};
 
-pub const ROW: usize = 6;
-/// How high the line above the things is.
-pub const HEAD: f32 = 20.0;
+/// How high what stands above things in rows so wide is: the order and the filters in one line, or in two.
+pub fn head_high(wide: f32) -> f32 {
+    if wide < ONE_LINE { 39.0 } else { 20.0 }
+}
+
+const ONE_LINE: f32 = 250.0;
+/// How wide the bar at the side is that shows how far down one is, with the gap before it.
+pub const BAR: f32 = 9.0;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Which {
     Bag,
-    Chest,
+    Stash,
 }
 
 /// What is remembered of both while the game runs. (The order itself is a setting, and stays.)
 #[derive(Default)]
 pub struct Shelves {
     bag: Shelf,
-    chest: Shelf,
+    stash: Shelf,
     only: [Filter; 2],
     meant: Option<Meant>,
 }
@@ -36,13 +41,28 @@ struct Meant {
 }
 
 impl Shelves {
-    /// The bag as it is now: how many of each rarity can go at once, and for how much.
+    /// For which slot only, in the bag.
+    pub fn only(&self) -> Option<knell_sim::Slot> {
+        self.only[0].slot
+    }
+
+    /// Knows a few more things already, so that the bag opens at once.
+    pub fn look_ahead(&mut self, c: &knell_sim::Content, hero: &Hero) {
+        self.bag.look_ahead(c, hero, &hero.save.pack, 60);
+        self.stash.look_ahead(c, hero, &hero.save.stash, 60);
+    }
+
+    /// The bag as it is now: how many of each rarity can go at once, and for how much. (Of those that are shown.)
     pub fn heaps(&mut self, f: &Facts, hero: &Hero, set: &Settings) -> Vec<(usize, u32)> {
         let away = crate::logic::trade::placed(&hero.save.pack, hero.laid());
         let how = (set.bag_order, self.only[0]);
         self.bag.update(f.content, hero, &hero.save.pack, how);
+        let only = self.only[0];
         let all = 0..f.content.loot.rarities.len() as u8;
-        all.map(|r| self.bag.heap(r, &away)).collect()
+        let shown = |r: &u8| only.rarity.is_none_or(|o| o == *r);
+        let heap = |r: u8| self.bag.heap(r, only.slot, &away);
+        all.map(|r| if shown(&r) { heap(r) } else { (0, 0) })
+            .collect()
     }
 
     /// What this rule means of the bag, and for how much. (Looked up only when something has changed.)
@@ -76,7 +96,7 @@ impl Shelves {
     /// Whoever has closed the bag has seen what is new.
     pub fn all_seen(&mut self) {
         self.bag.all_seen();
-        self.chest.all_seen();
+        self.stash.all_seen();
     }
 }
 
@@ -87,13 +107,16 @@ pub struct Region {
     /// The first spot, and how many there are.
     pub first: usize,
     pub count: usize,
+    pub cols: usize,
+    /// How many rows there are in all.
+    pub all: usize,
     pub above: bool,
     pub below: bool,
     /// x, y, wide, high
     pub at: [f32; 4],
 }
 
-/// One of these, by its number in the bag or the chest.
+/// One of these, by its number in the bag or the stash.
 #[derive(Debug, Clone, Copy, Default, PartialEq)]
 pub struct Chosen {
     pub on: Option<usize>,
@@ -106,6 +129,7 @@ pub struct Board<'a> {
     pub x: f32,
     pub y: f32,
     pub size: Size,
+    pub cols: usize,
     pub rows: usize,
     /// What is spoken for already, by number.
     pub away: &'a [bool],
@@ -113,20 +137,24 @@ pub struct Board<'a> {
     pub hides: bool,
 }
 
-/// How wide the three buttons above the things are: the order, for which slot, of which rarity.
+/// How wide the three buttons above the things are: the order, for which slot, of which quality. (In two lines the first has one of
+/// its own.)
 pub fn parts(wide: f32) -> [f32; 3] {
-    let slot = (wide * 0.24).floor().max(39.0);
-    let rarity = (wide * 0.26).floor().max(45.0);
-    [wide - slot - rarity, slot, rarity]
+    if wide < ONE_LINE {
+        let half = (wide / 2.0).floor();
+        return [wide, half, wide - half];
+    }
+    let (slot, quality) = ((wide * 0.29).floor(), (wide * 0.33).floor());
+    [wide - slot - quality, slot, quality]
 }
 
-/// What stands on the button for the order.
-pub fn sort_word(width: &dyn Fn(&str) -> f32, order: Sorting, wide: f32) -> String {
-    let long = format!("Sort: {}", order.told());
-    if width(&long) + 8.0 <= wide {
+/// "Sort: rarest", or only "rarest" where there is no room for more.
+pub fn label(width: &dyn Fn(&str) -> f32, what: &str, value: &str, wide: f32) -> String {
+    let long = format!("{what}: {value}");
+    if width(&long) + 6.0 <= wide {
         long
     } else {
-        order.told().into()
+        value.into()
     }
 }
 
@@ -144,48 +172,57 @@ impl Board<'_> {
     pub fn draw(&self, p: &mut Pen, f: &Facts, hero: &Hero, set: &mut Settings) -> Chosen {
         let (n, things) = match self.which {
             Which::Bag => (0, &hero.save.pack),
-            Which::Chest => (1, &hero.save.stash),
+            Which::Stash => (1, &hero.save.stash),
         };
         let mut all = std::mem::take(&mut p.ui.shelves);
-        let shelf = [&mut all.bag, &mut all.chest]
+        let shelf = [&mut all.bag, &mut all.stash]
             .into_iter()
             .nth(n)
             .expect("two");
-        let wide = self.size.cell * ROW as f32 - 2.0;
+        let wide = self.size.cell * self.cols as f32 - 2.0;
         let last = |s: &Shelf| s.order.len().saturating_sub(1);
 
         // Which of them had the focus: it keeps it, wherever it stands after this.
         let old = p.ui.regions_before.iter().find(|r| r.name == self.name);
         let spot = old.and_then(|r| p.ui.focus.checked_sub(r.first).filter(|k| *k < r.count));
         if let Some(k) = spot {
-            shelf.at = (shelf.top * ROW + k).min(last(shelf));
+            shelf.at = (shelf.top * self.cols + k).min(last(shelf));
         }
 
         // In which order, and which of them.
         let order = if n == 0 {
             &mut set.bag_order
         } else {
-            &mut set.chest_order
+            &mut set.stash_order
         };
         let mine = spot.is_some() || n == 0 && !p.ui.in_region();
         let before = *order;
-        let [half, quarter, rest] = parts(wide);
-        let word = sort_word(&|s| p.width(Face::Small, s), *order, half);
-        if p.button(self.x, self.y, half - 2.0, &word) || mine && p.ui.sort {
+        let [first, slot, quality] = parts(wide);
+        let two = wide < ONE_LINE;
+        let width = |p: &Pen, s: &str| p.width(Face::Small, s);
+        let word = label(&|s| width(p, s), "Sort", order.told(), first);
+        if p.button(self.x, self.y, first - if two { 0.0 } else { 2.0 }, &word) || mine && p.ui.sort
+        {
             *order = order.next();
         }
         order.turned ^= mine && p.ui.turn;
         p.ui.settings_changed |= before != *order;
         let only = &mut all.only[n];
-        let x = self.x + half;
-        let word = only.slot.map_or("All", bag::slot_name);
-        if p.button(x, self.y, quarter - 2.0, word) {
+        let (x, y) = if two {
+            (self.x, self.y + 19.0)
+        } else {
+            (self.x + first, self.y)
+        };
+        let value = only.slot.map_or("all", bag::slot_name);
+        let word = label(&|s| width(p, s), "Type", value, slot);
+        if p.button(x, y, slot - 2.0, &word) {
             only.slot = after(only.slot, &bag::SLOTS);
         }
         let rarities = &f.content.loot.rarities;
-        let word = only.rarity.and_then(|r| rarities.get(usize::from(r)));
-        let word = word.map_or("Any", |r| r.name.as_str());
-        if p.button(x + quarter, self.y, rest, word) {
+        let value = only.rarity.and_then(|r| rarities.get(usize::from(r)));
+        let value = value.map_or("all", |r| r.name.as_str());
+        let word = label(&|s| width(p, s), "Quality", value, quality);
+        if p.button(x + slot, y, quality, &word) {
             let every: Vec<u8> = (0..rarities.len() as u8).collect();
             only.rarity = after(only.rarity, &every);
         }
@@ -195,32 +232,43 @@ impl Board<'_> {
         // What is seen of them.
         let by = |s: Option<(&str, i32)>| s.filter(|s| s.0 == self.name).map(|s| s.1);
         if let Some(by) = by(p.ui.scrolled) {
-            let to = shelf.at.saturating_add_signed(by as isize * ROW as isize);
+            let to = shelf
+                .at
+                .saturating_add_signed(by as isize * self.cols as isize);
             shelf.at = to.min(last(shelf));
-            shelf.scroll(by, ROW, self.rows);
+            shelf.scroll(by, self.cols, self.rows);
         }
         if let Some(by) = by(p.ui.wheeled) {
-            shelf.scroll(by, ROW, self.rows);
+            shelf.scroll(by, self.cols, self.rows);
             if let Some(k) = spot {
-                shelf.at = (shelf.top * ROW + k).min(last(shelf));
+                shelf.at = (shelf.top * self.cols + k).min(last(shelf));
+            }
+        }
+        let rows = shelf.order.len().div_ceil(self.cols);
+        let high = self.size.cell * self.rows as f32 - 2.0;
+        if let Some((_, part)) = p.ui.dragged.filter(|d| d.0 == self.name) {
+            // (The bar follows the hand; what has the focus stays in sight.)
+            shelf.top = (part * rows.saturating_sub(self.rows) as f32).round() as usize;
+            if let Some(k) = spot {
+                shelf.at = (shelf.top * self.cols + k).min(last(shelf));
             }
         }
         if spot.is_some() {
-            shelf.show(ROW, self.rows);
+            shelf.show(self.cols, self.rows);
         }
-        shelf.scroll(0, ROW, self.rows);
+        shelf.scroll(0, self.cols, self.rows);
         let first = p.ui.spots();
-        let page = shelf.page(ROW, self.rows).to_vec();
+        let page = shelf.page(self.cols, self.rows).to_vec();
         if spot.is_some() && !page.is_empty() {
-            p.ui.focus = first + shelf.at - shelf.top * ROW;
+            p.ui.focus = first + shelf.at - shelf.top * self.cols;
         }
 
-        let (gy, cell) = (self.y + HEAD, self.size.cell);
+        let (gy, cell) = (self.y + head_high(wide), self.size.cell);
         let mut chosen = Chosen::default();
-        for k in 0..self.rows * ROW {
+        for k in 0..self.rows * self.cols {
             let (cx, cy) = (
-                self.x + cell * (k % ROW) as f32,
-                gy + cell * (k / ROW) as f32,
+                self.x + cell * (k % self.cols) as f32,
+                gy + cell * (k / self.cols) as f32,
             );
             let Some(i) = page.get(k).copied() else {
                 place(p, cx, cy, self.size, None, false);
@@ -251,22 +299,22 @@ impl Board<'_> {
             p.centred(Face::Small, mid, gy + 16.0, "Nothing like that here", DIM);
         }
         // How far down one is.
-        let rows = shelf.order.len().div_ceil(ROW);
-        let high = cell * self.rows as f32 - 2.0;
         if rows > self.rows {
-            let part = (high * self.rows as f32 / rows as f32).max(8.0).round();
+            let part = (high * self.rows as f32 / rows as f32).max(14.0).round();
             let from = (high - part) * shelf.top as f32 / (rows - self.rows) as f32;
-            let x = self.x + wide + 1.0;
-            p.fill(x, gy, 2.0, high, EDGE, 1.0);
-            p.fill(x, gy + from.round(), 2.0, part, GOLD, 1.0);
+            let x = self.x + wide + 3.0;
+            p.fill(x, gy, BAR - 3.0, high, EDGE, 1.0);
+            p.fill(x + 1.0, gy + from.round(), BAR - 5.0, part, GOLD, 1.0);
         }
         p.ui.regions.push(Region {
             name: self.name,
             first,
             count: page.len(),
+            cols: self.cols,
+            all: rows,
             above: shelf.top > 0,
             below: shelf.top + self.rows < rows,
-            at: [self.x, gy, wide, high],
+            at: [self.x, gy, wide + BAR, high],
         });
         p.ui.shelves = all;
         chosen

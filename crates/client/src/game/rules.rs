@@ -47,7 +47,7 @@ fn all(
     out: &mut Vec<Do>,
 ) {
     let x = head_of(p, "Auto-sell", w, 310.0);
-    let s = "What a rule means is sold the moment you pick it up. Never sold: what you wear, rewards, gifts, and what you have dropped yourself. Worn, Kept, Hallowed, Ringing and Relic say how good a thing is.";
+    let s = "Anything that matches a rule is sold the moment you pick it up. Never sold: what you wear, rewards, gifts, trades, what you have dropped yourself, and relics unless a rule names them.";
     p.lines(x, 52.0, w, s, DIM);
     let mut y = 80.0;
     let list = &hero.save.rules;
@@ -204,9 +204,9 @@ fn one(
     p.plate(dx, 72.0, dw, 226.0, EDGE);
     let (all, gold) = p.ui.shelves.meant(f, hero, set, &r);
     let s = match all.len() {
-        0 => "It means nothing of what you carry now.".into(),
+        0 => "Nothing you carry now matches.".into(),
         n => format!(
-            "Of the {} things you carry it means {n}, worth {gold} gold:",
+            "{n} of the {} things you carry match, worth {gold} gold:",
             hero.save.pack.len()
         ),
     };

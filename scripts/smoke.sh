@@ -31,7 +31,7 @@ trap end EXIT INT TERM
 [ -n "$OUT" ] && [ "$WHAT" != area ] && OUT=$(realpath -m "$OUT") && mkdir -p "$OUT"
 keep() { [ -n "$OUT" ] && cp "$T"/*.log "$OUT/"; }
 case $WHAT in
-short) "$ROOT/scripts/play.sh" 400 "$T/short.log" --smoke=look --seed=5 --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
+short) "$ROOT/scripts/play.sh" 400 "$T/short.log" --smoke=look --seed=5 ${THINGS:+--things=$THINGS} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
 sight) "$ROOT/scripts/play.sh" 900 "$T/sight.log" --smoke=tapes --quality=${QUALITY:-2} --tapes="$ROOT/crates/client/tests/tapes" --steps=6 --shots=${SHOTS:-none} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
 killed)
   # The game is killed at five exact moments and once at any moment from outside, and begun again each time.

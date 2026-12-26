@@ -8,7 +8,7 @@ use super::Game;
 use super::menus::{
     Do, Facts, Screen, Size, head, head_of, item_icon, place, rarity_color, sheet, size,
 };
-use super::shelves::{Board, HEAD, ROW, Which};
+use super::shelves::{Board, Which, head_high};
 use super::ui::Pen;
 use crate::logic::bag;
 use crate::logic::buttons::{Action, name};
@@ -125,6 +125,7 @@ fn word(p: &mut Pen, x: f32, y: f32, w: f32, s: &str, ok: bool) {
 }
 
 /// So many of a side are shown before one has to turn the page.
+const ROW: usize = 6;
 const SHOWN: usize = 2 * ROW;
 
 fn page(all: &[Item], now: &mut usize, places: usize) -> Vec<Item> {
@@ -161,7 +162,7 @@ pub fn table(
     // From above: what one gives (two rows), the gold, the bag (three).
     let gy = top + 16.0 + two;
     let by = gy + 40.0;
-    let high = by + 16.0 + HEAD + three - top;
+    let high = by + 16.0 + head_high(col) + three - top;
     let x = head_of(p, &format!("Trade with {who}"), z.wide, top + high + 2.0);
     let open = t.stage == TradeStage::Open;
     let (left, right, side) = (x, x + col + 12.0, x + 2.0 * (col + 12.0));
@@ -223,6 +224,7 @@ pub fn table(
         x: left,
         y: by + 14.0,
         size: z,
+        cols: ROW,
         rows: 3,
         away: &placed,
         hides: true,
