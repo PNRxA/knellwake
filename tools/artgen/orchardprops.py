@@ -15,6 +15,18 @@ def apple_trunk(m,seed,lean):
     for k,a in enumerate((.4,1.9,3.3,4.8)): d=A((np.sin(a),0,np.cos(a)*.8)); p=f+d*.34+(0,.34,0); q=p+d*.36+(0,.36+.10*(k%2),0); m.add(tube([f-(0,.05,0),(f+p)/2+(0,-.03,0),p,q],[.115,.095,.075,.030],7),'bark',bias=.6+.4*(k%2)); m.add(tube([p,p+d*.10+(.12*np.cos(a),.24,-.12*np.sin(a)),p+d*.05+(.24*np.cos(a),.50,-.22*np.sin(a))],[.045,.032,.010],5),'bark',bias=1.)
 def apple_tree_a(m): apple_trunk(m,1900,1.)
 def apple_tree_b(m): apple_trunk(m,1901,-1.); m.add(tube([(.55,-.02,.38),(.30,.72,.16)],[.040,.034],6),'wood',bias=1.6); m.add(tube([(.21,.70,.15),(.31,.80,.17),(.40,.70,.16)],[.030]*3,5),'wood',bias=1.6)      # a prop under the heaviest branch
+def apple_tree_old(m):    # half dead, held up by three props; somebody could not bring himself to do it
+    apple_trunk(m,1911,1.4); [m.add(tube([(x,-.02,z),(x*.45,.95,z*.45)],[.045,.036],6),'wood',bias=1.4) for x,z in ((.85,.30),(-.55,.55),(.40,-.60))]; m.add(tube([(.20,.90,.10),(.55,1.35,.10),(.78,1.85,.02),(1.05,2.10,-.06)],[.11,.08,.05,.010],7),'bark',bias=1.4); m.add(tube([(.60,1.50,.08),(.50,1.95,.16),(.62,2.30,.18)],[.045,.028,.006],5),'bark',bias=1.4); [m.add(ell(p,(.10,.05,.09)),'moss',bias=b) for p,b in (((.22,.82,.18),.6),((-.02,.40,.20),1.),((.5,1.33,.12),.2))]; [m.add(ell((.10,.25+.13*k,.20),(.09,.022,.06)),'must',bias=1.2) for k in range(3)]
+def apple_broken(m):      # the wind has split it: one half stands, one lies there with its apples still on
+    r=RNG(1912); m.add(tube([(0,-.05,0),(-.05,.35,.02),(-.12,.72,-.02),(-.24,1.15,-.05),(-.42,1.62,-.10)],[.25,.17,.13,.09,.012],9),'bark',bias=.7); m.add(tube([(.02,.62,.08),(.10,.70,.12),(.06,.82,.08)],[.09,.05,.006],6),'wood',bias=2.2); m.add(slab([(-.07,-.30),(.09,-.26),(.06,.20),(0,.42),(-.05,.16)],.03,(.03,.62,.11),e=(-8,14,-10)),'wood',bias=2.)
+    m.add(tube([(.08,.52,.10),(.40,.40,.22),(.95,.20,.38),(1.55,.16,.50),(2.05,.22,.52)],[.12,.12,.09,.06,.012],8),'bark',bias=1.)
+    for k in range(9): t=.25+.085*k; p=A((.1+1.9*t,.40-.28*min(1,t*1.5),.12+.42*t)); d=A((r.uniform(.1,.5),r.uniform(.05,.35),(1 if k%2 else -1)*r.uniform(.3,.7))); m.add(tube([p,p+d*.6+(0,.05,0),p+d],[.034,.022,.005],5),'bark',bias=.8); [m.add(ell(p+d*u+r.normal(0,.07,3)*(1,.4,1),(.13,.045,.10),(r.uniform(-20,20),r.uniform(0,180),r.uniform(-20,20)),nu=8,nv=5),'leafgold' if r.random()<.6 else 'must',bias=r.uniform(-.8,.8)) for u in (.5,.8,1.)]
+    [apple(m,(r.uniform(.6,2.2),.055,r.uniform(-.2,1.)),.055,r) for _ in range(12)]
+def picking_net(m):       # spread under a tree for what falls; the corners on pegs
+    r=RNG(1913); P=[(-1.3,-.75),(1.25,-.85),(1.35,.80),(-1.2,.85)]; q=lambda u,v:(1-u)*(1-v)*A(P[0])+u*(1-v)*A(P[1])+u*v*A(P[2])+(1-u)*v*A(P[3]); h=lambda u,v:.02+.05*max(0,np.sin(u*7+v*3))*np.sin(v*5+1)**2
+    for k in range(13): u=k/12; m.add(tube([(*q(u,v)[:1],h(u,v),q(u,v)[1]) for v in np.linspace(0,1,9)],[.010]*9,4),'sack',bias=.8); 
+    for k in range(9): v=k/8; m.add(tube([(*q(u,v)[:1],h(u,v),q(u,v)[1]) for u in np.linspace(0,1,11)],[.010 if 0<k<8 else .020]*11,4),'sack',bias=.8 if 0<k<8 else 1.4)
+    [m.add(tube([(x*1.05,-.02,z*1.05),(x*1.1,.20,z*1.1)],[.022,.028],5),'wood',bias=1.4) for x,z in P]; [apple(m,(r.normal(0,.45),.07,r.normal(0,.28)),.058,r) for _ in range(22)]
 def apples_lie(m):        # where they fell
     r=RNG(1940)
     for i in range(15): a=r.uniform(0,2*PI); q=1.05*np.sqrt(r.random()); m.add(ell((q*np.cos(a),.050,q*np.sin(a)*.8),(.066,.060,.064),nu=8,nv=6),'apple' if r.random()<.6 else 'must' if r.random()<.5 else 'leafgold',bias=r.uniform(-.5,1.3))
@@ -106,13 +118,6 @@ def mill_wheel(m):        # 3.4 m across; its axle lies along x, origin in the h
     for a in np.arange(0,6.2,PI/8): c,s=np.cos(a),np.sin(a); m.add(box((0,1.50*c,1.50*s),(.45,.030,.23),(np.degrees(a),0,0)),'wood' if int(a*8/PI+.1)%3 else 'moss',bias=.8+.6*(int(a*8/PI+.1)%2))
     m.add(tube([(-.85,0,0),(.85,0,0)],[.10,.10],9),'wood',bias=.4); [m.add(tube([(x-.03,0,0),(x+.03,0,0)],[.17,.17],11),'iron',bias=1.2) for x in (-.42,.42)]
 def mill_stand(m): [bm(m,(x,-.05,z),(x,1.30,z*.25),.080,.6) for x in (-.72,.72) for z in (-.55,.55)]; [m.add(box((x,1.28,0),(.10,.08,.28),bev=.1),'wood',bias=1.4) for x in (-.72,.72)]
-def flood(m,seed=1931):             # 2.25 m of brook that stands over the ford, fast and white: nobody goes in there
-    r=RNG(seed); e=lambda x,q:q*(1.0+.035*np.sin(x*5.6+q)+.02*np.sin(x*11.2+2*q)); xs=np.linspace(-1.126,1.126,17); V=[(x,.030,e(x,q)) for x in xs for q in (-1,1)]; F=[t for i in range(16) for a in [2*i] for t in ([a,a+2,a+1],[a+2,a+3,a+1])]; m.add((A(V),A(F)),'weed',bias=FLOOD)
-    for q in (-1,1): m.add(tube([(x,.036,e(x,q)) for x in xs],[.030+.014*(k%3) for k in range(17)],4,flat=.3),'foam',bias=1.6)
-    for k in range(70): x,z=r.uniform(-1.08,1.08),r.uniform(-.95,.62); L=r.uniform(.10,.42); m.add(tube([(x,.040,z),(x+r.normal(0,.03),.046,z+L*.5),(x+r.normal(0,.04),.040,z+L)],[.008,r.uniform(.018,.034),.006],4,flat=.3),'weed' if k%3 else 'foam',bias=FLOOD+1.6 if k%3 else 1.6)
-    for k in range(7): x,z,w=r.uniform(-.95,.95),-.84+.26*k+r.uniform(-.08,.08),r.uniform(.10,.36); m.add(tube([(x+w*np.sin(t),.05,z+.10*np.cos(t)) for t in np.linspace(-1.3,1.3,7)],[.006,.022,.032,.036,.030,.020,.006],4,flat=.4),'foam',bias=r.uniform(.8,2.2))      # it breaks over the stones
-FLOOD=2.3
-def flood_b(m): flood(m,1932)
 if __name__=='__main__':
-    P={k:v for k,v in globals().items() if callable(v) and k in 'apple_tree_a apple_tree_b picker_ladder apple_heap basket_stack bee_skeps wheelbarrow smudge_pot cellar_mound needle root_shelf straw_bin millstone sluice bridge_post punt eel_basket jug_heap washing_stone reeds lilies flour_sack mill_wall mill_wall_b mill_door mill_side mill_wheel mill_stand flood flood_b boulder_a boulder_b apples_lie'.split()}
+    P={k:v for k,v in globals().items() if callable(v) and k in 'apple_tree_a apple_tree_b apple_tree_old apple_broken picking_net picker_ladder apple_heap basket_stack bee_skeps wheelbarrow smudge_pot cellar_mound needle root_shelf straw_bin millstone sluice bridge_post punt eel_basket jug_heap washing_stone reeds lilies flour_sack mill_wall mill_wall_b mill_door mill_side mill_wheel mill_stand boulder_a boulder_b apples_lie'.split()}
     for n,b in P.items(): weapon(n,b)

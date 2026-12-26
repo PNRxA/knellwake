@@ -1102,7 +1102,8 @@ impl Canvas<'_> {
             for i in 0..=n {
                 let u = i as f32 / n as f32;
                 let (x, z) = (w[0] + (w[2] - w[0]) * u, w[1] + (w[3] - w[1]) * u);
-                if !self.here(x, z, 4.0) {
+                // (the shade of a house reaches much further than that of a wall)
+                if !self.here(x, z, 2.0 + w[4] * sx.abs().max(sz.abs())) {
                     continue;
                 }
                 for [f, rx, rz] in of {
@@ -1120,6 +1121,28 @@ impl Canvas<'_> {
         }
         for w in &l.walls {
             along(w, 0.3, &[0.25, 0.6, 0.95].map(|f| [f, 0.24, 0.22]));
+        }
+        for w in &l.walls {
+            let much = if w[4] > 2.0 { 1.0 } else { 0.4 };
+            // the eaves have no edge like a ruler: moss, tiles that slipped, grass that takes the light above the ground. So the
+            // painted shade reaches a little further than the cast one, now more, now less
+            let n = ((w[2] - w[0]).hypot(w[3] - w[1]) / 0.42).max(1.0) as usize;
+            let mut d = seeded(self.p.recipe.seed, w[0] + w[2], w[1] + w[3], 460);
+            for i in 0..=n {
+                let u = i as f32 / n as f32;
+                let (x, z) = (w[0] + (w[2] - w[0]) * u, w[1] + (w[3] - w[1]) * u);
+                let h = w[4] + d.range(0.80, 1.60) * much;
+                let r = d.range(0.26, 0.52);
+                if self.here(x, z, 3.0 + h) {
+                    spot(x + sx * h, z + sz * h, r, 0.30);
+                    spot(
+                        x + sx * (w[4] + 0.6 * much),
+                        z + sz * (w[4] + 0.6 * much),
+                        0.30,
+                        0.30,
+                    );
+                }
+            }
         }
         for h in &l.heaps {
             for q in 1..=4 {

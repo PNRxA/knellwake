@@ -858,10 +858,11 @@ impl View {
             .iter()
             .filter(|(id, f)| !f.dead && f.visible && Some(**id) != self.me)
             .map(|(_, f)| {
-                let (p, r) = (f.pose.pos, 0.55 + f.radius() * 0.9);
+                // (where it is seen: somebody may sit in the tree)
+                let (p, r) = (f.center(), 0.55 + f.radius() * 0.9);
                 (
-                    p.distance_squared_to(h),
-                    Vector4::new(p.x, p.z, r, f.center().y),
+                    f.pose.pos.distance_squared_to(h),
+                    Vector4::new(p.x, p.z, r, p.y),
                 )
             })
             .collect();
@@ -929,9 +930,12 @@ impl View {
             f.advance(dt, &mut out);
             events.extend(out.into_iter().map(|e| (*id, e)));
         }
-        if let Some(a) = self.area.as_ref().filter(|a| a.has_sea()) {
+        if let Some(a) = self.area.as_ref().filter(|a| a.has_water()) {
             for f in self.figures.values_mut() {
                 f.wade(a.depth(f.pose.pos), dt);
+                if !a.has_sea() && f.wet > 0.05 && !f.dead {
+                    self.fx.wades(f.pose.pos, f.radius(), f.wet);
+                }
             }
         }
         for f in self.figures.values_mut() {

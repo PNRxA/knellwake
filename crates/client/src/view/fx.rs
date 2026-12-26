@@ -553,6 +553,81 @@ impl Fx {
         };
         self.sprite(p, c, ramp, level, 10.0, 2.0, false, bias);
     }
+    /// Rings of the water round whoever stands in it.
+    pub fn wades(&mut self, p: V3, r: f32, deep: f32) {
+        let rain = self.a.ramp.foam;
+        let beat = (self.t * 8.0).floor();
+        for k in 0..2 {
+            let u = ((beat / 8.0) * 0.7 + 0.5 * k as f32 + p.x * 0.3).fract();
+            let q = r + 0.10 + deep * 0.3 + 0.32 * u;
+            for i in 0..14 {
+                let a = TAU * (i as f32 + 0.5 * k as f32) / 14.0;
+                // broken, and thinner the wider it runs
+                if (i * 5 + k * 3 + beat as i32 / 3) % 7 < 2 + (u * 4.0) as i32 {
+                    continue;
+                }
+                let at = |a: f32| p + V3::new(q * a.cos(), 0.03, q * 0.85 * a.sin());
+                self.stroke(at(a), at(a + 0.34), 1.0, rain, 5.5 - 2.5 * u);
+            }
+        }
+    }
+    /// Wasps round `p`, `r` metres wide. `mood` 0: bees at home, 1: they sting, 2: beside themselves, low over the ground, and harmless.
+    pub fn swarm(&mut self, seed: u32, p: V3, r: f32, n: usize, mood: u8) {
+        let t = (self.t * 24.0).floor() / 24.0;
+        let (ink, gold) = (self.a.ramp.ink, self.a.ramp.gold);
+        let at = |i: usize, t: f32| {
+            let mut g = Rng::new(u64::from(seed) * 977 + i as u64);
+            let (a, q, h, w) = (
+                g.range(0.0, TAU),
+                g.unit().sqrt(),
+                g.unit(),
+                g.range(0.6, 1.4),
+            );
+            let (fast, low, high) =
+                [(1.1, 0.5, 1.2), (4.6, 0.15, 1.0), (1.5, 0.05, 0.30)][usize::from(mood.min(2))];
+            let turn = a + t * fast * w * if i.is_multiple_of(2) { 1.0 } else { -1.0 };
+            // each on a crooked loop of its own, that comes back through the middle
+            let q = r * (0.25 + 0.75 * q) * (0.72 + 0.28 * (t * fast * 1.7 + a * 3.0).sin());
+            let y = low + (high - low) * h + 0.16 * (t * fast * 1.3 * w + a).sin();
+            p + V3::new(q * turn.cos(), y, q * turn.sin() * 0.9)
+        };
+        for i in 0..n {
+            let (now, was) = (at(i, t), at(i, t - 0.045));
+            if mood == 1 {
+                self.stroke(was, now, 1.0, gold, 4.5);
+            }
+            // a dark half and a yellow one
+            let big = mood > 0;
+            self.dot(now, big, ink, 0.8, 0.0);
+            let half = if big { 0.045 } else { 0.022 };
+            let side = if (now.x - was.x) > 0.0 { half } else { -half };
+            self.dot(now + V3::new(side, 0.0, 0.03), big, gold, -0.8, 0.0);
+        }
+    }
+    /// Smoke that stands over a pot of wet straw and leans with the wind. It needs no memory, and no place among the sparks.
+    pub fn reek(&mut self, seed: u32, p: V3, n: usize) {
+        let t = (self.t * 12.0).floor() / 12.0;
+        let ramp = self.a.ramp.dust;
+        for i in 0..n {
+            let turn = t * 0.30 + i as f32 / n as f32;
+            let mut g = Rng::new(u64::from(seed) * 131 + i as u64 * 7 + turn.floor() as u64 * 7919);
+            let u = turn.fract();
+            let q = p + V3::new(
+                0.9 * u * u + (0.03 + 0.16 * u) * g.range(-1.0, 1.0) + 0.08 * (u * 8.0 - t).sin(),
+                0.45 + 1.8 * u + 0.05 * g.unit(),
+                g.range(-0.06, 0.06),
+            );
+            let of = if u < 0.18 {
+                &self.a.sheet.dustS
+            } else {
+                &self.a.sheet.dust
+            };
+            // thick where it leaves the pot, a few flakes at the end
+            let k = ((u - 0.18).max(0.0) / 0.82 * of.len() as f32) as usize;
+            let cell = of[if u < 0.18 { 0 } else { k.min(of.len() - 1) }];
+            self.sprite(q, cell, ramp, 0.6 - 1.4 * u, 10.0, 0.0, g.unit() < 0.5, 0.0);
+        }
+    }
     pub fn leaf(&mut self, p: V3, cell: u16, ramp: u8, level: f32, mirror: bool) {
         self.sprite(p, cell, ramp, level, 10.0, 0.0, mirror, 0.0);
     }

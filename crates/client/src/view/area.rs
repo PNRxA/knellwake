@@ -293,7 +293,7 @@ struct Gate {
     /// 0 shut .. 1 open
     at: f32,
     open: bool,
-    /// not iron: water, it only has to rise a hand
+    /// not iron: the brook that stands over its ford (`Area::spill`)
     low: bool,
 }
 const GATE: f32 = 2.6;
@@ -314,6 +314,8 @@ pub struct Area {
     /// direction, strength now, where its front is
     pub gust: Vector4,
     sea: Option<Sea>,
+    /// where a brook can stand over its ford: x0 z0 x1 z1
+    spill: Option<[f32; 4]>,
     /// how many candles burn on the hearse in the gatehouse
     pub bells: u8,
     /// what comes and goes with the steps of mending
@@ -340,8 +342,7 @@ impl Gate {
         for m in &mut self.nodes {
             let p = m.get_position();
             // (Height on the pixel grid as well, or it would shimmer.)
-            let deep = if self.low { 0.12 } else { GATE };
-            let y = (-deep * self.at * PPM).round() / PPM;
+            let y = (-GATE * self.at * PPM).round() / PPM;
             m.set_position(V3::new(p.x, y, p.z));
             m.set_visible(self.at < 1.0);
         }
@@ -596,30 +597,39 @@ impl Area {
         } else {
             "railing"
         };
+        let mut spill = None;
         for [x0, z0, x1, z1, wide] in desc.gates.iter().copied() {
             let (dx, dz) = (x1 - x0, z1 - z0);
             let l = dx.hypot(dz);
             let n = (l / 2.25).round().max(1.0);
             let yaw = (-dz).atan2(dx);
+            let water = bar == "flood";
+            if water {
+                // (no thing at all: the painted brook itself rises over its stones)
+                let (z, w) = (z0, wide * 0.5);
+                let bed = Vector4::new(x0.min(x1), z - w, x0.max(x1), z + w);
+                for (k, v) in [
+                    ("spill", bed.to_variant()),
+                    ("water_ramp", f32::from(a.ramp.weed).to_variant()),
+                    ("white_ramp", f32::from(a.ramp.foam).to_variant()),
+                ] {
+                    mat.set_shader_parameter(k, &v);
+                }
+                spill = Some([bed.x, bed.y, bed.z, bed.w]);
+            }
             let mut nodes = Vec::new();
-            for i in 0..n as usize {
+            for i in 0..if water { 0 } else { n as usize } {
                 let u = (i as f32 + 0.5) / n;
-                let water = bar == "flood";
-                let name = if water && i % 2 == 1 { "flood_b" } else { bar };
-                let mut m = a.named(name, if water { 0.0 } else { 13.0 }, 40 + i);
+                let mut m = a.named(bar, 13.0, 40 + i);
                 root.add_child(&m);
                 let b = Basis::from_axis_angle(V3::UP, yaw)
-                    * Basis::from_scale(if water {
-                        V3::new(l / n / 2.25, 1.0, wide * 0.5)
-                    } else {
-                        V3::new(l / n / 2.25, 1.55, 1.6)
-                    });
+                    * Basis::from_scale(V3::new(l / n / 2.25, 1.55, 1.6));
                 let p = V3::new(x0 + dx * u, 0.0, z0 + dz * u);
                 m.set_transform(Transform3D::new(b, snap(p)));
                 nodes.push(m);
             }
             gates.push(Gate {
-                low: bar == "flood",
+                low: water,
                 nodes,
                 at: 0.0,
                 open: false,
@@ -638,6 +648,7 @@ impl Area {
             ground: mat,
             gust: Vector4::ZERO,
             sea,
+            spill,
             bells: 0,
             fallen: vec![],
             grown,
@@ -685,7 +696,22 @@ impl Area {
     /// Metres of water over the ground there, and whether one swims.
     pub fn depth(&self, p: V3) -> (f32, bool) {
         let Some(s) = &self.sea else {
-            return (0.0, false);
+            // a brook, a pond: to the ankles; where it stands over its ford, to the knees
+            let up = self.gates.iter().find(|g| g.low).map_or(1.0, |g| g.at);
+            let over = self.spill.is_some_and(|q| {
+                p.x > q[0] + 0.3 && p.x < q[2] - 0.3 && p.z > q[1] && p.z < q[3] && up < 0.5
+            });
+            let wet = self.desc.day > 0.5 && self.live.wetness(p) == 2;
+            return (
+                if over {
+                    0.34
+                } else if wet {
+                    0.13
+                } else {
+                    0.0
+                },
+                false,
+            );
         };
         let Some(c) = self.live.tide(p) else {
             return (0.0, false);
@@ -750,6 +776,10 @@ impl Area {
     pub fn has_sea(&self) -> bool {
         self.sea.is_some()
     }
+    /// One can stand in water here.
+    pub fn has_water(&self) -> bool {
+        self.sea.is_some() || self.desc.day > 0.5
+    }
     /// What stands here and may be mirrored: middle, half width, height.
     pub fn tall(&self) -> impl Iterator<Item = (V3, f32, f32)> {
         let a = self.assets.clone();
@@ -802,7 +832,8 @@ impl Area {
         for g in &mut self.gates {
             let to = if g.open { 1.0 } else { 0.0 };
             if g.at != to {
-                let by = fx.real * if g.open { 0.55 } else { 2.5 };
+                // (a flood takes two seconds to come)
+                let by = fx.real * if g.open || g.low { 0.55 } else { 2.5 };
                 g.at += (to - g.at).clamp(-by, by);
                 g.put();
                 let n = fx.rng.below(g.nodes.len().max(1));
@@ -894,6 +925,15 @@ impl Area {
         }
         self.ground
             .set_shader_parameter("tick", &(t * 12.0).floor().to_variant());
+        if self.spill.is_some() {
+            let come = self
+                .gates
+                .iter()
+                .find(|g| g.low)
+                .map_or(0.0, |g| 1.0 - g.at);
+            self.ground
+                .set_shader_parameter("spill_k", &come.to_variant());
+        }
         self.sea_tick(t, &mut fx.mark_mat);
         self.leaves(fx, t, centre, half);
         if let Some(f) = &mut self.flora {
@@ -901,6 +941,16 @@ impl Area {
             f.char(&fx.take_burnt(), true);
             f.char(&fx.take_grown(), false);
             f.tick(if still { (tk / 4.0).floor() * 4.0 } else { tk }, self.gust);
+        }
+        // the pots smoke, the bees have work to do
+        let homes = self.desc.place.iter().enumerate();
+        for (i, m) in homes.filter(|(_, m)| near(m.1, m.2, 2.5)) {
+            let p = V3::new(m.1, 0.0, m.2);
+            match &*m.0 {
+                "smudge_pot" => fx.reek(i as u32, p, 24),
+                "bee_skeps" => fx.swarm(i as u32, p + V3::new(0.0, 0.2, 0.3), 1.0, 9, 0),
+                _ => {}
+            }
         }
         self.things.part(behind);
         let turns = self.gates.first().is_none_or(|g| g.open);

@@ -55,6 +55,8 @@ pub struct Stage {
     pub actors: Vec<Actor>,
     pub look: V3,
     /// rings on their way: middle, start, reach, seconds, width
+    /// wasps: where, how wide, their mood
+    swarms: Vec<(V3, f32, u8)>,
     waves: Vec<(V3, f32, f32, f32, f32)>,
     /// squares of stubble and when they catch
     fires: Vec<(f32, V3)>,
@@ -117,6 +119,15 @@ impl Stage {
             v.fx.burn(f.1, 0.5, 4.0);
         }
         self.fires.retain(|f| f.0 > t);
+        for (i, (p, r, mood)) in self.swarms.iter().enumerate() {
+            v.fx.swarm(i as u32, *p, *r, 40, *mood);
+            let ramp = if *mood == 1 {
+                v.assets.ramp.ember
+            } else {
+                v.assets.ramp.dust
+            };
+            v.fx.wave(9100 + i as u32, *p, *r, 0.10, ramp);
+        }
         self.waves.retain(|w| t - w.1 < w.3);
         for (i, w) in self.waves.iter().enumerate() {
             let r = w.4 + (w.2 - w.4) * (t - w.1) / w.3;
@@ -404,6 +415,31 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
             s.add(v, k, c + V3::new(x, 0.0, z), face, vec![]);
         }
         v.nets(&[(s.actors[3].id, s.actors[4].id)]);
+        return s;
+    }
+    if who == "wasps" {
+        // a swarm that stings, one that is beside itself; the old woman, still in her tree
+        s.swarms = vec![
+            (c + V3::new(-2.6, 0.0, 0.4), 1.3, 1),
+            (c + V3::new(2.6, 0.0, 0.4), 1.3, 2),
+        ];
+        s.add(v, Kind::Windfall, c + V3::new(-0.6, 0.0, 2.2), face, vec![]);
+        let i = s.add(
+            v,
+            Kind::Villager(0),
+            c + V3::new(0.0, 0.0, 0.0),
+            face,
+            vec![(0.0, Cmd::Posed(true)), (2.6, Cmd::Posed(false))],
+        );
+        s.actors[i].yaw = 0.7;
+        let i = s.add(
+            v,
+            Kind::Warden(set(dress)),
+            c + V3::new(1.0, 0.0, 2.0),
+            3.4,
+            vec![],
+        );
+        v.me = Some(s.actors[i].id);
         return s;
     }
     if who == "pack" {
