@@ -45,6 +45,8 @@ numbered! {
         Posed,
         /// On the back of another. Can't be hit.
         Riding,
+        /// From one post to another.
+        Hopping,
     }
 }
 

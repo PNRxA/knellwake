@@ -86,10 +86,6 @@ pub enum ClientMsg {
     },
     /// My health has run out.
     Downed,
-    /// I have knelt beside this friend for long enough.
-    Lift {
-        friend: PlayerId,
-    },
     /// Level or looks have changed.
     Sheet(Sheet),
     /// I stand in this exit and want through.
@@ -439,6 +435,11 @@ pub enum ServerMsg {
     },
     /// The last message.
     Bye(Bye),
+    /// How far somebody who is down has been helped up, of 255; 0: nobody helps any more.
+    Lifting {
+        player: PlayerId,
+        part: u8,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

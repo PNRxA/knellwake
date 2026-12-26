@@ -64,14 +64,19 @@ impl<'a> Near<'a> {
     }
 }
 
+/// How thick a post is that one can sit on: its radius.
+const POST: f32 = 0.2;
+
 impl Ground {
     pub fn new(def: &AreaDef) -> Self {
         let mut solid = def.block.clone();
         solid.extend(def.props.iter().map(crate::content::PropDef::body));
         solid.extend(def.topples.iter().map(crate::content::ToppleDef::foot));
         let mut g = Self::measure(def, &solid);
-        if !def.water.is_empty() || !def.rails.is_empty() {
+        if !def.water.is_empty() || !def.rails.is_empty() || !def.perches.is_empty() {
             let air = std::mem::take(&mut g.dist);
+            let post = |p: &V2| Shape::Circle([p.x, p.z, POST]);
+            solid.extend(def.perches.iter().map(post));
             solid.extend(def.water.iter().chain(&def.rails).cloned());
             g = Self::measure(def, &solid);
             g.air = air;

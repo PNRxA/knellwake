@@ -73,10 +73,19 @@ pub struct FoeView {
     pub snap: EnemySnap,
     /// On our side: nobody can hurt it.
     pub friend: bool,
+    /// Strikes at nobody by itself (`StartleDef`).
+    pub grazes: bool,
     track: Track,
 }
 
 impl FoeView {
+    /// Nothing one has to be afraid of just now.
+    pub fn is_calm(&self) -> bool {
+        let rests = matches!(self.snap.act, Act::Idle | Act::Hidden | Act::Posed);
+        let strikes = matches!(self.snap.act, Act::Windup | Act::Strike);
+        rests || self.friend || self.grazes && !strikes
+    }
+
     /// Not under the ground, and no boss between two phases.
     pub fn can_be_hit(&self) -> bool {
         !self.friend && !matches!(self.snap.act, Act::Hidden | Act::Change | Act::Riding)
@@ -191,6 +200,8 @@ pub struct Mirror {
     pub foes: BTreeMap<EnemyId, FoeView>,
     /// Everybody else, also those in other areas.
     pub friends: BTreeMap<PlayerId, Friend>,
+    /// How far each of those who are down has been helped up, 0 to 1. Also oneself.
+    pub lifts: BTreeMap<PlayerId, f32>,
     pub threats: Vec<Threat>,
     pub shots: Vec<Shot>,
     pub dangers: Vec<Danger>,
@@ -240,6 +251,7 @@ impl Default for Mirror {
             area: AreaState::default(),
             foes: BTreeMap::new(),
             friends: BTreeMap::new(),
+            lifts: BTreeMap::new(),
             threats: Vec::new(),
             shots: Vec::new(),
             dangers: Vec::new(),
@@ -466,9 +478,13 @@ impl Mirror {
                     self.gone.pop_front();
                 }
             }
+            ServerMsg::Lifting { player, part } => {
+                self.lifts.insert(*player, f32::from(*part) / 255.0);
+            }
             ServerMsg::Downed { player } => self.down(*player, true),
             ServerMsg::Lifted { player, .. } => self.down(*player, false),
             ServerMsg::Wake { .. } => {
+                self.lifts.clear();
                 self.fallen = true;
                 self.foes.clear();
                 self.threats.clear();
@@ -529,6 +545,7 @@ impl Mirror {
     }
 
     fn down(&mut self, player: PlayerId, down: bool) {
+        self.lifts.remove(&player);
         if let Some(f) = self.friends.get_mut(&player) {
             f.info.downed = down;
         }
@@ -563,6 +580,7 @@ impl Mirror {
                 face,
                 snap: *e,
                 friend: c.foe(e.kind).is_some_and(|d| d.friend),
+                grazes: c.foe(e.kind).is_some_and(|d| d.startles.is_some()),
                 track: Track::default(),
             });
             f.track.add(s.at, pos, face);

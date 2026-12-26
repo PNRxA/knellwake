@@ -14,6 +14,7 @@ use super::assets::{Assets, GEN, json, material, param, texture};
 use super::flora::Flora;
 use super::fx::{Fx, Rng, snap};
 use super::ground::Ground;
+use super::hens::Hen;
 use super::lights::{Hue, PPM};
 use super::painter::{Inks, Painter, Recipe};
 
@@ -100,6 +101,12 @@ pub struct Desc {
     /// what lies on top of something: mesh, x y z, stretch, and from which height up it hides somebody behind it
     #[serde(default)]
     roofs: Vec<(String, [f32; 3], [f32; 3], f32)>,
+    /// what is mended step by step: mesh, x, z, yaw, there from so many steps on, and until so many
+    #[serde(default)]
+    grows: Vec<(String, f32, f32, f32, u8, u8)>,
+    /// hens: where they like to be, there from so many steps on
+    #[serde(default)]
+    hens: Vec<(f32, f32, u8)>,
     /// crows that sit on the way: middle, how many
     #[serde(default)]
     crows: Vec<(f32, f32, u8)>,
@@ -150,8 +157,20 @@ struct Things {
 impl Things {
     fn add(&mut self, a: &Assets, mesh: &str, sub: usize, at: Transform3D, h: f32) {
         // (Asking for it now also fetches it: later, on the way, there is no time for that.)
-        let half = a.mesh(mesh).get_aabb().size.x * 0.5 * at.basis.col_a().length();
+        let b = a.mesh(mesh).get_aabb();
+        let half = b.size.x * 0.5 * at.basis.col_a().length();
         let p = at.origin;
+        // whatever is taller than somebody and broader than a post gives way, whether the map says so or not
+        let top = (b.position.y + b.size.y) * at.basis.col_b().length();
+        let h = if p.y < 0.5 && top > 1.5 && half > 0.45 {
+            h.max(top * 0.96)
+        } else if h > 0.0 && p.y >= 0.5 {
+            // A roof rises away from us: it hides whoever stands behind its ridge, not behind its eaves.
+            let ridge = p.z + b.position.z * at.basis.col_c().length();
+            h.max((p.z - ridge + (p.y + top) * 1.2 + 0.35) / 1.44)
+        } else {
+            h
+        };
         let plot = ((p.x / PLOT).floor() as i32, (p.z / PLOT).floor() as i32);
         self.plots.entry(plot).or_default().push(self.all.len());
         self.all.push(Thing {
@@ -211,19 +230,19 @@ impl Things {
             }
         }
     }
-    /// What stands between the camera and a warden turns to a grid.
-    fn part(&mut self, wardens: &[V3]) {
+    /// What stands between the camera and somebody, or a warning on the floor, turns to a grid.
+    fn part(&mut self, seen: &[V3]) {
         let here = self.built.iter().filter_map(|p| self.plots.get(p));
         for i in here.flatten() {
             let t = &mut self.all[*i];
             let Some(n) = t.node.as_mut().filter(|_| t.h > 0.0) else {
                 continue;
             };
-            let hide = wardens.iter().any(|w| {
-                w.x > t.x.0 - 0.25
-                    && w.x < t.x.1 + 0.25
+            let hide = seen.iter().any(|w| {
+                w.x > t.x.0 - 0.55
+                    && w.x < t.x.1 + 0.55
                     && w.z < t.z - 0.15
-                    && w.z > t.z - t.h * 1.44 + 0.35
+                    && w.z > t.z - t.h * 1.44 - 0.15
             });
             if hide != t.faded {
                 t.faded = hide;
@@ -260,6 +279,9 @@ pub struct Area {
     sea: Option<Sea>,
     /// how many candles burn on the hearse in the gatehouse
     pub bells: u8,
+    /// what comes and goes with the steps of mending
+    grown: Vec<(Gd<MeshInstance3D>, u8, u8)>,
+    hens: Vec<Hen>,
     /// walls of books that fall or have fallen
     fallen: Vec<Topple>,
 }
@@ -293,6 +315,15 @@ impl Area {
         let turn = Basis::from_axis_angle(V3::UP, turn.to_radians());
         n.set_transform(Transform3D::new(turn, snap(at)));
         self.root.add_child(&n);
+    }
+    /// So much of what is broken here has been mended.
+    pub fn mended(&mut self, steps: u8) {
+        for (n, from, to) in &mut self.grown {
+            n.set_visible((*from..*to).contains(&steps));
+        }
+        for h in &mut self.hens {
+            h.here = steps >= h.from;
+        }
     }
     /// One candle for every place that has its bells back; the room grows brighter with each.
     fn hearse(&self, fx: &mut Fx, beat: f32) {
@@ -475,6 +506,19 @@ impl Area {
             let at = Transform3D::new(b, snap(V3::new(p[0], p[1], p[2])));
             things.add(a, mesh, 50 + i % 60, at, *h);
         }
+        let mut grown = Vec::new();
+        for (i, (mesh, x, z, yaw, from, to)) in desc.grows.iter().enumerate() {
+            let mut n = a.named(mesh, 13.0, 110 + i % 60);
+            let turn = Basis::from_axis_angle(V3::UP, yaw.to_radians());
+            n.set_transform(Transform3D::new(turn, snap(V3::new(*x, 0.0, *z))));
+            n.set_visible(*from == 0);
+            root.add_child(&n);
+            grown.push((n, *from, *to));
+        }
+        let hens = desc.hens.iter().enumerate();
+        let hens = hens
+            .map(|(i, &(x, z, from))| Hen::new(a, &mut root, i, x, z, from))
+            .collect();
         let mut crows = Vec::new();
         for (x, z, n) in &desc.crows {
             let mut r = Rng::new((x * 100.0) as u64 ^ (((z * 100.0) as u64) << 20));
@@ -553,6 +597,8 @@ impl Area {
             sea,
             bells: 0,
             fallen: vec![],
+            grown,
+            hens,
         })
     }
     pub fn free(mut self) {
@@ -689,6 +735,7 @@ impl Area {
         centre: V3,
         half: (f32, f32),
         wardens: &[V3],
+        behind: &[V3],
     ) {
         let from = std::time::Instant::now();
         let g = &mut self.live;
@@ -809,9 +856,13 @@ impl Area {
             f.near(&self.assets, &self.live, self.live.jumped);
             f.char(&fx.take_burnt(), true);
             f.char(&fx.take_grown(), false);
+            f.rims(&fx.hot_rims());
             f.tick(if still { (tk / 4.0).floor() * 4.0 } else { tk }, self.gust);
         }
-        self.things.part(wardens);
+        self.things.part(behind);
+        for h in &mut self.hens {
+            h.tick(t, dt, wardens);
+        }
         // crows let nobody come near
         for (p, birds) in &mut self.crows {
             if !birds.is_empty() && wardens.iter().any(|w| w.distance_to(*p) < 4.6) {

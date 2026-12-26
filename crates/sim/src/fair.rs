@@ -84,6 +84,8 @@ impl<'a> Coming<'a> {
             | Strike::Water { .. }
             | Strike::Roots {}
             | Strike::Alarm { .. }
+            | Strike::Drive { .. }
+            | Strike::Turn {}
             | Strike::Beat {} => vec![],
             _ => vec![Coming::Blow {
                 def,
@@ -95,7 +97,7 @@ impl<'a> Coming<'a> {
         }
     }
 
-    fn ends(&self) -> f32 {
+    pub fn ends(&self) -> f32 {
         match self {
             Coming::Blow { def, lands, .. } => lands + def.active,
             Coming::Shot {
@@ -181,6 +183,10 @@ pub struct Runner {
     pub rolls: Option<f32>,
     /// How fast the ground lets them walk.
     pub slow: f32,
+    /// Seconds until a blow of their own lets them walk again. A dodge breaks it off at once.
+    pub busy: f32,
+    /// Where they are about to go because of what they have just seen, if the world can tell.
+    pub about: V2,
 }
 
 pub struct Yard<'a> {
@@ -200,6 +206,29 @@ impl Yard<'_> {
         let vels = &vels[..if goes { 3 } else { 1 }];
         vels.iter()
             .all(|v| self.answer(&Runner { vel: *v, ..*me }, coming).is_some())
+    }
+
+    /// The same for what comes `new` besides what is on its way already, also if they do what they
+    /// are about to do. Where they would go then.
+    pub fn leaves_a_way(&self, me: &Runner, old: &[Coming], new: &[Coming]) -> Option<V2> {
+        let all: Vec<Coming> = old.iter().chain(new).cloned().collect();
+        if !self.way_out(me, &all) {
+            return None;
+        }
+        // (Whoever stands still while something comes is about to go, too.)
+        let stands = me.vel.len() <= 1.0 && !old.is_empty();
+        let about = match me.about {
+            _ if me.rolls.is_some() => V2::ZERO,
+            V2::ZERO if stands => self.answer(me, old).map_or(V2::ZERO, |w| w.0),
+            go => go,
+        };
+        let vel = if about == V2::ZERO {
+            me.vel
+        } else {
+            about * self.hero.speed
+        };
+        let way = self.answer(&Runner { vel, ..*me }, &all);
+        way.map(|(go, _)| go)
     }
 
     /// Which way they can go, and when they have to dodge.
@@ -225,7 +254,7 @@ impl Yard<'_> {
         };
         let coming: Vec<Coming> = coming.iter().filter(burns).cloned().collect();
         let gets = |go: V2, at: Option<f32>| {
-            let ok = self.gets_away(from, go, at, me.slow, &coming, end);
+            let ok = self.gets_away(from, go, at, me, &coming, end);
             ok.then_some((go, at))
         };
         // To stay is an answer as well; then to walk, and only then to dodge.
@@ -248,7 +277,7 @@ impl Yard<'_> {
         from: V2,
         go: V2,
         dodge: Option<f32>,
-        slow: f32,
+        me: &Runner,
         coming: &[Coming],
         end: f32,
     ) -> bool {
@@ -266,8 +295,10 @@ impl Yard<'_> {
             if go != V2::ZERO {
                 let by = if rolls {
                     d.length * (d.part(since + STEP) - d.part(since))
+                } else if since < 0.0 && t < me.busy {
+                    0.0
                 } else {
-                    self.hero.speed * slow * STEP
+                    self.hero.speed * me.slow * STEP
                 };
                 p = self.slide(p, go * by);
             }

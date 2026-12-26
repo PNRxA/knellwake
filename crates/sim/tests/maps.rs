@@ -93,3 +93,13 @@ fn the_first_act_alone() {
 fn the_first_act_with_people_coming_and_going() {
     act(1, true);
 }
+
+#[test]
+fn the_second_act_alone() {
+    act(2, false);
+}
+
+#[test]
+fn the_second_act_with_people_coming_and_going() {
+    act(2, true);
+}

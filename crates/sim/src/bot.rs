@@ -38,6 +38,8 @@ pub struct Bot {
     pub explore: bool,
     /// Goes to every pack there is, also those off the way.
     pub thorough: bool,
+    /// Somebody has told it to go there first, when nobody is after it.
+    pub errand: Option<V2>,
     /// What it is going to have a look at, for how long; and what it has given up.
     wants: Option<(u8, f32)>,
     leaves: Vec<(u8, u8)>,
@@ -54,7 +56,12 @@ pub struct Bot {
     /// How often it overlooks a blow, 0..1, when that is the only one; more often when there are several, as people do.
     /// (Whoever sees everything is never hurt: there is a way out of every blow.)
     pub lapse: f32,
+    /// It takes so many ms until it does something about what is announced.
+    pub slow: f64,
 }
+
+/// So far around a friend who is down no enemy may stand when one kneels there.
+const CLEAR: f32 = 3.5;
 
 impl Bot {
     pub fn new(seed: u64) -> Self {
@@ -70,6 +77,7 @@ impl Bot {
             sees: 16.0,
             explore: false,
             thorough: false,
+            errand: None,
             wants: None,
             leaves: vec![],
             answer: 0,
@@ -78,6 +86,7 @@ impl Bot {
             step: None,
             spot: None,
             lapse: 0.0,
+            slow: 0.0,
         }
     }
 
@@ -159,6 +168,7 @@ impl Bot {
                 "root" if off > 3.4 => return None,
                 "creel" if off > 2.6 => return None,
                 "shriekroot" | "wine_barrel" => return None,
+                _ if d.startles.is_some() => return None,
                 // Whoever fetches others, and whoever keeps others from dying, comes first.
                 "novice" => off - 7.0,
                 "chorister" => off - 9.0,
@@ -168,6 +178,15 @@ impl Bot {
                 _ => off,
             };
             Some(seems)
+        };
+        // Whoever stands beside a friend who is down has to go first.
+        let lies = m.friends.values();
+        let lies = lies.filter(|f| f.info.downed && f.state.is_some());
+        let lies = lies.map(|f| f.pos).filter(|p| p.dist(h.pos) < 14.0);
+        let lies = lies.min_by(|a, b| a.dist(h.pos).total_cmp(&b.dist(h.pos)));
+        let far = |f: &&crate::mirror::FoeView| {
+            let beside = lies.is_some_and(|p| f.pos.dist(p) < CLEAR) && !f.is_calm();
+            Some(far(f)? - if beside { 12.0 } else { 0.0 })
         };
         let near = m.foes.values().filter_map(|f| Some((far(&f)?, f)));
         let near = near.min_by(|a, b| a.0.total_cmp(&b.0)).map(|n| n.1);
@@ -189,7 +208,7 @@ impl Bot {
             .friends
             .values()
             .find(|f| f.info.downed && f.state.is_some());
-        if let Some(f) = down.filter(|f| near.is_none_or(|n| n.pos.dist(f.pos) > 3.5)) {
+        if let Some(f) = down.filter(|f| near.is_none_or(|n| n.pos.dist(f.pos) > CLEAR)) {
             input.help = true;
             if f.pos.dist(h.pos) > 1.5 {
                 input.go = self.towards(c, h, m, f.pos);
@@ -235,6 +254,10 @@ impl Bot {
                 let last = area.def.groups.last().is_some_and(|l| l.key == g.key);
                 last && left.len() > 1
             };
+            if let Some(to) = self.errand.filter(|p| p.dist(h.pos) > 1.2) {
+                input.go = self.towards(c, h, m, to);
+                return input;
+            }
             // (Which of them can be got to is only looked at when something has changed.)
             let now = (
                 m.area.area,
@@ -487,6 +510,7 @@ impl Bot {
                 continue;
             };
             if left > self.reaction
+                || m.now - f64::from(t.at) < self.slow
                 || t.spent
                 || t.until.is_some()
                 || self.overlooks(m, t.enemy.0, t.at)
@@ -591,7 +615,8 @@ impl Bot {
             }
             let off = h.pos - z.pos.into();
             let left = f64::from(z.at) + f64::from(z.windup) - m.now;
-            if off.len() < f32::from(z.radius) / 16.0 + r && left < 900.0 {
+            let seen = m.now - f64::from(z.at) >= self.slow;
+            if seen && off.len() < f32::from(z.radius) / 16.0 + r && left < 900.0 {
                 return Some(if off.len() < 0.01 {
                     v2(1.0, 0.0)
                 } else {

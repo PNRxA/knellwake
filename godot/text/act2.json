@@ -1,0 +1,134 @@
+{
+ "jory_meets": {
+  "who": "Jory Pell",
+  "text": "Are you the bell people? I'm Jory. I run the inn. At the moment it's only me."
+ },
+ "jory_cows": {
+  "who": "Jory Pell",
+  "text": "Three of our cattle are out there. Grandad plaited them out of straw. They don't know that, so please don't say it."
+ },
+ "jory_fell": {
+  "who": "Jory Pell",
+  "text": "You fell over. I do that too. You get up quicker."
+ },
+ "jory_pond": {
+  "who": "Jory Pell",
+  "text": "That's Clover, with the ribbon. If you go first, she'll come. If your bell goes off she'll run, and you have to fetch her and say sorry."
+ },
+ "jory_follows": {
+  "who": "Jory Pell",
+  "text": "She's home already! She walked past me as if I owed her something."
+ },
+ "jory_drover": {
+  "who": "Jory Pell",
+  "text": "He whistles, and they all run away from him, over everybody. They run away from bells, too."
+ },
+ "jory_pens": {
+  "who": "Jory Pell",
+  "text": "I didn't watch. I listened, from this gate. That's Duchess in the pen; she isn't shut in, she just hasn't been asked."
+ },
+ "jory_vane": {
+  "who": "Jory Pell",
+  "text": "He used to be on our roof. Now he turns the wind round himself and throws feathers down it. Go where it comes from."
+ },
+ "jory_vane_gone": {
+  "who": "Jory Pell",
+  "text": "I wanted to ask him if he could see my parents from up there. It's all right. He only ever said north."
+ },
+ "jory_toll": {
+  "who": "Jory Pell",
+  "text": "A man sat here and took a penny from everybody. He's further on now. He takes more."
+ },
+ "jory_foot": {
+  "who": "Jory Pell",
+  "text": "This is us. Mind the sign, it bites. Are they all with you?"
+ },
+ "jory_home": {
+  "who": "Jory Pell",
+  "text": "Clover, Duchess and Sunday. I'll put the kettle on. There's tea, and there's the other tea."
+ },
+ "inn_meets": {
+  "who": "Jory Pell",
+  "text": "There's half a roof, so you can choose if you want weather. Breakfast is when you wake up."
+ },
+ "inn_work": {
+  "who": "Jory Pell",
+  "text": "I've put you by the oven. The others will be back soon. I've kept all their hooks free."
+ },
+ "inn_osk": {
+  "who": "Brother Osk",
+  "text": "I have been given a broom. I believe I have been hired."
+ },
+ "inn_tamsin": {
+  "who": "Tamsin Vane",
+  "text": "Straw. Everything here is straw. I've moved my fire twice and I still don't like how the barn looks at it."
+ },
+ "inn_penny": {
+  "who": "",
+  "text": "Penny has met the straw cattle. She stands with her back to them and eats their beds."
+ },
+ "inn_dog": {
+  "who": "",
+  "text": "The dog lies across the door. Whoever comes in has to step over it, and is counted."
+ },
+ "inn_cows": {
+  "who": "",
+  "text": "Three straw cattle, chewing. Their ribbons have been tied again, with great care and the wrong knot."
+ },
+ "scarecrow_1": {
+  "who": "",
+  "text": "A scarecrow without a hat. It is not looking at you, but only just."
+ },
+ "scarecrow_2": {
+  "who": "",
+  "text": "The scarecrow wears its hat. Nothing moves, and you have the feeling of having been thanked."
+ },
+ "cow_1": {
+  "who": "",
+  "text": "Clover"
+ },
+ "cow_2": {
+  "who": "",
+  "text": "Duchess"
+ },
+ "cow_3": {
+  "who": "",
+  "text": "Sunday"
+ },
+ "lead_her": {
+  "who": "",
+  "text": "Walk ahead of her to the inn. No bells"
+ },
+ "hat": {
+  "who": "",
+  "text": "The Scarecrow's Hat"
+ },
+ "hat_text": {
+  "who": "",
+  "text": "An old hat hangs on the signpost. Somebody in the bare field misses it"
+ },
+ "hint_lead": {
+  "who": "",
+  "text": "{toll} frightens cattle, theirs and yours"
+ },
+ "letter_1": {
+  "who": "A letter, not sent",
+  "text": "Dear Mum and Dad, the inn is fine. I have not used the big knife. The cows went for a walk but I have asked somebody. Jory"
+ },
+ "note_tally": {
+  "who": "Cut into a tally stick",
+  "text": "Forty out, forty home. Forty out, forty home. Forty out, forty-one home. We did not ask."
+ },
+ "note_toll": {
+  "who": "The toll board",
+  "text": "A beast, one penny. A cart, four. A funeral goes free, if the dead man lies still."
+ },
+ "note_rick": {
+  "who": "Pinned to a rick",
+  "text": "Cut on Monday. Stacked on Tuesday. On Wednesday it stood in the field again, in rows, and all the rows faced the house."
+ },
+ "note_shepherd": {
+  "who": "In a shepherd's hut",
+  "text": "It has been evening for forty days. The sheep have stopped going to bed, and so have I."
+ }
+}

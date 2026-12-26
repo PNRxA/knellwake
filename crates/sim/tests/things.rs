@@ -113,3 +113,152 @@ fn a_barrel_rolls_the_way_it_is_struck() {
     assert!(now < had - 40.0, "{had} {now}");
     assert_eq!(there(&t, aside).unwrap().1, had, "not in its way");
 }
+
+fn at(t: &Table, id: EnemyId) -> V2 {
+    let all = t.world.foes(99);
+    all.iter().find(|f| f.id == id).map_or(V2::ZERO, |f| f.pos)
+}
+
+/// Harmless, until a bell rings: then they run away from it, over whoever stands there.
+#[test]
+fn cattle_run_away_from_a_bell() {
+    let mut t = field(r#""groups": []"#);
+    let cow = t.world.put(99, "strawbeast", v2(30.0, 0.0)).unwrap();
+    let foe = t.world.put(99, "penitent", v2(37.0, 0.0)).unwrap();
+    t.players[0].hero.pos = v2(26.0, 0.0);
+    let hp = |t: &Table| t.world.foes(99).iter().find(|f| f.id == foe).map(|f| f.hp);
+    let had = hp(&t).unwrap();
+    let from = at(&t, cow);
+    let me = from - v2(4.0, 0.0);
+    t.world.handle(
+        PlayerId(0),
+        ClientMsg::Toll {
+            pos: me.into(),
+            radius: 40,
+            damage: 1,
+            crack: 1,
+            small: false,
+        },
+    );
+    t.run(3.2, |_| false);
+    let to = at(&t, cow);
+    assert!(to.dist(me) > 12.0, "{from:?} {to:?}");
+    assert!(hp(&t).is_none_or(|h| h < had), "over friend and foe");
+    let grazes = at(&t, cow);
+    t.run(5.0, |_| false);
+    assert!(at(&t, cow).dist(grazes) < 9.0, "and then it only grazes");
+}
+
+/// The one who drives them stands behind them, and they come over the player.
+#[test]
+fn a_drover_sends_his_cattle_over_the_player() {
+    let mut t = field(r#""groups": []"#);
+    t.players[0].hero.pos = v2(24.0, 0.0);
+    for z in [-2.0, 0.0, 2.0] {
+        t.world.put(99, "strawbeast", v2(31.0, z));
+    }
+    t.world.put(99, "drover", v2(36.0, 0.0)).unwrap();
+    let c = t.content.clone();
+    let cow = c.foe_index("strawbeast").map(|i| c.foes[i].id).unwrap();
+    let mut near = 0;
+    t.run(14.0, |t| {
+        let all = t.players[0].mirror.threats.iter();
+        near = all.filter(|x| x.kind == cow && x.dir.x < -0.6).count();
+        near > 0
+    });
+    assert!(near > 0, "somebody runs the player's way");
+}
+
+const POSTS: &str = r#""groups": [], "perches": [[30, 0], [38, 5], [38, -5]]"#;
+
+/// Its feathers fly with the wind: beside it and behind it one is safe, until it has turned the
+/// wind. Struck hard it sits somewhere else.
+#[test]
+fn a_weathercock_lives_by_the_wind() {
+    let mut t = field(POSTS);
+    let cock = t.world.put(99, "weathercock", v2(29.0, 0.0)).unwrap();
+    assert!(at(&t, cock).dist(v2(30.0, 0.0)) < 0.1, "on its post");
+    let c = t.content.clone();
+    let def = &c.foes[c.foe_index("weathercock").unwrap()];
+    t.players[0].hero.pos = v2(38.0, 0.0);
+    let (mut feathers, mut crows, mut wind) = (0, 0, 0.0f32);
+    let mut seen = 0;
+    for k in 0..900 {
+        // (First where it blows to, and then across it.)
+        t.players[0].hero.pos = if k < 240 {
+            v2(38.0, 0.0)
+        } else {
+            v2(30.0, 7.0)
+        };
+        t.players[0].hero.hp = 100.0;
+        t.frame();
+        let heard = &t.players[0].heard;
+        for m in &heard[seen.min(heard.len())..] {
+            if let ServerMsg::Telegraph { attack, dir, .. } = m {
+                match def.attacks[usize::from(*attack)].key.as_str() {
+                    "feathers" => {
+                        let off = geom::turn(dir.radians(), wind).abs();
+                        assert!(off < 0.1, "not with the wind");
+                        feathers += 1;
+                    }
+                    _ => {
+                        crows += 1;
+                        assert!(k >= 240, "it has no reason to turn it");
+                        wind += std::f32::consts::FRAC_PI_2;
+                    }
+                }
+            }
+        }
+        seen = heard.len();
+    }
+    assert!(feathers > 3 && crows == 1, "{feathers} {crows}");
+    let hit = ClientMsg::Hit {
+        enemy: cock,
+        source: 0,
+        damage: 90,
+        stagger: 5,
+        crit: false,
+        dir: Angle::new(0.0),
+        push: 40,
+    };
+    t.world.handle(PlayerId(0), hit);
+    t.run(3.0, |_| false);
+    assert!(at(&t, cock).x > 37.9, "{:?}", at(&t, cock));
+}
+
+/// The inn's own cattle follow; a bell frightens them, and one fetches them again.
+#[test]
+fn whoever_is_led_can_be_frightened_and_fetched() {
+    let mut t = field(
+        r#""groups": [], "events": [ { "key": "cow", "name": "Cow", "text": "", "points": [[10, 0]], "radius": 3,
+        "keep": 9999, "story": true, "lead": { "foe": "ribbon_cow", "to": [50, 0], "near": 9, "bolts": 12 } } ]"#,
+    );
+    let cow = |t: &Table| t.world.foes(99).first().map(|f| f.pos);
+    t.players[0].hero.pos = v2(11.0, 0.0);
+    t.run(0.5, |_| false);
+    t.players[0].hero.pos = v2(18.0, 0.0);
+    t.run(2.0, |_| false);
+    let was = cow(&t).unwrap();
+    assert!(was.x > 14.0, "it follows: {was:?}");
+    let toll = ClientMsg::Toll {
+        pos: v2(18.0, 0.0).into(),
+        radius: 40,
+        damage: 1,
+        crack: 1,
+        small: false,
+    };
+    t.world.handle(PlayerId(0), toll);
+    t.run(3.0, |_| false);
+    let now = cow(&t).unwrap();
+    assert!(now.x < was.x - 6.0, "{was:?} {now:?}");
+    t.players[0].hero.pos = now + v2(2.0, 0.0);
+    for _ in 0..1500 {
+        let Some(p) = cow(&t) else { break };
+        t.players[0].hero.pos = v2((p.x + 3.0).min(50.0), 0.0);
+        t.frame();
+    }
+    assert!(
+        t.players[0].mirror.has_done(&t.content, "trial/cow"),
+        "it is home"
+    );
+}

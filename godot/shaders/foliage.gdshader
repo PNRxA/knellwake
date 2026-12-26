@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode ambient_light_disabled, specular_disabled, cull_disabled, skip_vertex_transform, fog_disabled;
 #include "common.gdshaderinc"
+#include "warned.gdshaderinc"
 // Plants: drawn cards like those of sprite.gdshader, but thousands of them, standing still in the world and moved by the wind.
 // INSTANCE_CUSTOM = cell, ramp, level offset, class (0 = part of the floor, 23 = crown). COLOR.r = sway, .g = phase, .b mirror, .a sub / 128
 uniform sampler2D atlas : filter_nearest, repeat_disable;
@@ -30,6 +31,7 @@ void vertex() {
 }
 void light() { if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += vec3(step(0.5, ATTENUATION)); }
 void fragment() {
+	if (cu.w < 0.5 && on_rim(VERTEX, INV_VIEW_MATRIX)) discard;
 	int n = int(cu.x + 0.5); vec4 t = texelFetch(atlas, ivec2(n % 16, n / 16) * 32 + clamp(ivec2(floor(px)), ivec2(0), ivec2(31)), 0);
 	if (t.a < 0.5) discard;
 	bool crown = cu.w > 0.5;

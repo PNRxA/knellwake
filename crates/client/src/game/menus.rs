@@ -41,8 +41,10 @@ pub enum Screen {
         at: usize,
     },
     Tree,
-    /// The area one is in, as far as one has seen it.
-    Map,
+    /// The area one is in, as far as one has seen it; or all places together.
+    Map {
+        all: bool,
+    },
     /// What was said, the newest first.
     Diary {
         page: usize,
@@ -166,7 +168,7 @@ pub fn draw(p: &mut Pen, s: &mut Screen, f: &Facts, set: &mut Settings) -> Vec<D
         Screen::Pause => pause(p, f, &mut out),
         Screen::Bag { at } => bag_screen(p, f, at, set, &mut out),
         Screen::Tree => between::tree(p, f, &mut out),
-        Screen::Map => between::map(p, f, &mut out),
+        Screen::Map { all } => between::map(p, f, *all, &mut out),
         Screen::Diary { page } => between::diary(p, f, page, &mut out),
         Screen::Stone { tab, page, pick } => between::stone(p, f, set, tab, page, pick, &mut out),
         Screen::Invite { shown, copied } => invite(p, f, set, shown, copied, &mut out),
@@ -374,7 +376,10 @@ fn warden_line(p: &mut Pen, x: f32, y: f32, w: f32, c: &Character) {
     );
     let tw = p.width(Face::Small, &s);
     p.text(Face::Small, x + w - tw - 10.0, y + 16.0, &s, DIM);
-    if c.felled.iter().any(|a| a == "cloister") {
+    if c.felled
+        .iter()
+        .any(|a| a == "wheelbearer" || a == "cloister")
+    {
         p.icon("bell", x + w - tw - 36.0, y + 3.0);
     }
 }
@@ -747,7 +752,7 @@ fn pause(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
         out.push(Do::Go(Screen::Tree));
     }
     if b(p, "Map") {
-        out.push(Do::Go(Screen::Map));
+        out.push(Do::Go(Screen::Map { all: false }));
     }
     if b(p, "Diary") {
         out.push(Do::Go(Screen::Diary { page: 0 }));

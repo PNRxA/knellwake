@@ -16,7 +16,7 @@ pub use quant::{Angle, Pos};
 pub use state::{Act, EnemySnap, HeroAct, PlayerState, Snapshot};
 
 /// Raise it with every change to the wire format or to what the messages mean.
-pub const PROTOCOL_VERSION: u16 = 5;
+pub const PROTOCOL_VERSION: u16 = 6;
 
 /// Most players one world can hold; ids are seat numbers below this.
 pub const MAX_PLAYERS: usize = 8;
@@ -37,3 +37,37 @@ pub struct PlayerId(pub u8);
     Debug, Clone, Copy, PartialEq, Eq, Hash, PartialOrd, Ord, serde::Serialize, serde::Deserialize,
 )]
 pub struct EnemyId(pub u16);
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// What goes over the wire is written in these files. Whoever changes them has to look here:
+    /// an older game must be told that it is older, not understand something else.
+    #[test]
+    fn the_version_goes_up_with_the_messages() {
+        let files = [
+            include_str!("messages.rs"),
+            include_str!("state.rs"),
+            include_str!("quant.rs"),
+            include_str!("bounded.rs"),
+            include_str!("codec.rs"),
+        ];
+        // (Without comments, blanks and tests: they change nothing.)
+        let text = files.iter().flat_map(|f| f.split("#[cfg(test)]").take(1));
+        let lines = text.flat_map(str::lines);
+        let lines = lines.map(|l| l.split("//").next().unwrap_or_default());
+        let mut sum = 0xcbf2_9ce4_8422_2325_u64;
+        for b in lines
+            .flat_map(str::bytes)
+            .filter(|b| !b.is_ascii_whitespace())
+        {
+            sum = (sum ^ u64::from(b)).wrapping_mul(0x0100_0000_01b3);
+        }
+        assert_eq!(
+            (PROTOCOL_VERSION, sum),
+            (6, 16_277_239_174_376_668_111),
+            "raise PROTOCOL_VERSION if the wire has changed, then write both numbers here"
+        );
+    }
+}

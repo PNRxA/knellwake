@@ -7,9 +7,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
-use knell_protocol::{
-    Act, Angle, ClientMsg, EnemyId, HeroAct, Item, PlayerId, PlayerState, ServerMsg,
-};
+use knell_protocol::{Angle, ClientMsg, EnemyId, HeroAct, Item, PlayerId, PlayerState, ServerMsg};
 
 use crate::content::{AttackDef, Content, FindKind, HeroDef, On, Slot, Stat, Strike, Where};
 use crate::geom::{Rng, V2, turn, v2};
@@ -543,10 +541,7 @@ impl Hero {
 
     /// Whether there is time for all that, and for travelling: no enemy is after us.
     pub fn at_ease(&self, m: &Mirror) -> bool {
-        let near = |f: &crate::mirror::FoeView| {
-            let calm = matches!(f.snap.act, Act::Idle | Act::Hidden | Act::Posed);
-            !calm && !f.friend && f.pos.dist(self.pos) < 14.0
-        };
+        let near = |f: &crate::mirror::FoeView| !f.is_calm() && f.pos.dist(self.pos) < 14.0;
         !self.downed && self.unhurt > 2.0 && !m.foes.values().any(near)
     }
 
@@ -557,6 +552,14 @@ impl Hero {
 
     fn begin(&mut self, act: HeroAct) {
         (self.act, self.since) = (act, 0.0);
+    }
+
+    /// Seconds until our own blow lets us walk again. (A dodge breaks it off at once.)
+    pub fn busy(&self) -> f32 {
+        self.blow.as_ref().map_or(0.0, |b| {
+            let d = self.def(&self.kit, b).def;
+            (d.windup + d.active.max(d.recover) - b.since).max(0.0)
+        })
     }
 
     /// Nothing hits us now.
@@ -610,7 +613,7 @@ impl Hero {
             }
             self.start(input.attack && !full, m, &mut out);
             self.rest(dt, m, &content);
-            self.help(dt, input, m, &mut out);
+            self.help(input, m);
             self.walk(dt, input, m, ground, open);
             self.stay_out(dt, m, ground, open);
             self.kneel_beside(dt, m, ground, open);
@@ -782,24 +785,23 @@ impl Hero {
         }
     }
 
-    fn help(&mut self, dt: f32, input: &Input, m: &Mirror, out: &mut Vec<Out>) {
+    fn help(&mut self, input: &Input, m: &Mirror) {
         let near = |f: &&crate::mirror::Friend| {
             f.info.downed && f.state.is_some() && f.pos.dist(self.pos) < 2.2
         };
         let friend = m.friends.values().find(near).map(|f| f.info.id);
-        let free = self.blow.is_none() && self.dodging.is_none() && input.go.len() < 0.1;
+        let flinches = self.act == HeroAct::Flinch && self.since < FLINCH;
+        let free =
+            !flinches && self.blow.is_none() && self.dodging.is_none() && input.go.len() < 0.1;
         let Some(id) = friend.filter(|_| input.help && free) else {
             self.lifting = None;
             return;
         };
-        let since = self.lifting.filter(|l| l.0 == id).map_or(0.0, |l| l.1) + dt;
-        self.lifting = Some((id, since));
+        // (The world counts: others may help, too.)
+        let part = m.lifts.get(&id).copied().unwrap_or(0.0);
+        self.lifting = Some((id, part * self.content.hero.lift));
         if self.act != HeroAct::Help {
             self.begin(HeroAct::Help);
-        }
-        if since >= self.content.hero.lift {
-            self.lifting = None;
-            out.push(Out::Send(ClientMsg::Lift { friend: id }));
         }
     }
 
@@ -1299,9 +1301,9 @@ impl Hero {
             let charge = c.hero.toll.charge_hurt;
             self.charge(charge);
             self.happens(On::Hurt, "", self.pos, None, out);
-            self.lifting = None;
             // Light blows don't stop us.
             if amount > self.stats.hp * 0.12 {
+                self.lifting = None;
                 self.blow = None;
                 self.begin(HeroAct::Flinch);
             }

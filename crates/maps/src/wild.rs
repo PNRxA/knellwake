@@ -24,6 +24,8 @@ pub struct Wild {
     pub id: u8,
     pub key: String,
     pub name: String,
+    #[serde(default = "first")]
+    pub act: u8,
     pub level: u8,
     /// As in an area.
     #[serde(default = "even")]
@@ -91,6 +93,10 @@ pub struct Road {
     pub fields: usize,
     #[serde(default = "skew")]
     pub skew: f32,
+}
+
+fn first() -> u8 {
+    1
 }
 
 fn even() -> f32 {
@@ -210,6 +216,9 @@ pub struct Pack {
     pub at: Option<String>,
     #[serde(default)]
     pub mood: Mood,
+    /// So many posts to sit on stand around it (`AreaDef::perches`).
+    #[serde(default)]
+    pub posts: usize,
 }
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
@@ -383,6 +392,9 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
     ] {
         out.insert(k.into(), v);
     }
+    if r.act != 1 {
+        out.insert("act".into(), json!(r.act));
+    }
     for k in AREA {
         if let Some(v) = area.remove(k) {
             out.insert(k.into(), v);
@@ -532,6 +544,7 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
     let quiet = |p: V2| p.dist(start) > PEACE + 4.0 && fires.iter().all(|f| f.1.dist(p) > PEACE);
     let to_way = |p: V2| way.iter().map(|q| q.dist(p)).fold(f32::MAX, f32::min);
     let mut groups: Vec<(usize, Value)> = vec![];
+    let mut posts: Vec<V2> = vec![];
     let on = r.packs.iter().filter(|p| !p.off && p.at.is_none()).count();
     let mut n = 0;
     // (Those with a place of their own first, then those on the way, then the rest.)
@@ -584,12 +597,39 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
             return Err(format!("{}: no room for this pack", pack.key));
         };
         put.taken.push(middle);
+        // (Where one still gets past on both sides, and not on the trodden way.)
+        let mut left = pack.posts;
+        for _ in 0..200 {
+            if left == 0 {
+                break;
+            }
+            let p = middle
+                + V2::from_angle(rng.range(0.0, std::f32::consts::TAU)) * rng.range(3.5, 7.5);
+            let apart = posts.iter().all(|q: &V2| q.dist(p) > 5.0);
+            let trodden = trodden.iter().any(|q| q.dist(p) < 1.6);
+            if apart && !trodden && ground.clearance(p, u32::MAX) > 1.8 {
+                posts.push(p);
+                left -= 1;
+            }
+        }
         groups.push((
             i,
             pack_at(pack, middle, &mut rng, &ground, (start, &way, &fires)),
         ));
     }
     groups.sort_by_key(|g| g.0);
+    if !posts.is_empty() {
+        let all = out.entry("perches").or_insert_with(|| json!([]));
+        let all = all.as_array_mut().ok_or("perches")?;
+        all.extend(posts.iter().map(|p| at(*p)));
+    }
+    // (Only to be seen: what stops feet are the perches, and shots go over them.)
+    if let Some(Value::Array(all)) = out.get("perches").cloned() {
+        let one = |p| json!({ "mesh": "vane_post", "at": p, "r": 0 });
+        let props = out.entry("props").or_insert_with(|| json!([]));
+        let props = props.as_array_mut().ok_or("props")?;
+        props.extend(all.into_iter().map(one));
+    }
 
     let mut finds = vec![];
     let mut found: Vec<V2> = vec![];

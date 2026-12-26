@@ -542,5 +542,34 @@
     "id": 51, "act": 1, "key": "wine_barrel", "name": "Wine Barrel", "role": "rolls the way it is struck, over friend and foe", "thing": true, "last": "roll",
     "radius": 0.42, "hp": 1, "poise": 999, "speed": 0.01, "turn": 1, "weight": 4, "xp": 0, "loot": 0, "sight": 0.1, "mind": [],
     "attacks": [ { "key": "roll", "strike": { "dash": { "length": 13, "width": 1.1 } }, "range": [99, 99], "windup": 0.35, "active": 1.4, "recover": 0.1, "damage": 28, "foes": 4, "push": 2.2, "ends": true, "crash": 0.1 } ]
+  },
+  {
+    "id": 52, "act": 2, "key": "drover", "name": "Drover", "role": "walks behind his cattle and frightens them over whoever stands on the other side",
+    "radius": 0.45, "hp": 168, "poise": 32, "speed": 3.0, "turn": 6, "weight": 1.2, "xp": 32, "loot": 0.26, "sight": 16,
+    "mind": [ { "keep": { "min": 6, "max": 12 } }, { "tend": { "behind": 3 } } ],
+    "attacks": [
+      { "key": "whistle", "strike": { "drive": { "radius": 13 } }, "range": [0, 18], "weight": 3, "windup": 1.3, "recover": 0.6, "cooldown": 6 },
+      { "key": "goad", "strike": { "lane": { "length": 3.4, "width": 0.6 } }, "range": [0, 3.2], "near": 2, "windup": 0.7, "recover": 0.6, "cooldown": 1.6, "damage": 34, "push": 1.2 }
+    ]
+  },
+  {
+    "id": 53, "act": 2, "key": "strawbeast", "name": "Straw Cattle", "role": "harmless until something frightens it; then it runs over friend and foe", "thing": true,
+    "radius": 0.75, "hp": 260, "poise": 999, "speed": 1.1, "turn": 3, "weight": 6, "xp": 0, "loot": 0, "sight": 8,
+    "mind": [ { "potter": {} } ], "startles": { "attack": "stampede", "hears": 10, "fire": 3 }, "tinder": { "secs": 7, "speed": 1.2 },
+    "attacks": [ { "key": "stampede", "strike": { "dash": { "length": 14, "width": 1.5 } }, "range": [99, 99], "weight": 0, "windup": 0.75, "active": 1.7, "recover": 1.2, "damage": 38, "foes": 2.5, "push": 2.4, "firm": true, "crash": 1.6 } ]
+  },
+  {
+    "id": 54, "act": 2, "key": "weathercock", "name": "Weathercock", "role": "sits on a post, throws its feathers with the wind, and turns the wind",
+    "radius": 0.4, "hp": 186, "poise": 60, "speed": 0, "turn": 3, "weight": 9, "xp": 32, "loot": 0.26, "sight": 17,
+    "mind": [ { "perch": { "radius": 15, "hurt": 0.3 } } ],
+    "attacks": [
+      { "key": "feathers", "strike": { "shots": { "count": 5, "degrees": 46, "speed": 9, "size": 0.25, "reach": 13 } }, "range": [0, 14], "far": 1, "wind": true, "windup": 0.8, "recover": 0.5, "cooldown": 2.4, "damage": 25 },
+      { "key": "crow", "strike": { "turn": {} }, "range": [0, 17], "windup": 1.2, "recover": 0.6, "cooldown": 8 }
+    ]
+  },
+  {
+    "id": 55, "act": 2, "key": "ribbon_cow", "name": "Straw Cow", "role": "belongs to the inn, and follows whoever goes ahead", "friend": true, "thing": true,
+    "radius": 0.6, "hp": 100, "poise": 999, "speed": 4.4, "turn": 6, "xp": 0, "loot": 0, "sight": 0.1, "mind": [],
+    "attacks": [ { "key": "none", "strike": { "aura": { "radius": 0, "heal": 0, "haste": 0 } }, "windup": 1, "recover": 1 } ]
   }
 ]

@@ -10,6 +10,7 @@ use godot::classes::image::{Format, Interpolation};
 use godot::classes::{Image, RenderingServer};
 use godot::prelude::*;
 use knell_protocol::{Act as Does, HeroAct};
+use knell_sim::V2;
 use knell_sim::{Bot, Content, FoeDef, Hero, Input, Mirror};
 
 use super::Game;
@@ -21,6 +22,7 @@ use crate::logic::readable::{self, Pixels};
 use crate::logic::saves::Place;
 use crate::net::State;
 use crate::net::tape::Tape;
+use crate::view::hud::GOLD;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Role {
@@ -104,6 +106,15 @@ pub struct Smoke {
     /// when they leave it.
     begin: Option<(String, u8)>,
     only: bool,
+    /// What there still is in this area; whoever leaves nothing out goes there: place, seconds, and what was given up.
+    leaves: String,
+    /// Music and ambience of this area that has really played.
+    heard: BTreeSet<String>,
+    /// The boss who is up: its key, when it was last seen up, and all that was shown and played, each once and in order.
+    boss: Option<(String, f32, Vec<String>)>,
+    look_in: f32,
+    goes: Option<(knell_sim::V2, f32)>,
+    gave_up: Vec<knell_sim::V2>,
     /// Seconds one has knelt beside a friend, and the damage taken until then.
     lifts: Option<f32>,
     hurt_then: f32,
@@ -136,6 +147,50 @@ const DOWN: Button = Button::Key(key::DOWN);
 const ESC: Button = Button::Key(key::ESCAPE);
 
 impl Smoke {
+    /// For the table of bosses: what each one is announced and accompanied with, as it really came.
+    fn boss(&mut self, g: &Game) {
+        let Some(r) = &g.run else {
+            return;
+        };
+        let up = r.session.mirror.foes.values().find_map(|f| {
+            let d = g.content.foe(f.snap.kind).filter(|d| d.is_boss())?;
+            (!matches!(f.snap.act, Does::Idle | Does::Hidden)).then(|| d.key.clone())
+        });
+        // (Its end is told in the seconds after it.)
+        let over = self.boss.as_ref().is_some_and(|b| match &up {
+            Some(k) => *k != b.0,
+            None => self.t - b.1 > 8.0,
+        });
+        if over && let Some((key, _, told)) = self.boss.take() {
+            godot_print!("SMOKE: boss {key}: {}", told.join(" | "));
+        }
+        if let Some(key) = up {
+            self.boss.get_or_insert((key, 0.0, Vec::new())).1 = self.t;
+        }
+        let Some((key, _, told)) = &mut self.boss else {
+            return;
+        };
+        let mut now: Vec<String> = g.audio.loops().map(str::to_owned).collect();
+        now.retain(|n| n.starts_with("music/"));
+        let own = |n: &&String| n.split('/').next() == Some(key.as_str());
+        let mut own: Vec<String> = g.audio.played.keys().filter(own).cloned().collect();
+        own.sort();
+        now.extend(own.into_iter().map(|n| format!("sound {n}")));
+        if let Some((_, name, line, _)) = &g.hud.card {
+            now.push(format!("card \"{name}\", \"{line}\""));
+        }
+        if let Some((name, line, _)) = &g.hud.banner {
+            now.push(format!("banner \"{name}\", \"{line}\""));
+        }
+        let gold = g.hud.news.iter().filter(|n| n.1 == GOLD);
+        now.extend(gold.map(|n| format!("line \"{}\"", n.0)));
+        for n in now {
+            if !told.contains(&n) {
+                told.push(n);
+            }
+        }
+    }
+
     pub fn new(role: &str, args: &HashMap<String, String>) -> Self {
         let num = |k: &str, or: f32| args.get(k).and_then(|v| v.parse().ok()).unwrap_or(or);
         let role = match role {
@@ -154,6 +209,12 @@ impl Smoke {
         // (Plays well, but does not see everything: as in crates/sim/tests/play.rs.)
         bot.lapse = num("lapse", 0.25);
         bot.branch = Some(knell_sim::Branch::Blade);
+        if who == Who::Thorough {
+            (bot.explore, bot.thorough) = (true, true);
+        }
+        if who == Who::Weak {
+            (bot.reaction, bot.lapse) = (650.0, 0.55);
+        }
         Self {
             steps: num("steps", 1.0) as usize,
             role,
@@ -216,6 +277,12 @@ impl Smoke {
                 (key.to_owned(), level.parse().unwrap_or(1))
             }),
             only: args.contains_key("only"),
+            leaves: String::new(),
+            heard: BTreeSet::new(),
+            boss: None,
+            look_in: 0.0,
+            goes: None,
+            gave_up: Vec::new(),
             lifts: None,
             hurt_then: 0.0,
             fell: -99.0,
@@ -302,6 +369,9 @@ impl Smoke {
     }
 
     fn end(&mut self, g: &mut Game, how: Result<String, String>) {
+        if let Some((key, _, told)) = self.boss.take() {
+            godot_print!("SMOKE: boss {key}: {}", told.join(" | "));
+        }
         if self.done.is_none() {
             self.sight();
         }
@@ -560,8 +630,26 @@ impl Smoke {
             godot_print!("SMOKE: only {n} moments, {} with a warning", rims.len());
             return true;
         }
-        let hero = self.sights.iter().map(|s| s.hero).sum::<f32>() / n as f32;
-        hero < 0.85 || rims.iter().sum::<f32>() / (rims.len() as f32) < 0.92
+        let mean = |all: &[f32]| all.iter().sum::<f32>() / all.len() as f32;
+        let hero: Vec<f32> = self.sights.iter().map(|s| s.hero).collect();
+        let mut bad = mean(&hero) < 0.85 || mean(&rims) < 0.92;
+        // It is the single moment that counts: whoever is struck has not seen that one.
+        let mut worst: Vec<&Moment> = self.sights.iter().filter(|s| s.rims.is_some()).collect();
+        worst.sort_by(|a, b| a.rims.unwrap_or(1.0).total_cmp(&b.rims.unwrap_or(1.0)));
+        let limit = worst[worst.len() / 20].rims.unwrap_or(1.0);
+        // (In a long run by chance; in the recorded fights it has to hold.)
+        if limit < 0.90 && self.role == Role::Tapes {
+            let x = worst[0];
+            godot_print!(
+                "SMOKE: in the worst twentieth only {:.0} % of the warnings are left (90 % is the limit); the worst: {:.0} % at {:.1} s, {}",
+                limit * 100.0,
+                x.rims.unwrap_or(1.0) * 100.0,
+                x.t,
+                x.what
+            );
+            bad = true;
+        }
+        bad
     }
 
     /// Sums up what has been seen, and writes the worst pictures.
@@ -688,7 +776,82 @@ impl Smoke {
                 g.going.get_or_insert((0.0, msg));
             }
             self.wear(g);
+            self.seek(g, dt);
         }
+    }
+
+    /// What this area still has, once a second; and where to go for it, if nothing is to be left out.
+    fn seek(&mut self, g: &Game, dt: f32) {
+        self.look_in -= dt;
+        if let Some((to, left)) = &mut self.goes {
+            *left -= dt;
+            if *left <= 0.0 {
+                self.gave_up.push(*to);
+            }
+            if *left <= 0.0 || g.run.as_ref().is_some_and(|r| r.hero.pos.dist(*to) < 1.4) {
+                // (There: a moment to open it, or to listen.)
+                *left = left.min(2.0);
+            }
+        }
+        if self.goes.is_some_and(|x| x.1 <= 0.0) {
+            self.goes = None;
+        }
+        if self.look_in > 0.0 {
+            self.bot.errand = self.goes.map(|x| x.0);
+            return;
+        }
+        self.look_in = 1.0;
+        let Some(r) = &g.run else { return };
+        let m = &r.session.mirror;
+        let Some(a) = g.content.area(m.area.area) else {
+            return;
+        };
+        use knell_sim::FindKind as F;
+        let mut open: Vec<(V2, String)> = Vec::new();
+        for (i, f) in a.def.finds.iter().enumerate() {
+            let left = match f.kind {
+                F::Note => !r.heard.contains(&f.text),
+                _ => !m.found.contains(&(i as u8)),
+            };
+            if left {
+                open.push((f.at, format!("{:?}", f.kind).to_lowercase()));
+            }
+        }
+        for (p, say) in m.people(&g.content, r.hero.pos) {
+            if say.is_some_and(|s| !r.heard.contains(&s.text)) {
+                open.push((p.at, format!("talk with {}", p.who)));
+            }
+        }
+        let mut count = std::collections::BTreeMap::<&str, u32>::new();
+        open.iter()
+            .for_each(|o| *count.entry(&o.1).or_default() += 1);
+        let undone = a.def.events.iter().enumerate();
+        let undone = undone.filter(|(i, _)| {
+            m.events
+                .get(*i)
+                .is_none_or(|e| e.0 != knell_protocol::EventState::Done)
+        });
+        let undone: Vec<&str> = undone.map(|(_, e)| e.key.as_str()).collect();
+        let packs = (0..a.def.groups.len()).filter(|i| m.area.cleared >> i & 1 == 0);
+        self.leaves = format!("{count:?}, not done {undone:?}, packs {}", packs.count());
+        if self.player.who != Who::Thorough || self.goes.is_some() || r.calm < 0.5 {
+            self.bot.errand = self.goes.map(|x| x.0).filter(|_| r.calm >= 0.5);
+            return;
+        }
+        // The nearest that can be got to, in turn. (Pots and gold only on the way.)
+        let gave_up = |p: &V2| self.gave_up.iter().any(|g| g.dist(*p) < 1.6);
+        open.retain(|(p, k)| {
+            let small = matches!(k.as_str(), "pot" | "gold");
+            !gave_up(p) && (!small || p.dist(r.hero.pos) < 12.0)
+        });
+        open.sort_by(|x, y| x.0.dist(r.hero.pos).total_cmp(&y.0.dist(r.hero.pos)));
+        let ways = a.ground.flow(r.hero.pos, m.area.open, 2000.0);
+        let to = open.iter().find(|(p, _)| {
+            let beside = a.ground.free(*p, 0.5, m.area.open);
+            ways.next(beside).is_some() || beside.dist(r.hero.pos) < 2.0
+        });
+        self.goes = to.map(|(p, _)| (a.ground.free(*p, 0.5, m.area.open), 40.0));
+        self.bot.errand = self.goes.map(|x| x.0);
     }
 
     /// Between fights: spends points, puts on what is rarer.
@@ -698,7 +861,7 @@ impl Smoke {
         if !quiet
             || !matches!(
                 self.player.who,
-                Who::Good | Who::Pad | Who::Desk | Who::Quitter
+                Who::Good | Who::Pad | Who::Desk | Who::Quitter | Who::Thorough | Who::Weak
             )
         {
             return;
@@ -723,6 +886,9 @@ impl Smoke {
         match n {
             0 => {
                 self.wait = 2.0;
+                if self.player.who == Who::Weak {
+                    g.settings.ease = 0;
+                }
                 if let Some((key, level)) = self.begin.clone()
                     && let Err(e) = Self::somebody_at(g, &key, level)
                 {
@@ -1073,9 +1239,22 @@ impl Smoke {
                 self.wait = 0.8;
             }
             39 => self.shot("behind_old_harrow"),
-            40 => g.act(super::Do::Go(Screen::Map)),
-            42 => self.shot("map"),
+            40 => g.act(super::Do::Go(Screen::Map { all: false })),
+            41 => self.shot("map"),
+            42 => {
+                if let Some(r) = &mut g.run {
+                    // (As if one had come as far as the Cloister.)
+                    for a in g.content.areas.iter().take(5) {
+                        crate::logic::atlas::look_around(&mut r.seen, a, a.def.start);
+                    }
+                }
+                g.act(super::Do::Go(Screen::Map { all: true }));
+            }
             43 => {
+                self.shot("vale");
+                self.wait = 0.2;
+            }
+            44 => {
                 if let Some(r) = &mut g.run {
                     // (As if one had met everybody already.)
                     r.heard = g.content.texts.keys().cloned().collect();
@@ -1169,11 +1348,12 @@ impl Smoke {
         {
             let hurt = self.hurt.1 > self.hurt_then;
             let why = match () {
+                () if was > g.content.hero.lift - 0.2 => "done",
                 () if r.hero.downed => "down as well",
                 () if hurt => "struck",
                 () => "moved",
             };
-            godot_print!("SMOKE: helping broke off after {was:.1} s: {why}");
+            godot_print!("SMOKE: helping ended after {was:.1} s: {why}");
         }
         (self.lifts, self.hurt_then) = (now, self.hurt.1);
         if r.hero.lifting.is_some_and(|l| l.1 > 0.8) {
@@ -1213,6 +1393,20 @@ impl Smoke {
                 .area(m.area.area)
                 .map_or("", |a| a.def.key.as_str());
             *self.report.deaths.entry(area.into()).or_default() += 1;
+            // Who was about to strike, or stood nearest.
+            let by = m.threats.iter().filter(|t| t.from.dist(h.pos) < 8.0);
+            let by = by.filter_map(|t| Some(g.content.foe(t.kind)?.key.as_str()));
+            let by: BTreeSet<&str> = by.collect();
+            let near = m
+                .foes
+                .values()
+                .filter(|f| f.pos.dist(h.pos) < 8.0 && f.can_be_hit());
+            godot_print!(
+                "SMOKE: down in {area} at {:.0} {:.0}, {} near, strikes of {by:?}",
+                h.pos.x,
+                h.pos.z,
+                near.count()
+            );
         }
         self.was_down = h.downed;
         self.least = self.least.min(h.hp / h.stats.hp);
@@ -1262,10 +1456,10 @@ impl Smoke {
         let mut say = |s: &str| moments.push(s.to_owned());
         let key = g.content.area(m.area.area).map(|a| a.def.key.clone());
         // Half of the dark is gone again: how long that was by the clock, and how much of it was loading.
-        if g.hud.dark < 0.5
-            && let Some((from, load)) = g.loaded.take()
+        if g.loaded.is_some_and(|l| l.2.is_some())
+            && let Some((_, load, Some(all))) = g.loaded.take()
         {
-            let all = from.elapsed().as_millis();
+            let all = all.as_millis();
             let (load, key) = (load.as_millis(), key.clone().unwrap_or_default());
             godot_print!("SMOKE: into {key}: loaded in {load} ms, to be seen after {all} ms");
         }
@@ -1277,10 +1471,42 @@ impl Smoke {
             let person = secs * 2.6 / 60.0;
             godot_print!("SMOKE: {was} took {secs:.0} s, a person perhaps {person:.0} min");
             self.report.stays.push((was.clone(), secs));
+            self.gave_up.clear();
+            self.goes = None;
+            godot_print!("SMOKE: left behind in {was}: {}", self.leaves);
+            let heard = std::mem::take(&mut self.heard);
+            godot_print!(
+                "SMOKE: heard in {was}: {}",
+                heard.into_iter().collect::<Vec<_>>().join(", ")
+            );
             if self.only {
+                if !self.player.done() {
+                    let s = format!(
+                        "left before all was tried: only {:?}",
+                        self.player.moments()
+                    );
+                    return self.end(g, Err(s));
+                }
+                if self.hurt.1 <= 0.0 {
+                    let s = format!("nothing has hurt in all this time; {was}");
+                    return self.end(g, Err(s));
+                }
+                // (Which piece belongs to which area is up to `logic::sounds`.)
+                let music = |k: &String| k.starts_with("music/") && !k.ends_with("_explore");
+                if !g.audio.played.contains_key("hero/blade_1") || !g.audio.played.keys().any(music)
+                {
+                    return self.end(
+                        g,
+                        Err("never heard: a blow, or the music of a fight".into()),
+                    );
+                }
                 let s = format!("{was} done after {secs:.0} s, down {} times", self.downs);
                 return self.end(g, Ok(s));
             }
+        }
+        if g.hud.dark <= 0.0 {
+            self.heard.extend(g.audio.loops().map(str::to_owned));
+            self.boss(g);
         }
         if let Some((key, since)) = &self.stay
             && self.t - since > 3.0

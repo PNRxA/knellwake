@@ -14,7 +14,7 @@ use crate::ground::Ground;
 pub use crate::growth::*;
 pub use crate::tide::{FlatDef, RaftDef, TideDef, Waters};
 
-const FILES: [&str; 15] = [
+const FILES: [&str; 17] = [
     include_str!("../../../godot/data/foes.json"),
     include_str!("../../../godot/data/hero.json"),
     include_str!("../../../godot/data/loot.json"),
@@ -27,13 +27,18 @@ const FILES: [&str; 15] = [
     include_str!("../../../godot/data/scriptorium.json"),
     include_str!("../../../godot/data/undercroft.json"),
     include_str!("../../../godot/data/belfry_court.json"),
+    include_str!("../../../godot/data/drove_road.json"),
+    include_str!("../../../godot/data/rowan_inn.json"),
     include_str!("../../../godot/data/rowanfall.json"),
     include_str!("../../../godot/data/saltmere.json"),
     include_str!("../../../godot/data/glasshouse.json"),
 ];
 
 /// All that is said and read in an act. A key of it is written `act1/osk_meets`.
-const TEXTS: [(&str, &str); 1] = [("act1", include_str!("../../../godot/text/act1.json"))];
+const TEXTS: [(&str, &str); 2] = [
+    ("act1", include_str!("../../../godot/text/act1.json")),
+    ("act2", include_str!("../../../godot/text/act2.json")),
+];
 
 #[derive(Debug, thiserror::Error)]
 pub enum ContentError {
@@ -137,6 +142,8 @@ pub struct FoeDef {
     pub relic: bool,
     /// Its armour is arms, made of those who fall beside it.
     pub arms: Option<ArmsDef>,
+    /// It strikes at nobody, but runs away from whatever frightens it.
+    pub startles: Option<StartleDef>,
     /// Holds a net together with another of its kind.
     pub net: Option<NetDef>,
     /// Belongs to the players: nobody can hurt it, and it hurts nobody.
@@ -191,6 +198,17 @@ pub struct BeatDef {
     /// Seconds of silence after a Toll into the sign, and the part of their health the others lose.
     pub hushed: f32,
     pub part: f32,
+}
+
+/// A Toll, a fire or somebody who drives it (`Strike::Drive`) makes it do its `attack` straight away
+/// from there: the same for friend and foe.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct StartleDef {
+    pub attack: String,
+    /// It hears a Toll from so far, and is afraid of a fire as near as this.
+    pub hears: f32,
+    pub fire: f32,
 }
 
 /// Each arm is an equal part of its armour. Attacks use them up ([`AttackDef::arms`]).
@@ -320,6 +338,9 @@ pub enum Mind {
     /// Strikes nobody: runs to the next pack that is not awake and rings (its attack `alarm`). When
     /// there is none it only keeps away.
     Runs {},
+    /// Stands on a post of the area (`AreaDef::perches`), looks where the wind blows, and hops to
+    /// another one within `radius` when it has lost this part of its health there.
+    Perch { radius: f32, hurt: f32 },
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -423,6 +444,9 @@ pub struct AttackDef {
     /// While it is announced, blows put off balance so many times as much.
     #[serde(default = "one")]
     pub soft: f32,
+    /// It flies with the wind (`Run::gale`), whoever is there.
+    #[serde(default)]
+    pub wind: bool,
     /// A cloud goes out from where it comes down.
     pub cloud: Option<CloudDef>,
     /// Hero only: times it can be used more before it has to recover.
@@ -539,6 +563,12 @@ pub enum Strike {
     },
     /// The sign for the others to strike (`BeatDef`).
     Beat {},
+    /// Frightens those within this distance who can be frightened ([`StartleDef`]).
+    Drive {
+        radius: f32,
+    },
+    /// The wind turns by a quarter, towards the target.
+    Turn {},
 }
 
 fn eight() -> u8 {
@@ -610,6 +640,8 @@ impl AttackDef {
             | Strike::Roots {}
             | Strike::Alarm { .. }
             | Strike::Beat {}
+            | Strike::Drive { .. }
+            | Strike::Turn {}
             | Strike::Shots { .. }
             | Strike::Aura { .. }
             | Strike::Call { .. }
@@ -640,6 +672,10 @@ pub struct HeroDef {
     pub toll: TollDef,
     /// Seconds beside a friend until they are up.
     pub lift: f32,
+    /// How fast that is with one, two or three who help.
+    pub lift_many: [f32; 3],
+    /// So long after the last help it stays as it is; then it goes back as fast as one fills it.
+    pub lift_grace: f32,
     /// Part of the health one gets up with.
     pub lifted_hp: f32,
     /// Seconds without a wound until health comes back, and how much of it each second.
@@ -870,6 +906,9 @@ pub struct AreaDef {
     /// Stops feet, but no shots and no eyes: a railing.
     #[serde(default)]
     pub rails: Vec<Shape>,
+    /// Posts to sit on (`Mind::Perch`): they stop feet as well.
+    #[serde(default)]
+    pub perches: Vec<V2>,
     pub tide: Option<TideDef>,
     /// What the tide comes over.
     #[serde(default)]
@@ -1190,6 +1229,9 @@ pub struct LeadDef {
     /// It knows the way itself, and waits for those who follow. Else it stays behind them.
     #[serde(default)]
     pub ahead: bool,
+    /// A Toll near it frightens it: it runs so many metres away from there, and has to be fetched.
+    #[serde(default)]
+    pub bolts: f32,
 }
 
 #[derive(Debug, Clone, Copy, Deserialize)]
@@ -1587,6 +1629,10 @@ impl Content {
                     ensure((1..=24).contains(&count), format!("{k}/{}: shots", a.key))?;
                 }
             }
+            let afraid = f.startles.as_ref().is_none_or(|s| known(&s.attack));
+            ensure(afraid, format!("{k}: startles"))?;
+            let sits = f.mind.iter().any(|m| matches!(m, Mind::Perch { .. }));
+            ensure(!sits || f.speed <= 0.0, format!("{k}: sits, and walks?"))?;
             if let Some(b) = &f.beat {
                 let sign = |k: &String| {
                     let a = f.attacks.iter().find(|a| a.key == *k);
