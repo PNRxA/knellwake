@@ -9,6 +9,8 @@ log, file, again = (open(f, errors="replace").read() for f in sys.argv[1:4])
 owns = [(float(t), int(l), int(n)) for t, l, n in re.findall(r"^OWNS ([\d.]+) (\d+) (\d+)$", log, re.M)]
 if not owns:
     sys.exit("the killed run has not said what it owned")
+if owns[-1][2] == 0:
+    sys.exit("failed setup: the warden owned nothing when the game was killed, so this shows nothing")
 s = json.loads(file)["save"]
 level, things = s["sheet"]["level"], sum(len(s.get(k, [])) for k in ("worn", "pack", "stash"))
 end = owns[-1][0]

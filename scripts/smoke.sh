@@ -48,7 +48,11 @@ killed)
     else
       wait $P; grep -q "SMOKE: dies $W" "$T/$W.log" || { echo "$W: this moment never came"; tail -3 "$T/$W.log"; BAD=1; continue; }
       for _ in $(seq 50); do pgrep -s $P >/dev/null || break; sleep 0.1; done
-      pgrep -s $P >/dev/null && { echo "$W: something of the game goes on"; BAD=1; continue; }
+      pgrep -s $P >/dev/null && {
+        # (Said by name, now and five seconds later: is it the game, or only slow to go?)
+        echo "$W: something of the game goes on:"; ps -o pid,ppid,stat,etime,args -s $P | cut -c1-150
+        sleep 5; echo "$W: five seconds later:"; ps -o pid,ppid,stat,etime,args -s $P | cut -c1-150; BAD=1; continue
+      }
     fi
     [ $W != saving ] || [ -s "$U/characters/warden-1.tmp" ] || { echo "$W: no half-written file is left"; BAD=1; }
     cp "$U/characters/warden-1.json" "$T/$W.json" || { BAD=1; continue; }

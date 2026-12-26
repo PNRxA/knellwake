@@ -174,7 +174,7 @@ impl Broken {
             "maps" if g.going.as_ref().is_some_and(|w| w.0 > 0.1) => die("maps"),
             "bag"
                 if g.screen != Screen::None
-                    || fights >= 2 && r.calm > 1.0 && !s.pack.is_empty() =>
+                    || fights >= 2 && r.calm > 1.0 && things > 2 && !s.pack.is_empty() =>
             {
                 if g.screen == Screen::None {
                     // Something is thrown away, and the screen stays open.
