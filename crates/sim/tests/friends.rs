@@ -113,3 +113,98 @@ fn whoever_falls_in_a_fight_is_helped_up_in_it() {
     assert!(sum.soon * 100 >= sum.all * 55, "{sum:?}");
     assert!(sum.wiped * 100 <= sum.all * 12, "{sum:?}");
 }
+
+/// The game offers a gentler world to whoever is stuck: also at a boss with much room around it, also
+/// among friends, where the host is asked and not the others. A yes counts at once for everybody, in
+/// the middle of the world as it is, and nothing is lost by it.
+#[test]
+fn a_gentler_world_is_offered_and_costs_nothing() {
+    let c = Content::game().unwrap();
+    let area = c.area_by_key("threshing_hill").unwrap();
+    let boss = |g: &GroupDef| g.key == "threshing";
+    let at = area.def.groups.iter().position(boss).unwrap();
+    let mut save = Save {
+        ways: vec![(area.def.id, 0b1111)],
+        at: Some((area.def.id, 2)),
+        quiet: vec![(0, area.def.id, ((1u32 << at) - 1) & !1)],
+        ..Default::default()
+    };
+    save.story.insert("threshing_hill/posts".into(), 0);
+    let mut t = Table::with(c.clone(), 4);
+    t.world.begin(&save);
+    for name in ["Ada", "Bryn", "Cass"] {
+        t.join(name);
+    }
+    t.players.iter_mut().for_each(|p| p.passive = true);
+    t.run(1.0, |_| false);
+    let zone = area.def.groups[at].zone;
+    // They all go down before him three times, each time at another end of his place.
+    for (k, off) in [v2(-11.0, 0.0), v2(11.0, 8.0), v2(0.0, -12.0)]
+        .into_iter()
+        .enumerate()
+    {
+        assert!(
+            t.players.iter().all(|p| !p.hero.struggles(&p.mirror)),
+            "{k}"
+        );
+        for p in &mut t.players {
+            p.hero.pos = v2(zone[0], zone[1]) + off;
+        }
+        t.run(3.0, |_| false);
+        let awake = |t: &Table| {
+            let of = t.players[0].mirror.foes.values();
+            of.filter(|f| !f.is_calm())
+                .any(|f| c.foe(f.snap.kind).unwrap().is_boss())
+        };
+        assert!(awake(&t), "he sleeps");
+        for p in &mut t.players {
+            p.hero.pos = v2(zone[0], zone[1]) + off;
+            p.hero.hp = 0.5;
+        }
+        // (Whatever hits them next is enough.)
+        for _ in 0..4000 {
+            for p in t.players.iter_mut().filter(|p| !p.hero.downed) {
+                p.hero.pos = v2(zone[0], zone[1]) + off;
+                p.hero.hp = p.hero.hp.min(0.5);
+            }
+            t.frame();
+            if t.players.iter().all(|p| p.hero.downed) {
+                break;
+            }
+        }
+        assert!(
+            t.players.iter().all(|p| p.hero.downed),
+            "{k}: somebody stands"
+        );
+        assert!(t.run(8.0, |t| t.players.iter().all(|p| !p.hero.downed)));
+    }
+    let asked: Vec<bool> = t
+        .players
+        .iter()
+        .map(|p| p.hero.struggles(&p.mirror))
+        .collect();
+    assert_eq!(asked, [true, false, false], "the host, and nobody else");
+    // Yes.
+    let state = |t: &Table| {
+        let one = |p: &trial::One| {
+            let a = p.mirror.area;
+            let area = (a.area, a.cleared, a.open, a.ways);
+            (area, p.mirror.story.clone(), p.hero.save.xp)
+        };
+        let all: Vec<_> = t.players.iter().map(one).collect();
+        (all, t.world.story().clone())
+    };
+    let before = state(&t);
+    t.players[0].hero.gentle_asked();
+    t.world.set_ease(GENTLE);
+    t.run(0.2, |_| false);
+    assert_eq!(state(&t), before, "nothing begins anew");
+    assert!(before.0[0].0.1 != 0);
+    for p in &t.players {
+        assert_eq!(p.mirror.ease, GENTLE);
+        assert!(!p.hero.struggles(&p.mirror), "once is enough");
+    }
+    // It is remembered, whatever was answered.
+    let text = t.players[0].hero.save.write();
+    assert!(Save::read(&c, &text).unwrap().asked);
+}

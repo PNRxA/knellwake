@@ -673,7 +673,7 @@
   },
   {
     "id": 61, "act": 2, "key": "mother_rook", "name": "Mother Rook", "role": "mini-boss: out of reach until the four roots of her tree are cut", "relic": true, "flies": true,
-    "radius": 1.2, "hp": 4200, "poise": 999, "speed": 2.6, "turn": 4, "weight": 9, "xp": 230, "loot": 2, "sight": 16, "warded": 0.03,
+    "radius": 1.2, "hp": 4400, "poise": 999, "speed": 2.6, "turn": 4, "weight": 9, "xp": 230, "loot": 2, "sight": 16, "warded": 0.03,
     "fame": {
       "title": "who has nested in the oldest elm", "bell": false, "piece": "music/mother_rook",
       "fall": ["The nest is empty", "Mother Rook will not fly again"],
@@ -685,11 +685,11 @@
     "mind": [ { "stay": { "radius": 7 } } ],
     "attacks": [
       { "key": "roots", "strike": { "call": { "foe": 62, "count": 4, "radius": 6, "most": 1, "stalls": "root_spot" } }, "range": [0, 40], "weight": 9, "firm": true, "ward": false, "windup": 1.2, "recover": 0.5, "cooldown": 22 },
-      { "key": "branches", "strike": { "blast": { "radius": 1.8, "at": "around", "marks": 3, "spread": 6 } }, "range": [0, 30], "firm": true, "ward": true, "windup": 1.1, "recover": 0.7, "cooldown": 2.6, "damage": 11, "push": 1.4 },
-      { "key": "wing", "strike": { "lane": { "length": 9, "width": 5 } }, "range": [0, 12], "firm": true, "ward": true, "windup": 1.0, "recover": 0.8, "cooldown": 7, "damage": 10, "push": 4 },
+      { "key": "branches", "strike": { "blast": { "radius": 1.8, "at": "around", "marks": 3, "spread": 6 } }, "range": [0, 30], "firm": true, "ward": true, "windup": 1.1, "recover": 0.7, "cooldown": 2.6, "damage": 21, "push": 1.4 },
+      { "key": "wing", "strike": { "lane": { "length": 9, "width": 5 } }, "range": [0, 12], "firm": true, "ward": true, "windup": 1.0, "recover": 0.8, "cooldown": 7, "damage": 14, "push": 4 },
       { "key": "send", "strike": { "call": { "foe": 15, "count": 4, "radius": 2, "most": 7 } }, "range": [0, 30], "firm": true, "ward": true, "windup": 1.0, "recover": 0.6, "cooldown": 11 },
-      { "key": "peck", "strike": { "lane": { "length": 3.4, "width": 1.0 } }, "range": [0, 3.4], "firm": true, "ward": false, "windup": 0.7, "recover": 0.5, "cooldown": 1.6, "damage": 34, "push": 1.2 },
-      { "key": "flap", "strike": { "ring": { "inner": 0, "radius": 3.5 } }, "range": [0, 3.4], "firm": true, "ward": false, "windup": 1.2, "recover": 0.7, "cooldown": 5, "damage": 20, "push": 3 }
+      { "key": "peck", "strike": { "lane": { "length": 3.4, "width": 1.0 } }, "range": [0, 3.4], "firm": true, "ward": false, "windup": 0.7, "recover": 0.5, "cooldown": 1.6, "damage": 29, "push": 1.2 },
+      { "key": "flap", "strike": { "ring": { "inner": 0, "radius": 3.5 } }, "range": [0, 3.4], "firm": true, "ward": false, "windup": 1.2, "recover": 0.7, "cooldown": 5, "damage": 22, "push": 3 }
     ],
     "phases": [
       { "below": 1.0, "attacks": ["roots", "branches", "wing", "peck", "flap"], "first": "roots" },
@@ -700,7 +700,7 @@
     "id": 62, "act": 2, "key": "nest_root", "name": "Nest Root", "role": "holds up the nest tree and Mother Rook with it", "thing": true,
     "radius": 0.6, "hp": 300, "poise": 999, "speed": 0, "turn": 9, "weight": 900, "xp": 6, "loot": 0, "sight": 6, "mind": [],
     "attacks": [
-      { "key": "heave", "strike": { "ring": { "inner": 0, "radius": 2.2 } }, "range": [0, 2.2], "near": 2, "firm": true, "windup": 1.1, "recover": 0.8, "cooldown": 5, "damage": 9, "push": 1.6 }
+      { "key": "heave", "strike": { "ring": { "inner": 0, "radius": 2.2 } }, "range": [0, 2.2], "near": 2, "firm": true, "windup": 1.1, "recover": 0.8, "cooldown": 5, "damage": 22, "push": 1.6 }
     ]
   },
   {

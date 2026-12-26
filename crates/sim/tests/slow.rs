@@ -210,6 +210,7 @@ fn how_often_a_boss_is_tried() {
         (1, 450.0, GENTLE),
         (1, 600.0, GENTLE),
         (1, -1.0, GENTLE),
+        (4, -1.0, GENTLE),
         (2, 450.0, NORMAL),
         (4, -1.0, NORMAL),
         (4, 0.0, NORMAL),
@@ -226,6 +227,12 @@ fn how_often_a_boss_is_tried() {
         "eel_father",
         "tidewife",
     ];
+    // (`CLUMSY=1`: only those who never dodge, in a gentle world.)
+    let clumsy = std::env::var("CLUMSY").is_ok();
+    let who = who
+        .into_iter()
+        .filter(|w| !clumsy || w.1 < 0.0 && w.2 == GENTLE);
+    let who: Vec<_> = who.collect();
     let only = std::env::var("BOSS").unwrap_or_default();
     let all = all.into_iter().filter(|b| b.contains(&only));
     let all: Vec<_> = all.collect();
@@ -233,7 +240,7 @@ fn how_often_a_boss_is_tried() {
     let times = some.unwrap_or(24u64);
     std::thread::scope(|s| {
         for part in 0..4 {
-            let (c, all) = (&c, &all);
+            let (c, all, who) = (&c, &all, &who);
             s.spawn(move || {
                 let cases = all.iter().flat_map(|b| who.iter().map(move |w| (b, w)));
                 for (boss, &(n, slow, ease)) in cases.skip(part).step_by(4) {

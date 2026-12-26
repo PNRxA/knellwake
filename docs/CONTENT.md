@@ -466,7 +466,9 @@ Before an enemy announces a blow, the world looks at whether everybody within 24
 | 0.45 s | 12 %, 26 %, 2.7 | 11 %, 14 %, 0 |
 | 0.6 s | 16 %, 31 %, 3.3 | 17 %, 19 %, 0 |
 
-So gentle needs no longer announcements: less damage is enough. (A bot is slow here, but never clumsy.)
+So gentle needs no longer announcements: less damage is enough. (A bot is slow here, but never clumsy. Gentle was 60 % of the damage then; now it is 25 %.)
+
+**Somebody who never dodges** is stuck at bosses on normal: 60 tries and more. That is what the offer is for (`hero.struggles`, `NETWORK.md`). `a_careless_bot_falls_and_gets_there` plays on normal, takes it when the game makes it, may fall 1.2 times a map in all (it is 0.5), and has to get past every boss in three tries after that. In 48 fights each on gentle one alone needed more than three tries at Mother Rook once, four together never.
 
 ## How enemies grow
 

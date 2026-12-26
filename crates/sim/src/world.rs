@@ -22,7 +22,7 @@ pub const GENTLE: u8 = 0;
 pub const NORMAL: u8 = 1;
 pub const HARD: u8 = 2;
 /// What all damage to players is multiplied with.
-pub(crate) const EASES: [f32; 3] = [0.6, 1.0, 1.35];
+pub(crate) const EASES: [f32; 3] = [0.25, 1.0, 1.35];
 
 /// A longer pause than this is not made up for.
 const LONGEST: f32 = 0.25;
