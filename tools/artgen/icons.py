@@ -168,6 +168,29 @@ def f(a): paint(a,(np.abs(x-10)<3.4+.12*(y-6))&(y>6)&(y<17.6),'B3'); paint(a,(x<
 thing('tallow_charm',f)
 def f(a): m=(np.abs(x-10)<3.6+.14*(y-5))&(y>5)&(y<15); paint(a,m,'M3'); paint(a,m&(x<8.8),'M4'); paint(a,m&(np.hypot((x%2.4)-1.2,(y%2.4)-1.2)<.6),'M2'); paint(a,el(10,5.4,3.8,1.4),'M5'); paint(a,(np.abs(x-10)<5.6)&(y>=14)&(y<16.2),'M4'); [line(a,q,16,q+s,19,.5,'R4') for q,s in ((8,-1),(12,1))]; ring(a,10,2.8,1.8,.5,'U4')
 thing('thimble_charm',f)
+# what is worn, one for each base: nobody should have to read a name to tell mud boots from greaves
+def f(a): line(a,6,15,14.6,5,1.5,'M2'); line(a,6,15,14.4,5,.6,'M4'); m=(np.abs((x-15)+(y-5.2))<4.6)&(np.abs((x-15)-(y-5.2)-1)<5)&(x+y>14.6); paint(a,m,'M3'); paint(a,m&((x-y)<8.6),'M5'); paint(a,m&(x-y>13),'M2'); line(a,3.6,12.6,8.4,17.4,.9,'U3'); line(a,5.4,15.6,2.6,18.4,1.2,'U3'); disc(a,2.8,18,1.3,'U4')
+thing('sexton_blade',f)
+def f(a): line(a,6.4,13.6,16.6,3.4,1.7,'M3'); line(a,6,13.2,16.2,3,.7,'M5'); line(a,8.4,11.6,14,6,.4,'M2'); line(a,3.6,10.8,9.2,16.4,1.1,'A3'); line(a,3.6,10.4,8.6,15.4,.4,'A5'); line(a,6,14,4,16,.95,'U3'); disc(a,3.6,16.6,2.3,'A3'); disc(a,3,16,1.1,'A5'); disc(a,3.8,18.4,.7,'M4')
+thing('bell_founder_sword',f)
+def f(a): line(a,6,14,16.8,3,1.05,'N3'); line(a,5.6,13.6,16.4,2.6,.4,'N5'); [line(a,8+2.3*i,12-2.3*i,(9.2+2.3*i)+(1.9 if i%2 else -2.6),(10.8-2.3*i)+(1.1 if i%2 else -1.),.6,'N4') for i in range(4)]; line(a,4,11.6,8.6,16,.95,'R3'); line(a,5.8,14.2,3,17,.9,'U3'); disc(a,16.2,3.4,.8,'S4'); disc(a,8.8,9.6,.75,'R4'); disc(a,13.6,8,.75,'R5'); disc(a,2.8,17.4,1.2,'N4')
+thing('thorn_brand',f)
+def f(a): w=np.where(y<8,(y-1)*.92,6.6+.12*(y-8)); m=(y>1.4)&(y<17.8)&(np.abs(x-10-.3*(5-y).clip(0))<w); paint(a,m,'U3'); paint(a,m&(x<8),'U4'); [paint(a,m&(np.abs(((y+.35*np.abs(x-10))%2.8)-1.4)<.34),'U2') for _ in (0,)]; paint(a,np.hypot((x-10)*1.1,(y-10.4)*.9)<4.4,'K1'); r=np.hypot((x-10)*1.1,(y-10.4)*.9); paint(a,(r<5.4)&(r>=4.4)&m,'B3'); paint(a,m&(y>15.8),'B3')
+thing('wool_hood',f)
+def f(a): m=(np.hypot((x-10)*1.05,y-8.6)<6.9)|((np.abs(x-10)<6)&(y>8)&(y<16.4)); paint(a,m,'M3'); paint(a,m&(x<7.6),'M4'); paint(a,m&(x>13.6),'M2'); paint(a,(np.abs(x-10)<5)&(np.abs(y-9.2)<1.05),'K1'); paint(a,(np.abs(x-10)<.8)&(y>2.4)&(y<16.2),'A3'); [disc(a,p,q,.55,'K1') for p in (7.2,12.8) for q in (12.4,14.4)]; [line(a,10+q,2.8+abs(q)*.22,10+q*1.5,.4+abs(q)*.5,.6,'M5') for q in (-4,-1.8,1.8,4)]; paint(a,(np.abs(x-10)<6.8)&(y>=16)&(y<17.8),'R3')
+thing('visored_hood',f)
+def f(a): m=(np.abs(x-10)<4.2+.2*(y-3))&(y>2.6)&(y<18.4); paint(a,m,'U3'); paint(a,m&(x<8),'U4'); paint(a,(np.abs(x-10)>4)&(np.abs(x-10)<8)&(y>3.4)&(y<11.6),'U2'); paint(a,(x>2)&(x<6)&(y>3.4)&(y<11),'U3'); paint(a,(np.abs(x-10)<.6)&(y>4)&(y<18),'K1'); paint(a,(np.abs(x-10)<4.8)&(np.abs(y-11.4)<.9),'B2'); paint(a,(np.abs(x-10)<3.4-(y-2.6)*.7)&(y>2.4)&(y<6),'R4'); [disc(a,11.6,q,.55,'A4') for q in (7.4,9.4,13.8)]; paint(a,(np.abs(x-13)<1.4)&(np.abs(y-15)<1.2),'B3')
+thing('road_coat',f)
+def f(a): m=(np.abs(x-10)<5.4-.10*(y-3))&(y>3)&(y<13); paint(a,m,'M3'); paint(a,m&(x<8.6),'M4'); paint(a,m&(x<7),'M5'); paint(a,m&(np.abs(x-10)<.5),'M2'); [(disc(a,10+q*6,5.4,2.8,'M3'),disc(a,10+q*6-.6,4.7,1.5,'M5' if q<0 else 'M4')) for q in (-1,1)]; paint(a,(np.abs(x-10)<5.2)&(y>=12.4)&(y<14),'A3'); [paint(a,(np.abs(x-10)<5+.24*(y-13))&(np.abs(y-q)<1),c) for q,c in ((15,'M3'),(17,'M2'))]; paint(a,(np.abs(x-8.4)<2.4)&((np.abs(y-14.4)<.4)|(np.abs(y-16.4)<.4)),'M5'); paint(a,(np.abs(x-10)<2.4)&(y>2)&(y<3.8),'R3')
+thing('plated_coat',f)
+def f(a): paint(a,(np.abs(x-9)<4.2)&(y>7)&(y<17.6),'B3'); [paint(a,(np.abs(x-(5.8+2.2*k))<.9)&(y>2.8+abs(k-1.4))&(y<9),'B4') for k in range(4)]; paint(a,(np.abs((x-14.2)+(y-10)*.5)<1.4)&(y>7)&(y<13),'B4'); [paint(a,(np.abs(x-9)<4.6)&(np.abs(y-q-.2*(x-9)*.6)<.62),c) for q,c in ((9.4,'U3'),(11.4,'U4'),(13.4,'U3'),(15.4,'U4'))]; line(a,13.4,15.6,16.6,18,.6,'U4')
+thing('rope_gloves',f)
+def f(a): paint(a,(np.abs(x-9)<4.3)&(y>7)&(y<15),'M3'); paint(a,(x<8)&(np.abs(x-9)<4.3)&(y>7)&(y<15),'M4'); [paint(a,(np.abs(x-(5.7+2.25*k))<.95)&(y>2.6+abs(k-1.4))&(y<9),'M4' if k%2 else 'M3') for k in range(4)]; [paint(a,(np.abs(x-(5.7+2.25*k))<.95)&(np.abs(y-8)<.6),'M5') for k in range(4)]; paint(a,(np.abs((x-14.4)+(y-10)*.5)<1.45)&(y>7)&(y<13),'M3'); paint(a,(np.abs(x-9)<4.4+.6*(y-14))&(y>=14)&(y<18),'A3'); paint(a,(np.abs(x-7.6)<2.4)&(y>=14)&(y<15.2),'A5'); ding(a,9,11.4,.42)
+thing('ringer_gloves',f)
+def f(a): [(paint(a,(x>o)&(x<o+5.2)&(y>3+d)&(y<13+d),'U2'),paint(a,(x>o)&(x<o+2)&(y>3+d)&(y<13+d),'U3'),paint(a,(x>o)&(x<o+8.6)&(y>=11.2+d)&(y<15.4+d),'U3'),paint(a,(x>o-.4)&(x<o+5.6)&(y>2.4+d)&(y<5+d),'U4'),paint(a,(x>o)&(x<o+8.8)&(y>=14+d+.8*np.sin(x*1.9))&(y<16.4+d),'B1'),paint(a,(x>o+2)&(x<o+5.2)&(np.abs(y-8.6-d)<.5),'B3')) for o,d in ((9,-1.4),(2,2))]
+thing('mud_boots',f)
+def f(a): [(paint(a,(x>o)&(x<o+5.2)&(y>3+d)&(y<13+d),'M3'),paint(a,(x>o+.4)&(x<o+2)&(y>3+d)&(y<13+d),'M5'),paint(a,(x>o)&(x<o+8.6)&(y>=11.4+d)&(y<15.6+d)&(x-o<4+1.4*(y-10.4-d)),'M3'),paint(a,(x>o+4.6)&(x<o+8.4)&(np.abs(y-12.9-d)<.45),'M5'),paint(a,(x>o)&(x<o+8.6)&(y>=15.2+d)&(y<16.2+d),'M2'),disc(a,o+2.6,4.2+d,2.6,'M4'),disc(a,o+2.1,3.7+d,1.1,'M5'),paint(a,(x>o)&(x<o+5.2)&(np.abs(y-10-d)<.6),'A3')) for o,d in ((9,-1.2),(2,2))]
+thing('greaves',f)
 W=256; at=np.zeros((192,W,4),np.uint8); J={}; X0=1;Y0=1;h=0
 for n,a in I.items():
     if X0+a.shape[1]+1>W: X0=1;Y0+=h+1;h=0
