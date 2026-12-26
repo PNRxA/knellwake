@@ -14,6 +14,7 @@
 #   scripts/smoke.sh short               title, menus, bag, settings: for CI
 #   HOST=almonry:2 GUEST=cloister:4 scripts/smoke.sh together [outdir]   the same, at different points of the story
 #   scripts/smoke.sh trade [outdir]      two clients trade by the buttons; then one of them is killed at each moment of a trade, and nothing is lost or doubled
+#   LEAVES=60 HOST=threshing_hill:16 GUEST=lych_lane:1 scripts/smoke.sh together [outdir]   the guest leaves by the menu and begins again
 #   scripts/smoke.sh story [outdir]      friends play a part of the story together, until UNTIL (steps) is done: the barn and the end of act 2;
 #                                        CUT=tithe_barn/flight: the guest is killed just after that step, and comes back;
 #                                        with FRIENDS=2 or 3 there are three or four of them
@@ -30,7 +31,15 @@ cut() {
 end() { for p in "${PIDS[@]:-}"; do [ -n "$p" ] && pkill -KILL -s "$p" 2>/dev/null; done; rm -rf "$T"; }
 trap end EXIT INT TERM
 [ -n "$OUT" ] && [ "$WHAT" != area ] && OUT=$(realpath -m "$OUT") && mkdir -p "$OUT"
-keep() { [ -n "$OUT" ] && cp "$T"/*.log "$OUT/"; }
+keep() {
+  if [ -n "${ONLINE:-}" ]; then
+    # Over the real server: no code, no key and nobody's address leaves this script. (Such a log is not kept at all.)
+    local C F P='[A-Za-z2-7]{52}|([0-9]{1,3}\.){3}[0-9]{1,3}|([0-9a-fA-F]{1,4}:){4}|:5459'; C=$(cat "$T/code" 2>/dev/null)
+    [ -n "$C" ] && P="$P|$C|${C//-/}"
+    for F in "$T"/*.log; do grep -qiE "$P" "$F" && { rm "$F"; echo "deleted, as a code or an address was in it: ${F##*/}"; LEAK=1; }; done
+  fi
+  [ -n "$OUT" ] && cp "$T"/*.log "$OUT/"
+}
 case $WHAT in
 short) "$ROOT/scripts/play.sh" 400 "$T/short.log" --smoke=look --seed=5 ${THINGS:+--things=$THINGS} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
 sight) "$ROOT/scripts/play.sh" 900 "$T/sight.log" --smoke=tapes --quality=${QUALITY:-2} --tapes="$ROOT/crates/client/tests/tapes" --steps=6 --shots=${SHOTS:-none} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
@@ -117,10 +126,15 @@ players)
   done
   keep; python3 "$ROOT/scripts/players.py" "$OUT" | tee "$OUT/players.md"; exit $BAD ;;
 together|trade|story)
-  TARGET=${CARGO_TARGET_DIR:-$ROOT/target}/debug/examples/pond; [ -x "$TARGET" ] || { echo "first: cargo build -p knell-client --example pond"; exit 1; }
-  setsid "$TARGET" "$T/pond" >"$T/pond.log" 2>&1 & PIDS+=($!)
-  for _ in $(seq 100); do [ -s "$T/pond" ] && break; sleep 0.1; done; [ -s "$T/pond" ] || { echo "no lilypad server"; exit 1; }
-  export LILYPAD_SERVER; LILYPAD_SERVER=$(cat "$T/pond")
+  if [ -n "${ONLINE:-}" ]; then
+    # ONLINE=1: over the server this game was built for (or LILYPAD_SERVER). See .github/workflows/online.yml.
+    echo "over the real server"
+  else
+    TARGET=${CARGO_TARGET_DIR:-$ROOT/target}/debug/examples/pond; [ -x "$TARGET" ] || { echo "first: cargo build -p knell-client --example pond"; exit 1; }
+    setsid "$TARGET" "$T/pond" >"$T/pond.log" 2>&1 & PIDS+=($!)
+    for _ in $(seq 100); do [ -s "$T/pond" ] && break; sleep 0.1; done; [ -s "$T/pond" ] || { echo "no lilypad server"; exit 1; }
+    export LILYPAD_SERVER; LILYPAD_SERVER=$(cat "$T/pond")
+  fi
   export RES=${RES:-960x540} LP_NUM_THREADS=2
   client() { setsid "$ROOT/scripts/play.sh" ${WALL:-900} "$T/$1.log" --smoke="$2" --quality=${QUALITY:-0} --limit=${LIMIT:-520} --seed="$3" --cloak="$4" --user="$T/${5:-$1}" --player="${PLAYER:-good}" --code-file="$T/code" ${MORE:-} ${OUT:+--out=$OUT/$1} & PIDS+=($!); }
   heard() { for _ in $(seq 600); do grep -q "$2" "$T/$1.log" 2>/dev/null && return 0; sleep 0.5; done; echo "not heard in $1: $2"; keep; exit 1; }
@@ -194,7 +208,19 @@ together|trade|story)
       MORE="--until=${AFTER:-threshing_hill/clapper}" client bryn_again join 9 2 bryn; N[1]=${PIDS[-1]}:bryn_again
     fi
     for P in "${N[@]}"; do wait "${P%%:*}" || { echo "${P#*:} failed"; BAD=1; }; grep -hE "SMOKE( ok|: step| FAILED)" "$T/${P#*:}.log" | sed "s/^/${P#*:}: /"; done
-    keep; exit $BAD
+    keep; exit $((BAD + ${LEAK:-0}))
+  fi
+  if [ -n "${GUEST:-}" ] && [ -n "${LEAVES:-}" ]; then
+    # LEAVES=60: the guest goes by the menu after so many seconds, and begins again alone: their story is still their own.
+    MORE=--begin=${HOST:-threshing_hill:16} client ada host 5 3; ADA=${PIDS[-1]}
+    MORE="--begin=$GUEST --parts=$LEAVES" client bryn join 9 2; BRYN=${PIDS[-1]}
+    heard bryn "a friend is here"; cp "$T/bryn/characters/warden-1.json" "$T/before.json"
+    wait "$BRYN"; RB=$?; cp "$T/bryn/characters/warden-1.json" "$T/left.json"; heard ada "the friend is lost"
+    "$ROOT/scripts/play.sh" 400 "$T/bryn_alone.log" --smoke=look --user="$T/bryn" >/dev/null; RL=$?
+    cut "$ADA"; keep; cp "$T"/{before,left}.json "$OUT/" 2>/dev/null; cp "$T/bryn/characters/warden-1.json" "$OUT/alone.json" 2>/dev/null
+    python3 "$ROOT/scripts/story.py" "$GUEST" "$T/before.json" "$T/left.json"; RC=$?
+    python3 "$ROOT/scripts/story.py" "$GUEST" "$T/before.json" "$T/bryn/characters/warden-1.json"; RD=$?
+    echo "guest $RB, alone again $RL, stories $RC $RD"; exit $((RB + RL + RC + RD))
   fi
   if [ -n "${GUEST:-}" ]; then
     # They are at different points of the story: HOST=almonry:2 GUEST=cloister:4. The guest is killed, too, and comes back.
@@ -232,6 +258,6 @@ together|trade|story)
   CODE=$(cat "$T/code"); keep
   # A code belongs into no log, with or without its dash.
   if grep -qiE "$CODE|${CODE//-/}" "$T"/*.log; then echo "the code is in a log"; exit 1; fi
-  echo "host $RA, guest $RB"; [ $RA = 0 ] && [ $RB = 0 ] ;;
+  echo "host $RA, guest $RB"; [ $RA = 0 ] && [ $RB = 0 ] && [ -z "${LEAK:-}" ] ;;
 *) sed -n 2,23p "$0"; exit 1 ;;
 esac
