@@ -982,7 +982,7 @@ impl Foe {
             let old: Vec<Coming> = old.cloned().collect();
             let way = a.yard.leaves_a_way(r, &old, new);
             heads.extend(way.map(|go| (i, go)));
-            way.is_some() || a.yard.cornered(r, new)
+            way.is_some() || !a.yard.way_out(r, new)
         });
         if fair {
             for (i, go) in heads {
