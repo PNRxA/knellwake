@@ -202,7 +202,7 @@ pub fn draw(p: &mut Pen, s: &mut Screen, f: &Facts, set: &mut Settings) -> Vec<D
         Screen::None => trade::request(p, f, set),
         Screen::Friends { gift } => trade::friends(p, f, *gift, &mut out),
         Screen::Trade { pages } => trade::table(p, f, set, pages, &mut out),
-        Screen::Rules { at, from_bag } => rules::screen(p, f, at, *from_bag, &mut out),
+        Screen::Rules { at, from_bag } => rules::screen(p, f, set, at, *from_bag, &mut out),
         Screen::Title => title(p, f, &mut out),
         Screen::Wardens => wardens(p, f, &mut out),
         Screen::NewWarden { slot, name, look } => {
@@ -1143,28 +1143,25 @@ pub fn heaps(
     hero: &Hero,
     (x, y): (f32, f32),
     (row, step): (usize, f32),
+    set: &Settings,
     sell: bool,
 ) -> Option<Do> {
+    let all = p.ui.shelves.heaps(f, hero, set);
     let mut chosen = None;
     let mut n = 0;
     for (r, def) in f.content.loot.rarities.iter().enumerate() {
         let r = r as u8;
-        let all = bag::heap(hero, r);
-        if all.len() < 2 {
+        let (count, gold) = all[usize::from(r)];
+        if count < 2 {
             continue;
         }
         let at = (x + step * (n % row) as f32, y + 20.0 * (n / row) as f32);
         n += 1;
-        let s = format!("{} {}", def.name, all.len());
+        let s = format!("{} {count}", def.name);
         if !p.button(at.0, at.1, step - 4.0, &s) {
             continue;
         }
-        let save = &hero.save;
-        let gold: u32 = all
-            .iter()
-            .map(|i| save.worth(f.content, &save.pack[*i]))
-            .sum();
-        let what = format!("{} things of quality {}", all.len(), def.name);
+        let what = format!("{count} things of quality {}", def.name);
         chosen = Some(Do::Go(if sell {
             Screen::Ask {
                 question: format!("Sell {what}?"),
@@ -1249,16 +1246,15 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &mut Settings, out: &
             from_bag: true,
         }));
     }
-    let n = (0..f.content.loot.rarities.len() as u8)
-        .filter(|r| bag::heap(hero, *r).len() > 1)
-        .count();
+    let heaped = p.ui.shelves.heaps(f, hero, set);
+    let n = heaped.iter().filter(|h| h.0 > 1).count();
     if n > 0 {
         let step = if z.wide > 600.0 { 82.0 } else { 66.0 };
         let hx = x + w - step * n as f32 + 4.0;
         let s = "Drop all";
         let sw = p.width(Face::Small, s);
         p.text(Face::Small, hx - sw - 8.0, 32.0, s, DIM);
-        out.extend(heaps(p, f, hero, (hx, 21.0), (9, step), false));
+        out.extend(heaps(p, f, hero, (hx, 21.0), (9, step), set, false));
     }
     let gap = if fw > 0.0 { 8.0 } else { 0.0 };
     if let Some(at) = f.figure.filter(|_| fw > 0.0) {

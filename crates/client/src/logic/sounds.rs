@@ -790,6 +790,7 @@ mod tests {
             asked.extend(changes.map(|c| c.sound.clone()));
         }
         asked.extend((1..9).map(|n| format!("scrivener/letter_{n}")));
+        asked.insert("the_reeve/sway".into());
         asked.extend((1..=3).map(|n| format!("event/mute_answer_{n}")));
         for f in &c.foes {
             for a in &f.attacks {

@@ -788,7 +788,14 @@ impl Smoke {
 
     /// A press has to change something in the frame it comes in.
     pub fn after(&mut self, g: &mut Game) {
-        self.slowest = self.slowest.max(g.own.as_secs_f64() * 1000.0);
+        let own = g.own.as_secs_f64() * 1000.0;
+        if self.role == Role::Look && self.step > 18 + 53 {
+            godot_print!(
+                "SMOKE: before step {}: {own:.1} ms of our own",
+                self.step - 18
+            );
+        }
+        self.slowest = self.slowest.max(own);
         if g.loaded.is_some_and(|l| l.2.is_none()) {
             self.frames.push((0, self.frame.elapsed().as_millis(), 0));
         }

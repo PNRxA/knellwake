@@ -1,7 +1,7 @@
 //! Things in rows, without end: the bag and the chest, wherever they are looked at. Above them always stands in which order they are
 //! and which of them are shown. Only what is seen is drawn.
 
-use knell_sim::Hero;
+use knell_sim::{Hero, SellRule};
 
 use super::menus::{Facts, Size, item_icon, place, rarity_color};
 use super::ui::Pen;
@@ -26,9 +26,53 @@ pub struct Shelves {
     bag: Shelf,
     chest: Shelf,
     only: [Filter; 2],
+    meant: Option<Meant>,
+}
+
+struct Meant {
+    version: u64,
+    rule: SellRule,
+    all: (Vec<usize>, u32),
 }
 
 impl Shelves {
+    /// The bag as it is now: how many of each rarity can go at once, and for how much.
+    pub fn heaps(&mut self, f: &Facts, hero: &Hero, set: &Settings) -> Vec<(usize, u32)> {
+        let away = crate::logic::trade::placed(&hero.save.pack, hero.laid());
+        let how = (set.bag_order, self.only[0]);
+        self.bag.update(f.content, hero, &hero.save.pack, how);
+        let all = 0..f.content.loot.rarities.len() as u8;
+        all.map(|r| self.bag.heap(r, &away)).collect()
+    }
+
+    /// What this rule means of the bag, and for how much. (Looked up only when something has changed.)
+    pub fn meant(
+        &mut self,
+        f: &Facts,
+        hero: &Hero,
+        set: &Settings,
+        rule: &SellRule,
+    ) -> (Vec<usize>, u32) {
+        let how = (set.bag_order, self.only[0]);
+        self.bag.update(f.content, hero, &hero.save.pack, how);
+        let same = |m: &&Meant| m.version == self.bag.version && m.rule == *rule;
+        if let Some(m) = self.meant.as_ref().filter(same) {
+            return m.all.clone();
+        }
+        let save = &hero.save;
+        let all = crate::logic::rules::means(f.content, save, rule);
+        let gold = all
+            .iter()
+            .map(|i| save.worth(f.content, &save.pack[*i]))
+            .sum();
+        self.meant = Some(Meant {
+            version: self.bag.version,
+            rule: rule.clone(),
+            all: (all.clone(), gold),
+        });
+        (all, gold)
+    }
+
     /// Whoever has closed the bag has seen what is new.
     pub fn all_seen(&mut self) {
         self.bag.all_seen();

@@ -2042,7 +2042,7 @@ impl Game {
         let hud = &mut self.hud;
         for (s, c) in self.stage.news.drain(..) {
             // (The same warning over and over stands there once.)
-            if c == HOT {
+            if c == HOT || c == GOLD {
                 hud.news.retain(|n| n.0 != s);
             }
             hud.news.push((s, c, 0.0));

@@ -1266,6 +1266,7 @@ fn stash(
         hero,
         (x, below + 14.0),
         (2, 82.0),
+        set,
         true,
     ));
 

@@ -104,6 +104,8 @@ pub struct Shelf {
     /// The first row that is seen.
     pub top: usize,
     opened: bool,
+    /// Counts the changes of the things and of what is worn.
+    pub version: u64,
     /// Whether there was anything to compare with.
     begun: bool,
 }
@@ -177,6 +179,9 @@ impl Shelf {
             }
             self.worn.clone_from(&hero.save.worn);
         }
+        if !same || dressed {
+            self.version += 1;
+        }
         (self.how, self.opened, self.begun) = (how, true, true);
         self.sort();
         // The same thing stays chosen, wherever it stands now; if it is gone, whatever stands there.
@@ -233,6 +238,18 @@ impl Shelf {
             if o == Ordering::Equal { b.cmp(a) } else { o }
         });
         self.order = order;
+    }
+
+    /// How many of this rarity can go all at once, and for how much: as `bag::heap`, but nothing is looked up anew.
+    pub fn heap(&self, rarity: u8, away: &[bool]) -> (usize, u32) {
+        let charm = bag::SLOTS.iter().position(|s| *s == Slot::Charm);
+        let all = self.things.iter().zip(&self.known).enumerate();
+        let goes = all.filter(|(n, (i, k))| {
+            let plain = i.rarity == rarity && i.relic == 0;
+            let known = k.slot < bag::SLOTS.len() && Some(k.slot) != charm;
+            plain && known && !away.get(*n).copied().unwrap_or(false)
+        });
+        goes.fold((0, 0), |s, (_, (_, k))| (s.0 + 1, s.1 + k.price))
     }
 
     /// Whether this thing has come since one has looked last.
@@ -377,6 +394,11 @@ mod tests {
         assert!(bag::put_on(&mut h, 0) && bag::put_on(&mut h, 0));
         s.update(&c, &h, &h.save.pack, by(By::Newest));
         assert_eq!((0..h.save.pack.len()).filter(|i| s.is_new(*i)).count(), 1);
+        for r in 0..5 {
+            let all = bag::heap(&h, r);
+            let gold = all.iter().map(|i| h.save.worth(&c, &h.save.pack[*i])).sum();
+            assert_eq!(s.heap(r, &[]), (all.len(), gold), "the same as is sold");
+        }
         // Only gloves: none; and nothing breaks.
         let gloves = Filter {
             slot: Some(Slot::Gloves),

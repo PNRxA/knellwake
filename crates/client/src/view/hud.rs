@@ -245,6 +245,25 @@ pub struct Hud {
     on: bool,
 }
 
+/// How much of the upper edge the small map takes, with a little air.
+const MAP: f32 = 104.0 + 8.0 + 10.0;
+
+/// What there is to do, in lines that leave the small map free in a window so wide.
+fn task_lines(wide: &dyn Fn(&str) -> f32, what: &str, w: f32) -> Vec<String> {
+    let most = (w - 2.0 * MAP - 20.0).max(120.0);
+    let mut lines = vec![String::new()];
+    for word in what.split_whitespace() {
+        let last = lines.last_mut().expect("never empty");
+        let more = format!("{last}{}{word}", if last.is_empty() { "" } else { " " });
+        if last.is_empty() || wide(&more) <= most {
+            *last = more;
+        } else {
+            lines.push(word.to_owned());
+        }
+    }
+    lines
+}
+
 impl Hud {
     pub fn new(parent: &Gd<Node>, view: &View) -> Result<Self, String> {
         let mut layer = CanvasLayer::new_alloc();
@@ -688,22 +707,26 @@ impl Hud {
             let y = h - 60.0 - 12.0 * i as f32;
             self.text(o, Face::Small, x, y, s, col(*c, a), true);
         }
+        // (How far down what stands above in the middle reaches.)
+        let mut under = 0.0f32;
         if let Some((name, what, part)) = &self.task {
             // After a few seconds without a change only the name and how far it is.
             let a = (TOLD - self.task_since).clamp(0.0, 1.0);
-            let wide = if a > 0.0 {
-                self.width(Face::Small, what)
-            } else {
-                0.0
-            };
-            let all = wide.max(120.0).max(self.width(Face::Small, name)) + 20.0;
+            // (In as many lines as it needs beside the small map.)
+            let lines = task_lines(&|s| self.width(Face::Small, s), what, w);
+            let lines = if a > 0.0 { &lines[..] } else { &[] };
+            let wide = lines.iter().map(|l| self.width(Face::Small, l));
+            let wide = wide.fold(120.0f32, f32::max);
+            let all = wide.max(self.width(Face::Small, name)) + 20.0;
             let x = ((w - all) / 2.0).round();
-            let bar = if a > 0.0 { 37.0 } else { 24.0 };
+            let bar = 24.0 + 12.0 * lines.len() as f32 + lines.len().min(1) as f32;
             self.fill(o, x, 8.0, all, bar + 1.0, col(INK, 0.4 + 0.26 * a));
             self.centred(o, Face::Small, w / 2.0, 19.0, name, col(GOLD, 1.0));
-            if a > 0.0 {
-                self.centred(o, Face::Small, w / 2.0, 31.0, what, col(PALE, a));
+            for (i, l) in lines.iter().enumerate() {
+                let y = 31.0 + 12.0 * i as f32;
+                self.centred(o, Face::Small, w / 2.0, y, l, col(PALE, a));
             }
+            under = 8.0 + bar + 1.0;
             let (bx, bw) = ((w / 2.0 - 60.0).round(), 120.0);
             self.fill(o, bx, bar, bw, 4.0, col(EDGE, 1.0));
             self.fill(
@@ -741,7 +764,8 @@ impl Hud {
         }
         if let Some((s, line, t)) = self.banner.as_ref().filter(|_| self.card.is_none()) {
             let a = (t / 0.35).min(1.0).min((4.2 - t) / 0.7).clamp(0.0, 1.0);
-            let y = (h * 0.15).round();
+            // (Below what there is to do, if that is told just now.)
+            let y = (h * 0.15).round().max(under + 20.0);
             self.centred(o, Face::Title, w / 2.0, y, s, col(BONE, a));
             let tw = (self.width(Face::Title, s) + 30.0) * (t / 0.8).min(1.0);
             self.fill(
@@ -1112,6 +1136,29 @@ mod cooldown {
             (12.4, "12"),
         ] {
             assert_eq!(super::seconds(left), words);
+        }
+    }
+}
+
+#[cfg(test)]
+mod upper_edge {
+    use super::*;
+
+    #[test]
+    fn what_there_is_to_do_leaves_the_small_map_free() {
+        let all = include_str!("../../../../godot/assets/gen/font.json");
+        let all: serde_json::Value = serde_json::from_str(all).unwrap();
+        let one = |c: char| all["small"]["g"][c.to_string().as_str()][5].as_f64();
+        let wide = |s: &str| s.chars().map(|c| one(c).unwrap_or(4.0) as f32).sum();
+        let c = knell_sim::Content::everything().unwrap();
+        for e in c.areas.iter().flat_map(|a| &a.def.events) {
+            let what = format!("{}. 88:88 left", c.words(&e.text));
+            for w in [480.0, 640.0, 960.0] {
+                let lines = task_lines(&wide, &what, w);
+                let long = lines.iter().map(|l| wide(l)).fold(0.0, f32::max);
+                assert!((w + long) / 2.0 + 10.0 <= w - MAP + 1.0, "{what} at {w}");
+                assert!(lines.len() < 5, "{what} at {w}: {lines:?}");
+            }
         }
     }
 }

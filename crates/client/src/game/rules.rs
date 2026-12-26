@@ -5,19 +5,27 @@ use knell_sim::{Hero, SellRule};
 
 use super::menus::{Do, Facts, Screen, head_of, rarity_color};
 use super::ui::Pen;
+use crate::logic::settings::Settings;
 use crate::logic::{bag, rules};
 use crate::view::hud::{BONE, DIM, EDGE, Face, GOLD, GREEN, PALE};
 
 /// So many rules there may be.
 const MOST: usize = 6;
 
-pub fn screen(p: &mut Pen, f: &Facts, at: &mut Option<usize>, from_bag: bool, out: &mut Vec<Do>) {
+pub fn screen(
+    p: &mut Pen,
+    f: &Facts,
+    set: &Settings,
+    at: &mut Option<usize>,
+    from_bag: bool,
+    out: &mut Vec<Do>,
+) {
     let Some(hero) = f.hero else {
         return out.push(Do::Play);
     };
     let w = (p.w - 40.0).min(560.0);
     match at.filter(|i| *i < hero.save.rules.len()) {
-        Some(i) => one(p, f, hero, (w, i), at, out),
+        Some(i) => one(p, f, (hero, set), (w, i), at, out),
         None => all(p, f, hero, w, at, from_bag, out),
     }
 }
@@ -118,7 +126,7 @@ fn all(
 fn one(
     p: &mut Pen,
     f: &Facts,
-    hero: &Hero,
+    (hero, set): (&Hero, &Settings),
     (w, i): (f32, usize),
     at: &mut Option<usize>,
     out: &mut Vec<Do>,
@@ -194,11 +202,7 @@ fn one(
     let dx = x + left + 12.0;
     let dw = w - left - 12.0;
     p.plate(dx, 72.0, dw, 226.0, EDGE);
-    let all = rules::means(f.content, &hero.save, &r);
-    let gold: u32 = all
-        .iter()
-        .map(|i| hero.save.worth(f.content, &hero.save.pack[*i]))
-        .sum();
+    let (all, gold) = p.ui.shelves.meant(f, hero, set, &r);
     let s = match all.len() {
         0 => "It means nothing of what you carry now.".into(),
         n => format!(
