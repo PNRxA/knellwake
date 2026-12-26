@@ -293,6 +293,23 @@ fn a_friends_story_is_not_mine() {
     m.take(&c, &part);
     cass.take(m, &part);
     assert!(cass.save.story.is_empty());
+    // What only needs an enemy beaten is hers as well: that they have done together. (Of the whole game, as it is played.)
+    let c = knell_sim::Content::game().unwrap();
+    let mut n = 0;
+    for a in &c.areas {
+        for (i, e) in a.def.events.iter().enumerate().filter(|(_, e)| e.story) {
+            let group = |k: &String| a.def.groups.iter().any(|g| g.key == *k);
+            if e.after.is_empty() || !e.after.iter().all(group) {
+                continue;
+            }
+            let mut dara = Hero::new(c.clone(), Save::default(), 1);
+            let part = ServerMsg::Story([(a.def.id, i as u8, 1)].into_iter().collect());
+            dara.take(m, &part);
+            assert_eq!(dara.save.story.len(), 1, "{}/{}", a.def.key, e.key);
+            n += 1;
+        }
+    }
+    assert!(n > 1);
 }
 
 /// On another day: the same steps are done, the same groups stay away, and one begins at the fire

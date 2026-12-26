@@ -42,6 +42,8 @@ enum Role {
 
 pub struct Smoke {
     pub steps: usize,
+    /// Plays at the speed of the clock and draws only now and then.
+    pub live: bool,
     role: Role,
     bot: Bot,
     out: String,
@@ -135,6 +137,7 @@ pub struct Smoke {
     lifts: Option<f32>,
     hurt_then: f32,
     fled_for: f32,
+    asked: f32,
     to_friend: V2,
     /// When it was last told how things stand, while friends play a part of the story.
     told: f32,
@@ -254,6 +257,7 @@ impl Smoke {
         }
         Self {
             steps: num("steps", 1.0) as usize,
+            live: args.contains_key("until"),
             role,
             bot,
             out: args.get("out").cloned().unwrap_or_default(),
@@ -336,6 +340,7 @@ impl Smoke {
             lifts: None,
             hurt_then: 0.0,
             fled_for: 0.0,
+            asked: 0.0,
             to_friend: V2::ZERO,
             told: 0.0,
             sells: None,
@@ -856,6 +861,19 @@ impl Smoke {
             return self.end(g, Err(s));
         }
         // (The quitter is at the title now and then, the masher anywhere.)
+        // (Whoever falls often is asked whether it shall be gentler. The bots say no: they are here to see how it is.)
+        if matches!(g.screen, Screen::Ask { .. })
+            && self.role != Role::Look
+            && !self.player.by_hand()
+        {
+            self.asked += dt;
+            if self.asked > 1.0 {
+                godot_print!("SMOKE: asked whether it shall be gentler, and says no");
+                g.go(Screen::None);
+            }
+        } else {
+            self.asked = 0.0;
+        }
         if g.run.is_some() {
             self.watch(g, dt);
             if g.run.as_ref().is_some_and(|r| r.session.tape.is_some()) {

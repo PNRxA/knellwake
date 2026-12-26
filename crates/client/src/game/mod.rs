@@ -204,6 +204,8 @@ pub struct KnellGame {
     /// Being looked at: frames left, the first of two pictures.
     probe: Option<(u8, Option<Gd<godot::classes::Image>>)>,
     frames: u64,
+    /// Time that has passed and has not been played yet, in a test with friends.
+    late: f32,
     base: Base<Node>,
 }
 
@@ -308,9 +310,20 @@ impl INode for KnellGame {
             g.view.resize((size.x, size.y));
             g.apply();
         }
-        let steps = g.smoke.as_ref().map_or(1, |s| s.steps);
-        let dt = if steps > 1 { 1.0 / 60.0 } else { dt as f32 };
-        if steps > 1 {
+        let live = g.smoke.as_ref().is_some_and(|s| s.live);
+        let mut steps = g.smoke.as_ref().map_or(1, |s| s.steps);
+        if live {
+            // As many steps as time has passed: the world of a friend waits for nobody, however slowly this machine draws.
+            self.late = (self.late + dt as f32).min(1.0);
+            steps = (self.late * 60.0) as usize;
+            self.late -= steps as f32 / 60.0;
+        }
+        let dt = if steps > 1 || live {
+            1.0 / 60.0
+        } else {
+            dt as f32
+        };
+        if steps > 1 || live {
             // Playing fast: only now and then a frame is drawn, and those that are wanted.
             self.frames += 1;
             g.view.set_drawn(self.frames.is_multiple_of(12));
