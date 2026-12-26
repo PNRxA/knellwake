@@ -138,7 +138,8 @@ pub struct View {
     /// how many threads paint the ground; `None`: as many as the machine can spare
     pub painters: Option<usize>,
     /// The area one is likely to go to next: its ground is painted while one still walks towards the way out.
-    ahead: Option<(String, ground::Studio)>,
+    /// several may be asked for in one frame: what is chosen in the list, and a way out close by
+    ahead: Vec<(String, ground::Studio)>,
     /// The followed figure is looked at in a menu: no friend stands before it.
     pub mirrored: bool,
     pub fx: Fx,
@@ -284,7 +285,7 @@ impl View {
             count: false,
             fades: Vec::new(),
             painters: None,
-            ahead: None,
+            ahead: vec![],
             mirrored: false,
             nets: vec![],
             choir: (vec![], vec![]),
@@ -377,7 +378,9 @@ impl View {
             a.free();
         }
         // (What has been begun for some other area is of no use any more.)
-        let ahead = self.ahead.take().filter(|x| x.0 == name).map(|x| x.1);
+        let mut all = std::mem::take(&mut self.ahead).into_iter();
+        let ahead = all.find(|x| x.0 == name).map(|x| x.1);
+        drop(all);
         let a = Area::load(
             &self.assets,
             name,
@@ -401,11 +404,18 @@ impl View {
     }
     /// Somebody comes near a way to this area, and would stand at `at` there. Call it as long as that is so.
     pub fn prepare(&mut self, name: &str, at: V3) {
-        if self.ahead.as_ref().is_none_or(|x| x.0 != name) {
-            self.ahead = Some((name.to_owned(), area::studio_of(&self.assets, name)));
+        // (The last one is what was asked for last.)
+        const AHEAD: usize = 3;
+        let new = match self.ahead.iter().position(|x| x.0 == name) {
+            Some(i) => self.ahead.remove(i),
+            None => (name.to_owned(), area::studio_of(&self.assets, name)),
+        };
+        if self.ahead.len() >= AHEAD {
+            self.ahead.remove(0);
         }
+        self.ahead.push(new);
         let half = self.half();
-        if let Some((_, s)) = &mut self.ahead {
+        if let Some((_, s)) = self.ahead.last_mut() {
             // (Whether there are trees nobody has read yet: a row more does no harm.)
             s.look_ahead((at.x, at.z), half, area::CROWNS);
         }
