@@ -102,7 +102,7 @@ area)
   "$ROOT/scripts/play.sh" 3600 "$T/area_${B%:*}.log" --smoke=solo --seed=${SEED:-5} --steps=${STEPS:-6} --begin=$B --only=1 --limit=${LIMIT:-1500} ${QUALITY:+--quality=$QUALITY} --shots=${SHOTS:-none} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
 solo | hurt | thorough | weak)
   P=$WHAT; [ "$WHAT" = solo ] && P=good; [ "$WHAT" = hurt ] && P=careless
-  "$ROOT/scripts/play.sh" ${WALL:-9000} "$T/$WHAT.log" --smoke=solo --seed=5 --steps=${STEPS:-6} --player=$P ${BEGIN:+--begin=$BEGIN} ${QUALITY:+--quality=$QUALITY} ${ACTS:+--acts=all} ${DRAFT:+--draft=$DRAFT} ${SHOTS:+--shots=$SHOTS} --limit=${LIMIT:-6000} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
+  "$ROOT/scripts/play.sh" ${WALL:-9000} "$T/$WHAT.log" --smoke=solo --seed=5 --steps=${STEPS:-6} --player=$P ${BEGIN:+--begin=$BEGIN} ${WEARS:+--wears=1} ${QUALITY:+--quality=$QUALITY} ${ACTS:+--acts=all} ${DRAFT:+--draft=$DRAFT} ${SHOTS:+--shots=$SHOTS} --limit=${LIMIT:-6000} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
 players)
   # Everybody in turn, those who play badly too; what they went through ends up in one table.
   [ -n "$OUT" ] || { OUT=$ROOT/out/players; mkdir -p "$OUT"; }

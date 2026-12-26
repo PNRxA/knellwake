@@ -143,6 +143,8 @@ pub struct Smoke {
     fled_for: f32,
     /// Milliseconds of our own in the slowest frame since a certain moment.
     slowest: f64,
+    /// In which area it has put on something for its sound, and how many times.
+    wears: Option<(Option<u8>, usize)>,
     /// Events of the engine count: they are ours.
     pub by_hand: bool,
     kept: usize,
@@ -362,6 +364,7 @@ impl Smoke {
             hurt_then: 0.0,
             fled_for: 0.0,
             slowest: 0.0,
+            wears: args.contains_key("wears").then_some((None, 0)),
             by_hand: false,
             kept: 0,
             tries: 0,
@@ -1052,6 +1055,49 @@ impl Smoke {
         }
         self.bot.learn(&g.content, &mut r.hero);
         let c = g.content.clone();
+        // With `--wears=1`: in each area something else of what has a sound of its own, so that all of it is heard once.
+        let here = r.session.mirror.area.area;
+        if let Some((area, n)) = &mut self.wears
+            && *area != Some(here)
+        {
+            let charms = [
+                "ember_tin",
+                "weathercock",
+                "stove_door",
+                "straw_man",
+                "bellows_charm",
+                "bag_of_chaff",
+                "windfall_core",
+            ];
+            let wanted = [
+                "reeves_scale",
+                "rooks_quill",
+                "jorys_button",
+                charms[*n % charms.len()],
+            ];
+            (*area, *n) = (Some(here), *n + 1);
+            let level = r.hero.save.sheet.level;
+            let before = r.hero.save.worn.len();
+            for key in wanted {
+                let relic = c.loot.relics.iter().find(|x| x.key == key);
+                let base = c
+                    .loot
+                    .bases
+                    .iter()
+                    .find(|b| relic.map_or(b.key == key, |x| x.slot == b.slot));
+                let Some(b) = base else { continue };
+                let item = knell_protocol::Item {
+                    base: b.id,
+                    rarity: 4,
+                    level,
+                    affixes: Default::default(),
+                    relic: relic.map_or(0, |x| x.id),
+                };
+                let _ = r.hero.wear(item);
+            }
+            // (Put there by hand: nothing is missing, and nothing is too many.)
+            r.began += r.hero.save.worn.len() - before;
+        }
         let slot = |i: &knell_protocol::Item| knell_sim::loot::describe(&c.loot, i).map(|d| d.slot);
         let better = r.hero.save.pack.iter().position(|i| {
             let worn = slot(i).and_then(|s| crate::logic::bag::worn(&c, &r.hero, s));
@@ -1304,6 +1350,7 @@ impl Smoke {
         let bag = g.ui.regions.iter().find(|r| r.name == "bag").copied();
         let (top, all) = g.ui.shelves.bag_at();
         let at = |x: f32, y: f32| Vector2::new(x, y) * k;
+        let rows = all.div_ceil(bag.map_or(8, |r| r.cols));
         let bar = |part: f32| {
             let [x, y, w, h] = bag.map_or([0.0; 4], |r| r.at);
             at(x + w - 3.0, y + h * part)
@@ -1352,7 +1399,7 @@ impl Smoke {
             }
             67 => send(moved(bar(0.5))),
             68 => {
-                let half = all.div_ceil(8) / 2;
+                let half = rows / 2;
                 ok(
                     top.abs_diff(half) < half / 4 + 2,
                     "the bar does not follow the hand",
@@ -1360,10 +1407,7 @@ impl Smoke {
                 send(moved(bar(0.99)));
             }
             69 => {
-                ok(
-                    top + 9 > all.div_ceil(8),
-                    "the bar does not lead to the end",
-                )?;
+                ok(top + 9 > rows, "the bar does not lead to the end")?;
                 send(mouse(bar(0.99), 1, false));
                 self.kept = top;
             }
@@ -1410,7 +1454,7 @@ impl Smoke {
             }
             75 => {
                 ok(
-                    top != self.kept || all < 57,
+                    top != self.kept || rows < 8,
                     "the trigger does not turn the page",
                 )?;
                 send(trigger(0.0));
