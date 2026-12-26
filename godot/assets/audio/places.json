@@ -1,0 +1,43 @@
+{
+  "": "What each area and person sounds like (docs/AUDIO.md). loops: all the time, and how loud; stone: steps ring. A new map is one line.",
+  "places": {
+    "lych_lane": {"loops": {"world/lane_loop": 1.0, "world/rain_loop": 0.6}, "explore": "music/cloister_explore", "combat": "music/cloister_combat", "stone": false},
+    "gatehouse": {"loops": {"house/gate_loop": 1.0, "house/hearth_loop": 0.8, "world/rain_loop": 0.25}, "explore": "music/safe_place", "combat": "music/cloister_combat", "stone": true},
+    "almonry": {"loops": {"world/kitchen_loop": 1.0, "world/rain_loop": 0.6}, "explore": "music/cloister_explore_2", "combat": "music/cloister_combat", "stone": true},
+    "graveyard": {"loops": {"world/graveyard_loop": 1.0, "world/rain_loop": 0.6}, "explore": "music/undercroft_explore", "combat": "music/cloister_combat", "stone": false},
+    "cloister": {"loops": {"world/cloister_loop": 1.0, "world/rain_loop": 1.0}, "explore": "music/cloister_explore", "combat": "music/cloister_combat", "stone": true},
+    "scriptorium": {"loops": {"world/scriptorium_loop": 1.0, "world/rain_loop": 0.25}, "explore": "music/cloister_explore_2", "combat": "music/cloister_combat", "stone": true},
+    "undercroft": {"loops": {"world/undercroft_loop": 1.0}, "explore": "music/undercroft_explore", "combat": "music/cloister_combat", "stone": true},
+    "belfry_court": {"loops": {"world/cloister_loop": 0.7, "world/rain_loop": 1.0}, "explore": "music/cloister_explore", "combat": "music/cloister_combat", "stone": true},
+    "drove_road": {"loops": {"world/drove_road_loop": 1.0}, "explore": "music/drove_road_explore", "combat": "music/drove_road_combat", "stone": false},
+    "rowan_inn": {"loops": {"world/rowan_inn_loop": 1.0}, "explore": "music/safe_place", "combat": "music/drove_road_combat", "stone": false},
+    "orchards": {"loops": {"world/orchards_loop": 1.0}, "explore": "music/rowanfall_explore", "combat": "music/rowanfall_combat", "stone": false},
+    "root_cellar": {"loops": {"world/root_cellar_loop": 1.0}, "explore": "music/rookery_explore", "combat": "music/drove_road_combat", "stone": false},
+    "mill_brook": {"loops": {"world/orchards_loop": 1.0}, "explore": "music/drove_road_explore", "combat": "music/drove_road_combat", "stone": false},
+    "rowanfall": {"loops": {"world/rowanfall_loop": 1.0}, "explore": "music/rowanfall_explore", "combat": "music/rowanfall_combat", "stone": false},
+    "rookery": {"loops": {"world/rookery_loop": 1.0}, "explore": "music/rookery_explore", "combat": "music/drove_road_combat", "stone": false},
+    "tithe_barn": {"loops": {"world/tithe_barn_loop": 1.0}, "explore": "music/rookery_explore", "combat": "music/drove_road_combat", "stone": false},
+    "threshing_hill": {"loops": {"world/threshing_hill_loop": 1.0}, "explore": "music/rookery_explore", "combat": "music/rowanfall_combat", "stone": false},
+    "saltmere": {"loops": {"world/saltmere_loop": 1.0}, "explore": "music/saltmere_explore", "combat": "music/saltmere_combat", "stone": false},
+    "glasshouse": {"loops": {"world/glasshouse_loop": 1.0}, "explore": "music/glasshouse_explore", "combat": "music/glasshouse_combat", "stone": false}
+  },
+  "people": {
+    "osk": "people/osk",
+    "tamsin": "people/tamsin",
+    "maud": "people/maud",
+    "jory": "people/jory",
+    "villager_a": "people/haw",
+    "villager_b": "people/oldman",
+    "villager_c": "people/woman",
+    "wat": "people/oldman",
+    "grey_cloak": "people/grey",
+    "dead_monk": "step/plea",
+    "ghost": "step/plea",
+    "dog": "dog/bark",
+    "penny": "penny/idle",
+    "ribbon_cow": "strawbeast/content",
+    "scarecrow": "tatterjack/pose",
+    "toper_home": "toper/home",
+    "novice": "people/novice"
+  }
+}

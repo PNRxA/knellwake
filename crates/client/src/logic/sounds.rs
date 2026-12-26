@@ -417,166 +417,56 @@ pub fn of_phase(boss: &str, phase: u8) -> &'static str {
 }
 
 /// What an area sounds like: docs/AUDIO.md has the reasons.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
 pub struct Place {
-    /// All the time, from everywhere, and how loud.
-    pub loops: &'static [(&'static str, f32)],
-    pub explore: &'static str,
-    pub combat: &'static str,
+    /// All the time, from everywhere, and how loud. (Rain is outside; behind walls there is little left of it, and under
+    /// the ground it drips.)
+    pub loops: BTreeMap<String, f32>,
+    pub explore: String,
+    pub combat: String,
     /// Steps ring on stone.
     pub stone: bool,
 }
 
-/// `None` for an area nobody has thought of: a test notices. (Rain is outside; behind walls there is little left of it, and
-/// under the ground it drips.)
-pub fn place(area: &str) -> Option<Place> {
-    let p = |loops, explore, combat, stone| {
-        Some(Place {
-            loops,
-            explore,
-            combat,
-            stone,
-        })
-    };
-    const ONE: &str = "music/cloister_combat";
-    const ROAD: &str = "music/drove_road_combat";
-    match area {
-        "lych_lane" => p(
-            &[("world/lane_loop", 1.0), ("world/rain_loop", 0.6)],
-            "music/cloister_explore",
-            ONE,
-            false,
-        ),
-        "gatehouse" => p(
-            &[
-                ("house/gate_loop", 1.0),
-                ("house/hearth_loop", 0.8),
-                ("world/rain_loop", 0.25),
-            ],
-            "music/safe_place",
-            ONE,
-            true,
-        ),
-        "almonry" => p(
-            &[("world/kitchen_loop", 1.0), ("world/rain_loop", 0.6)],
-            "music/cloister_explore_2",
-            ONE,
-            true,
-        ),
-        "graveyard" => p(
-            &[("world/graveyard_loop", 1.0), ("world/rain_loop", 0.6)],
-            "music/undercroft_explore",
-            ONE,
-            false,
-        ),
-        "cloister" => p(
-            &[("world/cloister_loop", 1.0), ("world/rain_loop", 1.0)],
-            "music/cloister_explore",
-            ONE,
-            true,
-        ),
-        "scriptorium" => p(
-            &[("world/scriptorium_loop", 1.0), ("world/rain_loop", 0.25)],
-            "music/cloister_explore_2",
-            ONE,
-            true,
-        ),
-        "undercroft" => p(
-            &[("world/undercroft_loop", 1.0)],
-            "music/undercroft_explore",
-            ONE,
-            true,
-        ),
-        "belfry_court" => p(
-            &[("world/cloister_loop", 0.7), ("world/rain_loop", 1.0)],
-            "music/cloister_explore",
-            ONE,
-            true,
-        ),
-        "drove_road" => p(
-            &[("world/drove_road_loop", 1.0)],
-            "music/drove_road_explore",
-            ROAD,
-            false,
-        ),
-        "rowan_inn" => p(
-            &[("world/rowan_inn_loop", 1.0)],
-            "music/safe_place",
-            ROAD,
-            false,
-        ),
-        "orchards" => p(
-            &[("world/orchards_loop", 1.0)],
-            "music/rowanfall_explore",
-            "music/rowanfall_combat",
-            false,
-        ),
-        "root_cellar" => p(
-            &[("world/root_cellar_loop", 1.0)],
-            "music/rookery_explore",
-            ROAD,
-            false,
-        ),
-        "mill_brook" => p(
-            &[("world/orchards_loop", 1.0)],
-            "music/drove_road_explore",
-            ROAD,
-            false,
-        ),
-        "rowanfall" => p(
-            &[("world/rowanfall_loop", 1.0)],
-            "music/rowanfall_explore",
-            "music/rowanfall_combat",
-            false,
-        ),
-        "rookery" => p(
-            &[("world/rookery_loop", 1.0)],
-            "music/rookery_explore",
-            ROAD,
-            false,
-        ),
-        "tithe_barn" => p(
-            &[("world/tithe_barn_loop", 1.0)],
-            "music/rookery_explore",
-            ROAD,
-            false,
-        ),
-        "threshing_hill" => p(
-            &[("world/threshing_hill_loop", 1.0)],
-            "music/rookery_explore",
-            "music/rowanfall_combat",
-            false,
-        ),
-        "saltmere" => p(
-            &[("world/saltmere_loop", 1.0)],
-            "music/saltmere_explore",
-            "music/saltmere_combat",
-            false,
-        ),
-        "glasshouse" => p(
-            &[("world/glasshouse_loop", 1.0)],
-            "music/glasshouse_explore",
-            "music/glasshouse_combat",
-            false,
-        ),
-        _ => None,
-    }
+#[derive(Deserialize)]
+struct Table {
+    places: BTreeMap<String, Place>,
+    /// By kind of figure.
+    people: BTreeMap<String, String>,
+}
+
+/// `godot/assets/audio/places.json`: a new map or person is one line there.
+fn table() -> &'static Table {
+    static TABLE: std::sync::OnceLock<Table> = std::sync::OnceLock::new();
+    TABLE.get_or_init(|| {
+        let text = include_str!("../../../../godot/assets/audio/places.json");
+        serde_json::from_str(text).expect("the tests read it, too")
+    })
+}
+
+/// `None` for an area nobody has thought of: a test notices.
+pub fn place(area: &str) -> Option<&'static Place> {
+    table().places.get(area)
+}
+
+/// Every loop that belongs to some area.
+pub fn ambience() -> std::collections::BTreeSet<&'static str> {
+    let all = table().places.values().flat_map(|p| p.loops.keys());
+    all.map(String::as_str).collect()
 }
 
 /// The piece for this mood in this area, with this boss (the first one of an area's data).
 /// `mended`: how many steps of the inn are done. When the first has come home it has a piece of its own.
 pub fn piece(mood: Mood, area: &str, boss: &str, mended: usize) -> String {
     // (An area without a place asks for what cannot be there: that is heard of in the log.)
-    let own = |f: fn(&Place) -> &'static str| {
-        place(area)
-            .as_ref()
-            .map_or(format!("music/of {area}"), |p| f(p).to_owned())
-    };
+    let own =
+        |f: fn(&Place) -> &String| place(area).map_or(format!("music/of {area}"), |p| f(p).clone());
     match mood {
         Mood::Title => "music/title".into(),
         Mood::Explore if area == "rowan_inn" && mended > 0 => "music/rowan_inn".into(),
-        Mood::Explore => own(|p| p.explore),
-        Mood::Combat => own(|p| p.combat),
+        Mood::Explore => own(|p| &p.explore),
+        Mood::Combat => own(|p| &p.combat),
         Mood::Lesser => "music/mini_boss".into(),
         Mood::Boss | Mood::BossLate if LESSER.contains(&boss) => "music/mini_boss".into(),
         Mood::Boss => format!("music/{boss}"),
@@ -586,6 +476,20 @@ pub fn piece(mood: Mood, area: &str, boss: &str, mended: usize) -> String {
         Mood::Victory => "music/victory".into(),
         Mood::Defeat => "music/defeat".into(),
     }
+}
+
+/// How somebody sounds when a text of theirs opens; a thing that is read is a page. `key`: of the text.
+pub fn murmur(who: &str, key: &str) -> &'static str {
+    // (The novices have numbers.)
+    let who = if who.starts_with("novice") {
+        "novice"
+    } else {
+        who
+    };
+    if who == "dog" && key.ends_with("_1") {
+        return "dog/whine";
+    }
+    table().people.get(who).map_or("ui/page", String::as_str)
 }
 
 /// What is heard when a place of a task is done (the `n`th, from 1 on); `None`: the ring alone tells.
@@ -698,6 +602,7 @@ mod tests {
     fn nobody_asks_for_only_what_we_know_of() {
         let (m, c) = (manifest(), Content::everything().unwrap());
         let mut asked = quoted();
+        asked.extend((1..9).map(|n| format!("scrivener/letter_{n}")));
         for f in &c.foes {
             for a in &f.attacks {
                 let (warns, lands) = of_attack(&f.key, &a.key);
@@ -740,6 +645,7 @@ mod tests {
     fn everything_that_is_asked_for_is_there() {
         let (m, c) = (manifest(), Content::game().unwrap());
         let has = |n: &str| assert!(find(&m, n).is_some(), "{n}");
+        (1..9).for_each(|n| has(&format!("scrivener/letter_{n}")));
         for f in &c.foes {
             for a in &f.attacks {
                 let (warns, lands) = of_attack(&f.key, &a.key);
@@ -769,6 +675,11 @@ mod tests {
             let p = place(&a.def.key).unwrap_or_else(|| panic!("{} has no sound", a.def.key));
             assert!(!p.loops.is_empty(), "{}", a.def.key);
             p.loops.iter().for_each(|l| has(l.0));
+            for x in &a.def.people {
+                let s = murmur(&x.who, "");
+                assert_ne!(s, "ui/page", "{} has no voice", x.who);
+                has(s);
+            }
             for e in &a.def.events {
                 (1..=e.points.len())
                     .filter_map(|n| of_point(&e.key, n))

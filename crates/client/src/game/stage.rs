@@ -79,6 +79,8 @@ struct Told {
     landed: bool,
     /// Something thrown leaves the hand so many seconds before it lands. 0: nothing is, or it has.
     flies: f32,
+    /// Letters of a line that have been heard.
+    letters: u8,
 }
 
 /// A friend's bolt. Only for the eye.
@@ -110,6 +112,9 @@ pub struct Stage {
     /// One of the lesser bosses is awake.
     pub lesser: bool,
     /// How loud the glowing iron is, and the lantern in the dark.
+    /// The three notes of the choir, and the censer of a Thurifer.
+    pub notes: [f32; 3],
+    pub censer: f32,
     pub glowing: f32,
     pub lantern: f32,
     /// Places of each task that are done, and in whose hands a thing is.
@@ -579,7 +584,13 @@ impl Stage {
                     hud.number(p + Vector3::new(0.0, 0.9, 0.0), "armour broken", 1);
                     view.shake(0.3);
                     self.hear("hero/hit_iron", 0.62, Some(p));
-                    self.hear("wheelbearer/stagger", 1.1, Some(p));
+                    let beats = m.foes.get(enemy).and_then(|f| c.foe(f.snap.kind));
+                    let s = if beats.is_some_and(|d| d.key == "choirmaster") {
+                        "choirmaster/broken"
+                    } else {
+                        "wheelbearer/stagger"
+                    };
+                    self.hear(s, 1.1, Some(p));
                 }
             }
             ServerMsg::Death {
@@ -994,6 +1005,9 @@ impl Stage {
                 if let Some(b) = self.foes.remove(key) {
                     view.fx.dust(v3(f.pos), 14, 0.5, 3.0, true);
                     view.despawn(b.id);
+                    if def.key == "delver" {
+                        self.hear("delver/dive", 1.0, Some(v3(f.pos)));
+                    }
                 }
                 continue;
             }
@@ -1103,7 +1117,22 @@ impl Stage {
             }
             if let Some(x) = view.figure_mut(b.id) {
                 x.swing = m.orbit(c, f).map(|o| up(o.0, 1.0));
-                x.arms = m.arms(c, f).map_or(x.arms, usize::from);
+                let (had, has) = (x.arms, m.arms(c, f).map_or(x.arms, usize::from));
+                x.arms = has;
+                if def.key == "the_heap" && had != has && had > 0 {
+                    let s = match has {
+                        0 => Some("the_heap/small"),
+                        n if n > had => Some("the_heap/arm_on"),
+                        _ => None,
+                    };
+                    if let Some(s) = s {
+                        self.sounds.push(Heard {
+                            name: s.into(),
+                            pitch: 1.0,
+                            at: Some(v3(f.pos)),
+                        });
+                    }
+                }
             }
             if def.key == "rookwife" {
                 let out = m.foes.values().filter(|o| {
@@ -1272,6 +1301,7 @@ impl Stage {
                         } else {
                             0.0
                         },
+                        letters: 0,
                     },
                 );
             }
@@ -1295,6 +1325,18 @@ impl Stage {
                     keep(view, id, secs - told.flies, told.flies + def.recover);
                 } else if !matches!(def.key.as_str(), "cask" | "throw_arm") {
                     keep(view, id, secs, def.active + def.recover);
+                }
+            }
+            // A line of letters: one note for each, the scale tells how near the end is.
+            if foe.key == "scrivener" && def.key == "line" && !told.landed {
+                let n = (((m.now - f64::from(t.at)) / 200.0).max(0.0) as u8).min(8);
+                if n > told.letters {
+                    told.letters = n;
+                    self.sounds.push(Heard {
+                        name: format!("scrivener/letter_{n}"),
+                        pitch: 1.0,
+                        at: Some(from),
+                    });
                 }
             }
             if secs <= 0.0 && !told.landed {
@@ -1370,6 +1412,9 @@ impl Stage {
                 continue;
             };
             if !t.landed && m.now < t.lands {
+                if t.letters > 0 {
+                    self.hear("scrivener/wipe", 1.0, None);
+                }
                 t.marks.iter().for_each(|w| view.fx.unwarn(*w));
                 if let Some(b) = self.foes.get(&k.0).filter(|b| b.act != Does::Stagger) {
                     view.settle(b.id);
@@ -1636,6 +1681,7 @@ impl Stage {
     pub fn sync_people(&mut self, view: &mut View, c: &Content, at: V2, m: &Mirror) -> Vec<Line> {
         self.sync_finds(view, c, at, m);
         self.sync_clouds(view, m);
+        self.voices(c, at, m);
         Self::sync_walls(view, c, m);
         // (A candle in the gatehouse for each place of the act that lies behind us.)
         view.bells(m.behind(c, 1) as u8);
@@ -1845,6 +1891,26 @@ impl Stage {
         view.walls(&all);
     }
 
+    fn voices(&mut self, c: &Content, at: V2, m: &Mirror) {
+        // Voices and the censer: by how near the nearest of them is.
+        let near = |f: &knell_sim::FoeView| (1.0 - f.pos.dist(at) / 16.0).clamp(0.0, 1.0);
+        self.notes = [0.0; 3];
+        self.censer = 0.0;
+        for f in m.foes.values() {
+            let key = c.foe(f.snap.kind).map_or("", |d| d.key.as_str());
+            let up = !matches!(
+                f.snap.act,
+                Does::Idle | Does::Hidden | Does::Rise | Does::Stagger
+            );
+            if key == "chorister" && up {
+                let n = &mut self.notes[usize::from(f.snap.id.0) % 3];
+                *n = n.max(near(f));
+            } else if key == "thurifer" && m.orbit(c, f).is_some() {
+                self.censer = self.censer.max(near(f));
+            }
+        }
+    }
+
     /// Smoke and swarms that drift, with the edge of where they hurt.
     fn sync_clouds(&mut self, view: &mut View, m: &Mirror) {
         for c in &m.clouds {
@@ -1975,8 +2041,12 @@ impl Stage {
                     "event/mute_peal"
                 } else if e.key == "frames" && state == EventState::Waiting {
                     "step/frames_lost"
+                } else if e.lead.as_ref().is_some_and(|l| l.ahead) && state == EventState::Done {
+                    "step/lantern_out"
                 } else if e.lead.is_some() && state == EventState::Running {
                     "step/freed"
+                } else if e.key == "dog" && state == EventState::Done {
+                    "dog/eat"
                 } else if e.story && state == EventState::Done {
                     if e.side {
                         "ui/side_done"

@@ -123,6 +123,8 @@ struct Game {
     trouble: String,
     time: f32,
     talk: Talk,
+    /// Seconds until something is done in the gatehouse that one hears.
+    chores: f32,
     /// Who was last up of those with a name on the screen.
     boss: String,
     /// The event that would ask us something here.
@@ -410,6 +412,7 @@ impl Game {
             talk: Talk::default(),
             question: None,
             boss: "wheelbearer".into(),
+            chores: 6.0,
             chart: Charts::default(),
             asks: None,
             going: None,
@@ -1396,24 +1399,24 @@ impl Game {
         let free = self.stage.loot.nearest(r.hero.pos).is_none() && !r.stone && !r.hero.downed;
         let press = takes && free && self.smoke.is_none();
         let fight = r.calm < 1.0;
+        let talked = self.talk.open.as_ref().is_some_and(|o| !o.small);
         let came = self
             .talk
             .step(dt, r.hero.pos, &lines, &heard, (fight, press));
+        if talked && self.talk.open.is_none() {
+            self.stage.hear("ui/talk_close", 1.0, None);
+        }
         let takes = takes && !came.took;
         if let Some((key, who)) = came.opened {
+            let opened = key.clone();
             // (The same key twice would be the same page twice.)
             if !heard.contains(&key) {
+                self.stage.hear("ui/diary", 1.0, None);
                 r.heard.push(key);
                 r.save_in = Some(0.5);
             }
-            let murmur = match who.as_str() {
-                "osk" | "tamsin" | "maud" | "novice" | "grey" => format!("people/{who}"),
-                "novice_free" => "people/novice".into(),
-                "grey_cloak" => "people/grey".into(),
-                "dog" => "dog/pant".into(),
-                "penny" => "penny/idle".into(),
-                _ => "ui/page".into(),
-            };
+            let murmur = sounds::murmur(&who, &opened);
+            self.stage.hear("ui/talk_open", 1.0, None);
             let from = lines.iter().find(|l| l.who == who).map(|l| up(l.at, 1.5));
             self.stage.hear(murmur, 1.0, from);
         }
@@ -1494,6 +1497,9 @@ impl Game {
             }
         }
         if let Some(s) = wants {
+            if came.does == "stash" {
+                self.stage.hear("penny/pack", 1.0, None);
+            }
             self.go(s);
         } else if opens {
             self.go(Screen::Stone {
@@ -1603,10 +1609,37 @@ impl Game {
         let on = |b: bool, v: f32| if b { v } else { 0.0 };
         let run = self.run.as_ref();
         // Of all that belongs to some area only what belongs to this one. (At the title the first one is heard.)
-        for a in &self.content.areas {
-            for (l, _) in sounds::place(&a.def.key).map_or(&[][..], |p| p.loops) {
-                let here = place.and_then(|p| p.loops.iter().find(|x| x.0 == *l));
-                self.audio.hold(l, here.map_or(0.0, |x| x.1), 2.0);
+        for l in sounds::ambience() {
+            let here = place.and_then(|p| p.loops.get(l)).copied();
+            self.audio.hold(l, here.unwrap_or(0.0), 2.0);
+        }
+        // The choir sings one chord: all three notes begin at the same moment, and are silenced by loudness alone.
+        let [one, two, three] = self.stage.notes;
+        let some = one + two + three > 0.0;
+        for (name, part) in [
+            ("chorister/note_1_loop", one),
+            ("chorister/note_2_loop", two),
+            ("chorister/note_3_loop", three),
+        ] {
+            let part = if some { part.max(0.01) } else { 0.0 };
+            self.audio
+                .hold(name, (part * 20.0).round() / 20.0 + on(some, 0.001), 0.15);
+        }
+        // The gatehouse: a kettle, work at the anvil once Tamsin is there, and novices who sing badly.
+        let home = area.def.key == "gatehouse" && run.is_some();
+        let there = |who: &str| home && self.stage.person(who).is_some();
+        let novices = (1..=6).any(|i| there(&format!("novice_{i}")));
+        self.audio.hold("house/kettle_loop", on(home, 0.5), 2.0);
+        self.audio.hold("house/novices_loop", on(novices, 0.6), 2.0);
+        let tamsin = there("tamsin");
+        if home {
+            self.chores -= dt;
+            if self.chores < 0.0 {
+                self.chores = 9.0 + (self.time * 7.3) % 11.0;
+                let n = (self.time * 3.1) as usize % 4;
+                let some = ["house/kettle", "house/pour", "house/anvil", "house/quench"];
+                self.audio
+                    .say(&self.view, some[if tamsin { n } else { n % 2 }]);
             }
         }
         let mended = run.map_or(0, |r| r.session.mirror.behind(&self.content, 2));
@@ -1620,6 +1653,7 @@ impl Game {
         for (name, part) in [
             ("step/iron_loop", self.stage.glowing),
             ("step/lantern_loop", self.stage.lantern),
+            ("thurifer/swing_loop", self.stage.censer),
         ] {
             self.audio.hold(name, (part * 8.0).round() / 8.0, 0.4);
         }
