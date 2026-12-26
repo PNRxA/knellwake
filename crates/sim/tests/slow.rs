@@ -209,6 +209,9 @@ fn how_often_a_boss_is_tried() {
         (1, 600.0, NORMAL),
         (1, 450.0, GENTLE),
         (1, 600.0, GENTLE),
+        (1, -1.0, GENTLE),
+        (2, 450.0, NORMAL),
+        (4, -1.0, NORMAL),
         (4, 0.0, NORMAL),
         (4, 450.0, NORMAL),
     ];
@@ -226,20 +229,150 @@ fn how_often_a_boss_is_tried() {
     let only = std::env::var("BOSS").unwrap_or_default();
     let all = all.into_iter().filter(|b| b.contains(&only));
     let all: Vec<_> = all.collect();
-    const RUNS: u64 = 24;
+    let some = std::env::var("RUNS").ok().and_then(|n| n.parse().ok());
+    let times = some.unwrap_or(24u64);
     std::thread::scope(|s| {
         for part in 0..4 {
             let (c, all) = (&c, &all);
             s.spawn(move || {
                 let cases = all.iter().flat_map(|b| who.iter().map(move |w| (b, w)));
                 for (boss, &(n, slow, ease)) in cases.skip(part).step_by(4) {
-                    let runs: Vec<_> = (1..=RUNS).map(|k| before(c, boss, n, (slow, ease), k)).collect();
-                    let at = |k: u32| runs.iter().filter(|r| r.0 == k).count() as f32 / RUNS as f32 * 100.0;
+                    let runs: Vec<_> = (1..=times).map(|k| before(c, boss, n, (slow, ease), k)).collect();
+                    let at = |k: u32| runs.iter().filter(|r| r.0 == k).count() as f32 / times as f32 * 100.0;
                     let later = 100.0 - at(1) - at(2) - at(3);
-                    let secs = runs.iter().map(|r| r.1).sum::<f32>() / RUNS as f32;
+                    let secs = runs.iter().map(|r| r.1).sum::<f32>() / times as f32;
                     println!(
                         "{boss:12} players {n}, slow {slow:3}, ease {ease}: 1st {:3.0} %, 2nd {:3.0} %, 3rd {:3.0} %, later {later:3.0} %; the fight {secs:.0} s",
                         at(1), at(2), at(3)
+                    );
+                }
+            });
+        }
+    });
+}
+
+/// One map, from its beginning to its end on the way that has to be gone.
+struct Way {
+    secs: f32,
+    /// Of all who were there.
+    falls: u32,
+    /// How often all of them were down at once.
+    wipes: u32,
+    /// Part of their health that each lost to a pack, bosses left out.
+    lost: f32,
+}
+
+fn way(
+    c: &std::sync::Arc<Content>,
+    area: &AreaDef,
+    players: usize,
+    (slow, ease): (f64, u8),
+    seed: u64,
+) -> Way {
+    let mut t = Table::with(c.clone(), seed);
+    let mut rng = geom::Rng::new(seed * 7);
+    t.world.set_ease(ease);
+    for k in 0..players {
+        let id = t.join(["Ada", "Bryn", "Cass", "Dorn"][k]);
+        let p = &mut t.players[k];
+        p.hero.save.sheet.level = area.level;
+        p.hero.dress();
+        p.bot.explore = true;
+        (p.bot.lapse, p.bot.slow, p.bot.careless) = (0.25, slow.max(0.0), slow < 0.0);
+        p.bot.branch = Some([Branch::Blade, Branch::Bell, Branch::Rose][(k + seed as usize) % 3]);
+        let n = (2 * u32::from(area.level)).min(14) * u32::from(area.level > 1);
+        let bag = (0..n).filter_map(|_| loot::roll(&c.loot, area.level, (0, 1.0), &mut rng));
+        p.bot.tidy(c, &mut p.hero, bag.collect());
+        p.hero.hp = p.hero.stats.hp;
+        t.world.open_ways(&[(area.id, 1)]);
+        let go = ClientMsg::Travel {
+            area: area.id,
+            way: 0,
+        };
+        t.world.handle(id, go);
+    }
+    t.run(0.5, |_| false);
+    let boss = |g: &GroupDef| {
+        let mut all = g.waves.iter().flatten();
+        all.any(|s| c.foes[c.foe_index(&s.foe).unwrap()].is_boss())
+    };
+    let main = area.groups.iter().enumerate().filter(|(_, g)| !g.side);
+    let main = main.fold(0u32, |b, (i, _)| b | 1 << i);
+    let hurt = |t: &Table| {
+        let one = |p: &trial::One| p.hurt / p.hero.stats.hp;
+        t.players.iter().map(one).sum::<f32>() / players as f32
+    };
+    let (mut was, mut before, mut lost, mut packs) = (0, 0.0, 0.0, 0);
+    let (mut wakes, mut heard) = (0, 0);
+    t.run(5400.0, |t| {
+        let p = &t.players[0];
+        for m in &p.heard[heard.min(p.heard.len())..] {
+            wakes += u32::from(matches!(m, ServerMsg::Wake { .. }));
+        }
+        heard = p.heard.len();
+        let now = p.mirror.area.cleared;
+        if now != was {
+            let new = now & !was;
+            let part = hurt(t) - before;
+            before += part;
+            let ours = area
+                .groups
+                .iter()
+                .enumerate()
+                .filter(|(i, _)| new >> i & 1 == 1);
+            if ours.clone().all(|(_, g)| !boss(g)) {
+                (lost, packs) = (lost + part, packs + ours.count());
+            }
+            was = now;
+        }
+        now & main == main
+    });
+    Way {
+        secs: t.time,
+        falls: t.players.iter().map(|p| p.downs).sum(),
+        wipes: wakes,
+        lost: lost / packs.max(1) as f32,
+    }
+}
+
+/// Every map of the release for one, two and four, on normal and gentle, for slow people and for
+/// some who never dodge. `MAP=rowanfall` for one of them, `RUNS=4`.
+#[test]
+#[ignore = "only measures"]
+fn how_each_map_is() {
+    let c = Content::game().unwrap();
+    let only = std::env::var("MAP").unwrap_or_default();
+    let runs = std::env::var("RUNS").ok().and_then(|n| n.parse().ok());
+    let runs = runs.unwrap_or(4u64);
+    let areas = c.areas.iter().map(|a| &a.def);
+    let areas = areas.filter(|a| c.released(a.act) && !a.groups.is_empty() && !a.side);
+    let areas: Vec<_> = areas.filter(|a| a.key.contains(&only)).collect();
+    let mut cases = Vec::new();
+    for ease in [NORMAL, GENTLE] {
+        for slow in [450.0, -1.0] {
+            cases.extend([1, 2, 4].map(|n| (n, slow, ease)));
+        }
+    }
+    let next = std::sync::atomic::AtomicUsize::new(0);
+    std::thread::scope(|s| {
+        for _ in 0..4 {
+            s.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    let (Some(a), (n, slow, ease)) =
+                        (areas.get(i / cases.len()), cases[i % cases.len()])
+                    else {
+                        return;
+                    };
+                    let all: Vec<_> = (1..=runs).map(|k| way(&c, a, n, (slow, ease), k)).collect();
+                    let mean = |f: &dyn Fn(&Way) -> f32| all.iter().map(f).sum::<f32>() / runs as f32;
+                    println!(
+                        "MAP {} players {n} slow {slow} ease {ease} min {:.1} falls {:.2} wipes {:.2} lost {:.0}",
+                        a.key,
+                        mean(&|w| w.secs) / 60.0,
+                        mean(&|w| w.falls as f32) / n as f32,
+                        mean(&|w| w.wipes as f32),
+                        mean(&|w| w.lost) * 100.0
                     );
                 }
             });
