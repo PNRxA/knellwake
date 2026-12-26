@@ -73,7 +73,7 @@ pub struct FoeView {
     pub snap: EnemySnap,
     /// On our side: nobody can hurt it.
     pub friend: bool,
-    /// Strikes at nobody by itself (`StartleDef`).
+    /// Nobody has to fight it: cattle, barrels, windfalls.
     pub grazes: bool,
     track: Track,
 }
@@ -580,7 +580,9 @@ impl Mirror {
                 face,
                 snap: *e,
                 friend: c.foe(e.kind).is_some_and(|d| d.friend),
-                grazes: c.foe(e.kind).is_some_and(|d| d.startles.is_some()),
+                grazes: c
+                    .foe(e.kind)
+                    .is_some_and(|d| d.thing && d.last.is_some() || d.startles.is_some()),
                 track: Track::default(),
             });
             f.track.add(s.at, pos, face);
@@ -742,7 +744,7 @@ impl Mirror {
         };
         let far = c.areas.iter().rposition(been).unwrap_or(0);
         let before = c.areas[..far].iter();
-        before.filter(|a| a.def.act == act).count()
+        before.filter(|a| a.def.act == act && !a.def.side).count()
     }
 
     /// Who is here just now for somebody at `at`, and what they have to say.

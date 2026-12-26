@@ -77,7 +77,7 @@ fn act(n: u8, four: bool) {
     for a in c
         .areas
         .iter()
-        .filter(|a| a.def.act == n && !a.def.groups.is_empty())
+        .filter(|a| a.def.act == n && !a.def.groups.is_empty() && !a.def.side)
     {
         let (secs, downs) = plays(&c, &a.def, four);
         println!("{}, four {four}: {secs:.0} s, {downs} downs", a.def.key);
@@ -102,4 +102,27 @@ fn the_second_act_alone() {
 #[test]
 fn the_second_act_with_people_coming_and_going() {
     act(2, true);
+}
+
+/// Side places have no fire of their own: whoever comes in gets everything that is there.
+#[test]
+fn the_side_places() {
+    let c = Content::everything().unwrap();
+    let all = [include_str!("../../../godot/data/root_cellar.json")];
+    assert_eq!(c.areas.iter().filter(|a| a.def.side).count(), all.len());
+    for text in all {
+        let c = Content::alone(text).unwrap();
+        let mut t = Table::with(c, 5);
+        t.join("Ada");
+        let p = &mut t.players[0];
+        p.hero.save.sheet.level = 10;
+        p.hero.dress();
+        p.hero.hp = p.hero.stats.hp;
+        (p.bot.explore, p.bot.thorough) = (true, true);
+        let done = |t: &Table| {
+            let m = &t.players[0].mirror;
+            m.events.iter().all(|e| e.0 == EventState::Done)
+        };
+        assert!(t.run(200.0, done), "{:?}", t.players[0].hero.pos);
+    }
 }

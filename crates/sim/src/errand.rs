@@ -338,8 +338,11 @@ impl Run {
         }
         let there = pos.dist(d.to) < e.radius;
         // Behind them, not under their feet.
-        let nearest = prey.iter().flatten().map(|p| p.pos);
-        let nearest = nearest.min_by(|a, b| a.dist(pos).total_cmp(&b.dist(pos)));
+        let nearest = prey.iter().enumerate();
+        let nearest = nearest.filter_map(|(i, p)| Some((i, p.as_ref()?.pos)));
+        let nearest = nearest.min_by(|a, b| a.1.dist(pos).total_cmp(&b.1.dist(pos)));
+        let seat = nearest.map(|n| n.0);
+        let nearest = nearest.map(|n| n.1);
         let goes = close
             && (d.ahead || nearest.is_some_and(|p| p.dist(pos) > 1.4 || p.dist(d.to) < e.radius));
         if !goes || there {
@@ -360,7 +363,14 @@ impl Run {
         let goal = if d.ahead { None } else { nearest };
         let way = match goal {
             Some(p) if area.ground.clear(pos, p, body + 0.1, self.open) => (p - pos).unit(),
-            _ => g.way.as_ref().and_then(|w| w.next(pos)).unwrap_or_default(),
+            // (Round the corner, the same way as the enemies.)
+            _ => {
+                let after = seat.filter(|_| !d.ahead);
+                let after = after.and_then(|i| self.flows[i].as_ref());
+                let after = after.and_then(|w| w.next(pos));
+                let own = || g.way.as_ref().and_then(|w| w.next(pos));
+                after.or_else(own).unwrap_or_default()
+            }
         };
         f.pos = area.ground.slide(pos, way * step, body, self.open);
         if way != V2::ZERO {

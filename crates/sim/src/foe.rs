@@ -794,6 +794,9 @@ impl Foe {
             // (With the wind, not at somebody.)
             let goal = if at.wind {
                 self.pos + V2::from_angle(a.gale) * dist
+            } else if at.wild > 0.0 {
+                let by = rng.range(-0.5, 0.5) * at.wild.to_radians();
+                self.pos + V2::from_angle(to.angle() + by) * dist
             } else {
                 prey.soon(at.windup)
             };
@@ -979,7 +982,7 @@ impl Foe {
             let old: Vec<Coming> = old.cloned().collect();
             let way = a.yard.leaves_a_way(r, &old, new);
             heads.extend(way.map(|go| (i, go)));
-            way.is_some() || !a.yard.way_out(r, new)
+            way.is_some() || a.yard.cornered(r, new)
         });
         if fair {
             for (i, go) in heads {

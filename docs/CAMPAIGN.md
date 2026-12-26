@@ -1,6 +1,6 @@
 # The campaign
 
-A plan. **First release: acts 1 to 3**, whole, 6 to 7.5 hours for a first playthrough. Acts 4 to 7 come as updates and are here only so that the story knows where it goes. Built so far: **act 1 whole** (`MAPS.md`: seven maps and the gatehouse, all six steps, both mini-bosses), `drove_road` and `rowan_inn` of act 2, and one map each of acts 2 to 4 (`rowanfall`, `saltmere`, `glasshouse`);
+A plan. **First release: acts 1 to 3**, whole, 6 to 7.5 hours for a first playthrough. Acts 4 to 7 come as updates and are here only so that the story knows where it goes. Built so far: **act 1 whole** (`MAPS.md`: seven maps and the gatehouse, all six steps, both mini-bosses), `drove_road`, `rowan_inn`, `orchards` with the root cellar and `mill_brook` of act 2, and one map each of acts 2 to 4 (`rowanfall`, `saltmere`, `glasshouse`);
 everything else is not made yet. The first six enemies, the boss and the event of each act: `CONTENT.md`. **H**: made by hand. **P**: put together from pieces by the map tool. Times are estimates from counting; only people playing can tell.
 
 | One act of the release | How much | Minutes |
