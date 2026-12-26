@@ -125,24 +125,43 @@ Walls are placed by the builder from the polygon edges: tall towards the north, 
 between a court and the one north of it. What can hide the hero (`occl`) turns into a grid while he is behind it. Slanted edges get a low wall; they are not tested with a real area.
 
 ## Reduced flash
-Wired through `Fx::soft`. No white figures, crescents and stars capped below white, light swells over 0.1 s to 60 %, lightning redrawn 4 times a second instead of 15, no candle flicker, dimming eased,
-half the shake. By day light swells even less. Measured with `--soft`: at most 9.7 % of the picture changes by a tenth of full brightness between two pictures (nova, night), 9.5 % in the stubble.
-At dawn on open water, `--soft`: 9.5 % (spouts), 8.3 % (breaker), 7.8 % at most for the other attacks of the Tidewife that were measured, under 3 % for Cockler, Grey Angler, Strandling and Shallow Twin.
-In both modes nothing flashes the whole screen and only one struck figure at a time turns white, for 0.06 s.
+Wired through `Fx::soft`. No white figures, crescents and stars capped below white, light swells over 0.1 s to 60 %, a bolt's light over 0.25 s to 0.9 instead of at once to 2.4, lightning redrawn 4 times a second instead of 15,
+no candle flicker, dimming eased, half the shake. By day light swells even less. A warning goes away in 0.4 s instead of 0.14 s, its front line is half as wide (`calm` in `telegraph.gdshader`), and the card of a boss
+opens evenly over 0.7 s. In both modes nothing flashes the whole screen, only one struck figure at a time turns white, for 0.06 s, and what gives way before somebody (`Thing::faded`) does so over 0.25 s: a wall of pale straw gone at once is a flash.
+
+Limit: under 10 % of the picture changes by a tenth of full brightness from one picture to the next. Two ways to count it, on squares of 40 px:
+- **raw**, `scripts/measure.py flash`: the same place of the screen against the last brightness that counted. A walk over pale cobbles counts too, although nothing flashes.
+- **still**, `scripts/measure.py still`: a square counts only if it also differs from the same place in the world, that is after the picture before has been shifted by what the camera moved.
+
+The real game with `--smoke=solo`, one player, one fight each, every step of 1/30 s a picture:
+
+| | pictures | still, most | still, over 0.1 s | raw, most | raw, more than 3 changes in a second |
+| --- | --- | --- | --- | --- | --- |
+| The Reeve | 1187 | 6.8 % | 15.3 % | 21.2 % | 4.5 % |
+| Mother Rook | 2087 | 8.5 % | 10.2 % | 16.5 % | 1.7 % |
+| Old Harrow | 1739 | 7.5 % | 20.5 % | 26.4 % | 1.9 % |
+| Out of the burning barn | 1025 | 6.2 % | 10.1 % | 12.0 % | 0.2 % |
+
+What is above a tenth over 0.1 s is a large warning that spreads over the floor, or a ring that runs outwards, once each time. The change of a map is not in the table: its fade is in `game/mod.rs`.
+Review scenes with `--soft`, raw: at most 9.7 % (nova, night), 9.5 % in the stubble; at dawn on open water 9.5 % (spouts), 8.3 % (breaker), 7.8 % at most for the other attacks of the Tidewife that were measured, under 3 % for her people.
+These were taken before the points above.
 
 ## Cost (counted, never timed: there is no GPU on the build machine, so no frame rate is known)
-Crowd scene, 40 enemies and a warden, 648 x 368:
+Texture reads per pixel in `resolve` (648 x 368), mean / 95 % / most, with the painted ground: `scripts/render.sh <scene> <out> --reads --stats --quality=..`, then `scripts/measure.py reads`.
 
 | | High | Medium (no reflections) | Low (also no shafts, 2048 shadow map) |
 | --- | --- | --- | --- |
-| Texture reads per pixel in `resolve`: mean / 95 % / most | 33.8 / 107 / 206 | 20.5 / 31 / 56 | 19.6 / 30 / 55 |
+| `crowd`, night, 40 enemies and a warden, nothing wet in view | 18.1 / 31 / 56 | 18.1 / 31 / 56 | 17.2 / 30 / 55 |
+| `harvest`, day, plants, 23 figures | 22.7 / 36 / 50 | 22.7 / 36 / 50 | 21.6 / 35 / 49 |
+| `tour`, cloister 66,169, wet stones | 25.7 / 99 / 183 | 16.9 / 24 / 27 | 15.9 / 23 / 26 |
+| `tour`, belfry court 60,60, wet stones | 28.2 / 99 / 146 | 13.6 / 18 / 25 | 12.7 / 17 / 24 |
 
-The prototype marched the shafts in 16 reads per pixel; the painter sums them now, and they cost one. (These numbers are older than the painted ground, which reads as often: one texel of an array instead of one of a map.)
-Draw calls 80 (visible) + 75 (shadow), triangles 390 000 + 406 000 as reported by the engine. The visible ones are drawn twice, by the depth/normal pre-pass and the colour pass.
+So the reflections are the only thing that makes a pixel dear, and only where something is wet: there High reads up to seven times as often as Medium. The shafts cost one read.
+As reported by the engine, picture + shadow map: crowd 83 + 60 draw calls, 362 000 + 259 000 triangles; harvest 77 + 59, 335 000 + 246 000 (plants are among them, two triangles a card); an empty place 43 + 13 to 44 + 24.
+The visible ones are drawn twice, by the depth/normal pre-pass and the colour pass.
 A warden is 6 meshes (4 pieces, weapon, cloak) where it used to be 3: four wardens cost 12 more draws in the picture, 12 more in the shadow map and 3 more for the second drawing of the local one,
 if the engine merges none of them. Six standing side by side took it from 60 objects to 53 draw calls, scenery included.
-Fight in the stubble (`harvest`, 29 figures, a day scene with plants): 23.4 reads per pixel in `resolve` (95 % 39, most 50); 70-88 draw calls + 65-78 in the shadow map, 266 000 + 283 000 triangles; plants are among them, two triangles a card.
-Saltmere, High, mean / 95 % / most: causeway at half tide 27.8 / 105 / 165, flats at high water 40.4 / 106 / 152, its six enemies 49.6 / 114 / 168, Tidewife 40.9 / 103 / 186; the cloister in the same kind of view 23-30 / 100 / 159-177. Open water costs more on average, not at the peaks.
+Saltmere, High, mean / 95 % / most (not measured again): causeway at half tide 27.8 / 105 / 165, flats at high water 40.4 / 106 / 152, its six enemies 49.6 / 114 / 168, Tidewife 40.9 / 103 / 186. Open water costs more on average, not at the peaks.
 Passes: shadow map, depth + normals, colour, copy of the picture, resolve, tone mapping, enlargement (from how Godot's Forward+ works, not measured).
 At most 64 lights in the picture, 8 per 16 px tile, 8 shadow bodies per light. Skinned vertices are the likeliest limit on weak hardware: 3 000-5 000 per enemy, 16 000 for the boss.
 
@@ -150,5 +169,5 @@ At most 64 lights in the picture, 8 per 16 px tile, 8 shadow bodies per light. S
 - The ramp table holds 128 (`R` = class * 64 + ramp % 64, the rest in `G` as 8 * (ramp / 64)); 61 are used.
 - `tools/artgen/build.sh` rebuilds all generated art. Ramp numbers are baked into the meshes: after a change of the palette always run all of it, and add new ramps at the end.
 - `scripts/render.sh <scene> <outdir> [WxH] ...` renders `gallery crowd boss tour hud beasts harvest harrow outfits` without the game; options are in its head.
-- `scripts/strip.sh` makes contact sheets; `scripts/measure.py crawl|flash|reads|colours` gives the numbers above.
+- `scripts/strip.sh` makes contact sheets; `scripts/measure.py crawl|flash|still|reads|colours` gives the numbers above.
 - `*.kpng` are PNG files under another name, so that Godot neither imports nor strips them. An export preset must include `*.kpng,*.kmsh,*.kanm,*.json` under `assets/gen`.

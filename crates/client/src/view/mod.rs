@@ -343,6 +343,10 @@ impl View {
     pub fn set_options(&mut self, o: Options) {
         self.opts = o;
         self.fx.soft = o.reduced_flash;
+        let calm = f32::from(u8::from(o.reduced_flash));
+        self.fx
+            .warn_mat
+            .set_shader_parameter("calm", &calm.to_variant());
         let on = |b: bool| b.to_variant();
         self.resolve
             .set_shader_parameter("reflections", &on(o.quality == Quality::High));
@@ -775,13 +779,18 @@ impl View {
     pub fn picture(&self) -> Option<Gd<godot::classes::ViewportTexture>> {
         self.vp.get_texture()
     }
-    /// Position in that picture.
+    /// How large it is.
+    pub fn picture_size(&self) -> Vector2 {
+        let (w, h) = (self.size.0 + EDGE * 2, self.size.1 + EDGE * 2);
+        Vector2::new(w as f32, h as f32)
+    }
     /// The middle of somebody's face in the world.
     pub fn face_of(&self, id: Id) -> Option<V3> {
         let f = self.figure(id)?;
         let up = V3::new(0.0, 0.06, 0.0);
         Some(f.bone(clips::Bone::Head).origin + if f.is_made() { V3::ZERO } else { up })
     }
+    /// Position in the low-resolution picture.
     pub fn to_picture(&self, p: V3) -> Vector2 {
         let q = lights::project([p.x, p.y, p.z], [self.org.x, self.org.y]);
         Vector2::new(q[0], q[1])

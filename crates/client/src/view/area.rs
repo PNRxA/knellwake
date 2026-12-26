@@ -157,7 +157,8 @@ struct Thing {
     z: f32,
     h: f32,
     node: Option<Gd<MeshInstance3D>>,
-    faded: bool,
+    /// 0 whole .. 1 only a grid of it
+    faded: f32,
 }
 /// metres of a square of things
 const PLOT: f32 = 8.0;
@@ -196,7 +197,7 @@ impl Things {
             z: p.z,
             h,
             node: None,
-            faded: false,
+            faded: 0.0,
         });
     }
     /// Builds what the picture round `c` can show, and takes away what has been left behind.
@@ -226,7 +227,7 @@ impl Things {
                 n.set_transform(t.at);
                 root.add_child(&n);
                 t.node = Some(n);
-                t.faded = false;
+                t.faded = 0.0;
             }
         }
         let (xs, zs) = within(PLOT * 1.5);
@@ -246,7 +247,7 @@ impl Things {
         }
     }
     /// What stands between the camera and somebody, or a warning on the floor, turns to a grid.
-    fn part(&mut self, seen: &[V3]) {
+    fn part(&mut self, seen: &[V3], dt: f32) {
         let here = self.built.iter().filter_map(|p| self.plots.get(p));
         for i in here.flatten() {
             let t = &mut self.all[*i];
@@ -259,9 +260,16 @@ impl Things {
                     && w.z < t.z - 0.15
                     && w.z > t.z - t.h * 1.44 - 0.15
             });
-            if hide != t.faded {
-                t.faded = hide;
-                param(n, "fade", if hide { 2.0 } else { 0.0 });
+            // (not at once: a wall of pale straw that is gone in one picture is a flash)
+            let to = if hide { 1.0 } else { 0.0 };
+            if to != t.faded {
+                t.faded += (to - t.faded).clamp(-dt / 0.25, dt / 0.25);
+                let fade = if t.faded > 0.0 {
+                    1.51 + 0.49 * t.faded
+                } else {
+                    0.0
+                };
+                param(n, "fade", fade);
             }
         }
     }
@@ -1061,7 +1069,7 @@ impl Area {
                 _ => {}
             }
         }
-        self.things.part(behind);
+        self.things.part(behind, dt);
         let turns = self.gates.first().is_none_or(|g| g.open);
         if let Some((n, turned, speed)) = &mut self.wheel {
             // (heavy: it needs a while to stand, and longer to go again)

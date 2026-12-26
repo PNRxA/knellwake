@@ -36,7 +36,10 @@ void fragment() {
 	if (through > 0.5) { ivec2 q = ivec2(floor(wpx)); if (((q.x + q.y) & 1) == 0) discard; }
 	bool edge = false; float f = abs(fade); bool ghost = f > 1.5 && high > 0.22;
 	// it stands in front of somebody: its foot stays, of the rest one pixel in eight, and `resolve` draws no lines round those
-	if (ghost) { ivec2 q = ivec2(floor(wpx)); if ((q.x & 3) != ((q.y & 2) == 0 ? 0 : 2) || (q.y & 1) != 0) discard; }
+	if (ghost) {      // (1.5 .. 2: on its way there, pixel by pixel)
+		ivec2 q = ivec2(floor(wpx)); int x = q.x & 3, y = q.y & 3; int b = ((x ^ y) & 1) * 8 + (y & 1) * 4 + (((x ^ y) >> 1) & 1) * 2 + ((y >> 1) & 1);
+		if (((q.x & 3) != ((q.y & 2) == 0 ? 0 : 2) || (q.y & 1) != 0) && (float(b) + 0.5) / 16.0 < (f - 1.5) * 2.0) discard;
+	}
 	else if (f > 1.5) { }
 	else if (f > 0.0) { float h = hash1(wpx / 2.0) * 0.75 + hash1(wpx / 7.0) * 0.25; if (h < f) discard; edge = h < f + 0.13; }
 	vec3 n = normalize(wn); bool fig = cls > 0.5 && cls < 9.5;
