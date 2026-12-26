@@ -1,5 +1,5 @@
 {
-  "id": 90, "key": "rooms", "name": "Rooms", "level": 2, "pieces": "act1", "seed": 1, "secs": [60, 260],
+  "id": 90, "key": "rooms", "name": "Rooms", "line": "-", "level": 2, "pieces": "act1", "seed": 1, "secs": [60, 260],
   "passage": { "floor": "slab", "north": "arcade", "south": "parapet" },
   "courts": [
     { "key": "gate", "tags": ["almonry", "start"], "fire": true },

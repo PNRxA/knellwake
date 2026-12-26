@@ -401,21 +401,6 @@ pub enum Mood {
     Defeat,
 }
 
-/// Those with a name on the screen who hold no bell.
-pub const LESSER: [&str; 3] = ["the_heap", "choirmaster", "the_reeve"];
-
-/// When a boss changes.
-pub fn of_phase(boss: &str, phase: u8) -> &'static str {
-    match boss {
-        "old_harrow" if phase > 1 => "old_harrow/ignite",
-        "old_harrow" => "old_harrow/idle",
-        "tidewife" => "tidewife/call",
-        "the_heap" => "the_heap/gather",
-        "choirmaster" => "choirmaster/intro",
-        _ => "wheelbearer/phase",
-    }
-}
-
 /// What an area sounds like: docs/AUDIO.md has the reasons.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -458,7 +443,7 @@ pub fn ambience() -> std::collections::BTreeSet<&'static str> {
 
 /// The piece for this mood in this area, with this boss (the first one of an area's data).
 /// `mended`: how many steps of the inn are done. When the first has come home it has a piece of its own.
-pub fn piece(mood: Mood, area: &str, boss: &str, mended: usize) -> String {
+pub fn piece(mood: Mood, area: &str, (boss, bell): (&str, bool), mended: usize) -> String {
     // (An area without a place asks for what cannot be there: that is heard of in the log.)
     let own =
         |f: fn(&Place) -> &String| place(area).map_or(format!("music/of {area}"), |p| f(p).clone());
@@ -468,7 +453,7 @@ pub fn piece(mood: Mood, area: &str, boss: &str, mended: usize) -> String {
         Mood::Explore => own(|p| &p.explore),
         Mood::Combat => own(|p| &p.combat),
         Mood::Lesser => "music/mini_boss".into(),
-        Mood::Boss | Mood::BossLate if LESSER.contains(&boss) => "music/mini_boss".into(),
+        Mood::Boss | Mood::BossLate if !bell => "music/mini_boss".into(),
         Mood::Boss => format!("music/{boss}"),
         // (Hers follows the water, not her wounds.)
         Mood::BossLate if boss == "tidewife" => "music/tidewife".into(),
@@ -607,8 +592,11 @@ mod tests {
         for p in table().places.values() {
             asked.extend([p.explore.clone(), p.combat.clone()]);
         }
-        let bosses = c.foes.iter().filter(|f| f.is_boss());
-        asked.extend(bosses.map(|f| format!("{}/intro", f.key)));
+        for f in c.foes.iter().filter(|f| f.is_boss()) {
+            asked.insert(format!("{}/intro", f.key));
+            let changes = f.fame.iter().flat_map(|f| &f.changes);
+            asked.extend(changes.map(|c| c.sound.clone()));
+        }
         asked.extend((1..9).map(|n| format!("scrivener/letter_{n}")));
         for f in &c.foes {
             for a in &f.attacks {
@@ -628,7 +616,7 @@ mod tests {
             }
             for f in &c.foes {
                 for x in [Mood::Explore, Mood::Combat, Mood::Boss, Mood::BossLate] {
-                    asked.insert(piece(x, &a.def.key, &f.key, 0));
+                    asked.insert(piece(x, &a.def.key, (&f.key, f.has_bell()), 0));
                 }
             }
         }
@@ -666,7 +654,8 @@ mod tests {
             of_fall(&f.key).into_iter().for_each(has);
             if f.is_boss() && c.released(f.act) {
                 has(&format!("{}/intro", f.key));
-                (1..3).for_each(|p| has(of_phase(&f.key, p)));
+                let fame = f.fame.as_ref().unwrap();
+                fame.changes.iter().for_each(|c| has(&c.sound));
             }
         }
         let mut t = Throat::default();
@@ -724,8 +713,9 @@ mod tests {
             for a in c.areas.iter().filter(|a| c.released(a.def.act)) {
                 let spawns = a.def.groups.iter().flat_map(|g| g.waves.iter().flatten());
                 let foes = spawns.filter_map(|s| c.foes.iter().find(|f| f.key == s.foe));
-                let bosses = foes.filter(|f| f.is_boss()).map(|f| f.key.as_str());
-                for boss in bosses.chain(["wheelbearer"]) {
+                let bosses = foes.filter(|f| f.is_boss());
+                let bosses = bosses.map(|f| (f.key.as_str(), f.has_bell()));
+                for boss in bosses.chain([("", false)]) {
                     for mended in [0, 3] {
                         has(&piece(x, &a.def.key, boss, mended));
                     }
@@ -784,7 +774,7 @@ mod tests {
     #[test]
     fn the_music_changes_on_a_beat() {
         let (m, mut d) = (manifest(), Director::default());
-        let of = |x| piece(x, "cloister", "wheelbearer", 0);
+        let of = |x| piece(x, "cloister", ("wheelbearer", true), 0);
         let (quiet, fight) = (of(Mood::Explore), of(Mood::Combat));
         assert!(d.step(0.016, &quiet, &m, 3.0).is_some());
         let (first, beat) = (0.42, 60.0 / 72.0);

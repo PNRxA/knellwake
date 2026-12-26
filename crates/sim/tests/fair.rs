@@ -84,7 +84,7 @@ fn dance(
     sum: &mut Sum,
 ) {
     let text = format!(
-        r#"{{ "id": 99, "key": "trial", "name": "Trial", "level": 1, "start": [2, 0],
+        r#"{{ "id": 99, "key": "trial", "name": "Trial", "line": "-", "level": 1, "start": [2, 0],
         "walk": [ {{ "poly": [[0,-20],[60,-20],[60,20],[0,20]] }} ],
         "waypoints": [ {{ "key": "in", "at": [22, 0] }} ],
         "groups": [ {{ "key": "all", "zone": [34, 0, 12], "rest": [2, 0], "waves": [[ {foes} ]] }} ] }}"#

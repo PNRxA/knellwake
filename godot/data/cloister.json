@@ -189,6 +189,7 @@
   "id": 1,
   "key": "cloister",
   "level": 4,
+  "line": "Its bell is silent.",
   "name": "Saint Ebb's Cloister",
   "people": [
     {"at":[29,144],"says":[{"text":"act1/osk_cloister"},{"fallen":true,"text":"act1/osk_fell"}],"who":"osk","yaw":40},

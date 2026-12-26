@@ -144,6 +144,7 @@
   "id": 10,
   "key": "lych_lane",
   "level": 1,
+  "line": "Three shrines, and a light at the end.",
   "name": "The Lych Lane",
   "people": [
     {"at":[51,161],"says":[{"text":"act1/osk_meets"},{"after":["horse"],"text":"act1/osk_shrine"},{"after":["shrine_1"],"text":"act1/osk_lit_1"},{"after":["shrine_1"],"fallen":true,"text":"act1/osk_fell"}],"until":["way_bell"],"who":"osk","yaw":40},

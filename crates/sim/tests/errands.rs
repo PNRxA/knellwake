@@ -23,7 +23,7 @@ fn text(job: &str) -> String {
         r#""keep": 30, "#
     };
     format!(
-        r#"{{ "id": 99, "key": "trial", "name": "Trial", "level": 1, "start": [2, 0],
+        r#"{{ "id": 99, "key": "trial", "name": "Trial", "line": "-", "level": 1, "start": [2, 0],
         "walk": [ {{ "poly": [[0,-7],[60,-7],[60,7],[0,7]] }} ],
         "waypoints": [ {{ "key": "in", "at": [2, 0] }} ],
         "gates": [ {{ "key": "door", "wall": [40, -7.5, 40, 7.5, 0.6], "after": ["job"] }} ],

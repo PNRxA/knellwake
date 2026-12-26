@@ -175,6 +175,7 @@
   "id": 14,
   "key": "scriptorium",
   "level": 5,
+  "line": "Somebody is still writing.",
   "name": "The Scriptorium",
   "people": [
     {"at":[96,130],"says":[{"text":"act1/osk_script"},{"fallen":true,"text":"act1/osk_fell"}],"who":"osk","yaw":40},

@@ -8,6 +8,7 @@ use super::between;
 use super::ui::Pen;
 use crate::logic::bag;
 use crate::logic::buttons::{Action, Bindings, name};
+use crate::logic::fame::bells;
 use crate::logic::saves::{Character, Place, tidy_name};
 use crate::logic::settings::Settings;
 use crate::net::tunnel::{Line, tidy_code};
@@ -313,7 +314,7 @@ fn wardens(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
                 }
             }
             Place::Taken(c) => {
-                warden_line(p, x, y, w, c);
+                warden_line(p, x, y, w, c, bells(&f.content.foes, &c.felled));
                 if h.hit {
                     out.push(Do::Start(i));
                 }
@@ -355,7 +356,7 @@ fn wardens(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
     p.hints(&[(accept(p), "Play"), ("X", "Delete"), (back(p), "Back")]);
 }
 
-fn warden_line(p: &mut Pen, x: f32, y: f32, w: f32, c: &Character) {
+fn warden_line(p: &mut Pen, x: f32, y: f32, w: f32, c: &Character, bells: usize) {
     let cloak = c.save.sheet.look[0] & 3;
     p.fill(
         x + 6.0,
@@ -376,11 +377,9 @@ fn warden_line(p: &mut Pen, x: f32, y: f32, w: f32, c: &Character) {
     );
     let tw = p.width(Face::Small, &s);
     p.text(Face::Small, x + w - tw - 10.0, y + 16.0, &s, DIM);
-    if c.felled
-        .iter()
-        .any(|a| a == "wheelbearer" || a == "cloister")
-    {
-        p.icon("bell", x + w - tw - 36.0, y + 3.0);
+    // One for each that has been rung.
+    for i in 0..bells {
+        p.icon("bell", x + w - tw - 36.0 - 18.0 * i as f32, y + 3.0);
     }
 }
 

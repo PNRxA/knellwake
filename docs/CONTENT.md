@@ -57,6 +57,8 @@ of the tests: unknown fields, unknown keys, places out of reach, attacks nobody 
 `armour` takes 60 % of each blow until it has burst; `poise` is the stagger that throws it off balance (it fades). `phases` make a boss:
 `below` (part of health), `lit` (burns from then on), `attacks`, `speed`, `pause`, `armour`, `first`.
 
+Every boss has `fame`, and nobody else: `title` (under the name when it gets up), `bell` (holds a bell and has the pieces `music/<key>` and `music/<key>_phase2`; the others are lesser bosses with `music/mini_boss`), `fall` (the large and the small line when it falls) and `changes`, one `{ "line", "sound" }` for each phase after the first. Every area has a `line` that stands under its name; for a map from a recipe it is in the recipe. The check of the content refuses whatever lacks one of them.
+
 Health grows with the area's level (14 % each) and the players there (35 % each, bosses 85 %), groups by 30 % each.
 
 ### Saint Ebb's Cloister

@@ -34,9 +34,9 @@ use crate::logic::atlas::{self, Seen};
 use crate::logic::bag;
 use crate::logic::buttons::{Action, Button, Buttons, key, name};
 use crate::logic::chart::Sheet;
+use crate::logic::fame::falls;
 use crate::logic::saves::{Character, Place, Saves};
 use crate::logic::settings::Settings;
-use crate::logic::sounds::LESSER;
 use crate::logic::sounds::{self, Mood, piece};
 use crate::logic::talk::{self, Line, Talk};
 use crate::net::{self, Notice, Session, Show, State};
@@ -411,7 +411,7 @@ impl Game {
             time: 0.0,
             talk: Talk::default(),
             question: None,
-            boss: "wheelbearer".into(),
+            boss: String::new(),
             chores: 6.0,
             chart: Charts::default(),
             asks: None,
@@ -630,7 +630,7 @@ impl Game {
         let at = self.run.as_ref().and_then(|r| r.hero.save.at);
         let area = at.and_then(|at| self.content.area(at.0));
         let a = &area.unwrap_or(&self.content.areas[0]).def;
-        self.hud.banner = Some((a.name.clone(), area_line(&a.key).into(), 0.0));
+        self.hud.banner = Some((a.name.clone(), a.line.clone(), 0.0));
     }
 
     fn begin(
@@ -1291,19 +1291,10 @@ impl Game {
                     let m = &r.session.mirror;
                     if let ServerMsg::Death { kind, .. } = &msg {
                         r.save_in.get_or_insert(6.0);
-                        let boss = c.foe(*kind).filter(|d| d.is_boss());
-                        if let Some((d, (name, line))) =
-                            boss.and_then(|d| Some((d, fallen(&d.key)?)))
-                        {
-                            // (Those who hold a bell; the lesser ones have a word, but no bell rings.)
-                            if !LESSER.contains(&d.key.as_str()) {
-                                r.won = 9.0;
-                                if !r.felled.contains(&d.key) {
-                                    r.felled.push(d.key.clone());
-                                }
-                            }
+                        if let Some(f) = c.foe(*kind).and_then(|d| falls(d, &mut r.felled)) {
+                            r.won = f.victory;
                             r.save_in = Some(0.5);
-                            self.hud.banner = Some((name.into(), line.into(), -2.2));
+                            self.hud.banner = Some((f.banner.0, f.banner.1, -2.2));
                         }
                     }
                     // The story, and how far an area is.
@@ -1353,8 +1344,8 @@ impl Game {
                     if let ServerMsg::Enter { area, .. } = &msg
                         && let Some(a) = c.area(area.area)
                     {
-                        let line = area_line(&a.def.key);
-                        self.hud.banner = Some((a.def.name.clone(), line.into(), 0.0));
+                        let line = a.def.line.clone();
+                        self.hud.banner = Some((a.def.name.clone(), line, 0.0));
                     }
                     self.stage
                         .world(&mut self.view, &mut self.hud, &c, &r.hero, m, &msg, numbers);
@@ -1713,7 +1704,13 @@ impl Game {
         if let Some(b) = boss {
             self.boss = b;
         }
-        let piece = piece(self.mood(), &area.def.key, &self.boss, mended);
+        let bell = self
+            .content
+            .foes
+            .iter()
+            .any(|f| f.key == self.boss && f.has_bell());
+        let boss = (self.boss.as_str(), bell);
+        let piece = piece(self.mood(), &area.def.key, boss, mended);
         self.audio.step(dt, &piece);
     }
 
@@ -1813,10 +1810,14 @@ impl Game {
         {
             hud.armour = f32::from(f.snap.armour) / 127.0;
             hud.boss = Some((id, d.name.clone(), f32::from(f.snap.hp) / 255.0));
-            hud.card = self
-                .stage
-                .card
-                .map(|t| (id, d.name.clone(), boss_line(&d.key).into(), t));
+            hud.card = self.stage.card.map(|t| {
+                (
+                    id,
+                    d.name.clone(),
+                    d.fame.as_ref().map_or(String::new(), |f| f.title.clone()),
+                    t,
+                )
+            });
         }
         if let Some(e) = r.under
             && let (Some(f), Some(id)) = (m.foes.get(&e), self.stage.figure_of(e))
@@ -2094,70 +2095,9 @@ fn run_look(r: Option<&Run>) -> u8 {
     r.map_or(0, |r| r.hero.save.sheet.look[0])
 }
 
-/// What stands under the name of an area when one comes there.
-fn area_line(key: &str) -> &'static str {
-    match key {
-        "lych_lane" => "Three shrines, and a light at the end.",
-        "gatehouse" => "A fire, a kettle, a door that holds.",
-        "almonry" => "Bread was given here once.",
-        "graveyard" => "Nobody sleeps.",
-        "scriptorium" => "Somebody is still writing.",
-        "undercroft" => "Follow the lantern.",
-        "belfry_court" => "Three frames, and one great wheel.",
-        "drove_road" => "Cattle that nobody drives any more.",
-        "rowan_inn" => "Half a roof, and a full table.",
-        "rowanfall" => "The harvest was never brought in.",
-        "saltmere" => "Mind the tide.",
-        _ => "Its bell is silent.",
-    }
-}
-
-/// What stands under the name of a boss when he gets up.
-fn boss_line(key: &str) -> &'static str {
-    match key {
-        "wheelbearer" => "bound to what broke him",
-        "old_harrow" => "who ploughs what nobody will sow",
-        "tidewife" => "who will not let the drowned go",
-        "the_heap" => "what the sexton could not bury",
-        "choirmaster" => "who beats time for the dead",
-        _ => "",
-    }
-}
-
-/// What is said when a boss has fallen.
-fn fallen(key: &str) -> Option<(&'static str, &'static str)> {
-    Some(match key {
-        "wheelbearer" => (
-            "The first bell rings",
-            "The Wheelbearer has laid down his wheel",
-        ),
-        "old_harrow" => (
-            "The second bell rings",
-            "Old Harrow lies down in his own furrow",
-        ),
-        "tidewife" => ("The third bell rings", "The Tidewife lets the water go"),
-        "the_heap" => ("The Heap lies still", "Every arm in it is at rest"),
-        "choirmaster" => ("Silence", "The Choirmaster has put down his baton"),
-        _ => return None,
-    })
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn everybody_with_a_name_has_a_line_when_they_rise_and_when_they_fall() {
-        let c = Content::game().unwrap();
-        let released = c.foes.iter().filter(|f| c.released(f.act) && f.is_boss());
-        for f in released {
-            assert!(
-                fallen(&f.key).is_some() && !boss_line(&f.key).is_empty(),
-                "{}",
-                f.key
-            );
-        }
-    }
 
     #[test]
     fn the_hint_comes_once_in_a_fight_and_not_in_a_gentle_game() {

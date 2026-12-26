@@ -24,6 +24,9 @@ pub struct Wild {
     pub id: u8,
     pub key: String,
     pub name: String,
+    /// Stands under the name when one comes there.
+    #[serde(default)]
+    pub line: String,
     #[serde(default = "first")]
     pub act: u8,
     pub level: u8,
@@ -384,6 +387,7 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
         ("id", json!(r.id)),
         ("key", json!(r.key)),
         ("name", json!(r.name)),
+        ("line", json!(r.line)),
         ("level", json!(r.level)),
         ("danger", json!(r.danger)),
         ("start", at(start)),

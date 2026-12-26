@@ -1,5 +1,5 @@
 {
-  "id": 1, "key": "cloister", "name": "Saint Ebb's Cloister", "level": 1,
+  "id": 1, "key": "cloister", "name": "Saint Ebb's Cloister", "line": "-", "level": 1,
   "start": [-6, 3],
   "walk": [
     { "poly": [[-11,-5],[-4,-5],[-4,-8],[10,-8],[10,9.5],[-11,9.5]] },

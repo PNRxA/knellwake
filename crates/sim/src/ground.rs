@@ -456,7 +456,7 @@ mod tests {
     /// Two rooms, a doorway between them with a gate, and a pillar.
     fn ground() -> Ground {
         let def: AreaDef = serde_json::from_str(
-            r#"{ "id": 9, "key": "t", "name": "T", "level": 1, "start": [2, 2],
+            r#"{ "id": 9, "key": "t", "name": "T", "line": "-", "level": 1, "start": [2, 2],
               "walk": [ {"poly": [[0,0],[10,0],[10,10],[0,10]]}, {"poly": [[9.5,6],[12.5,6],[12.5,9],[9.5,9]]},
                         {"poly": [[12,0],[22,0],[22,10],[12,10]]} ],
               "block": [ {"circle": [5,5,1]} ],

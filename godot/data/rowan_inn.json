@@ -3,6 +3,7 @@
   "act": 2,
   "key": "rowan_inn",
   "name": "The Rowan Inn",
+  "line": "Half a roof, and a full table.",
   "level": 9,
   "start": [4, 21],
   "walk": [

@@ -88,6 +88,14 @@
       { "key": "stamp_twice", "strike": { "blast": { "radius": 2.6, "at": { "ahead": 2.6 } } }, "range": [0, 5], "firm": true, "then": "stamp",
         "windup": 0.9, "recover": 0.2, "cooldown": 8, "damage": 34, "push": 2, "step": 1.2 }
     ],
+    "fame": {
+      "title": "bound to what broke him", "bell": true,
+      "fall": ["The first bell rings", "The Wheelbearer has laid down his wheel"],
+      "changes": [
+        { "line": "He calls those who lie below", "sound": "wheelbearer/phase" },
+        { "line": "The floor itself obeys the wheel", "sound": "wheelbearer/phase" }
+      ]
+    },
     "phases": [
       { "below": 1.0, "attacks": ["yoke", "stamp", "roll", "charge"] },
       { "below": 0.66, "attacks": ["yoke", "stamp", "roll", "charge", "spokes", "summons", "skulls"], "speed": 1.1, "pause": 0.85, "armour": 0.7, "first": "summons" },
@@ -211,6 +219,14 @@
       { "key": "blaze", "strike": { "shots": { "count": 12, "degrees": 360, "speed": 6.5, "size": 0.32, "reach": 18 } }, "range": [0, 15], "firm": true,
         "windup": 1.15, "recover": 0.9, "cooldown": 8, "damage": 13, "push": 0.6 }
     ],
+    "fame": {
+      "title": "who ploughs what nobody will sow", "bell": true,
+      "fall": ["The second bell rings", "Old Harrow lies down in his own furrow"],
+      "changes": [
+        { "line": "What was bound in sheaves gets up for him", "sound": "old_harrow/idle" },
+        { "line": "Old Harrow is alight. Keep off the stubble", "sound": "old_harrow/ignite" }
+      ]
+    },
     "phases": [
       { "below": 1.0, "attacks": ["plough", "stamp", "swing"] },
       { "below": 0.66, "attacks": ["plough", "stamp_hard", "swing", "chaff", "gather"], "speed": 1.12, "pause": 0.85, "armour": 0.7, "first": "gather" },
@@ -319,6 +335,14 @@
       { "key": "undertow", "strike": { "ring": { "inner": 3.4, "radius": 9 } }, "range": [0, 9], "firm": true,
         "windup": 1.3, "recover": 0.9, "cooldown": 9, "damage": 31, "push": -2.5 }
     ],
+    "fame": {
+      "title": "who will not let the drowned go", "bell": true,
+      "fall": ["The third bell rings", "The Tidewife lets the water go"],
+      "changes": [
+        { "line": "She calls the water", "sound": "tidewife/call" },
+        { "line": "She calls the drowned", "sound": "tidewife/call" }
+      ]
+    },
     "phases": [
       { "below": 1.0, "attacks": ["anchor", "cast", "spouts", "lash", "call_flood", "call_ebb"] },
       { "below": 0.66, "attacks": ["anchor", "cast", "spouts", "lash", "breaker", "drowned", "call_flood", "call_ebb"], "speed": 1.1, "pause": 0.8, "armour": 0.7, "first": "call_flood" },
@@ -439,6 +463,14 @@
       { "key": "outer", "strike": { "ring": { "inner": 8, "radius": 20 } }, "range": [0, 18], "firm": true, "weight": 0,
         "windup": 1.9, "recover": 0.8, "damage": 34, "push": 1 }
     ],
+    "fame": {
+      "title": "who grows again what she has lost", "bell": true,
+      "fall": ["The fourth bell rings", "Mother Vetch lets her children go"],
+      "changes": [
+        { "line": "She comes apart, and every part is hers", "sound": "mother_vetch/part" },
+        { "line": "Her heart is open", "sound": "mother_vetch/exposed" }
+      ]
+    },
     "phases": [
       { "below": 1.0, "attacks": ["hearts", "hand", "lash", "embrace"], "first": "hearts" },
       { "below": 0.66, "attacks": ["hearts", "hand", "hand_back", "lash", "embrace", "part", "breath", "children"], "pause": 0.85, "armour": 0.7, "first": "part" },
@@ -516,6 +548,13 @@
       { "key": "rattle", "strike": { "call": { "foe": 1, "count": 4, "radius": 6, "most": 3 } }, "range": [0, 20], "firm": true, "needs": 1, "windup": 1.2, "recover": 0.6, "cooldown": 11 },
       { "key": "gather", "strike": { "aura": { "radius": 0, "heal": 0, "haste": 0 } }, "range": [0, 30], "arms": -2, "weight": 6, "windup": 1.6, "recover": 0.6, "cooldown": 1, "soft": 3 }
     ],
+    "fame": {
+      "title": "what the sexton could not bury", "bell": false,
+      "fall": ["The Heap lies still", "Every arm in it is at rest"],
+      "changes": [
+        { "line": "It rattles, and what lies about crawls to it", "sound": "the_heap/gather" }
+      ]
+    },
     "phases": [
       { "below": 1.0, "attacks": ["throw_arm", "embrace", "rattle", "gather"] },
       { "below": 0.5, "attacks": ["throw_arm", "embrace", "flail", "rattle", "gather"], "speed": 1.2, "pause": 0.75, "first": "rattle" }
@@ -533,6 +572,13 @@
       { "key": "baton", "strike": { "lane": { "length": 7, "width": 0.6 } }, "range": [0, 7], "firm": true, "windup": 0.7, "recover": 0.3, "cooldown": 1.5, "damage": 27, "push": 0.8 },
       { "key": "voices", "strike": { "call": { "foe": 1, "count": 4, "radius": 7, "most": 4, "stalls": "choir_stall" } }, "range": [0, 30], "firm": true, "weight": 0, "windup": 1.125, "recover": 0.3 }
     ],
+    "fame": {
+      "title": "who beats time for the dead", "bell": false,
+      "fall": ["Silence", "The Choirmaster has put down his baton"],
+      "changes": [
+        { "line": "He beats faster", "sound": "choirmaster/intro" }
+      ]
+    },
     "phases": [
       { "below": 1.0, "attacks": ["baton"] },
       { "below": 0.5, "attacks": ["baton"], "speed": 1.25, "pause": 0.6 }

@@ -8,7 +8,7 @@ use knell_sim::*;
 
 fn field(groups: &str) -> Table {
     let text = format!(
-        r#"{{ "id": 99, "key": "trial", "name": "Trial", "level": 1, "start": [2, 0],
+        r#"{{ "id": 99, "key": "trial", "name": "Trial", "line": "-", "level": 1, "start": [2, 0],
         "walk": [ {{ "poly": [[0,-14],[90,-14],[90,14],[0,14]] }} ],
         "waypoints": [ {{ "key": "in", "at": [2, 0] }} ], "groups": [ {groups} ] }}"#
     );

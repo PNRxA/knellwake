@@ -138,6 +138,7 @@
   "id": 12,
   "key": "graveyard",
   "level": 3,
+  "line": "Nobody sleeps.",
   "name": "The Sisters' Graveyard",
   "people": [
     {"at":[26,126],"says":[{"text":"act1/osk_graves"},{"fallen":true,"text":"act1/osk_fell"}],"who":"osk","yaw":40}

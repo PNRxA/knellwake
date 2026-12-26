@@ -618,7 +618,7 @@ impl Stage {
                     dir = from.map_or(dir, |f| v3(at - f).normalized_or_zero());
                 }
                 let dice = view.fx.rng.unit();
-                let lesser = def.is_some_and(|d| sounds::LESSER.contains(&d.key.as_str()));
+                let lesser = def.is_some_and(|d| d.is_boss() && !d.has_bell());
                 let how = if lesser {
                     Death::Burst
                 } else if boss {
@@ -764,19 +764,11 @@ impl Stage {
                 if let Some(a) = act {
                     view.act(id, a, 1.0);
                 }
-                self.hear(sounds::of_phase(key, *phase), 1.0, None);
-                let line = match (key, phase) {
-                    ("old_harrow", 1) => "What was bound in sheaves gets up for him",
-                    ("old_harrow", _) => "Old Harrow is alight. Keep off the stubble",
-                    ("wheelbearer", 1) => "He calls those who lie below",
-                    ("wheelbearer", _) => "The floor itself obeys the wheel",
-                    ("tidewife", 1) => "She calls the water",
-                    ("tidewife", _) => "She calls the drowned",
-                    ("the_heap", _) => "It rattles, and what lies about crawls to it",
-                    ("choirmaster", _) => "He beats faster",
-                    _ => return,
-                };
-                self.news.push((line.into(), GOLD));
+                let fame = c.foe(b.kind).and_then(|d| d.fame.as_ref());
+                if let Some(x) = fame.and_then(|f| f.changes.get(usize::from(*phase) - 1)) {
+                    self.hear(x.sound.as_str(), 1.0, None);
+                    self.news.push((x.line.clone(), GOLD));
+                }
             }
             ServerMsg::Area(a) => {
                 let new = a.cleared & !self.cleared;
@@ -974,8 +966,8 @@ impl Stage {
         self.rolls = false;
         self.lesser = m.foes.values().any(|f| {
             let awake = !matches!(f.snap.act, Does::Idle | Does::Hidden);
-            let key = c.foe(f.snap.kind).map_or("", |d| d.key.as_str());
-            awake && matches!(key, "the_heap" | "choirmaster" | "the_reeve")
+            let d = c.foe(f.snap.kind);
+            awake && d.is_some_and(|d| d.is_boss() && !d.has_bell())
         });
         // (Out of sight, not broken.)
         self.barrels.retain(|k, _| {

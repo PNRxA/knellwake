@@ -1,5 +1,5 @@
 {
-  "id": 2, "act": 2, "key": "rowanfall", "name": "Rowanfall", "level": 5,
+  "id": 2, "act": 2, "key": "rowanfall", "name": "Rowanfall", "line": "-", "level": 5,
   "start": [-5, 8],
   "walk": [
     { "poly": [[-12,-22],[-6,-28],[45,-28],[45,14],[-6,14],[-12,8]] },

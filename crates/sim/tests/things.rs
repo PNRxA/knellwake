@@ -8,7 +8,7 @@ use knell_sim::*;
 
 fn field(more: &str) -> Table {
     let text = format!(
-        r#"{{ "id": 99, "key": "trial", "name": "Trial", "level": 1, "start": [2, 0],
+        r#"{{ "id": 99, "key": "trial", "name": "Trial", "line": "-", "level": 1, "start": [2, 0],
         "walk": [ {{ "poly": [[0,-12],[60,-12],[60,12],[0,12]] }} ],
         "waypoints": [ {{ "key": "in", "at": [2, 0] }} ], {more} }}"#
     );
@@ -69,7 +69,7 @@ fn a_wall_that_would_cut_something_off_is_refused() {
         "groups": [ { "key": "g", "zone": [50, 0, 5], "rest": [2, 0], "waves": [[{ "foe": "gaunt", "at": [50, 0] }]] } ],
         "topples": [ { "at": [30, -3.8], "turn": 0, "many": 2, "wait": 1.2, "near": 5, "damage": 30 } ]"#;
     let text = format!(
-        r#"{{ "id": 99, "key": "trial", "name": "Trial", "level": 1, "start": [2, 0],
+        r#"{{ "id": 99, "key": "trial", "name": "Trial", "line": "-", "level": 1, "start": [2, 0],
         "walk": [ {{ "poly": [[0,-12],[60,-12],[60,12],[0,12]] }} ], {shut} }}"#
     );
     let why = Content::alone(&text).unwrap_err().to_string();
