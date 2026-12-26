@@ -125,13 +125,15 @@ impl Stage {
             let d = b - a;
             let at = a + d.normalized() * (speed * t).min(d.length());
             v.fx.fire_front(at, d, half, dt);
+            // as the game does it: whatever can burn within a circle behind the front, square by square
             let q = |x: f32| x.floor() + 0.5;
-            for i in -3..=3 {
-                let side = V3::new(d.z, 0.0, -d.x).normalized() * (i as f32);
-                let p = at - d.normalized() * 1.2 + side;
+            let mid = at - d.normalized() * 2.2;
+            for (i, j) in (-3..=3).flat_map(|i| (-3..=3).map(move |j| (i, j))) {
+                let p = mid + V3::new(i as f32, 0.0, j as f32);
                 let p = V3::new(q(p.x), 0.0, q(p.z));
-                if !v.fx.on_fire(p) {
-                    v.fx.burn(p, 0.5, 4.0);
+                let ragged = 2.6 + 0.7 * (p.x * 1.7 + p.z * 2.9).sin();
+                if p.distance_to(mid) < ragged && !v.fx.on_fire(p) {
+                    v.fx.burn(p, 0.5, 3.0);
                 }
             }
             for (k, at) in [(0.5f32, a.lerp(b, 0.62)), (1.6, a.lerp(b, 0.85))] {

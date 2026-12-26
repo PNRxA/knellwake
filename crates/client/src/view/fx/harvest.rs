@@ -458,17 +458,37 @@ impl Fx {
             b.node.set_global_transform(Transform3D::new(turn, at));
             let hot = 1.0 - sink;
             let along = turn * V3::RIGHT;
-            for i in 0..7u8 {
-                let d = (f32::from(i) * 0.618).fract();
-                let x = (f32::from(i) - 3.0) * 0.46;
+            // (most of it in the break and at one end; between them bare, glowing wood)
+            for i in 0..11u8 {
+                let k = f32::from(i);
+                let d = (k * 0.618 + b.yaw * 5.3).fract();
+                let own = (k * 0.377 + b.yaw * 2.1).rem_euclid(1.0);
+                let heart = if i < 5 { 0.05 } else { 1.15 * b.yaw.signum() };
+                let x = if i < 9 {
+                    heart + (own - 0.5) * 0.9 * (0.4 + d)
+                } else {
+                    (own - 0.5) * 2.8
+                };
                 let lick = if self.soft {
                     0.7
                 } else {
-                    (self.beat() * (0.5 + 0.4 * d) + d * 30.0).sin().abs()
+                    (self.beat() * (0.35 + 0.6 * d) + d * 30.0).sin().abs()
                 };
-                let tall = (0.22 + 0.34 * d + 0.18 * lick) * hot * (lies * 4.0).min(1.0);
-                let q = b.p + along * x + V3::UP * 0.24;
-                self.flame(q, tall * PPM_F, 4.0 + 2.5 * d, d * 3.0, r.fire, -0.4);
+                let big = if i % 4 == 0 {
+                    1.0
+                } else {
+                    0.12 + 0.5 * own * own
+                };
+                let tall = big * (0.42 + 0.50 * d + 0.22 * lick) * hot * (lies * 4.0).min(1.0);
+                let q = b.p + along * x + V3::new(0.0, 0.16 + 0.12 * own, 0.10 * (d - 0.5));
+                self.flame(
+                    q,
+                    tall * PPM_F,
+                    2.5 + 5.5 * big,
+                    d * 3.0,
+                    r.fire,
+                    -0.5 - 0.7 * own,
+                );
             }
             self.light(b.p + V3::UP * 0.8, 2.8, 1.0 * hot, Hue::Candle, false);
         }
@@ -510,19 +530,36 @@ impl Fx {
             front = true;
             let n = V3::new(x as f32, 0.0, z as f32);
             let along = V3::new(n.z, 0.0, n.x);
-            for i in 0..if thin { 2 } else { 4 } {
+            // The edge wanders inwards, never out over ground that does not burn: here it stands high and close, there it has
+            // nearly gone out. Neighbours ask the same slow waves, so it is one line and not a row of squares.
+            let wave = |w: V3| {
+                let a = (w.x * 0.83 + w.z * 1.31).sin() + (w.x * 1.9 - w.z * 0.7 + 2.0).sin();
+                0.5 + 0.25 * a
+            };
+            for i in 0..if thin { 2 } else { 5 } {
                 let r = dice(d as i32 * 7 + i);
-                let place = n * (0.30 + 0.34 * r) + along * ((i as f32 + r) * 0.25 - 0.5);
+                let s = dice(d as i32 * 7 + i + 90);
+                let side = (i as f32 + 0.5 + 1.3 * (s - 0.5)) * 0.2 - 0.5;
+                let at = q.p + along * side;
+                let w = wave(at);
+                if r < 0.34 - 0.5 * w {
+                    continue;
+                }
+                let place = n * (0.46 - 0.62 * (1.0 - w) * (0.4 + 0.6 * s) - 0.16 * r);
                 // tongues of very different height; each leaps up in its own time
-                let leap = (k * (0.5 + 0.5 * r) + r * 40.0).sin().abs();
-                let tall = (0.28 + 0.75 * r * r + 0.35 * leap) * u;
+                let leap = if self.soft {
+                    0.6
+                } else {
+                    (k * (0.35 + 0.65 * r) + r * 40.0).sin().abs()
+                };
+                let tall = (0.16 + (0.95 * r * r + 0.35 * leap) * (0.25 + 1.1 * w)) * u;
                 self.flame(
-                    q.p + place,
+                    at + place,
                     tall * PPM_F,
-                    4.0 + 3.5 * r,
-                    r * 3.0,
+                    3.0 + 5.0 * r * w,
+                    r * 3.0 + s,
                     fire,
-                    -0.5,
+                    -0.5 - 0.6 * s,
                 );
             }
         }

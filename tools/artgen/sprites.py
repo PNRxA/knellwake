@@ -98,6 +98,9 @@ def puff(name,frames,R0,R1,seed):
         if f==0: N=np.zeros((32,32)); [N.__setitem__(slice(None),np.maximum(N,1-np.hypot(cx-r.uniform(-12,12),cy-r.uniform(-12,12))/r.uniform(1.5,3.))) for _ in range(26)]
         # it frays from its foot upwards into flakes; no round holes and no inner lines, or one sees faces in it
         l[m&(g+.5*(1-N)-.35*(cy+u*2)/R<1.75*max(0,u-.22))]=-1
+        # and it is dust, not stone: only its core is dense, round that every other pixel, at the end every fourth
+        two=((X+Y)%2).astype(bool); four=(X%2==0)&(Y%2==0)
+        l[m&(g<.16+.62*u)&two]=-1; l[m&(g<-.35+1.0*u)&~four]=-1
         put(name,l)
 puff('dust',6,3.5,9.5,3); puff('dustS',5,2,5,4)
 def spk(name,rows): art(name,rows)
@@ -169,7 +172,7 @@ def smoke(frames=7):
         for a,b,q in C:
             x,y=(a*np.cos(t)-b*np.sin(t))*R,(a*np.sin(t)+b*np.cos(t))*R; d=1-np.hypot(cx-x,cy-y)/(R*q); hi=d>g; g=np.where(hi,d,g); top=np.where(hi,(cy-y)/(R*q),top)
         m=g>0; l=E(); l[m]=np.where(top<-.30,2.3,np.where(top<.42,1.5,.9))[m]; l[m&(top>.62)&(g<.30)]=3.0+.6*(1-u)
-        l[m&(g+.55*(1-N)<1.45*max(0,u-.25))]=-1; put('smoke',l)
+        l[m&(g+.55*(1-N)<1.45*max(0,u-.25))]=-1; l[m&(g<.08+.50*u)&((X+Y)%2).astype(bool)]=-1; put('smoke',l)
 smoke()
 Image.fromarray(A).save(D+'tex/atlas.kpng','PNG'); json.dump(IDX,open(D+'sprites.json','w')); print(n[0],'cells')
 # used part of each cell, so that plants need not draw empty card
