@@ -139,6 +139,11 @@ pub struct Smoke {
     fled_for: f32,
     /// Milliseconds of our own in the slowest frame since a certain moment.
     slowest: f64,
+    /// The last seconds: when, how much was lost, and where one was.
+    recent: VecDeque<(f32, f32, V2)>,
+    gaps: VecDeque<(f32, f32)>,
+    placed: f32,
+    seen_at: std::time::Instant,
     /// So many things in the bag and in the stash, for the pictures.
     things: usize,
     /// Seconds without music: now, and the longest.
@@ -348,6 +353,10 @@ impl Smoke {
             hurt_then: 0.0,
             fled_for: 0.0,
             slowest: 0.0,
+            recent: VecDeque::new(),
+            gaps: VecDeque::new(),
+            placed: 0.0,
+            seen_at: std::time::Instant::now(),
             things: num("things", 5000.0) as usize,
             silent: (0.0, 0.0, 0.0),
             all_heard: BTreeSet::new(),
@@ -419,6 +428,7 @@ impl Smoke {
         }
         self.report.first_fight.get_or_insert(self.t);
         self.hurt.0 += amount;
+        self.recent.push_back((self.t, amount, V2::ZERO));
         self.hurt.1 += amount;
     }
 
@@ -816,6 +826,20 @@ impl Smoke {
             self.silent.0 + self.t - self.silent.2
         };
         self.silent.2 = self.t;
+        // (Where one was, twice a second, and how long this client stood still by the clock of the wall.)
+        let now = std::time::Instant::now();
+        let gap = now.duration_since(self.seen_at).as_secs_f32();
+        self.seen_at = now;
+        if gap > 0.05 {
+            self.gaps.push_back((self.t, gap));
+        }
+        if let Some(r) = g.run.as_ref().filter(|_| self.t > self.placed + 0.5) {
+            self.placed = self.t;
+            self.recent.push_back((self.t, 0.0, r.hero.pos));
+        }
+        let old = self.t - 12.0;
+        self.recent.retain(|x| x.0 > old);
+        self.gaps.retain(|x| x.0 > old);
         if self.silent.0 > self.silent.1 {
             self.silent.1 = self.silent.0;
         }
@@ -1626,6 +1650,36 @@ impl Smoke {
                 h.pos.x,
                 h.pos.z,
                 near.count()
+            );
+            // Whether it was the things they wear, the number of enemies, or this client that is slow.
+            let mut foes: std::collections::BTreeMap<&str, usize> = Default::default();
+            for f in m.foes.values().filter(|f| !f.is_calm() && f.pos.dist(h.pos) < 16.0) {
+                if let Some(d) = g.content.foe(f.snap.kind) {
+                    *foes.entry(d.key.as_str()).or_default() += 1;
+                }
+            }
+            let gear = h.save.worn.iter().map(|i| format!("{}/{}", i.level, i.rarity));
+            let gear: Vec<String> = gear.collect();
+            let a = g.content.area(m.area.area).map_or(0, |a| a.def.level);
+            let tier = usize::from(m.tier);
+            let more = g.content.growth.tiers.get(tier).map_or(0, |t| t.levels);
+            let last = self.recent.iter().filter(|x| x.0 > self.t - 10.0);
+            let (blows, all) = last.fold((0, 0.0), |s, x| (s.0 + u32::from(x.1 > 0.0), s.1 + x.1));
+            let steps = self.recent.iter().filter(|x| x.0 > self.t - 10.0 && x.1 == 0.0);
+            let steps: Vec<V2> = steps.map(|x| x.2).collect();
+            let walked: f32 = steps.windows(2).map(|w| w[0].dist(w[1])).sum();
+            let friend = m.friends.values().map(|f| (f.info.downed, f.pos.dist(h.pos) as i32));
+            let friends: Vec<_> = friend.collect();
+            let gap = self.gaps.iter().filter(|x| x.0 > self.t - 10.0).map(|x| x.1);
+            let gap = gap.fold(0.0, f32::max);
+            godot_print!(
+                "SMOKE:   level {}, {:.0} health, {:.0} power, {:.0} % guard, {} nodes, things (level/quality) {gear:?}; enemies of level {} awake: {foes:?}; last 10 s: {blows} blows took {all:.0}, walked {walked:.0} m, longest pause of this client {gap:.2} s; friends (down, m away) {friends:?}",
+                h.save.sheet.level,
+                h.stats.hp,
+                h.stats.power,
+                h.stats.guard * 100.0,
+                h.save.learned.len(),
+                u16::from(a) + u16::from(more)
             );
         }
         self.was_down = h.downed;

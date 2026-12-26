@@ -49,7 +49,11 @@ pub fn tree(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
     let w = 456.0;
     let x = head(p, "Skills", w);
     let (free, learned) = (hero.save.free_points(), &hero.save.learned);
+    // (Points that are left when everything is learned are for nothing.)
+    let all = open_nodes(f.content, learned).next().is_none();
+    let free = if all { 0 } else { free };
     let s = match free {
+        0 if all => "Everything is learned".to_string(),
         0 => "You get a point each level".to_string(),
         1 => "1 point to spend".to_string(),
         n => format!("{n} points to spend"),
