@@ -587,10 +587,10 @@ impl Smoke {
         worst.sort_by(|a, b| a.rims.unwrap_or(1.0).total_cmp(&b.rims.unwrap_or(1.0)));
         let limit = worst[worst.len() / 20].rims.unwrap_or(1.0);
         // (In a long run by chance; in the recorded fights it has to hold.)
-        if limit < 0.85 && self.role == Role::Tapes {
+        if limit < 0.90 && self.role == Role::Tapes {
             let x = worst[0];
             godot_print!(
-                "SMOKE: in the worst twentieth only {:.0} % of the warnings are left (85 % is the limit); the worst: {:.0} % at {:.1} s, {}",
+                "SMOKE: in the worst twentieth only {:.0} % of the warnings are left (90 % is the limit); the worst: {:.0} % at {:.1} s, {}",
                 limit * 100.0,
                 x.rims.unwrap_or(1.0) * 100.0,
                 x.t,

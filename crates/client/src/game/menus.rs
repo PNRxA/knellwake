@@ -376,7 +376,10 @@ fn warden_line(p: &mut Pen, x: f32, y: f32, w: f32, c: &Character) {
     );
     let tw = p.width(Face::Small, &s);
     p.text(Face::Small, x + w - tw - 10.0, y + 16.0, &s, DIM);
-    if c.felled.iter().any(|a| a == "cloister") {
+    if c.felled
+        .iter()
+        .any(|a| a == "wheelbearer" || a == "cloister")
+    {
         p.icon("bell", x + w - tw - 36.0, y + 3.0);
     }
 }

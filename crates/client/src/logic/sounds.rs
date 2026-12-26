@@ -401,6 +401,21 @@ pub enum Mood {
     Defeat,
 }
 
+/// Those with a name on the screen who hold no bell.
+pub const LESSER: [&str; 3] = ["the_heap", "choirmaster", "the_reeve"];
+
+/// When a boss changes.
+pub fn of_phase(boss: &str, phase: u8) -> &'static str {
+    match boss {
+        "old_harrow" if phase > 1 => "old_harrow/ignite",
+        "old_harrow" => "old_harrow/idle",
+        "tidewife" => "tidewife/call",
+        "the_heap" => "the_heap/gather",
+        "choirmaster" => "choirmaster/intro",
+        _ => "wheelbearer/phase",
+    }
+}
+
 /// What an area sounds like: docs/AUDIO.md has the reasons.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Place {
@@ -563,6 +578,7 @@ pub fn piece(mood: Mood, area: &str, boss: &str, mended: usize) -> String {
         Mood::Explore => own(|p| p.explore),
         Mood::Combat => own(|p| p.combat),
         Mood::Lesser => "music/mini_boss".into(),
+        Mood::Boss | Mood::BossLate if LESSER.contains(&boss) => "music/mini_boss".into(),
         Mood::Boss => format!("music/{boss}"),
         // (Hers follows the water, not her wounds.)
         Mood::BossLate if boss == "tidewife" => "music/tidewife".into(),
@@ -735,6 +751,10 @@ mod tests {
             }
             has(of_blow(&f.key, false, false));
             of_fall(&f.key).into_iter().for_each(has);
+            if f.is_boss() && c.released(f.act) {
+                has(&format!("{}/intro", f.key));
+                (1..3).for_each(|p| has(of_phase(&f.key, p)));
+            }
         }
         let mut t = Throat::default();
         for v in [Voice::A, Voice::B] {
@@ -785,10 +805,12 @@ mod tests {
             // Every area that can be entered, with whoever is its boss.
             for a in c.areas.iter().filter(|a| c.released(a.def.act)) {
                 let spawns = a.def.groups.iter().flat_map(|g| g.waves.iter().flatten());
-                let mut foes = spawns.filter_map(|s| c.foes.iter().find(|f| f.key == s.foe));
-                let boss = foes.find(|f| f.is_boss()).map_or("wheelbearer", |f| &f.key);
-                for mended in [0, 3] {
-                    has(&piece(x, &a.def.key, boss, mended));
+                let foes = spawns.filter_map(|s| c.foes.iter().find(|f| f.key == s.foe));
+                let bosses = foes.filter(|f| f.is_boss()).map(|f| f.key.as_str());
+                for boss in bosses.chain(["wheelbearer"]) {
+                    for mended in [0, 3] {
+                        has(&piece(x, &a.def.key, boss, mended));
+                    }
                 }
             }
         }

@@ -607,7 +607,10 @@ impl Stage {
                     dir = from.map_or(dir, |f| v3(at - f).normalized_or_zero());
                 }
                 let dice = view.fx.rng.unit();
-                let how = if boss {
+                let lesser = def.is_some_and(|d| sounds::LESSER.contains(&d.key.as_str()));
+                let how = if lesser {
+                    Death::Burst
+                } else if boss {
                     Death::Wheel
                 } else if power >= 2.4 || power >= 1.7 && dice < 0.4 {
                     Death::Burst
@@ -736,28 +739,31 @@ impl Stage {
                 }
             }
             ServerMsg::Phase { enemy, phase, .. } if *phase > 0 => {
-                if let Some(b) = self.foes.get(enemy) {
-                    let harrow = c.foe(b.kind).is_some_and(|d| d.key == "old_harrow");
-                    let act = match (harrow, phase) {
-                        (false, _) => Act::WheelPhase,
-                        (true, 1) => Act::Rear,
-                        (true, _) => Act::Kindle,
-                    };
-                    view.act(b.id, act, 1.0);
-                    let name = c.foe(b.kind).map_or("", |d| d.key.as_str());
-                    let name = match name {
-                        "old_harrow" if *phase > 1 => "old_harrow/ignite".to_string(),
-                        "old_harrow" => "old_harrow/idle".to_string(),
-                        n => format!("{n}/phase"),
-                    };
-                    self.hear(name, 1.0, None);
+                let Some(b) = self.foes.get(enemy) else {
+                    return;
+                };
+                let (id, key) = (b.id, c.foe(b.kind).map_or("", |d| d.key.as_str()));
+                // (The others go on with what they do next.)
+                let act = match (key, phase) {
+                    ("wheelbearer", _) => Some(Act::WheelPhase),
+                    ("old_harrow", 1) => Some(Act::Rear),
+                    ("old_harrow", _) => Some(Act::Kindle),
+                    _ => None,
+                };
+                if let Some(a) = act {
+                    view.act(id, a, 1.0);
                 }
-                let area = c.area(m.area.area).map_or("", |a| a.def.key.as_str());
-                let line = match (area, phase) {
-                    ("rowanfall", 1) => "What was bound in sheaves gets up for him",
-                    ("rowanfall", _) => "Old Harrow is alight. Keep off the stubble",
-                    (_, 1) => "He calls those who lie below",
-                    _ => "The floor itself obeys the wheel",
+                self.hear(sounds::of_phase(key, *phase), 1.0, None);
+                let line = match (key, phase) {
+                    ("old_harrow", 1) => "What was bound in sheaves gets up for him",
+                    ("old_harrow", _) => "Old Harrow is alight. Keep off the stubble",
+                    ("wheelbearer", 1) => "He calls those who lie below",
+                    ("wheelbearer", _) => "The floor itself obeys the wheel",
+                    ("tidewife", 1) => "She calls the water",
+                    ("tidewife", _) => "She calls the drowned",
+                    ("the_heap", _) => "It rattles, and what lies about crawls to it",
+                    ("choirmaster", _) => "He beats faster",
+                    _ => return,
                 };
                 self.news.push((line.into(), GOLD));
             }

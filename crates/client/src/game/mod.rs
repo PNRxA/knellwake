@@ -36,6 +36,7 @@ use crate::logic::buttons::{Action, Button, Buttons, key, name};
 use crate::logic::chart::Sheet;
 use crate::logic::saves::{Character, Place, Saves};
 use crate::logic::settings::Settings;
+use crate::logic::sounds::LESSER;
 use crate::logic::sounds::{self, Mood, piece};
 use crate::logic::talk::{self, Line, Talk};
 use crate::net::{self, Notice, Session, Show, State};
@@ -122,6 +123,8 @@ struct Game {
     trouble: String,
     time: f32,
     talk: Talk,
+    /// Who was last up of those with a name on the screen.
+    boss: String,
     /// The event that would ask us something here.
     question: Option<usize>,
     chart: Charts,
@@ -406,6 +409,7 @@ impl Game {
             time: 0.0,
             talk: Talk::default(),
             question: None,
+            boss: "wheelbearer".into(),
             chart: Charts::default(),
             asks: None,
             going: None,
@@ -1284,29 +1288,19 @@ impl Game {
                     let m = &r.session.mirror;
                     if let ServerMsg::Death { kind, .. } = &msg {
                         r.save_in.get_or_insert(6.0);
-                        if c.foe(*kind).is_some_and(FoeDef::is_boss) {
-                            r.won = 9.0;
-                            let a = c.area(m.area.area);
-                            let key = a.map_or("", |a| a.def.key.as_str());
-                            if !r.felled.iter().any(|f| f == key) {
-                                r.felled.push(key.to_owned());
+                        let boss = c.foe(*kind).filter(|d| d.is_boss());
+                        if let Some((d, (name, line))) =
+                            boss.and_then(|d| Some((d, fallen(&d.key)?)))
+                        {
+                            // (Those who hold a bell; the lesser ones have a word, but no bell rings.)
+                            if !LESSER.contains(&d.key.as_str()) {
+                                r.won = 9.0;
+                                if !r.felled.contains(&d.key) {
+                                    r.felled.push(d.key.clone());
+                                }
                             }
                             r.save_in = Some(0.5);
-                            self.hud.banner = Some((
-                                if key == "rowanfall" {
-                                    "The second bell rings"
-                                } else {
-                                    "The first bell rings"
-                                }
-                                .into(),
-                                if key == "rowanfall" {
-                                    "Old Harrow lies down in his own furrow"
-                                } else {
-                                    "The Wheelbearer has laid down his wheel"
-                                }
-                                .into(),
-                                -2.2,
-                            ));
+                            self.hud.banner = Some((name.into(), line.into(), -2.2));
                         }
                     }
                     // The story, and how far an area is.
@@ -1676,16 +1670,16 @@ impl Game {
         );
         self.audio
             .hold("thing/barrel_loop", on(self.stage.rolls, 0.8), 0.2);
-        let spawns = area
-            .def
-            .groups
-            .iter()
-            .flat_map(|g| g.waves.iter().flatten());
-        let boss = spawns
-            .filter_map(|s| self.content.foes.iter().find(|f| f.key == s.foe))
-            .find(|f| f.is_boss())
-            .map_or("wheelbearer", |f| f.key.as_str());
-        let piece = piece(self.mood(), &area.def.key, boss, mended);
+        // (An area may have several: the one who is up.)
+        let boss = run.and_then(|r| {
+            let m = &r.session.mirror;
+            let f = m.foes.get(&m.area.boss?.enemy)?;
+            Some(self.content.foe(f.snap.kind)?.key.clone())
+        });
+        if let Some(b) = boss {
+            self.boss = b;
+        }
+        let piece = piece(self.mood(), &area.def.key, &self.boss, mended);
         self.audio.step(dt, &piece);
     }
 
@@ -2089,13 +2083,47 @@ fn boss_line(key: &str) -> &'static str {
     match key {
         "wheelbearer" => "bound to what broke him",
         "old_harrow" => "who ploughs what nobody will sow",
+        "tidewife" => "who will not let the drowned go",
+        "the_heap" => "what the sexton could not bury",
+        "choirmaster" => "who beats time for the dead",
         _ => "",
     }
+}
+
+/// What is said when a boss has fallen.
+fn fallen(key: &str) -> Option<(&'static str, &'static str)> {
+    Some(match key {
+        "wheelbearer" => (
+            "The first bell rings",
+            "The Wheelbearer has laid down his wheel",
+        ),
+        "old_harrow" => (
+            "The second bell rings",
+            "Old Harrow lies down in his own furrow",
+        ),
+        "tidewife" => ("The third bell rings", "The Tidewife lets the water go"),
+        "the_heap" => ("The Heap lies still", "Every arm in it is at rest"),
+        "choirmaster" => ("Silence", "The Choirmaster has put down his baton"),
+        _ => return None,
+    })
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn everybody_with_a_name_has_a_line_when_they_rise_and_when_they_fall() {
+        let c = Content::game().unwrap();
+        let released = c.foes.iter().filter(|f| c.released(f.act) && f.is_boss());
+        for f in released {
+            assert!(
+                fallen(&f.key).is_some() && !boss_line(&f.key).is_empty(),
+                "{}",
+                f.key
+            );
+        }
+    }
 
     #[test]
     fn the_hint_comes_once_in_a_fight_and_not_in_a_gentle_game() {
