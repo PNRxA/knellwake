@@ -68,7 +68,8 @@ Each level gives a point for the **tree** (in the menu, when no enemy is near). 
 them you can travel to any other that is awake, or to a friend, put things into the **stash**, sell them for gold, have the
 **smith** change one value of a thing, and begin a harder **night** once the boss has fallen.
 
-## The three acts
+## The acts
+The first release has acts 1 and 2. Act 3 comes as an update, and wardens keep everything.
 **Saint Ebb's Cloister**, eight maps: the Lych Lane, the Gatehouse, the Almonry, the Sisters' Graveyard, the Cloister, the
 Scriptorium, the Undercroft and the Belfry Court. The Gatehouse is the safe place; people you have helped move in there, a
 smith and a mule with your stash among them.
@@ -81,11 +82,6 @@ smith and a mule with your stash among them.
 * Furrows slow you down. Spilt must is slippery and hurts nobody.
 * When the wind rises it is announced; get behind something solid.
 * Some scarecrows are not scarecrows.
-
-**Saltmere**
-* The sea rises and falls. At low water the flats lead everywhere; at high water only stone is dry, and rafts float. A line of
-  foam shows that it turns.
-* Cocklers come only out of sand. Between two Netmenders hangs a net.
 
 ## Friends
 Released versions can do this at once. One built from the source needs the address of a [Lilypad](https://github.com/PNRxA/lilypad)

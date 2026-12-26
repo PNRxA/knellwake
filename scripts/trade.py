@@ -12,5 +12,7 @@ def owns(path):
 (a, ga, _), (b, gb, _), (c, gc, oc), (d, gd, od) = map(owns, sys.argv[1:5])
 print(f"before {sum(a.values())}+{sum(b.values())} things, {ga}+{gb} gold; after {sum(c.values())}+{sum(d.values())} things, {gc}+{gd} gold; put aside {oc}+{od}")
 lost, twice = (a + b) - (c + d), (c + d) - (a + b)
-if lost or twice or ga + gb != gc + gd or oc + od:
+# (In a fight there is gold to be won.)
+wrong = gc + gd < ga + gb if "--earns" in sys.argv else ga + gb != gc + gd
+if lost or twice or wrong or oc + od:
     sys.exit(f"WRONG: {sum(lost.values())} things lost, {sum(twice.values())} twice, gold {gc + gd - ga - gb:+}, put aside {oc + od}")

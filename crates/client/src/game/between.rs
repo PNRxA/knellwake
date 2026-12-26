@@ -394,22 +394,25 @@ fn stone_name(key: &str) -> String {
 const MAP: (f32, f32) = (470.0, 226.0);
 
 /// Where the places of the vale lie on its map, as parts of the paper, and which way leads to them.
-const VALE: [(&str, f32, f32, &str); 15] = [
-    ("lych_lane", 0.08, 0.84, ""),
-    ("gatehouse", 0.23, 0.70, "lych_lane"),
-    ("almonry", 0.42, 0.85, "gatehouse"),
-    ("graveyard", 0.62, 0.83, "almonry"),
-    ("cloister", 0.57, 0.58, "graveyard"),
-    ("scriptorium", 0.80, 0.70, "cloister"),
-    ("undercroft", 0.82, 0.44, "scriptorium"),
-    ("belfry_court", 0.61, 0.32, "undercroft"),
-    ("drove_road", 0.42, 0.44, "belfry_court"),
-    ("rowan_inn", 0.21, 0.45, "drove_road"),
-    ("orchards", 0.07, 0.36, "rowan_inn"),
-    ("root_cellar", 0.07, 0.12, "orchards"),
-    ("mill_brook", 0.22, 0.20, "orchards"),
-    ("rowanfall", 0.41, 0.13, "mill_brook"),
-    ("saltmere", 0.90, 0.13, "rowanfall"),
+const VALE: [(&str, f32, f32, &str); 18] = [
+    ("lych_lane", 0.07, 0.86, ""),
+    ("gatehouse", 0.19, 0.72, "lych_lane"),
+    ("almonry", 0.36, 0.87, "gatehouse"),
+    ("graveyard", 0.55, 0.87, "almonry"),
+    ("cloister", 0.53, 0.66, "graveyard"),
+    ("scriptorium", 0.69, 0.71, "cloister"),
+    ("undercroft", 0.88, 0.66, "scriptorium"),
+    ("belfry_court", 0.77, 0.43, "undercroft"),
+    ("drove_road", 0.57, 0.39, "belfry_court"),
+    ("rowan_inn", 0.37, 0.50, "drove_road"),
+    ("orchards", 0.20, 0.47, "rowan_inn"),
+    ("root_cellar", 0.07, 0.545, "orchards"),
+    ("mill_brook", 0.08, 0.30, "orchards"),
+    ("rowanfall", 0.21, 0.17, "mill_brook"),
+    ("rookery", 0.39, 0.14, "rowanfall"),
+    ("hollow_elm", 0.38, 0.33, "rookery"),
+    ("tithe_barn", 0.58, 0.14, "rookery"),
+    ("threshing_hill", 0.78, 0.17, "tithe_barn"),
 ];
 
 /// What stands there, small: `#` ink, `+` wood, `o` light, `r` red, `g` green, `w` water.
@@ -559,16 +562,49 @@ fn drawing(key: &str) -> &'static [&'static str] {
             " o o o  o o o  ",
             "+ + + + + + + +",
         ],
-        // A boat that lies on the sand.
-        "saltmere" => &[
-            "      #        ",
-            "      #o       ",
-            "      #ooo     ",
-            "      #oooo    ",
-            " ##   #    ##  ",
-            "  #+++++++++#  ",
-            "   #########   ",
-            "w www wwww wwww",
+        // A bare tree full of nests.
+        "rookery" => &[
+            " ##  #   ## #  ",
+            "  #o##  #o##   ",
+            "   ##  # #  ## ",
+            " ## ## ## ##o# ",
+            " #o# ###### ## ",
+            "  ##  ###      ",
+            "      ##       ",
+            "      ##       ",
+            "  gggg##ggggg  ",
+        ],
+        "hollow_elm" => &[
+            "    ggggggg    ",
+            "  gggggggggg   ",
+            " ggggggggggggg ",
+            "  gggg##ggggg  ",
+            "     #++#      ",
+            "     #oo#      ",
+            "     #oo#      ",
+            "    ##oo##     ",
+            "  ggggggggggg  ",
+        ],
+        "tithe_barn" => &[
+            "     ######    ",
+            "   ##++++++##  ",
+            "  #++++++++++# ",
+            " ##############",
+            "  #+#+####+#+# ",
+            "  #+#+#oo#+#+# ",
+            "  #+#+#oo#+#+# ",
+            "  ####oooo#### ",
+        ],
+        // A bell between two posts, on a hill.
+        "threshing_hill" => &[
+            "    #######    ",
+            "    # +#+ #    ",
+            "    # ### #    ",
+            "    # +++ #    ",
+            "    #     #    ",
+            "   ggggggggg   ",
+            " ggg o o o ggg ",
+            "gg o o o o o gg",
         ],
         _ => &["  ##  ", " #++# ", " #### "],
     }
@@ -636,10 +672,11 @@ fn vale(p: &mut Pen, f: &Facts, (m, hero, seen): (&Mirror, &Hero, &Seen), out: &
     const BLANK: u32 = 0xdccca6;
     const PAPER: u32 = 0xc2ab7c;
     const FAINT: u32 = 0x8d7a58;
-    let x = head(p, "The Vale", MAP.0);
+    let wide = (p.w - 40.0).min(600.0);
+    let x = head(p, "The Vale", wide);
     let y = 44.0;
     let at =
-        |v: &(&str, f32, f32, &str)| ((x + v.1 * MAP.0).round(), (y + 6.0 + v.2 * 216.0).round());
+        |v: &(&str, f32, f32, &str)| ((x + v.1 * wide).round(), (y + 6.0 + v.2 * 216.0).round());
     let places: Vec<_> = VALE
         .iter()
         .filter(|v| f.built.iter().any(|b| b == v.0))
@@ -651,7 +688,7 @@ fn vale(p: &mut Pen, f: &Facts, (m, hero, seen): (&Mirror, &Hero, &Seen), out: &
         .map(|v| at(v))
         .collect();
     // Land that nobody has seen is blank paper; the edge between them is torn, always the same way.
-    p.fill(x, y, MAP.0, HIGH, BLANK, 1.0);
+    p.fill(x, y, wide, HIGH, BLANK, 1.0);
     let rough = |a: f32, b: f32| 7.0 * (a * 0.13).sin() + 5.0 * (b * 0.21 + a * 0.05).sin();
     let drawn = |q: (f32, f32)| {
         let far = |b: &(f32, f32)| ((q.0 - b.0) * 0.82).hypot(q.1 - b.1);
@@ -663,13 +700,13 @@ fn vale(p: &mut Pen, f: &Facts, (m, hero, seen): (&Mirror, &Hero, &Seen), out: &
     for i in 0..(HIGH / ROW) as i32 {
         let qy = y + i as f32 * ROW;
         let mut from = None;
-        for k in 0..=(MAP.0 / STEP) as i32 {
+        for k in 0..=(wide / STEP) as i32 {
             let qx = x + k as f32 * STEP;
-            let on = qx < x + MAP.0 && drawn((qx, qy));
+            let on = qx < x + wide && drawn((qx, qy));
             match (from, on) {
                 (None, true) => from = Some(qx),
                 (Some(a), false) => {
-                    let to = qx.min(x + MAP.0);
+                    let to = qx.min(x + wide);
                     p.fill(a, qy, to - a, ROW, PAPER, 1.0);
                     p.fill(a, qy, 1.0, ROW, FAINT, 1.0);
                     p.fill(to - 1.0, qy, 1.0, ROW, FAINT, 1.0);
@@ -692,7 +729,7 @@ fn vale(p: &mut Pen, f: &Facts, (m, hero, seen): (&Mirror, &Hero, &Seen), out: &
     for i in 0..120 {
         let u = i as f32 / 120.0;
         let q = (
-            (x + MAP.0 * (0.315 + 0.012 * (u * 11.0).sin())).round(),
+            (x + wide * (0.288 + 0.008 * (u * 11.0).sin())).round(),
             (y + (HIGH - 2.0) * u).round(),
         );
         if drawn(q) {
@@ -709,12 +746,12 @@ fn vale(p: &mut Pen, f: &Facts, (m, hero, seen): (&Mirror, &Hero, &Seen), out: &
         (9.0, 2.0),
         (10.0, 3.0),
     ];
-    for i in 0..300 {
+    for i in 0..360 {
         let q = (
-            (x + rng.range(6.0, MAP.0 - 14.0)).round(),
+            (x + rng.range(6.0, wide - 14.0)).round(),
             (y + rng.range(6.0, HIGH - 8.0)).round(),
         );
-        let river = (q.0 - x - MAP.0 * 0.32).abs() < 12.0;
+        let river = (q.0 - x - wide * 0.293).abs() < 12.0;
         if river || !free(q) || !drawn(q) || !drawn((q.0 + 10.0, q.1)) {
             continue;
         }
@@ -800,21 +837,21 @@ fn vale(p: &mut Pen, f: &Facts, (m, hero, seen): (&Mirror, &Hero, &Seen), out: &
             sign(p.hud, &mut p.o, px, above, Sign::Me);
         }
         let name = if k.been { of(v.0) } else { "?" };
-        let wide = p.width(Face::Small, name);
+        let long = p.width(Face::Small, name);
         let ground = if drawn((px, py + 12.0)) { PAPER } else { BLANK };
         p.fill(
-            (px - wide / 2.0 - 2.0).round(),
+            (px - long / 2.0 - 2.0).round(),
             py + 7.0,
-            wide + 4.0,
+            long + 4.0,
             10.0,
             ground,
             1.0,
         );
         if h.on {
             let c = if k.done { 0x2f8f63 } else { RED };
-            p.fill((px - wide / 2.0).round(), py + 17.0, wide, 1.0, c, 1.0);
+            p.fill((px - long / 2.0).round(), py + 17.0, long, 1.0, c, 1.0);
         }
-        p.text(Face::Small, px - wide / 2.0, py + 14.0, name, DARK);
+        p.text(Face::Small, px - long / 2.0, py + 14.0, name, DARK);
         // Done: a tick; and a dot for each side story, full when it is done.
         let mut dx = (px - (k.side.1 as f32 * 5.0 + if k.done { 7.0 } else { 0.0 }) / 2.0).round();
         if k.done {
@@ -1287,6 +1324,37 @@ mod tests {
 #[cfg(test)]
 mod vale_tests {
     use super::*;
+
+    /// Whoever adds an area puts it on the map, with a drawing, and where no name lies over another.
+    #[test]
+    fn every_place_of_both_acts_is_on_the_map_of_the_vale() {
+        let c = Content::everything().unwrap();
+        for a in c.areas.iter().filter(|a| a.def.act <= 2) {
+            let k = &a.def.key;
+            let v = VALE.iter().find(|v| v.0 == *k);
+            let v = v.unwrap_or_else(|| panic!("{k} is not on the map"));
+            assert!(drawing(k).len() > 4, "{k} has no drawing");
+            assert!(v.3.is_empty() || VALE.iter().any(|w| w.0 == v.3), "{k}");
+        }
+        // (Letters are about five wide; drawing and marks belong to the name.)
+        let half = |key: &str| {
+            let a = c.area_by_key(key);
+            a.map_or(0, |a| a.def.name.len()) as f32 * 2.7
+        };
+        for (i, v) in VALE.iter().enumerate() {
+            let x = v.1 * 600.0;
+            assert!(
+                x > half(v.0) && x + half(v.0) < 600.0,
+                "{}: over the edge",
+                v.0
+            );
+            for w in &VALE[i + 1..] {
+                let (dx, dy) = ((v.1 - w.1).abs() * 600.0, (v.2 - w.2).abs() * 216.0);
+                let apart = dx > half(v.0) + half(w.0) || dy > 34.0;
+                assert!(apart, "{} and {}", v.0, w.0);
+            }
+        }
+    }
 
     #[test]
     fn every_place_of_this_release_is_on_the_map_of_the_vale() {

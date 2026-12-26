@@ -1755,6 +1755,17 @@ impl Game {
         let deep = depth == Some(knell_sim::Depth::Deep) && sea.is_some();
         self.audio.hold("world/current_loop", on(deep, 0.8), 0.8);
         // The Tidewife's two pieces are one: which of them one hears is up to the water.
+        let conducts = |f: &knell_sim::FoeView| {
+            let beats = self
+                .content
+                .foe(f.snap.kind)
+                .is_some_and(|d| d.beat.is_some());
+            beats && !matches!(f.snap.act, Does::Idle | Does::Hidden)
+        };
+        self.audio.time_of = run.and_then(|r| {
+            let m = &r.session.mirror;
+            m.foes.values().any(conducts).then_some(m.now / 1000.0)
+        });
         self.audio.pair = sea.map(|s| ("music/tidewife", "music/tidewife_high", s.level));
         let wind = self.stage.wind;
         self.audio.hold(

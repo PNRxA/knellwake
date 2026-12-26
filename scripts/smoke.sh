@@ -7,6 +7,7 @@
 #   scripts/smoke.sh sight [outdir]      recorded fights, always the same: how well one sees the warden and the warnings (the worst pictures into outdir)
 #   scripts/smoke.sh tapes               records them anew (after a change of the protocol)
 #   scripts/smoke.sh area <key:level> [outdir]   one area, by somebody who comes there with things of that level
+#   scripts/smoke.sh tour                from waystone to waystone through all areas: how long each way is dark, and why
 #   scripts/smoke.sh killed              the game is killed at six moments and begun again: nothing is lost
 #   scripts/smoke.sh broken              breaks one thing after the other on purpose: each check has to notice
 #   scripts/smoke.sh short               title, menus, bag, settings: for CI
@@ -84,6 +85,7 @@ broken)
   try unhurt "nothing has hurt" --smoke=solo --begin=almonry:2 --only=1 --break=unhurt
   try mute "never heard" --smoke=solo --begin=almonry:2 --only=1 --break=mute
   keep; exit $BAD ;;
+tour) "$ROOT/scripts/play.sh" 1200 "$T/tour.log" --smoke=solo --tour=1 --begin=gatehouse:7 --seed=5 --shots=none ${QUALITY:+--quality=$QUALITY} --user="$T/u"; RC=$?; keep; exit $RC ;;
 tapes)
   # From the areas in which these fights are; whoever plays has things of that level.
   mkdir -p "$ROOT/crates/client/tests/tapes"; BAD=0
@@ -125,18 +127,19 @@ together|trade)
       local D=$T/$1; shift; mkdir -p "$D"; rm -f "$T/code"; local P N=() R=0
       for P in "$@"; do
         local ME=${P%%:*} ROLE=join; [ "$ME" = ada ] && ROLE=host
-        MORE="--begin=gatehouse:7 ${P#*:}" client "$ME" $ROLE 5 3 "${D##*/}/$ME"; N+=("${PIDS[-1]}:$ME")
+        MORE="--begin=${AT_AREA:-gatehouse:7} ${P#*:}" client "$ME" $ROLE 5 3 "${D##*/}/$ME"; N+=("${PIDS[-1]}:$ME")
       done
       for P in "${N[@]}"; do heard "${P#*:}" "a friend is here"; cp "$D/${P#*:}/characters/warden-1.json" "$D/${P#*:}.before.json"; done
       for P in "${N[@]}"; do wait "${P%%:*}" || { echo "${D##*/}: ${P#*:} failed"; R=1; }; mv "$T/${P#*:}.log" "$T/${D##*/}-${P#*:}.log"; done; keep
       set -- "${N[@]#*:}"
-      while [ $# -gt 1 ]; do echo -n "${D##*/}: "; "$ROOT/scripts/trade.py" "$D/$1.before.json" "$D/$2.before.json" "$D/$1/characters/warden-1.json" "$D/$2/characters/warden-1.json" || R=1; shift 2; done
+      while [ $# -gt 1 ]; do echo -n "${D##*/}: "; "$ROOT/scripts/trade.py" "$D/$1.before.json" "$D/$2.before.json" "$D/$1/characters/warden-1.json" "$D/$2/characters/warden-1.json" ${EARNS:-} || R=1; shift 2; done
       return $R
     }
-    for W in ${HOW-pad full far four}; do
+    for W in ${HOW-pad full far four fight}; do
       case $W in
       four) trades four "ada:--trade=1 --name=Ada --friend=Bryn" "bryn:--trade=1 --name=Bryn --friend=Ada" "cyd:--trade=1 --name=Cyd --friend=Dara" "dara:--trade=1 --name=Dara --friend=Cyd" || BAD=1 ;;
       pad) trades pad "ada:--trade=1 --pad=1" "bryn:--trade=1 --pad=1" || BAD=1 ;;
+      fight) AT_AREA=almonry:7 EARNS=--earns trades fight "ada:--trade=fight" "bryn:--trade=fight" || BAD=1 ;;
       full|far) trades $W "ada:--trade=$W" "bryn:--trade=$W" || BAD=1 ;;
       esac
     done
@@ -204,5 +207,5 @@ together|trade)
   # A code belongs into no log, with or without its dash.
   if grep -qiE "$CODE|${CODE//-/}" "$T"/*.log; then echo "the code is in a log"; exit 1; fi
   echo "host $RA, guest $RB"; [ $RA = 0 ] && [ $RB = 0 ] ;;
-*) sed -n 2,17p "$0"; exit 1 ;;
+*) sed -n 2,18p "$0"; exit 1 ;;
 esac

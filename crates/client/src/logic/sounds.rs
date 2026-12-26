@@ -18,6 +18,9 @@ pub struct Sound {
     pub bpm: Option<f64>,
     #[serde(default)]
     pub first_beat_s: Option<f64>,
+    /// The strong beat of a piece somebody beats time to: the first, and from one to the next.
+    pub count_first_s: Option<f64>,
+    pub count_every_s: Option<f64>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -541,6 +544,13 @@ pub struct Director {
     since: f32,
 }
 
+/// By how many seconds a piece is late (below 0: early) for whoever strikes each time the clock of the world is a multiple of
+/// `every`. `heard`: which place of the piece is heard at the time `now`.
+pub fn off_beat(heard: f64, first: f64, every: f64, now: f64) -> f64 {
+    let off = (now - (heard - first)).rem_euclid(every);
+    if off > every / 2.0 { off - every } else { off }
+}
+
 impl Director {
     /// `pos`: where the piece that is playing is. A change comes on a beat.
     pub fn step(&mut self, dt: f32, want: &str, m: &Manifest, pos: f64) -> Option<Change> {
@@ -833,6 +843,27 @@ mod tests {
         // A warning is heard whatever else goes on, also from afar.
         assert!(c.pick(&m, "penitent/telegraph", 304.5, 25.0, 1.0).is_some());
         assert!(c.pick(&m, "gaunt/hurt", 304.5, 25.0, 1.0).is_none());
+    }
+
+    #[test]
+    fn the_choirmaster_strikes_on_the_beat_of_his_music() {
+        let (m, c) = (manifest(), Content::game().unwrap());
+        let piece = &m.sounds["music/mini_boss"];
+        let (first, every) = (piece.count_first_s.unwrap(), piece.count_every_s.unwrap());
+        let him = c.foes.iter().find(|f| f.key == "choirmaster").unwrap();
+        // The piece and he have the same time, and its loop does not break it.
+        let secs = f64::from(him.beat.as_ref().unwrap().secs);
+        assert!((secs - every).abs() < 1e-6);
+        let turns = (f64::from(piece.seconds[0]) - piece.loop_start_s) / every;
+        assert!((turns - turns.round()).abs() < 1e-3, "{turns}");
+        // Begun where it should be it is on time, and stays so.
+        for now in [0.0, 1.0, 2.99, 3.0, 125.4] {
+            let from = first + f64::rem_euclid(now, every);
+            assert!(off_beat(from, first, every, now).abs() < 1e-9);
+            assert!(off_beat(from + 60.0, first, every, now + 60.0).abs() < 1e-9);
+            assert!((off_beat(from - 0.2, first, every, now) - 0.2).abs() < 1e-9);
+            assert!((off_beat(from + 0.2, first, every, now) + 0.2).abs() < 1e-9);
+        }
     }
 
     #[test]

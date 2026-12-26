@@ -5,6 +5,7 @@
 //! the screens. Fixed steps and a fixed seed give the same pictures every time, as long as one plays alone.
 
 mod dealers;
+mod tour;
 
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 
@@ -116,6 +117,8 @@ pub struct Smoke {
     boss: Option<(String, f32, Vec<String>)>,
     /// Trades instead of fighting.
     dealer: Option<dealers::Dealer>,
+    /// Travels from waystone to waystone instead.
+    tour: Option<tour::Tour>,
     /// When the boss got up.
     rose: f32,
     /// Between two maps: when this frame began, and of each frame how long all of it was, our own part up to the figures, and all of our own part, in ms.
@@ -182,6 +185,15 @@ impl Smoke {
         let Some((key, _, told)) = &mut self.boss else {
             return;
         };
+        // (Only as fast as the clock on the wall: a world that runs ahead leaves its music behind.)
+        if self.steps == 1
+            && let Some((off, held)) = g.audio.off.filter(|o| o.1 > 1.0)
+        {
+            let at = format!("ms after {} s", (held / 10.0) as u32 * 10);
+            if !told.iter().any(|t| t.ends_with(&at)) {
+                told.push(format!("music off the beat by {:.0} {at}", off * 1000.0));
+            }
+        }
         let mut now: Vec<String> = g.audio.loops().map(str::to_owned).collect();
         now.retain(|n| n.starts_with("music/"));
         let own = |n: &&String| n.split('/').next() == Some(key.as_str());
@@ -294,6 +306,7 @@ impl Smoke {
             leaves: String::new(),
             heard: BTreeSet::new(),
             boss: None,
+            tour: args.contains_key("tour").then(tour::Tour::default),
             dealer: args.get("trade").map(|t| {
                 let (name, friend) = (args.get("name"), args.get("friend"));
                 dealers::Dealer::new(t, role == Role::Host, name, friend)
@@ -330,7 +343,7 @@ impl Smoke {
         if self.role == Role::Tapes {
             return Some(self.inputs.pop_front().unwrap_or_default());
         }
-        if self.dealer.is_some() {
+        if self.tour.is_some() || self.dealer.as_ref().is_some_and(|d| !d.walks()) {
             return None;
         }
         let mut i = self.playing.then(|| self.bot.think(1.0 / 60.0, c, h, m))?;
@@ -367,7 +380,10 @@ impl Smoke {
 
     /// Whether it wants to take up what lies there.
     pub fn takes(&self) -> bool {
-        self.playing && !self.player.by_hand() && (self.t * 4.0) as i32 % 2 == 0
+        self.playing
+            && self.dealer.is_none()
+            && !self.player.by_hand()
+            && (self.t * 4.0) as i32 % 2 == 0
     }
 
     /// Takes the picture of this moment, if it is wanted and has not been taken.
@@ -802,6 +818,9 @@ impl Smoke {
         if self.dealer.is_some() {
             return self.deal(g, dt);
         }
+        if self.tour.is_some() {
+            return self.tour(g, dt);
+        }
         let meant = self.meant.take();
         let ok = self.player.before(g, meant, dt);
         let ok = ok.and_then(|()| self.player.check(g, dt));
@@ -936,6 +955,9 @@ impl Smoke {
                     && let Err(e) = Self::somebody_at(g, &key, level).and_then(|()| {
                         if self.dealer.is_some() {
                             self.furnish(g)?;
+                        }
+                        if self.tour.is_some() {
+                            Self::all_ways(g)?;
                         }
                         Ok(())
                     })
