@@ -171,6 +171,9 @@ impl Run {
             self.events[i] = g;
             if done {
                 self.won.push(i);
+                if let Some(d) = e.carry.as_ref().filter(|_| e.fire > 0.0) {
+                    self.ignite(area, at, d.to, e.fire);
+                }
                 self.foes
                     .retain(|f| f.group != EVENT + i || f.awake && f.act == Act::Riding);
                 self.gates(c);

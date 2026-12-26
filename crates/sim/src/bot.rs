@@ -139,10 +139,10 @@ impl Bot {
             return input;
         }
         let level = m.level(c);
-        let warded = m
-            .foes
-            .values()
-            .any(|f| c.foe(f.snap.kind).is_some_and(|d| d.key == "heartroot"));
+        let warded = m.foes.values().any(|f| {
+            c.foe(f.snap.kind)
+                .is_some_and(|d| ["heartroot", "nest_root"].contains(&d.key.as_str()))
+        });
         // How far away it seems: what matters comes first, what does not is no target.
         let far = |f: &&crate::mirror::FoeView| {
             let d = c.foe(f.snap.kind)?;
@@ -161,7 +161,7 @@ impl Bot {
                     return None;
                 }
                 "candle" | "boxstump" => off - 6.0,
-                "heartroot" => off - 12.0,
+                "heartroot" | "nest_root" => off - 12.0,
                 "root" if off > 3.4 => return None,
                 "creel" if off > 2.6 => return None,
                 "shriekroot" | "wine_barrel" => return None,

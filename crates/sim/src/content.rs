@@ -14,7 +14,7 @@ use crate::ground::Ground;
 pub use crate::growth::*;
 pub use crate::tide::{FlatDef, RaftDef, TideDef, Waters};
 
-const FILES: [&str; 20] = [
+const FILES: [&str; 23] = [
     include_str!("../../../godot/data/foes.json"),
     include_str!("../../../godot/data/hero.json"),
     include_str!("../../../godot/data/loot.json"),
@@ -33,6 +33,9 @@ const FILES: [&str; 20] = [
     include_str!("../../../godot/data/orchards.json"),
     include_str!("../../../godot/data/mill_brook.json"),
     include_str!("../../../godot/data/rowanfall.json"),
+    include_str!("../../../godot/data/hollow_elm.json"),
+    include_str!("../../../godot/data/rookery.json"),
+    include_str!("../../../godot/data/threshing_hill.json"),
     include_str!("../../../godot/data/saltmere.json"),
     include_str!("../../../godot/data/glasshouse.json"),
 ];
@@ -143,6 +146,9 @@ pub struct FoeDef {
     /// Leaves a relic for everybody, for certain.
     #[serde(default)]
     pub relic: bool,
+    /// It weighs what it takes from those it strikes ([`AttackDef::takes`]). When its scales are full
+    /// it does this attack: it counts. A good blow or a Toll meanwhile, and everything spills.
+    pub counts: Option<String>,
     /// Its armour is arms, made of those who fall beside it.
     pub arms: Option<ArmsDef>,
     /// It strikes at nobody, but runs away from whatever frightens it.
@@ -449,6 +455,11 @@ pub struct AttackDef {
     /// While it is announced, blows put off balance so many times as much.
     #[serde(default = "one")]
     pub soft: f32,
+    /// The part of their gold that whoever is hit loses for now.
+    #[serde(default)]
+    pub takes: f32,
+    /// Only while some of those it has called live (`true`), or none.
+    pub ward: Option<bool>,
     /// It flies with the wind (`Run::gale`), whoever is there.
     #[serde(default)]
     pub wind: bool,
@@ -1175,6 +1186,9 @@ pub struct EventDef {
     pub carry: Option<CarryDef>,
     /// Somebody at the first point has to get to `to`.
     pub lead: Option<LeadDef>,
+    /// What is carried burns: when it is there it sets fire to what can burn so far around.
+    #[serde(default)]
+    pub fire: f32,
     /// Something comes after everybody from the first point on, all the way to `to`.
     pub outrun: Option<OutrunDef>,
     /// The points are held against those who come, for so many seconds.
@@ -1655,6 +1669,7 @@ impl Content {
                     ensure((1..=24).contains(&count), format!("{k}/{}: shots", a.key))?;
                 }
             }
+            ensure(f.counts.iter().all(known), format!("{k}: counts"))?;
             let afraid = f.startles.as_ref().is_none_or(|s| known(&s.attack));
             ensure(afraid, format!("{k}: startles"))?;
             let sits = f.mind.iter().any(|m| matches!(m, Mind::Perch { .. }));

@@ -1,0 +1,106 @@
+{
+  "id": 2, "act": 2, "key": "rowanfall", "name": "Rowanfall", "level": 9,
+  "start": [-5, 8],
+  "walk": [
+    { "poly": [[-12,-22],[-6,-28],[45,-28],[45,14],[-6,14],[-12,8]] },
+    { "poly": [[44,-28],[52,-28],[52,10],[44,10]] },
+    { "poly": [[51,-32],[56,-37],[94,-37],[100,-31],[100,4],[94,10],[51,10]] },
+    { "poly": [[30,13],[37,13],[37,27],[30,27]] },
+    { "poly": [[36,21],[58,21],[58,27],[36,27]] },
+    { "poly": [[78,9],[85,9],[85,16],[78,16]] },
+    { "poly": [[57,15],[94,15],[94,38],[88,44],[63,44],[57,38]] },
+    { "poly": [[73,-44],[80,-44],[80,-36],[73,-36]] },
+    { "poly": [[56,-74],[63,-81],[90,-81],[97,-74],[97,-51],[90,-44],[63,-44],[56,-51]] }
+  ],
+  "water": [
+    { "poly": [[43.5,-30],[48.5,-30],[50,-21],[45,-21]] },
+    { "poly": [[45.5,-16],[50.5,-16],[49,-4],[44,-4]] },
+    { "poly": [[44.5,1],[49.5,1],[51,12],[46,16]] }
+  ],
+  "patches": [
+    { "kind": "stubble", "shape": { "poly": [[54,-34],[72,-34],[72,-17],[54,-17]] } },
+    { "kind": "stubble", "shape": { "poly": [[77,-33],[97,-33],[97,-9],[77,-9]] } },
+    { "kind": "stubble", "shape": { "poly": [[55,-13],[73,-13],[73,6],[55,6]] } },
+    { "kind": "stubble", "shape": { "poly": [[14,-25],[27,-25],[27,-17],[14,-17]] } },
+    { "kind": "stubble", "shape": { "poly": [[59,-73],[65,-73],[65,-53],[59,-53]] } },
+    { "kind": "stubble", "shape": { "poly": [[88,-73],[94,-73],[94,-53],[88,-53]] } }
+  ],
+  "block": [
+    { "wall": [4,-2,11,-2,0.8] }, { "wall": [24,2,24,8,0.8] },
+    { "wall": [30,-14,37,-14,0.8] }, { "wall": [-4,-15,2,-15,0.8] },
+    { "wall": [82,-4,89,-4,0.8] }, { "wall": [64,-15,70,-15,0.8] },
+    { "wall": [67,31,75,31,0.8] }, { "wall": [84,22,84,28,0.8] }
+  ],
+  "props": [
+    { "mesh": "gatepost", "at": [-10.5, 5.5], "r": 0.35 }, { "mesh": "gatepost", "at": [-10.5, 9.5], "r": 0.35 },
+    { "mesh": "rowan_a", "at": [0, 1.5], "r": 0.55 }, { "mesh": "rowan_b", "at": [8.5, 5.5], "yaw": 40, "r": 0.55 },
+    { "mesh": "rowan_a", "at": [16.5, 0.5], "yaw": 80, "r": 0.55 }, { "mesh": "rowan_b", "at": [15, 9], "yaw": 10, "r": 0.55 },
+    { "mesh": "rowan_a", "at": [-6.5, -7], "yaw": 200, "r": 0.55 }, { "mesh": "rowan_b", "at": [2.5, -8.5], "yaw": 120, "r": 0.55 },
+    { "mesh": "rowan_a", "at": [11, -9.5], "yaw": 60, "r": 0.55 }, { "mesh": "rowan_dead", "at": [19.5, -9], "yaw": 30, "r": 0.5 },
+    { "mesh": "rowan_b", "at": [28, -6.5], "yaw": 300, "r": 0.55 }, { "mesh": "rowan_a", "at": [36.5, -5], "yaw": 150, "r": 0.55 },
+    { "mesh": "rowan_b", "at": [-3, -21], "yaw": 90, "r": 0.55 }, { "mesh": "rowan_a", "at": [7.5, -19.5], "yaw": 250, "r": 0.55 },
+    { "mesh": "rowan_dead", "at": [33, -21.5], "yaw": 70, "r": 0.5 }, { "mesh": "rowan_b", "at": [39.5, 6.5], "yaw": 200, "r": 0.55 },
+    { "mesh": "stump", "at": [21, -3], "r": 0.5 }, { "mesh": "stump", "at": [5, 10.5], "r": 0.5 }, { "mesh": "stump", "at": [38.5, -23], "r": 0.5 },
+    { "mesh": "cart", "at": [29.5, 9.5], "yaw": 20, "r": 0.6, "to": [1.4, 0] },
+    { "mesh": "scarecrow", "at": [24.5, -12], "yaw": 10, "r": 0.3 }, { "mesh": "scarecrow", "at": [28, -19], "yaw": -20, "r": 0.3 },
+    { "mesh": "scarecrow", "at": [13, -14], "yaw": 5, "r": 0.3 }, { "mesh": "scarecrow", "at": [35, -9.5], "yaw": 30, "r": 0.3 },
+    { "mesh": "scarecrow", "at": [61, -9], "yaw": -15, "r": 0.3 }, { "mesh": "scarecrow", "at": [92, -20], "yaw": 25, "r": 0.3 },
+    { "mesh": "haycock", "at": [57.5, -28.5], "r": 1.1 }, { "mesh": "haycock", "at": [68, -23], "yaw": 60, "r": 1.1 },
+    { "mesh": "haycock", "at": [83, -27.5], "yaw": 20, "r": 1.1 }, { "mesh": "haycock", "at": [93.5, -13.5], "yaw": 120, "r": 1.1 },
+    { "mesh": "haycock", "at": [58.5, 2], "yaw": 80, "r": 1.1 }, { "mesh": "haycock", "at": [69.5, -3], "yaw": 170, "r": 1.1 },
+    { "mesh": "rowan_dead", "at": [87, 3.5], "yaw": 40, "r": 0.5 }, { "mesh": "cart", "at": [76, 1], "yaw": -12, "r": 0.6, "to": [1.4, 0] },
+    { "mesh": "cider_press", "at": [71, 25], "r": 1.5 }, { "mesh": "trough", "at": [78, 34.5], "yaw": 10, "r": 0.5, "to": [1.2, 0], "mid": true },
+    { "mesh": "cask_stack", "at": [59.5, 17.5], "r": 1.0 }, { "mesh": "cask_stack", "at": [91.5, 18], "yaw": 90, "r": 1.0 },
+    { "mesh": "cask_stack", "at": [89.5, 35.5], "yaw": 30, "r": 1.0 }, { "mesh": "cart", "at": [63, 38], "yaw": 35, "r": 0.6, "to": [1.4, 0] },
+    { "mesh": "gatepost", "at": [73.4, -40], "r": 0.35 }, { "mesh": "gatepost", "at": [79.6, -40], "r": 0.35 },
+    { "mesh": "haycock", "at": [66.5, -76.5], "r": 1.1 }, { "mesh": "haycock", "at": [86.5, -76.5], "yaw": 45, "r": 1.1 }
+  ],
+  "waypoints": [ { "key": "gate", "at": [-6, 5] }, { "key": "ford", "at": [53, -18.5] }, { "key": "threshing", "at": [75, -34.8] } ],
+  "gates": [
+    { "key": "threshing_gate", "wall": [73, -41, 80, -41, 0.6], "after": ["stubble", "cider"] }
+  ],
+  "groups": [
+    { "key": "windfall", "zone": [11, 3, 10], "rest": [8, 1], "left": 7,
+      "waves": [
+        [ { "foe": "stookling", "n": 8, "at": [14, 4], "within": 3.5 }, { "foe": "hurdle_ram", "n": 1, "at": [18, 0], "within": 1 } ],
+        [ { "foe": "hurdle_ram", "n": 1, "at": [22, 11], "within": 1 }, { "foe": "stookling", "n": 6, "at": [20, -5], "within": 3 }, { "foe": "gleaner", "n": 1, "at": [12, 10], "within": 1 } ]
+      ] },
+    { "key": "scarecrows", "zone": [24, -14, 11], "rest": [30, -10], "left": 7,
+      "waves": [
+        [ { "foe": "tatterjack", "n": 1, "at": [20, -14], "posed": true, "more": false }, { "foe": "tatterjack", "n": 1, "at": [31, -17.5], "posed": true, "more": false },
+          { "foe": "tatterjack", "n": 1, "at": [17, -20.5], "posed": true, "more": false }, { "foe": "stookling", "n": 9, "at": [24, -21], "within": 3 } ],
+        [ { "foe": "rookwife", "n": 1, "at": [37, -25], "within": 1, "more": false }, { "foe": "stookling", "n": 6, "at": [10, -23], "within": 2.5 }, { "foe": "hurdle_ram", "n": 1, "at": [30, -10], "within": 1 } ]
+      ] },
+    { "key": "fords", "zone": [48, -9, 10], "rest": [53, -14.5], "left": 5,
+      "waves": [
+        [ { "foe": "gleaner", "n": 1, "at": [52, -18.5], "more": false }, { "foe": "gleaner", "n": 1, "at": [52.5, -1.5], "more": false },
+          { "foe": "stookling", "n": 8, "at": [54, -10], "within": 3 } ],
+        [ { "foe": "rookwife", "n": 1, "at": [59, -7], "within": 1, "more": false }, { "foe": "hurdle_ram", "n": 1, "at": [59, -15], "within": 1 }, { "foe": "stookling", "n": 6, "at": [56, -10], "within": 3 } ]
+      ] },
+    { "key": "stubble", "zone": [80, -20, 14], "rest": [75, -15], "left": 8,
+      "waves": [
+        [ { "foe": "stookling", "n": 9, "at": [84, -20], "within": 5 }, { "foe": "stookling", "n": 3, "at": [88, -14], "within": 2, "lit": true },
+          { "foe": "tatterjack", "n": 1, "at": [80, -13], "posed": true, "more": false }, { "foe": "gleaner", "n": 1, "at": [90, -26], "more": false } ],
+        [ { "foe": "hurdle_ram", "n": 2, "at": [94, -5], "within": 2 }, { "foe": "rookwife", "n": 1, "at": [95, -28], "within": 1, "more": false }, { "foe": "stookling", "n": 6, "at": [68, -28], "within": 3 } ],
+        [ { "foe": "gleaner", "n": 2, "at": [74, -26], "within": 2 }, { "foe": "stookling", "n": 6, "at": [86, -30], "within": 4 }, { "foe": "tatterjack", "n": 1, "at": [72, -8], "elite": true, "more": false } ]
+      ] },
+    { "key": "cider", "zone": [76, 29, 12], "rest": [81, 18], "left": 7,
+      "waves": [
+        [ { "foe": "pressman", "n": 1, "at": [71, 35], "within": 1, "more": false }, { "foe": "pressman", "n": 1, "at": [87, 32], "within": 1 }, { "foe": "stookling", "n": 8, "at": [78, 27], "within": 4 } ],
+        [ { "foe": "hurdle_ram", "n": 2, "at": [62, 31], "within": 2 }, { "foe": "rookwife", "n": 1, "at": [90, 39], "within": 1, "more": false }, { "foe": "stookling", "n": 6, "at": [72, 25], "within": 3 } ],
+        [ { "foe": "pressman", "n": 1, "at": [80, 40], "within": 1, "elite": true, "more": false }, { "foe": "gleaner", "n": 1, "at": [61, 24], "within": 1 }, { "foe": "stookling", "n": 7, "at": [68, 40], "within": 3 } ]
+      ] },
+    { "key": "threshing", "zone": [76.5, -61, 13], "rest": [76.5, -38],
+      "waves": [ [ { "foe": "old_harrow", "at": [76.5, -70], "more": false } ] ] }
+  ],
+  "exits": [
+    { "at": [-10.6, 7.5, 1.4], "to": "mill_brook", "arrive": [178, 115] },
+    { "at": [76.5, -80, 1.6], "to": "saltmere", "arrive": [0, 5], "after": ["threshing"] }
+  ],
+  "events": [ { "key": "three_fires", "name": "Three Fires", "text": "Three braziers around the field must burn at once.", "points": [[53, -14.5], [75, 8], [98, -26]], "radius": 1.8, "hold": 2.5, "keep": 24, "loot": 2.2, "gold": 45 } ],
+  "hazards": [
+    { "key": "gust", "zone": { "poly": [[51,-37],[100,-37],[100,10],[51,10]] }, "every": [11, 18], "windup": 1.6, "gust": { "metres": 5, "secs": 1.1 } },
+    { "key": "gust_orchard", "zone": { "poly": [[-12,-28],[45,-28],[45,14],[-12,14]] }, "every": [16, 26], "windup": 1.6, "gust": { "metres": 3.5, "secs": 1.0 } },
+    { "key": "brushfire", "zone": { "poly": [[51,-37],[100,-37],[100,10],[51,10]] }, "every": [16, 26], "radius": 1.2, "windup": 1.8, "damage": 14, "near": 8, "sets_fire": true }
+  ]
+}

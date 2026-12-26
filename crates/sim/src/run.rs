@@ -27,6 +27,8 @@ const FLOW_SECS: f32 = 0.25;
 /// Enemies follow over ways of this length.
 const FLOW_REACH: f32 = 80.0;
 
+/// A blow with so much weight is a good one.
+const GOOD: f32 = 12.0;
 /// Those who sit look for a post within this distance.
 const SITS: f32 = 16.0;
 /// Fire costs enemies this part of their health every half second (bosses nothing).
@@ -922,6 +924,7 @@ impl Run {
             buried: f.act == Act::Hidden,
             posed: f.act == Act::Posed,
             hurt: f.hp < f.hp_max * 0.75,
+            thing: c.foes[f.def].thing,
             shy: c.foes[f.def].startles.is_some() && matches!(f.act, Act::Idle | Act::Move),
         };
         let mates: Vec<Mate> = self.foes.iter().map(mate).collect();
@@ -1176,6 +1179,42 @@ impl Run {
                 b.shift(db, &area.ground, self.open, -by * (1.0 - share));
             }
         }
+    }
+
+    /// It has struck somebody, and has a part of their gold in its scales.
+    pub fn tithe(&mut self, c: &Content, enemy: EnemyId) {
+        let Some(f) = self.foes.iter_mut().find(|f| f.id == enemy) else {
+            return;
+        };
+        let d = &c.foes[f.def];
+        let counts = d.counts.as_ref();
+        let Some(i) = counts.and_then(|k| d.attacks.iter().position(|a| a.key == *k)) else {
+            return;
+        };
+        f.weighs = (f.weighs + 1).min(knell_protocol::SCALES);
+        if f.weighs == knell_protocol::SCALES {
+            f.order = Some((i, f.pos + V2::from_angle(f.face)));
+        }
+        let full = f.weighs;
+        self.out
+            .push((Scope::Area, ServerMsg::Scales { enemy, full }));
+    }
+
+    /// Whether it bends over its scales just now.
+    fn counting(&self, c: &Content, i: usize) -> bool {
+        let f = &self.foes[i];
+        let d = &c.foes[f.def];
+        let key = &d.attack(f.attack).key;
+        f.act == Act::Windup && d.counts.as_ref() == Some(key)
+    }
+
+    fn spill(&mut self, c: &Content, at: u32, i: usize) {
+        let enemy = self.foes[i].id;
+        self.foes[i].weighs = 0;
+        self.out.push((Scope::Area, ServerMsg::Spill { at, enemy }));
+        self.out
+            .push((Scope::Area, ServerMsg::Scales { enemy, full: 0 }));
+        self.unbalance(c, at, i, 2.6);
     }
 
     /// Whoever can be frightened, and is as near as `far` says, runs away from `from`.
@@ -1477,7 +1516,8 @@ impl Run {
             self.unbalance(c, at, i, 0.0);
         }
         let sung = self.sung(c, i);
-        let warded = self.foes.iter().any(|w| w.owner == Some(id));
+        let keeps = |w: &Foe| w.owner == Some(id) && c.foes[w.def].thing;
+        let warded = self.foes.iter().any(keeps);
         let steady = b.by.is_some() && self.bellbound(self.foes[i].pos).is_some();
         let f = &mut self.foes[i];
         let guard = f.guarded(d, b.push).filter(|_| b.by.is_some());
@@ -1531,6 +1571,10 @@ impl Run {
             f.push(d, ground, self.open, b.push);
         }
         let (pos, group) = (f.pos, f.group);
+        if f.hp > 0.0 && b.stagger >= GOOD && self.counting(c, i) {
+            self.spill(c, at, i);
+        }
+        let f = &mut self.foes[i];
         if f.hp <= 0.0 {
             return self.fall(c, at, i, b.by, b.push);
         }
@@ -1648,9 +1692,13 @@ impl Run {
         if !c.foes[foe.def].thing {
             self.feed(c, foe.pos);
         }
-        let boss = c.foes[foe.def].is_boss();
+        let (boss, thing) = (c.foes[foe.def].is_boss(), c.foes[foe.def].thing);
         let (group, id) = (foe.group, foe.id);
         let owner = foe.owner;
+        if c.foes[foe.def].counts.is_some() {
+            let (at, enemy) = (self.now, id);
+            self.out.push((Scope::Area, ServerMsg::Spill { at, enemy }));
+        }
         self.dead.push(Death { foe, by });
         self.wake(c, group);
         // Those it has called fall with it, and with a boss everybody.
@@ -1660,7 +1708,11 @@ impl Run {
         }
         // The last of those that kept somebody from harm.
         if let Some(o) = owner
-            && !self.foes.iter().any(|f| f.owner == Some(o))
+            && thing
+            && !self
+                .foes
+                .iter()
+                .any(|f| f.owner == Some(o) && c.foes[f.def].thing)
             && let Some(k) = self.foes.iter().position(|f| f.id == o)
             && c.foes[self.foes[k].def].warded.is_some()
         {
@@ -1708,6 +1760,10 @@ impl Run {
             if c.foes[f.def].startles.is_some() {
                 continue;
             }
+            if self.counting(c, i) {
+                self.spill(c, at, i);
+            }
+            let f = &mut self.foes[i];
             if c.foes[f.def].closes > 0.0 {
                 self.die(c, i, None);
                 continue;

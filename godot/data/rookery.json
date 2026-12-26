@@ -1,0 +1,1 @@
+{"id": 25, "act": 2, "key": "rookery", "name": "x", "level": 14, "start": [2, 0], "walk": [{"poly": [[0, -20], [60, -20], [60, 20], [0, 20]]}], "groups": [], "events": [{"key": "ribbon", "name": "x", "text": "", "points": [[10, 0]], "radius": 2, "hold": 1, "keep": 9999, "story": true}], "exits": [{"at": [1, 1, 1], "to": "hollow_elm", "arrive": [13, 13]}]}

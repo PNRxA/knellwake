@@ -140,4 +140,89 @@ place("village_foot",["brook","end"],17,{"fire":[-9,8],"fight":[[0,1,8]],"exit":
   props=[post(12,-2),post(12,4),lantern(9,-5),prop("trough",6,8,.7,20),hay(-3,11),rowan(-12,3),cart(-4,-8,30)],
   walls=[(12,-8,12,-2.8,.9),(12,4.8,12,14,.9)],
   ground=[("grass",{"circle":[0,0,16]}),("cobble",{"circle":[10,1,6]}),("mud",{"wall":[-16,1,10,1,4]})],lights=[(5,-7.6,6)])
+# ---- Rowanfall itself: a village green, and fields around it -------------------------------------------
+def house(x0,z0,x1,z1): return ("building",[(x0,z0),(x1,z0),(x1,z1),(x0,z1)])
+def door(x,z,yaw=0): return prop("cottage_door",x,z,.3,yaw)
+def bench(x,z,yaw=0): return prop("bench",x,z,.3,yaw,[.8,0],True)
+def casks(x,z,yaw=0): return prop("cask_stack",x,z,.9,yaw)
+def stubble(*p):
+    """On the ground and in the rules: it burns."""
+    return ("stubble",poly(*p))
+def burns(*all): P[-1]["area"]["patches"]=[{"kind":"stubble","shape":poly(*p)} for p in all]
+place("village_gate",["village","start"],14,{"start":[-4,1],"fire":[-5,-5],"exit":[[-10,1,1.4]],"fight":[[8,2,5]],"event":[[1,-3]],"find":[[4,9]]},
+  props=[post(-9.4,-1.6),post(-9.4,3.6),prop("milestone_field",-7,5.6,.3),bench(2,-6),rowan(6,-9),rowan(-3,10,True),lantern(7,5)],
+  walls=[(-11,-11,-11,-2.4,.9),(-11,4.4,-11,11,.9)],
+  ground=[("grass",{"circle":[0,0,13]}),("cobble",{"wall":[-10,1,12,1,4]})])
+place("green",["village","landmark"],27,{"fire":[-5,7],"fight":[[4,3,8],[-6,-4,6]],"event":[[0,1.6],[-15,-9.8],[15,-9.8],[-12.2,12],[12.2,13]],"find":[[0,-19],[0,21]]},
+  masses=[house(-22,-20,-9,-12),house(9,-20,22,-12),house(-25,7,-14,17),house(14,8,25,18)],
+  props=[prop("maypole",0,-1,.4),prop("village_oven",0,-13,1.1),prop("village_pump",6,9,.5),bench(-4,-6,20),bench(5,-5,-25),door(-15,-11.7),door(15,-11.7),door(-13.7,12,90),door(13.7,13,-90),lantern(-8,-10),lantern(8,-10),prop("trough",8.4,10.8,.6,30),prop("flower_tub",-12,-11,.35),prop("flower_tub",18,-11,.35)],
+  ground=[("grass",{"circle":[0,0,26]}),("cobble",{"circle":[0,0,9]}),("cobble",{"wall":[-26,0,26,0,4]}),("cobble",{"wall":[0,-14,0,24,3.4]})],lights=[(-15,-11,5),(15,-11,5),(-13,12,5),(13,13,5)],mirror=False)
+place("old_orchard",["village","open"],21,{"fire":[-15,9],"fight":[[2,4,8],[-3,-9,7]],"event":[[0,0]],"find":[[14,-14]]},
+  props=[rowan(x,z,(x+z)%2==0) for x,z in((-14,-3),(-9,6),(-6,-3),(-1,9),(4,-2),(9,7),(13,0),(-12,-13),(6,-14),(16,-8))]+[scarecrow(-7,-10,20),scarecrow(1,-13,-15),scarecrow(8,-8,30),scarecrow(-2,-6,60),prop("rowan_dead",-13,13,.5),prop("stump",7,14,.5),cart(12,12,200)],
+  walls=[(-17,-8,-10,-8,.8),(5,2,12,2,.8)],
+  ground=[("grass",{"circle":[0,0,20]})])
+place("stubble_fields",["village","open"],23,{"fire":[-18,3],"fight":[[0,0,9],[10,10,6]],"event":[[-14,-10],[2,16],[16,-9]],"find":[[17,14]]},
+  props=[hay(-10,3),hay(3,-9),hay(13,2),hay(-6,14),scarecrow(-2,5,-15),scarecrow(8,-14,25),prop("rowan_dead",18,-15,.5),brazier(-14,-11.6),brazier(2,17.6),brazier(16,-10.6)],
+  walls=[(-20,-15,-11,-17,.8),(9,17,18,15,.8)],
+  ground=[stubble((-16,-7),(-4,-14),(1,-5),(-3,2),(-15,0)),stubble((4,-6),(15,-6),(17,8),(6,8)),stubble((-12,6),(1,5),(3,13),(-10,12))])
+burns([(-16,-7),(-4,-14),(1,-5),(-3,2),(-15,0)],[(4,-6),(15,-6),(17,8),(6,8)],[(-12,6),(1,5),(3,13),(-10,12)])
+place("cider_yard",["village","yard"],22,{"fire":[-15,10],"fight":[[3,3,9]],"event":[[0,0]],"find":[[15,-9]]},
+  masses=[("building",[(-12,-18),(9,-18),(9,-11),(-12,-11)])],
+  props=[prop("cider_press",-6,-4,1.5),casks(-15,-6),casks(14,-8,90),casks(13,12,30),prop("trough",2,10,.5,10,[1.2,0],True),cart(-9,14,35),lantern(4,-10)],
+  walls=[(-5,6,2,6,.8),(9,-2,9,4,.8)],
+  ground=[("mud",{"circle":[0,0,18]}),("cobble",{"circle":[-3,-3,8]})],lights=[(-4,-10.6,6),(5,-10.6,6)])
+place("toll_gate",["village","landmark"],21,{"fire":[-15,10],"fight":[[2,0,9]],"event":[[-8,3]],"find":[[8,-15]]},
+  props=[prop("toll_booth",-4,-12,.9),prop("toll_bar",16.4,0,.25,90),post(16.4,-3),post(16.4,3),bench(-9,-11,10),lantern(-1,-11),lantern(14,5),prop("milestone_field",11,9,.3),casks(-13,-7,20)],
+  walls=[(16.4,-14,16.4,-3.6,.9),(16.4,3.6,16.4,14,.9)],
+  ground=[("grass",{"circle":[0,0,20]}),("cobble",{"wall":[-21,0,20,0,6]}),("cobble",{"circle":[2,0,8]})],lights=[(-3,-10.6,6)])
+place("straw_barrier",["village","end"],20,{"fire":[-14,8],"fight":[[-6,1,8]],"exit":[[15,0,1.7]],"event":[[4.6,0],[-10,-10]],"find":[[-12,-13]]},
+  masses=[("thicket",[(8,-15),(20,-15),(20,-4.2),(8,-4.2)]),("thicket",[(8,4.2),(20,4.2),(20,15),(8,15)]),("thicket",[(18.4,-5),(21.4,-5),(21.4,5),(18.4,5)])],
+  props=[hay(4,-9),hay(4,10),rowan(-13,-6),prop("rowan_dead",-2,13,.5),scarecrow(1,-6,-20),scarecrow(1,7,20)],
+  ground=[("grass",{"circle":[0,0,19]}),stubble((-2,-5),(7.4,-6),(7.4,6),(-2,5)),("mud",{"wall":[-20,0,18,0,4]})])
+burns([(-2,-5),(7.4,-6),(7.4,6),(-2,5)])
+place("church_yard",["village","side"],17,{"fire":[9,9],"fight":[[0,3,8]],"event":[[0,-6]],"find":[[-11,-10]]},
+  props=[grave(x,z,(x+z)%3,(x*z)%13-6) for x in(-8,-4,4,8) for z in(-9,-4)]+[tomb(0,-9,90),tree(-11,3,True),statue(10,-1),bench(-6,9)],
+  walls=[(-14,-13,14,-13,.9),(-14,-13,-14,-2,.9),(14,-13,14,-3,.9)],
+  ground=[("grass",{"circle":[0,0,16]}),("cobble",{"wall":[0,-8,0,16,2.4]})])
+place("far_ford",["village","open"],18,{"fire":[-11,9],"fight":[[-9,1,6],[10,0,6]],"event":[[0,0]],"find":[[13,-10]]},
+  masses=strip(18,[(-10,-4),(4,10)]),
+  props=[pollard(-7,-13),pollard(7,14),rowan(-13,4),prop("washing_stone",-6.6,-2,.5)],
+  ground=[("grass",{"circle":[0,0,17]}),("mud",{"wall":[-17,-7,17,-7,4]}),("mud",{"wall":[-17,7,17,7,4]})],features={"puddles":[[-2,-7,2,.8],[2,7,2,.8]]},art=reeds((-5,0),(5,-1),(5,13)))
+
+# ---- The rookery: a wood of dead elms --------------------------------------------------------------------
+def elm(x,z,b=False): return prop("elm_b" if b else "elm_a",x,z,.7,(int(x)*41+int(z)*7)%360)
+def fallen(x,z,yaw=0): return prop("elm_fallen",x,z,.5,yaw,[3,0],True)
+def nest(x,z): return prop("nest_low",x,z,.6)
+def arch(x,z): return [prop("root_arch",x,z,.4,0),prop("root_foot",x+3,z,.4)]
+MOULD=lambda r:[("leaf_mould",{"circle":[0,0,r]})]
+def feathers(*p): return [["feather_heap",x,z,(x*31+z*13)%360] for x,z in p]
+place("wood_edge",["wood","start"],14,{"start":[-4,1],"fire":[-5,-5],"exit":[[-10,1,1.4]],"fight":[[8,2,5]],"event":[[3,-3]],"find":[[4,9]]},
+  props=[post(-9.4,-1.8),post(-9.4,3.8),elm(3,-9),elm(-3,9,True),elm(9,8),prop("elm_stump",7,-6,.8)],
+  walls=[(-11,-11,-11,-2.4,.9),(-11,4.4,-11,11,.9)],
+  ground=MOULD(13)+[("mud",{"wall":[-10,1,13,1,4]})],art=feathers((2,5),(6,1)))
+place("nest_ring",["wood","open"],18,{"fire":[-12,9],"fight":[[0,1,8]],"event":[[0,0]],"find":[[11,-11]]},
+  props=[elm(-11,-7),elm(-2,-12,True),elm(9,-9),elm(13,3,True),elm(5,13),elm(-8,12,True),nest(-5,-6),nest(6,-4),nest(1,8)],
+  ground=MOULD(17),art=feathers((-3,2),(4,3),(-8,-2),(0,-7)))
+place("fallen_giants",["wood","open"],20,{"fire":[13,10],"fight":[[-2,4,8],[8,-8,6]],"event":[[0,0]],"find":[[-14,-10]]},
+  props=[fallen(-8,-4,25),fallen(4,-3,-30),fallen(-3,11,8),fallen(11,3,80),prop("elm_stump",-13,2,.8),prop("elm_stump",0,-13,.8),elm(14,-12,True),elm(-14,12)],
+  ground=MOULD(19),art=feathers((2,3),(-10,6)))
+place("root_hollow",["wood","open"],18,{"fire":[-12,8],"fight":[[1,2,8]],"event":[[0,-2]],"find":[[12,-9]]},
+  props=arch(-7,-5)+arch(3,-8)+arch(6,5)+arch(-6,8)+[elm(-13,-8),elm(13,1,True),elm(0,14)],
+  ground=[("roots",{"circle":[0,0,17]})],art=feathers((0,4),(9,-3)))
+place("clearing",["wood","open"],19,{"fire":[-13,9],"fight":[[0,0,9]],"event":[[0,0]],"find":[[13,-11]]},
+  props=[casks(-8,-8,20),cart(7,-9,170),prop("elm_stump",9,7,.8),prop("elm_stump",-10,3,.8),elm(-14,-12),elm(15,9,True),elm(3,16)],
+  ground=[("grass",{"circle":[0,0,18]}),("mud",{"circle":[0,0,7]})])
+place("feather_dell",["wood","open"],17,{"fire":[0,12],"fight":[[0,0,8]],"event":[[0,0]],"find":[[-11,-9]]},
+  props=[elm(-9,-10,True),elm(8,-11),elm(12,4),elm(-13,4,True),nest(-6,6),nest(7,8)],
+  ground=MOULD(16),art=feathers((0,0),(3,-2),(-4,1),(2,4),(-2,-5),(6,1),(-7,-1),(1,7)))
+place("hollow_elm",["wood","side"],15,{"fire":[-7,8],"fight":[[1,5,6]],"exit":[[0,-2.6,1.4]],"event":[[0,2]],"find":[[9,-7]]},
+  props=[prop("hollow_elm",0,-6,2.2),elm(-10,-6,True),elm(11,3),nest(6,-3)],
+  ground=[("roots",{"circle":[0,-4,8]})]+MOULD(6),lights=[(0,-3.4,6)])
+place("nest_hill",["wood","landmark"],24,{"fire":[-17,11],"fight":[[0,8,8]],"event":[[0,10],[14,9]],"find":[[17,-12],[-17,-10]]},
+  props=[prop("nest_tree",0,0,1.8)]+[prop("root_spot",x,z,0) for x,z in((-6.5,-5),(6.5,-5),(-6.5,5.5),(6.5,5.5))]+[elm(-19,-3),elm(19,3,True),elm(-10,-18,True),elm(11,-18),nest(-12,8),nest(13,-8)],
+  ground=[("roots",{"circle":[0,0,13]})]+MOULD(23)[:0],art=feathers((3,9),(-4,11),(10,2),(-10,-1)),mirror=False)
+place("barn_view",["wood","end"],17,{"fire":[-9,8],"fight":[[0,1,8]],"exit":[[12.4,1,1.8]],"event":[[7,4]],"find":[[-11,-9]]},
+  props=[post(12,-2),post(12,4),elm(-12,3),elm(-4,-12,True),hay(5,-9),hay(7,11),bench(8,-5,30)],
+  walls=[(12,-14,12,-2.8,.9),(12,4.8,12,14,.9)],
+  ground=[("grass",{"circle":[0,0,16]}),("mud",{"wall":[-16,1,12,1,4]})])
 save("act2")

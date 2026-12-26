@@ -1,0 +1,32 @@
+{
+  "id": 26,
+  "act": 2,
+  "key": "hollow_elm",
+  "name": "The Hollow Elm",
+  "level": 14,
+  "side": true,
+  "start": [9, 14],
+  "walk": [
+    {"circle": [9, 8, 8]},
+    {"poly": [[6.8, 14], [11.2, 14], [11.2, 18], [6.8, 18]]}
+  ],
+  "props": [
+    {"mesh": "root_stair", "at": [3.4, 5], "r": 0.8, "yaw": 40},
+    {"mesh": "shiny_shelf", "at": [9, 1.4], "r": 0.4, "to": [1.6, 0], "mid": true},
+    {"mesh": "nest_low", "at": [13.8, 5], "r": 0.6}
+  ],
+  "waypoints": [],
+  "groups": [],
+  "events": [
+    {"key": "shelf", "name": "act2/elm_shelf", "text": "act2/elm_do", "points": [[9, 3]], "radius": 1.4, "hold": 3, "keep": 9999, "story": true, "side": true, "gives": "charm", "loot": 1, "gold": 70}
+  ],
+  "people": [
+    {"who": "rookwife_old", "at": [12.2, 7], "yaw": 220, "says": [{"text": "act2/elm_wife"}, {"text": "act2/elm_wife_after", "after": ["shelf"]}]}
+  ],
+  "finds": [
+    {"kind": "gold", "at": [4.4, 11]}
+  ],
+  "exits": [
+    {"at": [9, 17.2, 1.2], "to": "rookery", "arrive": [100, 100]}
+  ]
+}

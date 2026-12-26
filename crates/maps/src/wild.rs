@@ -50,7 +50,7 @@ pub struct Wild {
     pub road: Option<Road>,
     /// Water all across the map.
     pub brook: Option<Brook>,
-    /// Gates that somebody shuts for a while (`LeverDef`): `place`, `wall` and `lever` with `at`, in
+    /// Gates in a place, that open `after` something or are shut for a while (`LeverDef`): `place`, `wall` and `lever` with `at`, in
     /// metres from its middle.
     #[serde(default)]
     pub sluices: Vec<Map<String, Value>>,
@@ -477,9 +477,11 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
             "wall".into(),
             json!([short(a.x), short(a.z), short(b.x), short(b.z), short(thick)]),
         );
-        let lever = of(&s["lever"]["at"])?;
-        s["lever"]["at"] = at(put.at(lever));
-        s.insert("after".into(), json!([]));
+        if s.contains_key("lever") {
+            let lever = of(&s["lever"]["at"])?;
+            s["lever"]["at"] = at(put.at(lever));
+        }
+        s.entry("after").or_insert_with(|| json!([]));
         gates.push(Value::Object(s));
     }
 
