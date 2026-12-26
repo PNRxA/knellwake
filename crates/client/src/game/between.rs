@@ -667,7 +667,15 @@ fn told(k: &Known) -> String {
     }
 }
 
-/// All places together, and the ways between them.
+/// From where, and how much, of the paper is unfolded in an act: the first below, the second above, with what lies between them on both.
+fn window(act: u8) -> (f32, f32) {
+    match act {
+        1 => (0.33, 0.6),
+        _ => (0.06, 0.6),
+    }
+}
+
+/// The places of an act, and the ways between them.
 fn vale(p: &mut Pen, f: &Facts, (m, hero, seen): (&Mirror, &Hero, &Seen), out: &mut Vec<Do>) {
     const HIGH: f32 = 240.0;
     const BLANK: u32 = 0xdccca6;
@@ -676,11 +684,15 @@ fn vale(p: &mut Pen, f: &Facts, (m, hero, seen): (&Mirror, &Hero, &Seen), out: &
     let wide = (p.w - 40.0).min(600.0);
     let x = head(p, "The Vale", wide);
     let y = 44.0;
-    let at =
-        |v: &(&str, f32, f32, &str)| ((x + v.1 * wide).round(), (y + 6.0 + v.2 * 216.0).round());
+    // The part of the paper that belongs to the act one plays in.
+    let act = f.content.area(m.area.area).map_or(1, |a| a.def.act);
+    let (from, part) = window(act);
+    let down = |v: f32| y + 6.0 + (v - from) / part * (HIGH - 24.0);
+    let at = |v: &(&str, f32, f32, &str)| ((x + v.1 * wide).round(), down(v.2).round());
     let places: Vec<_> = VALE
         .iter()
         .filter(|v| f.built.iter().any(|b| b == v.0))
+        .filter(|v| (from + 0.03..from + part).contains(&v.2))
         .collect();
     let what = |key: &str| known(f.content, hero, m, seen, key);
     let been: Vec<(f32, f32)> = places
@@ -694,7 +706,7 @@ fn vale(p: &mut Pen, f: &Facts, (m, hero, seen): (&Mirror, &Hero, &Seen), out: &
     let drawn = |q: (f32, f32)| {
         let far = |b: &(f32, f32)| ((q.0 - b.0) * 0.82).hypot(q.1 - b.1);
         let near = been.iter().map(far).fold(f32::MAX, f32::min);
-        near + rough(q.0, q.1) < 62.0
+        near + rough(q.0, q.1) < 78.0
     };
     const ROW: f32 = 2.0;
     const STEP: f32 = 4.0;
@@ -1365,6 +1377,16 @@ mod vale_tests {
             let a = c.area_by_key(key);
             a.map_or(0, |a| a.def.name.len()) as f32 * 2.7
         };
+        // In each act its own places are all on the part that is unfolded.
+        for v in &VALE {
+            let act = c.area_by_key(v.0).unwrap().def.act;
+            let (from, part) = window(act);
+            assert!(
+                (from + 0.03..from + part).contains(&v.2),
+                "{}: not on it",
+                v.0
+            );
+        }
         for (i, v) in VALE.iter().enumerate() {
             let x = v.1 * 600.0;
             assert!(
@@ -1373,7 +1395,7 @@ mod vale_tests {
                 v.0
             );
             for w in &VALE[i + 1..] {
-                let (dx, dy) = ((v.1 - w.1).abs() * 600.0, (v.2 - w.2).abs() * 216.0);
+                let (dx, dy) = ((v.1 - w.1).abs() * 600.0, (v.2 - w.2).abs() / 0.6 * 216.0);
                 let apart = dx > half(v.0) + half(w.0) || dy > 34.0;
                 assert!(apart, "{} and {}", v.0, w.0);
             }
