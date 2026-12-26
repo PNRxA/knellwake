@@ -22,6 +22,7 @@ use crate::logic::readable::{self, Pixels};
 use crate::logic::saves::Place;
 use crate::net::State;
 use crate::net::tape::Tape;
+use crate::view::hud::GOLD;
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Role {
@@ -109,6 +110,8 @@ pub struct Smoke {
     leaves: String,
     /// Music and ambience of this area that has really played.
     heard: BTreeSet<String>,
+    /// The boss who is up: its key, when it was last seen up, and all that was shown and played, each once and in order.
+    boss: Option<(String, f32, Vec<String>)>,
     look_in: f32,
     goes: Option<(knell_sim::V2, f32)>,
     gave_up: Vec<knell_sim::V2>,
@@ -144,6 +147,50 @@ const DOWN: Button = Button::Key(key::DOWN);
 const ESC: Button = Button::Key(key::ESCAPE);
 
 impl Smoke {
+    /// For the table of bosses: what each one is announced and accompanied with, as it really came.
+    fn boss(&mut self, g: &Game) {
+        let Some(r) = &g.run else {
+            return;
+        };
+        let up = r.session.mirror.foes.values().find_map(|f| {
+            let d = g.content.foe(f.snap.kind).filter(|d| d.is_boss())?;
+            (!matches!(f.snap.act, Does::Idle | Does::Hidden)).then(|| d.key.clone())
+        });
+        // (Its end is told in the seconds after it.)
+        let over = self.boss.as_ref().is_some_and(|b| match &up {
+            Some(k) => *k != b.0,
+            None => self.t - b.1 > 8.0,
+        });
+        if over && let Some((key, _, told)) = self.boss.take() {
+            godot_print!("SMOKE: boss {key}: {}", told.join(" | "));
+        }
+        if let Some(key) = up {
+            self.boss.get_or_insert((key, 0.0, Vec::new())).1 = self.t;
+        }
+        let Some((key, _, told)) = &mut self.boss else {
+            return;
+        };
+        let mut now: Vec<String> = g.audio.loops().map(str::to_owned).collect();
+        now.retain(|n| n.starts_with("music/"));
+        let own = |n: &&String| n.split('/').next() == Some(key.as_str());
+        let mut own: Vec<String> = g.audio.played.keys().filter(own).cloned().collect();
+        own.sort();
+        now.extend(own.into_iter().map(|n| format!("sound {n}")));
+        if let Some((_, name, line, _)) = &g.hud.card {
+            now.push(format!("card \"{name}\", \"{line}\""));
+        }
+        if let Some((name, line, _)) = &g.hud.banner {
+            now.push(format!("banner \"{name}\", \"{line}\""));
+        }
+        let gold = g.hud.news.iter().filter(|n| n.1 == GOLD);
+        now.extend(gold.map(|n| format!("line \"{}\"", n.0)));
+        for n in now {
+            if !told.contains(&n) {
+                told.push(n);
+            }
+        }
+    }
+
     pub fn new(role: &str, args: &HashMap<String, String>) -> Self {
         let num = |k: &str, or: f32| args.get(k).and_then(|v| v.parse().ok()).unwrap_or(or);
         let role = match role {
@@ -232,6 +279,7 @@ impl Smoke {
             only: args.contains_key("only"),
             leaves: String::new(),
             heard: BTreeSet::new(),
+            boss: None,
             look_in: 0.0,
             goes: None,
             gave_up: Vec::new(),
@@ -321,6 +369,9 @@ impl Smoke {
     }
 
     fn end(&mut self, g: &mut Game, how: Result<String, String>) {
+        if let Some((key, _, told)) = self.boss.take() {
+            godot_print!("SMOKE: boss {key}: {}", told.join(" | "));
+        }
         if self.done.is_none() {
             self.sight();
         }
@@ -1455,6 +1506,7 @@ impl Smoke {
         }
         if g.hud.dark <= 0.0 {
             self.heard.extend(g.audio.loops().map(str::to_owned));
+            self.boss(g);
         }
         if let Some((key, since)) = &self.stay
             && self.t - since > 3.0
