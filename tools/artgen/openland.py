@@ -14,6 +14,7 @@ def rects(p):             # a stepped outline as few upright boxes: bands betwee
     return out
 # Places with walls instead of thorn: what stands to the north (bays, some of them rarer), low to the south, at the sides, and where it would hide too much
 WALLED=dict(
+ hollow_elm=dict(north=['elm_in'],south='elm_in_low',side='elm_in_low',low='elm_in_low',high=2.4),
  cloister=dict(north=['bay','bay_l','bay','bay_ivy','bay'],south='parapet',side='sidewall',low='ruin',high=3.0),
  almonry=dict(north=['house','house','house_lit','house','house_door','house_lit'],south='parapet',side='sidewall',low='ruin',high=2.9,roof='shingles',building='house'),
  scriptorium=dict(north=['shelf','shelf','shelf_b','shelf','shelf_c'],south='shelf_low',side='shelf_side',low='shelf_low',high=3.3,glass=5),
@@ -33,10 +34,13 @@ def inner_wall(name,x0,z0,x1,z1,t):       # a wall that stands free on such a ma
 def wayside(name,A,geo,place,lights,walkm,free,taken,r,X0,Z0,WX,WZ,put,ps,way):
     # no picture without something to remember: wherever a way shows only ground for a screen's width, something lies beside it
     SMALL={'tuft','stones','gravelight','offering','lamp_hang','parapet','parapet_b','vault_low','shelf_low','thorn_low','candle_stand','lantern','post'}
-    if name in('drove_road','orchards','mill_brook'): SMALL|={'reeds','lilies','bridge_post','smudge_pot'}|{'vane_post','stump','milestone_field','straw_blown','ribbon_lost','cow_parsley','salt_lick','gatepost','dry_post'}
-    SIZE=dict(eel_basket=.8,jug_heap=.8,pumpkins=.9,apple_crates=.9,playthings=1.0,flour_sacks=.8,hat=.4,thatch_pile=1.2,yoke_rack=1.0,salt_lick=.4,flower_tub=.5,fallen_tree=2.6,camp=1.4,broken_cart=1.8,fallen_cross=1.3,pilgrim_pack=1.1,wall_stub=1.8,ox_bones=1.5,bell_shard=.9,habit_heap=1.6,garden_plot=1.4,angel_down=1.5,chalk_ring=1.3,table_laid=1.2,net_of_bells=1.2,book_drift=1.2,lectern_down=1.3,skull_heap=1.1)
+    if name in('drove_road','orchards','mill_brook','rowanfall','rookery','threshing_hill','tithe_barn'): SMALL|={'reeds','lilies','bridge_post','smudge_pot'}|{'vane_post','stump','milestone_field','straw_blown','ribbon_lost','cow_parsley','salt_lick','gatepost','dry_post'}
+    SIZE=dict(eel_basket=.8,jug_heap=.8,pumpkins=.9,apple_crates=.9,playthings=1.0,flour_sacks=.8,hat=.4,thatch_pile=1.2,yoke_rack=1.0,salt_lick=.4,flower_tub=.5,feather_heap=.5,nest_low=.8,fallen_tree=2.6,camp=1.4,broken_cart=1.8,fallen_cross=1.3,pilgrim_pack=1.1,wall_stub=1.8,ox_bones=1.5,bell_shard=.9,habit_heap=1.6,garden_plot=1.4,angel_down=1.5,chalk_ring=1.3,table_laid=1.2,net_of_bells=1.2,book_drift=1.2,lectern_down=1.3,skull_heap=1.1)
     # what happened there; each of them twice at the most
     LIE=[(k_,SIZE[k_]) for k_ in dict(
+        rowanfall='playthings apple_crates flour_sacks hat broken_cart pumpkins table_laid jug_heap pilgrim_pack',rookery='fallen_tree feather_heap camp hat ox_bones pilgrim_pack broken_cart nest_low wall_stub playthings',
+        threshing_hill='broken_cart ox_bones hat pumpkins camp wall_stub flour_sacks pilgrim_pack table_laid fallen_tree',
+        tithe_barn='flour_sacks hat playthings jug_heap apple_crates pilgrim_pack camp_cold table_laid pumpkins'.replace('camp_cold ',''),
         orchards='apple_crates hat broken_cart playthings camp fallen_tree table_laid pumpkins flour_sacks wall_stub pilgrim_pack ox_bones',mill_brook='eel_basket flour_sacks jug_heap camp fallen_tree playthings pilgrim_pack table_laid broken_cart wall_stub hat ox_bones',
         drove_road='broken_cart hat ox_bones camp fallen_tree apple_crates pilgrim_pack table_laid wall_stub playthings flour_sacks pumpkins',scriptorium='book_drift lectern_down chalk_ring pilgrim_pack habit_heap',undercroft='skull_heap chalk_ring bell_shard habit_heap net_of_bells pilgrim_pack angel_down',
         belfry_court='net_of_bells angel_down wall_stub bell_shard habit_heap camp chalk_ring broken_cart pilgrim_pack',cloister='habit_heap garden_plot angel_down table_laid fallen_tree chalk_ring net_of_bells wall_stub broken_cart camp fallen_cross pilgrim_pack bell_shard',
@@ -169,7 +173,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
     if walled:                       # every edge of the free ground gets its wall
         free_=lambda x,z:float(at(sd,x,z))>0; edges=[]
         rings=[np.array(q['poly'] if isinstance(q,dict) else q,float) for q in walk]+[p for k,p in solid if k not in('water','thicket') and not(k=='building' and not indoors)]
-        for q in rings:
+        for q in rings if name!='hollow_elm' else []:      # (that one is round, area.py has done it)
             for a,b in zip(q,np.roll(q,-1,0)):
                 L=np.hypot(*(b-a)); t=(b-a)/max(L,1e-6); c=(a+b)/2; m=np.array([t[1],-t[0]])
                 if L<.5 or free_(*(c+m*.5))==free_(*(c-m*.5)): continue
@@ -273,7 +277,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
     for x,z in way[1:5]:
         for q in ((x-5.5,z+4.6),(x+5.5,z+5.0)):
             if walkm(*q)>.6 and not paved(*q,.2) and free(q[0],q[1],1.1): put('ribbons',q[0],q[1],int(r.integers(-15,15)))
-    wayside(name,A,geo,place,lights,walkm,free,taken,r,X0,Z0,WX,WZ,put,ps,way)
+    if name!='hollow_elm': wayside(name,A,geo,place,lights,walkm,free,taken,r,X0,Z0,WX,WZ,put,ps,way)
     # moonlight comes through rents in the clouds, in slanting bundles, and through what is left of the trees
     if name=='scriptorium':          # lamps on long chains, where nothing else gives light
         for _ in range(int(WX*WZ/14)):

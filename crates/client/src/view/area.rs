@@ -5,7 +5,8 @@ use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
-use godot::classes::{MeshInstance3D, Node3D, ShaderMaterial};
+use godot::classes::multi_mesh::TransformFormat;
+use godot::classes::{MeshInstance3D, MultiMesh, MultiMeshInstance3D, Node3D, ShaderMaterial};
 use godot::obj::NewAlloc;
 use godot::prelude::*;
 use serde::Deserialize;
@@ -104,6 +105,9 @@ pub struct Desc {
     /// what is mended step by step: mesh, x, z, yaw, there from so many steps on, and until so many
     #[serde(default)]
     grows: Vec<(String, f32, f32, f32, u8, u8)>,
+    /// under one roof: the sun only comes through the gaps between its boards
+    #[serde(default)]
+    roofed: bool,
     /// the wheel of a mill: its hub. It turns as long as the first gate is open; shut, the brook stands over the ford
     #[serde(default)]
     wheel: Option<[f32; 3]>,
@@ -305,6 +309,42 @@ struct Sea {
     rafts: Vec<(Gd<MeshInstance3D>, [f32; 5])>,
 }
 
+/// A roof nobody sees: it only keeps the sun out, in long boards with a gap here and there. So the light comes down in bundles, and lies on whoever
+/// walks through them.
+fn roof(a: &Rc<Assets>, rect: [f32; 4]) -> Gd<MultiMeshInstance3D> {
+    const HIGH: f32 = 6.0;
+    const BOARD: f32 = 0.45;
+    let mut at: Vec<[f32; 3]> = Vec::new();
+    let (x0, x1) = (rect[0] - 12.0, rect[0] + rect[2] + 12.0);
+    for j in 0..((rect[3] + 24.0) / BOARD) as i32 {
+        let z = rect[1] - 12.0 + (j as f32 + 0.5) * BOARD;
+        // nine boards share their gaps, each a little further on: together they are one slanted slit
+        let mut g = Rng::new(9000 + (j / 11) as u64);
+        let (row, shut) = ((j % 11) as f32, j % 11 > 8);
+        let mut x = x0;
+        while x < x1 {
+            let long = g.range(5.0, 15.0);
+            let gap = g.range(0.35, 1.0);
+            let lean = row * BOARD * 1.1;
+            let to = if shut { long + gap } else { long };
+            at.push([x + lean + to * 0.5, z, to]);
+            x += long + gap;
+        }
+    }
+    let mut mm = MultiMesh::new_gd();
+    mm.set_transform_format(TransformFormat::TRANSFORM_3D);
+    mm.set_mesh(&a.plane);
+    mm.set_instance_count(at.len() as i32);
+    for (i, [x, z, long]) in at.into_iter().enumerate() {
+        // (they overlap: no light between two boards that lie close)
+        let b = Basis::from_scale(V3::new(long, 1.0, BOARD * 1.12));
+        mm.set_instance_transform(i as i32, Transform3D::new(b, V3::new(x, HIGH, z)));
+    }
+    let mut n = MultiMeshInstance3D::new_alloc();
+    n.set_multimesh(&mm);
+    n.set_cast_shadows_setting(ShadowCastingSetting::SHADOWS_ONLY);
+    n
+}
 impl Gate {
     fn put(&mut self) {
         for m in &mut self.nodes {
@@ -564,6 +604,13 @@ impl Area {
             mm.set_visible_instance_count(of.len() as i32);
         }
         let mut gates = Vec::new();
+        resolve.set_shader_parameter(
+            "roofed",
+            &if desc.roofed { 1.0f32 } else { 0.0 }.to_variant(),
+        );
+        if desc.roofed {
+            root.add_child(&roof(a, desc.rect));
+        }
         let wheel = desc.wheel.map(|[x, y, z]| {
             let mut n = a.named("mill_wheel", 13.0, 39);
             n.set_position(snap(V3::new(x, y, z)));

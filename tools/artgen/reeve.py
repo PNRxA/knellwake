@@ -41,8 +41,9 @@ def rv_heap4(m): heap(m,4)
 def rv_heap5(m): heap(m,5)
 def coin_loose(m): coin(m,(0,.02,0),RNG(8),.06)
 # ---------------------------------------------------------------- things of the village
-def cottage_door(m):      # shut; light under it
-    m.add(box((0,1.0,-.03),(.56,1.02,.05)),'ink'); [m.add(box((-.36+.18*k,1.02,.03),(.085,.94,.030),bev=.08),'wood',bias=(.4,1.2,.7,1.4,.6)[k]) for k in range(5)]; [m.add(box((q*.53,1.03,.03),(.065,1.05,.065),bev=.12),'wood',bias=1.) for q in (1,-1)]; m.add(box((0,2.08,.04),(.64,.075,.085),bev=.12),'wood',bias=1.4); [m.add(box((-.06,y,.068),(.36,.035,.010)),'iron',bias=1.2) for y in (.42,1.6)]; ring(m,(.24,1.02,.085),.045,.011,'iron',1.8,11); m.add(box((0,.045,.045),(.44,.022,.020)),'fire',bias=1.4); m.add(box((0,.0,.16),(.62,.035,.18),bev=.15),'wall',bias=1.2); twig(m,(-.05,1.86,.09),(.3,-1,.2),.30,4)
+def cottage_door(M):      # shut; light under it (it hangs in the wall behind it)
+    m=Model('k')
+    m.add(box((0,1.0,-.03),(.56,1.02,.05)),'ink'); [m.add(box((-.36+.18*k,1.02,.03),(.085,.94,.030),bev=.08),'wood',bias=(.4,1.2,.7,1.4,.6)[k]) for k in range(5)]; [m.add(box((q*.53,1.03,.03),(.065,1.05,.065),bev=.12),'wood',bias=1.) for q in (1,-1)]; m.add(box((0,2.08,.04),(.64,.075,.085),bev=.12),'wood',bias=1.4); [m.add(box((-.06,y,.068),(.36,.035,.010)),'iron',bias=1.2) for y in (.42,1.6)]; ring(m,(.24,1.02,.085),.045,.011,'iron',1.8,11); m.add(box((0,.045,.045),(.44,.022,.020)),'fire',bias=1.4); m.add(box((0,.0,.16),(.62,.035,.18),bev=.15),'wall',bias=1.2); twig(m,(-.05,1.86,.09),(.3,-1,.2),.30,4); lay(M,m,np.eye(3),(0,0,-.40),floor=-9)
 def village_oven(m):      # for everybody; twelve loaves at a time
     m.add(tube([(0,0,0),(0,.70,0)],[1.02,.98],20),'wall',bias=.4); r=RNG(2010)
     for j in range(3): [m.add(cube((1.0*np.sin(a),.12+.235*j,1.0*np.cos(a)),(.17,.105,.07),(0,np.degrees(a),0),bev=.18),'wall',bias=r.uniform(-.2,1.3)) for a in np.arange(j*.17,6.28+j*.17,.35)]

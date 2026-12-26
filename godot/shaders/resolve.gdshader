@@ -21,6 +21,7 @@ uniform float day = 0.0;        // 1 = sunlight: long cool shade, warm light, no
 uniform float gloom = 0.0;      // 1 = deep under the ground: what no light reaches sinks away
 uniform float dim = 0.0;        // 1 while a great spell burns: everything it does not touch sinks away
 uniform float tick = 0.0;       // counts 12ths of a second
+uniform float roofed = 0.0;      // with day: under a roof the shade is brown and warm, dust hangs in it
 uniform float dawn = 0.0;       // with day: light from a pale sky, open water shows that sky
 uniform float sky_ramp = 0.0; uniform vec2 skin_ramps = vec2(-5.0); uniform bool masked = false; uniform sampler2D mirror : filter_nearest, repeat_disable;   // one texel per 16 px tile: something may be mirrored here
 uniform vec2 org;               // world pixel in the corner of the picture: patterns stick to the world, not to the glass
@@ -125,7 +126,7 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 		}
 		rc++; vec3 c0 = pal(ramp, clamp(lv, 0.0, 6.9)), c1 = c0; float g = dot(c0, vec3(0.36, 0.52, 0.12)); lit = max(st, moonlit ? 1 : 0);
 		if (dawn > 0.5) c1 = ground && pool ? c0 : mix(c0, (fig ? vec3(1.0, 0.93, 0.95) : vec3(1.02, 0.90, 0.96)) * g, fig ? 0.10 : 0.18);
-		else if (moonlit) c1 = mix(c0, moon_tint * g * 1.12, 0.16); else c1 = mix(c0, vec3(0.70, 0.74, 1.18) * g, fig ? (ramp == skin_ramps.x || ramp == skin_ramps.y ? 0.05 : 0.18) : 0.34);      // the sky fills the shade
+		else if (moonlit) c1 = mix(c0, moon_tint * g * 1.12, 0.16); else if (roofed > 0.5) c1 = mix(c0, vec3(1.12, 0.78, 0.46) * g, fig ? 0.12 : 0.42) * (fig ? 1.0 : 0.88); else c1 = mix(c0, vec3(0.70, 0.74, 1.18) * g, fig ? (ramp == skin_ramps.x || ramp == skin_ramps.y ? 0.05 : 0.18) : 0.34);      // the sky fills the shade
 		if (st > 0) c1 = mix(c1, toned(c0, kind, fig && kind == 2 ? 1 : st), fig && kind == 2 ? 0.35 : 0.6);      // whoever stands in our light keeps his colours
 		if (glass) { rc++; c1 = mix(pal(gr, gl), c1, 0.30) * vec3(0.80, 0.84, 0.98); }
 		if (dim > 0.0) c1 *= mix(vec3(1.0), vec3(0.62, 0.66, 0.86), dim);
