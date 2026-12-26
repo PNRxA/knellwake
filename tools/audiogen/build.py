@@ -24,7 +24,7 @@ CEILING = -2.0  # dBTP aimed at before the Vorbis encoder, which overshoots a li
 TARGET = {"hero": -20, "bell": -17, "gaunt": -20, "mourner": -20, "penitent": -20, "wheelbearer": -17,
           "world": -22, "ui": -26,
           "hurdle_ram": -20, "gleaner": -20, "pressman": -20, "rookwife": -20, "tatterjack": -20, "old_harrow": -17,
-          "stookling": -23, "windfall": -21, "toper": -20, "the_reeve": -18, "mother_rook": -17, "drover": -20, "strawbeast": -19, "weathercock": -20, "novice": -21, "people": -22, "dog": -22, "penny": -22, "house": -22, "step": -19, "thing": -19, "the_heap": -18, "choirmaster": -18,
+          "stookling": -23, "salt_saint": -20, "oarsman": -20, "buoyman": -20, "wrackman": -20, "harbourmaster": -18, "eel_father": -17, "windfall": -21, "toper": -20, "the_reeve": -18, "mother_rook": -17, "drover": -20, "strawbeast": -19, "weathercock": -20, "novice": -21, "people": -22, "dog": -22, "penny": -22, "house": -22, "step": -19, "thing": -19, "the_heap": -18, "choirmaster": -18,
           "delver": -20, "scrivener": -20, "thurifer": -20, "chorister": -20,
           "rook": -23, "cockler": -23, "graftling": -22, "tidewife": -17, "mother_vetch": -17, "event": -17, "elite": -19,
           "boxhound": -20, "trellis_crawler": -20, "pitcher_monk": -20, "skepbearer": -20, "shriekroot": -20, "root": -20, "heartroot": -20,
@@ -34,6 +34,7 @@ TARGET = {"hero": -20, "bell": -17, "gaunt": -20, "mourner": -20, "penitent": -2
 D3, D4, D5, A5, D6, A6 = 146.83, 293.66, 587.33, 880.0, 1174.66, 1760.0
 D7 = 2349.32
 WHISTLE = ((2, 2371.0), (5, 2381.5), (4, 2513.2))  # takes and the note they begin on
+FOG = (4, 204.1, 146.83)  # its second partial, brought down to D3: the horn itself is D2
 
 
 used = []  # what the recipe at work has read, for the manifest
@@ -140,6 +141,12 @@ def great(n, hz):
 
 
 SUNG = {("d", 1): 293.6, ("d", 2): 294.2, ("d", 3): 294.4, ("f", 3): 347.6, ("a", 1): 440.8, ("a", 2): 437.4, ("a", 3): 437.7}
+
+
+def far_bells(*strokes):
+    """Each from its own distance: the farther, the duller. 13 s."""
+    x = mix(*((t, 0, norm(dsp.lowpass(b, hz))) for t, b, hz in strokes))
+    return cut(dsp.hall(cut(x, 12.0, 4.0), 3.0, 0.5, 1800), 13.0, 3.5)
 
 
 def giant(name, n, ratio, **kw):
@@ -534,6 +541,70 @@ RECIPES = {
     "thing/post": singles("thing/post", (2, 3), hp=55),
     "step/post_in": [lambda: cut(mix((0, 0, layer("thing/post", 1, hp=55)), (0, -1, damp(tower(8, D4), 0.9))), 2.0, 1.0)],
     "step/bread": [lambda: mix((0, 0, layer("house/oven", 1, hp=100, head=-12, max_s=0.4)), (0.25, -3, note(A5 / 2)), (0.4, -3, note(D5)))],
+    # Act 3.
+    "salt_saint/idle": singles("salt_saint/idle", (1, 2), hp=150, lp=7000),
+    "salt_saint/telegraph": singles("salt_saint/telegraph", (2, 4, 5), hp=2500, head=-16, level=0.4, max_s=0.45),
+    "salt_saint/attack": [lambda n=n, k=k: mix((0, 0, layer("salt_saint/attack", n, hp=80, lp=8000)), (0, -3, layer("thing/post", k, hp=60, max_s=0.35))) for n, k in ((3, 1), (5, 2))],
+    "salt_saint/crust": singles("salt_saint/crust", (2, 3, 5), hp=600, lp=7000, head=-22),
+    "salt_saint/crust_burst": singles("salt_saint/crust_burst", (2, 3), hp=150, lp=8000),
+    "salt_saint/wash": [lambda: mix((0, 0, layer("tidewife/dive", 1, hp=150, lp=6000, max_s=0.8, fade=0.3)), (0.05, -8, layer("salt_saint/crust", 1, hp=800, lp=6000)))],
+    "salt_saint/hurt": singles("salt_saint/hurt", (1, 3, 5), hp=100, lp=7000, max_s=0.35),
+    "salt_saint/death": singles("salt_saint/death", (1, 3), hp=90, lp=7500, level=0.3),
+    "oarsman/idle": singles("oarsman/idle", (1, 2), hp=70),
+    "oarsman/telegraph": singles("oarsman/telegraph", (1, 3, 5), hp=120, lp=2500, head=-14, max_s=0.5),
+    "oarsman/attack": [lambda n=n, k=k: mix((0, 0, layer("oarsman/attack", n, hp=50, head=-14)), (0, -5, layer("creelman/attack", k, hp=60, max_s=0.35))) for n, k in ((1, 1), (3, 2), (5, 1), (6, 2))],
+    "oarsman/ram": singles("oarsman/ram", (2, 4), hp=60, level=0.4),
+    "oarsman/lost": singles("oarsman/lost", (1,), hp=80),
+    "oarsman/hurt": singles("oarsman/hurt", (1, 2, 5), hp=90, head=-20, max_s=0.4),
+    "oarsman/death": singles("oarsman/death", (1, 3), hp=60),
+    "buoyman/idle": [lambda n=n, k=k: mix((0, 0, layer("buoyman/idle", n, hp=120, lp=5000)), (0.5, -9, cut(damp(tower(k, D4), 0.35), 1.1, 0.5))) for n, k in ((1, 9), (3, 5))],
+    "buoyman/telegraph": singles("buoyman/telegraph", (1, 3, 4), hp=500, lp=2200, head=-14, level=0.5, max_s=0.48),
+    "buoyman/attack": singles("buoyman/attack", (1, 2), hp=50, lp=7000),
+    "buoyman/clang": [lambda n=n: cut(mix((0, 0, damp(tower(n, D4), 0.5)), (0.004, -3, damp(tower(n, D4 * 2 ** (70 / 1200)), 0.4)), (0, -6, layer("elite/src_chain", 1, hp=300, lp=6000))), 1.8, 0.8) for n in (5, 9)],
+    "buoyman/hurt": singles("buoyman/hurt", (1, 4, 5), hp=80, lp=6000, max_s=0.35),
+    "buoyman/death": [lambda n=n, k=k: mix((0, 0, layer("buoyman/death", n, hp=60)), (0.12, -5, cut(damp(tower(k, D4), 0.25), 0.9, 0.4)), (0.3, -5, layer("buoyman/attack", k - 5, hp=60))) for n, k in ((1, 8), (3, 9))],
+    "wrackman/idle": singles("wrackman/idle", (1, 2), hp=120, lp=6000),
+    "wrackman/telegraph": [lambda a=a, b=b, c=c: cut(mix((0, -4, layer("wrackman/telegraph", a, hp=120, lp=1100, head=-14, max_s=0.2)), (0.17, -2, layer("wrackman/telegraph", b, hp=120, lp=1100, head=-14, max_s=0.2)),
+                                                         (0.32, 0, layer("wrackman/telegraph", c, hp=120, lp=1100, head=-14, max_s=0.25))), 0.55, 0.12) for a, b, c in ((1, 2, 3), (4, 5, 1), (3, 2, 4))],
+    "wrackman/attack": singles("wrackman/attack", (2, 3), hp=100, lp=7000, level=0.3),
+    "wrackman/haul": singles("wrackman/haul", (2, 4), hp=100, lp=5500),
+    "wrackman/cut": singles("wrackman/cut", (2, 4), hp=120, lp=6000, max_s=0.3),
+    "wrackman/hurt": singles("wrackman/hurt", (2, 3, 4), hp=120, lp=5500, max_s=0.3),
+    "wrackman/death": singles("wrackman/death", (2, 3), hp=80, lp=6500, level=0.3),
+    "harbourmaster/intro": singles("harbourmaster/intro", (1,), hp=70),
+    "harbourmaster/idle": singles("harbourmaster/idle", (1, 2), hp=400, lp=7000),
+    "harbourmaster/telegraph": singles("harbourmaster/telegraph", (1, 2, 5), hp=1000, lp=7000, head=-18, level=0.4, max_s=0.5),
+    "harbourmaster/attack": singles("harbourmaster/attack", (1, 3), hp=100, lp=8000),
+    "harbourmaster/open": [lambda: mix((0, 0, layer("harbourmaster/open", 4, hp=80, lp=8000)), (0.35, -1, layer("thing/sluice_open", 1, hp=60, max_s=1.3, fade=0.4)))],
+    "harbourmaster/whistle": [lambda: dsp.hall(take("harbourmaster/whistle", 2, hp=700, lp=8000), 0.8, 0.3)],
+    "harbourmaster/wet": [lambda: mix((0, 0, layer("harbourmaster/wet", 3, hp=90)), (0, -4, layer("tidewife/dive", 2, hp=120, lp=6000, max_s=0.9)))],
+    "harbourmaster/hurt": singles("harbourmaster/hurt", (1, 2, 4), hp=120, lp=7000, max_s=0.4),
+    "harbourmaster/death": singles("harbourmaster/death", (2,), hp=55, lp=9000, level=0.3),
+    "eel_father/telegraph": [lambda n=n, k=k: cut(mix((0, 0, layer("eel_father/telegraph", n, hp=70, head=-16, max_s=0.35)), (0.05, -3, layer("tidewife/spout_warn", k, hp=100, level=0.4, head=-14, max_s=0.6))), 0.57, 0.15) for n, k in ((1, 3), (3, 4), (5, 1))],
+    "eel_father/attack": [lambda n=n, k=k: mix((0, 0, layer("eel_father/attack", n, hp=50)), (0, -2, layer("tidewife/spout", k, hp=60, max_s=1.1, fade=0.3)), (0, -3, layer("pallbearer/lid", 1 + k % 2, hp=70, max_s=0.25))) for n, k in ((3, 1), (5, 4))],
+    "eel_father/coil": [lambda: mix((0, 0, layer("eel_father/coil", 1, hp=50, head=-16)), (0.55, 0, layer("eel_father/coil", 4, hp=50, head=-16)))],
+    "eel_father/spray": singles("eel_father/spray", (2,), hp=90),
+    "eel_father/stranded": singles("eel_father/stranded", (2,), hp=55, level=0.3),
+    "eel_father/hurt": singles("eel_father/hurt", (1, 3), hp=80, lp=6000, max_s=0.45),
+    "eel_father/death": singles("eel_father/death", (3,), hp=45, level=0.2, fade=0.5),
+    "people/fenn": murmurs("fenn", (1, 0.12, 0.89, 0.85), (1, 1.49, 2.14, 0.88), (1, 4.36, 4.68, 0.88), (2, 1.11, 1.67, 0.72), (2, 2.39, 2.84)),
+    "people/fisher_a": murmurs("fisher_a", (1, 0.15, 0.76), (1, 1.61, 2.17), (1, 5.03, 5.31)),
+    "people/fisher_b": murmurs("fisher_b", (1, 0.48, 0.77), (1, 1.69, 2.23), (1, 3.04, 3.45, 1.1)),
+    "people/children": [lambda n=n: dsp.hall(take("people/children", n, hp=200, lp=3000), 1.6, 0.8, 2000) for n in (1, 3)],
+    "house/lamp_light": [lambda: mix((0, -4, layer("world/fire_start", 3, hp=80)), (0.45, 0, layer("house/lamp_light", 3, hp=60, head=-10, max_s=0.6)), (0.5, -8, layer("shallow_twin/idle", 1, hp=300, max_s=1.2, fade=0.5)))],
+    "house/foghorn": [lambda: dsp.hall(tuned("house/foghorn", FOG[0], FOG[1], FOG[2], hp=50), 2.4, 0.5, 1200)],
+    "house/spar": singles("house/spar", (1,), hp=60),
+    "thing/sluice_open": singles("thing/sluice_open", (3,), hp=50, fade=0.4),
+    "thing/bottle": [lambda: mix((0, 0, layer("thing/bottle", 2, hp=120, max_s=0.25)), (0, -5, layer("shallow_twin/telegraph", 1, hp=900, max_s=0.25)), (0.22, -4, layer("ui/page", 3, hp=300, lp=6500, max_s=0.5)))],
+    "thing/chalk": singles("thing/chalk", (1, 3), hp=500, lp=7000),
+    "thing/dead_wake": [lambda: dsp.hall(take("thing/dead_wake", 1, hp=80, level=0.3), 1.2, 0.4)],
+    "hero/step_wood": singles("hero/step_wood", (1, 2, 4, 6, 8), hp=80, max_s=0.24),
+    "world/wave_break": singles("world/wave_break", (1, 3), hp=45, head=-26),
+    "world/gull": singles("world/gull", (2, 3), hp=500),
+    "world/mist_lifts": singles("world/mist_lifts", (1,), hp=80, fade=0.8),
+    "step/ebb_way": [lambda: cut(mix((0, 0, note(A5 / 2)), (0.2, 0, note(D4)), (0, -5, layer("world/tide_out", 1, hp=150, lp=5000, max_s=1.8, fade=0.8))), 1.8, 0.8)],
+    "step/drowned_bell": [lambda: cut(mix((0, 0, dsp.lowpass(great(3, D3), 700)), (0, -3, dsp.lowpass(hand(13, D4), 900)), (0.1, -9, layer("strandling/telegraph", 3, hp=100, lp=1500)), (0.9, -12, layer("strandling/telegraph", 5, hp=100, lp=1500))), 5.5, 2.8)],
+    "step/three_bells": [lambda: far_bells((0, great(2, D3), 4000), (3.5, tower(9, A5 / 4), 2600), (7.0, tower(8, D4), 1500))],
     "novice/idle": singles("novice/idle", (1, 2), hp=120),
     "novice/telegraph": singles("novice/telegraph", (1, 2, 4), hp=150, head=-18, max_s=0.4),
     "novice/alarm": [alarm],
@@ -851,6 +922,18 @@ LOOPS = {
     "world/root_cellar_loop": (1, 0.0, 12.0, 1.5, 80, 11),
     "windfall/wasps_loop": (1, 0.0, 6.0, 0.6, 250, 9),
     "windfall/roll_loop": (1, 0.0, 5.0, 0.5, 90, 10),
+    "salt_saint/gaze_loop": (1, 0.0, 4.0, 0.5, 200, 10),
+    "eel_father/wave_loop": (1, 0.0, 5.3, 0.8, 70, 10),
+    "house/lamp_loop": (1, 0.0, 6.0, 0.7, 60, 10),
+    "thing/wheel_loop": (1, 0.35, 2.89, 0.2, 200, 18),
+    "world/flood_loop": (1, 0.0, 8.0, 1.0, 45, 10),
+    "world/dunes_loop": (1, 0.0, 18.0, 2.0, 120, 11),
+    "world/salt_pans_loop": (1, 0.0, 16.0, 2.0, 80, 11),
+    "world/wreck_field_loop": (1, 0.0, 18.0, 2.0, 70, 11),
+    "world/drowned_village_loop": (1, 0.0, 16.0, 2.0, 80, 11),
+    "world/sea_wall_loop": (1, 0.0, 18.0, 2.0, 60, 11),
+    "world/lightship_loop": (1, 0.0, 16.0, 2.0, 70, 16),
+    "world/crypt_loop": (1, 0.0, 14.0, 2.0, 80, 11),
     "world/lane_loop": (1, 0.0, 18.0, 2.0, 60, 10),
     "world/kitchen_loop": (1, 0.0, 16.0, 2.0, 60, 11),
     "world/graveyard_loop": (1, 0.0, 18.0, 2.0, 60, 11),
@@ -898,7 +981,8 @@ def bed(name):
     if dull:
         x = dsp.lowpass(dsp.speed(x, ratio), dull)
     if name in ("wheelbearer/roll_loop", "world/wind_loop", "world/current_loop", "tidewife/swim_loop", "world/bees_loop", "mother_vetch/hand_loop",
-                "world/undercroft_loop", "thing/barrel_loop", "world/rookery_loop"):  # its loudness wanders: even it out over half seconds
+                "world/undercroft_loop", "thing/barrel_loop", "world/rookery_loop",
+                "eel_father/wave_loop", "world/crypt_loop", "world/wreck_field_loop", "world/dunes_loop", "salt_saint/gaze_loop"):  # its loudness wanders: even it out over half seconds
         w = int(0.5 * SR)
         p = x ** 2 if x.ndim == 1 else (x ** 2).mean(1)
         e = dsp.smooth(p, w)
@@ -984,7 +1068,7 @@ PITCH = {"bell/toll_weak": "D5, sour (a second partial 80 cents sharp)", "bell/t
          "event/mute_answer_1": "D3, hum D2, choked", "event/mute_answer_2": "D3, hum D2, half free", "event/mute_answer_3": "D3, hum D2", "event/mute_peal": "D and A in five octaves",
          "chorister/note_1_loop": "D4", "chorister/note_2_loop": "F4", "chorister/note_3_loop": "A4", "chorister/attack": "D4, F4, A4", "choirmaster/downbeat": "D3",
          "choirmaster/fermata": "D3 D4 F4 A4", "step/shrine_1": "D4", "step/shrine_2": "F4", "step/shrine_3": "A4", "step/frame_1": "D4", "step/frame_2": "A4",
-         "step/frame_3": "D5 over D3, D4 and A4", "drover/whistle": "D7", "the_reeve/reckoning": "C#4: a half-tone below every bell, on purpose", "step/post_in": "D4", "step/bread": "A4 D5", "step/cow_home": "D5 A5", "step/someone_home": "D4 F#4 A4 D5", "ui/choice": "D3", "ui/step_done": "D4 A4 D5", "ui/side_done": "A4 D5",
+         "step/frame_3": "D5 over D3, D4 and A4", "drover/whistle": "D7", "buoyman/clang": "D4, cracked", "house/foghorn": "D3", "step/ebb_way": "A4 D4", "step/drowned_bell": "D3 D4, under water", "step/three_bells": "D3, A3, D4", "the_reeve/reckoning": "C#4: a half-tone below every bell, on purpose", "step/post_in": "D4", "step/bread": "A4 D5", "step/cow_home": "D5 A5", "step/someone_home": "D4 F#4 A4 D5", "ui/choice": "D3", "ui/step_done": "D4 A4 D5", "ui/side_done": "A4 D5",
          **{f"scrivener/letter_{i + 1}": n for i, n in enumerate("D4 E4 F4 G4 A4 Bb4 C5 D5".split())}}
 
 

@@ -4024,6 +4024,570 @@
    "use": "ambience: the root cellar",
    "prompt": "A dark low earth cellar full of apples, a few wasps hum inside the fruit, a drip, muffled silence, constant level, no music, no people.",
    "loop": true
+  },
+  "salt_saint/idle": {
+   "seconds": 1.4,
+   "variants": 2,
+   "takes": 2,
+   "volume_db": -14,
+   "use": "now and then: it stands",
+   "prompt": "Dry salt trickles and ticks from a weathered stone statue. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "salt_saint/gaze_loop": {
+   "seconds": 4,
+   "variants": 1,
+   "takes": 1,
+   "volume_db": -8,
+   "use": "sees you: as long as its line of light lies on you",
+   "prompt": "A thin high crystalline hum, like a wet finger on many glasses, tense and still, constant level.",
+   "loop": true
+  },
+  "salt_saint/telegraph": {
+   "seconds": 0.7,
+   "variants": 3,
+   "takes": 5,
+   "volume_db": -3,
+   "use": "a pillar follows",
+   "prompt": "Salt crystals crackle and grow very fast, a tight dry creaking that rises. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "salt_saint/attack": {
+   "seconds": 1.1,
+   "variants": 2,
+   "takes": 5,
+   "volume_db": -3,
+   "use": "a pillar of salt breaks out of the ground",
+   "prompt": "A big pillar of rock salt shoots out of the ground and bursts, a hard crunch and rattling crystals. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "salt_saint/crust": {
+   "seconds": 0.7,
+   "variants": 3,
+   "takes": 5,
+   "volume_db": -6,
+   "use": "one layer of salt more on you",
+   "prompt": "A crust of salt freezes over cloth and metal in one quick crackle. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "salt_saint/crust_burst": {
+   "seconds": 0.9,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -3,
+   "use": "the fifth layer bursts",
+   "prompt": "A thick shell of salt shatters off a body, sharp cracking and falling shards. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "salt_saint/hurt": {
+   "seconds": 0.5,
+   "variants": 3,
+   "takes": 5,
+   "volume_db": -9,
+   "use": "takes a hit",
+   "prompt": "A sword chips a block of rock salt, a dry brittle knock. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "salt_saint/death": {
+   "seconds": 1.7,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -6,
+   "use": "dies",
+   "prompt": "A tall salt statue cracks through and collapses into a heap of loose salt. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "oarsman/idle": {
+   "seconds": 1.4,
+   "variants": 2,
+   "takes": 2,
+   "volume_db": -14,
+   "use": "now and then",
+   "prompt": "Several heavy wooden oars knock in their rowlocks, wet wood creaks. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "oarsman/telegraph": {
+   "seconds": 0.7,
+   "variants": 3,
+   "takes": 5,
+   "volume_db": -3,
+   "use": "a row lifts its oars",
+   "prompt": "Four men breathe in hard together and lift dripping wooden oars, one common creak. Dry close recording, silent background, no music, no words."
+  },
+  "oarsman/attack": {
+   "seconds": 0.8,
+   "variants": 4,
+   "takes": 6,
+   "volume_db": -3,
+   "use": "a row strikes: left, then right 1.2 s later",
+   "prompt": "Four heavy wooden oars slam down together on wet sand, one exact massive blow with a short joint grunt. Dry close recording, silent background, no music, no words."
+  },
+  "oarsman/ram": {
+   "seconds": 1.7,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -2,
+   "use": "all eight rush forward",
+   "prompt": "Eight heavy men row a boat over sand in one mad rush, stamping feet, scraping keel, a joint shout without words. Dry close recording, silent background, no music, no words."
+  },
+  "oarsman/lost": {
+   "seconds": 1.3,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -4,
+   "use": "the row is broken: the count is lost",
+   "prompt": "Heavy oars clatter against each other and fall in disorder, confused grunts. Dry close recording, silent background, no music, no words."
+  },
+  "oarsman/hurt": {
+   "seconds": 0.6,
+   "variants": 3,
+   "takes": 5,
+   "volume_db": -9,
+   "use": "takes a hit",
+   "prompt": "A broad drowned man grunts, struck on wet leather. Dry close recording, silent background, no music, no words."
+  },
+  "oarsman/death": {
+   "seconds": 1.5,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -6,
+   "use": "dies",
+   "prompt": "A broad drowned man falls on wet sand, a long oar drops and knocks. Dry close recording, silent background, no music, no words."
+  },
+  "buoyman/idle": {
+   "seconds": 1.6,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -13,
+   "use": "now and then: hangs from his buoy",
+   "prompt": "A rope creaks under a slowly swinging heavy wet body, water drips far down. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "buoyman/telegraph": {
+   "seconds": 0.7,
+   "variants": 3,
+   "takes": 5,
+   "volume_db": -3,
+   "use": "a weight is let go",
+   "prompt": "A rusty chain slips through a ring link by link, faster. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "buoyman/attack": {
+   "seconds": 1.1,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -3,
+   "use": "the weight lands",
+   "prompt": "A heavy iron sinker drops from high above into wet sand, a deep thud and splatter. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "buoyman/hurt": {
+   "seconds": 0.6,
+   "variants": 3,
+   "takes": 5,
+   "volume_db": -9,
+   "use": "takes a hit",
+   "prompt": "A swollen waterlogged body is struck, a dull wet slap and a gurgle. Dry close recording, silent background, no music, no words."
+  },
+  "buoyman/death": {
+   "seconds": 1.7,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -6,
+   "use": "dies",
+   "prompt": "A rope snaps, a heavy wet body and an iron buoy drop to the ground. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "wrackman/idle": {
+   "seconds": 1.4,
+   "variants": 2,
+   "takes": 2,
+   "volume_db": -14,
+   "use": "now and then: shuffles",
+   "prompt": "A heavy heap of wet seaweed drags itself over sand, slimy and slow. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "wrackman/telegraph": {
+   "seconds": 0.7,
+   "variants": 3,
+   "takes": 5,
+   "volume_db": -3,
+   "use": "winds up his weed",
+   "prompt": "A long bundle of wet seaweed swung round overhead, faster and faster, wet flapping whooshes. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "wrackman/attack": {
+   "seconds": 0.9,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -4,
+   "use": "it is tied round you",
+   "prompt": "A long rope of wet seaweed slaps around a body and pulls tight with a squelch. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "wrackman/haul": {
+   "seconds": 1.1,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -4,
+   "use": "hauls",
+   "prompt": "A wet rope is hauled in hard, stretching and dragging a body through sand. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "wrackman/cut": {
+   "seconds": 0.5,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -7,
+   "use": "a blow on the weed",
+   "prompt": "A blade cuts into a thick wet strand of seaweed, rubbery snap. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "wrackman/hurt": {
+   "seconds": 0.6,
+   "variants": 3,
+   "takes": 5,
+   "volume_db": -9,
+   "use": "takes a hit",
+   "prompt": "A blade chops into a heap of wet seaweed, squelchy crunch. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "wrackman/death": {
+   "seconds": 1.5,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -6,
+   "use": "dies",
+   "prompt": "A big heap of wet seaweed sinks down, water runs out, an iron hook falls. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "harbourmaster/intro": {
+   "seconds": 3.0,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": -2,
+   "use": "he begins",
+   "prompt": "A big man in a stiff brass coat stamps up iron steps, a giant ring of keys slams on a rail, he clears a dry throat. Dry close recording, silent background, no music, no words."
+  },
+  "harbourmaster/idle": {
+   "seconds": 1.4,
+   "variants": 2,
+   "takes": 2,
+   "volume_db": -13,
+   "use": "now and then",
+   "prompt": "A big ring of heavy iron keys jingles slowly, stiff leather and brass creak. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "harbourmaster/telegraph": {
+   "seconds": 0.7,
+   "variants": 3,
+   "takes": 5,
+   "volume_db": -3,
+   "use": "a key is levelled",
+   "prompt": "A giant iron key is drawn from a ring, one long grating scrape and a clink. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "harbourmaster/attack": {
+   "seconds": 0.7,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -4,
+   "use": "key",
+   "prompt": "A giant iron key thrust like a spear and turned, a clank and a hard lock clack. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "harbourmaster/open": {
+   "seconds": 1.8,
+   "variants": 1,
+   "takes": 4,
+   "volume_db": -3,
+   "use": "opens a sluice",
+   "prompt": "An iron sluice gate wound up fast, gear teeth clatter, water bursts through. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "harbourmaster/whistle": {
+   "seconds": 1.2,
+   "variants": 2,
+   "takes": 5,
+   "volume_db": -3,
+   "use": "calls the Cocklers",
+   "prompt": "A shrill old bosun's pipe blown once, a rising and falling command signal. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "harbourmaster/wet": {
+   "seconds": 1.6,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -2,
+   "use": "he gets wet and is helpless",
+   "prompt": "A big man in a heavy coat is caught by a rush of cold water, gasps and splashes about. Dry close recording, silent background, no music, no words."
+  },
+  "harbourmaster/hurt": {
+   "seconds": 0.6,
+   "variants": 3,
+   "takes": 5,
+   "volume_db": -9,
+   "use": "takes a hit",
+   "prompt": "A sword rings short on a brass breastplate, a stern grunt. Dry close recording, silent background, no music, no words."
+  },
+  "harbourmaster/death": {
+   "seconds": 3.0,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": 0,
+   "use": "dies",
+   "prompt": "A big man in a brass coat falls backwards into water, hundreds of iron keys pour down stone steps after him. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "eel_father/wave_loop": {
+   "seconds": 6,
+   "variants": 1,
+   "takes": 1,
+   "volume_db": -5,
+   "use": "runs along the wall as a wave: from its place",
+   "prompt": "A big fast bow wave runs along a stone sea wall, rushing and slapping, constant level.",
+   "loop": true
+  },
+  "eel_father/telegraph": {
+   "seconds": 0.8,
+   "variants": 3,
+   "takes": 5,
+   "volume_db": -3,
+   "use": "stones get wet: he will bite there",
+   "prompt": "Water boils up against stones and sucks back, a deep hungry gulp. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "eel_father/attack": {
+   "seconds": 1.2,
+   "variants": 2,
+   "takes": 5,
+   "volume_db": 0,
+   "use": "bites",
+   "prompt": "A gigantic eel bursts from the sea and its jaws clap shut on stone, a huge wet snap and spray. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "eel_father/coil": {
+   "seconds": 1.5,
+   "variants": 1,
+   "takes": 4,
+   "volume_db": -2,
+   "use": "lays himself across the wall twice",
+   "prompt": "A gigantic slimy heavy body slaps down across stones, twice, sliding. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "eel_father/spray": {
+   "seconds": 1.4,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -5,
+   "use": "wets the wall",
+   "prompt": "A tail sweeps a sheet of sea water over a long stone wall. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "eel_father/stranded": {
+   "seconds": 2.2,
+   "variants": 1,
+   "takes": 4,
+   "volume_db": 0,
+   "use": "four misses: he lies across the wall, hit him",
+   "prompt": "A gigantic eel lies out of the water, writhes and slaps heavily on stones, gasping deeply. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "eel_father/hurt": {
+   "seconds": 0.7,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -9,
+   "use": "takes a hit",
+   "prompt": "An axe cuts into thick wet slimy fish flesh. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "eel_father/death": {
+   "seconds": 3.5,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": 0,
+   "use": "dies",
+   "prompt": "A gigantic eel gives a deep bubbling roar, slides off a sea wall and crashes into the sea, a great wave falls back. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "people/src_fenn": {
+   "seconds": 6,
+   "variants": 0,
+   "takes": 2,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A dead old sea captain, a woman with a deep hoarse calm voice like wet rope makes five separate short wordless sounds in a quiet conversation, with a silent pause after each: a hm of greeting, a thoughtful mmh, a short amused breath, a doubtful hum, a soft ah. Never a word, mouth mostly closed. Dry close recording, silent background, no music, no words."
+  },
+  "people/src_fisher_a": {
+   "seconds": 6,
+   "variants": 0,
+   "takes": 1,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A worried old fisherman with a rough voice makes five separate short wordless sounds in a quiet conversation, with a silent pause after each: a hm of greeting, a thoughtful mmh, a short amused breath, a doubtful hum, a soft ah. Never a word, mouth mostly closed. Dry close recording, silent background, no music, no words."
+  },
+  "people/src_fisher_b": {
+   "seconds": 6,
+   "variants": 0,
+   "takes": 1,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A sturdy young fisherwoman with a bright voice makes five separate short wordless sounds in a quiet conversation, with a silent pause after each: a hm of greeting, a thoughtful mmh, a short amused breath, a doubtful hum, a soft ah. Never a word, mouth mostly closed. Dry close recording, silent background, no music, no words."
+  },
+  "people/children": {
+   "seconds": 2.5,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -10,
+   "use": "The School: the children in the reflection",
+   "prompt": "A small group of children whisper and giggle softly without words, far away and hollow as if under water. Dry close recording, silent background, no music, no words."
+  },
+  "house/lamp_light": {
+   "seconds": 1.8,
+   "variants": 1,
+   "takes": 4,
+   "volume_db": -4,
+   "use": "the lamp of the lightship is lit",
+   "prompt": "A huge ship's lamp is lit, gas puffs and catches, a heavy glass lens door clicks shut, a deep warm hum begins. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "house/lamp_loop": {
+   "seconds": 6,
+   "variants": 1,
+   "takes": 1,
+   "volume_db": -9,
+   "use": "turning the beam",
+   "prompt": "A heavy lighthouse lens turns on iron rollers by a hand crank, steady soft ratchet and low glassy rumble, constant speed.",
+   "loop": true
+  },
+  "house/foghorn": {
+   "seconds": 3.2,
+   "variants": 1,
+   "takes": 4,
+   "volume_db": -5,
+   "use": "the lightship calls: rarely, and when it lies somewhere new",
+   "prompt": "One long very deep blast of an old ship's foghorn over water, fading in mist. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "house/spar": {
+   "seconds": 1.5,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -6,
+   "use": "a spar is fitted: the lightship is repaired",
+   "prompt": "A big wooden spar dropped into its iron fitting and hammered fast with two blows. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "thing/sluice_open": {
+   "seconds": 2.6,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -2,
+   "use": "the sluice of the village is opened",
+   "prompt": "A giant old sluice gate grinds up, a mass of water roars out and away. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "thing/wheel_loop": {
+   "seconds": 4,
+   "variants": 1,
+   "takes": 1,
+   "volume_db": -9,
+   "use": "a sluice wheel is turned",
+   "prompt": "A rusty iron hand wheel turned steadily, squeaking screw thread, constant speed.",
+   "loop": true
+  },
+  "thing/bottle": {
+   "seconds": 0.9,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -9,
+   "use": "a bottle with a letter",
+   "prompt": "A cork pulled from a glass bottle, a paper roll slides out. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "thing/chalk": {
+   "seconds": 0.8,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -10,
+   "use": "chalk on a school slate",
+   "prompt": "Chalk writes three quick strokes on a slate. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "thing/dead_wake": {
+   "seconds": 2.0,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -4,
+   "use": "the dead of the village wake",
+   "prompt": "Many drowned people rise slowly in a drained street, wet cloth, mud and one long common breath. Dry close recording, silent background, no music, no words."
+  },
+  "hero/step_wood": {
+   "seconds": 0.5,
+   "variants": 5,
+   "takes": 9,
+   "volume_db": -14,
+   "use": "footstep on planks and decks",
+   "prompt": "A single leather boot footstep on an old wooden deck plank, short and hollow. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/flood_loop": {
+   "seconds": 8,
+   "variants": 1,
+   "takes": 1,
+   "volume_db": -6,
+   "use": "the spring tide behind you: louder the nearer",
+   "prompt": "A huge mass of sea water rushes in just behind, roaring, foaming and tearing wood along, constant level.",
+   "loop": true
+  },
+  "world/wave_break": {
+   "seconds": 2.2,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -5,
+   "use": "a storm wave breaks on the wall",
+   "prompt": "A heavy storm wave breaks against a stone sea wall, a thundering blow and falling spray. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/gull": {
+   "seconds": 1.4,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -13,
+   "use": "now and then",
+   "prompt": "A single gull calls twice, far over the water. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/mist_lifts": {
+   "seconds": 4.0,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": -5,
+   "use": "the end of act 3: the mist lifts, it is day",
+   "prompt": "Heavy morning mist lifts from a wide calm sea, a long soft breath of wind opening up, first light ripples, far first birds. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/dunes_loop": {
+   "seconds": 18,
+   "variants": 1,
+   "takes": 1,
+   "volume_db": -13,
+   "use": "ambience: the dunes",
+   "prompt": "Sand dunes before sunrise, dry marram grass hisses in light wind, sand trickles, surf far away, a lark begins once, constant level, no music, no people.",
+   "loop": true
+  },
+  "world/salt_pans_loop": {
+   "seconds": 16,
+   "variants": 1,
+   "takes": 1,
+   "volume_db": -14,
+   "use": "ambience: the salt pans",
+   "prompt": "Wide flat salt basins in still pale morning air, tiny crackling of salt, shallow water laps now and then, thin wind over low walls, constant level, no music, no people.",
+   "loop": true
+  },
+  "world/wreck_field_loop": {
+   "seconds": 18,
+   "variants": 1,
+   "takes": 1,
+   "volume_db": -13,
+   "use": "ambience: the wreck field",
+   "prompt": "A field of stranded shipwrecks, big hulls creak and groan, loose ropes tap against masts, small waves in the hulls, constant level, no music, no people.",
+   "loop": true
+  },
+  "world/drowned_village_loop": {
+   "seconds": 16,
+   "variants": 1,
+   "takes": 1,
+   "volume_db": -14,
+   "use": "ambience: the drowned village",
+   "prompt": "A half drowned village, water laps slowly at stone house fronts and inside rooms, a shutter moves, hollow echoes, constant level, no music, no people.",
+   "loop": true
+  },
+  "world/sea_wall_loop": {
+   "seconds": 18,
+   "variants": 1,
+   "takes": 1,
+   "volume_db": -10,
+   "use": "ambience: the sea wall in the storm",
+   "prompt": "A heavy storm on a long sea wall, howling wind and big surf without pause, constant level, no music, no people.",
+   "loop": true
+  },
+  "world/lightship_loop": {
+   "seconds": 16,
+   "variants": 1,
+   "takes": 1,
+   "volume_db": -14,
+   "use": "ambience: the lightship",
+   "prompt": "On board an old wooden lightship at anchor, timbers creak softly, water against the hull, a rope taps, constant level, no music, no people.",
+   "loop": true
+  },
+  "world/crypt_loop": {
+   "seconds": 14,
+   "variants": 1,
+   "takes": 1,
+   "volume_db": -14,
+   "use": "ambience: the crypt of the bell chapel",
+   "prompt": "A flooded crypt by the sea, water rises and falls slowly through a gate, deep echoing gurgles and drops, constant level, no music, no people.",
+   "loop": true
   }
  },
  "music": {
@@ -5891,6 +6455,415 @@
     ]
    },
    "min_loop": 0.55
+  },
+  "music/dunes_explore": {
+   "seconds": 96.0,
+   "takes": 1,
+   "volume_db": -10,
+   "use": "act 3 in the open: the dunes, the salt pans; same tempo as saltmere_explore",
+   "bpm": 60,
+   "loop": true,
+   "min_loop": 0.55,
+   "prompt": "Composition plan, 4 parts of 6 bars: wide pale morning over dunes and salt; airy, bright, lonely, walking slowly; open fifths on a small harp; breathy flute and bowed glass; soft low strings on D",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor, bass on D",
+     "60 BPM, strict steady tempo, 4/4",
+     "wide pale morning over dunes and salt",
+     "airy, bright, lonely, walking slowly",
+     "open fifths on a small harp",
+     "breathy flute and bowed glass",
+     "soft low strings on D"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "Sand A",
+      "seconds": 24.0,
+      "styles": [
+       "full texture from the first second",
+       "harp figure and flute"
+      ]
+     },
+     {
+      "name": "Sand B",
+      "seconds": 24.0,
+      "styles": [
+       "bowed glass takes the melody"
+      ]
+     },
+     {
+      "name": "Sand C",
+      "seconds": 24.0,
+      "styles": [
+       "thinner, long low notes, one far flute"
+      ]
+     },
+     {
+      "name": "Sand A again",
+      "seconds": 24.0,
+      "styles": [
+       "the harp figure and flute of the beginning return",
+       "same texture as the beginning"
+      ]
+     }
+    ],
+    "like": "music/saltmere_explore",
+    "strength": "low"
+   },
+   "key": "D minor"
+  },
+  "music/wreck_explore": {
+   "seconds": 96.0,
+   "takes": 1,
+   "volume_db": -10,
+   "use": "act 3 between wrecks and drowned houses, and in the crypt; same tempo as saltmere_explore",
+   "bpm": 60,
+   "loop": true,
+   "min_loop": 0.7,
+   "prompt": "Composition plan, 4 parts of 6 bars: drowned streets and broken ships at dawn; mournful, slow, hollow; low bowed bass and creaking wood sounds; concertina with long tired chords; distant wordless women's voices; single deep harp notes",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor, bass on D",
+     "60 BPM, strict steady tempo, 4/4",
+     "drowned streets and broken ships at dawn",
+     "mournful, slow, hollow",
+     "low bowed bass and creaking wood sounds",
+     "concertina with long tired chords",
+     "distant wordless women's voices",
+     "single deep harp notes"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "Hull A",
+      "seconds": 24.0,
+      "styles": [
+       "full texture from the first second",
+       "concertina chords"
+      ]
+     },
+     {
+      "name": "Hull B",
+      "seconds": 24.0,
+      "styles": [
+       "wordless voices carry the melody"
+      ]
+     },
+     {
+      "name": "Hull C",
+      "seconds": 24.0,
+      "styles": [
+       "darker, bass and wood alone"
+      ]
+     },
+     {
+      "name": "Hull A again",
+      "seconds": 24.0,
+      "styles": [
+       "the concertina chords of the beginning return",
+       "same texture as the beginning"
+      ]
+     }
+    ],
+    "like": "music/saltmere_explore",
+    "strength": "low"
+   }
+  },
+  "music/wreck_combat": {
+   "seconds": 96.0,
+   "takes": 1,
+   "volume_db": -8,
+   "use": "act 3 between wrecks, on planks and roofs, fight: twice the tempo of wreck_explore",
+   "bpm": 120,
+   "loop": true,
+   "min_loop": 0.5,
+   "prompt": "Composition plan, 4 parts of 12 bars: fight on broken ships; heavy rowing rhythm, a strong blow on every second beat; big wooden drums and rattling chains; fast low fiddles on D; harsh concertina; stamping feet",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor, bass on D",
+     "120 BPM, strict steady tempo, 4/4",
+     "fight on broken ships",
+     "heavy rowing rhythm, a strong blow on every second beat",
+     "big wooden drums and rattling chains",
+     "fast low fiddles on D",
+     "harsh concertina",
+     "stamping feet"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "Row A",
+      "seconds": 24.0,
+      "styles": [
+       "full energy from the first second",
+       "rowing drums and concertina riff"
+      ]
+     },
+     {
+      "name": "Row B",
+      "seconds": 24.0,
+      "styles": [
+       "fiddle melody over the rowing"
+      ]
+     },
+     {
+      "name": "Row C",
+      "seconds": 24.0,
+      "styles": [
+       "heavier and lower, drums in front"
+      ]
+     },
+     {
+      "name": "Row A again",
+      "seconds": 24.0,
+      "styles": [
+       "the rowing drums and riff of the beginning return",
+       "same energy as the beginning"
+      ]
+     }
+    ],
+    "like": "music/saltmere_combat",
+    "strength": "low"
+   },
+   "key": "D minor"
+  },
+  "music/lightship": {
+   "seconds": 93.333,
+   "takes": 1,
+   "volume_db": -12,
+   "use": "the lightship: the safe place of act 3; same tempo as safe_place",
+   "bpm": 72,
+   "loop": true,
+   "min_loop": 0.7,
+   "prompt": "Composition plan, 4 parts of 7 bars: a lamp-lit cabin on a ship at anchor; calm, kind, homesick; concertina and gut-string guitar in a slow sway; soft low viola; light touches of harp",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D major, bass on D",
+     "72 BPM, strict steady tempo, 4/4",
+     "a lamp-lit cabin on a ship at anchor",
+     "calm, kind, homesick",
+     "concertina and gut-string guitar in a slow sway",
+     "soft low viola",
+     "light touches of harp"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "Lamp A",
+      "seconds": 23.333,
+      "styles": [
+       "full texture from the first second",
+       "concertina tune"
+      ]
+     },
+     {
+      "name": "Lamp B",
+      "seconds": 23.333,
+      "styles": [
+       "viola answers"
+      ]
+     },
+     {
+      "name": "Lamp C",
+      "seconds": 23.333,
+      "styles": [
+       "guitar alone with the tune"
+      ]
+     },
+     {
+      "name": "Lamp A again",
+      "seconds": 23.333,
+      "styles": [
+       "the concertina tune of the beginning returns",
+       "same texture as the beginning"
+      ]
+     }
+    ],
+    "like": "music/safe_place",
+    "strength": "medium"
+   }
+  },
+  "music/flood_flight": {
+   "seconds": 66.667,
+   "takes": 1,
+   "volume_db": -7,
+   "use": "outrunning the spring tide, and the Eel Father: storm on the sea wall",
+   "bpm": 144,
+   "loop": true,
+   "min_loop": 0.6,
+   "prompt": "Composition plan, 4 parts of 10 bars: running from the sea in a storm; breathless, relentless, wild; racing low strings on D; crashing big drums like breakers; howling pipes; wordless choir gusts",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor, bass on D",
+     "144 BPM, strict steady tempo, 4/4",
+     "running from the sea in a storm",
+     "breathless, relentless, wild",
+     "racing low strings on D",
+     "crashing big drums like breakers",
+     "howling pipes",
+     "wordless choir gusts"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "Run A",
+      "seconds": 16.667,
+      "styles": [
+       "full fury from the first second",
+       "racing string figure"
+      ]
+     },
+     {
+      "name": "Run B",
+      "seconds": 16.667,
+      "styles": [
+       "pipes above, choir gusts"
+      ]
+     },
+     {
+      "name": "Run C",
+      "seconds": 16.667,
+      "styles": [
+       "drums and strings alone, faster figures"
+      ]
+     },
+     {
+      "name": "Run A again",
+      "seconds": 16.667,
+      "styles": [
+       "the racing string figure of the beginning returns",
+       "same fury as the beginning"
+      ]
+     }
+    ]
+   }
+  },
+  "music/epilogue": {
+   "seconds": 72.0,
+   "takes": 1,
+   "volume_db": -8,
+   "use": "the end of the first release: day over Saltmere, names, credits. Played once",
+   "bpm": 60,
+   "prompt": "Composition plan, 3 parts of 6 bars: the first real morning after a long night; wide, grateful, quiet joy with a tear in it; harp, viola, concertina, wooden flute and guitar together; warm full strings; soft wordless choir",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D major, bass on D",
+     "60 BPM, strict steady tempo, 4/4",
+     "the first real morning after a long night",
+     "wide, grateful, quiet joy with a tear in it",
+     "harp, viola, concertina, wooden flute and guitar together",
+     "warm full strings",
+     "soft wordless choir"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "key change",
+     "tempo change",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "Dawn",
+      "seconds": 24.0,
+      "styles": [
+       "begins very quietly with harp and one viola"
+      ]
+     },
+     {
+      "name": "All on deck",
+      "seconds": 24.0,
+      "styles": [
+       "all instruments join, the melody blossoms"
+      ]
+     },
+     {
+      "name": "Farewell",
+      "seconds": 24.0,
+      "styles": [
+       "grows quiet again, slows, a clear peaceful ending on D, last note rings out"
+      ]
+     }
+    ],
+    "like": "music/lightship",
+    "strength": "medium"
+   }
   }
  },
  "built": {
@@ -6297,6 +7270,38 @@
   "people/hungry": {
    "use": "the hungry dead: with a new text, one murmur",
    "volume_db": -9
+  },
+  "people/fenn": {
+   "use": "Captain Fenn: with a new text, one murmur",
+   "volume_db": -9
+  },
+  "people/fisher_a": {
+   "use": "a fisherman: with a new text, one murmur",
+   "volume_db": -9
+  },
+  "people/fisher_b": {
+   "use": "a fisherwoman: with a new text, one murmur",
+   "volume_db": -9
+  },
+  "buoyman/clang": {
+   "use": "attack `clang`: his own bell, cracked",
+   "volume_db": -3
+  },
+  "salt_saint/wash": {
+   "use": "water washes the crust off, or it breaks the view",
+   "volume_db": -8
+  },
+  "step/ebb_way": {
+   "use": "the way over the flats is dry, or will soon be shut",
+   "volume_db": -6
+  },
+  "step/drowned_bell": {
+   "use": "Ring the drowned bell: under water, it calls her",
+   "volume_db": 0
+  },
+  "step/three_bells": {
+   "use": "the end of act 3: the Cloister's bell, Rowanfall's and hers answer each other, one stroke each, at 0, 3.5 and 7 s",
+   "volume_db": 1
   }
  }
 }
