@@ -5,7 +5,8 @@ use knell_protocol::{AreaState, EventState, Item};
 use knell_sim::loot::describe;
 use knell_sim::{Content, FindKind, Hero, Mirror, Place, V2, open_nodes, v2};
 
-use super::menus::{Do, Facts, Screen, head, item_icon, looks, rarity_color, sheet};
+use super::menus::{Do, Facts, Screen, Size, head, item_icon, looks, rarity_color, sheet};
+use super::shelves::{Board, HEAD, Which};
 use super::ui::Pen;
 use crate::logic::atlas::{self, Next, Seen};
 use crate::logic::bag;
@@ -16,8 +17,6 @@ use crate::view::hud::{BONE, BRASS, DIM, EDGE, Face, GOLD, GREEN, HOT, Hud, Op, 
 
 /// What a waystone offers.
 pub const TABS: [&str; 5] = ["Travel", "Stash", "Smith", "Nights", "Mirror"];
-/// Things on one page of the stash.
-const PAGE: usize = 24;
 const ROW: usize = 6;
 
 /// Where one can go: area, stone, and what it is called.
@@ -178,8 +177,8 @@ pub fn stone(
     }
     match *tab {
         0 => travel(p, f, x, out),
-        1 => stash(p, f, hero, (x, w), page, out),
-        2 => smith(p, f, hero, x, pick, out),
+        1 => stash(p, f, set, hero, (x, w), page, out),
+        2 => smith(p, f, set, hero, x, pick, out),
         3 => nights(p, f, hero, x, out),
         _ => {
             let mut look = hero.save.sheet.look[0];
@@ -1189,13 +1188,31 @@ fn grid(
 fn stash(
     p: &mut Pen,
     f: &Facts,
+    set: &mut Settings,
     hero: &Hero,
     (x, w): (f32, f32),
-    page: &mut usize,
+    sold: &mut usize,
     out: &mut Vec<Do>,
 ) {
     let y = 84.0;
     let s = &hero.save;
+    let size = Size {
+        wide: w,
+        cell: 27.0,
+        zoom: 1.0,
+    };
+    let lies = crate::logic::trade::placed(&s.pack, hero.laid());
+    let board = |which, name, x, away| Board {
+        which,
+        name,
+        x,
+        y,
+        size,
+        rows: 4,
+        away,
+        hides: false,
+    };
+    let rx = x + 174.0;
     p.text(
         Face::Small,
         x,
@@ -1203,41 +1220,94 @@ fn stash(
         &format!("You carry {}", s.pack.len()),
         DIM,
     );
-    let mine = grid(p, f, (x, y), &s.pack, 0, 4);
-    let pages = (s.stash.len() + 1).div_ceil(PAGE);
-    *page = (*page).min(pages - 1);
-    let title = format!("Chest {} of {pages}: {} things", *page + 1, s.stash.len());
-    p.text(Face::Small, x + 172.0, 78.0, &title, DIM);
-    let kept = grid(p, f, (x + 172.0, y), &s.stash, *page * PAGE, 4);
-    if p.button(x + 172.0, y + 112.0, 78.0, "Previous") {
-        *page = (*page + pages - 1) % pages;
+    let mine = board(Which::Bag, "bag", x, &lies).draw(p, f, hero, set);
+    let mine = mine.on.map(|i| (Place::Pack(i), mine.hit));
+    let below = y + HEAD + 4.0 * size.cell + 6.0;
+
+    // Beside it the chest, or what was sold last.
+    let mut looked = mine;
+    let mut worth = None;
+    let word = if *sold == 0 {
+        "Buy back ..."
+    } else {
+        "To the chest"
+    };
+    if *sold == 0 {
+        p.text(
+            Face::Small,
+            rx,
+            78.0,
+            &format!("In the chest {}", s.stash.len()),
+            DIM,
+        );
+        let kept = board(Which::Chest, "chest", rx, &[]).draw(p, f, hero, set);
+        looked = looked.or(kept.on.map(|i| (Place::Stash(i), kept.hit)));
+    } else {
+        p.text(Face::Small, rx, 78.0, "Sold last, newest first", DIM);
+        let items: Vec<Item> = s.sold.iter().rev().map(|s| s.item.clone()).collect();
+        if items.is_empty() {
+            p.lines(rx, y + HEAD + 10.0, 160.0, "Nothing has been sold.", DIM);
+        }
+        if let Some((n, hit)) = grid(p, f, (rx, y + HEAD), &items, 0, 4) {
+            let i = s.sold.len() - 1 - n;
+            worth = Some((items[n].clone(), s.sold[i].gold));
+            if hit {
+                out.push(Do::BuyBack(i));
+            }
+        }
     }
-    if p.button(x + 254.0, y + 112.0, 78.0, "Next") {
-        *page = (*page + 1) % pages;
+    if p.button(rx, below, 100.0, word) {
+        *sold = 1 - (*sold).min(1);
     }
-    p.text(Face::Small, x, y + 122.0, "Sell all", DIM);
-    out.extend(super::menus::heaps(p, f, hero, (x, y + 127.0), 2, true));
-    let mine = mine.map(|(i, hit)| (Place::Pack(i), hit));
-    let looked = mine.or(kept.map(|(i, hit)| (Place::Stash(i), hit)));
-    if let Some((at, hit)) = looked
+    p.text(Face::Small, x, below + 9.0, "Sell all", DIM);
+    out.extend(super::menus::heaps(
+        p,
+        f,
+        hero,
+        (x, below + 14.0),
+        (2, 82.0),
+        true,
+    ));
+
+    let dx = x + 350.0;
+    let told = |p: &mut Pen, item: &Item, line: &str, c| {
+        p.plate(dx - 6.0, y - 14.0, w - 344.0, 200.0, EDGE);
+        sheet(p, f, dx, y - 10.0, (w - 356.0, 178.0), item, None);
+        p.text(Face::Small, dx, y + 178.0, line, c);
+    };
+    let mut act = "Move";
+    if let Some((item, gold)) = worth {
+        act = "Buy back";
+        let c = if gold <= s.gold { GOLD } else { HOT };
+        told(p, &item, &format!("Back for {gold} gold"), c);
+    } else if let Some((at, hit)) = looked
         && let Some(item) = s.item(at)
     {
-        if hit {
+        let away = matches!(at, Place::Pack(i) if lies.get(i) == Some(&true));
+        if hit && !away {
             out.push(Do::Stow(at));
         }
-        if p.ui.other {
+        if p.ui.other && !away {
             out.push(Do::Sell(at));
         }
-        let dx = x + 344.0;
-        p.plate(dx - 6.0, y - 14.0, w - 338.0, 200.0, EDGE);
-        sheet(p, f, dx, y - 10.0, (w - 350.0, 178.0), item, None);
-        let worth = format!("Sells for {} gold", s.worth(f.content, item));
-        p.text(Face::Small, dx, y + 178.0, &worth, GOLD);
+        let line = format!("Sells for {} gold", s.worth(f.content, item));
+        told(p, item, &line, GOLD);
     }
-    p.hints(&[(p.accept(), "Move"), ("X", "Sell"), (p.back(), "Close")]);
+    let mut all = vec![(p.accept(), act), ("X", "Sell")];
+    all.extend(super::shelves::hints(p.ui.pad));
+    all.push((p.back(), "Close"));
+    p.hints(&all);
 }
 
-fn smith(p: &mut Pen, f: &Facts, hero: &Hero, x: f32, pick: &mut Option<Place>, out: &mut Vec<Do>) {
+fn smith(
+    p: &mut Pen,
+    f: &Facts,
+    set: &mut Settings,
+    hero: &Hero,
+    x: f32,
+    pick: &mut Option<Place>,
+    out: &mut Vec<Do>,
+) {
     let y = 84.0;
     let s = &hero.save;
     p.text(Face::Small, x, 78.0, "Worn", DIM);
@@ -1245,7 +1315,23 @@ fn smith(p: &mut Pen, f: &Facts, hero: &Hero, x: f32, pick: &mut Option<Place>, 
         *pick = Some(Place::Worn(i));
     }
     p.text(Face::Small, x, y + 38.0, "Carried", DIM);
-    if let Some((i, true)) = grid(p, f, (x, y + 43.0), &s.pack, 0, 4) {
+    let size = Size {
+        wide: 0.0,
+        cell: 27.0,
+        zoom: 1.0,
+    };
+    let board = Board {
+        which: Which::Bag,
+        name: "bag",
+        x,
+        y: y + 43.0,
+        size,
+        rows: 4,
+        away: &[],
+        hides: false,
+    };
+    let mine = board.draw(p, f, hero, set);
+    if let Some(i) = mine.on.filter(|_| mine.hit) {
         *pick = Some(Place::Pack(i));
     }
     let dx = x + 176.0;

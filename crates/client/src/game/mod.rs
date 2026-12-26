@@ -6,6 +6,8 @@ mod broken;
 mod menus;
 mod players;
 pub mod poses;
+mod rules;
+mod shelves;
 mod smoke;
 mod stage;
 mod trade;
@@ -29,7 +31,7 @@ use godot::obj::{EngineEnum, NewAlloc};
 use godot::prelude::*;
 use knell_protocol::{Act as Does, ClientMsg, HeroAct, ServerMsg};
 use knell_sim::loot::describe;
-use knell_sim::{Content, FoeDef, Hero, Input, Out, Strike, V2, v2};
+use knell_sim::{Content, FoeDef, Hero, Input, Out, Picked, Strike, V2, v2};
 
 use crate::logic::atlas::{self, Seen};
 use crate::logic::bag;
@@ -135,6 +137,8 @@ struct Game {
     mended: Option<usize>,
     /// In which area we stand, and whether nothing further was open when we came or since.
     ended: Option<(u8, bool)>,
+    /// What the rules have sold just now.
+    sales: crate::logic::bag::Sales,
     /// The friend the prompt speaks of.
     beside: Option<knell_protocol::PlayerId>,
     chart: Charts,
@@ -204,6 +208,8 @@ pub struct KnellGame {
     /// Being looked at: frames left, the first of two pictures.
     probe: Option<(u8, Option<Gd<godot::classes::Image>>)>,
     frames: u64,
+    /// Time that has passed and has not been played yet, in a test with friends.
+    late: f32,
     base: Base<Node>,
 }
 
@@ -308,9 +314,20 @@ impl INode for KnellGame {
             g.view.resize((size.x, size.y));
             g.apply();
         }
-        let steps = g.smoke.as_ref().map_or(1, |s| s.steps);
-        let dt = if steps > 1 { 1.0 / 60.0 } else { dt as f32 };
-        if steps > 1 {
+        let live = g.smoke.as_ref().is_some_and(|s| s.live);
+        let mut steps = g.smoke.as_ref().map_or(1, |s| s.steps);
+        if live {
+            // As many steps as time has passed: the world of a friend waits for nobody, however slowly this machine draws.
+            self.late = (self.late + dt as f32).min(1.0);
+            steps = (self.late * 60.0) as usize;
+            self.late -= steps as f32 / 60.0;
+        }
+        let dt = if steps > 1 || live {
+            1.0 / 60.0
+        } else {
+            dt as f32
+        };
+        if steps > 1 || live {
             // Playing fast: only now and then a frame is drawn, and those that are wanted.
             self.frames += 1;
             g.view.set_drawn(self.frames.is_multiple_of(12));
@@ -430,6 +447,7 @@ impl Game {
             hinted: String::new(),
             mended: None,
             ended: None,
+            sales: Default::default(),
             beside: None,
             boss: String::new(),
             chores: 6.0,
@@ -630,6 +648,12 @@ impl Game {
 
     fn go(&mut self, s: Screen) {
         if s != self.screen {
+            if s == Screen::None {
+                self.ui.shelves.all_seen();
+                if std::mem::take(&mut self.ui.settings_changed) {
+                    self.store();
+                }
+            }
             self.screen = s;
             self.ui.reset();
             self.buttons.eat();
@@ -637,6 +661,7 @@ impl Game {
     }
 
     fn start(&mut self, slot: usize) {
+        self.ui.shelves = Default::default();
         let Place::Taken(c) = self.saves.load(slot) else {
             self.trouble = "This character can't be loaded.".into();
             return;
@@ -794,7 +819,8 @@ impl Game {
                 {
                     let item = r.hero.save.pack.remove(i);
                     let beam = self.view.fx.loot(v3(r.hero.pos), stage::tier(&item));
-                    self.stage.loot.things.push((r.hero.pos, item, beam));
+                    let lies = stage::Lies { beam, free: false };
+                    self.stage.loot.things.push((r.hero.pos, item, lies));
                     r.save_in = Some(0.5);
                     self.audio.say(&self.view, "world/drop_common");
                 }
@@ -846,6 +872,23 @@ impl Game {
                 }
                 self.go(menus::CHEST);
             }
+            Do::Rules(all) => {
+                if let Some(r) = &mut self.run {
+                    r.hero.save.rules = all;
+                    r.save_in = Some(0.3);
+                }
+            }
+            Do::BuyBack(i) => {
+                if let Some(r) = &mut self.run {
+                    let ok = r.hero.save.buy_back(i);
+                    if ok {
+                        r.sold = r.sold.saturating_sub(1);
+                        r.save_in = Some(0.0);
+                    }
+                    let s = if ok { "world/gold_spent" } else { "ui/error" };
+                    self.audio.say(&self.view, s);
+                }
+            }
             Do::DropAll(rarity) => {
                 if let Some(r) = &mut self.run {
                     let all = bag::empty_out(&mut r.hero, rarity);
@@ -857,7 +900,8 @@ impl Game {
                         let at = r.hero.pos + knell_sim::v2(turn.cos(), turn.sin()) * far;
                         let at = ground.map_or(r.hero.pos, |g| g.free(at, 0.2, m.area.open));
                         let beam = self.view.fx.loot(v3(at), stage::tier(&item));
-                        self.stage.loot.things.push((at, item, beam));
+                        let lies = stage::Lies { beam, free: false };
+                        self.stage.loot.things.push((at, item, lies));
                     }
                     r.save_in = Some(0.5);
                     self.audio.say(&self.view, "world/drop_common");
@@ -1080,6 +1124,7 @@ impl Game {
         }
         self.trades(dt);
         self.kindly();
+        self.sales.pass(dt);
         // (Also while the world waits: what is put on, sold or thrown away in the bag is saved with the bag still open.)
         if let Some(r) = &mut self.run
             && let Some(t) = &mut r.save_in
@@ -1582,19 +1627,35 @@ impl Game {
             && r.hero.lifting.is_none()
             && let Some(i) = self.stage.loot.nearest(r.hero.pos)
         {
-            if let Some((item, beam)) = self.stage.loot.take(i, &mut r.hero) {
-                self.view.fx.loot_taken(beam);
-                self.stage.hear("world/pickup", 1.0, None);
-                if let Some(d) = describe(&c.loot, &item) {
-                    self.stage
-                        .news
-                        .push((d.name, menus::rarity_color(item.rarity)));
+            let taken = self.stage.loot.take(i, &mut r.hero, |l| l.free);
+            if let Some((item, lies, what)) = taken {
+                self.view.fx.loot_taken(lies.beam);
+                let color = menus::rarity_color(item.rarity);
+                let name = describe(&c.loot, &item).map(|d| d.name);
+                match what {
+                    Picked::Kept => {
+                        self.stage.hear("world/pickup", 1.0, None);
+                        self.stage.news.extend(name.map(|n| (n, color)));
+                        // (What is rare is safe at once, whatever happens next.)
+                        r.save_in = Some(if item.rarity >= 2 { 0.0 } else { 0.5 });
+                    }
+                    Picked::Sold { gold } => {
+                        r.sold += 1;
+                        // (Thing and gold are in one file: it is the one or the other.)
+                        r.save_in = Some(0.0);
+                        let (line, color, sound) =
+                            self.sales.sold(name.unwrap_or_default(), color, gold);
+                        // Several in quick succession are one line, and one sound.
+                        if let Some(old) = self.sales.instead_of.take() {
+                            self.hud.news.retain(|n| n.0 != old);
+                            self.stage.news.retain(|n| n.0 != old);
+                        }
+                        self.stage.news.push((line, color));
+                        if sound {
+                            self.stage.hear("world/gold", 1.0, None);
+                        }
+                    }
                 }
-                // (What is rare is safe at once, whatever happens next.)
-                r.save_in = Some(if item.rarity >= 2 { 0.0 } else { 0.5 });
-            } else {
-                self.stage.news.push(("Your bag is full".into(), HOT));
-                self.stage.hear("ui/error", 1.0, None);
             }
         }
         // Before somebody is there the next area is begun, so that it is not dark for long.

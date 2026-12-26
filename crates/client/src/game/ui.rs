@@ -2,6 +2,7 @@
 
 use godot::prelude::*;
 
+use super::shelves::{ROW, Region, Shelves};
 use crate::logic::buttons::{Button, Buttons, key};
 use crate::view::hud::{BONE, BRASS, DIM, EDGE, Face, GOLD, Hud, INK, Op, PALE, PANEL, col};
 
@@ -29,6 +30,18 @@ pub struct Ui {
     dir: (i32, i32),
     /// A text field has the focus: letters are letters.
     pub writing: bool,
+    /// The next order of the things looked at; the other way round.
+    pub sort: bool,
+    pub turn: bool,
+    /// What can be scrolled, in this picture and in the one before.
+    pub regions: Vec<Region>,
+    pub regions_before: Vec<Region>,
+    /// So many rows by the cross, or by the wheel.
+    pub scrolled: Option<(&'static str, i32)>,
+    pub wheeled: Option<(&'static str, i32)>,
+    pub shelves: Shelves,
+    /// Something was set that is to be kept.
+    pub settings_changed: bool,
     pub sounds: Vec<&'static str>,
     pub t: f32,
     pub pad: bool,
@@ -48,6 +61,7 @@ impl Ui {
         (self.focus, self.drag, self.writing) = (0, None, false);
         self.last.clear();
         self.rects.clear();
+        self.regions.clear();
         self.accept = false;
         self.click = false;
     }
@@ -57,6 +71,8 @@ impl Ui {
         self.pad = b.pad;
         self.last = std::mem::take(&mut self.rects);
         self.names.clear();
+        self.regions_before = std::mem::take(&mut self.regions);
+        (self.scrolled, self.wheeled) = (None, None);
         self.mouse = Vector2::new(b.mouse.0, b.mouse.1) / pixel;
         self.moved = b.mouse_moved;
         self.click = b.was(Button::Mouse(1));
@@ -93,12 +109,74 @@ impl Ui {
             || b.was(Button::Key(key::SPECIAL | 8))
             || letters && b.was(Button::Key('X' as i32));
         self.third = b.was(Button::Pad(3)) || letters && b.was(Button::Key('G' as i32));
-        if self.go != (0, 0) && !self.last.is_empty() {
+        self.sort = b.was(Button::Pad(10)) || letters && b.was(Button::Key('R' as i32));
+        self.turn = b.was(Button::Pad(9)) || letters && b.was(Button::Key('F' as i32));
+        self.wheel(b);
+        if self.go.1 != 0 && self.scrolls() {
+            // (The row below, or above, comes to where one is.)
+            self.sounds.push("ui/move");
+        } else if self.go != (0, 0) && !self.last.is_empty() {
             let before = self.focus;
             self.walk();
             if self.focus != before {
                 self.sounds.push("ui/move");
             }
+        }
+    }
+
+    /// The region with the focus, and which of its spots that is.
+    fn region(&self) -> Option<(Region, usize)> {
+        let of = |r: &Region| {
+            Some((
+                *r,
+                self.focus.checked_sub(r.first).filter(|k| *k < r.count)?,
+            ))
+        };
+        self.regions_before.iter().find_map(of)
+    }
+
+    pub fn in_region(&self) -> bool {
+        self.region().is_some()
+    }
+
+    /// How many things that can have the focus there are so far.
+    pub fn spots(&self) -> usize {
+        self.rects.len()
+    }
+
+    /// At the edge of what can be scrolled it is that which moves, not the focus.
+    fn scrolls(&mut self) -> bool {
+        let Some((r, k)) = self.region() else {
+            return false;
+        };
+        let last = (r.count.max(1) - 1) / ROW;
+        let way = match self.go.1 {
+            1 if r.below && k / ROW == last => 1,
+            -1 if r.above && k / ROW == 0 => -1,
+            _ => return false,
+        };
+        self.scrolled = Some((r.name, way));
+        true
+    }
+
+    /// The wheel moves what the pointer is on; whole pages go by keys and by the triggers.
+    fn wheel(&mut self, b: &Buttons) {
+        let by = i32::from(b.was(Button::Mouse(5))) - i32::from(b.was(Button::Mouse(4)));
+        let m = self.mouse;
+        let under = |r: &&Region| {
+            let [x, y, w, h] = r.at;
+            (x..x + w).contains(&m.x) && (y..y + h).contains(&m.y)
+        };
+        if by != 0 {
+            let on = self.regions_before.iter().find(under);
+            self.wheeled = on.map(|r| (r.name, by));
+        }
+        let on = |k: i32, a: u8| i32::from(b.was(Button::Key(k)) || b.was(Button::Axis(a, false)));
+        let pages = on(key::PAGE_DOWN, 5) - on(key::PAGE_UP, 4);
+        if pages != 0 {
+            let with = self.region().map(|r| r.0);
+            let r = with.or(self.regions_before.first().copied());
+            self.scrolled = r.map(|r| (r.name, pages * (r.count.div_ceil(ROW) as i32)));
         }
     }
 

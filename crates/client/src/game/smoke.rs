@@ -42,6 +42,8 @@ enum Role {
 
 pub struct Smoke {
     pub steps: usize,
+    /// Plays at the speed of the clock and draws only now and then.
+    pub live: bool,
     role: Role,
     bot: Bot,
     out: String,
@@ -254,6 +256,7 @@ impl Smoke {
         }
         Self {
             steps: num("steps", 1.0) as usize,
+            live: args.contains_key("until"),
             role,
             bot,
             out: args.get("out").cloned().unwrap_or_default(),
@@ -1232,7 +1235,7 @@ impl Smoke {
                     let s = &mut r.hero.save;
                     let worn = std::mem::take(&mut s.worn);
                     s.pack.splice(0..0, worn);
-                    s.pack.truncate(crate::logic::bag::ROOM);
+                    s.pack.truncate(24);
                     r.hero.dress();
                 }
                 self.wait = 0.6;

@@ -8,6 +8,7 @@ use super::Game;
 use super::menus::{
     Do, Facts, Screen, Size, head, head_of, item_icon, place, rarity_color, sheet, size,
 };
+use super::shelves::{Board, HEAD, ROW, Which};
 use super::ui::Pen;
 use crate::logic::bag;
 use crate::logic::buttons::{Action, name};
@@ -123,10 +124,8 @@ fn word(p: &mut Pen, x: f32, y: f32, w: f32, s: &str, ok: bool) {
     );
 }
 
-/// So many of a side are shown before one has to turn the page, and so many of the bag. (There may be 24.)
+/// So many of a side are shown before one has to turn the page.
 const SHOWN: usize = 2 * ROW;
-const CARRIED: usize = 3 * ROW;
-const ROW: usize = 6;
 
 fn page(all: &[Item], now: &mut usize, places: usize) -> Vec<Item> {
     let pages = all.len().div_ceil(places).max(1);
@@ -145,7 +144,13 @@ fn turn_page(p: &mut Pen, (x, y): (f32, f32), all: usize, now: &mut usize, place
     }
 }
 
-pub fn table(p: &mut Pen, f: &Facts, pages: &mut [usize; 3], out: &mut Vec<Do>) {
+pub fn table(
+    p: &mut Pen,
+    f: &Facts,
+    set: &mut Settings,
+    pages: &mut [usize; 2],
+    out: &mut Vec<Do>,
+) {
     let (Some(hero), Some(t)) = (f.hero, f.mirror.and_then(|m| m.trade.as_ref())) else {
         return;
     };
@@ -156,7 +161,7 @@ pub fn table(p: &mut Pen, f: &Facts, pages: &mut [usize; 3], out: &mut Vec<Do>) 
     // From above: what one gives (two rows), the gold, the bag (three).
     let gy = top + 16.0 + two;
     let by = gy + 40.0;
-    let high = by + 16.0 + three - top;
+    let high = by + 16.0 + HEAD + three - top;
     let x = head_of(p, &format!("Trade with {who}"), z.wide, top + high + 2.0);
     let open = t.stage == TradeStage::Open;
     let (left, right, side) = (x, x + col + 12.0, x + 2.0 * (col + 12.0));
@@ -212,18 +217,23 @@ pub fn table(p: &mut Pen, f: &Facts, pages: &mut [usize; 3], out: &mut Vec<Do>) 
         lay = Some(to);
     }
     p.text(Face::Small, left, by + 9.0, "Your bag", GOLD);
-    let free = hero.save.pack.iter().zip(&placed).filter(|(_, on)| !**on);
-    let free: Vec<Item> = free.map(|(i, _)| i.clone()).collect();
-    let bag = page(&free, &mut pages[2], CARRIED);
-    let (on, hit) = things(p, f, (left, by + 14.0), &bag, ("bag", z, CARRIED));
-    let at = (left + col, by - 4.0);
-    turn_page(p, at, free.len(), &mut pages[2], CARRIED);
-    shown = on.map(|i| bag[i].clone()).or(shown);
-    if let Some(chosen) = hit.filter(|_| open).map(|i| &bag[i]) {
-        let mut all = hero.save.pack.iter().zip(&placed);
-        // (Equal things are one as good as the other.)
-        if let Some(i) = all.position(|(x, on)| !*on && x == chosen) {
-            if hero.can_give(chosen) {
+    let board = Board {
+        which: Which::Bag,
+        name: "bag",
+        x: left,
+        y: by + 14.0,
+        size: z,
+        rows: 3,
+        away: &placed,
+        hides: true,
+    };
+    let chosen = board.draw(p, f, hero, set);
+    if let Some(i) = chosen.on
+        && let Some(item) = hero.save.pack.get(i)
+    {
+        shown = Some(item.clone());
+        if chosen.hit && open {
+            if hero.can_give(item) {
                 lay = Some(trade::turned(hero, i));
             } else {
                 p.ui.sounds.push("ui/error");
@@ -472,7 +482,7 @@ impl Game {
             TradeStage::Asking if no => r.session.say(ClientMsg::TradeStop),
             TradeStage::Asking => {}
             TradeStage::Open if was != Some(TradeStage::Open) => {
-                self.go(Screen::Trade { pages: [0; 3] });
+                self.go(Screen::Trade { pages: [0; 2] });
             }
             TradeStage::Open | TradeStage::Settling => {}
         }

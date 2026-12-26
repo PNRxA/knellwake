@@ -54,6 +54,8 @@ pub mod key {
     pub const UP: i32 = SPECIAL | 16;
     pub const RIGHT: i32 = SPECIAL | 17;
     pub const DOWN: i32 = SPECIAL | 18;
+    pub const PAGE_UP: i32 = SPECIAL | 19;
+    pub const PAGE_DOWN: i32 = SPECIAL | 20;
     pub const SHIFT: i32 = SPECIAL | 21;
     pub const CTRL: i32 = SPECIAL | 22;
     pub const META: i32 = SPECIAL | 23;

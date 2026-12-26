@@ -5,6 +5,8 @@ use knell_sim::loot::describe;
 use knell_sim::{Content, Hero, Place as Slotted, Slot};
 
 use super::between;
+use super::rules;
+use super::shelves::{self, Board, HEAD, ROW, Which};
 use super::trade;
 use super::ui::Pen;
 use crate::logic::bag;
@@ -68,9 +70,14 @@ pub enum Screen {
     Friends {
         gift: Option<usize>,
     },
+    /// The rules for selling at once; which one is being changed.
+    Rules {
+        at: Option<usize>,
+        from_bag: bool,
+    },
     /// Both sides of a trade, and which page of each and of the bag is open.
     Trade {
-        pages: [usize; 3],
+        pages: [usize; 2],
     },
     /// A question of the story, by number of the event.
     Choice {
@@ -110,6 +117,10 @@ pub enum Do {
     Sell(Slotted),
     /// All of one rarity that is neither worn, a relic, a charm nor being traded.
     SellAll(u8),
+    /// The rules are these from now on.
+    Rules(Vec<knell_sim::SellRule>),
+    /// This sale is taken back.
+    BuyBack(usize),
     DropAll(u8),
     Reroll(Slotted, usize),
     Travel(u8, u8),
@@ -190,7 +201,8 @@ pub fn draw(p: &mut Pen, s: &mut Screen, f: &Facts, set: &mut Settings) -> Vec<D
     match s {
         Screen::None => trade::request(p, f, set),
         Screen::Friends { gift } => trade::friends(p, f, *gift, &mut out),
-        Screen::Trade { pages } => trade::table(p, f, pages, &mut out),
+        Screen::Trade { pages } => trade::table(p, f, set, pages, &mut out),
+        Screen::Rules { at, from_bag } => rules::screen(p, f, at, *from_bag, &mut out),
         Screen::Title => title(p, f, &mut out),
         Screen::Wardens => wardens(p, f, &mut out),
         Screen::NewWarden { slot, name, look } => {
@@ -200,7 +212,7 @@ pub fn draw(p: &mut Pen, s: &mut Screen, f: &Facts, set: &mut Settings) -> Vec<D
             tab,
             bind,
             from_title,
-        } => settings(p, set, tab, bind, *from_title, &mut out),
+        } => settings(p, f, set, tab, bind, *from_title, &mut out),
         Screen::Pause => pause(p, f, &mut out),
         Screen::Bag { at } => bag_screen(p, f, at, set, &mut out),
         Screen::Tree => between::tree(p, f, &mut out),
@@ -598,6 +610,7 @@ const TABS: [&str; 4] = ["Sound", "Picture", "Playing", "Buttons"];
 
 fn settings(
     p: &mut Pen,
+    f: &Facts,
     set: &mut Settings,
     tab: &mut usize,
     bind: &mut Option<Action>,
@@ -717,7 +730,17 @@ fn settings(
                 "Nobody asks me to trade",
                 &mut set.no_trades,
             );
-            p.lines(x + 7.0, y + step * 4.0 + 14.0, w - 14.0, "While you host, your friends' addresses are hidden too. The connection server always sees everyone's address. In a shared game the host's difficulty applies.", DIM);
+            let mut below = y + step * 4.0;
+            if f.hero.is_some() {
+                if p.button(x + 5.0, below + 2.0, 150.0, "Auto-sell rules ...") {
+                    out.push(Do::Go(Screen::Rules {
+                        at: None,
+                        from_bag: false,
+                    }));
+                }
+                below += 20.0;
+            }
+            p.lines(x + 7.0, below + 14.0, w - 14.0, "While you host, your friends' addresses are hidden too. The connection server always sees everyone's address. In a shared game the host's difficulty applies.", DIM);
         }
         _ => {
             let rows = Action::ALL.len().div_ceil(2);
@@ -1119,7 +1142,7 @@ pub fn heaps(
     f: &Facts,
     hero: &Hero,
     (x, y): (f32, f32),
-    row: usize,
+    (row, step): (usize, f32),
     sell: bool,
 ) -> Option<Do> {
     let mut chosen = None;
@@ -1130,10 +1153,10 @@ pub fn heaps(
         if all.len() < 2 {
             continue;
         }
-        let at = (x + 82.0 * (n % row) as f32, y + 20.0 * (n / row) as f32);
+        let at = (x + step * (n % row) as f32, y + 20.0 * (n / row) as f32);
         n += 1;
         let s = format!("{} {}", def.name, all.len());
-        if !p.button(at.0, at.1, 78.0, &s) {
+        if !p.button(at.0, at.1, step - 4.0, &s) {
             continue;
         }
         let save = &hero.save;
@@ -1167,8 +1190,6 @@ pub const CHEST: Screen = Screen::Stone {
     page: 0,
     pick: None,
 };
-
-const ROW: usize = 6;
 
 /// How large things are drawn where there are many of them, by how much room there is.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -1206,7 +1227,7 @@ pub fn place(p: &mut Pen, x: f32, y: f32, z: Size, icon: Option<(&str, u32)>, on
     }
 }
 
-fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &Settings, out: &mut Vec<Do>) {
+fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &mut Settings, out: &mut Vec<Do>) {
     let Some(hero) = f.hero else {
         out.push(Do::Play);
         return;
@@ -1222,15 +1243,22 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &Settings, out: &mut 
     let w = z.wide;
     let top = 48.0;
     let x = head_of(p, "Bag", w, top + high + 22.0);
+    if p.button(x + 46.0, 21.0, 70.0, "Auto-sell") {
+        out.push(Do::Go(Screen::Rules {
+            at: None,
+            from_bag: true,
+        }));
+    }
     let n = (0..f.content.loot.rarities.len() as u8)
         .filter(|r| bag::heap(hero, *r).len() > 1)
         .count();
     if n > 0 {
-        let hx = x + w - 82.0 * n as f32 + 4.0;
+        let step = if z.wide > 600.0 { 82.0 } else { 66.0 };
+        let hx = x + w - step * n as f32 + 4.0;
         let s = "Drop all";
         let sw = p.width(Face::Small, s);
         p.text(Face::Small, hx - sw - 8.0, 32.0, s, DIM);
-        out.extend(heaps(p, f, hero, (hx, 21.0), 9, false));
+        out.extend(heaps(p, f, hero, (hx, 21.0), (9, step), false));
     }
     let gap = if fw > 0.0 { 8.0 } else { 0.0 };
     if let Some(at) = f.figure.filter(|_| fw > 0.0) {
@@ -1307,8 +1335,8 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &Settings, out: &mut 
     }
     // carried
     let gx = wx + ww + 8.0;
-    let gw = z.cell * ROW as f32 + 9.0;
-    let gh = z.cell * (bag::ROOM / ROW) as f32 + 9.0;
+    let gw = z.cell * ROW as f32 + 11.0;
+    let gh = z.cell * 4.0 + 9.0 + HEAD;
     p.plate(gx, top, gw, gh, EDGE);
     let lies = crate::logic::trade::placed(&hero.save.pack, hero.laid());
     let to = match f.names.as_slice() {
@@ -1316,42 +1344,39 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &Settings, out: &mut 
         [one] => Some(format!("Give to {}", one.1)),
         _ => Some("Give to ...".to_owned()),
     };
-    for i in 0..bag::ROOM {
-        let (cx, cy) = (
-            gx + 5.0 + z.cell * (i % ROW) as f32,
-            top + 5.0 + z.cell * (i / ROW) as f32,
-        );
-        let h = p.spot(cx, cy, z.cell - 2.0, z.cell - 2.0);
-        let item = hero.save.pack.get(i);
-        p.ui.names[h.index] = format!("bag {i}");
-        let icon = item.map(|i| (item_icon(p.hud, f.content, i), rarity_color(i.rarity)));
-        let icon = icon.as_ref().map(|i| (i.0.as_str(), i.1));
-        place(p, cx, cy, z, icon, h.on);
-        let Some(item) = item else { continue };
-        let slot = describe(&f.content.loot, item).map(|d| d.slot);
+    let board = Board {
+        which: Which::Bag,
+        name: "bag",
+        x: gx + 5.0,
+        y: top + 5.0,
+        size: z,
+        rows: 4,
         // (What is being given to somebody stays where it is until that is decided.)
+        away: &lies,
+        hides: false,
+    };
+    let chosen = board.draw(p, f, hero, set);
+    if let Some(i) = chosen.on
+        && let Some(item) = hero.save.pack.get(i)
+    {
+        let slot = describe(&f.content.loot, item).map(|d| d.slot);
         let away = lies.get(i).copied().unwrap_or(false);
-        if away {
-            p.fill(cx + 1.0, cy + 1.0, z.cell - 4.0, z.cell - 4.0, PANEL, 0.72);
+        *at = i;
+        shown = Some((
+            item.clone(),
+            slot.and_then(|s| bag::worn(f.content, hero, s)),
+        ));
+        if p.ui.other && !away {
+            out.push(Do::Drop(i));
         }
-        if h.on {
-            *at = i;
-            shown = Some((
-                item.clone(),
-                slot.and_then(|s| bag::worn(f.content, hero, s)),
-            ));
-            if p.ui.other && !away {
-                out.push(Do::Drop(i));
-            }
-            if p.ui.third && !away {
-                match f.names.as_slice() {
-                    [] => {}
-                    [one] => out.push(Do::Give(one.0, i)),
-                    _ => out.push(Do::Go(Screen::Friends { gift: Some(i) })),
-                }
+        if p.ui.third && !away {
+            match f.names.as_slice() {
+                [] => {}
+                [one] => out.push(Do::Give(one.0, i)),
+                _ => out.push(Do::Go(Screen::Friends { gift: Some(i) })),
             }
         }
-        if h.hit && !away {
+        if chosen.hit && !away {
             out.push(Do::PutOn(i));
         }
     }
@@ -1361,7 +1386,7 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &Settings, out: &mut 
     let sh = high - gh - 8.0;
     p.plate(gx, sy, gw, sh, EDGE);
     let left = [
-        format!("Lv {}, {} gold", hero.save.sheet.level, hero.save.gold),
+        format!("{} things, {} gold", hero.save.pack.len(), hero.save.gold),
         format!("{:.0} health", st.hp),
         format!("{:.0} power", st.power),
     ];
@@ -1411,6 +1436,7 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &Settings, out: &mut 
     if let Some(to) = &to {
         all.push((if p.ui.pad { "Y" } else { "G" }, to));
     }
+    all.extend(shelves::hints(p.ui.pad));
     all.push((&k, "Close"));
     p.hints(&all);
     aside(p, f, hero, (x, top + high + 4.0, w), out);
@@ -1750,6 +1776,30 @@ mod tests {
                 let lines = wrapped(&wide, Face::Small, short(&wide, n, w), w);
                 let fits = lines.iter().all(|l| wide(Face::Small, l) <= w);
                 assert!(fits && lines.len() < 3, "{n} in {w}: {lines:?}");
+            }
+        }
+    }
+    #[test]
+    fn the_line_above_the_things_has_room_for_every_order() {
+        use crate::logic::shelf::{ORDERS, Sorting};
+        let c = Content::game().unwrap();
+        let wide = letters();
+        let small = |s: &str| wide(Face::Small, s);
+        for (w, h) in [(480.0, 270.0), (640.0, 360.0), (960.0, 540.0)] {
+            // (And the chest, which is the same everywhere.)
+            for cell in [size(w, h).cell, 27.0] {
+                let [sort, slot, rarity] = shelves::parts(cell * ROW as f32 - 2.0);
+                for by in ORDERS {
+                    for turned in [false, true] {
+                        let s = shelves::sort_word(&small, Sorting { by, turned }, sort);
+                        assert!(small(&s) + 4.0 <= sort, "{s} in {sort}");
+                    }
+                }
+                let fits = |s: &str, w: f32| assert!(small(s) + 4.0 <= w, "{s} in {w}");
+                bag::SLOTS
+                    .iter()
+                    .for_each(|s| fits(bag::slot_name(*s), slot));
+                c.loot.rarities.iter().for_each(|r| fits(&r.name, rarity));
             }
         }
     }

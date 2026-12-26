@@ -2,10 +2,8 @@
 
 use knell_protocol::Item;
 use knell_sim::loot::{Described, describe};
-use knell_sim::{Content, Hero, Place, Slot, Stat, V2};
+use knell_sim::{Content, Hero, Picked, Place, Slot, Stat, V2};
 
-/// So many are shown at once.
-pub const ROOM: usize = 24;
 /// From so near a thing can be taken up.
 pub const REACH: f32 = 1.8;
 
@@ -141,6 +139,51 @@ pub fn empty_out(hero: &mut Hero, rarity: u8) -> Vec<Item> {
         .collect()
 }
 
+/// What the rules have sold: several in quick succession are told of in one line.
+#[derive(Debug, Default)]
+pub struct Sales {
+    count: usize,
+    gold: u32,
+    line: String,
+    since: f32,
+    /// Which line the new one takes the place of.
+    pub instead_of: Option<String>,
+}
+
+impl Sales {
+    /// So long after the last one a sale begins a new line.
+    const APART: f32 = 3.0;
+
+    pub fn pass(&mut self, dt: f32) {
+        self.since += dt;
+    }
+
+    /// The line, its colour, and whether it is to be heard.
+    pub fn sold(&mut self, name: String, color: u32, gold: u32) -> (String, u32, bool) {
+        let more = self.count > 0 && self.since < Self::APART;
+        // (Not one coin for each of ten things.)
+        let heard = !more || self.since > 0.4;
+        if more {
+            self.instead_of = Some(std::mem::take(&mut self.line));
+        } else {
+            (self.count, self.gold) = (0, 0);
+        }
+        self.count += 1;
+        self.gold = self.gold.saturating_add(gold);
+        self.since = 0.0;
+        self.line = match self.count {
+            1 => format!("{name} sold: {gold} gold"),
+            n => format!("{n} things sold: {} gold", self.gold),
+        };
+        let color = if self.count == 1 {
+            color
+        } else {
+            crate::view::hud::GOLD
+        };
+        (self.line.clone(), color, heard)
+    }
+}
+
 /// Puts on the thing at `i`; the old one takes its place in the bag.
 pub fn put_on(hero: &mut Hero, i: usize) -> bool {
     if i >= hero.save.pack.len() {
@@ -185,14 +228,19 @@ impl<T> Around<T> {
         near.min_by(|a, b| a.1.total_cmp(&b.1)).map(|t| t.0)
     }
 
-    /// Takes it up.
-    pub fn take(&mut self, i: usize, hero: &mut Hero) -> Option<(Item, T)> {
+    /// Takes it up. `free`: whether the rules for selling count for it.
+    pub fn take(
+        &mut self,
+        i: usize,
+        hero: &mut Hero,
+        free: impl Fn(&T) -> bool,
+    ) -> Option<(Item, T, Picked)> {
         if i >= self.things.len() {
             return None;
         }
         let (_, item, t) = self.things.remove(i);
-        hero.pick(item.clone(), false);
-        Some((item, t))
+        let what = hero.pick(item.clone(), free(&t));
+        Some((item, t, what))
     }
 }
 
@@ -262,6 +310,25 @@ mod tests {
     }
 
     #[test]
+    fn what_is_sold_in_quick_succession_is_one_line() {
+        let mut s = Sales::default();
+        assert_eq!(
+            s.sold("Mud Boots".into(), 7, 4),
+            ("Mud Boots sold: 4 gold".into(), 7, true)
+        );
+        s.pass(0.2);
+        let (line, _, heard) = s.sold("Road Coat".into(), 7, 5);
+        assert_eq!((line.as_str(), heard), ("2 things sold: 9 gold", false));
+        assert_eq!(
+            s.instead_of.take().as_deref(),
+            Some("Mud Boots sold: 4 gold")
+        );
+        s.pass(5.0);
+        assert_eq!(s.sold("Road Coat".into(), 7, 5).0, "Road Coat sold: 5 gold");
+        assert_eq!(s.instead_of, None);
+    }
+
+    #[test]
     fn the_bag_has_no_end() {
         let c = Content::game().unwrap();
         let mut h = Hero::new(c, Save::default(), 1);
@@ -271,7 +338,7 @@ mod tests {
         }
         assert_eq!(a.nearest(v2(9.0, 0.0)), None);
         while let Some(i) = a.nearest(V2::ZERO) {
-            if a.take(i, &mut h).is_none() {
+            if a.take(i, &mut h, |_| true).is_none() {
                 break;
             }
         }

@@ -102,6 +102,13 @@ pub struct Pointed {
 
 type ShotKey = (EnemyId, u32, i32);
 
+/// Something on the ground: its light, and whether it is nobody's, so that the rules for selling count.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Lies {
+    pub beam: u32,
+    pub free: bool,
+}
+
 #[derive(Default)]
 pub struct Stage {
     pub me: Option<Id>,
@@ -152,7 +159,7 @@ pub struct Stage {
     furrows: Vec<(V2, V2, u32)>,
     /// What the own warden wears, as it is drawn.
     pub wears: Option<Outfit>,
-    pub loot: Around<u32>,
+    pub loot: Around<Lies>,
     /// Things that have dropped in this world, and those that stayed behind with a place one has left.
     pub found: u32,
     pub left: u32,
@@ -283,8 +290,8 @@ impl Stage {
         (self.open, self.card, self.ways) = (None, None, None);
         if with_loot {
             self.left += self.loot.things.len() as u32;
-            for (_, _, beam) in std::mem::take(&mut self.loot.things) {
-                view.fx.loot_taken(beam);
+            for (_, _, t) in std::mem::take(&mut self.loot.things) {
+                view.fx.loot_taken(t.beam);
             }
         }
     }
@@ -662,7 +669,9 @@ impl Stage {
                     self.card = None;
                 }
             }
-            ServerMsg::Loot { pos, item, .. } => {
+            ServerMsg::Loot {
+                pos, item, gift, ..
+            } => {
                 let p: V2 = (*pos).into();
                 // Several things of one enemy lie beside each other.
                 let n = self
@@ -676,7 +685,9 @@ impl Stage {
                 let p = ground.map_or(p, |g| g.free(p, 0.4, m.area.open));
                 let beam = view.fx.loot(v3(p), tier(item));
                 self.found += 1;
-                self.loot.things.push((p, item.clone(), beam));
+                let free = !gift;
+                let lies = Lies { beam, free };
+                self.loot.things.push((p, item.clone(), lies));
                 self.hear(sounds::of_drop(item.rarity), 1.0, Some(v3(p)));
             }
             ServerMsg::Toll { by, pos, .. } if *by != m.me => {
