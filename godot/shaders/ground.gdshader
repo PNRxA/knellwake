@@ -16,6 +16,7 @@ varying vec3 wp; varying vec2 q; varying flat vec4 cu;
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; q = VERTEX.xz * 2.0; cu = INSTANCE_CUSTOM;
 }
+float vn(vec2 p) { vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f); return mix(mix(hash1(i), hash1(i + vec2(1, 0)), f.x), mix(hash1(i + vec2(0, 1)), hash1(i + vec2(1, 1)), f.x), f.y); }
 vec4 cell(ivec2 p) { ivec2 s = ivec2(floor(vec2(p) / vec2(276.0, 184.0))); return texelFetch(squares, ivec3(p - s * ivec2(276, 184), (s.x & 7) + (s.y & 7) * 8), 0); }
 // lines that go down with the current, each lane at its own pace: 0 none, else 0..1 from the tail to the head
 float lane(vec2 g, float w, float pace, float every, float len, float some) {
@@ -39,7 +40,7 @@ void fragment() {
 		float d = flooded(wp.xz); bool stone = m.b < 0.9 && ((wp.x > spill.x + 1.3 && wp.x < spill.z - 1.3) || (cell(p + ivec2(42, 0)).b > 0.9 && cell(p - ivec2(42, 0)).b > 0.9));
 		if (d > 0.0 && (m.b > 0.9 || stone)) {
 			// deep and fast: the stones are under it, and it breaks white over them; the bank stays where it is
-			over = true; ramp = water_ramp; wet = 2.0; down *= 0.4; float rag = hash1(floor(g0 / vec2(3.0, 1.0)) + floor(tick / 2.0)); lv = 2.0 + (hash1(floor(vec2(g0.x / 9.0, (g0.y - floor(tick * 3.0)) / 5.0))) > 0.72 ? 0.7 : 0.0);
+			over = true; ramp = water_ramp; wet = 2.0; down *= 0.4; float rag = hash1(vec2(floor(g0.x / 3.0), g0.y - floor(tick * 2.0))); float deep = vn(vec2(g0.x, g0.y * 0.55 - floor(tick * 3.0) * 0.55) / 17.0); lv = deep > 0.62 ? 2.9 : (deep < 0.34 ? 1.6 : 2.1);
 			float a = lane(g0, 5.0, 4.6, 46.0, 34.0, 0.62), b = lane(g0 + vec2(2.0, 90.0), 7.0, 6.2, 64.0, 26.0, 0.42); if (a > 0.0) lv = 3.3 + a; if (b > 0.0) { ramp = white_ramp; lv = 3.6 + 2.6 * b; wet = 0.0; }
 			bool wake = false; for (int k = 2; k < 10; k += 3) { vec4 u = cell(p - ivec2(int(2.0 * sin(float(k) + tick * 0.6)), k)); wake = wake || (u.b < 0.9 && rag > 0.44 + 0.05 * float(k)); }
 			bool shore = false; for (int k = -1; k <= 1; k += 2) { vec4 u = cell(p + ivec2(k * (2 + int(rag * 3.0)), 0)); float x = wp.x + float(k) * 0.1; shore = shore || (u.b < 0.9 && !(x > spill.x + 0.7 && x < spill.z - 0.7)); }
