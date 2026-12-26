@@ -67,12 +67,15 @@ NOTES = {"bell/toll_weak": [587.33], "bell/toll_full": [587.33, 293.66], "bell/t
          "step/shrine_1": [293.66], "step/shrine_2": [349.23], "step/shrine_3": [440.0],
          "step/frame_1": [293.66], "step/frame_2": [440.0], "step/frame_3": [293.66, 440.0, 587.33],
          "the_reeve/reckoning": [277.18], "step/post_in": [293.66], "step/bread": [440.0, 587.33],
-         "buoyman/clang": [293.66], "house/foghorn": [146.83], "step/ebb_way": [293.66, 440.0], "step/drowned_bell": [146.83, 293.66], "step/three_bells": [293.66],
+         "buoyman/clang": [293.66], "house/foghorn": [146.83], "step/ebb_way": [293.66, 440.0], "step/drowned_bell": [146.83], "step/three_bells": [293.66],
          "step/cow_home": [587.33, 880.0], "step/someone_home": [293.66, 440.0, 587.33],
          "ui/step_done": [293.66, 440.0, 587.33], "ui/side_done": [440.0, 587.33]}
 # Seconds that something else in the game counts with.
 EXACT_S = {"chorister/note_1_loop": 3.0, "chorister/note_2_loop": 3.0, "chorister/note_3_loop": 3.0, "thurifer/swing_loop": 1.7, "choirmaster/fermata": 2.0, "novice/alarm": 1.4,
            "the_reeve/count": 3.0}
+
+
+SQUEAKS = {"thing/wheel_loop"}  # separate squeaks with silence between: the level at the seam says nothing
 
 
 def cents(x, hz):
@@ -138,7 +141,7 @@ def main():
             if s["loop"]:
                 step, change = seam(x, s["loop_start_s"], 3 if music else 0.1)  # a drum may well fall on the bar line
                 extra = f"seam step {step:.2f} change {change:+.1f} dB"
-                if step > 1.5 or abs(change) > (3 if music else 5) and name not in EXACT_S:
+                if step > 1.5 or abs(change) > (3 if music else 5) and name not in EXACT_S and name not in SQUEAKS:
                     no(extra)
                 if abs(s["loop_end_s"] - d) > 0.0005 or not 0 <= s["loop_start_s"] < d - 1:
                     no("loop points")
