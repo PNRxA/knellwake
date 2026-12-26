@@ -42,11 +42,6 @@ pub fn typed(gold: u32, all: &[char]) -> u32 {
     })
 }
 
-/// How many places are missing in the bag of whoever gets `gets` and gives `gives`.
-pub fn lacks(room: usize, gives: &Laid, gets: &Laid) -> usize {
-    gets.items.len().saturating_sub(room + gives.items.len())
-}
-
 /// Something in the offer has become different since we looked: whose side it was. It takes back both words.
 pub fn changed(before: &TradeView, now: &TradeView) -> Option<bool> {
     let open = |t: &TradeView| t.stage == TradeStage::Open;
@@ -60,20 +55,11 @@ pub fn changed(before: &TradeView, now: &TradeView) -> Option<bool> {
 }
 
 /// How it stands now, in words, and whether something is in the way. `new`: something was changed lately, and whether by them.
-pub fn stands(t: &TradeView, who: &str, room: usize, new: Option<bool>) -> Option<(String, bool)> {
+pub fn stands(t: &TradeView, who: &str, new: Option<bool>) -> Option<(String, bool)> {
     if t.stage != TradeStage::Open {
         return None;
     }
     let (mine, theirs) = (&t.mine, &t.theirs);
-    if mine.full {
-        let n = lacks(room, &mine.laid, &theirs.laid).max(1);
-        let things = if n == 1 { "thing" } else { "things" };
-        let s = format!("No room in your bag for {n} more {things}.");
-        return Some((s, true));
-    }
-    if theirs.full {
-        return Some((format!("{who} has no room for all of this."), true));
-    }
     // (Whose word stands is said first of all: a change that was before it is over.)
     match (mine.ok, theirs.ok, new) {
         (true, _, _) => Some((format!("Waiting for {who}."), false)),
@@ -191,7 +177,6 @@ mod tests {
                 gold,
             },
             ok,
-            full: false,
         };
         TradeView {
             with: PlayerId(2),
@@ -219,25 +204,20 @@ mod tests {
         {
             let mut t = view(1, 5, false);
             (t.mine.ok, t.theirs.ok) = (mine, theirs);
-            let s = stands(&t, "Bryn", 3, new).map_or(String::new(), |s| s.0);
+            let s = stands(&t, "Bryn", new).map_or(String::new(), |s| s.0);
             let nobody = s.contains("Nobody has agreed");
             assert_eq!(nobody, !mine && !theirs && new.is_some(), "{s}");
             assert_eq!(s.contains("waits for your word"), theirs && !mine, "{s}");
             assert_eq!(s.contains("Waiting for"), mine, "{s}");
         }
-        let mut t = view(1, 5, false);
-        t.mine.full = true;
-        assert!(stands(&t, "Bryn", 0, None).unwrap().1);
     }
 
     #[test]
-    fn room_is_counted_with_what_goes() {
+    fn what_lies_there_is_told_in_words() {
         let of = |n: u8| Laid {
             items: (0..n).map(|i| item(i, 1)).collect(),
             gold: 0,
         };
-        assert_eq!(lacks(0, &of(0), &of(2)), 2);
-        assert_eq!(lacks(1, &of(1), &of(2)), 0);
         let name = |i: &Item| format!("thing {}", i.base);
         assert_eq!(sum(&of(1), name), "thing 0");
         assert_eq!(sum(&Laid { gold: 5, ..of(3) }, name), "3 things and 5 gold");

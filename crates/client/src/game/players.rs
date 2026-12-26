@@ -11,7 +11,6 @@ use serde::Serialize;
 use super::Game;
 use super::menus::Screen;
 use super::stage::v3;
-use crate::logic::bag;
 use crate::logic::buttons::{Action, Button, key};
 use crate::logic::saves::Place;
 use crate::logic::settings::Settings;
@@ -329,16 +328,21 @@ impl Player {
             Who::Quitter => self.leave_and_return(g, dt)?,
             Who::Packrat => {
                 if let Some(r) = g.run.as_mut().filter(|_| self.moments.is_empty()) {
-                    // A bag that is full from the start.
+                    // More than anybody has ever carried, and a rule that sells the plain things.
                     self.moments.push("filled");
                     let loot = &g.content.loot;
                     let mut rng = Rng::new(3);
-                    while r.hero.save.pack.len() < bag::ROOM {
+                    while r.hero.save.pack.len() < 5000 {
                         r.hero
                             .save
                             .pack
                             .extend(knell_sim::loot::roll(loot, 1, (0, 1.0), &mut rng));
                     }
+                    r.hero.save.rules = vec![knell_sim::SellRule {
+                        on: true,
+                        rarities: vec![0, 1],
+                        ..Default::default()
+                    }];
                     // (Put there by hand: that is the new beginning.)
                     let s = &r.hero.save;
                     let here =
@@ -346,7 +350,7 @@ impl Player {
                     let known = r.began + g.stage.found as usize;
                     let gone = r.sold + g.stage.left as usize;
                     self.missing = known as i64 - gone as i64 - here as i64;
-                } else if g.stage.news.iter().any(|n| n.0 == "Your bag is full") {
+                } else if g.stage.news.iter().any(|n| n.0.contains(" sold: ")) {
                     self.refused += 1;
                 }
             }
@@ -464,13 +468,6 @@ impl Player {
         };
         self.calm_again = 0.0;
         let s = &r.hero.save;
-        if s.pack.len() > bag::ROOM {
-            return Err(format!(
-                "{} things in a bag for {}",
-                s.pack.len(),
-                bag::ROOM
-            ));
-        }
         let h = &r.hero;
         let sound =
             h.hp.is_finite() && h.pos.x.is_finite() && h.pos.z.is_finite() && h.bell.is_finite();

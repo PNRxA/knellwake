@@ -331,6 +331,17 @@ impl Audio {
         }
     }
 
+    /// The piece that is played now.
+    pub fn now(&self) -> &str {
+        &self.director.now
+    }
+
+    /// Seconds that one round of a piece takes.
+    pub fn round_of(&self, name: &str) -> f32 {
+        let s = self.m.sounds.get(name);
+        s.and_then(|s| s.seconds.first().copied()).unwrap_or(0.0)
+    }
+
     pub fn step(&mut self, dt: f32, want: &str) {
         self.keep_time(dt);
         self.time += f64::from(dt);

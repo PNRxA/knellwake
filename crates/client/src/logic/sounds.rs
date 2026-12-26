@@ -143,12 +143,11 @@ pub fn of_foe(kind: &str, what: &str) -> (String, f32) {
         ("creel", _) => "creelman/telegraph",
         ("boxstump", "death") => "boxhound/stump",
         ("boxstump", _) => "boxhound/grow",
-        ("root" | "nest_root", "death") => "root/death",
-        ("root" | "nest_root", _) => "root/hurt",
+        ("root", "death") => "root/death",
+        ("root", _) => "root/hurt",
         // (Its scream is its death.)
         ("shriekroot", "death") => "shriekroot/attack",
-        ("windfall", "attack" | "hurt" | "death") => "windfall/burst",
-        ("windfall", _) => "windfall/idle",
+        ("windfall", "attack" | "death") => "windfall/burst",
         ("toper_home", _) => "toper/home",
         ("candle", "death") => "elite/snuff",
         ("candle", _) => "elite/candle_loop",
@@ -185,23 +184,26 @@ pub fn of_attack(kind: &str, attack: &str) -> ((String, f32), Option<(String, f3
         ("drover", "whistle") => own("drover/whistle"),
         ("weathercock", "crow") => own("weathercock/crow"),
         ("the_reeve", "count") => own("the_reeve/count"),
-        ("mother_rook", "send") => ("rookwife/send".to_owned(), 0.7),
+        ("mother_rook", "send") => own("mother_rook/send_warn"),
+        ("the_reeve", "own_toll") => own("the_reeve/own_toll_warn"),
+        ("old_harrow", "gather") => own("old_harrow/gather_warn"),
         _ => of_foe(kind, "telegraph"),
     };
     let lands = match (kind, attack) {
         ("candler", "spill" | "rekindle") => own(&format!("candler/{attack}")),
         ("pallbearer", "lid") => own("pallbearer/lid"),
-        ("wheelbearer", "stamp" | "stamp_twice" | "quake" | "skulls") => own("wheelbearer/slam"),
-        ("wheelbearer", "summons") => ("wheelbearer/phase".to_owned(), 1.12),
+        ("wheelbearer", "stamp" | "stamp_twice") => own("wheelbearer/slam"),
+        ("wheelbearer", "quake" | "skulls" | "summons") => own(&format!("wheelbearer/{attack}")),
         // (The wheel has a loop of its own.)
         ("wheelbearer", _) => own("wheelbearer/sweep"),
         ("stookling", "flare") => own("stookling/flare"),
         ("windfall", "bump") => own("windfall/bump"),
-        ("the_reeve", "seize" | "reckoning") => own(&format!("the_reeve/{attack}")),
-        ("the_reeve", "own_toll") => ("bell/toll_full".to_owned(), 0.8),
-        ("mother_rook", "wing" | "branches") => own(&format!("mother_rook/{attack}")),
-        ("mother_rook", "flap") => own("mother_rook/wing"),
-        ("mother_rook", "roots") | ("nest_root", _) => own("root/grow"),
+        ("the_reeve", "seize" | "reckoning" | "own_toll" | "summon") => {
+            own(&format!("the_reeve/{attack}"))
+        }
+        ("mother_rook", "wing" | "branches" | "flap" | "roots" | "send") => {
+            own(&format!("mother_rook/{attack}"))
+        }
         ("toper", "fall") => own("toper/fall"),
         ("hurdle_ram", "charge") => own("hurdle_ram/charge"),
         ("gleaner", "sweep") => own("gleaner/sweep"),
@@ -211,7 +213,7 @@ pub fn of_attack(kind: &str, attack: &str) -> ((String, f32), Option<(String, f3
         ("tatterjack", "leap") => own("tatterjack/leap"),
         ("old_harrow", "plough" | "fire_plough") => own("old_harrow/plough"),
         ("old_harrow", "stamp" | "stamp_hard" | "tremor") => own("old_harrow/stamp"),
-        ("old_harrow", "chaff" | "blaze") => own("old_harrow/chaff"),
+        ("old_harrow", "chaff" | "blaze" | "gather") => own(&format!("old_harrow/{attack}")),
         ("creelman", "set") => own("creelman/set"),
         ("tidewife", "anchor") => own("tidewife/anchor"),
         ("tidewife", "drag" | "undertow") => own("tidewife/drag"),
@@ -233,7 +235,6 @@ pub fn of_attack(kind: &str, attack: &str) -> ((String, f32), Option<(String, f3
         ("mother_vetch", "hearts") => own("mother_vetch/children"),
         ("mother_vetch", "inner" | "outer") => own("mother_vetch/bloom"),
         ("mother_vetch", "hand" | "hand_back") => own("mother_vetch/hand_loop"),
-        ("old_harrow", "gather") => ("rookwife/send".to_owned(), 0.7),
         _ => of_foe(kind, "attack"),
     };
     (warns, Some(lands))
@@ -274,11 +275,33 @@ pub fn of_rule(how: Works) -> &'static str {
     }
 }
 
+/// What is worn has a sound of its own when its rule plays (docs/AUDIO.md, "What wardens wear"). By its key.
+pub fn of_worn(key: &str) -> Option<&'static str> {
+    Some(match key {
+        "reeves_scale" => "relic/scale",
+        "rooks_quill" => "relic/quill",
+        "windfall_core" => "relic/fruit",
+        "jorys_button" => "relic/button",
+        "ember_tin" => "relic/ember",
+        "weathercock" => "relic/gust",
+        "stove_door" => "relic/stove",
+        "straw_man" => "relic/straw_man",
+        "bellows_charm" => "relic/bellows",
+        "bag_of_chaff" => "relic/chaff",
+        _ => return None,
+    })
+}
+
 pub fn of_blow(kind: &str, armoured: bool, blocked: bool) -> &'static str {
     match kind {
         "pallbearer" if blocked => "pallbearer/block",
         _ if armoured || blocked => "hero/hit_iron",
-        "gaunt" => "hero/hit_bone",
+        "gaunt" | "the_heap" | "delver" => "hero/hit_bone",
+        "stookling" | "gleaner" | "tatterjack" | "drover" | "strawbeast" | "ribbon_cow"
+        | "toper" | "old_harrow" => "hero/hit_straw",
+        "hurdle_ram" | "wine_barrel" | "candle" | "root" | "nest_root" => "hero/hit_wood",
+        "mourner" | "candler" | "novice" | "scrivener" | "thurifer" | "chorister"
+        | "choirmaster" => "hero/hit_cloth",
         _ => "hero/hit_flesh",
     }
 }
@@ -318,6 +341,10 @@ fn gap(name: &str) -> f64 {
         "voice_a/cough" | "voice_b/cough" => 2.0,
         "hero/after_blow" | "hero/burst" => 0.15,
         "bell/chime" | "world/gold" => 0.25,
+        "windfall/sting" => 0.5,
+        "relic/scale" | "relic/quill" | "relic/chaff" => 0.6,
+        "ui/trade_lay" => 0.15,
+        n if n.starts_with("relic/") => 1.0,
         "hero/heal" | "hero/cool" | "hero/bleed" | "hero/boost" | "world/fire_start" => 1.0,
         _ => GAP,
     }
@@ -451,8 +478,9 @@ pub struct Place {
     /// All the time, from everywhere, and how loud. (Rain is outside; behind walls there is little left of it, and under
     /// the ground it drips.)
     pub loops: BTreeMap<String, f32>,
-    pub explore: String,
-    pub combat: String,
+    /// One or two of each, which take turns.
+    pub explore: Vec<String>,
+    pub combat: Vec<String>,
     /// What one walks on: `hero/step_...`.
     pub steps: String,
 }
@@ -486,15 +514,24 @@ pub fn ambience() -> std::collections::BTreeSet<&'static str> {
 
 /// The piece for this mood in this area, with this boss (the first one of an area's data).
 /// `mended`: how many steps of the inn are done. When the first has come home it has a piece of its own.
-pub fn piece(mood: Mood, area: &str, (boss, bell): (&str, bool), mended: usize) -> String {
+pub fn piece(
+    mood: Mood,
+    area: &str,
+    (boss, bell): (&str, bool),
+    mended: usize,
+    turns: &Turns,
+) -> String {
     // (An area without a place asks for what cannot be there: that is heard of in the log.)
-    let own =
-        |f: fn(&Place) -> &String| place(area).map_or(format!("music/of {area}"), |p| f(p).clone());
+    let own = |f: fn(&Place) -> &Vec<String>, n: usize| {
+        let all = place(area).map_or(&[][..], |p| f(p));
+        let one = all.get(n % all.len().max(1));
+        one.map_or(format!("music/of {area}"), String::clone)
+    };
     match mood {
         Mood::Title => "music/title".into(),
         Mood::Explore if area == "rowan_inn" && mended > 0 => "music/rowan_inn".into(),
-        Mood::Explore => own(|p| &p.explore),
-        Mood::Combat => own(|p| &p.combat),
+        Mood::Explore => own(|p| &p.explore, turns.explore),
+        Mood::Combat => own(|p| &p.combat, turns.combat),
         Mood::Lesser => "music/mini_boss".into(),
         Mood::Boss | Mood::BossLate if !bell => "music/mini_boss".into(),
         Mood::Boss => format!("music/{boss}"),
@@ -503,6 +540,40 @@ pub fn piece(mood: Mood, area: &str, (boss, bell): (&str, bool), mended: usize) 
         Mood::BossLate => format!("music/{boss}_phase2"),
         Mood::Victory => "music/victory".into(),
         Mood::Defeat => "music/defeat".into(),
+    }
+}
+
+/// Which of the two tunes of a map it is just now: three times round the one, then the other; and after each fight the other one,
+/// too. In fights they take turns.
+#[derive(Debug, Default, Clone, PartialEq)]
+pub struct Turns {
+    pub explore: usize,
+    pub combat: usize,
+    played: f32,
+    fought: bool,
+}
+
+impl Turns {
+    const ROUNDS: f32 = 3.0;
+
+    /// `long`: seconds that one round of the tune played now takes.
+    pub fn step(&mut self, dt: f32, mood: Mood, long: f32) {
+        match mood {
+            Mood::Explore => {
+                if std::mem::take(&mut self.fought) {
+                    self.explore += 1;
+                    self.combat += 1;
+                    self.played = 0.0;
+                }
+                self.played += dt;
+                if long > 1.0 && self.played > long * Self::ROUNDS {
+                    self.explore += 1;
+                    self.played = 0.0;
+                }
+            }
+            Mood::Combat => self.fought = true,
+            _ => {}
+        }
     }
 }
 
@@ -572,13 +643,24 @@ impl Director {
         if want == self.now {
             return None;
         }
-        let calm = self.now.ends_with("_combat") && want.ends_with("_explore");
+        // (Some places have a second tune: `cloister_explore_2`.)
+        let quiet = |x: &str| x.contains("_explore");
+        let calm = self.now.ends_with("_combat") && quiet(want);
+        // One tune follows on the other, slowly.
+        let turns = quiet(&self.now) && quiet(want);
         if calm && self.since < 5.0 {
             return None;
         }
         // Whoever has a name is announced by the music, too: at once, from the beginning of the piece.
         let plain = |x: &str| {
-            let others = ["title", "safe_place", "rowan_inn", "victory", "defeat"];
+            let others = [
+                "title",
+                "safe_place",
+                "rowan_inn",
+                "harvest_home",
+                "victory",
+                "defeat",
+            ];
             let x = x.trim_start_matches("music/");
             x.contains("_explore") || x.ends_with("_combat") || others.contains(&x)
         };
@@ -600,7 +682,11 @@ impl Director {
                 return None;
             }
             from = (to - left).max(0.0);
-            over = if calm { 3.0 } else { 0.8 };
+            over = match () {
+                () if turns => 4.0,
+                () if calm => 3.0,
+                () => 0.8,
+            };
         } else if matches!(want, "music/victory" | "music/defeat") {
             over = 0.4;
         }
@@ -649,6 +735,43 @@ mod tests {
             .collect()
     }
 
+    fn turn(n: usize) -> Turns {
+        Turns {
+            explore: n,
+            combat: n,
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn a_long_map_has_two_tunes_that_take_turns() {
+        let mut t = Turns::default();
+        let play = |t: &mut Turns, mood, secs: f32| {
+            (0..(secs * 4.0) as i32).for_each(|_| t.step(0.25, mood, 60.0));
+        };
+        play(&mut t, Mood::Explore, 179.0);
+        assert_eq!((t.explore, t.combat), (0, 0));
+        play(&mut t, Mood::Explore, 3.0);
+        assert_eq!(t.explore, 1, "three times round");
+        play(&mut t, Mood::Combat, 30.0);
+        assert_eq!((t.explore, t.combat), (1, 0));
+        play(&mut t, Mood::Explore, 1.0);
+        assert_eq!((t.explore, t.combat), (2, 1), "after a fight the other");
+        // The second tune of a place waits after a fight as the first one does, and comes as slowly.
+        let m = manifest();
+        let mut d = Director {
+            now: "music/almonry_combat".into(),
+            ..Default::default()
+        };
+        let quiet = "music/cloister_explore_2";
+        assert_eq!(d.step(1.0, quiet, &m, 3.0), None);
+        let mut later = (1..900).map(|i| 0.016 * f64::from(i));
+        let (at, c) = later
+            .find_map(|t| Some((t, d.step(0.016, quiet, &m, 3.0 + t)?)))
+            .unwrap();
+        assert!(at > 3.9 && c.over == 3.0, "{at} {c:?}");
+    }
+
     /// The other way round: what lies there and nobody asks for. (`cargo test nobody_asks -- --nocapture` lists it.)
     #[test]
     fn nobody_asks_for_only_what_we_know_of() {
@@ -657,7 +780,7 @@ mod tests {
         asked.extend(ambience().iter().map(|s| (*s).to_owned()));
         asked.extend(table().people.values().cloned());
         for p in table().places.values() {
-            asked.extend([p.explore.clone(), p.combat.clone()]);
+            asked.extend(p.explore.iter().chain(&p.combat).cloned());
             asked.insert(format!("hero/step_{}", p.steps));
         }
         for f in c.foes.iter().filter(|f| f.is_boss()) {
@@ -667,6 +790,7 @@ mod tests {
             asked.extend(changes.map(|c| c.sound.clone()));
         }
         asked.extend((1..9).map(|n| format!("scrivener/letter_{n}")));
+        asked.insert("the_reeve/sway".into());
         asked.extend((1..=3).map(|n| format!("event/mute_answer_{n}")));
         for f in &c.foes {
             for a in &f.attacks {
@@ -687,7 +811,10 @@ mod tests {
             }
             for f in &c.foes {
                 for x in [Mood::Explore, Mood::Combat, Mood::Boss, Mood::BossLate] {
-                    asked.insert(piece(x, &a.def.key, (&f.key, f.has_bell()), 0));
+                    for n in 0..2 {
+                        let boss = (f.key.as_str(), f.has_bell());
+                        asked.insert(piece(x, &a.def.key, boss, 0, &turn(n)));
+                    }
                 }
             }
         }
@@ -801,7 +928,8 @@ mod tests {
                 let bosses = bosses.map(|f| (f.key.as_str(), f.has_bell()));
                 for boss in bosses.chain([("", false)]) {
                     for mended in [0, 3] {
-                        has(&piece(x, &a.def.key, boss, mended));
+                        has(&piece(x, &a.def.key, boss, mended, &turn(0)));
+                        has(&piece(x, &a.def.key, boss, mended, &turn(1)));
                     }
                 }
             }
@@ -861,7 +989,10 @@ mod tests {
     #[test]
     fn the_choirmaster_strikes_on_the_beat_of_his_music() {
         let (m, c) = (manifest(), Content::game().unwrap());
-        let piece = &m.sounds["music/mini_boss"];
+        let him = c.foes.iter().find(|f| f.key == "choirmaster").unwrap();
+        let piece = him.fame.as_ref().and_then(|f| f.piece.as_deref());
+        assert_eq!(piece, Some("music/choirmaster"));
+        let piece = &m.sounds["music/choirmaster"];
         let (first, every) = (piece.count_first_s.unwrap(), piece.count_every_s.unwrap());
         let him = c.foes.iter().find(|f| f.key == "choirmaster").unwrap();
         // The piece and he have the same time, and its loop does not break it.
@@ -882,10 +1013,11 @@ mod tests {
     #[test]
     fn the_music_changes_on_a_beat() {
         let (m, mut d) = (manifest(), Director::default());
-        let of = |x| piece(x, "cloister", ("wheelbearer", true), 0);
+        let of = |x| piece(x, "cloister", ("wheelbearer", true), 0, &turn(0));
         let (quiet, fight) = (of(Mood::Explore), of(Mood::Combat));
         assert!(d.step(0.016, &quiet, &m, 3.0).is_some());
-        let (first, beat) = (0.42, 60.0 / 72.0);
+        let first_of = |x: &str| m.sounds[x].first_beat_s.unwrap();
+        let (first, beat) = (first_of(&quiet), 60.0 / 72.0);
         let mut pos = 20.0;
         let change = loop {
             pos += 0.016;
@@ -894,7 +1026,7 @@ mod tests {
             }
             assert!(pos < 21.0);
         };
-        let off = (pos + (0.41 - change.from) - first) / beat;
+        let off = (pos + (first_of(&fight) - change.from) - first) / beat;
         assert!((off - off.round()).abs() * beat < 0.002, "{off}");
         // A short pause between two groups does not change it.
         for _ in 0..100 {

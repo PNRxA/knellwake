@@ -34,11 +34,23 @@ fn play_through(g: Game) -> (f32, u32) {
         t.join(["Ada", "Bryn", "Cass", "Dorn"][i]);
         t.players[i].bot.reaction = g.reaction;
         t.players[i].bot.careless = g.reaction == 0.0;
+        // (Whoever never dodges is offered a gentler world by the game, and takes it.)
+        t.players[i].takes = g.reaction == 0.0;
         t.players[i].bot.branch = g.branch;
     }
     let mut told = (0, 0);
+    // Falls before each boss once it is gentler.
+    let (mut before, mut was) = (std::collections::BTreeMap::new(), 0);
     let done = t.run(8000.0, |t| {
         let p = &t.players[0];
+        if p.downs > was {
+            was = p.downs;
+            let awake = p.mirror.foes.values().filter(|f| !f.is_calm());
+            let mut kinds = awake.filter_map(|f| t.content.foe(f.snap.kind));
+            if let Some(boss) = kinds.find(|d| d.is_boss() && p.mirror.ease == GENTLE) {
+                *before.entry(boss.key.clone()).or_insert(0) += 1;
+            }
+        }
         let area = &p.mirror.area;
         let now = (area.area, area.cleared.count_ones());
         if now != told {
@@ -63,6 +75,12 @@ fn play_through(g: Game) -> (f32, u32) {
         "stuck at {:?} with {told:?}, foes {near:?}, events {:?} {:?}",
         p.hero.pos, p.mirror.events, p.mirror.errands
     );
+    // Whoever has taken the offer gets past any boss in three tries.
+    println!(
+        "  gentle: {}, falls before bosses then: {before:?}",
+        t.world.ease() == GENTLE
+    );
+    assert!(before.values().all(|n| *n <= 2), "{before:?}");
     (t.time, t.players.iter().map(|p| p.downs).sum())
 }
 

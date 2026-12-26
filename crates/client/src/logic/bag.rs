@@ -2,9 +2,8 @@
 
 use knell_protocol::Item;
 use knell_sim::loot::{Described, describe};
-use knell_sim::{Content, Hero, Place, Slot, Stat, V2};
+use knell_sim::{Content, Hero, Picked, Place, Slot, Stat, V2};
 
-pub const ROOM: usize = 24;
 /// From so near a thing can be taken up.
 pub const REACH: f32 = 1.8;
 
@@ -105,13 +104,14 @@ pub fn compare(new: &Described, old: Option<&Described>) -> Vec<(Stat, f32)> {
 
 /// What of this rarity lies in the bag and can go all at once. Never what is worn, a relic, a charm, or what lies on the table of a
 /// trade; nor what this version does not know.
-pub fn heap(hero: &Hero, rarity: u8) -> Vec<usize> {
+pub fn heap(hero: &Hero, rarity: u8, only: Option<Slot>) -> Vec<usize> {
     let lies = crate::logic::trade::placed(&hero.save.pack, hero.laid());
     let loot = &hero.content().loot;
     let plain = |i: &Item| {
         i.rarity == rarity
             && i.relic == 0
-            && describe(loot, i).is_some_and(|d| d.slot != Slot::Charm)
+            && describe(loot, i)
+                .is_some_and(|d| d.slot != Slot::Charm && only.is_none_or(|s| s == d.slot))
     };
     let all = hero.save.pack.iter().enumerate();
     all.filter(|(n, i)| plain(i) && !lies.get(*n).copied().unwrap_or(false))
@@ -120,9 +120,9 @@ pub fn heap(hero: &Hero, rarity: u8) -> Vec<usize> {
 }
 
 /// Sells that; how many it was, and for how much.
-pub fn sell_all(hero: &mut Hero, rarity: u8) -> (usize, u32) {
+pub fn sell_all(hero: &mut Hero, rarity: u8, only: Option<Slot>) -> (usize, u32) {
     let c = hero.content().clone();
-    let all = heap(hero, rarity);
+    let all = heap(hero, rarity, only);
     let sold = all
         .iter()
         .rev()
@@ -131,13 +131,62 @@ pub fn sell_all(hero: &mut Hero, rarity: u8) -> (usize, u32) {
     (gold.len(), gold.iter().sum())
 }
 
+/// So many are dropped at once at most: more would not find room around one's feet.
+pub const DROPS: usize = 100;
+
 /// Takes that out of the bag.
-pub fn empty_out(hero: &mut Hero, rarity: u8) -> Vec<Item> {
-    let all = heap(hero, rarity);
+pub fn empty_out(hero: &mut Hero, rarity: u8, only: Option<Slot>) -> Vec<Item> {
+    let mut all = heap(hero, rarity, only);
+    all.truncate(DROPS);
     all.iter()
         .rev()
         .map(|i| hero.save.pack.remove(*i))
         .collect()
+}
+
+/// What the rules have sold: several in quick succession are told of in one line.
+#[derive(Debug, Default)]
+pub struct Sales {
+    count: usize,
+    gold: u32,
+    line: String,
+    since: f32,
+    /// Which line the new one takes the place of.
+    pub instead_of: Option<String>,
+}
+
+impl Sales {
+    /// So long after the last one a sale begins a new line.
+    const APART: f32 = 3.0;
+
+    pub fn pass(&mut self, dt: f32) {
+        self.since += dt;
+    }
+
+    /// The line, its colour, and whether it is to be heard.
+    pub fn sold(&mut self, name: String, color: u32, gold: u32) -> (String, u32, bool) {
+        let more = self.count > 0 && self.since < Self::APART;
+        // (Not one coin for each of ten things.)
+        let heard = !more || self.since > 0.4;
+        if more {
+            self.instead_of = Some(std::mem::take(&mut self.line));
+        } else {
+            (self.count, self.gold) = (0, 0);
+        }
+        self.count += 1;
+        self.gold = self.gold.saturating_add(gold);
+        self.since = 0.0;
+        self.line = match self.count {
+            1 => format!("{name} sold: {gold} gold"),
+            n => format!("{n} things sold: {} gold", self.gold),
+        };
+        let color = if self.count == 1 {
+            color
+        } else {
+            crate::view::hud::GOLD
+        };
+        (self.line.clone(), color, heard)
+    }
 }
 
 /// Puts on the thing at `i`; the old one takes its place in the bag.
@@ -158,15 +207,12 @@ pub fn put_on(hero: &mut Hero, i: usize) -> bool {
     true
 }
 
-/// `false`: no room in the bag.
+/// `false`: nothing is worn there.
 pub fn take_off(hero: &mut Hero, slot: Slot) -> bool {
     let c = hero.content().clone();
     let Some(item) = worn(&c, hero, slot) else {
         return false;
     };
-    if hero.save.room(&c) == 0 {
-        return false;
-    }
     hero.save.worn.retain(|w| *w != item);
     hero.save.pack.push(item);
     hero.dress();
@@ -187,14 +233,19 @@ impl<T> Around<T> {
         near.min_by(|a, b| a.1.total_cmp(&b.1)).map(|t| t.0)
     }
 
-    /// Takes it up, if there is room.
-    pub fn take(&mut self, i: usize, hero: &mut Hero) -> Option<(Item, T)> {
-        if i >= self.things.len() || hero.save.room(hero.content()) == 0 {
+    /// Takes it up. `free`: whether the rules for selling count for it.
+    pub fn take(
+        &mut self,
+        i: usize,
+        hero: &mut Hero,
+        free: impl Fn(&T) -> bool,
+    ) -> Option<(Item, T, Picked)> {
+        if i >= self.things.len() {
             return None;
         }
         let (_, item, t) = self.things.remove(i);
-        hero.save.pack.push(item.clone());
-        Some((item, t))
+        let what = hero.pick(item.clone(), free(&t));
+        Some((item, t, what))
     }
 }
 
@@ -252,21 +303,43 @@ mod tests {
         ];
         h.save.pack = all.to_vec();
         assert!(put_on(&mut h, 5));
-        assert_eq!(heap(&h, 0), [0, 5]);
+        assert_eq!(heap(&h, 0, None), [0, 5]);
+        assert_eq!(heap(&h, 0, Some(Slot::Gloves)), [0usize; 0]);
         let worth = 2 * h.save.worth(&c, &item(1, 5));
-        assert_eq!(sell_all(&mut h, 0), (2, worth));
+        assert_eq!(sell_all(&mut h, 0, None), (2, worth));
         assert_eq!(h.save.gold, worth);
         let left = [kept.clone(), relic, charm, unknown];
         assert_eq!(h.save.pack, left);
         assert_eq!(h.save.worn, [item(20, 7)]);
-        assert_eq!(empty_out(&mut h, 1), [kept]);
-        assert_eq!((h.save.pack.len(), sell_all(&mut h, 1)), (3, (0, 0)));
+        assert_eq!(empty_out(&mut h, 1, None), [kept]);
+        assert_eq!(
+            (h.save.pack.len(), sell_all(&mut h, 1, Some(Slot::Weapon))),
+            (3, (0, 0))
+        );
     }
 
     #[test]
-    fn the_bag_has_an_end() {
+    fn what_is_sold_in_quick_succession_is_one_line() {
+        let mut s = Sales::default();
+        assert_eq!(
+            s.sold("Mud Boots".into(), 7, 4),
+            ("Mud Boots sold: 4 gold".into(), 7, true)
+        );
+        s.pass(0.2);
+        let (line, _, heard) = s.sold("Road Coat".into(), 7, 5);
+        assert_eq!((line.as_str(), heard), ("2 things sold: 9 gold", false));
+        assert_eq!(
+            s.instead_of.take().as_deref(),
+            Some("Mud Boots sold: 4 gold")
+        );
+        s.pass(5.0);
+        assert_eq!(s.sold("Road Coat".into(), 7, 5).0, "Road Coat sold: 5 gold");
+        assert_eq!(s.instead_of, None);
+    }
+
+    #[test]
+    fn the_bag_has_no_end() {
         let c = Content::game().unwrap();
-        assert_eq!(c.growth.prices.pack, ROOM);
         let mut h = Hero::new(c, Save::default(), 1);
         let mut a = Around { things: vec![] };
         for i in 0..30 {
@@ -274,11 +347,11 @@ mod tests {
         }
         assert_eq!(a.nearest(v2(9.0, 0.0)), None);
         while let Some(i) = a.nearest(V2::ZERO) {
-            if a.take(i, &mut h).is_none() {
+            if a.take(i, &mut h, |_| true).is_none() {
                 break;
             }
         }
-        assert_eq!((h.save.pack.len(), a.things.len()), (ROOM, 30 - ROOM));
+        assert_eq!((h.save.pack.len(), a.things.len()), (30, 0));
     }
 
     #[test]

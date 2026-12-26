@@ -10,7 +10,11 @@ mod tour;
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 
 use godot::classes::image::{Format, Interpolation};
-use godot::classes::{Image, RenderingServer};
+use godot::classes::{
+    Image, InputEvent, InputEventJoypadButton, InputEventJoypadMotion, InputEventMouseButton,
+    InputEventMouseMotion, RenderingServer,
+};
+use godot::global::{JoyAxis, JoyButton, MouseButton};
 use godot::prelude::*;
 use knell_protocol::{Act as Does, HeroAct};
 use knell_sim::V2;
@@ -137,6 +141,32 @@ pub struct Smoke {
     lifts: Option<f32>,
     hurt_then: f32,
     fled_for: f32,
+    /// Milliseconds of our own in the slowest frame since a certain moment.
+    slowest: f64,
+    /// The number of the last picture of a film, and how many still belong to it.
+    film: Option<usize>,
+    films: u8,
+    /// In which area it has put on something for its sound, and how many times.
+    wears: Option<(Option<u8>, usize)>,
+    /// Events of the engine count: they are ours.
+    pub by_hand: bool,
+    kept: usize,
+    tries: u8,
+    frames_to_go: u8,
+    /// The last seconds: when, how much was lost, and where one was.
+    recent: VecDeque<(f32, f32, V2)>,
+    gaps: VecDeque<(f32, f32)>,
+    placed: f32,
+    /// Milliseconds this thread has run, and has waited for a processor.
+    ran: [f64; 2],
+    /// Looks now and then whether one sees what one has to.
+    looks: bool,
+    seen_at: std::time::Instant,
+    /// So many things in the bag and in the stash, for the pictures.
+    things: usize,
+    /// Seconds without music: now, and the longest.
+    silent: (f32, f32, f32),
+    all_heard: BTreeSet<String>,
     asked: f32,
     to_friend: V2,
     /// When it was last told how things stand, while friends play a part of the story.
@@ -340,6 +370,23 @@ impl Smoke {
             lifts: None,
             hurt_then: 0.0,
             fled_for: 0.0,
+            slowest: 0.0,
+            film: args.contains_key("film").then_some(0),
+            films: 0,
+            wears: args.contains_key("wears").then_some((None, 0)),
+            by_hand: false,
+            kept: 0,
+            tries: 0,
+            frames_to_go: 0,
+            recent: VecDeque::new(),
+            gaps: VecDeque::new(),
+            placed: 0.0,
+            ran: [0.0; 2],
+            looks: !args.contains_key("until") && !args.contains_key("blind"),
+            seen_at: std::time::Instant::now(),
+            things: num("things", 5000.0) as usize,
+            silent: (0.0, 0.0, 0.0),
+            all_heard: BTreeSet::new(),
             asked: 0.0,
             to_friend: V2::ZERO,
             told: 0.0,
@@ -408,6 +455,7 @@ impl Smoke {
         }
         self.report.first_fight.get_or_insert(self.t);
         self.hurt.0 += amount;
+        self.recent.push_back((self.t, amount, V2::ZERO));
         self.hurt.1 += amount;
     }
 
@@ -466,6 +514,10 @@ impl Smoke {
             Err(s) => s.clone(),
         };
         self.report.seconds = self.t;
+        self.all_heard.extend(g.audio.played.keys().cloned());
+        let all: Vec<_> = self.all_heard.iter().map(String::as_str).collect();
+        godot_print!("SMOKE: longest without music: {:.1} s", self.silent.1);
+        godot_print!("SMOKE: all that was heard: {}", all.join(" "));
         if let Some(r) = &g.run {
             let s = &r.hero.save;
             self.report.level = s.sheet.level;
@@ -785,6 +837,80 @@ impl Smoke {
 
     /// A press has to change something in the frame it comes in.
     pub fn after(&mut self, g: &mut Game) {
+        // With `--film=1`: every picture while one map goes and the next one comes, for scripts/measure.py.
+        if let Some(n) = &mut self.film {
+            g.settings.reduced_flash = true;
+            let changes = g.going.is_some() || g.hud.dark > 0.0;
+            self.films = if changes {
+                6
+            } else {
+                self.films.saturating_sub(1)
+            };
+            if self.films > 0 && self.playing {
+                *n += 1;
+                self.picture = Some(format!("{}/f{n:06}.png", self.out));
+            }
+        }
+        let own = g.own.as_secs_f64() * 1000.0;
+        if self.role == Role::Look && self.step > 18 + 53 {
+            godot_print!(
+                "SMOKE: before step {}: {own:.1} ms of our own",
+                self.step - 18
+            );
+        }
+        self.slowest = self.slowest.max(own);
+        // (How long there is no music at all while somebody plays.)
+        let music = g.audio.loops().any(|n| n.starts_with("music/"));
+        self.silent.0 = if music || g.run.is_none() {
+            0.0
+        } else {
+            self.silent.0 + self.t - self.silent.2
+        };
+        self.silent.2 = self.t;
+        // (Where one was, twice a second, and how long this client stood still by the clock of the wall.)
+        let now = std::time::Instant::now();
+        let gap = now.duration_since(self.seen_at).as_secs_f32();
+        self.seen_at = now;
+        if gap > 0.05 {
+            self.gaps.push_back((self.t, gap));
+        }
+        // What a long frame was made of. (How long this thread ran, and how long it waited for a processor, the system tells.)
+        let ran = std::fs::read_to_string("/proc/thread-self/schedstat").unwrap_or_default();
+        let ran: Vec<f64> = ran
+            .split(' ')
+            .filter_map(|n| n.trim().parse().ok())
+            .collect();
+        let ran = [ran.first(), ran.get(1)].map(|n| n.copied().unwrap_or(0.0) / 1e6);
+        let since = [ran[0] - self.ran[0], ran[1] - self.ran[1]];
+        self.ran = ran;
+        if gap > 0.1 && self.playing && g.hud.dark <= 0.0 && g.run.is_some() {
+            let fights = g.run.as_ref().is_some_and(|r| r.calm < 1.0);
+            let p = g.parts.map(|x| x.round());
+            godot_print!(
+                "SMOKE: long frame at {:.1} s, fighting {fights}: {:.0} ms by the wall; this thread ran {:.0} ms and waited {:.0} ms for a processor; our last step {own:.0} ms: test {}, world {}, saving {}, picture {}, writing {}, sounds {}",
+                self.t,
+                gap * 1000.0,
+                since[0],
+                since[1],
+                p[0],
+                p[1],
+                p[2],
+                p[3],
+                p[4],
+                p[5]
+            );
+        }
+        if let Some(r) = g.run.as_ref().filter(|_| self.t > self.placed + 0.5) {
+            self.placed = self.t;
+            self.recent.push_back((self.t, 0.0, r.hero.pos));
+        }
+        let old = self.t - 12.0;
+        self.recent.retain(|x| x.0 > old);
+        self.gaps.retain(|x| x.0 > old);
+        if self.silent.0 > self.silent.1 {
+            self.silent.1 = self.silent.0;
+        }
+        self.all_heard.extend(g.audio.loops().map(str::to_owned));
         if g.loaded.is_some_and(|l| l.2.is_none()) {
             self.frames.push((0, self.frame.elapsed().as_millis(), 0));
         }
@@ -880,7 +1006,7 @@ impl Smoke {
                 return;
             }
             if let Some(rarity) = self.sells.take() {
-                g.act(super::menus::Do::SellAll(rarity));
+                g.act(super::menus::Do::SellAll(rarity, None));
                 g.go(Screen::None);
             }
             if let Some(msg) = self.door.take() {
@@ -980,6 +1106,49 @@ impl Smoke {
         }
         self.bot.learn(&g.content, &mut r.hero);
         let c = g.content.clone();
+        // With `--wears=1`: in each area something else of what has a sound of its own, so that all of it is heard once.
+        let here = r.session.mirror.area.area;
+        if let Some((area, n)) = &mut self.wears
+            && *area != Some(here)
+        {
+            let charms = [
+                "ember_tin",
+                "weathercock",
+                "stove_door",
+                "straw_man",
+                "bellows_charm",
+                "bag_of_chaff",
+                "windfall_core",
+            ];
+            let wanted = [
+                "reeves_scale",
+                "rooks_quill",
+                "jorys_button",
+                charms[*n % charms.len()],
+            ];
+            (*area, *n) = (Some(here), *n + 1);
+            let level = r.hero.save.sheet.level;
+            let before = r.hero.save.worn.len();
+            for key in wanted {
+                let relic = c.loot.relics.iter().find(|x| x.key == key);
+                let base = c
+                    .loot
+                    .bases
+                    .iter()
+                    .find(|b| relic.map_or(b.key == key, |x| x.slot == b.slot));
+                let Some(b) = base else { continue };
+                let item = knell_protocol::Item {
+                    base: b.id,
+                    rarity: 4,
+                    level,
+                    affixes: Default::default(),
+                    relic: relic.map_or(0, |x| x.id),
+                };
+                let _ = r.hero.wear(item);
+            }
+            // (Put there by hand: nothing is missing, and nothing is too many.)
+            r.began += r.hero.save.worn.len() - before;
+        }
         let slot = |i: &knell_protocol::Item| knell_sim::loot::describe(&c.loot, i).map(|d| d.slot);
         let better = r.hero.save.pack.iter().position(|i| {
             let worn = slot(i).and_then(|s| crate::logic::bag::worn(&c, &r.hero, s));
@@ -1002,15 +1171,16 @@ impl Smoke {
                     g.settings.ease = 0;
                 }
                 if let Some((key, level)) = self.begin.clone()
-                    && let Err(e) = Self::somebody_at(g, &key, level).and_then(|()| {
-                        if self.dealer.is_some() {
-                            self.furnish(g)?;
-                        }
-                        if self.tour.is_some() {
-                            Self::all_ways(g)?;
-                        }
-                        Ok(())
-                    })
+                    && let Err(e) = Self::somebody_at(g, &key, level, self.role == Role::Join)
+                        .and_then(|()| {
+                            if self.dealer.is_some() {
+                                self.furnish(g)?;
+                            }
+                            if self.tour.is_some() {
+                                Self::all_ways(g)?;
+                            }
+                            Ok(())
+                        })
                 {
                     self.end(g, Err(e));
                 }
@@ -1089,7 +1259,7 @@ impl Smoke {
     }
 
     /// Puts a warden into the first place who has come as far as this area, with things of their level.
-    fn somebody_at(g: &mut Game, key: &str, level: u8) -> Result<(), String> {
+    fn somebody_at(g: &mut Game, key: &str, level: u8, guest: bool) -> Result<(), String> {
         let a = g.content.area_by_key(key).ok_or(format!("no area {key}"))?;
         let mut c = crate::logic::saves::Character::new("Ada", 0);
         let s = &mut c.save;
@@ -1102,18 +1272,18 @@ impl Smoke {
                 s.story.insert(format!("{}/{}", b.def.key, e.key), 1);
             }
         }
-        let mut rng = knell_sim::geom::Rng::new(5);
-        let loot = &g.content.loot;
-        for _ in 0..60 {
-            let Some(item) = knell_sim::loot::roll(loot, level, (1, 1.0), &mut rng) else {
-                continue;
-            };
-            let slot =
-                |i: &knell_protocol::Item| knell_sim::loot::describe(loot, i).map(|d| d.slot);
-            if !s.worn.iter().any(|w| slot(w) == slot(&item)) {
-                s.worn.push(item);
-            }
-        }
+        // (What has fallen on the way so far, the best of it worn, and the points spent: as in crates/sim/tests/slow.rs.)
+        let seed = if guest { 9 } else { 5 };
+        let mut rng = knell_sim::geom::Rng::new(seed);
+        let content = g.content.clone();
+        let n = (2 * u32::from(level)).min(14) * u32::from(level > 1);
+        let found =
+            (0..n).filter_map(|_| knell_sim::loot::roll(&content.loot, level, (0, 1.0), &mut rng));
+        let mut h = Hero::new(content.clone(), c.save.clone(), seed);
+        let mut bot = Bot::new(seed);
+        bot.branch = Some(knell_sim::Branch::Blade);
+        bot.tidy(&content, &mut h, found.collect());
+        c.save = h.save.clone();
         g.saves.store(0, &c)?;
         g.places = g.saves.all();
         Ok(())
@@ -1225,6 +1395,171 @@ impl Smoke {
         }
     }
 
+    /// The bag with a mouse and with a pad: what they do comes as events, through the engine.
+    fn hands(&mut self, g: &mut Game, n: usize) -> Result<(), String> {
+        let k = g.hud.scale();
+        let bag = g.ui.regions.iter().find(|r| r.name == "bag").copied();
+        let (top, all) = g.ui.shelves.bag_at();
+        let at = |x: f32, y: f32| Vector2::new(x, y) * k;
+        let rows = all.div_ceil(bag.map_or(8, |r| r.cols));
+        let bar = |part: f32| {
+            let [x, y, w, h] = bag.map_or([0.0; 4], |r| r.at);
+            at(x + w - 3.0, y + h * part)
+        };
+        let mut input = godot::classes::Input::singleton();
+        let mut send = |e: Gd<InputEvent>| input.parse_input_event(&e);
+        let moved = |p: Vector2| {
+            let mut e = InputEventMouseMotion::new_gd();
+            e.set_position(p);
+            e.upcast::<InputEvent>()
+        };
+        let mouse = |p: Vector2, n: i32, on: bool| {
+            let mut e = InputEventMouseButton::new_gd();
+            e.set_position(p);
+            e.set_button_index(MouseButton::from_ord(n));
+            e.set_pressed(on);
+            e.upcast::<InputEvent>()
+        };
+        let pad = |n: i32, on: bool| {
+            let mut e = InputEventJoypadButton::new_gd();
+            e.set_button_index(JoyButton::from_ord(n));
+            e.set_pressed(on);
+            e.upcast::<InputEvent>()
+        };
+        let trigger = |v: f32| {
+            let mut e = InputEventJoypadMotion::new_gd();
+            e.set_axis(JoyAxis::TRIGGER_RIGHT);
+            e.set_axis_value(v);
+            e.upcast::<InputEvent>()
+        };
+        let ok = |good: bool, s: &str| {
+            if good {
+                Ok(())
+            } else {
+                Err(format!("{s} (row {top} of {all} things)"))
+            }
+        };
+        match n {
+            66 => {
+                ok(
+                    bag.is_some() && top == 0,
+                    "the bag does not begin at the top",
+                )?;
+                send(moved(bar(0.01)));
+                send(mouse(bar(0.01), 1, true));
+            }
+            67 => send(moved(bar(0.5))),
+            68 => {
+                let half = rows / 2;
+                ok(
+                    top.abs_diff(half) < half / 4 + 2,
+                    "the bar does not follow the hand",
+                )?;
+                send(moved(bar(0.99)));
+            }
+            69 => {
+                ok(top + 9 > rows, "the bar does not lead to the end")?;
+                send(mouse(bar(0.99), 1, false));
+                self.kept = top;
+            }
+            70 => {
+                // (Let go: from now on it stays where it is.)
+                send(moved(bar(0.3)));
+                let [x, y, ..] = bag.map_or([0.0; 4], |r| r.at);
+                send(mouse(at(x + 20.0, y + 20.0), 4, true));
+                send(mouse(at(x + 20.0, y + 20.0), 4, false));
+            }
+            71 => {
+                ok(
+                    top + 1 == self.kept || top == self.kept,
+                    "it was let go, and still moves",
+                )?;
+                let [x, y, ..] = bag.map_or([0.0; 4], |r| r.at);
+                send(moved(at(x + 20.0, y + 20.0)));
+                send(mouse(at(x + 20.0, y + 20.0), 4, true));
+                send(mouse(at(x + 20.0, y + 20.0), 4, false));
+                self.kept = top;
+            }
+            72 => {
+                ok(top < self.kept, "the wheel does nothing")?;
+                self.kept = top;
+                send(pad(10, true));
+                send(pad(10, false));
+            }
+            73 => {
+                let by = g.settings.bag_order.by;
+                ok(
+                    by == crate::logic::shelf::By::Rarity && g.buttons.pad,
+                    "RB does not sort",
+                )?;
+                send(pad(9, true));
+                send(pad(9, false));
+            }
+            74 => {
+                ok(
+                    g.settings.bag_order.turned,
+                    "LB does not turn the order round",
+                )?;
+                self.kept = top;
+                send(trigger(1.0));
+            }
+            75 => {
+                ok(
+                    top != self.kept || rows < 8,
+                    "the trigger does not turn the page",
+                )?;
+                send(trigger(0.0));
+                // (From the top: farther down the cross goes up through the things first.)
+                g.ui.shelves.all_seen();
+            }
+            // With the cross to a button that drops a whole quality, and pressed: it asks, and stands on No.
+            76 => {
+                let of = g.content.loot.rarities[0].name.as_str();
+                let i = g.ui.names.iter().position(|n| n.starts_with(of));
+                let i = i.ok_or("no button for a whole quality")?;
+                self.tries += 1;
+                if self.tries > 40 {
+                    let on = g.ui.names.get(g.ui.focus);
+                    return Err(format!(
+                        "the cross stays on {on:?}, and the button is {:?}",
+                        g.ui.names[i]
+                    ));
+                }
+                match g.ui.way_to(i).ok_or("the cross does not lead there")? {
+                    (0, 0) => {
+                        self.kept = all;
+                        send(pad(0, true));
+                        send(pad(0, false));
+                    }
+                    way => {
+                        let cross = [((-1, 0), 13), ((1, 0), 14), ((0, -1), 11), ((0, 1), 12)];
+                        let b = cross.iter().find(|c| c.0 == way).map_or(12, |c| c.1);
+                        send(pad(b, true));
+                        send(pad(b, false));
+                        self.step -= 1;
+                    }
+                }
+            }
+            77 => {
+                let asks = matches!(g.screen, Screen::Ask { .. });
+                let no = g.ui.names.get(g.ui.focus).is_some_and(|n| n == "No");
+                ok(asks && no, "it does not ask, or stands on Yes")?;
+                self.shot("drop_all_asks");
+            }
+            78 => {
+                send(pad(0, true));
+                send(pad(0, false));
+            }
+            79 => {
+                let back = matches!(g.screen, Screen::Bag { .. });
+                ok(back && all == self.kept, "No is not no")?;
+                self.by_hand = false;
+            }
+            _ => {}
+        }
+        Ok(())
+    }
+
     /// Pictures of the screens, with something in the bag.
     fn look(&mut self, g: &mut Game, n: usize) {
         match n {
@@ -1250,7 +1585,7 @@ impl Smoke {
                     let s = &mut r.hero.save;
                     let worn = std::mem::take(&mut s.worn);
                     s.pack.splice(0..0, worn);
-                    s.pack.truncate(crate::logic::bag::ROOM);
+                    s.pack.truncate(24);
                     r.hero.dress();
                 }
                 self.wait = 0.6;
@@ -1419,9 +1754,85 @@ impl Smoke {
                 (self.pressed, self.turned) = (true, Some((0.0, -1.0)));
                 self.wait = 0.3;
             }
+            // As many things as nobody has yet, and all the screens that show them.
             53 => {
                 g.buttons.axis(1, 0.0);
-                self.end(g, Ok("the screens have been drawn".into()));
+                if let Some(r) = &mut g.run {
+                    let mut rng = knell_sim::geom::Rng::new(8);
+                    let loot = &g.content.loot;
+                    let mut many = |n: usize| -> Vec<knell_protocol::Item> {
+                        let one =
+                            |i| knell_sim::loot::roll(loot, 4 + (i % 9) as u8, (0, 1.0), &mut rng);
+                        (0..n).filter_map(one).collect()
+                    };
+                    let s = &mut r.hero.save;
+                    (s.pack, s.stash) = (many(self.things), many(self.things));
+                    let rule = |rarities: &[u8], on| knell_sim::SellRule {
+                        on,
+                        rarities: rarities.to_vec(),
+                        ..Default::default()
+                    };
+                    s.rules = vec![rule(&[0], true), rule(&[0, 1], false)];
+                    s.rules[1].below = Some(5);
+                    s.rules[1].slots = vec![knell_sim::Slot::Gloves, knell_sim::Slot::Boots];
+                    crate::logic::bag::sell_all(&mut r.hero, 3, None);
+                }
+                g.act(super::Do::Go(Screen::Bag { at: 0 }));
+                self.slowest = 0.0;
+            }
+            54 => {
+                let first = g.ui.names.iter().position(|n| n == "bag 0");
+                let Some(first) = first else {
+                    return self.end(g, Err("nothing is in the bag".into()));
+                };
+                g.ui.focus = first + 2;
+                self.press(g, Button::Key('R' as i32));
+            }
+            55 => {
+                if g.settings.bag_order.by != crate::logic::shelf::By::Rarity {
+                    return self.end(g, Err("the key does not sort the bag".into()));
+                }
+                self.press(g, Button::Key(key::PAGE_DOWN));
+            }
+            56 => self.shot("bag_many"),
+            57 => g.act(super::Do::Go(super::menus::STASH)),
+            58 => self.shot("stash"),
+            59 | 61 => {
+                let at = (n == 61).then_some(1);
+                g.act(super::Do::Go(Screen::Rules { at, from_bag: true }));
+            }
+            60 => self.shot("auto_sell"),
+            62 => self.shot("auto_sell_change"),
+            63 => g.act(super::Do::Go(Screen::Stone {
+                tab: 1,
+                page: 1,
+                pick: None,
+            })),
+            64 => self.shot("buy_back"),
+            // The same by events, as they come from a mouse and from a pad.
+            65 => {
+                self.by_hand = true;
+                g.settings.bag_order = Default::default();
+                g.ui.shelves.all_seen();
+                g.act(super::Do::Go(Screen::Bag { at: 0 }));
+            }
+            // (An event needs a frame to arrive and another to be seen in the picture.)
+            66..=79 if self.frames_to_go > 0 => {
+                self.frames_to_go -= 1;
+                self.step -= 1;
+            }
+            66..=79 => {
+                self.frames_to_go = 3;
+                if let Err(e) = self.hands(g, n) {
+                    self.end(g, Err(format!("by events, at {n}: {e}")));
+                }
+            }
+            80 => {
+                let s = format!(
+                    "the screens have been drawn; with {} things in the bag and in the stash a frame of ours took at most {:.1} ms",
+                    self.things, self.slowest
+                );
+                self.end(g, Ok(s));
             }
             _ => {}
         }
@@ -1533,6 +1944,54 @@ impl Smoke {
                 h.pos.z,
                 near.count()
             );
+            // Whether it was the things they wear, the number of enemies, or this client that is slow.
+            let mut foes: std::collections::BTreeMap<&str, usize> = Default::default();
+            for f in m
+                .foes
+                .values()
+                .filter(|f| !f.is_calm() && f.pos.dist(h.pos) < 16.0)
+            {
+                if let Some(d) = g.content.foe(f.snap.kind) {
+                    *foes.entry(d.key.as_str()).or_default() += 1;
+                }
+            }
+            let gear = h
+                .save
+                .worn
+                .iter()
+                .map(|i| format!("{}/{}", i.level, i.rarity));
+            let gear: Vec<String> = gear.collect();
+            let a = g.content.area(m.area.area).map_or(0, |a| a.def.level);
+            let tier = usize::from(m.tier);
+            let more = g.content.growth.tiers.get(tier).map_or(0, |t| t.levels);
+            let last = self.recent.iter().filter(|x| x.0 > self.t - 10.0);
+            let (blows, all) = last.fold((0, 0.0), |s, x| (s.0 + u32::from(x.1 > 0.0), s.1 + x.1));
+            let steps = self
+                .recent
+                .iter()
+                .filter(|x| x.0 > self.t - 10.0 && x.1 == 0.0);
+            let steps: Vec<V2> = steps.map(|x| x.2).collect();
+            let walked: f32 = steps.windows(2).map(|w| w[0].dist(w[1])).sum();
+            let friend = m
+                .friends
+                .values()
+                .map(|f| (f.info.downed, f.pos.dist(h.pos) as i32));
+            let friends: Vec<_> = friend.collect();
+            let gap = self
+                .gaps
+                .iter()
+                .filter(|x| x.0 > self.t - 10.0)
+                .map(|x| x.1);
+            let gap = gap.fold(0.0, f32::max);
+            godot_print!(
+                "SMOKE:   level {}, {:.0} health, {:.0} power, {:.0} % guard, {} nodes, things (level/quality) {gear:?}; enemies of level {} awake: {foes:?}; last 10 s: {blows} blows took {all:.0}, walked {walked:.0} m, longest pause of this client {gap:.2} s; friends (down, m away) {friends:?}",
+                h.save.sheet.level,
+                h.stats.hp,
+                h.stats.power,
+                h.stats.guard * 100.0,
+                h.save.learned.len(),
+                u16::from(a) + u16::from(more)
+            );
         }
         self.was_down = h.downed;
         self.least = self.least.min(h.hp / h.stats.hp);
@@ -1561,7 +2020,9 @@ impl Smoke {
         }
         self.probe_in -= dt;
         let tape = self.role == Role::Tapes;
+        // (Each look costs two more pictures: whoever plays against the clock, or measures the frames, does without.)
         if self.probe_in <= 0.0
+            && self.looks
             && near > 0
             && !h.downed
             && (tape || self.role == Role::Solo && self.player.who == Who::Good)
@@ -1808,8 +2269,8 @@ impl Smoke {
             .area(m.area.area)
             .is_some_and(|a| a.def.waypoints.iter().any(|w| w.at.dist(h.pos) < 5.0));
         let full =
-            stone && !self.player.by_hand() && self.dealer.is_none() && h.save.room(&g.content) < 4;
-        self.sells = (0..2).find(|r| full && !crate::logic::bag::heap(h, *r).is_empty());
+            stone && !self.player.by_hand() && self.dealer.is_none() && h.save.pack.len() > 20;
+        self.sells = (0..2).find(|r| full && !crate::logic::bag::heap(h, *r, None).is_empty());
         let cleared = m.area.cleared;
         let alive = m.foes.len();
         let bodies = g.view.bodies();
@@ -1847,24 +2308,34 @@ impl Smoke {
                 *done = Some((self.t, has));
             }
         }
+        if self.t > self.told + 60.0 {
+            self.told = self.t;
+            let far = friend.map(|f| (f.info.downed, f.pos.dist(h.pos)));
+            let mut near: Vec<_> = m.foes.values().collect();
+            near.sort_by(|a, b| a.pos.dist(h.pos).total_cmp(&b.pos.dist(h.pos)));
+            let near = near.iter().take(3).map(|f| {
+                let key = g.content.foe(f.snap.kind).map_or("?", |d| d.key.as_str());
+                (key, f.pos.dist(h.pos) as i32, f.snap.act, f.can_be_hit())
+            });
+            let near: Vec<_> = near.collect();
+            godot_print!(
+                "SMOKE: at {:.0} s: down {}, at {:.0} {:.0}, friend (down, how far) {far:?}, cleared {:b}, {}; near: {near:?}; wants {:?}, goes to {:?}; events {:?}",
+                self.t,
+                h.downed,
+                h.pos.x,
+                h.pos.z,
+                m.area.cleared,
+                self.leaves,
+                self.bot.errand,
+                self.meant.map(|i| i.go),
+                m.events.iter().map(|e| e.0).collect::<Vec<_>>()
+            );
+        }
         match self.role {
             Role::Host | Role::Join if !self.until.is_empty() => {
                 if has && !self.friend[0] {
                     self.friend[0] = true;
                     godot_print!("SMOKE: a friend is here");
-                }
-                if self.t > self.told + 60.0 {
-                    self.told = self.t;
-                    let far = friend.map(|f| (f.info.downed, f.pos.dist(h.pos)));
-                    godot_print!(
-                        "SMOKE: at {:.0} s: down {}, at {:.0} {:.0}, friend (down, how far) {far:?}, cleared {:b}, {}",
-                        self.t,
-                        h.downed,
-                        h.pos.x,
-                        h.pos.z,
-                        m.area.cleared,
-                        self.leaves
-                    );
                 }
                 // (A little longer: the friend's own client has to hear of it, too.)
                 let all: Option<Vec<_>> = self.until.iter().map(|u| u.1).collect();
@@ -1987,7 +2458,7 @@ impl Smoke {
                     Err(format!("{left} bodies are left over; {s}"))
                 } else if self.hurt.1 <= 0.0 {
                     Err(format!("nothing has hurt in all this time; {s}"))
-                } else if self.blind() {
+                } else if self.looks && self.blind() {
                     Err(format!("one can't see enough; {s}"))
                 } else if self.picked == 0
                     && matches!(self.player.who, Who::Good | Who::Pad | Who::Desk)

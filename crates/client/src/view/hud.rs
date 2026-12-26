@@ -30,6 +30,12 @@ pub const CLOAKS: [u32; 4] = [0xc9242e, 0xf9bb48, 0x8fc4e8, 0xdac79e];
 /// The same, light enough for small numbers.
 pub const STRIKES: [u32; 4] = [0xff6f7c, 0xf9bb48, 0x9fd4f4, 0xf6ecca];
 
+/// The colour of a cloak as words over the floor have it.
+fn light(c: u32) -> u32 {
+    let i = CLOAKS.iter().position(|x| *x == c);
+    i.map_or(c, |i| STRIKES[i])
+}
+
 pub fn col(c: u32, a: f32) -> Color {
     let f = |s: u32| ((c >> s) & 255) as f32 / 255.0;
     Color::from_rgba(f(16), f(8), f(0), a)
@@ -243,6 +249,25 @@ pub struct Hud {
     t: f32,
     k: f32,
     on: bool,
+}
+
+/// How much of the upper edge the small map takes, with a little air.
+const MAP: f32 = 104.0 + 8.0 + 10.0;
+
+/// What there is to do, in lines that leave the small map free in a window so wide.
+fn task_lines(wide: &dyn Fn(&str) -> f32, what: &str, w: f32) -> Vec<String> {
+    let most = (w - 2.0 * MAP - 20.0).max(120.0);
+    let mut lines = vec![String::new()];
+    for word in what.split_whitespace() {
+        let last = lines.last_mut().expect("never empty");
+        let more = format!("{last}{}{word}", if last.is_empty() { "" } else { " " });
+        if last.is_empty() || wide(&more) <= most {
+            *last = more;
+        } else {
+            lines.push(word.to_owned());
+        }
+    }
+    lines
 }
 
 impl Hud {
@@ -484,7 +509,7 @@ impl Hud {
                 self.fill(&mut o, left, y - 9.0, tw, 12.0, col(INK, 0.72));
                 self.fill(&mut o, left, y + 2.0, tw, 1.0, col(l.color, 0.8));
             }
-            self.centred(&mut o, Face::Small, x, y, &l.text, col(l.color, 1.0));
+            self.centred(&mut o, Face::Small, x, y, &l.text, col(light(l.color), 1.0));
             if let Some(b) = l.bar {
                 self.fill(&mut o, x - 17.0, y + 3.0, 34.0, 4.0, col(INK, 1.0));
                 let bw = (32.0 * b.clamp(0.0, 1.0)).round();
@@ -629,7 +654,7 @@ impl Hud {
                 at.x.round(),
                 at.y.round() + 3.0,
                 name,
-                col(*c, 1.0),
+                col(light(*c), 1.0),
             );
         }
     }
@@ -688,22 +713,26 @@ impl Hud {
             let y = h - 60.0 - 12.0 * i as f32;
             self.text(o, Face::Small, x, y, s, col(*c, a), true);
         }
+        // (How far down what stands above in the middle reaches.)
+        let mut under = 0.0f32;
         if let Some((name, what, part)) = &self.task {
             // After a few seconds without a change only the name and how far it is.
             let a = (TOLD - self.task_since).clamp(0.0, 1.0);
-            let wide = if a > 0.0 {
-                self.width(Face::Small, what)
-            } else {
-                0.0
-            };
-            let all = wide.max(120.0).max(self.width(Face::Small, name)) + 20.0;
+            // (In as many lines as it needs beside the small map.)
+            let lines = task_lines(&|s| self.width(Face::Small, s), what, w);
+            let lines = if a > 0.0 { &lines[..] } else { &[] };
+            let wide = lines.iter().map(|l| self.width(Face::Small, l));
+            let wide = wide.fold(120.0f32, f32::max);
+            let all = wide.max(self.width(Face::Small, name)) + 20.0;
             let x = ((w - all) / 2.0).round();
-            let bar = if a > 0.0 { 37.0 } else { 24.0 };
+            let bar = 24.0 + 12.0 * lines.len() as f32 + lines.len().min(1) as f32;
             self.fill(o, x, 8.0, all, bar + 1.0, col(INK, 0.4 + 0.26 * a));
             self.centred(o, Face::Small, w / 2.0, 19.0, name, col(GOLD, 1.0));
-            if a > 0.0 {
-                self.centred(o, Face::Small, w / 2.0, 31.0, what, col(PALE, a));
+            for (i, l) in lines.iter().enumerate() {
+                let y = 31.0 + 12.0 * i as f32;
+                self.centred(o, Face::Small, w / 2.0, y, l, col(PALE, a));
             }
+            under = 8.0 + bar + 1.0;
             let (bx, bw) = ((w / 2.0 - 60.0).round(), 120.0);
             self.fill(o, bx, bar, bw, 4.0, col(EDGE, 1.0));
             self.fill(
@@ -741,7 +770,15 @@ impl Hud {
         }
         if let Some((s, line, t)) = self.banner.as_ref().filter(|_| self.card.is_none()) {
             let a = (t / 0.35).min(1.0).min((4.2 - t) / 0.7).clamp(0.0, 1.0);
-            let y = (h * 0.15).round();
+            // (Below what there is to do, if that is told just now.)
+            let y = (h * 0.15).round().max(under + 20.0);
+            // (On a ground of its own: it has to be read on pale stubble, too.)
+            let wide = self
+                .width(Face::Title, s)
+                .max(self.width(Face::Small, line))
+                + 28.0;
+            let left = ((w - wide) / 2.0).round();
+            self.fill(o, left, y - 15.0, wide, 41.0, col(INK, 0.62 * a));
             self.centred(o, Face::Title, w / 2.0, y, s, col(BONE, a));
             let tw = (self.width(Face::Title, s) + 30.0) * (t / 0.8).min(1.0);
             self.fill(
@@ -773,6 +810,10 @@ impl Hud {
         self.k
     }
     /// Width and height of the picture in the pixels used here.
+    /// So many pixels of the window one of ours is.
+    pub fn scale(&self) -> f32 {
+        self.k
+    }
     pub fn room(&self, view: &View) -> (f32, f32) {
         let (w, h, k) = view.grid();
         let u = if self.pixel > 0 { self.pixel } else { k } as f32;
@@ -932,8 +973,15 @@ impl Hud {
         h: f32,
     ) {
         let Some(f) = view.figure(id) else { return };
-        let open = (t / 0.22).min(1.0) * ((3.0 - t) / 0.2).clamp(0.0, 1.0);
-        let open = 1.0 - (1.0 - open) * (1.0 - open);
+        // (reduced flash: a quarter of the picture must not go dark at once)
+        let still = view.opts.reduced_flash;
+        let (up, down) = if still { (0.7, 0.6) } else { (0.22, 0.2) };
+        let open = (t / up).min(1.0) * ((3.0 - t) / down).clamp(0.0, 1.0);
+        let open = if still {
+            open
+        } else {
+            1.0 - (1.0 - open) * (1.0 - open)
+        };
         let bh = (82.0 * open).round();
         if bh < 4.0 {
             return;
@@ -946,7 +994,10 @@ impl Hud {
             view.to_picture(f.bone(super::clips::Bone::Head).origin + V3::new(0.0, 0.02, 0.0));
         let (pw, zoom) = (252.0, 3.0);
         let src = Vector2::new(pw / zoom, bh / zoom);
+        // Never beyond the edge of the picture, however far up they stand: there is nothing there but stripes.
+        let all = view.picture_size() - src;
         let at = (head - src * 0.5).floor();
+        let at = Vector2::new(at.x.clamp(0.0, all.x), at.y.clamp(0.0, all.y));
         o.push(Op::Picture(
             Rect2::new(
                 Vector2::new(40.0, y) * self.k,
@@ -958,7 +1009,7 @@ impl Hud {
         self.fill(o, 40.0 + pw, y, 1.0, bh, col(BRASS, 1.0));
         if open >= 1.0 {
             let x = 40.0 + pw + 18.0;
-            let slide = (12.0 * (1.0 - ((t - 0.22) / 0.3).clamp(0.0, 1.0)).powi(2)).round();
+            let slide = (12.0 * (1.0 - ((t - up) / 0.3).clamp(0.0, 1.0)).powi(2)).round();
             self.text(
                 o,
                 Face::Title,
@@ -973,11 +1024,11 @@ impl Hud {
                 o,
                 x,
                 y + 49.0,
-                (tw * ((t - 0.3) / 0.4).clamp(0.0, 1.0)).round(),
+                (tw * ((t - up - 0.08) / 0.4).clamp(0.0, 1.0)).round(),
                 1.0,
                 col(BRASS, 1.0),
             );
-            if t > 0.6 {
+            if t > up + 0.38 {
                 self.text(o, Face::Small, x, y + 62.0, line, col(DIM, 1.0), false);
             }
         }
@@ -1112,6 +1163,29 @@ mod cooldown {
             (12.4, "12"),
         ] {
             assert_eq!(super::seconds(left), words);
+        }
+    }
+}
+
+#[cfg(test)]
+mod upper_edge {
+    use super::*;
+
+    #[test]
+    fn what_there_is_to_do_leaves_the_small_map_free() {
+        let all = include_str!("../../../../godot/assets/gen/font.json");
+        let all: serde_json::Value = serde_json::from_str(all).unwrap();
+        let one = |c: char| all["small"]["g"][c.to_string().as_str()][5].as_f64();
+        let wide = |s: &str| s.chars().map(|c| one(c).unwrap_or(4.0) as f32).sum();
+        let c = knell_sim::Content::everything().unwrap();
+        for e in c.areas.iter().flat_map(|a| &a.def.events) {
+            let what = format!("{}. 88:88 left", c.words(&e.text));
+            for w in [480.0, 640.0, 960.0] {
+                let lines = task_lines(&wide, &what, w);
+                let long = lines.iter().map(|l| wide(l)).fold(0.0, f32::max);
+                assert!((w + long) / 2.0 + 10.0 <= w - MAP + 1.0, "{what} at {w}");
+                assert!(lines.len() < 5, "{what} at {w}: {lines:?}");
+            }
         }
     }
 }

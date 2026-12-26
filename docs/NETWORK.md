@@ -114,7 +114,7 @@ Friends can be in different areas of one world at once; an area without anybody 
 To say something that is not fighting: `session.say(ClientMsg::Chat(Text::new(..)))`, `Ping`, `Exit { exit }` (index in the area; the
 world checks distance and groups). After changing looks: `ClientMsg::Sheet(hero.save.sheet.clone())`.
 
-`hero.struggles(&mirror)`: they have gone down three times at about the same place (25 m), in their own world, which is not gentle: a good moment to offer it, once. Then call `hero.gentle_asked()`, whatever they answer; it is kept in the save, and nobody asks again.
+`hero.struggles(&mirror)`: they have gone down three times at about the same place (25 m) or before the same boss, in their own world, which is not gentle: a good moment to offer it, once. Then call `hero.gentle_asked()`, whatever they answer; it is kept in the save, and nobody asks again.
 
 ### Playing with friends
 
@@ -153,7 +153,7 @@ session.say(ClientMsg::TradeConfirm { turn });      // the `turn` of the view th
 session.say(ClientMsg::TradeStop);
 ```
 
-`mirror.trade` is what the window shows (`TradeView`): who, how far it is, both sides (`laid`, `ok`: agrees, `full`: what they would get does not fit), and `wait`, ms until one may agree. `ServerMsg::TradeOver { why }` ends it. The hero tells the world by itself how much room is in the bag. `hero.laid()` still lies in the bag: if something of it is worn or sold meanwhile the trade fails with `Unable`, and nobody has lost anything.
+`mirror.trade` is what the window shows (`TradeView`): who, how far it is, both sides (`laid`, `ok`: agrees), and `wait`, ms until one may agree. `ServerMsg::TradeOver { why }` ends it. A bag has no end; one side holds 24 things at once. `hero.laid()` still lies in the bag: if something of it is worn or sold meanwhile the trade fails with `Unable`, and nobody has lost anything.
 
 **When it counts.** Two saves on two computers cannot change in the same moment. So:
 

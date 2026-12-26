@@ -40,8 +40,8 @@ All can be changed under Settings, Buttons. The names on the screen are those of
 ## Beginning
 A new warden is a man or a woman, with a colour of hair, skin and cloak and a voice; all of it can be changed later at a
 waystone, under *Mirror*. Under Settings, Playing, the difficulty is *gentle*, *normal* or *hard*, at any time; among friends
-the host's counts. *Gentle* takes less health and forgives one deadly blow in each fight.
-Whoever falls three times at the same place is asked once whether it shall be gentler, and never again.
+the host's counts. *Gentle* takes a quarter of the health and forgives one deadly blow in each fight.
+Whoever falls three times at the same place, or before the same boss, is asked once whether it shall be gentler, and never again.
 
 **What to do next** stands in the diary (in the menu) and over the map, in one sentence, and the red sign on the map shows
 where. The map is drawn as you go; the small one in the corner can be switched off. People speak by themselves when you come
@@ -62,6 +62,26 @@ they carry; what has been cleared stays so.
 
 Things lie in a column of light: white, blue, gold, green, and violet for relics. Everybody sees only their own. The bag
 compares them with what you wear; what you put on is seen on you at once, by your friends as well.
+
+### The bag and the stash
+
+Both have no end. The line above the things says in which order they stand and which are shown:
+
+* **Order**: newest, rarity, type, level, name, price, or "better than what I wear", each both ways. **R** goes to the next order and **F** turns
+  it round (pad: **RB** and **LB**), or click on it. Bag and stash each keep their own, also when you come back another day.
+* **Only some**: for one slot, of one quality.
+* **Scrolling**: the mouse wheel, the arrow keys or the cross beyond the last row, Page Up and Page Down (pad: the triggers), or the bar at the side.
+* A green corner marks what is new since you last closed the bag.
+* **Drop all** (in the bag) and **Sell all** (at a waystone) take everything of one quality at once, after a question; with a filter on, only what is shown. What you wear, relics, charms
+  and what lies in a trade stay.
+* **Buy back** (at a waystone, beside the stash): the last 20 things that were sold, for what you got for them.
+
+### Auto-sell
+
+Rules for things you would only sell anyway, in the bag or under Settings, Playing. A rule is a sentence, such as "Sell gloves and boots of quality
+Worn or Kept at least 5 levels below you", and you can see which things of your bag match before you turn it on. Anything that matches is sold the moment you
+pick it up; several at once are told of in one line. All rules are off at first. Rewards, gifts, relics (unless a rule names them) and what you have
+dropped yourself are never sold, and the last 20 can be bought back.
 
 ## Between the fights
 Each level gives a point for the **tree** (in the menu, when no enemy is near). **Waystones** wake when you come near; at one of
@@ -104,7 +124,7 @@ Anybody can give anything to anybody, wherever the two are.
   cross, right or left). Both sides lie on one table: things from the bag, and gold by steps or typed. The field at the right shows whatever you point
   at, theirs as well, compared with what you wear.
 * Nothing changes hands until both agree. **Whoever changes something takes back both words**, and that is said.
-* What does not fit into a bag is said before anybody can agree.
+* Bag and stash have no end. At most 24 things lie on one side of the table at once.
 * Settings, Playing: "Nobody asks me to trade".
 * If the line breaks or a game ends in the middle, nothing is lost. What you gave is "put aside" at the foot of the bag until the two of you meet
   again, and then it is settled by itself. "Settle without them" ends it at once; that is the one case in which things can exist twice

@@ -2619,14 +2619,19 @@ impl Figure {
             self.kind,
             Kind::Rook | Kind::MotherRook | Kind::Strandling | Kind::Tidewife | Kind::Twin(_)
         );
-        // (up in one stride, down a little slower)
         let to = if own { 0.0 } else { depth.0 - step };
-        let k = if to < self.sunk && step > 0.0 {
+        let k = if step > 0.0 {
             1.0 - (-16.0 * dt).exp()
         } else {
             k
         };
-        self.sunk += (to - self.sunk) * k;
+        let by = (to - self.sunk) * k;
+        // (up and down in strides: never more than a hand's breadth between two drawings)
+        self.sunk += if step > 0.0 || self.sunk < 0.0 {
+            by.clamp(-2.6 * dt, 2.6 * dt)
+        } else {
+            by
+        };
     }
     /// Wind in the cloak: direction times strength.
     pub fn blow(&mut self, w: V3) {

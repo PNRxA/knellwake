@@ -102,6 +102,13 @@ pub struct Pointed {
 
 type ShotKey = (EnemyId, u32, i32);
 
+/// Something on the ground: its light, and whether it is nobody's, so that the rules for selling count.
+#[derive(Debug, Clone, Copy, Default)]
+pub struct Lies {
+    pub beam: u32,
+    pub free: bool,
+}
+
 #[derive(Default)]
 pub struct Stage {
     pub me: Option<Id>,
@@ -116,8 +123,14 @@ pub struct Stage {
     pub lesser: Option<EnemyId>,
     /// Somebody is carried out of a fire that comes after them: their figure, and where the fire was.
     pub flight: bool,
+    /// What is worn has just been heard: nothing else of the same moment.
+    own_sound: f32,
+    /// What lands in so many seconds, and what one hears of it.
+    lands: Vec<(f32, &'static str, Vector3)>,
+    /// The swarms of wasps that were there.
+    swarms: Vec<(u32, Vector3)>,
     rider: Option<Id>,
-    front: Option<V2>,
+    pub front: Option<V2>,
     /// The mill grinds: by how near it is.
     pub mill: f32,
     full: u8,
@@ -152,7 +165,7 @@ pub struct Stage {
     furrows: Vec<(V2, V2, u32)>,
     /// What the own warden wears, as it is drawn.
     pub wears: Option<Outfit>,
-    pub loot: Around<u32>,
+    pub loot: Around<Lies>,
     /// Things that have dropped in this world, and those that stayed behind with a place one has left.
     pub found: u32,
     pub left: u32,
@@ -283,8 +296,8 @@ impl Stage {
         (self.open, self.card, self.ways) = (None, None, None);
         if with_loot {
             self.left += self.loot.things.len() as u32;
-            for (_, _, beam) in std::mem::take(&mut self.loot.things) {
-                view.fx.loot_taken(beam);
+            for (_, _, t) in std::mem::take(&mut self.loot.things) {
+                view.fx.loot_taken(t.beam);
             }
         }
     }
@@ -352,6 +365,15 @@ impl Stage {
                     "hero/swing_heavy",
                 ][(*s).min(3)];
                 self.hear(name, if *s == 0 { 0.9 } else { 1.0 }, None);
+                let bases = &hero.content().loot.bases;
+                let is = |i: &knell_protocol::Item| {
+                    bases
+                        .iter()
+                        .any(|b| b.id == i.base && b.key == "stove_door")
+                };
+                if *s == 2 && hero.save.worn.iter().any(is) {
+                    self.hear("relic/stove", 1.0, None);
+                }
                 if matches!(s, 0 | 3) {
                     self.speak("effort");
                 }
@@ -446,13 +468,23 @@ impl Stage {
                 view.fx.rays(up(*at, 0.5), 9, 0.2, *radius, 2.0, ramp, 0.16);
                 view.fx
                     .glow(up(*at, 0.7), radius + 0.6, 2.0, Hue::Candle, 0.25);
-                self.hear("hero/after_blow", 1.0, Some(v3(*at)));
+                if self.own_sound <= 0.0 {
+                    self.hear("hero/after_blow", 1.0, Some(v3(*at)));
+                }
             }
             Out::Chime { at, radius } => {
                 view.fx.toll(v3(*at), *radius, false);
                 self.hear("bell/chime", 1.0, Some(v3(*at)));
             }
             // What skills and relics do of their own accord, and what one hears of it.
+            // (What is worn has a sound of its own, and that instead of the one of its rule.)
+            Out::Worn { at, by } => {
+                if let Some(s) = sounds::of_worn(by) {
+                    self.hear(s, 1.0, Some(v3(*at)));
+                    self.own_sound = 0.1;
+                }
+            }
+            Out::Works { .. } if self.own_sound > 0.0 => {}
             Out::Works { at, how } => self.hear(sounds::of_rule(*how), 1.0, Some(v3(*at))),
             Out::Evaded => self.hear("hero/dodge", 1.3, None),
             Out::Dodge => {
@@ -662,7 +694,9 @@ impl Stage {
                     self.card = None;
                 }
             }
-            ServerMsg::Loot { pos, item } => {
+            ServerMsg::Loot {
+                pos, item, gift, ..
+            } => {
                 let p: V2 = (*pos).into();
                 // Several things of one enemy lie beside each other.
                 let n = self
@@ -676,7 +710,9 @@ impl Stage {
                 let p = ground.map_or(p, |g| g.free(p, 0.4, m.area.open));
                 let beam = view.fx.loot(v3(p), tier(item));
                 self.found += 1;
-                self.loot.things.push((p, item.clone(), beam));
+                let free = !gift;
+                let lies = Lies { beam, free };
+                self.loot.things.push((p, item.clone(), lies));
                 self.hear(sounds::of_drop(item.rarity), 1.0, Some(v3(p)));
             }
             ServerMsg::Toll { by, pos, .. } if *by != m.me => {
@@ -952,6 +988,19 @@ impl Stage {
 
     fn sync_own(&mut self, view: &mut View, hero: &Hero, m: &Mirror, dt: f32) {
         let Some(me) = self.me else { return };
+        self.own_sound = (self.own_sound - dt).max(0.0);
+        // What was announced a moment ago lands.
+        let mut now = Vec::new();
+        self.lands.retain_mut(|(left, name, at)| {
+            *left -= dt;
+            if *left <= 0.0 {
+                now.push((*name, *at));
+            }
+            *left > 0.0
+        });
+        for (name, at) in now {
+            self.hear(name, 1.0, Some(at));
+        }
         view.place(me, v3(hero.pos), yaw(hero.face));
         // What no message has told of: a flinch, kneeling, or that the hero is free again.
         if hero.act != self.own_act {
@@ -1053,7 +1102,11 @@ impl Stage {
                     view.fx.toss("rock", v3(f.pos), 5, 1.6, 4.0);
                     view.fx
                         .floor_cracks(v3(f.pos), 5, 0.9, 0.0, view.assets.ramp.ember);
-                    let (s, p) = sounds::of_foe(&def.key, "idle");
+                    // (The roots of the nest tree grow again.)
+                    let (s, p) = match def.key.as_str() {
+                        "nest_root" => ("nest_root/grow".into(), 1.0),
+                        key => sounds::of_foe(key, "idle"),
+                    };
                     self.hear(s, p, Some(v3(f.pos)));
                 }
                 let body = Body {
@@ -1122,7 +1175,15 @@ impl Stage {
                 match f.snap.act {
                     Does::Stagger => {
                         view.act(b.id, Act::Stagger, 0.8);
-                        if let Some(s) = sounds::of_fall(&def.key) {
+                        // (With the last of its roots the tree goes, and she with it.)
+                        let root = |f: &knell_sim::FoeView| {
+                            c.foe(f.snap.kind).is_some_and(|d| d.key == "nest_root")
+                        };
+                        let tree = def.key == "mother_rook" && !m.foes.values().any(root);
+                        let fall = tree
+                            .then_some("mother_rook/fall")
+                            .or(sounds::of_fall(&def.key));
+                        if let Some(s) = fall {
                             self.sounds.push(Heard {
                                 name: s.into(),
                                 pitch: 1.0,
@@ -1159,6 +1220,13 @@ impl Stage {
                     Does::Move | Does::Guard
                         if before == Does::Stagger || before == Does::Change =>
                     {
+                        if def.key == "mother_rook" && before == Does::Stagger {
+                            self.sounds.push(Heard {
+                                name: "mother_rook/rise".into(),
+                                pitch: 1.0,
+                                at: Some(v3(f.pos)),
+                            });
+                        }
                         view.settle(b.id);
                     }
                     _ => {}
@@ -1226,8 +1294,14 @@ impl Stage {
             if *full != self.full {
                 let at = m.foes.get(id).map(|f| v3(f.pos));
                 if *full > self.full {
+                    let brim = *full >= knell_protocol::SCALES;
                     self.sounds.push(Heard {
-                        name: "the_reeve/tithe".into(),
+                        name: if brim {
+                            "the_reeve/full"
+                        } else {
+                            "the_reeve/tithe"
+                        }
+                        .into(),
                         pitch: 1.0,
                         at,
                     });
@@ -1304,13 +1378,24 @@ impl Stage {
                 .foes
                 .values()
                 .filter(|f| f.snap.act != Does::Hidden && f.pos.dist(hero.pos) < 13.0)
-                .filter(|f| c.foe(f.snap.kind).is_some_and(|d| !d.is_boss()))
+                .filter(|f| {
+                    let up = f.snap.act != Does::Idle;
+                    c.foe(f.snap.kind)
+                        .is_some_and(|d| !d.is_boss() || up && d.key == "the_reeve")
+                })
                 .collect();
             if !near.is_empty() {
                 let f = near[view.fx.rng.below(near.len())];
                 let key = c.foe(f.snap.kind).map_or("", |d| d.key.as_str());
                 let posed = f.snap.act == Does::Posed;
-                let (s, p) = sounds::of_foe(key, if posed { "pose" } else { "idle" });
+                // (The Reeve's scales swing while he thinks.)
+                let sways = key == "the_reeve" && view.fx.rng.unit() < 0.5;
+                let what = match () {
+                    () if posed => "pose",
+                    () if sways => "sway",
+                    () => "idle",
+                };
+                let (s, p) = sounds::of_foe(key, what);
                 self.hear(s, p, Some(v3(f.pos)));
             }
         }
@@ -1694,11 +1779,13 @@ impl Stage {
                     let beam = matches!(z.kind, ZoneKind::Hazard(i) if of(i).is_some_and(|h| h.key == "beam"));
                     if beam {
                         view.fx.beam(v3(p), left);
-                        self.hear("thing/beam_fall", 1.0, Some(v3(p)));
+                        self.hear("thing/beam_crack", 1.0, Some(v3(p)));
+                        self.lands.push((left, "thing/beam_land", v3(p)));
                     } else {
                         view.fx.fall("rock", v3(p), 6.0, left, false);
                         view.fx.dust(up(p, 5.0), 3, 0.6, 0.6, false);
-                        self.hear("world/door", 0.7, Some(v3(p)));
+                        self.hear("thing/stone_loose", 1.0, Some(v3(p)));
+                        self.lands.push((left, "thing/stone_land", v3(p)));
                     }
                 }
             }
@@ -1910,12 +1997,12 @@ impl Stage {
                     }
                     FindKind::Pot => {
                         view.fx.toss("rock", p, 6, 2.5, 3.0);
-                        self.hear("thing/wall_break", 1.5, Some(p));
+                        self.hear("thing/pot_break", 1.0, Some(p));
                     }
                     FindKind::Gold => view.fx.twinkle(p, 8, 0.4, gold),
                     FindKind::Shrine => {
                         view.fx.twinkle(up(f.at, 1.2), 24, 1.0, gold);
-                        self.hear("event/brazier_light", 1.0, Some(p));
+                        self.hear("world/shrine_light", 1.0, Some(p));
                         self.news
                             .push(("You feel stronger for a while".into(), GREEN));
                     }
@@ -2038,6 +2125,23 @@ impl Stage {
     /// Smoke and swarms that drift, with the edge of where they hurt.
     fn sync_clouds(&mut self, view: &mut View, all: &Content, me: V2, m: &Mirror) {
         self.wasps = 0.0;
+        let of = |c: &knell_sim::Cloud| all.foe(c.kind).is_some_and(|f| f.key == "windfall");
+        let swarms = m
+            .clouds
+            .iter()
+            .filter(|c| of(c))
+            .map(|c| (u32::from(c.id), v3(c.pos(m.now))));
+        let swarms: Vec<(u32, Vector3)> = swarms.collect();
+        for (id, at) in &swarms {
+            if !self.swarms.iter().any(|s| s.0 == *id) {
+                self.hear("windfall/wasps_out", 1.0, Some(*at));
+            }
+        }
+        for (id, at) in std::mem::replace(&mut self.swarms, swarms.clone()) {
+            if !swarms.iter().any(|s| s.0 == id) {
+                self.hear("windfall/wasps_gone", 1.0, Some(at));
+            }
+        }
         for c in &m.clouds {
             let wasps = all.foe(c.kind).is_some_and(|f| f.key == "windfall");
             let at = c.pos(m.now);
@@ -2052,6 +2156,9 @@ impl Stage {
             if wasps {
                 let mood = if hurts { 1 } else { 2 };
                 self.wasps = self.wasps.max(1.0 - at.dist(me) / 16.0);
+                if hurts && at.dist(me) < c.radius {
+                    self.hear("windfall/sting", 1.0, None);
+                }
                 view.fx.swarm(u32::from(c.id), v3(at), c.radius, 40, mood);
             } else {
                 view.fx.dust(up(at, 0.4), 2, c.radius * 0.6, 0.3, true);
@@ -2105,6 +2212,12 @@ impl Stage {
         let make = || (false, view.prop(names, at, 0.4).into_iter().collect());
         for t in &mut self.finds.entry(key).or_insert_with(make).1 {
             t.set_position(at);
+        }
+        if carry.secs <= 0.0 {
+            let held = by.is_some();
+            if self.hands.insert(i, held).unwrap_or(false) != held && held {
+                self.hear("thing/take", 1.0, Some(at));
+            }
         }
         if carry.secs > 0.0 {
             // It glows, and less and less.
@@ -2167,6 +2280,9 @@ impl Stage {
         if way.len() > 0.02 || self.front.is_none() {
             self.front = Some(x.at);
         }
+        if way.len() > 1.0 {
+            self.hear("world/fire_wall_surge", 1.0, Some(v3(x.at)));
+        }
         let to = e.outrun.map_or(x.at, |o| o.to);
         let dir = if way.len() > 0.02 { way } else { to - x.at };
         view.fx.fire_front(v3(x.at), v3(dir.unit()), 3.0, dt);
@@ -2207,6 +2323,10 @@ impl Stage {
     }
 
     /// The figure of somebody who talks.
+    pub fn place_of(&self, who: &str) -> Option<V2> {
+        self.people.get(who).map(|p| p.1)
+    }
+
     pub fn person(&self, who: &str) -> Option<Id> {
         self.people.get(who).map(|p| p.0)
     }
@@ -2269,6 +2389,17 @@ impl Stage {
                     "thing/mill_stop"
                 } else if e.key.starts_with("cow_") && state == EventState::Done {
                     "step/cow_home"
+                } else if e.key == "needle" && state == EventState::Done {
+                    // (She has what she wanted, and climbs down.)
+                    self.hear("thing/put", 1.0, None);
+                    "people/tree_down"
+                } else if e.key == "clapper" && state == EventState::Done {
+                    "step/clapper_2"
+                } else if e.key != "dog"
+                    && e.carry.is_some_and(|x| x.secs <= 0.0)
+                    && state == EventState::Done
+                {
+                    "thing/put"
                 } else if e.key == "dog" && state == EventState::Done {
                     "dog/eat"
                 } else if e.story && state == EventState::Done {
@@ -2388,6 +2519,9 @@ impl Stage {
         });
         if before == 0.0 && self.blaze > 0.0 {
             self.hear("world/fire_start", 1.0, None);
+        }
+        if before > 0.0 && self.blaze == 0.0 {
+            self.hear("world/fire_out", 1.0, None);
         }
         self.wind = (self.wind - dt * 1.5).max(0.0);
         let there = |f: &(V2, V2, u32)| m.furrows.iter().any(|x| x.from == f.0 && x.to == f.1);

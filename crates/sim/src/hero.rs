@@ -92,6 +92,11 @@ pub enum Out {
         at: V2,
         how: Works,
     },
+    /// The same of something that is worn: the key of the relic or the thing. (It has a sound of its own.)
+    Worn {
+        at: V2,
+        by: String,
+    },
     /// A rule of tree or relic: something bursts here, or a small bell rings.
     Burst {
         at: V2,
@@ -206,11 +211,11 @@ pub struct Hero {
     pub(crate) pending: Vec<Pending>,
     /// Seconds until something that goes round can hit us again.
     brushed: f32,
-    /// What we have laid out in a trade, the room we have told, and whether there is one.
     /// Where we have gone down since we began to play: area and place.
-    falls: Vec<(u8, V2)>,
+    /// (And before which boss.)
+    falls: Vec<(u8, V2, Option<u8>)>,
+    /// What we have laid out in a trade, and whether there is one.
     pub(crate) laid: Laid,
-    pub(crate) told_room: u8,
     pub(crate) trading: bool,
     pub(crate) boosts: Vec<Boost>,
     pub(crate) bleeds: Vec<Bleed>,
@@ -297,12 +302,11 @@ impl Hero {
         Self {
             stock: [0, 1, 2, 3].map(|i| kit.skills[i].charges + 1),
             kit: Arc::new(kit),
-            powers: rules.into_iter().map(Power::from).collect(),
+            powers: Power::of(&content, &save, rules),
             pending: Vec::new(),
             brushed: 0.0,
             falls: Vec::new(),
             laid: Laid::default(),
-            told_room: 0,
             trading: false,
             boosts: Vec::new(),
             bleeds: Vec::new(),
@@ -541,7 +545,7 @@ impl Hero {
             *s = (*s).min(kit.skills[i].charges + 1);
         }
         self.kit = Arc::new(kit);
-        self.powers = rules.into_iter().map(Power::from).collect();
+        self.powers = Power::of(&self.content, &self.save, rules);
         self.bell = self.bell.min(self.stats.bell_max);
         self.hp = self.stats.hp * part;
     }
@@ -556,6 +560,12 @@ impl Hero {
             self.dress();
         }
         ok
+    }
+
+    /// Picks something up from the ground. `free`: see [`crate::Save::pick`]. Whoever plays it saves
+    /// at once after a sale.
+    pub fn pick(&mut self, item: Item, free: bool) -> crate::save::Picked {
+        self.save.pick(&self.content, item, free)
     }
 
     /// Forgets everything that was learned, for gold.
@@ -619,13 +629,16 @@ impl Hero {
     }
 
     /// Whether it is time to offer a gentle world: they have gone down three times at about the same
-    /// place, in a world of their own that is not gentle, and nobody has asked them before. Then
+    /// place or before the same boss, in a world of their own that is not gentle, and nobody has asked them before. Then
     /// call [`Self::gentle_asked`], whatever they answer.
     pub fn struggles(&self, m: &Mirror) -> bool {
-        let Some((area, at)) = self.falls.last() else {
+        let Some((area, at, boss)) = self.falls.last() else {
             return false;
         };
-        let here = |f: &&(u8, V2)| f.0 == *area && f.1.dist(*at) < SAME_PLACE;
+        // (Some bosses have much room, and one falls now at this end of it and now at that.)
+        let same =
+            |f: &(u8, V2, Option<u8>)| f.1.dist(*at) < SAME_PLACE || boss.is_some() && f.2 == *boss;
+        let here = |f: &&(u8, V2, Option<u8>)| f.0 == *area && same(f);
         let often = self.falls.iter().filter(here).count() >= 3;
         often && !self.save.asked && m.ease != crate::GENTLE && self.is_host(m)
     }
@@ -712,7 +725,6 @@ impl Hero {
         }
         self.fly(dt, m, ground, open, &mut out);
         self.powers_step(dt, &content, m, &mut out);
-        self.room_changes(m, &mut out);
         self.tell_in -= dt;
         if self.tell_in <= 0.0 {
             self.tell_in = (self.tell_in + 1.0 / STATES).max(0.0);
@@ -1519,7 +1531,11 @@ impl Hero {
             self.downed = true;
             (self.blow, self.dodging, self.lifting, self.wants) = (None, None, None, None);
             self.begin(HeroAct::Downed);
-            self.falls.push((m.area.area, self.pos));
+            let kinds = m.foes.values().filter(|f| !f.is_calm());
+            let kinds = kinds.map(|f| f.snap.kind);
+            let boss = |k: &u8| self.content.foe(*k).is_some_and(|d| d.is_boss());
+            let boss = kinds.into_iter().find(boss);
+            self.falls.push((m.area.area, self.pos, boss));
             out.push(Out::Down);
             out.push(Out::Send(ClientMsg::Downed));
         }

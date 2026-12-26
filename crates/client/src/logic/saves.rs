@@ -1,6 +1,9 @@
 //! The characters on this computer. One file each; a damaged one falls back to the one before.
 
+use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard, PoisonError};
+use std::time::SystemTime;
 
 use knell_protocol::Text;
 use knell_sim::Save;
@@ -67,22 +70,108 @@ pub enum Place {
     Unreadable(String),
 }
 
+/// Size of a file, and when it was last written.
+type Stamp = (u64, SystemTime);
+
+fn stamp(path: &Path) -> Option<Stamp> {
+    let m = std::fs::metadata(path).ok()?;
+    Some((m.len(), m.modified().ok()?))
+}
+
+/// What is to be written, and what is there.
+#[derive(Default)]
+struct Desk {
+    /// By place; only the latest of each.
+    waiting: BTreeMap<usize, Box<Character>>,
+    /// Somebody is writing, here or on a thread of its own.
+    busy: bool,
+    troubles: Vec<String>,
+    /// Files that were read or written by us and found good, as they were then.
+    good: HashMap<PathBuf, Stamp>,
+}
+
 pub struct Saves {
     dir: PathBuf,
+    desk: Arc<(Mutex<Desk>, Condvar)>,
+}
+
+fn open(desk: &(Mutex<Desk>, Condvar)) -> MutexGuard<'_, Desk> {
+    desk.0.lock().unwrap_or_else(PoisonError::into_inner)
+}
+
+impl Drop for Saves {
+    fn drop(&mut self) {
+        drop(self.quiet());
+    }
 }
 
 impl Saves {
     pub fn new(dir: &Path) -> Self {
         Self {
             dir: dir.join("characters"),
+            desk: Arc::default(),
         }
     }
 
+    /// When everything that was to be written is.
+    fn quiet(&self) -> MutexGuard<'_, Desk> {
+        let mut d = open(&self.desk);
+        while d.busy {
+            d = self.desk.1.wait(d).unwrap_or_else(PoisonError::into_inner);
+        }
+        d
+    }
+
+    /// Writes it on another thread, so that nobody has to wait for the disk. What is asked for in the meantime is written
+    /// after it, and only the latest. Whether it worked: `troubles`.
+    pub fn later(&self, slot: usize, c: Character) {
+        let mut d = open(&self.desk);
+        d.waiting.insert(slot, Box::new(c));
+        if std::mem::replace(&mut d.busy, true) {
+            return;
+        }
+        drop(d);
+        let (desk, dir) = (self.desk.clone(), self.dir.clone());
+        let work = move || {
+            loop {
+                let mut d = open(&desk);
+                let Some((slot, c)) = d.waiting.pop_first() else {
+                    d.busy = false;
+                    desk.1.notify_all();
+                    return;
+                };
+                let mut good = std::mem::take(&mut d.good);
+                drop(d);
+                let done = put(&path(&dir, slot), &c, &mut good);
+                let mut d = open(&desk);
+                d.good = good;
+                d.troubles.extend(done.err());
+            }
+        };
+        let name = std::thread::Builder::new().name("saves".into());
+        if name.spawn(work).is_err() {
+            // (No thread to be had: then here and now.)
+            let mut d = open(&self.desk);
+            d.busy = false;
+            let waiting = std::mem::take(&mut d.waiting);
+            for (slot, c) in waiting {
+                let done = put(&self.path(slot), &c, &mut d.good);
+                d.troubles.extend(done.err());
+            }
+        }
+    }
+
+    /// What has gone wrong on the other thread since we last asked.
+    pub fn troubles(&self) -> Vec<String> {
+        std::mem::take(&mut open(&self.desk).troubles)
+    }
+
     fn path(&self, slot: usize) -> PathBuf {
-        self.dir.join(format!("warden-{}.json", slot + 1))
+        path(&self.dir, slot)
     }
 
     pub fn load(&self, slot: usize) -> Place {
+        let _all = self.quiet();
         let path = self.path(slot);
         let old = files::older(&path);
         if !path.exists() && !old.exists() {
@@ -104,25 +193,18 @@ impl Saves {
         (0..SLOTS).map(|i| self.load(i)).collect()
     }
 
-    /// Never writes over something this version can't read: a newer character stops it, a damaged file is set aside first.
+    /// Here and now, for when something else depends on it: it is on the disk once this is over.
     pub fn store(&self, slot: usize, c: &Character) -> Result<(), String> {
-        let path = self.path(slot);
-        let old = files::older(&path);
-        for p in [&path, &old] {
-            match read(p) {
-                Err(Bad::Newer) => {
-                    return Err("this place holds a character of a newer version".into());
-                }
-                Err(Bad::Broken) if p.exists() => set_aside(p, "damaged")?,
-                _ => {}
-            }
-        }
-        let text = serde_json::to_string_pretty(c).map_err(|e| e.to_string())?;
-        files::write(&path, &text).map_err(|e| e.to_string())
+        // (What waits is older than this.)
+        open(&self.desk).waiting.remove(&slot);
+        let mut d = self.quiet();
+        put(&self.path(slot), c, &mut d.good)
     }
 
     /// The files are only renamed, so that a mistake can be mended by hand.
     pub fn remove(&self, slot: usize) -> Result<(), String> {
+        open(&self.desk).waiting.remove(&slot);
+        let _all = self.quiet();
         let path = self.path(slot);
         for p in [files::older(&path), path] {
             if p.exists() {
@@ -131,6 +213,37 @@ impl Saves {
         }
         Ok(())
     }
+}
+
+fn path(dir: &Path, slot: usize) -> PathBuf {
+    dir.join(format!("warden-{}.json", slot + 1))
+}
+
+/// Never writes over something this version can't read: a newer character stops it, a damaged file is set aside first. A
+/// file that is still as we have left it need not be read again.
+fn put(path: &Path, c: &Character, good: &mut HashMap<PathBuf, Stamp>) -> Result<(), String> {
+    let old = files::older(path);
+    for p in [path, &old] {
+        let now = stamp(p);
+        if now.is_some() && good.get(p) == now.as_ref() {
+            continue;
+        }
+        match read(p) {
+            Err(Bad::Newer) => {
+                return Err("this place holds a character of a newer version".into());
+            }
+            Err(Bad::Broken) if p.exists() => set_aside(p, "damaged")?,
+            _ => {}
+        }
+    }
+    good.remove(path);
+    good.remove(&old);
+    let text = serde_json::to_string_pretty(c).map_err(|e| e.to_string())?;
+    files::write(path, &text).map_err(|e| e.to_string())?;
+    for p in [path, &old] {
+        good.extend(stamp(p).map(|s| (p.to_owned(), s)));
+    }
+    Ok(())
 }
 
 /// Gives a file another name that nothing has yet.
@@ -197,6 +310,7 @@ fn loses(a: &serde_json::Value, b: &serde_json::Value) -> bool {
 mod tests {
     use super::*;
     use knell_protocol::{Affix, Item};
+    use knell_sim::Content;
 
     #[test]
     fn a_character_comes_back_as_it_was() {
@@ -239,6 +353,106 @@ mod tests {
             std::fs::read_to_string(s.path(1)).unwrap().contains("99"),
             "written over"
         );
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    fn things(c: &Content, n: usize) -> Vec<Item> {
+        let mut rng = knell_sim::geom::Rng::new(1);
+        let one = |i: usize| knell_sim::loot::roll(&c.loot, 9, (i % 5, 1.0), &mut rng);
+        (0..n).filter_map(one).collect()
+    }
+
+    /// How long it takes with as many as people will have, and with far more:
+    /// `cargo test --release much_can -- --nocapture`
+    #[test]
+    fn much_can_be_kept() {
+        let c = Content::game().unwrap();
+        for n in [250, 5000] {
+            let dir = files::scratch("much");
+            let s = Saves::new(&dir);
+            let mut one = Character::new("Cass", 0);
+            (one.save.pack, one.save.stash) = (things(&c, n), things(&c, n));
+            s.store(0, &one).unwrap();
+            let clock = std::time::Instant::now;
+            let from = clock();
+            s.later(0, one.clone());
+            let asked = from.elapsed();
+            drop(s.quiet());
+            let written = from.elapsed();
+            let from = clock();
+            s.store(0, &one).unwrap();
+            let now = from.elapsed();
+            let from = clock();
+            assert_eq!(s.load(0), Place::Taken(Box::new(one)));
+            println!(
+                "{} things: asked for in {asked:?}, there after {written:?}; at once {now:?}; read in {:?}",
+                2 * n,
+                from.elapsed()
+            );
+            std::fs::remove_dir_all(dir).ok();
+        }
+    }
+
+    #[test]
+    fn the_latest_is_what_is_there() {
+        let dir = files::scratch("later");
+        let s = Saves::new(&dir);
+        let mut c = Character::new("Dorn", 0);
+        for n in 1..=200 {
+            c.played = f64::from(n);
+            match n % 7 {
+                0 => s.store(n as usize % 3, &c).unwrap(),
+                _ => s.later(n as usize % 3, c.clone()),
+            }
+        }
+        for slot in 0..3 {
+            let Place::Taken(c) = s.load(slot) else {
+                panic!("lost")
+            };
+            assert_eq!(c.played as usize % 3, slot);
+            assert!(c.played > 197.0);
+        }
+        // Whoever ends the game does not end it before all is written.
+        c.played = 999.0;
+        s.later(0, c.clone());
+        drop(s);
+        let s = Saves::new(&dir);
+        assert_eq!(s.load(0), Place::Taken(Box::new(c)));
+        assert!(s.troubles().is_empty());
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// Not to read the files again each time must not mean to write over what somebody else has put there.
+    #[test]
+    fn what_was_changed_in_between_is_looked_at_again() {
+        let dir = files::scratch("between");
+        let s = Saves::new(&dir);
+        let c = Character::new("Bryn", 0);
+        for _ in 0..3 {
+            s.store(0, &c).unwrap();
+        }
+        let ours = std::fs::read_to_string(s.path(0)).unwrap();
+        let newer = ours.replace("\"version\": 1,", "\"version\": 9,");
+        assert_eq!(ours.len(), newer.len());
+        std::thread::sleep(std::time::Duration::from_millis(30));
+        std::fs::write(s.path(0), &newer).unwrap();
+        assert!(s.store(0, &c).is_err());
+        s.later(0, c.clone());
+        drop(s.quiet());
+        assert_eq!(s.troubles().len(), 1);
+        assert_eq!(std::fs::read_to_string(s.path(0)).unwrap(), newer);
+        // A damaged one is set aside, now as before.
+        std::fs::write(s.path(0), "half").unwrap();
+        s.store(0, &c).unwrap();
+        let aside = std::fs::read_dir(s.dir.clone()).unwrap();
+        let aside = aside.filter(|f| {
+            f.as_ref()
+                .unwrap()
+                .path()
+                .to_string_lossy()
+                .contains("damaged")
+        });
+        assert_eq!(aside.count(), 1);
         std::fs::remove_dir_all(dir).ok();
     }
 

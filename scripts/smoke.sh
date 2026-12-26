@@ -7,6 +7,7 @@
 #   scripts/smoke.sh sight [outdir]      recorded fights, always the same: how well one sees the warden and the warnings (the worst pictures into outdir)
 #   scripts/smoke.sh tapes               records them anew (after a change of the protocol)
 #   scripts/smoke.sh area <key:level> [outdir]   one area, by somebody who comes there with things of that level
+#   FILM=1 FIXED=30 RES=640x360 scripts/smoke.sh tour <outdir>: every picture of the changes of map with reduced flash, for scripts/measure.py flash
 #   scripts/smoke.sh tour                from waystone to waystone through all areas: how long each way is dark, and why
 #   scripts/smoke.sh killed              the game is killed at six moments and begun again: nothing is lost
 #   scripts/smoke.sh broken              breaks one thing after the other on purpose: each check has to notice
@@ -14,6 +15,7 @@
 #   HOST=almonry:2 GUEST=cloister:4 scripts/smoke.sh together [outdir]   the same, at different points of the story
 #   scripts/smoke.sh trade [outdir]      two clients trade by the buttons; then one of them is killed at each moment of a trade, and nothing is lost or doubled
 #   scripts/smoke.sh story [outdir]      friends play a part of the story together, until UNTIL (steps) is done: the barn and the end of act 2;
+#                                        CUT=tithe_barn/flight: the guest is killed just after that step, and comes back;
 #                                        with FRIENDS=2 or 3 there are three or four of them
 #   scripts/smoke.sh together [outdir]   two clients through a Lilypad server on this computer; the guest is killed and comes back
 set -uo pipefail
@@ -30,7 +32,7 @@ trap end EXIT INT TERM
 [ -n "$OUT" ] && [ "$WHAT" != area ] && OUT=$(realpath -m "$OUT") && mkdir -p "$OUT"
 keep() { [ -n "$OUT" ] && cp "$T"/*.log "$OUT/"; }
 case $WHAT in
-short) "$ROOT/scripts/play.sh" 400 "$T/short.log" --smoke=look --seed=5 --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
+short) "$ROOT/scripts/play.sh" 400 "$T/short.log" --smoke=look --seed=5 ${THINGS:+--things=$THINGS} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
 sight) "$ROOT/scripts/play.sh" 900 "$T/sight.log" --smoke=tapes --quality=${QUALITY:-2} --tapes="$ROOT/crates/client/tests/tapes" --steps=6 --shots=${SHOTS:-none} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
 killed)
   # The game is killed at five exact moments and once at any moment from outside, and begun again each time.
@@ -87,7 +89,7 @@ broken)
   try unhurt "nothing has hurt" --smoke=solo --begin=almonry:2 --only=1 --break=unhurt
   try mute "never heard" --smoke=solo --begin=almonry:2 --only=1 --break=mute
   keep; exit $BAD ;;
-tour) "$ROOT/scripts/play.sh" 1200 "$T/tour.log" --smoke=solo --tour=1 --begin=gatehouse:7 --seed=5 --shots=none ${QUALITY:+--quality=$QUALITY} --user="$T/u"; RC=$?; keep; exit $RC ;;
+tour) "$ROOT/scripts/play.sh" 1200 "$T/tour.log" --smoke=solo --tour=1 ${FILM:+--film=1 --out=$OUT} --begin=${BEGIN:-gatehouse:7} --seed=5 --shots=none ${QUALITY:+--quality=$QUALITY} --user="$T/u"; RC=$?; keep; exit $RC ;;
 tapes)
   # From the areas in which these fights are; whoever plays has things of that level.
   mkdir -p "$ROOT/crates/client/tests/tapes"; BAD=0
@@ -101,7 +103,7 @@ area)
   "$ROOT/scripts/play.sh" 3600 "$T/area_${B%:*}.log" --smoke=solo --seed=${SEED:-5} --steps=${STEPS:-6} --begin=$B --only=1 --limit=${LIMIT:-1500} ${QUALITY:+--quality=$QUALITY} --shots=${SHOTS:-none} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
 solo | hurt | thorough | weak)
   P=$WHAT; [ "$WHAT" = solo ] && P=good; [ "$WHAT" = hurt ] && P=careless
-  "$ROOT/scripts/play.sh" ${WALL:-9000} "$T/$WHAT.log" --smoke=solo --seed=5 --steps=${STEPS:-6} --player=$P ${BEGIN:+--begin=$BEGIN} ${QUALITY:+--quality=$QUALITY} ${ACTS:+--acts=all} ${DRAFT:+--draft=$DRAFT} ${SHOTS:+--shots=$SHOTS} --limit=${LIMIT:-6000} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
+  "$ROOT/scripts/play.sh" ${WALL:-9000} "$T/$WHAT.log" --smoke=solo --seed=5 --steps=${STEPS:-6} --player=$P ${BEGIN:+--begin=$BEGIN} ${WEARS:+--wears=1} ${BLIND:+--blind=1} ${QUALITY:+--quality=$QUALITY} ${ACTS:+--acts=all} ${DRAFT:+--draft=$DRAFT} ${SHOTS:+--shots=$SHOTS} --limit=${LIMIT:-6000} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
 players)
   # Everybody in turn, those who play badly too; what they went through ends up in one table.
   [ -n "$OUT" ] || { OUT=$ROOT/out/players; mkdir -p "$OUT"; }
@@ -178,6 +180,15 @@ together|trade|story)
       [ ${#N[@]} -gt ${FRIENDS:-1} ] && break
       set -- $P; MORE="--begin=$B --until=${UNTIL:-tithe_barn/flight,threshing_hill/clapper} ${STEPS:+--steps=$STEPS}" client "$@"; N+=("${PIDS[-1]}:$1")
     done
+    if [ -n "${CUT:-}" ]; then
+      # The guest is killed as soon as this step is done: it is theirs. They come back and see the rest through.
+      BRYN=${N[1]%%:*}
+      for _ in $(seq ${WALL:-900}); do grep -q "step $CUT done" "$T/bryn.log" && break; sleep 1; done
+      sleep 0.7; cut "$BRYN" || { echo "the guest was not killed"; BAD=1; }
+      python3 -c 'import json, sys; sys.exit(sys.argv[2] not in json.load(open(sys.argv[1]))["save"]["story"])' "$T/bryn/characters/warden-1.json" "$CUT" \
+        && echo "bryn has kept $CUT" || { echo "bryn has lost $CUT"; BAD=1; }
+      MORE="--until=${AFTER:-threshing_hill/clapper}" client bryn_again join 9 2 bryn; N[1]=${PIDS[-1]}:bryn_again
+    fi
     for P in "${N[@]}"; do wait "${P%%:*}" || { echo "${P#*:} failed"; BAD=1; }; grep -hE "SMOKE( ok|: step| FAILED)" "$T/${P#*:}.log" | sed "s/^/${P#*:}: /"; done
     keep; exit $BAD
   fi
@@ -218,5 +229,5 @@ together|trade|story)
   # A code belongs into no log, with or without its dash.
   if grep -qiE "$CODE|${CODE//-/}" "$T"/*.log; then echo "the code is in a log"; exit 1; fi
   echo "host $RA, guest $RB"; [ $RA = 0 ] && [ $RB = 0 ] ;;
-*) sed -n 2,20p "$0"; exit 1 ;;
+*) sed -n 2,23p "$0"; exit 1 ;;
 esac

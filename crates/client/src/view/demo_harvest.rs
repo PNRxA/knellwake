@@ -604,6 +604,47 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
         }
         return s;
     }
+    if who == "step" {
+        // across what lies in the way (the middle of the picture): walking, dodging, struck on it, and an enemy after them
+        let at = |x: f32, z: f32| c + V3::new(x, 0.0, z);
+        let go = |t: f32, x: f32, z: f32, s: f32| (t, Cmd::Go(at(x, z).x, at(x, z).z, s));
+        let w = Kind::Warden(set(dress));
+        s.add(v, w, at(-0.5, -2.2), 0.0, vec![go(0.2, -0.5, 2.4, 2.2)]);
+        s.add(
+            v,
+            w,
+            at(1.0, 2.2),
+            std::f32::consts::PI,
+            vec![go(0.5, 1.0, -2.2, 7.5), (0.5, Cmd::Act(Act::Roll))],
+        );
+        s.add(
+            v,
+            w,
+            at(0.2, 0.0),
+            0.0,
+            vec![
+                (0.4, Cmd::Act(Act::LightA)),
+                (1.2, Cmd::Hit(1.0, 1.0, 0.2)),
+                (1.9, Cmd::Act(Act::Heavy)),
+            ],
+        );
+        s.add(
+            v,
+            Kind::Gaunt,
+            at(-1.3, -2.4),
+            0.0,
+            vec![go(0.6, -1.3, 2.4, 2.6)],
+        );
+        s.add(
+            v,
+            Kind::HurdleRam,
+            at(4.4, 0.1),
+            -1.57,
+            vec![go(1.0, -4.0, 0.1, 4.0)],
+        );
+        v.warn(super::Shape::Circle(1.7), at(0.0, 0.0), 0.0, 2.0);
+        return s;
+    }
     if who == "flight" {
         // the last leg through the barn: somebody runs with Jory on their back, the fire comes after them
         let (a, b) = (c + V3::new(-7.5, 0.0, 0.0), c + V3::new(9.0, 0.0, 0.0));

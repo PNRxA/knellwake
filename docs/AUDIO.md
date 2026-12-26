@@ -4,6 +4,7 @@
 That finds a silent, clipped, late, mistuned or badly looped file. It does not find an ugly one, or one that sounds like
 something else than its name. Somebody has to play them all; most in doubt are the voices (`hurt`, `death`, `idle`,
 `wheelbearer/intro`, `phase`), `ui/bag_open` and `world/candle`; in act 3 `eel_father`, `people/fenn` and `children`, `oarsman/ram`, `thing/bottle`;
+in the second round of acts 1 and 2 `people/tree_call` and `tree_down`, `relic/bellows`, `ui/trade_open` and all new music;
 in act 2 the animals (`strawbeast`, `mother_rook`), `weathercock/crow`, `toper` and
 `house/fiddle_loop`; in act 1 the murmurs of `people`, `house/novices_loop`, the notes of the Choristers,
 `dog` and `penny`; in Rowanfall the animal voices (`old_harrow`, `hurdle_ram`, `rook`),
@@ -17,8 +18,8 @@ in act 2 the animals (`strawbeast`, `mother_rook`), `weathercock/crow`, `toper` 
 | `files`, `seconds` | the variants and their lengths; pick one at random, not the same twice running |
 | `volume_db` | suggested volume. Files are equally loud within a category, so this alone makes the mix |
 | `loop`, `loop_start_s`, `loop_end_s` | play from 0 to the end of the file (= `loop_end_s`), then go on from `loop_start_s` (Godot: `loop_offset`). The seam is baked in: no crossfade needed |
-| `key`, `bpm`, `meter`, `loop_bars`, `first_beat_s` | music only; `meter` is beats in a bar, 4 if missing. `first_beat_s` is an estimate (about 20 ms) and may be half a beat out in `cloister_explore` |
-| `count_first_s`, `count_every_s` | `mini_boss` only: its strong beat, see below |
+| `key`, `bpm`, `meter`, `loop_bars`, `first_beat_s` | music only; `meter` is beats in a bar, 4 if missing. `first_beat_s` is an estimate (about 20 ms) and may be half a beat out in slow pieces |
+| `count_first_s`, `count_every_s` | `mini_boss` and `choirmaster` only: its strong beat, see below |
 | `pitch` | bells and other sounds that ring a note |
 | `prompt`, `date`, `credits`, `also_from` | where it came from. `credits` counts unused takes too; `also_from` names raw material, whose prompts are at the end of the file |
 
@@ -26,10 +27,11 @@ One-shots are mono, for playing at a place; music and world beds are stereo. Ogg
 
 | Category | Loudness | Files |
 | --- | --- | --- |
+| relic | -22 LUFS (loudest 400 ms) | one-shots |
 | hero and all enemies not named below | -20 LUFS (loudest 400 ms) | one-shots |
 | stookling, rook, cockler: many at once | -23 LUFS (loudest 400 ms) | one-shots |
 | graftling | -22 LUFS (loudest 400 ms) | one-shots |
-| elite, step, thing | -19 LUFS (loudest 400 ms) | one-shots |
+| elite, step, thing, nest_root | -19 LUFS (loudest 400 ms) | one-shots |
 | strawbeast | -19 LUFS (loudest 400 ms) | one-shots |
 | the_heap, choirmaster, the_reeve, harbourmaster | -18 LUFS (loudest 400 ms) | one-shots |
 | novice, windfall | -21 LUFS (loudest 400 ms) | one-shots |
@@ -193,6 +195,76 @@ There is no rain in act 2: turn `world/rain_loop` off. `world/wind_loop` on top 
 | `world/tide_warn`, `tide_in`, `tide_out`, `tide_loop` | bell buoy 6 s before the turn; the foam arrives; the water leaves; quietly for the 12 s it moves |
 | `hero/step_sand`, `step_wade`, `world/current_loop`, `world/raft` | bare flats; shallows; deep water; a raft lifts off or settles |
 
+## Acts 1 and 2: the second round
+Made on 2026-12-26. "Instead of" is what the game plays there until it is wired; an empty field means silence.
+
+| Sound | Moment | Instead of |
+| --- | --- | --- |
+| `windfall/telegraph`, `hurt`, `wasps_out`, `sting`, `wasps_gone` | its skin swells; struck; the swarm comes out; a wasp has stung you (limit: one in 0.5 s); the cloud is over | `windfall/idle`, `burst` |
+| `nest_root/idle`, `telegraph`, `attack`, `hurt`, `death`, `grow` | the four roots of the nest tree; `grow` when they are back after 20 s | `root/*` |
+| `mother_rook/roots` | attack `roots` | `root/grow` |
+| `mother_rook/send_warn`, `send` | attack `send`: announced, and the rooks fly out | `rookwife/send`, lowered |
+| `mother_rook/flap` | attack `flap` | `mother_rook/wing` |
+| `mother_rook/fall`, `rise` | the last root is cut: the tree goes and she falls, 3 s (then `grounded` only when she is thrown off balance); she is up again | `grounded` |
+| `the_reeve/own_toll_warn`, `own_toll` | attack `own_toll`: C sharp, a half-tone below your bell, on purpose | `bell/toll_full`, lowered |
+| `the_reeve/full`, `sway`, `summon` | his scales are full; now and then, in turn with `idle`; attack `summon` | |
+| `old_harrow/gather_warn`, `gather`, `blaze` | attacks `gather` and `blaze` | `rookwife/send`, `old_harrow/chaff` |
+| `wheelbearer/summons`, `skulls`, `quake` | attacks of these names | `phase`, `slam` |
+| `hero/hit_straw` | a blow on `stookling`, `gleaner`, `tatterjack`, `drover`, `strawbeast`, `ribbon_cow`, `toper`, `old_harrow` | `hero/hit_flesh` |
+| `hero/hit_wood` | on `hurdle_ram`, `wine_barrel`, `candle`, `root`, `nest_root` | `hero/hit_flesh` |
+| `hero/hit_cloth` | on `mourner`, `candler`, `novice`, `scrivener`, `thurifer`, `chorister`, `choirmaster` | `hero/hit_flesh` |
+| `hero/hit_bone` (it is there) | also on `the_heap`, `delver` | `hero/hit_flesh` |
+| `thing/beam_crack`, `beam_land` | with the mark of a beam; when it lands. `beam_fall` holds both and is spare then | `beam_fall` |
+| `thing/stone_loose`, `stone_land` | the same for falling masonry | `world/door` |
+| `thing/pot_break` | a pot | `thing/wall_break` |
+| `world/shrine_light` | a wayside shrine | `event/brazier_light` |
+| `world/fire_wall_loop`, `fire_wall_surge` | the fire behind you in the flight, from its place; when it jumps on | `world/fire_loop` |
+| `world/barn_burning_loop` | ambience of the tithe barn while it burns, instead of `tithe_barn_loop` | |
+| `world/fire_out` | a fire goes out, a brazier too | |
+| `people/tree_call`, `tree_shake`, `tree_down` | Aunt Haw in her tree: when somebody comes within 12 m, then every 8 to 15 s; she climbs down | |
+| `thing/hurdle_shut`, `hurdle_rattle`, `hurdle_open` | the hurdle on the road to the sea: when Osk says that it is shut; somebody walks against it; for the update with act 3 | |
+| `step/clapper_1`, `clapper_2` | a clapper is taken up: the bell it belongs to answers, D and A | `ui/step_done` |
+| `step/two_bells` | the end of act 2: the Cloister's bell, Rowanfall's, the Cloister's, at 0, 3 and 6 s. Start `music/harvest_home` 7 s after it begins | |
+| `thing/take`, `put` | any other thing of a task is picked up, or is where it belongs | |
+| `ui/trade_ask`, `trade_open`, `trade_lay`, `trade_agree`, `trade_done`, `trade_off` | the request; the table; either side changes; one side has agreed; done; broken off or refused | |
+
+**What wardens wear.** One sound for each thing instead of the sound of its rule. Limit each to one in a second, `scale`, `quill` and `chaff` to one in 0.6 s.
+
+| Relic or charm | Sound |
+| --- | --- |
+| The Reeve's Scale, Mother Rook's Quill, The Core of the Windfall, Jory's Last Button | `relic/scale`, `quill`, `fruit`, `button` |
+| Ember in a Tin, Rowan Weathercock, Stove Door, Little Straw Man, A Pair of Bellows, Bag of Chaff | `relic/ember`, `gust`, `stove` (with the cast of Hallowed Ground), `straw_man`, `bellows`, `chaff` |
+
+**More variants.** Steps on grass, earth and wet stone have 9; blows on flesh, bone and iron 7 to 9; most enemies of acts 1 and 2 have 4 or 5 `idle`, 5 or 6 `hurt`, 5 `attack` and 4 `death`; the
+wardens' voices up to 10 `hurt` and 9 `effort`; Jory, Tamsin, Osk and Maud 7 to 10 murmurs. They were chosen by measurement among new takes.
+
+### Music: two tunes for each long map
+A map takes about 20 minutes. Play the first tune three times round, let the second follow on a beat in 4 s, and so on; after a fight go on with the other one. In a fight take the two in turn, fight by fight.
+
+| Map | Explore | Fight |
+| --- | --- | --- |
+| `lych_lane` | `lane_explore`, `cloister_explore` | `cloister_combat`, `almonry_combat` |
+| `almonry` | `cloister_explore_2`, `lane_explore` | `almonry_combat`, `cloister_combat` |
+| `graveyard` | `graveyard_explore`, `undercroft_explore` | `undercroft_combat`, `cloister_combat` |
+| `cloister` | `cloister_explore`, `cloister_explore_2` | `cloister_combat`, `almonry_combat` |
+| `scriptorium` | `scriptorium_explore`, `cloister_explore_2` | `belfry_combat`, `almonry_combat` |
+| `undercroft` | `undercroft_explore`, `graveyard_explore` | `undercroft_combat`, `belfry_combat` |
+| `belfry_court` | `belfry_explore`, `cloister_explore` | `belfry_combat`, `cloister_combat` |
+| `drove_road` | `drove_road_explore`, `mill_explore` | `drove_road_combat`, `orchards_combat` |
+| `orchards` | `orchards_explore`, `rowanfall_explore` | `orchards_combat`, `rowanfall_combat` |
+| `root_cellar`, `hollow_elm` | `barn_explore`, `rookery_explore` | `rookery_combat` |
+| `mill_brook` | `mill_explore`, `drove_road_explore` | `drove_road_combat`, `orchards_combat` |
+| `rowanfall` | `rowanfall_explore`, `orchards_explore` | `rowanfall_combat`, `hill_combat` |
+| `rookery` | `rookery_explore`, `barn_explore` | `rookery_combat`, `drove_road_combat` |
+| `tithe_barn` | `barn_explore`, `rookery_explore`; flight: `barn_flight` | `rookery_combat`, `drove_road_combat` |
+| `threshing_hill` | `hill_explore`, `rowanfall_explore` | `hill_combat`, `rowanfall_combat` |
+
+**Each boss has a piece.** `the_heap`, `the_reeve` and `mother_rook` (made anew, 83 s instead of 51 s round). The Choirmaster keeps `mini_boss`, which nobody else has then; `choirmaster` is offered in its place: the same 160 BPM and 3.000 s,
+strong beat at **0.06 s** (`count_first_s`), a round of 96.000 s, and by measurement its first beat stands out clearly (the other beats have at most 63 % of its accent, in `mini_boss` up to 98 %).
+
+**Redone.** `cloister_explore`, `cloister_explore_2`, `undercroft_explore` and `cloister_combat` were, by measurement, one long D with hardly any tune: 69 to 78 % of their energy lay on one note, and nothing changed from bar to bar.
+The new ones have chords (D minor, B flat, F, C, G minor, A) and a melody by the same measure. `rowan_inn` is longer.
+
 ## Act 1: what keeps time and pitch
 All of it is in the common key and exact to the millisecond; `measure.py` checks both.
 
@@ -315,10 +387,9 @@ By what a rule does: `blast` `hero/after_blow` (when enemies die: `hero/burst`),
 Rules that go off many times a second (Sap, the Lantern of the Drowned, Widow's Thimble) should stay silent or be limited to one in a second or so.
 
 ## Music
-`cloister_combat` was generated to follow `cloister_explore` and runs at exactly twice its tempo (144 and 72 BPM), so the game can cross-fade
-between them on a beat. They are matching tracks, not stems of one recording: do not play both at full volume. `wheelbearer` and
-`wheelbearer_phase2` share 132 BPM in the same way. The title is in free time and has no bars. The low end of the two cloister tracks
-is turned down (6 and 9 dB below 160 Hz), because their drone hid the rest on small speakers.
+The explore pieces of act 1 (all at 72 BPM) and its fights (all at 144) can follow each other on a beat, whichever they are; `wheelbearer` and
+`wheelbearer_phase2` share 132 BPM in the same way. They are matching tracks, not stems of one recording: do not play two at full volume. The title is in free time and has no bars.
+The same goes for act 2: 84 and 168 BPM. `rowanfall_*` and `orchards_*` have three beats in a bar, the rest four.
 
 `rowanfall_explore` and `rowanfall_combat` are the same kind of pair at 84 and 168 BPM, but in three: village fiddles, plucked strings and a whistle
 instead of viols. They stay on D and A and hardly use the third, so the bells fit. `old_harrow` and `old_harrow_phase2` share 138 BPM, in four, D minor.
@@ -331,7 +402,7 @@ then made dull, wide and swelling like surf by `music_loop.py`.
 short (43, 43 and 34 s), so change stage by stage rather than stay long in one.
 
 `cloister_explore_2` and `undercroft_explore` have the tempo and key of `cloister_explore`, so `cloister_combat` answers all three on the beat. `safe_place` is for every safe
-place of the campaign; it is the only track in D major; the bells (D and A) fit it, but the notes with an F in them do not. `mini_boss` is for every mini-boss.
+place of the campaign; it and `rowan_inn` are the calm ones in D major; the bells (D and A) fit it, but the notes with an F in them do not. `mini_boss` is the Choirmaster's.
 
 `drove_road_explore`, `drove_road_combat` and `rookery_explore` are at 84, 168 and 84 BPM, like the Rowanfall pair, so any of them can follow any other on a beat (the Rowanfall pair has three beats in
 a bar, these four). They came out in D major.
@@ -340,7 +411,7 @@ a bar, these four). They came out in D major.
 `flood_flight` is at 144 BPM. `mother_rook` is at 150 BPM in D minor.
 
 ## Licence
-Read on 2026-12-25. This is a reading of the terms, not legal advice. The account was on the paid Creator plan.
+Read on 2026-12-25. This is a reading of the terms, not legal advice. The account was on the paid Creator plan; since 2026-12-26 it is on Pro.
 
 - [Sound effects](https://elevenlabs.io/sound-effects-terms) (ElevenCreative Terms, Exhibit 4, updated 18 December 2026): games may use
   the output, commercially if the plan allows it, but only **combined with other material**. It may not be sold or licensed on its own, nor made
@@ -357,8 +428,8 @@ grants nobody any use outside the game.
 Also not verified: which terms applied to the account before that day, and whether the plan carries a separate agreement.
 
 ## Limits
-The plan has 62 minutes of music a month and a fixed number of credits. `generate.py` stops 1,000 credits before the plan's end, so that nothing beyond it is ever
-charged. `measure.py` stops at 90 MB in all; music is three quarters of it.
+The plan (Pro) has 304 minutes of music a month and a fixed number of credits. `generate.py` stops 10,000 credits before the plan's end, so that nothing beyond it is ever
+charged. `measure.py` stops at 140 MB in all; music is three quarters of it. New music is encoded a step smaller (`quality` 5 in `prompts.json`).
 
 ## Credits
 `tools/audiogen/ledger.json` has every paid request. Sound effects report their price (11 credits a second). Music does not: its figures

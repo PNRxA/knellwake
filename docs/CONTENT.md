@@ -155,7 +155,9 @@ or helps a friend is at most two levels ahead (`nobody_runs_away_from_the_level_
 ## growth.json
 
 `tree`: 24 nodes in three branches (`blade`, `bell`, `rose`), one point for each level after the first. `after`: one of these has to be learned before. `at`: column and row in the picture.
-`tiers`: the whole world once more, harder; the next one opens when the last boss falls. `prices`: gold for the smith, forgetting, what things are sold for, room in pack and stash.
+`tiers`: the whole world once more, harder; the next one opens when the last boss falls. `prices`: gold for the smith, forgetting, what things are sold for.
+
+**Bag and stash have no end.** `save.rules` (`SellRule`: `rarities` by number, `slots`, `below` so many levels under one's own, `worse` than what is worn; all of it has to be so) sell what is picked up: `hero.pick(item, free)`, where `free` is false for what one has dropped oneself and for rewards (`ServerMsg::Loot { gift }`). A relic is only meant by a rule that names rarity 4, and what the game does not know by none. Sales, by hand too, are the last 20 in `save.sold`; `save.buy_back(i)` takes one back for what it went for. `tests/bag.rs`.
 
 Nodes and relics have `effects`:
 
@@ -464,7 +466,11 @@ Before an enemy announces a blow, the world looks at whether everybody within 24
 | 0.45 s | 12 %, 26 %, 2.7 | 11 %, 14 %, 0 |
 | 0.6 s | 16 %, 31 %, 3.3 | 17 %, 19 %, 0 |
 
-So gentle needs no longer announcements: less damage is enough. (A bot is slow here, but never clumsy.)
+So gentle needs no longer announcements: less damage is enough. (A bot is slow here, but never clumsy. Gentle was 60 % of the damage then; now it is 25 %.)
+
+**Somebody who never dodges** is stuck at bosses on normal: 60 tries and more. That is what the offer is for (`hero.struggles`, `NETWORK.md`). `a_careless_bot_falls_and_gets_there` plays on normal, takes it when the game makes it, may fall 1.2 times a map in all (it is 0.5), and has to get past every boss in three tries after that. In 48 fights each on gentle one alone needed more than three tries at Mother Rook once, four together never.
+
+**Packs for four.** Four people lose about 5 % of their health to a pack of their level, slow or good. Another answering enemy in each wave of act 1, and a second one against four, changed nothing of that (14 maps, 6 runs each, `how_each_map_is` with `FOUR=1`), so it is not in.
 
 ## How enemies grow
 

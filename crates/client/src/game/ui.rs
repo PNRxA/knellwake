@@ -2,6 +2,7 @@
 
 use godot::prelude::*;
 
+use super::shelves::{BAR, Region, Shelves};
 use crate::logic::buttons::{Button, Buttons, key};
 use crate::view::hud::{BONE, BRASS, DIM, EDGE, Face, GOLD, Hud, INK, Op, PALE, PANEL, col};
 
@@ -29,6 +30,21 @@ pub struct Ui {
     dir: (i32, i32),
     /// A text field has the focus: letters are letters.
     pub writing: bool,
+    /// The next order of the things looked at; the other way round.
+    pub sort: bool,
+    pub turn: bool,
+    /// What can be scrolled, in this picture and in the one before.
+    pub regions: Vec<Region>,
+    pub regions_before: Vec<Region>,
+    /// So many rows by the cross, or by the wheel.
+    pub scrolled: Option<(&'static str, i32)>,
+    pub wheeled: Option<(&'static str, i32)>,
+    /// The bar at the side is being held; how far down, from 0 to 1.
+    pub dragged: Option<(&'static str, f32)>,
+    holds: Option<&'static str>,
+    pub shelves: Shelves,
+    /// Something was set that is to be kept.
+    pub settings_changed: bool,
     pub sounds: Vec<&'static str>,
     pub t: f32,
     pub pad: bool,
@@ -48,6 +64,7 @@ impl Ui {
         (self.focus, self.drag, self.writing) = (0, None, false);
         self.last.clear();
         self.rects.clear();
+        self.regions.clear();
         self.accept = false;
         self.click = false;
     }
@@ -57,6 +74,8 @@ impl Ui {
         self.pad = b.pad;
         self.last = std::mem::take(&mut self.rects);
         self.names.clear();
+        self.regions_before = std::mem::take(&mut self.regions);
+        (self.scrolled, self.wheeled) = (None, None);
         self.mouse = Vector2::new(b.mouse.0, b.mouse.1) / pixel;
         self.moved = b.mouse_moved;
         self.click = b.was(Button::Mouse(1));
@@ -68,7 +87,7 @@ impl Ui {
         let k = |c: i32| b.is(Button::Key(c)) || b.was(Button::Key(c));
         let l = |c: char| letters && k(c as i32);
         let on = |b: bool| i32::from(b);
-        let p = |n: u8| b.is(Button::Pad(n));
+        let p = |n: u8| b.is(Button::Pad(n)) || b.was(Button::Pad(n));
         let x = on(k(key::RIGHT) || l('D') || p(14) || b.is(Button::Axis(0, false)))
             - on(k(key::LEFT) || l('A') || p(13) || b.is(Button::Axis(0, true)));
         let y = on(k(key::DOWN) || l('S') || p(12) || b.is(Button::Axis(1, false)))
@@ -93,12 +112,96 @@ impl Ui {
             || b.was(Button::Key(key::SPECIAL | 8))
             || letters && b.was(Button::Key('X' as i32));
         self.third = b.was(Button::Pad(3)) || letters && b.was(Button::Key('G' as i32));
-        if self.go != (0, 0) && !self.last.is_empty() {
+        self.sort = b.was(Button::Pad(10)) || letters && b.was(Button::Key('R' as i32));
+        self.turn = b.was(Button::Pad(9)) || letters && b.was(Button::Key('F' as i32));
+        self.wheel(b);
+        if self.go.1 != 0 && self.scrolls() {
+            // (The row below, or above, comes to where one is.)
+            self.sounds.push("ui/move");
+        } else if self.go != (0, 0) && !self.last.is_empty() {
             let before = self.focus;
             self.walk();
             if self.focus != before {
                 self.sounds.push("ui/move");
             }
+        }
+    }
+
+    /// The region with the focus, and which of its spots that is.
+    fn region(&self) -> Option<(Region, usize)> {
+        let of = |r: &Region| {
+            Some((
+                *r,
+                self.focus.checked_sub(r.first).filter(|k| *k < r.count)?,
+            ))
+        };
+        self.regions_before.iter().find_map(of)
+    }
+
+    pub fn in_region(&self) -> bool {
+        self.region().is_some()
+    }
+
+    /// How many things that can have the focus there are so far.
+    pub fn spots(&self) -> usize {
+        self.rects.len()
+    }
+
+    /// At the edge of what can be scrolled it is that which moves, not the focus.
+    fn scrolls(&mut self) -> bool {
+        let Some((r, k)) = self.region() else {
+            return false;
+        };
+        let last = (r.count.max(1) - 1) / r.cols;
+        let way = match self.go.1 {
+            1 if r.below && k / r.cols == last => 1,
+            -1 if r.above && k / r.cols == 0 => -1,
+            _ => return false,
+        };
+        self.scrolled = Some((r.name, way));
+        true
+    }
+
+    /// The wheel moves what the pointer is on; whole pages go by keys and by the triggers.
+    fn wheel(&mut self, b: &Buttons) {
+        let by = i32::from(b.was(Button::Mouse(5))) - i32::from(b.was(Button::Mouse(4)));
+        let m = self.mouse;
+        let under = |r: &&Region| {
+            let [x, y, w, h] = r.at;
+            (x..x + w).contains(&m.x) && (y..y + h).contains(&m.y)
+        };
+        if by != 0 {
+            let on = self.regions_before.iter().find(under);
+            self.wheeled = on.map(|r| (r.name, by));
+        }
+        // The bar at the side, by the hand.
+        let bar = |r: &&Region| {
+            let [x, y, w, h] = r.at;
+            (x + w - BAR..x + w + 2.0).contains(&m.x) && (y..y + h).contains(&m.y)
+        };
+        if self.click {
+            self.holds = self.regions_before.iter().find(bar).map(|r| r.name);
+        }
+        self.holds = self.holds.filter(|_| self.held);
+        let held = self
+            .regions_before
+            .iter()
+            .find(|r| Some(r.name) == self.holds);
+        self.dragged = held.map(|r| {
+            let part =
+                (r.at[3] * (r.count.div_ceil(r.cols)) as f32 / r.all.max(1) as f32).max(14.0);
+            let room = (r.at[3] - part).max(1.0);
+            (
+                r.name,
+                ((m.y - r.at[1] - part / 2.0) / room).clamp(0.0, 1.0),
+            )
+        });
+        let on = |k: i32, a: u8| i32::from(b.was(Button::Key(k)) || b.was(Button::Axis(a, false)));
+        let pages = on(key::PAGE_DOWN, 5) - on(key::PAGE_UP, 4);
+        if pages != 0 {
+            let with = self.region().map(|r| r.0);
+            let r = with.or(self.regions_before.first().copied());
+            self.scrolled = r.map(|r| (r.name, pages * (r.count.div_ceil(r.cols) as i32)));
         }
     }
 
@@ -432,5 +535,46 @@ impl Pen<'_> {
         self.text(Face::Title, x, y, s, BONE);
         let w = self.width(Face::Title, s);
         self.fill(x, y + 5.0, w + 24.0, 1.0, BRASS, 1.0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_bar_at_the_side_follows_the_hand_until_it_is_let_go() {
+        let (mut ui, mut b) = (Ui::default(), Buttons::default());
+        let region = Region {
+            name: "bag",
+            first: 0,
+            count: 56,
+            cols: 8,
+            all: 100,
+            above: false,
+            below: true,
+            at: [10.0, 20.0, 200.0, 160.0],
+        };
+        let mut frame = |b: &mut Buttons| {
+            ui.regions = vec![region];
+            ui.begin(b, 2.0, 0.016);
+            b.next();
+            (ui.dragged, ui.wheeled)
+        };
+        // (In pixels of the window, of which one of ours is two.)
+        let bar = |y: f32| (2.0 * 207.0, 2.0 * y);
+        b.point(bar(21.0).0, bar(21.0).1);
+        b.down(Button::Mouse(1));
+        assert_eq!(frame(&mut b).0, Some(("bag", 0.0)));
+        b.point(bar(100.0).0, bar(100.0).1);
+        assert_eq!(frame(&mut b).0, Some(("bag", 0.5)));
+        // Beside it, too, for as long as it is held.
+        b.point(0.0, 2.0 * 400.0);
+        assert_eq!(frame(&mut b).0, Some(("bag", 1.0)));
+        b.up(Button::Mouse(1));
+        assert_eq!(frame(&mut b).0, None);
+        b.point(2.0 * 50.0, 2.0 * 50.0);
+        b.down(Button::Mouse(5));
+        assert_eq!(frame(&mut b).1, Some(("bag", 1)));
     }
 }

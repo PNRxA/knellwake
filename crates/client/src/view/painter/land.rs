@@ -768,10 +768,10 @@ impl Canvas<'_> {
             }
         }
         if let Some(d) = off(&l.chalk, self) {
-            let thin = self.more(26.0, 91, 2);
+            let thin = self.more(86.0, 91, 3);
             for k in 0..BW * BH {
                 let more = (-d[k] / 9.0).clamp(0.0, 1.0);
-                let bare = thin[k] + (self.n3[k] - 0.5) * 0.10 > 0.80 - 0.19 * more;
+                let bare = thin[k] + (self.n3[k] - 0.5) * 0.16 > 0.79 - 0.15 * more;
                 if d[k] < 0.0 && bare && self.ramp[k] != t.stubble {
                     self.ramp[k] = t.chalk;
                     self.lev[k] = (3.4 + (self.n1[k] - 0.5) * 2.4 - f32::from(self.n3[k] < 0.24))

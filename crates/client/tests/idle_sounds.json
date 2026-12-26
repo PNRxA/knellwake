@@ -40,6 +40,7 @@
   "step/three_bells",
   "thing/bottle",
   "thing/dead_wake",
+  "thing/hurdle_open",
   "thing/knock",
   "world/bell_missing",
   "world/flood_loop",
@@ -71,6 +72,13 @@
   "thing/lift_stop",
   "thing/sluice_open",
   "thing/wheel_loop"
+ ],
+ "Spare: something made later says it better": [
+  "event/brazier_light",
+  "root/grow",
+  "thing/beam_fall",
+  "thing/wall_break",
+  "world/door"
  ],
  "The Glasshouse is not released": [
   "event/bud_close",

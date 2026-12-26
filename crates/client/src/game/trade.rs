@@ -8,6 +8,7 @@ use super::Game;
 use super::menus::{
     Do, Facts, Screen, Size, head, head_of, item_icon, place, rarity_color, sheet, size,
 };
+use super::shelves::{Board, Which, head_high};
 use super::ui::Pen;
 use crate::logic::bag;
 use crate::logic::buttons::{Action, name};
@@ -63,8 +64,6 @@ pub fn request(p: &mut Pen, f: &Facts, set: &Settings) {
         TradeStage::Open | TradeStage::Settling => return,
     };
     let keys = match t.stage {
-        // (A gift that does not fit can only be refused.)
-        TradeStage::Asked if t.mine.full => format!("Your bag is full   {no}  Refuse"),
         TradeStage::Asked => format!("{yes}  Accept   {no}  Refuse"),
         _ => format!("{no}  Never mind"),
     };
@@ -77,8 +76,7 @@ pub fn request(p: &mut Pen, f: &Facts, set: &Settings) {
     if !below.is_empty() {
         p.text(Face::Small, x + 8.0, y + 25.0, &below, GOLD);
     }
-    let c = if t.mine.full { HOT } else { PALE };
-    p.text(Face::Small, x + 8.0, y + h - 8.0, &keys, c);
+    p.text(Face::Small, x + 8.0, y + h - 8.0, &keys, PALE);
 }
 
 /// Things in rows. The one looked at, and the one that was chosen.
@@ -126,10 +124,9 @@ fn word(p: &mut Pen, x: f32, y: f32, w: f32, s: &str, ok: bool) {
     );
 }
 
-/// So many of a side are shown before one has to turn the page, and so many of the bag. (There may be 24.)
-const SHOWN: usize = 2 * ROW;
-const CARRIED: usize = 3 * ROW;
+/// So many of a side are shown before one has to turn the page.
 const ROW: usize = 6;
+const SHOWN: usize = 2 * ROW;
 
 fn page(all: &[Item], now: &mut usize, places: usize) -> Vec<Item> {
     let pages = all.len().div_ceil(places).max(1);
@@ -148,7 +145,13 @@ fn turn_page(p: &mut Pen, (x, y): (f32, f32), all: usize, now: &mut usize, place
     }
 }
 
-pub fn table(p: &mut Pen, f: &Facts, pages: &mut [usize; 3], out: &mut Vec<Do>) {
+pub fn table(
+    p: &mut Pen,
+    f: &Facts,
+    set: &mut Settings,
+    pages: &mut [usize; 2],
+    out: &mut Vec<Do>,
+) {
     let (Some(hero), Some(t)) = (f.hero, f.mirror.and_then(|m| m.trade.as_ref())) else {
         return;
     };
@@ -159,7 +162,7 @@ pub fn table(p: &mut Pen, f: &Facts, pages: &mut [usize; 3], out: &mut Vec<Do>) 
     // From above: what one gives (two rows), the gold, the bag (three).
     let gy = top + 16.0 + two;
     let by = gy + 40.0;
-    let high = by + 16.0 + three - top;
+    let high = by + 16.0 + head_high(col) + three - top;
     let x = head_of(p, &format!("Trade with {who}"), z.wide, top + high + 2.0);
     let open = t.stage == TradeStage::Open;
     let (left, right, side) = (x, x + col + 12.0, x + 2.0 * (col + 12.0));
@@ -215,18 +218,24 @@ pub fn table(p: &mut Pen, f: &Facts, pages: &mut [usize; 3], out: &mut Vec<Do>) 
         lay = Some(to);
     }
     p.text(Face::Small, left, by + 9.0, "Your bag", GOLD);
-    let free = hero.save.pack.iter().zip(&placed).filter(|(_, on)| !**on);
-    let free: Vec<Item> = free.map(|(i, _)| i.clone()).collect();
-    let bag = page(&free, &mut pages[2], CARRIED);
-    let (on, hit) = things(p, f, (left, by + 14.0), &bag, ("bag", z, CARRIED));
-    let at = (left + col, by - 4.0);
-    turn_page(p, at, free.len(), &mut pages[2], CARRIED);
-    shown = on.map(|i| bag[i].clone()).or(shown);
-    if let Some(chosen) = hit.filter(|_| open).map(|i| &bag[i]) {
-        let mut all = hero.save.pack.iter().zip(&placed);
-        // (Equal things are one as good as the other.)
-        if let Some(i) = all.position(|(x, on)| !*on && x == chosen) {
-            if hero.can_give(chosen) {
+    let board = Board {
+        which: Which::Bag,
+        name: "bag",
+        x: left,
+        y: by + 14.0,
+        size: z,
+        cols: ROW,
+        rows: 3,
+        away: &placed,
+        hides: true,
+    };
+    let chosen = board.draw(p, f, hero, set);
+    if let Some(i) = chosen.on
+        && let Some(item) = hero.save.pack.get(i)
+    {
+        shown = Some(item.clone());
+        if chosen.hit && open {
+            if hero.can_give(item) {
                 lay = Some(trade::turned(hero, i));
             } else {
                 p.ui.sounds.push("ui/error");
@@ -263,13 +272,11 @@ pub fn table(p: &mut Pen, f: &Facts, pages: &mut [usize; 3], out: &mut Vec<Do>) 
     };
     word(p, right, y, col, s, t.mine.ok);
     y += 20.0;
-    let room = hero.save.room(f.content);
-    if let Some((s, bad)) = trade::stands(t, &who, room, new.map(|c| c.1)) {
+    if let Some((s, bad)) = trade::stands(t, &who, new.map(|c| c.1)) {
         p.lines(right, y + 9.0, col, &s, if bad { HOT } else { PALE });
     }
     let nothing = t.mine.laid == Laid::default() && t.theirs.laid == Laid::default();
-    let can =
-        open && !t.mine.ok && !t.mine.full && !t.theirs.full && f.ready && !f.word && !nothing;
+    let can = open && !t.mine.ok && f.ready && !f.word && !nothing;
     let y = top + high - 21.0;
     let s = match t.stage {
         TradeStage::Settling => "Changing hands ...",
@@ -422,7 +429,19 @@ impl Game {
             && let Some(theirs) = trade::changed(a, t)
         {
             b.changed = Some((0.0, theirs));
-            self.audio.say(&self.view, "ui/page");
+            self.audio.say(&self.view, "ui/trade_lay");
+        }
+        // (One of the two has said yes.)
+        let said = |t: &Option<TradeView>| t.as_ref().map(|t| (t.mine.ok, t.theirs.ok));
+        if let (Some(a), Some(t)) = (said(&b.last), said(&now))
+            && (t.0 && !a.0 || t.1 && !a.1)
+        {
+            self.audio.say(&self.view, "ui/trade_agree");
+        }
+        // (Called off or refused. How it went when both had agreed is told by `settled`.)
+        let ends = |t: &TradeView| t.stage != TradeStage::Settling;
+        if now.is_none() && b.last.as_ref().is_some_and(ends) {
+            self.audio.say(&self.view, "ui/trade_off");
         }
         b.ready_in -= dt;
         let turn = |t: &Option<TradeView>| t.as_ref().map(|t| (t.with, t.turn, t.wait));
@@ -468,16 +487,17 @@ impl Game {
             }
             TradeStage::Asked => {
                 if was != Some(TradeStage::Asked) {
-                    self.audio.say(&self.view, "ui/confirm");
+                    self.audio.say(&self.view, "ui/trade_ask");
                 }
-                if no || yes && !t.mine.full {
+                if no || yes {
                     r.session.say(ClientMsg::TradeAnswer { yes });
                 }
             }
             TradeStage::Asking if no => r.session.say(ClientMsg::TradeStop),
             TradeStage::Asking => {}
             TradeStage::Open if was != Some(TradeStage::Open) => {
-                self.go(Screen::Trade { pages: [0; 3] });
+                self.go(Screen::Trade { pages: [0; 2] });
+                self.audio.say(&self.view, "ui/trade_open");
             }
             TradeStage::Open | TradeStage::Settling => {}
         }
@@ -490,7 +510,7 @@ impl Game {
             let (s, c) = match got {
                 Some(l) => {
                     let what = trade::sum(&l, |i| thing(&self.content, i));
-                    self.audio.say(&self.view, "penny/pack");
+                    self.audio.say(&self.view, "ui/trade_done");
                     (format!("From {who}: {what}"), GREEN)
                 }
                 None => {

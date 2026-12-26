@@ -114,10 +114,9 @@ pub enum ClientMsg {
     TradeAnswer {
         yes: bool,
     },
-    /// All that I lay out, each time it changes, and how many places are free in my bag.
+    /// All that I lay out, each time it changes.
     TradeOffer {
         laid: Laid,
-        room: u8,
     },
     /// I agree to what I saw in this state of the trade.
     TradeConfirm {
@@ -183,8 +182,6 @@ pub struct TradeSide {
     pub laid: Laid,
     /// They agree.
     pub ok: bool,
-    /// What they would get does not fit into their bag.
-    pub full: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -408,6 +405,8 @@ pub enum ServerMsg {
     Loot {
         pos: Pos,
         item: Item,
+        /// For something that was done, not out of an enemy or a chest: no rule sells it.
+        gift: bool,
     },
     /// Yours alone, and already in your purse (`Hero` has added it).
     Gold {
