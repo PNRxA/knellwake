@@ -459,14 +459,15 @@ impl Hero {
                     continue;
                 };
                 let has = |k: &String| {
-                    let k = if k.contains('/') {
-                        k.clone()
-                    } else {
-                        format!("{}/{k}", a.def.key)
-                    };
-                    self.save
-                        .story
-                        .contains_key(&crate::save::tier_key(m.tier, &k))
+                    let (k, asked) = crate::content::answer(k);
+                    let (area, event) = k.split_once('/').unwrap_or((&a.def.key, k));
+                    // (A group is beaten by all who are here; only what is told of the story is one's own.)
+                    let told = c
+                        .area_by_key(area)
+                        .is_some_and(|a| a.def.event(event).is_some());
+                    let key = crate::save::tier_key(m.tier, &format!("{area}/{event}"));
+                    let own = self.save.story.get(&key);
+                    !told || own.is_some_and(|n| asked.is_none_or(|a| a == *n))
                 };
                 if self.is_host(m) || e.after.iter().all(has) {
                     let key = format!("{}/{}", a.def.key, e.key);
