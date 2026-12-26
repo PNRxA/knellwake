@@ -81,6 +81,13 @@ fn whoever_falls_gets_up_at_the_last_fire_that_burns() {
         d.slot == Slot::Hood && i.rarity >= 1
     });
     assert_eq!(hoods.count(), 1);
+    // Whatever it gives is marked as a reward: no rule sells it.
+    let told = t.players[0].heard.iter().filter_map(|m| match m {
+        ServerMsg::Loot { gift, .. } => Some(*gift),
+        _ => None,
+    });
+    let told: Vec<bool> = told.collect();
+    assert!(!told.is_empty() && told.iter().all(|gift| *gift));
     stand(&mut t, 50.0, 0.3);
     assert!((falls(&mut t) - 32.0).abs() < 2.0);
     let says = here(&t, 30.0);

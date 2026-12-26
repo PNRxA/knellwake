@@ -4,6 +4,7 @@ use knell_protocol::Item;
 use knell_sim::loot::{Described, describe};
 use knell_sim::{Content, Hero, Place, Slot, Stat, V2};
 
+/// So many are shown at once.
 pub const ROOM: usize = 24;
 /// From so near a thing can be taken up.
 pub const REACH: f32 = 1.8;
@@ -158,15 +159,12 @@ pub fn put_on(hero: &mut Hero, i: usize) -> bool {
     true
 }
 
-/// `false`: no room in the bag.
+/// `false`: nothing is worn there.
 pub fn take_off(hero: &mut Hero, slot: Slot) -> bool {
     let c = hero.content().clone();
     let Some(item) = worn(&c, hero, slot) else {
         return false;
     };
-    if hero.save.room(&c) == 0 {
-        return false;
-    }
     hero.save.worn.retain(|w| *w != item);
     hero.save.pack.push(item);
     hero.dress();
@@ -187,13 +185,13 @@ impl<T> Around<T> {
         near.min_by(|a, b| a.1.total_cmp(&b.1)).map(|t| t.0)
     }
 
-    /// Takes it up, if there is room.
+    /// Takes it up.
     pub fn take(&mut self, i: usize, hero: &mut Hero) -> Option<(Item, T)> {
-        if i >= self.things.len() || hero.save.room(hero.content()) == 0 {
+        if i >= self.things.len() {
             return None;
         }
         let (_, item, t) = self.things.remove(i);
-        hero.save.pack.push(item.clone());
+        hero.pick(item.clone(), false);
         Some((item, t))
     }
 }
@@ -264,9 +262,8 @@ mod tests {
     }
 
     #[test]
-    fn the_bag_has_an_end() {
+    fn the_bag_has_no_end() {
         let c = Content::game().unwrap();
-        assert_eq!(c.growth.prices.pack, ROOM);
         let mut h = Hero::new(c, Save::default(), 1);
         let mut a = Around { things: vec![] };
         for i in 0..30 {
@@ -278,7 +275,7 @@ mod tests {
                 break;
             }
         }
-        assert_eq!((h.save.pack.len(), a.things.len()), (ROOM, 30 - ROOM));
+        assert_eq!((h.save.pack.len(), a.things.len()), (30, 0));
     }
 
     #[test]

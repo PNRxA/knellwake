@@ -399,17 +399,12 @@ fn the_smith_replaces_one_affix_and_takes_gold() {
     s.pack.push(bare);
     assert_eq!(s.reroll_price(&c, Place::Pack(1)), None);
     // Into the stash, back, and sold.
-    assert!(s.stow(&c, Place::Pack(0)) && s.stash.len() == 1 && s.pack.len() == 1);
-    assert!(s.stow(&c, Place::Stash(0)) && s.stash.is_empty());
-    assert!(!s.stow(&c, Place::Stash(3)) && !s.stow(&c, Place::Worn(0)));
+    assert!(s.stow(Place::Pack(0)) && s.stash.len() == 1 && s.pack.len() == 1);
+    assert!(s.stow(Place::Stash(0)) && s.stash.is_empty());
+    assert!(!s.stow(Place::Stash(3)) && !s.stow(Place::Worn(0)));
     let gold = s.gold;
     let got = s.sell(&c, Place::Pack(1)).unwrap();
     assert!(got > 0 && s.gold == gold + got && s.pack.len() == 1);
-    // A full pack takes no more.
-    let one = s.pack[0].clone();
-    while s.carry(&c, one.clone()).is_ok() {}
-    assert_eq!(s.pack.len(), c.growth.prices.pack);
-    assert!(s.pack.len() < 100);
 }
 
 #[test]
@@ -455,11 +450,11 @@ fn old_characters_live_on() {
     assert_eq!((&*s.sheet.name, s.sheet.look[2], s.gold), ("Ada", 3, 140));
     assert_eq!((s.worn.len(), s.worn[0].relic, s.pack.len()), (1, 0, 1));
     assert_eq!((s.free_points(), s.tier, s.stash.len()), (6, 0, 0));
-    // More than one can carry now goes to the stash.
+    // However much it was, it stays where it was.
     let one = r#"{ "base": 40, "rarity": 0, "level": 5, "affixes": [] }"#;
     let many = VERSION_1.replace(one, &[one; 55].join(","));
     let much = Save::read(&c, &many).unwrap();
-    assert_eq!((much.pack.len(), much.stash.len()), (24, 31));
+    assert_eq!((much.pack.len(), much.stash.len()), (55, 0));
     // Written and read again it is the same.
     assert_eq!(Save::read(&c, &s.write()).unwrap(), s);
     // Also as a part of something larger, as the game keeps it.

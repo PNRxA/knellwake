@@ -464,13 +464,6 @@ impl Player {
         };
         self.calm_again = 0.0;
         let s = &r.hero.save;
-        if s.pack.len() > bag::ROOM {
-            return Err(format!(
-                "{} things in a bag for {}",
-                s.pack.len(),
-                bag::ROOM
-            ));
-        }
         let h = &r.hero;
         let sound =
             h.hp.is_finite() && h.pos.x.is_finite() && h.pos.z.is_finite() && h.bell.is_finite();

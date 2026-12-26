@@ -154,7 +154,6 @@ mod tests {
         let side = TradeSide {
             laid: laid.clone(),
             ok: true,
-            full: true,
         };
         let trade = ServerMsg::Trade(TradeView {
             with: PlayerId(7),

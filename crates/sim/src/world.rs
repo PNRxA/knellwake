@@ -1144,7 +1144,14 @@ impl World {
             }
             for item in loot::drops(&c.loot, (things, luck), level, &mut p.luck) {
                 let pos = p.luck.around(f.at, 1.2).into();
-                all.push((id, ServerMsg::Loot { pos, item }));
+                all.push((
+                    id,
+                    ServerMsg::Loot {
+                        pos,
+                        item,
+                        gift: false,
+                    },
+                ));
             }
         }
         for (to, m) in all {
@@ -1206,14 +1213,28 @@ impl World {
                 gifts.push((p.info.id, ServerMsg::Gold { pos, amount }));
                 for item in loot::drops(&c.loot, (e.loot, tier.luck), level, &mut p.luck) {
                     let pos = p.luck.around(*place, 1.5).into();
-                    gifts.push((p.info.id, ServerMsg::Loot { pos, item }));
+                    gifts.push((
+                        p.info.id,
+                        ServerMsg::Loot {
+                            pos,
+                            item,
+                            gift: true,
+                        },
+                    ));
                 }
                 let sure = e.gives.and_then(|slot| {
                     loot::roll_for(&c.loot, level, (1, tier.luck), Some(slot), &mut p.luck)
                 });
                 if let Some(item) = sure {
                     let pos = p.luck.around(*place, 1.5).into();
-                    gifts.push((p.info.id, ServerMsg::Loot { pos, item }));
+                    gifts.push((
+                        p.info.id,
+                        ServerMsg::Loot {
+                            pos,
+                            item,
+                            gift: true,
+                        },
+                    ));
                 }
             }
             for (to, m) in gifts {
@@ -1273,14 +1294,28 @@ impl World {
                     let luck = (def.loot * size, tier.luck);
                     for item in loot::drops(&c.loot, luck, level, &mut p.luck) {
                         let pos = p.luck.around(d.foe.pos, 1.0).into();
-                        drops.push((p.info.id, ServerMsg::Loot { pos, item }));
+                        drops.push((
+                            p.info.id,
+                            ServerMsg::Loot {
+                                pos,
+                                item,
+                                gift: false,
+                            },
+                        ));
                     }
                     let relic = def
                         .relic
                         .then(|| loot::roll(&c.loot, level, (loot::RELIC, 1.0), &mut p.luck));
                     if let Some(item) = relic.flatten() {
                         let pos = p.luck.around(d.foe.pos, 1.0).into();
-                        drops.push((p.info.id, ServerMsg::Loot { pos, item }));
+                        drops.push((
+                            p.info.id,
+                            ServerMsg::Loot {
+                                pos,
+                                item,
+                                gift: false,
+                            },
+                        ));
                     }
                 }
             }

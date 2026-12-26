@@ -1200,21 +1200,13 @@ fn stash(
         Face::Small,
         x,
         78.0,
-        &format!(
-            "You carry {} of {}",
-            s.pack.len(),
-            f.content.growth.prices.pack
-        ),
+        &format!("You carry {}", s.pack.len()),
         DIM,
     );
     let mine = grid(p, f, (x, y), &s.pack, 0, 4);
-    let pages = f.content.growth.prices.stash.div_ceil(PAGE);
-    let title = format!(
-        "Chest {} of {pages}: {} of {} places used",
-        *page + 1,
-        s.stash.len(),
-        f.content.growth.prices.stash
-    );
+    let pages = (s.stash.len() + 1).div_ceil(PAGE);
+    *page = (*page).min(pages - 1);
+    let title = format!("Chest {} of {pages}: {} things", *page + 1, s.stash.len());
     p.text(Face::Small, x + 172.0, 78.0, &title, DIM);
     let kept = grid(p, f, (x + 172.0, y), &s.stash, *page * PAGE, 4);
     if p.button(x + 172.0, y + 112.0, 78.0, "Previous") {

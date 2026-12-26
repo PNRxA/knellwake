@@ -206,11 +206,10 @@ pub struct Hero {
     pub(crate) pending: Vec<Pending>,
     /// Seconds until something that goes round can hit us again.
     brushed: f32,
-    /// What we have laid out in a trade, the room we have told, and whether there is one.
     /// Where we have gone down since we began to play: area and place.
     falls: Vec<(u8, V2)>,
+    /// What we have laid out in a trade, and whether there is one.
     pub(crate) laid: Laid,
-    pub(crate) told_room: u8,
     pub(crate) trading: bool,
     pub(crate) boosts: Vec<Boost>,
     pub(crate) bleeds: Vec<Bleed>,
@@ -302,7 +301,6 @@ impl Hero {
             brushed: 0.0,
             falls: Vec::new(),
             laid: Laid::default(),
-            told_room: 0,
             trading: false,
             boosts: Vec::new(),
             bleeds: Vec::new(),
@@ -557,6 +555,12 @@ impl Hero {
         ok
     }
 
+    /// Picks something up from the ground. `free`: see [`crate::Save::pick`]. Whoever plays it saves
+    /// at once after a sale.
+    pub fn pick(&mut self, item: Item, free: bool) -> crate::save::Picked {
+        self.save.pick(&self.content, item, free)
+    }
+
     /// Forgets everything that was learned, for gold.
     pub fn forget(&mut self) -> bool {
         let price = self.save.respec_price(&self.content);
@@ -711,7 +715,6 @@ impl Hero {
         }
         self.fly(dt, m, ground, open, &mut out);
         self.powers_step(dt, &content, m, &mut out);
-        self.room_changes(m, &mut out);
         self.tell_in -= dt;
         if self.tell_in <= 0.0 {
             self.tell_in = (self.tell_in + 1.0 / STATES).max(0.0);

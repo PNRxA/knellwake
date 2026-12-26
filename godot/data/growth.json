@@ -12,7 +12,7 @@
     { "key": "dead_of_night", "name": "Dead of Night", "levels": 27, "hp": 4.2, "damage": 1.85, "xp": 1.8, "luck": 3.8, "elites": 0.15 },
     { "key": "eighth_bell", "name": "The Eighth Bell", "levels": 36, "hp": 6.5, "damage": 2.3, "xp": 2.2, "luck": 5.5, "elites": 0.2 }
   ],
-  "prices": { "gold_per_xp": 0.22, "reroll": [0, 12, 30, 60, 90], "respec": 25, "sale": [2, 5, 14, 35, 70], "pack": 24, "stash": 120 },
+  "prices": { "gold_per_xp": 0.22, "reroll": [0, 12, 30, 60, 90], "respec": 25, "sale": [2, 5, 14, 35, 70] },
   "tree": [
     { "id": 1, "key": "ground_edge", "name": "Ground Edge", "branch": "blade", "at": [0, 0], "text": "The blows of the chain are a fifth stronger.",
       "effects": [ { "kit": { "of": ["cut", "backcut", "cleave"], "damage": 1.2 } } ] },

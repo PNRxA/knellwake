@@ -155,7 +155,9 @@ or helps a friend is at most two levels ahead (`nobody_runs_away_from_the_level_
 ## growth.json
 
 `tree`: 24 nodes in three branches (`blade`, `bell`, `rose`), one point for each level after the first. `after`: one of these has to be learned before. `at`: column and row in the picture.
-`tiers`: the whole world once more, harder; the next one opens when the last boss falls. `prices`: gold for the smith, forgetting, what things are sold for, room in pack and stash.
+`tiers`: the whole world once more, harder; the next one opens when the last boss falls. `prices`: gold for the smith, forgetting, what things are sold for.
+
+**Bag and stash have no end.** `save.rules` (`SellRule`: `rarities` by number, `slots`, `below` so many levels under one's own, `worse` than what is worn; all of it has to be so) sell what is picked up: `hero.pick(item, free)`, where `free` is false for what one has dropped oneself and for rewards (`ServerMsg::Loot { gift }`). A relic is only meant by a rule that names rarity 4, and what the game does not know by none. Sales, by hand too, are the last 20 in `save.sold`; `save.buy_back(i)` takes one back for what it went for. `tests/bag.rs`.
 
 Nodes and relics have `effects`:
 

@@ -8,14 +8,14 @@ use serde::de::Error;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
-use crate::content::Content;
+use crate::content::{Content, Slot};
 use crate::geom::Rng;
 use crate::growth::{open_nodes, points};
 use crate::loot;
 use crate::trade::Deal;
 
 /// Raise it with every change that an older game could not read, and add a step to [`migrate`].
-pub const SAVE_VERSION: u32 = 4;
+pub const SAVE_VERSION: u32 = 5;
 
 /// However it is read (also as a part of something else), one of an older version is brought up to
 /// date, and one of a newer version is an error.
@@ -31,6 +31,10 @@ pub struct Save {
     pub worn: Vec<Item>,
     pub pack: Vec<Item>,
     pub stash: Vec<Item>,
+    /// What is sold as soon as it is picked up. Any one of them that is on is enough.
+    pub rules: Vec<SellRule>,
+    /// The last things that were sold, by a rule or by hand, newest last.
+    pub sold: Vec<Sold>,
     /// The hardest tier that is open.
     pub tier: u8,
     /// Waypoints one has been at: area and one bit for each.
@@ -56,6 +60,77 @@ pub struct Save {
     pub asked: bool,
     /// Gold of theirs that lies in somebody's scales. It comes back, whatever happens.
     pub weighed: u32,
+}
+
+/// How many sales can be taken back.
+pub const BUY_BACK: usize = 20;
+
+/// Something that was sold, and for how much.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Sold {
+    pub item: Item,
+    pub gold: u32,
+}
+
+/// Things from the ground that are sold at once. All that it says has to be so.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+#[serde(default)]
+pub struct SellRule {
+    pub on: bool,
+    /// Of these rarities; none: nothing. Relics only if theirs is among them.
+    pub rarities: Vec<u8>,
+    /// For these slots. Empty: for any.
+    pub slots: Vec<Slot>,
+    /// Only what is at least so many levels below the character.
+    pub below: Option<u8>,
+    /// Only if no number of it is higher than on what is worn there, and it has no rule of its own.
+    pub worse: bool,
+}
+
+impl SellRule {
+    /// Whether it is meant, on or off.
+    pub fn matches(&self, c: &Content, save: &Save, item: &Item) -> bool {
+        // (What this version does not know is never sold by itself.)
+        let Some(new) = crate::trade::known(&c.loot, item)
+            .then(|| loot::describe(&c.loot, item))
+            .flatten()
+        else {
+            return false;
+        };
+        let relic = item.relic == 0 || self.rarities.contains(&(loot::RELIC as u8));
+        let level = u16::from(save.sheet.level);
+        relic
+            && self.rarities.contains(&item.rarity)
+            && (self.slots.is_empty() || self.slots.contains(&new.slot))
+            && self
+                .below
+                .is_none_or(|n| u16::from(item.level) + u16::from(n) <= level)
+            && (!self.worse || worse(c, save, &new))
+    }
+}
+
+fn worse(c: &Content, save: &Save, new: &loot::Described) -> bool {
+    let worn = save.worn.iter().filter_map(|i| loot::describe(&c.loot, i));
+    let sum = |d: &loot::Described, s| -> f32 {
+        let all = d.stats.iter().filter(|x| x.0 == s);
+        all.map(|x| x.1).sum()
+    };
+    let none_better = |old: loot::Described| {
+        let mut stats = new.stats.iter().map(|s| s.0);
+        new.text.is_none() && stats.all(|s| sum(new, s) <= sum(&old, s))
+    };
+    let mut there = worn.filter(|d| d.slot == new.slot);
+    there.next().is_some_and(none_better)
+}
+
+/// What has become of a thing that was picked up.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Picked {
+    /// It is the last one in the pack.
+    Kept,
+    Sold {
+        gold: u32,
+    },
 }
 
 /// How a part of the story is called in a tier.
@@ -106,6 +181,8 @@ impl Default for Save {
             worn: Vec::new(),
             pack: Vec::new(),
             stash: Vec::new(),
+            rules: Vec::new(),
+            sold: Vec::new(),
             tier: 0,
             ways: Vec::new(),
             story: BTreeMap::new(),
@@ -157,17 +234,13 @@ fn migrate(v: &mut Value) -> Result<(), SaveError> {
     if version < 2
         && let Some(o) = v.as_object_mut()
     {
-        // 1: had neither a version nor gold, tree, stash and relics. There was no limit to what one
-        // carries; what is too much goes to the stash. Those who have come far get a little gold.
+        // 1: had neither a version nor gold, tree, stash and relics. Those who have come far get a
+        // little gold.
         let level = o
             .get("sheet")
             .and_then(|s| s.get("level"))
             .and_then(Value::as_u64);
         o.insert("gold".into(), (level.unwrap_or(1) * 20).into());
-        if let Some(Value::Array(pack)) = o.get_mut("pack") {
-            let rest = pack.split_off(pack.len().min(24));
-            o.insert("stash".into(), rest.into());
-        }
         o.insert("version".into(), 2.into());
     }
     // 2: had no story. It begins from the beginning, with everything they have.
@@ -182,6 +255,13 @@ fn migrate(v: &mut Value) -> Result<(), SaveError> {
     {
         moved(o);
         o.insert("version".into(), 4.into());
+    }
+    // 4: had bags with an end, and nothing was sold by itself. (An older game would forget the rules
+    // and what can be bought back.)
+    if version < 5
+        && let Some(o) = v.as_object_mut()
+    {
+        o.insert("version".into(), 5.into());
     }
     Ok(())
 }
@@ -240,6 +320,8 @@ impl Save {
         }
         kept.truncate(points(s.sheet.level));
         s.learned = kept;
+        let older = s.sold.len().saturating_sub(BUY_BACK);
+        s.sold.drain(..older);
         s.judge();
         s.unweigh(1.0);
     }
@@ -283,29 +365,38 @@ impl Save {
         (i < list.len()).then(|| list.remove(i))
     }
 
-    /// Into the pack. `Err`: it is full, here it is again.
-    pub fn carry(&mut self, c: &Content, item: Item) -> Result<(), Item> {
-        if self.room(c) == 0 {
-            return Err(item);
-        }
-        self.pack.push(item);
-        Ok(())
+    /// The first rule that is on and means this.
+    pub fn matching(&self, c: &Content, item: &Item) -> Option<usize> {
+        let means = |r: &SellRule| r.on && r.matches(c, self, item);
+        self.rules.iter().position(means)
     }
 
-    /// Between pack and stash. `false`: no room, or no such thing.
-    pub fn stow(&mut self, c: &Content, at: Place) -> bool {
-        let p = &c.growth.prices;
-        let room = match at {
-            Place::Pack(_) => self.stash.len() < p.stash,
-            Place::Stash(_) => self.room(c) > 0,
-            Place::Worn(_) => false,
+    /// Picks it up from the ground. `free`: it lay there as nobody's, out of an enemy or a chest;
+    /// only then the rules count, and what they mean never comes into the pack.
+    pub fn pick(&mut self, c: &Content, item: Item, free: bool) -> Picked {
+        if free && self.matching(c, &item).is_some() {
+            return Picked::Sold {
+                gold: self.sale(c, item),
+            };
+        }
+        self.pack.push(item);
+        Picked::Kept
+    }
+
+    /// Between pack and stash. `false`: no such thing.
+    pub fn stow(&mut self, at: Place) -> bool {
+        let to_stash = match at {
+            Place::Pack(_) => true,
+            Place::Stash(_) => false,
+            Place::Worn(_) => return false,
         };
-        let Some(item) = room.then(|| self.remove(at)).flatten() else {
+        let Some(item) = self.remove(at) else {
             return false;
         };
-        match at {
-            Place::Pack(_) => self.stash.push(item),
-            _ => self.pack.push(item),
+        if to_stash {
+            self.stash.push(item);
+        } else {
+            self.pack.push(item);
         }
         true
     }
@@ -322,9 +413,28 @@ impl Save {
     /// Sells it for this much.
     pub fn sell(&mut self, c: &Content, at: Place) -> Option<u32> {
         let item = self.remove(at)?;
-        let gold = self.worth(c, &item);
-        self.gold = self.gold.saturating_add(gold);
-        Some(gold)
+        Some(self.sale(c, item))
+    }
+
+    fn sale(&mut self, c: &Content, item: Item) -> u32 {
+        // (Not more than fits into the purse: it could not be bought back for that.)
+        let gold = self.worth(c, &item).min(u32::MAX - self.gold);
+        self.gold += gold;
+        self.sold.push(Sold { item, gold });
+        let older = self.sold.len().saturating_sub(BUY_BACK);
+        self.sold.drain(..older);
+        gold
+    }
+
+    /// Takes sale number `i` back, for what it went for. `false`: not enough gold, or no such sale.
+    pub fn buy_back(&mut self, i: usize) -> bool {
+        let left = self.sold.get(i).and_then(|s| self.gold.checked_sub(s.gold));
+        let Some(left) = left else {
+            return false;
+        };
+        self.gold = left;
+        self.pack.push(self.sold.remove(i).item);
+        true
     }
 
     /// What the smith wants for another affix. `None`: there is nothing to replace.

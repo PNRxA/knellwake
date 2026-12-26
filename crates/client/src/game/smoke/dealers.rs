@@ -34,8 +34,6 @@ pub struct Dealer {
     /// Since the last step, and since the friend was seen.
     since: f32,
     lone: f32,
-    /// With a full bag: how far the detour is.
-    laid: u8,
     gone: bool,
     met: bool,
     /// Things and gold before the trade.
@@ -129,7 +127,7 @@ impl Smoke {
         // (Everybody has things of their own: so one sees whose is whose.)
         let seed = d.name.bytes().map(u64::from).sum();
         let mut rng = knell_sim::geom::Rng::new(seed);
-        let many = if d.full && d.asks { 24 } else { 3 };
+        let many = if d.full && d.asks { 60 } else { 3 };
         while c.save.pack.len() < many {
             let i = c.save.pack.len();
             let item = knell_sim::loot::roll(&g.content.loot, 6, (i % 4, 1.0), &mut rng);
@@ -272,8 +270,7 @@ impl Smoke {
             }
             Err(format!("{now:?} things and gold instead of {:?}", (n, g)))
         };
-        // (With a full bag two go for two.)
-        let more = usize::from(!d.full);
+        let more = 1;
         let gift = t.is_some_and(|t| t.theirs.laid != Laid::default());
         Ok(match (host, d.n) {
             // Ada walks up to Bryn and presses the button for using things; Bryn takes the hand.
@@ -316,29 +313,6 @@ impl Smoke {
             (true, 2) | (false, 3 | 4) => self.name(g, "bag 0"),
             (true, 3) => self.name(g, "+100"),
             (true, 4) => self.name(g, "+10"),
-            // A full bag: two against one do not fit. It is said, nobody can agree, and one thing more solves it.
-            (true, 5) if d.full && d.laid < 2 => {
-                let t = t.ok_or("the trade is gone")?;
-                if t.theirs.laid.items.len() == 2 && t.mine.laid.items.len() == 1 && ready {
-                    if !t.mine.full {
-                        return Err("the bag is full, and nobody has noticed".into());
-                    }
-                    if d.laid == 0 {
-                        self.shot("trade_full");
-                        d.laid = 1;
-                        self.name(g, "Agree");
-                    } else if d.since > 2.0 {
-                        if t.mine.ok {
-                            return Err("agreed to what does not fit".into());
-                        }
-                        if self.name(g, "bag 0") {
-                            d.laid = 2;
-                        }
-                    }
-                }
-                false
-            }
-            (true, 5) if d.full && t.is_some_and(|t| t.mine.laid.items.len() < 2) => false,
             // Ada agrees too early; Bryn lays out more, and that takes back her word.
             (true, 5) => {
                 t.is_some_and(|t| t.theirs.laid.items.len() == 2) && ready && self.name(g, "Agree")

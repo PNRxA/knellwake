@@ -690,11 +690,7 @@ impl Game {
     fn save(&mut self) {
         if let Some(r) = &mut self.run {
             r.save_in = None;
-            if let Err(e) = self.saves.store(r.slot, &r.character()) {
-                self.hud
-                    .news
-                    .push((format!("Saving failed: {e}"), HOT, 0.0));
-            }
+            self.saves.later(r.slot, r.character());
         }
     }
 
@@ -821,7 +817,7 @@ impl Game {
             }
             Do::Stow(at) => {
                 if let Some(r) = &mut self.run {
-                    let ok = r.hero.save.stow(&self.content, at);
+                    let ok = r.hero.save.stow(at);
                     r.save_in = Some(0.3);
                     self.audio
                         .say(&self.view, if ok { "world/stash" } else { "ui/error" });
@@ -1092,6 +1088,11 @@ impl Game {
             if *t <= 0.0 {
                 self.save();
             }
+        }
+        for e in self.saves.troubles() {
+            self.hud
+                .news
+                .push((format!("Saving failed: {e}"), HOT, 0.0));
         }
         if self.run.is_none() {
             let t = self.time * 0.06;
