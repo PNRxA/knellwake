@@ -54,6 +54,8 @@
   "groups": [],
   "people": [
     {"who": "jory", "at": [10, -1.6], "yaw": 20, "says": [{"text": "act2/inn_meets"}, {"text": "act2/inn_work", "after": ["orchards/home"]}]},
+    {"who": "villager_a", "at": [7.6, 12.9], "yaw": 160, "after": ["orchards/home"], "says": [{"text": "act2/inn_aunt"}]},
+    {"who": "villager_b", "at": [19, -2.6], "yaw": 220, "after": ["mill_brook/grind"], "says": [{"text": "act2/inn_miller"}]},
     {"who": "osk", "at": [17, -1.4], "yaw": 200, "says": [{"text": "act2/inn_osk"}]},
     {"who": "tamsin", "at": [33.6, 16.8], "yaw": 180, "does": "smith", "says": [{"text": "act2/inn_tamsin"}]},
     {"who": "penny", "at": [25.8, -0.8], "yaw": 20, "does": "stash", "says": [{"text": "act2/inn_penny"}]},
@@ -62,6 +64,6 @@
   ],
   "exits": [
     {"at": [1, 21, 1.5], "to": "drove_road", "arrive": [207.5, 114]},
-    {"at": [37, 24, 1.5], "to": "rowanfall", "arrive": [-6, 7.5]}
+    {"at": [37, 24, 1.5], "to": "orchards", "arrive": [17.6, 51]}
   ]
 }

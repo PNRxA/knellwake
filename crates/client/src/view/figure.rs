@@ -117,6 +117,13 @@ pub enum Kind {
     Scarecrow,
     /// sits on a post (the prop `vane_post`), 1.2 m above the ground
     Weathercock,
+    // the orchards and the brook (beast/orchard.rs)
+    /// a rotten apple that rolls after one; `lit`: baked
+    Windfall,
+    /// stuffed with straw, a jug on his finger, never upright
+    Toper,
+    /// one who wants to go home: a flower in his hat
+    ToperHome,
     /// ten years old, and runs the inn
     Jory,
     /// an old woman in a shawl, a broad man in a cap, a young woman
@@ -169,6 +176,9 @@ impl Kind {
             "strawbeast" => Self::StrawBeast,
             "ribbon_cow" => Self::RibbonCow,
             "weathercock" => Self::Weathercock,
+            "windfall" => Self::Windfall,
+            "toper" => Self::Toper,
+            "toper_home" => Self::ToperHome,
             "scarecrow" => Self::Scarecrow,
             "jory" => Self::Jory,
             "villager_a" | "villager" => Self::Villager(0),
@@ -190,6 +200,7 @@ impl Kind {
                 | Self::Dog
                 | Self::Jory
                 | Self::Scarecrow
+                | Self::ToperHome
                 | Self::Villager(_)
         )
     }
@@ -513,6 +524,18 @@ fn spec(k: Kind) -> &'static Spec {
             mesh: "rc_body",
             scale: 1.0,
             radius: 0.75,
+            ..MADE
+        },
+        Kind::Windfall => &Spec {
+            mesh: "wf_apple",
+            scale: 1.0,
+            radius: 0.35,
+            ..MADE
+        },
+        Kind::Toper | Kind::ToperHome => &Spec {
+            mesh: "tp_body",
+            scale: 1.08,
+            radius: 0.60,
             ..MADE
         },
         Kind::Weathercock => &Spec {
@@ -1974,7 +1997,7 @@ impl Figure {
     }
     pub fn ignite(&mut self) {
         self.lit = true;
-        if self.kind == Kind::OldHarrow {
+        if matches!(self.kind, Kind::OldHarrow | Kind::Windfall) {
             let names: Vec<_> = self.beast.iter().flat_map(|b| b.parts.clone()).collect();
             let a = self.assets.clone();
             for (n, name) in std::iter::once(&mut self.body)
@@ -2014,6 +2037,7 @@ impl Figure {
 fn charred(name: &str) -> Option<&'static str> {
     Some(match name {
         "oh_body" => "oh_body_lit",
+        "wf_apple" => "wf_baked",
         "oh_neck" => "oh_neck_lit",
         "oh_head" => "oh_head_lit",
         "oh_tail" => "oh_tail_lit",

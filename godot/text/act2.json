@@ -130,5 +130,141 @@
  "note_shepherd": {
   "who": "In a shepherd's hut",
   "text": "It has been evening for forty days. The sheep have stopped going to bed, and so have I."
+ },
+ "jory_orchard": {
+  "who": "Jory Pell",
+  "text": "The big apples roll after you. They're only lonely. Don't hit them, there's something living inside."
+ },
+ "jory_apples": {
+  "who": "Jory Pell",
+  "text": "See? Or did you hit one? People always hit one."
+ },
+ "jory_fell_2": {
+  "who": "Jory Pell",
+  "text": "I saw that. It was mostly wasps, I think."
+ },
+ "aunt_up": {
+  "who": "Aunt Haw",
+  "text": "I've been up here since the evening began, dear. Would you see to those below? I'd come down, but they talk about me."
+ },
+ "aunt_needle": {
+  "who": "Aunt Haw",
+  "text": "I'm a thatcher, dear, I don't go anywhere without my needle. It's with the bees. They were the only ones I could trust with it."
+ },
+ "needle": {
+  "who": "",
+  "text": "The thatching needle"
+ },
+ "needle_do": {
+  "who": "",
+  "text": "It lies by the skeps. Bring it to the old woman in the tree"
+ },
+ "aunt_home": {
+  "who": "Aunt Haw",
+  "text": "From here I know the way in my sleep. Tell the boy his roof is a disgrace, and that I'm bringing straw."
+ },
+ "aunt": {
+  "who": "",
+  "text": "Aunt Haw"
+ },
+ "aunt_lead": {
+  "who": "",
+  "text": "Walk with her to the plank bridge"
+ },
+ "inn_aunt": {
+  "who": "Aunt Haw",
+  "text": "I've thatched half this village. The other half leaks. You bring the people, dear, I'll keep the weather off them."
+ },
+ "cellar_shelf": {
+  "who": "",
+  "text": "The last shelf"
+ },
+ "cellar_do": {
+  "who": "",
+  "text": "Stand here and look through it"
+ },
+ "letter_2": {
+  "who": "A letter, not sent",
+  "text": "Dear Mum and Dad, today I baked. It is more of a stone, but a warm one. There are guests now, with bells. Jory"
+ },
+ "note_picker": {
+  "who": "A picker's tally",
+  "text": "Two rows done, and the light has not moved. Picked them again to be sure. The same apples were back."
+ },
+ "note_press": {
+  "who": "Chalk on the press",
+  "text": "This barrel for the wedding. This one for the funeral. Do not ask which is the stronger."
+ },
+ "note_skeps": {
+  "who": "A slip under a skep",
+  "text": "Tell the bees when somebody dies, or they leave. We told them. They asked: which time?"
+ },
+ "note_cellar": {
+  "who": "Chalk on a cellar door",
+  "text": "Mind the big ones. They heard us talk about jam."
+ },
+ "jory_brook": {
+  "who": "Jory Pell",
+  "text": "You can only cross where it's flat, and on the long bridge. I'm not allowed on the long bridge. I made that rule myself."
+ },
+ "jory_toper": {
+  "who": "Jory Pell",
+  "text": "The round ones aren't cross. They swing at everybody. Let them stand by their friends."
+ },
+ "miller_meets": {
+  "who": "Berrin Holt",
+  "text": "I can grind you a sack, if you keep them off me for as long as it takes. Stop the wheel and the ford goes under. For a while."
+ },
+ "miller_done": {
+  "who": "Berrin Holt",
+  "text": "One sack. It's good flour, only it's from the year before, and so am I, by the look of it."
+ },
+ "hint_sluice": {
+  "who": "",
+  "text": "Stand by the sluice, and the wheel stops"
+ },
+ "grind": {
+  "who": "",
+  "text": "Keep the mill"
+ },
+ "grind_do": {
+  "who": "",
+  "text": "Hold the door, the sacks and the ford until the sack is ground"
+ },
+ "drunk": {
+  "who": "",
+  "text": "One Who Wants to Go Home"
+ },
+ "drunk_do": {
+  "who": "",
+  "text": "He won't strike anybody. Walk ahead of him to the village"
+ },
+ "drunk_home": {
+  "who": "",
+  "text": "He sits by the trough with a flower in his hat, and tells it everything."
+ },
+ "inn_miller": {
+  "who": "Berrin Holt",
+  "text": "There's an oven, and I've brought flour. The boy wanted to pay me. I took a button."
+ },
+ "letter_3": {
+  "who": "A letter, not sent",
+  "text": "Dear Mum and Dad, somebody asked how old I am and I said ten. Then I thought, I was ten last evening as well. Jory"
+ },
+ "note_miller": {
+  "who": "In the miller's hand",
+  "text": "The wheel goes on turning and I have run out of corn. I grind the husks again. It keeps the quiet out."
+ },
+ "note_bridge": {
+  "who": "Cut into the bridge rail",
+  "text": "Built by the parish. Thirty paces, no lamp. Whoever meets himself on it is asked to give way."
+ },
+ "note_washing": {
+  "who": "Pinned to a wash line",
+  "text": "Lost: one shirt, with somebody in it. Please return the shirt."
+ },
+ "note_jug": {
+  "who": "Scratched on a jug",
+  "text": "Filled at noon. Emptied by evening. It has been evening for forty days, and I am a careful man."
  }
 }

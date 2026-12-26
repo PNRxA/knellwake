@@ -104,6 +104,9 @@ pub struct Desc {
     /// what is mended step by step: mesh, x, z, yaw, there from so many steps on, and until so many
     #[serde(default)]
     grows: Vec<(String, f32, f32, f32, u8, u8)>,
+    /// the wheel of a mill: its hub. It turns as long as the first gate is open; shut, the brook stands over the ford
+    #[serde(default)]
+    wheel: Option<[f32; 3]>,
     /// hens: where they like to be, there from so many steps on
     #[serde(default)]
     hens: Vec<(f32, f32, u8)>,
@@ -258,6 +261,8 @@ struct Gate {
     /// 0 shut .. 1 open
     at: f32,
     open: bool,
+    /// not iron: water, it only has to rise a hand
+    low: bool,
 }
 const GATE: f32 = 2.6;
 
@@ -282,6 +287,8 @@ pub struct Area {
     /// what comes and goes with the steps of mending
     grown: Vec<(Gd<MeshInstance3D>, u8, u8)>,
     hens: Vec<Hen>,
+    /// the mill's wheel, how far it has turned, how fast it goes
+    wheel: Option<(Gd<MeshInstance3D>, f32, f32)>,
     /// walls of books that fall or have fallen
     fallen: Vec<Topple>,
 }
@@ -301,7 +308,8 @@ impl Gate {
         for m in &mut self.nodes {
             let p = m.get_position();
             // (Height on the pixel grid as well, or it would shimmer.)
-            let y = (-GATE * self.at * PPM).round() / PPM;
+            let deep = if self.low { 0.12 } else { GATE };
+            let y = (-deep * self.at * PPM).round() / PPM;
             m.set_position(V3::new(p.x, y, p.z));
             m.set_visible(self.at < 1.0);
         }
@@ -555,12 +563,20 @@ impl Area {
             mm.set_visible_instance_count(of.len() as i32);
         }
         let mut gates = Vec::new();
-        let bar = if desc.day > 0.5 && !desc.tide {
+        let wheel = desc.wheel.map(|[x, y, z]| {
+            let mut n = a.named("mill_wheel", 13.0, 39);
+            n.set_position(snap(V3::new(x, y, z)));
+            root.add_child(&n);
+            (n, 0.0, 1.0)
+        });
+        let bar = if desc.wheel.is_some() {
+            "flood"
+        } else if desc.day > 0.5 && !desc.tide {
             "hurdle"
         } else {
             "railing"
         };
-        for [x0, z0, x1, z1, _] in desc.gates.iter().copied() {
+        for [x0, z0, x1, z1, wide] in desc.gates.iter().copied() {
             let (dx, dz) = (x1 - x0, z1 - z0);
             let l = dx.hypot(dz);
             let n = (l / 2.25).round().max(1.0);
@@ -568,15 +584,21 @@ impl Area {
             let mut nodes = Vec::new();
             for i in 0..n as usize {
                 let u = (i as f32 + 0.5) / n;
-                let mut m = a.named(bar, 13.0, 40 + i);
+                let water = bar == "flood";
+                let mut m = a.named(bar, if water { 0.0 } else { 13.0 }, 40 + i);
                 root.add_child(&m);
                 let b = Basis::from_axis_angle(V3::UP, yaw)
-                    * Basis::from_scale(V3::new(l / n / 2.25, 1.55, 1.6));
+                    * Basis::from_scale(if water {
+                        V3::new(l / n / 2.25, 1.0, wide * 0.5)
+                    } else {
+                        V3::new(l / n / 2.25, 1.55, 1.6)
+                    });
                 let p = V3::new(x0 + dx * u, 0.0, z0 + dz * u);
                 m.set_transform(Transform3D::new(b, snap(p)));
                 nodes.push(m);
             }
             gates.push(Gate {
+                low: bar == "flood",
                 nodes,
                 at: 0.0,
                 open: false,
@@ -599,6 +621,7 @@ impl Area {
             fallen: vec![],
             grown,
             hens,
+            wheel,
         })
     }
     pub fn free(mut self) {
@@ -762,7 +785,7 @@ impl Area {
                 g.at += (to - g.at).clamp(-by, by);
                 g.put();
                 let n = fx.rng.below(g.nodes.len().max(1));
-                if let Some(m) = g.nodes.get(n) {
+                if let Some(m) = g.nodes.get(n).filter(|_| !g.low) {
                     let p = m.get_position();
                     fx.dust(V3::new(p.x, 0.0, p.z + 0.1), 1, 0.9, 1.2, false);
                 }
@@ -859,6 +882,21 @@ impl Area {
             f.tick(if still { (tk / 4.0).floor() * 4.0 } else { tk }, self.gust);
         }
         self.things.part(behind);
+        let turns = self.gates.first().is_none_or(|g| g.open);
+        if let Some((n, turned, speed)) = &mut self.wheel {
+            // (heavy: it needs a while to stand, and longer to go again)
+            let want = if turns { 1.0 } else { 0.0 };
+            *speed += (want - *speed).clamp(-0.6 * dt, 0.35 * dt);
+            *turned = (*turned + *speed * 0.8 * dt) % std::f32::consts::TAU;
+            // in key drawings, like everything
+            let a = (*turned * 24.0).floor() / 24.0;
+            n.set_basis(Basis::from_axis_angle(V3::RIGHT, a));
+            let p = n.get_position();
+            if *speed > 0.2 && fx.rng.unit() < dt * 4.0 * *speed {
+                let x = p.x + fx.rng.range(-0.4, 0.4);
+                fx.splash(V3::new(x, 0.1, p.z + 1.2), 2, 0.2, 0.9);
+            }
+        }
         for h in &mut self.hens {
             h.tick(t, dt, wardens);
         }

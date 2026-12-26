@@ -29,6 +29,9 @@ Only places with `after` have a single way in, with a gate: for bosses and steps
 | (`godot/stones/<map>.json`) | many small things that stand close together, as the painter of the picture has put them (props with `mesh`, `at`, `r`): made solid. Two in a row with a narrow gap move together to a couple; whatever still leaves less than 1.25 m, or stands on a path, where one fights, rests, talks or finds something, is left out. For the recipe's own seed only. The graveyard keeps 610 of 913 |
 | `people`, `hums` | as in an area, with `place` and `by` (metres from its middle) instead of `at` |
 | `events` | as in an area, with `place` instead of `points`, and names of places in `to` (`farm/1`: the second of its places for events) |
+| `brook {through, width}` | water all across the map, through places (their pieces bring the ford or the bridge) and points (0 to 1) |
+| `sluices` | gates with a `lever`, with `place`; `wall` and `lever.at` in metres from its middle |
+| `by` (of a wave of an event) | where they come from, in metres from the middle of the place |
 | `posts` (of a pack) | so many posts for Weathercocks around it (`perches` of the area; the looks get a `vane_post` on each) |
 | `ground` | the kind that covers all, and that of the trodden ways |
 
@@ -52,7 +55,15 @@ How dangerous it is: the part of their health a bot loses for each pack that ove
 | `undercroft` 3 | 196 x 164 | 219 | 406 | 21 % | 9 to 18 |
 | `belfry_court` 1 | 180 x 176 | 248 | 413 | 23 % | 11 to 18 |
 
-**Act 2.** `drove_road` (seed 6, 224 x 168 m): hurried 250 s, everywhere 377 s, 7 to 11 % lost a pack, 11 to 16 minutes for a person. `rowan_inn` is made by hand.
+**The maps of act 2**, measured in the same way.
+
+| Map, seed | Metres | Hurried, s | Everywhere, s | Lost a pack | Person, min |
+| --- | --- | --- | --- | --- | --- |
+| `drove_road` 6 | 224 x 168 | 226 | 424 | 12 % | 10 to 18 |
+| `orchards` 4 | 208 x 176 | 227 | 353 | 15 % | 10 to 15 |
+| `mill_brook` 4 | 220 x 172 | 380 | 472 | 12 % | 16 to 20 |
+
+`rowan_inn` and the side place `root_cellar` are made by hand.
 
 (What is lost a pack is the mean of seven runs; one run differs from the next by several percent.) One after the other (`nobody_leaves_the_levels_of_the_first_act_behind`): about 1700 s hurried and 3200 s everywhere, 75 to 140 minutes for a person; each map is entered at its own level or at most one off. `gatehouse` is made by hand (no enemies). The first cloister is the middle of the new one (piece `abbey`), its court is that of the belfry (`tools/maps/old`).
 `lane.rs` keeps what the first minutes promise: two Gaunts in sight at once, no words before the first blow, a full bell at the first Penitent, short lines. The files of the game have to be what the recipes make (`the_maps_are_made_of_their_recipes`): change the recipe, then `--keep`.

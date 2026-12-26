@@ -165,7 +165,8 @@ impl Bot {
                 "root" if off > 3.4 => return None,
                 "creel" if off > 2.6 => return None,
                 "shriekroot" | "wine_barrel" => return None,
-                _ if d.startles.is_some() => return None,
+                // (Better left alone.)
+                _ if d.startles.is_some() || d.key == "windfall" => return None,
                 // Whoever fetches others, and whoever keeps others from dying, comes first.
                 "novice" => off - 7.0,
                 "chorister" => off - 9.0,

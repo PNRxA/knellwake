@@ -48,6 +48,12 @@ pub struct Wild {
     pub lights: Option<Map<String, Value>>,
     /// The main way is a road with hedges on both sides, where no other path crosses.
     pub road: Option<Road>,
+    /// Water all across the map.
+    pub brook: Option<Brook>,
+    /// Gates that somebody shuts for a while (`LeverDef`): `place`, `wall` and `lever` with `at`, in
+    /// metres from its middle.
+    #[serde(default)]
+    pub sluices: Vec<Map<String, Value>>,
     /// What stands around between the places: a prop as in an area, without `at`, and `n` of them.
     #[serde(default)]
     pub strewn: Vec<Map<String, Value>>,
@@ -93,6 +99,65 @@ pub struct Road {
     pub fields: usize,
     #[serde(default = "skew")]
     pub skew: f32,
+}
+
+/// It goes through these: places (by key; there one gets across, their pieces see to that), or
+/// points of the map, 0 to 1 each way.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Brook {
+    pub through: Vec<Value>,
+    pub width: f32,
+}
+
+/// Pieces of water, from place to place.
+fn flows(
+    b: &Brook,
+    r: &Wild,
+    sites: &[Site],
+    places: &[Put],
+    rng: &mut Rng,
+) -> Result<Vec<Vec<V2>>, Fault> {
+    let mut line: Vec<(V2, f32)> = vec![];
+    for t in &b.through {
+        if let Some(k) = t.as_str() {
+            let i = r.places.iter().position(|p| p.key == *k);
+            let i = i.ok_or(format!("the brook: where is {k}?"))?;
+            line.push((places[i].by, sites[i].piece.land.unwrap_or(10.0) - 1.0));
+        } else {
+            let p: V2 = serde_json::from_value(t.clone()).map_err(|e| e.to_string())?;
+            line.push((v2(p.x * r.size.x, p.z * r.size.z), 0.0));
+        }
+    }
+    let mut all = vec![];
+    for two in line.windows(2) {
+        let ((a, from), (b_, to)) = (two[0], two[1]);
+        // (It comes to a place from above, and leaves it below.)
+        let (a, b_) = (a + v2(0.0, from), b_ - v2(0.0, to));
+        let long = a.dist(b_);
+        let n = (long / 5.0).ceil().max(2.0) as usize;
+        let bend = rng.range(-0.18, 0.18) * long;
+        let at = |k: usize| {
+            let t = k as f32 / n as f32;
+            let s = t * t * (3.0 - 2.0 * t);
+            v2(
+                a.x + (b_.x - a.x) * s + bend * (t * std::f32::consts::PI).sin().powi(2),
+                a.z + (b_.z - a.z) * t,
+            )
+        };
+        let (mut left, mut right) = (vec![], vec![]);
+        for k in 0..=n {
+            let along = (at((k + 1).min(n)) - at(k.saturating_sub(1))).unit().side();
+            let ends = k == 0 || k == n;
+            let wide = b.width / 2.0 * if ends { 1.0 } else { rng.range(0.85, 1.35) };
+            left.push(at(k) + along * wide);
+            right.push(at(k) - along * wide);
+        }
+        right.reverse();
+        left.extend(right);
+        all.push(left);
+    }
+    Ok(all)
 }
 
 fn first() -> u8 {
@@ -363,7 +428,21 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
             "key": site.piece.key, "court": def.key, "at": at(put.by), "mirrored": put.mirrored
         }));
     }
-    let gates: Vec<Value> = land
+    if let Some(b) = &r.brook {
+        let all = flows(b, r, &sites, &land.places, &mut rng)?;
+        for (list, into) in [("water", &mut area), ("masses", &mut art)] {
+            let of = into.entry(list).or_insert_with(|| json!([]));
+            let of = of.as_array_mut().ok_or("water")?;
+            of.extend(all.iter().map(|p| {
+                if list == "water" {
+                    poly(p)
+                } else {
+                    json!({ "kind": "water", "shape": poly(p) })
+                }
+            }));
+        }
+    }
+    let mut gates: Vec<Value> = land
         .doors
         .iter()
         .map(|d| {
@@ -372,6 +451,37 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
             json!({ "key": format!("to_{}", def.key), "wall": wall, "after": def.after })
         })
         .collect();
+
+    for s in &r.sluices {
+        let mut s = s.clone();
+        let k = s
+            .remove("place")
+            .and_then(|p| Some(p.as_str()?.to_string()));
+        let k = k.ok_or("a sluice without a place")?;
+        let i = r
+            .places
+            .iter()
+            .position(|p| p.key == k)
+            .ok_or(format!("where is {k}?"))?;
+        let put = land.places[i];
+        let of = |v: &Value| -> Result<V2, Fault> {
+            serde_json::from_value(v.clone()).map_err(|e| e.to_string())
+        };
+        let wall: Vec<f32> =
+            serde_json::from_value(s["wall"].clone()).map_err(|e| e.to_string())?;
+        let [x0, z0, x1, z1, thick] = wall[..] else {
+            return Err(format!("{k}: a wall has five numbers"));
+        };
+        let (a, b) = (put.at(v2(x0, z0)), put.at(v2(x1, z1)));
+        s.insert(
+            "wall".into(),
+            json!([short(a.x), short(a.z), short(b.x), short(b.z), short(thick)]),
+        );
+        let lever = of(&s["lever"]["at"])?;
+        s["lever"]["at"] = at(put.at(lever));
+        s.insert("after".into(), json!([]));
+        gates.push(Value::Object(s));
+    }
 
     let first = land.places[0];
     let start = first.at(sites[0]
@@ -968,6 +1078,15 @@ fn event(
     {
         for s in w.as_array_mut().into_iter().flatten() {
             let s = s.as_object_mut().ok_or("a wave of an event")?;
+            // (`by`: metres from the middle of the place.)
+            if let Some(by) = s.remove("by") {
+                let by: V2 = serde_json::from_value(by).map_err(|e| e.to_string())?;
+                let i = index(names[0].split('/').next().unwrap_or("")).ok_or("a wave: where?")?;
+                s.insert(
+                    "at".into(),
+                    at(ground.free(places[i].at(by), 0.75, u32::MAX)),
+                );
+            }
             if !s.contains_key("at") {
                 let p = spot(names[0], 0)?;
                 s.insert(

@@ -1,0 +1,61 @@
+{
+  "id": 22, "act": 2, "key": "orchards", "name": "The Orchards", "level": 10, "danger": 1.8, "pieces": "act2", "seed": 4, "secs": [150, 480],
+  "size": [208, 176],
+  "ground": ["orchard", "mud"],
+  "masses": { "thicket": 9, "rock": 2, "building": 1 },
+  "places": [
+    {"key": "gate", "piece": "orchard_gate", "near": [0.06, 0.3], "way": true, "fire": true},
+    {"key": "rows", "piece": "apple_rows", "near": [0.26, 0.2], "way": true},
+    {"key": "far_rows", "piece": "apple_rows", "near": [0.12, 0.84], "way": true},
+    {"key": "yard", "piece": "scarecrow_yard", "near": [0.34, 0.62], "way": true},
+    {"key": "ladder", "piece": "high_ladder", "near": [0.52, 0.36], "way": true, "fire": true},
+    {"key": "press", "piece": "press_yard", "near": [0.66, 0.1], "way": true},
+    {"key": "slope", "piece": "windfall_slope", "near": [0.7, 0.64], "way": true},
+    {"key": "corner", "piece": "bare_field", "near": [0.9, 0.88], "way": true},
+    {"key": "bridge", "piece": "plank_bridge", "near": [0.93, 0.3], "way": true, "fire": true},
+    {"key": "skeps", "piece": "skeps", "near": [0.44, 0.06]},
+    {"key": "cellar", "piece": "cellar", "near": [0.5, 0.92]}
+  ],
+  "packs": [
+    {"key": "first", "at": "rows/0", "left": 1, "waves": [[{"foe": "windfall", "n": 7, "within": 5, "more": false}, {"foe": "stookling", "n": 6, "within": 3}]], "new": ["windfall"]},
+    {"key": "lost_rows", "at": "far_rows/0", "mood": "asleep", "left": 2, "waves": [[{"foe": "stookling", "n": 12, "within": 5}, {"foe": "windfall", "n": 6, "within": 6, "more": false}]]},
+    {"key": "still", "at": "yard", "left": 1, "waves": [[{"foe": "tatterjack", "n": 1, "within": 4, "posed": true, "more": false}, {"foe": "stookling", "n": 8, "within": 3}]], "new": ["tatterjack"]},
+    {"key": "pickers", "mood": "busy", "left": 2, "waves": [[{"foe": "gaunt", "n": 10, "within": 3.5}, {"foe": "windfall", "n": 4, "within": 4, "more": false}]]},
+    {"key": "under", "at": "ladder", "left": 1, "waves": [[{"foe": "windfall", "n": 9, "within": 4.5, "more": false}, {"foe": "mourner", "n": 2, "within": 2, "place": "far"}, {"foe": "gaunt", "n": 8, "within": 3}]]},
+    {"key": "carters", "mood": "walks", "left": 1, "waves": [[{"foe": "drover", "n": 2, "within": 1.5}, {"foe": "strawbeast", "n": 3, "within": 2.5, "more": false}, {"foe": "stookling", "n": 7, "within": 3}]]},
+    {"key": "press", "at": "press/0", "left": 2, "waves": [[{"foe": "tatterjack", "n": 2, "within": 3}, {"foe": "stookling", "n": 8, "within": 3.5}], [{"foe": "drover", "n": 1, "within": 1, "place": "far"}, {"foe": "gaunt", "n": 7, "within": 3, "buried": true, "place": "behind"}]]},
+    {"key": "vane", "posts": 3, "left": 1, "waves": [[{"foe": "weathercock", "n": 2, "within": 1, "more": false}, {"foe": "windfall", "n": 5, "within": 5, "more": false}, {"foe": "stookling", "n": 8, "within": 3}]]},
+    {"key": "slope", "at": "slope", "left": 2, "waves": [[{"foe": "windfall", "n": 14, "within": 7, "more": false}, {"foe": "stookling", "n": 6, "within": 3, "lit": true}, {"foe": "tatterjack", "n": 1, "within": 1, "place": "far"}]]},
+    {"key": "jacks", "at": "corner", "waves": [[{"foe": "tatterjack", "n": 3, "within": 5, "posed": true, "more": false}, {"foe": "stookling", "n": 7, "within": 3}]]},
+    {"key": "last", "at": "bridge", "left": 3, "waves": [[{"foe": "tatterjack", "n": 2, "within": 2}, {"foe": "stookling", "n": 10, "within": 4}], [{"foe": "drover", "n": 2, "within": 2, "place": "far"}, {"foe": "strawbeast", "n": 3, "within": 3, "place": "far", "more": false}, {"foe": "windfall", "n": 5, "within": 5, "more": false}, {"foe": "gaunt", "n": 7, "within": 3, "place": "left"}]]},
+    {"key": "bees", "at": "skeps", "left": 1, "waves": [[{"foe": "windfall", "n": 6, "within": 4, "more": false}, {"foe": "mourner", "n": 3, "within": 2}, {"foe": "gaunt", "n": 7, "within": 3}]]},
+    {"key": "digging", "at": "cellar", "off": true, "mood": "busy", "left": 1, "waves": [[{"foe": "gaunt", "n": 9, "within": 3}, {"foe": "penitent", "n": 1, "within": 1}]]},
+    {"key": "wedding", "mood": "walks", "left": 1, "waves": [[{"foe": "gaunt", "n": 9, "within": 3}, {"foe": "mourner", "n": 2, "within": 2}]]},
+    {"key": "ladders", "mood": "asleep", "left": 2, "waves": [[{"foe": "stookling", "n": 11, "within": 4}, {"foe": "windfall", "n": 4, "within": 5, "more": false}]]},
+    {"key": "strays_c", "off": true, "mood": "busy", "waves": [[{"foe": "drover", "n": 2, "within": 2}, {"foe": "strawbeast", "n": 4, "within": 3, "more": false}, {"foe": "gaunt", "n": 6, "within": 3}]]},
+    {"key": "strays_d", "off": true, "waves": [[{"foe": "tatterjack", "n": 2, "within": 2}, {"foe": "stookling", "n": 6, "within": 3}]]},
+    {"key": "strays", "off": true, "mood": "walks", "waves": [[{"foe": "stookling", "n": 9, "within": 2.5}]]},
+    {"key": "strays_b", "off": true, "posts": 3, "waves": [[{"foe": "weathercock", "n": 1, "within": 1, "more": false}, {"foe": "gaunt", "n": 8, "within": 3}]]}
+  ],
+  "events": [
+    { "key": "needle", "name": "act2/needle", "text": "act2/needle_do", "place": "skeps", "radius": 3, "keep": 9999, "story": true, "gold": 16, "carry": { "to": "ladder" } },
+    { "key": "home", "name": "act2/aunt", "text": "act2/aunt_lead", "place": "ladder", "radius": 4, "keep": 9999, "story": true, "gold": 30, "gives": "charm", "after": ["needle"], "lead": { "foe": "villager_a", "to": "bridge", "near": 10 } }
+  ],
+  "people": [
+    { "who": "jory", "place": "gate", "by": [-3, -3], "yaw": 60, "says": [
+      { "text": "act2/jory_orchard" }, { "text": "act2/jory_apples", "after": ["first"] }, { "text": "act2/jory_fell_2", "after": ["first"], "fallen": true } ] },
+    { "who": "villager_a", "place": "ladder", "by": [0, -4.4], "yaw": 180, "until": ["needle"], "says": [ { "text": "act2/aunt_up" }, { "text": "act2/aunt_needle", "after": ["under"] } ] },
+    { "who": "villager_a", "place": "bridge", "by": [7, -3], "yaw": 200, "after": ["home"], "says": [ { "text": "act2/aunt_home" } ] }
+  ],
+  "lights": { "mesh": "smudge_pot", "r": 0.3 },
+  "road": { "kind": "mud", "width": 4, "hedge": "hedge_gold", "off": [6.4, 8.4], "long": [11, 22], "gap": [6, 11], "fields": 16, "skew": 0.1 },
+  "strewn": [ { "mesh": "apple_tree_a", "r": 0.5, "n": 34 }, { "mesh": "apple_tree_b", "r": 0.5, "n": 26 }, { "mesh": "apple_heap", "r": 0.8, "n": 8 }, { "mesh": "basket_stack", "r": 0.4, "n": 8 } ],
+  "finds": { "chest": 6, "shrine": 2, "note": 4, "gold": 10, "pot": 14 },
+  "notes": ["act2/letter_2", "act2/note_picker", "act2/note_press", "act2/note_skeps"],
+  "ways": [
+    { "place": "gate", "to": "rowan_inn", "arrive": [34, 24] },
+    { "place": "cellar", "to": "root_cellar", "arrive": [13, 13] },
+    { "place": "bridge", "to": "mill_brook", "arrive": [20, 67], "after": ["home", "last"] }
+  ],
+  "art": { "wetness": 0.02, "weather": { "leaves": 24 } }
+}

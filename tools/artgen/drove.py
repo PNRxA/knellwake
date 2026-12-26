@@ -4,7 +4,9 @@ import zlib
 import numpy as np
 import land,openland
 # low sun in the west, long shadows; nothing here is dark
-DAY=dict(rowan_inn=dict(title='The Rowan Inn',moon=[-.74,.47,-.48],margin=[9,11,9,7],look=dict(moon_tint=[1.0,.86,.55],fog_color=[.90,.75,.50],shaft_color=[0,0,0]),fog=dict(inner=0.,outer=9.,amount=.7),weather=dict(straw=14)),
+DAY=dict(orchards=dict(moon=[-.66,.56,-.50],margin=[11,13,11,7],look=dict(moon_tint=[1.0,.86,.55],fog_color=[.90,.76,.52],shaft_color=[0,0,0]),fog=dict(inner=0.,outer=9.,amount=.7)),
+    mill_brook=dict(moon=[-.70,.55,-.46],margin=[11,13,11,7],look=dict(moon_tint=[1.0,.93,.74],fog_color=[.74,.80,.72],shaft_color=[0,0,0]),fog=dict(inner=0.,outer=9.,amount=.7)),
+    rowan_inn=dict(title='The Rowan Inn',moon=[-.74,.47,-.48],margin=[9,11,9,7],look=dict(moon_tint=[1.0,.86,.55],fog_color=[.90,.75,.50],shaft_color=[0,0,0]),fog=dict(inner=0.,outer=9.,amount=.7),weather=dict(straw=14)),
     drove_road=dict(moon=[-.74,.47,-.48],margin=[11,13,11,7],look=dict(moon_tint=[1.0,.86,.55],fog_color=[.90,.75,.50],shaft_color=[0,0,0]),fog=dict(inner=0.,outer=9.,amount=.7)))
 BAY=2.25
 def day(name,A):
@@ -21,20 +23,22 @@ def build(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights
         s=g['shape']
         if g['kind']=='drove' and 'wall' in s: x0,z0,x1,z1,w=s['wall']; droves.append((np.array([[x0,z0],[x1,z1]],float),w,'drove'))
         if g['kind'] in('mud','earth','cobble'):
-            if 'circle' in s: (earth if g['kind']=='earth' else mud).append([s['circle'][:2],s['circle'][2]])
+            if 'wall' in s: x0,z0,x1,z1,w=s['wall']; lines.append((np.array([[x0+w/2,z0],[x1-w/2,z1]] if abs(x1-x0)>w else [[x0,z0],[x1,z1]],float),w))
+            elif 'circle' in s: (earth if g['kind']=='earth' else mud).append([s['circle'][:2],s['circle'][2]])
             elif g['kind']=='cobble': p=np.array(shape(s),float); A.setdefault('courts',[]).append(dict(rect=[*n2(*p.min(0)),*n2(*p.max(0))],floor='yard'))
             else:
                 p=np.array(shape(s),float); (x0,z0),(x1,z1)=p.min(0),p.max(0); w=min(x1-x0,z1-z0); long=(x1-x0)>(z1-z0); lines.append((np.array([[x0+w/2-.1,(z0+z1)/2],[x1-w/2+.1,(z0+z1)/2]] if long else [[(x0+x1)/2,z0+w/2-.1],[(x0+x1)/2,z1-w/2+.1]]),w*1.05))
     bands=[]; tracks=[]
     for i,(P,w,kind) in enumerate(droves):
-        t=np.concatenate([[0],np.cumsum(np.hypot(*np.diff(P,axis=0).T))]); u=np.arange(0,t[-1]+.6,.9); c=np.stack([np.interp(u,t,P[:,0]),np.interp(u,t,P[:,1])],1); d=np.gradient(c,axis=0); d/=np.hypot(*d.T)[:,None]+1e-9; m=np.stack([-d[:,1],d[:,0]],1)
+        t=np.concatenate([[0],np.cumsum(np.hypot(*np.diff(P,axis=0).T))]); u=np.linspace(0,t[-1],max(3,int(t[-1]/.9)+1)); c=np.stack([np.interp(u,t,P[:,0]),np.interp(u,t,P[:,1])],1); d=np.gradient(c,axis=0); d/=np.hypot(*d.T)[:,None]+1e-9; m=np.stack([-d[:,1],d[:,0]],1)
         if kind!='drove': lines.append((c,w)); continue
         bands.append([np.round(c,2).tolist(),round(float(w)+1.2,2)]); n=max(2,int(round((w+1.)/1.9)))
         for j in range(n):       # cattle go one behind the other, and never quite where the last herd went
             o=(j-(n-1)/2)*1.9; off=o+.75*np.sin(u*.19+j*2.1+i)+.22*np.sin(u*.53+j*1.3); tracks.append([n2_(c+m*off[:,None]),round(float(r.uniform(.42,.85)),2)])
-    A.setdefault('features',{})['paths']=[dict(via=n2_(c),w=round(w,2)) for c,w in lines]+[dict(via=[[x,z],[x+.4,z]],w=1.7*R) for (x,z),R in earth+mud]
-    geo=dict(geo,patches=[dict(kind='stubble',shape=g['shape']) for g in A['ground'] if g['kind']=='stubble'],water=[dict(poly=m['shape']['poly']) for m in A.get('masses',[]) if m['kind']=='water'] or geo.get('water',[]))
-    A['north']=A['south']=A['side']='none'; D=land.build(A,geo,name,out,walk,[],shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights,wicks,put,inpoly,cx,cz); L=D['ground']['land']; L['droves']=bands; L['tracks']=tracks
+    if name!='drove_road': lines=[(c,w*(.55 if w<4 else .72)) for c,w in lines]
+    A.setdefault('features',{})['paths']=[dict(via=n2_(c),w=round(w,2)) for c,w in lines]+[dict(via=[[x,z],[x+.4,z]],w=(1.7 if name=='drove_road' else 1.15)*R) for (x,z),R in earth+mud]
+    geo=dict(geo,patches=[dict(kind='stubble',shape=g['shape']) for g in A['ground'] if g['kind']=='stubble'],water=[dict(poly=p) for p in brook([np.array(m['shape']['poly'],float) for m in A.get('masses',[]) if m['kind']=='water'],SHALLOWS.get(name,[]),inpoly)] or geo.get('water',[]))
+    A['north']=A['south']=A['side']='none'; D=land.build(A,geo,name,out,walk,[],shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights,wicks,put,inpoly,cx,cz); L=D['ground']['land']; L['droves']=bands; L['shallows']=SHALLOWS.get(name,[]); L['fords']=FORDS.get(name,[]); L['orchards']=[np.round(np.array(shape(g['shape']),float),2).tolist() for g in A['ground'] if g['kind']=='orchard']; L['tracks']=tracks
     # ---------------------------------------------------------------- hedges, copses, the rim
     hedge=lambda xa,za,xb,zb,h:L['hedges'].append(n2(xa,za,xb,zb,h)); tuft=lambda x,z,n,sp,dry:L['tufts'].append(n2(x,z)+[int(n),round(float(sp),2),int(dry)])
     for h in A.get('hedges',[]):
@@ -48,7 +52,7 @@ def build(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights
             x_,z_=x+r.uniform(-.3,.3),z+r.uniform(-.25,.25); d=f(x_,z_)
             if not -4.8<d<-.55: continue
             k=what(x_,z_)
-            if k in('building','water'): continue
+            if k in('building','water','rock'): continue
             front=max(f(x_,z_-u) for u in(1.2,2.2,3.2))>0; a=r.uniform(-.5,.5); e=(.85*np.cos(a),.85*np.sin(a)); hedge(x_-e[0],z_-e[1],x_+e[0],z_+e[1],r.uniform(.75,.95) if front else r.uniform(1.15,1.5) if d>-1.3 else r.uniform(1.7,2.3))
             if d<-1.6 and not front and r.random()<.30 and all(np.hypot(x_-a_,z_-b_)>3.3 for a_,b_ in trees):
                 trees.append((x_,z_)); s=r.uniform(.8,1.12); m='rowan_a' if r.random()<.7 else 'rowan_b'; put(m,x_,z_,int(r.integers(360)),*[round(s,2)]*3); L['trees'].append(n2(x_,z_,s)+[int(m=='rowan_a')])
@@ -57,7 +61,7 @@ def build(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights
         g=[(f(x,z),x,z) for x in np.arange(p[:,0].min()+.5,p[:,0].max(),.7) for z in np.arange(p[:,1].min()+.5,p[:,1].max(),.7) if inside(p,x,z)]; _,x,z=min(g); put('rowan_a',x,z,20,.95,.95,.95); L['trees'].append(n2(x,z,.95)+[1]); trees.append((x,z))
     # ---------------------------------------------------------------- a cottage whose roof has gone: walls all round, a birch in the parlour
     for k,p in masses:
-        if k!='building': continue
+        if k!='building' or name!='drove_road': continue
         q_=[]
         for a,b in zip(p,np.roll(p,-1,0)):       # along every edge, a little within
             L_=float(np.hypot(*(b-a)))
@@ -77,14 +81,63 @@ def build(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights
             [tuft(r.uniform(x0+.8,x1-.8),r.uniform(z0+.8,z1-.6),6,.4,r.random()<.4) for _ in range(int((x1-x0)*(z1-z0)/2.2))]
         c=p.mean(0)
         if np.ptp(p[:,0])>3.5 and np.ptp(p[:,1])>3.5 and inside(p,*c): put('rowan_b',*c,40,.8,.8,.8); L['trees'].append(n2(*c,.8)+[0])
+    if name!='drove_road': mill(A,geo,name,put,L,lights,r,f,D)
     # ---------------------------------------------------------------- what lies about, and what one remembers
     taken=[(p['at'][0],p['at'][1],p.get('r',.4)+.3) for p in geo.get('props',[])]; free=lambda x,z,m:all((x-a)**2+(z-b)**2>(m+c)**2 for a,b,c in taken)
-    way=[np.array(p['at'],float) for p in A.get('pieces',[])][:6]; openland.wayside(name,A,geo,place,lights,f,free,taken,r,X0,Z0,WX,WZ,put,[p for p,w,k in droves if len(p)>2],way)
+    wet=[np.array(q['poly']) for q in geo.get('water',[])]; dry=lambda x,z:-9. if any(inside(p,x,z) for p in wet) or any(a[0]-.5<x<a[2]+.5 and a[1]-.5<z<a[3]+.5 for a in L['shallows']) or any(q[0]<x<q[2] and q[1]<z<q[3] for q in L.get('floors',[])) else f(x,z)
+    for t in [t for t in L['trees'] if t[3]==2]:
+        for _ in range(6):
+            x,z=t[0]+r.uniform(-1.7,1.7),t[1]+r.uniform(-.4,1.6)
+            if dry(x,z)>.5: put('apples_lie',x,z,int(r.integers(360))); break
+    L['feet']=[q for q in L['feet'] if not any(a[0]<q[0]<a[2] and a[1]-.3<q[1]<a[3]+.3 for a in L.get('floors',[]))]
+    if name=='orchards': put('apple_tree_a',108,142.7,40,.8)      # on the hill of the cellar
+    way=[np.array(p['at'],float) for p in A.get('pieces',[])][:6]; openland.wayside(name,A,geo,place,lights,dry,free,taken,r,X0,Z0,WX,WZ,put,[p for p,w,k in droves if len(p)>2],way)
     for c,w in tracks[::2]:
         for i in range(6,len(c)-2,31):
             x,z=np.array(c[i])+r.normal(0,.5,2)
             if f(x,z)>.6: put('ribbon_lost' if r.random()<.2 else 'straw_blown',x,z,int(r.integers(-30,30)))
     print(len(tracks),'tracks',len(L['hedges']),'bushes',len(L['trees']),'trees'); return D
+# where the brook runs over stones and one gets across: the water goes on, thin and bright; and the stones one steps on
+SHALLOWS=dict(mill_brook=[[96.8,23.8,107.2,32.2],[102.6,144.8,113.4,152.4]]); FORDS=dict(mill_brook=[[102,28,8.6],[108,148.6,8.6]])
+def brook(ps,fords,inpoly):
+    """pieces that lie end to end become one water with soft banks"""
+    if not ps: return []
+    from scipy import ndimage as nd; from matplotlib import pyplot as plt
+    a=np.concatenate(ps); x0,z0=a.min(0)-3; x1,z1=a.max(0)+3; q=.25; X,Z=np.meshgrid(np.arange(x0,x1,q),np.arange(z0,z1,q)); m=np.zeros(X.shape,bool)
+    for p in ps: m|=inpoly(p,X,Z)
+    for f in fords: m|=(X>f[0]+.6)&(X<f[2]-.6)&(Z>f[1])&(Z<f[3])
+    m=nd.binary_closing(m,iterations=4); s=nd.gaussian_filter(m.astype(float),2.4); c=plt.contour(X,Z,s,[.5]); out=[p[::5] for p in c.allsegs[0] if len(p)>40]; plt.close('all'); return [np.round(p,2).tolist() for p in out]
+def mill(A,geo,name,put,L,lights,r,f,D):
+    """houses that still have their roofs, the mill with its wheel, a ledge of rock"""
+    roofs=[]; n2=lambda *v:[round(float(x),2) for x in v]
+    def house(x0,z0,x1,z1,mods,h,roof,side):
+        w=x1-x0; n=max(1,round(w/BAY)); s=w/n/BAY; d=(z1-z0)/2; rise=min(.40*d,1.9)
+        for i in range(n): x=x0+(i+.5)*w/n; put(mods[i%len(mods)],x,z1-.20,0,s,1,1,h-.2); roofs.append([roof,n2(x,h,z1+.16),n2(s,rise,d+.16),h]); roofs.append(['ridge',n2(x,h+rise*.96,(z0+z1)/2),n2(s,1,1),h+rise-.4])
+        m=max(1,round((z1-z0)/BAY)); [put(side,x,z0+(i+.5)*(z1-z0)/m,0,1,1,(z1-z0)/m/BAY,.9) for i in range(m) for x in(x0+.16,x1-.16)]; roofs.append(['chimney',n2(x1-1.6,h+rise*.6,(z0+z1)/2+.5),[1,1,1],h+rise])
+        L['walls']+=[n2(x0,z1,x1,z1,h),n2(x1,z0,x1,z1,h+.6),n2(x0,(z0+z1)/2,x1,(z0+z1)/2,h+rise)]
+    for k,p in [(m['kind'],np.array(m['shape']['poly'],float)) for m in A.get('masses',[]) if 'poly' in m['shape']]:
+        (x0,z0),(x1,z1)=p.min(0),p.max(0)
+        if k=='building':
+            if name=='orchards': house(x0,z0,x1,z1,['barn','barn_door','barn','barn'],3.1,'shingles','inn_side')
+            elif x0<140:
+                house(x0,z0,x1,z1,['mill_wall','mill_wall_b','mill_door','mill_wall_b','mill_wall'],2.78,'shingles','mill_side'); x,z=x0-.95,(z0+z1)/2+1.0; D['wheel']=[round(x,2),1.34,round(z,2)]; put('mill_stand',x,z)
+                lights.append(dict(p=[round(x0+3.4,2),1.6,round(z1+.6,2)],r=2.6,s=2.0,k=1,cast=0,flick=0))
+            else: house(x0,z0,x1,z1,['house','house_lit','house_door','house_lit'],2.92,'shingles','sidewall')
+        if k=='rock' and len(p)>8:
+            for j,z in enumerate(np.arange(z0+.5,z1,1.45)):
+                for x in np.arange(x0+.5+(j%2)*.9,x1,1.9):
+                    x_,z_=x+r.uniform(-.2,.2),z+r.uniform(-.2,.2)
+                    if f(x_,z_)<-.55: s=r.uniform(.8,1.1); t=r.uniform(.6,1.2) if max(f(x_,z_-u) for u in(1.2,2.2))<=0 else r.uniform(.35,.5); put('boulder_a' if r.random()<.5 else 'boulder_b',x_,z_,int(r.integers(360)),round(s,2),round(t,2),round(s,2),1.3 if t>.6 else 0)
+    D['roofs']=roofs
+    if name=='mill_brook': from kit import RAMP; L['tones']['water']=RAMP['weed']      # peat-green under the willows: nothing of the sea in it
+    for g in A.get('ground',[]):         # a bridge: planks across, a beam at either side
+        if g['kind']=='planks': p=np.array(g['shape']['poly'],float); a,b=p.min(0),p.max(0); L.setdefault('floors',[]).append([*n2(*a),*n2(*b),2])
+    for q in geo.get('water',[]) if name=='mill_brook' else []:
+        for x,z in np.array(q['poly'])[::6]:
+            if f(x,z)>-1.2 and r.random()<.30 and not any(a[0]-1<x<a[2]+1 and a[1]-1<z<a[3]+1 for a in L['shallows']): put('reeds',x+r.uniform(-.3,.3),z+r.uniform(-.3,.3),int(r.integers(360)))
+        for x,z in np.array(q['poly'])[3::11]:
+            c=np.array([102.,z]); e=(c-[x,z]); e=e/(np.hypot(*e)+1e-6)*r.uniform(1.0,1.8)
+            if f(x+e[0],z+e[1])<-.6 and r.random()<.5: put('lilies',x+e[0],z+e[1],int(r.integers(360)))
 def n2_(c): return [[round(float(x),2),round(float(z),2)] for x,z in c]
 
 def inn(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights,wicks,put,inpoly,cx,cz):
