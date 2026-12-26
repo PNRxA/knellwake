@@ -5,7 +5,7 @@ use knell_protocol::{AreaState, EventState, Item};
 use knell_sim::loot::describe;
 use knell_sim::{Content, FindKind, Hero, Mirror, Place, V2, open_nodes, v2};
 
-use super::menus::{Do, Facts, Screen, head, looks, rarity_color, sheet, slot_icon};
+use super::menus::{Do, Facts, Screen, head, item_icon, looks, rarity_color, sheet};
 use super::ui::Pen;
 use crate::logic::atlas::{self, Next, Seen};
 use crate::logic::bag;
@@ -1164,8 +1164,7 @@ fn grid(
         }
         p.plate(cx, cy, 25.0, 25.0, if h.on { BONE } else { c });
         let Some(item) = item else { continue };
-        let slot = describe(&f.content.loot, item).map(|d| d.slot);
-        p.icon(slot.map_or("item", slot_icon), cx + 2.0, cy + 2.0);
+        p.icon(&item_icon(p.hud, f.content, item), cx + 2.0, cy + 2.0);
         p.fill(cx + 2.0, cy + 21.0, 21.0, 2.0, c, 1.0);
         if h.on {
             on = Some((from + i, h.hit));

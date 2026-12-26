@@ -404,6 +404,9 @@ impl Hud {
         self.text(o, f, (x - w / 2.0).round(), y, s, c, true);
     }
     /// part: how much of the icon from the bottom, 1 = all
+    pub fn has_icon(&self, n: &str) -> bool {
+        self.icons.contains_key(n)
+    }
     pub fn icon(&self, o: &mut Vec<Op>, n: &str, x: f32, y: f32, part: f32, c: Color) {
         if let Some(i) = self.icons.get(n) {
             let cut = (i[3] * (1.0 - part)).round();

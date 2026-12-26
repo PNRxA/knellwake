@@ -844,6 +844,17 @@ fn pause(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
     p.hints(&[(accept(p), "Choose"), (back(p), "Go on")]);
 }
 
+/// Every kind of thing has a picture of its own, and so has every relic: `t_` and its key in `loot.json`. Where one is missing
+/// (or this version does not know the thing) it is that of its place.
+pub fn item_icon(hud: &crate::view::hud::Hud, c: &Content, i: &knell_protocol::Item) -> String {
+    let relic = c.loot.relics.iter().find(|r| r.id == i.relic && r.id != 0);
+    let base = c.loot.bases.iter().find(|b| b.id == i.base);
+    let key = relic.map(|r| &r.key).or(base.map(|b| &b.key));
+    let own = key.map(|k| format!("t_{k}")).filter(|n| hud.has_icon(n));
+    let slot = || describe(&c.loot, i).map_or("item", |d| slot_icon(d.slot));
+    own.unwrap_or_else(|| slot().into())
+}
+
 pub fn slot_icon(s: Slot) -> &'static str {
     match s {
         Slot::Weapon => "weapon",
@@ -911,40 +922,34 @@ pub fn sheet(
         bag::slot_name(d.slot).to_lowercase(),
         item.level
     );
-    p.text(Face::Small, x, at, &kind, DIM);
+    p.text(face, x, at, &kind, DIM);
     at += 6.0;
     p.fill(x, at, w, 1.0, BRASS, 1.0);
     at += 13.0;
-    for (i, (s, v)) in d.stats.iter().enumerate() {
-        p.text(
-            face,
-            x + 2.0,
-            at,
-            &bag::stat_line(*s, *v),
-            if i == 0 { BONE } else { PALE },
-        );
+    // The sum of each, as in the comparison below; what a thing of this kind always has comes first and has a mark.
+    for (i, (s, v)) in bag::sums(&d).into_iter().enumerate() {
+        if i == 0 {
+            p.fill(x, at - 5.0, 3.0, 3.0, GOLD, 1.0);
+        }
+        let c = if i == 0 { BONE } else { PALE };
+        p.text(face, x + 6.0, at, &bag::stat_line(s, v), c);
         at += step;
     }
-    let relic = loot.relics.iter().find(|r| r.id == item.relic && r.id != 0);
-    if let Some(r) = relic {
+    if let Some(t) = &d.text {
         at += 2.0;
-        at += p.lines(x + 2.0, at, w - 2.0, &r.text, c);
+        at += p.lines_of((face, step), (x, at, w), t, c);
     }
     if let Some(o) = &old {
         at += 4.0;
-        at += p.lines(x, at, w, &format!("Instead of {}", o.name), DIM) + step - 11.0;
+        let s = format!("Instead of {}", o.name);
+        at += p.lines_of((face, step), (x, at, w), &s, DIM);
         let all = bag::compare(&d, Some(o));
         if all.is_empty() {
-            p.text(Face::Small, x + 2.0, at, "just the same", DIM);
+            p.text(face, x + 6.0, at, "just the same", DIM);
         }
         for (s, v) in all {
-            p.text(
-                face,
-                x + 2.0,
-                at,
-                &bag::change_line(s, v),
-                if v > 0.0 { GREEN } else { HOT },
-            );
+            let c = if v > 0.0 { GREEN } else { HOT };
+            p.text(face, x + 6.0, at, &bag::change_line(s, v), c);
             at += step;
         }
     }
@@ -997,8 +1002,8 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &Settings, out: &mut 
     let big = z.zoom > 1.0;
     // Who wears all this, what they wear, what they carry, and the thing looked at.
     let (fw, ww, high) = match (big, z.wide > 600.0) {
-        (true, _) => (206.0, 178.0, 380.0),
-        (_, true) => (124.0, 118.0, 256.0),
+        (true, _) => (222.0, 172.0, 380.0),
+        (_, true) => (138.0, 108.0, 256.0),
         _ => (0.0, 118.0, 176.0),
     };
     let w = z.wide;
@@ -1021,7 +1026,9 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &Settings, out: &mut 
         let item = bag::worn(f.content, hero, *s);
         let h = p.spot(wx + 5.0, y, ww - 10.0, row - 3.0);
         let c = item.as_ref().map_or(0x2a3348, |i| rarity_color(i.rarity));
-        place(p, wx + 5.0, y, z, Some((slot_icon(*s), c)), h.on);
+        let icon = item.as_ref().map(|i| item_icon(p.hud, f.content, i));
+        let icon = icon.as_deref().unwrap_or(slot_icon(*s));
+        place(p, wx + 5.0, y, z, Some((icon, c)), h.on);
         if item.is_none() {
             let side = z.cell - 4.0;
             p.fill(wx + 6.0, y + 1.0, side, side, PANEL, 0.72);
@@ -1075,12 +1082,11 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &Settings, out: &mut 
         let h = p.spot(cx, cy, z.cell - 2.0, z.cell - 2.0);
         let item = hero.save.pack.get(i);
         p.ui.names[h.index] = format!("bag {i}");
-        let slot = item
-            .and_then(|i| describe(&f.content.loot, i))
-            .map(|d| d.slot);
-        let icon = item.map(|i| (slot.map_or("bones", slot_icon), rarity_color(i.rarity)));
+        let icon = item.map(|i| (item_icon(p.hud, f.content, i), rarity_color(i.rarity)));
+        let icon = icon.as_ref().map(|i| (i.0.as_str(), i.1));
         place(p, cx, cy, z, icon, h.on);
         let Some(item) = item else { continue };
+        let slot = describe(&f.content.loot, item).map(|d| d.slot);
         // (What is being given to somebody stays where it is until that is decided.)
         let away = lies.get(i).copied().unwrap_or(false);
         if away {

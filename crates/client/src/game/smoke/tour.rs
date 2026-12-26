@@ -55,9 +55,10 @@ impl Smoke {
                 .collect();
             let key = &a.def.key;
             godot_print!(
-                "SMOKE: to {key}, time {}: {took} ms, of which loading {} ms; frames, ms in all/to the figures/all of our own: {}",
+                "SMOKE: to {key}, time {}: {took} ms, of which loading {} ms and the ground {} ms; frames, ms in all/to the figures/all of our own: {}",
                 x.n / all.len() + 1,
                 load.as_millis(),
+                g.view.area.as_ref().map_or(0, |a| a.waited().as_millis()),
                 frames.join(" ")
             );
             if took > MOST {

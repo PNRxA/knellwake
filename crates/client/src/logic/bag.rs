@@ -76,6 +76,18 @@ pub fn worn(c: &Content, hero: &Hero, slot: Slot) -> Option<Item> {
     hero.save.worn.iter().find(here).cloned()
 }
 
+/// What it has of each stat, all together, in the order in which they are named: first what its kind always has.
+pub fn sums(d: &Described) -> Vec<(Stat, f32)> {
+    let mut all: Vec<(Stat, f32)> = Vec::new();
+    for (s, v) in &d.stats {
+        match all.iter_mut().find(|x| x.0 == *s) {
+            Some(x) => x.1 += v,
+            None => all.push((*s, *v)),
+        }
+    }
+    all
+}
+
 /// Every stat that would change if `new` were put on in place of `old`.
 pub fn compare(new: &Described, old: Option<&Described>) -> Vec<(Stat, f32)> {
     let sum = |d: Option<&Described>, s: Stat| -> f32 {
@@ -206,6 +218,14 @@ mod tests {
         assert!(d.iter().any(|x| x.0 == Stat::Health && x.1 > 0.0));
         assert!(d.iter().any(|x| x.0 == Stat::Guard && x.1 < 0.0));
         assert!(compare(&a, Some(&a)).is_empty());
+        // What is compared is what is shown: for each stat one line, and the change is the difference of the two lines.
+        let mut twice = a.clone();
+        twice.stats.extend(a.stats.clone());
+        let of = |all: &[(Stat, f32)], s| all.iter().find(|x| x.0 == s).map_or(0.0, |x| x.1);
+        for (s, v) in compare(&twice, Some(&b)) {
+            assert_eq!(v, of(&sums(&twice), s) - of(&sums(&b), s));
+            assert_eq!(sums(&twice).iter().filter(|x| x.0 == s).count().max(1), 1);
+        }
         assert_eq!(stat_line(Stat::Guard, 3.0), "+3% guard");
         assert_eq!(change_line(Stat::Guard, -3.0), "3% less guard");
         assert_eq!(change_line(Stat::Health, 12.0), "12 more health");

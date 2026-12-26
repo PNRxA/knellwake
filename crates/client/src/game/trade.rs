@@ -6,7 +6,7 @@ use knell_sim::loot::describe;
 
 use super::Game;
 use super::menus::{
-    Do, Facts, Screen, Size, head, head_of, place, rarity_color, sheet, size, slot_icon,
+    Do, Facts, Screen, Size, head, head_of, item_icon, place, rarity_color, sheet, size,
 };
 use super::ui::Pen;
 use crate::logic::bag;
@@ -104,8 +104,8 @@ fn things(
         if h.hit {
             hit = Some(i);
         }
-        let slot = describe(&f.content.loot, item).map(|d| d.slot);
-        let icon = (slot.map_or("bones", slot_icon), rarity_color(item.rarity));
+        let icon = item_icon(p.hud, f.content, item);
+        let icon = (icon.as_str(), rarity_color(item.rarity));
         place(p, cx, cy, z, Some(icon), h.on);
     }
     (on, hit)

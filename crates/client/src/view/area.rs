@@ -801,6 +801,11 @@ impl Area {
         self.live.wetness(p)
     }
 
+    /// How long the last arrival has waited for its ground.
+    pub fn waited(&self) -> std::time::Duration {
+        self.live.waited
+    }
+
     /// Candles, lamps and rain round the centre of the picture. half = half its width and depth in metres.
     pub fn tick(
         &mut self,

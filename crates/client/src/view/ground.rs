@@ -215,6 +215,8 @@ pub struct Ground {
     stale: bool,
     /// this frame stood still to wait: a new area, a way stone
     pub jumped: bool,
+    /// how long that was
+    pub waited: std::time::Duration,
     /// squares that were seen in plain tones, for the tests on the way
     pub late: u32,
 }
@@ -267,6 +269,7 @@ impl Ground {
             tall: 0.0,
             stale: true,
             jumped: false,
+            waited: std::time::Duration::ZERO,
             late: 0,
         })
     }
@@ -309,7 +312,9 @@ impl Ground {
         if jump {
             self.way = (0.0, 0.0);
             let there = arrival(at, half);
+            let from = std::time::Instant::now();
             self.studio.wait(&there);
+            self.waited = from.elapsed();
             for s in &there {
                 if let Some(b) = self.studio.get(*s) {
                     self.put(*s, b, false);
