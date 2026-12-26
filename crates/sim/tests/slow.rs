@@ -246,3 +246,77 @@ fn how_often_a_boss_is_tried() {
         }
     });
 }
+
+/// Falls and minutes of one who goes everywhere alone, in each map of an act, over some seeds.
+/// `ACT=3 cargo test --release -p knell-sim --test slow falls_on -- --ignored --nocapture`
+#[test]
+#[ignore = "only measures"]
+fn falls_on_the_way() {
+    let c = Content::everything().unwrap();
+    let act = std::env::var("ACT").ok().and_then(|a| a.parse().ok());
+    let act = act.unwrap_or(3u8);
+    let areas = c.areas.iter().map(|a| &a.def);
+    let areas = areas.filter(|a| a.act == act && !a.groups.is_empty() && !a.side);
+    let areas: Vec<_> = areas.collect();
+    const RUNS: u64 = 8;
+    std::thread::scope(|s| {
+        for part in 0..4 {
+            let (c, areas) = (&c, &areas);
+            s.spawn(move || {
+                for area in areas.iter().skip(part).step_by(4) {
+                    let runs: Vec<_> = (1..=RUNS).map(|k| on_the_way(c, area, k)).collect();
+                    let downs: Vec<_> = runs.iter().map(|r| r.1).collect();
+                    let secs = runs.iter().map(|r| r.0).sum::<f32>() / RUNS as f32;
+                    let falls = downs.iter().sum::<u32>() as f32 / RUNS as f32;
+                    println!(
+                        "{:16} falls {falls:.1} {downs:?}, {:.0} min, where {:?}",
+                        area.key,
+                        secs / 60.0,
+                        runs.iter().flat_map(|r| &r.2).fold(
+                            std::collections::BTreeMap::new(),
+                            |mut m, k| {
+                                *m.entry(k.as_str()).or_insert(0) += 1;
+                                m
+                            }
+                        )
+                    );
+                }
+            });
+        }
+    });
+}
+
+/// Seconds, falls, and the group each of them was nearest to.
+fn on_the_way(c: &std::sync::Arc<Content>, area: &AreaDef, seed: u64) -> (f32, u32, Vec<String>) {
+    let mut t = Table::with(c.clone(), seed);
+    let mut rng = geom::Rng::new(seed * 7);
+    let id = t.join("Ada");
+    let p = &mut t.players[0];
+    p.hero.save.sheet.level = area.level;
+    p.hero.dress();
+    (p.bot.explore, p.bot.thorough, p.bot.lapse) = (true, true, 0.25);
+    p.bot.branch = Some([Branch::Blade, Branch::Bell, Branch::Rose][seed as usize % 3]);
+    let bag = (0..14).filter_map(|_| loot::roll(&c.loot, area.level, (0, 1.0), &mut rng));
+    p.bot.tidy(c, &mut p.hero, bag.collect());
+    p.hero.hp = p.hero.stats.hp;
+    t.world.open_ways(&[(area.id, 1)]);
+    let go = ClientMsg::Travel {
+        area: area.id,
+        way: 0,
+    };
+    t.world.handle(id, go);
+    t.run(0.5, |_| false);
+    let all = (1u64 << area.groups.len()) - 1;
+    let (mut was, mut places) = (0, Vec::new());
+    t.run(3000.0, |t| {
+        let p = &t.players[0];
+        if p.downs > was {
+            was = p.downs;
+            let off = |g: &&GroupDef| p.hero.pos.dist(v2(g.zone[0], g.zone[1]));
+            let near = area.groups.iter().min_by(|a, b| off(a).total_cmp(&off(b)));
+            places.push(near.unwrap().key.clone());
+        }
+        u64::from(p.mirror.area.cleared) == all
+    });
+    (t.time, t.players[0].downs, places)
+}

@@ -315,17 +315,17 @@
     "mind": [ { "stay": { "radius": 17 } } ],
     "attacks": [
       { "key": "anchor", "strike": { "arc": { "reach": 5.4, "degrees": 170 } }, "range": [0, 5], "firm": true, "water": false,
-        "windup": 0.95, "recover": 0.8, "cooldown": 2, "damage": 39, "push": 2.5 },
+        "windup": 0.95, "recover": 0.8, "cooldown": 2, "damage": 26, "push": 2.5 },
       { "key": "cast", "strike": { "lane": { "length": 13, "width": 1.6 } }, "range": [3, 12.5], "firm": true, "water": false, "then": "drag",
-        "windup": 0.95, "recover": 0.2, "cooldown": 5, "damage": 36, "push": 1 },
+        "windup": 0.95, "recover": 0.2, "cooldown": 5, "damage": 24, "push": 1 },
       { "key": "drag", "strike": { "lane": { "length": 13, "width": 2.4 } }, "range": [3, 12.5], "firm": true, "water": false, "weight": 0,
-        "windup": 0.8, "recover": 1.1, "damage": 29, "push": -3 },
+        "windup": 0.8, "recover": 1.1, "damage": 19, "push": -3 },
       { "key": "spouts", "strike": { "blast": { "radius": 1.9, "at": "around", "marks": 8, "spread": 11 } }, "range": [0, 20], "firm": true, "water": true,
-        "windup": 1.3, "recover": 0.7, "cooldown": 5, "damage": 34, "push": 1 },
+        "windup": 1.3, "recover": 0.7, "cooldown": 5, "damage": 23, "push": 1 },
       { "key": "breaker", "strike": { "wave": { "radius": 18, "width": 1.1 } }, "range": [2.5, 17], "firm": true, "water": true,
-        "windup": 1.2, "active": 2.0, "recover": 1.0, "cooldown": 8, "damage": 34, "push": 2 },
+        "windup": 1.2, "active": 2.0, "recover": 1.0, "cooldown": 8, "damage": 23, "push": 2 },
       { "key": "lash", "strike": { "arc": { "reach": 5, "degrees": 140 } }, "range": [0, 4.6], "firm": true, "water": true,
-        "windup": 0.85, "recover": 0.9, "cooldown": 2, "damage": 34, "push": 2 },
+        "windup": 0.85, "recover": 0.9, "cooldown": 2, "damage": 23, "push": 2 },
       { "key": "call_flood", "strike": { "water": { "high": true } }, "range": [0, 30], "firm": true, "water": false, "weight": 0.8,
         "windup": 1.6, "recover": 0.8, "cooldown": 26 },
       { "key": "call_ebb", "strike": { "water": { "high": false } }, "range": [0, 30], "firm": true, "water": true, "weight": 0.8,
@@ -333,7 +333,7 @@
       { "key": "drowned", "strike": { "call": { "foe": 28, "count": 2, "radius": 9, "most": 2 } }, "range": [0, 20], "firm": true, "water": true, "weight": 0.7,
         "windup": 1.2, "recover": 0.6, "cooldown": 22 },
       { "key": "undertow", "strike": { "ring": { "inner": 3.4, "radius": 9 } }, "range": [0, 9], "firm": true,
-        "windup": 1.3, "recover": 0.9, "cooldown": 9, "damage": 31, "push": -2.5 }
+        "windup": 1.3, "recover": 0.9, "cooldown": 9, "damage": 21, "push": -2.5 }
     ],
     "fame": {
       "title": "who will not let the drowned go", "bell": true,
