@@ -131,9 +131,13 @@ pub fn sell_all(hero: &mut Hero, rarity: u8, only: Option<Slot>) -> (usize, u32)
     (gold.len(), gold.iter().sum())
 }
 
+/// So many are dropped at once at most: more would not find room around one's feet.
+pub const DROPS: usize = 100;
+
 /// Takes that out of the bag.
 pub fn empty_out(hero: &mut Hero, rarity: u8, only: Option<Slot>) -> Vec<Item> {
-    let all = heap(hero, rarity, only);
+    let mut all = heap(hero, rarity, only);
+    all.truncate(DROPS);
     all.iter()
         .rev()
         .map(|i| hero.save.pack.remove(*i))

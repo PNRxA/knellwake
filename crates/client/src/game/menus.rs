@@ -1180,7 +1180,11 @@ pub fn heaps(
             }
         } else {
             Screen::Ask {
-                question: format!("Drop {what}?"),
+                question: if count > bag::DROPS {
+                    format!("Drop {} of {what}?", bag::DROPS)
+                } else {
+                    format!("Drop {what}?")
+                },
                 warning: "They lie around you, and are gone when you leave.".into(),
                 yes: Box::new(Do::DropAll(r, only)),
                 back: Box::new(Screen::Bag { at: 0 }),
