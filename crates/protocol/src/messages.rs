@@ -139,6 +139,11 @@ pub enum ClientMsg {
     Tithe {
         enemy: EnemyId,
     },
+    /// Its rope has caught me (`on`), or I am free of it.
+    Tied {
+        enemy: EnemyId,
+        on: bool,
+    },
     /// How that one ended, as I know it.
     TradeWas {
         deal: DealId,
@@ -583,6 +588,12 @@ pub enum ServerMsg {
     Scales {
         enemy: EnemyId,
         full: u8,
+    },
+    /// This player hangs on a rope of this enemy, or no longer.
+    Tied {
+        player: PlayerId,
+        enemy: EnemyId,
+        on: bool,
     },
     /// Everything it has taken falls out: each has their own back, and a little more.
     Spill {

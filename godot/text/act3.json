@@ -1,0 +1,506 @@
+{
+ "osk_dunes": {
+  "who": "Brother Osk",
+  "text": "That is the sea, then. I had imagined it more finished."
+ },
+ "osk_dunes_2": {
+  "who": "Brother Osk",
+  "text": "I have written it down: wet, large, does not keep still. I shall ask somebody for the rest."
+ },
+ "wick_beach": {
+  "who": "Abel Wick",
+  "text": "That's the Patience out there, our light. She has not been lit since the bell went down. Set fire to the basket, so she knows somebody's coming."
+ },
+ "wick_lit": {
+  "who": "Abel Wick",
+  "text": "She's seen you. The sand is dry as long as the sea breathes in. Go with the water, not after it, and don't stop for shells."
+ },
+ "signal": {
+  "who": "",
+  "text": "The Signal Basket"
+ },
+ "signal_do": {
+  "who": "",
+  "text": "Light it, and the ship knows that somebody comes"
+ },
+ "net": {
+  "who": "",
+  "text": "A Net to Mend"
+ },
+ "net_do": {
+  "who": "",
+  "text": "Hold the net while the old man ties. He ties slowly"
+ },
+ "fisher_net": {
+  "who": "A fisherman",
+  "text": "Hold that end. No, that end. My wife used to hold that end."
+ },
+ "fisher_net_done": {
+  "who": "A fisherman",
+  "text": "There. It'll hold a herring, if there is one. If you see her out there: she has the blue scarf."
+ },
+ "note_fence": {
+  "who": "On a dune fence",
+  "text": "Keep off the dunes. The dunes do not keep off you."
+ },
+ "note_tides": {
+  "who": "A tide table",
+  "text": "High at six. High at six. High at six. Asked the sea. It says six."
+ },
+ "note_hut": {
+  "who": "Inside a fisher hut",
+  "text": "Moved the hut twenty paces back. Next year forty. We are going to live in the hills, only slowly."
+ },
+ "note_shells": {
+  "who": "Scratched on a shell",
+  "text": "He walks behind you if you take the pretty ones. He only wants to see which."
+ },
+ "bottle_7": {
+  "who": "In a bottle",
+  "text": "Seventh. You were right about the stairs. I have counted them again, and there is one more when I come down."
+ },
+ "bottle_2": {
+  "who": "In a bottle",
+  "text": "Second. I do not know your name, so I shall write to the lamp. Good evening, lamp."
+ },
+ "bottle_9": {
+  "who": "In a bottle",
+  "text": "Ninth. I am rowing over now. If this comes first, put the kettle on. If I do, laugh at me."
+ },
+ "bottle_4": {
+  "who": "In a bottle",
+  "text": "Fourth. You wrote back! It took the bottle nine days. I live nine minutes away, and I am not going to tell you."
+ },
+ "bottle_1": {
+  "who": "In a bottle",
+  "text": "First. To whoever finds this: somebody across the water keeps a lamp lit too long. I hope you are well."
+ },
+ "bottle_6": {
+  "who": "In a bottle",
+  "text": "Sixth. My sister asks why I buy so much wine. I said, for the bottles. She does not believe me."
+ },
+ "bottle_3": {
+  "who": "In a bottle",
+  "text": "Third. The lamp was out on Thursday. I did not sleep. Please be more careful."
+ },
+ "bottle_8": {
+  "who": "In a bottle",
+  "text": "Eighth. Yes. Of course yes. I have said it to the gulls, and they have told everybody."
+ },
+ "bottle_5": {
+  "who": "In a bottle",
+  "text": "Fifth. I have a boat, two hands and a good coat. I am mentioning it."
+ },
+ "fenn_meets": {
+  "who": "Captain Ysolde Fenn",
+  "text": "You may come aboard. I am the captain. I have been dead for some time, and I should prefer that we do not go on about it."
+ },
+ "fenn_work": {
+  "who": "Captain Ysolde Fenn",
+  "text": "She needs three spars before she'll swing. The mast has gone over the side, and the sea has shared it out among its friends."
+ },
+ "fenn_spars": {
+  "who": "Captain Ysolde Fenn",
+  "text": "Three. Mister Wick, you may stop looking as if you had done it. Now for a light that somebody can steer by."
+ },
+ "fenn_lit": {
+  "who": "Captain Ysolde Fenn",
+  "text": "There. I had forgotten how far one sees. I have one round left to make. I shall know when."
+ },
+ "wick_ship": {
+  "who": "Abel Wick",
+  "text": "I've oiled the lamp each evening. There is only the one evening, so it's very well oiled."
+ },
+ "wick_moved": {
+  "who": "Abel Wick",
+  "text": "She has shifted again. She does that. You go to bed off one beach and get up off another."
+ },
+ "ship_osk": {
+  "who": "Brother Osk",
+  "text": "I am to stand watch. I have asked what for, and was told: that. So I am standing it."
+ },
+ "ship_tamsin": {
+  "who": "Tamsin Vane",
+  "text": "Everything here is wet, and I've got the only fire. I have never been so popular."
+ },
+ "ship_penny": {
+  "who": "",
+  "text": "Penny stands exactly in the middle of the deck. She has thought about it, and that is the place."
+ },
+ "ship_dog": {
+  "who": "",
+  "text": "The dog barks at the sea, once, and seems content with the answer."
+ },
+ "ship_letter": {
+  "who": "A letter, sent",
+  "text": "Dear all, please bring salt. The table is long now, and the soup is only as good as it is. It is quite good. Jory"
+ },
+ "salt_ask": {
+  "who": "",
+  "text": "Salt for the Table"
+ },
+ "salt_ask_do": {
+  "who": "",
+  "text": "A letter from the inn lies on the chart. It asks for salt"
+ },
+ "ferry": {
+  "who": "",
+  "text": "The Ferryman's Rope"
+ },
+ "ferry_do": {
+  "who": "",
+  "text": "Haul the boat out of the sand while it is dry"
+ },
+ "ferryman": {
+  "who": "A ferryman",
+  "text": "I took them across. I have always taken them across. Nobody has told me what to do when the other side comes over here."
+ },
+ "ferryman_done": {
+  "who": "A ferryman",
+  "text": "Much obliged. I shall take the boat out again, and this time I'll ask them first where they want to go."
+ },
+ "spar_1": {
+  "who": "",
+  "text": "A Spar, Dry"
+ },
+ "spar_1_do": {
+  "who": "",
+  "text": "It lies in the sand where only the ebb goes. Pull it out while the ground is bare"
+ },
+ "wrong": {
+  "who": "",
+  "text": "The Wrong Lighthouse"
+ },
+ "wrong_do": {
+  "who": "",
+  "text": "Somebody has lit a lamp where no lamp should be. Put it out"
+ },
+ "wrong_man": {
+  "who": "A man with a lantern",
+  "text": "It is only a small light. They come to it so gladly. I give them soup, afterwards, those that still want any."
+ },
+ "wrong_gone": {
+  "who": "",
+  "text": "The lantern is out. The sand where he stood is smooth, and there are a great many spoons in it."
+ },
+ "note_wreckers": {
+  "who": "On a stake in the sand",
+  "text": "Lamp on the wrong side Tuesdays. Soup from eight."
+ },
+ "note_causeway": {
+  "who": "Cut into the causeway",
+  "text": "Built by those who had walked it before. Leave a stone if you get across."
+ },
+ "note_marker": {
+  "who": "On a tide marker",
+  "text": "Four fathoms at the flood. Three at the ebb. None on Sunday, when we carried Mother over."
+ },
+ "note_shoes": {
+  "who": "A slip in a shoe",
+  "text": "A pair of shoes, side by side, laces tucked in. Back in a moment."
+ },
+ "panman": {
+  "who": "A salt raker",
+  "text": "I rake it white, and in the night they stand up in it. They have my mother's arms, I think. Everybody says so."
+ },
+ "panman_done": {
+  "who": "A salt raker",
+  "text": "He had the keys to everything and never let the water where it wanted. I'll leave his gates open a bit. See what it does."
+ },
+ "hint_wheel": {
+  "who": "",
+  "text": "Stand by the wheel, and the pan fills. He does not like wet feet"
+ },
+ "salt": {
+  "who": "",
+  "text": "A Sack of Salt"
+ },
+ "salt_do": {
+  "who": "",
+  "text": "The raker has filled one for the inn. Take it to the gate"
+ },
+ "spar_2": {
+  "who": "",
+  "text": "A Spar, Salted"
+ },
+ "spar_2_do": {
+  "who": "",
+  "text": "It stands in the great heap, white all over. Dig it out"
+ },
+ "note_pans": {
+  "who": "A raker's tally",
+  "text": "Pan one, white. Pan two, white. Pan three looked at me. Left pan three."
+ },
+ "note_saints": {
+  "who": "Cut into a pan wall",
+  "text": "We put the first one up ourselves, for luck. It has brought its relations."
+ },
+ "note_keys": {
+  "who": "On the harbour board",
+  "text": "Lost: one key, brass, opens the sea. Please do not try it."
+ },
+ "note_boots": {
+  "who": "In the rakers' hut",
+  "text": "Whoever is taking one boot from each pair, stop it. We have only so many feet."
+ },
+ "wick_wrecks": {
+  "who": "Abel Wick",
+  "text": "All of these asked us for a light, and we gave it, and they came to it so fast. I've thought about that."
+ },
+ "wick_guide": {
+  "who": "Abel Wick",
+  "text": "There are three boats out there with people in them. Living ones. I'll turn the lamp, if you keep the deck."
+ },
+ "wick_guided": {
+  "who": "Abel Wick",
+  "text": "All three. Did you hear them sing? They can't sing. It was very good."
+ },
+ "guide": {
+  "who": "",
+  "text": "Three Boats"
+ },
+ "guide_do": {
+  "who": "",
+  "text": "Keep the lamp burning until all three are past the wrecks"
+ },
+ "spar_3": {
+  "who": "",
+  "text": "A Spar, High"
+ },
+ "spar_3_do": {
+  "who": "",
+  "text": "It hangs in the rigging. Only the flood lifts you that far"
+ },
+ "names": {
+  "who": "",
+  "text": "The Crew's Board"
+ },
+ "names_do": {
+  "who": "",
+  "text": "Eleven names, painted by somebody who took their time"
+ },
+ "cabin": {
+  "who": "",
+  "text": "The Captain's Chest"
+ },
+ "cabin_do": {
+  "who": "",
+  "text": "It is shut with a ribbon and not with a lock"
+ },
+ "cabin_window": {
+  "who": "",
+  "text": "Through the stern window one sees the lamp of the Patience. Somebody has worn a hollow into the sill."
+ },
+ "fenn_names": {
+  "who": "Captain Ysolde Fenn",
+  "text": "You have read them out loud. Thank you. They do like to be called by the whole of it."
+ },
+ "fenn_asks": {
+  "who": "Captain Ysolde Fenn",
+  "text": "That was all of them, then. I may go now, I think, or I may stay and see to the lamp. I find I should like to be told."
+ },
+ "fenn": {
+  "who": "",
+  "text": "The Last Round"
+ },
+ "fenn_do": {
+  "who": "",
+  "text": "Captain Fenn looks out over the rail, and waits for an answer"
+ },
+ "fenn_go": {
+  "who": "",
+  "text": "Go. We'll keep the lamp"
+ },
+ "fenn_stay": {
+  "who": "",
+  "text": "Stay. We need a captain"
+ },
+ "fenn_stays": {
+  "who": "Captain Ysolde Fenn",
+  "text": "Then I shall stay. Somebody has to tell Mister Wick when it is evening."
+ },
+ "fenn_gone": {
+  "who": "",
+  "text": "The captain's coat hangs on its hook, dry. The log lies open. Last entry: all well, light burning, going ashore."
+ },
+ "note_oars": {
+  "who": "Cut into a thwart",
+  "text": "Pull on the left. Pull on the right. Nobody has said stop, so we have not."
+ },
+ "note_figure": {
+  "who": "Under a figurehead",
+  "text": "She looks ahead. That was all we ever asked of her."
+ },
+ "note_cargo": {
+  "who": "A cargo list",
+  "text": "Six bells, five clappers. The sixth shipped separately, by a gentleman in grey, who carried it himself."
+ },
+ "note_rope": {
+  "who": "On a rope's end",
+  "text": "Whoever finds this rope: it is tied to me. Please pull. Or do not, I have got used to it."
+ },
+ "note_plank": {
+  "who": "Carved into a plank",
+  "text": "This plank held four. Then it held three. We drew for it, and nobody cheated."
+ },
+ "teacher_door": {
+  "who": "A teacher",
+  "text": "Quietly, please. They are only here as long as nobody stirs the water."
+ },
+ "teacher_count": {
+  "who": "A teacher",
+  "text": "I count eleven in the glass and twelve hooks on the wall. I have counted every day. It is always evening when I am done."
+ },
+ "teacher_after": {
+  "who": "A teacher",
+  "text": "Twelve. He was late, that was all. He was only ever late. Thank you. Class is over."
+ },
+ "twelfth": {
+  "who": "",
+  "text": "The Twelfth Coat"
+ },
+ "twelfth_do": {
+  "who": "",
+  "text": "A small coat lies by the door, with a name sewn into it. Hang it on the last hook"
+ },
+ "children": {
+  "who": "",
+  "text": "Eleven children stand in the water's mirror, in two rows, with their hands folded. They look at the door."
+ },
+ "children_after": {
+  "who": "",
+  "text": "Twelve children stand in the water's mirror. One of them is out of breath, and very pleased."
+ },
+ "keeper": {
+  "who": "A sluice keeper",
+  "text": "Behind this wheel is the whole village, and its water. Open it and the streets are dry for good. But those below have been asleep for so long."
+ },
+ "keeper_open": {
+  "who": "A sluice keeper",
+  "text": "It runs. Listen to it. I'm sorry about them. I'm sorry about them every time."
+ },
+ "keeper_shut": {
+  "who": "A sluice keeper",
+  "text": "Then let them lie. It's the long way round for you, over the roofs, and wet. I'd have done the same, I think."
+ },
+ "sluice": {
+  "who": "",
+  "text": "The Village Sluice"
+ },
+ "sluice_do": {
+  "who": "",
+  "text": "Dry streets, or their sleep"
+ },
+ "sluice_open": {
+  "who": "",
+  "text": "Open it. The living need the streets"
+ },
+ "sluice_leave": {
+  "who": "",
+  "text": "Leave it. Let them sleep"
+ },
+ "note_street": {
+  "who": "On a street sign",
+  "text": "No fishing from bedroom windows. By order. (There is a hook in the order.)"
+ },
+ "note_shop": {
+  "who": "On a shop door",
+  "text": "Back at high water."
+ },
+ "note_church_b": {
+  "who": "In the vestry",
+  "text": "The bell went through the floor and took the floor along. It rings down there when nobody pulls."
+ },
+ "note_well": {
+  "who": "At the village well",
+  "text": "The well has gone salt. The sea has gone fresh, just here, no larger than a table. We drink that, and say nothing."
+ },
+ "note_roof": {
+  "who": "Chalk on a chimney",
+  "text": "Moved upstairs. Moved to the attic. Moved to the roof. The view gets better every time."
+ },
+ "mason": {
+  "who": "A wall mason",
+  "text": "I've mended this wall for forty years. It's a good wall. It has only ever wanted one stone more."
+ },
+ "mason_after": {
+  "who": "A wall mason",
+  "text": "He's gone out with the tide. I never saw him, you know. I only ever saw where he had been."
+ },
+ "tide_runs": {
+  "who": "Abel Wick",
+  "text": "That's the spring tide. It's early. It is not coming over the wall, it's coming along it. Run!"
+ },
+ "flood": {
+  "who": "",
+  "text": "The Spring Tide"
+ },
+ "flood_do": {
+  "who": "",
+  "text": "It comes along the wall. Run to the chapel"
+ },
+ "hint_eel": {
+  "who": "",
+  "text": "He bites where the stones are wet. Four times, and then he has to lie down"
+ },
+ "note_wall": {
+  "who": "Cut into the sea wall",
+  "text": "One stone for each who did not come back. That is why it is so long."
+ },
+ "note_storm": {
+  "who": "The wall keeper's book",
+  "text": "Lamps to be lit at dusk. Dusk has been noted. Lamps lit. Dusk still noted."
+ },
+ "note_eel": {
+  "who": "Scratched behind a parapet",
+  "text": "He is as old as the wall. We built it to keep out the sea. He was already on this side."
+ },
+ "note_steps": {
+  "who": "At the wall stairs",
+  "text": "Forty steps down at the ebb. I have been down thirty-nine."
+ },
+ "wick_chapel": {
+  "who": "Abel Wick",
+  "text": "It's below. It went down through the floor on the evening it all began. She has sat by it ever since, and won't let it out."
+ },
+ "wick_rung": {
+  "who": "Abel Wick",
+  "text": "Three of them. I heard three. I've waited so long to have to count."
+ },
+ "ring": {
+  "who": "",
+  "text": "The Drowned Bell"
+ },
+ "ring_do": {
+  "who": "",
+  "text": "Ring it at the lowest water, and she will come"
+ },
+ "nun": {
+  "who": "A chapel sister",
+  "text": "I was to ring for the drowned. Then I was one. It is an awkward position, but somebody has to hold the rope."
+ },
+ "nun_after": {
+  "who": "A chapel sister",
+  "text": "You can let go of the rope now, they said. I had forgotten that one can."
+ },
+ "note_pew": {
+  "who": "Carved into a bench",
+  "text": "This bench: Marrow, Wick, Fenn, Fenn, Fenn."
+ },
+ "note_votive": {
+  "who": "Under a votive ship",
+  "text": "A ship for the one that came home. A ship for the one that did not. They were the same size."
+ },
+ "note_crypt": {
+  "who": "A sexton's list",
+  "text": "The crypt is to be kept dry. Done. The crypt is to be kept. Done. The crypt."
+ },
+ "note_tidewife": {
+  "who": "On the chapel wall",
+  "text": "She stood at the edge every night and called him. In the end the sea came to see what the matter was."
+ },
+ "osk_gate": {
+  "who": "Brother Osk",
+  "text": "It has not finished growing. Nor have you. That was meant kindly."
+ }
+}

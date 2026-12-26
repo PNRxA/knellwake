@@ -21,7 +21,7 @@ pub fn courts() -> Arc<Content> {
         &[
             include_str!("../data/cloister.json"),
             include_str!("../data/rowanfall.json"),
-            include_str!("../../../../godot/data/saltmere.json"),
+            include_str!("../data/saltmere.json"),
             include_str!("../../../../godot/data/glasshouse.json"),
         ],
     )

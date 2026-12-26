@@ -39,6 +39,8 @@ pub(crate) const ECHO: u16 = 900;
 const BOUND: f32 = 7.0;
 /// `id` of the candle in `foes.json`.
 const CANDLE: u8 = 40;
+/// Health, armour and poise a boss has more for each further player.
+pub(crate) const BOSSES: f32 = 0.85;
 /// Torn ground stays until so many newer furrows are there.
 pub const FURROWS: usize = 6;
 /// A waypoint is open once somebody has been so near.
@@ -174,6 +176,10 @@ pub struct Run {
     pub(crate) shoved: Vec<(usize, V2)>,
     /// So many times as much time for all that is counted.
     pub patience: f32,
+    /// Boats that are not there any more (`crew.rs`), by group.
+    pub(crate) crews: BTreeMap<(usize, usize), crate::crew::Crew>,
+    /// Who hangs on whose rope, and for how many seconds more.
+    pub(crate) ties: Vec<(usize, EnemyId, f32)>,
     /// Players here.
     pub(crate) crowd: usize,
     hazards: Vec<f32>,
@@ -246,6 +252,8 @@ impl Run {
             chosen: Vec::new(),
             shoved: Vec::new(),
             patience: 1.0,
+            crews: BTreeMap::new(),
+            ties: vec![],
             crowd: 1,
             hazards: def
                 .hazards
@@ -309,7 +317,12 @@ impl Run {
         self.told = self.state(c);
     }
 
+    /// (`sluice=1`: only if that was the answer.)
     pub fn cleared(&self, key: &str, c: &Content) -> bool {
+        if key.contains('=') {
+            let area = &c.areas[self.area].def.key;
+            return self.known.contains(&format!("{area}/{key}"));
+        }
         let groups = &c.areas[self.area].def.groups;
         let i = groups.iter().position(|g| g.key == key);
         let event = || c.areas[self.area].def.event(key);
@@ -399,6 +412,16 @@ impl Run {
         }
     }
 
+    /// The pool of this gate fills, for as long as its wheel says.
+    fn opens(&mut self, c: &Content, area: &Area, gate: usize) {
+        self.levers
+            .resize(area.def.gates.len().max(self.levers.len()), (0.0, f32::MIN));
+        if let Some(l) = area.def.gates[gate].lever {
+            self.levers[gate] = (0.0, l.shut);
+            self.gates(c);
+        }
+    }
+
     /// Everybody was down: what is not cleared begins anew.
     pub fn reset(&mut self, c: &Content) {
         self.foes.clear();
@@ -455,6 +478,8 @@ impl Run {
         self.packs(c, dt, prey);
         self.runners(c, area, prey);
         self.holes(c, dt, prey);
+        self.row(c, area, dt, prey);
+        self.pulls(c, area, dt, prey);
         self.act(c, area, at, dt, prey);
         self.quarrel(c, at, dt);
         self.crush(c, at);
@@ -545,7 +570,7 @@ impl Run {
                 continue;
             };
             let more = if s.more {
-                1.0 + 0.3 * players.saturating_sub(1) as f32
+                1.0 + 0.4 * players.saturating_sub(1) as f32
             } else {
                 1.0
             };
@@ -613,6 +638,9 @@ impl Run {
         let id = EnemyId(self.ids);
         self.foes
             .push(Foe::new(id, def, d, group, pos, (hp, elite), &mut self.rng));
+        if let Some(f) = self.foes.last_mut() {
+            f.stands_against(players);
+        }
     }
 
     /// The number of players here has changed: enemies keep the part of their health they have.
@@ -624,6 +652,7 @@ impl Run {
             let max = d.hp * size * times[usize::from(d.is_boss())];
             f.hp *= max / f.hp_max;
             f.hp_max = max;
+            f.stands_against(players);
         }
     }
 
@@ -1113,7 +1142,7 @@ impl Run {
                 vel: p.vel,
                 dodge_in: (c.hero.dodge.cooldown - self.rolled[i].0).max(0.0),
                 rolls: p.rolls.then_some(self.rolled[i].0),
-                slow: area.waters.takes(p.pos, level).0,
+                slow: area.waters.takes(p.pos, level, self.open).0,
                 busy: 0.0,
                 about: if self.heads[i].1 > 0.0 {
                     self.heads[i].0
@@ -1408,6 +1437,13 @@ impl Run {
             }
             // (Away from whoever it was.)
             &Strike::Drive { radius } => self.startle(c, from, |_| radius),
+            Strike::Sluice {} => {
+                // (Where whoever it means stands, or stood.)
+                let near = marks.first().copied().unwrap_or(from);
+                if let Some(i) = area.waters.sluice(near) {
+                    self.opens(c, area, i);
+                }
+            }
             Strike::Turn {} => {
                 let by = crate::geom::turn(self.gale, dir.angle());
                 self.gale += std::f32::consts::FRAC_PI_2.copysign(by);
@@ -1431,7 +1467,11 @@ impl Run {
                     .filter(|p| p.dist(from) < 20.0)
                     .collect();
                 let places = if stalls.is_empty() { places } else { &stalls };
-                let (foe, count, radius, most) = (*foe, *count, *radius, *most);
+                // (A boss calls more against more.)
+                let more =
+                    self.crowd.saturating_sub(1) as f32 * if d.is_boss() { 0.35 } else { 0.0 };
+                let times = |n: u8| (f32::from(n) * (1.0 + more)).round() as u8;
+                let (foe, count, radius, most) = (*foe, times(*count), *radius, times(*most));
                 let count = count.min(most.saturating_add(count).saturating_sub(brood as u8));
                 let Some(kind) = c.foes.iter().position(|f| f.id == foe.0) else {
                     return;
@@ -1765,6 +1805,12 @@ impl Run {
                 // Sound goes under the ground, too.
                 f.begin(Act::Rise, RISE);
             }
+            if f.aloft && c.foes[f.def].aloft {
+                // (It hangs on a bell, too.)
+                self.unbalance(c, at, i, crate::crew::DOWN);
+                self.foes[i].aloft = false;
+                continue;
+            }
             if f.untouchable() {
                 continue;
             }
@@ -1823,7 +1869,7 @@ impl Run {
     pub fn hp_times(&self, c: &Content, players: usize, boss: bool) -> f32 {
         let more = players.saturating_sub(1) as f32;
         let tier = c.growth.tiers[self.tier].hp;
-        let more = 1.0 + more * if boss { 0.85 } else { 0.35 };
-        c.foe_times(self.level).1 * tier * more
+        let more = 1.0 + more * if boss { BOSSES } else { 0.3 };
+        c.foe_times(self.level).1 * tier * more * c.areas[self.area].def.sturdy
     }
 }

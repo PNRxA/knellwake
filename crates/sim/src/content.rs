@@ -14,7 +14,7 @@ use crate::ground::Ground;
 pub use crate::growth::*;
 pub use crate::tide::{FlatDef, RaftDef, TideDef, Waters};
 
-const FILES: [&str; 24] = [
+const FILES: [&str; 27] = [
     include_str!("../../../godot/data/foes.json"),
     include_str!("../../../godot/data/hero.json"),
     include_str!("../../../godot/data/loot.json"),
@@ -37,14 +37,18 @@ const FILES: [&str; 24] = [
     include_str!("../../../godot/data/rookery.json"),
     include_str!("../../../godot/data/tithe_barn.json"),
     include_str!("../../../godot/data/threshing_hill.json"),
+    include_str!("../../../godot/data/dunes.json"),
+    include_str!("../../../godot/data/lightship.json"),
     include_str!("../../../godot/data/saltmere.json"),
+    include_str!("../../../godot/data/salt_pans.json"),
     include_str!("../../../godot/data/glasshouse.json"),
 ];
 
 /// All that is said and read in an act. A key of it is written `act1/osk_meets`.
-const TEXTS: [(&str, &str); 2] = [
+const TEXTS: [(&str, &str); 3] = [
     ("act1", include_str!("../../../godot/text/act1.json")),
     ("act2", include_str!("../../../godot/text/act2.json")),
+    ("act3", include_str!("../../../godot/text/act3.json")),
 ];
 
 #[derive(Debug, thiserror::Error)]
@@ -147,6 +151,22 @@ pub struct FoeDef {
     /// Leaves a relic for everybody, for certain.
     #[serde(default)]
     pub relic: bool,
+    /// Whom it sees grows a crust ([`GazeDef`]).
+    pub gaze: Option<GazeDef>,
+    /// Hangs over the water while it is high, out of reach. A Toll brings it down.
+    #[serde(default)]
+    pub aloft: bool,
+    /// Always below: nothing reaches it but when it is off balance.
+    #[serde(default)]
+    pub below: bool,
+    /// At the highest water it goes somewhere else, at most so far from where it began.
+    #[serde(default)]
+    pub moves: f32,
+    /// It does not go into the water; if that comes to it, it is off balance for so many seconds.
+    #[serde(default)]
+    pub soaks: f32,
+    /// After so many attacks it lies there for so many seconds.
+    pub tires: Option<(u8, f32)>,
     /// It weighs what it takes from those it strikes ([`AttackDef::takes`]). When its scales are full
     /// it does this attack: it counts. A good blow or a Toll meanwhile, and everything spills.
     pub counts: Option<String>,
@@ -391,6 +411,8 @@ pub enum Mind {
     /// Strikes nobody: runs to the next pack that is not awake and rings (its attack `alarm`). When
     /// there is none it only keeps away.
     Runs {},
+    /// Sits in a boat that is not there any more: eight in two rows (`crew.rs`).
+    Row {},
     /// Always about to fall: one step to where it wants, two somewhere else.
     Reel {},
     /// Stands on a post of the area (`AreaDef::perches`), looks where the wind blows, and hops to
@@ -479,6 +501,11 @@ pub struct AttackDef {
     pub ploughs: Option<f32>,
     /// A dash that crosses an older furrow: off balance for so long.
     pub trips: Option<f32>,
+    /// Whoever is hit hangs on a rope.
+    pub ties: Option<TieDef>,
+    /// Only while somebody hangs on its rope.
+    #[serde(default)]
+    pub tied: bool,
     /// Whoever is hit is held for so long. A dodge frees.
     #[serde(default)]
     pub holds: f32,
@@ -519,6 +546,30 @@ pub struct AttackDef {
 
 fn short() -> f32 {
     0.12
+}
+
+/// Neither gets farther than `length` metres from the other: whoever walks is held, but a dodge
+/// drags the enemy along. So many blows on it cut the rope.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TieDef {
+    pub length: f32,
+    pub secs: f32,
+    pub cuts: u8,
+}
+
+/// Whoever is in sight within `reach` gets a layer of salt each `secs` seconds. Each makes slower
+/// and harder to hurt, by this part. With the last of `most` it bursts, for this part of their
+/// health. Water washes it off; out of sight it crumbles, one a second.
+#[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct GazeDef {
+    pub reach: f32,
+    pub secs: f32,
+    pub slow: f32,
+    pub guard: f32,
+    pub most: u8,
+    pub bursts: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
@@ -632,6 +683,8 @@ pub enum Strike {
     },
     /// The wind turns by a quarter, towards the target.
     Turn {},
+    /// Opens a sluice: the pool where the target stands, or the nearest to it, fills.
+    Sluice {},
 }
 
 fn eight() -> u8 {
@@ -705,6 +758,7 @@ impl AttackDef {
             | Strike::Beat {}
             | Strike::Drive { .. }
             | Strike::Turn {}
+            | Strike::Sluice {}
             | Strike::Shots { .. }
             | Strike::Aura { .. }
             | Strike::Call { .. }
@@ -961,6 +1015,10 @@ pub struct AreaDef {
     /// grows faster than they do: the map tool measures it.)
     #[serde(default = "one")]
     pub danger: f32,
+    /// How much they stand, compared with others of their level. (Those who play strike harder with
+    /// each act than their level says.)
+    #[serde(default = "one")]
+    pub sturdy: f32,
     pub start: V2,
     /// Ground: the union of these.
     pub walk: Vec<Shape>,
@@ -1210,6 +1268,9 @@ pub struct EventDef {
     /// Only while the ground there is dry.
     #[serde(default)]
     pub dry: bool,
+    /// Only while the water is high: it lifts one up to it.
+    #[serde(default)]
+    pub high: bool,
     /// Those who come against it, one wave after the other.
     #[serde(default)]
     pub waves: Vec<Vec<Spawn>>,
@@ -1334,6 +1395,8 @@ pub struct GateDef {
     pub after: Vec<String>,
     /// Somebody can shut it for a while.
     pub lever: Option<LeverDef>,
+    /// It holds back water and nobody: while it is shut this stands under water, and one wades.
+    pub pool: Option<Shape>,
 }
 
 /// Whoever stands at it for `hold` seconds shuts the gate for `shut` seconds; `again` after that it
@@ -1781,8 +1844,9 @@ impl Content {
                 g.clearance(a.def.start, 0) > 0.6,
                 format!("{k}: starts in a wall"),
             )?;
-            let known =
-                |x: &String| a.def.groups.iter().any(|g| g.key == *x) || a.def.event(x).is_some();
+            let known = |x: &String| {
+                a.def.groups.iter().any(|g| g.key == *x) || a.def.event(answer(x).0).is_some()
+            };
             let mut needed = a
                 .def
                 .gates

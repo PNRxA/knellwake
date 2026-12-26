@@ -104,6 +104,16 @@ fn the_second_act_with_people_coming_and_going() {
     act(2, true);
 }
 
+#[test]
+fn the_third_act_alone() {
+    act(3, false);
+}
+
+#[test]
+fn the_third_act_with_people_coming_and_going() {
+    act(3, true);
+}
+
 /// Side places have no fire of their own: whoever comes in gets everything that is there.
 #[test]
 fn the_side_places() {

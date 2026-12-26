@@ -86,6 +86,7 @@ impl<'a> Coming<'a> {
             | Strike::Alarm { .. }
             | Strike::Drive { .. }
             | Strike::Turn {}
+            | Strike::Sluice {}
             | Strike::Beat {} => vec![],
             _ => vec![Coming::Blow {
                 def,

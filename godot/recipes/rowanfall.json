@@ -1,5 +1,5 @@
 {
-  "id": 2, "act": 2, "key": "rowanfall", "name": "Rowanfall", "line": "The harvest was never brought in.", "level": 12, "danger": 2.1, "pieces": "act2", "seed": 4, "secs": [200, 620],
+  "id": 2, "act": 2, "key": "rowanfall", "name": "Rowanfall", "line": "The harvest was never brought in.", "level": 12, "danger": 2.15, "sturdy": 1.25, "pieces": "act2", "seed": 4, "secs": [200, 620],
   "size": [228, 188],
   "ground": ["grass", "mud"],
   "masses": { "thicket": 7, "building": 4, "rock": 1 },
@@ -36,17 +36,16 @@
     {"key": "strays_c", "off": true, "mood": "busy", "waves": [[{"foe": "toper", "n": 2, "within": 2}, {"foe": "gleaner", "n": 1, "within": 1}, {"foe": "stookling", "n": 5, "within": 3}]]}
   ],
   "events": [
-    { "key": "bread", "name": "act2/bread", "text": "act2/bread_do", "place": "gate", "radius": 3, "keep": 9999, "story": true, "gold": 12, "carry": { "to": "green" } },
-    { "key": "house_1", "name": "act2/house", "text": "act2/house_1", "options": ["act2/give_in", "act2/give_out"], "place": "green/1", "radius": 2.2, "keep": 9999, "story": true, "choose": 2, "after": ["bread"], "gold": 10 },
-    { "key": "house_2", "name": "act2/house", "text": "act2/house_2", "options": ["act2/give_in", "act2/give_out"], "place": "green/2", "radius": 2.2, "keep": 9999, "story": true, "choose": 2, "after": ["bread"], "gold": 10 },
-    { "key": "house_3", "name": "act2/house", "text": "act2/house_3", "options": ["act2/give_in", "act2/give_out"], "place": "green/3", "radius": 2.2, "keep": 9999, "story": true, "choose": 2, "after": ["bread"], "gold": 10 },
-    { "key": "house_4", "name": "act2/house", "text": "act2/house_4", "options": ["act2/give_in", "act2/give_out"], "place": "green/4", "radius": 2.2, "keep": 9999, "story": true, "choose": 2, "after": ["bread"], "gold": 10, "gives": "hood" },
+    { "key": "house_1", "name": "act2/house", "text": "act2/house_1", "options": ["act2/give_in", "act2/give_out"], "place": "green/1", "radius": 2.2, "keep": 9999, "story": true, "choose": 2, "gold": 10 },
+    { "key": "house_2", "name": "act2/house", "text": "act2/house_2", "options": ["act2/give_in", "act2/give_out"], "place": "green/2", "radius": 2.2, "keep": 9999, "story": true, "choose": 2, "gold": 10 },
+    { "key": "house_3", "name": "act2/house", "text": "act2/house_3", "options": ["act2/give_in", "act2/give_out"], "place": "green/3", "radius": 2.2, "keep": 9999, "story": true, "choose": 2, "gold": 10 },
+    { "key": "house_4", "name": "act2/house", "text": "act2/house_4", "options": ["act2/give_in", "act2/give_out"], "place": "green/4", "radius": 2.2, "keep": 9999, "story": true, "choose": 2, "gold": 10, "gives": "hood" },
     { "key": "torch", "name": "act2/torch", "text": "act2/torch_do", "place": "fields/1", "radius": 2.4, "keep": 9999, "story": true, "gold": 20, "fire": 5, "carry": { "to": "straw" } },
     { "key": "three_fires", "name": "act2/three_fires", "text": "act2/three_fires_do", "place": ["fields", "fields", "fields"], "radius": 2, "hold": 2.5, "keep": 24, "loot": 2.2, "gold": 45 }
   ],
   "people": [
     { "who": "jory", "place": "gate", "by": [-2, -3.4], "yaw": 60, "says": [
-      { "text": "act2/jory_bread" }, { "text": "act2/jory_village", "after": ["bread"] } ] },
+      { "text": "act2/jory_bread" }, { "text": "act2/jory_village", "after": ["house_1"] } ] },
     { "who": "hungry_1", "place": "green", "by": [-12.6, -9.4], "yaw": 160, "says": [ { "text": "act2/hungry_1" }, { "text": "act2/hungry_fed", "after": ["house_1=2"] }, { "text": "act2/hungry_waits", "after": ["house_1=1"] } ] },
     { "who": "hungry_2", "place": "green", "by": [12.6, -9.4], "yaw": 200, "says": [ { "text": "act2/hungry_2" }, { "text": "act2/hungry_fed", "after": ["house_2=2"] }, { "text": "act2/hungry_waits", "after": ["house_2=1"] } ] },
     { "who": "hungry_3", "place": "green", "by": [-11.6, 9.6], "yaw": 90, "says": [ { "text": "act2/hungry_3" }, { "text": "act2/hungry_fed", "after": ["house_3=2"] }, { "text": "act2/hungry_waits", "after": ["house_3=1"] } ] },

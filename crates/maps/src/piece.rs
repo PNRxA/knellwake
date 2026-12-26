@@ -154,7 +154,7 @@ fn turned(v: &mut Value, put: &Put) {
 }
 
 /// Moves everything in a value that is a shape, or lies somewhere.
-fn move_shape(v: &mut Value, put: &Put) -> Option<()> {
+pub(crate) fn move_shape(v: &mut Value, put: &Put) -> Option<()> {
     let o = v.as_object_mut()?;
     for (k, v) in o.iter_mut() {
         match k.as_str() {

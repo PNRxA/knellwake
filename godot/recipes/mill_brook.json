@@ -1,5 +1,5 @@
 {
-  "id": 24, "act": 2, "key": "mill_brook", "name": "The Mill Brook", "line": "The wheel turns. Nobody is grinding.", "level": 11, "danger": 2.5, "pieces": "act2", "seed": 4, "secs": [200, 620],
+  "id": 24, "act": 2, "key": "mill_brook", "name": "The Mill Brook", "line": "The wheel turns. Nobody is grinding.", "level": 11, "danger": 2.15, "sturdy": 1.2, "pieces": "act2", "seed": 4, "secs": [200, 620],
   "size": [220, 172],
   "ground": ["grass", "mud"],
   "masses": { "thicket": 8, "rock": 1, "building": 1 },

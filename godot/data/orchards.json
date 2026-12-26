@@ -60,7 +60,7 @@
     {"wall":[121,19,134.09,18.64,1.100000023841858]},
     {"wall":[83,13,98.93,11.6,1.100000023841858]}
   ],
-  "danger": 1.7999999523162842,
+  "danger": 1.7000000476837158,
   "events": [
     {"carry":{"to":[120,56.6]},"gold":16,"keep":9999,"key":"needle","name":"act2/needle","points":[[102,21]],"radius":3,"story":true,"text":"act2/needle_do"},
     {"after":["needle"],"gives":"charm","gold":30,"keep":9999,"key":"home","lead":{"foe":"villager_a","near":10,"to":[174,55]},"name":"act2/aunt","points":[[120,56.6]],"radius":4,"story":true,"text":"act2/aunt_lead"}
