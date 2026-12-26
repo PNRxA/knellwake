@@ -7,6 +7,7 @@
 #   scripts/smoke.sh sight [outdir]      recorded fights, always the same: how well one sees the warden and the warnings (the worst pictures into outdir)
 #   scripts/smoke.sh tapes               records them anew (after a change of the protocol)
 #   scripts/smoke.sh area <key:level> [outdir]   one area, by somebody who comes there with things of that level
+#   FILM=1 FIXED=30 RES=640x360 scripts/smoke.sh tour <outdir>: every picture of the changes of map with reduced flash, for scripts/measure.py flash
 #   scripts/smoke.sh tour                from waystone to waystone through all areas: how long each way is dark, and why
 #   scripts/smoke.sh killed              the game is killed at six moments and begun again: nothing is lost
 #   scripts/smoke.sh broken              breaks one thing after the other on purpose: each check has to notice
@@ -88,7 +89,7 @@ broken)
   try unhurt "nothing has hurt" --smoke=solo --begin=almonry:2 --only=1 --break=unhurt
   try mute "never heard" --smoke=solo --begin=almonry:2 --only=1 --break=mute
   keep; exit $BAD ;;
-tour) "$ROOT/scripts/play.sh" 1200 "$T/tour.log" --smoke=solo --tour=1 --begin=gatehouse:7 --seed=5 --shots=none ${QUALITY:+--quality=$QUALITY} --user="$T/u"; RC=$?; keep; exit $RC ;;
+tour) "$ROOT/scripts/play.sh" 1200 "$T/tour.log" --smoke=solo --tour=1 ${FILM:+--film=1 --out=$OUT} --begin=${BEGIN:-gatehouse:7} --seed=5 --shots=none ${QUALITY:+--quality=$QUALITY} --user="$T/u"; RC=$?; keep; exit $RC ;;
 tapes)
   # From the areas in which these fights are; whoever plays has things of that level.
   mkdir -p "$ROOT/crates/client/tests/tapes"; BAD=0
@@ -228,5 +229,5 @@ together|trade|story)
   # A code belongs into no log, with or without its dash.
   if grep -qiE "$CODE|${CODE//-/}" "$T"/*.log; then echo "the code is in a log"; exit 1; fi
   echo "host $RA, guest $RB"; [ $RA = 0 ] && [ $RB = 0 ] ;;
-*) sed -n 2,22p "$0"; exit 1 ;;
+*) sed -n 2,23p "$0"; exit 1 ;;
 esac

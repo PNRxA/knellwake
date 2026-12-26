@@ -143,6 +143,9 @@ pub struct Smoke {
     fled_for: f32,
     /// Milliseconds of our own in the slowest frame since a certain moment.
     slowest: f64,
+    /// The number of the last picture of a film, and how many still belong to it.
+    film: Option<usize>,
+    films: u8,
     /// In which area it has put on something for its sound, and how many times.
     wears: Option<(Option<u8>, usize)>,
     /// Events of the engine count: they are ours.
@@ -368,6 +371,8 @@ impl Smoke {
             hurt_then: 0.0,
             fled_for: 0.0,
             slowest: 0.0,
+            film: args.contains_key("film").then_some(0),
+            films: 0,
             wears: args.contains_key("wears").then_some((None, 0)),
             by_hand: false,
             kept: 0,
@@ -832,6 +837,20 @@ impl Smoke {
 
     /// A press has to change something in the frame it comes in.
     pub fn after(&mut self, g: &mut Game) {
+        // With `--film=1`: every picture while one map goes and the next one comes, for scripts/measure.py.
+        if let Some(n) = &mut self.film {
+            g.settings.reduced_flash = true;
+            let changes = g.going.is_some() || g.hud.dark > 0.0;
+            self.films = if changes {
+                6
+            } else {
+                self.films.saturating_sub(1)
+            };
+            if self.films > 0 && self.playing {
+                *n += 1;
+                self.picture = Some(format!("{}/f{n:06}.png", self.out));
+            }
+        }
         let own = g.own.as_secs_f64() * 1000.0;
         if self.role == Role::Look && self.step > 18 + 53 {
             godot_print!(
