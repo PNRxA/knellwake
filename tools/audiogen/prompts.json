@@ -3412,6 +3412,618 @@
    "use": "ambience: the undercroft",
    "prompt": "A deep flooded stone vault, slow drips with long echoes, dark still water moves a little, a low hollow draught, constant level, no music, no people.",
    "loop": true
+  },
+  "drover/idle": {
+   "seconds": 1.4,
+   "variants": 2,
+   "takes": 2,
+   "volume_db": -14,
+   "use": "now and then",
+   "prompt": "A tall man in a stiff cloak of plaited straw walks slowly, straw creaks, a long pole knocks the ground once. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "drover/telegraph": {
+   "seconds": 0.6,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -3,
+   "use": "goad levelled",
+   "prompt": "The loose iron rings on a long drover's pole jangle in one hard shake. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "drover/whistle": {
+   "seconds": 1.3,
+   "variants": 3,
+   "takes": 6,
+   "volume_db": -1,
+   "use": "whistles: all cattle run away from him",
+   "prompt": "A drover gives one long piercing whistle through his fingers that swings up and bites off at the end, outdoors. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "drover/attack": {
+   "seconds": 0.7,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -6,
+   "use": "goad",
+   "prompt": "A very long wooden pole with an iron point is thrust fast, a thin whip of air and a dull stab. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "drover/hurt": {
+   "seconds": 0.6,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -9,
+   "use": "takes a hit",
+   "prompt": "A man in a thick straw cloak is struck, a dry crunch of straw and a hoarse grunt. Dry close recording, silent background, no music, no words."
+  },
+  "drover/death": {
+   "seconds": 1.6,
+   "variants": 2,
+   "takes": 2,
+   "volume_db": -6,
+   "use": "dies",
+   "prompt": "A tall man in a straw cloak falls, a long pole with iron rings drops and jingles out on dry earth. Dry close recording, silent background, no music, no words."
+  },
+  "strawbeast/idle": {
+   "seconds": 1.6,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -12,
+   "use": "now and then: straw cattle",
+   "prompt": "A big cow made of plaited straw lows softly, hollow and breathy like wind in a barrel, straw creaks. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "strawbeast/telegraph": {
+   "seconds": 0.7,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -2,
+   "use": "startled: about to run",
+   "prompt": "A big frightened cow snorts and throws up its head, dry straw rips and hooves scrape. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "strawbeast/attack": {
+   "seconds": 1.9,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -2,
+   "use": "runs 14 m over everybody",
+   "prompt": "Heavy cattle stampede past very close, thundering hooves on dry earth and rushing straw. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "strawbeast/hurt": {
+   "seconds": 0.5,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -10,
+   "use": "struck",
+   "prompt": "A stick beats a thick bale of straw once. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "strawbeast/death": {
+   "seconds": 1.5,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -6,
+   "use": "falls apart",
+   "prompt": "A huge bale of plaited straw bursts and slides apart, a last hollow breath. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "strawbeast/content": {
+   "seconds": 1.5,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -9,
+   "use": "the inn's cattle: follows, or has come home",
+   "prompt": "A calm friendly cow lows once, short and warm, and chews. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "weathercock/idle": {
+   "seconds": 1.4,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -13,
+   "use": "now and then: turns with the wind",
+   "prompt": "A rusty iron weather vane turns slowly on its pole, a long thin squeak that rises and falls. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "weathercock/telegraph": {
+   "seconds": 0.7,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -3,
+   "use": "spreads its feathers",
+   "prompt": "Many thin rusty iron plates fan open one after another like a metal peacock, a quick rattling scrape. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "weathercock/attack": {
+   "seconds": 0.8,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -4,
+   "use": "throws its feathers",
+   "prompt": "Five thin iron blades thrown one after another into the wind, short singing metal whizzes. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "weathercock/crow": {
+   "seconds": 1.3,
+   "variants": 2,
+   "takes": 6,
+   "volume_db": -1,
+   "use": "crows: the wind turns by a quarter",
+   "prompt": "A rooster made of rusty iron crows once, harsh and metallic like a bent trumpet and grinding hinges. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "weathercock/hop": {
+   "seconds": 0.9,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -5,
+   "use": "hops to another post",
+   "prompt": "A heavy iron figure springs off a wooden post, flaps like sheet metal and lands on another post with a clank. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "weathercock/hurt": {
+   "seconds": 0.6,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -9,
+   "use": "takes a hit",
+   "prompt": "A sword strikes a hollow sheet iron figure, a tinny clang. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "weathercock/death": {
+   "seconds": 1.7,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -6,
+   "use": "dies",
+   "prompt": "A big sheet iron weathercock breaks off its pole, falls and rolls clattering over stones. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "windfall/bump": {
+   "seconds": 0.5,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -9,
+   "use": "bumps into you",
+   "prompt": "A big soft rotten apple bumps into a leather boot, a dull squashy thump. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "windfall/burst": {
+   "seconds": 0.9,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -3,
+   "use": "struck: it bursts and lets its wasps out",
+   "prompt": "A big rotten apple bursts wetly and an angry swarm of wasps shoots out. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "windfall/baked": {
+   "seconds": 1.0,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": -7,
+   "use": "fire has reached it: harmless",
+   "prompt": "A juicy apple roasts and splits in a fire, sizzle and a soft pop. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "toper/idle": {
+   "seconds": 1.5,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -12,
+   "use": "reels about",
+   "prompt": "A fat drunk man hiccups, mumbles without words and staggers, a full jug sloshes. Dry close recording, silent background, no music, no words."
+  },
+  "toper/telegraph": {
+   "seconds": 0.7,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -3,
+   "use": "swings back",
+   "prompt": "A fat drunk man takes a big wheezing breath in and a heavy jug swings round, sloshing. Dry close recording, silent background, no music, no words."
+  },
+  "toper/attack": {
+   "seconds": 0.8,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -4,
+   "use": "swipes",
+   "prompt": "A huge wild swing of a heavy arm full of straw, a big clumsy whoosh and a slap. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "toper/fall": {
+   "seconds": 1.3,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -2,
+   "use": "falls on somebody",
+   "prompt": "A very fat man topples over full length, a heavy ground shaking thud, straw bursts, a jug clanks, he groans. Dry close recording, silent background, no music, no words."
+  },
+  "toper/hurt": {
+   "seconds": 0.6,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -9,
+   "use": "takes a hit",
+   "prompt": "A fat drunk man says ouf, struck in a belly stuffed with straw. Dry close recording, silent background, no music, no words."
+  },
+  "toper/death": {
+   "seconds": 1.8,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -6,
+   "use": "dies",
+   "prompt": "A fat drunk man sighs deeply, sits down heavily, a jug tips over and glugs empty. Dry close recording, silent background, no music, no words."
+  },
+  "toper/home": {
+   "seconds": 2.4,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": -8,
+   "use": "The Drunk: he is home",
+   "prompt": "A fat man drops onto a bed of straw with a happy sigh and begins to snore. Dry close recording, silent background, no music, no words."
+  },
+  "the_reeve/intro": {
+   "seconds": 3.0,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -2,
+   "use": "he begins",
+   "prompt": "A huge pair of brass scales swings into balance, a heavy chained ledger slams open, one slow dry cough. Dry close recording, silent background, no music, no words."
+  },
+  "the_reeve/idle": {
+   "seconds": 1.5,
+   "variants": 2,
+   "takes": 2,
+   "volume_db": -13,
+   "use": "now and then",
+   "prompt": "Brass scale pans on chains sway and tick against each other, a chained book drags. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "the_reeve/telegraph": {
+   "seconds": 0.7,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -3,
+   "use": "rod or grasp follows",
+   "prompt": "Brass scale pans tip suddenly to one side, chains run and a pan clanks down. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "the_reeve/attack": {
+   "seconds": 0.7,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -4,
+   "use": "rod",
+   "prompt": "A long iron measuring rod swung hard, a heavy hum through the air and a clank. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "the_reeve/seize": {
+   "seconds": 1.0,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -3,
+   "use": "seizes somebody",
+   "prompt": "A big man lunges, a chain is thrown around a body and pulled tight. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "the_reeve/tithe": {
+   "seconds": 0.9,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -3,
+   "use": "takes a tenth: it falls into the scales",
+   "prompt": "A handful of coins ripped away and thrown into a brass scale pan. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "the_reeve/count": {
+   "seconds": 3.0,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -2,
+   "use": "counts for 3 s: one good blow spills it all",
+   "prompt": "A miser counts coins very fast in a brass pan, coin after coin clicks, faster and faster, dry fingers. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "the_reeve/spill": {
+   "seconds": 1.5,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": 0,
+   "use": "the scales are struck: all of it, and more, is yours",
+   "prompt": "Big brass scales knocked over, hundreds of coins burst out and rain on stone. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "the_reeve/reckoning": {
+   "seconds": 1.4,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -1,
+   "use": "his own Toll",
+   "prompt": "A huge brass scale pan struck like a gong with an iron ledger, a flat ugly crash that spreads. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "the_reeve/hurt": {
+   "seconds": 0.6,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -9,
+   "use": "takes a hit",
+   "prompt": "A sword strikes brass plates and thick cloth, a short clank. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "the_reeve/death": {
+   "seconds": 3.0,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": 0,
+   "use": "dies",
+   "prompt": "Giant brass scales come crashing down, chains run out, pans spin on stone until they lie still. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mother_rook/intro": {
+   "seconds": 3.0,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": -1,
+   "use": "she comes",
+   "prompt": "A gigantic raven as big as a cart lands in a tree crown, enormous wings beat, branches break, one tremendously deep hoarse croak. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mother_rook/telegraph": {
+   "seconds": 0.8,
+   "variants": 3,
+   "takes": 4,
+   "volume_db": -3,
+   "use": "branches, wing or beak follow",
+   "prompt": "A gigantic raven croaks once, very deep and hoarse, short. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mother_rook/wing": {
+   "seconds": 1.2,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -2,
+   "use": "beats her wing: pushes",
+   "prompt": "One beat of a gigantic feathered wing, a huge deep rush of air. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mother_rook/branches": {
+   "seconds": 1.3,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -2,
+   "use": "branches come down",
+   "prompt": "Three heavy tree branches crack off high up and crash to the ground one after another. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mother_rook/grounded": {
+   "seconds": 2.4,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": 0,
+   "use": "the nest tree is felled: she is on the ground",
+   "prompt": "A big dead tree falls with a long crack, a gigantic bird crashes down with it, flapping and croaking in panic. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "mother_rook/death": {
+   "seconds": 3.5,
+   "variants": 1,
+   "takes": 3,
+   "volume_db": 0,
+   "use": "dies",
+   "prompt": "A gigantic raven gives a last deep rattling croak, falls with its whole weight, thousands of feathers settle, small birds fly off. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "people/src_jory": {
+   "seconds": 6,
+   "variants": 0,
+   "takes": 3,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A bright serious ten year old boy makes five separate short wordless sounds in a quiet conversation, with a silent pause after each: a hm of greeting, a thoughtful mmh, a short amused breath, a doubtful hum, a soft ah. Never a word, mouth mostly closed. Dry close recording, silent background, no music, no words."
+  },
+  "people/src_haw": {
+   "seconds": 6,
+   "variants": 0,
+   "takes": 2,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A cheerful sharp old village woman of seventy five with a creaky warm voice makes five separate short wordless sounds in a quiet conversation, with a silent pause after each: a hm of greeting, a thoughtful mmh, a short amused breath, a doubtful hum, a soft ah. Never a word, mouth mostly closed. Dry close recording, silent background, no music, no words."
+  },
+  "people/src_oldman": {
+   "seconds": 6,
+   "variants": 0,
+   "takes": 1,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A slow shy old farmer with a dry low voice makes five separate short wordless sounds in a quiet conversation, with a silent pause after each: a hm of greeting, a thoughtful mmh, a short amused breath, a doubtful hum, a soft ah. Never a word, mouth mostly closed. Dry close recording, silent background, no music, no words."
+  },
+  "people/src_woman": {
+   "seconds": 6,
+   "variants": 0,
+   "takes": 1,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A tired friendly young countrywoman with a clear voice makes five separate short wordless sounds in a quiet conversation, with a silent pause after each: a hm of greeting, a thoughtful mmh, a short amused breath, a doubtful hum, a soft ah. Never a word, mouth mostly closed. Dry close recording, silent background, no music, no words."
+  },
+  "people/src_hungry": {
+   "seconds": 6,
+   "variants": 0,
+   "takes": 2,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A starving dead villager makes four separate wordless sounds with a silent pause after each: a dry swallow, a thin hungry moan, a sniffing breath, a hollow sigh. Dry close recording, silent background, no music, no words."
+  },
+  "house/inn_two_loop": {
+   "seconds": 12,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": -17,
+   "use": "the inn when the first have come back",
+   "prompt": "Two or three country people in a small taproom, low wordless friendly murmuring, a cup set down, a chair creaks, constant level, no understandable words, no music.",
+   "loop": true
+  },
+  "house/inn_full_loop": {
+   "seconds": 16,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": -15,
+   "use": "the inn when all are back",
+   "prompt": "A small full village inn in the evening, warm wordless chatter of a dozen people, laughter now and then, cups and plates, constant level, no understandable words, no music.",
+   "loop": true
+  },
+  "house/fiddle_loop": {
+   "seconds": 14,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": -18,
+   "use": "somebody practises in the barn",
+   "prompt": "A beginner practises a slow simple folk tune in D on an old fiddle in the next room, scratchy, stops, starts again, solo fiddle only.",
+   "loop": true
+  },
+  "house/roof_mend": {
+   "seconds": 1.8,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -8,
+   "use": "the roof is mended by a piece",
+   "prompt": "A thatcher lays a bundle of straw on a roof and beats a wooden peg in with three knocks. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "house/oven": {
+   "seconds": 1.6,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": -9,
+   "use": "bread comes out",
+   "prompt": "A wooden peel scrapes in a brick oven, a crusty loaf is pulled out and put down, the crust crackles. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "house/hens": {
+   "seconds": 1.4,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -13,
+   "use": "the hen house",
+   "prompt": "Two hens cluck contentedly in a yard. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "house/sign": {
+   "seconds": 1.4,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": -12,
+   "use": "the inn sign",
+   "prompt": "A heavy wooden inn sign swings on rusty hooks, one slow creak and a knock. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "thing/mill_loop": {
+   "seconds": 8,
+   "variants": 1,
+   "takes": 1,
+   "volume_db": -9,
+   "use": "the mill wheel turns",
+   "prompt": "A big wooden water wheel turns steadily, water pours from its paddles, the axle groans in rhythm, constant speed.",
+   "loop": true
+  },
+  "thing/grind_loop": {
+   "seconds": 8,
+   "variants": 1,
+   "takes": 1,
+   "volume_db": -9,
+   "use": "inside the mill, while the flour is ground",
+   "prompt": "Two heavy millstones grind grain steadily, deep stone rumble and wooden gears clattering in rhythm, constant speed.",
+   "loop": true
+  },
+  "thing/mill_stop": {
+   "seconds": 1.8,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": -6,
+   "use": "the wheel is stopped, or set going",
+   "prompt": "A big wooden mill wheel is braked, gears groan and knock to a stop, water runs on. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "thing/beam_fall": {
+   "seconds": 1.8,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -2,
+   "use": "a burning beam falls",
+   "prompt": "A big burning roof beam cracks, falls and crashes on a wooden floor in a burst of sparks. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "thing/straw_search": {
+   "seconds": 0.9,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -9,
+   "use": "something is looked for in straw",
+   "prompt": "Two hands rummage through a heap of dry straw. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "thing/field_gate": {
+   "seconds": 1.5,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": -8,
+   "use": "a field gate",
+   "prompt": "A wooden field gate swings open, a long dry hinge and a knock against its post. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "thing/knock": {
+   "seconds": 1.0,
+   "variants": 1,
+   "takes": 2,
+   "volume_db": -7,
+   "use": "at the door of a house",
+   "prompt": "Three quiet knocks on an old cottage door, a bolt moved carefully. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "thing/post": {
+   "seconds": 0.9,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -3,
+   "use": "a post is driven in by a Toll",
+   "prompt": "A big oak post rammed deep into dry ground by one mighty blow. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/wind_turn": {
+   "seconds": 1.8,
+   "variants": 2,
+   "takes": 3,
+   "volume_db": -4,
+   "use": "the wind turns by a quarter",
+   "prompt": "Strong wind over a field dies for a moment and comes back from the other side, dry grass and hanging cloth swing round with it. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/bell_missing": {
+   "seconds": 2.2,
+   "variants": 2,
+   "takes": 4,
+   "volume_db": -9,
+   "use": "far off, now and then, where the evening bell should be: nothing rings",
+   "prompt": "Far away an old bell rope is pulled in a wooden belfry, a beam creaks and knocks once, then silence, no bell sounds. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/drove_road_loop": {
+   "seconds": 20,
+   "variants": 1,
+   "takes": 1,
+   "volume_db": -13,
+   "use": "ambience by day: the drove road",
+   "prompt": "A wide open country road in golden late afternoon light, skylark singing far up, light wind in hedges and dry stubble, grasshoppers, constant level, no music, no people, no bells.",
+   "loop": true
+  },
+  "world/rowan_inn_loop": {
+   "seconds": 16,
+   "variants": 1,
+   "takes": 1,
+   "volume_db": -14,
+   "use": "ambience: the yard of the inn",
+   "prompt": "A sheltered farm yard on a warm late afternoon, sparrows under the eaves, light wind through an open roof, straw rustles, constant level, no music, no people, no bells.",
+   "loop": true
+  },
+  "world/orchards_loop": {
+   "seconds": 18,
+   "variants": 1,
+   "takes": 1,
+   "volume_db": -13,
+   "use": "ambience by day: the orchards",
+   "prompt": "An old orchard on a warm windless late afternoon, blackbird and finches near and far, leaves fall, a few wasps, constant level, no music, no people, no bells.",
+   "loop": true
+  },
+  "world/rookery_loop": {
+   "seconds": 18,
+   "variants": 1,
+   "takes": 1,
+   "volume_db": -13,
+   "use": "ambience: the rookery",
+   "prompt": "A wood of tall dead elms with a huge colony of rooks high above, many calls and wings all the time, dry branches creak, constant level, no music, no people.",
+   "loop": true
+  },
+  "world/tithe_barn_loop": {
+   "seconds": 16,
+   "variants": 1,
+   "takes": 1,
+   "volume_db": -15,
+   "use": "ambience: the tithe barn",
+   "prompt": "Inside a gigantic old timber barn, warm wind presses against the boards, beams tick, a few swallows under the roof, dust and straw trickle, constant level, no music, no people.",
+   "loop": true
+  },
+  "world/threshing_hill_loop": {
+   "seconds": 16,
+   "variants": 1,
+   "takes": 1,
+   "volume_db": -13,
+   "use": "ambience: the threshing hill",
+   "prompt": "A bare hilltop field at endless sunset, strong uneven wind in stubble, torn cloth strips flap on poles, no birds at all, constant level, no music, no people.",
+   "loop": true
+  },
+  "world/root_cellar_loop": {
+   "seconds": 12,
+   "variants": 1,
+   "takes": 1,
+   "volume_db": -14,
+   "use": "ambience: the root cellar",
+   "prompt": "A dark low earth cellar full of apples, a few wasps hum inside the fruit, a drip, muffled silence, constant level, no music, no people.",
+   "loop": true
   }
  },
  "music": {
@@ -4925,6 +5537,360 @@
      }
     ]
    }
+  },
+  "music/drove_road_explore": {
+   "seconds": 114.286,
+   "takes": 1,
+   "volume_db": -10,
+   "use": "act 2, open country by day: the drove road, orchards, mill brook",
+   "bpm": 84,
+   "loop": true,
+   "prompt": "Composition plan, 4 parts of 10 bars: walking music for a wide green road in golden evening light; open, hopeful, a little lost; fingerpicked bouzouki and guitar; wooden whistle with long breaths; warm fiddle; light hand drum like footsteps",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D Dorian, bass on D",
+     "84 BPM, strict steady tempo, 4/4",
+     "walking music for a wide green road in golden evening light",
+     "open, hopeful, a little lost",
+     "fingerpicked bouzouki and guitar",
+     "wooden whistle with long breaths",
+     "warm fiddle",
+     "light hand drum like footsteps"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "Road A",
+      "seconds": 28.571,
+      "styles": [
+       "full texture from the first second",
+       "whistle melody over picked strings"
+      ]
+     },
+     {
+      "name": "Road B",
+      "seconds": 28.571,
+      "styles": [
+       "fiddle takes the melody, lower"
+      ]
+     },
+     {
+      "name": "Road C",
+      "seconds": 28.571,
+      "styles": [
+       "thinner, only strings and a held fiddle note, a shadow passes"
+      ]
+     },
+     {
+      "name": "Road A again",
+      "seconds": 28.571,
+      "styles": [
+       "the whistle melody of the beginning returns",
+       "same texture as the beginning"
+      ]
+     }
+    ]
+   },
+   "min_loop": 0.8,
+   "key": "D major"
+  },
+  "music/drove_road_combat": {
+   "seconds": 91.429,
+   "takes": 1,
+   "volume_db": -8,
+   "use": "act 2, open country, fight: twice the tempo of drove_road_explore, same key",
+   "bpm": 168,
+   "loop": true,
+   "prompt": "Composition plan, 4 parts of 16 bars: wild country dance in a trampled field; stamping, galloping, half funny and half frightening; fast fiddle and whistle riffs; strummed bouzouki; big frame drum like cattle hooves; jaw harp drone on D",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D Dorian, bass on D",
+     "168 BPM, strict steady tempo, 4/4",
+     "wild country dance in a trampled field",
+     "stamping, galloping, half funny and half frightening",
+     "fast fiddle and whistle riffs",
+     "strummed bouzouki",
+     "big frame drum like cattle hooves",
+     "jaw harp drone on D"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "Herd A",
+      "seconds": 22.857,
+      "styles": [
+       "full energy from the first second",
+       "fiddle riff and hoof drums"
+      ]
+     },
+     {
+      "name": "Herd B",
+      "seconds": 22.857,
+      "styles": [
+       "whistle riff high above"
+      ]
+     },
+     {
+      "name": "Herd C",
+      "seconds": 22.857,
+      "styles": [
+       "heavier, drums and jaw harp in front"
+      ]
+     },
+     {
+      "name": "Herd A again",
+      "seconds": 22.857,
+      "styles": [
+       "the fiddle riff of the beginning returns",
+       "same energy as the beginning"
+      ]
+     }
+    ],
+    "like": "music/drove_road_explore",
+    "strength": "medium"
+   },
+   "key": "D major"
+  },
+  "music/rookery_explore": {
+   "seconds": 91.429,
+   "takes": 1,
+   "volume_db": -10,
+   "use": "act 2 where it gets dark: the rookery, the tithe barn, the root cellar",
+   "bpm": 84,
+   "loop": true,
+   "prompt": "Composition plan, 4 parts of 8 bars: dead elm wood full of birds at sunset; watchful, creaking, uneasy folk music; low nyckelharpa drone on D; sparse plucked strings; wooden clicks and brushes; one lonely reed pipe",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D Dorian, bass on D",
+     "84 BPM, strict steady tempo, 4/4",
+     "dead elm wood full of birds at sunset",
+     "watchful, creaking, uneasy folk music",
+     "low nyckelharpa drone on D",
+     "sparse plucked strings",
+     "wooden clicks and brushes",
+     "one lonely reed pipe"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "Nest A",
+      "seconds": 22.857,
+      "styles": [
+       "full texture from the first second",
+       "reed pipe phrase over the drone"
+      ]
+     },
+     {
+      "name": "Nest B",
+      "seconds": 22.857,
+      "styles": [
+       "plucked figure, clicking wood"
+      ]
+     },
+     {
+      "name": "Nest C",
+      "seconds": 22.857,
+      "styles": [
+       "low fiddle glides, closer and stranger"
+      ]
+     },
+     {
+      "name": "Nest A again",
+      "seconds": 22.857,
+      "styles": [
+       "the reed pipe phrase of the beginning returns",
+       "same texture as the beginning"
+      ]
+     }
+    ],
+    "like": "music/drove_road_explore",
+    "strength": "low"
+   },
+   "min_loop": 0.72,
+   "key": "D major"
+  },
+  "music/rowan_inn": {
+   "seconds": 106.667,
+   "takes": 1,
+   "volume_db": -12,
+   "use": "the Rowan Inn once people have come back: same tempo as safe_place, cross-fade from one to the other as it is mended",
+   "bpm": 72,
+   "loop": true,
+   "prompt": "Composition plan, 4 parts of 8 bars: a village inn that comes alive again; kind, funny, warm, a little sad underneath; gut-string guitar, fiddle and wooden recorder together; soft stamping feet and hand claps; small squeezebox; singable tune",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D major, bass on D",
+     "72 BPM, strict steady tempo, 4/4",
+     "a village inn that comes alive again",
+     "kind, funny, warm, a little sad underneath",
+     "gut-string guitar, fiddle and wooden recorder together",
+     "soft stamping feet and hand claps",
+     "small squeezebox",
+     "singable tune"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "Table A",
+      "seconds": 26.667,
+      "styles": [
+       "full texture from the first second",
+       "fiddle and recorder tune"
+      ]
+     },
+     {
+      "name": "Table B",
+      "seconds": 26.667,
+      "styles": [
+       "squeezebox answers, claps"
+      ]
+     },
+     {
+      "name": "Table C",
+      "seconds": 26.667,
+      "styles": [
+       "quieter, guitar alone with the tune"
+      ]
+     },
+     {
+      "name": "Table A again",
+      "seconds": 26.667,
+      "styles": [
+       "the fiddle and recorder tune of the beginning returns",
+       "same texture as the beginning"
+      ]
+     }
+    ],
+    "like": "music/safe_place",
+    "strength": "medium"
+   },
+   "min_loop": 0.6
+  },
+  "music/mother_rook": {
+   "seconds": 89.6,
+   "takes": 1,
+   "volume_db": -7,
+   "use": "Mother Rook; also the Reeve, if mini_boss has been heard too often",
+   "bpm": 150,
+   "loop": true,
+   "prompt": "Composition plan, 4 parts of 14 bars: dark folk boss music; a gigantic raven above a dead wood; beating wings as big frame drums; harsh fiddles in tremolo and croaking low reeds; fast plucked strings; bass on D; dizzy, circling, from above",
+   "plan": {
+    "styles": [
+     "original video game music",
+     "instrumental only",
+     "D minor, bass on D",
+     "150 BPM, strict steady tempo, 4/4",
+     "dark folk boss music",
+     "a gigantic raven above a dead wood",
+     "beating wings as big frame drums",
+     "harsh fiddles in tremolo and croaking low reeds",
+     "fast plucked strings",
+     "bass on D",
+     "dizzy, circling, from above"
+    ],
+    "avoid": [
+     "vocals with words",
+     "lyrics",
+     "bells",
+     "chimes",
+     "key change",
+     "tempo change",
+     "fade-out",
+     "intro",
+     "outro",
+     "synth lead",
+     "modern drum kit"
+    ],
+    "chunks": [
+     {
+      "name": "Wing A",
+      "seconds": 22.4,
+      "styles": [
+       "full weight from the first second",
+       "croaking reed riff"
+      ]
+     },
+     {
+      "name": "Wing B",
+      "seconds": 22.4,
+      "styles": [
+       "fiddles circle upward"
+      ]
+     },
+     {
+      "name": "Wing C",
+      "seconds": 22.4,
+      "styles": [
+       "heavy stamping, tree falling"
+      ]
+     },
+     {
+      "name": "Wing A again",
+      "seconds": 22.4,
+      "styles": [
+       "the croaking reed riff of the beginning returns",
+       "same weight as the beginning"
+      ]
+     }
+    ]
+   },
+   "min_loop": 0.55
   }
  },
  "built": {
@@ -5264,6 +6230,72 @@
   },
   "people/grey": {
    "use": "the grey cloak: with a new text, one murmur",
+   "volume_db": -9
+  },
+  "windfall/roll_loop": {
+   "use": "rolls after somebody",
+   "volume_db": -13,
+   "loop": true
+  },
+  "windfall/wasps_loop": {
+   "use": "its wasps, following for 6 s",
+   "volume_db": -8,
+   "loop": true
+  },
+  "windfall/idle": {
+   "use": "now and then: something inside",
+   "volume_db": -17
+  },
+  "mother_rook/idle": {
+   "use": "now and then: shifts in the tree",
+   "volume_db": -12
+  },
+  "mother_rook/attack": {
+   "use": "attack `peck`, on the ground",
+   "volume_db": -3
+  },
+  "mother_rook/hurt": {
+   "use": "takes a hit on the ground",
+   "volume_db": -9
+  },
+  "step/cow_home": {
+   "use": "one of the three has come home",
+   "volume_db": -5
+  },
+  "step/cow_bolts": {
+   "use": "she has been frightened away: fetch her",
+   "volume_db": -5
+  },
+  "step/post_in": {
+   "use": "Shut in Old Harrow: a post stands",
+   "volume_db": -2
+  },
+  "step/someone_home": {
+   "use": "somebody has been brought back to the inn, and mends a piece of it",
+   "volume_db": -4
+  },
+  "step/bread": {
+   "use": "bread given: to a house, or to the hungry dead",
+   "volume_db": -7
+  },
+  "people/jory": {
+   "use": "Jory Pell: with a new text, one murmur",
+   "volume_db": -9
+  },
+  "people/haw": {
+   "use": "Aunt Haw: with a new text, one murmur",
+   "volume_db": -9
+  },
+  "people/oldman": {
+   "use": "an old villager: with a new text, one murmur",
+   "volume_db": -9
+  },
+  "people/woman": {
+   "use": "a young villager: with a new text, one murmur",
+   "volume_db": -9
+  },
+  "people/hungry": {
+   "use": "the hungry dead: with a new text, one murmur",
    "volume_db": -9
   }
  }
