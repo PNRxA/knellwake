@@ -585,7 +585,8 @@ impl Area {
             for i in 0..n as usize {
                 let u = (i as f32 + 0.5) / n;
                 let water = bar == "flood";
-                let mut m = a.named(bar, if water { 0.0 } else { 13.0 }, 40 + i);
+                let name = if water && i % 2 == 1 { "flood_b" } else { bar };
+                let mut m = a.named(name, if water { 0.0 } else { 13.0 }, 40 + i);
                 root.add_child(&m);
                 let b = Basis::from_axis_angle(V3::UP, yaw)
                     * Basis::from_scale(if water {

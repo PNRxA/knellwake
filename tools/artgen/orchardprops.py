@@ -38,8 +38,13 @@ def wheelbarrow(m):
 def smudge_pot(m):        # an iron pot full of wet straw that glows: its smoke keeps the wasps off
     m.add(tube([(0,.0,0),(0,.05,0),(0,.20,0),(0,.36,0),(0,.42,0)],[.14,.20,.255,.225,.24],13),'iron',bias=.6); m.add(ell((0,.40,0),(.20,.07,.20)),'char',bias=.4); [m.add(ell((.09*np.sin(a),.44,.09*np.cos(a)),(.05,.028,.045),nu=7,nv=5),'ember',bias=.6) for a in (.4,2.2,4.1)]; stalks(m,(0,.36,0),.08,.24,.05,.18,11,seed=61,ramp='must',th=.014); m.add(tube([(.23*np.cos(t),.42+.30*np.sin(t),0) for t in np.linspace(.1,PI-.1,11)],[.012]*11,4),'iron',bias=1.6); [m.add(tube([(.17*np.sin(a),.06,.17*np.cos(a)),(.23*np.sin(a),-.02,.23*np.cos(a))],[.030,.022],5),'iron',bias=1.) for a in (.5,2.6,4.7)]
 def cellar_mound(m):      # a hill with a door: turf, two stone cheeks, planks, a lantern over the lintel
-    m.add(ell((0,.0,-.5),(1.85,1.42,1.55),pw=2.2,nu=26,nv=16),'grass',bias=-.4); r=RNG(1907)
-    for i in range(80): a=r.uniform(0,2*PI); q=np.sqrt(r.random()); x,z=1.6*q*np.cos(a),-.5+1.3*q*np.sin(a); y=1.42*np.sqrt(max(.0,1-(x/1.85)**2-((z+.5)/1.55)**2)); m.add(tube([(x,y-.03,z),(x+r.normal(0,.03),y+.09,z+.02),(x+r.normal(0,.06),y+.17,z+.03)],[.016,.013,.003],4),'grass' if r.random()<.75 else 'stubble',bias=r.uniform(-.2,1.6))
+    m.add(ell((0,.0,-.5),(1.85,1.42,1.32),pw=2.1,nu=26,nv=16),'grass',bias=-.6); r=RNG(1907); top=lambda x,z:1.42*np.sqrt(max(.0,1-(x/1.85)**2-((z+.5)/1.32)**2)); f=lambda q0:(lambda a,h:(1.85*np.sqrt(1-h*h)*np.cos(a),-.5+1.32*np.sqrt(1-h*h)*np.sin(a)))(r.uniform(0,2*PI),r.uniform(.06,1-q0*.6))
+    for i in range(80): x,z=f(0); m.add(ell((x,top(x,z)-.02,z),(r.uniform(.12,.30),r.uniform(.07,.14),r.uniform(.10,.20)),nu=9,nv=6),'grass' if i%5 else 'must',bias=r.uniform(-1.,1.4))      # turf in sods, no two of one green
+    for i in range(60):
+        x,z=f(0); y=top(x,z)
+        for _ in range(6): u,v=r.normal(0,.07,2); H=r.uniform(.14,.30); m.add(tube([(x+u,y-.03,z+v),(x+u*1.6,y+H*.6,z+v+.02),(x+u*2.6+.05,y+H,z+v+.03)],[.018,.014,.003],4),'grass' if i%3 else 'stubble',bias=r.uniform(-.2,1.8))
+    for i in range(9): x,z=f(.5); m.add(cube((x,top(x,z)-.02,z),(r.uniform(.07,.15),.07,r.uniform(.06,.11)),(0,r.uniform(0,90),0),bev=.3),'wall',bias=r.uniform(0,1.4))
+    [m.add(ell((x,top(x,z)+.05,z),(.030,.025,.030),nu=7,nv=5),'wax' if k%2 else 'heather',bias=1.) for k in range(12) for x,z in [f(.1)]]
     for q in (1,-1): [m.add(box((q*(.66+.02*(j%2)),.14+.25*j,.92-.04*j),(.17,.12,.26),(0,q*(3-j*2),0),bev=.14),'wall',bias=r.uniform(-.2,1.2)) for j in range(5)]
     m.add(box((0,1.40,.86),(.86,.11,.24),bev=.12),'wall',bias=1.); m.add(box((0,.66,.80),(.50,.66,.05)),'ink'); [m.add(box((-.36+.18*k,.64,.86),(.082,.62,.025),bev=.1),'wood',bias=(.6,1.2,.9,1.4,.7)[k]) for k in range(5)]; [m.add(box((0,y,.892),(.44,.040,.012)),'iron',bias=1.2) for y in (.30,1.0)]; ring(m,(.26,.64,.91),.05,.012,'iron',1.8,11); m.add(tube([(0,1.50,1.08),(0,1.38,1.18)],[.016]*2,5),'iron',bias=1.4); m.add(box((0,1.26,1.18),(.055,.075,.055)),'fire',bias=1.2); m.add(tube([(0,1.33,1.18),(0,1.40,1.18)],[.08,.01],6),'iron',bias=1.2)
     [m.add(ell((q*.95,.10,1.02),(.20,.13,.16)),'moss',bias=.8) for q in (1,-1)]
@@ -101,10 +106,13 @@ def mill_wheel(m):        # 3.4 m across; its axle lies along x, origin in the h
     for a in np.arange(0,6.2,PI/8): c,s=np.cos(a),np.sin(a); m.add(box((0,1.50*c,1.50*s),(.45,.030,.23),(np.degrees(a),0,0)),'wood' if int(a*8/PI+.1)%3 else 'moss',bias=.8+.6*(int(a*8/PI+.1)%2))
     m.add(tube([(-.85,0,0),(.85,0,0)],[.10,.10],9),'wood',bias=.4); [m.add(tube([(x-.03,0,0),(x+.03,0,0)],[.17,.17],11),'iron',bias=1.2) for x in (-.42,.42)]
 def mill_stand(m): [bm(m,(x,-.05,z),(x,1.30,z*.25),.080,.6) for x in (-.72,.72) for z in (-.55,.55)]; [m.add(box((x,1.28,0),(.10,.08,.28),bev=.1),'wood',bias=1.4) for x in (-.72,.72)]
-def flood(m):             # 2.25 m of brook that stands over the ford, fast and white: nobody goes in there
-    r=RNG(1931); e=lambda x,q:q*(1.0+.035*np.sin(x*5.6+q)+.02*np.sin(x*11.2+2*q)); xs=np.linspace(-1.126,1.126,17); V=[(x,.030,e(x,q)) for x in xs for q in (-1,1)]; F=[t for i in range(16) for a in [2*i] for t in ([a,a+1,a+2],[a+2,a+1,a+3],[a,a+2,a+1],[a+2,a+3,a+1])]; m.add((A(V),A(F)),'weed',bias=1.2)
-    for q in (-1,1): m.add(tube([(x,.036,e(x,q)) for x in xs],[.030+.014*(k%3) for k in range(17)],4,flat=.3),'foam',bias=.8)
-    for k in range(90): x,z=r.uniform(-1.08,1.08),r.uniform(-.92,.66); L=r.uniform(.06,.24); m.add(tube([(x,.040,z),(x+r.normal(0,.03),.046,z+L*.5),(x+r.normal(0,.04),.040,z+L)],[.006,r.uniform(.024,.058),.004],4,flat=.3),'foam' if r.random()<.7 else 'shell',bias=r.uniform(-.4,1.2))
+def flood(m,seed=1931):             # 2.25 m of brook that stands over the ford, fast and white: nobody goes in there
+    r=RNG(seed); e=lambda x,q:q*(1.0+.035*np.sin(x*5.6+q)+.02*np.sin(x*11.2+2*q)); xs=np.linspace(-1.126,1.126,17); V=[(x,.030,e(x,q)) for x in xs for q in (-1,1)]; F=[t for i in range(16) for a in [2*i] for t in ([a,a+2,a+1],[a+2,a+3,a+1])]; m.add((A(V),A(F)),'weed',bias=FLOOD)
+    for q in (-1,1): m.add(tube([(x,.036,e(x,q)) for x in xs],[.030+.014*(k%3) for k in range(17)],4,flat=.3),'foam',bias=1.6)
+    for k in range(70): x,z=r.uniform(-1.08,1.08),r.uniform(-.95,.62); L=r.uniform(.10,.42); m.add(tube([(x,.040,z),(x+r.normal(0,.03),.046,z+L*.5),(x+r.normal(0,.04),.040,z+L)],[.008,r.uniform(.018,.034),.006],4,flat=.3),'weed' if k%3 else 'foam',bias=FLOOD+1.6 if k%3 else 1.6)
+    for k in range(7): x,z,w=r.uniform(-.95,.95),-.84+.26*k+r.uniform(-.08,.08),r.uniform(.10,.36); m.add(tube([(x+w*np.sin(t),.05,z+.10*np.cos(t)) for t in np.linspace(-1.3,1.3,7)],[.006,.022,.032,.036,.030,.020,.006],4,flat=.4),'foam',bias=r.uniform(.8,2.2))      # it breaks over the stones
+FLOOD=2.3
+def flood_b(m): flood(m,1932)
 if __name__=='__main__':
-    P={k:v for k,v in globals().items() if callable(v) and k in 'apple_tree_a apple_tree_b picker_ladder apple_heap basket_stack bee_skeps wheelbarrow smudge_pot cellar_mound needle root_shelf straw_bin millstone sluice bridge_post punt eel_basket jug_heap washing_stone reeds lilies flour_sack mill_wall mill_wall_b mill_door mill_side mill_wheel mill_stand flood boulder_a boulder_b apples_lie'.split()}
+    P={k:v for k,v in globals().items() if callable(v) and k in 'apple_tree_a apple_tree_b picker_ladder apple_heap basket_stack bee_skeps wheelbarrow smudge_pot cellar_mound needle root_shelf straw_bin millstone sluice bridge_post punt eel_basket jug_heap washing_stone reeds lilies flour_sack mill_wall mill_wall_b mill_door mill_side mill_wheel mill_stand flood flood_b boulder_a boulder_b apples_lie'.split()}
     for n,b in P.items(): weapon(n,b)

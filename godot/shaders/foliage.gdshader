@@ -32,7 +32,7 @@ void vertex() {
 void light() { if (LIGHT_IS_DIRECTIONAL) DIFFUSE_LIGHT += vec3(step(0.5, ATTENUATION)); }
 void fragment() {
 	int n = int(cu.x + 0.5); vec4 t = texelFetch(atlas, ivec2(n % 16, n / 16) * 32 + clamp(ivec2(floor(px)), ivec2(0), ivec2(31)), 0);
-	if (t.a < 0.5 || (cu.w < 0.5 && on_rim(VERTEX, INV_VIEW_MATRIX, FRAGCOORD.xy))) discard;
+	if (t.a < 0.5 || on_rim(VERTEX, INV_VIEW_MATRIX, FRAGCOORD.xy)) discard;      // (also a crown: the line of a warning is seen through the leaves)
 	bool crown = cu.w > 0.5;
 	if (crown) for (int i = 0; i < cuts; i++) {       // the crown opens over whoever stands behind it, with a ragged rim
 		vec3 h = (VIEW_MATRIX * vec4(cut[i].x, cut[i].w * YS, cut[i].y, 1.0)).xyz; if (at.z < h.z + 0.25) continue;

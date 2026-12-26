@@ -444,6 +444,8 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
             0.6,
             vec![],
         );
+        // (crowns open and large ones give way only for somebody who plays)
+        v.me = s.actors.last().map(|a| a.id);
         return s;
     }
     if who == "warnings" {
