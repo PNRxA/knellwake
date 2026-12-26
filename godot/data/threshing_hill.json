@@ -59,7 +59,8 @@
   "danger": 2.700000047683716,
   "events": [
     {"gold":40,"keep":9999,"key":"posts","name":"act2/posts","points":[[88,154],[174,106],[86,82]],"radius":3.2,"story":true,"text":"act2/posts_do","toll":1},
-    {"gold":45,"hold":2,"keep":9999,"key":"price","loot":2,"name":"act2/price","points":[[28,83],[184,156],[30,23]],"radius":2.2,"side":true,"story":true,"text":"act2/price_do"}
+    {"gold":45,"hold":2,"keep":9999,"key":"price","loot":2,"name":"act2/price","points":[[28,83],[184,156],[30,23]],"radius":2.2,"side":true,"story":true,"text":"act2/price_do"},
+    {"after":["threshing"],"gold":60,"hold":1.5,"keep":9999,"key":"clapper","name":"act2/clapper","points":[[136,54]],"radius":2.2,"story":true,"text":"act2/clapper_do"}
   ],
   "exits": [
     {"after":[],"arrive":[168,24],"at":[38,161,1.4],"to":"tithe_barn"},
@@ -122,7 +123,8 @@
     {"at":[81,123],"kind":"pot"}
   ],
   "gates": [
-    {"after":["posts","last"],"key":"to_top","wall":[106,36.6,106,43.4,0.8]}
+    {"after":["posts","last"],"key":"to_top","wall":[106,36.6,106,43.4,0.8]},
+    {"act":3,"after":["threshing"],"key":"to_sea","wall":[132.6,20,139.4,20,0.5]}
   ],
   "groups": [
     {"ground":"open","key":"four","left":1,"new":[],"pack":true,"rest":[33,155],"side":false,"sight":1,"walks":[],"waves":[[{"at":[27,115],"foe":"gaunt","n":3,"unless":["rowanfall/house_1=2"],"within":2},{"at":[27,115],"foe":"gaunt","n":3,"unless":["rowanfall/house_2=2"],"within":2},{"at":[27,115],"foe":"gaunt","n":3,"unless":["rowanfall/house_3=2"],"within":2},{"at":[27,115],"foe":"gaunt","n":3,"unless":["rowanfall/house_4=2"],"within":2}]],"zone":[27,115,7]},
@@ -145,6 +147,7 @@
     {"every":[11,18],"gust":{"metres":5,"secs":1.1},"key":"gust","windup":1.6,"zone":{"circle":[174,106,24.0]}},
     {"every":[11,18],"gust":{"metres":5,"secs":1.1},"key":"gust","windup":1.6,"zone":{"circle":[86,82,24.0]}}
   ],
+  "helpers": ["drover","mourner"],
   "hums": [],
   "id": 27,
   "key": "threshing_hill",
@@ -167,7 +170,8 @@
     {"after":["rookery/nine_rooks=1"],"at":[97,151.4],"says":[{"text":"act2/rooks_wait"}],"who":"nine_rooks","yaw":90},
     {"after":["rookery/nine_rooks=2"],"at":[97,151.4],"says":[{"text":"act2/rooks_gone"}],"who":"nine_rooks","yaw":90},
     {"after":["threshing"],"at":[140.4,24],"says":[{"text":"act2/jory_hill"}],"who":"jory","yaw":200},
-    {"after":["threshing"],"at":[142,24.4],"says":[{"text":"act2/mum_hill"}],"who":"mum_pell","yaw":220}
+    {"after":["threshing"],"at":[142,24.4],"says":[{"text":"act2/mum_hill"}],"who":"mum_pell","yaw":220},
+    {"after":["threshing"],"at":[133.8,22.4],"before":3,"says":[{"text":"act2/osk_fog"},{"after":["clapper"],"text":"act2/osk_wait"}],"who":"osk","yaw":190}
   ],
   "perches": [
     [104.65,156.93],

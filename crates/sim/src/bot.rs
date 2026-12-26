@@ -478,7 +478,8 @@ impl Bot {
                     let full = m.events.get(i).and_then(|g| g.1.get(k));
                     p.dist(h.pos) < e.radius + 1.0 && full.is_none_or(|f| *f < 0.99)
                 };
-                e.toll > 0.0 && m.ready(c, i) && e.points.iter().enumerate().any(near)
+                let wet = e.dry && m.depth(c, h.pos) > Depth::Dry;
+                e.toll > 0.0 && !wet && m.ready(c, i) && e.points.iter().enumerate().any(near)
             })
     }
 

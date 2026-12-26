@@ -39,7 +39,7 @@ pub use fire::{BARE, BURNS, CATCHES, FIRE_HURTS, Stubble};
 pub use foe::{FAR, Foe, NEAR, Prey, ahead_of};
 pub use geom::{V2, mix, v2};
 pub use ground::{Flow, Ground};
-pub use growth::{open_nodes, points, sheltered};
+pub use growth::{build, open_nodes, points, sheltered};
 pub use hero::{Burning, Flying, Hero, Input, Out, Stats, stats};
 pub use mirror::{
     BEHIND, Danger, Errand, Flash, FoeView, Friend, Furrow, Gust, Mirror, Shot, Threat, Tide,

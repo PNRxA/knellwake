@@ -37,6 +37,8 @@ pub struct Wild {
     pub danger: f32,
     #[serde(default = "even")]
     pub sturdy: f32,
+    #[serde(default)]
+    pub helpers: Vec<String>,
     pub pieces: String,
     pub seed: u64,
     /// Metres each way.
@@ -611,6 +613,9 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
     };
     if r.sturdy != 1.0 {
         out.insert("sturdy".into(), json!(r.sturdy));
+    }
+    if !r.helpers.is_empty() {
+        out.insert("helpers".into(), json!(r.helpers));
     }
     if let Some(t) = &r.tide {
         out.insert("tide".into(), t.clone());

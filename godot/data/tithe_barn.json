@@ -179,6 +179,7 @@
     {"damage":20,"during":"flight","every":[1.6,3],"key":"beam","near":6,"radius":1.6,"windup":1.2,"zone":{"poly":[[0,0],[216,0],[216,188],[0,188]]}}
   ],
   "hums": [],
+  "helpers": ["pressman","mourner"],
   "id": 28,
   "key": "tithe_barn",
   "level": 15,

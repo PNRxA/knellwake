@@ -14,7 +14,7 @@ use crate::ground::Ground;
 pub use crate::growth::*;
 pub use crate::tide::{FlatDef, RaftDef, TideDef, Waters};
 
-const FILES: [&str; 27] = [
+const FILES: [&str; 33] = [
     include_str!("../../../godot/data/foes.json"),
     include_str!("../../../godot/data/hero.json"),
     include_str!("../../../godot/data/loot.json"),
@@ -41,6 +41,12 @@ const FILES: [&str; 27] = [
     include_str!("../../../godot/data/lightship.json"),
     include_str!("../../../godot/data/saltmere.json"),
     include_str!("../../../godot/data/salt_pans.json"),
+    include_str!("../../../godot/data/captains_cabin.json"),
+    include_str!("../../../godot/data/wreck_field.json"),
+    include_str!("../../../godot/data/school.json"),
+    include_str!("../../../godot/data/drowned_village.json"),
+    include_str!("../../../godot/data/sea_wall.json"),
+    include_str!("../../../godot/data/bell_chapel.json"),
     include_str!("../../../godot/data/glasshouse.json"),
 ];
 
@@ -961,6 +967,11 @@ pub struct BaseDef {
     /// Its value at level 1, and how much of that each level adds.
     pub value: f32,
     pub grow: f32,
+    /// A small rule of its own (charms), and how it is said.
+    #[serde(default)]
+    pub effects: Vec<crate::growth::Effect>,
+    #[serde(default)]
+    pub text: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -1019,6 +1030,10 @@ pub struct AreaDef {
     /// each act than their level says.)
     #[serde(default = "one")]
     pub sturdy: f32,
+    /// Kinds that want an answer: with three players or more one of them comes with each wave that
+    /// has none, instead of only more of the same.
+    #[serde(default)]
+    pub helpers: Vec<String>,
     pub start: V2,
     /// Ground: the union of these.
     pub walk: Vec<Shape>,
@@ -1104,6 +1119,8 @@ pub struct PersonDef {
     pub after: Vec<String>,
     #[serde(default)]
     pub until: Vec<String>,
+    /// Only as long as this act is not in the release.
+    pub before: Option<u8>,
     /// What there is to do with them: `smith`, `stash`.
     #[serde(default)]
     pub does: String,
@@ -1393,6 +1410,8 @@ pub struct GateDef {
     pub wall: [f32; 5],
     /// Opens when all these groups are cleared.
     pub after: Vec<String>,
+    /// And not before this act is in the release: the end of what there is to play.
+    pub act: Option<u8>,
     /// Somebody can shut it for a while.
     pub lever: Option<LeverDef>,
     /// It holds back water and nobody: while it is shut this stands under water, and one wades.
@@ -1587,6 +1606,14 @@ impl Content {
     /// Whether this act is in this release.
     pub fn released(&self, act: u8) -> bool {
         self.growth.acts.iter().any(|a| a.act == act && a.released)
+    }
+
+    /// Whether anybody may be in this area. Each host asks this before it lets somebody in: the one
+    /// switch is `released` of the act in `growth.json`.
+    pub fn is_open(&self, area: usize) -> bool {
+        self.areas
+            .get(area)
+            .is_some_and(|a| self.released(a.def.act))
     }
 
     /// Whether the experience of the long campaign counts.
@@ -1876,6 +1903,8 @@ impl Content {
                         format!("{k}: {} is no friend", l.foe),
                     )?;
                 }
+                let itself = e.after.contains(&e.key);
+                ensure(!itself, format!("{k}: waits for itself"))?;
                 let group = |x: &&String| a.def.groups.iter().any(|g| g.key == **x);
                 for x in e.after.iter().filter(|x| !group(x)) {
                     let (area, event) = x.split_once('/').unwrap_or((&a.def.key, x));
@@ -1905,6 +1934,11 @@ impl Content {
             let notes = a.def.finds.iter().map(|f| &f.text);
             for t in says.chain(of).chain(notes) {
                 ensure(there(t), format!("{k}: no text {t}"))?;
+            }
+            for h in &a.def.helpers {
+                let d = self.foe_index(h).map(|i| &self.foes[i]);
+                let ok = d.is_some_and(|d| !d.is_boss() && !d.thing);
+                ensure(ok, format!("{k}: {h} is no helper"))?;
             }
             let during = |h: &HazardDef| h.during.as_ref().is_none_or(|e| a.def.event(e).is_some());
             ensure(

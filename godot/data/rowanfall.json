@@ -171,6 +171,7 @@
     {"damage":14,"every":[16,26],"key":"brushfire","near":8,"radius":1.2,"sets_fire":true,"windup":1.8,"zone":{"circle":[158,110,22.0]}}
   ],
   "hums": [],
+  "helpers": ["drover","mourner"],
   "id": 2,
   "key": "rowanfall",
   "level": 12,

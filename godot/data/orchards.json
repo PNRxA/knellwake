@@ -162,6 +162,7 @@
   ],
   "hazards": [],
   "hums": [],
+  "helpers": ["mourner"],
   "id": 22,
   "key": "orchards",
   "level": 10,

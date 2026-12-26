@@ -610,5 +610,21 @@
  "inn_dad": {
   "who": "Col Pell",
   "text": "I've put the table back under the half that has a roof. He'd had it the other way round. He said guests like the weather."
+ },
+ "clapper": {
+  "who": "",
+  "text": "The Second Clapper"
+ },
+ "clapper_do": {
+  "who": "",
+  "text": "It lies in the stubble where he stood. Take it up"
+ },
+ "osk_fog": {
+  "who": "Brother Osk",
+  "text": "The road to the sea goes down there. At the moment it is full of fog, and the fog is full of road."
+ },
+ "osk_wait": {
+  "who": "Brother Osk",
+  "text": "Two, then. The hurdle stays shut until one can see one's feet. The inn has a fire, and the fields are not all quiet."
  }
 }

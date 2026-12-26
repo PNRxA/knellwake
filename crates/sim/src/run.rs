@@ -7,6 +7,7 @@ use knell_protocol::{
 };
 
 use crate::content::{Area, Burden, Content, Mind, Spawn, StartleDef, Strike};
+use crate::errand::EVENT;
 use crate::errand::Going;
 use crate::fair::{Coming, REACT, Runner, Yard};
 use crate::fire::Fires;
@@ -180,6 +181,8 @@ pub struct Run {
     pub(crate) crews: BTreeMap<(usize, usize), crate::crew::Crew>,
     /// Who hangs on whose rope, and for how many seconds more.
     pub(crate) ties: Vec<(usize, EnemyId, f32)>,
+    /// How often each event that is held (`EventDef::defend`) was lost.
+    pub(crate) failed: BTreeMap<usize, u8>,
     /// Players here.
     pub(crate) crowd: usize,
     hazards: Vec<f32>,
@@ -254,6 +257,7 @@ impl Run {
             patience: 1.0,
             crews: BTreeMap::new(),
             ties: vec![],
+            failed: BTreeMap::new(),
             crowd: 1,
             hazards: def
                 .hazards
@@ -361,7 +365,8 @@ impl Run {
     pub(crate) fn gates(&mut self, c: &Content) {
         let open = |i: usize, g: &crate::content::GateDef| {
             let shut = self.levers.get(i).is_some_and(|l| l.1 > 0.0);
-            !shut && g.after.iter().all(|k| self.cleared(k, c))
+            let there = g.act.is_none_or(|act| c.released(act));
+            there && !shut && g.after.iter().all(|k| self.cleared(k, c))
         };
         let gates = c.areas[self.area].def.gates.iter().enumerate();
         let ours = u32::MAX.checked_shl(gates.len() as u32).unwrap_or(0);
@@ -570,7 +575,7 @@ impl Run {
                 continue;
             };
             let more = if s.more {
-                1.0 + 0.4 * players.saturating_sub(1) as f32
+                1.0 + 0.3 * players.saturating_sub(1) as f32
             } else {
                 1.0
             };
@@ -599,6 +604,32 @@ impl Run {
                 }
             }
         }
+        self.helper(c, group, wave, players, awake);
+    }
+
+    /// One more who wants an answer, against three or more.
+    fn helper(&mut self, c: &Content, group: usize, wave: &[Spawn], players: usize, awake: bool) {
+        let all = &c.areas[self.area].def.helpers;
+        let boss = |s: &Spawn| c.foe_index(&s.foe).is_some_and(|i| c.foes[i].is_boss());
+        let (Some(first), false) = (wave.first(), all.is_empty()) else {
+            return;
+        };
+        if players < 3 || group >= EVENT || wave.iter().any(|s| all.contains(&s.foe) || boss(s)) {
+            return;
+        }
+        let one = Spawn {
+            foe: all[self.rng.below(all.len())].clone(),
+            n: 1,
+            within: 2.0,
+            more: false,
+            burden: None,
+            unless: vec![],
+            elite: false,
+            posed: false,
+            lit: false,
+            ..first.clone()
+        };
+        self.spawn(c, group, &[one], players, awake);
     }
 
     /// A burden for this one, by chance: rare, and rather in hard nights.
@@ -1869,7 +1900,7 @@ impl Run {
     pub fn hp_times(&self, c: &Content, players: usize, boss: bool) -> f32 {
         let more = players.saturating_sub(1) as f32;
         let tier = c.growth.tiers[self.tier].hp;
-        let more = 1.0 + more * if boss { BOSSES } else { 0.3 };
+        let more = 1.0 + more * if boss { BOSSES } else { 0.35 };
         c.foe_times(self.level).1 * tier * more * c.areas[self.area].def.sturdy
     }
 }

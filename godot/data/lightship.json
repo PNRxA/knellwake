@@ -33,13 +33,17 @@
   ],
   "groups": [],
   "events": [
-    {"key": "salt_ask", "name": "act3/salt_ask", "text": "act3/salt_ask_do", "points": [[13.6, 8]], "radius": 1.6, "hold": 1.5, "keep": 9999, "story": true, "side": true, "gold": 5}
+    {"key": "salt_ask", "name": "act3/salt_ask", "text": "act3/salt_ask_do", "points": [[13.6, 8]], "radius": 1.6, "hold": 1.5, "keep": 9999, "story": true, "side": true, "gold": 5},
+    {"key": "fenn", "name": "act3/fenn", "text": "act3/fenn_do", "points": [[23.6, 7.6]], "radius": 1.6, "keep": 9999, "story": true, "side": true, "choose": 2, "options": ["act3/fenn_go", "act3/fenn_stay"], "after": ["captains_cabin/names", "bell_chapel/ring"], "gold": 60, "gives": "charm"}
   ],
   "finds": [],
   "hums": [],
   "people": [
-    {"who": "fenn", "at": [23.6, 6.2], "yaw": 200, "says": [{"text": "act3/fenn_meets"}, {"text": "act3/fenn_work", "after": ["dunes/signal"]}, {"text": "act3/fenn_spars", "after": ["saltmere/spar_1", "salt_pans/spar_2"]}]},
+    {"who": "fenn", "at": [23.6, 6.2], "yaw": 200, "says": [{"text": "act3/fenn_meets"}, {"text": "act3/fenn_work", "after": ["dunes/signal"]}, {"text": "act3/fenn_spars", "after": ["saltmere/spar_1", "salt_pans/spar_2", "wreck_field/spar_3"]}, {"text": "act3/fenn_lit", "after": ["wreck_field/guide"]}, {"text": "act3/fenn_names", "after": ["captains_cabin/names"]}, {"text": "act3/fenn_asks", "after": ["captains_cabin/names", "bell_chapel/ring"]}, {"text": "act3/fenn_stays", "after": ["fenn=2"]}], "until": ["fenn=1"]},
+    {"who": "coat", "at": [23.6, 6.2], "yaw": 200, "after": ["fenn=1"], "says": [{"text": "act3/fenn_gone"}]},
     {"who": "lampman", "at": [28.6, 8], "yaw": 240, "says": [{"text": "act3/wick_ship"}, {"text": "act3/wick_moved", "after": ["saltmere/spar_1"]}]},
+    {"who": "fisher_b", "at": [21.6, 9.6], "yaw": 30, "after": ["wreck_field/guide"], "says": [{"text": "act3/fisher_thanks"}]},
+    {"who": "sign", "at": [13.6, 8.8], "yaw": 0, "says": [{"text": "act3/ship_letter"}]},
     {"who": "osk", "at": [31.6, 3.6], "yaw": 40, "says": [{"text": "act3/ship_osk"}]},
     {"who": "tamsin", "at": [24.8, 3.4], "yaw": 180, "does": "smith", "says": [{"text": "act3/ship_tamsin"}]},
     {"who": "penny", "at": [18, 7.6], "yaw": 90, "does": "stash", "says": [{"text": "act3/ship_penny"}]},

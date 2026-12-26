@@ -1,5 +1,5 @@
 {
-  "id": 2, "act": 2, "key": "rowanfall", "name": "Rowanfall", "line": "The harvest was never brought in.", "level": 12, "danger": 2.15, "sturdy": 1.25, "pieces": "act2", "seed": 4, "secs": [200, 620],
+  "id": 2, "act": 2, "key": "rowanfall", "name": "Rowanfall", "line": "The harvest was never brought in.", "level": 12, "danger": 2.15, "sturdy": 1.25, "helpers": ["drover", "mourner"], "pieces": "act2", "seed": 4, "secs": [200, 620],
   "size": [228, 188],
   "ground": ["grass", "mud"],
   "masses": { "thicket": 7, "building": 4, "rock": 1 },

@@ -26,6 +26,7 @@ Only places with `after` have a single way in, with a gate: for bosses and steps
 | `strewn` | things that stand around between the places, `n` of each |
 | `road` | the main way becomes a road (`kind`, `width`) with pieces of `hedge` on both sides (`off` from its middle, `long`, `gap`: least and most metres) and `fields` more between the fields. No path is ever shut by one. In the looks: `hedges` (`kind`, `shape`) |
 | `rows` | between the places everything is planted: `trees` and what is seldom `between` them (`mesh`, `r`, `of`: how often), `under` a tree (nobody bumps into it), `gap` from tree to tree, `lane` from row to row, `block` (each is shifted a little), `off` ways, free around `fights`. Added last: nothing else moves |
+| `sturdy`, `helpers` | as in an area |
 | `calm`, `chaff` | so many legs at the end of the way are left without packs, for a flight; `chaff`: something as wide as that lies on the floor there, and burns |
 | `tide`, `flats {wade, deep, dry, bank, sunk, mounds, mound, only}` | the water comes over the whole map (or `only` around some places and between them), but for the `dry` places, a `bank` so wide along the way (but not on the legs `sunk`), and some `mounds` |
 | `sluices` with `pool` | a sluice: the shape (metres from the middle of the place) fills while it is shut |
@@ -73,13 +74,17 @@ How dangerous it is: the part of their health a bot loses for each pack that ove
 | `tithe_barn` 4 | 216 x 188 | 215 | 384 | 22 % | 10 % | 9 to 17 |
 | `threshing_hill` 1 | 208 x 184 | 251 | 507 | 21 % | 18 % | 11 to 22 |
 
-**The maps of act 3**, measured in the same way. The tide comes over them; `lightship` is made by hand.
+**The maps of act 3**, measured in the same way. The tide comes over them; `lightship`, `captains_cabin` and `school` are made by hand.
 
 | Map, seed | Metres | Hurried, s | Everywhere, s | Lost a pack | Each of four | Person, min |
 | --- | --- | --- | --- | --- | --- | --- |
 | `dunes` 3 | 232 x 192 | 204 | 479 | 11 % | 4 % | 9 to 21 |
 | `saltmere` 2 | 228 x 196 | 377 | 722 | 14 % | 3 % | 16 to 31 |
 | `salt_pans` 2 | 228 x 196 | 272 | 458 | 18 % | 7 % | 12 to 20 |
+| `wreck_field` 3 | 228 x 196 | 504 | 758 | 18 % | 6 % | 22 to 33 |
+| `drowned_village` 4 | 228 x 196 | 401 | 610 | 20 % | 3 % | 17 to 26 |
+| `sea_wall` 3 | 376 x 124 | 179 | 256 | 21 % | 27 % | 8 to 11 |
+| `bell_chapel` 2 | 212 x 188 | 262 | 457 | 18 % | 12 % | 11 to 20 |
 
 Act 2: they begin easier than act 1 ends, and climb past it: aimed at 9, 14, 16, 18, 20, 22, 24 %. `rowan_inn` and the side places `root_cellar` and `hollow_elm` are made by hand. The first Rowanfall is a map of the tests now (`crates/sim/tests/data`); a save of version 3 that stood in it, or in the first Saltmere, goes on at the beginning of the Drove Road (`save.rs`, `moved`).
 

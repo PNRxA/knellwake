@@ -104,6 +104,7 @@
   ],
   "hazards": [],
   "hums": [],
+  "helpers": ["creelman","wrackman"],
   "id": 3,
   "key": "saltmere",
   "level": 18,

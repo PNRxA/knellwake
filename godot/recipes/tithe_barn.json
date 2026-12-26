@@ -1,5 +1,5 @@
 {
-  "id": 28, "act": 2, "key": "tithe_barn", "name": "The Tithe Barn", "line": "There is light in it.", "level": 15, "danger": 3.2, "sturdy": 2.1, "pieces": "act2", "seed": 4, "secs": [180, 600],
+  "id": 28, "act": 2, "key": "tithe_barn", "name": "The Tithe Barn", "line": "There is light in it.", "level": 15, "danger": 3.2, "sturdy": 2.1, "helpers": ["pressman", "mourner"], "pieces": "act2", "seed": 4, "secs": [180, 600],
   "size": [216, 188],
   "ground": ["boards", "chaff"],
   "masses": { "building": 8 },

@@ -158,6 +158,9 @@ impl Run {
             let carried = g.by.is_some() || e.lead.is_some() || e.outrun.is_some() || kept;
             if g.state == EventState::Running && there == 0 && !carried && !done {
                 g = Going::new(e);
+                if e.defend > 0.0 {
+                    self.lost(i);
+                }
                 self.foes.retain(|f| f.group != EVENT + i);
             }
             if done {
@@ -480,7 +483,7 @@ impl Run {
     fn defend(&mut self, i: usize, e: &EventDef, g: &mut Going, dt: f32, prey: &Preys) -> bool {
         if g.state == EventState::Waiting {
             if e.points.iter().any(|p| near(prey, *p, e.radius) > 0) {
-                (g.state, g.left) = (EventState::Running, e.defend);
+                (g.state, g.left) = (EventState::Running, e.defend * self.eased(i));
             }
             return false;
         }
@@ -502,10 +505,23 @@ impl Run {
         }
         if g.points.iter().any(|p| p.0 <= 0.0) {
             *g = Going::new(e);
+            self.lost(i);
             self.foes.retain(|f| f.group != EVENT + i);
             return false;
         }
         g.left <= 0.0
+    }
+
+    /// Something was not held. It is asked for a little less each time.
+    pub(crate) fn lost(&mut self, i: usize) {
+        let n = self.failed.entry(i).or_default();
+        *n = n.saturating_add(1);
+    }
+
+    /// For which part of its time it has to be held now.
+    fn eased(&self, i: usize) -> f32 {
+        let n = self.failed.get(&i).copied().unwrap_or(0);
+        (1.0 - 0.2 * f32::from(n)).max(0.4)
     }
 
     /// Those who come to stop it.
@@ -517,7 +533,9 @@ impl Run {
         let n = self.events[i].waves;
         // (As long as something is held they go on coming.)
         let n = if e.defend > 0.0 { n % e.waves.len() } else { n };
-        if alive <= 2
+        // (After a second try they come one wave after the other.)
+        let tried = self.failed.get(&i).is_some_and(|n| *n >= 2);
+        if alive <= if tried { 0 } else { 2 }
             && let Some(wave) = e.waves.get(n)
         {
             // (Nobody grows by failing again and again, or by holding on for ever: each wave is worth
@@ -547,9 +565,11 @@ impl Run {
             if e.toll <= 0.0 || over || !self.ready(area, e) {
                 continue;
             }
+            let level = self.level(area, self.now);
+            let wet = |p: &V2| e.dry && area.waters.depth(*p, level) > Depth::Dry;
             let keep = e.keep * if e.story { self.patience } else { 1.0 };
             for (p, at) in self.events[i].points.iter_mut().zip(&e.points) {
-                if at.dist(pos) < e.radius + 3.0 {
+                if at.dist(pos) < e.radius + 3.0 && !wet(at) {
                     p.0 = (p.0 + if peal { 1.0 } else { e.toll }).min(1.0);
                     p.1 = if p.0 >= 1.0 { keep } else { 0.0 };
                 }
@@ -578,6 +598,11 @@ impl Run {
 
     /// Everybody was down, or it is given up: it begins anew.
     pub(crate) fn errands_anew(&mut self, area: &Area) {
+        for (i, e) in area.def.events.iter().enumerate() {
+            if e.defend > 0.0 && self.events[i].state == EventState::Running {
+                self.lost(i);
+            }
+        }
         for (i, (g, e)) in self.events.iter_mut().zip(&area.def.events).enumerate() {
             if !matches!(g.state, EventState::Done | EventState::Waiting) {
                 // (Whoever was led hides where they are.)

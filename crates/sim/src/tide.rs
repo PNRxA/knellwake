@@ -58,6 +58,8 @@ pub enum Depth {
 pub const HIGH: f32 = 0.5;
 /// With more shapes than this the wet ground is laid out once, instead of asked each time.
 const MANY: usize = 24;
+/// So far around is looked for dry ground.
+const ASHORE: f32 = 60.0;
 /// How fast one walks there.
 pub const WADE: f32 = 0.66;
 pub const SWIM: f32 = 0.4;
@@ -201,6 +203,9 @@ impl Waters {
                     }
                     let n = z as usize * w + x as usize;
                     let free = walks[z as usize * w + c % w] && walks[(c / w) * w + x as usize];
+                    // (A thin post stands just where four of these meet.)
+                    let between = (at(c) + at(n)) * 0.5;
+                    let free = free && (walks[n] && ground.clearance(between, u32::MAX) > 0.42);
                     if walks[n] && !near[n] && (free || around) {
                         // Always one step back the way we came: round every corner.
                         near[n] = true;
@@ -363,6 +368,22 @@ impl Waters {
             Some(s) if *s == V2::ZERO => (v2(d.x.floor() + 0.5, d.z.floor() + 0.5) - d).unit(),
             s => s.copied().unwrap_or_default(),
         }
+    }
+
+    /// The nearest place to stand that stays dry at the highest water, if `p` does not. Never one that
+    /// cannot be walked to from there.
+    pub fn ashore(&self, ground: &Ground, p: V2, open: u32) -> V2 {
+        let dry = |p: V2| self.depth(p, 1.0) == Depth::Dry;
+        if self.tide.is_none() || dry(p) {
+            return p;
+        }
+        let ways = ground.flow(p, open, ASHORE * 1.6);
+        let rings = (2..=(ASHORE * 2.0) as usize).map(|r| r as f32 * 0.5);
+        let all = rings.flat_map(|r| {
+            (0..24).map(move |k| p + V2::from_angle(k as f32 * std::f32::consts::TAU / 24.0) * r)
+        });
+        let mut all = all.filter(|q| dry(*q) && ground.clearance(*q, open) > 0.6);
+        all.find(|q| ways.distance(*q).is_some()).unwrap_or(p)
     }
 
     /// What the water does to somebody at `p`: how fast they walk, and where it carries them.
