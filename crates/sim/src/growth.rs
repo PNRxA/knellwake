@@ -388,6 +388,14 @@ impl Content {
             ids.len() == self.loot.relics.len() && !ids.contains(&0),
             "relics: ids".into(),
         )?;
+        for b in &self.loot.bases {
+            effects(&b.key, &b.effects, &names)?;
+            let said = b.text.is_some() == !b.effects.is_empty();
+            ensure(
+                said,
+                format!("{}: does and says something, or neither", b.key),
+            )?;
+        }
         for r in &self.loot.relics {
             effects(&r.key, &r.effects, &names)?;
             let base = self.loot.bases.iter().any(|b| b.slot == r.slot);
@@ -414,9 +422,12 @@ pub fn build(
         .filter(|n| save.learned.contains(&n.id));
     let worn = save.worn.iter().filter(|i| i.relic != 0);
     let relics = worn.filter_map(|i| c.loot.relics.iter().find(|r| r.id == i.relic));
+    let charms = save.worn.iter();
+    let charms = charms.filter_map(|i| c.loot.bases.iter().find(|b| b.id == i.base));
     for e in nodes
         .flat_map(|n| &n.effects)
         .chain(relics.flat_map(|r| &r.effects))
+        .chain(charms.flat_map(|b| &b.effects))
     {
         match e {
             Effect::Stat { stat, value } => stats.push((*stat, *value)),

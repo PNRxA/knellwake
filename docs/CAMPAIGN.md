@@ -1,6 +1,6 @@
 # The campaign
 
-A plan. **First release: acts 1 and 2** (see "Where the first release ends"); act 3 is made as far as its maps, steps and bosses, and comes with the first update. Acts 4 to 7 come as updates and are here only so that the story knows where it goes. Built so far: **acts 1 to 3**, all maps, steps and bosses; charms, relics and mastery wait on the branch `act3-later`. What is different from this plan is said where it is. **H**: made by hand. **P**: put together from pieces by the map tool. Times are estimates from counting; only people playing can tell.
+A plan. **First release: acts 1 and 2** (see "Where the first release ends"); act 3 is made as far as its maps, steps and bosses, and comes with the first update. Acts 4 to 7 come as updates and are here only so that the story knows where it goes. Built so far: **acts 1 to 3**, all maps, steps and bosses; six charms and four relics of act 2 are in; the relics of act 3, pairs of them, and mastery wait on the branch `act3-later`. What is different from this plan is said where it is. **H**: made by hand. **P**: put together from pieces by the map tool. Times are estimates from counting; only people playing can tell.
 
 | One act of the release | How much | Minutes |
 | --- | --- | --- |

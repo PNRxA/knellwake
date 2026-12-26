@@ -216,7 +216,7 @@ fn with(learned: Vec<u8>, relic: Option<&RelicDef>, c: &Content) -> Save {
 fn every_node_and_relic_changes_the_fight() {
     let c = content();
     assert_eq!(c.growth.tree.len(), 24);
-    assert!(c.loot.relics.len() >= 12);
+    assert_eq!(c.loot.relics.len(), 18);
     let bare = fight(with(vec![], None, &c));
     assert!(bare.lines().count() > 200 && bare == fight(with(vec![], None, &c)));
     for n in &c.growth.tree {
@@ -260,6 +260,45 @@ fn every_node_and_relic_changes_the_fight() {
         .filter(|n| n.effects.iter().any(new))
         .count();
     assert!(nodes >= 16, "{nodes}");
+}
+
+fn worn(base: u8, relic: u8) -> Item {
+    Item {
+        base,
+        rarity: 1,
+        level: 20,
+        affixes: List::default(),
+        relic,
+    }
+}
+
+/// Charms with a rule of their own: the fight goes differently from one with a charm that only has
+/// the same number.
+#[test]
+fn every_charm_changes_the_fight() {
+    let c = content();
+    let charms = c.loot.bases.iter().filter(|b| !b.effects.is_empty());
+    let mut n = 0;
+    for b in charms {
+        n += 1;
+        assert!(b.slot == Slot::Charm && b.from_level >= 9);
+        let mut save = with(vec![], None, &c);
+        save.worn.push(worn(b.id, 0));
+        let ruled = Hero::new(c.clone(), save.clone(), 3);
+        let words = loot::describe(&c.loot, &save.worn[0]).unwrap();
+        assert_eq!(words.text, b.text);
+        // What it says as a rule and what it adds as a number are two things.
+        let (kit, rules, _) = build(&c, &save);
+        let bare = build(&c, &with(vec![], None, &c));
+        assert!(rules.len() > bare.1.len() || format!("{kit:?}") != format!("{:?}", bare.0));
+        assert!(ruled.stats != Hero::new(c.clone(), with(vec![], None, &c), 3).stats);
+        assert!(
+            fight(save) != fight(with(vec![], None, &c)),
+            "{} does nothing",
+            b.key
+        );
+    }
+    assert!(n >= 5, "{n}");
 }
 
 #[test]

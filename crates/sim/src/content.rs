@@ -967,6 +967,11 @@ pub struct BaseDef {
     /// Its value at level 1, and how much of that each level adds.
     pub value: f32,
     pub grow: f32,
+    /// A small rule of its own (charms), and how it is said.
+    #[serde(default)]
+    pub effects: Vec<crate::growth::Effect>,
+    #[serde(default)]
+    pub text: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]

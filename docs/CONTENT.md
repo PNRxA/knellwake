@@ -139,7 +139,9 @@ In 108 falls in the middle of fights of act 1 (bots, four, middle tier) 80 % got
 
 `bases` (slot, one stat that grows with the level), `rarities` (weight, number of affixes, factor for the base), `affixes`, `relics`. `id`s are in people's saves: never change or
 reuse one. Everybody rolls for themselves; `loot` of an enemy is the chance, 1 and more means so many things, the first of them at least hallowed.
-A **relic** is an item of the last rarity with a rule of its own (`effects`, see below).
+Each slot falls as often as any other, however many bases it has.
+A **relic** is an item of the last rarity with a rule of its own (`effects`, see below), from `from_level` on: 14 from the beginning, four more from level 9, in act 2.
+A **charm** from level 9 on is a base with a small rule: `text` and `effects` on the base itself. Six of them, of fire and wind. A relic never lies on such a base.
 
 ## Acts, and what is in this release
 
