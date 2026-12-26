@@ -230,7 +230,7 @@ impl Run {
             gale: 0.0,
             ways: 0,
             tier,
-            level: def.level.saturating_add(c.growth.tiers[tier].levels),
+            level: c.growth.tiers[tier].level(def.level),
             scorch: 0.0,
             now: 0,
             ids: 0,

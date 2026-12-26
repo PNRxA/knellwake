@@ -28,6 +28,10 @@ pub struct Save {
     pub gold: u32,
     /// Nodes of the tree, by `id`.
     pub learned: Vec<u8>,
+    /// Points of mastery, in the order of [`crate::growth::MASTERIES`].
+    pub mastery: [u8; 3],
+    /// Seconds this character has been in the world, for the end of the story.
+    pub played: f64,
     pub worn: Vec<Item>,
     pub pack: Vec<Item>,
     pub stash: Vec<Item>,
@@ -103,6 +107,8 @@ impl Default for Save {
             xp: 0.0,
             gold: 0,
             learned: Vec::new(),
+            mastery: [0; 3],
+            played: 0.0,
             worn: Vec::new(),
             pack: Vec::new(),
             stash: Vec::new(),
@@ -227,6 +233,11 @@ impl Save {
     pub fn tidy(&mut self, c: &Content) {
         let s = self;
         s.sheet.level = s.sheet.level.clamp(1, c.hero.xp.most_level);
+        s.played = if s.played.is_finite() {
+            s.played.max(0.0)
+        } else {
+            0.0
+        };
         s.xp = if s.xp.is_finite() { s.xp.max(0.0) } else { 0.0 };
         s.tier = s.tier.min(c.growth.tiers.len() as u8 - 1);
         // Nodes that no longer exist, or that one could not have: the points are free again.
@@ -240,6 +251,12 @@ impl Save {
         }
         kept.truncate(points(s.sheet.level));
         s.learned = kept;
+        let most = crate::growth::mastery(s.sheet.level);
+        while s.mastery.iter().map(|n| usize::from(*n)).sum::<usize>() > most {
+            if let Some(n) = s.mastery.iter_mut().max() {
+                *n -= 1;
+            }
+        }
         s.judge();
         s.unweigh(1.0);
     }
@@ -256,6 +273,12 @@ impl Save {
     /// Points that are not spent yet.
     pub fn free_points(&self) -> usize {
         points(self.sheet.level).saturating_sub(self.learned.len())
+    }
+
+    /// Points of mastery that are not spent yet.
+    pub fn free_mastery(&self) -> usize {
+        let spent = self.mastery.iter().map(|n| usize::from(*n)).sum();
+        crate::growth::mastery(self.sheet.level).saturating_sub(spent)
     }
 
     pub fn item(&self, at: Place) -> Option<&Item> {
@@ -349,7 +372,9 @@ impl Save {
     }
 
     pub fn respec_price(&self, c: &Content) -> u32 {
-        (c.growth.prices.respec * self.learned.len() as f32) as u32
+        let spent =
+            self.learned.len() + self.mastery.iter().map(|n| usize::from(*n)).sum::<usize>();
+        (c.growth.prices.respec * spent as f32) as u32
     }
 
     /// Remembers which groups are cleared.

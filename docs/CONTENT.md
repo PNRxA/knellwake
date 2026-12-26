@@ -139,7 +139,9 @@ In 108 falls in the middle of fights of act 1 (bots, four, middle tier) 80 % got
 
 `bases` (slot, one stat that grows with the level), `rarities` (weight, number of affixes, factor for the base), `affixes`, `relics`. `id`s are in people's saves: never change or
 reuse one. Everybody rolls for themselves; `loot` of an enemy is the chance, 1 and more means so many things, the first of them at least hallowed.
-A **relic** is an item of the last rarity with a rule of its own (`effects`, see below).
+Each slot falls as often as any other, however many bases it has.
+A **relic** is an item of the last rarity with a rule of its own (`effects`, see below), from `from_level` on: 14 in act 1, four from level 9, six from 17. Two of those are one half of a pair each: `twin {with, text, effects}` names the other one, and its effects count once while both are worn. Both name each other and say the same thing (`describe` has it as `twin`).
+A **charm** from level 9 on is a base with a small rule: `text` and `effects` on the base itself. Six of them, of fire and wind. A relic never lies on such a base.
 
 ## Acts, and what is in this release
 
@@ -152,7 +154,8 @@ or helps a friend is at most two levels ahead (`nobody_runs_away_from_the_level_
 ## growth.json
 
 `tree`: 24 nodes in three branches (`blade`, `bell`, `rose`), one point for each level after the first. `after`: one of these has to be learned before. `at`: column and row in the picture.
-`tiers`: the whole world once more, harder; the next one opens when the last boss falls. `prices`: gold for the smith, forgetting, what things are sold for, room in pack and stash.
+The tree is full at level 25 (`FULL`). Each level after it gives a point of **mastery**, 1 % each of might, health or bell (`MASTERIES`, `save.mastery`, `hero.master(which)`); forgetting gives them back with the rest.
+`tiers`: the whole world once more, harder, with enemies of one `level` everywhere (`levels` instead would be added to that of the place); the next one opens when the last boss falls. `prices`: gold for the smith, forgetting, what things are sold for, room in pack and stash.
 
 Nodes and relics have `effects`:
 

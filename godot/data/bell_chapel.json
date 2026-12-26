@@ -24,7 +24,8 @@
   ],
   "danger": 2.799999952316284,
   "events": [
-    {"after":["last"],"dry":true,"gold":50,"keep":9999,"key":"ring","name":"act3/ring","points":[[182,113.4]],"radius":3.4,"story":true,"text":"act3/ring_do","toll":1}
+    {"after":["last"],"dry":true,"gold":50,"keep":9999,"key":"ring","name":"act3/ring","points":[[182,113.4]],"radius":3.4,"story":true,"text":"act3/ring_do","toll":1},
+    {"after":["tidewife"],"dry":true,"gold":80,"hold":1.5,"keep":9999,"key":"clapper","name":"act3/clapper","points":[[154,54]],"radius":2,"story":true,"text":"act3/clapper_do"}
   ],
   "exits": [
     {"after":[],"arrive":[349.4,44],"at":[14,155,1.4],"to":"sea_wall"},

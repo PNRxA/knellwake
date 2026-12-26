@@ -92,6 +92,10 @@ impl Bot {
 
     /// Spends all points, those of its own branch first.
     pub fn learn(&mut self, c: &Content, h: &mut Hero) {
+        let mut next = 0;
+        while h.master(next % 3) {
+            next += 1;
+        }
         while let Some(branch) = self.branch.filter(|_| h.save.free_points() > 0) {
             let mine = |n: &&crate::content::NodeDef| n.branch == branch;
             let node = open_nodes(c, &h.save.learned)

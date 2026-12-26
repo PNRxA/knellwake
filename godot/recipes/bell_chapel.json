@@ -35,7 +35,8 @@
     {"key": "strays_c", "off": true, "left": 1, "waves": [[{"foe": "salt_saint", "n": 1, "within": 1, "more": false}, {"foe": "creelman", "n": 2, "within": 2}, {"foe": "gaunt", "n": 6, "within": 3}]]}
   ],
   "events": [
-    { "key": "ring", "name": "act3/ring", "text": "act3/ring_do", "place": "shaft", "radius": 3.4, "toll": 1, "dry": true, "keep": 9999, "story": true, "after": ["last"], "gold": 50 }
+    { "key": "ring", "name": "act3/ring", "text": "act3/ring_do", "place": "shaft", "radius": 3.4, "toll": 1, "dry": true, "keep": 9999, "story": true, "after": ["last"], "gold": 50 },
+    { "key": "clapper", "name": "act3/clapper", "text": "act3/clapper_do", "place": "basin", "radius": 2, "hold": 1.5, "dry": true, "keep": 9999, "story": true, "after": ["tidewife"], "gold": 80 }
   ],
   "people": [
     { "who": "lampman", "place": "porch", "by": [-2, -3.6], "yaw": 60, "says": [ { "text": "act3/wick_chapel" }, { "text": "act3/wick_rung", "after": ["tidewife"] } ] },

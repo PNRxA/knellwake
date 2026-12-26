@@ -1,6 +1,6 @@
 # The campaign
 
-A plan. **First release: acts 1 to 3**, whole, 6 to 7.5 hours for a first playthrough. Acts 4 to 7 come as updates and are here only so that the story knows where it goes. Built so far: **acts 1 to 3**, all maps, steps and bosses; still to come are charms, relics, mastery and the end of the release. What is different from this plan is said where it is. **H**: made by hand. **P**: put together from pieces by the map tool. Times are estimates from counting; only people playing can tell.
+A plan. **First release: acts 1 to 3**, whole, 6 to 7.5 hours for a first playthrough. Acts 4 to 7 come as updates and are here only so that the story knows where it goes. Built: **acts 1 to 3**, all maps, steps and bosses, charms, relics, mastery and what is said at the end; the pictures and sounds of the end are the client's. What is different from this plan is said where it is. **H**: made by hand. **P**: put together from pieces by the map tool. Times are estimates from counting; only people playing can tell.
 
 | One act of the release | How much | Minutes |
 | --- | --- | --- |
@@ -143,6 +143,8 @@ times and it comes along; it barks before anything that is hidden.
 
 The Tidewife falls at lowest water, and for the first time in the game **three bells answer each other**: the Cloister's, Rowanfall's, hers, each with one stroke, far apart. The mist over Saltmere lifts, and it is day for as long as one stays. At the lightship all are on deck who came along or were let live; each has one sentence, by what was chosen. Fenn sails, or lights the lamp. Tamsin hangs three clappers over the
 anvil: *"Three. That will do for tonight."* The dead of the three maps lie down where they stand, and nothing gets up in them until somebody wants it to. Then the names of those who played, how long, how many novices lived, what was chosen; the credits; and back to the deck, where one can go on.
+As built: `bell_chapel/clapper` is the last step, two metres in the middle of her basin: whoever takes the clapper up has ended the release, and that is the moment for the bells, the light, the names and the credits (`save.played` has the seconds). On the ship Osk, Tamsin, Wick and Fenn have a new sentence then, and Jory (if the barn was got out of), Maud (by `wat`), a novice (if the first one lived) and nine rooks (if they were fed) stand on deck. The lantern across the water is told there, not shown. The five relics of later tiers are not made.
+
 **What stays open**: the grey cloak stands on the other side of the water, puts a lantern down, and goes. Behind the chapel is the **carriage gate** of the Vetch Glasshouse: shut, and grown over from inside by roots as thick as a man, with a light in the glass far behind. No button and no "coming soon": Osk, standing there, says: *"It has not finished growing. Nor have you."* The diary's last line: *The gate to the
 Glasshouse is grown shut. Something behind it is moving.* When act 4 comes, the roots are cut from inside in the first scene.
 The way to act 3 itself opens after Old Harrow, down from the threshing hill.

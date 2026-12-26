@@ -672,7 +672,7 @@ impl Mirror {
     /// The level of enemies here, with the tier.
     pub fn foe_level(&self, c: &Content) -> u8 {
         let area = c.area(self.area.area).map_or(1, |a| a.def.level);
-        area.saturating_add(self.tier_def(c).levels)
+        self.tier_def(c).level(area)
     }
 
     pub fn tier_def<'a>(&self, c: &'a Content) -> &'a crate::content::TierDef {

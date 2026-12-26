@@ -2,15 +2,15 @@
   "acts": [
     { "act": 1, "name": "Saint Ebb's Cloister", "released": true, "whole": true },
     { "act": 2, "name": "Rowanfall", "released": true, "whole": true },
-    { "act": 3, "name": "Saltmere", "released": true, "whole": false },
+    { "act": 3, "name": "Saltmere", "released": true, "whole": true },
     { "act": 4, "name": "The Vetch Glasshouse", "released": false, "whole": false }
   ],
   "tiers": [
     { "key": "silence", "name": "The Silence", "levels": 0, "hp": 1, "damage": 1, "xp": 1, "luck": 1, "elites": 0 },
-    { "key": "second_night", "name": "The Second Night", "levels": 9, "hp": 1.6, "damage": 1.25, "xp": 1.25, "luck": 1.7, "elites": 0.05 },
-    { "key": "third_night", "name": "The Third Night", "levels": 18, "hp": 2.7, "damage": 1.5, "xp": 1.5, "luck": 2.6, "elites": 0.1 },
-    { "key": "dead_of_night", "name": "Dead of Night", "levels": 27, "hp": 4.2, "damage": 1.85, "xp": 1.8, "luck": 3.8, "elites": 0.15 },
-    { "key": "eighth_bell", "name": "The Eighth Bell", "levels": 36, "hp": 6.5, "damage": 2.3, "xp": 2.2, "luck": 5.5, "elites": 0.2 }
+    { "key": "second_night", "name": "The Second Night", "level": 25, "hp": 1.6, "damage": 1.25, "xp": 1.25, "luck": 1.7, "elites": 0.05 },
+    { "key": "third_night", "name": "The Third Night", "level": 32, "hp": 2.7, "damage": 1.5, "xp": 1.5, "luck": 2.6, "elites": 0.1 },
+    { "key": "dead_of_night", "name": "Dead of Night", "level": 38, "hp": 4.2, "damage": 1.85, "xp": 1.8, "luck": 3.8, "elites": 0.15 },
+    { "key": "eighth_bell", "name": "The Eighth Bell", "level": 44, "hp": 6.5, "damage": 2.3, "xp": 2.2, "luck": 5.5, "elites": 0.2 }
   ],
   "prices": { "gold_per_xp": 0.22, "reroll": [0, 12, 30, 60, 90], "respec": 25, "sale": [2, 5, 14, 35, 70], "pack": 24, "stash": 120 },
   "tree": [

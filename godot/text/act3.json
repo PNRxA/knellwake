@@ -502,5 +502,57 @@
  "osk_gate": {
   "who": "Brother Osk",
   "text": "It has not finished growing. Nor have you. That was meant kindly."
+ },
+ "clapper": {
+  "who": "",
+  "text": "The Third Clapper"
+ },
+ "clapper_do": {
+  "who": "",
+  "text": "It lies where she lay. Take it up, and the bell can answer"
+ },
+ "tamsin_three": {
+  "who": "Tamsin Vane",
+  "text": "Three. That will do for tonight. Mind the last one, it's still wet."
+ },
+ "osk_day": {
+  "who": "Brother Osk",
+  "text": "I stood watch, and then it was morning. I don't claim a connection. I have written it down, though."
+ },
+ "wick_day": {
+  "who": "Abel Wick",
+  "text": "The mist's gone. I can see the whole coast from here. I had forgotten how much of it there is."
+ },
+ "fenn_day": {
+  "who": "Captain Ysolde Fenn",
+  "text": "Daylight. I have entered it in the log, with a question mark."
+ },
+ "fenn_log": {
+  "who": "Captain Ysolde Fenn",
+  "text": "I have entered it in the log: day. There is no column for that. I have drawn one."
+ },
+ "jory_day": {
+  "who": "Jory Pell",
+  "text": "I've brought the soup. It has had a long way, and so have you. Sit down, both of you."
+ },
+ "maud_day_1": {
+  "who": "Maud Tallow",
+  "text": "I lit one for Wat this morning, in broad daylight. He'd have called it a waste of wax. It burns very straight."
+ },
+ "maud_day_2": {
+  "who": "Maud Tallow",
+  "text": "Wat's still down there with his light. I heard the bell, and I thought: he has heard it, too."
+ },
+ "novice_day": {
+  "who": "A novice",
+  "text": "We've come to sing. We have practised. The others say it's not worse than before."
+ },
+ "rooks_day": {
+  "who": "",
+  "text": "Nine rooks sit on the rail, in a row, and look at the sun as if somebody had dropped it."
+ },
+ "lantern_day": {
+  "who": "",
+  "text": "Across the water somebody in grey puts a lantern down, waits a little, and goes. It is broad day. The lantern is lit."
  }
 }

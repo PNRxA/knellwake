@@ -216,7 +216,7 @@ fn with(learned: Vec<u8>, relic: Option<&RelicDef>, c: &Content) -> Save {
 fn every_node_and_relic_changes_the_fight() {
     let c = content();
     assert_eq!(c.growth.tree.len(), 24);
-    assert!(c.loot.relics.len() >= 12);
+    assert_eq!(c.loot.relics.len(), 24);
     let bare = fight(with(vec![], None, &c));
     assert!(bare.lines().count() > 200 && bare == fight(with(vec![], None, &c)));
     for n in &c.growth.tree {
@@ -260,6 +260,122 @@ fn every_node_and_relic_changes_the_fight() {
         .filter(|n| n.effects.iter().any(new))
         .count();
     assert!(nodes >= 16, "{nodes}");
+}
+
+fn worn(base: u8, relic: u8) -> Item {
+    Item {
+        base,
+        rarity: 1,
+        level: 20,
+        affixes: List::default(),
+        relic,
+    }
+}
+
+/// Charms with a rule of their own: the fight goes differently from one with a charm that only has
+/// the same number.
+#[test]
+fn every_charm_changes_the_fight() {
+    let c = content();
+    let charms = c.loot.bases.iter().filter(|b| !b.effects.is_empty());
+    let mut n = 0;
+    for b in charms {
+        n += 1;
+        assert!(b.slot == Slot::Charm && b.from_level >= 9);
+        let mut save = with(vec![], None, &c);
+        save.worn.push(worn(b.id, 0));
+        let ruled = Hero::new(c.clone(), save.clone(), 3);
+        let words = loot::describe(&c.loot, &save.worn[0]).unwrap();
+        assert_eq!(words.text, b.text);
+        // What it says as a rule and what it adds as a number are two things.
+        let (kit, rules, _) = build(&c, &save);
+        let bare = build(&c, &with(vec![], None, &c));
+        assert!(rules.len() > bare.1.len() || format!("{kit:?}") != format!("{:?}", bare.0));
+        assert!(ruled.stats != Hero::new(c.clone(), with(vec![], None, &c), 3).stats);
+        assert!(
+            fight(save) != fight(with(vec![], None, &c)),
+            "{} does nothing",
+            b.key
+        );
+    }
+    assert!(n >= 5, "{n}");
+}
+
+/// A pair does more than its two halves, once, and only while both are worn.
+#[test]
+fn twins_are_more_than_two() {
+    let c = content();
+    let base = |s: Slot| c.loot.bases.iter().find(|b| b.slot == s).unwrap().id;
+    let mut pairs = 0;
+    for r in &c.loot.relics {
+        let Some(t) = &r.twin else { continue };
+        let o = c.loot.relics.iter().find(|o| o.id == t.with).unwrap();
+        let mut save = with(vec![], None, &c);
+        save.worn = vec![worn(base(r.slot), r.id)];
+        let half = build(&c, &save).1.len();
+        assert!(
+            loot::describe(&c.loot, &save.worn[0])
+                .unwrap()
+                .twin
+                .is_some()
+        );
+        save.worn = vec![worn(base(o.slot), o.id)];
+        let other = build(&c, &save).1.len();
+        save.worn.push(worn(base(r.slot), r.id));
+        assert_eq!(build(&c, &save).1.len(), half + other + 1, "{}", r.key);
+        // And it is to be seen in a fight.
+        let both = fight(save.clone());
+        save.worn[0].relic = 0;
+        assert!(both != fight(save));
+        pairs += 1;
+    }
+    // (Each of the two pairs from both sides.)
+    assert_eq!(pairs, 4);
+}
+
+/// The last node comes at level 25; from then on each level gives a point of mastery.
+#[test]
+fn mastery_begins_where_the_tree_ends() {
+    let c = content();
+    let mut save = Save {
+        gold: 100_000,
+        ..Default::default()
+    };
+    save.sheet.level = 28;
+    assert_eq!(
+        (points(FULL), points(40), mastery(25), mastery(28)),
+        (24, 24, 0, 3)
+    );
+    let mut h = Hero::new(c.clone(), save, 1);
+    let before = h.stats;
+    assert!(h.master(1) && h.stats.hp > before.hp);
+    assert!(h.master(0) && h.stats.power > before.power);
+    assert!(h.master(2) && h.stats.bell > before.bell);
+    assert!(!h.master(0) && !h.master(7) && h.save.free_mastery() == 0);
+    // It is kept, and a save that has more than its level gives loses some.
+    let mut back = Save::read(&c, &h.save.write()).unwrap();
+    assert_eq!(back.mastery, [1, 1, 1]);
+    back.sheet.level = 26;
+    back.tidy(&c);
+    assert_eq!(back.free_mastery(), 0);
+    assert_eq!(back.mastery.iter().sum::<u8>(), 1);
+    assert!(h.forget() && h.save.mastery == [0; 3] && h.save.free_mastery() == 3);
+    assert!(!h.forget());
+}
+
+/// Beyond the first tier enemies are as strong in one act as in another.
+#[test]
+fn later_tiers_are_the_same_level_everywhere() {
+    let c = Content::game().unwrap();
+    let levels = |tier: usize| {
+        let t = &c.growth.tiers[tier];
+        let all = c.areas.iter().map(|a| t.level(a.def.level));
+        all.collect::<std::collections::BTreeSet<_>>()
+    };
+    assert!(levels(0).len() > 10);
+    for (tier, level) in [(1, 25), (2, 32), (3, 38), (4, 44)] {
+        assert_eq!(levels(tier), [level].into(), "tier {tier}");
+    }
 }
 
 #[test]

@@ -538,13 +538,25 @@ impl Hero {
         ok
     }
 
-    /// Forgets everything that was learned, for gold.
+    /// Puts a point of mastery into this one of [`crate::growth::MASTERIES`], if there is one.
+    pub fn master(&mut self, which: usize) -> bool {
+        let ok = self.save.free_mastery() > 0 && which < self.save.mastery.len();
+        if ok {
+            self.save.mastery[which] += 1;
+            self.dress();
+        }
+        ok
+    }
+
+    /// Forgets everything that was learned, mastery too, for gold.
     pub fn forget(&mut self) -> bool {
         let price = self.save.respec_price(&self.content);
-        let ok = !self.save.learned.is_empty() && price <= self.save.gold;
+        let some = !self.save.learned.is_empty() || self.save.mastery != [0; 3];
+        let ok = some && price <= self.save.gold;
         if ok {
             self.save.gold -= price;
             self.save.learned.clear();
+            self.save.mastery = [0; 3];
             self.dress();
         }
         ok
@@ -637,6 +649,7 @@ impl Hero {
             return out;
         };
         let (ground, open) = (&area.ground, m.area.open);
+        self.save.played += f64::from(dt);
         self.since += dt;
         self.unhurt += dt;
         self.spare |= self.unhurt > 4.0 && self.at_ease(m);

@@ -70,6 +70,19 @@ pub struct RelicDef {
     #[serde(default)]
     pub from_level: u8,
     pub effects: Vec<Effect>,
+    /// It is one of two.
+    pub twin: Option<TwinDef>,
+}
+
+/// What a relic does besides while the other one (`with`) is worn as well. Both of them say it, and
+/// it counts once.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct TwinDef {
+    pub with: u8,
+    pub text: String,
+    #[serde(default)]
+    pub effects: Vec<Effect>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -255,7 +268,10 @@ pub struct TierDef {
     pub key: String,
     pub name: String,
     /// Added to the level of every area.
+    #[serde(default)]
     pub levels: u8,
+    /// Or everywhere this one, so that all acts are worth going to, in any order.
+    pub level: Option<u8>,
     /// What these are multiplied with, beyond what the level does.
     pub hp: f32,
     pub damage: f32,
@@ -327,9 +343,26 @@ pub fn open_nodes<'a>(c: &'a Content, learned: &'a [u8]) -> impl Iterator<Item =
     c.growth.tree.iter().filter(next)
 }
 
-/// How many points a level gives in all.
+/// The tree is full at this level. Each one after it gives a point of mastery.
+pub const FULL: u8 = 25;
+/// What a point of mastery is for, 1 % each: power, health, the bell.
+pub const MASTERIES: [Stat; 3] = [Stat::Might, Stat::Vigour, Stat::Bell];
+
+/// Points of mastery that a level gives in all.
+pub fn mastery(level: u8) -> usize {
+    usize::from(level.saturating_sub(FULL))
+}
+
+impl TierDef {
+    /// The level of enemies in a place that is made for this one.
+    pub fn level(&self, of: u8) -> u8 {
+        self.level.unwrap_or(of.saturating_add(self.levels))
+    }
+}
+
+/// How many points for the tree a level gives in all.
 pub fn points(level: u8) -> usize {
-    usize::from(level.saturating_sub(1))
+    usize::from(level.clamp(1, FULL) - 1)
 }
 
 impl Content {
@@ -388,8 +421,27 @@ impl Content {
             ids.len() == self.loot.relics.len() && !ids.contains(&0),
             "relics: ids".into(),
         )?;
+        ensure(
+            self.growth.tree.len() == points(u8::MAX),
+            "a level without a use".into(),
+        )?;
+        for b in &self.loot.bases {
+            effects(&b.key, &b.effects, &names)?;
+            let said = b.text.is_some() == !b.effects.is_empty();
+            ensure(
+                said,
+                format!("{}: does and says something, or neither", b.key),
+            )?;
+        }
         for r in &self.loot.relics {
             effects(&r.key, &r.effects, &names)?;
+            if let Some(t) = &r.twin {
+                effects(&r.key, &t.effects, &names)?;
+                let other = self.loot.relics.iter().find(|o| o.id == t.with);
+                let back = other.and_then(|o| Some((o.slot, o.twin.as_ref()?.with)));
+                let ok = back.is_some_and(|b| b.1 == r.id && b.0 != r.slot);
+                ensure(ok, format!("{}: whose twin?", r.key))?;
+            }
             let base = self.loot.bases.iter().any(|b| b.slot == r.slot);
             ensure(base, format!("{}: no such thing to wear", r.key))?;
         }
@@ -414,9 +466,23 @@ pub fn build(
         .filter(|n| save.learned.contains(&n.id));
     let worn = save.worn.iter().filter(|i| i.relic != 0);
     let relics = worn.filter_map(|i| c.loot.relics.iter().find(|r| r.id == i.relic));
+    let relics: Vec<_> = relics.collect();
+    // (Counted with the first of the two.)
+    let both = |r: &&&RelicDef, t: &TwinDef| r.id < t.with && relics.iter().any(|o| o.id == t.with);
+    let twins = relics
+        .iter()
+        .filter(|r| r.twin.as_ref().is_some_and(|t| both(r, t)));
+    let twins = twins.filter_map(|r| r.twin.as_ref());
+    let charms = save.worn.iter();
+    let charms = charms.filter_map(|i| c.loot.bases.iter().find(|b| b.id == i.base));
+    for (s, n) in MASTERIES.iter().zip(save.mastery) {
+        stats.push((*s, f32::from(n)));
+    }
     for e in nodes
         .flat_map(|n| &n.effects)
-        .chain(relics.flat_map(|r| &r.effects))
+        .chain(relics.iter().flat_map(|r| &r.effects))
+        .chain(twins.flat_map(|t| &t.effects))
+        .chain(charms.flat_map(|b| &b.effects))
     {
         match e {
             Effect::Stat { stat, value } => stats.push((*stat, *value)),

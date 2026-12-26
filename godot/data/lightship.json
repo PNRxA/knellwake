@@ -39,15 +39,21 @@
   "finds": [],
   "hums": [],
   "people": [
-    {"who": "fenn", "at": [23.6, 6.2], "yaw": 200, "says": [{"text": "act3/fenn_meets"}, {"text": "act3/fenn_work", "after": ["dunes/signal"]}, {"text": "act3/fenn_spars", "after": ["saltmere/spar_1", "salt_pans/spar_2", "wreck_field/spar_3"]}, {"text": "act3/fenn_lit", "after": ["wreck_field/guide"]}, {"text": "act3/fenn_names", "after": ["captains_cabin/names"]}, {"text": "act3/fenn_asks", "after": ["captains_cabin/names", "bell_chapel/ring"]}, {"text": "act3/fenn_stays", "after": ["fenn=2"]}], "until": ["fenn=1"]},
+    {"who": "fenn", "at": [23.6, 6.2], "yaw": 200, "says": [{"text": "act3/fenn_meets"}, {"text": "act3/fenn_work", "after": ["dunes/signal"]}, {"text": "act3/fenn_spars", "after": ["saltmere/spar_1", "salt_pans/spar_2", "wreck_field/spar_3"]}, {"text": "act3/fenn_lit", "after": ["wreck_field/guide"]}, {"text": "act3/fenn_day", "after": ["bell_chapel/clapper"]}, {"text": "act3/fenn_names", "after": ["captains_cabin/names"]}, {"text": "act3/fenn_asks", "after": ["captains_cabin/names", "bell_chapel/ring"]}, {"text": "act3/fenn_stays", "after": ["fenn=2"]}, {"text": "act3/fenn_log", "after": ["fenn=2", "bell_chapel/clapper"]}], "until": ["fenn=1"]},
     {"who": "coat", "at": [23.6, 6.2], "yaw": 200, "after": ["fenn=1"], "says": [{"text": "act3/fenn_gone"}]},
-    {"who": "lampman", "at": [28.6, 8], "yaw": 240, "says": [{"text": "act3/wick_ship"}, {"text": "act3/wick_moved", "after": ["saltmere/spar_1"]}]},
+    {"who": "lampman", "at": [28.6, 8], "yaw": 240, "says": [{"text": "act3/wick_ship"}, {"text": "act3/wick_moved", "after": ["saltmere/spar_1"]}, {"text": "act3/wick_day", "after": ["bell_chapel/clapper"]}]},
     {"who": "fisher_b", "at": [21.6, 9.6], "yaw": 30, "after": ["wreck_field/guide"], "says": [{"text": "act3/fisher_thanks"}]},
     {"who": "sign", "at": [13.6, 8.8], "yaw": 0, "says": [{"text": "act3/ship_letter"}]},
-    {"who": "osk", "at": [31.6, 3.6], "yaw": 40, "says": [{"text": "act3/ship_osk"}]},
-    {"who": "tamsin", "at": [24.8, 3.4], "yaw": 180, "does": "smith", "says": [{"text": "act3/ship_tamsin"}]},
+    {"who": "osk", "at": [31.6, 3.6], "yaw": 40, "says": [{"text": "act3/ship_osk"}, {"text": "act3/osk_day", "after": ["bell_chapel/clapper"]}]},
+    {"who": "tamsin", "at": [24.8, 3.4], "yaw": 180, "does": "smith", "says": [{"text": "act3/ship_tamsin"}, {"text": "act3/tamsin_three", "after": ["bell_chapel/clapper"]}]},
     {"who": "penny", "at": [18, 7.6], "yaw": 90, "does": "stash", "says": [{"text": "act3/ship_penny"}]},
-    {"who": "dog", "at": [7.4, 6.8], "yaw": 10, "after": ["lych_lane/dog"], "says": [{"text": "act3/ship_dog"}]}
+    {"who": "dog", "at": [7.4, 6.8], "yaw": 10, "after": ["lych_lane/dog"], "says": [{"text": "act3/ship_dog"}]},
+    {"who": "jory", "at": [8.6, 8.2], "yaw": 60, "after": ["bell_chapel/clapper", "tithe_barn/flight"], "says": [{"text": "act3/jory_day"}]},
+    {"who": "maud", "at": [16.6, 10.4], "yaw": 350, "after": ["bell_chapel/clapper", "undercroft/wat=1"], "says": [{"text": "act3/maud_day_1"}]},
+    {"who": "maud", "at": [16.6, 10.4], "yaw": 350, "after": ["bell_chapel/clapper", "undercroft/wat=2"], "says": [{"text": "act3/maud_day_2"}]},
+    {"who": "novice_1", "at": [10.8, 10.4], "yaw": 10, "after": ["bell_chapel/clapper", "almonry/novice"], "says": [{"text": "act3/novice_day"}]},
+    {"who": "nine_rooks", "at": [28, 10.6], "yaw": 0, "after": ["bell_chapel/clapper", "rookery/nine_rooks=1"], "says": [{"text": "act3/rooks_day"}]},
+    {"who": "sign", "at": [31.4, 9.6], "yaw": 300, "after": ["bell_chapel/clapper"], "says": [{"text": "act3/lantern_day"}]}
   ],
   "exits": [
     {"at": [1.6, 6, 1.2], "to": "dunes", "arrive": [211.6, 44]},
