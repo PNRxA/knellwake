@@ -14,14 +14,14 @@ pub struct Cells {
     birch: Vec<u8>,
     bush: Vec<u8>,
     berry: Vec<u8>,
-    grass: Vec<u8>,
-    tall: Vec<u8>,
+    pub(super) grass: Vec<u8>,
+    pub(super) tall: Vec<u8>,
     reed: Vec<u8>,
-    fern: Vec<u8>,
+    pub(super) fern: Vec<u8>,
     heather: Vec<u8>,
     thistle: Vec<u8>,
-    flower: Vec<u8>,
-    leaf: Vec<u8>,
+    pub(super) flower: Vec<u8>,
+    pub(super) leaf: Vec<u8>,
     stub: Vec<u8>,
     apple: Vec<u8>,
 }
@@ -130,10 +130,10 @@ impl Land {
 }
 
 /// Roughly normal, mean 0.
-fn bell(r: &mut Dice, sd: f32) -> f32 {
+pub(super) fn bell(r: &mut Dice, sd: f32) -> f32 {
     (r.unit() + r.unit() + r.unit() + r.unit() - 2.0) * 1.732 * sd
 }
-fn one(r: &mut Dice, of: &[u8]) -> u8 {
+pub(super) fn one(r: &mut Dice, of: &[u8]) -> u8 {
     let i = (r.unit() * of.len() as f32) as usize;
     of.get(i.min(of.len().saturating_sub(1)))
         .copied()
@@ -213,7 +213,7 @@ fn crown(l: &Land, seed: u32, &(x, z, size, red): &(f32, f32, f32, u8)) -> Vec<L
 }
 
 /// Cards of one square, packed: x z y u16, cell, ramp, level i8/16, class*8 + sway, phase, sub*2 + mirror.
-struct Bed {
+pub(super) struct Bed {
     out: Vec<u8>,
     x0: f32,
     z0: f32,
@@ -221,8 +221,18 @@ struct Bed {
 /// Cards may lie this far outside of the square they belong to.
 pub const OVER: f32 = 3.5;
 impl Bed {
+    pub(super) fn of(sx: i32, sz: i32) -> Self {
+        Self {
+            out: vec![],
+            x0: sx as f32 * WIDE,
+            z0: sz as f32 * DEEP,
+        }
+    }
+    pub(super) fn done(self) -> Vec<u8> {
+        self.out
+    }
     #[allow(clippy::too_many_arguments)]
-    fn card(
+    pub(super) fn card(
         &mut self,
         r: &mut Dice,
         [x, y, z]: [f32; 3],
@@ -1324,11 +1334,7 @@ impl Canvas<'_> {
     fn plants(&self, l: &Land, sx: i32, sz: i32, wd: &[f32]) -> Vec<u8> {
         let (t, c) = (&l.tones, &l.cells);
         let seed = self.p.recipe.seed;
-        let mut b = Bed {
-            out: vec![],
-            x0: sx as f32 * WIDE,
-            z0: sz as f32 * DEEP,
-        };
+        let mut b = Bed::of(sx, sz);
         let home = |x: f32, z: f32| Painter::square(x, z) == (sx, sz);
         for (n, tree) in l.trees.iter().enumerate().filter(|t| home(t.1.0, t.1.1)) {
             let &(x, z, _, red) = tree;

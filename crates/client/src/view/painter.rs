@@ -9,9 +9,11 @@ use serde::Deserialize;
 mod land;
 use land::off_rect;
 mod shore;
+mod wild;
 pub use land::{Land, OVER};
 use shore::Levels;
 pub use shore::{Shore, TH, TW};
+use wild::Wild;
 
 /// size of a square in pixels of the low resolution: 6 m by 6.25 m
 pub const W: usize = 276;
@@ -145,6 +147,9 @@ pub struct Recipe {
     /// fields by daylight
     #[serde(default)]
     land: Option<Land>,
+    /// what grows under the night sky
+    #[serde(default)]
+    wild: Option<Wild>,
     /// ground that the sea comes over
     #[serde(default)]
     shore: Option<Shore>,
@@ -695,9 +700,11 @@ impl Painter {
                 floor.push(lit[k]);
             }
         }
+        let wild = self.recipe.wild.as_ref();
         Painted {
             floor,
             air: self.air(&c, sx, sz),
+            cards: wild.map_or_else(Vec::new, |w| c.undergrowth(w, sx, sz)),
             ..Painted::default()
         }
     }

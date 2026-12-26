@@ -76,5 +76,11 @@ def rook_wall(m):         # two and a half courses of field stone, for the nine;
     r=RNG(2211)
     for c,(y,n) in enumerate(((.13,9),(.36,10),(.53,8))):
         w=2.15/n*2; [m.add(ell((-2.15+w*(i+.5)+r.uniform(-.03,.03),y,r.uniform(-.03,.03)),(w*.54,.14 if c<2 else .085,.25-.04*c),(0,r.uniform(-9,9),r.uniform(-5,5)),pw=3.2,nu=10,nv=7),'wall' if r.random()<.7 else 'stone',bias=r.uniform(-.5,1.1)) for i in range(n)]
+def bell_clapper(m):      # the tongue of the great bell: 1.7 m of iron, half in the threshing floor, straw still round it; old writing, worn bright where it struck
+    k=Model('k'); k.add(tube([(0,1.52,0),(0,1.20,0),(0,.60,0),(0,.34,0)],[.050,.062,.090,.120],10),'iron',bias=1.0); k.add(tube([(0,.40,0),(0,.24,0),(0,.06,0),(0,-.10,0)],[.120,.235,.250,.150],14),'iron',bias=1.3); k.add(tube([(0,-.08,0),(0,-.26,0)],[.105,.080],10),'iron',bias=.5)
+    k.add(tube([(.13*np.sin(t),1.64+.13*np.cos(t),0) for t in np.linspace(0,2*np.pi,15)],[.042]*15,7),'iron',bias=1.6); [k.add(tube([(r_*np.sin(t),y,r_*np.cos(t)) for t in np.linspace(0,2*np.pi,17)],[.018]*17,5),'bronze',bias=1.4) for y,r_ in ((.70,.090),(.78,.086),(1.12,.068))]; k.add(ell((.17,.15,.10),(.10,.10,.12)),'steel',bias=1.6)
+    lay(m,k,rz(58)@ry(20),(-.45,.30,0),floor=-9); r=RNG(2212)
+    for _ in range(40): a=r.uniform(0,6.28); q=r.uniform(.25,.85); x,z=-.45+q*np.cos(a)*1.25,q*np.sin(a)*.7; b=a+r.normal(0,.9); m.add(tube([(x,.03,z),(x+.12*np.cos(b),.10,z+.12*np.sin(b)),(x+.26*np.cos(b),.02,z+.26*np.sin(b))],[.012,.014,.005],4),'straw' if r.random()<.7 else 'stubble',bias=r.uniform(-.6,1.2))
+    [m.add(ell((-.45+r.normal(0,.35),.02,r.normal(0,.22)),(r.uniform(.08,.16),r.uniform(.04,.09),r.uniform(.06,.12)),nu=8,nv=5),'earth',bias=r.uniform(-.4,.9)) for _ in range(9)]
 if __name__=='__main__':
-    for n,b in {k:v for k,v in globals().items() if k in 'barn_in barn_slit hay_high hay_high_b hay_low hay_side toll_bar barn_post hay_wall sack_stack grain_bin flail_rack winnow_fan tithe_table beam_fallen barn_door boundary_stone harrow_post harrow_post_in plough_broken rook_one rook_wall'.split()}.items(): weapon(n,b)
+    for n,b in {k:v for k,v in globals().items() if k in 'barn_in barn_slit hay_high hay_high_b hay_low hay_side toll_bar barn_post hay_wall sack_stack grain_bin flail_rack winnow_fan tithe_table beam_fallen barn_door boundary_stone harrow_post harrow_post_in plough_broken rook_one rook_wall bell_clapper'.split()}.items(): weapon(n,b)

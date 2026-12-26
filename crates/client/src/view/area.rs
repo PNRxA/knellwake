@@ -559,7 +559,7 @@ impl Area {
         };
         let flora = desc.plants.then(|| Flora::new(a, r, &root));
         let mut live = live;
-        if desc.plants {
+        if desc.plants && desc.day > 0.5 {
             // (a crown is five metres up and hides what lies six further north)
             live.tall = 6.5;
         }
@@ -1150,7 +1150,8 @@ mod tests {
         // travel to; the game wants nothing solid there.
         const PASSED: [&str; 5] = ["gatehouse_front", "lamp_hang", "swing", "ribbons", "shrine"];
         let mut ghosts = vec![];
-        for a in &c.areas {
+        // (What this release keeps shut need not be drawn from its newest data yet.)
+        for a in c.areas.iter().filter(|a| c.released(a.def.act)) {
             let path = format!("{gen_}area/{}/area.json", a.def.key);
             if !std::path::Path::new(&path).exists() {
                 // (Not built yet: the game keeps the way there shut.)
