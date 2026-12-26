@@ -153,6 +153,9 @@ together|trade)
       if [ "$WHO" = none ]; then [ $RA = 0 ] && [ $RB = 0 ] || { echo "$W: host $RA, guest $RB"; BAD=1; continue; }
       else
         grep -q "SMOKE: dies $AT" "$T/$WHO-$AT-$WHO.log" || { echo "$W: nobody was killed"; BAD=1; continue; }
+        # Whoever is left goes on, and is not caught behind the table.
+        LEFT=ada; [ "$WHO" = ada ] && LEFT=bryn
+        grep -q "SMOKE ok" "$T/$WHO-$AT-$LEFT.log" || { echo "$W: $LEFT does not go on"; BAD=1; }
         rm -f "$T/code"
         MORE=--trade=meet client ada host 5 3 "$WHO-$AT/ada"; ADA=${PIDS[-1]}
         MORE=--trade=meet client bryn join 9 2 "$WHO-$AT/bryn"; BRYN=${PIDS[-1]}

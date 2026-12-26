@@ -13,6 +13,7 @@ use crate::logic::bag;
 use crate::logic::buttons::{Action, name};
 use crate::logic::settings::Settings;
 use crate::logic::trade;
+use crate::net::State;
 use crate::view::hud::{BONE, BRASS, DIM, EDGE, Face, GOLD, GREEN, HOT, PALE};
 
 /// So long it stands there that the offer has changed.
@@ -436,7 +437,9 @@ impl Game {
         }
         let was = std::mem::replace(&mut b.last, now.clone()).map(|t| t.stage);
         let table = matches!(self.screen, Screen::Trade { .. });
-        let Some(t) = now else {
+        // (The line is gone, and one goes on alone: that world would wait for ever while a screen is open.)
+        let alone = r.session.state() == State::Alone;
+        let Some(t) = now.filter(|_| !alone) else {
             b.changed = None;
             if table {
                 self.go(Screen::None);
