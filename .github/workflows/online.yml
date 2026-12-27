@@ -52,5 +52,8 @@ jobs:
           for F in out/*/*.log; do
             [ -e "$F" ] || continue; echo "== $F"
             grep -oE 'SMOKE: (a friend is here|the friend is (lost|back)|left while joining|step [a-z_/]+ done after [0-9]+ s|into [a-z_]+)|SMOKE ok|SMOKE FAILED.{0,200}' "$F" || true
+            # (Only logs without a code or an address are still here. Numbers that look like one are left out all the same.)
+            grep -E -A2 'SCRIPT ERROR|SHADER ERROR|panicked|^ERROR|USER ERROR|no sound:' "$F" | grep -vE 'leaked|still in use|ObjectDB|RID|PagedAllocator|resources still' |
+              sed -E 's/[0-9]+(\.[0-9]+){3}(:[0-9]+)?/(address)/g; s/[A-Za-z2-7]{40,}/(key)/g' | cut -c1-300 | head -12 || true
           done
           grep -hE '^(host [0-9]+, guest [0-9]+|deleted, |not heard in |[a-z_]+ failed$|over the real server)' out-*.txt || true
