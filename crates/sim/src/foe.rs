@@ -22,6 +22,12 @@ pub const FAR: i32 = 3;
 const COMING: i32 = 2;
 /// Seconds between the beginnings of two attacks on the same player, at least.
 const GAP: f32 = 0.25;
+/// A blow that is announced for so long is a heavy one.
+pub const HEAVY: f32 = 0.9;
+/// Seconds between the beginnings of two heavy blows of ordinary enemies at the same player, or at
+/// friends who stand as near to each other as this. (Bosses and light blows do not wait for it.)
+const HEAVIES: f32 = 1.0;
+const TOGETHER: f32 = 6.0;
 /// Near enough to the last letter to wipe it out.
 const WIPES: f32 = 1.1;
 /// So much faster than they walk do they gather.
@@ -234,6 +240,8 @@ pub struct Turns<'c> {
     now: [(i32, i32); 8],
     /// Seconds until the next attack on them may begin.
     pub gap: [f32; 8],
+    /// The same for the next heavy one.
+    pub lull: [f32; 8],
 }
 
 /// What an enemy does to the world.
@@ -855,7 +863,7 @@ impl Foe {
         // (Those who strike on a beat do so all together.)
         let gap =
             |turns: &Turns| turns.gap[t] <= 0.0 || a.times.iter().any(|x| x.group == self.group);
-        if heeds && self.turn.is_none() && self.pause <= 0.0 && gap(turns) {
+        if heeds && self.turn.is_none() && self.pause <= 0.0 && (self.boss || gap(turns)) {
             let pick = self.next.or_else(|| self.choose(d, a, dist, rng));
             if let Some(i) = pick {
                 let at = d.attack(i);
@@ -889,7 +897,11 @@ impl Foe {
             let reach = dist <= at.range[1] + 0.35 && dist >= at.range[0] - 0.3;
             let (near, far) = (i32::from(at.near), i32::from(at.far));
             let room = turns.now[t].0 + near <= NEAR && turns.now[t].1 + far <= FAR;
-            if reach && self.sees && faces && room && gap(turns) && self.in_time(d, a, i) {
+            let heavy = !self.boss && at.windup >= HEAVY && at.damage > 0.0;
+            let room = room && !(heavy && turns.lull[t] > 0.0);
+            // (What hurts nobody need not wait for its helpers' blows.)
+            let gap = gap(turns) || self.boss && at.damage <= 0.0;
+            if reach && self.sees && faces && room && gap && self.in_time(d, a, i) {
                 self.turn = None;
                 if !self.announce(d, a, i, goal, (rng, turns), out) {
                     // It waits a moment, or does something else. (A boss has made up its mind.)
@@ -901,6 +913,11 @@ impl Foe {
                 turns.now[t].0 += near;
                 turns.now[t].1 += far;
                 turns.gap[t] = GAP;
+                for (k, p) in a.prey.iter().enumerate().filter(|_| heavy) {
+                    if p.is_some_and(|p| p.pos.dist(prey.pos) < TOGETHER) {
+                        turns.lull[k] = HEAVIES;
+                    }
+                }
                 return;
             }
         }

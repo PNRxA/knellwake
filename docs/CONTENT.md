@@ -425,7 +425,7 @@ Undertower, that nobody has cast and that the eighth rope belongs to.
 # Elites and events
 
 A rare elite carries one of three **burdens**, which change how it fights; each shows by a thing it wears:
-**echoing** (a cracked bell mouth on the back): each of its attacks falls a second time on the same place, 0.9 s later. **Bellbound** (a bell on a chain round the neck): while it stands, blows throw nobody near it off balance; but a Toll
+**echoing** (a cracked bell mouth on the back): each of its attacks falls a second time on the same place, 0.9 s later and half as hard. **Bellbound** (a bell on a chain round the neck): while it stands, blows throw nobody near it off balance; but a Toll
 that reaches it throws down all of them. **Candlebound** (a candle on the head): when it dies the candle stays; if nobody snuffs it within 5 s, the enemy stands up again with half its health.
 
 A burden comes by chance (3 %, and 1.2 % more in each tier) to those of `more` groups who have at least 60 health and can walk; `"burden": "echoing"` in a wave sets one. It is drawn by `snap.burden`.
@@ -472,6 +472,19 @@ So gentle needs no longer announcements: less damage is enough. (A bot is slow h
 
 **Packs for four.** Four people lose about 5 % of their health to a pack of their level, slow or good. Another answering enemy in each wave of act 1, and a second one against four, changed nothing of that (14 maps, 6 runs each, `how_each_map_is` with `FOUR=1`), so it is not in.
 
+## How hard one blow may be (`hits.rs`)
+
+As a part of the full health of somebody who has just come to that map, dressed in the best of 14 finds from the level before. `no_single_blow_is_too_hard` holds every enemy of the release to it, new ones too:
+
+| | at most |
+| --- | --- |
+| ordinary enemy, warned less than 0.9 s | 25 % |
+| ordinary enemy, warned 0.9 s and more | 45 % |
+| elite (1.35 times), lesser boss, also against four | 60 % |
+| boss with a bell, also against four | 75 % |
+
+Nobody ordinary, elite or not, kills whoever is dressed worse than 85 of 100. On later nights light blows do not either. `cargo test --release -p knell-sim --test hits -- --nocapture` shows the hardest of each map, `ALL=1` all, `TIER=4` those of the fifth night. So the way to more pressure is not `danger` but more and quicker small blows: cooldowns, `GAP`, `helpers`, `sturdy`.
+
 ## How enemies grow
 
 `level_times`: 14 % more with each level. From level 4 on there is something in every slot, and what one wears and has learned grows a little faster than that; `xp.long.foes` in `hero.json` lets enemies keep up (1 % damage and 2.2 % health a level more). `what_one_wears_keeps_pace_with_the_enemies` holds it within 20 % up to level 25.
@@ -484,5 +497,5 @@ So gentle needs no longer announcements: less damage is enough. (A bot is slow h
 | 4 to 25 | +23 % | +54 % | better things of the same slots, and the tree |
 
 - So enemies above level 4 have 1 % more damage and 2.2 % more health for each level (at 25: 1.21 and 1.46 times), and the two stay together. The first rise is left as it is: that is what the first hour feels like.
-- **`danger` of an area need not rise from act to act.** Differences between maps come from *which* enemies stand there: slow, heavy blows are avoided more often than quick, small ones. In act 1 the factors go from 0.75 (`lych_lane`) to 1.9 (`undercroft`), only to bring the loss a pack to 7 to 23 %.
+- **`danger` of an area need not rise from act to act.** Differences between maps come from *which* enemies stand there: slow, heavy blows are avoided more often than quick, small ones. In acts 1 and 2 the factors go from 0.8 to 1.75; more than that, and single blows are too hard.
 - Measured up to level 25 only. **Whatever gives power after that (mastery, relics, runes) has to be measured in the same test before `foes` is trusted for acts 4 to 7**: raise its last level, and look whether one straight line still fits.

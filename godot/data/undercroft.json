@@ -44,7 +44,7 @@
     {"wall":[43,13,48.76,13.09,1.100000023841858]},
     {"wall":[179,99,179.27,104.57,1.100000023841858]}
   ],
-  "danger": 1.899999976158142,
+  "danger": 1.2999999523162842,
   "events": [
     {"gold":20,"keep":9999,"key":"lantern","lead":{"ahead":true,"foe":"grey_cloak","near":11,"to":[42,122]},"name":"act1/lantern","points":[[21,26]],"radius":2.4,"story":true,"text":"act1/lantern_do"},
     {"choose":2,"gives":"charm","gold":25,"keep":9999,"key":"wat","name":"act1/wat","options":["act1/wat_end","act1/wat_leave"],"points":[[102,19]],"radius":2.4,"side":true,"story":true,"text":"act1/wat_do"},

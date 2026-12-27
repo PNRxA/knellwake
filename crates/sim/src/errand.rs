@@ -127,7 +127,10 @@ impl Run {
                 continue;
             }
             let there = e.points.iter().map(|p| near(prey, *p, 30.0)).max();
-            let there = there.unwrap_or(0);
+            // (Or where they have let fall what they carry.)
+            let lies = self.events[i].at;
+            let fallen = e.carry.as_ref().map_or(0, |_| near(prey, lies, 30.0));
+            let there = there.unwrap_or(0).max(fallen);
             let before = self.events[i].state;
             let mut g = std::mem::take(&mut self.events[i]);
             g.dropped -= dt;

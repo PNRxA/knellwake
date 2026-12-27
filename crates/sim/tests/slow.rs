@@ -267,6 +267,9 @@ struct Way {
     wipes: u32,
     /// Part of their health that each lost to a pack, bosses left out.
     lost: f32,
+    /// The largest part of anybody's health that went within one second, and within three; bosses
+    /// left out.
+    burst: [f32; 2],
 }
 
 fn way(
@@ -311,12 +314,30 @@ fn way(
     };
     let (mut was, mut before, mut lost, mut packs) = (0, 0.0, 0.0, 0);
     let (mut wakes, mut heard) = (0, 0);
+    // Of each: when, and how much they had lost in all by then.
+    let mut second = vec![std::collections::VecDeque::from([(0.0, 0.0)]); players];
+    let mut burst = [0.0f32; 2];
     t.run(5400.0, |t| {
         let p = &t.players[0];
         for m in &p.heard[heard.min(p.heard.len())..] {
             wakes += u32::from(matches!(m, ServerMsg::Wake { .. }));
         }
         heard = p.heard.len();
+        for (p, all) in t.players.iter().zip(&mut second) {
+            let hurt = p.hurt / p.hero.stats.hp;
+            while all.front().is_some_and(|x: &(f32, f32)| x.0 < t.time - 3.0) {
+                all.pop_front();
+            }
+            let awake = p.mirror.foes.values().filter(|f| !f.is_calm());
+            let mut kinds = awake.filter_map(|f| c.foe(f.snap.kind));
+            if !kinds.any(|d| d.is_boss()) {
+                for (b, secs) in burst.iter_mut().zip([1.0, 3.0]) {
+                    let from = all.iter().find(|x| x.0 >= t.time - secs);
+                    *b = b.max(hurt - from.map_or(hurt, |x| x.1));
+                }
+            }
+            all.push_back((t.time, hurt));
+        }
         let now = p.mirror.area.cleared;
         if now != was {
             let new = now & !was;
@@ -339,6 +360,7 @@ fn way(
         falls: t.players.iter().map(|p| p.downs).sum(),
         wipes: wakes,
         lost: lost / packs.max(1) as f32,
+        burst,
     }
 }
 
@@ -353,11 +375,13 @@ fn how_each_map_is() {
     let runs = runs.unwrap_or(4u64);
     let areas = c.areas.iter().map(|a| &a.def);
     let areas = areas.filter(|a| c.released(a.act) && !a.groups.is_empty() && !a.side);
-    let areas: Vec<_> = areas.filter(|a| a.key.contains(&only)).collect();
+    let areas: Vec<_> = areas
+        .filter(|a| only.is_empty() || only.split(',').any(|k| k == a.key))
+        .collect();
     let mut cases = Vec::new();
     if std::env::var("FOUR").is_ok() {
-        // (Only what packs cost four, slow ones and good ones.)
-        cases.extend([(4, 450.0, NORMAL), (4, 0.0, NORMAL)]);
+        // (Only what packs cost four, slow ones and good ones, and a slow one alone.)
+        cases.extend([(4, 450.0, NORMAL), (4, 0.0, NORMAL), (1, 450.0, NORMAL)]);
     } else {
         for ease in [NORMAL, GENTLE] {
             for slow in [450.0, -1.0] {
@@ -379,12 +403,14 @@ fn how_each_map_is() {
                     let all: Vec<_> = (1..=runs).map(|k| way(&c, a, n, (slow, ease), k)).collect();
                     let mean = |f: &dyn Fn(&Way) -> f32| all.iter().map(f).sum::<f32>() / runs as f32;
                     println!(
-                        "MAP {} players {n} slow {slow} ease {ease} min {:.1} falls {:.2} wipes {:.2} lost {:.0}",
+                        "MAP {} players {n} slow {slow} ease {ease} min {:.1} falls {:.2} wipes {:.2} lost {:.0} second {:.0} three {:.0}",
                         a.key,
                         mean(&|w| w.secs) / 60.0,
                         mean(&|w| w.falls as f32) / n as f32,
                         mean(&|w| w.wipes as f32),
-                        mean(&|w| w.lost) * 100.0
+                        mean(&|w| w.lost) * 100.0,
+                        all.iter().map(|w| w.burst[0]).fold(0.0, f32::max) * 100.0,
+                        all.iter().map(|w| w.burst[1]).fold(0.0, f32::max) * 100.0
                     );
                 }
             });
