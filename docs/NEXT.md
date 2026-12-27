@@ -22,6 +22,16 @@ The list from the first play by hand (0.1.1, with a pad). Nothing here is begun.
    find those another button). Start keeps only settings, inviting and leaving.
 9. **Portraits:** drawn portraits for everybody who speaks, instead of their small figure enlarged. In the look of the game, self-made.
 
+## The look of act 1 (chosen: a mix)
+Models, stages and pictures' scripts are on the branch `act1-look` (`tools/artgen/oldhouses.py`, `looks_act1.py`, `scripts/look.sh`).
+**A, crooked old village**, is the base; **B, ruined by the silence**, comes in more and more the nearer the cloister is, so that one sees the silence spread:
+Lych Lane nearly all A, the Almonry mixed, its far end mostly B. A fight among B houses has to be looked at first: it is busier.
+* First the farm of the Lych Lane, to be walked about in by hand; then the rest of the lane, then the Almonry (its long rows become plots with single houses).
+* Gatehouse: bent beams, uneven plaster, worn floor. Cloister and Scriptorium: worn floor, uneven stone, things that tell of people.
+* Houses solid, together with fault 2. Wall and roof are parts of their own, so that only what hides somebody fades.
+* 8 to 10 houses, none beside its twin. Fewer triangles than in the draft (twice those of today), simpler ones for shadows.
+* Soon and cheap: floors without an even grid, smoke from lived-in chimneys, no more square orange and blue chimneys, a light at the end of each lane.
+
 ## How it plays
 10. **A healing potion that refills** instead of healing after a fight: a few draughts, filled again by fighting and at waystones, shown beside the skills, a button of its own.
     Changes the balance of everything: all bosses, packs and the rule for single blows are measured again.
