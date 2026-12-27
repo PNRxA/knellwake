@@ -6,6 +6,7 @@ mod broken;
 mod menus;
 mod players;
 pub mod poses;
+mod refused;
 mod rules;
 mod shelves;
 mod smoke;
@@ -236,6 +237,9 @@ impl INode for KnellGame {
         if let Some(mut r) = self.base().get_viewport() {
             r.set_disable_3d(true);
         }
+        if refused::needed() || args.get("smoke").is_some_and(|s| s == "no_vulkan") {
+            return self.refuse(&args);
+        }
         let mut ears = KnellEars::new_alloc();
         ears.bind_mut().heard = self.heard.clone();
         self.base_mut().add_child(&ears);
@@ -368,6 +372,25 @@ impl INode for KnellGame {
             g.end();
             self.base().get_tree().quit_ex().exit_code(code).done();
         }
+    }
+}
+
+impl KnellGame {
+    /// The renderer that runs can't draw the game: a message, and nothing is read or written.
+    fn refuse(&mut self, args: &HashMap<String, String>) {
+        let mut tree = self.base().get_tree();
+        tree.set_auto_accept_quit(true);
+        let test = args.get("smoke").map(String::as_str);
+        // (A test of the message with a renderer that works has not tested it; nor can any other test go on without one.)
+        if test.is_some_and(|t| t != "no_vulkan" || !refused::needed()) {
+            godot_print!("SMOKE FAILED: this renderer is not the one for this test");
+            tree.quit_ex().exit_code(1).done();
+            return;
+        }
+        let mut m = refused::KnellRefusal::new_alloc();
+        m.bind_mut().test = test.map(|_| args.get("out").cloned().unwrap_or_default());
+        m.bind_mut().by = args.get("by").cloned().unwrap_or("pad".into());
+        self.base_mut().add_child(&m);
     }
 }
 

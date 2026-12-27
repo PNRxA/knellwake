@@ -1,6 +1,6 @@
 #!/bin/bash
 # Runs the game without a screen, under xvfb with a software renderer: play.sh <seconds at most> <log> [--smoke=...] [...]
-# Several may run at once (scripts/smoke.sh together). Returns the exit code of the game, or 3 if the log has errors in it.
+# ENGINE="--rendering-driver opengl3": words for Godot itself. Several may run at once (scripts/smoke.sh together). Returns the exit code of the game, or 3 if the log has errors in it.
 set -uo pipefail
 MOST=$1; LOG=$2; shift 2; ROOT=$(cd "$(dirname "$0")/.." && pwd); LIB=${CARGO_TARGET_DIR:-$ROOT/target}/${PROFILE:-debug}/libknell_client.so
 for i in /usr/share/vulkan/icd.d/lvp_icd.json /usr/share/vulkan/icd.d/lvp_icd.x86_64.json; do [ -f $i ] && export VK_ICD_FILENAMES=${VK_ICD_FILENAMES:-$i}; done
@@ -11,7 +11,7 @@ if [ -n "${GAME:-}" ]; then RUN=("$(realpath "$GAME")"); else
   [ -f "$ROOT/godot/.godot/extension_list.cfg" ] || echo "res://knell.gdextension" >"$ROOT/godot/.godot/extension_list.cfg"
 fi
 export LP_NUM_THREADS=${LP_NUM_THREADS:-2}
-timeout -k 10 "$MOST" xvfb-run -a -s "-screen 0 1920x1080x24" "${RUN[@]}" --resolution "${RES:-1280x720}" --disable-vsync --audio-driver Dummy ${FIXED:+--fixed-fps $FIXED} -- "$@" >"$LOG" 2>&1
+timeout -k 10 "$MOST" xvfb-run -a -s "-screen 0 1920x1080x24" "${RUN[@]}" --resolution "${RES:-1280x720}" --disable-vsync --audio-driver Dummy ${FIXED:+--fixed-fps $FIXED} ${ENGINE:-} -- "$@" >"$LOG" 2>&1
 RC=$?
 grep -E 'SMOKE' "$LOG"
 # (Two games that begin at once with the same user:// folder both want to make the one for shaders.)

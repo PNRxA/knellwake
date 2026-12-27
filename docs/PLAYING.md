@@ -8,6 +8,8 @@ Unpack the archive for your system from the [releases](https://github.com/PNRxA/
 * macOS (11 or later): try to open it once, then *System Settings*, *Privacy & Security*, *Open Anyway*. If it is said to be damaged:
   `xattr -cr Knellwake.app` in the Terminal.
 
+It needs a graphics card and driver with Vulkan support (on Windows Direct3D 12 may do, on a Mac it is Metal); otherwise it only says so.
+
 ### From the source
 Rust (stable), [Godot 4.7.1](https://godotengine.org) as `godot`, and [just](https://just.systems):
 
@@ -138,6 +140,7 @@ removed warden is only renamed. Wardens keep level, things, looks, the story, th
 ```sh
 just check                    # formatting, clippy, tests
 just smoke                    # title, menus, bag, settings in the real client
+just smoke no_vulkan          # with OpenGL there is a message instead of the game
 just smoke solo               # a bot plays the whole campaign in the real client (hours); time, waits and falls by map
 scripts/smoke.sh area almonry:2 out/smoke   # one map, by somebody of that level
 just smoke hurt               # the same by a bot that dodges nothing

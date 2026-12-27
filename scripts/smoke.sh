@@ -12,6 +12,7 @@
 #   scripts/smoke.sh killed              the game is killed at six moments and begun again: nothing is lost
 #   scripts/smoke.sh broken              breaks one thing after the other on purpose: each check has to notice
 #   scripts/smoke.sh short               title, menus, bag, settings: for CI
+#   scripts/smoke.sh no_vulkan [outdir]  with OpenGL there is a message instead of the game, and no character is read or written
 #   HOST=almonry:2 GUEST=cloister:4 scripts/smoke.sh together [outdir]   the same, at different points of the story
 #   scripts/smoke.sh trade [outdir]      two clients trade by the buttons; then one of them is killed at each moment of a trade, and nothing is lost or doubled
 #   LEAVES=60 HOST=threshing_hill:16 GUEST=lych_lane:1 scripts/smoke.sh together [outdir]   the guest leaves by the menu and begins again
@@ -42,6 +43,13 @@ keep() {
 }
 case $WHAT in
 short) "$ROOT/scripts/play.sh" 400 "$T/short.log" --smoke=look --seed=5 ${THINGS:+--things=$THINGS} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
+no_vulkan)
+  RC=0
+  for BY in pad key mouse; do
+    ENGINE="--rendering-driver opengl3" "$ROOT/scripts/play.sh" 120 "$T/no_vulkan_$BY.log" --smoke=no_vulkan --by=$BY --user="$T/u" ${OUT:+--out=$OUT} || RC=1
+  done
+  [ -e "$T/u" ] && { echo "something was written:"; find "$T/u"; RC=1; }
+  keep; exit $RC ;;
 sight) "$ROOT/scripts/play.sh" 900 "$T/sight.log" --smoke=tapes --quality=${QUALITY:-2} --tapes="$ROOT/crates/client/tests/tapes" --steps=6 --shots=${SHOTS:-none} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
 killed)
   # The game is killed at five exact moments and once at any moment from outside, and begun again each time.
@@ -261,5 +269,5 @@ together|trade|story)
   # A code belongs into no log, with or without its dash.
   if grep -qiE "$CODE|${CODE//-/}" "$T"/*.log; then echo "the code is in a log"; exit 1; fi
   echo "host $RA, guest $RB"; [ $RA = 0 ] && [ $RB = 0 ] && [ -z "${LEAK:-}" ] ;;
-*) sed -n 2,23p "$0"; exit 1 ;;
+*) sed -n 2,24p "$0"; exit 1 ;;
 esac
