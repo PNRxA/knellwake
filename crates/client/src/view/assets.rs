@@ -265,10 +265,29 @@ pub fn json<T: for<'a> Deserialize<'a>>(path: &str) -> Result<T, String> {
     serde_json::from_slice(&bytes(path)).map_err(|e| format!("{path}: {e}"))
 }
 
+/// Mockups only (`looks.rs`): 0 = the game as it is, 1..3 = the shaders in `shaders/look`, lit by the engine.
+pub static LOOK: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+pub static LOOK_DAY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+thread_local!(static LOOK_RAMPS: RefCell<Option<Gd<ImageTexture>>> = const { RefCell::new(None) });
+pub fn look_ramps() -> Gd<ImageTexture> {
+    let day = LOOK_DAY.load(std::sync::atomic::Ordering::Relaxed);
+    let name = if day { "ramps_day" } else { "ramps" };
+    LOOK_RAMPS.with_borrow_mut(|t| {
+        t.get_or_insert_with(|| texture(&format!("{GEN}tex/{name}.kpng")))
+            .clone()
+    })
+}
+
 /// A material with one of our shaders.
 pub fn material(shader: &str, params: &[(&str, Variant)]) -> Gd<ShaderMaterial> {
     let mut m = ShaderMaterial::new_gd();
-    let path = format!("res://shaders/{shader}.gdshader");
+    let look = LOOK.load(std::sync::atomic::Ordering::Relaxed);
+    let dir = if look > 0 { "look/" } else { "" };
+    let path = format!("res://shaders/{dir}{shader}.gdshader");
+    if look > 0 {
+        m.set_shader_parameter("look_ramps", &look_ramps().to_variant());
+        m.set_shader_parameter("look", &i32::from(look).to_variant());
+    }
     match ResourceLoader::singleton()
         .load(&path)
         .and_then(|r| r.try_cast::<Shader>().ok())

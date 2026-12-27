@@ -33,6 +33,7 @@ mod ground;
 mod hens;
 pub mod hud;
 pub mod lights;
+pub mod looks;
 mod mirror;
 pub mod moves;
 pub mod outfit;
@@ -798,6 +799,10 @@ impl View {
     }
     /// World -> window pixels, for text and bars. Moves with the picture, so nothing swims.
     pub fn to_window(&self, p: V3) -> Vector2 {
+        if assets::LOOK.load(std::sync::atomic::Ordering::Relaxed) > 0 {
+            let k = 1080.0 / self.vp.get_size().y as f32;
+            return self.cam.unproject_position(V3::new(p.x, p.y * YS, p.z)) * k;
+        }
         let q = lights::project([p.x, p.y, p.z], [self.org.x, self.org.y]);
         (Vector2::new(q[0].round(), q[1].round()) - Vector2::splat(EDGE as f32)) * self.scale as f32
             + self.shift
@@ -833,6 +838,9 @@ impl View {
     }
 
     fn move_camera(&mut self, dt: f32) {
+        if assets::LOOK.load(std::sync::atomic::Ordering::Relaxed) > 0 {
+            return; // a mockup holds its own camera
+        }
         // critically damped: starts and stops softly, never overshoots
         let w = 7.0;
         let n = (dt / 0.008).ceil().max(1.0);

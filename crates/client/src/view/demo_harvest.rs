@@ -332,6 +332,19 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
         }
         return s;
     }
+    if who == "looks" {
+        // the same few as in the mockups of `godot/looks`, for a picture to compare
+        for (k, x, z, turn) in [
+            (Kind::Warden(Outfit::knight(0)), -2.6, 0.4, 1.4),
+            (Kind::Stookling, 1.8, 0.6, -1.6),
+            (Kind::Stookling, 3.0, -0.8, -1.6),
+            (Kind::Stookling, 3.3, 1.1, -1.6),
+            (Kind::Gleaner, 4.4, -0.5, -1.6),
+        ] {
+            s.add(v, k, c + V3::new(x, 0.0, z), turn, vec![]);
+        }
+        return s;
+    }
     if who == "road" {
         // everybody of the drove road, and those of the inn
         let all = [
