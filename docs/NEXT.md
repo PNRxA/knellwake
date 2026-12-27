@@ -1,0 +1,35 @@
+# Next update
+
+The list from the first play by hand (0.1.1, with a pad). Nothing here is begun. Causes marked "guess" have not been looked into.
+
+## Faults, first
+1. **Waystone with the pad:** B opens it and it is gone at once; E on the keyboard is fine. (Guess: the same press of B also counts as "back" in the
+   menu that has just opened. Then every window opened with B has it: smith, stash, reading, trade.) Test with real press and release events.
+2. **A door in act 1 that asks to be pressed can be walked through.** Find which one, then check every door and gate of acts 1 and 2: shut means solid.
+3. **Gates that can't be seen:** the inner gate beside Tamsin Vane, and the one "to the Scriptorium". Check every gate for a picture, shut and open.
+4. **The inner gate, pressed before it may open,** makes the screen dark for a second and leaves one where one was. A way that is shut has to
+   say why ("Locked: ..."), without going dark.
+5. **Enemies that appear out of nothing in view.** Whoever has a fixed place stands there from the start. Whoever comes later comes visibly: out of the
+   ground, through a door, over a wall, with a sound, and can't strike until they are there.
+
+## Finding one's way and reading things
+6. **Better directions:** an arrow at the edge of the picture and a mark on the place itself for the present step, as in the kettle errand; for steps in
+   another area to the right exit. For side errands too, once one is chosen. Can be switched off.
+7. **Things side by side:** what is looked at beside what is worn, all values, the difference in colour. In bag, stash, trade and on the ground.
+8. **One window with tabs:** bag, skills, map, diary, friends in the window on Select/Tab, LB and RB go from tab to tab (they sort and turn the figure in the bag now:
+   find those another button). Start keeps only settings, inviting and leaving.
+9. **Portraits:** drawn portraits for everybody who speaks, instead of their small figure enlarged. In the look of the game, self-made.
+
+## How it plays
+10. **A healing potion that refills** instead of healing after a fight: a few draughts, filled again by fighting and at waystones, shown beside the skills, a button of its own.
+    Changes the balance of everything: all bosses, packs and the rule for single blows are measured again.
+11. **Skills to choose:** more skills than slots, put into the slots freely, each with variants that change how it works; found or learned on the way, changed at any quiet time.
+    Saves have to be carried over. Belongs with the skill tree.
+12. **Things that break:** crates, jars, fences, carts, tables, hay, shrubs, gravestones: they burst from blows of either side, some burn or fall on enemies, now and then
+    something is in them. The same for all friends. Never what the story or a way needs.
+
+## From before
+* Groups have it too easy (a pack costs four slow players about 4 % of their health).
+* An on-screen keyboard for the pad (names, join codes); vibration that can be switched off.
+* Act 3 (branches `act3-later`, `act3-art-later`).
+* A menu for a warden's file kept aside; new tapes for `sight`; sounds not yet heard in the game: the Reeve's own toll, `step/clapper_1`, `thing/hurdle_rattle`.
