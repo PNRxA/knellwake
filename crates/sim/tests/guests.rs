@@ -127,7 +127,7 @@ fn whoever_is_as_far_as_the_host_goes_on_with_them() {
         mine.story.remove(&at("lych_lane/dog"));
         let mut t = far_on(&c, tier, mine.clone());
         let has = |t: &Table, k: &str| t.players[1].hero.save.story.get(&at(k)).copied();
-        let mut live = |t: &mut Table, k: &str, n: u8| {
+        let live = |t: &mut Table, k: &str, n: u8| {
             let p = &mut t.players[1];
             p.hero.take(&p.mirror, &part(&c, k, n));
         };
