@@ -1094,6 +1094,12 @@ impl Area {
                 _ => {}
             }
         }
+        // chimneys: how high they are is said where other things say what they hide
+        let hearths = self.desc.place.iter().enumerate();
+        for (i, m) in hearths.filter(|(_, m)| m.0 == "chimney_smoke" && near(m.1, m.2, 8.0)) {
+            let (p, sky) = (V3::new(m.1, m.7 - 0.45, m.2), V3::new(1.3, 0.0, 0.0));
+            fx.plume(i as u32, p, 20, (sky, 2.6, 0.24), (fx.ramp_rain(), -1.2, true));
+        }
         self.things.part(behind, dt);
         let turns = self.gates.first().is_none_or(|g| g.open);
         if let Some((n, turned, speed)) = &mut self.wheel {
