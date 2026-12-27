@@ -250,6 +250,8 @@ pub struct Hero {
     pub cooldowns: [f32; 4],
     pub dodge_in: f32,
     pub downed: bool,
+    /// We go on in a world that was a friend's: what is done in it was not done by us.
+    pub borrowed: bool,
     pub flying: Vec<Flying>,
     pub burning: Vec<Burning>,
     /// Seconds beside the friend we are helping, and who it is.
@@ -331,6 +333,7 @@ impl Hero {
             downed: false,
             flying: Vec::new(),
             burning: Vec::new(),
+            borrowed: false,
             lifting: None,
             blow: None,
             link: 0,
@@ -374,13 +377,17 @@ impl Hero {
                 self.mercy = 0.8;
                 out.push(Out::Shoved);
             }
-            ServerMsg::Story(some) => self.goes_on(some, m),
+            ServerMsg::Story { whole, steps } => self.goes_on(steps, *whole, m),
             ServerMsg::Found { by: Some(_), done } => self.blessed(done, m),
             ServerMsg::Welcome { pos, area, .. } | ServerMsg::Enter { pos, area, .. } => {
                 self.save.unweigh(1.0);
                 self.cleared = area.cleared;
                 self.save.been_at(area.area, area.ways);
                 self.place((*pos).into());
+                // (After a lost line the world may not know: nobody would be asked to help us up.)
+                if self.downed && matches!(msg, ServerMsg::Welcome { .. }) {
+                    out.push(Out::Send(ClientMsg::Downed));
+                }
             }
             ServerMsg::Wake { pos, .. } => {
                 self.save.unweigh(1.0);
@@ -416,7 +423,7 @@ impl Hero {
                 }
                 self.cleared = a.cleared;
                 self.save.been_at(a.area, a.ways);
-                if self.is_host(m) {
+                if self.owns(m) {
                     self.save.is_quiet(m.tier, a.area, a.cleared);
                 }
             }
@@ -447,39 +454,62 @@ impl Hero {
         !m.friends.values().any(|f| f.info.host)
     }
 
-    /// The story of this world has gone on. In our own world it is ours; in a friend's only what
-    /// would have come next for us, and never against what we have chosen ourselves.
-    fn goes_on(&mut self, some: &[(u8, u8, u8)], m: &Mirror) {
+    /// Whether what is done in this world is done in ours.
+    fn owns(&self, m: &Mirror) -> bool {
+        self.is_host(m) && !self.borrowed
+    }
+
+    /// The story of this world has gone on. In our own world it is ours. In a friend's only what is
+    /// done while we are there and would have come next for us, and never against what we have
+    /// chosen ourselves.
+    fn goes_on(&mut self, some: &[(u8, u8, u8)], whole: bool, m: &Mirror) {
         let c = self.content.clone();
-        // (In any order: until nothing more fits.)
-        loop {
-            let before = self.save.story.len();
-            for (area, event, chosen) in some {
-                let Some(a) = c.area(*area) else { continue };
-                let Some(e) = a.def.events.get(usize::from(*event)) else {
-                    continue;
-                };
-                let has = |k: &String| {
-                    let (k, asked) = crate::content::answer(k);
-                    let (area, event) = k.split_once('/').unwrap_or((&a.def.key, k));
-                    // (A group is beaten by all who are here; only what is told of the story is one's own.)
-                    let told = c
-                        .area_by_key(area)
-                        .is_some_and(|a| a.def.event(event).is_some());
-                    let key = crate::save::tier_key(m.tier, &format!("{area}/{event}"));
-                    let own = self.save.story.get(&key);
-                    !told || own.is_some_and(|n| asked.is_none_or(|a| a == *n))
-                };
-                if self.is_host(m) || e.after.iter().all(has) {
-                    let key = format!("{}/{}", a.def.key, e.key);
-                    let key = crate::save::tier_key(m.tier, &key);
-                    self.save.story.entry(key).or_insert(*chosen);
-                }
-            }
-            if self.save.story.len() == before {
-                return;
+        let own = self.owns(m);
+        if whole && !own {
+            return;
+        }
+        for (area, event, chosen) in some {
+            let Some(i) = c.areas.iter().position(|a| a.def.id == *area) else {
+                continue;
+            };
+            let def = &c.areas[i].def;
+            let Some(e) = def.events.get(usize::from(*event)) else {
+                continue;
+            };
+            if own || self.is_next(&c, i, usize::from(*event), m) {
+                let key = format!("{}/{}", def.key, e.key);
+                let key = crate::save::tier_key(m.tier, &key);
+                self.save.story.entry(key).or_insert(*chosen);
             }
         }
+    }
+
+    /// Whether we could do this step now in a world of our own: everything that has to be done
+    /// before it is. (Groups are beaten by all who are here; only the story is one's own.)
+    fn is_next(&self, c: &Content, area: usize, event: usize, m: &Mirror) -> bool {
+        let def = &c.areas[area].def;
+        let e = &def.events[event];
+        let own = |area: &str, event: &str| {
+            let key = crate::save::tier_key(m.tier, &format!("{area}/{event}"));
+            self.save.story.get(&key).copied()
+        };
+        let after = e.after.iter().all(|k| {
+            let (k, asked) = crate::content::answer(k);
+            let (area, event) = k.split_once('/').unwrap_or((&def.key, k));
+            let told = c.area_by_key(area);
+            let told = told.is_some_and(|a| a.def.event(event).is_some());
+            !told || own(area, event).is_some_and(|n| asked.is_none_or(|a| a == n))
+        });
+        if e.side {
+            return after && m.area.area == def.id;
+        }
+        let before = c.areas[..area].iter();
+        let mut before = before.flat_map(|a| a.def.steps_on().map(|s| (&a.def.key, &s.key)));
+        // (Behind a gate that waits for another step.)
+        let mut gates = def.events[..event].iter().filter(|s| def.opens_gate(s));
+        after
+            && before.all(|(a, s)| own(a, s).is_some())
+            && gates.all(|s| own(&def.key, &s.key).is_some())
     }
 
     fn place(&mut self, pos: V2) {
@@ -595,7 +625,7 @@ impl Hero {
         };
         let ways = area.def.waypoints.iter();
         if let Some(i) = ways.clone().position(|w| w.at.dist(self.pos) < 3.0)
-            && self.is_host(m)
+            && self.owns(m)
         {
             self.save.at = Some((m.area.area, i as u8));
         }

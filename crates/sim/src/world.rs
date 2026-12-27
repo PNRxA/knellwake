@@ -318,7 +318,7 @@ impl World {
         };
         self.tell(id, realm);
         if !self.story.is_empty() {
-            let story = self.story_msg(&self.story);
+            let story = self.story_msg(&self.story, true);
             self.tell(id, story);
         }
         self.tell_ground(id, area);
@@ -429,7 +429,7 @@ impl World {
             areas: self.realm(),
         };
         self.send(self.everybody(None), realm);
-        let story = self.story_msg(&self.story);
+        let story = self.story_msg(&self.story, true);
         self.send(self.everybody(None), story);
         for i in 0..MAX_PLAYERS {
             let Some(p) = &self.seats[i] else { continue };
@@ -526,11 +526,14 @@ impl World {
         Some((a.id, a.event(event)? as u8))
     }
 
-    fn story_msg(&self, some: &BTreeMap<String, u8>) -> ServerMsg {
+    fn story_msg(&self, some: &BTreeMap<String, u8>, whole: bool) -> ServerMsg {
         let all = some
             .iter()
             .filter_map(|(k, v)| self.part(k).map(|(a, e)| (a, e, *v)));
-        ServerMsg::Story(all.collect())
+        ServerMsg::Story {
+            whole,
+            steps: all.collect(),
+        }
     }
 
     /// A part of the story is done.
@@ -543,7 +546,7 @@ impl World {
         self.story.insert(key.clone(), chosen);
         self.stories
             .insert(crate::save::tier_key(self.tier as u8, &key), chosen);
-        let m = self.story_msg(&BTreeMap::from([(key, chosen)]));
+        let m = self.story_msg(&BTreeMap::from([(key, chosen)]), false);
         self.send(self.everybody(None), m);
         let c = self.content.clone();
         for r in self.runs.values_mut() {

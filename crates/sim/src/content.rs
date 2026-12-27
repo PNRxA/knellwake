@@ -1102,6 +1102,22 @@ impl AreaDef {
     pub fn event(&self, key: &str) -> Option<usize> {
         self.events.iter().position(|e| e.key == key)
     }
+
+    /// Whether some gate here waits for this.
+    pub fn opens_gate(&self, e: &EventDef) -> bool {
+        let mut all = self.gates.iter().flat_map(|g| &g.after);
+        all.any(|k| answer(k).0 == e.key)
+    }
+
+    /// The steps of the story without which one gets no further than this area.
+    pub fn steps_on(&self) -> impl Iterator<Item = &EventDef> {
+        let out = |e: &EventDef| {
+            let mut all = self.exits.iter().flat_map(|x| &x.after);
+            all.any(|k| answer(k).0 == e.key)
+        };
+        let main = self.events.iter().filter(|e| e.story && !e.side);
+        main.filter(move |e| self.opens_gate(e) || out(e))
+    }
 }
 
 /// Somebody who is there and talks. The world knows nothing of them: they are in nobody's way, and

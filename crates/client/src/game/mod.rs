@@ -1507,7 +1507,7 @@ impl Game {
                     }
                     // The story, and how far an area is.
                     match &msg {
-                        ServerMsg::Story(_) => r.save_in = Some(0.0),
+                        ServerMsg::Story { .. } => r.save_in = Some(0.0),
                         ServerMsg::Area(_) | ServerMsg::Enter { .. } => {
                             r.save_in = Some(r.save_in.map_or(0.5, |t| t.min(0.5)));
                         }

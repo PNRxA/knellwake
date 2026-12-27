@@ -408,7 +408,7 @@ impl Mirror {
                 self.errands.insert(*event, new);
             }
             ServerMsg::Found { done, .. } => self.found.extend(done.iter()),
-            ServerMsg::Story(some) => {
+            ServerMsg::Story { steps: some, .. } => {
                 self.story
                     .extend(some.iter().map(|(a, e, v)| ((*a, *e), *v)));
             }

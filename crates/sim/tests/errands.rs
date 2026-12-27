@@ -282,14 +282,20 @@ fn a_friends_story_is_not_mine() {
     // Bryn has begun, and chosen otherwise.
     t.players[1].hero.save.story = story(&[("trial/job", 2)]);
     t.run(0.3, |_| false);
-    assert_eq!(
-        t.players[1].hero.save.story,
-        story(&[("trial/job", 2), ("trial/next", 1)])
-    );
+    let own = |t: &Table| t.players[1].hero.save.story.clone();
+    assert_eq!(own(&t), story(&[("trial/job", 2)]), "done before they came");
+    // What is done while they are there is theirs.
+    let said = |event: u8| ServerMsg::Story {
+        whole: false,
+        steps: [(AREA, event, 1)].into_iter().collect(),
+    };
+    let p = &mut t.players[1];
+    p.hero.take(&p.mirror, &said(1));
+    assert_eq!(own(&t), story(&[("trial/job", 2), ("trial/next", 1)]));
     // Cass has not begun: nothing of the middle is hers.
     let mut cass = Hero::new(c.clone(), Save::default(), 1);
     let m = &mut t.players[1].mirror;
-    let part = ServerMsg::Story([(AREA, 2, 1)].into_iter().collect());
+    let part = said(2);
     m.take(&c, &part);
     cass.take(m, &part);
     assert!(cass.save.story.is_empty());
@@ -297,15 +303,45 @@ fn a_friends_story_is_not_mine() {
     let c = knell_sim::Content::game().unwrap();
     let mut n = 0;
     for a in &c.areas {
-        for (i, e) in a.def.events.iter().enumerate().filter(|(_, e)| e.story) {
+        for (i, e) in a
+            .def
+            .events
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| e.story && !e.side)
+        {
             let group = |k: &String| a.def.groups.iter().any(|g| g.key == *k);
             if e.after.is_empty() || !e.after.iter().all(group) {
                 continue;
             }
-            let mut dara = Hero::new(c.clone(), Save::default(), 1);
-            let part = ServerMsg::Story([(a.def.id, i as u8, 1)].into_iter().collect());
+            // (Who has done all before it.)
+            let before = c.areas.iter().take_while(|b| b.def.key != a.def.key);
+            let before = before
+                .chain([a])
+                .flat_map(|b| b.def.events.iter().map(|e| (&b.def.key, e)));
+            let before = before.filter(|(b, e)| {
+                e.story
+                    && (**b != a.def.key
+                        || !e
+                            .after
+                            .iter()
+                            .any(|k| a.def.groups.iter().any(|g| g.key == *k)))
+            });
+            let story = before
+                .map(|(b, e)| (format!("{b}/{}", e.key), 1))
+                .collect::<BTreeMap<_, _>>();
+            let had = story.len();
+            let save = Save {
+                story,
+                ..Default::default()
+            };
+            let mut dara = Hero::new(c.clone(), save, 1);
+            let part = ServerMsg::Story {
+                whole: false,
+                steps: [(a.def.id, i as u8, 1)].into_iter().collect(),
+            };
             dara.take(m, &part);
-            assert_eq!(dara.save.story.len(), 1, "{}/{}", a.def.key, e.key);
+            assert_eq!(dara.save.story.len(), had + 1, "{}/{}", a.def.key, e.key);
             n += 1;
         }
     }
@@ -563,4 +599,35 @@ fn what_was_lost_twice_is_easier_to_hold() {
     }
     assert!(asked.windows(2).all(|w| w[1] <= w[0] + 0.3), "{asked:?}");
     assert!(asked[4] < asked[0] * 0.5, "{asked:?}");
+}
+
+/// Whoever lets it fall far from where it lay, and far from where it belongs, finds it there again.
+#[test]
+fn what_falls_far_away_lies_there() {
+    let mut t = table(
+        r#""points": [[8, 0]], "radius": 1.6, "keep": 9, "carry": { "to": [2, 6] }"#,
+        1,
+    );
+    t.players[0].passive = true;
+    let hold = |t: &mut Table, x: f32, secs: f32| {
+        let end = t.time + secs;
+        while t.time < end {
+            t.players[0].hero.pos = v2(x, 0.0);
+            t.frame();
+        }
+    };
+    hold(&mut t, 8.0, 0.5);
+    assert!(t.players[0].mirror.carries());
+    for x in 8..50 {
+        hold(&mut t, x as f32, 0.15);
+    }
+    assert!(t.players[0].mirror.carries());
+    t.world.handle(PlayerId(0), ClientMsg::Hurt { amount: 3 });
+    t.run(0.4, |_| false);
+    let lies = |t: &Table| t.players[0].mirror.errands[&0];
+    assert!(
+        lies(&t).by.is_none() && lies(&t).at.x > 45.0,
+        "{:?}",
+        lies(&t)
+    );
 }

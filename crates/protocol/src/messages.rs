@@ -531,8 +531,11 @@ pub enum ServerMsg {
         left: u16,
     },
     /// Of the story of this world: area, event, and what was chosen (from 1 on; 0: nothing to
-    /// choose). All of it for who comes in, and each new one.
-    Story(List<(u8, u8, u8), 128>),
+    /// choose). `whole`: all of it, for who comes in; otherwise what has just been done.
+    Story {
+        whole: bool,
+        steps: List<(u8, u8, u8), 128>,
+    },
     /// A pack that has woken here calls the next one.
     Called {
         pos: Pos,
