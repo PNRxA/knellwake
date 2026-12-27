@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Has somebody kept their own story in a friend's world? story.py <area:level where they stood> <file before> <file after> [own]
+"""Has somebody kept their own story in a friend's world? story.py <area:level where they stood> <file before> <file after> [own [<step that is theirs all the same> ...]]
 
 Nothing done may be missing or changed, their level may not fall, they still stand in their own area, and of the friend's story
 they have only what would have come next for them (whatever a step needs is there, too). `own`: the friend is far ahead, so there
@@ -21,7 +21,7 @@ if not new.get("at") or new["at"][0] != mine["id"]:
     bad.append(f"stands in area {new.get('at')} instead of {area}")
 for k in set(after) - set(before):
     key, step = k.split("/")[-2:]
-    if "own" in sys.argv[4:] and key != area:
+    if "own" in sys.argv[4:] and key != area and k not in sys.argv[5:]:
         bad.append(f"{k} is the friend's")
     d = json.load(open(f"{ROOT}/{key}.json"))
     e = next(e for e in d["events"] if e["key"] == step)

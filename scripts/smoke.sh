@@ -221,7 +221,7 @@ together|trade|story)
     "$ROOT/scripts/play.sh" 400 "$T/bryn_alone.log" --smoke=look --user="$T/bryn" >/dev/null; RL=$?
     cut "$ADA"; keep; cp "$T"/{before,left}.json "$OUT/" 2>/dev/null; cp "$T/bryn/characters/warden-1.json" "$OUT/alone.json" 2>/dev/null
     python3 "$ROOT/scripts/story.py" "$GUEST" "$T/before.json" "$T/left.json" own; RC=$?
-    python3 "$ROOT/scripts/story.py" "$GUEST" "$T/before.json" "$T/bryn/characters/warden-1.json" own; RD=$?
+    python3 "$ROOT/scripts/story.py" "$GUEST" "$T/before.json" "$T/bryn/characters/warden-1.json" own almonry/iron; RD=$? # (which --smoke=look does itself)
     echo "guest $RB, alone again $RL, stories $RC $RD"; exit $((RB + RL + RC + RD))
   fi
   if [ -n "${GUEST:-}" ]; then

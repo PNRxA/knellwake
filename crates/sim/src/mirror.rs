@@ -599,10 +599,13 @@ impl Mirror {
             return;
         }
         self.clock(s.at);
-        for (id, state) in s.players.iter() {
-            if let Some(f) = self.friends.get_mut(id) {
-                f.track.add(s.at, state.pos.into(), state.face.radians());
-                f.state = Some(*state);
+        for (id, f) in &mut self.friends {
+            let here = s.players.iter().find(|p| p.0 == *id);
+            f.state = here.map(|p| p.1);
+            match here {
+                Some((_, p)) => f.track.add(s.at, p.pos.into(), p.face.radians()),
+                // (Gone to another area. An older snapshot that came after that word had them here again.)
+                None => f.track = Track::default(),
             }
         }
         let mut before = std::mem::take(&mut self.foes);
