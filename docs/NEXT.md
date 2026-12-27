@@ -5,7 +5,9 @@ The list from the first play by hand (0.1.1, with a pad). Nothing here is begun.
 ## Faults, first
 1. **Waystone with the pad:** B opens it and it is gone at once; E on the keyboard is fine. (Guess: the same press of B also counts as "back" in the
    menu that has just opened. Then every window opened with B has it: smith, stash, reading, trade.) Test with real press and release events.
-2. **A door in act 1 that asks to be pressed can be walked through.** Find which one, then check every door and gate of acts 1 and 2: shut means solid.
+2. **All doors and gates can be walked through** (seen by hand in act 1; act 2 is made the same way). They have to be solid while shut, for wardens, friends,
+   enemies and bolts, and look it; the press opens them and leads on. A test walks against every one of them on every map, alone and as a guest. Nobody may be
+   caught inside one, and no escort or step may be blocked by it.
 3. **Gates that can't be seen:** the inner gate beside Tamsin Vane, and the one "to the Scriptorium". Check every gate for a picture, shut and open.
 4. **The inner gate, pressed before it may open,** makes the screen dark for a second and leaves one where one was. A way that is shut has to
    say why ("Locked: ..."), without going dark.
