@@ -2,6 +2,7 @@
 
 use std::collections::HashMap;
 use std::net::SocketAddr;
+use std::sync::atomic::{AtomicI64, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, mpsc as std_mpsc};
 use std::time::{Duration, Instant};
 
@@ -10,6 +11,10 @@ use knell_protocol::{
 };
 use knell_sim::{Recipient, Seat, TICKS, World};
 use tokio::sync::{mpsc, oneshot, watch};
+
+/// Microseconds the world has still to go, while the client writes a film far slower than the clock (scripts/video.sh); it counts
+/// them up itself. Below zero, as always otherwise: the world goes by the clock.
+pub static FILMED: AtomicI64 = AtomicI64::new(-1);
 
 use crate::conn::{Lobby, Post, Sitting, accept};
 use crate::entrance::Entrance;
@@ -246,7 +251,9 @@ impl Office {
             doors.spawn(accept(listener, lobby, stopped.clone()));
         }
         drop(hub);
-        let mut tick = tokio::time::interval(Duration::from_secs(1) / TICKS);
+        let filmed = FILMED.load(Ordering::Relaxed) >= 0;
+        let every = if filmed { 1000 } else { TICKS };
+        let mut tick = tokio::time::interval(Duration::from_secs(1) / every);
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
         let mut last = Instant::now();
         // What it said before we came is the local player's.
@@ -257,7 +264,13 @@ impl Office {
                 biased;
                 _ = tick.tick() => {
                     let now = Instant::now();
-                    self.world.step(now.duration_since(last).as_secs_f32());
+                    let mut passed = now.duration_since(last).as_secs_f32();
+                    if filmed {
+                        passed = FILMED.swap(0, Ordering::Relaxed) as f32 / 1e6;
+                    }
+                    if !filmed || passed > 0.0 {
+                        self.world.step(passed);
+                    }
                     last = now;
                     self.renew(now);
                 }

@@ -6,6 +6,7 @@
 
 mod dealers;
 mod tour;
+pub mod video;
 
 use std::collections::{BTreeSet, HashMap, HashSet, VecDeque};
 
@@ -183,6 +184,9 @@ pub struct Smoke {
     /// The area one is in, and since when.
     stay: Option<(String, f32)>,
     /// Memory for pictures after a map, the first time.
+    pub video: Option<video::Video>,
+    /// `--name=`, `--looks=`, `--gear=`
+    guise: [String; 3],
     first: HashMap<String, f64>,
 }
 
@@ -283,7 +287,11 @@ impl Smoke {
         bot.careless = who == Who::Careless;
         // (Plays well, but does not see everything: as in crates/sim/tests/play.rs.)
         bot.lapse = num("lapse", 0.25);
-        bot.branch = Some(knell_sim::Branch::Blade);
+        bot.branch = Some(match args.get("branch").map(String::as_str) {
+            Some("bell") => knell_sim::Branch::Bell,
+            Some("rose") => knell_sim::Branch::Rose,
+            _ => knell_sim::Branch::Blade,
+        });
         if who == Who::Thorough {
             (bot.explore, bot.thorough) = (true, true);
         }
@@ -292,7 +300,7 @@ impl Smoke {
         }
         Self {
             steps: num("steps", 1.0) as usize,
-            live: args.contains_key("until"),
+            live: args.contains_key("until") && !args.contains_key("video"),
             role,
             bot,
             out: args.get("out").cloned().unwrap_or_default(),
@@ -389,7 +397,9 @@ impl Smoke {
             gaps: VecDeque::new(),
             placed: 0.0,
             ran: [0.0; 2],
-            looks: !args.contains_key("until") && !args.contains_key("blind"),
+            looks: !["until", "blind", "video"]
+                .iter()
+                .any(|k| args.contains_key(*k)),
             seen_at: std::time::Instant::now(),
             things: num("things", 5000.0) as usize,
             silent: (0.0, 0.0, 0.0),
@@ -401,6 +411,8 @@ impl Smoke {
             over: 0.0,
             fell: -99.0,
             waits_for_end: args.contains_key("orphan"),
+            video: video::Video::new(args),
+            guise: ["name", "looks", "gear"].map(|k| args.get(k).cloned().unwrap_or_default()),
             first: HashMap::new(),
         }
     }
@@ -424,6 +436,9 @@ impl Smoke {
         }
         if let Some(x) = self.gates.as_mut().filter(|_| self.playing) {
             return x.input(c, h, m);
+        }
+        if self.is_show() {
+            return None;
         }
         if self.tour.is_some() || self.dealer.as_ref().is_some_and(|d| !d.walks()) {
             return None;
@@ -509,6 +524,10 @@ impl Smoke {
     }
 
     fn end(&mut self, g: &mut Game, how: Result<String, String>) {
+        // (What is to be filmed is not over yet.)
+        if how.is_ok() && self.filming() {
+            return;
+        }
         if let Some((key, _, told)) = self.boss.take() {
             godot_print!("SMOKE: boss {key}: {}", told.join(" | "));
         }
@@ -981,6 +1000,9 @@ impl Smoke {
             _ => {}
         }
         self.record(g);
+        if self.shows(g, dt) {
+            return;
+        }
         if self.wait > 0.0 {
             return;
         }
@@ -1190,6 +1212,9 @@ impl Smoke {
                 if let Some((key, level)) = self.begin.clone()
                     && let Err(e) = Self::somebody_at(g, &key, level, self.role == Role::Join)
                         .and_then(|()| {
+                            if self.video.is_some() {
+                                self.guise(g, &self.guise.clone())?;
+                            }
                             if self.dealer.is_some() {
                                 self.furnish(g)?;
                             }
@@ -1284,10 +1309,12 @@ impl Smoke {
                 } else {
                     Button::Key(key::SPACE)
                 };
-                if !self.is_broken("dodge") {
-                    self.press(g, b);
+                if self.video.is_none() || self.dealer.is_some() {
+                    if !self.is_broken("dodge") {
+                        self.press(g, b);
+                    }
+                    self.pressed = true;
                 }
-                self.pressed = true;
             }
             16 if self.role == Role::Solo => self.playing = true,
             // The other roles go on through the menu.
