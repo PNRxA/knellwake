@@ -121,6 +121,8 @@ pub struct Threat {
     pub(crate) spent: bool,
     /// Something has ended it before its time (a crash, a stumble), in ms.
     pub until: Option<u32>,
+    /// The second time of a blow, half as hard.
+    pub echo: bool,
 }
 
 /// A line of torn ground: one is slow there.
@@ -406,7 +408,7 @@ impl Mirror {
                 self.errands.insert(*event, new);
             }
             ServerMsg::Found { done, .. } => self.found.extend(done.iter()),
-            ServerMsg::Story(some) => {
+            ServerMsg::Story { steps: some, .. } => {
                 self.story
                     .extend(some.iter().map(|(a, e, v)| ((*a, *e), *v)));
             }
@@ -429,6 +431,11 @@ impl Mirror {
                 marks,
             } => {
                 let lands = at.saturating_add(u32::from(*windup));
+                // (It begins where the blow itself has landed.)
+                let first = |t: &Threat| {
+                    (t.enemy, t.attack) == (*enemy, *attack) && t.lands.abs_diff(*at) < 40
+                };
+                let echo = *windup == crate::run::ECHO && self.threats.iter().any(first);
                 self.threats.push(Threat {
                     enemy: *enemy,
                     kind: *kind,
@@ -440,6 +447,7 @@ impl Mirror {
                     marks: marks.iter().map(|m| (*m).into()).collect(),
                     spent: false,
                     until: None,
+                    echo,
                 });
             }
             ServerMsg::Cancel { at, enemy } => {
@@ -591,10 +599,13 @@ impl Mirror {
             return;
         }
         self.clock(s.at);
-        for (id, state) in s.players.iter() {
-            if let Some(f) = self.friends.get_mut(id) {
-                f.track.add(s.at, state.pos.into(), state.face.radians());
-                f.state = Some(*state);
+        for (id, f) in &mut self.friends {
+            let here = s.players.iter().find(|p| p.0 == *id);
+            f.state = here.map(|p| p.1);
+            match here {
+                Some((_, p)) => f.track.add(s.at, p.pos.into(), p.face.radians()),
+                // (Gone to another area. An older snapshot that came after that word had them here again.)
+                None => f.track = Track::default(),
             }
         }
         let mut before = std::mem::take(&mut self.foes);

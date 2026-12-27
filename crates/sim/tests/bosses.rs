@@ -111,7 +111,7 @@ fn bosses_do_all_they_can() {
     ] {
         let mut seen = Seen::default();
         for (players, slow) in [(1, 0.0), (1, 450.0), (3, 450.0)] {
-            for seed in 1..=4 {
+            for seed in 1..=8 {
                 fight(&c, boss, (players, slow), seed, &mut seen);
             }
         }

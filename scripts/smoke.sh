@@ -214,12 +214,14 @@ together|trade|story)
     # LEAVES=60: the guest goes by the menu after so many seconds, and begins again alone: their story is still their own.
     MORE=--begin=${HOST:-threshing_hill:16} client ada host 5 3; ADA=${PIDS[-1]}
     MORE="--begin=$GUEST --parts=$LEAVES" client bryn join 9 2; BRYN=${PIDS[-1]}
-    heard bryn "a friend is here"; cp "$T/bryn/characters/warden-1.json" "$T/before.json"
-    wait "$BRYN"; RB=$?; cp "$T/bryn/characters/warden-1.json" "$T/left.json"; heard ada "the friend is lost"
+    # (As they were before they knew each other.)
+    heard bryn "begins at level"; cp "$T/bryn/characters/warden-1.json" "$T/before.json"
+    grep -q "a friend is here" "$T/bryn.log" && { echo "copied too late"; keep; exit 1; }
+    heard bryn "a friend is here"; wait "$BRYN"; RB=$?; cp "$T/bryn/characters/warden-1.json" "$T/left.json"; heard ada "the friend is lost"
     "$ROOT/scripts/play.sh" 400 "$T/bryn_alone.log" --smoke=look --user="$T/bryn" >/dev/null; RL=$?
     cut "$ADA"; keep; cp "$T"/{before,left}.json "$OUT/" 2>/dev/null; cp "$T/bryn/characters/warden-1.json" "$OUT/alone.json" 2>/dev/null
-    python3 "$ROOT/scripts/story.py" "$GUEST" "$T/before.json" "$T/left.json"; RC=$?
-    python3 "$ROOT/scripts/story.py" "$GUEST" "$T/before.json" "$T/bryn/characters/warden-1.json"; RD=$?
+    python3 "$ROOT/scripts/story.py" "$GUEST" "$T/before.json" "$T/left.json" own; RC=$?
+    python3 "$ROOT/scripts/story.py" "$GUEST" "$T/before.json" "$T/bryn/characters/warden-1.json" own almonry/iron; RD=$? # (which --smoke=look does itself)
     echo "guest $RB, alone again $RL, stories $RC $RD"; exit $((RB + RL + RC + RD))
   fi
   if [ -n "${GUEST:-}" ]; then

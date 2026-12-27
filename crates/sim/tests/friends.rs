@@ -3,6 +3,7 @@
 mod common;
 
 use common::*;
+use knell_protocol::*;
 use knell_sim::*;
 
 #[derive(Debug, Default)]
@@ -207,4 +208,41 @@ fn a_gentler_world_is_offered_and_costs_nothing() {
     // It is remembered, whatever was answered.
     let text = t.players[0].hero.save.write();
     assert!(Save::read(&c, &text).unwrap().asked);
+}
+
+/// Snapshots and all other messages come on different ways: one from before may arrive after somebody has been told to have
+/// gone to another area. They must not stand here for ever for that.
+#[test]
+fn a_late_snapshot_leaves_no_ghost_of_whoever_has_gone() {
+    let mut t = small(3);
+    t.join("Ada");
+    let bea = t.join("Bea");
+    t.run(1.0, |_| false);
+    let (c, area) = (t.content.clone(), t.players[0].mirror.area.area);
+    let state = t.players[0].mirror.friends[&bea]
+        .state
+        .expect("she is here");
+    let now = t.world.now();
+    let m = &mut t.players[0].mirror;
+    let snapshot = |at, with: bool| {
+        ServerMsg::Snapshot(Snapshot {
+            at,
+            area,
+            players: with.then_some((bea, state)).into_iter().collect(),
+            ..Snapshot::default()
+        })
+    };
+    let elsewhere = c.areas.iter().map(|a| a.def.id).find(|a| *a != area);
+    let moved = ServerMsg::Moved {
+        player: bea,
+        area: elsewhere.unwrap(),
+    };
+    m.take(&c, &moved);
+    assert!(m.friends[&bea].state.is_none());
+    m.take(&c, &snapshot(now + 50, true));
+    m.take(&c, &snapshot(now + 100, false));
+    assert!(m.friends[&bea].state.is_none(), "a ghost");
+    // And here again.
+    m.take(&c, &snapshot(now + 150, true));
+    assert!(m.friends[&bea].state.is_some());
 }

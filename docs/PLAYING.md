@@ -89,7 +89,7 @@ them you can travel to any other that is awake, or to a friend, put things into 
 **smith** change one value of a thing, and begin a harder **night** once the boss has fallen.
 
 ## The acts
-The first release has acts 1 and 2. Act 3 comes as an update, and wardens keep everything.
+This version has acts 1 and 2. Act 3 comes as an update, and wardens keep everything.
 **Saint Ebb's Cloister**, eight maps: the Lych Lane, the Gatehouse, the Almonry, the Sisters' Graveyard, the Cloister, the
 Scriptorium, the Undercroft and the Belfry Court. The Gatehouse is the safe place; people you have helped move in there, a
 smith and a mule with your stash among them.

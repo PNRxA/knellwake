@@ -130,6 +130,8 @@ pub struct Smoke {
     /// Travels from waystone to waystone instead.
     tour: Option<tour::Tour>,
     gates: Option<tour::Gates>,
+    /// After so many seconds together the guest goes, by the menu.
+    parts: Option<f32>,
     /// When the boss got up.
     rose: f32,
     /// Between two maps: when this frame began, and of each frame how long all of it was, our own part up to the figures, and all of our own part, in ms.
@@ -203,6 +205,8 @@ impl Moment {
 const ENTER: Button = Button::Key(key::ENTER);
 const DOWN: Button = Button::Key(key::DOWN);
 const ESC: Button = Button::Key(key::ESCAPE);
+/// The steps in which a guest goes.
+const PARTS: usize = 2000;
 
 impl Smoke {
     /// For the table of bosses: what each one is announced and accompanied with, as it really came.
@@ -358,6 +362,7 @@ impl Smoke {
             boss: None,
             tour: args.contains_key("tour").then(tour::Tour::default),
             gates: args.contains_key("gates").then(tour::Gates::default),
+            parts: args.get("parts").and_then(|s| s.parse().ok()),
             dealer: args.get("trade").map(|t| {
                 let (name, friend) = (args.get("name"), args.get("friend"));
                 dealers::Dealer::new(t, role == Role::Host, name, friend)
@@ -1195,6 +1200,37 @@ impl Smoke {
                         })
                 {
                     self.end(g, Err(e));
+                }
+            }
+            // (`--parts`: out of the friend's world, a little alone in one's own, and to the title.)
+            PARTS.. => {
+                let state = g.run.as_ref().map(|r| r.session.state());
+                let alone = matches!(state, Some(State::Alone));
+                if g.run.is_none() && g.screen == Screen::Title {
+                    let s = "left the friend's world by the menu, and then to the title".into();
+                    self.end(g, Ok(s));
+                } else if n > PARTS + 400 {
+                    self.end(g, Err(format!("can't leave: {state:?}, {:?}", g.ui.names)));
+                } else if matches!(g.screen, Screen::Ask { .. }) && n % 2 == 1 {
+                    // (Side by side, not one below the other.)
+                    let yes = g.ui.names.get(g.ui.focus).is_some_and(|n| n == "Yes");
+                    self.press(g, if yes { ENTER } else { Button::Key(key::RIGHT) });
+                } else if g.screen == Screen::None && alone && n < PARTS + 200 {
+                    // (So long that it is saved a few times.)
+                    if n == PARTS + 199 {
+                        self.shot("left");
+                    }
+                } else if g.screen == Screen::None && n.is_multiple_of(6) {
+                    self.press(g, ESC);
+                } else if g.screen == Screen::Pause && n % 2 == 1 {
+                    self.choose(
+                        g,
+                        if alone {
+                            "To the title"
+                        } else {
+                            "Leave this game"
+                        },
+                    );
                 }
             }
             1 => self.shot("title"),
@@ -2386,6 +2422,10 @@ impl Smoke {
                     self.together = if has { 0.0 } else { self.together };
                 }
                 self.together += if has { dt } else { 0.0 };
+                if self.parts.is_some_and(|t| self.together > t) {
+                    (self.parts, self.playing, self.step) = (None, false, PARTS);
+                    return;
+                }
                 let enough = if self.role == Role::Host {
                     // (And what friends are for has happened.)
                     let all = ["peal", "friend down", "helped"];

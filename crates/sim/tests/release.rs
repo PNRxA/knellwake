@@ -204,8 +204,8 @@ fn whoever_was_at_the_end_goes_on_to_the_sea() {
     assert!(save.story.keys().all(|k| now.story.contains_key(k)));
 }
 
-/// Before the first release guests lost the steps that wait for a beaten group. Whoever lacks them has them again as soon as they
-/// come into a world where they are done, and keeps them when they leave; whoever plays on alone can still do them.
+/// A guest who has not been in the barn yet comes to a friend who is through: that does not make it
+/// theirs, and alone they can still do it all.
 #[test]
 fn a_guest_who_lacks_the_barn_and_the_clapper_can_still_have_them() {
     let Some(c) = shut() else { return };
@@ -223,11 +223,8 @@ fn a_guest_who_lacks_the_barn_and_the_clapper_can_still_have_them() {
     t.join("Bryn");
     t.players[1].hero = Hero::new(c.clone(), mine.clone(), 4);
     t.run(0.5, |_| false);
-    let has = |s: &Save| lost.iter().all(|k| s.story.contains_key(*k));
-    assert!(has(&t.players[1].hero.save));
+    assert_eq!(t.players[1].hero.save.story, mine.story);
     t.world.leave(PlayerId(1), Gone::Left);
-    t.run(0.5, |_| false);
-    assert!(has(&t.players[1].hero.save), "kept after leaving");
     // Alone: the barn is as it was before, and its steps are to be done.
     let (_, barn) = of(&c, "tithe_barn");
     mine.at = Some((barn, 0));

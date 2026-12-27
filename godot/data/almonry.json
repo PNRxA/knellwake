@@ -76,7 +76,7 @@
     {"wall":[189,127,186.41,139.75,1.100000023841858]},
     {"wall":[19,103,16.95,113.85,1.100000023841858]}
   ],
-  "danger": 1.0499999523162842,
+  "danger": 0.949999988079071,
   "events": [
     {"carry":{"secs":50,"to":[175.4,70.4]},"gives":"gloves","gold":15,"keep":9999,"key":"iron","name":"act1/iron","points":[[132,24.6]],"radius":2,"story":true,"text":"act1/carry_it"},
     {"gold":15,"keep":9999,"key":"novice","lead":{"foe":"novice_free","near":8,"to":[19,123]},"loot":1,"name":"act1/novice","points":[[62,20]],"radius":2.4,"side":true,"story":true,"text":"act1/lead_him"}
