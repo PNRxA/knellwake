@@ -534,17 +534,18 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
     }
     if let Some(which) = who.strip_prefix("cover_") {
         // pictures for the cover: four wardens from behind, and what they have come for
-        // (room above them for the name)
+        // (Room above them for the name. By night all of it keeps off the upper and the lower edge, which some cards cut away.)
         s.look = c + match which {
-            "night" => V3::new(0.0, 0.0, -1.9),
+            "night" => V3::new(0.0, 0.0, -2.62),
             "rook" => V3::new(0.0, 0.0, -1.7),
             _ => V3::new(-1.2, 0.0, -1.7),
         };
         let mut four = vec![];
-        for (i, (x, z)) in [(-3.1, 2.5), (-1.1, 3.3), (1.0, 3.2), (3.0, 2.3)]
-            .into_iter()
-            .enumerate()
-        {
+        let places = match which {
+            "night" => [(-3.2, 1.8), (-1.35, 2.0), (1.3, 2.0), (3.2, 1.75)],
+            _ => [(-3.1, 2.5), (-1.1, 3.3), (1.0, 3.2), (3.0, 2.3)],
+        };
+        for (i, (x, z)) in places.into_iter().enumerate() {
             let (body, hair) = ((i % 2) as u8, [3, 1, 2, 4][i]);
             let o = Outfit {
                 body,

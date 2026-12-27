@@ -1,5 +1,8 @@
 """Covers: a picture from the game itself (demo scenes cover_night, cover_rook, cover_barn, 1280x720) and the name in the game's own letters.
-    python3 cover.py in.png out.png   -> 1920x1080, and out_wide.png 1200x630, out_square.png 1080x1080, out_launcher.png 960x540 (half the first), every pixel of the game a square of pixels"""
+    python3 cover.py in.png out.png   -> 1920x1080, and out_wide.png 1200x630, out_square.png 1080x1080, out_launcher.png 960x540 (half the first), every pixel of the game a square of pixels
+The first and the last keep the outer 8 % at the top and the bottom free of all that matters: launchers show them on cards of 2:1.
+docs/cover.png is scripts/render.sh beasts <dir> 1280x720 --area=belfry_court --at=102,33 --who=cover_night --times=1.0,
+with the place of the first cover: `git show 14a308b:godot/assets/gen/area/belfry_court/area.json` (since then an angel lies behind the third warden)"""
 import json,sys
 import numpy as np
 from PIL import Image
@@ -20,11 +23,11 @@ def put(im,x,y,m,top,low):      # gold from above, dark edge, a shadow below
 def shade(im,band):             # the corners sink into the night, and so does what lies behind the name; in steps with a dither, as everywhere
     a=np.array(im).astype(float); h,w=a.shape[:2]; y,x=np.mgrid[0:h,0:w]; B=np.array([[0,8,2,10],[12,4,14,6],[3,11,1,9],[15,7,13,5]])/16
     d=np.clip(np.hypot((x-w/2)/(w*.62),(y-h*.56)/(h*.70))-.62,0,1)*1.1+np.clip(1-(y-band*.35)/(band*1.1),0,1)*.62; k=np.floor(np.clip(d,0,.86)*7+B[y%4,x%4])/7; return Image.fromarray((a*(1-k[...,None])+np.array((6,6,16))*k[...,None]).astype(np.uint8))
-def cover(src,W,H,k,z,cx=.5,cy=.5):       # k: pixels of one game pixel; z: how large the letters are, in game pixels
+def cover(src,W,H,k,z,cx=.5,cy=.5,top=12):       # k: pixels of one game pixel; z: how large the letters are, top: how far down they begin, in game pixels
     im=Image.open(src).convert('RGB'); im=im.resize((im.width//2,im.height//2),0); w,h=-(-W//k),-(-H//k); x=int((im.width-w)*cx); y=int((im.height-h)*cy); im=im.crop((x,y,x+w,y+h)); m=np.kron(word('Knellwake'),np.ones((z,z),bool))
-    im=shade(im,m.shape[0]+18); im=put(im,(w-m.shape[1])//2,12,m,(255,236,160),(232,120,44)); return im.resize((w*k,h*k),0).crop((0,0,W,H))
+    im=shade(im,m.shape[0]+6+top); im=put(im,(w-m.shape[1])//2,top,m,(255,236,160),(232,120,44)); return im.resize((w*k,h*k),0).crop((0,0,W,H))
 def half(im): return im.resize((im.width//2,im.height//2),Image.BOX)      # three pixels become one and a half: the letters stay whole, the picture is averaged
 if __name__=='__main__':
     s,o=sys.argv[1:3]; cx=float(sys.argv[3]) if len(sys.argv)>3 else .5; b=o[:-4]
-    cover(s,1920,1080,3,2,.5,.5).save(o); cover(s,1200,630,2,2,cx,.35).save(b+'_wide.png'); cover(s,1080,1080,3,2,cx,.5).save(b+'_square.png')
-    half(cover(s,1920,1080,3,2,.5,.5)).save(b+'_launcher.png')
+    cover(s,1920,1080,3,2,.5,.5,33).save(o); cover(s,1200,630,2,2,cx,.35).save(b+'_wide.png'); cover(s,1080,1080,3,2,cx,.5).save(b+'_square.png')
+    half(cover(s,1920,1080,3,2,.5,.5,33)).save(b+'_launcher.png')
