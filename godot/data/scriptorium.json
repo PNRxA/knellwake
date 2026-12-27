@@ -90,7 +90,7 @@
     {"wall":[145,91,145.13,98.55,1.100000023841858]},
     {"wall":[23,19,32.63,18.88,1.100000023841858]}
   ],
-  "danger": 1.5,
+  "danger": 1.2000000476837158,
   "events": [
     {"choose":2,"gives":"weapon","gold":20,"keep":9999,"key":"book","name":"act1/book","options":["act1/book_keep","act1/book_burn"],"points":[[114,19]],"radius":2.4,"story":true,"text":"act1/book_do"},
     {"gold":30,"keep":9999,"key":"novice","lead":{"foe":"novice_free","near":8,"to":[156,21]},"loot":1,"name":"act1/novice_3","points":[[30,60]],"radius":2.4,"side":true,"story":true,"text":"act1/lead_him"}

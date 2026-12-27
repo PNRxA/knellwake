@@ -203,6 +203,7 @@ pub struct Run {
     /// Gates and water when the ways were found.
     ways_for: (u32, u8),
     gaps: [f32; 8],
+    lulls: [f32; 8],
     pub rng: Rng,
     pub out: Vec<(Scope, ServerMsg)>,
     pub dead: Vec<Death>,
@@ -274,6 +275,7 @@ impl Run {
             flow_age: [9.0; 8],
             ways_for: (0, 0),
             gaps: [0.0; 8],
+            lulls: [0.0; 8],
             rng,
             out: Vec::new(),
             dead: Vec::new(),
@@ -1006,6 +1008,10 @@ impl Run {
             *g -= dt;
             turns.gap[i] = *g;
         }
+        for (i, l) in self.lulls.iter_mut().enumerate() {
+            *l = (*l - dt).max(0.0);
+            turns.lull[i] = *l;
+        }
         for f in &self.foes {
             f.count(&c.foes[f.def], &mut turns);
         }
@@ -1078,7 +1084,7 @@ impl Run {
                 Deed::Falls(secs) => falls.push((id, secs)),
             });
         }
-        self.gaps = turns.gap;
+        (self.gaps, self.lulls) = (turns.gap, turns.lull);
         for (mine, new) in self.heads.iter_mut().zip(turns.heads) {
             if let Some(go) = new {
                 *mine = (go, REACT + 0.1);

@@ -110,7 +110,7 @@ fn a_barrel_rolls_the_way_it_is_struck() {
     assert!(far > 38.0, "{far}");
     assert!(there(&t, barrel).is_none(), "it breaks in the end");
     let now = there(&t, gaunt).map_or(0.0, |g| g.1);
-    assert!(now < had - 40.0, "{had} {now}");
+    assert!(now < had - 30.0, "{had} {now}");
     assert_eq!(there(&t, aside).unwrap().1, had, "not in its way");
 }
 

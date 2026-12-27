@@ -36,7 +36,7 @@ pub use bot::Bot;
 pub use cloud::Cloud;
 pub use content::*;
 pub use fire::{BARE, BURNS, CATCHES, FIRE_HURTS, Stubble};
-pub use foe::{FAR, Foe, NEAR, Prey, ahead_of};
+pub use foe::{FAR, Foe, HEAVY, NEAR, Prey, ahead_of};
 pub use geom::{V2, mix, v2};
 pub use ground::{Flow, Ground};
 pub use growth::{build, open_nodes, points, sheltered};

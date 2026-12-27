@@ -3,7 +3,7 @@
   "key": "undercroft",
   "name": "The Undercroft",
   "line": "Follow the lantern.",
-  "level": 6, "danger": 1.9,
+  "level": 6, "danger": 1.3,
   "pieces": "act1",
   "seed": 3,
   "secs": [150, 600],

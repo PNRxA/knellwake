@@ -1352,7 +1352,8 @@ impl Hero {
             if dash && !ground.clear(t.from, pos, 0.02, open) {
                 continue;
             }
-            let damage = m.damage(&c, t.enemy, t.kind, t.attack);
+            let part = if t.echo { 0.5 } else { 1.0 };
+            let damage = m.damage(&c, t.enemy, t.kind, t.attack) * part;
             let away = if dash { t.dir } else { (pos - t.from).unit() };
             // (Drawn near, not past it.)
             let push = away * def.push.max(1.0 - pos.dist(t.from)).min(def.push.abs());

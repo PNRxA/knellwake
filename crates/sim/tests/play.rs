@@ -215,8 +215,9 @@ fn playing_well_costs_something_but_not_everything() {
     let mean = usual.iter().map(|a| a.1).sum::<f32>() / usual.len() as f32;
     let downs: u32 = all.iter().map(|a| a.2).sum();
     println!("on average {:.0} %, {downs} downs", mean * 100.0);
-    // (Packs in the open are many: about one in seven of one's health each, and then it mends.)
-    assert!((0.1..0.35).contains(&mean), "{mean}");
+    // (Packs in the open are many: about a tenth of one's health each, and then it mends. No blow is
+    // as hard as it once was: `hits.rs`.)
+    assert!((0.08..0.35).contains(&mean), "{mean}");
     assert!(downs <= 30, "{downs}");
 }
 

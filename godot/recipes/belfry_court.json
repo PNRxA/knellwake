@@ -3,7 +3,7 @@
   "key": "belfry_court",
   "name": "The Belfry Court",
   "line": "Three frames, and one great wheel.",
-  "level": 7, "danger": 1.8,
+  "level": 7, "danger": 1.4,
   "pieces": "act1",
   "seed": 1,
   "secs": [150, 600],
