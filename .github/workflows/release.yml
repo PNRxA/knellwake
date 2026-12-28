@@ -21,6 +21,10 @@ on:
         description: Publish this version as a release if everything succeeds (only from main)
         type: boolean
         default: false
+      notes:
+        description: What is new, as Markdown; stands first in the release's text. "\n" begins a new line. May be left empty
+        type: string
+        default: ""
 
 permissions:
   contents: read
@@ -58,6 +62,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           INPUT_PUBLISH: ${{ inputs.publish }}
+          INPUT_NOTES: ${{ inputs.notes }}
         run: python3 scripts/release.py plan
 
   tests:
@@ -200,6 +205,7 @@ jobs:
       - name: Make the release with Linux and Windows
         env:
           GH_TOKEN: ${{ github.token }}
+          INPUT_NOTES: ${{ inputs.notes }}
         run: python3 scripts/release.py publish packages
 
   # The Mac, for releases only. No job above may need one of these two.

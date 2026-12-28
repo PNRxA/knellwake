@@ -7,6 +7,7 @@
 
 In the Release workflow:
   scripts/release.py plan            what this run may publish; refuses what can't be released
+                                     INPUT_NOTES: what is new, for the head of the release's text
   scripts/release.py publish DIR     create the release with them (or add them, for a pushed tag)
   scripts/release.py publish DIR macos
                                      the same for the two macOS zips, which come later: they are
@@ -165,6 +166,10 @@ def plan():
         # Drafts are invisible to this job's read-only token; publish() looks again and sees them.
         refuse_existing(tag, releases())
         publish = True
+    text = notes()  # (stops here if the run was given notes that can't be used)
+    if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
+        with open(summary, "a", encoding="utf-8") as f:
+            f.write(f"The text of the release {tag}:\n\n---\n\n{text}")
     lines = f"version={v}\npublish={str(publish).lower()}\n"
     print(lines, end="")
     if out := os.environ.get("GITHUB_OUTPUT"):
@@ -182,10 +187,24 @@ def zips(part="main"):
     return of
 
 
+def news():
+    """What the run was given as notes, for the head of the text. The field on GitHub's page has one
+    line only, so "\\n" stands for a new one there; notes that have real ones are left as they are."""
+    text = os.environ.get("INPUT_NOTES", "").replace("\r\n", "\n").strip()
+    if "\n" not in text:
+        text = text.replace("\\n", "\n").strip()
+    if "<!-- macos -->" in text or "<!-- /macos -->" in text:
+        fail("The notes have the marks of the macOS part in them; leave those out.")
+    if not text:
+        return ""
+    # (Notes that begin with a heading of their own need no other.)
+    return ("" if text.startswith("#") else "## What is new\n\n") + f"{text}\n\n"
+
+
 def notes():
     v = version()
     return f"""\
-## Which file
+{news()}## Which file
 
 | | The game | The server (only for whoever runs one) |
 | --- | --- | --- |
