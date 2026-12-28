@@ -32,10 +32,12 @@ Lych Lane nearly all A, the Almonry mixed, its far end mostly B. A fight among B
 * 8 to 10 houses, none beside its twin. Fewer triangles than in the draft (twice those of today), simpler ones for shadows.
 * Soon and cheap: floors without an even grid, smoke from lived-in chimneys, no more square orange and blue chimneys, a light at the end of each lane.
 
-## Seeing more of the world (wished for, step not chosen yet)
+## Seeing more of the world (chosen: 50 % further out)
 640 x 360 pixels are shown now. Pictures were made of 800 x 450 (25 % more each way) and 960 x 540 (50 %). At 1080p only the second is a whole number (2) of screen
 pixels; the first needs sharp scaling. To see to: text and bars keep their size; packs must not wake or appear in what can now be seen; painted ground and
-light reach far enough; 2.25 times the pixels at 50 %, to be tried on a real graphics card; warnings and hits stay readable. As a setting, near to far.
+light reach far enough; 2.25 times the pixels at 50 %, to be tried on a real graphics card; warnings and hits stay readable. **960 x 540 becomes the normal view**, with a setting for the distance (as before,
+25 %, 50 %; each player for themselves). In dark places and crowds the own warden has to stand out more: a clearer outline, or some light around them.
+Count the drawing cost of the new houses of act 1 at this distance.
 
 ## How it plays
 10. **A healing potion that refills** instead of healing after a fight: a few draughts, filled again by fighting and at waystones, shown beside the skills, a button of its own.
