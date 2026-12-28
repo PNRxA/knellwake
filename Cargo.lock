@@ -1779,7 +1779,7 @@ dependencies = [
 
 [[package]]
 name = "knell-client"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "futures-util",
  "godot",
@@ -1797,7 +1797,7 @@ dependencies = [
 
 [[package]]
 name = "knell-maps"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "knell-protocol",
  "knell-sim",
@@ -1807,7 +1807,7 @@ dependencies = [
 
 [[package]]
 name = "knell-protocol"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "postcard",
  "serde",
@@ -1816,7 +1816,7 @@ dependencies = [
 
 [[package]]
 name = "knell-server"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "futures-util",
  "getrandom 0.4.4",
@@ -1830,7 +1830,7 @@ dependencies = [
 
 [[package]]
 name = "knell-sim"
-version = "0.1.1"
+version = "0.1.2"
 dependencies = [
  "knell-protocol",
  "serde",

@@ -179,6 +179,11 @@ pub struct Desc {
     pub spawns: Vec<Spawn>,
 }
 
+/// So many drops or leaves for a picture of this size, that there are as many in every metre as in one of 640 x 360.
+fn as_thick(n: usize, half: (f32, f32)) -> usize {
+    (n as f32 * half.0 * half.1 / 42.5).round() as usize
+}
+
 /// Something that stands there. It is built only while the camera is near: a large map has thousands.
 struct Thing {
     mesh: String,
@@ -192,6 +197,8 @@ struct Thing {
     /// 0 whole .. 1 only a grid of it
     faded: f32,
 }
+/// The ground goes on so far beyond the rectangle of the map: whoever stands at its edge sees farther than that.
+const BEYOND: f32 = 12.0;
 /// metres of a square of things
 const PLOT: f32 = 8.0;
 
@@ -530,7 +537,7 @@ impl Area {
         g.set_cast_shadows_setting(ShadowCastingSetting::OFF);
         root.add_child(&g);
         g.set_transform(Transform3D::new(
-            Basis::from_scale(V3::new(r[2], 1.0, r[3])),
+            Basis::from_scale(V3::new(r[2] + BEYOND * 2.0, 1.0, r[3] + BEYOND * 2.0)),
             V3::new(r[0] + r[2] * 0.5, 0.0, r[1] + r[3] * 0.5),
         ));
         let v = |c: [f32; 3]| V3::new(c[0], c[1], c[2]).to_variant();
@@ -1047,7 +1054,7 @@ impl Area {
         }
         // long slanted strokes, thinner over the middle where the fight is
         let mut r = Rng::new(1000 + (t * 24.0) as u64);
-        for _ in 0..self.desc.weather.rain {
+        for _ in 0..as_thick(self.desc.weather.rain as usize, half) {
             let p = V3::new(
                 centre.x + r.range(-half.0, half.0),
                 r.range(0.2, 4.0),
@@ -1129,8 +1136,8 @@ impl Area {
         let sheet = &self.assets.sheet.leaf;
         let t = (t * 24.0).floor() / 24.0;
         let blow = self.gust.z;
-        for i in 0..self.desc.weather.leaves {
-            let mut g = Rng::new(u64::from(i) * 7919 + 13);
+        for i in 0..as_thick(self.desc.weather.leaves as usize, half) {
+            let mut g = Rng::new(i as u64 * 7919 + 13);
             let (a, b, p) = (g.unit(), g.unit(), g.unit());
             let fall = g.range(0.45, 0.85);
             let h = 4.6 * (1.0 - (t * fall / 4.6 + p).fract());

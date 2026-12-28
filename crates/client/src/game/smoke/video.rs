@@ -1,0 +1,462 @@
+//! For films of the game (scripts/video.sh), with the engine's own `--write-movie`: `--video=12-20,45-50` draws only these seconds
+//! of what the bot plays, and black for the rest; `f4-60`: counted from when a friend is there, `b0-30`: from when the boss gets up;
+//! `m0-20`: from when the barn burns.
+//! With an empty list nothing is drawn, and the log says second by second what happens: whoever plays alone plays the same again.
+//! `--show=<what>`: goes through screens at a pace one can follow. `--with=<folder>/<name>:<how many>`: several clients that are all
+//! slower than the clock wait for each other after each frame, so that the world has one time for all of them.
+
+use std::path::PathBuf;
+use std::sync::atomic::Ordering;
+use std::time::{Duration, Instant};
+
+use godot::classes::{CanvasLayer, ColorRect, Engine, Node, RenderingServer};
+use godot::prelude::*;
+use knell_protocol::Item;
+use knell_sim::{Out, SellRule, Slot};
+
+use super::super::menus::{Do, Screen};
+use super::super::{Game, HashMap};
+use super::{ENTER, Smoke};
+use crate::logic::buttons::{Button, key};
+use crate::view::outfit::Outfit;
+
+#[derive(Default)]
+pub struct Video {
+    /// From what it counts (0: the start), from, to.
+    windows: Vec<(char, f32, f32)>,
+    pub show: String,
+    n: usize,
+    wait: f32,
+    /// When a friend was there, and when the boss got up.
+    friend: Option<f32>,
+    boss: Option<f32>,
+    /// When the way out of the burning barn began.
+    flight: Option<f32>,
+    drawn: bool,
+    second: u32,
+    /// Of this second: blows that hit, damage taken, dodges that saved, blows and skills begun.
+    did: (u32, f32, u32, String),
+    phase: u8,
+}
+
+impl Video {
+    pub fn new(args: &HashMap<String, String>) -> Option<Self> {
+        let list = args.get("video")?;
+        let one = |s: &str| {
+            let from = s.chars().next().filter(char::is_ascii_alphabetic);
+            let (a, b) = s.trim_start_matches(char::is_alphabetic).split_once('-')?;
+            Some((from.unwrap_or('0'), a.parse().ok()?, b.parse().ok()?))
+        };
+        Some(Self {
+            windows: list.split(',').filter_map(one).collect(),
+            show: args.get("show").cloned().unwrap_or_default(),
+            ..Default::default()
+        })
+    }
+
+    fn at(&self, w: &(char, f32, f32)) -> Option<(f32, f32)> {
+        let zero = match w.0 {
+            'f' => self.friend?,
+            'b' => self.boss?,
+            'm' => self.flight?,
+            _ => 0.0,
+        };
+        Some((zero + w.1, zero + w.2))
+    }
+
+    pub fn over(&self, t: f32) -> bool {
+        let gone = |w| self.at(w).is_some_and(|w| t > w.1 + 0.1);
+        !self.windows.is_empty() && self.windows.iter().all(gone)
+    }
+
+    /// Whether this moment is wanted; a little before it already, so that everything is there.
+    pub fn draws(&self, t: f32) -> bool {
+        let on = |w| self.at(w).is_some_and(|w| t > w.0 - 0.6 && t < w.1);
+        self.windows.iter().any(on)
+    }
+
+    pub fn own(&mut self, o: &Out) {
+        match o {
+            Out::Struck { .. } => self.did.0 += 1,
+            Out::Hurt { amount } => self.did.1 += amount,
+            Out::Evaded => self.did.2 += 1,
+            Out::Swing(n) => self.did.3 += &n.to_string(),
+            Out::Send(knell_protocol::ClientMsg::Toll { .. }) => self.did.3.push('T'),
+            Out::Skill(n) => self.did.3.push(['M', 'N', 'H', 'L'][n % 4]),
+            _ => {}
+        }
+    }
+}
+
+/// Black over everything that is not wanted; and once that is on the screen, nothing is drawn at all. `n`: for how many frames.
+pub fn cover(root: &mut Node, on: bool, n: &mut u32) {
+    *n = if on { *n + 1 } else { 0 };
+    RenderingServer::singleton().set_render_loop_enabled(*n < 4);
+    if let Some(mut l) = root.try_get_node_as::<CanvasLayer>("Cover") {
+        return l.set_visible(on);
+    }
+    let mut l = CanvasLayer::new_alloc();
+    l.set_name("Cover");
+    l.set_layer(100);
+    l.set_visible(on);
+    let mut c = ColorRect::new_alloc();
+    c.set_color(Color::BLACK);
+    c.set_size(Vector2::new(8000.0, 8000.0));
+    l.add_child(&c);
+    root.add_child(&l);
+}
+
+/// Everybody writes how far they are, and waits for the others.
+pub struct Pace {
+    dir: PathBuf,
+    me: String,
+    many: usize,
+    n: u64,
+    alone: bool,
+}
+
+impl Pace {
+    pub fn new(args: &HashMap<String, String>) -> Option<Self> {
+        let (path, many) = args.get("with")?.rsplit_once(':')?;
+        let path = PathBuf::from(path);
+        knell_server::FILMED.store(0, Ordering::Relaxed);
+        Some(Self {
+            dir: path.parent()?.to_owned(),
+            me: path.file_name()?.to_str()?.to_owned(),
+            many: many.parse().ok()?,
+            n: 0,
+            alone: false,
+        })
+    }
+
+    pub fn wait(&mut self) {
+        // (The world goes with us, not with the clock.)
+        knell_server::FILMED.fetch_add(1_000_000 / 60, Ordering::Relaxed);
+        if self.alone {
+            return;
+        }
+        self.n += 1;
+        let _ = std::fs::write(self.dir.join(&self.me), self.n.to_le_bytes());
+        let far = |e: std::io::Result<std::fs::DirEntry>| {
+            let b = std::fs::read(e.ok()?.path()).ok()?;
+            // (Just being written: not yet.)
+            Some(b.try_into().map_or(0, u64::from_le_bytes))
+        };
+        let since = Instant::now();
+        loop {
+            let all: Vec<u64> = std::fs::read_dir(&self.dir)
+                .map(|d| d.filter_map(far).collect())
+                .unwrap_or_default();
+            if all.len() >= self.many && all.iter().all(|n| *n >= self.n) {
+                return;
+            }
+            if since.elapsed() > Duration::from_secs(120) {
+                godot_print!("SMOKE: the others are gone");
+                self.alone = true;
+                return;
+            }
+            std::thread::sleep(Duration::from_micros(300));
+        }
+    }
+}
+
+impl Drop for Pace {
+    fn drop(&mut self) {
+        let _ = std::fs::write(self.dir.join(&self.me), u64::MAX.to_le_bytes());
+    }
+}
+
+/// `3:4,11:2`: things by their number in `loot.json`, each at least so rare; as they are found, only looked for until they come.
+fn things(g: &Game, list: &str, level: u8) -> Vec<Item> {
+    let mut rng = knell_sim::geom::Rng::new(77);
+    let loot = &g.content.loot;
+    let mut one = |s: &str| {
+        let (base, rarity) = s.split_once(':')?;
+        let (base, rarity): (u8, u8) = (base.parse().ok()?, rarity.parse().ok()?);
+        (0..200_000)
+            .filter_map(|_| {
+                knell_sim::loot::roll(loot, level, (rarity.min(3).into(), 3.0), &mut rng)
+            })
+            .find(|i| i.base == base && i.rarity == rarity)
+    };
+    list.split(',').filter_map(&mut one).collect()
+}
+
+impl Smoke {
+    /// Who it is, how they look and what they wear: `--name=`, `--looks=<body>:<hair>:<skin>`, `--gear=`.
+    pub(super) fn guise(&self, g: &mut Game, args: &[String; 3]) -> Result<(), String> {
+        let Ok(mut c) = (match g.saves.load(0) {
+            super::Place::Taken(c) => Ok(*c),
+            _ => Err(()),
+        }) else {
+            return Err("nobody to dress".into());
+        };
+        let [name, looks, gear] = args;
+        if !name.is_empty() {
+            c.save.sheet.name = crate::logic::saves::Character::new(name, 0).save.sheet.name;
+        }
+        let n: Vec<u8> = looks.split(':').filter_map(|n| n.parse().ok()).collect();
+        if let [body, hair, skin] = n[..] {
+            let o = Outfit::plain(self.cloak).on(body, hair, skin);
+            c.save.sheet.look[0] = o.first();
+        }
+        if self.is_show() {
+            // (Whoever is that far has been at all the stones on the way.)
+            let on_the_way = g.content.areas.iter().take_while(|a| a.def.id != 2);
+            let stony = on_the_way.filter(|a| !a.def.waypoints.is_empty());
+            c.save.ways = stony.map(|a| (a.def.id, 1)).collect();
+            c.save.gold = 640;
+        }
+        let level = c.save.sheet.level;
+        let mut h = knell_sim::Hero::new(g.content.clone(), c.save.clone(), 5);
+        for item in things(g, gear, level) {
+            h.wear(item);
+        }
+        c.save = h.save.clone();
+        g.saves.store(0, &c)?;
+        g.places = g.saves.all();
+        Ok(())
+    }
+
+    pub fn own(&mut self, o: &Out) {
+        if let Some(v) = &mut self.video {
+            v.own(o);
+        }
+    }
+
+    /// Once a frame: is it drawn, is it over; and once a second a line for whoever chooses the moments.
+    pub fn filmed(&mut self, g: &mut Game) -> Option<bool> {
+        let t = self.t;
+        let v = self.video.as_mut()?;
+        if let Some(r) = &g.run {
+            let (h, m) = (&r.hero, &r.session.mirror);
+            if m.friends.values().any(|f| f.state.is_some()) {
+                v.friend.get_or_insert(t);
+            }
+            if g.stage.flight {
+                v.flight.get_or_insert(t);
+            }
+            if let Some(b) = m.area.boss {
+                if v.boss.is_none() || v.phase != b.phase {
+                    let key = g.content.foe(b.kind).map_or("", |f| f.key.as_str());
+                    godot_print!("VIDEO {t:.1}: {key} phase {}", b.phase);
+                }
+                v.phase = b.phase;
+                v.boss.get_or_insert(t);
+            }
+            if t as u32 > v.second {
+                v.second = t as u32;
+                let near = |d| {
+                    let all = m.foes.values().filter(|f| f.can_be_hit());
+                    all.filter(|f| f.pos.dist(h.pos) < d).count()
+                };
+                let (hits, hurt, dodged, did) = std::mem::take(&mut v.did);
+                if near(9.0) + hits as usize > 0 {
+                    let area = g.content.area(m.area.area).map_or("", |a| &a.def.key);
+                    godot_print!(
+                        "VIDEO {} {area} near {} hits {hits} hurt {hurt:.0} dodged {dodged} did {did} hp {:.0}{}",
+                        v.second,
+                        near(6.0),
+                        100.0 * h.hp / h.stats.hp,
+                        if h.downed { " DOWN" } else { "" }
+                    );
+                }
+            }
+        }
+        let on = v.draws(t);
+        if on != v.drawn {
+            v.drawn = on;
+            let frame = Engine::singleton().get_process_frames();
+            godot_print!(
+                "VIDEO {} {t:.3} frame {frame}",
+                if on { "on" } else { "off" }
+            );
+        }
+        if v.over(t) && self.done.is_none() {
+            self.end(g, Ok("filmed".into()));
+        }
+        Some(on)
+    }
+
+    pub(super) fn filming(&self) -> bool {
+        self.video
+            .as_ref()
+            .is_some_and(|v| !v.windows.is_empty() && !v.over(self.t))
+    }
+
+    /// The screens, one after the other. `true` as long as it has the hands of whoever plays.
+    pub(super) fn shows(&mut self, g: &mut Game, dt: f32) -> bool {
+        let Some(mut v) = self.video.take() else {
+            return false;
+        };
+        let what = v.show.clone();
+        v.wait -= dt;
+        // (Before anybody is made, only what needs nobody.)
+        let on = !what.is_empty() && (self.playing || matches!(what.as_str(), "mood" | "new"));
+        if on && v.wait <= 0.0 {
+            let wait = self.scene(g, &what, v.n);
+            godot_print!("VIDEO {:.1}: {what} {}", self.t, v.n);
+            (v.wait, v.n) = (wait.unwrap_or(1e9), v.n + 1);
+        }
+        self.video = Some(v);
+        on
+    }
+
+    /// Whoever goes through screens does not play meanwhile.
+    pub(super) fn is_show(&self) -> bool {
+        self.video.as_ref().is_some_and(|v| !v.show.is_empty())
+    }
+
+    fn scene(&mut self, g: &mut Game, what: &str, n: usize) -> Option<f32> {
+        // (The first call only sets the clock.)
+        match (what, n) {
+            (_, 0) => return Some(if self.playing { 0.3 } else { 1.5 }),
+            ("mood", 1) => g.go(Screen::None),
+            ("new", 1) => g.go(Screen::NewWarden {
+                slot: 0,
+                name: String::new(),
+                look: 0,
+            }),
+            ("new", _) => {
+                let looks = [
+                    (0, 0, 0, 1),
+                    (1, 0, 0, 1),
+                    (1, 2, 1, 1),
+                    (1, 2, 1, 2),
+                    (1, 1, 3, 0),
+                    (0, 1, 3, 0),
+                    (0, 5, 2, 3),
+                    (1, 4, 0, 2),
+                ];
+                let i = n - 2;
+                if let Some(c) = "Bryn".chars().nth(i) {
+                    g.buttons.typed.push(c);
+                }
+                let (body, hair, skin, cloak) = *looks.get(i / 2)?;
+                if let Screen::NewWarden { look, .. } = &mut g.screen {
+                    *look = Outfit::plain(cloak).on(body, hair, skin).first();
+                }
+                return Some(0.35);
+            }
+            ("bag", 1) => {
+                let level = g.run.as_ref()?.hero.save.sheet.level;
+                let mut rng = knell_sim::geom::Rng::new(12);
+                let loot = g.content.loot.clone();
+                let mut roll = |i: u8| {
+                    let luck = (
+                        usize::from(i.is_multiple_of(3)) + usize::from(i.is_multiple_of(7)) * 2,
+                        2.0,
+                    );
+                    knell_sim::loot::roll(&loot, level - i % 4, luck, &mut rng)
+                };
+                let more: Vec<Item> = (0..64).filter_map(&mut roll).collect();
+                let wear = things(g, "1:0,10:0,20:0,30:0,40:0", level);
+                let new = things(g, "3:3,11:2,21:3,31:2,41:3", level);
+                let h = &mut g.run.as_mut()?.hero;
+                h.save.worn.clear();
+                for i in wear {
+                    h.wear(i);
+                }
+                h.save.pack = new.into_iter().chain(more).collect();
+                h.save.gold = 640;
+                h.dress();
+                g.settings.bag_order = Default::default();
+                g.go(Screen::Bag { at: 0 });
+                return Some(1.2);
+            }
+            ("bag", 2..=6) => {
+                let base = [3, 11, 21, 31, 41][n - 2];
+                let all = &g.run.as_ref()?.hero.save.pack;
+                let of = all.iter().enumerate().filter(|(_, i)| i.base == base);
+                let best = of.max_by_key(|(_, i)| i.rarity)?.0;
+                g.act(Do::PutOn(best));
+                return Some(0.75);
+            }
+            ("bag", 7 | 8) => {
+                g.ui.focus = g.ui.names.iter().position(|n| n == "bag 0")?;
+                self.press(g, Button::Key('R' as i32));
+                return Some(1.1);
+            }
+            ("bag", 9) => {
+                self.press_named(g, "type: all")?;
+            }
+            ("bag", 10 | 11) => {
+                self.press(g, ENTER);
+                return Some(0.9);
+            }
+            ("rules", 1) => {
+                let h = &mut g.run.as_mut()?.hero;
+                let mut rng = knell_sim::geom::Rng::new(3);
+                let level = h.save.sheet.level;
+                let one = |i: u8| {
+                    knell_sim::loot::roll(&g.content.loot, level - i % 8, (0, 1.0), &mut rng)
+                };
+                h.save.pack = (0..50).filter_map(one).collect();
+                let rule = SellRule {
+                    on: true,
+                    rarities: vec![0],
+                    ..Default::default()
+                };
+                h.save.rules = vec![rule];
+                g.go(Screen::Rules {
+                    at: Some(0),
+                    from_bag: true,
+                });
+                return Some(1.3);
+            }
+            ("rules", 2..=4) => {
+                let h = &mut g.run.as_mut()?.hero;
+                let mut all = h.save.rules.clone();
+                match n {
+                    2 => all[0].rarities.push(1),
+                    3 => all[0].slots = vec![Slot::Gloves, Slot::Boots],
+                    _ => all[0].below = Some(3),
+                }
+                g.act(Do::Rules(all));
+                return Some(1.0);
+            }
+            ("rules", 5) => g.go(Screen::Rules {
+                at: None,
+                from_bag: true,
+            }),
+            ("tree", 1) => {
+                let h = &mut g.run.as_mut()?.hero;
+                h.save.learned.clear();
+                g.go(Screen::Tree);
+            }
+            ("tree", _) => {
+                g.act(Do::Learn(*[1, 11, 2, 12, 3, 13, 21, 22].get(n - 2)?));
+                return Some(0.4);
+            }
+            ("travel", 1) => {
+                let r = g.run.as_mut()?;
+                for a in g.content.areas.iter().take_while(|a| a.def.id != 2) {
+                    crate::logic::atlas::look_around(&mut r.seen, a, a.def.start);
+                }
+                g.go(Screen::Map { all: true });
+            }
+            ("travel", 2) => g.go(Screen::Stone {
+                tab: 0,
+                page: 0,
+                pick: None,
+            }),
+            ("travel", 3) => {
+                let to = g.content.area_by_key("cloister")?.def.id;
+                g.act(Do::Travel(to, 0));
+                return Some(6.0);
+            }
+            _ => return None,
+        }
+        Some(1.5)
+    }
+
+    /// Puts the focus on the first button that has this in its name.
+    fn press_named(&mut self, g: &mut Game, part: &str) -> Option<()> {
+        g.ui.focus =
+            g.ui.names
+                .iter()
+                .position(|n| n.to_lowercase().contains(part))?;
+        self.press(g, Button::Key(key::ENTER));
+        Some(())
+    }
+}

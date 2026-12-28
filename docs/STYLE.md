@@ -1,6 +1,6 @@
 # Style: how the picture is made
 
-The look is called *pixelnight*: a live 3D world drawn as pixel art, 640 x 360 real pixels (a little more on other window shapes), enlarged by whole numbers.
+The look is called *pixelnight*: a live 3D world drawn as pixel art, 960 x 540 real pixels (640 x 360 in the near view; a little more on other window shapes), enlarged.
 Everything is in `crates/client/src/view` (Rust) and `godot/shaders`. The GDScript count is zero.
 
 ## Pipeline
@@ -16,7 +16,7 @@ The view knows no rules; it is told who stands where and what happens. Metres, x
 
 | Call | What |
 | --- | --- |
-| `View::new(parent, Options)`, `resize`, `set_options`, `load_area(name)` | set-up; options: `quality`, `reduced_flash`, `shake`, `outline` |
+| `View::new(parent, Options)`, `resize`, `set_options`, `load_area(name)` | set-up; options: `quality`, `reduced_flash`, `shake`, `outline`, `camera` |
 | `spawn(Kind, pos, yaw) -> Id`, `despawn`, `place(id, pos, yaw)` | standing, walking and running follow from the motion |
 | `act(id, Act, rate) -> seconds` | one-shot action with its own trail, dust and footwork; returns the time until the blow lands |
 | `settle(id)`, `watch(id, other)` | break off an action; turn the head |
@@ -60,7 +60,16 @@ Four skinned pieces (coat, hood, gloves, boots) share the hero's skeleton. Each 
 They carry one class and number, so `resolve` draws them as one figure. Red cloth takes the player's colour; whatever is modelled in `gold` takes the trim of the rarity: bronze, steel, gold, the green of the bell, embers.
 Trails of the sword chain and the leap scale with the blade (`Outfit::sweep`); the whirl keeps the radius that really hits.
 
+## How much one sees
+Settings, Picture, "Camera distance", each player for themselves: near 640 x 360, middle 800 x 450, far 960 x 540 (the normal view), wider in wide windows. A figure has the same pixels in all three.
+`fit` in `view/mod.rs` gives size and magnification. A whole number (near; far at 1080p and 4K, or within 4 % of one) is enlarged as it is; anything else goes through `sharp.gdshader`: square pixels with
+sharp edges, only what lies on an edge is mixed, and the picture then moves by fractions of a pixel of the window, or edges would tremble. `Glass` holds where the picture lies: mouse, names, sounds
+all go through it. Texts and gauges go by the magnification of the near view (`View::plain`), so they are as large at every distance.
+**No rule may depend on this setting.** At far one sees 10.5 m to each side of the middle, and on the floor 10.7 m up and 7.7 m down from the warden (a head shows from 10.4 m down); the camera runs up to 2.6 m ahead.
+Packs therefore stand there, asleep, before anybody is within 20 m of one of their places (`UNSEEN` in `run.rs`); later waves climb out of the ground.
+
 ## Finding the hero
+At night the line round the local warden is pale instead of dark, and his light a little larger, both more so the further out the camera is (`own_line` in `resolve`); by day the dark line is seen better. The setting "Outline your warden" makes it brighter, day and night.
 Saturated red, a soft light of his own, and a second drawing of him nearer to the eye (every other pixel): where somebody covers him, `resolve` turns it into an outline with sparse dots.
 
 ## The ground is painted in the game (`view/painter.rs`, `view/ground.rs`)
@@ -142,6 +151,8 @@ The real game with `--smoke=solo`, one player, one fight each, every step of 1/3
 | Old Harrow | 1739 | 7.5 % | 20.5 % | 26.4 % | 1.9 % |
 | Out of the burning barn | 1025 | 6.2 % | 10.1 % | 12.0 % | 0.2 % |
 
+Far (960 x 540), 38 s of Mother Rook, 1141 pictures: still at most 4.0 %, over 0.1 s 4.9 %, raw 7.7 %: flashes are as large as before, the picture is larger.
+
 What is above a tenth over 0.1 s is a large warning that spreads over the floor, or a ring that runs outwards, once each time. The change of a map is not in the table: its fade is in `game/mod.rs`.
 Review scenes with `--soft`, raw: at most 9.7 % (nova, night), 9.5 % in the stubble; at dawn on open water 9.5 % (spouts), 8.3 % (breaker), 7.8 % at most for the other attacks of the Tidewife that were measured, under 3 % for her people.
 These were taken before the points above.
@@ -155,6 +166,18 @@ Texture reads per pixel in `resolve` (648 x 368), mean / 95 % / most, with the p
 | `harvest`, day, plants, 23 figures | 22.7 / 36 / 50 | 22.7 / 36 / 50 | 21.6 / 35 / 49 |
 | `tour`, cloister 66,169, wet stones | 25.7 / 99 / 183 | 16.9 / 24 / 27 | 15.9 / 23 / 26 |
 | `tour`, belfry court 60,60, wet stones | 28.2 / 99 / 146 | 13.6 / 18 / 25 | 12.7 / 17 / 24 |
+
+Near against far, High (648 x 368 and 968 x 548 pixels, 2.2 times as many): reads mean / 95 % / most; draw calls and triangles, picture + shadow map:
+
+| | near, reads | far, reads | near, draws; triangles | far, draws; triangles |
+| --- | --- | --- | --- | --- |
+| `crowd` | 17.5 / 27 / 41 | 14.8 / 26 / 42 | 86 + 60; 362 000 + 259 000 | 93 + 60; 377 000 + 274 000 |
+| cloister 66,169 | 25.7 / 99 / 182 | 23.1 / 96 / 182 | 44 + 24; 152 000 + 79 000 | 64 + 27; 180 000 + 95 000 |
+| belfry court 60,60 | 28.2 / 99 / 152 | 29.8 / 99 / 180 | 43 + 13; 56 000 + 28 000 | 56 + 23; 78 000 + 84 000 |
+| lych lane 84,190 | 19.7 / 42 / 162 | 22.5 / 96 / 162 | 48 + 29; 107 000 + 187 000 | 67 + 33; 122 000 + 290 000 |
+| rowanfall 120,90 | 17.5 / 20 / 24 | 17.0 / 20 / 24 | 40 + 22; 176 000 + 70 000 | 54 + 29; 201 000 + 102 000 |
+
+So a pixel costs the same, and far costs what its 2.2 times as many pixels cost. (Counted before the line round the warden was closed at night, which adds a read or two at his edge.)
 
 So the reflections are the only thing that makes a pixel dear, and only where something is wet: there High reads up to seven times as often as Medium. The shafts cost one read.
 As reported by the engine, picture + shadow map: crowd 83 + 60 draw calls, 362 000 + 259 000 triangles; harvest 77 + 59, 335 000 + 246 000 (plants are among them, two triangles a card); an empty place 43 + 13 to 44 + 24.

@@ -186,7 +186,8 @@ impl Smoke {
                 Ok(true) => {
                     godot_print!("SMOKE: trade step {} at {:.1} s", d.n, self.t);
                     d.n += 1;
-                    (d.since, d.wait) = (0.0, 0.25);
+                    let pause = if self.video.is_some() { 0.6 } else { 0.25 };
+                    (d.since, d.wait) = (0.0, pause);
                 }
                 Ok(false) if d.lone > 5.0 => {
                     let (things, gold) = owns(g);

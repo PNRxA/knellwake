@@ -4,7 +4,7 @@ Orrow Vale kept its dead asleep with seven great bells. One winter night all sev
 hooded, red-cloaked, carrying a hand bell nobody has been able to ring since.
 
 ## Feel
-Isometric action RPG. Weight, anticipation, impact. Fights of 5-30 enemies, readable at 640x360. Move with stick/WASD or click; aim with mouse/right stick.
+Isometric action RPG. Weight, anticipation, impact. Fights of 5-30 enemies, readable at 960x540, and at 640x360. Move with stick/WASD or click; aim with mouse/right stick.
 Dodge has i-frames. Four skills, one basic attack, one **Toll**.
 
 **Toll** (signature): blows charge the hand bell. Ringing it sends a ring of sound that staggers and cracks armour. When two

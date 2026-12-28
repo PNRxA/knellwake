@@ -914,11 +914,12 @@ impl Fx {
             let (d, over) = (*d, *w > *warn + *dur + 0.8);
             if on || *w > *warn * 0.55 {
                 // long pale strokes and torn leaves race along the ground
-                let n = if on { 16 } else { 4 };
+                let (w, h) = (self.half.0 + 1.0, self.half.1 + 0.9);
+                let n = (if on { 16.0 } else { 4.0 } * w * h / 56.0) as usize;
                 for _ in 0..n {
                     let r = &mut self.rng;
-                    let p = self.centre
-                        + V3::new(r.range(-8.0, 8.0), r.range(0.1, 2.2), r.range(-7.0, 7.0));
+                    let p =
+                        self.centre + V3::new(r.range(-w, w), r.range(0.1, 2.2), r.range(-h, h));
                     let l = r.range(0.6, 1.9);
                     let lv = r.range(2.0, 4.2);
                     let ramp = self.a.ramp.dust;

@@ -25,6 +25,8 @@ pub struct Settings {
     pub shake: f32,
     /// 0 low, 1 medium, 2 high
     pub quality: u8,
+    /// How much of the world one sees: 0 near, 1 middle, 2 far
+    pub camera: u8,
     pub fullscreen: bool,
     pub vsync: bool,
     pub outline: bool,
@@ -61,6 +63,7 @@ impl Default for Settings {
             reduced_flash: false,
             shake: 0.8,
             quality: 2,
+            camera: 2,
             fullscreen: false,
             vsync: true,
             outline: false,
@@ -133,6 +136,7 @@ impl Settings {
             };
         }
         self.quality = self.quality.min(2);
+        self.camera = self.camera.min(2);
         self.voice = self.voice.min(2);
         self.ease = self.ease.min(2);
         self.ui = self.ui.clamp(-1, 1);
@@ -176,9 +180,13 @@ mod tests {
         };
         s.store(&dir).unwrap();
         assert_eq!(Settings::load(&dir), s);
-        std::fs::write(path(&dir), r#"{"music": 7, "quality": 9, "new_thing": 1}"#).unwrap();
+        std::fs::write(
+            path(&dir),
+            r#"{"music": 7, "quality": 9, "camera": 7, "new_thing": 1}"#,
+        )
+        .unwrap();
         let m = Settings::load(&dir);
-        assert!(m.music == 1.0 && m.quality == 2);
+        assert!(m.music == 1.0 && m.quality == 2 && m.camera == 2);
         std::fs::write(path(&dir), "oh").unwrap();
         assert_eq!(Settings::load(&dir), Settings::default());
         std::fs::remove_dir_all(dir).ok();
@@ -196,6 +204,8 @@ mod tests {
         assert!(s.reduced_flash && s.fullscreen && !s.vsync && !s.numbers);
         assert!(s.hide_hosting && s.hide_joining && s.outline);
         assert_eq!((s.quality, s.last, s.ease), (1, Some(2), 0));
+        // (Nobody had a choice then.)
+        assert_eq!(s.camera, 2);
         assert_eq!(s.keys.desk[&Action::Dodge], Button::Key(86));
         // One field that a later version has changed beyond recognition.
         let odd = text.replacen("\"quality\": 1", "\"quality\": \"ultra\"", 1);

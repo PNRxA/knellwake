@@ -47,7 +47,7 @@ use crate::net::{self, Notice, Session, Show, State};
 use crate::view::hud::{DIM, Face, GOLD, GREEN, HOT, Hud, INK, Label, Slot, col};
 use crate::view::lights::Hue;
 use crate::view::outfit::Outfit;
-use crate::view::{Kind, Options, Quality, View};
+use crate::view::{Distance, Kind, Options, Quality, View};
 use audio::Audio;
 use menus::{Do, Facts, Screen};
 use smoke::Smoke;
@@ -220,6 +220,10 @@ pub struct KnellGame {
     frames: u64,
     /// Time that has passed and has not been played yet, in a test with friends.
     late: f32,
+    /// Waits for the other clients of a film.
+    pace: Option<smoke::video::Pace>,
+    /// For how many frames nothing has been wanted.
+    covered: u32,
     base: Base<Node>,
 }
 
@@ -233,6 +237,7 @@ impl INode for KnellGame {
             let (k, v) = a.split_once('=').unwrap_or((a, "1"));
             args.insert(k.to_string(), v.to_string());
         }
+        self.pace = smoke::video::Pace::new(&args);
         self.base().get_tree().set_auto_accept_quit(false);
         if let Some(mut r) = self.base().get_viewport() {
             r.set_disable_3d(true);
@@ -327,6 +332,7 @@ impl INode for KnellGame {
             g.view.resize((size.x, size.y));
             g.apply();
         }
+        let mut video = None;
         let live = g.smoke.as_ref().is_some_and(|s| s.live);
         let mut steps = g.smoke.as_ref().map_or(1, |s| s.steps);
         if live {
@@ -345,6 +351,9 @@ impl INode for KnellGame {
             self.frames += 1;
             g.view.set_drawn(self.frames.is_multiple_of(12));
         }
+        if let Some(p) = &mut self.pace {
+            p.wait();
+        }
         for _ in 0..steps {
             g.tick(dt);
             if let Some(path) = g.smoke.as_mut().and_then(Smoke::picture) {
@@ -361,6 +370,14 @@ impl INode for KnellGame {
                 break;
             }
         }
+        if let Some(mut s) = g.smoke.take() {
+            let drawn = s.filmed(g);
+            g.smoke = Some(s);
+            if let Some(on) = drawn {
+                g.view.set_drawn(on);
+                video = Some(!on);
+            }
+        }
         // (Whoever presses everything also presses Quit. Their player sees to it.)
         let again = g.smoke.as_ref().is_some_and(Smoke::plays_on);
         if g.quit
@@ -371,6 +388,9 @@ impl INode for KnellGame {
             let code = g.smoke.as_ref().map_or(gone, Smoke::verdict);
             g.end();
             self.base().get_tree().quit_ex().exit_code(code).done();
+        }
+        if let Some(on) = video {
+            smoke::video::cover(&mut self.to_gd().upcast::<Node>(), on, &mut self.covered);
         }
     }
 }
@@ -435,6 +455,9 @@ impl Game {
         let mut settings = Settings::load(&dir);
         if let Some(q) = args.get("quality").and_then(|q| q.parse().ok()) {
             settings.quality = q;
+        }
+        if let Some(c) = args.get("camera").and_then(|c| c.parse().ok()) {
+            settings.camera = c;
         }
         let built = |a: &knell_sim::Area| {
             if !content.released(a.def.act) {
@@ -618,9 +641,9 @@ impl Game {
             reduced_flash: s.reduced_flash,
             shake: s.shake * if s.reduced_flash { 0.5 } else { 1.0 },
             outline: s.outline,
+            camera: [Distance::Near, Distance::Middle, Distance::Far][usize::from(s.camera.min(2))],
         });
-        let (_, _, k) = self.view.grid();
-        self.hud.pixel = s.ui_pixel((self.window.x, self.window.y), k);
+        self.hud.pixel = s.ui_pixel((self.window.x, self.window.y), self.view.plain());
         self.audio.volumes(s);
         if self.smoke.is_some() {
             return;
@@ -1422,7 +1445,7 @@ impl Game {
             i.aim = meant.map_or(h.pos + ahead.unit() * 4.5, |m| m.1.pos);
         } else {
             let mouse = Vector2::new(b.mouse.0, b.mouse.1);
-            let k = self.view.grid().2 as f32;
+            let k = self.view.magnified();
             // Whoever is under the pointer is meant, body and all, not the floor behind them.
             let touch = |f: &knell_sim::FoeView| {
                 let feet = self.view.to_window(v3(f.pos));
@@ -1518,6 +1541,9 @@ impl Game {
                 Show::Own(o) => {
                     if matches!(o, Out::Level(_)) {
                         r.save_in = Some(0.2);
+                    }
+                    if let Some(s) = &mut self.smoke {
+                        s.own(&o);
                     }
                     if let (Out::Hurt { amount }, Some(s)) = (&o, &mut self.smoke) {
                         s.hurts(*amount);

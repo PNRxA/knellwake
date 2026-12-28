@@ -45,6 +45,9 @@ waystone, under *Mirror*. Under Settings, Playing, the difficulty is *gentle*, *
 the host's counts. *Gentle* takes a quarter of the health and forgives one deadly blow in each fight.
 Whoever falls three times at the same place, or before the same boss, is asked once whether it shall be gentler, and never again.
 
+Under Settings, Picture, the *camera distance* is *near*, *middle* or *far* (as it comes); it changes at once, and only for you. On a slow graphics card try
+*near*, and a lower *quality* beside it.
+
 **What to do next** stands in the diary (in the menu) and over the map, in one sentence, and the red sign on the map shows
 where. The map is drawn as you go; the small one in the corner can be switched off. People speak by themselves when you come
 near, and again when asked; in a fight only a short line stands over their heads. What they said, and what you read, stays in

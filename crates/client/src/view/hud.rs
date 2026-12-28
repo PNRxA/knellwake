@@ -482,9 +482,8 @@ impl Hud {
             self.numbers.clear();
             return;
         }
-        let (w, h, k) = view.grid();
-        let whole = Vector2::new((w * k) as f32, (h * k) as f32);
-        self.k = if self.pixel > 0 { self.pixel } else { k } as f32;
+        let whole = view.window();
+        self.k = self.pixel_in(view);
         let (w, h) = ((whole.x / self.k).floor(), (whole.y / self.k).floor());
         let mut o = Vec::new();
         let mut taken: Vec<Rect2> = Vec::new();
@@ -815,9 +814,15 @@ impl Hud {
         self.k
     }
     pub fn room(&self, view: &View) -> (f32, f32) {
-        let (w, h, k) = view.grid();
-        let u = if self.pixel > 0 { self.pixel } else { k } as f32;
-        (((w * k) as f32 / u).floor(), ((h * k) as f32 / u).floor())
+        let (all, u) = (view.window(), self.pixel_in(view));
+        ((all.x / u).floor(), (all.y / u).floor())
+    }
+    fn pixel_in(&self, view: &View) -> f32 {
+        if self.pixel > 0 {
+            self.pixel as f32
+        } else {
+            view.plain() as f32
+        }
     }
 
     /// Health is a candle that burns down.

@@ -17,8 +17,11 @@ use crate::ground::Flow;
 use crate::place::{Drift, NOBODY};
 use crate::tide::Depth;
 
-/// Groups appear so far outside of their zone: out of sight.
+/// Groups appear so far outside of their zone.
 const APPEAR: f32 = 15.0;
+/// And before anybody is so near to one of their places, whoever sees how far: out of sight even in the corners of the far view
+/// (10.5 m to each side; 10.7 m up and, with a head's height, 10.4 m down; the camera runs up to 2.6 m ahead), and a way to walk until one is told.
+pub const UNSEEN: f32 = 20.0;
 /// Nobody nearer than this for so many seconds: the group gives up and is as before.
 const LOST: (f32, f32) = (34.0, 8.0);
 /// Most enemies on their feet at once.
@@ -512,7 +515,11 @@ impl Run {
             match self.stages[i] {
                 Stage::Cleared => {}
                 Stage::Waiting => {
-                    if near < g.zone[2] + APPEAR {
+                    let close = |s: &Spawn| {
+                        let far = |p: &V2| p.dist(s.at) - s.within;
+                        here.iter().map(far).fold(f32::MAX, f32::min) < UNSEEN
+                    };
+                    if near < g.zone[2] + APPEAR || g.waves[0].iter().any(close) {
                         self.stages[i] = Stage::Fighting(1);
                         self.alone[i] = 0.0;
                         self.spawn(c, i, &g.waves[0], here.len(), false);
@@ -530,7 +537,9 @@ impl Run {
                     }
                     let awake = self.foes.iter().any(|f| f.group == i && f.awake);
                     let more = waves < g.waves.len() && alive <= g.left && (awake || alive == 0);
-                    let all = self.foes.iter().filter(|f| f.group != NOBODY).count();
+                    // (On their feet: those who still sleep there, seen from afar, keep nobody away.)
+                    let up = |f: &&Foe| f.group != NOBODY && f.awake;
+                    let all = self.foes.iter().filter(up).count();
                     if more && (alive == 0 || all < CROWD && !self.crowded()) {
                         self.stages[i] = Stage::Fighting(waves + 1);
                         self.spawn(c, i, &g.waves[waves], here.len(), true);
