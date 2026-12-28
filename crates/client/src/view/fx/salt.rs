@@ -174,7 +174,10 @@ impl Fx {
             let d = V3::new(a.sin(), 0.0, a.cos());
             let at = p + d * mid;
             let off = at - self.centre;
-            if off.x.abs() > 8.6 || off.z.abs() > 9.0 || self.breaking >= PIECES {
+            if off.x.abs() > self.half.0 + 1.6
+                || off.z.abs() > self.half.1 + 2.9
+                || self.breaking >= PIECES
+            {
                 continue;
             }
             if self.breaker.len() <= self.breaking {
@@ -196,7 +199,7 @@ impl Fx {
         if self.rng.unit() < 0.6 {
             let a = self.rng.range(0.0, std::f32::consts::TAU);
             let at = p + V3::new(a.sin(), 0.0, a.cos()) * (mid - width * 0.8);
-            if (at - self.centre).length() < 9.0 {
+            if (at - self.centre).length() < self.half.0 + 2.0 {
                 self.splash(at, 4, 0.4, 1.6);
             }
         }

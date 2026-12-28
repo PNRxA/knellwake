@@ -47,7 +47,7 @@ use crate::net::{self, Notice, Session, Show, State};
 use crate::view::hud::{DIM, Face, GOLD, GREEN, HOT, Hud, INK, Label, Slot, col};
 use crate::view::lights::Hue;
 use crate::view::outfit::Outfit;
-use crate::view::{Kind, Options, Quality, View};
+use crate::view::{Distance, Kind, Options, Quality, View};
 use audio::Audio;
 use menus::{Do, Facts, Screen};
 use smoke::Smoke;
@@ -456,6 +456,9 @@ impl Game {
         if let Some(q) = args.get("quality").and_then(|q| q.parse().ok()) {
             settings.quality = q;
         }
+        if let Some(c) = args.get("camera").and_then(|c| c.parse().ok()) {
+            settings.camera = c;
+        }
         let built = |a: &knell_sim::Area| {
             if !content.released(a.def.act) {
                 return None;
@@ -638,9 +641,9 @@ impl Game {
             reduced_flash: s.reduced_flash,
             shake: s.shake * if s.reduced_flash { 0.5 } else { 1.0 },
             outline: s.outline,
+            camera: [Distance::Near, Distance::Middle, Distance::Far][usize::from(s.camera.min(2))],
         });
-        let (_, _, k) = self.view.grid();
-        self.hud.pixel = s.ui_pixel((self.window.x, self.window.y), k);
+        self.hud.pixel = s.ui_pixel((self.window.x, self.window.y), self.view.plain());
         self.audio.volumes(s);
         if self.smoke.is_some() {
             return;
@@ -1442,7 +1445,7 @@ impl Game {
             i.aim = meant.map_or(h.pos + ahead.unit() * 4.5, |m| m.1.pos);
         } else {
             let mouse = Vector2::new(b.mouse.0, b.mouse.1);
-            let k = self.view.grid().2 as f32;
+            let k = self.view.magnified();
             // Whoever is under the pointer is meant, body and all, not the floor behind them.
             let touch = |f: &knell_sim::FoeView| {
                 let feet = self.view.to_window(v3(f.pos));

@@ -261,11 +261,8 @@ impl Player {
                 }
             });
         }
-        let (w, h, k) = g.view.grid();
-        let (x, y) = (
-            self.rng.range(0.0, (w * k) as f32),
-            self.rng.range(0.0, (h * k) as f32),
-        );
+        let all = g.view.window();
+        let (x, y) = (self.rng.range(0.0, all.x), self.rng.range(0.0, all.y));
         g.buttons.point(x, y);
         g.buttons
             .axis(self.rng.below(6) as u8, self.rng.range(-1.0, 1.0));

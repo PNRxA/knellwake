@@ -396,7 +396,8 @@ mod tests {
         (176.0, 126.0),
         (168.0, 82.0),
     ];
-    const HALF: (f32, f32) = (7.05, 6.25);
+    /// The largest there is: the far view, in a window of 21:9.
+    const HALF: (f32, f32) = (14.1, 9.3);
 
     /// Processor time this thread has used, in seconds. A machine that is busy with other things does not make it longer.
     fn used(since: Instant) -> f64 {

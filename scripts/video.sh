@@ -7,6 +7,7 @@
 # Seconds as `17-23,73.4-79`, `f3-40`, `b0-20`, `m0-30` (crates/client/src/game/smoke/video.rs). The rest goes to the client:
 #   scripts/video.sh take gate 17-23 --begin=gatehouse:5 --name=Ada --looks=1:2:1 --cloak=1 --gear=3:3,11:2,21:3,31:2,41:2
 #   scripts/video.sh take bag 4-17 --begin=rowan_inn:11 --show=bag        (also mood, new, rules, tree, travel)
+# SOFT=true: with reduced flash, for scripts/measure.py still. --camera=0, 1 or 2: near, middle or far (as it comes).
 # First: cargo build --release -p knell-client; cargo build -p knell-client --example pond
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd); WHAT=${1:?scout, take, friends or cut}; shift
@@ -20,7 +21,7 @@ end() { for p in "${PIDS[@]:-}"; do [ -n "$p" ] && pkill -KILL -s "$p" 2>/dev/nu
 trap end EXIT; trap 'exit 130' INT TERM
 # (No music: that is laid under the whole film.)
 run() { # <user> <log> <role> <seconds> <film or nothing> [...]
-  local U=$T/$1 LOG=$2 ROLE=$3 S=$4 FILM=$5 R=1920x1080; shift 5; mkdir -p "$U"; echo '{"music":0.0,"quality":2}' >"$U/settings.json"
+  local U=$T/$1 LOG=$2 ROLE=$3 S=$4 FILM=$5 R=1920x1080; shift 5; mkdir -p "$U"; echo "{\"music\":0.0,\"quality\":2,\"reduced_flash\":${SOFT:-false}}" >"$U/settings.json"
   [ -n "$FILM" ] || R=320x180
   RES=$R FIXED=60 ENGINE="${FILM:+--write-movie $FILM}" setsid "$ROOT/scripts/play.sh" "${WALL:-7200}" "$LOG" --smoke="$ROLE" --video="$S" \
     --seed="${SEED:-5}" --limit="${LIMIT:-900}" --lapse=0.08 --reaction=320 --user="$U" "$@" & PIDS+=($!)

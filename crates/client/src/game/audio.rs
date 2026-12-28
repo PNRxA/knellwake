@@ -204,11 +204,10 @@ impl Audio {
         self.near[p.slot].stop();
         self.flat[p.slot].stop();
         if let Some(at) = h.at {
-            let (_, _, k) = view.grid();
             let n = &mut self.near[p.slot];
             n.set_position(view.to_window(at));
             // (About 17 m, whatever the size of the window.)
-            n.set_max_distance(17.0 * 46.0 * k as f32);
+            n.set_max_distance(17.0 * 46.0 * view.magnified());
             n.set_stream(&stream);
             n.set_bus(bus);
             n.set_volume_db(p.db);

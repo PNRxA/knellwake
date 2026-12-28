@@ -408,6 +408,8 @@ pub struct Fx {
     pub sea: bool,
     /// middle of the picture on the ground
     pub centre: V3,
+    /// half its width and depth in metres
+    pub half: (f32, f32),
     /// earth and grass do not crack like stone
     pub soil: bool,
     /// what falls out of the sky where the game says it is skulls
@@ -515,6 +517,7 @@ impl Fx {
             breaking: 0,
             sea: false,
             centre: V3::ZERO,
+            half: (7.0, 6.1),
             soil: false,
             sky: None,
             warnings: vec![],

@@ -26,7 +26,7 @@ pub(crate) const EASES: [f32; 3] = [0.25, 1.0, 1.35];
 
 /// A longer pause than this is not made up for.
 const LONGEST: f32 = 0.25;
-/// Snapshots hold what is nearer than this; the camera sees some 14 m.
+/// Snapshots hold what is nearer than this; the camera sees some 19 m into the corners.
 const SIGHT: f32 = 30.0;
 /// Events are told a little farther.
 const EARSHOT: f32 = 36.0;

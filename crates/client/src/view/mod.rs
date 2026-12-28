@@ -52,7 +52,7 @@ use godot::classes::rendering_server::{ShadowQuality, ViewportRenderInfo, Viewpo
 use godot::classes::texture_rect::{ExpandMode, StretchMode};
 use godot::classes::{
     Camera3D, CanvasLayer, ColorRect, DirectionalLight3D, Environment, Image, ImageTexture,
-    MeshInstance3D, Node3D, RenderingServer, ShaderMaterial, SubViewport, TextureRect,
+    Material, MeshInstance3D, Node3D, RenderingServer, ShaderMaterial, SubViewport, TextureRect,
     WorldEnvironment, canvas_item, directional_light_3d, sub_viewport, viewport,
 };
 use godot::obj::{NewAlloc, NewGd};
@@ -97,6 +97,7 @@ pub struct Options {
     pub shake: f32,
     /// A thin pale line round the local warden.
     pub outline: bool,
+    pub camera: Distance,
 }
 impl Default for Options {
     fn default() -> Self {
@@ -105,8 +106,21 @@ impl Default for Options {
             reduced_flash: false,
             shake: 1.0,
             outline: false,
+            camera: Distance::Far,
         }
     }
+}
+
+/// How much of the world one sees. The pixels of the figures stay as they are, there are more of them.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Distance {
+    /// 640 x 360
+    Near,
+    /// 800 x 450
+    Middle,
+    /// 960 x 540
+    #[default]
+    Far,
 }
 
 /// How a body leaves the world.
@@ -124,11 +138,59 @@ pub enum Death {
     Wheel,
 }
 
-/// Low-resolution size and whole-number magnification for a window: 640 x 360 or a little more, never less.
-pub fn fit(win: (i32, i32)) -> (i32, i32, i32) {
-    let k = (win.0 / 640).min(win.1 / 360).max(1);
-    let even = |a: i32| (a + k - 1) / k + ((a + k - 1) / k) % 2;
-    (even(win.0.max(640)), even(win.1.max(360)), k)
+/// Low-resolution size and magnification for a window. Near: the largest whole number that shows 640 x 360 or a little more, never less.
+/// Else 800 x 450 or 960 x 540 (wider for wide windows): a whole number only where it is one, or as good as one.
+pub fn fit(win: (i32, i32), camera: Distance) -> (i32, i32, f32) {
+    let (w, h) = (win.0.max(640) as f32, win.1.max(360) as f32);
+    let (bw, bh) = match camera {
+        Distance::Near => (640.0, 360.0),
+        Distance::Middle => (800.0, 450.0),
+        Distance::Far => (960.0, 540.0),
+    };
+    let k = (w / bw).min(h / bh).max(1.0);
+    let k = match camera {
+        Distance::Near => k.floor(),
+        _ if (k - k.round()).abs() < 0.04 * k => k.round(),
+        _ => k,
+    };
+    let even = |a: f32| {
+        let n = (a / k - 0.01).ceil() as i32;
+        n + n % 2
+    };
+    (even(w), even(h), k)
+}
+
+/// Where the low-resolution picture lies in the window.
+#[derive(Clone, Copy, Debug)]
+struct Glass {
+    /// world pixel in the corner of the picture
+    org: Vector2,
+    /// by so many pixels of the window it is moved: the sub-pixel remainder of the camera
+    shift: Vector2,
+    k: f32,
+}
+impl Glass {
+    fn of(q: Vector2, k: f32, frac: Vector2) -> Self {
+        // (Whole numbers stay on the pixels of the window. Else every edge moves as smoothly as the camera, or it would tremble.)
+        let shift = frac * k;
+        Self {
+            org: q,
+            shift: if k.fract() == 0.0 {
+                shift.round()
+            } else {
+                shift
+            },
+            k,
+        }
+    }
+    fn window(&self, q: Vector2) -> Vector2 {
+        (q - Vector2::splat(EDGE as f32)) * self.k + self.shift
+    }
+    /// The point on the floor under a pixel of the window.
+    fn floor(&self, p: Vector2) -> V3 {
+        let q = (p - self.shift) / self.k + Vector2::splat(EDGE as f32) + self.org;
+        V3::new(q.x / PPM, 0.0, q.y / (PPM * SP))
+    }
 }
 
 pub struct View {
@@ -166,7 +228,10 @@ pub struct View {
     lights_tex: Option<Gd<ImageTexture>>,
     mirror_tex: Option<Gd<ImageTexture>>,
     size: (i32, i32),
-    scale: i32,
+    win: (i32, i32),
+    scale: f32,
+    /// enlarges by what is not a whole number
+    sharp: Gd<ShaderMaterial>,
     /// camera: where it wants to be, where it is, speed
     goal: V3,
     look: V3,
@@ -273,7 +338,9 @@ impl View {
             lights_tex: None,
             mirror_tex: None,
             size: (0, 0),
-            scale: 1,
+            win: (1280, 720),
+            scale: 1.0,
+            sharp: material("sharp", &[("edge", (EDGE as f32).to_variant())]),
             goal: V3::ZERO,
             look: V3::ZERO,
             vel: V3::ZERO,
@@ -331,24 +398,53 @@ impl View {
     // --- the stage ---------------------------------------------------------------------------------------------------------------------
     /// Tell the view the size of the window, in real pixels.
     pub fn resize(&mut self, win: (i32, i32)) {
-        let (w, h, k) = fit(win);
-        if (w, h) != self.size || k != self.scale {
+        let same = std::mem::replace(&mut self.win, win) == win;
+        let (w, h, k) = fit(win, self.opts.camera);
+        if !same || (w, h) != self.size || k != self.scale {
             self.size = (w, h);
             self.scale = k;
             self.vp.set_size(Vector2i::new(w + EDGE * 2, h + EDGE * 2));
             self.cam.set_size((h + EDGE * 2) as f32 / PPM);
-            self.screen
-                .set_size(Vector2::new((w + EDGE * 2) as f32, (h + EDGE * 2) as f32) * k as f32);
+            let whole = k.fract() == 0.0;
+            let sharp = (!whole).then(|| self.sharp.clone().upcast::<Material>());
+            self.screen.set_material(sharp.as_ref());
+            self.screen.set_texture_filter(if whole {
+                canvas_item::TextureFilter::NEAREST
+            } else {
+                canvas_item::TextureFilter::LINEAR
+            });
+            let all = if whole {
+                Vector2::new((w + EDGE * 2) as f32, (h + EDGE * 2) as f32) * k
+            } else {
+                self.window()
+            };
+            self.screen.set_size(all);
             self.tiles_tex = None;
             self.mirror_tex = None;
         }
     }
-    /// Low-resolution size and magnification.
-    pub fn grid(&self) -> (i32, i32, i32) {
-        (self.size.0, self.size.1, self.scale)
+    /// So many pixels of the window one of the world is.
+    pub fn magnified(&self) -> f32 {
+        self.scale
+    }
+    /// The same if one stood near: texts and gauges go by that, however far away the camera is.
+    pub fn plain(&self) -> i32 {
+        fit(self.win, Distance::Near).2 as i32
+    }
+    /// The size of the window, or the smallest one that is drawn for.
+    pub fn window(&self) -> Vector2 {
+        Vector2::new(self.win.0.max(640) as f32, self.win.1.max(360) as f32)
     }
     pub fn set_options(&mut self, o: Options) {
         self.opts = o;
+        self.resize(self.win);
+        let own = match o.camera {
+            Distance::Near => 0.40,
+            Distance::Middle => 0.55,
+            Distance::Far => 0.70,
+        };
+        self.resolve
+            .set_shader_parameter("own_line", &own.to_variant());
         self.fx.soft = o.reduced_flash;
         let calm = f32::from(u8::from(o.reduced_flash));
         self.fx
@@ -798,18 +894,18 @@ impl View {
     }
     /// World -> window pixels, for text and bars. Moves with the picture, so nothing swims.
     pub fn to_window(&self, p: V3) -> Vector2 {
-        let q = lights::project([p.x, p.y, p.z], [self.org.x, self.org.y]);
-        (Vector2::new(q[0].round(), q[1].round()) - Vector2::splat(EDGE as f32)) * self.scale as f32
-            + self.shift
+        self.glass().window(self.to_picture(p).round())
     }
     /// Window pixels -> the point on the floor under them.
     pub fn to_floor(&self, p: Vector2) -> V3 {
-        let q = (p - self.shift) / self.scale as f32 + Vector2::splat(EDGE as f32);
-        V3::new(
-            (q.x + self.org.x) / PPM,
-            0.0,
-            (q.y + self.org.y) / (PPM * SP),
-        )
+        self.glass().floor(p)
+    }
+    fn glass(&self) -> Glass {
+        Glass {
+            org: self.org,
+            shift: self.shift,
+            k: self.scale,
+        }
     }
     /// The low-resolution picture itself, for portraits cut out of the living scene.
     pub fn picture(&self) -> Option<Gd<godot::classes::ViewportTexture>> {
@@ -856,10 +952,22 @@ impl View {
         self.centre = V3::new(ix / PPM, 0.0, -iy / PPM / SP);
         let (w, h) = (self.size.0 + EDGE * 2, self.size.1 + EDGE * 2);
         self.org = Vector2::new(ix - w as f32 / 2.0, -iy - h as f32 / 2.0);
-        let k = self.scale as f32;
-        self.shift = (Vector2::new(ix - fx, fy - iy) * k).round();
-        self.screen
-            .set_position(self.shift - Vector2::splat(EDGE as f32) * k);
+        let k = self.scale;
+        self.shift = Glass::of(self.org, k, Vector2::new(ix - fx, fy - iy)).shift;
+        if k.fract() == 0.0 {
+            self.screen
+                .set_position(self.shift - Vector2::splat(EDGE as f32) * k);
+        } else {
+            // (A picture that covers the window lies on whole pixels; what is left over goes to the shader.)
+            self.screen.set_position(Vector2::ZERO);
+            for (name, v) in [
+                ("glass", self.window().to_variant()),
+                ("shift", self.shift.to_variant()),
+                ("k", k.to_variant()),
+            ] {
+                self.sharp.set_shader_parameter(name, &v);
+            }
+        }
     }
 
     /// Whoever burns, burns: flames over the straw.
@@ -980,6 +1088,7 @@ impl View {
         self.slow -= dt;
         let fx_dt = dt * creep;
         self.fx.centre = self.centre;
+        self.fx.half = self.half();
         let throws = |f: &&Figure| {
             f.kind == Kind::Weathercock && f.act.is_some_and(|a| a.0 == Act::Feathers)
         };
@@ -1184,7 +1293,12 @@ impl View {
             let (far, strong, hue) = if dark {
                 (6.4, 2.6, Hue::Candle)
             } else {
-                (2.6, 1.25, Hue::Warden)
+                // (Smaller in a larger picture: a little more light goes along.)
+                match self.opts.camera {
+                    Distance::Near => (2.6, 1.25, Hue::Warden),
+                    Distance::Middle => (2.8, 1.4, Hue::Warden),
+                    Distance::Far => (3.0, 1.55, Hue::Warden),
+                }
             };
             // (held right above the head: it must not throw one's own shadow over what one wants to see)
             let at = if dark {
@@ -1363,8 +1477,10 @@ impl View {
                 let (p, h) = (f.pose.pos, f.bone(Bone::Head).origin.y + 0.6);
                 m.add(p.x, p.z, 1.3 + f.radius() * 1.4, h);
             }
+            let near = self.half();
+            let near = (near.0 + 5.0, near.1 + 10.0);
             for (p, half, h) in a.tall() {
-                if (p.x - self.centre.x).abs() < 12.0 && (p.z - self.centre.z).abs() < 16.0 {
+                if (p.x - self.centre.x).abs() < near.0 && (p.z - self.centre.z).abs() < near.1 {
                     m.add(p.x, p.z, half, h);
                 }
             }
@@ -1460,14 +1576,76 @@ impl View {
 mod tests {
     use super::*;
 
+    use Distance::{Far, Middle, Near};
+    const WINDOWS: [(i32, i32); 9] = [
+        (1280, 720),
+        (1366, 768),
+        (1280, 800),
+        (1600, 900),
+        (1920, 1080),
+        (2560, 1440),
+        (3440, 1440),
+        (3840, 2160),
+        (1917, 1033),
+    ];
+
     #[test]
     fn whole_pixels_for_every_window() {
-        assert_eq!(fit((1280, 720)), (640, 360, 2));
-        assert_eq!(fit((1920, 1080)), (640, 360, 3));
-        assert_eq!(fit((2560, 1440)), (640, 360, 4));
-        assert_eq!(fit((1280, 800)), (640, 400, 2));
-        assert_eq!(fit((3440, 1440)), (860, 360, 4));
-        let (w, h, k) = fit((1366, 768));
-        assert!(w * k >= 1366 && h * k >= 768 && w % 2 == 0 && h % 2 == 0);
+        let near = |w| fit(w, Near);
+        assert_eq!(near((1280, 720)), (640, 360, 2.0));
+        assert_eq!(near((1920, 1080)), (640, 360, 3.0));
+        assert_eq!(near((2560, 1440)), (640, 360, 4.0));
+        assert_eq!(near((1280, 800)), (640, 400, 2.0));
+        assert_eq!(near((3440, 1440)), (860, 360, 4.0));
+        for camera in [Near, Middle, Far] {
+            for win in WINDOWS {
+                let (w, h, k) = fit(win, camera);
+                assert!(w as f32 * k >= win.0 as f32 - 0.1 && h as f32 * k >= win.1 as f32 - 0.1);
+                assert!(w % 2 == 0 && h % 2 == 0);
+            }
+        }
+    }
+    #[test]
+    fn every_window_shows_as_much_of_the_world() {
+        assert_eq!(fit((1920, 1080), Far), (960, 540, 2.0));
+        assert_eq!(fit((3840, 2160), Far), (960, 540, 4.0));
+        assert_eq!(fit((2560, 1440), Far), (960, 540, 1440.0 / 540.0));
+        assert_eq!(fit((1280, 720), Far), (960, 540, 720.0 / 540.0));
+        assert_eq!(fit((1920, 1080), Middle), (800, 450, 2.4));
+        assert_eq!(fit((640, 360), Far), (640, 360, 1.0));
+        for win in WINDOWS {
+            for (camera, high) in [(Middle, 450), (Far, 540)] {
+                let (w, h, _) = fit(win, camera);
+                assert!(h >= high * 95 / 100 && w >= high * 16 / 9 * 95 / 100);
+                assert!(h <= high * 9 / 8, "{win:?}: {w} x {h}");
+            }
+        }
+    }
+    /// Where one points is where one points, whatever the window, the distance and the place of the camera between two pixels.
+    #[test]
+    fn a_pixel_of_the_window_is_a_place_on_the_floor_and_back() {
+        for camera in [Near, Middle, Far] {
+            for win in WINDOWS {
+                let (w, h, k) = fit(win, camera);
+                for frac in [(0.0, 0.0), (0.31, -0.47), (-0.5, 0.5), (0.123, 0.01)] {
+                    let org = Vector2::new(2911.0 - w as f32 / 2.0, -731.0 - h as f32 / 2.0);
+                    let g = Glass::of(org, k, Vector2::new(frac.0, frac.1));
+                    for (x, y) in [(0.5, 0.5), (0.31, 0.77), (0.0, 0.0), (1.0, 1.0)] {
+                        let p = Vector2::new(x * win.0 as f32, y * win.1 as f32);
+                        let f = g.floor(p);
+                        let q = lights::project([f.x, 0.0, f.z], [org.x, org.y]);
+                        let q = Vector2::new(q[0], q[1]);
+                        let back = g.window(q);
+                        assert!(back.distance_to(p) < 0.02, "{win:?} {camera:?}: {p} {back}");
+                        // (Texts go with the pixel of the world they stand on.)
+                        let off = g.window(q.round()) - p;
+                        assert!(off.x.abs().max(off.y.abs()) <= k * 0.5 + 0.02);
+                        // The shader reads the same place.
+                        let read = (p - g.shift) / k + Vector2::splat(EDGE as f32);
+                        assert!(read.distance_to(q) < 0.02);
+                    }
+                }
+            }
+        }
     }
 }

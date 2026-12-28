@@ -12,7 +12,7 @@ The list from the first play by hand (0.1.1, with a pad). Nothing here is begun.
 4. **The inner gate, pressed before it may open,** makes the screen dark for a second and leaves one where one was. A way that is shut has to
    say why ("Locked: ..."), without going dark.
 5. **Enemies that appear out of nothing in view.** Whoever has a fixed place stands there from the start. Whoever comes later comes visibly: out of the
-   ground, through a door, over a wall, with a sound, and can't strike until they are there.
+   ground, through a door, over a wall, with a sound, and can't strike until they are there. (Since 0.1.2 sleeping packs stand there before anybody can see their place, held by a test over all maps.)
 
 ## Finding one's way and reading things
 6. **Better directions:** an arrow at the edge of the picture and a mark on the place itself for the present step, as in the kettle errand; for steps in
@@ -32,12 +32,9 @@ Lych Lane nearly all A, the Almonry mixed, its far end mostly B. A fight among B
 * 8 to 10 houses, none beside its twin. Fewer triangles than in the draft (twice those of today), simpler ones for shadows.
 * Soon and cheap: floors without an even grid, smoke from lived-in chimneys, no more square orange and blue chimneys, a light at the end of each lane.
 
-## Seeing more of the world (chosen: 50 % further out)
-640 x 360 pixels are shown now. Pictures were made of 800 x 450 (25 % more each way) and 960 x 540 (50 %). At 1080p only the second is a whole number (2) of screen
-pixels; the first needs sharp scaling. To see to: text and bars keep their size; packs must not wake or appear in what can now be seen; painted ground and
-light reach far enough; 2.25 times the pixels at 50 %, to be tried on a real graphics card; warnings and hits stay readable. **960 x 540 becomes the normal view**, with a setting for the distance (as before,
-25 %, 50 %; each player for themselves). In dark places and crowds the own warden has to stand out more: a clearer outline, or some light around them.
-Count the drawing cost of the new houses of act 1 at this distance.
+## Seeing more of the world: done in 0.1.2
+Settings, Picture, "Camera distance": near (640 x 360), middle (800 x 450), far (960 x 540, the normal view). See docs/STYLE.md, "How much one sees". Open: a try on a real
+graphics card, and the drawing cost of the new houses of act 1 at this distance.
 
 ## How it plays
 10. **A healing potion that refills** instead of healing after a fight: a few draughts, filled again by fighting and at waystones, shown beside the skills, a button of its own.

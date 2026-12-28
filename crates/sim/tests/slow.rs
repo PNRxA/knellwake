@@ -417,3 +417,47 @@ fn how_each_map_is() {
         }
     });
 }
+
+/// Nobody appears out of nothing where the far view reaches: about 10.5 m to each side, 10.7 m up and 10.4 m down, and the
+/// camera runs ahead by up to 2.6 m to the side and 2.2 m up and down. Who climbs out of the ground or is thrown may.
+#[test]
+fn nobody_appears_out_of_nothing_in_the_far_view() {
+    let c = Content::everything().unwrap();
+    let mut seen_all = 0;
+    for a in c.areas.iter().map(|a| &a.def) {
+        if a.groups.is_empty() {
+            continue;
+        }
+        let mut t = Table::with(c.clone(), 7);
+        t.world.set_ease(GENTLE);
+        t.world.open_ways(&[(a.id, 1)]);
+        let id = t.join("Ada");
+        let p = &mut t.players[0];
+        p.hero.save.sheet.level = 40;
+        p.hero.dress();
+        p.hero.hp = p.hero.stats.hp;
+        p.bot.explore = true;
+        t.world.handle(id, ClientMsg::Travel { area: a.id, way: 0 });
+        t.run(1.0, |_| false);
+        let mut known = std::collections::BTreeSet::new();
+        let (from, mut near) = (t.time, Vec::new());
+        t.run(120.0, |t| {
+            let p = &t.players[0];
+            for (id, f) in &p.mirror.foes {
+                if !known.insert(*id) || t.time - from < 0.5 {
+                    continue;
+                }
+                seen_all += 1;
+                let def = c.foe(f.snap.kind).unwrap();
+                let made = matches!(f.snap.act, Act::Rise | Act::Hidden) || def.thing || def.flies;
+                let off = f.pos - p.hero.pos;
+                if !made && off.x.abs() < 13.6 && off.z > -12.9 && off.z < 12.6 {
+                    near.push((def.key.clone(), f.snap.act, off));
+                }
+            }
+            false
+        });
+        assert!(near.is_empty(), "{}: {near:?}", a.key);
+    }
+    assert!(seen_all > 500, "{seen_all}");
+}

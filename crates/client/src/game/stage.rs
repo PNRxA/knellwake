@@ -2443,7 +2443,7 @@ impl Stage {
                 .points
                 .iter()
                 .enumerate()
-                .filter(|(_, p)| p.dist(hero.pos) < 14.0)
+                .filter(|(_, p)| p.dist(hero.pos) < 20.0)
             {
                 let part = full.get(k).copied().unwrap_or(0.0);
                 let id = 62_000 + (i * 16 + k) as u32;
@@ -2488,7 +2488,7 @@ impl Stage {
         let Some(area) = c.area(m.area.area) else {
             return;
         };
-        let near = |p: V2| (p.x - hero.pos.x).abs() < 10.0 && (p.z - hero.pos.z).abs() < 9.5;
+        let near = |p: V2| (p.x - hero.pos.x).abs() < 14.0 && (p.z - hero.pos.z).abs() < 13.5;
         // (The fires of the waystones flicker.)
         let tick = if still {
             0.0

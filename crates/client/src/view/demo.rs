@@ -766,6 +766,12 @@ impl KnellDemo {
             Some("medium") => Quality::Medium,
             _ => Quality::High,
         };
+        // (The numbers in docs/STYLE.md were counted near.)
+        opts.camera = match self.args.get("camera").map(String::as_str) {
+            Some("far") => super::Distance::Far,
+            Some("middle") => super::Distance::Middle,
+            _ => super::Distance::Near,
+        };
         let me = self.to_gd().upcast::<Node>();
         if let Some(mut r) = me.get_viewport() {
             r.set_disable_3d(true);

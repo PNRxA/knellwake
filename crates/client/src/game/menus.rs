@@ -668,28 +668,38 @@ fn settings(
                 &mut q,
             );
             set.quality = q as u8;
-            let mut u = (set.ui + 1) as usize;
+            let mut c = usize::from(set.camera);
             changed |= p.choice(
                 x,
                 y + step * 2.0,
+                w,
+                "Camera distance",
+                &["near", "middle", "far"],
+                &mut c,
+            );
+            set.camera = c as u8;
+            let mut u = (set.ui + 1) as usize;
+            changed |= p.choice(
+                x,
+                y + step * 3.0,
                 w,
                 "Size of texts",
                 &["smaller", "normal", "larger"],
                 &mut u,
             );
             set.ui = u as i8 - 1;
-            changed |= p.tick(x, y + step * 3.0, w, "Vertical sync", &mut set.vsync);
+            changed |= p.tick(x, y + step * 4.0, w, "Vertical sync", &mut set.vsync);
             changed |= p.tick(
                 x,
-                y + step * 4.0,
+                y + step * 5.0,
                 w,
                 "Reduce flashing lights",
                 &mut set.reduced_flash,
             );
-            changed |= p.slider(x, y + step * 5.0, w, "Screen shake", &mut set.shake);
+            changed |= p.slider(x, y + step * 6.0, w, "Screen shake", &mut set.shake);
             changed |= p.tick(
                 x,
-                y + step * 6.0,
+                y + step * 7.0,
                 w,
                 "Outline your warden",
                 &mut set.outline,
@@ -697,7 +707,7 @@ fn settings(
             p.text(
                 Face::Small,
                 x + 7.0,
-                y + step * 7.0 + 14.0,
+                y + step * 8.0 + 14.0,
                 "Larger text needs a window of at least 1440 x 810.",
                 DIM,
             );
