@@ -2,12 +2,23 @@
 
 The list from the first play by hand (0.1.1, with a pad). Nothing here is begun. Causes marked "guess" have not been looked into.
 
-## No bells any more (decided; what takes their place is not chosen yet)
-Bells are too common a theme. **Every trace goes**: story, texts, names of things, people, places and bosses, the hand bell and its Toll, the peal, relics and charms, skills, icons,
-models, sounds, music with bells in it, the drawings of act 3, the film, docs, and the game's own name (a knell is a bell). Rough count: 200 files, 39 sounds, 12 models.
-What the Toll does in a fight stays (charge by blows, a ring that throws off balance and cracks armour, stronger for two together): it gets a new shape, sound and name.
-Comes before new houses and new texts, so that nothing is made twice. Saved wardens and their steps have to go on. A test looks for the old words at the end.
-Proposed: **salt** (seven salt stones held the dead down; a salt horn; the salt came from Saltmere), names read aloud, or seams and thread.
+## No bells any more: hunger (decided)
+Bells are too common a theme. **Every trace goes**, and **hunger** takes their place. **The game stays *Knellwake* for now**: the name, the ids, file names and the launcher's entry are
+not touched; a new name is a question for later. Rough count of what has bells: 200 files, 39 sounds, 12 models, some music, the drawings of act 3, the film.
+
+A sketch, to be looked at by the owner before it is built (the words may all change):
+* **Why the dead are up.** Every evening a supper was laid for the dead of Orrow Vale at seven great tables, and they lay still. One winter night the seven **cups** were gone and the
+  tables bare. Now they come to eat. Later it shows that they say why: *the supper never fed us, it only kept us quiet.*
+* **The warden is a sin-eater**: takes in what the dead leave behind. The hand bell becomes a **wooden bowl** at the belt that fills with every blow that lands.
+* **The Toll becomes the Pouring**: the full bowl is emptied; a dark wave runs out in a ring, throws off balance and cracks armour. Rules and numbers stay as they are.
+* **The peal becomes a Feast**: two who pour within a second share a table for a moment: larger, stronger, and it lifts friends who are down.
+* The clappers become the cups; wayside bells wayside tables; the Belfry Court the court of the high table; the Wheelbearer the keeper who turned the great spit, bound to its wheel.
+  The bread queue, the kettle, *Six Spoons*, the harvest and the Reeve's tithe fit as they are and are drawn closer to it.
+* Charm, relic, skill and thing names with ringing in them get new ones; what they do stays.
+* **Dark, with dry humour**; no gore of eating people.
+
+Order: a picture and a few seconds of the new attack, and the words, shown first. Then texts and names, models and icons, sounds and music (credits are there), then the houses in the
+new theme. Before new houses and new texts, so that nothing is made twice. Saved wardens, their steps and things go on. At the end a test looks for the old words, the name apart.
 
 ## Faults, first
 1. **Waystone with the pad:** B opens it and it is gone at once; E on the keyboard is fine. (Guess: the same press of B also counts as "back" in the
