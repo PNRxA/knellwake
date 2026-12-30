@@ -2,6 +2,13 @@
 
 The list from the first play by hand (0.1.1, with a pad). Nothing here is begun. Causes marked "guess" have not been looked into.
 
+## No bells any more (decided; what takes their place is not chosen yet)
+Bells are too common a theme. **Every trace goes**: story, texts, names of things, people, places and bosses, the hand bell and its Toll, the peal, relics and charms, skills, icons,
+models, sounds, music with bells in it, the drawings of act 3, the film, docs, and the game's own name (a knell is a bell). Rough count: 200 files, 39 sounds, 12 models.
+What the Toll does in a fight stays (charge by blows, a ring that throws off balance and cracks armour, stronger for two together): it gets a new shape, sound and name.
+Comes before new houses and new texts, so that nothing is made twice. Saved wardens and their steps have to go on. A test looks for the old words at the end.
+Proposed: **salt** (seven salt stones held the dead down; a salt horn; the salt came from Saltmere), names read aloud, or seams and thread.
+
 ## Faults, first
 1. **Waystone with the pad:** B opens it and it is gone at once; E on the keyboard is fine. (Guess: the same press of B also counts as "back" in the
    menu that has just opened. Then every window opened with B has it: smith, stash, reading, trade.) Test with real press and release events.
