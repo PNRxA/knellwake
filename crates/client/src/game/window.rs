@@ -223,7 +223,7 @@ pub fn start(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
         ("Quit", true, Do::Quit),
     ];
     let rows = 1 + screens.iter().filter(|s| s.1).count() + leave.iter().filter(|s| s.1).count();
-    let high = 98.0 + 21.0 * rows as f32;
+    let high = 76.0 + 21.0 * rows as f32;
     let x = head_of(p, "Menu", w, high);
     let mut y = 52.0 + p.lines(x, 52.0, w, line, DIM) - 4.0;
     let line = |p: &mut Pen, y: &mut f32, s: &str| {

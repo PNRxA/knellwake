@@ -1604,6 +1604,7 @@ impl Smoke {
                 send(trigger(0.0));
                 // (From the top: farther down the cross goes up through the things first.)
                 g.ui.shelves.all_seen();
+                g.ui.focus = bag.map_or(0, |r| r.first);
             }
             // With the cross to a button that drops a whole quality, and pressed: it asks, and stands on No.
             76 => {
@@ -1678,6 +1679,7 @@ impl Smoke {
             84 => {
                 let bag = matches!(g.screen, Screen::Bag { .. });
                 ok(bag, "LB does not lead back to the bag")?;
+                self.shot("tab_bag");
                 send(pad(LB, true));
                 send(pad(LB, false));
             }
@@ -1998,7 +2000,53 @@ impl Smoke {
                 self.wait = 1.6;
             }
             91 => self.shot("ground"),
+            // Two good things side by side: the one of which most gets better and worse.
             92 => {
+                g.stage.loot.things.clear();
+                if let Some(r) = &mut g.run {
+                    let mut rng = knell_sim::geom::Rng::new(12);
+                    let c = g.content.clone();
+                    let mut one = |i| {
+                        knell_sim::loot::roll(&c.loot, 7, (2 + usize::from(i % 3), 1.0), &mut rng)
+                    };
+                    let all: Vec<_> = (0..40u8).filter_map(&mut one).collect();
+                    let h = &mut r.hero;
+                    h.save.worn.clear();
+                    for i in &all[..14] {
+                        if super::cards::worn_instead(&c, h, i).is_none() {
+                            h.wear(i.clone());
+                        }
+                    }
+                    h.save.pack = all[14..].to_vec();
+                    h.dress();
+                    let told = |i: &knell_protocol::Item| {
+                        let d = knell_sim::loot::describe(&c.loot, i)?;
+                        let old = super::cards::worn_instead(&c, h, i)?;
+                        let old = knell_sim::loot::describe(&c.loot, &old);
+                        let all = crate::logic::compare::lines(&d, old.as_ref());
+                        let better = all.iter().filter(|l| l.new > l.worn).count();
+                        let worse = all.iter().filter(|l| l.new < l.worn).count();
+                        Some(better.min(worse) * 10 + all.len())
+                    };
+                    let best = h.save.pack.iter().enumerate().max_by_key(|i| told(i.1));
+                    self.kept = best.map_or(0, |b| b.0);
+                }
+                g.settings.bag_order = Default::default();
+                g.act(super::Do::Go(Screen::Bag { at: 0 }));
+                self.wait = 0.6;
+            }
+            93 => {
+                // (The newest stands first.)
+                let shown = g.run.as_ref().map_or(0, |r| r.hero.save.pack.len());
+                let name = format!("bag {}", shown.saturating_sub(self.kept + 1));
+                match g.ui.names.iter().position(|n| *n == name) {
+                    Some(i) => g.ui.focus = i,
+                    None => self.end(g, Err(format!("{name} is not to be seen"))),
+                }
+                self.wait = 0.4;
+            }
+            94 => self.shot("bag_compare"),
+            95 => {
                 let s = format!(
                     "the screens have been drawn; with {} things in the bag and in the stash a frame of ours took at most {:.1} ms",
                     self.things, self.slowest

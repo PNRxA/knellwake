@@ -974,7 +974,7 @@ pub fn bag_plan(w: f32, h: f32) -> Plan {
     let z = size(w, h);
     let (figure, worn, cell, cols, high) = match (z.zoom > 1.0, z.wide > 600.0) {
         (true, _) => (200.0, 56.0, 46.0, 6, 424.0),
-        (_, true) => (124.0, 34.0, 24.0, 7, 250.0),
+        (_, true) => (134.0, 34.0, 24.0, 7, 250.0),
         _ => (0.0, 34.0, 24.0, 6, 182.0),
     };
     let head = head_high(cell * cols as f32 - 2.0);
@@ -1222,12 +1222,6 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &mut Settings, out: &
         hides: false,
     };
     let chosen = board.draw(p, f, hero, set);
-    // (One begins among the things.)
-    if std::mem::take(&mut p.ui.fresh)
-        && let Some(r) = p.ui.regions.last().filter(|r| r.count > 0)
-    {
-        p.ui.focus = r.first;
-    }
     if let Some(i) = chosen.on
         && let Some(item) = hero.save.pack.get(i)
     {

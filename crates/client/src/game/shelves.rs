@@ -322,6 +322,10 @@ impl Board<'_> {
             at: [self.x, gy, wide + BAR, high],
         });
         p.ui.shelves = all;
+        // (Whoever opens a window begins among the things.)
+        if !page.is_empty() && std::mem::take(&mut p.ui.fresh) {
+            p.ui.focus = first;
+        }
         chosen
     }
 }

@@ -140,7 +140,8 @@ fn lay(wide: Wide, c: &Content, l: &Look, w: f32, t: Letters) -> Laid {
     // Whose it is. What is worn has a mark of its own.
     puts.push(Put::Text(small, edges, 12.0, l.says.into(), DIM));
     let (x, cw) = cards[cards.len() - 1];
-    let word = "Worn";
+    // (Not only "Worn": the plainest quality is called that.)
+    let word = "Worn now";
     let ww = wide(small, word);
     puts.push(Put::Fill([x + cw - ww - 11.0, 4.0, ww + 8.0, 11.0], GOLD));
     puts.push(Put::Text(small, x + cw - ww - 7.0, 12.0, word.into(), INK));
@@ -189,7 +190,20 @@ fn lay(wide: Wide, c: &Content, l: &Look, w: f32, t: Letters) -> Laid {
     };
     let own = (d.name.clone(), rarity_color(l.item.rarity));
     row(&mut puts, &mut y, t.head, [own, its]);
-    row(&mut puts, &mut y, t.body, [(kind(l.item), DIM), that]);
+    // (Kind and level on a line each, if one of the two would be broken somewhere else.)
+    let says = [kind(l.item), that.0];
+    let fits = |((_, cw), s): (&(f32, f32), &String)| wide(t.body.0, s) <= cw - 2.0 * edges;
+    if t.brief || cards.iter().zip(&says).all(fits) {
+        row(&mut puts, &mut y, t.body, says.map(|s| (s, DIM)));
+    } else {
+        let [a, b] = says.map(|s| match s.split_once(", ") {
+            Some((kind, level)) => [kind.to_owned(), level.to_owned()],
+            None => [s, String::new()],
+        });
+        let ([a0, a1], [b0, b1]) = (a, b);
+        row(&mut puts, &mut y, t.body, [(a0, DIM), (b0, DIM)]);
+        row(&mut puts, &mut y, t.body, [(a1, DIM), (b1, DIM)]);
+    }
     y += above;
     for (x, cw) in &cards {
         puts.push(Put::Fill([x + edges, y, cw - 2.0 * edges, 1.0], BRASS));
@@ -463,7 +477,7 @@ mod tests {
                 foot: None,
             };
             let laid = fitting(&wide, &c, &l, (240.0, 250.0), false);
-            assert!(has(&laid, "Worn"));
+            assert!(has(&laid, "Worn now"));
             assert_eq!(has(&laid, "Nothing"), none);
             assert_eq!(laid.cards.len(), if one { 1 } else { 2 });
             let arrows = laid

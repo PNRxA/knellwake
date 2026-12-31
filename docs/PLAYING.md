@@ -84,7 +84,7 @@ they carry; what has been cleared stays so.
 
 Things lie in a column of light: white, blue, gold, green, and violet for relics. Everybody sees only their own. Wherever you look at
 one, in the bag, the stash, at the smith, in a trade, or lying before you while nobody attacks, its card stands beside the card of what you wear in that place, marked
-**Worn**: the same values in the same lines, and what would change, with an arrow up or down, a sign and a colour. What you put on is seen on you at once, by your friends as well.
+**Worn now**: the same values in the same lines, and what would change, with an arrow up or down, a sign and a colour. What you put on is seen on you at once, by your friends as well.
 
 ### The bag and the stash
 

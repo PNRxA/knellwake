@@ -190,6 +190,10 @@ pub fn stone(
     }
     if p.ui.pages != 0 {
         (*tab, *page, *pick) = (turned(*tab, p.ui.pages, TABS.len()), 0, None);
+        p.ui.fresh = true;
+    }
+    // (Whoever opens a page begins on its tab, or among the things if there are any.)
+    if p.ui.fresh {
         p.ui.focus = *tab;
     }
     match *tab {
@@ -205,6 +209,7 @@ pub fn stone(
             pages(p, "Choose");
         }
     }
+    p.ui.fresh = false;
     if p.ui.back {
         out.push(Do::Play);
     }
@@ -931,7 +936,7 @@ fn vale(p: &mut Pen, f: &Facts, (m, hero, seen): (&Mirror, &Hero, &Seen), out: &
         out.push(Do::Go(Screen::Map { all: false }));
     }
     p.text(Face::Small, x + 112.0, 303.0, &line, PALE);
-    p.hints(&[(p.accept(), "This place"), (p.back(), "This place")]);
+    p.hints(&[(p.accept(), "This place"), (p.back(), "Back")]);
 }
 
 /// Where one is, where one has been, and where it goes on. `Facts::pan`: how far the paper has been moved.
@@ -1334,7 +1339,8 @@ fn stash(
         let s = "Select an item to see its details.";
         p.lines(dx + 7.0, 86.0, dw - 14.0, s, DIM);
     }
-    let mut all = vec![(p.accept(), act), ("X", "Sell")];
+    let [l, r] = turn_names(p.ui.pad);
+    let mut all = vec![(p.accept(), act), ("X", "Sell"), (l, ""), (r, "Page")];
     all.extend(super::shelves::hints(p.ui.pad));
     all.push((p.back(), "Close"));
     p.hints(&all);

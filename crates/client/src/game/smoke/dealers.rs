@@ -389,7 +389,10 @@ impl Smoke {
             }
             // Bryn asks by the list, and Ada does not want to.
             (false, 14) => self.turns_to(g, Tab::Friends),
-            (false, 15) => self.name(g, &with),
+            (false, 15) => {
+                self.shot("tab_friends");
+                self.name(g, &with)
+            }
             (false, 16) => true,
             (false, 17) if stage.is_none() && d.since > 0.8 => {
                 let said = |n: &(String, u32, f32)| n.0.contains("does not want to trade");
