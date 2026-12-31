@@ -82,8 +82,8 @@
     {"gold":15,"keep":9999,"key":"novice","lead":{"foe":"novice_free","near":8,"to":[19,123]},"loot":1,"name":"act1/novice","points":[[62,20]],"radius":2.4,"side":true,"story":true,"text":"act1/lead_him"}
   ],
   "exits": [
-    {"after":[],"arrive":[25,25],"at":[14.6,133,1.4],"to":"gatehouse"},
-    {"after":["last","iron"],"arrive":[27,135],"at":[172,64.4,1.6],"to":"graveyard"}
+    {"after":[],"arrive":[25,25],"at":[14.6,133,1.4],"door":[13,130.2,13,135.8,0.6],"to":"gatehouse"},
+    {"after":["last","iron"],"arrive":[27,135],"at":[172,64.4,1.6],"door":[169.2,63.4,174.8,63.4,0.8],"to":"graveyard"}
   ],
   "finds": [
     {"at":[63,65],"kind":"chest"},

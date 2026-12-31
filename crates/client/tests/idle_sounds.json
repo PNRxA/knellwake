@@ -77,8 +77,7 @@
   "event/brazier_light",
   "root/grow",
   "thing/beam_fall",
-  "thing/wall_break",
-  "world/door"
+  "thing/wall_break"
  ],
  "The Glasshouse is not released": [
   "event/bud_close",

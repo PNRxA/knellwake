@@ -5,6 +5,7 @@
 //! the screens. Fixed steps and a fixed seed give the same pictures every time, as long as one plays alone.
 
 mod dealers;
+mod doors;
 mod tour;
 pub mod video;
 
@@ -131,6 +132,7 @@ pub struct Smoke {
     /// Travels from waystone to waystone instead.
     tour: Option<tour::Tour>,
     gates: Option<tour::Gates>,
+    pub doors: Option<doors::Doors>,
     /// After so many seconds together the guest goes, by the menu.
     parts: Option<f32>,
     /// When the boss got up.
@@ -369,6 +371,7 @@ impl Smoke {
             heard: BTreeSet::new(),
             boss: None,
             tour: args.contains_key("tour").then(tour::Tour::default),
+            doors: args.contains_key("doors").then(doors::Doors::default),
             gates: args.contains_key("gates").then(tour::Gates::default),
             parts: args.get("parts").and_then(|s| s.parse().ok()),
             dealer: args.get("trade").map(|t| {
@@ -440,7 +443,10 @@ impl Smoke {
         if self.is_show() {
             return None;
         }
-        if self.tour.is_some() || self.dealer.as_ref().is_some_and(|d| !d.walks()) {
+        if self.tour.is_some()
+            || self.doors.is_some()
+            || self.dealer.as_ref().is_some_and(|d| !d.walks())
+        {
             return None;
         }
         let mut i = self.playing.then(|| self.bot.think(1.0 / 60.0, c, h, m))?;
@@ -488,6 +494,7 @@ impl Smoke {
     pub fn takes(&self) -> bool {
         self.playing
             && self.dealer.is_none()
+            && self.doors.is_none()
             && !self.player.by_hand()
             && (self.t * 4.0) as i32 % 2 == 0
     }
@@ -1013,6 +1020,9 @@ impl Smoke {
         if self.dealer.is_some() {
             return self.deal(g, dt);
         }
+        if self.doors.is_some() {
+            return self.doors(g);
+        }
         if self.gates.is_some() {
             return self.gates(g, dt);
         }
@@ -1218,8 +1228,11 @@ impl Smoke {
                             if self.dealer.is_some() {
                                 self.furnish(g)?;
                             }
-                            if self.tour.is_some() || self.gates.is_some() {
-                                Self::all_ways(g, self.gates.is_some())?;
+                            if self.tour.is_some() || self.gates.is_some() || self.doors.is_some() {
+                                Self::all_ways(g, self.gates.is_some() || self.doors.is_some())?;
+                            }
+                            if self.doors.is_some() {
+                                doors::with_friends_at_home(g)?;
                             }
                             Ok(())
                         })

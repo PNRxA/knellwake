@@ -991,9 +991,7 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
             .get(n)
             .ok_or(format!("{}: no place for the way to {}", w.court, w.to))?;
         let p = land.places[i].at(v2(x, z));
-        exits.push(json!({
-            "at": [short(p.x), short(p.z), short(radius)], "to": w.to, "arrive": at(w.arrive), "after": w.after
-        }));
+        exits.push(w.exit(json!([short(p.x), short(p.z), short(radius)])));
     }
     let ways: Vec<Value> = fires
         .iter()

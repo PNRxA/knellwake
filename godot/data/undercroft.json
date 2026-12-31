@@ -52,8 +52,8 @@
     {"gold":25,"hold":0.3,"keep":9999,"key":"rope","loot":1,"name":"act1/rope","points":[[160,128],[100,94],[66,62],[42,122]],"radius":1.6,"side":true,"story":true,"text":"act1/rope_do"}
   ],
   "exits": [
-    {"after":[],"arrive":[156,19.5],"at":[24,14,1.5],"to":"scriptorium"},
-    {"after":["choirmaster","last","lantern"],"arrive":[98,160],"at":[172,15,1.6],"to":"belfry_court"},
+    {"after":[],"arrive":[156,19.5],"at":[24,14,1.5],"door":[21.8,10.4,26.2,10.4,0.8],"to":"scriptorium"},
+    {"after":["choirmaster","last","lantern"],"arrive":[98,160],"at":[172,15,1.6],"door":[169.2,14,174.8,14,0.8],"to":"belfry_court"},
     {"after":["rope"],"arrive":[8,3],"at":[182.6,23,1.4],"to":"gatehouse"}
   ],
   "finds": [

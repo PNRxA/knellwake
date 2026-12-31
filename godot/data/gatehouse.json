@@ -50,7 +50,7 @@
     {"who": "novice_6", "at": [14.4, 6.6], "yaw": 0, "after": ["belfry_court/novice"], "says": [{"text": "act1/novice_home"}]}
   ],
   "exits": [
-    {"at": [6, 27, 1.5], "to": "lych_lane", "arrive": [66, 20.5]},
-    {"at": [25, 20.5, 1.5], "to": "almonry", "arrive": [20, 132]}
+    {"at": [6, 27, 1.5], "to": "lych_lane", "arrive": [66, 20.5], "door": [3.8, 28.1, 8.2, 28.1, 0.6]},
+    {"at": [25, 20.5, 1.5], "to": "almonry", "arrive": [20, 132], "door": [26.1, 18.4, 26.1, 22.6, 0.6]}
   ]
 }

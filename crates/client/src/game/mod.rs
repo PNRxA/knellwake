@@ -46,6 +46,7 @@ use crate::logic::settings::Settings;
 use crate::logic::sounds::{self, Mood, piece};
 use crate::logic::tabs::{self, At, Tab, To};
 use crate::logic::talk::{self, Line, Talk};
+use crate::logic::ways::{self, Way};
 use crate::net::{self, Notice, Session, Show, State};
 use crate::view::hud::{DIM, Face, GOLD, GREEN, HOT, Hud, INK, Label, Slot, col};
 use crate::view::lights::Hue;
@@ -146,6 +147,8 @@ struct Game {
     harvest_in: Option<u8>,
     /// Until what is shut rattles again.
     rattle: f32,
+    /// The door that is being opened.
+    opening: Option<u8>,
     /// In which area we stand, and whether nothing further was open when we came or since.
     ended: Option<(u8, bool)>,
     /// What the rules have sold just now.
@@ -510,6 +513,7 @@ impl Game {
             harvest: 0.0,
             harvest_in: None,
             rattle: 0.0,
+            opening: None,
             ended: None,
             sales: Default::default(),
             beside: None,
@@ -1329,14 +1333,25 @@ impl Game {
         } else {
             (0.12, 0.22)
         };
+        let slow = self.settings.reduced_flash;
         let Some((t, msg)) = &mut self.going else {
+            self.opening = None;
             // (The frame that loaded a map is a long one: it counts as a short one.)
             self.hud.dark = (self.hud.dark - dt.min(0.05) / back).max(0.0);
             return;
         };
+        // (A door swings first. It is only dark once the host has said yes: whoever is refused never sees it dark.
+        // With reduced flash it has to become dark slowly, and so before the answer.)
+        let mut away: f32 = away;
+        if let ClientMsg::Exit { exit } = msg {
+            self.opening = Some(*exit);
+            away = away.max(crate::view::ways::SWING);
+        }
         let before = *t;
         *t += dt;
-        self.hud.dark = (*t / away).min(1.0);
+        if slow {
+            self.hud.dark = (*t / away).min(1.0);
+        }
         if before < away && *t >= away {
             let msg = msg.clone();
             match &mut self.run {
@@ -1344,7 +1359,7 @@ impl Game {
                 None => self.going = None,
             }
         } else if *t > 2.0 + away {
-            // (Nobody has answered: it does not stay dark for ever.)
+            // (Nobody has answered: it does not stay so for ever.)
             self.going = None;
         }
     }
@@ -1508,6 +1523,8 @@ impl Game {
 
     fn play(&mut self, dt: f32) {
         let input = self.input();
+        // (A bot says by itself what it wants.)
+        let by_hand = self.smoke.as_ref().is_none_or(|s| s.doors.is_some());
         let takes = self.screen == Screen::None
             && (self.buttons.hits(&self.settings.keys, Action::Use)
                 || self.smoke.as_ref().is_some_and(Smoke::takes));
@@ -1600,8 +1617,18 @@ impl Game {
                         }
                         self.loaded = Some((from, from.elapsed(), None));
                     }
+                    let mut refused = false;
                     if matches!(&msg, ServerMsg::Enter { .. } | ServerMsg::No(_)) {
-                        self.going = None;
+                        let asked = self.going.take().map(|g| g.1);
+                        // (The host knows better than we did whether a door opens: it says no, we say why.)
+                        if let (Some(ClientMsg::Exit { exit }), ServerMsg::No(_)) = (asked, &msg) {
+                            let why = c.area(m.area.area).and_then(|a| {
+                                let e = a.def.exits.get(usize::from(exit))?;
+                                ways::missing(&c, m, a, &e.after, v2(e.at[0], e.at[1]))
+                            });
+                            self.stage.shut(why.unwrap_or(ways::REFUSED.into()));
+                            refused = true;
+                        }
                     }
                     if matches!(&msg, ServerMsg::Enter { .. } | ServerMsg::Welcome { .. }) {
                         self.hud.dark = 1.0;
@@ -1612,8 +1639,17 @@ impl Game {
                         let line = a.def.line.clone();
                         self.hud.banner = Some((a.def.name.clone(), line, 0.0));
                     }
-                    self.stage
-                        .world(&mut self.view, &mut self.hud, &c, &r.hero, m, &msg, numbers);
+                    if !refused {
+                        self.stage.world(
+                            &mut self.view,
+                            &mut self.hud,
+                            &c,
+                            &r.hero,
+                            m,
+                            &msg,
+                            numbers,
+                        );
+                    }
                 }
                 Show::Notice(n) => {
                     let (text, color) = match n {
@@ -1660,7 +1696,7 @@ impl Game {
             .sync_people(&mut self.view, &c, r.hero.pos, &r.session.mirror);
         let heard: std::collections::BTreeSet<String> = r.heard.iter().cloned().collect();
         let free = self.stage.loot.nearest(r.hero.pos).is_none() && !r.stone && !r.hero.downed;
-        let press = takes && free && self.smoke.is_none();
+        let press = takes && free && by_hand;
         let fight = r.calm < 1.0;
         let talked = self.talk.open.as_ref().is_some_and(|o| !o.small);
         let came = self
@@ -1668,6 +1704,10 @@ impl Game {
             .step(dt, r.hero.pos, &lines, &heard, (fight, press));
         if talked && self.talk.open.is_none() {
             self.stage.hear("ui/talk_close", 1.0, None);
+        }
+        if came.took {
+            // (Whoever stops listening to somebody does not at once ask a friend for a trade.)
+            self.buttons.eat();
         }
         let takes = takes && !came.took;
         if let Some((key, who)) = came.opened {
@@ -1705,7 +1745,7 @@ impl Game {
             asks.next().map(|(i, _)| i)
         });
         if let Some(event) = self.question.filter(|_| takes && free && !fight)
-            && self.smoke.is_none()
+            && by_hand
         {
             wants = Some(Screen::Choice { event });
         }
@@ -1722,7 +1762,7 @@ impl Game {
         });
         r.stone = stone && r.hero.at_ease(&r.session.mirror);
         let bare = self.stage.loot.nearest(r.hero.pos).is_none();
-        let opens = takes && r.stone && bare && self.smoke.is_none();
+        let opens = takes && r.stone && bare && by_hand;
         if takes
             && !r.hero.downed
             && r.hero.lifting.is_none()
@@ -1778,30 +1818,27 @@ impl Game {
         }
         // (A bot takes whatever there is at every moment, and would go back and forth: it says itself when it wants through.)
         if takes
-            && self.smoke.is_none()
+            && by_hand
             && let Some(a) = c.area(r.session.mirror.area.area)
         {
-            let near = |e: &knell_sim::ExitDef| {
-                let at = V2 {
-                    x: e.at[0],
-                    z: e.at[1],
-                };
-                r.hero.pos.dist(at) < e.at[2] + 1.2
-            };
-            // (What is shut rattles.)
-            self.rattle -= dt;
-            let shut = |e: &knell_sim::ExitDef| near(e) && c.leads(&e.to).is_none();
-            if self.rattle < 0.0 && a.def.exits.iter().any(shut) {
-                self.rattle = 4.0;
-                self.stage.hear("thing/hurdle_rattle", 1.0, None);
-            }
-            if let Some(i) = a.def.exits.iter().position(near)
-                && self.built.contains(&a.def.exits[i].to)
-            {
-                self.going
-                    .get_or_insert((0.0, ClientMsg::Exit { exit: i as u8 }));
+            let m = &r.session.mirror;
+            match ways::here(&c, m, r.hero.pos, |to| self.built.iter().any(|b| b == to)) {
+                Some(Way::On(i)) if self.going.is_none() => {
+                    let e = &a.def.exits[i];
+                    if e.door.is_some() {
+                        self.stage
+                            .hear("world/door", 1.0, Some(v3(v2(e.at[0], e.at[1]))));
+                    }
+                    self.going = Some((0.0, ClientMsg::Exit { exit: i as u8 }));
+                }
+                Some(Way::Shut(_, why)) if self.rattle <= 0.0 => {
+                    self.rattle = 1.2;
+                    self.stage.shut(why);
+                }
+                _ => {}
             }
         }
+        self.rattle -= dt;
         if let Some(s) = wants {
             if came.does == "stash" {
                 self.stage.hear("penny/pack", 1.0, None);
@@ -1823,6 +1860,8 @@ impl Game {
         let still = self.settings.reduced_flash;
         self.stage
             .sync(&mut self.view, &c, &r.hero, &r.session.mirror, dt, still);
+        self.stage
+            .doors(&mut self.view, &c, &r.session.mirror, self.opening);
         let here = r.session.mirror.friends.values();
         let cloak = r.hero.save.sheet.look[0];
         let cloak = (here.count() > 0).then_some(cloak);
@@ -2382,27 +2421,10 @@ impl Game {
             };
             Some((key_of(Action::Use), s))
         } else {
-            let way = c.area(m.area.area).and_then(|a| {
-                let e = a.def.exits.iter().find(|e| {
-                    h.pos.dist(V2 {
-                        x: e.at[0],
-                        z: e.at[1],
-                    }) < e.at[2] + 1.2
-                })?;
-                let far = !self.built.contains(&e.to);
-                let s = if far {
-                    "The way on is not open yet"
-                } else {
-                    "Go on"
-                };
-                Some((
-                    if far {
-                        "...".into()
-                    } else {
-                        key_of(Action::Use)
-                    },
-                    s.to_string(),
-                ))
+            let way = ways::here(c, m, h.pos, |to| self.built.iter().any(|b| b == to));
+            let way = way.map(|w| match w {
+                Way::On(_) => (key_of(Action::Use), "Go on".to_string()),
+                Way::Shut(_, why) => ("...".into(), why),
             });
             let friend = beside.filter(|_| way.is_none() && r.calm > 1.0);
             self.beside = friend.as_ref().map(|f| f.0);

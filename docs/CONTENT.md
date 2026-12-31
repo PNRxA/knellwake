@@ -181,7 +181,7 @@ What a rule does sets off no other rule, except by killing. The tests refuse a n
 | `waypoints` | Places to come back to; open once somebody has been within 4.5 m. At most 32 |
 | `gates` | A wall until the groups in `after` are cleared. At most 32 gates and 32 groups; the order is on the wire |
 | `groups` | `zone` (x, z, radius) wakes them; they stand there from 15 m farther. `waves`: the next comes when `left` or fewer are alive. `buried`: under the ground until then. `posed`, `lit`: see above. `rest`: where one wakes after it has been cleared |
-| `exits` | To another area, by key. One that does not exist stays shut |
+| `exits` | To another area, by key. One that does not exist stays shut. `door` (x1, z1, x2, z2, thickness; in a recipe beside `arrive`, on the finished map): solid for everybody at all times, drawn as piers and leaves (`view/ways.rs`); a press before it leads on, or says in one line what is missing (`logic/ways.rs`; words of its own: the text `act1/shut_<area>_<key>`). Every exit of act 1 has one, but for the lift |
 | `rails` | Stop feet, but no shots and no eyes, like `water` |
 | `tide {low, rise, high, fall}` | Seconds of each. It goes by the clock of the world, plus what was added by those who call the water |
 | `flats` | `{shape, without, wade, deep}`: ground the tide comes over. From level `wade` (0 to 1) on one wades (0.66 as fast), from `deep` on one swims (0.4), and a current of 4.6 m/s carries everybody to the nearest shore. Never a wall. `without`: stone that stands out |

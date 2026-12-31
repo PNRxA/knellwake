@@ -17,3 +17,4 @@ pub mod sounds;
 pub mod tabs;
 pub mod talk;
 pub mod trade;
+pub mod ways;
