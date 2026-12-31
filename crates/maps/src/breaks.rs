@@ -325,11 +325,15 @@ fn place(yard: &mut Yard, set: &[One], middle: V2, rng: &mut Rng) -> Option<Vec<
                 p = p - yard.ground.away(p, u32::MAX) * gap;
             }
             let out = yard.ground.away(p, u32::MAX);
-            // (Its long side along the wall.)
-            yaw = -(out.side().angle().to_degrees()) + rng.range(-6.0, 6.0);
-            if out.z < 0.0 {
-                yaw += 180.0;
+            // (Its long side along the wall. Not north of one: that hides it.)
+            if out.z < -0.3 {
+                continue;
             }
+            yaw = -(out.side().angle().to_degrees()) + rng.range(-6.0, 6.0);
+        }
+        // (Its front to whoever looks: shelves have a back.)
+        if turned(v2(0.0, 1.0), yaw).z < 0.0 {
+            yaw += 180.0;
         }
         if p.dist(middle) > FIGHT - 0.6 {
             continue;

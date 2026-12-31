@@ -110,8 +110,10 @@ fn bosses_do_all_they_can() {
         "old_harrow",
     ] {
         let mut seen = Seen::default();
+        // (With its last arms it strikes round itself so seldom, about once in twenty fights, that it needs more of them.)
+        let seeds = if boss == "the_heap" { 16 } else { 8 };
         for (players, slow) in [(1, 0.0), (1, 450.0), (3, 450.0)] {
-            for seed in 1..=8 {
+            for seed in 1..=seeds {
                 fight(&c, boss, (players, slow), seed, &mut seen);
             }
         }

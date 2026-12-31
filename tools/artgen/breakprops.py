@@ -6,15 +6,15 @@ import graveprops
 A=np.array; PI=np.pi; box=cube
 def plank(m,a,b,w=.09,t=.022,bias=.6,ramp='wood',up=(0,1,0)):       # a board from a to b: a box, turned
     a,b=A(a,float),A(b,float); d=b-a; L=np.linalg.norm(d); d/=L; u=A(up,float); u-=d*(u@d); u/=np.linalg.norm(u)+1e-9; s=np.cross(d,u); v,f=cube((0,0,0),(L/2,t,w),bev=.12); m.add((v@A([d,u,s])+(a+b)/2,f),ramp,bias=bias)
-def crate(m,seed=0,s=1.):          # boards round a dark inside, two battens on the front, a lid that does not quite close
-    r=np.random.default_rng(900+seed); w,h,d=.31*s,.27*s,.27*s; m.add(box((0,h,0),(w*.94,h*.94,d*.94),bev=.05),'ink',bias=1.4)
-    for k in range(4):
-        y=h*(.24+.50*k); [m.add(box((0,y,z),(w,h*.225,.018),bev=.12),'wood',bias=r.choice((.3,.8,1.2))) for z in(d,)]; m.add(box((w,y,0),(.018,h*.225,d),bev=.12),'wood',bias=r.choice((-.1,.3,.6))); m.add(box((-w,y,0),(.018,h*.225,d),bev=.12),'wood',bias=r.choice((.4,.8)))
-    [m.add(box((x,h,d+.022),(.038,h,.016),bev=.1),'wood',bias=1.5) for x in(-w*.86,w*.86)]
-    if seed: m.add(box((0,h,d+.022),(.035,h*1.05,.014),(0,0,49),bev=.1),'wood',bias=1.2)
-    for k in range(4): m.add(box((0,2*h+.012,-d+d*(.25+.5*k)),(w*1.03,.018,d*.235),(0,r.uniform(-2,2)+(5 if k==3 and seed else 0),0),bev=.12),'wood',bias=r.choice((1.1,1.5,1.9)))
+def crate(m,seed=0,s=1.):          # boards round a dark inside, a frame on the front and a slat across it, a lid that does not quite close
+    r=np.random.default_rng(900+seed); w,h,d=.31*s,.27*s,.27*s; m.add(box((0,h,0),(w*.93,h*.95,d*.93),bev=.05),'ink',bias=.8)
+    for k in range(3):
+        y=h*(.34+.66*k); q=h*.27; m.add(box((0,y,d-.008),(w*.98,q,.016),bev=.08),'wood',bias=(1.,1.7,1.3)[(k+seed)%3]); m.add(box((w-.008,y,0),(.016,q,d*.98),bev=.08),'wood',bias=(-.3,.4,.1)[(k+seed)%3]); m.add(box((-w+.008,y,0),(.016,q,d*.98),bev=.08),'wood',bias=(.8,1.4,1.)[k])
+    [m.add(box((x,h,d+.020),(.046,h,.018),bev=.1),'wood',bias=2.6) for x in(-w*.86,w*.86)]; [m.add(box((0,y,d+.018),(w*.76,.042,.014),bev=.1),'wood',bias=2.2) for y in(.045,2*h-.045)]
+    if seed: m.add(box((0,h,d+.016),(.040,h*1.0,.012),(0,0,50),bev=.1),'wood',bias=2.4)
+    for k in range(4): m.add(box((0,2*h+.014,-d+d*(.25+.5*k)),(w*1.04,.020,d*.215),(0,r.uniform(-2,2)+(6 if k==3 and seed else 0),0),bev=.10),'wood',bias=(1.6,2.3,1.9,2.6)[k])
 def jar(m,v=0):                    # clay, tied up with a cloth, or open with a lip
-    c,b=(('must',-.2),('sack',-1.1))[v]; P=[(0,.13),(.05,.17),(.20,.235),(.34,.215),(.45,.13),(.50,.115),(.54,.145)] if not v else [(0,.12),(.06,.18),(.26,.21),(.42,.18),(.52,.11),(.57,.10),(.60,.13)]
+    c,b=(('must',-1.3),('sack',-1.1))[v]; P=[(0,.13),(.05,.17),(.20,.235),(.34,.215),(.45,.13),(.50,.115),(.54,.145)] if not v else [(0,.12),(.06,.18),(.26,.21),(.42,.18),(.52,.11),(.57,.10),(.60,.13)]
     m.add(skirt([(y,w,w) for y,w in P],14),c,bias=b); m.add(ell((0,P[-1][0]-.012,0),(P[-1][1]*.92,.012,P[-1][1]*.92),nu=10,nv=4),'ink',bias=.6); m.add(tube([(.20*np.sin(t),.30,.20*np.cos(t)) for t in np.linspace(0,2*PI,13)],[.012]*13,4),c,bias=b+1.)
     if v: m.add(ell((0,.60,0),(.135,.055,.135),nu=11,nv=6),'linen',bias=.9); m.add(tube([(.115*np.sin(t),.555,.115*np.cos(t)) for t in np.linspace(0,2*PI,11)],[.014]*11,4),'wicker',bias=.4)
     else: m.add(ell((-.10,.30,.17),(.06,.09,.03),nu=8,nv=5),c,bias=b+1.2)
@@ -49,7 +49,7 @@ def fence(m,seed=0):               # a light hurdle: two rails, split pales
 def shrub(m,v=0):                  # twigs and a few leaves that have stayed
     r=np.random.default_rng(940+v); 
     for k in range(15): a=2*PI*k/15+r.normal(0,.2); q=r.uniform(.18,.40); h=r.uniform(.32,.78); P=[(0,0,0),(q*.45*np.sin(a),h*.55,q*.45*np.cos(a)),(q*np.sin(a),h,q*np.cos(a))]; m.add(tube(P,[.022,.015,.005],4),'bark',bias=r.uniform(.3,1.4))
-    for k in range(30 if not v else 22): a=r.uniform(0,2*PI); q=.36*np.sqrt(r.random()); y=.22+.52*r.random()*(1-q); m.add(ell((q*np.sin(a),y,q*np.cos(a)),(.085,.040,.070),(r.uniform(-40,40),r.uniform(0,360),r.uniform(-40,40)),nu=6,nv=4),('moss','moss','must')[k%3] if not v else ('leafred','bark','must')[k%3],bias=r.uniform(-1.5,.2) if v else r.uniform(-.6,1.))
+    for k in range(30 if not v else 22): a=r.uniform(0,2*PI); q=.36*np.sqrt(r.random()); y=.22+.52*r.random()*(1-q); m.add(ell((q*np.sin(a),y,q*np.cos(a)),(.085,.040,.070),(r.uniform(-40,40),r.uniform(0,360),r.uniform(-40,40)),nu=6,nv=4),('moss','moss','mould')[k%3] if not v else ('mould','bark','must')[k%3],bias=r.uniform(-1.6,.0) if v else r.uniform(-.6,1.))
 def candles(m):                    # three on an iron foot, lower than those the monks lit
     m.add(tube([(0,0,0),(0,.05,0),(0,.10,0),(0,.70,0),(0,.75,0)],[.18,.15,.035,.030,.15],9),'iron',bias=1.4)
     for x,z,h in((-.085,.03,.17),(.08,.03,.24),(0,-.07,.12)): m.add(tube([(x,.75,z),(x,.75+h,z)],[.036,.030],7),'wax',bias=.5); m.add(tube([(x,.755+h,z),(x+.003,.81+h,z),(x,.89+h,z)],[.012,.028,.002],6),'fire',bias=2.4)
@@ -74,8 +74,8 @@ def stack(m):                      # crates and a keg on top of each other, a ro
     at(lambda k:crate(k,0,1.02),(-.31,0,.02),4); at(lambda k:crate(k,1,1.),(.33,0,-.03),-6); at(lambda k:crate(k,0,.92),(-.02,.56,-.02),11); m.add(tube([(-.18,1.20,-.02),(-.10,1.20,-.02),(.10,1.20,-.02),(.18,1.20,-.02)],[.12,.16,.16,.12],10),'wood',bias=1.1); [m.add(tube([(x,1.20+.165*np.sin(t),-.02+.165*np.cos(t)) for t in np.linspace(0,2*PI,11)],[.014]*11,4),'iron',bias=1.6) for x in(-.09,.09)]
     m.add(tube([(-.36,.50,.31),(-.10,.62,.33),(.22,.54,.31),(.50,.34,.32)],[.018]*4,5),'wicker',bias=.8)
 def hay(m):
-    r=np.random.default_rng(970); m.add(ell((0,.36,0),(.62,.46,.52),nu=16,nv=9),'straw',bias=-2.1)
-    for k in range(120): a=r.uniform(0,2*PI); b=r.uniform(.0,1.35); c=A([.62*np.cos(b)*np.sin(a),.36+.46*np.sin(b),.52*np.cos(b)*np.cos(a)]); d=A([np.sin(a)*.10+r.normal(0,.05),-.12+r.normal(0,.05),np.cos(a)*.10+r.normal(0,.05)]); m.add(tube([c-d*.4,c+d+(c-A([0,.36,0]))*.08],[.017,.006],3),'straw',bias=r.uniform(-2.2,-.7))
+    r=np.random.default_rng(970); m.add(ell((0,.35,0),(.58,.43,.48),nu=16,nv=9),'straw',bias=-4.2)
+    for k in range(230): a=r.uniform(0,2*PI); b=r.uniform(.0,1.35); c=A([.62*np.cos(b)*np.sin(a),.36+.46*np.sin(b),.52*np.cos(b)*np.cos(a)]); d=A([np.sin(a)*.10+r.normal(0,.05),-.12+r.normal(0,.05),np.cos(a)*.10+r.normal(0,.05)]); m.add(tube([c-d*.4,c+d+(c-A([0,.36,0]))*.08],[.021,.008],3),'straw',bias=r.uniform(-3.2,-1.2))
 def cart(m):                       # a hand cart: two wheels, a load of sacks under a net of rope
     m.add(box((0,.44,0),(.78,.030,.38),bev=.1),'wood',bias=.8); [m.add(box((0,.58,z),(.78,.11,.022),bev=.1),'wood',bias=b) for z,b in((.38,1.2),(-.38,.5))]; m.add(box((-.78,.58,0),(.022,.11,.38),bev=.1),'wood',bias=.8)
     for z in(.44,-.44):

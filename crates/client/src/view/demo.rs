@@ -1328,6 +1328,16 @@ impl KnellDemo {
                 view.fx.barrel_end(1, true);
             }
         }
+        // everything that breaks nearby does, after so many seconds: --smash=1
+        if let Some(at) = self.args.get("smash").and_then(|a| a.parse::<f32>().ok())
+            && t >= at
+            && t - dt < at
+        {
+            let c = view.middle();
+            if let Some(a) = &mut view.area {
+                a.smash(&mut view.fx, c, 9.0);
+            }
+        }
         // --stops=12:40,24:40: half a second at each place, to see what a road looks like
         if let Some(all) = self.args.get("stops") {
             let i = (t / 0.5) as usize;

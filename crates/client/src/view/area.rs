@@ -553,6 +553,15 @@ impl Area {
         }
         Some(&p.kind)
     }
+    /// Everything that breaks within `r` of `c` does, away from there: for looking at it (`render.sh tour --smash`).
+    pub fn smash(&mut self, fx: &mut Fx, c: V3, r: f32) {
+        for i in 0..self.pieces.len() {
+            let by = self.pieces[i].at.origin - c;
+            if by.length() < r {
+                self.broke(fx, i, 0, Some(by.normalized_or_zero()));
+            }
+        }
+    }
     /// How many things here break.
     pub fn breakable(&self) -> usize {
         self.pieces.len()

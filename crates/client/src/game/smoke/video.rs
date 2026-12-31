@@ -324,10 +324,11 @@ impl Smoke {
                 if near(9.0) + hits as usize > 0 {
                     let area = g.content.area(m.area.area).map_or("", |a| &a.def.key);
                     godot_print!(
-                        "VIDEO {} {area} near {} hits {hits} hurt {hurt:.0} dodged {dodged} did {did} hp {:.0}{}",
+                        "VIDEO {} {area} near {} hits {hits} hurt {hurt:.0} dodged {dodged} did {did} hp {:.0} broken {}{}",
                         v.second,
                         near(6.0),
                         100.0 * h.hp / h.stats.hp,
+                        m.broken.count(),
                         if h.downed { " DOWN" } else { "" }
                     );
                 }
