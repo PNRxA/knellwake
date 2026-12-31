@@ -962,6 +962,8 @@ pub fn map(p: &mut Pen, f: &Facts, all: bool, out: &mut Vec<Do>) {
         p.lines(x + from, 50.0, MAP.0 - from, &n.words, GOLD);
     }
     let y = 64.0;
+    // (In the smallest window less of it.)
+    let tall = MAP.1.min(p.h - 134.0);
     p.hints(&[
         (p.back(), "Close"),
         (if p.ui.pad { "Stick" } else { "WASD" }, "Move the map"),
@@ -991,7 +993,7 @@ pub fn map(p: &mut Pen, f: &Facts, all: bool, out: &mut Vec<Do>) {
         }
     };
     let (sx, w, dx) = part(mid.0, s.w, MAP.0);
-    let (sy, h, dy) = part(mid.1, s.h, MAP.1);
+    let (sy, h, dy) = part(mid.1, s.h, tall);
     let to = Rect2::new(Vector2::new(x + dx, y + dy), Vector2::new(w, h));
     let from = Rect2::new(Vector2::new(sx, sy), Vector2::new(w, h));
     p.hud.chart(&mut p.o, to, from);
@@ -1052,8 +1054,8 @@ pub fn map(p: &mut Pen, f: &Facts, all: bool, out: &mut Vec<Do>) {
         (Sign::Chest, "Chest"),
         (Sign::Shrine, "Shrine"),
     ] {
-        sign(p.hud, &mut p.o, lx + 6.0, 302.0, k);
-        p.text(Face::Small, lx + 15.0, 306.0, s, DIM);
+        sign(p.hud, &mut p.o, lx + 6.0, y + tall + 12.0, k);
+        p.text(Face::Small, lx + 15.0, y + tall + 16.0, s, DIM);
         lx += 25.0 + p.width(Face::Small, s);
     }
 }
@@ -1283,22 +1285,33 @@ fn stash(
             }
         }
     }
-    let word = if *sold == 0 {
-        "Buy back ..."
+    // (In the smallest window without a word before them: the question that follows says what they do.)
+    let small = plan.wide < 500.0;
+    let (sell, step, wide) = if small {
+        ("", 49.0, 54.0)
     } else {
-        "Back to the stash"
+        ("Sell all", 68.0, 82.0)
+    };
+    let word = match (*sold == 0, small) {
+        (true, false) => "Buy back ...",
+        (true, true) => "Buy back",
+        (false, false) => "Back to the stash",
+        (false, true) => "Stash",
     };
     // (At the right end, so that there is room for every quality that can be sold.)
-    let bx = rx + grid_wide - 82.0;
-    if p.button(bx, below, 82.0, word) {
+    let bx = rx + grid_wide - wide;
+    if p.button(bx, below, wide, word) {
         *sold = 1 - (*sold).min(1);
     }
-    let sell = "Sell all";
     p.text(Face::Small, x, below + 11.0, sell, DIM);
-    let from = p.width(Face::Small, sell) + 6.0;
+    let from = if small {
+        0.0
+    } else {
+        p.width(Face::Small, sell) + 6.0
+    };
     // (Beside each other as far as there is room before the next button.)
-    let row = (((bx - x - from) / 68.0).floor() as usize).max(1);
-    let all = super::menus::heaps(p, f, hero, (x + from, below), (row, 68.0), set, true);
+    let row = (((bx - x - from) / step).floor() as usize).max(1);
+    let all = super::menus::heaps(p, f, hero, (x + from, below), (row, step), set, true);
     out.extend(all);
 
     let [dx, dy, dw, high] = plan.cards;
@@ -1373,7 +1386,8 @@ fn smith(
         y: y + 43.0,
         size,
         cols: 6,
-        rows: 5,
+        // (As many as there is room for.)
+        rows: (((p.h - 194.0) / size.cell) as usize).min(5),
         away: &[],
         hides: false,
     };

@@ -298,7 +298,6 @@ pub fn table(
 
     // The thing looked at, whoever it belongs to, beside what we wear.
     let sw = x + z.wide - side;
-    p.plate(side, top, sw, high - 4.0, EDGE);
     // (While nothing is looked at: what one would get, if there is a place for that.)
     let whole = plan.cards(true)[0] >= 2.0 * plan.apart;
     let first = t.theirs.laid.items.first().filter(|_| whole);
@@ -315,6 +314,7 @@ pub fn table(
             cards::draw(p, f.content, &l, [x + cx, cy, cw, ch], true);
         }
         None => {
+            p.plate(side, top, sw, high - 4.0, EDGE);
             let s = "Choose things from your bag to lay them out. Nothing changes hands until both of you agree.";
             p.lines(side + 9.0, top + 18.0, sw - 18.0, s, DIM);
         }

@@ -322,7 +322,7 @@ pub fn draw(p: &mut Pen, c: &Content, l: &Look, [x, y, w, high]: [f32; 4], whole
 
 /// Before something that lies there: at the right, below the small map, so that the warden is not covered.
 pub fn on_the_ground(w: f32, h: f32) -> [f32; 4] {
-    let wide = if w < 600.0 { 228.0 } else { 244.0 };
+    let wide = if w < 600.0 { 206.0 } else { 244.0 };
     [w - wide - 8.0, 90.0, wide, h - 90.0 - 34.0]
 }
 
