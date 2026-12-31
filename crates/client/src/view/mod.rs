@@ -1146,6 +1146,15 @@ impl View {
             let mut out = Vec::new();
             f.advance(dt, &mut out);
             events.extend(out.into_iter().map(|e| (*id, e)));
+            if let Some(at) = f.pours() {
+                self.fx.runs_over(at, dt);
+            }
+            if let Some((from, much)) = self.fx.laps(f.pose.pos)
+                && !f.dead
+                && !f.kind.is_warden()
+            {
+                self.fx.licks(f.pose.pos, from, f.radius(), much);
+            }
         }
         if let Some(a) = &self.area {
             let water = a.has_water();

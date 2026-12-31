@@ -46,8 +46,7 @@
   "world/flood_loop",
   "world/gull",
   "world/mist_lifts",
-  "world/raft",
-  "world/wave_break"
+  "world/raft"
  ],
  "No area has such a floor, and no door such a lock": [
   "hero/step_leaves",
@@ -92,5 +91,10 @@
   "world/spores_burn",
   "world/spores_loop",
   "world/spores_scatter"
+ ],
+ "the draft of the Pouring uses other sounds (docs/HUNGER.md, slice 1 and 5)": [
+  "bell/toll_full",
+  "bell/toll_peal",
+  "bell/toll_weak"
  ]
 }

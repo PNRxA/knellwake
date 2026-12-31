@@ -474,7 +474,7 @@ impl Stage {
             }
             Out::Chime { at, radius } => {
                 view.fx.toll(v3(*at), *radius, false);
-                self.hear("bell/chime", 1.0, Some(v3(*at)));
+                self.hear("house/pour", 1.5, Some(v3(*at)));
             }
             // What skills and relics do of their own accord, and what one hears of it.
             // (What is worn has a sound of its own, and that instead of the one of its rule.)
@@ -495,7 +495,9 @@ impl Stage {
             Out::Toll => {
                 self.begin_own(view, &hero.kit, HeroAct::Toll);
                 view.fx.toll(here, hero.kit.toll.radius, false);
-                self.hear("bell/toll_full", 1.0, None);
+                // (A draft, of sounds that are there.)
+                self.hear("house/pour", 0.8, None);
+                self.hear("world/wave_break", 1.15, None);
             }
             Out::Level(l) => {
                 let gold = view.assets.ramp.gold;
@@ -718,7 +720,8 @@ impl Stage {
             ServerMsg::Toll { by, pos, .. } if *by != m.me => {
                 let p = v3((*pos).into());
                 view.fx.toll(p, c.hero.toll.radius, false);
-                self.hear("bell/toll_full", 1.0, Some(p));
+                self.hear("house/pour", 0.8, Some(p));
+                self.hear("world/wave_break", 1.15, Some(p));
             }
             ServerMsg::Peal {
                 by,
@@ -730,18 +733,20 @@ impl Stage {
                 for p in [pos, other] {
                     view.fx.toll(v3((*p).into()), c.hero.toll.peal_radius, true);
                 }
-                self.hear("bell/toll_peal", 1.0, None);
+                view.fx.feast(v3((*pos).into()), v3((*other).into()));
+                self.hear("world/wave_break", 0.8, None);
+                self.hear("world/shrine_light", 1.0, None);
                 self.speak("cheer");
                 let name = |p: &PlayerId| {
                     let f = m.friends.get(p).map(|f| f.info.sheet.name.to_string());
                     f.unwrap_or_else(|| "You".into())
                 };
                 let who = match (*by == m.me, *with == m.me) {
-                    (true, _) => format!("You and {} rang as one", name(with)),
-                    (_, true) => format!("You and {} rang as one", name(by)),
-                    _ => format!("{} and {} rang as one", name(by), name(with)),
+                    (true, _) => format!("You and {} shared a table", name(with)),
+                    (_, true) => format!("You and {} shared a table", name(by)),
+                    _ => format!("{} and {} shared a table", name(by), name(with)),
                 };
-                hud.banner = Some(("A peal!".into(), who, 0.0));
+                hud.banner = Some(("A feast!".into(), who, 0.0));
             }
             ServerMsg::Cast {
                 by,

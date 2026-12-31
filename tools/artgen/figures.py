@@ -251,6 +251,19 @@ def snuffer(m):      # long pole with a burning cage
     c=A([0,.80,.20]); m.add(ell(c,(.045,.06,.045)),'fire',bias=2.0); [m.add(tube([c+(.02*np.sin(a),.13,.02*np.cos(a)),c+(.085*np.sin(a),.0,.085*np.cos(a)),c+(.03*np.sin(a),-.12,.03*np.cos(a))],[.014]*3,4),'iron',bias=2.2) for a in np.linspace(0,2*np.pi,6,endpoint=False)]
 def bell(m):         # the warden's hand bell: grip at the origin, mouth down (-y)
     m.add(cap((0,-.07,0),(0,.07,0),.022,.026),'leather',bias=1.6); m.add(tube([(0,-.09,0),(0,-.13,0),(0,-.20,0),(0,-.27,0),(0,-.30,0)],[.03,.075,.095,.13,.145],12),'gold',bias=.4); m.add(tube([(.145*np.sin(t),-.30,.145*np.cos(t)) for t in np.linspace(0,6.28,15)],[.016]*15,5),'gold',bias=1.4); m.add(ell((0,-.31,0),(.04,.04,.04)),'iron',bias=1)
+def bowl(m,full=False):  # the sin-eater's bowl: turned wood, the middle at the origin, open to +y; and what is in it
+    m.add(tube([(0,-.115,0),(0,-.10,0),(0,-.085,0),(0,-.03,0),(0,.04,0),(0,.085,0),(0,.095,0),(0,.085,0),(0,.02,0),(0,-.06,0)],[.05,.085,.115,.175,.205,.215,.205,.185,.15,.06],14),'wicker',bias=.6)
+    m.add(tube([(.21*np.sin(t),.088,.21*np.cos(t)) for t in np.linspace(0,2*np.pi,17)],[.016]*17,5),'wheat',bias=.4)
+    if full: m.add(ell((0,.075,0),(.185,.03,.185)),'plumcloth',bias=.9); m.add(tube([(.165*np.sin(t),.092,.165*np.cos(t)) for t in np.linspace(0,2*np.pi,15)],[.012]*15,4),'shell',bias=1.6)
+def feast_table(m):  # 1.1 m of a long table laid for the dead, along x
+    m.add(cube((0,.74,0),(.55,.035,.40),bev=.01),'wax',bias=.5); m.add(cube((0,.60,.39),(.55,.13,.012),bev=.004),'wax',bias=.4); m.add(cube((0,.60,-.39),(.55,.13,.012),bev=.004),'wax',bias=.2)
+    for x in (-.42,-.14,.14,.42): m.add(slab([(-.13,0),(.13,0),(0,-.16)],.02,(x,.48,.39)),'gold',bias=.2,flat=True)
+    for x in (-.40,.40): m.add(cap((x,0,0),(x,.70,0),.05,.06,7),'wax',bias=-.4)
+    m.add(tube([(-.26,.775,.14),(-.26,.79,.14),(-.26,.80,.14)],[.02,.12,.13],9),'gold',bias=.6); m.add(tube([(.26,.775,-.14),(.26,.79,-.14),(.26,.80,-.14)],[.02,.12,.13],9),'gold',bias=.6)
+    m.add(cap((0,.77,0),(0,.96,0),.03,.026,6),'wax',bias=1.2); m.add(ell((0,1.02,0),(.028,.06,.028)),'fire',bias=2.)
+def feast_arm(m):    # who sat there: a sleeve, a hand, a cup held up; the hand at the origin
+    m.add(tube([(0,-.62,.10),(0,-.34,.05),(0,-.08,0)],[.14,.09,.05],8),'wax',bias=.2); m.add(ell((0,0,0),(.055,.065,.055)),'shell',bias=.8)
+    m.add(tube([(0,.03,0),(0,.05,0),(0,.10,0),(0,.13,0),(0,.20,0),(0,.29,0)],[.075,.03,.025,.08,.105,.11],9),'gold',bias=1.)
 def weapon(name,build,cull=False): m=Model(name); m.skinned=False; build(m); m.save(cull)
 def sword(m):        # grip at the origin, blade along +y, edge along z
     L=1.52; m.add(slab([(-.075,.17),(.075,.17),(.088,.30),(.070,L-.22),(0,L),(-.070,L-.22),(-.088,.30)],.026,e=(0,90,0),bevel=.45),'steel',bias=.8,flat=True)
@@ -304,4 +317,4 @@ def angel(m):
     m.add(slab([(-.085,1.45),(.085,1.45),(.075,.25),(0,-.10),(-.075,.25)],.03,(0,0,.60),bevel=.5),S,bias=1.9,flat=True); m.add(slab([(-.36,1.52),(0,1.44),(.36,1.52),(.34,1.60),(0,1.54),(-.34,1.60)],.05,(0,0,.60)),S,bias=1.2,flat=True); m.add(cap((0,1.55,.60),(0,1.90,.60),.035,.035),S,bias=.6); m.add(ell((0,1.95,.60),(.06,.06,.06)),S,bias=2)
 if __name__=='__main__':
     [fodder(v) for v in 'abc']; brute(); pallbearer(); candler(); json.dump(CANDLES,open(D+'candler_wicks.json','w'))
-    for n,b in dict(wheel=wheel,wheel_lit=lambda m:wheel(m,True),lid=lid,maul=maul,snuffer=snuffer,bell=bell,sickle=sickle,fclub=fclub,halberd=halberd,bone=bonep,skull=skullp,rock=rock,blade=blade,angel=angel).items(): weapon(n,b)
+    for n,b in dict(wheel=wheel,wheel_lit=lambda m:wheel(m,True),lid=lid,maul=maul,snuffer=snuffer,bell=bell,bowl=bowl,bowl_full=lambda m:bowl(m,True),feast_table=feast_table,feast_arm=feast_arm,sickle=sickle,fclub=fclub,halberd=halberd,bone=bonep,skull=skullp,rock=rock,blade=blade,angel=angel).items(): weapon(n,b)

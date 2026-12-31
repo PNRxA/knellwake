@@ -133,6 +133,11 @@ They fall to pieces when killed; Old Harrow sinks down first (2.6 s).
 Walls are placed by the builder from the polygon edges: tall towards the north, low towards the south. A tall wall hides 1.44 m of floor behind it for each metre of height: leave **4.5 m**
 between a court and the one north of it. What can hide the hero (`occl`) turns into a grid while he is behind it. Slanted edges get a low wall; they are not tested with a real area.
 
+## The Pouring (a draft, see HUNGER.md)
+`toll.gdshader` finds the height of the wave along the line of sight, so it stands up from the floor and hides feet; dark wine (`plumcloth`) with a torn rim (`shell`), never green, gold or red.
+Behind it a film of every other pixel dries within 2.6 s. `Fx::feast(a, b)` lays the table of two. In the game: `--pour=18.2` pours in that second, `--pour=again` lets friends do it every ten.
+Reduced flash, night, one Pouring in a fight: at most 4.9 % between two pictures at 30 a second (raw).
+
 ## Reduced flash
 Wired through `Fx::soft`. No white figures, crescents and stars capped below white, light swells over 0.1 s to 60 %, a bolt's light over 0.25 s to 0.9 instead of at once to 2.4, lightning redrawn 4 times a second instead of 15,
 no candle flicker, dimming eased, half the shake. By day light swells even less. A warning goes away in 0.4 s instead of 0.14 s, its front line is half as wide (`calm` in `telegraph.gdshader`), and the card of a boss

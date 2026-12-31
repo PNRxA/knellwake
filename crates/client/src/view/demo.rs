@@ -372,6 +372,9 @@ impl Play {
                 Late::TollGoes(peal) => {
                     let r = if peal { 7.5 } else { 5.0 };
                     view.fx.toll(here, r, peal);
+                    if peal {
+                        view.fx.feast(here, here + V3::new(5.0, 0.0, -1.0));
+                    }
                     for m in &mut self.mobs {
                         let d = m.p - here;
                         if d.length() < r && m.hp > 0.0 && m.kind != Kind::Wheelbearer {

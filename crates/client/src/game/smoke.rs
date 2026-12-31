@@ -83,6 +83,10 @@ pub struct Smoke {
     groups: u32,
     /// Together with a friend: when the bell is rung next, and what has been seen of each other.
     ring_in: f32,
+    /// For a film: the bowl is full and emptied in these seconds (`--pour=12.5,30`).
+    pours: Vec<f32>,
+    /// Friends do it together every ten seconds (`--pour=again`), not only once.
+    again: bool,
     cloak: u8,
     /// A dodge has been pressed in this frame.
     pressed: bool,
@@ -332,6 +336,10 @@ impl Smoke {
             least: 1.0,
             groups: 0,
             ring_in: f32::MAX,
+            again: args.get("pour").is_some_and(|l| l == "again"),
+            pours: args.get("pour").map_or(vec![], |l| {
+                l.split(',').filter_map(|s| s.parse().ok()).collect()
+            }),
             cloak: num("cloak", 0.0) as u8,
             pressed: false,
             turned: None,
@@ -446,7 +454,22 @@ impl Smoke {
         let mut i = self.playing.then(|| self.bot.think(1.0 / 60.0, c, h, m))?;
         if self.ring_in < 1.2 {
             // (Nothing else in hand just before.)
-            (i.attack, i.skill, i.toll) = (false, None, self.ring_in <= 0.0);
+            let now = h.bell >= 100.0 && (-0.05..=0.0).contains(&self.ring_in);
+            (i.attack, i.skill, i.toll) = (false, None, now);
+        }
+        // (For a film they stand apart, so that one sees what lies between them.)
+        let other = m.friends.values().find(|f| f.state.is_some());
+        if let Some(f) = other.filter(|_| self.again && (-1.0..2.6).contains(&self.ring_in)) {
+            let apart = h.pos - f.pos;
+            i.go = if apart.len() < 7.5 && self.ring_in > 0.0 {
+                knell_sim::V2 {
+                    x: if apart.x < 0.0 { -1.0 } else { 1.0 },
+                    z: 0.15,
+                }
+            } else {
+                knell_sim::V2::ZERO
+            };
+            (i.attack, i.skill) = (false, None);
         }
         let down = m
             .friends
@@ -1929,17 +1952,19 @@ impl Smoke {
         };
         // Both ring when the clock of the world says so.
         let to = 10.0 - (m.now / 1000.0 % 10.0) as f32;
-        let ready = self.together > 4.0 && !self.seen.contains("peal") && !r.hero.downed;
+        let once = !self.seen.contains("peal") || self.again;
+        let ready = self.together > 4.0 && once && !r.hero.downed;
         self.ring_in = match to {
             _ if !ready => f32::MAX,
-            t if t > 9.6 => 0.0,
+            t if t > 9.9 => 0.0,
+            t if t > 9.1 => -0.5,
             t => t,
         };
-        if ready && !(1.0..9.9).contains(&to) {
+        if ready && to < 1.0 {
             r.hero.bell = 100.0;
         }
         let quiet = r.calm > 1.0 && f.pos.dist(r.hero.pos) < 6.0;
-        let falls = role == Role::Join && self.seen.contains("peal") && quiet;
+        let falls = role == Role::Join && self.seen.contains("peal") && quiet && !self.again;
         let fallen = f.info.downed;
         if fallen {
             self.seen.insert("friend down");
@@ -1972,7 +1997,7 @@ impl Smoke {
             self.seen.insert("helped");
             self.shot("lift");
         }
-        let peal = |b: &(String, String, f32)| b.0 == "A peal!" && b.2 > 0.12;
+        let peal = |b: &(String, String, f32)| b.0 == "A feast!" && b.2 > 0.12;
         if g.hud.banner.as_ref().is_some_and(peal) {
             self.seen.insert("peal");
             self.shot("peal");
@@ -1982,6 +2007,17 @@ impl Smoke {
     /// While the bot plays: is everything as it should be, and is this a moment for a picture?
     fn watch(&mut self, g: &mut Game, dt: f32) {
         self.be_a_friend(g);
+        let at = self.pours.iter().map(|p| p - self.t);
+        if let (Some(to), Some(r)) = (at.clone().find(|d| (-0.9..1.2).contains(d)), &mut g.run) {
+            // (Nothing else in hand while it runs out.)
+            self.ring_in = if to < 0.0 { (to - 0.05).min(-0.06) } else { to };
+            if (0.0..0.5).contains(&to) {
+                r.hero.bell = 100.0;
+            }
+            if to < 0.0 && r.hero.bell >= 100.0 {
+                self.ring_in = 0.0;
+            }
+        }
         let Some(r) = &g.run else {
             return self.end(g, Err("the game is gone".into()));
         };
@@ -2506,7 +2542,7 @@ impl Smoke {
                     "penitent/telegraph",
                     "wheelbearer/intro",
                     "wheelbearer/telegraph",
-                    "bell/toll_full",
+                    "house/pour",
                     "world/gate",
                     "music/cloister_explore",
                     "music/cloister_combat",

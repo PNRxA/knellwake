@@ -1,0 +1,188 @@
+# Hunger instead of bells: the words (a proposal)
+
+Nothing in here is built but a draft of the attack (branch `hunger`). The name of the game, its ids, file names and launcher entry stay.
+
+## The story
+Every evening supper was laid for the dead of Orrow Vale, at seven tables, each with one cup that was filled and never drunk by the living. The dead lay still. One winter night the
+seven cups were gone and the tables bare, and by morning somebody was at the kitchen window. They do not rage. They queue. They have come to eat, and nobody has laid for them.
+
+You are the last **warden**, and wardens are **sin-eaters**: one sits down by the dead with a plain **wooden bowl** and takes in what they could not leave behind, so that nobody else has to.
+Each blow that lands puts some of it in the bowl. What is in there is dark, it glows a little, and no warden has ever said what it tastes of. When the bowl is full it has to go
+somewhere: that is the **Pouring**. Two who pour as one have, for a moment, a table: the **Feast**.
+
+You go from table to table. Where a cup was thrown, somebody has grown around it and cannot be filled; you take it back. Everybody you meet wants the tables laid again, except the dead, and
+little by little they say why: ***the supper never fed us. It only kept us quiet.*** Someone in a grey cloak is always one step ahead, lights fires and leaves food. In act 4 you see
+a face, in act 6 you walk side by side, in act 7 you fight: the **Cupbearer**, a warden who listened to the dead once, and cleared the tables. The end: all seven are laid one last time, and this
+time the living sit down as well. A farewell and not a sop. In the morning the plates are empty, and nobody is at the window.
+
+* **1, the Cloister**: the great table of Saint Ebb is bare, and its cook, who turned the spit for forty years, is bound to the wheel of it. Bread queue, kettle and *Six Spoons* need no change.
+* **2, Rowanfall**: a harvest nobody brought in. Old Harrow sows, and what comes up is hungry. Jory lays one place more each evening. The Reeve takes his tithe of an empty barn.
+* **3, Saltmere**: a table under water, and a woman who calls the sea to it. The drowned were never laid for: nobody knew how many.
+* **4, the Glasshouse**: Mother Vetch lost a child and will never let anything go unfed again. **5, the Kilns**: the seven cups were fired here, and here it is said aloud what they do.
+* **6, Hartsnow**: the dead were brought down over the pass for a last meal. The first who heard them still stands in the snow. **7, the Underhall**: a dining hall that hangs
+  upside down under the world, laid for everybody who ever died here.
+
+Tone: dark and dry (*"We're not here for you, dear. Is there soup?"*). Nobody eats anybody, and no jokes about it.
+
+## The ten that matter most
+| Old | New | Instead, if you like it better |
+| --- | --- | --- |
+| the Toll | **the Pouring** (verb: pour; button "Pour!") | the Spill |
+| the peal | **the Feast** (*You and Bryn shared a table*) | the Long Table |
+| the hand bell | **the bowl** | the dish |
+| the seven clappers | **the seven cups** | the seven ladles |
+| the seven bells | **the seven tables** | the seven suppers |
+| The Belfry Court | **The High Table** | The Supper Court |
+| the wheel of the great bell | **the great spit** | the great quern (mill) |
+| the Ringer (last boss) | **the Cupbearer** | the Steward |
+| The Undertower | **The Underhall** | The Cold Kitchen |
+| The Eighth Bell (tier, node) | **The Eighth Cup** | One Place More |
+
+## Places
+| Act | Old | New |
+| --- | --- | --- |
+| 1 | Saint Ebb's Cloister, *Its bell is silent.* | the same, *Its table is bare.* |
+| 1 | the bell walk (`bell_walk`) | the cellarer's walk |
+| 1 | The Belfry Court, *Three frames, and one great wheel.* | The High Table, *Three trestles, and one great spit.* |
+| 1 | the ringers' yard; belfry stair | the scullery yard; the kitchen stair |
+| 1 | wayside bell (`wayside_bell`) | wayside table: a stone slab with a hollow in it |
+| 2 | (none) toll gate, toll cottage, toll board | stay: a toll here is money, and the Reeve's |
+| 3 | The Bell Chapel, *Something below is ringing by itself.* | The Low Chapel, *Something below is laying the table by itself.* |
+| 3 | the bell shaft, fallen bell | the well shaft, the sunken table |
+| 5 | bell foundry; "where the seven bells were cast" | the cup kiln; "where the seven cups were fired" |
+| 7 | The Undertower; rope loft; under the bell (`under_bell`) | The Underhall; the plate loft; the head of the table |
+| 7 | hanging stair, last landing, counting room, hall of wardens | stay |
+
+## People and bosses
+| Act | Old | New |
+| --- | --- | --- |
+| all | wardens, "the bell people" (Jory) | wardens, "the bowl people" |
+| 1 | The Wheelbearer, bell keeper, *bound to what broke him* | keeps name and title; he was the cook, and it is the wheel of the spit |
+| 1 | *The first bell rings* (when a boss falls; second to fourth) | *The first table is laid* (second to fourth) |
+| 2 | The Reeve's own Toll (`own_toll`) | the Collection: both pans tipped out over the floor |
+| 3 | The Tidewife: a bell buoy for a head | a ship's copper for a head, its lid half open |
+| 5 | Bram Ostler, who cast the last bell; the Stoker's poker is the fifth clapper | who threw the last cup; the fifth cup hangs in the Stoker's door, white-hot |
+| 5 | The First Casting | The First Firing |
+| 6 | The Ninth Hart: a bell mouth for a throat, the clapper in it | a drinking horn for a throat, the cup frozen in it |
+| 7 | The Ringer: seven empty bell ropes round the waist; moves `call`, `clapper`, `last_call` | The Cupbearer: seven empty hooks at the belt; `offer`, `cup`, `last_orders` |
+| 7 | The Escapement; The Three | stay |
+
+## Enemies and elites
+| Act | Old | New |
+| --- | --- | --- |
+| 1 | Novice, wakes the others with a hand bell | beats a spoon on a pan |
+| 1 | burden *echoing* (a cracked bell mouth on the back) | **twice-served**: a stack of plates on the back; each attack falls a second time |
+| 1 | burden *Bellbound* (`Bellbound`) | **Gorged**: a cauldron chained round the neck; a Pouring bursts it |
+| 3 | Buoyman, hangs from his bell buoy; `clang` | hangs from a cask that floats; `slop` |
+| 5 | Miscast (a flawed bell on legs) | Misfired (a cracked crock on legs) |
+| 7 | Mute (swallows a Toll; `stolen_toll`) | Starveling (swallows a Pouring; `stolen_supper`) |
+| 7 | Hourkeeper, Counterweight, Winder, Ropewalker | stay |
+
+## Skills and the tree
+| Old | New | What it does stays |
+| --- | --- | --- |
+| branch Bell | branch **Bowl** | |
+| Ringing Steel (11) | Wet Steel | Cleave fills the bowl more |
+| Wide Note (12) | Wide Pour | reaches farther |
+| Struck Nail (13) | Loaded Nail | "...bursts, and throws those around it off balance" |
+| Echo (14) | Second Helping | the Pouring comes back after a second |
+| Standing Wave (15) | Full Belly | guarded and stronger afterwards |
+| Open Throat (16) | Deep Bowl | holds two |
+| Quickening (17), Sap (27) | stay; "charge the bell" becomes "fill the bowl" | |
+| The Eighth Bell (18) | The Eighth Cup | cracks everything |
+| a chime (what nodes and relics do) | a splash | |
+
+## Things, affixes, relics, charms
+| Old | New |
+| --- | --- |
+| rarity Ringing | Brimming |
+| Founder's Sword (a bell for a pommel) | Carver's Sword (a carving fork for a guard) |
+| Ringer's Gloves; Rope Gloves | Baker's Gloves; Rope Gloves stay |
+| affix "of the Ringer" | "of the Ladle" |
+| Broken Clapper (charm) | Chipped Cup |
+| A Pair of Bellows | stays (for a fire); "after the bell" becomes "after a Pouring" |
+| The First Clapper (relic) | The First Cup: a Pouring throws eight nails around you |
+| The Twice-Rung Sword | The Twice-Ground Sword |
+| Saint Ebb's Tooth, Gravedigger's Due, The Last Penny, The Reeve's Scale; act 3: Hood of the Ebb, Coat of the Flood, The Eel's Second Skin | keep their names; "rings like a small bell" becomes "splashes", "Ringing the bell" becomes "A Pouring", "for the bell" becomes "for the bowl", "the bell answers itself" becomes "the bowl fills itself again" |
+
+## Steps, events, errands
+| Act | Old | New |
+| --- | --- | --- |
+| 1 | The wayside bell | The wayside table |
+| 1 | The Mute Bell: *Ring yours beside it, three times, or once together* | The Dry Cup: *Pour yours beside it, three times, or once together* |
+| 1 | three bell frames, to bring him down from the bell | three trestles to be laid, to bring him down from the spit |
+| 1 | The bell rope (four lengths, for the lift) | The hoist rope |
+| 1 | The book on the casting of bells | *On the Laying of Tables, vol. II* |
+| 2 | *Ring them into the ground, one Toll each* (posts) | *Pour them into the ground, one bowl each* |
+| 2 | The Second Clapper | The Second Cup |
+| 3 | The Drowned Bell; The Third Clapper (`act3-later`) | The Drowned Table; The Third Cup |
+| 3 | three bells answer each other | three tables light up, one after another, far apart |
+| 5 | The Last Firing: a small bell in its mould | the same, a small cup in the kiln |
+| 7 | The Eighth Rope | The Eighth Place |
+| 7 | The last peal, seven Tolls | The last supper laid, seven Pourings ("The Last Sitting": the plain name of the famous picture is better left alone) |
+
+Lines that show the tone (about 45 are to be written; these are samples):
+| Who | Old | New |
+| --- | --- | --- |
+| Osk | Ring your bell when he is close, and hit him when it cracks. | Empty your bowl when he is close, and hit him when it cracks. |
+| Osk | He was the bell keeper. He used to give me apples. I should like you to be quick. | He was the cook. He used to give me apples. I should like you to be quick. |
+| Tamsin | You're the bell I heard. It's cracked. | You're the one with the bowl. It's cracked. Don't look at me like that, I collect cracked things. |
+| A letter | the bell has not been rung for nine days and Grandmother is at the window | nobody has laid for nine days and Grandmother is at the window. She does not knock. She only wants to know if we have eaten. |
+| Kitchen rules | Ring for the living at noon. Ring for the others at dusk. | Lay for the living at noon. Lay for the others at dusk. Never the other way round. |
+| A keeper's note | The clapper is gone. Not broken: gone. | The cup is gone. Not broken: gone. Washed, dried, and the cloth folded, as we were taught to. |
+| Infirmary | Bed four sits up at night and asks for the bell. | Bed four sits up at night and asks what's for supper. Bed four has been empty since Lent. |
+| Cargo list | Six bells, five clappers. | Six cloths, five cups. The sixth shipped separately, by a gentleman in grey, who carried it himself. |
+| The Cupbearer | Do you know what they hear? / I took it out so they could sleep. / Then ring it better than I did. | Do you know what they were given? / I cleared the table so they would say it. / Then lay it better than I did. |
+
+## Words of the interface
+| Old | New |
+| --- | --- |
+| Seven bells are silent. Carry the eighth. | Seven tables are bare. Bring a bowl. |
+| "Toll!", "Toll the bell" (keys) | "Pour!", "Empty the bowl" |
+| {toll} rings your bell | {pour} empties your bowl |
+| A peal! You and Bryn rang as one | A feast! You and Bryn shared a table |
+| ...or ring a peal. | ...or pour with you. |
+| charge for the bell; room in the bell | fills the bowl; room in the bowl |
+| Saved by the bell, this once | Not yet. There is still some in the bowl |
+| tier The Eighth Bell | tier The Eighth Cup |
+| README: The bells that kept the dead asleep have gone silent. | Nobody has laid supper for the dead, and they have come to ask. |
+
+## What is saved or sent, and how it goes over
+* **By number, nothing to do**: things, relics, affixes, nodes of the tree, areas in `ways` and `quiet`, tiers. The number stays, only `key` and `name` change.
+* **By name in a warden's file** (`Save::story`, `Character::heard`, `Character::seen`): `belfry_court/...`, `bell_chapel/...`, `cloister/mute_bell`, `*/way_bell`, `threshing_hill/clapper`,
+  `*/frames`, `*/rope`, and the diary's `act1/osk_bell*`, `act1/osk_belfry`, `act1/way_bell`, `act2/clapper` and so on; areas in `seen`. One table old -> new in `knell-sim`, used when a file
+  is read; also behind the tier (`1:belfry_court/frames`). `SAVE_VERSION` goes up. An old file is kept beside it, as always. A test reads a warden of 0.1.2 at the end of act 2.
+* **Settings**: the button is saved as `Toll`. `#[serde(alias = "Toll")]` on the new name, or somebody's own keys are gone.
+* **On the net**: `ClientMsg::Toll`, `ServerMsg::Toll` and `Peal`, `PlayerSnap::bell` go by position, so names cost nothing, but keys of areas and content are checked against each other
+  (host and guest need the same version, as today). `PROTOCOL_VERSION` goes up once, with the first slice.
+* **Tapes** in `crates/client/tests/tapes` are to be looked at once: they hold numbers, but the maps they were made on must not move.
+* Not touched: `knell-*` crates, `knellwake` files, folders, app id. A 'toll' that is money, and `bellows`, are no bells.
+
+## What has to be made anew
+* **Sounds: 65 to 70.** 56 in `tools/audiogen/build.py` are built on recordings of bells (`hand`, `tower`, `weak`...), among them quiet ones nobody thinks of: confirm, learn, waypoint, drops, level.
+  Another 10 or so have a bell in their own recording (novice, buoyman, `bell_missing`, `hero/downed`). About 8 new raw recordings (a wooden bowl struck, a low hum of a wet rim, pouring, cloth, spoons,
+  cups together) carry most of them, since the rest is mixed by the script.
+* **Music: 0 or 1 of 54.** All prompts already forbid bells and chimes. `belfry_explore` and `belfry_combat` only change their names. All 54 should be listened to once.
+* **Models: 11** (`bell`, `bell_clapper`, `bell_far`, `bell_frame`, `bell_shard`, `greatbell`, `wayside_bell`, `nv_bell`; act 3 `bo_bell`, `tide_bell`, `net_of_bells`), and changes to 5: founder's sword,
+  ringer's gloves, the Wheelbearer's wheel, the heap of elites' burdens, the Tidewife's head. `toll_arm`, `toll_bar`, `toll_booth`, `toll_post` stay.
+* **Icons: about 9**; the cover, the launcher picture and the film of 0.1.1 (two of its captions speak of bells, and it shows the old ring).
+
+## Order: 8 slices, each leaves the game green
+1. **The attack**: this draft made good (own sounds, chimes as small splashes, `--soft` measured, small Pourings of friends quieter); words in code from `toll`, `peal`, `bell` to `pour`, `feast`, `bowl`. Protocol up.
+2. **Saved names**: the table old -> new and its test, *before* any key in the data changes. Then the keys of areas, events and texts.
+3. **Words of acts 1 and 2 and the interface**: texts, tree, things, foes, README, PLAYING.
+4. **Models and icons of acts 1 and 2**, with the maps they stand in (cloister, high table, lych lane).
+5. **Sounds** (8 recordings, about 65 built), then the listening.
+6. **Act 3**: main and both branches, words, 3 models, the Tidewife's head. The two branches are brought up to date first.
+7. **Plans**: CAMPAIGN, CONTENT, DESIGN, AUDIO, ASSETS, for acts 4 to 7; cover, launcher, film.
+8. **The test that looks for old words** (all of git but names, `bellows`, toll as money), and a whole run through acts 1 and 2 with an old warden, alone and as two.
+
+Slices 1 to 3 are about half of the work; 4 and 5 a third.
+
+## Risks
+* **A warden loses a step** and stands before a gate that stays shut. Hence slice 2 on its own, with real old files.
+* **The branches of act 3** touch the same lines of `foes.json`, `loot.json` and `hero.rs`: they have to be merged up before slice 3, or by hand later.
+* **Sound tells things**: that the bowl is full, a tide turns, a novice calls. A new sound has to be as clear as a bell was, which is hard: bells cut through a fight.
+* **Dark wine on dark ground**: the pale rim carries it. Purple is also the mourners' cloth and act 7's nothing; act 7 has to be looked at when it is made.
+* **Too much food.** One joke in a place is enough; most names in here have none on purpose.
+* A sin-eater and a cupbearer are old folk words and free; nothing is taken from another game. Before the store page: a search for the final names.

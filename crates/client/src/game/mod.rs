@@ -1514,7 +1514,7 @@ impl Game {
         r.weak -= dt;
         if input.toll && r.hero.bell < 100.0 && r.weak <= 0.0 && !r.hero.downed {
             r.weak = 0.8;
-            self.stage.hear("bell/toll_weak", 1.0, None);
+            self.stage.hear("hero/hit_wood", 1.3, None);
         }
         let c = self.content.clone();
         let deals = r.hero.save.deals.clone();
@@ -1813,7 +1813,7 @@ impl Game {
         let Some(r) = &mut self.run else { return };
         let full = r.hero.bell >= 100.0;
         if full && !r.bell {
-            self.stage.hear("bell/toll_ready", 1.0, None);
+            self.stage.hear("pitcher_monk/swell", 1.2, None);
         }
         r.bell = full;
         let still = self.settings.reduced_flash;
@@ -1845,7 +1845,7 @@ impl Game {
         if fight
             && let Some(b) = &mut self.hud.banner
             && b.2 > 0.0
-            && !matches!(b.0.as_str(), "A peal!")
+            && !matches!(b.0.as_str(), "A feast!")
         {
             b.2 = b.2.max(3.6);
         }
@@ -2331,7 +2331,7 @@ impl Game {
                 Some(f) => (
                     "You are down".into(),
                     format!(
-                        "{} can help you up ({:.0} m away), or ring a peal. There is no hurry",
+                        "{} can help you up ({:.0} m away), or pour with you. There is no hurry",
                         f.info.sheet.name,
                         f.pos.dist(h.pos)
                     ),

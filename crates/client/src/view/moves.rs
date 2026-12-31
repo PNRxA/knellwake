@@ -1443,7 +1443,7 @@ static NOVA: Move = Move {
     plant: true,
     cues: &[(0.90, Cue::Dust(1.4))],
 };
-/// the hand bell goes up, swings back behind the head and is rung with the whole body
+/// the bowl goes up from the belt, brim-full, over the head, and is emptied before the feet with the whole body
 static TOLL: Move = Move {
     clip: "Idle",
     keys: &[(0.0, 0.2), (1.0, 0.6)],
@@ -1484,13 +1484,13 @@ static TOLL: Move = Move {
             Rot(UpperL),
             &[
                 z(0.0),
-                k(0.22, -60.0, 0.0, 20.0, Io),
-                k(0.40, -196.0, 0.0, 14.0, Io),
-                k(0.50, -86.0, 0.0, 6.0, In),
-                k(0.60, -112.0, 0.0, 6.0, Out),
-                k(0.70, -90.0, 0.0, 6.0, Io),
-                k(0.80, -104.0, 0.0, 6.0, Io),
-                z(1.1),
+                k(0.16, -40.0, 0.0, 14.0, Io),
+                k(0.34, -158.0, 0.0, 12.0, Io),
+                k(0.42, -160.0, 0.0, 12.0, Io),
+                k(0.50, -72.0, 0.0, 10.0, In),
+                k(0.66, -58.0, 0.0, 14.0, Out),
+                k(0.98, -62.0, 0.0, 14.0, Io),
+                z(1.22),
             ],
         ),
         (

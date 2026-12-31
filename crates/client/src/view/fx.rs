@@ -310,13 +310,26 @@ struct Toll {
     peal: bool,
     node: Gd<MeshInstance3D>,
 }
+/// So long the floor stays wet.
+const DRIES: f32 = 2.6;
 impl Toll {
-    /// How far it has come: fast out of the bell, slower as it spreads.
+    fn long(&self) -> f32 {
+        0.62 + 0.05 * self.r
+    }
+    /// How far it has come: fast out of the bowl, slower as it spreads.
     fn front(&self) -> f32 {
-        let u = self.t / (0.62 + 0.05 * self.r);
-        self.r * (1.0 - (1.0 - u.min(1.0)).powf(1.9)) + (u - 1.0).max(0.0) * 1.5
+        let u = self.t / self.long();
+        self.r * (1.0 - (1.0 - u.min(1.0)).powf(1.9)) + (u - 1.0).max(0.0) * 0.3
     }
 }
+/// Two who pour as one: a table laid between them, for a moment.
+struct Feast {
+    t: f32,
+    /// what stands there, its place, how it is turned, and when its cup goes up (below 0: it has none)
+    set: Vec<(Gd<MeshInstance3D>, V3, f32, f32)>,
+    along: Vec<V3>,
+}
+const FEAST: f32 = 1.9;
 struct Beam {
     id: u32,
     p: V3,
@@ -417,6 +430,7 @@ pub struct Fx {
     warnings: Vec<Warning>,
     novas: Vec<Nova>,
     tolls: Vec<Toll>,
+    feasts: Vec<Feast>,
     beams: Vec<Beam>,
     rolling: Vec<Rolling>,
     next: u32,
@@ -523,6 +537,7 @@ impl Fx {
             warnings: vec![],
             novas: vec![],
             tolls: vec![],
+            feasts: vec![],
             beams: vec![],
             rolling: vec![],
             next: 1,
@@ -1746,31 +1761,27 @@ impl Fx {
             n.quiet = true;
         }
     }
-    /// The ring of sound of the hand bell; `peal` when two wardens ring together.
+    /// The bowl is emptied: a dark wave in a ring. `peal` when two wardens pour as one.
     pub fn toll(&mut self, p: V3, r: f32, peal: bool) {
         let mat = self.toll_mat.clone();
         let mut node = self.floor_disc(&mat, p);
         for (k, v) in [
-            ("size", r + 0.4),
-            ("ramp", f32::from(self.a.ramp.gold)),
+            ("size", r + 1.1),
+            ("ramp", f32::from(self.a.ramp.plumcloth)),
+            ("foam", f32::from(self.a.ramp.shell)),
+            ("front", 0.0),
             ("peal", f32::from(u8::from(peal))),
             ("cool", f32::from(u8::from(self.soft))),
+            ("seed", self.rng.range(0.0, 90.0).floor()),
         ] {
             param(&mut node, k, v);
         }
-        let gold = self.a.ramp.gold;
-        let up = p + V3::new(0.0, 1.9, 0.0);
-        self.rays(
-            up,
-            if peal { 14 } else { 8 },
-            0.25,
-            if peal { 2.2 } else { 1.3 },
-            2.0,
-            gold,
-            0.2,
+        self.drops(
+            p + V3::new(0.0, 0.2, 0.0),
+            if peal { 26 } else { 14 },
+            2.6,
+            2.4,
         );
-        self.twinkle(up, 8, 0.6, gold);
-        self.dust(p, 14, 0.6, 7.0, false);
         self.trauma = (self.trauma + if peal { 0.6 } else { 0.35 }).min(1.0);
         self.tolls.push(Toll {
             last: 0.0,
@@ -1780,6 +1791,110 @@ impl Fx {
             peal,
             node,
         });
+    }
+    /// Drops of it, dark ones and pale ones: `out` along the floor, `up` into the air.
+    fn drops(&mut self, p: V3, n: usize, out: f32, up: f32) {
+        let (dark, pale) = (self.a.ramp.plumcloth, self.a.ramp.shell);
+        for i in 0..n {
+            let b = self.rng.ball();
+            let v = V3::new(b.x * out, up * self.rng.range(0.4, 1.0), b.z * out);
+            let light = i % 3 == 0;
+            let o = Look {
+                g: 9.0,
+                l0: if light { 0.0 } else { -0.4 },
+                l1: -1.6,
+                ..LOOK
+            };
+            let life = self.rng.range(0.3, 0.6);
+            let f = if light { "dot1" } else { "dot2" };
+            self.part(p, v, f, if light { pale } else { dark }, life, o);
+        }
+    }
+    /// What runs over the lip of a bowl held at `p`, this frame.
+    pub fn runs_over(&mut self, p: V3, dt: f32) {
+        let (dark, pale) = (self.a.ramp.plumcloth, self.a.ramp.shell);
+        for k in 0..4 {
+            let o = V3::new((k as f32 - 1.5) * 0.055, 0.0, 0.0);
+            let foot = V3::new(p.x + o.x * 1.7, 0.02, p.z + 0.16);
+            let (ramp, l) = if k == 1 {
+                (pale, 5.6)
+            } else {
+                (dark, 3.4 - k as f32 * 0.4)
+            };
+            self.stroke(p + o, foot, 3.0, ramp, l);
+        }
+        if self.rng.unit() < dt * 40.0 {
+            self.drops(V3::new(p.x, 0.05, p.z + 0.16), 2, 1.4, 1.8);
+        }
+    }
+    /// True in the moment in which a front goes past `p`, and from where it comes.
+    pub fn laps(&self, p: V3) -> Option<(V3, bool)> {
+        self.tolls.iter().find_map(|t| {
+            let d = V3::new(p.x - t.p.x, 0.0, p.z - t.p.z);
+            let (r, now) = (d.length(), t.front());
+            (r > 0.5 && t.last < r && now >= r).then(|| (d / r, t.peal))
+        })
+    }
+    /// It meets somebody: it climbs up at them, breaks, and leaves a stain behind them.
+    pub fn licks(&mut self, p: V3, from: V3, wide: f32, much: bool) {
+        let (dark, pale) = (self.a.ramp.plumcloth, self.a.ramp.shell);
+        let side = V3::new(-from.z, 0.0, from.x);
+        let foot = p - from * (wide * 0.7) + V3::new(0.0, 0.03, 0.06);
+        for k in 0..if much { 9 } else { 6 } {
+            let o = side * (self.rng.range(-1.0, 1.0) * wide);
+            let tall = self.rng.range(0.35, 1.0) * if much { 1.2 } else { 0.85 };
+            let s = Stroke {
+                a: foot + o,
+                o: (V3::new(0.0, 1.0, 0.0) + from * 0.25).normalized_or_zero(),
+                len: tall,
+                w: self.rng.range(2.0, 4.0),
+                ramp: if k % 3 == 0 { pale } else { dark },
+                life: self.rng.range(0.25, 0.42),
+                t: 0.0,
+            };
+            self.strokes.push(s);
+        }
+        self.drops(
+            foot + V3::new(0.0, 0.3, 0.0),
+            if much { 8 } else { 5 },
+            1.6,
+            2.6,
+        );
+    }
+    /// The table of two who pour as one, from the one to the other.
+    pub fn feast(&mut self, a: V3, b: V3) {
+        const PIECE: f32 = 1.1;
+        let mut way = V3::new(b.x - a.x, 0.0, b.z - a.z);
+        let far = way.length();
+        // (Too near to each other for a table between them: it stands behind both.)
+        let (mid, n) = if far > 3.0 {
+            let n = ((far - 1.5) / PIECE).floor().clamp(1.0, 11.0) as usize;
+            (a + way * 0.5, n)
+        } else {
+            way = V3::new(1.0, 0.0, 0.0);
+            (a.lerp(b, 0.5) - V3::new(0.0, 0.0, 1.7), 4)
+        };
+        let way = way.normalized_or_zero();
+        let yaw = (-way.z).atan2(way.x);
+        let across = V3::new(-way.z, 0.0, way.x);
+        let (mut set, mut along) = (vec![], vec![]);
+        for i in 0..n {
+            let at = mid + way * ((i as f32 - (n as f32 - 1.0) * 0.5) * PIECE);
+            along.push(at);
+            set.push((self.spectre("feast_table", i), at, yaw, -1.0));
+            for (k, side) in [(0, -1.0f32), (1, 1.0)] {
+                let o = across * (side * 0.50) + way * (0.24 * side);
+                let turn = yaw
+                    + if side > 0.0 {
+                        0.0
+                    } else {
+                        std::f32::consts::PI
+                    };
+                let late = 0.12 + 0.05 * ((i * 2 + k) % 5) as f32;
+                set.push((self.spectre("feast_arm", i + 1), at + o, turn, late));
+            }
+        }
+        self.feasts.push(Feast { t: 0.0, set, along });
     }
     /// Loot on the floor, marked by a column of light. tier 0 plain, 1 rare, 2 of the bells.
     pub fn loot(&mut self, p: V3, tier: u8) -> u32 {
@@ -2293,56 +2408,82 @@ impl Fx {
             let u = q.t / (0.62 + 0.05 * q.r);
             let front = q.front();
             let was = std::mem::replace(&mut q.last, front);
+            let long = q.long();
             param(&mut q.node, "front", front);
-            param(&mut q.node, "gone", ((u - 0.72) / 0.6).clamp(0.0, 1.0));
-            if q.peal && u < 1.15 {
-                // The wave has a body: grass and dust stand up in it, and lean the way it goes.
-                let (mid, grass) = (q.p, self.a.ramp.dust);
-                let gold = self.a.ramp.gold;
-                let n = ((front - was).max(0.0) * 26.0).min(60.0) as usize + 8;
+            param(&mut q.node, "gone", ((u - 0.80) / 0.55).clamp(0.0, 1.0));
+            let dry = ((q.t - long * 0.6) / DRIES).clamp(0.0, 1.0);
+            param(&mut q.node, "dry", dry);
+            if u < 1.0 {
+                // The crest breaks here and there, and throws drops ahead.
+                let (mid, peal) = (q.p, q.peal);
+                let n = ((front - was).max(0.0) * if peal { 14.0 } else { 7.0 }).min(24.0) as usize;
                 for _ in 0..n {
                     let a = self.rng.range(0.0, TAU);
                     let o = V3::new(a.cos(), 0.0, a.sin());
-                    let at = mid + o * (front - self.rng.range(0.0, 1.3));
-                    let h = self.rng.range(0.25, 0.8) * (1.2 - u).max(0.2);
-                    let tip = at + V3::new(0.0, h, 0.0) + o * h;
-                    let ramp = if self.rng.below(3) == 0 { gold } else { grass };
-                    self.stroke(at, tip, 1.0, ramp, if self.soft { 2.6 } else { 4.4 });
+                    let h = if peal { 0.5 } else { 0.3 };
+                    self.drops(mid + o * front + V3::new(0.0, h, 0.0), 1, 1.2, 2.0);
                 }
-                if self.rng.unit() < dt * 30.0 {
-                    let a = self.rng.range(0.0, TAU);
-                    let at = mid + V3::new(a.cos(), 0.0, a.sin()) * front;
-                    self.dust(at, 2, 0.3, 2.0, true);
-                }
-                // Light travels with it, at eight places.
-                for k in 0..8 {
-                    let a = k as f32 * TAU / 8.0 + 0.4;
-                    let at = mid + V3::new(a.cos() * front, 0.6, a.sin() * front);
-                    let s = 2.2 * (1.15 - u) * if self.soft { 0.6 } else { 1.0 };
-                    self.light(at, 1.9, s, Hue::Candle, false);
+                if peal {
+                    // Light travels with it, at eight places.
+                    for k in 0..8 {
+                        let a = k as f32 * TAU / 8.0 + 0.4;
+                        let at = mid + V3::new(a.cos() * front, 0.6, a.sin() * front);
+                        let s = 1.3 * (1.1 - u) * if self.soft { 0.6 } else { 1.0 };
+                        self.light(at, 1.9, s, Hue::White, false);
+                    }
                 }
             }
+            // It glows, but faintly: the floor before it is lit, not the whole place.
             let q = &self.tolls[i];
-            let (p, r, s) = (q.p, front, if q.peal { 3.4 } else { 2.6 });
-            let s = s
+            let s = if q.peal { 1.5 } else { 1.1 }
                 * (1.0 - (u / 1.3).clamp(0.0, 1.0))
                 * if self.soft {
                     0.6 * (q.t / 0.12).min(1.0)
                 } else {
                     1.0
                 };
-            self.light(
-                p + V3::new(0.0, 1.2, 0.0),
-                (r * 0.9 + 1.0).min(7.0),
-                s,
-                Hue::White,
-                true,
-            );
+            let at = q.p + V3::new(0.0, 1.2, 0.0);
+            self.light(at, (front * 0.9 + 1.0).min(7.0), s, Hue::White, true);
         }
         self.tolls.retain_mut(|q| {
-            let on = q.t < (0.62 + 0.05 * q.r) * 1.34;
+            let on = q.t < q.long() * 0.6 + DRIES;
             if !on {
                 q.node.queue_free();
+            }
+            on
+        });
+        for i in 0..self.feasts.len() {
+            let f = &mut self.feasts[i];
+            f.t += dt;
+            let t = f.t;
+            let up = if self.soft { 0.35 } else { 0.16 };
+            let gone = ((t - FEAST + 0.55) / 0.55).clamp(0.0, 1.0);
+            let fade = (1.0 - t / up).max(gone).clamp(0.0, 1.0);
+            for (n, at, yaw, late) in &mut f.set {
+                n.set_visible(fade < 1.0);
+                param(n, "fade", fade);
+                let mut at = *at;
+                let mut lean = 0.0;
+                if *late >= 0.0 {
+                    // The cups go up, meet over the table, and stay there.
+                    let k = ((t - *late) / 0.28).clamp(0.0, 1.0);
+                    let k = 1.0 - (1.0 - k) * (1.0 - k);
+                    at.y = 0.72 + 0.52 * k;
+                    lean = -0.34 * k;
+                }
+                let turn =
+                    Basis::from_axis_angle(V3::UP, *yaw) * Basis::from_axis_angle(V3::RIGHT, lean);
+                n.set_global_transform(Transform3D::new(turn, at));
+            }
+            let s = (1.0 - fade) * if self.soft { 1.1 } else { 2.0 };
+            for at in f.along.clone().into_iter().step_by(2) {
+                self.light(at + V3::new(0.0, 1.1, 0.0), 2.6, s, Hue::Candle, false);
+            }
+        }
+        self.feasts.retain_mut(|f| {
+            let on = f.t < FEAST;
+            if !on {
+                f.set.iter_mut().for_each(|s| s.0.queue_free());
             }
             on
         });

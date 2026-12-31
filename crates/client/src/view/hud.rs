@@ -698,7 +698,7 @@ impl Hud {
                 self.fill(o, x + 10.0, y + 14.0, hp, 2.0, col(RED, 1.0));
             }
             if m.bell {
-                self.icon(o, "bell", x + 107.0, y, 1.0, col(0xffffff, 1.0));
+                self.icon(o, "bowl_small", x + 108.0, y + 2.0, 1.0, col(0xffffff, 1.0));
             }
         }
     }
@@ -921,38 +921,23 @@ impl Hud {
             }
             self.centred(o, Face::Small, x + 12.0, y + 32.0, &s.key, col(DIM, 1.0));
         }
-        // the hand bell fills with sound
+        // the bowl fills
         let x = x0 + 26.0 * n + 6.0;
         let full = self.toll >= 0.995;
-        let sway = if full {
-            ((self.t * 9.0).sin() * 1.4).round()
+        let name = if full {
+            format!("bowl_over{}", (self.t * 3.0) as usize % 2)
         } else {
-            0.0
+            format!("bowl{}", (self.toll.clamp(0.0, 1.0) * 8.0) as usize)
         };
-        self.icon(
-            o,
-            "bigbell_dark",
-            x + sway,
-            y - 5.0,
-            1.0,
-            col(0xffffff, 1.0),
-        );
-        self.icon(
-            o,
-            "bigbell",
-            x + sway,
-            y - 5.0,
-            self.toll.clamp(0.0, 1.0),
-            col(0xffffff, 1.0),
-        );
-        let c = if full { GREEN } else { DIM };
+        self.icon(o, &name, x, y - 5.0, 1.0, col(0xffffff, 1.0));
+        let c = if full { GOLD } else { DIM };
         self.centred(
             o,
             Face::Small,
             x + 16.0,
             y + 32.0,
             &if full {
-                format!("{}  Toll!", self.bell_key)
+                format!("{}  Pour!", self.bell_key)
             } else {
                 self.bell_key.clone()
             },
