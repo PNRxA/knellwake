@@ -583,7 +583,10 @@ fn friends_can_be_in_different_areas() {
     w.drain();
     w.handle(ada, ClientMsg::Exit { exit: 0 });
     w.handle(ada, ClientMsg::Exit { exit: 200 });
-    assert!(w.drain().is_empty(), "too far from it");
+    // Too far from it: she stays, and hears that it was no use.
+    let no = |m: &(Recipient, ServerMsg)| m.1 == ServerMsg::No(No::Unable) && m.0.includes(ada);
+    let out = w.drain();
+    assert!(out.len() == 2 && out.iter().all(no), "{out:?}");
     stand(&mut w, ada, v2(18.0, 5.0));
     w.handle(ada, ClientMsg::Exit { exit: 0 });
     let out = w.drain();
@@ -610,7 +613,8 @@ fn friends_can_be_in_different_areas() {
     stand(&mut w, ada, v2(18.0, 5.0));
     w.drain();
     w.handle(ada, ClientMsg::Exit { exit: 0 });
-    assert!(w.drain().is_empty());
+    let out = w.drain();
+    assert!(out.len() == 1 && out.iter().all(no), "{out:?}");
 }
 
 #[test]

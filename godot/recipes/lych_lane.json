@@ -63,6 +63,6 @@
   "strewn": [ { "mesh": "tree", "r": 0.55, "n": 18 }, { "mesh": "tree_b", "r": 0.55, "n": 16 }, { "mesh": "stump", "r": 0.5, "n": 6 }, { "mesh": "haycock", "r": 1.1, "n": 5 }, { "mesh": "grave0", "r": 0.4, "n": 5 } ],
   "finds": { "chest": 5, "shrine": 2, "note": 4, "gold": 9, "pot": 14 },
   "notes": ["act1/note_coachman", "act1/note_milestone", "act1/note_farm", "act1/note_gallows"],
-  "ways": [ { "place": "gate", "to": "gatehouse", "arrive": [6, 24], "after": ["shrine_1", "shrine_2", "shrine_3", "last"] } ],
+  "ways": [ { "place": "gate", "to": "gatehouse", "door": [63.2,15,68.8,15,0.8], "arrive": [6, 24], "after": ["shrine_1", "shrine_2", "shrine_3", "last"] } ],
   "art": { "wetness": 0.03, "weather": { "rain": 55 } }
 }

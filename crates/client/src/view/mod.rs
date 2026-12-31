@@ -42,6 +42,7 @@ pub mod pose;
 pub mod talk;
 pub mod topple;
 mod warned;
+pub mod ways;
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -672,6 +673,12 @@ impl View {
     pub fn gates(&mut self, open: u32, now: bool) {
         if let Some(a) = &mut self.area {
             a.open(open, now);
+        }
+    }
+    /// The doors to other maps: the wall, where one stands before it, how it stands. Every frame.
+    pub fn ways(&mut self, all: &[([f32; 5], [f32; 2], ways::Door)]) {
+        if let Some(a) = &mut self.area {
+            a.ways(all);
         }
     }
     /// Break off what the figure is doing.

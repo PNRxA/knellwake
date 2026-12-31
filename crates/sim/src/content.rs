@@ -1547,6 +1547,24 @@ pub struct ExitDef {
     pub arrive: V2,
     #[serde(default)]
     pub after: Vec<String>,
+    /// The door that leads there, solid at all times: x1, z1, x2, z2, thickness. Whoever may go on is
+    /// led on by a press, and nobody walks through it. None: a way without a door.
+    pub door: Option<[f32; 5]>,
+}
+
+impl ExitDef {
+    /// Whether somebody at `p` can go through, give or take `slack`.
+    pub fn near(&self, p: V2, slack: f32) -> bool {
+        let at = V2 {
+            x: self.at[0],
+            z: self.at[1],
+        };
+        let door = self.door.map(|d| {
+            let (a, b) = (V2 { x: d[0], z: d[1] }, V2 { x: d[2], z: d[3] });
+            p.dist(crate::geom::on_segment(p, a, b)) - d[4] / 2.0
+        });
+        p.dist(at) < self.at[2] + slack || door.is_some_and(|d| d < slack)
+    }
 }
 
 /// Something that comes down now and then near players in its zone. Hurts enemies too.
@@ -1776,6 +1794,11 @@ impl Content {
     /// What stands behind the key of a text. (Older areas have the words themselves in its place.)
     pub fn said(&self, key: &str) -> Option<&Said> {
         self.texts.get(key)
+    }
+
+    /// The kind of enemy with this key.
+    pub fn foe_named(&self, key: &str) -> Option<&FoeDef> {
+        self.foe_index(key).map(|i| &self.foes[i])
     }
 
     /// The words of an event's name or text.

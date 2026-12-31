@@ -1093,27 +1093,34 @@ impl World {
         }
     }
 
+    /// Whoever asks is led on, or hears that they are not.
     fn exit(&mut self, id: PlayerId, exit: usize) {
+        if !self.leads_on(id, exit) {
+            self.tell(id, ServerMsg::No(knell_protocol::No::Unable));
+        }
+    }
+
+    fn leads_on(&mut self, id: PlayerId, exit: usize) -> bool {
         let c = self.content.clone();
         let Some(p) = self.seats[usize::from(id.0)]
             .as_ref()
             .filter(|p| !p.info.downed)
         else {
-            return;
+            return false;
         };
         let (from, pos) = (p.area, p.pos);
         let Some(e) = c.areas[from].def.exits.get(exit) else {
-            return;
+            return false;
         };
         let to = c.leads(&e.to).map(|a| a.def.id);
         let Some(to) = c.areas.iter().position(|a| Some(a.def.id) == to) else {
-            return;
+            return false;
         };
-        let near = pos.dist(crate::geom::v2(e.at[0], e.at[1])) < e.at[2] + 1.5;
-        if !near || !e.after.iter().all(|k| self.run(from).cleared(k, &c)) {
-            return;
+        if !e.near(pos, 1.5) || !e.after.iter().all(|k| self.run(from).cleared(k, &c)) {
+            return false;
         }
         self.go(id, to, e.arrive);
+        true
     }
 
     /// Player `seat` has found something. What is in it is for everybody near.

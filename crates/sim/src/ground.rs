@@ -72,6 +72,7 @@ impl Ground {
         let mut solid = def.block.clone();
         solid.extend(def.props.iter().map(crate::content::PropDef::body));
         solid.extend(def.topples.iter().map(crate::content::ToppleDef::foot));
+        solid.extend(def.exits.iter().filter_map(|e| e.door).map(Shape::Wall));
         let mut g = Self::measure(def, &solid);
         if !def.water.is_empty() || !def.rails.is_empty() || !def.perches.is_empty() {
             let air = std::mem::take(&mut g.dist);
