@@ -13,7 +13,7 @@ const AGAIN: f32 = 0.2;
 
 #[derive(Default)]
 pub struct Guide {
-    follow: Follow,
+    pub follow: Follow,
     ways: Ways,
     /// The present step, as every map shows it.
     pub next: Option<Next>,

@@ -1691,10 +1691,7 @@ impl Game {
             self.chart.old = true;
             r.save_in.get_or_insert(8.0);
         }
-        if by_hand
-            && self.screen == Screen::None
-            && self.buttons.hits(&self.settings.keys, Action::Errand)
-        {
+        if self.screen == Screen::None && self.buttons.hits(&self.settings.keys, Action::Errand) {
             let (m, me) = (&r.session.mirror, r.hero.pos);
             let words = self.guide.turn(&c, m, me, &self.built, &r.seen);
             self.stage.news.push((words, GOLD));

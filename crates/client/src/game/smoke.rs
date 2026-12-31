@@ -84,8 +84,9 @@ pub struct Smoke {
     groups: u32,
     /// Together with a friend: when the bell is rung next, and what has been seen of each other.
     ring_in: f32,
-    /// The world's clock when that was last looked at, in seconds.
-    rang: f64,
+    /// The world's clock and ours when that was last looked at, in seconds; and how long nothing else is begun before it.
+    rang: (f64, f32),
+    hush: f32,
     cloak: u8,
     /// A dodge has been pressed in this frame.
     pressed: bool,
@@ -336,7 +337,8 @@ impl Smoke {
             least: 1.0,
             groups: 0,
             ring_in: f32::MAX,
-            rang: 0.0,
+            rang: (0.0, 0.0),
+            hush: 1.2,
             cloak: num("cloak", 0.0) as u8,
             pressed: false,
             turned: None,
@@ -453,9 +455,10 @@ impl Smoke {
             return None;
         }
         let mut i = self.playing.then(|| self.bot.think(1.0 / 60.0, c, h, m))?;
-        if self.ring_in < 1.2 {
+        if self.ring_in < self.hush {
             // (Nothing else in hand just before.)
             (i.attack, i.skill, i.toll) = (false, None, self.ring_in <= 0.0);
+            i.dodge = false;
         }
         let down = m
             .friends
@@ -1822,12 +1825,20 @@ impl Smoke {
             48 => self.shot("stone_mirror"),
             // Running to the right, and in one frame round and away: by keys, then by the stick.
             49 => {
+                // (And the button for errands: of one that has been seen.)
+                if let Some(r) = &mut g.run
+                    && let Some(a) = g.content.area(r.session.mirror.area.area)
+                    && let Some(e) = a.def.events.iter().find(|e| !e.story)
+                {
+                    atlas::look_around(&mut r.seen, a, e.points[0]);
+                }
                 g.act(super::Do::Play);
                 g.buttons.down(Button::Key('D' as i32));
                 self.wait = 0.5;
             }
             50 => {
                 g.buttons.up(Button::Key('D' as i32));
+                self.press(g, Button::Key('F' as i32));
                 let to = if self.is_broken("turn") { 'D' } else { 'A' };
                 self.press(g, Button::Key(to as i32));
                 self.press(g, Button::Key(key::SPACE));
@@ -1835,6 +1846,10 @@ impl Smoke {
                 self.wait = 1.6;
             }
             51 => {
+                let words = g.guide.next.as_ref().map(|n| n.words.clone());
+                if !words.is_some_and(|w| w.starts_with("The wayside")) {
+                    return self.end(g, Err("the errand that was chosen is not shown".into()));
+                }
                 g.buttons.axis(0, 1.0);
                 self.wait = 0.5;
             }
@@ -1944,8 +1959,10 @@ impl Smoke {
             return;
         };
         // Both ring when the clock of the world says so.
-        let to = ring_in(self.rang, m.now / 1000.0);
-        self.rang = m.now / 1000.0;
+        let now = m.now / 1000.0;
+        let to = ring_in(self.rang.0, now);
+        self.hush = hush((now - self.rang.0) as f32, self.t - self.rang.1);
+        self.rang = (now, self.t);
         let ready = self.together > 4.0 && !self.seen.contains("peal") && !r.hero.downed;
         self.ring_in = if ready { to } else { f32::MAX };
         if ready && !(1.0..9.9).contains(&to) {
@@ -2487,7 +2504,7 @@ impl Smoke {
                         && self.together > 40.0
                         && all.iter().all(|s| self.seen.contains(s))
                 } else {
-                    !self.waits_for_end && guest_goes(self.friend[1], self.together)
+                    !self.waits_for_end && guest_goes(m.friends.is_empty(), self.together)
                 };
                 if let Some((t, xp)) = &mut self.left {
                     *t += dt;
@@ -2586,15 +2603,22 @@ const ESC_OR_START: [Button; 2] = [ESC, Button::Pad(6)];
 /// passed over: on a busy machine a frame takes half a second.)
 fn ring_in(before: f64, now: f64) -> f32 {
     // (A little longer than one frame: who has just struck can't ring at once.)
-    if (now / 10.0).floor() > (before / 10.0).floor() || now % 10.0 < 0.4 {
+    if (now / 10.0).floor() > (before / 10.0).floor() || now % 10.0 < 0.8 {
         0.0
     } else {
         (10.0 - now % 10.0) as f32
     }
 }
 
+/// So many seconds of the world before they ring nothing else is begun, or somebody is still in the middle of a blow. On a
+/// busy machine the world, which goes by the clock, is up to three times as fast as a warden, who goes by frames.
+fn hush(world: f32, ours: f32) -> f32 {
+    1.3 * (world / ours.max(0.001)).clamp(1.0, 3.5)
+}
+
 /// Whether a guest has had enough: when the host has, and goes. Never by a clock of their own: on a busy machine they were
 /// gone before anybody had fallen and been helped up, and the host waited for that in vain until the time was over.
+/// (A host who is only in another area has not gone.)
 fn guest_goes(host_left: bool, together: f32) -> bool {
     host_left && together > 8.0
 }
@@ -2613,11 +2637,13 @@ mod tests {
                 }
                 t += frame;
             }
-            assert!(rang.iter().all(|t| t % 10.0 <= frame.max(0.4) + 1e-6));
+            assert!(rang.iter().all(|t| t % 10.0 <= frame.max(0.8) + 1e-6));
             rang.dedup_by_key(|t| (*t / 10.0) as u32);
             assert_eq!(rang.len(), 6, "{frame}");
         }
         assert!((ring_in(18.0, 18.8) - 1.2).abs() < 1e-3);
+        assert_eq!(hush(0.016, 0.016), 1.3);
+        assert!(hush(0.4, 0.133) > 3.8 && hush(9.0, 0.016) < 4.6);
     }
 
     #[test]
