@@ -5,7 +5,7 @@ use godot::prelude::*;
 use super::shelves::{BAR, Region, Shelves};
 use crate::logic::buttons::{Button, Buttons, key};
 use crate::logic::tabs;
-use crate::view::hud::{BONE, BRASS, DIM, EDGE, Face, GOLD, Hud, INK, Op, PALE, PANEL, col};
+use crate::view::hud::{BONE, BRASS, DIM, EDGE, Face, GOLD, GREEN, Hud, INK, Op, PALE, PANEL, col};
 
 #[derive(Default)]
 pub struct Ui {
@@ -53,6 +53,10 @@ pub struct Ui {
     pub sounds: Vec<&'static str>,
     pub t: f32,
     pub pad: bool,
+    /// The mouse was moved last, not the focus.
+    hand: bool,
+    /// Tabs in which there is something new.
+    pub news: Vec<crate::logic::tabs::Tab>,
 }
 
 pub struct Pen<'a> {
@@ -88,6 +92,7 @@ impl Ui {
         self.moved = b.mouse_moved;
         self.click = b.was(Button::Mouse(1));
         self.held = b.is(Button::Mouse(1));
+        self.hand = (self.hand || self.moved) && !self.pad;
         if !self.held {
             self.drag = None;
         }
@@ -112,6 +117,7 @@ impl Ui {
                 self.go = dir;
             }
         }
+        self.hand &= self.go == (0, 0);
         self.accept = b.was(Button::Key(key::ENTER))
             || letters && b.was(Button::Key(key::SPACE))
             || b.was(Button::Pad(0));
@@ -150,6 +156,11 @@ impl Ui {
 
     pub fn in_region(&self) -> bool {
         self.region().is_some()
+    }
+
+    /// The focus is where somebody has led it by pad or keys. (Under a mouse it only passes by.)
+    pub fn leads(&self) -> bool {
+        !self.hand
     }
 
     /// How many things that can have the focus there are so far.
@@ -553,6 +564,10 @@ impl Pen<'_> {
             }
             let c = if i == open || over { BONE } else { DIM };
             self.centred(Face::Small, x + w / 2.0, y + 12.0, s, c);
+            if self.ui.news.iter().any(|t| t.name() == *s) {
+                self.fill(x + w - 8.0, y + 3.0, 5.0, 5.0, INK, 1.0);
+                self.fill(x + w - 7.0, y + 4.0, 3.0, 3.0, GREEN, 1.0);
+            }
         }
         self.hud.key(
             &mut self.o,

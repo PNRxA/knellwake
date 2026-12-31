@@ -17,6 +17,7 @@ use crate::logic::bag;
 use crate::logic::chart::Sheet;
 use crate::logic::settings::Settings;
 use crate::logic::signpost;
+use crate::logic::skills;
 use crate::logic::tabs::{Tab, turn_names, turned};
 use crate::net::State;
 use crate::view::hud::{BONE, BRASS, DIM, EDGE, Face, GOLD, GREEN, HOT, Hud, Op, PALE, PANEL, col};
@@ -51,7 +52,7 @@ pub fn tree(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
         return out.push(Do::Play);
     };
     let w = 456.0;
-    let (fx, fw) = window::frame(p, Tab::Skills, out);
+    let (fx, fw) = window::frame(p, Tab::Tree, out);
     let x = (fx + (fw - w) / 2.0).round();
     let (free, learned) = (hero.save.free_points(), &hero.save.learned);
     // (Points that are left when everything is learned are for nothing.)
@@ -142,21 +143,25 @@ pub fn tree(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
         p.fill(dx + 9.0, y, dw - 18.0, 1.0, BRASS, 1.0);
         y += 14.0;
         y += p.lines(dx + 9.0, y, dw - 18.0, &n.text, PALE) + 6.0;
+        // (What is about a skill does nothing while that is in no slot.)
+        if let Some(s) = skills::idle(f.content, &hero.save, &n.effects) {
+            y += p.lines(dx + 9.0, y, dw - 18.0, &s, DIM) + 6.0;
+        }
         let (word, c) = match (has, open.contains(&n.id)) {
             (true, _) => ("Learned", GOLD),
             (_, true) if free > 0 => ("Available", GREEN),
             (_, true) if !f.at_ease => ("Not while enemies are near", DIM),
             (_, true) => ("Needs a point", DIM),
-            _ => ("Learn a skill above it first", DIM),
+            _ => ("Learn what is above it first", DIM),
         };
         p.lines(dx + 9.0, y, dw - 18.0, word, c);
     }
     let price = hero.save.respec_price(f.content);
     let can = !learned.is_empty() && price <= hero.save.gold && f.at_ease;
-    if p.button_if(dx, 202.0, dw, &format!("Reset skills: {price} gold"), can) {
+    if p.button_if(dx, 202.0, dw, &format!("Reset the tree: {price} gold"), can) {
         let gold = hero.save.gold;
         out.push(Do::Go(Screen::Ask {
-            question: "Reset all skills?".into(),
+            question: "Reset the tree?".into(),
             warning: format!("You get all points back. It costs {price} of your {gold} gold."),
             yes: Box::new(Do::Forget),
             back: Box::new(Screen::Tree),

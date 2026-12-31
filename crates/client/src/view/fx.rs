@@ -20,6 +20,7 @@ use super::moves::Cue;
 use super::warned::{self, Rim};
 
 mod choir;
+mod crafts;
 mod harvest;
 mod salt;
 
@@ -399,6 +400,7 @@ pub struct Fx {
     /// times of the last impacts, for the reduced-flash budget
     struck: Vec<f32>,
     harvest: harvest::Harvest,
+    crafts: crafts::Crafts,
     nets: Vec<salt::Net>,
     spouts: Vec<salt::Spout>,
     /// pieces of the wall of water, and how many of them are used
@@ -511,6 +513,7 @@ impl Fx {
             charges: vec![],
             struck: vec![],
             harvest: harvest::Harvest::default(),
+            crafts: crafts::Crafts::default(),
             nets: vec![],
             spouts: vec![],
             breaker: vec![],
@@ -2054,6 +2057,7 @@ impl Fx {
         self.tick_harvest(dt);
         self.tick_nets(dt);
         self.tick_spouts(dt);
+        self.tick_crafts(dt);
         self.tick_falling(self.real);
         for (p, r, s, hue) in std::mem::take(&mut self.steady) {
             self.light(p, r, s, hue, false);

@@ -4,6 +4,7 @@
 //! the log), expects a friend who comes, is lost, and comes back. `--smoke=join --code-file=F`: joins. `--smoke=look`: pictures of
 //! the screens. Fixed steps and a fixed seed give the same pictures every time, as long as one plays alone.
 
+mod crafts;
 mod dealers;
 mod doors;
 mod tour;
@@ -114,6 +115,8 @@ pub struct Smoke {
     air: (usize, usize),
     /// Where tapes are, or are to go; those that are still to be played, or have been recorded; the inputs of the one that is on.
     tapes: String,
+    /// Shows all skills, one after the other.
+    bout: Option<crafts::Bout>,
     reels: Vec<String>,
     inputs: VecDeque<Input>,
     broken: Broken,
@@ -358,6 +361,7 @@ impl Smoke {
             naked: None,
             fled: false,
             air: (0, 0),
+            bout: args.get("crafts").map(|l| crafts::Bout::new(l)),
             tapes: args.get("tapes").cloned().unwrap_or_default(),
             reels: Vec::new(),
             inputs: VecDeque::new(),
@@ -447,6 +451,10 @@ impl Smoke {
         }
         if self.is_show() {
             return None;
+        }
+        if let Some(b) = self.bout.as_ref().filter(|_| self.playing) {
+            let i = self.bot.think(1.0 / 60.0, c, h, m);
+            return Some(b.input(c, h, m, i));
         }
         if self.tour.is_some()
             || self.doors.is_some()
@@ -1016,6 +1024,12 @@ impl Smoke {
         if self.shows(g, dt) {
             return;
         }
+        if let Some(b) = self.bout.as_mut().filter(|_| self.playing) {
+            b.step(g, self.t, dt);
+            if b.over && self.done.is_none() {
+                self.end(g, Ok("every skill was used".into()));
+            }
+        }
         if self.wait > 0.0 {
             return;
         }
@@ -1491,6 +1505,7 @@ impl Smoke {
 
     /// The bag, the tabs and the menu with a mouse and with a pad: what they do comes as events, through the engine.
     fn hands(&mut self, g: &mut Game, n: usize) -> Result<(), String> {
+        const A: i32 = 0;
         const B: i32 = 1;
         const SELECT: i32 = 4;
         const START: i32 = 6;
@@ -1657,7 +1672,10 @@ impl Smoke {
             }
             // The tabs: pressed, held, and let go; the button that opened the window must not close it.
             80 => {
-                ok(g.screen == Screen::Tree, "RB does not lead to the skills")?;
+                ok(
+                    matches!(g.screen, Screen::Skills { .. }),
+                    "RB does not lead to the skills",
+                )?;
                 send(pad(RB, false));
                 send(pad(B, true));
                 send(pad(B, false));
@@ -1668,13 +1686,69 @@ impl Smoke {
             }
             82 => {
                 ok(
-                    g.screen == Screen::Tree,
+                    matches!(g.screen, Screen::Skills { .. }),
                     "Select does not open the last tab, or not for long",
                 )?;
                 send(pad(SELECT, false));
             }
+            // The skills, with nothing but the pad: a slot, another skill into it, a variant of that.
             83 => {
-                ok(g.screen == Screen::Tree, "the window has closed by itself")?;
+                let open = matches!(g.screen, Screen::Skills { .. });
+                ok(open, "the window has closed by itself")?;
+                self.shot("tab_skills");
+                self.focus(g, "Slot 2")?;
+                send(pad(A, true));
+                send(pad(A, false));
+            }
+            84 => {
+                let chosen = matches!(g.screen, Screen::Skills { slot: 1, .. });
+                ok(chosen, "A on a slot does not choose it")?;
+                self.focus(g, "Coffin Lid")?;
+                send(pad(A, true));
+                send(pad(A, false));
+            }
+            85 => {
+                let h = g.run.as_ref().map(|r| &r.hero);
+                let there = h.is_some_and(|h| h.save.skills.slots[1] == 5);
+                ok(there, "A on a skill does not put it into the slot")?;
+                let waits = h.is_some_and(|h| !h.ready(1));
+                ok(waits, "what has just come into a slot is ready")?;
+                self.focus(g, "Shut Fast")?;
+                send(pad(A, true));
+                send(pad(A, false));
+            }
+            86 => {
+                let h = g.run.as_ref().map(|r| &r.hero);
+                let there = h.is_some_and(|h| h.skill_in(1) == Some((5, 1)));
+                ok(there, "A on a variant does not choose it")?;
+                self.shot("tab_skills_changed");
+                // (Not learned yet: nothing happens.)
+                self.focus(g, "Slammed Shut")?;
+                send(pad(A, true));
+                send(pad(A, false));
+            }
+            87 => {
+                let h = g.run.as_ref().map(|r| &r.hero);
+                let still = h.is_some_and(|h| h.skill_in(1) == Some((5, 1)));
+                ok(still, "something that is not known was taken")?;
+                self.shot("tab_skills_unknown");
+                self.focus(g, "Black Ribbon")?;
+            }
+            88 => {
+                self.shot("tab_skills_new");
+                send(pad(RB, true));
+                send(pad(RB, false));
+            }
+            89 => {
+                ok(g.screen == Screen::Tree, "RB does not lead on to the tree")?;
+                send(pad(LB, true));
+                send(pad(LB, false));
+            }
+            90 => {
+                ok(
+                    matches!(g.screen, Screen::Skills { .. }),
+                    "the window has closed by itself",
+                )?;
                 self.shot("tab_skills");
                 for _ in 0..2 {
                     send(pad(LB, true));
@@ -1682,14 +1756,14 @@ impl Smoke {
                 }
             }
             // (Two presses within one frame are one.)
-            84 => {
+            91 => {
                 let bag = matches!(g.screen, Screen::Bag { .. });
                 ok(bag, "LB does not lead back to the bag")?;
                 self.shot("tab_bag");
                 send(pad(LB, true));
                 send(pad(LB, false));
             }
-            85 => {
+            92 => {
                 ok(
                     g.screen == Screen::Party,
                     "LB does not lead round to the friends",
@@ -1698,29 +1772,40 @@ impl Smoke {
                 send(pad(SELECT, true));
                 send(pad(SELECT, false));
             }
-            86 => {
+            93 => {
                 ok(g.screen == Screen::None, "Select does not close the window")?;
                 send(pad(START, true));
             }
-            87 => {
+            94 => {
                 ok(g.screen == Screen::Pause, "Start does not open the menu")?;
                 self.shot("start_menu");
                 send(pad(START, false));
             }
-            88 => {
+            95 => {
                 ok(g.screen == Screen::Pause, "the menu has closed by itself")?;
-                let gone = ["Bag", "Skills", "Map", "Diary", "Trade"];
+                let gone = ["Bag", "Skills", "Tree", "Map", "Diary", "Trade"];
                 let old = g.ui.names.iter().any(|n| gone.contains(&n.as_str()));
                 ok(!old, "what is in the window is in the menu, too")?;
                 send(pad(B, true));
                 send(pad(B, false));
             }
-            89 => {
+            96 => {
                 ok(g.screen == Screen::None, "B does not close the menu")?;
                 self.by_hand = false;
             }
             _ => {}
         }
+        Ok(())
+    }
+
+    /// Leads the focus to the thing with this name. There has to be a way to it by the cross alone.
+    fn focus(&mut self, g: &mut Game, name: &str) -> Result<(), String> {
+        let to = g.ui.names.iter().position(|n| n == name);
+        let to = to.ok_or_else(|| format!("there is no {name}"))?;
+        if g.ui.way_to(to).is_none() {
+            return Err(format!("the cross does not lead to {name}"));
+        }
+        g.ui.focus = to;
         Ok(())
     }
 
@@ -1993,18 +2078,18 @@ impl Smoke {
                 g.act(super::Do::Go(Screen::Bag { at: 0 }));
             }
             // (An event needs a frame to arrive and another to be seen in the picture.)
-            66..=89 if self.frames_to_go > 0 => {
+            66..=96 if self.frames_to_go > 0 => {
                 self.frames_to_go -= 1;
                 self.step -= 1;
             }
-            66..=89 => {
+            66..=96 => {
                 self.frames_to_go = 3;
                 if let Err(e) = self.hands(g, n) {
                     self.end(g, Err(format!("by events, at {n}: {e}")));
                 }
             }
             // Something better, and something worse, on the ground.
-            90 => {
+            97 => {
                 if let Some(r) = &mut g.run {
                     let mut rng = knell_sim::geom::Rng::new(21);
                     let at = r.hero.pos;
@@ -2017,9 +2102,9 @@ impl Smoke {
                 }
                 self.wait = 1.6;
             }
-            91 => self.shot("ground"),
+            98 => self.shot("ground"),
             // Two good things side by side: the one of which most gets better and worse.
-            92 => {
+            99 => {
                 g.stage.loot.things.clear();
                 if let Some(r) = &mut g.run {
                     let mut rng = knell_sim::geom::Rng::new(12);
@@ -2053,7 +2138,7 @@ impl Smoke {
                 g.act(super::Do::Go(Screen::Bag { at: 0 }));
                 self.wait = 0.6;
             }
-            93 => {
+            100 => {
                 // (The newest stands first.)
                 let shown = g.run.as_ref().map_or(0, |r| r.hero.save.pack.len());
                 let name = format!("bag {}", shown.saturating_sub(self.kept + 1));
@@ -2063,8 +2148,8 @@ impl Smoke {
                 }
                 self.wait = 0.4;
             }
-            94 => self.shot("bag_compare"),
-            95 => {
+            101 => self.shot("bag_compare"),
+            102 => {
                 let s = format!(
                     "the screens have been drawn; with {} things in the bag and in the stash a frame of ours took at most {:.1} ms",
                     self.things, self.slowest

@@ -431,6 +431,12 @@ Also not verified: which terms applied to the account before that day, and wheth
 The flask borrows its sounds: `thing/bottle` as it is lifted, `pitcher_monk/drink` for the gulps, `ui/error` when it is refused. It should have its own: `hero/flask_drink` (a cork, two quick gulps, a breath; 0.7 s, soft enough
 for the middle of a fight), `hero/flask_filled` (a small warm sign that a draught is back; there is none now) and `hero/flask_empty` (a dry shake).
 
+The five new skills borrow theirs, too (`game/crafts.rs`). Wanted, each short and dry, so that ten in a row do not tire:
+`skill/lid_up` (a board lifted, 0.2 s; now `thing/coffin_open`), `skill/lid_catch` (a blow on thick wood, with weight; now `hero/hit_wood`), `skill/sheet_out` and `skill/sheet_pull` (heavy cloth thrown, then drawn tight; now `hero/cloak`, `hero/draw_in`),
+`skill/candle_set` (wax on earth and a wick that catches; now `world/candle`), `skill/candle_leap` (a small flame that jumps, very soft, three takes: it is heard every 0.7 s; now `hero/spark`),
+`skill/salt` (a handful of coarse salt thrown on stone, four takes, 0.15 s: it is heard four times a second; now `relic/chaff`), `skill/ribbon_tie` (a cloth ribbon pulled into a knot; now `thing/rope_tie`), `skill/ribbon_burst` (the thread tears; now `hero/burst`),
+`skill/earth_heaves` (clods thrown up from below, a low thud; now `hero/burst`), `ui/skill_learned` (something new to look at; now only what a level sounds like).
+
 ## Limits
 The plan (Pro) has 304 minutes of music a month and a fixed number of credits. `generate.py` stops 10,000 credits before the plan's end, so that nothing beyond it is ever
 charged. `measure.py` stops at 140 MB in all; music is three quarters of it. New music is encoded a step smaller (`quality` 5 in `prompts.json`).

@@ -59,8 +59,8 @@ graphics card, and the drawing cost of the new houses of act 1 at this distance.
 ## How it plays
 10. **A flask of broth** instead of healing after a fight: **done** (`flask.rs` in sim and client, `docs/CONTENT.md`, "The flask"). Open: a try by hand, above all the pad's button (the left stick, pressed);
     sounds of its own (`docs/AUDIO.md`); act 2 has the same rules, but nothing there was tuned for them.
-11. **Skills to choose:** more skills than slots, put into the slots freely, each with variants that change how it works; found or learned on the way, changed at any quiet time.
-    Saves have to be carried over. Belongs with the skill tree.
+11. **Skills to choose: done** (`skills.rs` and `crafts.rs` in sim, `game/skills.rs` and `game/crafts.rs` in the client; `docs/CONTENT.md`, "Skills"). Nine skills, three variants each, by level; a tab of their own.
+    Open: a try by hand, above all with the pad; sounds of their own (`docs/AUDIO.md`); the tree has nothing yet that is about the five new ones; act 2 was not tuned for them.
 12. **Things that break:** crates, jars, fences, carts, tables, hay, shrubs, gravestones: they burst from blows of either side, some burn or fall on enemies, now and then
     something is in them. The same for all friends. Never what the story or a way needs.
 

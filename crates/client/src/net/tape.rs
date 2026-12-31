@@ -17,6 +17,7 @@ struct Step {
     /// attack, dodge, toll, help
     held: [bool; 5],
     skill: Option<u8>,
+    keep: [bool; 4],
     said: Vec<ServerMsg>,
 }
 
@@ -77,6 +78,7 @@ impl Tape {
             aim: [i.aim.x, i.aim.z],
             held: [i.attack, i.dodge, i.toll, i.help, i.drink],
             skill: i.skill.map(|s| s as u8),
+            keep: i.keep,
             said,
         });
     }
@@ -124,6 +126,7 @@ impl Tape {
                     aim: v(s.aim),
                     attack,
                     skill: s.skill.map(usize::from),
+                    keep: s.keep,
                     dodge,
                     toll,
                     help,

@@ -48,6 +48,11 @@ pub enum Screen {
         /// Number of the thing whose use is asked for (pad and keys).
         at: usize,
     },
+    /// Which slot is being filled, and whose variants are listed (0: of what is in it).
+    Skills {
+        slot: usize,
+        shown: u8,
+    },
     Tree,
     /// The area one is in, as far as one has seen it; or all places together.
     Map {
@@ -121,6 +126,10 @@ pub enum Do {
     Drop(usize),
     Learn(u8),
     Forget,
+    /// This skill into this slot; this variant of it; it was looked at.
+    PutSkill(usize, u8),
+    ChooseWay(u8, u8),
+    Looked(u8, u8),
     Stow(Slotted),
     Sell(Slotted),
     /// All of one rarity that is neither worn, a relic, a charm nor being traded.
@@ -233,6 +242,9 @@ pub fn draw(p: &mut Pen, s: &mut Screen, f: &Facts, set: &mut Settings) -> Vec<D
         } => settings(p, f, set, tab, bind, *from_title, &mut out),
         Screen::Pause => window::start(p, f, &mut out),
         Screen::Bag { at } => bag_screen(p, f, at, set, &mut out),
+        Screen::Skills { slot, shown } => {
+            super::skills::screen(p, f, set, slot, shown, &mut out);
+        }
         Screen::Tree => between::tree(p, f, &mut out),
         Screen::Map { all } => between::map(p, f, *all, &mut out),
         Screen::Diary { page } => between::diary(p, f, page, &mut out),

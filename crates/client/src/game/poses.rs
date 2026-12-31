@@ -77,31 +77,64 @@ pub fn warning(def: &AttackDef) -> Option<(Shape, bool)> {
     })
 }
 
-/// A motion of a warden: what, seconds until it lands, seconds after that.
-pub fn of_hero(h: &HeroDef, act: HeroAct) -> Option<(Act, f32, f32)> {
+/// A motion of a warden: what, seconds until it lands, seconds after that. `skill`: the one they use, as they have it.
+pub fn of_hero(h: &HeroDef, act: HeroAct, skill: Option<&AttackDef>) -> Option<(Act, f32, f32)> {
     let with = |a: Act, d: &AttackDef| Some((a, d.windup, d.active.max(d.recover)));
     match act {
         HeroAct::Swing1 => with(Act::LightA, &h.chain[0]),
         HeroAct::Swing2 => with(Act::LightB, &h.chain[1]),
         HeroAct::Swing3 => with(Act::Heavy, &h.chain[2]),
-        HeroAct::Skill1 => with(Act::Mow, &h.skills[0]),
-        HeroAct::Skill2 => with(Act::Shoot, &h.skills[1]),
-        HeroAct::Skill3 => with(Act::Raise, &h.skills[2]),
-        HeroAct::Skill4 => Some((
-            Act::Leap,
-            h.skills[3].windup + h.skills[3].active,
-            h.skills[3].recover,
-        )),
         HeroAct::Dodge => Some((Act::Roll, h.dodge.secs, 0.12)),
         HeroAct::Toll => Some((Act::Toll, 0.16, 0.5)),
         HeroAct::Flinch => Some((Act::Hit, 0.05, 0.3)),
         HeroAct::Downed => Some((Act::Collapse, 1.0, 1.0)),
         HeroAct::Help => Some((Act::Kneel, 1.0, 1.0)),
         HeroAct::Idle | HeroAct::Run => None,
+        _ => of_skill(skill?),
     }
 }
 
-pub const SKILL_ICONS: [&str; 4] = ["mow", "bolt", "nova", "leap"];
+/// How somebody moves who uses this skill.
+fn of_skill(d: &AttackDef) -> Option<(Act, f32, f32)> {
+    let own = &d.own;
+    let act = match (&d.strike, d.key.as_str()) {
+        (Strike::Dash { .. }, _) => {
+            return Some((Act::Leap, d.windup + d.active, d.recover));
+        }
+        _ if own.guards.is_some() => Act::Lid,
+        _ if own.stands.is_some() => Act::SetDown,
+        _ if own.ribbon.is_some() => Act::Shoot,
+        _ if own.held => Act::Sow,
+        (_, "winding_sheet") => Act::Throw,
+        (Strike::Shots { .. }, _) => Act::Shoot,
+        (Strike::Arc { .. }, _) => Act::Heavy,
+        _ if d.leaves.is_some() => Act::Raise,
+        _ => Act::Mow,
+    };
+    // (What goes on begins anew each time it falls.)
+    let after = if own.again > 0.0 {
+        d.recover.max(own.again)
+    } else {
+        d.active.max(d.recover)
+    };
+    Some((act, d.windup, after))
+}
+
+/// The picture of a skill, by its key. (No skill: none.)
+pub fn skill_icon(key: &str) -> &'static str {
+    match key {
+        "scythe_turn" => "mow",
+        "coffin_nail" => "bolt",
+        "hallowed_ground" => "nova",
+        "warden_leap" => "leap",
+        "coffin_lid" => "lid",
+        "winding_sheet" => "sheet",
+        "grave_candle" => "candle",
+        "grave_salt" => "salt",
+        "black_ribbon" => "ribbon",
+        _ => "",
+    }
+}
 
 #[cfg(test)]
 mod tests {
@@ -161,6 +194,28 @@ mod tests {
             }
         }
         assert!(gaps.is_empty(), "{}", gaps.join("\n"));
+    }
+
+    #[test]
+    fn every_skill_has_a_motion_that_lands_and_a_picture() {
+        let c = Content::game().unwrap();
+        let icons = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../godot/assets/gen/icons.json"
+        );
+        let icons: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(icons).unwrap()).unwrap();
+        for s in &c.hero.pool {
+            assert!(icons[skill_icon(s.key())].is_array(), "{}", s.key());
+            for way in 0..=3 {
+                let d = s.with(way);
+                let (act, lands, after) = of_hero(&c.hero, HeroAct::skill(s.id), Some(d)).unwrap();
+                let m = moves::get(act);
+                let rate = m.contact / lands;
+                assert!((0.4..3.2).contains(&rate), "{} {way}: {rate}", s.key());
+                assert!(after > 0.1);
+            }
+        }
     }
 
     /// The mark on the floor and what really hits are the same: no wound outside of it, none missing
