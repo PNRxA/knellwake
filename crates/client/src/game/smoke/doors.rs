@@ -217,6 +217,10 @@ impl Smoke {
                 x.held = false;
             }
         }
+        // (Let go in any case: they may have stopped speaking by now, and a button that is still held is no press at 30.)
+        if x.n != 0 && x.n != 3 && f == 22 {
+            press(false);
+        }
         if x.n == 3 {
             if g.hud.dark > 0.0 && f > 30 {
                 return Err("dark before a shut gate".into());
@@ -238,8 +242,6 @@ impl Smoke {
             // Somebody has something to say: that is for them first.
             if f == 20 {
                 press(true);
-            } else if f == 22 {
-                press(false);
             } else if f == 29 {
                 x.frame = 0;
             }
