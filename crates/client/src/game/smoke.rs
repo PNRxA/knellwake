@@ -1470,8 +1470,13 @@ impl Smoke {
         }
     }
 
-    /// The bag with a mouse and with a pad: what they do comes as events, through the engine.
+    /// The bag, the tabs and the menu with a mouse and with a pad: what they do comes as events, through the engine.
     fn hands(&mut self, g: &mut Game, n: usize) -> Result<(), String> {
+        const B: i32 = 1;
+        const SELECT: i32 = 4;
+        const START: i32 = 6;
+        const LB: i32 = 9;
+        const RB: i32 = 10;
         let k = g.hud.scale();
         let bag = g.ui.regions.iter().find(|r| r.name == "bag").copied();
         let (top, all) = g.ui.shelves.bag_at();
@@ -1558,22 +1563,22 @@ impl Smoke {
             72 => {
                 ok(top < self.kept, "the wheel does nothing")?;
                 self.kept = top;
-                send(pad(10, true));
-                send(pad(10, false));
+                send(pad(8, true));
+                send(pad(8, false));
             }
             73 => {
                 let by = g.settings.bag_order.by;
                 ok(
                     by == crate::logic::shelf::By::Rarity && g.buttons.pad,
-                    "RB does not sort",
+                    "RS does not sort",
                 )?;
-                send(pad(9, true));
-                send(pad(9, false));
+                send(pad(7, true));
+                send(pad(7, false));
             }
             74 => {
                 ok(
                     g.settings.bag_order.turned,
-                    "LB does not turn the order round",
+                    "LS does not turn the order round",
                 )?;
                 self.kept = top;
                 send(trigger(1.0));
@@ -1628,6 +1633,69 @@ impl Smoke {
             79 => {
                 let back = matches!(g.screen, Screen::Bag { .. });
                 ok(back && all == self.kept, "No is not no")?;
+                send(pad(RB, true));
+            }
+            // The tabs: pressed, held, and let go; the button that opened the window must not close it.
+            80 => {
+                ok(g.screen == Screen::Tree, "RB does not lead to the skills")?;
+                send(pad(RB, false));
+                send(pad(B, true));
+                send(pad(B, false));
+            }
+            81 => {
+                ok(g.screen == Screen::None, "B does not close the window")?;
+                send(pad(SELECT, true));
+            }
+            82 => {
+                ok(
+                    g.screen == Screen::Tree,
+                    "Select does not open the last tab, or not for long",
+                )?;
+                send(pad(SELECT, false));
+            }
+            83 => {
+                ok(g.screen == Screen::Tree, "the window has closed by itself")?;
+                self.shot("tab_skills");
+                for _ in 0..2 {
+                    send(pad(LB, true));
+                    send(pad(LB, false));
+                }
+            }
+            // (Two presses within one frame are one.)
+            84 => {
+                let bag = matches!(g.screen, Screen::Bag { .. });
+                ok(bag, "LB does not lead back to the bag")?;
+                send(pad(LB, true));
+                send(pad(LB, false));
+            }
+            85 => {
+                ok(
+                    g.screen == Screen::Party,
+                    "LB does not lead round to the friends",
+                )?;
+                self.shot("tab_friends");
+                send(pad(SELECT, true));
+                send(pad(SELECT, false));
+            }
+            86 => {
+                ok(g.screen == Screen::None, "Select does not close the window")?;
+                send(pad(START, true));
+            }
+            87 => {
+                ok(g.screen == Screen::Pause, "Start does not open the menu")?;
+                self.shot("start_menu");
+                send(pad(START, false));
+            }
+            88 => {
+                ok(g.screen == Screen::Pause, "the menu has closed by itself")?;
+                let gone = ["Bag", "Skills", "Map", "Diary", "Trade"];
+                let old = g.ui.names.iter().any(|n| gone.contains(&n.as_str()));
+                ok(!old, "what is in the window is in the menu, too")?;
+                send(pad(B, true));
+                send(pad(B, false));
+            }
+            89 => {
+                ok(g.screen == Screen::None, "B does not close the menu")?;
                 self.by_hand = false;
             }
             _ => {}
@@ -1892,17 +1960,32 @@ impl Smoke {
                 g.act(super::Do::Go(Screen::Bag { at: 0 }));
             }
             // (An event needs a frame to arrive and another to be seen in the picture.)
-            66..=79 if self.frames_to_go > 0 => {
+            66..=89 if self.frames_to_go > 0 => {
                 self.frames_to_go -= 1;
                 self.step -= 1;
             }
-            66..=79 => {
+            66..=89 => {
                 self.frames_to_go = 3;
                 if let Err(e) = self.hands(g, n) {
                     self.end(g, Err(format!("by events, at {n}: {e}")));
                 }
             }
-            80 => {
+            // Something better, and something worse, on the ground.
+            90 => {
+                if let Some(r) = &mut g.run {
+                    let mut rng = knell_sim::geom::Rng::new(21);
+                    let at = r.hero.pos;
+                    let item = knell_sim::loot::roll(&g.content.loot, 9, (3, 1.0), &mut rng);
+                    if let Some(item) = item {
+                        let beam = g.view.fx.loot(super::v3(at), super::stage::tier(&item));
+                        let lies = super::stage::Lies { beam, free: false };
+                        g.stage.loot.things.push((at, item, lies));
+                    }
+                }
+                self.wait = 1.6;
+            }
+            91 => self.shot("ground"),
+            92 => {
                 let s = format!(
                     "the screens have been drawn; with {} things in the bag and in the stash a frame of ours took at most {:.1} ms",
                     self.things, self.slowest

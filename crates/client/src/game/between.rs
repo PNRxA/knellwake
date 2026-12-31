@@ -5,15 +5,18 @@ use knell_protocol::{AreaState, EventState, Item};
 use knell_sim::loot::describe;
 use knell_sim::{Content, FindKind, Hero, Mirror, Place, V2, open_nodes, v2};
 
+use super::cards::{self, Beside, Look};
 use super::menus::{
-    Do, Facts, Screen, Size, head, item_icon, looks, place, rarity_color, sheet, store_plan,
+    Do, Facts, Screen, Size, head, item_icon, looks, place, rarity_color, smith_plan, store_plan,
 };
 use super::shelves::{Board, Which, head_high};
 use super::ui::Pen;
+use super::window;
 use crate::logic::atlas::{self, Next, Seen};
 use crate::logic::bag;
 use crate::logic::chart::Sheet;
 use crate::logic::settings::Settings;
+use crate::logic::tabs::{Tab, turn_names, turned};
 use crate::net::State;
 use crate::view::hud::{BONE, BRASS, DIM, EDGE, Face, GOLD, GREEN, HOT, Hud, Op, PALE, PANEL, col};
 
@@ -47,20 +50,27 @@ pub fn tree(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
         return out.push(Do::Play);
     };
     let w = 456.0;
-    let x = head(p, "Skills", w);
+    let (fx, fw) = window::frame(p, Tab::Skills, out);
+    let x = (fx + (fw - w) / 2.0).round();
     let (free, learned) = (hero.save.free_points(), &hero.save.learned);
     // (Points that are left when everything is learned are for nothing.)
     let all = open_nodes(f.content, learned).next().is_none();
     let free = if all { 0 } else { free };
     let s = match free {
+        _ if !f.at_ease => "Not while enemies are near".to_string(),
         0 if all => "Everything is learned".to_string(),
         0 => "You get a point each level".to_string(),
         1 => "1 point to spend".to_string(),
         n => format!("{n} points to spend"),
     };
     let sw = p.width(Face::Small, &s);
-    let c = if free > 0 { GREEN } else { DIM };
-    p.text(Face::Small, x + w - sw, 32.0, &s, c);
+    let c = match (f.at_ease, free > 0) {
+        (false, _) => HOT,
+        (_, true) => GREEN,
+        _ => DIM,
+    };
+    p.text(Face::Small, fx + fw - sw, 29.0, &s, c);
+    let free = if f.at_ease { free } else { 0 };
     let open: Vec<u8> = open_nodes(f.content, learned).map(|n| n.id).collect();
     let at = |n: [u8; 2]| {
         (
@@ -134,13 +144,14 @@ pub fn tree(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
         let (word, c) = match (has, open.contains(&n.id)) {
             (true, _) => ("Learned", GOLD),
             (_, true) if free > 0 => ("Available", GREEN),
+            (_, true) if !f.at_ease => ("Not while enemies are near", DIM),
             (_, true) => ("Needs a point", DIM),
             _ => ("Learn a skill above it first", DIM),
         };
         p.lines(dx + 9.0, y, dw - 18.0, word, c);
     }
     let price = hero.save.respec_price(f.content);
-    let can = !learned.is_empty() && price <= hero.save.gold;
+    let can = !learned.is_empty() && price <= hero.save.gold && f.at_ease;
     if p.button_if(dx, 202.0, dw, &format!("Reset skills: {price} gold"), can) {
         let gold = hero.save.gold;
         out.push(Do::Go(Screen::Ask {
@@ -149,9 +160,6 @@ pub fn tree(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
             yes: Box::new(Do::Forget),
             back: Box::new(Screen::Tree),
         }));
-    }
-    if p.ui.back {
-        out.push(Do::Play);
     }
     p.hints(&[(p.accept(), "Learn"), (p.back(), "Close")]);
 }
@@ -180,6 +188,10 @@ pub fn stone(
             (*tab, *page, *pick) = (i, 0, None);
         }
     }
+    if p.ui.pages != 0 {
+        (*tab, *page, *pick) = (turned(*tab, p.ui.pages, TABS.len()), 0, None);
+        p.ui.focus = *tab;
+    }
     match *tab {
         0 => travel(p, f, x, out),
         1 => stash(p, f, set, hero, x, page, out),
@@ -190,12 +202,23 @@ pub fn stone(
             if looks(p, f, set, (x + 36.0, 76.0), &mut look) {
                 out.push(Do::Look(look));
             }
-            p.hints(&[(p.accept(), "Choose"), (p.back(), "Close")]);
+            pages(p, "Choose");
         }
     }
     if p.ui.back {
         out.push(Do::Play);
     }
+}
+
+/// What the buttons do at a stone.
+fn pages(p: &mut Pen, accept: &str) {
+    let [l, r] = turn_names(p.ui.pad);
+    p.hints(&[
+        (p.accept(), accept),
+        (l, ""),
+        (r, "Page"),
+        (p.back(), "Close"),
+    ]);
 }
 
 fn travel(p: &mut Pen, f: &Facts, x: f32, out: &mut Vec<Do>) {
@@ -222,7 +245,7 @@ fn travel(p: &mut Pen, f: &Facts, x: f32, out: &mut Vec<Do>) {
         let s = "You can travel to any waystone you have found.";
         p.lines(x + 276.0, y + 10.0, 180.0, s, DIM);
     }
-    p.hints(&[(p.accept(), "Go there"), (p.back(), "Close")]);
+    pages(p, "Go there");
 }
 
 /// Something to write on the map.
@@ -685,8 +708,13 @@ fn vale(p: &mut Pen, f: &Facts, (m, hero, seen): (&Mirror, &Hero, &Seen), out: &
     const BLANK: u32 = 0xdccca6;
     const PAPER: u32 = 0xc2ab7c;
     const FAINT: u32 = 0x8d7a58;
-    let wide = (p.w - 40.0).min(600.0);
-    let x = head(p, "The Vale", wide);
+    let (x, wide) = window::frame(p, Tab::Map, out);
+    let (x, wide) = (
+        x + ((wide - wide.min(600.0)) / 2.0).round(),
+        wide.min(600.0),
+    );
+    let title = p.width(Face::Head, "The Vale");
+    p.text(Face::Head, x + wide - title, 30.0, "The Vale", BONE);
     let y = 44.0;
     // The part of the paper that belongs to the act one plays in.
     let act = f.content.area(m.area.area).map_or(1, |a| a.def.act);
@@ -903,10 +931,7 @@ fn vale(p: &mut Pen, f: &Facts, (m, hero, seen): (&Mirror, &Hero, &Seen), out: &
         out.push(Do::Go(Screen::Map { all: false }));
     }
     p.text(Face::Small, x + 112.0, 303.0, &line, PALE);
-    if p.ui.back {
-        out.push(Do::Play);
-    }
-    p.hints(&[(p.accept(), "This place"), (p.back(), "Close")]);
+    p.hints(&[(p.accept(), "This place"), (p.back(), "This place")]);
 }
 
 /// Where one is, where one has been, and where it goes on. `Facts::pan`: how far the paper has been moved.
@@ -920,17 +945,18 @@ pub fn map(p: &mut Pen, f: &Facts, all: bool, out: &mut Vec<Do>) {
     let Some(a) = f.content.area(m.area.area) else {
         return out.push(Do::Play);
     };
-    let x = head(p, &a.def.name, MAP.0);
-    if p.button(x + MAP.0 - 110.0, 22.0, 110.0, "All places") {
+    let (fx, fw) = window::frame(p, Tab::Map, out);
+    let x = (fx + (fw - MAP.0) / 2.0).round();
+    if p.button(fx + fw - 86.0, 17.0, 86.0, "All places") {
         out.push(Do::Go(Screen::Map { all: true }));
     }
+    p.text(Face::Head, x, 50.0, &a.def.name, BONE);
     if let Some(n) = &f.next {
-        p.lines(x, 54.0, MAP.0, &n.words, GOLD);
+        // (Beside the name, if there is room for it.)
+        let from = p.width(Face::Head, &a.def.name) + 10.0;
+        p.lines(x + from, 50.0, MAP.0 - from, &n.words, GOLD);
     }
     let y = 64.0;
-    if p.ui.back {
-        out.push(Do::Play);
-    }
     p.hints(&[
         (p.back(), "Close"),
         (if p.ui.pad { "Stick" } else { "WASD" }, "Move the map"),
@@ -1109,7 +1135,8 @@ pub fn choice(p: &mut Pen, f: &Facts, event: usize, out: &mut Vec<Do>) {
 pub fn diary(p: &mut Pen, f: &Facts, page: &mut usize, out: &mut Vec<Do>) {
     const WIDE: f32 = 400.0;
     const TALL: f32 = 204.0;
-    let x = head(p, "Diary", WIDE);
+    let (fx, fw) = window::frame(p, Tab::Diary, out);
+    let x = (fx + (fw - WIDE) / 2.0).round();
     if let Some(n) = &f.next {
         let s = format!("Next: {}", n.words);
         p.lines(x, 54.0, WIDE, &s, GOLD);
@@ -1159,10 +1186,7 @@ pub fn diary(p: &mut Pen, f: &Facts, page: &mut usize, out: &mut Vec<Do>) {
             *page += 1;
         }
     }
-    if p.ui.back {
-        out.push(Do::Go(Screen::Pause));
-    }
-    p.hints(&[(p.back(), "Back")]);
+    p.hints(&[(p.back(), "Close")]);
 }
 
 /// Things in so many rows and columns. Gives the one with the focus and whether it was chosen.
@@ -1272,28 +1296,23 @@ fn stash(
     let all = super::menus::heaps(p, f, hero, (x + from, below), (row, 68.0), set, true);
     out.extend(all);
 
-    let dx = x + 2.0 * plan.apart;
-    let dw = plan.told;
-    let high = (p.h - 30.0).max(below) - 70.0;
-    let told = |p: &mut Pen, item: &Item, line: &str, c| {
-        p.plate(dx, 70.0, dw, high, EDGE);
-        let old = describe(&f.content.loot, item).and_then(|d| bag::worn(f.content, hero, d.slot));
-        sheet(
-            p,
-            f,
-            dx + 7.0,
-            74.0,
-            (dw - 14.0, high - 22.0),
+    let [dx, dy, dw, high] = plan.cards;
+    let dx = x + dx;
+    let told = |p: &mut Pen, item: &Item, says: &str, line: String, c| {
+        let old = cards::worn_instead(f.content, hero, item);
+        let l = Look {
             item,
-            old.as_ref(),
-        );
-        p.text(Face::Small, dx + 7.0, 70.0 + high - 6.0, line, c);
+            beside: Beside::Worn(old.as_ref()),
+            says,
+            foot: Some((line, c)),
+        };
+        cards::draw(p, f.content, &l, [dx, dy, dw, high], true);
     };
     let mut act = "Move";
     if let Some((item, gold)) = worth {
         act = "Buy back";
         let c = if gold <= s.gold { GOLD } else { HOT };
-        told(p, &item, &format!("Back for {gold} gold"), c);
+        told(p, &item, "Sold", format!("Back for {gold} gold"), c);
     } else if let Some((at, hit)) = looked
         && let Some(item) = s.item(at)
     {
@@ -1305,9 +1324,13 @@ fn stash(
             out.push(Do::Sell(at));
         }
         let line = format!("Sells for {} gold", s.worth(f.content, item));
-        told(p, item, &line, GOLD);
+        let says = match at {
+            Place::Pack(_) => "In the bag",
+            _ => "In the stash",
+        };
+        told(p, item, says, line, GOLD);
     } else {
-        p.plate(dx, 70.0, dw, high, EDGE);
+        p.plate(dx, dy, dw, high, EDGE);
         let s = "Select an item to see its details.";
         p.lines(dx + 7.0, 86.0, dw - 14.0, s, DIM);
     }
@@ -1334,9 +1357,8 @@ fn smith(
         zoom: 1.0,
     };
     p.text(Face::Small, x, 78.0, "Worn", DIM);
-    if let Some((i, true)) = grid(p, f, (x, y), &s.worn, (6, 1), size) {
-        *pick = Some(Place::Worn(i));
-    }
+    let on = grid(p, f, (x, y), &s.worn, (6, 1), size);
+    let mut on = on.map(|(i, hit)| (Place::Worn(i), hit));
     p.text(Face::Small, x, y + 38.0, "Carried", DIM);
     let board = Board {
         which: Which::Bag,
@@ -1350,47 +1372,85 @@ fn smith(
         hides: false,
     };
     let mine = board.draw(p, f, hero, set);
-    if let Some(i) = mine.on.filter(|_| mine.hit) {
-        *pick = Some(Place::Pack(i));
+    on = on.or(mine.on.map(|i| (Place::Pack(i), mine.hit)));
+    if let Some((at, true)) = on {
+        *pick = Some(at);
     }
-    let dx = x + 176.0;
-    p.plate(dx, y - 14.0, 280.0, 166.0, EDGE);
-    p.hints(&[(p.accept(), "Choose"), (p.back(), "Close")]);
+    let plan = smith_plan(p.w, p.h);
+    let of = |[a, b, c, d]: [f32; 4]| [x + a, b, c, d];
+    // (What one looks at; else what has been chosen.)
+    let looked = on.map(|o| o.0).or(pick.filter(|_| !plan.over));
+    let covered = plan.over && looked.is_some() && looked != *pick;
+    if !covered {
+        work(p, f, hero, of(plan.panel), *pick, out);
+    }
+    if !plan.over || covered {
+        match looked.and_then(|at| Some((at, s.item(at)?))) {
+            Some((at, item)) => {
+                let old = cards::worn_instead(f.content, hero, item);
+                let (says, beside) = match at {
+                    Place::Worn(_) => ("At the smith", Beside::Itself),
+                    _ => ("In the bag", Beside::Worn(old.as_ref())),
+                };
+                let l = Look {
+                    item,
+                    beside,
+                    says,
+                    foot: None,
+                };
+                cards::draw(p, f.content, &l, of(plan.cards), true);
+            }
+            None => {
+                let [dx, dy, dw, dh] = of(plan.cards);
+                p.plate(dx, dy, dw, dh, EDGE);
+                let s = "Select an item to see its details.";
+                p.lines(dx + 9.0, dy + 18.0, dw - 18.0, s, DIM);
+            }
+        }
+    }
+    pages(p, "Choose");
+}
+
+/// What the smith can do with the thing that was chosen.
+fn work(
+    p: &mut Pen,
+    f: &Facts,
+    hero: &Hero,
+    [x, y, w, h]: [f32; 4],
+    pick: Option<Place>,
+    out: &mut Vec<Do>,
+) {
+    let s = &hero.save;
+    p.plate(x, y, w, h, EDGE);
+    let (tx, tw) = (x + 9.0, w - 18.0);
     let Some((at, item)) = pick.and_then(|at| Some((at, s.item(at)?))) else {
         let t = "The smith replaces one property of an item with a random new one. Choose an item.";
-        p.lines(dx + 9.0, y + 2.0, 262.0, t, DIM);
+        p.lines(tx, y + 16.0, tw, t, DIM);
         return;
     };
     let name = describe(&f.content.loot, item).map_or(String::new(), |d| d.name);
-    p.text(
-        Face::Head,
-        dx + 9.0,
-        y + 4.0,
-        &name,
-        rarity_color(item.rarity),
-    );
+    let color = rarity_color(item.rarity);
+    let mut y = y + 18.0;
+    y += p.lines_of((Face::Head, 14.0), (tx, y, tw), &name, color);
     let Some(price) = s.reroll_price(f.content, at) else {
         let t = "This item has no properties to replace.";
-        p.lines(dx + 9.0, y + 20.0, 262.0, t, DIM);
+        p.lines(tx, y, tw, t, DIM);
         return;
     };
     let can = price <= s.gold;
     let line = format!("Each try costs {price} gold");
-    p.text(
-        Face::Small,
-        dx + 9.0,
-        y + 17.0,
-        &line,
-        if can { GOLD } else { HOT },
-    );
+    y += p.lines(tx, y, tw, &line, if can { GOLD } else { HOT });
+    const WIDE: f32 = 54.0;
     for (i, a) in item.affixes.iter().enumerate() {
-        let ay = y + 26.0 + 19.0 * i as f32;
         let def = f.content.loot.affixes.iter().find(|d| d.id == a.id);
         let line = def.map_or("?".into(), |d| bag::stat_line(d.stat, f32::from(a.value)));
-        p.text(Face::Small, dx + 9.0, ay + 11.0, &line, PALE);
-        if p.button_if(dx + 188.0, ay, 82.0, "Replace", can) {
+        // (In two lines beside its button, if it has to be.)
+        let lines = p.hud.wrap(Face::Small, &line, tw - WIDE - 4.0).len() as f32;
+        p.lines(tx, y + 5.0, tw - WIDE - 4.0, &line, PALE);
+        if p.button_if(tx + tw - WIDE, y - 6.0, WIDE, "Replace", can) {
             out.push(Do::Reroll(at, i));
         }
+        y += (11.0 * lines + 8.0).max(21.0);
     }
 }
 
@@ -1434,7 +1494,7 @@ fn nights(p: &mut Pen, f: &Facts, hero: &Hero, x: f32, out: &mut Vec<Do>) {
     if !own {
         p.lines(x, y + 12.0, 440.0, "Only the host can choose this.", DIM);
     }
-    p.hints(&[(p.accept(), "Choose"), (p.back(), "Close")]);
+    pages(p, "Choose");
 }
 
 #[cfg(test)]

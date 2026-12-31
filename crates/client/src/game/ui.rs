@@ -4,6 +4,7 @@ use godot::prelude::*;
 
 use super::shelves::{BAR, Region, Shelves};
 use crate::logic::buttons::{Button, Buttons, key};
+use crate::logic::tabs;
 use crate::view::hud::{BONE, BRASS, DIM, EDGE, Face, GOLD, Hud, INK, Op, PALE, PANEL, col};
 
 #[derive(Default)]
@@ -30,6 +31,10 @@ pub struct Ui {
     dir: (i32, i32),
     /// A text field has the focus: letters are letters.
     pub writing: bool,
+    /// So many tabs or pages on.
+    pub pages: i32,
+    /// This screen has just been opened, and nobody has moved in it yet.
+    pub fresh: bool,
     /// The next order of the things looked at; the other way round.
     pub sort: bool,
     pub turn: bool,
@@ -67,6 +72,7 @@ impl Ui {
         self.regions.clear();
         self.accept = false;
         self.click = false;
+        (self.pages, self.fresh) = (0, true);
     }
 
     pub fn begin(&mut self, b: &Buttons, pixel: f32, dt: f32) {
@@ -112,8 +118,10 @@ impl Ui {
             || b.was(Button::Key(key::SPECIAL | 8))
             || letters && b.was(Button::Key('X' as i32));
         self.third = b.was(Button::Pad(3)) || letters && b.was(Button::Key('G' as i32));
-        self.sort = b.was(Button::Pad(10)) || letters && b.was(Button::Key('R' as i32));
-        self.turn = b.was(Button::Pad(9)) || letters && b.was(Button::Key('F' as i32));
+        // (Pressing the sticks: the shoulders turn the tabs.)
+        self.sort = b.was(Button::Pad(8)) || letters && b.was(Button::Key('R' as i32));
+        self.turn = b.was(Button::Pad(7)) || letters && b.was(Button::Key('F' as i32));
+        self.pages = if letters { tabs::turns(b) } else { 0 };
         self.wheel(b);
         if self.go.1 != 0 && self.scrolls() {
             // (The row below, or above, comes to where one is.)
@@ -511,6 +519,48 @@ impl Pen<'_> {
         h.hit
     }
 
+    /// The tabs of the window, between the two buttons that turn them. Not for the cross: they have buttons of their own, and the mouse.
+    pub fn tabs(
+        &mut self,
+        (x, y, each): (f32, f32, f32),
+        all: &[&str],
+        open: usize,
+    ) -> Option<usize> {
+        let [back, on] = tabs::turn_names(self.ui.pad);
+        let wide = |p: &Self, s: &str| p.width(Face::Small, s) + 8.0;
+        // (As wide as with the pad, so that nothing moves when somebody takes the mouse.)
+        let key = wide(self, "LB").max(wide(self, "RB"));
+        let left = x + key - wide(self, back);
+        self.hud.key(&mut self.o, left, y + 4.0, back);
+        let from = x + key + 4.0;
+        let mut chosen = None;
+        for (i, s) in all.iter().enumerate() {
+            let r = Rect2::new(
+                Vector2::new(from + each * i as f32, y),
+                Vector2::new(each - 2.0, 18.0),
+            );
+            let over = !self.ui.pad && r.contains_point(self.ui.mouse);
+            if over && self.ui.click && i != open {
+                chosen = Some(i);
+            }
+            let (x, w) = (r.position.x, r.size.x);
+            let edge = if i == open { GOLD } else { EDGE };
+            self.plate(x, y, w, 18.0, if over { BONE } else { edge });
+            if i == open {
+                self.fill(x + 2.0, y + 2.0, w - 4.0, 14.0, BRASS, 0.75);
+            }
+            let c = if i == open || over { BONE } else { DIM };
+            self.centred(Face::Small, x + w / 2.0, y + 12.0, s, c);
+        }
+        self.hud.key(
+            &mut self.o,
+            from + each * all.len() as f32 + 2.0,
+            y + 4.0,
+            on,
+        );
+        chosen
+    }
+
     /// Names of buttons and what they do, along the lower edge.
     pub fn hints(&mut self, all: &[(&str, &str)]) {
         let mut x = 12.0;
@@ -518,6 +568,11 @@ impl Pen<'_> {
         for (k, s) in all {
             self.hud.key(&mut self.o, x, y, k);
             x += self.width(Face::Small, k) + 12.0;
+            if s.is_empty() {
+                // (Two buttons for one thing.)
+                x -= 2.0;
+                continue;
+            }
             self.hud
                 .text(&mut self.o, Face::Small, x, y + 8.0, s, col(DIM, 1.0), true);
             x += self.width(Face::Small, s) + 14.0;

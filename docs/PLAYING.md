@@ -36,8 +36,25 @@ All can be changed under Settings, Buttons. The names on the screen are those of
 | Toll the bell, when it is full | Q | LT |
 | Take, talk, read, help a friend up (hold), go on | E | B |
 | Point at something | middle button | RS |
-| Bag / map / menu | Tab / M / Esc | Back / D-pad up / Start |
+| The window: bag, skills, map, diary, friends | Tab | Back (Select) |
+| Straight to the map | M | D-pad up |
+| Menu: settings, inviting and joining, leaving | Esc | Start |
 | Accept, refuse what a friend asks | T, N | D-pad right, left |
+
+### The window and the menu
+**One window** holds the *bag*, the *skills*, the *map*, the *diary* and the *friends*. It opens at the tab that was open last.
+
+| In the window | Keyboard and mouse | Pad |
+| --- | --- | --- |
+| From tab to tab | Q, E, or a click on a tab | LB, RB |
+| Close it, or first out of a part of it (all places of the map, the auto-sell rules) | Esc | B |
+| Close it at once | Tab | Back (Select) |
+| Bag: put on or take off, drop, give | click, X, G | A, X, Y |
+| Bag and stash: next order, the other way round | R, F | press the right stick, the left stick |
+| Scroll by pages | Page Up, Page Down, wheel | LT, RT |
+
+At a waystone and in the settings LB and RB (Q and E) turn the pages as well. *Friends* shows who is here, with level, health and place; from there you can trade
+with them, and at a waystone go to them. The **menu** has only settings, inviting friends, joining a friend, and leaving.
 
 ## Beginning
 A new warden is a man or a woman, with a colour of hair, skin and cloak and a voice; all of it can be changed later at a
@@ -48,7 +65,7 @@ Whoever falls three times at the same place, or before the same boss, is asked o
 Under Settings, Picture, the *camera distance* is *near*, *middle* or *far* (as it comes); it changes at once, and only for you. On a slow graphics card try
 *near*, and a lower *quality* beside it.
 
-**What to do next** stands in the diary (in the menu) and over the map, in one sentence, and the red sign on the map shows
+**What to do next** stands in the diary (in the window) and over the map, in one sentence, and the red sign on the map shows
 where. The map is drawn as you go; the small one in the corner can be switched off. People speak by themselves when you come
 near, and again when asked; in a fight only a short line stands over their heads. What they said, and what you read, stays in
 the diary.
@@ -65,15 +82,16 @@ Health comes back when nothing has hurt you for 5 s, and half of it when a group
 friend helps, for as long as one of you stands. Helping takes 2.2 s, and any blow begins it anew. When nobody does, all wake after 3 s at the last quiet place, with everything
 they carry; what has been cleared stays so.
 
-Things lie in a column of light: white, blue, gold, green, and violet for relics. Everybody sees only their own. The bag
-compares them with what you wear; what you put on is seen on you at once, by your friends as well.
+Things lie in a column of light: white, blue, gold, green, and violet for relics. Everybody sees only their own. Wherever you look at
+one, in the bag, the stash, at the smith, in a trade, or lying before you while nobody attacks, its card stands beside the card of what you wear in that place, marked
+**Worn**: the same values in the same lines, and what would change, with an arrow up or down, a sign and a colour. What you put on is seen on you at once, by your friends as well.
 
 ### The bag and the stash
 
 Both have no end. The line above the things says in which order they stand and which are shown:
 
 * **Order**: newest, rarity, type, level, name, price, or "better than what I wear", each both ways. **R** goes to the next order and **F** turns
-  it round (pad: **RB** and **LB**), or click on it. Bag and stash each keep their own, also when you come back another day.
+  it round (pad: press the **right** and the **left stick**), or click on it. Bag and stash each keep their own, also when you come back another day.
 * **Only some**: for one slot, of one quality.
 * **Scrolling**: the mouse wheel, the arrow keys or the cross beyond the last row, Page Up and Page Down (pad: the triggers), or the bar at the side.
 * A green corner marks what is new since you last closed the bag.
@@ -89,7 +107,7 @@ pick it up; several at once are told of in one line. All rules are off at first.
 dropped yourself are never sold, and the last 20 can be bought back.
 
 ## Between the fights
-Each level gives a point for the **tree** (in the menu, when no enemy is near). **Waystones** wake when you come near; at one of
+Each level gives a point for the **tree** (in the window, under *Skills*; points are spent when no enemy is near). **Waystones** wake when you come near; at one of
 them you can travel to any other that is awake, or to a friend, put things into the **stash**, sell them for gold, have the
 **smith** change one value of a thing, and begin a harder **night** once the boss has fallen.
 
@@ -125,9 +143,9 @@ Alone, the world waits while a screen is open. With friends it does not.
 Anybody can give anything to anybody, wherever the two are.
 
 * **A gift**: open the bag, point at a thing and press **G** (pad: **Y**). Your friend sees it at the side of the screen and only has to accept.
-* **A trade**: walk up to a friend and press **E** (pad: **B**), or Menu, Trade, and a name. They accept with **T** or refuse with **N** (pad: the
-  cross, right or left). Both sides lie on one table: things from the bag, and gold by steps or typed. The field at the right shows whatever you point
-  at, theirs as well, compared with what you wear.
+* **A trade**: walk up to a friend and press **E** (pad: **B**), or choose *Trade* beside their name under *Friends* in the window. They accept with **T** or refuse with **N** (pad: the
+  cross, right or left). Both sides lie on one table: things from the bag, and gold by steps or typed. The cards show whatever you point
+  at, theirs as well, beside what you wear.
 * Nothing changes hands until both agree. **Whoever changes something takes back both words**, and that is said.
 * Bag and stash have no end. At most 24 things lie on one side of the table at once.
 * Settings, Playing: "Nobody asks me to trade".

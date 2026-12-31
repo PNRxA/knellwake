@@ -3,6 +3,7 @@
 mod audio;
 mod between;
 mod broken;
+mod cards;
 mod menus;
 mod players;
 pub mod poses;
@@ -13,6 +14,7 @@ mod smoke;
 mod stage;
 mod trade;
 mod ui;
+mod window;
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -42,6 +44,7 @@ use crate::logic::fame::falls;
 use crate::logic::saves::{Character, Place, Saves};
 use crate::logic::settings::Settings;
 use crate::logic::sounds::{self, Mood, piece};
+use crate::logic::tabs::{self, At, Tab, To};
 use crate::logic::talk::{self, Line, Talk};
 use crate::net::{self, Notice, Session, Show, State};
 use crate::view::hud::{DIM, Face, GOLD, GREEN, HOT, Hud, INK, Label, Slot, col};
@@ -165,6 +168,8 @@ struct Game {
     model: Option<crate::view::Id>,
     /// Time of the figure in the bag.
     turn: f32,
+    /// The tab of the window that was open last.
+    tab: Tab,
     seed: u64,
     smoke: Option<Smoke>,
     /// There was one from the start.
@@ -518,6 +523,7 @@ impl Game {
             parts: [0.0; 6],
             model: None,
             turn: 0.0,
+            tab: Tab::default(),
             seed,
             tested: smoke.is_some(),
             smoke,
@@ -714,6 +720,9 @@ impl Game {
                     self.store();
                 }
             }
+            if let At::Window { tab, .. } = window::at(&s) {
+                self.tab = tab;
+            }
             self.screen = s;
             self.ui.reset();
             self.buttons.eat();
@@ -815,7 +824,10 @@ impl Game {
                     self.audio
                         .say(&self.view, if bag { "ui/bag_open" } else { "ui/confirm" });
                 } else {
-                    self.audio.say(&self.view, "ui/back");
+                    let tab = |s| matches!(window::at(s), At::Window { .. });
+                    let turned = tab(&self.screen) && tab(&s);
+                    self.audio
+                        .say(&self.view, if turned { "ui/move" } else { "ui/back" });
                 }
                 self.go(s);
             }
@@ -1168,23 +1180,15 @@ impl Game {
         part(0);
         let k = self.hud.pixel_now().max(1.0);
         self.ui.begin(&self.buttons, k, dt);
-        // The menu button and the bag work in the game and lead back to it.
+        // The buttons for the window and for the menu work in the game, and lead back to it.
         if self.run.is_some() {
-            let keys = &self.settings.keys;
-            let menu = self.buttons.hits(keys, Action::Menu);
-            let bag = self.buttons.hits(keys, Action::Bag);
-            let map = self.buttons.hits(keys, Action::Map);
-            let to = match &self.screen {
-                Screen::None if menu => Some(Do::Go(Screen::Pause)),
-                Screen::None if bag => Some(Do::Go(Screen::Bag { at: 0 })),
-                Screen::None if map => Some(Do::Go(Screen::Map { all: false })),
-                Screen::Map { .. } if map => Some(Do::Play),
-                Screen::Bag { .. } if bag => Some(Do::Play),
-                Screen::Pause if menu && !self.ui.back => Some(Do::Play),
-                _ => None,
-            };
-            if let Some(d) = to {
-                self.act(d);
+            let (keys, at) = (&self.settings.keys, window::at(&self.screen));
+            if let Some(to) = tabs::pressed(&self.buttons, keys, at, self.tab) {
+                self.act(match to {
+                    To::World => Do::Play,
+                    To::Start => Do::Go(Screen::Pause),
+                    To::Tab(t) => Do::Go(window::screen(t)),
+                });
                 self.ui.back = false;
             }
         }
@@ -1825,9 +1829,7 @@ impl Game {
         self.stage.numbers(&mut self.hud, dt, cloak);
         r.down = if r.hero.downed { r.down + dt } else { 0.0 };
         // Between fights only: with friends the world goes on, and an enemy may come.
-        if matches!(self.screen, Screen::Stone { .. } | Screen::Tree)
-            && !r.hero.at_ease(&r.session.mirror)
-        {
+        if matches!(self.screen, Screen::Stone { .. }) && !r.hero.at_ease(&r.session.mirror) {
             self.stage
                 .news
                 .push(("Not while enemies are near".into(), HOT));
@@ -2292,7 +2294,7 @@ impl Game {
                         "use" => key_of(Action::Use),
                         "dodge" => key_of(Action::Dodge),
                         "strike" => key_of(Action::Attack),
-                        "tree" => format!("{}, Skills", key_of(Action::Menu)),
+                        "tree" => format!("{}, Skills", key_of(Action::Bag)),
                         _ => return None,
                     })
                 };
@@ -2484,6 +2486,14 @@ impl Game {
             }),
             tier: run.map_or(0, |r| r.session.mirror.tier),
             at_ease: run.is_some_and(|r| r.hero.at_ease(&r.session.mirror)),
+            at_stone: run.is_some_and(|r| r.stone && r.hero.at_ease(&r.session.mirror)),
+            // (Not in a fight, and not over what somebody says.)
+            ground: run
+                .filter(|r| r.calm > 1.0 && !r.hero.downed && self.talk.open.is_none())
+                .and_then(|r| {
+                    let i = self.stage.loot.nearest(r.hero.pos)?;
+                    Some(&self.stage.loot.things.get(i)?.1)
+                }),
             online: net::server_address(Some(&self.settings.lilypad)).is_some(),
             joining: run.is_some_and(|r| r.session.is_joining()),
             trouble: &self.trouble,

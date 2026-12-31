@@ -329,7 +329,7 @@ impl Board<'_> {
 /// What the keys for the order are called.
 pub fn hints(pad: bool) -> [(&'static str, &'static str); 2] {
     if pad {
-        [("RB", "Sort"), ("LB", "Turn round")]
+        [("RS", "Sort"), ("LS", "Turn round")]
     } else {
         [("R", "Sort"), ("F", "Turn round")]
     }
