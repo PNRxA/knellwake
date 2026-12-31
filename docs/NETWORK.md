@@ -80,7 +80,7 @@ again in the glue.
 `Hit` has the real damage, after armour (`armoured`) and shields (`blocked`); `Out::Struck` comes at once, for sparks, sound and stop
 frames. So: sparks from `Struck`, number from `Hit` (`by == mirror.me` is ours). `Cracked`, `Death` (`xp` is ours, `Hero` has added it),
 `Loot { pos, item }` (ours alone; the world forgets it: the glue keeps what lies around, and puts it into `hero.save.pack` or calls
-`hero.wear(item)`, which returns the old piece), `Toll`, `Peal`, `Cast` (a friend's skill), `Hurt`, `Downed`, `Lifted`, `Wake`, `Phase`, `Area`, `Joined`, `Left`, `Chat`,
+`hero.wear(item)`, which returns the old piece), `Toll`, `Peal`, `Cast` (a friend's skill), `Drink` (a friend drinks), `Hurt`, `Downed`, `Lifted`, `Wake`, `Phase`, `Area`, `Joined`, `Left`, `Chat`,
 `Ping`. `Welcome` and `Enter` mean: another world or area, build the place anew.
 Item names and values: `knell_sim::loot::describe`.
 

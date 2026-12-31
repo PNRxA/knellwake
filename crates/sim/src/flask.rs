@@ -9,7 +9,7 @@ use crate::hero::{Hero, Out};
 use crate::mirror::Mirror;
 
 /// Asked for so shortly before it is possible still counts.
-const EARLY: f32 = 0.35;
+const EARLY: f32 = 0.6;
 /// A waystone is as near as this.
 pub(crate) const WAYSTONE: f32 = 3.0;
 
@@ -130,6 +130,9 @@ impl Hero {
             self.drinks.wants = EARLY;
         }
         if self.drinks.wants <= 0.0 || self.drinks.pause > 0.0 || self.dodges() || m.carries() {
+            return;
+        }
+        if !self.frees_a_hand() {
             return;
         }
         let mut h = self.flask();

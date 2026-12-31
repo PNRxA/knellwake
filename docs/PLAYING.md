@@ -34,6 +34,7 @@ All can be changed under Settings, Buttons. The names on the screen are those of
 | Warden's Leap: 5.5 m through everybody | 3 | RT |
 | Dodge: nothing hurts for 0.28 s | space | A |
 | Toll the bell, when it is full | Q | LT |
+| Drink from the flask | R | press the left stick |
 | Take, talk, read, help a friend up (hold), go on | E | B |
 | Point at something | middle button | RS |
 | The window: bag, skills, map, diary, friends | Tab | Back (Select) |
@@ -78,7 +79,11 @@ Blows charge the hand bell. The **Toll** throws everybody around you off balance
 Penitent, a Pallbearer and the boss. When two wardens toll within a second it is a **peal**: larger, stronger, and it lifts
 friends who are down.
 
-Health comes back when nothing has hurt you for 5 s, and half of it when a group is cleared. Whoever is down stays so until a
+**The flask** at your belt holds three draughts of broth; it stands beside the skills, with a stroke for each draught and one that grows. A draught gives back 40 % of your health in about a second. You can walk
+while you drink, and no blow stops it, but you cannot strike for a moment, and the next draught has to wait 2.5 s. Blows that land and enemies that fall near you fill it again; waiting does not. At a waystone, and
+when you wake after a fall, it is full.
+
+No fight heals you when it is over. When nothing has hurt you for 5 s health comes back by itself only up to a third; at a waystone and where nobody fights, all of it. Whoever is down stays so until a
 friend helps, for as long as one of you stands. Helping takes 2.2 s, and any blow begins it anew. When nobody does, all wake after 3 s at the last quiet place, with everything
 they carry; what has been cleared stays so.
 

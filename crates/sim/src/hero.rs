@@ -698,6 +698,19 @@ impl Hero {
         })
     }
 
+    /// The hands are free, or can be: a blow that has fallen is broken off for it.
+    pub(crate) fn frees_a_hand(&mut self) -> bool {
+        let kit = self.kit.clone();
+        let falls = self.blow.as_ref().is_some_and(|b| {
+            let d = self.def(&kit, b).def;
+            b.since < d.windup + d.active
+        });
+        if !falls && self.blow.take().is_some() {
+            self.begin(HeroAct::Idle);
+        }
+        !falls
+    }
+
     pub(crate) fn dodges(&self) -> bool {
         self.dodging.is_some()
     }

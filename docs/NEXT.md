@@ -55,15 +55,15 @@ Settings, Picture, "Camera distance": near (640 x 360), middle (800 x 450), far 
 graphics card, and the drawing cost of the new houses of act 1 at this distance.
 
 ## How it plays
-10. **A healing potion that refills** instead of healing after a fight: a few draughts, filled again by fighting and at waystones, shown beside the skills, a button of its own.
-    Changes the balance of everything: all bosses, packs and the rule for single blows are measured again.
+10. **A flask of broth** instead of healing after a fight: **done** (`flask.rs` in sim and client, `docs/CONTENT.md`, "The flask"). Open: a try by hand, above all the pad's button (the left stick, pressed);
+    sounds of its own (`docs/AUDIO.md`); act 2 has the same rules, but nothing there was tuned for them.
 11. **Skills to choose:** more skills than slots, put into the slots freely, each with variants that change how it works; found or learned on the way, changed at any quiet time.
     Saves have to be carried over. Belongs with the skill tree.
 12. **Things that break:** crates, jars, fences, carts, tables, hay, shrubs, gravestones: they burst from blows of either side, some burn or fall on enemies, now and then
     something is in them. The same for all friends. Never what the story or a way needs.
 
 ## From before
-* Groups have it too easy (a pack costs four slow players about 4 % of their health).
+* Groups had it too easy: mended for packs (`docs/CONTENT.md`, "Packs for four"). At bosses four are as they were.
 * An on-screen keyboard for the pad (names, join codes); vibration that can be switched off.
 * Act 3 (branches `act3-later`, `act3-art-later`).
 * A menu for a warden's file kept aside; new tapes for `sight`; sounds not yet heard in the game: the Reeve's own toll, `step/clapper_1`, `thing/hurdle_rattle`.

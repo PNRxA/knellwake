@@ -401,6 +401,19 @@ mod tests {
         assert_eq!(old, Bindings::default());
     }
 
+    /// Whoever has set their buttons before there was a flask gets one for it, whatever they have given away.
+    #[test]
+    fn an_older_file_gets_a_button_for_the_flask() {
+        let mut old = Bindings::default();
+        old.desk.remove(&Action::Drink);
+        old.pad.remove(&Action::Drink);
+        old.desk.insert(Action::Toll, Button::Key('R' as i32));
+        old.pad.insert(Action::Ping, Button::Pad(7));
+        old.complete();
+        assert_eq!(old.of(Action::Drink, false), Some(Button::Key('F' as i32)));
+        assert_eq!(old.of(Action::Drink, true), Some(Button::Pad(12)));
+    }
+
     #[test]
     fn a_short_press_counts_once_and_a_lost_window_lets_go() {
         let (k, mut b) = (Bindings::default(), Buttons::default());

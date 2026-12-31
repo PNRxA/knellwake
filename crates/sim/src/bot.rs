@@ -404,7 +404,12 @@ impl Bot {
                         .ground
                         .sees(h.pos, area.ground.free(f.at, 0.4, open), open))
         });
-        let near = seen.min_by(|a, b| a.1.at.dist(h.pos).total_cmp(&b.1.at.dist(h.pos)))?;
+        // (Rather the one it is going to already, or it stands between two for ever.)
+        let far = |(i, f): &(usize, &crate::content::FindDef)| {
+            let same = self.wants.is_some_and(|w| usize::from(w.0) == *i);
+            f.at.dist(h.pos) - if same { 2.0 } else { 0.0 }
+        };
+        let near = seen.min_by(|a, b| far(a).total_cmp(&far(b)))?;
         let at = area.ground.free(near.1.at, 0.5, open);
         Some((near.0 as u8, at, near.1.kind))
     }

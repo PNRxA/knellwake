@@ -130,7 +130,13 @@ cleared without it), `stump {..}` (what it leaves instead of dying, and what gro
 ## hero.json
 
 The same attack format, `damage` being a part of the weapon's power. `chain`: three blows, `skills`: four, `toll`. A blow charges the bell by `charge_hit`,
-a wound by `charge_hurt`; full at 100. `mend`: seconds without a wound, and the part of health that then comes back each second; half of it comes back whenever a group is cleared.
+a wound by `charge_hurt`; full at 100. `mend`: seconds without a wound, the part of health that then comes back each second, and up to which part (0.35; at a waystone and in areas without groups all of it).
+
+**The flask** (`flask`, rules in `flask.rs`): `draughts` 3, each `heals` 0.4 of one's health in `secs` 1.2; `sip` 0.6 s at the mouth, walking at `walk` 0.6 of one's speed and striking nothing; `pause` 2.5 s between two. `blow` 0.005 of a draught for each
+blow that lands (hallowed ground 0.3 of that), `foe` 0.02 for each enemy that falls within reach of its experience. Full at a waystone (3 m, nobody after one) and on waking; not when a friend helps one up. Like health and skills it is decided by each player's own
+game at once; the world only tells the friends (`Drink`). What is left is saved (`save.flask`; not there: full), at once with each draught, so leaving the game gives nothing back that the waystone one wakes at would not give.
+A pack fills it by about a quarter of a draught. Nothing in tree, relics or things was built on the healing after a fight: leech, Sap, the Borrowed Shroud, the Lantern of the Drowned, the Last Penny, the Reeve's Scale and Jory's Last Button all heal *in* one, and are
+worth more than before.
 
 **Helping up**: `lift` seconds for one who kneels beside a friend, `lift_many` times as fast with one, two or three. The world counts (`World::help_up`). Light blows (less than 12 % of one's health) don't stop it; heavy ones, a dodge and walking away do, but what was done stays for `lift_grace` seconds and then goes back as slowly as it came.
 In 108 falls in the middle of fights of act 1 (bots, four, middle tier) 80 % got up before, 41 % within ten seconds, and 12 % ended with all four down; now it is 95 %, 73 % and 4 % of 146, after 7 s on the mean instead of 15 (`tests/friends.rs`). A third less damage while kneeling changed nothing in that, so it is not in.
@@ -470,7 +476,24 @@ So gentle needs no longer announcements: less damage is enough. (A bot is slow h
 
 **Somebody who never dodges** is stuck at bosses on normal: 60 tries and more. That is what the offer is for (`hero.struggles`, `NETWORK.md`). `a_careless_bot_falls_and_gets_there` plays on normal, takes it when the game makes it, may fall 1.2 times a map in all (it is 0.5), and has to get past every boss in three tries after that. In 48 fights each on gentle one alone needed more than three tries at Mother Rook once, four together never.
 
-**Packs for four.** Four people lose about 5 % of their health to a pack of their level, slow or good. Another answering enemy in each wave of act 1, and a second one against four, changed nothing of that (14 maps, 6 runs each, `how_each_map_is` with `FOUR=1`), so it is not in.
+**Packs for four.** In 0.1.2 a pack cost each of four about 40 % of what it cost one alone. Two things were behind that: four who strike at once kept every enemy off its feet, and killed it before its first blow. More enemies *alone* made it easier still.
+Now with each further player there are 50 % more of them (`MORE` in `run.rs`), each with 85 % more health (`STURDY`), twice as hard to throw off balance as for one alone, and so on (`STEADY` in `foe.rs`), and with 70 % shorter pauses (`PACKED`). There is always a way out
+as before, and no single blow is harder. Experience, gold and things grow as if there were only 30 % more (`PAID`). `a_pack_is_as_hard_for_four_as_for_one` holds it, on average over maps and worlds.
+
+Health lost to a pack, by each, in per cent (0.45 s slow; before: 16 worlds, after: 12):
+
+| | alone: before, after | two | three | four | draughts alone, left before the boss |
+| --- | --- | --- | --- | --- | --- |
+| lych_lane | 6, 5 | 3, 7 | 3, 6 | 2, 6 | 0.8, 2.9 |
+| almonry | 9, 9 | 6, 10 | 4, 10 | 3, 10 | 1.2, 2.8 |
+| graveyard | 15, 13 | 8, 15 | 6, 13 | 5, 11 | 1.8, 2.8 |
+| cloister | 13, 13 | 8, 14 | 6, 11 | 5, 10 | 1.7, 2.6 |
+| scriptorium | 12, 13 | 8, 14 | 6, 9 | 5, 11 | 1.6, 2.7 |
+| undercroft | 10, 8 | 8, 14 | 8, 11 | 6, 12 | 1.2, 2.7 |
+| belfry_court | 15, 13 | 7, 10 | 7, 9 | 6, 10 | 0.8, 2.9 |
+| mean | 11.4, 10.6 | 6.9, 12.0 | 5.7, 9.9 | 4.6, 10.0 | |
+
+Drawn from `WHO=1:450,4:450 MAP=almonry RUNS=12 cargo test --release -p knell-sim --test slow how_each -- --ignored --nocapture`.
 
 ## How hard one blow may be (`hits.rs`)
 
