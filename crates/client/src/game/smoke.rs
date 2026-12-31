@@ -2409,7 +2409,7 @@ impl Smoke {
             say(&format!("flask_{}", m.area.cleared.count_ones()));
         }
         if (0.2..0.42).contains(&h.drinks.sip) {
-            let near = match (near >= 2, h.face.sin() > 0.3 && h.face.cos() < 0.35) {
+            let near = match (near >= 2, h.face.sin() > 0.3 && h.face.cos() < 0.1) {
                 (true, true) => "fight",
                 (true, false) => "back",
                 _ => "calm",

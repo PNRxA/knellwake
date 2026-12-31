@@ -493,6 +493,8 @@ Health lost to a pack, by each, in per cent (0.45 s slow; before: 16 worlds, aft
 | belfry_court | 15, 13 | 7, 10 | 7, 9 | 6, 10 | 0.8, 2.9 |
 | mean | 11.4, 10.6 | 6.9, 12.0 | 5.7, 9.9 | 4.6, 10.0 | |
 
+How long a boss of act 1 takes, before and after (0.45 s slow, 16 fights each, `how_often_a_boss_is_tried`): the Heap alone 28 s and 28 s, for four 25 s and 28 s; the Choirmaster 39 and 39, for four 38 and 38; the Wheelbearer 49 and 48, for four 44 and 46.
+
 Drawn from `WHO=1:450,4:450 MAP=almonry RUNS=12 cargo test --release -p knell-sim --test slow how_each -- --ignored --nocapture`.
 
 ## How hard one blow may be (`hits.rs`)

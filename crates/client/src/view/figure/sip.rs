@@ -29,6 +29,11 @@ impl Figure {
         }
         self.sips.0 += dt;
         let on = self.sipping();
+        if on && self.act.is_some() {
+            // (Struck, or in a dodge: the hand stays at the mouth.)
+            self.pose.offsets.truncate(self.spec.posture.len());
+            self.bends_to_drink();
+        }
         if let Some(h) = self.held.iter_mut().find(|h| h.bone == Bone::HandL)
             && h.node.is_visible() != (on && self.visible)
         {
