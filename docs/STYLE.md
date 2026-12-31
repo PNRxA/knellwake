@@ -98,6 +98,39 @@ Maps with `ground` in their looks. The generator puts something on every edge of
 - **What one sees is solid, or low**: `the_built_area_reads_back_and_names_known_meshes` lists everything higher than 0.62 m that one could walk through, and everything solid that is invisible. Its list of exceptions only shrinks.
 - The gatehouse shows how far one is: eight candles on an iron frame, one for each finished place, and the room grows brighter with each.
 
+## Crooked houses (`tools/artgen/oldhouses.py`, `view/homes.rs`)
+The look of act 1: houses built by hand that nobody has kept straight. The farm of the Lych Lane has five; the rest of act 1 follows with the same parts.
+- **A new house is a line in `HOMES`**: a body (`gable`, `long`, `barn`, `byre`) with its size, seed and lean, and what is put on it: lean-to, gablet, hood, chimney, doors, windows, ivy; walls of plaster, boards or
+  field stones; roofs of thatch, shingles or slabs. All is bent as one at the end (`bent`), so nothing comes apart. A house may be turned by up to 14 degrees and mirrored; no twin stands beside its twin.
+- **Three meshes each**: `_w` walls, `_r` roof with chimney, `_s` a few boxes that only throw the shadow. The first two hold only what the camera can see of them.
+- **What hides somebody gives way, and only that.** A part knows for every quarter of a metre of floor how far south the spot is that covers it (`Veil`); it turns to a grid when a good part of somebody is behind it. So behind a house the
+  roof goes and the front stays, and whoever stands before a house changes nothing.
+- **What one sees is solid**: `plan(name)` is the ground a house takes, sheds and chimneys too; the pieces of the map tool ask for it. `a_crooked_house_stands_where_its_walls_are` compares it with the meshes,
+  `the_houses_of_the_farm_are_solid_and_hold_nobody` runs against every wall from 48 sides. Leave 1.6 m between two solid things, or none at all.
+- Fences are `rails`: they stop feet, not shots. Doors are shut to be seen: a latch, or a beam in irons.
+- Smoke and lit windows only where somebody lives. Around the houses the generator strews nothing of its own.
+- Hunger: tables laid with empty plates, a cold oven, empty sacks, a garden dug over for the last root (`THINGS`).
+
+| | triangles, walls + roof + shadow | KB |
+| --- | --- | --- |
+| dwelling, with lean-to and dormer | 4 140 + 4 307 + 72 | 221 |
+| barn | 3 394 + 5 131 + 72 | 248 |
+| byre | 2 820 + 834 + 36 | 78 |
+| the far one | 3 679 + 3 216 + 48 | 181 |
+| empty cottage, with a shed | 4 018 + 1 828 + 60 | 163 |
+| before: a house of five bays | 22 000, all of them in the shadow, too | 7 to 28 a part, 5 parts |
+
+Far (960 x 540), picture + shadow map, before and now, at the same places (render.sh, `tour`):
+
+| | before: draws; triangles | now: draws; triangles |
+| --- | --- | --- |
+| 40,106 | 73 + 49; 82 000 + 124 000 | 75 + 48; 75 000 + 97 000 |
+| 32,100 | 70 + 34; 75 000 + 197 000 | 75 + 36; 93 000 + 194 000 |
+| 47,104 | 76 + 48; 96 000 + 167 000 | 78 + 49; 104 000 + 155 000 |
+| 40.5,95.2, behind the dwelling | 77 + 45; 127 000 + 185 000 | 84 + 46; 141 000 + 179 000 |
+
+So five houses cost about what one long one did: a little more in the picture, less in the shadow.
+
 ## Daylight and open country
 An area with `"palette": "ramps_day"` and `"land": true` (`rowanfall.json`): `tools/artgen/land.py` puts up hedges, dry-stone walls, hurdles, ropes, barns and trees and writes the recipe; ground, shade and plants are painted in the game.
 - `resolve` has a branch for the sun: warm light, shade filled by a violet sky, no shafts, lamps at half strength. Crowns, hedges and walls throw their shade into the painted square. The sun lamp takes the direction of `moon`.

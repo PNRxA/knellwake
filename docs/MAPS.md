@@ -20,6 +20,7 @@ Only places with `after` have a single way in, with a gate: for bosses and steps
 | `size` | metres each way |
 | `places` | a piece with `land` (the radius it needs), by `tags` or `piece`. `near`: where about, 0 to 1 each way. `way`: it is on the way, in this order. `fire`, `after`. `lit`: its fire burns only after these events |
 | `masses` | how much of `building`, `ruin`, `rock`, `thicket`, `graves`, `water` |
+| `rebuilt` | places that are built anew when all else lies where it lies: `{"farm": "farm_now"}`, the place and the piece that takes over. Nothing else of the map moves; the tool says so if somebody or something no longer has room |
 | `packs` | in the order of the way, each with `waves` (and `place`, as below) and a `mood`: `awake`, `asleep` and `busy` (see 0.35 and 0.6 as far), `walks` (on a round). `off`: beside the way. `at`: in this place. At most 32 |
 | `finds` | how many `chest`, `shrine`, `note`, `gold`, `pot` |
 | `lights` | what stands beside the way every 24 m, so that one finds it without a map |
@@ -103,7 +104,7 @@ Written by `tools/maps/<act>.py`, which is shorter to work with. Around their ow
 | `sockets` | where others can be joined: `at` (the middle of a straight part of the edge), `out` (`north`...), `width` (4 m or more) |
 | `spots` | `start`, `fire`, `fight` ([x, z, radius], one is drawn), `exit`, `event`, `find` |
 | `area` | `walk`, `block`, `props`, `rails`, `water`, `patches`, `flats`, `rafts`, `flames`, as in an area |
-| `art` | `courts`, `features`, `windows`, `props`, `lights`, as in the looks of an area |
+| `art` | `courts`, `features`, `windows`, `props`, `lights`, as in the looks of an area; `homes`: [name, x, z, yaw, side] of a crooked house (docs/STYLE.md), whose ground `oldhouses.plan` gives to the piece's `block` |
 
 ## Recipes: `godot/recipes/<map>.json`
 

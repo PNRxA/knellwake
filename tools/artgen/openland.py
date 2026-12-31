@@ -73,6 +73,7 @@ def wayside(name,A,geo,place,lights,walkm,free,taken,r,X0,Z0,WX,WZ,put,ps,way):
         return o
     for c in stops:
         if any(abs(c[0]-x)<6.0 and -4.9<z-c[1]<4.4 for x,z in seen): continue
+        if any(m_==13. and np.hypot(c[0]-x,c[1]-z)<m_ for x,z,m_ in taken): continue
         for _ in range(60):
             a,q=r.uniform(0,6.28),r.uniform(1.5,4.2); x,z=c[0]+q*np.cos(a),c[1]+q*np.sin(a)*.8; k,R_=next((o for o in LIE[len(lain)%len(LIE):]+LIE if (o[0] not in('table_laid','broken_cart') or _<22) and sum(l[0]==o[0] for l in lain)<2 and all(np.hypot(l[1]-x,l[2]-z)>42 for l in lain if l[0]==o[0])),(None,0))
             if k is None: continue
@@ -129,6 +130,14 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
             for a in all_:
                 cx,cz=(a[0]+a[2])/2,a[3]; hut=any(near(cx,cz,k_,13) for k_ in('digger_hut','farm','charcoal')); building(*a,'hut' if hut else (walled or {}).get('building','crypt'),door=not hut and a is front and a[2]-a[0]>=4,lit=1 if near(cx,cz,'mausoleum',12) else 0)
                 if near(cx,cz,'mausoleum',12): lights.append(dict(p=[round(cx-(a[2]-a[0])/max(1,round((a[2]-a[0])/BAY))*0,2),1.0,round(cz+1.0,2)],r=3.4,s=2.6,k=1,cast=1,flick=1))
+    homes=[]; smoke=[]
+    for name_,x,z,yaw,side in A.get('homes',[]):      # crooked houses (oldhouses.py): walls and roof are parts of their own; smoke and light where somebody lives
+        import oldhouses; h=oldhouses.home(name_); homes.append([name_,x,z,yaw,side])
+        for q in h.smoke: X,Z=oldhouses.put((q[0],q[2]),x,z,yaw,side); smoke.append([X,round(float(q[1]),2),Z])
+        for a,y,b,rr in h.lamps: X,Z=oldhouses.put((a,b),x,z,yaw,side); lights.append(dict(p=[X,y,Z],r=rr,s=2.3,k=1,cast=0,flick=1))
+    for q in geo.get('rails',[]) if homes else []:      # their fences
+        x0,z0,x1,z1,t=q['wall']; L=np.hypot(x1-x0,z1-z0); m=max(1,round(L/2.4)); yaw=round(float(np.degrees(np.arctan2(-(z1-z0),x1-x0))),1)
+        for i in range(m): u=(i+.5)/m; put(['oh_fence','oh_fence_b','oh_fence_c'][int(r.integers(3))],x0+(x1-x0)*u,z0+(z1-z0)*u,yaw+(180 if abs(yaw)>90 else 0),round(L/m/2.4,3))
     for p in key('lost_chapel'):
         x,z=p['at']; n=7
         for i in range(n):
@@ -161,7 +170,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
             x_,z_=x+r.uniform(-.32,.32),z+r.uniform(-.28,.28); d=float(at(sd,x_,z_))
             if not -5.6<d<-.42: continue
             k=what(x_,z_)
-            if k in('building','water','graves') or walled and k!='thicket': continue
+            if k in('building','home','water','graves') or walled and k!='thicket': continue
             if any(abs(x_-p['at'][0])<8.6 and -12.6<z_-p['at'][1]<-9.0 for p in key('lost_chapel')): continue
             south=float(at(sd,x_,z_-1.6))>0             # right in front of somebody who stands behind it: stay low
             if k=='ruin' and r.random()<.45:
@@ -290,6 +299,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
     for x,z in way[1:5]:
         for q in ((x-5.5,z+4.6),(x+5.5,z+5.0)):
             if walkm(*q)>.6 and not paved(*q,.2) and free(q[0],q[1],1.1): put('ribbons',q[0],q[1],int(r.integers(-15,15)))
+    taken+=[(h[1],h[2]-2,13.) for h in homes]      # (around houses everything has its place already)
     if name!='hollow_elm': wayside(name,A,geo,place,lights,walkm,free,taken,r,X0,Z0,WX,WZ,put,ps,way)
     # moonlight comes through rents in the clouds, in slanting bundles, and through what is left of the trees
     if name=='scriptorium':          # lamps on long chains, where nothing else gives light
@@ -318,4 +328,4 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
     wild=not indoors or name=='scriptorium'
     if wild:                 # the night has its grass and flowers too (painter/wild.rs); in a town between walls there is less of it
         import json; from kit import D,RAMP; C=json.load(open(D+'sprites.json')); g['wild']=dict(cells={k:C[k] for k in 'rowan birch bush berry grass tall reed fern heather thistle flower leaf stub apple'.split()},dry=RAMP['wheat'],leaf=RAMP['must'],pale=RAMP['bone'],much=dict(almonry=.7,cloister=.8).get(name,1.),joints=dict(belfry_court=5.).get(name,1.),pages=C['page'] if name=='scriptorium' else [])
-    return dict(ground=g,roofs=roofs,crows=crows,dark=bool(A.get('dark')),plants=wild)
+    return dict(ground=g,homes=homes,smoke=smoke,roofs=roofs,crows=crows,dark=bool(A.get('dark')),plants=wild)

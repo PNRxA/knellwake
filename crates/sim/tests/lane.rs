@@ -71,3 +71,49 @@ fn nobody_makes_speeches() {
         }
     }
 }
+
+/// The crooked houses of the farm: whoever runs or shoots against one ends at its wall, from whichever side, and gets away again.
+#[test]
+fn the_houses_of_the_farm_are_solid_and_hold_nobody() {
+    let c = lane();
+    let a = c.area_by_key("lych_lane").unwrap();
+    let g = &a.ground;
+    let home = g.flow(a.def.start, 0, 4000.0);
+    let near = |s: &&geom::Shape| {
+        let (lo, hi) = s.bounds();
+        let turned =
+            matches!(s, geom::Shape::Poly(p) if p.len() == 4 && (p[0].z - p[1].z).abs() > 0.05);
+        turned && lo.x > 14.0 && hi.x < 56.0 && lo.z > 80.0 && hi.z < 120.0
+    };
+    let houses: Vec<_> = a.def.block.iter().filter(near).collect();
+    assert!(houses.len() >= 7, "{} walls", houses.len());
+    for s in &houses {
+        let (lo, hi) = s.bounds();
+        let m = (lo + hi) * 0.5;
+        for k in 0..48 {
+            let d = V2::from_angle(k as f32 * std::f32::consts::TAU / 48.0);
+            let from = m + d * 9.0;
+            for (r, step) in [(0.4, 0.08), (0.7, 0.2)] {
+                if g.clearance(from, 0) < r {
+                    continue;
+                }
+                let mut p = from;
+                for _ in 0..200 {
+                    p = g.slide(p, (m - p).unit() * step, r, 0);
+                    assert!(!s.contains(p), "in the wall at {p:?}");
+                }
+                // (Pressed into a corner, one still comes away.)
+                let was = p;
+                for _ in 0..150 {
+                    p = g.slide(p, home.next(p).unwrap_or(V2::ZERO) * 0.1, r, 0);
+                }
+                let away = p.dist(was);
+                assert!(away > 5.0, "stuck at {was:?}, {r} m: {away:.1}");
+            }
+            // What is shot at it ends at it.
+            if g.air(from, 0) > 0.0 && !s.contains(from) {
+                assert!(!g.sees(from, m, 0), "through the wall from {from:?}");
+            }
+        }
+    }
+}

@@ -116,7 +116,9 @@ impl Put {
 pub const AREA: [&str; 10] = [
     "walk", "block", "props", "rails", "water", "patches", "flats", "rafts", "flames", "perches",
 ];
-pub const ART: [&str; 4] = ["courts", "windows", "props", "lights"];
+/// `homes`: name, x, z, yaw, side (-1: mirrored), see `tools/artgen/oldhouses.py`. What stops feet
+/// and shots is in the area's `block`, as for everything else.
+pub const ART: [&str; 5] = ["courts", "windows", "props", "lights", "homes"];
 const FEATURES: [&str; 3] = ["roses", "ledgers", "puddles"];
 
 pub fn round(v: f32) -> f32 {
@@ -211,6 +213,12 @@ fn move_art(key: &str, v: &mut Value, put: &Put) -> Option<()> {
             if let Some(yaw) = a.get_mut(3) {
                 turned(yaw, put);
             }
+        }
+        "homes" => {
+            let a = v.as_array_mut()?;
+            shift(a, 1, put)?;
+            turned(a.get_mut(3)?, put);
+            turned(a.get_mut(4)?, put);
         }
         "lights" => {
             for (k, v) in v.as_object_mut()?.iter_mut() {

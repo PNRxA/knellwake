@@ -31,6 +31,7 @@ mod flora;
 pub mod fx;
 mod ground;
 mod hens;
+mod homes;
 pub mod hud;
 pub mod hud_flask;
 pub mod lights;
