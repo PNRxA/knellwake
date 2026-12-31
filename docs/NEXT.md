@@ -3,10 +3,10 @@
 The list from the first play by hand (0.1.1, with a pad). Nothing here is begun. Causes marked "guess" have not been looked into.
 
 ## How far this goes (decided)
-**Only act 1 and the mechanics.** No work on act 2, act 3 or later: no texts, maps, models, people, enemies, bosses, sounds or story steps of theirs. What all acts share (skills, the bowl, potion,
-things, menus, arrow, how doors work) changes for all, so act 2 has to stay playable to its end and its tests green; where act 2 only needs a number or a button's name to go on
-working, that much is allowed. **Until act 2 has its turn it still speaks of bells**; the test for the old words looks at act 1 and what is shared. Wherever a point below says acts 1 and 2,
-act 1 is meant.
+**The bells go in the whole project**: every act, act 3 and its branches (`act3-later`, `act3-art-later`), the plans for acts 4 to 7, docs, tools, tests, film. Only the game's name stays for now.
+**Everything else is only for act 1 and the mechanics**: in the other acts nothing changes but what speaks of, shows or sounds like a bell. No new houses, maps, portraits or other work there.
+What all acts share (skills, the bowl, potion, things, menus, arrow, how doors work) changes for all; act 2 stays playable to its end and its tests green. Wherever a point below says acts
+1 and 2, act 1 is meant, the bells apart.
 
 ## No bells any more: hunger (decided)
 Bells are too common a theme. **Every trace goes**, and **hunger** takes their place. **The game stays *Knellwake* for now**: the name, the ids, file names and the launcher's entry are
