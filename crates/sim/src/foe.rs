@@ -6,6 +6,7 @@
 
 use knell_protocol::{Act, Angle, EnemyId, EnemySnap, ServerMsg};
 
+use crate::breaks::Open;
 use crate::content::Burden;
 use crate::content::{AttackDef, FoeDef, Mind, Strike, Where};
 use crate::fair::{self, Coming, Runner, Yard};
@@ -217,7 +218,7 @@ pub struct Around<'a> {
     pub yard: Yard<'a>,
     pub runners: &'a [Option<Runner>; 8],
     pub ground: &'a Ground,
-    pub open: u32,
+    pub open: Open,
     pub prey: &'a [Option<Prey>; 8],
     pub flows: &'a [Option<Flow>; 8],
     pub mates: &'a [Mate],
@@ -1357,11 +1358,11 @@ impl Foe {
     }
 
     /// Is pushed, by a blow. (Not while it attacks: everybody has been told where that lands.)
-    pub fn push(&mut self, d: &FoeDef, ground: &Ground, open: u32, by: V2) {
+    pub fn push(&mut self, d: &FoeDef, ground: &Ground, open: Open, by: V2) {
         self.shift(d, ground, open, by * (1.0 / d.weight.max(0.5)));
     }
 
-    pub fn shift(&mut self, d: &FoeDef, ground: &Ground, open: u32, by: V2) {
+    pub fn shift(&mut self, d: &FoeDef, ground: &Ground, open: Open, by: V2) {
         if !matches!(self.act, Act::Windup | Act::Strike | Act::Riding) && d.speed > 0.0 {
             self.pos = if d.flies {
                 self.pos + by

@@ -3,6 +3,7 @@
 
 use serde::Deserialize;
 
+use crate::breaks::Open;
 use crate::content::AreaDef;
 use crate::geom::{Shape, V2, v2};
 use crate::ground::Ground;
@@ -321,7 +322,8 @@ impl Waters {
     }
 
     /// Whether this lies in a pool that is full just now.
-    pub fn pool(&self, p: V2, open: u32) -> bool {
+    pub fn pool(&self, p: V2, open: impl Into<Open>) -> bool {
+        let open = open.into().gates;
         let full = |i: usize| open >> i & 1 == 0;
         self.pools.iter().any(|(i, s)| full(*i) && s.contains(p))
     }
@@ -341,7 +343,7 @@ impl Waters {
         near.map(|(i, _)| *i)
     }
 
-    pub fn wet(&self, p: V2, level: f32, open: u32) -> bool {
+    pub fn wet(&self, p: V2, level: f32, open: impl Into<Open>) -> bool {
         self.pool(p, open) || self.depth(p, level) > Depth::Dry
     }
 
@@ -372,7 +374,8 @@ impl Waters {
 
     /// The nearest place to stand that stays dry at the highest water, if `p` does not. Never one that
     /// cannot be walked to from there.
-    pub fn ashore(&self, ground: &Ground, p: V2, open: u32) -> V2 {
+    pub fn ashore(&self, ground: &Ground, p: V2, open: impl Into<Open>) -> V2 {
+        let open = open.into();
         let dry = |p: V2| self.depth(p, 1.0) == Depth::Dry;
         if self.tide.is_none() || dry(p) {
             return p;
@@ -387,7 +390,7 @@ impl Waters {
     }
 
     /// What the water does to somebody at `p`: how fast they walk, and where it carries them.
-    pub fn takes(&self, p: V2, level: f32, open: u32) -> (f32, V2) {
+    pub fn takes(&self, p: V2, level: f32, open: impl Into<Open>) -> (f32, V2) {
         match self.depth(p, level) {
             Depth::Dry if self.pool(p, open) => (WADE, V2::ZERO),
             Depth::Dry => (1.0, V2::ZERO),

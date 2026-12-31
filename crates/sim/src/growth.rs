@@ -445,6 +445,11 @@ pub fn build(
 }
 
 /// Whether wind from direction `dir` does not reach `p`, because something solid is close by.
-pub fn sheltered(ground: &crate::ground::Ground, p: V2, dir: V2, open: u32) -> bool {
+pub fn sheltered(
+    ground: &crate::ground::Ground,
+    p: V2,
+    dir: V2,
+    open: impl Into<crate::breaks::Open>,
+) -> bool {
     !ground.sees(p, p - dir * 2.6, open)
 }

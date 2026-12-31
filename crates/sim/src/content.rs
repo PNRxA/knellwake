@@ -7,6 +7,7 @@ use std::sync::Arc;
 use knell_protocol::{Act, EnemyId};
 use serde::{Deserialize, Serialize};
 
+use crate::breaks::{self, BreaksDef, Thing};
 pub use crate::cloud::CloudDef;
 use crate::fire::Stubble;
 use crate::geom::{Shape, V2, mix};
@@ -57,6 +58,9 @@ const TEXTS: [(&str, &str); 3] = [
     ("act3", include_str!("../../../godot/text/act3.json")),
 ];
 
+/// What the things are like that break.
+const BREAKS: &str = include_str!("../../../godot/data/breaks.json");
+
 #[derive(Debug, thiserror::Error)]
 pub enum ContentError {
     #[error("{0} cannot be read: {1}")]
@@ -73,6 +77,7 @@ pub struct Content {
     pub hero: HeroDef,
     pub loot: LootDef,
     pub growth: GrowthDef,
+    pub breaks: BreaksDef,
     pub areas: Vec<Area>,
     /// The same on both sides, or they can't play together.
     pub hash: u32,
@@ -84,6 +89,8 @@ pub struct Area {
     pub ground: Ground,
     pub stubble: Stubble,
     pub waters: Waters,
+    /// What breaks here, in the order of the props.
+    pub things: Vec<Thing>,
 }
 
 fn one() -> f32 {
@@ -1210,6 +1217,8 @@ pub struct PropDef {
     pub to: V2,
     #[serde(default)]
     pub mid: bool,
+    /// It breaks, and is of this kind (`breaks.json`).
+    pub breaks: Option<String>,
 }
 
 impl PropDef {
@@ -1718,6 +1727,7 @@ impl Content {
         areas: &[&str],
     ) -> Result<Content, ContentError> {
         let mut all = vec![foes, hero, loot, growth];
+        all.push(BREAKS);
         all.extend(areas);
         // (Without the line ends, which git may change.)
         let hash = all.iter().flat_map(|s| s.bytes()).filter(|b| *b != b'\r');
@@ -1729,6 +1739,8 @@ impl Content {
         let hero = serde_json::from_str(hero).map_err(|e| ContentError::Json("hero", e))?;
         let loot = serde_json::from_str(loot).map_err(|e| ContentError::Json("loot", e))?;
         let growth = serde_json::from_str(growth).map_err(|e| ContentError::Json("growth", e))?;
+        let breaks: BreaksDef =
+            serde_json::from_str(BREAKS).map_err(|e| ContentError::Json("breaks", e))?;
         let defs: Result<Vec<AreaDef>, _> = areas.iter().map(|a| serde_json::from_str(a)).collect();
         let defs = defs.map_err(|e| ContentError::Json("an area", e))?;
         let area = |def: AreaDef| {
@@ -1737,6 +1749,7 @@ impl Content {
                 waters: Waters::new(&def, &ground),
                 ground,
                 stubble: Stubble::new(&def),
+                things: breaks::things(&def, &breaks),
                 def,
             }
         };
@@ -1760,6 +1773,7 @@ impl Content {
             hero,
             loot,
             growth,
+            breaks,
             areas,
             hash: mix(&[hash]) as u32,
         };
@@ -2023,6 +2037,17 @@ impl Content {
                     };
                     ensure(ok, format!("{k}: after what is {x}?"))?;
                 }
+            }
+            ensure(
+                a.things.len() <= breaks::MOST,
+                format!("{k}: {} things that break", a.things.len()),
+            )?;
+            for p in &a.def.props {
+                let kind = |b: &String| self.breaks.kinds.iter().any(|x| x.key == *b);
+                ensure(
+                    p.breaks.as_ref().is_none_or(kind),
+                    format!("{k}: how does a {} break?", p.mesh),
+                )?;
             }
             // However many walls lie there, one gets everywhere.
             if !a.def.topples.is_empty() {

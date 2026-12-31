@@ -81,7 +81,7 @@ pub struct Ways(VecDeque<(u8, V2, Flow)>);
 impl Ways {
     /// Whether one can walk from `me` to `at` with these gates open.
     fn there(&mut self, a: &Area, me: V2, at: V2, open: u32) -> bool {
-        let same = |w: &(u8, V2, Flow)| w.0 == a.def.id && w.1 == at && w.2.open == open;
+        let same = |w: &(u8, V2, Flow)| w.0 == a.def.id && w.1 == at && w.2.open.gates == open;
         if !self.0.iter().any(same) {
             if self.0.len() > 7 {
                 self.0.pop_front();
