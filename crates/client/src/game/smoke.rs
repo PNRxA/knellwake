@@ -84,6 +84,8 @@ pub struct Smoke {
     groups: u32,
     /// Together with a friend: when the bell is rung next, and what has been seen of each other.
     ring_in: f32,
+    /// The world's clock when that was last looked at, in seconds.
+    rang: f64,
     cloak: u8,
     /// A dodge has been pressed in this frame.
     pressed: bool,
@@ -334,6 +336,7 @@ impl Smoke {
             least: 1.0,
             groups: 0,
             ring_in: f32::MAX,
+            rang: 0.0,
             cloak: num("cloak", 0.0) as u8,
             pressed: false,
             turned: None,
@@ -1941,13 +1944,10 @@ impl Smoke {
             return;
         };
         // Both ring when the clock of the world says so.
-        let to = 10.0 - (m.now / 1000.0 % 10.0) as f32;
+        let to = ring_in(self.rang, m.now / 1000.0);
+        self.rang = m.now / 1000.0;
         let ready = self.together > 4.0 && !self.seen.contains("peal") && !r.hero.downed;
-        self.ring_in = match to {
-            _ if !ready => f32::MAX,
-            t if t > 9.6 => 0.0,
-            t => t,
-        };
+        self.ring_in = if ready { to } else { f32::MAX };
         if ready && !(1.0..9.9).contains(&to) {
             r.hero.bell = 100.0;
         }
@@ -2473,9 +2473,7 @@ impl Smoke {
                         && self.together > 40.0
                         && all.iter().all(|s| self.seen.contains(s))
                 } else {
-                    // (Until the host has had enough.)
-                    !self.waits_for_end
-                        && (self.together > 90.0 || self.friend[1] && self.together > 8.0)
+                    !self.waits_for_end && guest_goes(self.friend[1], self.together)
                 };
                 if let Some((t, xp)) = &mut self.left {
                     *t += dt;
@@ -2569,3 +2567,49 @@ impl Smoke {
 }
 
 const ESC_OR_START: [Button; 2] = [ESC, Button::Pad(6)];
+
+/// Seconds until both ring, every tenth second of the world's clock; 0: now. (However long a frame was, the moment is not
+/// passed over: on a busy machine a frame takes half a second.)
+fn ring_in(before: f64, now: f64) -> f32 {
+    // (A little longer than one frame: who has just struck can't ring at once.)
+    if (now / 10.0).floor() > (before / 10.0).floor() || now % 10.0 < 0.4 {
+        0.0
+    } else {
+        (10.0 - now % 10.0) as f32
+    }
+}
+
+/// Whether a guest has had enough: when the host has, and goes. Never by a clock of their own: on a busy machine they were
+/// gone before anybody had fallen and been helped up, and the host waited for that in vain until the time was over.
+fn guest_goes(host_left: bool, together: f32) -> bool {
+    host_left && together > 8.0
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn both_ring_together_however_long_a_frame_takes() {
+        for frame in [0.016, 0.13, 0.4, 0.9] {
+            let (mut t, mut rang) = (3.0f64, vec![]);
+            while t < 64.0 {
+                if ring_in(t, t + frame) <= 0.0 {
+                    rang.push(t + frame);
+                }
+                t += frame;
+            }
+            assert!(rang.iter().all(|t| t % 10.0 <= frame.max(0.4) + 1e-6));
+            rang.dedup_by_key(|t| (*t / 10.0) as u32);
+            assert_eq!(rang.len(), 6, "{frame}");
+        }
+        assert!((ring_in(18.0, 18.8) - 1.2).abs() < 1e-3);
+    }
+
+    #[test]
+    fn a_guest_stays_as_long_as_the_host_does() {
+        assert!(!guest_goes(false, 91.0) && !guest_goes(false, 500.0));
+        assert!(guest_goes(true, 41.0));
+        assert!(!guest_goes(true, 3.0), "they have hardly met");
+    }
+}
