@@ -147,6 +147,10 @@ pub struct Foe {
     boss: bool,
     /// A boss has more armour and stands more firmly before more players: so many times.
     stout: f32,
+    /// What it is worth to whoever beats it: less, if it is one of more than there would be for one alone.
+    pub worth: f32,
+    /// Seconds in a place nobody can get to.
+    pub walled: f32,
 }
 
 /// A player, as enemies see them.
@@ -198,6 +202,10 @@ pub struct Mate {
 
 /// ([`Foe::tempo`])
 const CROWDED: f32 = 0.6;
+/// The same for ordinary enemies; and so much harder is each of them thrown off its feet for each further player, or four
+/// who strike at once would never let any of them come to a blow.
+const PACKED: f32 = 0.7;
+const STEADY: f32 = 1.0;
 /// So many times as fast they get to their place in the boat.
 const SEATED: f32 = 2.2;
 /// So far beside the wind one is out of it, in radians.
@@ -349,6 +357,8 @@ impl Foe {
             sees: true,
             boss: d.is_boss(),
             stout: 1.0,
+            worth: 1.0,
+            walled: 0.0,
             friend: d.friend,
             aloft: false,
             comes: false,
@@ -683,6 +693,8 @@ impl Foe {
             self.armour *= stout / self.stout;
             self.armour_max *= stout / self.stout;
             self.stout = stout;
+        } else {
+            self.stout = 1.0 + STEADY * players.saturating_sub(1) as f32;
         }
     }
 
@@ -693,7 +705,7 @@ impl Foe {
         if self.boss {
             1.0 + CROWDED * more as f32
         } else {
-            1.0
+            1.0 + PACKED * more as f32
         }
     }
 

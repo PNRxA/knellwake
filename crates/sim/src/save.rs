@@ -58,6 +58,11 @@ pub struct Save {
     pub judged: Vec<DealId>,
     /// They have been asked once whether they want it gentler (`Hero::struggles`).
     pub asked: bool,
+    /// What is left in the flask; nothing said: it is full.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub flask: Option<crate::flask::Held>,
+    /// They have drunk from it, and need no hint.
+    pub drank: bool,
     /// Gold of theirs that lies in somebody's scales. It comes back, whatever happens.
     pub weighed: u32,
 }
@@ -194,6 +199,8 @@ impl Default for Save {
             undealt: Vec::new(),
             judged: Vec::new(),
             asked: false,
+            flask: None,
+            drank: false,
             weighed: 0,
         }
     }

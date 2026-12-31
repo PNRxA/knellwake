@@ -427,6 +427,10 @@ grants nobody any use outside the game.
 
 Also not verified: which terms applied to the account before that day, and whether the plan carries a separate agreement.
 
+## Wanted
+The flask borrows its sounds: `thing/bottle` as it is lifted, `pitcher_monk/drink` for the gulps, `ui/error` when it is refused. It should have its own: `hero/flask_drink` (a cork, two quick gulps, a breath; 0.7 s, soft enough
+for the middle of a fight), `hero/flask_filled` (a small warm sign that a draught is back; there is none now) and `hero/flask_empty` (a dry shake).
+
 ## Limits
 The plan (Pro) has 304 minutes of music a month and a fixed number of credits. `generate.py` stops 10,000 credits before the plan's end, so that nothing beyond it is ever
 charged. `measure.py` stops at 140 MB in all; music is three quarters of it. New music is encoded a step smaller (`quality` 5 in `prompts.json`).

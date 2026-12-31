@@ -14,6 +14,8 @@ type V3 = Vector3;
 #[derive(Clone, Copy, Debug)]
 pub enum Cmd {
     Act(Act),
+    /// drinks for so many seconds
+    Sip(f32),
     /// to a point, metres a second, looking where it goes
     Go(f32, f32, f32),
     /// look at a point
@@ -164,6 +166,11 @@ impl Stage {
         for a in &mut self.actors {
             while a.script.first().is_some_and(|c| c.0 <= t) {
                 match a.script.remove(0).1 {
+                    Cmd::Sip(secs) => {
+                        if let Some(f) = v.figure_mut(a.id) {
+                            f.sip(secs);
+                        }
+                    }
                     Cmd::Act(x) => {
                         a.go = a.go.filter(|_| matches!(x, Act::Charge | Act::Plough));
                         v.act(a.id, x, 1.0);
@@ -1016,10 +1023,13 @@ pub fn bodies(v: &mut View, c: V3, what: &str, face: f32) -> Stage {
         let script = match what {
             "run" => vec![(0.0, Cmd::Go(e.x, e.z, 5.6))],
             "walk" => vec![(0.0, Cmd::Go(e.x, e.z, 1.7))],
+            "sip" => vec![(0.4, Cmd::Sip(0.6))],
             "strike" => vec![(0.4, Cmd::Act(Act::LightA)), (0.9, Cmd::Act(Act::Heavy))],
             _ => vec![],
         };
         let o = set(dress).on((i % 2) as u8, [0, 4, 1, 2, 5, 3][i], [1, 0, 4, 2, 0, 3][i]);
+        // (from every side)
+        let face = if what == "sip" { i as f32 * 1.05 } else { face };
         s.add(v, Kind::Warden(o), p, face, script);
     }
     if matches!(what, "run" | "walk") {

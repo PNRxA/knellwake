@@ -32,6 +32,7 @@ pub mod fx;
 mod ground;
 mod hens;
 pub mod hud;
+pub mod hud_flask;
 pub mod lights;
 mod mirror;
 pub mod moves;

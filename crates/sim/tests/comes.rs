@@ -53,6 +53,11 @@ fn watch(area: u8, players: usize) -> usize {
             break;
         }
         for (id, f) in &me.mirror.foes {
+            // (Of those far beyond the picture one hears only now and then.)
+            if me.hero.pos.dist(f.pos) > 28.0 {
+                coming.remove(id);
+                continue;
+            }
             let d = c.foe(f.snap.kind).unwrap();
             let act = f.snap.act;
             if known.insert(*id) && t.time > 0.6 {

@@ -191,7 +191,16 @@ def f(a): [(paint(a,(x>o)&(x<o+5.2)&(y>3+d)&(y<13+d),'U2'),paint(a,(x>o)&(x<o+2)
 thing('mud_boots',f)
 def f(a): [(paint(a,(x>o)&(x<o+5.2)&(y>3+d)&(y<13+d),'M3'),paint(a,(x>o+.4)&(x<o+2)&(y>3+d)&(y<13+d),'M5'),paint(a,(x>o)&(x<o+8.6)&(y>=11.4+d)&(y<15.6+d)&(x-o<4+1.4*(y-10.4-d)),'M3'),paint(a,(x>o+4.6)&(x<o+8.4)&(np.abs(y-12.9-d)<.45),'M5'),paint(a,(x>o)&(x<o+8.6)&(y>=15.2+d)&(y<16.2+d),'M2'),disc(a,o+2.6,4.2+d,2.6,'M4'),disc(a,o+2.1,3.7+d,1.1,'M5'),paint(a,(x>o)&(x<o+5.2)&(np.abs(y-10-d)<.6),'A3')) for o,d in ((9,-1.2),(2,2))]
 thing('greaves',f)
-W=256; at=np.zeros((192,W,4),np.uint8); J={}; X0=1;Y0=1;h=0
+# the flask of broth, 22x28: a round belly in a net of cord, a cork; `flask`: the broth in it, `flask_dark`: empty
+def flask(full):
+    H,W=28,22; yy,xx=np.mgrid[0:H,0:W]; X_=xx+.5; Y_=yy+.5; a=new(W,H); r=np.hypot(X_-11,Y_-17.4); neck=(np.abs(X_-11)<2.7)&(Y_>5)&(Y_<11); belly=r<8.9
+    paint(a,neck|belly,'U2' if full else 'N0'); inside=r<7.4
+    if full: paint(a,inside,'A3'); paint(a,inside&(np.hypot(X_-9,Y_-15)<4.6),'A4'); paint(a,np.hypot(X_-8,Y_-13.8)<2.,'A6'); [paint(a,np.hypot(X_-p,Y_-q)<1.1,'A5') for p,q in ((13.6,20.4),(10.4,22),(14.6,15.6))]
+    else: paint(a,inside,'N1'); paint(a,np.hypot(X_-8,Y_-13.8)<1.6,'N3')
+    c='U4' if full else 'N2'; paint(a,belly&(r>7.6)&(X_<11),c); paint(a,neck&(X_<10),c); paint(a,(np.abs(X_-11)<4)&(np.abs(Y_-10.2)<1),'R4' if full else 'N2'); paint(a,(np.abs(X_-11)<2)&(Y_>1.6)&(Y_<5.4),'M4' if full else 'N2'); paint(a,(np.abs(X_-10)<.9)&(Y_>1.6)&(Y_<5),'M5' if full else 'N3')
+    return outline(a)
+I['flask']=flask(True); I['flask_dark']=flask(False)
+W=256; at=np.zeros((224,W,4),np.uint8); J={}; X0=1;Y0=1;h=0
 for n,a in I.items():
     if X0+a.shape[1]+1>W: X0=1;Y0+=h+1;h=0
     at[Y0:Y0+a.shape[0],X0:X0+a.shape[1]]=a; J[n]=[X0,Y0,a.shape[1],a.shape[0]]; X0+=a.shape[1]+1; h=max(h,a.shape[0])

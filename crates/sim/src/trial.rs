@@ -22,6 +22,9 @@ pub struct One {
     pub least: f32,
     pub dealt: f32,
     pub crowd: usize,
+    /// Draughts, and for how many seconds of a fight there was none left.
+    pub drunk: u32,
+    pub dry: f32,
     pub found: Vec<Item>,
     pub bag: Vec<Item>,
     pub heard: Vec<ServerMsg>,
@@ -82,6 +85,8 @@ impl Table {
             least: 1.0,
             dealt: 0.0,
             crowd: 0,
+            drunk: 0,
+            dry: 0.0,
             found: Vec::new(),
             bag: Vec::new(),
             heard: Vec::new(),
@@ -131,6 +136,9 @@ impl Table {
                 }
             }
             p.mirror.step(&self.content, FRAME);
+            if p.hero.flask().left == 0 && !p.hero.at_ease(&p.mirror) {
+                p.dry += FRAME;
+            }
             p.crowd = p.crowd.max(
                 p.mirror
                     .foes
@@ -153,6 +161,7 @@ impl Table {
                         self.world.handle(p.id, m);
                     }
                     Out::Down => p.downs += 1,
+                    Out::Drink => p.drunk += 1,
                     Out::Hurt { amount } => {
                         p.hurt += amount;
                         p.least = p.least.min(p.hero.hp / p.hero.stats.hp);
