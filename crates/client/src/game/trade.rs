@@ -5,12 +5,12 @@ use knell_protocol::{ClientMsg, Item, Laid, PlayerId, TradeStage, TradeView};
 use knell_sim::loot::describe;
 
 use super::Game;
+use super::cards::{self, Beside, Look};
 use super::menus::{
-    Do, Facts, Screen, Size, head, head_of, item_icon, place, rarity_color, sheet, size,
+    Do, Facts, Screen, Size, head, head_of, item_icon, place, rarity_color, trade_plan,
 };
-use super::shelves::{Board, Which, head_high};
+use super::shelves::{Board, Which};
 use super::ui::Pen;
-use crate::logic::bag;
 use crate::logic::buttons::{Action, name};
 use crate::logic::settings::Settings;
 use crate::logic::trade;
@@ -156,24 +156,25 @@ pub fn table(
         return;
     };
     let who = called(f, t.with);
-    let z = size(p.w, p.h);
-    let col = z.cell * ROW as f32 - 2.0;
-    let (top, two, three) = (44.0, z.cell * 2.0, z.cell * 3.0);
-    // From above: what one gives (two rows), the gold, the bag (three).
-    let gy = top + 16.0 + two;
+    let plan = trade_plan(p.w, p.h);
+    let (z, col, top, high) = (plan.size, plan.col, plan.top, plan.high);
+    // From above: what one gives (two rows), the gold, the bag.
+    let gy = top + 16.0 + z.cell * 2.0;
     let by = gy + 40.0;
-    let high = by + 16.0 + head_high(col) + three - top;
     let x = head_of(p, &format!("Trade with {who}"), z.wide, top + high + 2.0);
     let open = t.stage == TradeStage::Open;
-    let (left, right, side) = (x, x + col + 12.0, x + 2.0 * (col + 12.0));
-    let mut shown: Option<Item> = None;
+    let (left, right, side) = (x, x + plan.apart, x + 2.0 * plan.apart);
+    // The thing looked at, whether it is on our side, and what is said of it.
+    let mut shown: Option<(Item, bool, String)> = None;
     let mut lay: Option<Laid> = None;
 
     // What we give, and out of what.
     p.text(Face::Small, left, top + 9.0, "You give", GOLD);
     let mine = page(&t.mine.laid.items, &mut pages[0], SHOWN);
     let (on, hit) = things(p, f, (left, top + 14.0), &mine, ("mine", z, SHOWN));
-    shown = on.map(|i| mine[i].clone()).or(shown);
+    shown = on
+        .map(|i| (mine[i].clone(), true, "You give".into()))
+        .or(shown);
     let all = t.mine.laid.items.len();
     turn_page(p, (left + col, top - 5.0), all, &mut pages[0], SHOWN);
     let placed = trade::placed(&hero.save.pack, hero.laid());
@@ -225,7 +226,7 @@ pub fn table(
         y: by + 14.0,
         size: z,
         cols: ROW,
-        rows: 3,
+        rows: plan.rows,
         away: &placed,
         hides: true,
     };
@@ -233,7 +234,7 @@ pub fn table(
     if let Some(i) = chosen.on
         && let Some(item) = hero.save.pack.get(i)
     {
-        shown = Some(item.clone());
+        shown = Some((item.clone(), true, "In the bag".into()));
         if chosen.hit && open {
             if hero.can_give(item) {
                 lay = Some(trade::turned(hero, i));
@@ -247,7 +248,10 @@ pub fn table(
     p.text(Face::Small, right, top + 9.0, &format!("{who} gives"), GOLD);
     let theirs = page(&t.theirs.laid.items, &mut pages[1], SHOWN);
     let (on, _) = things(p, f, (right, top + 14.0), &theirs, ("theirs", z, SHOWN));
-    shown = on.map(|i| theirs[i].clone()).or(shown);
+    let gives = format!("{who} gives");
+    shown = on
+        .map(|i| (theirs[i].clone(), false, gives.clone()))
+        .or(shown);
     let all = t.theirs.laid.items.len();
     turn_page(p, (right + col, top - 5.0), all, &mut pages[1], SHOWN);
     let new = f.changed.filter(|c| c.0 < TOLD);
@@ -292,25 +296,25 @@ pub fn table(
         out.push(Do::Say(ClientMsg::TradeStop));
     }
 
-    // The thing looked at, whoever it belongs to, compared with what we wear.
+    // The thing looked at, whoever it belongs to, beside what we wear.
     let sw = x + z.wide - side;
-    p.plate(side, top, sw, high - 4.0, EDGE);
-    // (While nothing is looked at: what one would get.)
-    match shown.as_ref().or(t.theirs.laid.items.first()) {
-        Some(i) => {
-            let slot = describe(&f.content.loot, i).map(|d| d.slot);
-            let old = slot.and_then(|s| bag::worn(f.content, hero, s));
-            sheet(
-                p,
-                f,
-                side + 9.0,
-                top + 6.0,
-                (sw - 16.0, high - 14.0),
-                i,
-                old.as_ref(),
-            );
+    // (While nothing is looked at: what one would get, if there is a place for that.)
+    let whole = plan.cards(true)[0] >= 2.0 * plan.apart;
+    let first = t.theirs.laid.items.first().filter(|_| whole);
+    match shown.or(first.map(|i| (i.clone(), false, gives))) {
+        Some((item, mine, says)) => {
+            let old = cards::worn_instead(f.content, hero, &item);
+            let l = Look {
+                item: &item,
+                beside: Beside::Worn(old.as_ref()),
+                says: &says,
+                foot: None,
+            };
+            let [cx, cy, cw, ch] = plan.cards(mine);
+            cards::draw(p, f.content, &l, [x + cx, cy, cw, ch], true);
         }
         None => {
+            p.plate(side, top, sw, high - 4.0, EDGE);
             let s = "Choose things from your bag to lay them out. Nothing changes hands until both of you agree.";
             p.lines(side + 9.0, top + 18.0, sw - 18.0, s, DIM);
         }
@@ -329,18 +333,12 @@ pub fn table(
     p.hints(&all);
 }
 
-/// Whom to trade with, or (with a thing of the bag) whom to give it to.
-pub fn friends(p: &mut Pen, f: &Facts, gift: Option<usize>, out: &mut Vec<Do>) {
+/// Whom to give this thing of the bag.
+pub fn friends(p: &mut Pen, f: &Facts, gift: usize, out: &mut Vec<Do>) {
     let w = 260.0;
-    let item = gift.and_then(|i| f.hero?.save.pack.get(i));
-    let title = if item.is_some() {
-        "Give to ..."
-    } else {
-        "Trade with ..."
-    };
-    let x = head(p, title, w);
+    let x = head(p, "Give to ...", w);
     let mut y = 54.0;
-    if let Some(i) = item {
+    if let Some(i) = f.hero.and_then(|h| h.save.pack.get(gift)) {
         p.text(
             Face::Small,
             x,
@@ -355,18 +353,12 @@ pub fn friends(p: &mut Pen, f: &Facts, gift: Option<usize>, out: &mut Vec<Do>) {
     }
     for (id, name) in &f.names {
         if p.button(x, y, w, name) {
-            out.push(match gift {
-                Some(i) => Do::Give(*id, i),
-                None => Do::Trade(*id),
-            });
+            out.push(Do::Give(*id, gift));
         }
         y += 21.0;
     }
     if p.button(x, y + 6.0, w, "Back") || p.ui.back {
-        out.push(Do::Go(match gift {
-            Some(at) => Screen::Bag { at },
-            None => Screen::Pause,
-        }));
+        out.push(Do::Go(Screen::Bag { at: gift }));
     }
     let all = [(p.accept(), "Choose"), (p.back(), "Back")];
     p.hints(&all);

@@ -1,6 +1,6 @@
 # Next update
 
-The list from the first play by hand (0.1.1, with a pad). Nothing here is begun. Causes marked "guess" have not been looked into.
+The list from the first play by hand (0.1.1, with a pad). Points marked done are done; nothing else is begun. Causes marked "guess" have not been looked into.
 
 ## How far this goes (decided)
 **The bells go in the whole project**: every act, act 3 and its branches (`act3-later`, `act3-art-later`), the plans for acts 4 to 7, docs, tools, tests, film. Only the game's name stays for now.
@@ -36,10 +36,11 @@ Open: the ways out of act 2 have no `door` yet (their maps are not touched): one
    ask there (`game/guide.rs`, `view/signpost.rs`). A test goes through all of act 1, and to each of its errands, by the arrow alone.
    Open: it points straight at the place, not along the road; a guest is shown the step of the world they are in, as only that can be done there;
    errands are chosen by a button, not yet in the diary; which one is shown is forgotten when the game is left.
-7. **Things side by side:** what is looked at beside what is worn, all values, the difference in colour. In bag, stash, trade and on the ground.
-8. **One window with tabs:** bag, skills, map, diary, friends in the window on Select/Tab, LB and RB go from tab to tab (they sort and turn the figure in the bag now:
-   find those another button). Start keeps only settings, inviting and leaving.
-9. **Portraits:** drawn portraits for everybody who speaks, instead of their small figure enlarged. In the look of the game, self-made.
+7. **Things side by side: done.** Bag, stash, smith, trade and on the ground (`game/cards.rs`, `logic/compare.rs`). No thing goes into one of two places yet;
+   if rings come, both have to be shown.
+8. **One window with tabs: done** (`game/window.rs`, `logic/tabs.rs`). Select/Tab opens it, LB and RB turn the tabs, pressing the sticks sorts the bag; Start has only
+   settings, inviting, joining and leaving. Open: a try by hand with a pad, above all whether pressing the sticks is a good place for sorting.
+9. **Portraits: done for act 1** (`tools/artgen/portraits.py`, `view/talk.rs`). Open: figures of their own for Wat, the ghost and the dead monk; the novices look alike.
 
 ## The look of act 1 (chosen: a mix)
 Models, stages and pictures' scripts are on the branch `act1-look` (`tools/artgen/oldhouses.py`, `looks_act1.py`, `scripts/look.sh`).

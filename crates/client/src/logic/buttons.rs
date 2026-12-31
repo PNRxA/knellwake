@@ -22,7 +22,7 @@ macro_rules! actions {
 actions! {
     Up "Walk up", Down "Walk down", Left "Walk left", Right "Walk right",
     Attack "Attack", Skill1 "Mown Field", Skill2 "Coffin Nail", Skill3 "Hallowed Ground", Skill4 "Warden's Leap",
-    Dodge "Dodge", Toll "Toll the bell", Use "Take, help, open", Ping "Point at something", Errand "Which errand is shown", Bag "Bag", Map "Map", Menu "Menu",
+    Dodge "Dodge", Toll "Toll the bell", Use "Take, help, open", Ping "Point at something", Errand "Which errand is shown", Bag "Bag and other tabs", Map "Map", Menu "Menu",
     Yes "Accept a request", No "Refuse a request",
 }
 

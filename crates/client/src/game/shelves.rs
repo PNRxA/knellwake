@@ -322,6 +322,10 @@ impl Board<'_> {
             at: [self.x, gy, wide + BAR, high],
         });
         p.ui.shelves = all;
+        // (Whoever opens a window begins among the things.)
+        if !page.is_empty() && std::mem::take(&mut p.ui.fresh) {
+            p.ui.focus = first;
+        }
         chosen
     }
 }
@@ -329,7 +333,7 @@ impl Board<'_> {
 /// What the keys for the order are called.
 pub fn hints(pad: bool) -> [(&'static str, &'static str); 2] {
     if pad {
-        [("RB", "Sort"), ("LB", "Turn round")]
+        [("RS", "Sort"), ("LS", "Turn round")]
     } else {
         [("R", "Sort"), ("F", "Turn round")]
     }
