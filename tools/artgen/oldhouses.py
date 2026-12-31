@@ -267,16 +267,16 @@ class House:
         shingles(h.r,S,seed+3,moss=.3,w=.25,ex=.24) if roof=='shingle' else thatch(h.r,S,seed+3,moss=.4); timber(h.r,S(0,-.03,-.03),S(0,1.,-.03),.13,.07,(0,0,1),1.2,r=r)
         h.solid(a-.20*(q<0),z1-.25,b+.20*(q>0),z0+.24); h.body(a+.1,z1+.1,b-.1,z0-.1,0,lo-.1)
         h.prism([(x,lo-.1,z0-.1),(X,lo-.15,z0-.1),(X,lo-.15,z1+.1),(x,lo-.1,z1+.1),(x,hi-.02,z0-.1),(X,lo-.12,z0-.1),(X,lo-.12,z1+.1),(x,hi-.02,z1+.1)])
-    def gablet(h,dx,b,z,w,hh,rs,back,seed,what='wall',roof='thatch',win=True,lit=0):
+    def gablet(h,dx,b,z,w,hh,rs,back,seed,what='wall',roof='thatch',win=True,lit=0,**straw):
         """a small gable that grows out of the roof, its foot at height b"""
         r=RNG(seed); top=lambda u:hh+rs*(1-abs(u-w)/w)-.06; (wall(h.w,(dx-w,b,z),(1,0,0),2*w,hh+rs,seed+1,top=top,damp=0) if what=='wall' else boards(h.w,(dx-w,b,z),(1,0,0),2*w,hh+rs,seed+1,top=top))
         if win: window(h.w,(dx-w,b,z),(1,0,0),w,hh*.55,.62,.56,seed+2,lit,(0,0))
         [timber(h.w,(dx+q*(w-.04),b-.1,z+.05),(dx+q*(w-.04),b+hh,z+.05),.12,.11,(0,0,1),.8,r=r,seg=2) for q in(1,-1)]
         for q in(1,-1):
-            s=Slope((dx+q*(w+.26),b+hh-.24,z+.28),(dx+q*(w+.26),b+hh-.24,back+.3),(dx,b+hh+rs+.05,z+.32),(dx,b+hh+rs+.05,back)); thatch(h.r,s,seed+60+q,course=.36,moss=.2) if roof=='thatch' else shingles(h.r,s,seed+60+q,w=.2,ex=.2)
-            if roof=='thatch': verge(h.r,s,0.,seed+62+q,w=.11)
+            s=Slope((dx+q*(w+.26),b+hh-.24,z+.28),(dx+q*(w+.26),b+hh-.24,back+.3),(dx,b+hh+rs+.05,z+.32),(dx,b+hh+rs+.05,back)); thatch(h.r,s,seed+60+q,course=.36,moss=.2,**straw) if roof=='thatch' else shingles(h.r,s,seed+60+q,w=.2,ex=.2)
+            if roof=='thatch': verge(h.r,s,0.,seed+62+q,w=.11,tone=straw.get('tone',-.3)+.4)
             timber(h.r,s(0,.0,-.07),s(0,.98,-.07),.13,.05,(0,0,1),1.4,r=r)
-        ridge(h.r,(dx,b+hh+rs+.12,z+.34),(dx,b+hh+rs+.12,back),seed+63,w=.12,n=5) if roof=='thatch' else h.r.add(tube([(dx,b+hh+rs+.06,q) for q in np.linspace(z+.34,back,5)],[.08]*5,5),'moss',bias=.2)
+        ridge(h.r,(dx,b+hh+rs+.12,z+.34),(dx,b+hh+rs+.12,back),seed+63,w=.12,n=5,tone=straw.get('tone',-.35)+.6) if roof=='thatch' else h.r.add(tube([(dx,b+hh+rs+.06,q) for q in np.linspace(z+.34,back,5)],[.08]*5,5),'moss',bias=.2)
     def hood(h,x,seed,w=.80,y=2.12,z=.62):        # a small roof over a door, on two brackets; nobody has to walk round a post
         r=RNG(seed); P=Slope((x-w,y,z),(x+w*.96,y-.05,z),(x-w*.9,y+.36,.02),(x+w*.9,y+.36,.02)); shingles(h.r,P,seed,w=.22,ex=.2,moss=.22,gone=.03,ramps=('slate','slate','wood'),tone=-.5); timber(h.r,(x-w,y-.05,z-.04),(x+w,y-.09,z-.04),.11,.11,(0,0,1),1.4,r=r)
         [timber(h.w,(x+q*w*.78,y-.75,.05),(x+q*w*.80,y-.08,z-.08),.09,.09,(1,0,0),1.1,r=r,seg=2,bend=.1) for q in(1,-1)]
@@ -327,8 +327,8 @@ def long(name,W=5.6,D=3.9,he=1.84,rise=2.05,seed=2,lit=(1,1,1),roof='thatch',doo
     w0,w1=W*.18,W*(.75 if door_u<.6 else .42); window(m,(-W/2,0,0),(1,0,0),w0,1.12,.70,.62,seed+5,lit[0],(2,1),flowers=lit[0]); window(m,(-W/2,0,0),(1,0,0),w1,1.14,.80,.60,seed+6,lit[1],(1,1)); door(m,(-W/2,0,0),(1,0,0),du,.92,1.84,seed+7)
     for u in ((.02,.31,.56,.985) if door_u<.6 else (.02,.30,.58,.985)): x=-W/2+W*u; timber(m,(x,.42,.05),(x+r.normal(0,.05),he+.02,.05),.18,.12,(0,0,1),.6,r=r,taper=1.3)
     timber(m,(-W/2-.05,he-.02,.08),(W/2+.05,he-.04,.08),.20,.16,(0,0,1),1.1,r=r,seg=6,bend=.012); timber(m,(-W/2+W*(.57 if door_u<.6 else .02),.48,.05),(W/2-W*(0 if door_u<.6 else .44),.44,.05),.14,.12,(0,0,1),.8,r=r); timber(m,(-W/2+W*.88,.55,.05),(-W/2+W*.97,he-.1,.05),.11,.10,(0,0,1),.5,r=r,bend=.10)
-    S=h.saddle(W,D,he,rise,seed,roof,.26); dx=-W/2+W*dormer
-    if dormer: h.gablet(dx,he+.42,-.42,.62,.74,.62,-2.0,seed+8,roof=roof,lit=lit[2])
+    S=h.saddle(W,D,he,rise,seed,roof,.26,**(dict(tone=-.72,gold='bark') if roof=='thatch' else {})); dx=-W/2+W*dormer      # (old straw, long rained on: brighter, it was the brightest thing in the picture)
+    if dormer: h.gablet(dx,he+.42,-.42,.62,.74,.62,-2.0,seed+8,roof=roof,lit=lit[2],**(dict(tone=-.72,gold='bark') if roof=='thatch' else {}))
     if hood: h.hood(-W/2+du,seed+70); shoes(h.w,-W/2+du-.46,.44,seed); shoes(h.w,-W/2+du-.24,.50,seed+1,.7)
     h.solid(-W/2-.20,-D-.28,W/2+.20,.27)
     if ivyside: leaves(h.w,seed+50,(ivyside*(W/2-.62),.1,.05),6,19,(-.12*ivyside,1),(0,0,1),.10,.09,high=he-.35)
