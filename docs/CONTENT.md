@@ -158,7 +158,7 @@ In 108 falls in the middle of fights of act 1 (bots, four, middle tier) 80 % got
 | `safe`, `back`, `starts`, `ends` | A dash that nothing hits; away from the target; what bursts where it begins and ends (`ends` also for a lid) |
 | `hauls` | Draws us to the farthest it touches. (`push` below 0 draws them) |
 | `stands {secs, every, reach, damage, many, apart, heals, near, waits, bursts}` | Something that stands there. It strikes nobody who sleeps |
-| `guards {answers, nails, heals, idle}` | No blow and no shot gets through while it is `active`; fire on the ground, clouds and nets do. `idle`: the part of the wait if nothing was caught |
+| `guards {answers, nails, heals, lends, idle}` | No blow and no shot gets through while it is `active`; `heals` and `lends` (power, seconds) come with each that is caught; fire on the ground, clouds and nets do. `idle`: the part of the wait if nothing was caught |
 | `ribbon {secs, keeps, least, most, radius, passes, ties, trips}` | Tied to whoever is nearest to where one points |
 
 **Learning** is only the level: nothing about it is saved but what was looked at. `save.skills`: `slots` (by id, 0: none), `ways` (the chosen variants, also of skills in no slot), `had` (known whatever the level), `seen`. An empty slot takes the first skill that is free (`Save::fill_slots`).
@@ -167,6 +167,8 @@ In 108 falls in the middle of fights of act 1 (bots, four, middle tier) 80 % got
 **What decides what**: a skill, its hits and its wait are decided by the player's own game like everything of the warden; the world gets `Hit`s. Friends get a `Cast` (which skill and variant, how large, how long, how many, tied to whom; `then`: what comes at its end) and the variant in `PlayerState`, for the picture only.
 
 `cargo test --release -p knell-sim --test balance -- --ignored --nocapture` plays each skill and variant alone, and with three of the usual ones, through maps of act 1 (`RUNS`, `ONLY`, `MAPS`, `HOW`).
+Bots who notice slowly and overlook one blow in four, through graveyard, cloister, scriptorium and undercroft, six worlds each: with one of them in the place of the leap (or of its plain self) a map takes from 4 % less to 9 % more time than with the usual four; alone it takes 8 to 32 % more, with none 27 %.
+What a bot does badly looks weaker than it is: the lids (a person sees the blow coming), Parting Earth, Full Hand. Below a difference of 10 % in health lost the numbers say nothing.
 
 ## loot.json
 

@@ -736,7 +736,7 @@ fn nonsense_does_no_harm() {
             _ => ClientMsg::Cast(Cast {
                 skill: 255,
                 way: any as u8,
-                then: any % 2 == 0,
+                then: any.is_multiple_of(2),
                 size: 255,
                 secs: 255,
                 many: 255,

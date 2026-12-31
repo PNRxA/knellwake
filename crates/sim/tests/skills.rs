@@ -254,8 +254,9 @@ fn something_new_comes_with_nearly_every_level_up_to_the_second_act() {
     assert!((1..=17).all(|l| new.contains_key(&l) && new[&l].len() <= 4));
     let first = new[&1].len();
     assert!((1..=2).contains(&first));
-    // Four skills, one for each slot, by level 3: that is still in the Lych Lane or just behind it.
-    let early = c.hero.pool.iter().filter(|s| s.level <= 3).count();
+    // Four skills, one for each slot, by level 2: that is still in the first half of the Lych Lane. All before act 1 is over.
+    assert!(c.hero.pool.iter().all(|s| s.level <= 8));
+    let early = c.hero.pool.iter().filter(|s| s.level <= 2).count();
     assert_eq!(early, 4);
 }
 
@@ -285,7 +286,8 @@ fn a_new_warden_learns_and_the_slots_fill_by_themselves() {
     let out = l.hear(more(needed));
     assert_eq!(l.h.save.sheet.level, 2);
     assert!(out.contains(&Out::Learned(3, 0)), "{out:?}");
-    assert_eq!(l.h.save.skills.slots, [1, 2, 3, 0]);
+    assert!(out.contains(&Out::Learned(4, 0)));
+    assert_eq!(l.h.save.skills.slots, [1, 2, 3, 4]);
     let unseen: Vec<_> = l.h.save.unseen(&l.c).collect();
     assert!(unseen.contains(&(3, 0)));
     l.h.looked_at(3, 0);
@@ -318,9 +320,9 @@ fn a_new_warden_has_four_skills_soon() {
             );
         }
         last = level;
-        level >= 3
+        level >= 2
     });
-    assert!(done && t.time < 480.0, "{} s", t.time);
+    assert!(done && t.time < 300.0, "{} s", t.time);
     let s = t.players[0].hero.save.skills.slots;
     assert!(!s.contains(&0), "{s:?}");
 }
@@ -701,7 +703,7 @@ fn coffin_lid() {
     };
     let out = l.run(0.3, blow);
     assert!(
-        near(struck(&l, &out, 0).1, 0.9 * 1.4),
+        near(struck(&l, &out, 0).1, 0.9 * 1.6),
         "{:?}",
         struck(&l, &out, 0)
     );
@@ -883,7 +885,7 @@ fn grave_salt() {
     let (held, _, _) = one(2, 2.0);
     assert_eq!((tap.0, held.0), (1, 1));
     assert!(
-        near(held.1, 8.0) && tap.1 < held.1 / 2.0,
+        near(held.1, 8.8) && tap.1 < held.1 / 2.0,
         "{tap:?} {held:?}"
     );
     // Salted Earth: the ground burns on after the button is let go.

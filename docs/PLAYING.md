@@ -120,7 +120,7 @@ pick it up; several at once are told of in one line. All rules are off at first.
 dropped yourself are never sold, and the last 20 can be bought back.
 
 ## Skills
-There are nine skills and four slots. You begin with Mown Field and Coffin Nail and learn the others by your level, one after the other up to level 9; each has three **ways** besides the plain one, which change how it
+There are nine skills and four slots. You begin with Mown Field and Coffin Nail and learn the others by your level, the first two of them already at level 2 and the last at level 8; each has three **ways** besides the plain one, which change how it
 works, and those come up to level 17. A skill you learn while a slot is empty goes into it by itself. What is new has a green mark until you have looked at it.
 
 | Skill | From level | What it does | Its ways (level) |
@@ -128,12 +128,12 @@ works, and those come up to level 17. A skill you learn while a slot is empty go
 | Mown Field | 1 | a full turn that pushes everybody away | Half Moon (5), Walking Field (9), Gleaning (12) |
 | Coffin Nail | 1 | flies straight through everybody | Handful of Nails (4), Nailed Down (7), Drawn Nail (13) |
 | Hallowed Ground | 2 | the ground you point at burns | Walking Ground (6), Turned Earth (9), Row of Graves (15) |
-| Warden's Leap | 3 | through everybody, blade ahead | Heavy Landing (8), Parting Earth (10), Nobody There (14) |
-| Coffin Lid | 4 | held up for a second: the first blow or shot does nothing and is answered | Shut Fast (7), Splinters (11), Slammed Shut (16) |
-| Winding Sheet | 5 | thrown out, it draws everybody to you | Gathered Folds (8), The Other End (12), Tight Knot (17) |
-| Grave Candle | 6 | stands there and strikes the nearest by itself | Three Stubs (10), Vigil Light (11), Waiting Wick (15) |
-| Grave Salt | 7 | thrown ahead for as long as you hold the button | Salt Ring (11), Full Hand (13), Salted Earth (16) |
-| Black Ribbon | 9 | tied to one enemy, keeps a part of what you do to them and bursts with it | Passed On (12), Tied Together (14), Heavy Ribbon (17) |
+| Warden's Leap | 2 | through everybody, blade ahead | Heavy Landing (8), Parting Earth (10), Nobody There (14) |
+| Coffin Lid | 3 | held up for a second: the first blow or shot does nothing and is answered | Shut Fast (7), Splinters (11), Slammed Shut (16) |
+| Winding Sheet | 4 | thrown out, it draws everybody to you | Gathered Folds (8), The Other End (12), Tight Knot (17) |
+| Grave Candle | 5 | stands there and strikes the nearest by itself | Three Stubs (10), Vigil Light (11), Waiting Wick (15) |
+| Grave Salt | 6 | thrown ahead for as long as you hold the button | Salt Ring (11), Full Hand (13), Salted Earth (16) |
+| Black Ribbon | 8 | tied to one enemy, keeps a part of what you do to them and bursts with it | Passed On (12), Tied Together (14), Heavy Ribbon (17) |
 
 **To change them**: in the window, under *Skills*, choose a slot, then a skill for it, then one of its ways. It costs nothing and can be done whenever no enemy is after you and no boss is awake. What comes into a slot anew, or in another
 way, has to recover first as if you had just used it. What the tree or a thing says of a skill holds in whatever slot it is; if it is in none, the tree and the thing say so.

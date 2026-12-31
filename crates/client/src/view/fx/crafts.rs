@@ -412,7 +412,7 @@ impl Fx {
                     for (k, w, l) in [(0.8f32, 6.0, 2.6), (0.6, 6.0, 3.5), (0.4, 6.0, 2.9)] {
                         let q =
                             |n: usize| round(b.p, r * k, a(n)) + V3::UP * (0.15 + high * (1.0 - k));
-                        if (i + (k * 10.0) as usize) % 4 != 0 {
+                        if !(i + (k * 10.0) as usize).is_multiple_of(4) {
                             self.stroke(q(i), q(i + 1), w, b.ramp, (l - u) * bright);
                         }
                     }

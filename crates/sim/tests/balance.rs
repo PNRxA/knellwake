@@ -14,6 +14,8 @@ use knell_sim::*;
 struct Sum {
     secs: f32,
     lost: f32,
+    /// Health that came back in fights, but for the flask.
+    back: f32,
     falls: f32,
     n: f32,
 }
@@ -54,11 +56,24 @@ fn plays(
     let main = area.groups.iter().enumerate().filter(|(_, g)| !g.side);
     let main = main.fold(0u32, |b, (i, _)| b | 1 << i);
     let from = t.time;
-    t.run(2400.0, |t| t.players[0].mirror.area.cleared & main == main);
+    let (mut back, mut had) = (0.0, t.players[0].hero.hp);
+    t.run(2400.0, |t| {
+        let p = &t.players[0];
+        let h = &p.hero;
+        let fights = !h.at_ease(&p.mirror) && !h.drinks.heals() && !h.downed;
+        back += if fights {
+            (h.hp - had).max(0.0) / h.stats.hp
+        } else {
+            0.0
+        };
+        had = h.hp;
+        p.mirror.area.cleared & main == main
+    });
     let p = &t.players[0];
     Sum {
         secs: t.time - from,
         lost: p.hurt / p.hero.stats.hp,
+        back,
         falls: p.downs as f32,
         n: 1.0,
     }
@@ -142,6 +157,7 @@ fn each_skill_and_variant_against_the_usual_four() {
                     sum.secs += one.secs;
                     sum.lost += one.lost;
                     sum.falls += one.falls;
+                    sum.back += one.back;
                     sum.n += one.n;
                 }
             });
@@ -152,11 +168,12 @@ fn each_skill_and_variant_against_the_usual_four() {
     println!("{maps}, {runs} runs of each map: time, health lost (parts of all), falls a map");
     for ((name, _), r) in cases.iter().zip(&rows) {
         println!(
-            "{name:34} {:4.0} s {:+4.0} %   lost {:.2} {:+4.0} %   falls {:.2}",
+            "{name:34} {:4.0} s {:+4.0} %   lost {:.2} {:+4.0} %   given back {:.2}   falls {:.2}",
             r.secs / r.n,
             (r.secs / base.secs - 1.0) * 100.0,
             r.lost / r.n,
             (r.lost / base.lost - 1.0) * 100.0,
+            r.back / r.n,
             r.falls / r.n
         );
     }
