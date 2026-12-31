@@ -26,17 +26,10 @@ A sketch, to be looked at by the owner before it is built (the words may all cha
 Order: a picture and a few seconds of the new attack, and the words, shown first. Then texts and names, models and icons, sounds and music (credits are there), then the houses in the
 new theme. Before new houses and new texts, so that nothing is made twice. Saved wardens, their steps and things go on. At the end a test looks for the old words, the name apart.
 
-## Faults, first
-1. **Waystone with the pad:** B opens it and it is gone at once; E on the keyboard is fine. (Guess: the same press of B also counts as "back" in the
-   menu that has just opened. Then every window opened with B has it: smith, stash, reading, trade.) Test with real press and release events.
-2. **All doors and gates can be walked through** (seen by hand in act 1; act 2 is made the same way). They have to be solid while shut, for wardens, friends,
-   enemies and bolts, and look it; the press opens them and leads on. A test walks against every one of them on every map, alone and as a guest. Nobody may be
-   caught inside one, and no escort or step may be blocked by it.
-3. **Gates that can't be seen:** the inner gate beside Tamsin Vane, and the one "to the Scriptorium". Check every gate for a picture, shut and open.
-4. **The inner gate, pressed before it may open,** makes the screen dark for a second and leaves one where one was. A way that is shut has to
-   say why ("Locked: ..."), without going dark.
-5. **Enemies that appear out of nothing in view.** Whoever has a fixed place stands there from the start. Whoever comes later comes visibly: out of the
-   ground, through a door, over a wall, with a sound, and can't strike until they are there. (Since 0.1.2 sleeping packs stand there before anybody can see their place, held by a test over all maps.)
+## Faults, first: done
+1 to 5 (the pad's B, doors, gates that can't be seen, the dark before a shut gate, enemies out of nothing) are mended for act 1 and in what all acts share.
+Tests: `crates/sim/tests/doors.rs`, `comes.rs`; `logic/ways.rs`, `view/ways.rs`, `game/ui.rs`; in the client `scripts/smoke.sh doors`.
+Open: the ways out of act 2 have no `door` yet (their maps are not touched): one can still walk past their pictures. What is shut there says why, too, and it does not become dark.
 
 ## Finding one's way and reading things
 6. **Better directions:** an arrow at the edge of the picture and a mark on the place itself for the present step, as in the kettle errand; for steps in

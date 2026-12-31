@@ -59,8 +59,8 @@
   "finds": {"chest": 8, "shrine": 2, "note": 5, "gold": 9, "pot": 16},
   "notes": ["act1/cr_1", "act1/cr_2", "act1/cr_3", "act1/cr_4", "act1/cr_5"],
   "ways": [
-    {"place": "foot", "to": "scriptorium", "arrive": [156, 19.5]},
-    {"place": "stair", "to": "belfry_court", "arrive": [98, 160], "after": ["choirmaster", "last", "lantern"]},
+    {"place": "foot", "to": "scriptorium", "door": [21.8, 10.4, 26.2, 10.4, 0.8], "arrive": [156, 19.5]},
+    {"place": "stair", "to": "belfry_court", "door": [169.2, 14, 174.8, 14, 0.8], "arrive": [98, 160], "after": ["choirmaster", "last", "lantern"]},
     {"place": "stair", "to": "gatehouse", "arrive": [8, 3], "after": ["rope"]}
   ],
   "art": {"wetness": 0.05, "indoors": true, "dark": true, "fog": {"inner": 2.4, "outer": 0.1, "amount": 1.0}}

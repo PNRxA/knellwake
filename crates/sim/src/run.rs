@@ -609,7 +609,7 @@ impl Run {
                     f.begin(Act::Posed, 0.0);
                 } else if awake {
                     f.awake = true;
-                    f.begin(Act::Rise, RISE);
+                    f.come();
                 } else if s.buried {
                     f.begin(Act::Hidden, 0.0);
                 }
@@ -1537,7 +1537,12 @@ impl Run {
                     if c.foes[kind].flies {
                         new.begin(Act::Move, 0.0);
                     } else {
-                        new.begin(Act::Rise, RISE);
+                        if c.foes[kind].thing {
+                            // (What only grows there, a heart or a root, can be cut at once.)
+                            new.begin(Act::Rise, RISE);
+                        } else {
+                            new.come();
+                        }
                     }
                 }
             }

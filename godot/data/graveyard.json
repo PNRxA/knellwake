@@ -39,8 +39,8 @@
     {"gives":"boots","gold":30,"keep":9999,"key":"loud","name":"act1/loud","points":[[184,73]],"radius":5,"side":true,"story":true,"text":"act1/loud_do","toll":1}
   ],
   "exits": [
-    {"after":[],"arrive":[172,68.9],"at":[33.4,135,1.4],"to":"almonry"},
-    {"after":["last"],"arrive":[23,151],"at":[170,16,1.8],"to":"cloister"}
+    {"after":[],"arrive":[172,68.9],"at":[33.4,135,1.4],"door":[35,132,35,138,0.6],"to":"almonry"},
+    {"after":["last"],"arrive":[23,151],"at":[170,16,1.8],"door":[167.2,15,172.8,15,0.8],"to":"cloister"}
   ],
   "finds": [
     {"at":[13,45],"kind":"chest"},

@@ -54,6 +54,6 @@
   "strewn": [ { "mesh": "tree", "r": 0.55, "n": 14 }, { "mesh": "tree_b", "r": 0.55, "n": 12 }, { "mesh": "column", "r": 0.45, "n": 10 }, { "mesh": "grave1", "r": 0.4, "n": 10 }, { "mesh": "tomb", "r": 0.6, "to": [0.9, 0], "mid": true, "n": 5 }, { "mesh": "statue_a", "r": 0.7, "n": 4 } ],
   "finds": { "chest": 8, "shrine": 3, "note": 5, "gold": 9, "pot": 18 },
   "notes": ["act1/cl_1", "act1/cl_2", "act1/cl_3", "act1/cl_4", "act1/cl_5"],
-  "ways": [ { "place": "gate", "to": "graveyard", "arrive": [170, 20.5] }, { "place": "stair", "to": "scriptorium", "arrive": [92, 134], "after": ["heap", "last"] } ],
+  "ways": [ { "place": "gate", "to": "graveyard", "door": [15, 148, 15, 154, 0.6], "arrive": [170, 20.5] }, { "place": "stair", "to": "scriptorium", "door": [193.2, 22, 198.8, 22, 0.8], "arrive": [92, 134], "after": ["heap", "last"] } ],
   "art": { "wetness": 0.02, "fog": { "inner": 3.2, "outer": 0.2, "amount": 1.0 }, "look": { "moon_tint": [0.66, 0.92, 1.08], "fog_color": [0.15, 0.205, 0.29], "shaft_color": [0.028, 0.05, 0.068] }, "weather": { "rain": 46 } }
 }

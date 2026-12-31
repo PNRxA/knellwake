@@ -126,6 +126,21 @@ pub struct WayOut {
     pub arrive: V2,
     #[serde(default)]
     pub after: Vec<String>,
+    /// The door there, on the map as it has become: x1, z1, x2, z2, thickness.
+    pub door: Option<[f32; 5]>,
+}
+
+impl WayOut {
+    /// The exit at `at` (x, z, radius).
+    pub fn exit(&self, at: serde_json::Value) -> serde_json::Value {
+        let arrive = crate::write::at(self.arrive);
+        let mut e =
+            serde_json::json!({ "at": at, "to": self.to, "arrive": arrive, "after": self.after });
+        if let Some(d) = self.door {
+            e["door"] = d.into_iter().map(crate::write::short).collect();
+        }
+        e
+    }
 }
 
 impl Recipe {

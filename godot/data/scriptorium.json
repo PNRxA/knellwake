@@ -96,8 +96,8 @@
     {"gold":30,"keep":9999,"key":"novice","lead":{"foe":"novice_free","near":8,"to":[156,21]},"loot":1,"name":"act1/novice_3","points":[[30,60]],"radius":2.4,"side":true,"story":true,"text":"act1/lead_him"}
   ],
   "exits": [
-    {"after":[],"arrive":[196,27.5],"at":[92,139,1.5],"to":"cloister"},
-    {"after":["last","book"],"arrive":[24,19],"at":[156,15,1.6],"to":"undercroft"}
+    {"after":[],"arrive":[196,27.5],"at":[92,139,1.5],"door":[89.6,143.4,94,143.4,0.6],"to":"cloister"},
+    {"after":["last","book"],"arrive":[24,19],"at":[156,15,1.6],"door":[153.2,14,158.8,14,0.8],"to":"undercroft"}
   ],
   "finds": [
     {"at":[85,5],"kind":"chest"},

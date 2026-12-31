@@ -45,7 +45,7 @@ pub use mirror::{
     BEHIND, Danger, Errand, Flash, FoeView, Friend, Furrow, Gust, Mirror, Shot, Threat, Tide,
     attack_def,
 };
-pub use run::ECHO;
+pub use run::{ECHO, UNSEEN};
 pub use save::{BUY_BACK, Picked, Place, SAVE_VERSION, Save, SaveError, SellRule, Sold, of_tier};
 pub use tide::{CURRENT, Depth, FOAM, SWIM, WADE};
 pub use trade::Deal;

@@ -21,6 +21,7 @@ use crate::view::hud::{BONE, CLOAKS, GOLD, GREEN, HOT, Hud, Label, Mate, STRIKES
 use crate::view::lights::Hue;
 use crate::view::outfit::Outfit;
 use crate::view::topple::{State, Wall};
+use crate::view::ways::Door;
 use crate::view::{Act, Death, Id, Kind, View, moves};
 
 /// Numbers of the barrels among what rolls.
@@ -112,6 +113,8 @@ pub struct Lies {
 #[derive(Default)]
 pub struct Stage {
     pub me: Option<Id>,
+    /// For pictures: all doors stand like this.
+    pub doors_are: Option<Door>,
     foes: BTreeMap<EnemyId, Body>,
     friends: BTreeMap<PlayerId, Person>,
     /// Things that lie around, by number, as long as they are near: whether they are done, and what one sees of them.
@@ -962,6 +965,33 @@ impl Stage {
         self.look_at(view, c, hero, m, dt);
     }
 
+    /// What is shut says why, and rattles.
+    pub fn shut(&mut self, why: String) {
+        self.news.push((why, HOT));
+        self.hear("thing/hurdle_rattle", 1.0, None);
+    }
+
+    /// The doors to other maps, as they stand now. `opening`: that one is being gone through.
+    pub fn doors(&mut self, view: &mut View, c: &Content, m: &Mirror, opening: Option<u8>) {
+        let Some(a) = c.area(m.area.area) else { return };
+        let exits = a.def.exits.iter().enumerate();
+        let all: Vec<_> = exits
+            .filter_map(|(i, e)| {
+                let door = if let Some(d) = self.doors_are {
+                    d
+                } else if opening == Some(i as u8) {
+                    Door::Open
+                } else if c.leads(&e.to).is_none() || !m.all_done(c, &e.after) {
+                    Door::Barred
+                } else {
+                    Door::Shut
+                };
+                Some((e.door?, [e.at[0], e.at[1]], door))
+            })
+            .collect();
+        view.ways(&all);
+    }
+
     /// One blow on many is one number: the sum, and how many it hit.
     /// With friends about, everybody's numbers have the colour of their cloak.
     pub fn numbers(&mut self, hud: &mut Hud, dt: f32, cloak: Option<u8>) {
@@ -1108,6 +1138,10 @@ impl Stage {
                         key => sounds::of_foe(key, "idle"),
                     };
                     self.hear(s, p, Some(v3(f.pos)));
+                    if f.comes {
+                        // (The earth opens: one hears where, before one sees who.)
+                        self.hear("delver/dig", 0.9, Some(v3(f.pos)));
+                    }
                 }
                 let body = Body {
                     id,
@@ -1279,7 +1313,15 @@ impl Stage {
             if f.snap.act == Does::Rise {
                 // Out of the ground, quickly at first.
                 let u = (b.since / 0.85).clamp(0.0, 1.0);
-                p.y = -1.75 * (1.0 - u) * (1.0 - u);
+                // (Deep enough that nothing of them sticks out before they come.)
+                let tall = if c.foe(f.snap.kind).is_some_and(|d| d.is_boss()) {
+                    3.8
+                } else if f.snap.elite {
+                    2.7
+                } else {
+                    2.3
+                };
+                p.y = -tall * (1.0 - u) * (1.0 - u);
                 if view.fx.rng.unit() < dt * 20.0 {
                     view.fx.dust(v3(f.pos), 1, 0.4, 1.6, false);
                 }

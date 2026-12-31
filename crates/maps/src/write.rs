@@ -216,9 +216,7 @@ pub fn write(r: &Recipe, laid: &Layout, seed: u64) -> Result<Made, Fault> {
             .get(n)
             .ok_or(format!("{}: no place for the way to {}", w.court, w.to))?;
         let p = c.put.at(v2(x, z));
-        exits.push(json!({
-            "at": [short(p.x), short(p.z), short(radius)], "to": w.to, "arrive": at(w.arrive), "after": w.after
-        }));
+        exits.push(w.exit(json!([short(p.x), short(p.z), short(radius)])));
     }
     for (k, v) in [
         ("waypoints", ways),

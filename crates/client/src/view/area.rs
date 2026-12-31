@@ -330,6 +330,8 @@ const GATE: f32 = 2.6;
 pub struct Area {
     pub desc: Desc,
     gates: Vec<Gate>,
+    /// the doors to other maps
+    ways: Vec<super::ways::Way>,
     root: Gd<Node3D>,
     live: Ground,
     things: Things,
@@ -745,6 +747,7 @@ impl Area {
         }
         Ok(Self {
             gates,
+            ways: vec![],
             desc,
             root,
             live,
@@ -776,6 +779,27 @@ impl Area {
                 g.at = if g.open { 1.0 } else { 0.0 };
                 g.put();
             }
+        }
+    }
+
+    /// The doors to other maps: the wall, where one stands before it, how it stands. Every frame.
+    pub fn ways(&mut self, all: &[([f32; 5], [f32; 2], super::ways::Door)]) {
+        use super::ways::{Way, parts};
+        if self.ways.len() != all.len() {
+            // (Built once, when it is known what there is.)
+            for (wall, from, door) in all.iter().skip(self.ways.len()) {
+                let near = |m: &Place| {
+                    m.0 == "gatehouse_front"
+                        && (m.1 - (wall[0] + wall[2]) / 2.0).hypot(m.2 - wall[1]) < 2.0
+                };
+                let arch = self.desc.place.iter().any(near);
+                let parts = parts(*wall, *from, arch);
+                let way = Way::new(&self.assets, &mut self.root, parts, *door);
+                self.ways.push(way);
+            }
+        }
+        for (w, (_, _, door)) in self.ways.iter_mut().zip(all) {
+            w.set(*door);
         }
     }
 
@@ -952,6 +976,9 @@ impl Area {
         }
         for f in &mut self.fallen {
             f.tick(fx, dt);
+        }
+        for w in &mut self.ways {
+            w.tick(fx, fx.real);
         }
         for g in &mut self.gates {
             let to = if g.open { 1.0 } else { 0.0 };

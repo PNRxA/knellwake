@@ -65,8 +65,10 @@ impl Ui {
         self.last.clear();
         self.rects.clear();
         self.regions.clear();
-        self.accept = false;
-        self.click = false;
+        // (The press that opened it neither chooses anything in it nor closes it again.)
+        (self.accept, self.back, self.click) = (false, false, false);
+        (self.other, self.third, self.sort, self.turn) = (false, false, false, false);
+        self.go = (0, 0);
     }
 
     pub fn begin(&mut self, b: &Buttons, pixel: f32, dt: f32) {
@@ -541,6 +543,48 @@ impl Pen<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::logic::buttons::{Action, Bindings};
+
+    /// B opens a window: it stays open until B is pressed again, and that press does nothing in the world. (E likewise.)
+    #[test]
+    fn the_press_that_opens_a_window_does_not_close_it() {
+        let keys = Bindings::default();
+        for b1 in [
+            Button::Pad(1),
+            Button::Pad(0),
+            Button::Key('E' as i32),
+            Button::Mouse(1),
+        ] {
+            for (dt, held) in [(0.004, 40), (0.016, 8), (0.05, 2), (0.4, 0)] {
+                let (mut ui, mut b) = (Ui::default(), Buttons::default());
+                // (As `Game` does it: the frame begins, the world is played, the window that opens is drawn at once.)
+                b.down(b1);
+                if held == 0 {
+                    b.up(b1);
+                }
+                ui.begin(&b, 1.0, dt);
+                for closes in [false, true] {
+                    // It opens, or closes: `Game::go`.
+                    ui.reset();
+                    b.eat();
+                    for f in 0..held + 3 {
+                        let any = ui.back || ui.accept || ui.click || ui.other || ui.third;
+                        assert!(!any, "{b1:?}, {dt} s, frame {f}, {closes}");
+                        assert!(!b.holds(&keys, Action::Use) && !b.holds(&keys, Action::Attack));
+                        b.next();
+                        if f == held {
+                            b.up(b1);
+                        }
+                        ui.begin(&b, 1.0, dt);
+                    }
+                    b.down(b1);
+                    ui.begin(&b, 1.0, dt);
+                    let closed = ui.back || ui.accept || ui.click;
+                    assert!(closed || b1 == Button::Key('E' as i32));
+                }
+            }
+        }
+    }
 
     #[test]
     fn the_bar_at_the_side_follows_the_hand_until_it_is_let_go() {

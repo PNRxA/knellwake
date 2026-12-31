@@ -214,6 +214,8 @@ impl Bindings {
 #[derive(Debug, Default)]
 pub struct Buttons {
     held: BTreeSet<Button>,
+    /// Held, but the press has been used up: does nothing more until it is let go.
+    spent: BTreeSet<Button>,
     pressed: Vec<Button>,
     axes: BTreeMap<u8, f32>,
     /// Whether the pad was used last. Decides which names are shown.
@@ -238,6 +240,7 @@ impl Buttons {
 
     pub fn up(&mut self, b: Button) {
         self.held.remove(&b);
+        self.spent.remove(&b);
     }
 
     pub fn axis(&mut self, axis: u8, v: f32) {
@@ -248,7 +251,7 @@ impl Buttons {
             if deep > DEEP {
                 self.down(b);
             } else if deep < 0.4 {
-                self.held.remove(&b);
+                self.up(b);
             }
         }
     }
@@ -266,6 +269,7 @@ impl Buttons {
     /// The window has lost the keyboard: nothing is held any more.
     pub fn let_go(&mut self) {
         self.held.clear();
+        self.spent.clear();
         self.pressed.clear();
         self.axes.clear();
     }
@@ -291,7 +295,9 @@ impl Buttons {
 
     pub fn holds(&self, k: &Bindings, a: Action) -> bool {
         // (Pressed and let go within one frame counts for that frame.)
-        let on = |b: Option<Button>| b.is_some_and(|b| self.is(b) || self.was(b));
+        let on = |b: Option<Button>| {
+            b.is_some_and(|b| (self.is(b) && !self.spent.contains(&b)) || self.was(b))
+        };
         on(k.of(a, false)) || on(k.of(a, true))
     }
 
@@ -300,8 +306,9 @@ impl Buttons {
         on(k.of(a, false)) || on(k.of(a, true))
     }
 
-    /// Takes a press away, so that nobody else acts on it.
+    /// Takes a press away, so that nobody else acts on it, also not while the button is still held.
     pub fn eat(&mut self) {
+        self.spent.extend(&self.held);
         self.pressed.clear();
         self.typed.clear();
     }

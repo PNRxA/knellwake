@@ -93,8 +93,8 @@
     {"gives":"charm","gold":48,"hold":0.3,"keep":9999,"key":"spoons","name":"act1/spoons","points":[[130,116],[102,102],[115,125],[80,101],[74,172]],"radius":1.4,"side":true,"story":true,"text":"act1/spoons_do"}
   ],
   "exits": [
-    {"after":[],"arrive":[170,20.5],"at":[16.6,151,1.4],"to":"graveyard"},
-    {"after":["heap","last"],"arrive":[92,134],"at":[196,23,1.6],"to":"scriptorium"}
+    {"after":[],"arrive":[170,20.5],"at":[16.6,151,1.4],"door":[15,148,15,154,0.6],"to":"graveyard"},
+    {"after":["heap","last"],"arrive":[92,134],"at":[196,23,1.6],"door":[193.2,22,198.8,22,0.8],"to":"scriptorium"}
   ],
   "finds": [
     {"at":[213,187],"kind":"chest"},
