@@ -133,10 +133,17 @@ impl Bot {
         let part = h.hp / h.stats.hp;
         // (As people do: when it looks bad; and between two fights a little earlier, if there is more than one left.)
         let low = part < 0.4 || part < 0.6 && h.flask().left > 1 && h.at_ease(m);
-        Input {
-            drink: low && !h.drinks.heals() && h.flask().left > 0,
-            ..self.decide(dt, c, h, m)
+        let mut input = self.decide(dt, c, h, m);
+        input.drink = low && !h.drinks.heals() && h.flask().left > 0;
+        // (The button of what goes on stays down as long as there is somebody it reaches.)
+        if let Some(slot) = h.holding() {
+            let d = &h.kit.skills[slot];
+            let far = d.reach() + 0.6;
+            let near = |f: &&crate::mirror::FoeView| f.can_be_hit() && f.pos.dist(h.pos) < far;
+            let whole = d.own.gathers.is_some() && h.since < d.windup + d.active;
+            input.keep[slot] = whole || m.foes.values().any(|f| near(&f));
         }
+        input
     }
 
     fn decide(&mut self, dt: f32, c: &Content, h: &Hero, m: &Mirror) -> Input {
@@ -228,7 +235,18 @@ impl Bot {
         if let Some(away) = self.danger(c, h, m).filter(|_| !self.careless) {
             // Out of it: at a run if there is time, else with a dodge.
             input.go = away;
-            input.dodge = h.dodge_in <= 0.0 && self.soon(c, h, m);
+            let soon = self.soon(c, h, m);
+            // (Whoever has a lid holds it up, and need not go anywhere.)
+            let lid = h.kit.skills.iter().position(|s| s.own.guards.is_some());
+            if let Some(slot) = lid.filter(|s| soon && h.ready(*s) && !m.hot(c, h.pos)) {
+                input.skill = Some(slot);
+                return input;
+            }
+            if h.guards() {
+                input.go = V2::ZERO;
+                return input;
+            }
+            input.dodge = h.dodge_in <= 0.0 && soon;
             return input;
         }
         let down = m
@@ -361,30 +379,116 @@ impl Bot {
         });
         let now = times.max().unwrap_or(crowd >= few || tough);
         input.toll = h.bell >= 100.0 && (now || bees);
+        let closes = c.foe(foe.snap.kind).is_some_and(|d| d.closes > 0.0);
         if to.len() > reach {
             input.go = self.towards(c, h, m, foe.pos);
-            if h.ready(1) && to.len() < 11.0 {
-                input.skill = Some(1);
-            }
-        } else if c.foe(foe.snap.kind).is_some_and(|d| d.closes > 0.0) {
+        } else if closes {
             // Blows do nothing to a hole: into it.
             input.go = to.at_most(1.0);
             input.attack = crowd > 1;
         } else {
             input.attack = true;
             input.go = to.unit().side() * (self.side * 0.5);
-            let close = m.foes.values().filter(|f| f.pos.dist(h.pos) < 2.8).count();
-            let big = c.foe(foe.snap.kind).is_some_and(|f| f.is_boss());
-            let rose = self.branch == Some(Branch::Rose);
-            if h.ready(2) && (close >= 3 || big || rose) {
-                input.skill = Some(2);
-            } else if h.ready(0) && (close >= 2 || big || rose && h.burning.len() > 1) {
-                input.skill = Some(0);
-            } else if h.ready(3) && close >= 2 && !big {
-                input.skill = Some(3);
-            }
+        }
+        // (In the order in which they are most worth it; the first one that is ready and fits.)
+        let slots = (0..h.kit.skills.len()).filter(|s| h.ready(*s));
+        let good =
+            slots.filter_map(|s| Some((self.worth(c, h, m, (s, foe, to.len() > reach))?, s)));
+        if !closes && let Some((_, s)) = good.min_by_key(|g| g.0) {
+            input.skill = Some(s);
+            input.keep[s] = true;
         }
         input
+    }
+
+    /// Whether this skill is worth using now on this one; the smaller the number the sooner. `far`: they are out of reach
+    /// of the blade.
+    fn worth(
+        &self,
+        c: &Content,
+        h: &Hero,
+        m: &Mirror,
+        (slot, foe, far): (usize, &crate::mirror::FoeView, bool),
+    ) -> Option<u8> {
+        let d = &h.kit.skills[slot];
+        let own = &d.own;
+        let off = foe.pos.dist(h.pos);
+        let def = c.foe(foe.snap.kind);
+        let big = def.is_some_and(|f| f.is_boss());
+        let tough = big || foe.snap.elite || foe.snap.armour > 0;
+        let up = |f: &&crate::mirror::FoeView| f.can_be_hit() && !f.is_calm();
+        let around = |p: V2, r: f32| {
+            let all = m.foes.values().filter(up);
+            all.filter(|f| f.pos.dist(p) < r).count()
+        };
+        // (Nobody who sleeps is woken from afar but with a nail.)
+        let asleep = foe.is_calm();
+        let nail = matches!(d.strike, Strike::Shots { .. });
+        if asleep && !nail {
+            return None;
+        }
+        if own.guards.is_some() {
+            // (A lid that slams is also a blow; the others are for when somebody strikes.)
+            return (own.ends.is_some() && off < 3.2 && around(h.pos, 3.5) >= 2).then_some(7);
+        }
+        if own.ribbon.is_some() {
+            let some = around(foe.pos, 5.0) >= 3;
+            return (off < d.range[1] - 0.5 && (tough || some)).then_some(1);
+        }
+        if own.stands.is_some() {
+            let some = around(h.pos, 8.0) >= 2 || tough;
+            return (off < d.range[1] && some).then_some(2);
+        }
+        if nail {
+            return (far && off < (d.reach() - 2.0).min(11.0)).then_some(6);
+        }
+        if d.push < -1.0 || own.hauls {
+            let far = d.reach() - 1.0;
+            return if own.hauls {
+                (off > 3.0 && off < far).then_some(3)
+            } else if d.is_placed() {
+                (off < d.range[1] && around(foe.pos, d.wide()) >= 2 || big && off < 4.0)
+                    .then_some(3)
+            } else {
+                let lane = |f: &&crate::mirror::FoeView| {
+                    let to = (foe.pos - h.pos).unit();
+                    let p = f.pos - h.pos;
+                    p.dot(to) > 0.0 && p.dot(to) < far && p.cross(to).abs() < d.wide()
+                };
+                let some = m.foes.values().filter(up).filter(lane).count();
+                (off < far && (some >= 2 || big && off < 4.0)).then_some(3)
+            };
+        }
+        let near = around(h.pos, 2.8);
+        if own.held {
+            let reach = d.reach() - 0.8;
+            let ahead = if matches!(d.strike, Strike::Ring { .. }) {
+                around(h.pos, d.reach() + 0.3)
+            } else {
+                around(h.pos + (foe.pos - h.pos).unit() * 2.2, 2.4)
+            };
+            return (off < reach && (ahead >= 2 || tough)).then_some(5);
+        }
+        let rose = self.branch == Some(Branch::Rose);
+        match d.strike {
+            Strike::Dash { length, .. } => {
+                if own.ends.is_some() {
+                    // (Onto them, not over them.)
+                    let to = h.pos + (foe.pos - h.pos).unit() * length;
+                    (around(to, 3.0) >= 2 && !big).then_some(7)
+                } else {
+                    (!far && near >= 2 && !big).then_some(7)
+                }
+            }
+            _ if d.leaves.is_some() => {
+                let far = off < d.range[1].max(d.wide());
+                (far && off < 4.0 && (near >= 3 || big || rose)).then_some(4)
+            }
+            _ => {
+                let some = near.max(around(h.pos, d.reach()));
+                (off < d.reach() && (some >= 2 || big || rose && h.burning.len() > 1)).then_some(5)
+            }
+        }
     }
 
     /// Something to find that is not far, and not behind a wall.

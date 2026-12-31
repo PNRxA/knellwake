@@ -733,11 +733,17 @@ fn nonsense_does_no_harm() {
                 friend: PlayerId((any >> 8) as u8 % 9),
             },
             10 => ClientMsg::Spark { pos },
-            _ => ClientMsg::Cast {
-                source: 255,
+            _ => ClientMsg::Cast(Cast {
+                skill: 255,
+                way: any as u8,
+                then: any % 2 == 0,
+                size: 255,
+                secs: 255,
+                many: 255,
+                on: Some(EnemyId(any as u16)),
                 pos,
                 aim: pos,
-            },
+            }),
         };
         let who = [me, bryn, PlayerId(5), PlayerId(255)][r.below(4)];
         w.handle(who, m);

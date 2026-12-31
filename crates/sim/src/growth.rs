@@ -7,7 +7,7 @@ use std::collections::BTreeSet;
 
 use serde::Deserialize;
 
-use crate::content::{AttackDef, Content, Leaves, Slot, Stat, Strike};
+use crate::content::{AttackDef, Content, Slot, Stat, Strike};
 use crate::geom::V2;
 
 #[derive(Debug, Clone, Deserialize)]
@@ -109,7 +109,9 @@ pub struct Change {
     /// Seconds longer the ground burns.
     #[serde(default)]
     pub lasts: f32,
-    pub leaves: Option<Leaves>,
+    /// What the wounds of that ground are multiplied with.
+    #[serde(default = "one")]
+    pub burns: f32,
 }
 
 fn one() -> f32 {
@@ -271,6 +273,7 @@ impl Change {
         a.windup *= self.time;
         a.recover *= self.time;
         a.stagger *= self.stagger;
+        a.own.change(self.damage, self.size, self.stagger);
         let k = self.size;
         match &mut a.strike {
             Strike::Arc { reach, .. } => *reach *= k,
@@ -299,10 +302,8 @@ impl Change {
             | Strike::Sluice {}
             | Strike::Beat {} => {}
         }
-        if let Some(l) = self.leaves {
-            a.leaves = Some(l);
-        }
         if let Some(l) = &mut a.leaves {
+            l.damage *= self.burns;
             l.radius *= k;
             l.secs += self.lasts;
         }
@@ -338,8 +339,8 @@ impl Content {
         let mut names: BTreeSet<&str> = h
             .chain
             .iter()
-            .chain(&h.skills)
             .map(|a| a.key.as_str())
+            .chain(h.pool.iter().map(|s| s.key()))
             .collect();
         let effects = |k: &str, all: &[Effect], names: &BTreeSet<&str>| {
             for e in all {
@@ -394,6 +395,11 @@ impl Content {
                 format!("{}: does and says something, or neither", b.key),
             )?;
         }
+        for s in &h.pool {
+            for w in &s.ways {
+                effects(&w.key, &w.effects, &names)?;
+            }
+        }
         for r in &self.loot.relics {
             effects(&r.key, &r.effects, &names)?;
             let base = self.loot.bases.iter().any(|b| b.slot == r.slot);
@@ -406,6 +412,34 @@ impl Content {
     }
 }
 
+/// All that tree, relics and charms do.
+fn effects<'a>(
+    c: &'a Content,
+    save: &'a crate::save::Save,
+) -> impl Iterator<Item = &'a Effect> + 'a {
+    let nodes = c.growth.tree.iter();
+    let nodes = nodes.filter(|n| save.learned.contains(&n.id));
+    let worn = save.worn.iter().filter(|i| i.relic != 0);
+    let relics = worn.filter_map(|i| c.loot.relics.iter().find(|r| r.id == i.relic));
+    let charms = save.worn.iter();
+    let charms = charms.filter_map(|i| c.loot.bases.iter().find(|b| b.id == i.base));
+    nodes
+        .flat_map(|n| &n.effects)
+        .chain(relics.flat_map(|r| &r.effects))
+        .chain(charms.flat_map(|b| &b.effects))
+}
+
+/// A skill with this variant, as tree and things make it for them, whether it is in a slot or not.
+pub fn forged(c: &Content, save: &crate::save::Save, id: u8, way: u8) -> Option<AttackDef> {
+    let mut a = c.hero.skill(id)?.with(way).clone();
+    for e in effects(c, save) {
+        if let Effect::Kit(change) = e {
+            change.apply_all(std::iter::once(&mut a));
+        }
+    }
+    Some(a)
+}
+
 /// What a level, clothes and what was learned make of the kit.
 pub fn build(
     c: &Content,
@@ -413,25 +447,25 @@ pub fn build(
 ) -> (crate::content::HeroDef, Vec<Rule>, Vec<(Stat, f32)>) {
     let mut kit = c.hero.clone();
     let (mut rules, mut stats) = (Vec::new(), Vec::new());
-    let nodes = c
-        .growth
-        .tree
-        .iter()
-        .filter(|n| save.learned.contains(&n.id));
-    let worn = save.worn.iter().filter(|i| i.relic != 0);
-    let relics = worn.filter_map(|i| c.loot.relics.iter().find(|r| r.id == i.relic));
-    let charms = save.worn.iter();
-    let charms = charms.filter_map(|i| c.loot.bases.iter().find(|b| b.id == i.base));
-    for e in nodes
-        .flat_map(|n| &n.effects)
-        .chain(relics.flat_map(|r| &r.effects))
-        .chain(charms.flat_map(|b| &b.effects))
-    {
+    kit.skills = Vec::new();
+    for id in save.skills.slots {
+        let way = save.way_of(c, id);
+        let def = forged(c, save, id, way);
+        kit.skills.push(def.unwrap_or_else(AttackDef::none));
+        let of = c.hero.skill(id).zip(usize::from(way).checked_sub(1));
+        let of = of.and_then(|(s, w)| s.ways.get(w));
+        for e in of.iter().flat_map(|w| &w.effects) {
+            if let Effect::When(r) = e {
+                rules.push(r.clone());
+            }
+        }
+    }
+    for e in effects(c, save) {
         match e {
             Effect::Stat { stat, value } => stats.push((*stat, *value)),
             Effect::When(r) => rules.push(r.clone()),
             Effect::Kit(change) => {
-                change.apply_all(kit.chain.iter_mut().chain(&mut kit.skills));
+                change.apply_all(kit.chain.iter_mut());
                 if change.of.iter().any(|o| o == "toll") {
                     let t = &mut kit.toll;
                     t.radius = (t.radius * change.size).min(14.0);
