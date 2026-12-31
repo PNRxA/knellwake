@@ -2304,6 +2304,7 @@ impl Game {
                 }
                 hud.talk = Some(crate::view::talk::Talk {
                     who: id,
+                    face: o.line.who.clone(),
                     name: o.line.name.clone(),
                     text: o.line.text.clone(),
                     hint: format!("{}: close", key_of(Action::Use)),

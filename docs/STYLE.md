@@ -39,7 +39,7 @@ The view knows no rules; it is told who stands where and what happens. Metres, x
 | `to_window(p)`, `to_floor(pixel)` | for text and for the mouse |
 | `advance(dt)` | once per frame, after everything else |
 
-`view::hud::Hud` draws text and gauges on the same grid: `talk` (somebody speaks: name, text letter by letter, and their face, cut out of the living picture and enlarged), `health`, `toll`, `slots`, `boss`, `card`, `plate`, `tip`, `number()`. Dim is set by the nova itself.
+`view::hud::Hud` draws text and gauges on the same grid: `talk` (somebody speaks: name, text letter by letter, and their portrait, or without one their face, cut out of the living picture and enlarged), `health`, `toll`, `slots`, `boss`, `card`, `plate`, `tip`, `number()`. Dim is set by the nova itself.
 
 **Kinds**: `Warden(Outfit)` (see below), `Gaunt`, `Mourner`, `Penitent`, `Pallbearer`, `Candler`, `Wheelbearer`. Only wardens wear strong red.
 **Advice for the simulation**: give attackers *below* the hero about 0.7 m more distance than those beside him; whoever stands there covers him.
@@ -59,6 +59,11 @@ Every base in `loot.json` that is worn where one can see it has a look of its ow
 Four skinned pieces (coat, hood, gloves, boots) share the hero's skeleton. Each owns its region of the body, so nothing lies under anything and nothing can poke through.
 They carry one class and number, so `resolve` draws them as one figure. Red cloth takes the player's colour; whatever is modelled in `gold` takes the trim of the rarity: bronze, steel, gold, the green of the bell, embers.
 Trails of the sword chain and the leap scale with the blade (`Outfit::sweep`); the whirl keeps the radius that really hits.
+
+## Portraits (`tools/artgen/portraits.py`, `faces.py`)
+Everybody who speaks in act 1 has one, `assets/gen/portrait/<who>.kpng`: three pictures of 96 x 96 side by side, calm, eyes shut, speaking. One pixel of theirs is one of the texts. `view/talk.rs` draws them; whoever is not in its
+list `PORTRAITS` is shown by their figure as before, and a test compares list, files and speakers. A head is modelled out of solids that melt together, lit from the left and brought down to the tones of the ramps; eyes, brows, mouth
+and folds are set by hand (`stamp`, `dab`, `stroke`, at places of the face). To look at some: `python3 portraits.py osk,maud out.png calm,shut,say`. Clothes and colours are those of the figure.
 
 ## How much one sees
 Settings, Picture, "Camera distance", each player for themselves: near 640 x 360, middle 800 x 450, far 960 x 540 (the normal view), wider in wide windows. A figure has the same pixels in all three.

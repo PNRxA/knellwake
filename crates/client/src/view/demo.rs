@@ -1438,6 +1438,7 @@ impl KnellDemo {
                 }
                 h.talk = Some(super::talk::Talk {
                     who: s.actors.get(i).map(|a| a.id),
+                    face: ["osk", "tamsin", "penny", "dog"][i.min(3)].into(),
                     name: name.into(),
                     text: text.into(),
                     hint: "E  go on".into(),

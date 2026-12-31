@@ -61,6 +61,8 @@ pub enum Op {
     Icon(Rect2, Rect2, Color),
     Picture(Rect2, Rect2),
     Chart(Rect2, Rect2),
+    /// Of those in `talk::PORTRAITS`: to here, from there.
+    Portrait(usize, Rect2, Rect2),
 }
 
 /// Seconds that a task is explained after each change.
@@ -84,6 +86,7 @@ pub struct KnellCanvas {
     icons: Option<Gd<ImageTexture>>,
     picture: Option<Gd<ViewportTexture>>,
     chart: Option<Gd<ImageTexture>>,
+    portraits: Vec<Gd<ImageTexture>>,
     base: Base<Node2D>,
 }
 #[godot_api]
@@ -91,7 +94,7 @@ impl INode2D for KnellCanvas {
     fn draw(&mut self) {
         let ops = std::mem::take(&mut self.ops);
         let (font, icons, pic) = (self.font.clone(), self.icons.clone(), self.picture.clone());
-        let chart = self.chart.clone();
+        let (chart, portraits) = (self.chart.clone(), self.portraits.clone());
         let mut b = self.base_mut();
         for o in ops {
             match o {
@@ -113,6 +116,11 @@ impl INode2D for KnellCanvas {
                 }
                 Op::Chart(d, s) => {
                     if let Some(t) = &chart {
+                        b.draw_texture_rect_region(t, d, s);
+                    }
+                }
+                Op::Portrait(i, d, s) => {
+                    if let Some(t) = portraits.get(i) {
                         b.draw_texture_rect_region(t, d, s);
                     }
                 }
@@ -282,6 +290,8 @@ impl Hud {
             c.font = Some(texture(&format!("{GEN}tex/font.kpng")));
             c.icons = Some(texture(&format!("{GEN}tex/icons.kpng")));
             c.picture = view.picture();
+            let one = |who| texture(&format!("{GEN}portrait/{who}.kpng"));
+            c.portraits = super::talk::PORTRAITS.into_iter().map(one).collect();
         }
         layer.add_child(&canvas);
         let icons: HashMap<String, [f32; 4]> = json(&format!("{GEN}icons.json"))?;
