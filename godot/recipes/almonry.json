@@ -48,6 +48,7 @@
   "strewn": [ { "mesh": "barrel", "r": 0.45, "n": 22 }, { "mesh": "tree_b", "r": 0.55, "n": 8 }, { "mesh": "cart", "r": 0.6, "to": [1.4, 0], "n": 6 }, { "mesh": "column", "r": 0.45, "n": 10 }, { "mesh": "wash_line", "r": 0.3, "n": 7 } ],
   "finds": { "chest": 7, "shrine": 2, "note": 5, "gold": 9, "pot": 18 },
   "notes": ["act1/alm_1", "act1/alm_2", "act1/alm_3", "act1/alm_4", "act1/alm_5"],
+  "breaks": {"sets": ["crates", "sacks", "oil", "table", "jars", "barrels", "stack", "crate"], "each": [4, 8]},
   "ways": [ { "place": "outer", "to": "gatehouse", "door": [13, 130.2, 13, 135.8, 0.6], "arrive": [25, 25] }, { "place": "gate", "to": "graveyard", "door": [169.2, 63.4, 174.8, 63.4, 0.8], "arrive": [27, 135], "after": ["last", "iron"] } ],
   "art": { "wetness": 0.02, "weather": { "rain": 46 } }
 }

@@ -58,6 +58,7 @@
   ],
   "finds": {"chest": 8, "shrine": 2, "note": 5, "gold": 9, "pot": 16},
   "notes": ["act1/cr_1", "act1/cr_2", "act1/cr_3", "act1/cr_4", "act1/cr_5"],
+  "breaks": {"sets": ["jars", "candles", "stack", "crates", "oil_barrel", "sacks", "shelf"], "each": [4, 7]},
   "ways": [
     {"place": "foot", "to": "scriptorium", "door": [21.8, 10.4, 26.2, 10.4, 0.8], "arrive": [156, 19.5]},
     {"place": "stair", "to": "belfry_court", "door": [169.2, 14, 174.8, 14, 0.8], "arrive": [98, 160], "after": ["choirmaster", "last", "lantern"]},

@@ -96,6 +96,8 @@ pub struct Wild {
     pub ways: Vec<WayOut>,
     /// What the ground is made of: the kind that covers all, and that of the trodden ways.
     pub ground: [String; 2],
+    /// What can be broken here, and how much of it there is where one fights.
+    pub breaks: Option<crate::breaks::Breaks>,
     /// Things that stand close together, as text (`godot/stones/<map>.json`): for the recipe's own
     /// seed only.
     #[serde(skip)]
@@ -1105,6 +1107,9 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
     }
     if !r.rebuilt.is_empty() {
         still_free(&out)?;
+    }
+    if let Some(b) = &r.breaks {
+        crate::breaks::furnish(&mut out, b, &way, seed)?;
     }
     let mut looks = Map::new();
     looks.insert("title".into(), json!(r.name));

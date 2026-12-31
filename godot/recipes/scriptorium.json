@@ -64,6 +64,7 @@
   ],
   "finds": {"chest": 7, "shrine": 2, "note": 5, "gold": 8, "pot": 14},
   "notes": ["act1/sc_1", "act1/sc_2", "act1/sc_3", "act1/sc_4", "act1/sc_5"],
+  "breaks": {"sets": ["books", "shelf", "candles", "table", "crate", "oil", "shelf", "jars"], "each": [4, 7]},
   "ways": [
     {"place": "door", "to": "cloister", "door": [89.6, 143.4, 94, 143.4, 0.6], "arrive": [196, 27.5]},
     {"place": "stair", "to": "undercroft", "door": [153.2, 14, 158.8, 14, 0.8], "arrive": [24, 19], "after": ["last", "book"]}
