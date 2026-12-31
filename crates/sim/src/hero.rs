@@ -12,6 +12,7 @@ use knell_protocol::{
 };
 
 use crate::content::{AttackDef, Content, FindKind, HeroDef, On, Slot, Stat, Strike, Where};
+use crate::flask::WAYSTONE;
 use crate::geom::{Rng, V2, turn, v2};
 use crate::ground::Ground;
 use crate::loot;
@@ -48,6 +49,8 @@ pub struct Input {
     pub skill: Option<usize>,
     pub dodge: bool,
     pub toll: bool,
+    /// Pressed now: a draught from the flask.
+    pub drink: bool,
     /// Held down: help the friend next to us.
     pub help: bool,
 }
@@ -108,6 +111,9 @@ pub enum Out {
     },
     Dodge,
     Toll,
+    /// The flask goes to the mouth; or it does not, and why.
+    Drink,
+    Dry(crate::flask::Dry),
     Level(u8),
     /// A gentle world: that would have been the end, but for this once it is not.
     Spared,
@@ -246,6 +252,7 @@ pub struct Hero {
     pub bell: f32,
     pub act: HeroAct,
     pub since: f32,
+    pub drinks: crate::flask::Drinking,
     /// Seconds left.
     pub cooldowns: [f32; 4],
     pub dodge_in: f32,
@@ -328,6 +335,7 @@ impl Hero {
             bell: 0.0,
             act: HeroAct::Idle,
             since: 0.0,
+            drinks: Default::default(),
             cooldowns: [0.0; 4],
             dodge_in: 0.0,
             downed: false,
@@ -393,6 +401,7 @@ impl Hero {
                 self.save.unweigh(1.0);
                 self.place((*pos).into());
                 self.rise(1.0);
+                self.fill_flask();
                 out.push(Out::Up);
             }
             ServerMsg::Downed { player } if *player == m.me => self.downed = true,
@@ -402,6 +411,9 @@ impl Hero {
             }
             ServerMsg::Death { xp, by, pos, .. } => {
                 self.gain(f32::from(*xp), &mut out);
+                if *xp > 0 && !self.downed {
+                    self.fills(self.content.hero.flask.foe);
+                }
                 if *by == Some(m.me) && !self.downed {
                     self.happens(On::Kills, "", (*pos).into(), None, &mut out);
                 }
@@ -417,10 +429,6 @@ impl Hero {
                 }
             }
             ServerMsg::Area(a) => {
-                // A place that is quiet again gives strength.
-                if a.cleared & !self.cleared != 0 && !self.downed {
-                    self.hp = (self.hp + self.stats.hp * 0.5).min(self.stats.hp);
-                }
                 self.cleared = a.cleared;
                 self.save.been_at(a.area, a.ways);
                 if self.owns(m) {
@@ -524,6 +532,7 @@ impl Hero {
 
     fn rise(&mut self, part: f32) {
         self.downed = false;
+        self.drinks = Default::default();
         self.hp = self.stats.hp * part;
         self.mercy = 1.5;
         self.begin(HeroAct::Idle);
@@ -624,10 +633,13 @@ impl Hero {
             return;
         };
         let ways = area.def.waypoints.iter();
-        if let Some(i) = ways.clone().position(|w| w.at.dist(self.pos) < 3.0)
+        if let Some(i) = ways.clone().position(|w| w.at.dist(self.pos) < WAYSTONE)
             && self.owns(m)
         {
             self.save.at = Some((m.area.area, i as u8));
+        }
+        if self.at_ease(m) && ways.clone().any(|w| w.at.dist(self.pos) < WAYSTONE) {
+            self.fill_flask();
         }
         let calls = |i: usize| {
             let e = &area.def.events[i];
@@ -686,6 +698,10 @@ impl Hero {
         })
     }
 
+    pub(crate) fn dodges(&self) -> bool {
+        self.dodging.is_some()
+    }
+
     /// Nothing hits us now.
     pub fn safe(&self) -> bool {
         let d = &self.content.hero.dodge;
@@ -738,6 +754,7 @@ impl Hero {
             } else {
                 self.want(dt, input);
             }
+            self.drink(dt, input.drink, m, &mut out);
             self.start(input.attack && !full, m, &mut out);
             self.rest(dt, m, &content);
             self.help(input, m);
@@ -748,9 +765,13 @@ impl Hero {
             self.kneel_beside(dt, m, ground, open);
             self.strike(dt, m, ground, open, &mut out);
             self.suffer(dt, m, ground, open, &mut out);
-            let [after, part] = content.hero.mend;
+            // (Only so far that nobody is lost: for the rest there is the flask.)
+            let [after, part, most] = content.hero.mend;
             if self.unhurt > after {
-                self.hp = (self.hp + self.stats.hp * part * dt).min(self.stats.hp);
+                let shelter = self.sheltered(m, &content);
+                let most = self.stats.hp * if shelter { 1.0 } else { most };
+                let more = self.hp + self.stats.hp * part * dt;
+                self.hp = self.hp.max(more.min(most));
             }
         }
         self.fly(dt, m, ground, open, &mut out);
@@ -817,6 +838,7 @@ impl Hero {
         if self.dodging.is_some() {
             return;
         }
+        let sips = self.drinks.sip > 0.0;
         // A dodge breaks off everything, other things wait until the blow has fallen.
         let busy = self.blow.as_ref().is_some_and(|b| {
             let d = self.def(&c, b).def;
@@ -842,7 +864,7 @@ impl Hero {
                 out.push(Out::Dodge);
                 self.happens(On::Dodges, "", self.pos, None, out);
             }
-            Some(Want::Toll) if self.bell >= 100.0 && !busy => {
+            Some(Want::Toll) if self.bell >= 100.0 && !busy && !sips => {
                 self.wants = None;
                 self.bell -= 100.0;
                 self.blow = None;
@@ -858,7 +880,7 @@ impl Hero {
                 }));
                 self.happens(On::Tolls, "toll", self.pos, None, out);
             }
-            Some(Want::Skill(s)) if self.ready(s) && !busy && !flinches => {
+            Some(Want::Skill(s)) if self.ready(s) && !busy && !flinches && !sips => {
                 self.wants = None;
                 self.stock[s] -= 1;
                 if self.cooldowns[s] <= 0.0 {
@@ -866,7 +888,7 @@ impl Hero {
                 }
                 self.swing(Some(s), m, out);
             }
-            _ if attack && self.blow.is_none() && !flinches => self.swing(None, m, out),
+            _ if attack && self.blow.is_none() && !flinches && !sips => self.swing(None, m, out),
             _ => {}
         }
     }
@@ -982,6 +1004,8 @@ impl Hero {
                 slow
             };
             let slow = slow * (1.0 - self.salted(|g| g.slow));
+            let sips = self.drinks.sip > 0.0;
+            let slow = slow * if sips { h.flask.walk } else { 1.0 };
             let speed = h.speed * (self.stats.speed + self.boosted(|b| b.speed)) * slow;
             let mut v = input.go.at_most(1.0) * speed;
             if m.slick(&content, self.pos) {
@@ -1291,6 +1315,7 @@ impl Hero {
         let Some(s) = source else { return };
         let charge = self.kit.toll.charge_hit * s.times;
         self.charge(charge);
+        self.fills(self.content.hero.flask.blow * s.times);
         self.hp = (self.hp + self.stats.leech * s.times).min(self.stats.hp);
         self.happens(On::Lands, &s.key, pos, Some(enemy), out);
         if crit {

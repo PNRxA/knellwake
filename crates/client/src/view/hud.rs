@@ -208,6 +208,7 @@ pub struct Hud {
     pub hp: (i32, i32),
     pub slots: Vec<Slot>,
     pub bell_key: String,
+    pub flask: Option<super::hud_flask::Shown>,
     pub mates: Vec<Mate>,
     pub labels: Vec<Label>,
     /// Somebody or something beyond the edge of the picture: place, colour, name.
@@ -301,6 +302,7 @@ impl Hud {
             hp: (100, 100),
             slots: Vec::new(),
             bell_key: "Q".into(),
+            flask: None,
             mates: Vec::new(),
             labels: Vec::new(),
             arrows: Vec::new(),
@@ -334,6 +336,9 @@ impl Hud {
             k: 1.0,
             on: true,
         })
+    }
+    pub(super) fn time(&self) -> f32 {
+        self.t
     }
     /// The map of the area: three bytes for each pixel.
     pub fn set_chart(&mut self, w: usize, h: usize, rgb: &[u8]) {
@@ -906,6 +911,7 @@ impl Hud {
         let n = self.slots.len() as f32;
         let x0 = (w / 2.0 - n * 13.0 - 16.0).round();
         let y = h - 34.0;
+        self.flask(o, x0 - 36.0, y);
         for (i, s) in self.slots.iter().enumerate() {
             let x = x0 + 26.0 * i as f32;
             let ready = s.cool <= 0.0;

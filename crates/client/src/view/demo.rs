@@ -810,7 +810,7 @@ impl KnellDemo {
                 let face = self.num("face", 0.35);
                 v.cut_to(p);
                 self.stage = Some(match self.args.get("bodies") {
-                    // `--bodies=stand`, run, walk or strike: the two bodies side by side
+                    // `--bodies=stand`, run, walk, strike or sip: the two bodies side by side
                     Some(x) if x == "heads" => {
                         let body = self.num("body", 0.0) as u8;
                         super::demo_harvest::heads(

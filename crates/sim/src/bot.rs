@@ -130,6 +130,16 @@ impl Bot {
     }
 
     pub fn think(&mut self, dt: f32, c: &Content, h: &Hero, m: &Mirror) -> Input {
+        let part = h.hp / h.stats.hp;
+        // (As people do: when it looks bad; and between two fights a little earlier, if there is more than one left.)
+        let low = part < 0.4 || part < 0.6 && h.flask().left > 1 && h.at_ease(m);
+        Input {
+            drink: low && !h.drinks.heals() && h.flask().left > 0,
+            ..self.decide(dt, c, h, m)
+        }
+    }
+
+    fn decide(&mut self, dt: f32, c: &Content, h: &Hero, m: &Mirror) -> Input {
         let mut input = Input::default();
         let Some(area) = c.area(m.area.area) else {
             return input;

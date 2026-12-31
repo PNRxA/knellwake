@@ -22,7 +22,7 @@ macro_rules! actions {
 actions! {
     Up "Walk up", Down "Walk down", Left "Walk left", Right "Walk right",
     Attack "Attack", Skill1 "Mown Field", Skill2 "Coffin Nail", Skill3 "Hallowed Ground", Skill4 "Warden's Leap",
-    Dodge "Dodge", Toll "Toll the bell", Use "Take, help, open", Ping "Point at something", Bag "Bag and other tabs", Map "Map", Menu "Menu",
+    Dodge "Dodge", Toll "Toll the bell", Drink "Drink from the flask", Use "Take, help, open", Ping "Point at something", Bag "Bag and other tabs", Map "Map", Menu "Menu",
     Yes "Accept a request", No "Refuse a request",
 }
 
@@ -145,6 +145,7 @@ impl Default for Bindings {
                 (A::Skill4, c('3')),
                 (A::Dodge, Key(key::SPACE)),
                 (A::Toll, c('Q')),
+                (A::Drink, c('R')),
                 (A::Use, c('E')),
                 (A::Ping, Mouse(3)),
                 (A::Bag, Key(key::TAB)),
@@ -165,6 +166,7 @@ impl Default for Bindings {
                 (A::Skill4, Axis(5, false)),
                 (A::Dodge, Pad(0)),
                 (A::Toll, Axis(4, false)),
+                (A::Drink, Pad(7)),
                 (A::Use, Pad(1)),
                 (A::Ping, Pad(8)),
                 (A::Bag, Pad(4)),
@@ -187,6 +189,19 @@ impl Bindings {
                 if !mine.values().any(|x| *x == b) {
                     mine.entry(a).or_insert(b);
                 }
+            }
+        }
+        // (The flask is newer than many of these files, and nobody can do without it.)
+        for (mine, some) in [
+            (
+                &mut self.desk,
+                ["F", "C", "G", "V", "X"].map(|k| Button::Key(i32::from(k.as_bytes()[0]))),
+            ),
+            (&mut self.pad, [12, 8, 11, 13, 14].map(Button::Pad)),
+        ] {
+            let free = some.into_iter().find(|b| !mine.values().any(|x| x == b));
+            if let Some(b) = free {
+                mine.entry(Action::Drink).or_insert(b);
             }
         }
     }

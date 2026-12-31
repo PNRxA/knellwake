@@ -871,6 +871,7 @@ impl World {
                     },
                 );
             }
+            ClientMsg::Drink => self.send(others(self), ServerMsg::Drink { by: id }),
             ClientMsg::Choose { event, option } => {
                 // (Whoever the world belongs to; if nobody does, anybody.)
                 let hosted = self.players().any(|p| p.host);

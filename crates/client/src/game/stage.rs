@@ -181,6 +181,9 @@ pub struct Stage {
     pub news: Vec<(String, u32)>,
     pace: Option<(f32, f32, f32)>,
     own_act: HeroAct,
+    /// The hint about the flask has been given, or is to be given now.
+    pub(super) taught: bool,
+    pub(super) wants_hint: bool,
     rolling: Option<u32>,
     /// The wheel on its way back: from where, seconds.
     homing: Option<(Vector3, f32)>,
@@ -462,6 +465,7 @@ impl Stage {
                 }
                 self.hear("hero/hurt", 1.0, None);
                 self.speak("hurt");
+                self.teaches(hero);
             }
             Out::Burst { at, radius } => {
                 let ramp = view.assets.ramp.slash;
@@ -490,6 +494,8 @@ impl Stage {
             Out::Works { .. } if self.own_sound > 0.0 => {}
             Out::Works { at, how } => self.hear(sounds::of_rule(*how), 1.0, Some(v3(*at))),
             Out::Evaded => self.hear("hero/dodge", 1.3, None),
+            Out::Drink => self.drinks(view, hud, hero, numbers),
+            Out::Dry(why) => self.refuses(hud, hero, *why),
             Out::Dodge => {
                 self.begin_own(view, &hero.kit, HeroAct::Dodge);
                 self.hear("hero/dodge", 1.0, None);
@@ -777,6 +783,11 @@ impl Stage {
                 }
                 let _ = by;
             }
+            ServerMsg::Drink { by } => {
+                if let Some(id) = self.friends.get(by).map(|f| f.id) {
+                    self.sips(view, id, c.hero.flask.sip, false);
+                }
+            }
             ServerMsg::Hurt { player, .. } => {
                 if let Some(f) = self.friends.get(player) {
                     view.hit(f.id, Vector3::new(0.0, 0.0, 1.0), 0.6, false);
@@ -841,8 +852,7 @@ impl Stage {
                 let new = a.cleared & !self.cleared;
                 self.cleared = a.cleared;
                 if new != 0 {
-                    self.news
-                        .push(("All clear. You recover half your health".into(), GREEN));
+                    self.news.push(("All clear".into(), GREEN));
                 }
             }
             // They hit each other: no mark on the floor, it is nothing to us.

@@ -4,6 +4,7 @@ mod audio;
 mod between;
 mod broken;
 mod cards;
+mod flask;
 mod menus;
 mod players;
 pub mod poses;
@@ -1510,6 +1511,7 @@ impl Game {
         i.skill = skills.iter().position(|a| b.hits(keys, *a));
         i.dodge = b.hits(keys, Action::Dodge);
         i.toll = b.hits(keys, Action::Toll);
+        i.drink = b.hits(keys, Action::Drink);
         i.help = b.holds(keys, Action::Use);
         if b.hits(keys, Action::Ping) {
             let at = i.aim;
@@ -2197,6 +2199,19 @@ impl Game {
         hud.hp = (h.hp.ceil() as i32, h.stats.hp.round() as i32);
         hud.toll = (h.bell / 100.0).min(1.0);
         hud.bell_key = key_of(Action::Toll);
+        hud.flask = Some(flask::shown(
+            h,
+            key_of(Action::Drink),
+            dt,
+            hud.flask.as_ref(),
+        ));
+        if std::mem::take(&mut self.stage.wants_hint) {
+            let s = format!(
+                "{} drinks from your flask. Blows that land fill it",
+                key_of(Action::Drink)
+            );
+            hud.news.push((s, GOLD, 0.0));
+        }
         if h.bell >= 200.0 {
             hud.bell_key += "  x2";
         }

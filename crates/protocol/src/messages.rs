@@ -56,6 +56,8 @@ pub enum ClientMsg {
         pos: Pos,
         aim: Pos,
     },
+    /// I drink from my flask: others show it.
+    Drink,
     /// I ring the hand bell here.
     Toll {
         pos: Pos,
@@ -432,6 +434,10 @@ pub enum ServerMsg {
         source: u8,
         pos: Pos,
         aim: Pos,
+    },
+    /// They drink from their flask.
+    Drink {
+        by: PlayerId,
     },
     Hurt {
         player: PlayerId,

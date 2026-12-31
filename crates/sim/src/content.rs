@@ -803,8 +803,10 @@ pub struct HeroDef {
     pub lift_grace: f32,
     /// Part of the health one gets up with.
     pub lifted_hp: f32,
-    /// Seconds without a wound until health comes back, and how much of it each second.
-    pub mend: [f32; 2],
+    /// Seconds without a wound until health comes back by itself, how much of it each second, and up to
+    /// which part. (At a waystone and where nobody fights: all of it.)
+    pub mend: [f32; 3],
+    pub flask: crate::flask::FlaskDef,
     pub xp: Xp,
 }
 
