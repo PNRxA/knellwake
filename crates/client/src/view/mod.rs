@@ -39,6 +39,7 @@ pub mod outfit;
 mod over;
 mod painter;
 pub mod pose;
+pub mod signpost;
 pub mod talk;
 pub mod topple;
 mod warned;

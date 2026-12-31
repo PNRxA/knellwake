@@ -12,6 +12,7 @@ pub mod rules;
 pub mod saves;
 pub mod settings;
 pub mod shelf;
+pub mod signpost;
 pub mod sounds;
 pub mod talk;
 pub mod trade;

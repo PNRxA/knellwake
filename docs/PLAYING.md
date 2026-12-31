@@ -36,6 +36,7 @@ All can be changed under Settings, Buttons. The names on the screen are those of
 | Toll the bell, when it is full | Q | LT |
 | Take, talk, read, help a friend up (hold), go on | E | B |
 | Point at something | middle button | RS |
+| Which errand is shown: the next one, then the story again | F | D-pad down |
 | Bag / map / menu | Tab / M / Esc | Back / D-pad up / Start |
 | Accept, refuse what a friend asks | T, N | D-pad right, left |
 
@@ -52,6 +53,13 @@ Under Settings, Picture, the *camera distance* is *near*, *middle* or *far* (as 
 where. The map is drawn as you go; the small one in the corner can be switched off. People speak by themselves when you come
 near, and again when asked; in a fight only a short line stands over their heads. What they said, and what you read, stays in
 the diary.
+
+**An arrow** with the same red sign stands at the edge of the picture and points to the next step; when its place comes into view,
+the sign hangs over it: over the thing, the person or the door. If the step is in another part of the vale it points to the door
+that leads there, and if that is shut, to what opens it. Where something is to be looked for it leads only to the part of the map
+in which it lies (a ring of dots on the map); the rest is up to you. It goes when you are there, while somebody talks and while a
+boss is up. **F** (D-pad down) shows the way to an errand instead, one after the other, of those whose place you have seen, and after
+the last the story again. Every player sees their own. It can be switched off under Settings, Playing.
 
 ## How a fight goes
 Red marks on the floor show where a blow lands, and when: it falls as the bright front reaches the edge. Walk out, or dodge

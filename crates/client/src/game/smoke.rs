@@ -2316,6 +2316,21 @@ impl Smoke {
         {
             say("boss_phase");
         }
+        // Which way it goes: the arrow, and the mark in view; with something in our hands, too.
+        if let Some(l) = g.hud.lead.filter(|l| l.there >= 1.0) {
+            let (p, all) = (g.view.to_window(l.at), g.view.window());
+            let part = |v: f32, w: f32| (0.2..0.8).contains(&(v / w));
+            let seen = part(p.x, all.x) && part(p.y, all.y);
+            let far =
+                !(-0.2..1.2).contains(&(p.x / all.x)) || !(-0.2..1.2).contains(&(p.y / all.y));
+            match (seen && l.mark, far, m.carries()) {
+                (true, _, false) => say("mark"),
+                (true, _, true) => say("mark_carried"),
+                (_, true, false) => say("arrow"),
+                (_, true, true) if g.hud.news.is_empty() => say("arrow_carried"),
+                _ => {}
+            }
+        }
         let friends = m.friends.values().filter(|f| f.state.is_some());
         let friend = friends.min_by(|a, b| a.pos.dist(h.pos).total_cmp(&b.pos.dist(h.pos)));
         let close = friend.is_some_and(|f| f.pos.dist(h.pos) < 5.0);
@@ -2363,8 +2378,7 @@ impl Smoke {
         let alive = m.foes.len();
         let bodies = g.view.bodies();
         // (And the story is told to its end, which is said, too: a picture of that.)
-        let told = atlas::next(&g.content, m, h.pos, |k| g.built.iter().any(|b| b == k));
-        let told = told.is_some_and(|n| n.words == atlas::END);
+        let told = g.guide.next.as_ref().is_some_and(|n| n.words == atlas::END);
         let over = last && cleared & all == all && told;
         self.over = if over { self.over + dt } else { 0.0 };
         if last

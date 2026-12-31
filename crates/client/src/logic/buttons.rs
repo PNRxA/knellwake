@@ -22,7 +22,7 @@ macro_rules! actions {
 actions! {
     Up "Walk up", Down "Walk down", Left "Walk left", Right "Walk right",
     Attack "Attack", Skill1 "Mown Field", Skill2 "Coffin Nail", Skill3 "Hallowed Ground", Skill4 "Warden's Leap",
-    Dodge "Dodge", Toll "Toll the bell", Use "Take, help, open", Ping "Point at something", Bag "Bag", Map "Map", Menu "Menu",
+    Dodge "Dodge", Toll "Toll the bell", Use "Take, help, open", Ping "Point at something", Errand "Which errand is shown", Bag "Bag", Map "Map", Menu "Menu",
     Yes "Accept a request", No "Refuse a request",
 }
 
@@ -147,6 +147,7 @@ impl Default for Bindings {
                 (A::Toll, c('Q')),
                 (A::Use, c('E')),
                 (A::Ping, Mouse(3)),
+                (A::Errand, c('F')),
                 (A::Bag, Key(key::TAB)),
                 (A::Map, c('M')),
                 (A::Menu, Key(key::ESCAPE)),
@@ -167,6 +168,7 @@ impl Default for Bindings {
                 (A::Toll, Axis(4, false)),
                 (A::Use, Pad(1)),
                 (A::Ping, Pad(8)),
+                (A::Errand, Pad(12)),
                 (A::Bag, Pad(4)),
                 (A::Map, Pad(11)),
                 (A::Menu, Pad(6)),

@@ -32,8 +32,10 @@ Tests: `crates/sim/tests/doors.rs`, `comes.rs`; `logic/ways.rs`, `view/ways.rs`,
 Open: the ways out of act 2 have no `door` yet (their maps are not touched): one can still walk past their pictures. What is shut there says why, too, and it does not become dark.
 
 ## Finding one's way and reading things
-6. **Better directions:** an arrow at the edge of the picture and a mark on the place itself for the present step, as in the kettle errand; for steps in
-   another area to the right exit. For side errands too, once one is chosen. Can be switched off.
+6. **Better directions: done.** `logic/signpost.rs` says which place, which door and where at the edge; `atlas::next`, both maps, the arrow and the mark all
+   ask there (`game/guide.rs`, `view/signpost.rs`). A test goes through all of act 1, and to each of its errands, by the arrow alone.
+   Open: it points straight at the place, not along the road; a guest is shown the step of the world they are in, as only that can be done there;
+   errands are chosen by a button, not yet in the diary; which one is shown is forgotten when the game is left.
 7. **Things side by side:** what is looked at beside what is worn, all values, the difference in colour. In bag, stash, trade and on the ground.
 8. **One window with tabs:** bag, skills, map, diary, friends in the window on Select/Tab, LB and RB go from tab to tab (they sort and turn the figure in the bag now:
    find those another button). Start keeps only settings, inviting and leaving.

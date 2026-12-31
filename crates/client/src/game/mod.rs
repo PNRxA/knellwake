@@ -3,6 +3,7 @@
 mod audio;
 mod between;
 mod broken;
+mod guide;
 mod menus;
 mod players;
 pub mod poses;
@@ -41,6 +42,7 @@ use crate::logic::chart::Sheet;
 use crate::logic::fame::falls;
 use crate::logic::saves::{Character, Place, Saves};
 use crate::logic::settings::Settings;
+use crate::logic::signpost;
 use crate::logic::sounds::{self, Mood, piece};
 use crate::logic::talk::{self, Line, Talk};
 use crate::logic::ways::{self, Way};
@@ -153,6 +155,8 @@ struct Game {
     /// The friend the prompt speaks of.
     beside: Option<knell_protocol::PlayerId>,
     chart: Charts,
+    /// Which way it goes.
+    guide: guide::Guide,
     /// Whom one could ask to speak.
     asks: Option<Line>,
     /// On the way to another map: seconds since, and what is said once it is dark.
@@ -515,6 +519,7 @@ impl Game {
             boss: String::new(),
             chores: 6.0,
             chart: Charts::default(),
+            guide: guide::Guide::default(),
             asks: None,
             going: None,
             loaded: None,
@@ -1686,6 +1691,14 @@ impl Game {
             self.chart.old = true;
             r.save_in.get_or_insert(8.0);
         }
+        if by_hand
+            && self.screen == Screen::None
+            && self.buttons.hits(&self.settings.keys, Action::Errand)
+        {
+            let (m, me) = (&r.session.mirror, r.hero.pos);
+            let words = self.guide.turn(&c, m, me, &self.built, &r.seen);
+            self.stage.news.push((words, GOLD));
+        }
         // Somebody talks, or there is something to read.
         let lines = self
             .stage
@@ -2182,6 +2195,7 @@ impl Game {
         }
         hud.labels.clear();
         hud.arrows.clear();
+        (hud.lead, hud.map) = (None, (0.0, 0.0));
         hud.mates.clear();
         (hud.boss, hud.card, hud.plate, hud.prompt) = (None, None, None, None);
         hud.prompt_of = None;
@@ -2236,9 +2250,10 @@ impl Game {
         });
         hud.slots = slots;
         hud.mates = Stage::mates(m);
-        let next = atlas::next(c, m, h.pos, |k| self.built.iter().any(|b| b == k));
+        self.guide.look(c, m, h.pos, &self.built, dt);
+        let next = self.guide.next.as_ref();
         // The last thing there was to do is done: said once, when the feast is over. (Not whenever one comes back.)
-        let ended = next.as_ref().is_some_and(|n| n.words == atlas::END);
+        let ended = next.is_some_and(|n| n.words == atlas::END);
         if let Some((area, before)) = &mut self.ended {
             if *area != m.area.area {
                 (*area, *before) = (m.area.area, ended);
@@ -2258,13 +2273,18 @@ impl Game {
             && self.screen == Screen::None
         {
             let mut o = Vec::new();
-            let (of, to) = ((&**c, m, &r.seen), (&*self.built, next.as_ref()));
+            let (of, to) = ((&**c, m, &r.seen), (&*self.built, next));
             let right = hud.room(&self.view).0;
             between::corner_map(hud, &mut o, s, of, to, (h.pos, right));
             hud.over.append(&mut o);
+            hud.map = (118.0, 90.0);
         }
         hud.task = self.stage.task.clone().filter(|_| m.area.boss.is_none());
         hud.arrows = self.stage.arrows(m);
+        let talks = self.talk.open.as_ref().is_some_and(|o| !o.small) || self.stage.card.is_some();
+        let busy = self.screen != Screen::None || self.going.is_some() || h.downed;
+        let may = signpost::shown(self.settings.arrow, talks, m.area.boss.is_some(), busy);
+        hud.lead = self.guide.lead(h.pos, may, dt);
         hud.labels = self.stage.labels(c, m);
         if let Some(b) = m.area.boss
             && let (Some(f), Some(id), Some(d)) = (
@@ -2498,12 +2518,7 @@ impl Game {
             changed: self.barter.changed,
             ready: self.barter.ready_in <= 0.0,
             word: self.barter.word.is_some(),
-            next: run.and_then(|r| {
-                let m = &r.session.mirror;
-                atlas::next(&self.content, m, r.hero.pos, |k| {
-                    self.built.iter().any(|b| b == k)
-                })
-            }),
+            next: self.guide.next.clone().filter(|_| run.is_some()),
             tier: run.map_or(0, |r| r.session.mirror.tier),
             at_ease: run.is_some_and(|r| r.hero.at_ease(&r.session.mirror)),
             online: net::server_address(Some(&self.settings.lilypad)).is_some(),

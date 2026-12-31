@@ -14,6 +14,7 @@ use crate::logic::atlas::{self, Next, Seen};
 use crate::logic::bag;
 use crate::logic::chart::Sheet;
 use crate::logic::settings::Settings;
+use crate::logic::signpost;
 use crate::net::State;
 use crate::view::hud::{BONE, BRASS, DIM, EDGE, Face, GOLD, GREEN, HOT, Hud, Op, PALE, PANEL, col};
 
@@ -242,6 +243,8 @@ enum Sign {
     Exit,
     Friend,
     Goal,
+    /// The present step is to be looked for within so many metres.
+    Search(f32),
     Me,
 }
 
@@ -261,6 +264,8 @@ fn sign(hud: &Hud, o: &mut Vec<Op>, x: f32, y: f32, kind: Sign) {
         (-r..=r).map(row).collect()
     };
     match kind {
+        // (See `ring`: how large it is depends on the map.)
+        Sign::Search(_) => {}
         Sign::Goal => {
             rows(&diamond(6), -6.0, DARK);
             rows(&diamond(5), -5.0, RED);
@@ -342,6 +347,24 @@ fn sign(hud: &Hud, o: &mut Vec<Op>, x: f32, y: f32, kind: Sign) {
     }
 }
 
+/// Round the part in which something is to be looked for: dots, as far as there is paper.
+fn ring(
+    hud: &Hud,
+    o: &mut Vec<Op>,
+    at: (f32, f32),
+    r: f32,
+    (l, t, right, b): (f32, f32, f32, f32),
+) {
+    for i in 0..20 {
+        let (s, c) = (i as f32 * std::f32::consts::TAU / 20.0).sin_cos();
+        let (x, y) = ((at.0 + c * r).round(), (at.1 + s * r).round());
+        if x > l + 1.0 && y > t + 1.0 && x < right - 3.0 && y < b - 3.0 {
+            hud.fill(o, x - 1.0, y - 1.0, 3.0, 3.0, col(DARK, 1.0));
+            hud.fill(o, x, y, 2.0, 2.0, col(RED, 1.0));
+        }
+    }
+}
+
 /// What is to be written on it: whatever has been seen, the friends, and where it goes on.
 fn marks(c: &Content, m: &Mirror, seen: &Seen, built: &[String], next: Option<&Next>) -> Vec<Mark> {
     let Some(a) = c.area(m.area.area) else {
@@ -367,8 +390,15 @@ fn marks(c: &Content, m: &Mirror, seen: &Seen, built: &[String], next: Option<&N
         }
     }
     for (i, e) in a.def.events.iter().enumerate() {
+        // (What is to be looked for is not given away.)
+        if signpost::is_search(c, e) {
+            continue;
+        }
         let done = m.events.get(i).is_some_and(|e| e.0 == EventState::Done);
-        for q in e.points.iter().filter(|q| known(**q) && !done) {
+        // (What somebody carries is no longer where it was.)
+        let held = m.errands.get(&(i as u8)).is_some_and(|x| x.by.is_some());
+        let gone = done || held && e.carry.is_some();
+        for q in e.points.iter().filter(|q| known(**q) && !gone) {
             put(*q, Sign::Task, c.words(&e.name).to_owned());
         }
     }
@@ -381,7 +411,8 @@ fn marks(c: &Content, m: &Mirror, seen: &Seen, built: &[String], next: Option<&N
     }
     // (Told in words above the map, so it may be shown before one has been there.)
     if let Some(at) = next.and_then(|n| n.at) {
-        put(at, Sign::Goal, String::new());
+        let search = next.and_then(|n| n.place?.search);
+        put(at, search.map_or(Sign::Goal, Sign::Search), String::new());
     }
     for f in m.friends.values().filter(|f| f.state.is_some()) {
         put(f.pos, Sign::Friend, f.info.sheet.name.to_string());
@@ -976,11 +1007,23 @@ pub fn map(p: &mut Pen, f: &Facts, all: bool, out: &mut Vec<Do>) {
         let (mut px, mut py) = at(k.at);
         if !inside((px, py)) {
             // (Where it goes on is shown at the edge, too.)
-            if k.kind != Sign::Goal {
+            if !matches!(k.kind, Sign::Goal | Sign::Search(_)) {
                 continue;
             }
             px = px.clamp(x + dx + 8.0, x + dx + w - 8.0);
             py = py.clamp(y + dy + 8.0, y + dy + h - 8.0);
+            sign(p.hud, &mut p.o, px, py, Sign::Goal);
+            continue;
+        }
+        if let Sign::Search(r) = k.kind {
+            let all = (x + dx, y + dy, x + dx + w, y + dy + h);
+            ring(
+                p.hud,
+                &mut p.o,
+                (px, py),
+                s.pixel(v2(r, 0.0)).0 - s.pixel(V2::ZERO).0,
+                all,
+            );
         }
         sign(p.hud, &mut p.o, px, py, k.kind);
         if k.name.is_empty() {
@@ -1065,14 +1108,18 @@ pub fn corner_map(
         let (px, py) = ((x + q.0 - sx).round(), (y + q.1 - sy).round());
         let within =
             |m: f32| px > x + m && py > y + m && px < x + SIZE.0 - m && py < y + SIZE.1 - m;
+        if let Sign::Search(r) = k.kind {
+            let r = s.pixel(v2(r, 0.0)).0 - s.pixel(V2::ZERO).0;
+            ring(hud, o, (px, py), r, (x, y, x + SIZE.0, y + SIZE.1));
+        }
         if within(6.0) {
             sign(hud, o, px, py, k.kind);
-        } else if k.kind == Sign::Goal {
+        } else if matches!(k.kind, Sign::Goal | Sign::Search(_)) {
             let (px, py) = (
                 px.clamp(x + 7.0, x + SIZE.0 - 7.0),
                 py.clamp(y + 7.0, y + SIZE.1 - 7.0),
             );
-            sign(hud, o, px, py, k.kind);
+            sign(hud, o, px, py, Sign::Goal);
         }
     }
     sign(hud, o, x + SIZE.0 / 2.0, y + SIZE.1 / 2.0, Sign::Me);

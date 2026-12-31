@@ -731,6 +731,9 @@ fn settings(
                 "Show a small map in the corner",
                 &mut set.corner_map,
             );
+            y += step;
+            let line = "Show an arrow to the next step";
+            changed |= p.tick(x, y, w, line, &mut set.arrow);
             for (i, (s, v)) in [
                 (
                     "Hide my IP address when hosting (slower)",

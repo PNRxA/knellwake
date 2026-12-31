@@ -39,6 +39,8 @@ The view knows no rules; it is told who stands where and what happens. Metres, x
 | `to_window(p)`, `to_floor(pixel)` | for text and for the mouse |
 | `advance(dt)` | once per frame, after everything else |
 
+**The way on** (`view/signpost.rs`): `hud.lead` is the present step. Out of view an arrow stands at the edge, in view a mark hangs over the place: the red sign of the map, both in the pixels of the texts, nothing that blinks or bobs, half a second to come and to go. `Hud::boxes` lists what else is written there; the arrow slides along the edge past it.
+
 `view::hud::Hud` draws text and gauges on the same grid: `talk` (somebody speaks: name, text letter by letter, and their portrait, or without one their face, cut out of the living picture and enlarged), `health`, `toll`, `slots`, `boss`, `card`, `plate`, `tip`, `number()`. Dim is set by the nova itself.
 
 **Kinds**: `Warden(Outfit)` (see below), `Gaunt`, `Mourner`, `Penitent`, `Pallbearer`, `Candler`, `Wheelbearer`. Only wardens wear strong red.

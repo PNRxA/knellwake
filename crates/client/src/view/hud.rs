@@ -212,6 +212,12 @@ pub struct Hud {
     pub labels: Vec<Label>,
     /// Somebody or something beyond the edge of the picture: place, colour, name.
     pub arrows: Vec<(V3, u32, String)>,
+    /// The present step of what is followed.
+    pub lead: Option<super::signpost::Lead>,
+    /// Where its arrow was drawn last, and when: it slides from place to place.
+    pub(super) led: std::cell::Cell<Option<((f32, f32), f32)>>,
+    /// How much of the upper right corner the small map takes.
+    pub map: (f32, f32),
     /// Lines that come and go at the side: text, colour, seconds since.
     pub news: Vec<(String, u32, f32)>,
     /// Large words in the middle: text, line below, seconds since.
@@ -304,6 +310,9 @@ impl Hud {
             mates: Vec::new(),
             labels: Vec::new(),
             arrows: Vec::new(),
+            lead: None,
+            led: std::cell::Cell::default(),
+            map: (0.0, 0.0),
             news: Vec::new(),
             banner: None,
             prompt: None,
@@ -628,6 +637,7 @@ impl Hud {
 
     /// Arrows at the edge towards whatever is outside of the picture.
     fn pointers(&self, o: &mut Vec<Op>, view: &View, w: f32, h: f32) {
+        let mut boxes = self.boxes(w, h);
         for (at, c, name) in &self.arrows {
             let p = view.to_window(*at) / self.k;
             let (l, t, r, b) = (20.0, 30.0, w - 20.0, h - 52.0);
@@ -657,6 +667,9 @@ impl Hud {
                 }
             }
             let at = q - way * 16.0;
+            let wide = self.width(Face::Small, name) / 2.0;
+            boxes.push((at.x - wide, at.y - 6.0, at.x + wide, at.y + 6.0));
+            boxes.push((q.x - 6.0, q.y - 6.0, q.x + 6.0, q.y + 6.0));
             self.centred(
                 o,
                 Face::Small,
@@ -666,6 +679,50 @@ impl Hud {
                 col(light(*c), 1.0),
             );
         }
+        if let Some(l) = &self.lead {
+            self.signpost(o, view, l, (w, h), &boxes, self.t);
+        }
+    }
+
+    /// What is written or drawn at the edges just now: nothing else goes there.
+    fn boxes(&self, w: f32, h: f32) -> Vec<(f32, f32, f32, f32)> {
+        let n = self.slots.len() as f32;
+        let wide = |s: &str| self.width(Face::Small, s);
+        let mid = |half: f32, t: f32, b: f32| (w / 2.0 - half, t, w / 2.0 + half, b);
+        let mut all = vec![
+            (0.0, h - 42.0, 144.0, h),
+            mid(n * 13.0 + 20.0, h - 42.0, h),
+            (w - self.map.0, 0.0, w, self.map.1),
+        ];
+        if !self.mates.is_empty() {
+            all.push((0.0, 0.0, 140.0, 12.0 + 25.0 * self.mates.len() as f32));
+        }
+        let mut under = 0.0;
+        if let Some((name, what, _)) = &self.task {
+            let lines = task_lines(&wide, what, w);
+            let told = self.task_since < TOLD;
+            let lines = if told { &lines[..] } else { &[] };
+            let half = lines.iter().map(|l| wide(l)).fold(120.0, f32::max);
+            under = 34.0 + 12.0 * lines.len() as f32;
+            all.push(mid(half.max(wide(name)) / 2.0 + 10.0, 0.0, under));
+        }
+        if let Some((key, what)) = &self.prompt {
+            all.push(mid(
+                (wide(key) + wide(what)) / 2.0 + 24.0,
+                h - 72.0,
+                h - 42.0,
+            ));
+        }
+        if let Some((s, line, _)) = &self.banner {
+            let half = self.width(Face::Title, s).max(wide(line)) / 2.0 + 14.0;
+            let y = (h * 0.15).round().max(under + 20.0);
+            all.push(mid(half, y - 15.0, y + 26.0));
+        }
+        for (i, (s, _, _)) in self.news.iter().rev().take(7).enumerate() {
+            let y = h - 60.0 - 12.0 * i as f32;
+            all.push((w - 14.0 - wide(s), y - 9.0, w, y + 3.0));
+        }
+        all
     }
 
     fn friends(&self, o: &mut Vec<Op>) {
