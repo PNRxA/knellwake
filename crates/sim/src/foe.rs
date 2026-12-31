@@ -39,6 +39,8 @@ const RUSH: f32 = 1.4;
 /// Seconds to get into reach once it is one's turn.
 const PATIENCE: f32 = 3.0;
 pub const RISE: f32 = 0.9;
+/// And whoever comes for the first time, whom nobody can strike meanwhile: quicker, or fights would take longer.
+pub const COMES: f32 = 0.8;
 /// How long a boss takes to stand up when somebody comes.
 const GETS_UP: f32 = 2.7;
 const CHANGE: f32 = 1.6;
@@ -123,6 +125,8 @@ pub struct Foe {
     think: f32,
     /// Out of reach just now.
     pub(crate) aloft: bool,
+    /// Is on its way out of the ground for the first time.
+    pub comes: bool,
     /// Attacks since it last lay down.
     bouts: u8,
     /// Has gone somewhere else with this high water.
@@ -347,6 +351,7 @@ impl Foe {
             stout: 1.0,
             friend: d.friend,
             aloft: false,
+            comes: false,
             bouts: 0,
             moved: false,
             soaked: 0.0,
@@ -358,12 +363,20 @@ impl Foe {
 
     pub fn begin(&mut self, act: Act, secs: f32) {
         (self.act, self.since, self.until) = (act, 0.0, secs);
+        self.comes = false;
+    }
+
+    /// Comes out of the ground, for everybody to see. Until it is there it can neither strike nor be struck.
+    pub fn come(&mut self) {
+        self.begin(Act::Rise, COMES);
+        self.comes = true;
     }
 
     /// Can't be hit.
     pub fn untouchable(&self) -> bool {
         self.friend
             || self.aloft
+            || self.comes && self.act == Act::Rise
             || matches!(self.act, Act::Hidden | Act::Change | Act::Riding)
             || self.dying.is_some()
     }

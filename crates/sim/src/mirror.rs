@@ -77,6 +77,8 @@ pub struct FoeView {
     pub grazes: bool,
     /// Out of reach just now.
     pub aloft: bool,
+    /// Comes out of the ground for the first time: not there yet.
+    pub comes: bool,
     track: Track,
 }
 
@@ -92,6 +94,7 @@ impl FoeView {
     pub fn can_be_hit(&self) -> bool {
         !self.friend
             && !self.aloft
+            && !self.comes
             && !matches!(self.snap.act, Act::Hidden | Act::Change | Act::Riding)
     }
 }
@@ -618,6 +621,7 @@ impl Mirror {
                 snap: *e,
                 friend: c.foe(e.kind).is_some_and(|d| d.friend),
                 aloft: false,
+                comes: e.act == Act::Rise,
                 grazes: c
                     .foe(e.kind)
                     .is_some_and(|d| d.thing && d.last.is_some() || d.startles.is_some()),
@@ -625,6 +629,7 @@ impl Mirror {
             });
             f.track.add(s.at, pos, face);
             f.snap = *e;
+            f.comes &= e.act == Act::Rise;
             self.foes.insert(e.id, f);
         }
         self.last = Some(s.clone());
