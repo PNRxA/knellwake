@@ -145,9 +145,8 @@ def lay_farm():
     home("oh_dwelling",40.9,99.9,5); home("oh_barn",21.4,96.8,-7); home("oh_cot",48.9,95.2,-9); home("oh_far",29.8,88.4,8); home("oh_byre",48.0,113.2,6)
     # the garden before the byre, the yard to the south, the paddock in the west
     fence((40.4,117.8),(45.0,118.4),(51.4,117.8),(51.9,114.0)); fence((25.6,118.2),(21.8,117.7),(21.3,113.2)); fence((40.2,117.6),(40.6,114.6))
-    fence((26.6,90.4),(26.9,87.0))
     thing("gatepost",39.4,118.2,.3); thing("gatepost",26.6,118.2,.3); thing("oh_oven",36.2,97.6,.8,-8); thing("oh_supper",43.4,100.62,.5,4,[1.1,0],True); thing("oh_supper_b",37.3,111.4,.5,9,[1.3,0],True)
-    thing("trough",27.4,108.6,.6,-74,[.75,0],True); thing("cart",22.6,107.0,.6,18,[1.4,0]); thing("lantern",34.8,103.2,.25); thing("lantern",33.4,90.6,.25); thing("woodpile",51.9,94.4,.45,-9)
+    thing("oh_trough",27.2,108.2,.42,-24,[.65,0],True); thing("cart",22.6,107.0,.6,18,[1.4,0]); thing("lantern",34.8,103.2,.25); thing("lantern",33.4,90.6,.25); thing("woodpile",51.9,94.4,.45,-9)
     thing("scarecrow",42.6,115.6,.3,12)
     for q in (("oh_beds",43.2,112.4,4),("oh_sacks",24.8,98.2,-7),("oh_sacks_b",50.6,114.3,30),("bones",24.8,112.4,0),("oh_steps",39.2,101.0,-14),("oh_steps",47.6,96.6,10),("tuft",18.6,97.9,0),("tuft",45.9,96.9,40),("tuft",27.6,88.9,0),("stones",37.0,103.0,20),("stones",46.2,117.2,80),("tuft",38.0,101.0,10),("tuft",44.0,114.9,70),("tuft",33.0,88.0,0)): lies(*q)
     spot("earth",36,108,11.5,8.2,1); spot("earth",29,100.5,7,5.5,2); spot("grass",24.0,111.5,3.6,2.4,3); spot("grass",38.0,113.8,2.6,1.7,4); spot("grass",45.6,107.6,3.0,1.3,5); spot("grass",36.6,101.2,1.3,1.6,6); spot("grass",25.4,102.6,2.2,1.3,7); spot("grass",30.2,107.2,2.0,1.0,8); spot("grass",44.0,103.6,1.7,.7,14)

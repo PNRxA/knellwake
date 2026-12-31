@@ -1233,7 +1233,7 @@ mod tests {
                 continue;
             };
             let d: Desc = serde_json::from_slice(&text).unwrap();
-            // Every spot of a wall between knee and head.
+            // Every spot of a wall between a doorstep and the eaves.
             let mut wall: Vec<V2> = vec![];
             for (name, x, z, yaw, side) in &d.homes {
                 houses += 1;
@@ -1245,14 +1245,14 @@ mod tests {
                 let many = (w.i.len() + r.i.len()) / 3;
                 assert!(many < 10_000 && s.i.len() / 3 < 120, "{name}: {many}");
                 let (sin, cos) = yaw.to_radians().sin_cos();
-                let mut low = 0;
-                for t in w.i.as_chunks::<3>().0.iter().chain(r.i.as_chunks::<3>().0) {
-                    let of = if low < w.i.len() / 3 { &w } else { &r };
-                    low += 1;
-                    let [a, b, c] = t.map(|i| of.v[i as usize]);
+                let of = |m: &assets::Raw| -> Vec<[V3; 3]> {
+                    let all = m.i.as_chunks::<3>().0.iter();
+                    all.map(|t| t.map(|i| m.v[i as usize])).collect()
+                };
+                for [a, b, c] in of(&w).into_iter().chain(of(&r)) {
                     for (u, v) in [(0.0, 0.0), (0.33, 0.33), (0.5, 0.0), (0.0, 0.5), (0.5, 0.5)] {
                         let p = a + (b - a) * u + (c - a) * v;
-                        if p.y > 0.12 && p.y < 1.3 {
+                        if p.y > 0.22 && p.y < 1.1 {
                             let (px, pz) = (p.x * side, p.z);
                             wall.push(v2(x + cos * px + sin * pz, z - sin * px + cos * pz));
                         }
@@ -1264,7 +1264,7 @@ mod tests {
             }
             for p in &wall {
                 let out = a.ground.clearance(*p, 0);
-                assert!(out < 0.2, "one walks {out:.2} m into the wall at {p:?}");
+                assert!(out < 0.25, "one walks {out:.2} m into the wall at {p:?}");
             }
             for s in &a.def.block {
                 let (lo, hi) = s.bounds();

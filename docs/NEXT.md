@@ -46,6 +46,8 @@ Open: the ways out of act 2 have no `door` yet (their maps are not touched): one
 Models, stages and pictures' scripts are on the branch `act1-look` (`tools/artgen/oldhouses.py`, `looks_act1.py`, `scripts/look.sh`).
 **A, crooked old village**, is the base; **B, ruined by the silence**, comes in more and more the nearer the cloister is, so that one sees the silence spread:
 Lych Lane nearly all A, the Almonry mixed, its far end mostly B. A fight among B houses has to be looked at first: it is busier.
+* **The farm of the Lych Lane is done** (docs/STYLE.md, "Crooked houses"): five houses, solid, wall and roof apart, cheaper than before. Open: a walk through it by hand; whether the thatch is too bright;
+  three to five more houses, and the parts of B (broken walls and roofs), for the places nearer the cloister. The piece `farm` is still what the map tool lays out; `farm_now` takes its place at the end.
 * First the farm of the Lych Lane, to be walked about in by hand; then the rest of the lane, then the Almonry (its long rows become plots with single houses).
 * Gatehouse: bent beams, uneven plaster, worn floor. Cloister and Scriptorium: worn floor, uneven stone, things that tell of people.
 * Houses solid, together with fault 2. Wall and roof are parts of their own, so that only what hides somebody fades.

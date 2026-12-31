@@ -52,13 +52,13 @@ def patches(m,P,S,look,out,most=5):    # the net P where S is not None; equal fa
             while h<most and j+h<nj and all(S[j+h][i+a]==k and not done[j+h,i+a] for a in range(w)): h+=1
             done[j:j+h,i:i+w]=True; b=len(V); V+=[P[j,i],P[j,i+w],P[j+h,i+w],P[j+h,i]]; F+=[[b,b+1,b+2],[b,b+2,b+3]]; q=look(k); R+=[q[0]]*2; B+=[q[1]]*2
     if F: raw(m,V,F,R,B,out)
-def leaves(m,seed,start,n,steps,go=(0,1),out=(0,0,1),z=.09,spread=.16,ramp='moss',size=.085,high=9.):
+def leaves(m,seed,start,n,steps,go=(0,1),out=(0,0,1),z=.09,spread=.16,ramp='moss',size=.085,high=9.,wide=.45):
     """ivy: runners that branch up a wall; start and way in x,y (or along any two axes by `out`)"""
     r=RNG(seed); V=[];F=[];B=[]; o=unit(out); ax=unit(np.cross((0,1,0),o)); up=np.cross(o,ax)
     for _ in range(n):
         p=A(start,float)+ax*r.normal(0,spread*2); d=A(go,float)
         for k in range(int(steps*r.uniform(.4,1.))):
-            d=.8*d+.2*A(go)+r.normal(0,.42,2); p=p+(ax*d[0]+up*d[1])*.10; p[1]=min(max(p[1],.05),high)
+            d=.8*d+.2*A(go)+r.normal(0,.42,2); p=p+(ax*d[0]+up*d[1])*.10; p[1]=min(max(p[1],.05),high); w=(p-A(start))@ax; p=p-ax*(w-np.clip(w,-wide,wide))
             for _ in range(2):
                 q=p+ax*r.normal(0,spread*.5)+up*r.normal(0,spread*.5)+o*(z+r.uniform(0,.05)); s=size*r.uniform(.7,1.3); b=len(V); t=o*.4+r.normal(0,.35,3); e1=unit(np.cross(t,up)+1e-3)*s; e2=unit(np.cross(e1,t))*s*1.1; V+=[q-e1,q-e2,q+e1,q+e2]; F+=[[b,b+1,b+2],[b,b+2,b+3]]; B+=[r.choice((-1.3,-.6,.1,.9))]*2
     raw(m,V,F,ramp,B,o+A([0,.5,0]))
@@ -124,9 +124,9 @@ def stones(m,o,ax,W,H,seed,top=None,open_=(),big=1.,moss=.12,deep=.13,ramps=('st
 def footing(m,o,ax,W,h,seed,skip=(),deep=.17):   # field stones, no two alike, the earth has taken the lowest
     r=RNG(seed); o=A(o,float); ax=unit(ax); n=unit(np.cross(ax,(0,1,0))); e=float(np.degrees(np.arctan2(-ax[2],ax[0]))); g=noise(seed+3,1.4); k_=1.7 if abs(n[2])<.7 else 1.15
     for k,(y,big) in enumerate(((.02,1.25*k_),(h*.42,.95*k_),(h*.78,.70*k_))):
-        u=-r.uniform(.0,.25)
-        while u<W+.02:
-            w=r.uniform(.22,.50)*big; q=r.uniform(.24,.36)*min(big,1.3); c=u+w/2; u+=w
+        u=-r.uniform(.0,.12)
+        while u<W-.06:
+            w=min(r.uniform(.22,.50)*big,W-u+.10); q=r.uniform(.24,.36)*min(big,1.3); c=u+w/2; u+=w
             if any(a<c<b for a,b in skip) or (k==2 and g([c,0,0])<-.35): continue
             m.add(ell(o+ax*c+A([0,y+.09+r.uniform(-.03,.03),0])+n*(r.uniform(.0,.07)+.05*(k==0)),(w/2+.02,q/2+.02,deep*r.uniform(.8,1.1)),(r.uniform(-8,8),e+r.uniform(-12,12),r.uniform(-13,13)),pw=r.uniform(2.3,3.2),nu=8,nv=5),r.choice(['stone','wall','wall','stone','moss' if k==0 else 'wall']),bias=r.choice((-.9,-.3,.2,.7)))
 # ---------------------------------------------------------------------------------------------------------------- roofs: S(s,t), s along the eaves, t from eaves to ridge
@@ -265,7 +265,7 @@ class House:
         [timber(h.w,(c,0,z0+.04),(c+r.normal(0,.03),t,z0+.04),.15,.12,(0,0,1),.8,r=r) for c,t in((X-q*.05,lo-.05),)]
         S=Slope((X+q*.24,lo-.10,z0+.26),(X+q*.24,lo-.10,z1-.1),(x-q*.05,hi+.10,z0+.22),(x-q*.05,hi+.10,z1-.1))
         shingles(h.r,S,seed+3,moss=.3,w=.25,ex=.24) if roof=='shingle' else thatch(h.r,S,seed+3,moss=.4); timber(h.r,S(0,-.03,-.03),S(0,1.,-.03),.13,.07,(0,0,1),1.2,r=r)
-        h.solid(a-.05*(q<0),z1,b+.05*(q>0),z0+.15); h.body(a+.1,z1+.1,b-.1,z0-.1,0,lo-.1)
+        h.solid(a-.20*(q<0),z1-.25,b+.20*(q>0),z0+.24); h.body(a+.1,z1+.1,b-.1,z0-.1,0,lo-.1)
         h.prism([(x,lo-.1,z0-.1),(X,lo-.15,z0-.1),(X,lo-.15,z1+.1),(x,lo-.1,z1+.1),(x,hi-.02,z0-.1),(X,lo-.12,z0-.1),(X,lo-.12,z1+.1),(x,hi-.02,z1+.1)])
     def gablet(h,dx,b,z,w,hh,rs,back,seed,what='wall',roof='thatch',win=True,lit=0):
         """a small gable that grows out of the roof, its foot at height b"""
@@ -311,10 +311,10 @@ def gable(name,W=4.3,D=4.4,he=2.02,up=1.18,rise=2.35,seed=1,j=.34,lit=(1,1),roof
         if roof=='thatch': verge(m,s,0.,seed+30+q)
         timber(m,s(0,-.02,-.10),s(0,.99,-.10),.13,.07,(0,0,1),1.2,r=r,seg=4,bend=.05)
     ridge(m,(0,Hr+.12,j+.42),(0,Hr+.12,-D),seed+40) if roof=='thatch' else m.add(tube([(0,Hr+.05,z_) for z_ in np.linspace(j+.35,-D,8)],[.10]*8,5),'moss',bias=.2)
-    h.solid(-W/2-.12,-D,W/2+.12,.20); h.body(-W/2+.1,-D+.1,W/2-.1,-.1,0,he); h.body(-w2+.1,-D+.1,w2-.1,j-.1,he,H2); h.attic((-w2+.05,-D+.1,w2-.05,j-.05,H2),(-D+.1,j-.05,0,Hr-.12),'z')
+    h.solid(-W/2-.20,-D-.28,W/2+.20,.27); h.body(-W/2+.1,-D+.1,W/2-.1,-.1,0,he); h.body(-w2+.1,-D+.1,w2-.1,j-.1,he,H2); h.attic((-w2+.05,-D+.1,w2-.05,j-.05,H2),(-D+.1,j-.05,0,Hr-.12),'z')
     if flue: h.smoke.append(chimney(m,(W/2+.36,0,-.55),flue,seed+80,w=.44,d=.36,lean=(.05,0))); h.solid(W/2,-1.02,W/2+.92,-.05); h.body(W/2-.05,-.85,W/2+.72,-.25,0,flue)
     if shed: h.leanto(*shed)
-    if ivyside: leaves(h.w,seed+50,(ivyside*(W/2-.1),.1,.05),5,20,(-.12*ivyside,1),(0,0,1),.10,.13); leaves(h.w,seed+51,(ivyside*w2-.2*ivyside,he+.2,j),4,16,(-.1*ivyside,1),(0,0,1),.10,.12)
+    if ivyside: leaves(h.w,seed+50,(ivyside*(W/2-.5),.1,.05),5,20,(-.12*ivyside,1),(0,0,1),.10,.10); leaves(h.w,seed+51,(ivyside*w2-.2*ivyside,he+.2,j),4,16,(-.1*ivyside,1),(0,0,1),.10,.12)
     if lit[0]: h.lamp(-W/2+wu,1.2,.85)
     if lit[1]: h.lamp(0,he+.7,j+.8,1.9)
     return h
@@ -330,8 +330,8 @@ def long(name,W=5.6,D=3.9,he=1.84,rise=2.05,seed=2,lit=(1,1,1),roof='thatch',doo
     S=h.saddle(W,D,he,rise,seed,roof,.26); dx=-W/2+W*dormer
     if dormer: h.gablet(dx,he+.42,-.42,.62,.74,.62,-2.0,seed+8,roof=roof,lit=lit[2])
     if hood: h.hood(-W/2+du,seed+70); shoes(h.w,-W/2+du-.46,.44,seed); shoes(h.w,-W/2+du-.24,.50,seed+1,.7)
-    h.solid(-W/2-.12,-D-.05,W/2+.12,.20)
-    if ivyside: leaves(h.w,seed+50,(ivyside*(W/2-.35),.1,.05),6,19,(-.12*ivyside,1),(0,0,1),.10,.12,high=he-.35)
+    h.solid(-W/2-.20,-D-.28,W/2+.20,.27)
+    if ivyside: leaves(h.w,seed+50,(ivyside*(W/2-.62),.1,.05),6,19,(-.12*ivyside,1),(0,0,1),.10,.09,high=he-.35)
     if chim is not None: c=(W*chim,he+rise*.45,-D*.38); h.smoke.append(chimney(h.r,c,rise*.55+1.05,seed+80,lean=(-.12,0))); h.body(c[0]-.3,c[2]-.25,c[0]+.3,c[2]+.25,c[1],c[1]+rise*.55+1.05)
     if shed: h.leanto(*shed)
     [h.lamp(-W/2+w,1.2,.8) for w,l in zip((w0,w1),lit) if l]
@@ -359,15 +359,15 @@ def barn(name,W=8.4,D=4.6,he=2.05,rise=2.7,seed=5,lean=.02,door_u=.40):
     mould=dict(ramp='mould',tone=-.75,old='bark',gold='wood'); hole=lambda a,t:((a-.80)/.10)**2+((t-.52)/.17)**2<1
     h.gablet(dx,2.38,.16,dw/2+.16,.10,.92,-2.6,seed+9,what='boards',win=False); S=h.saddle(W,D,he,rise,seed,moss=.55,hole=hole,**mould)
     rafters(h.r,S,seed+22,hole,.0,.7); [timber(h.r,S(a,t,.16),S(b,t+.02,.18),.24,.04,S.n,.9+k*.3,r=r,seg=1) for k,(a,b,t) in enumerate(((.66,.83,.40),(.72,.94,.54),(.70,.86,.67)))]
-    h.solid(x0-.12,-D-.05,W/2+.12,.20); h.solid(dx-dw/2-.28,-.2,dx+dw/2+.28,.36); h.body(dx-dw/2,-1.5,dx+dw/2,.06,0,2.4); h.attic((dx-dw/2-.1,-2.2,dx+dw/2+.1,.1,2.4),(-2.2,.1,dx,3.28),'z')
-    leaves(h.w,seed+50,(W/2-.4,.1,.08),5,17,(-.1,1),(0,0,1),.10,.14,high=he-.35); leaves(h.r,seed+51,(W/2-.7,he-.1,.45),4,17,(-.25,1),S.n,.19,.15); return h
+    h.solid(x0-.20,-D-.28,W/2+.20,.27); h.solid(dx-dw/2-.28,-.2,dx+dw/2+.30,.40); h.body(dx-dw/2,-1.5,dx+dw/2,.06,0,2.4); h.attic((dx-dw/2-.1,-2.2,dx+dw/2+.1,.1,2.4),(-2.2,.1,dx,3.28),'z')
+    leaves(h.w,seed+50,(W/2-.6,.1,.08),5,17,(-.1,1),(0,0,1),.10,.10,high=he-.35); leaves(h.r,seed+51,(W/2-.7,he-.1,.45),4,17,(-.25,1),S.n,.19,.15); return h
 def byre(name,W=4.6,D=3.2,he=1.52,rise=1.55,seed=7,lean=.03):
     """field stones under a roof of split slabs, so low that one bends to go in; nothing is left in it to be milked"""
     r=RNG(seed); Hr=he+rise; h=House(name,seed,bent(W,Hr,lean,.30,seed,'x',D,he)); m=h.w; du=W*.66; x0=-W/2; top=lambda u:he+rise*max(0,1-abs(u-D/2)/(D/2))-.1
     stones(m,(x0,0,0),(1,0,0),W,he,seed,open_=[(du-.55,-1,du+.55,1.5),(W*.24-.22,.72,W*.24+.22,1.10)]); [stones(m,(x,0,z),(0,0,q),D,he+rise-.1,seed+1,top=top) for x,z,q in((W/2,0,-1),(x0,-D,1))]
     brick(m,(x0+W*.24,.91,.0),(.24,.20,.03),(0,0,0),'ink',1); timber(m,(x0+W*.24-.4,1.16,.08),(x0+W*.24+.4,1.18,.08),.13,.2,(0,0,1),1.2,r=r,seg=1); [timber(m,(x0+W*.24+a,.70,.07),(x0+W*.24+a,1.12,.07),.05,.05,(0,0,1),.8,r=r,seg=1) for a in(-.08,.09)]
     door(m,(x0,0,.02),(1,0,0),du,.98,1.52,seed+6,bar=True); timber(m,(x0-.05,he+.02,.06),(-x0+.05,he-.02,.06),.18,.18,(0,0,1),1.1,r=r,seg=5)
-    h.saddle(W,D,he,rise,seed,roof='slabs',moss=.24,ramps=('stone','stone','wall','slate'),tone=-.35,w=.44,ex=.33,slip=.16,gone=.04); [stone(h.r,(x,he+rise+.12,-D/2),(.24,.09,.17),r,'stone',r.uniform(-.8,.5)) for x in np.arange(-W/2-.2,W/2+.3,.40)]; h.solid(x0-.12,-D-.05,W/2+.12,.20); return h
+    h.saddle(W,D,he,rise,seed,roof='slabs',moss=.24,ramps=('stone','stone','wall','slate'),tone=-.35,w=.44,ex=.33,slip=.16,gone=.04); [stone(h.r,(x,he+rise+.12,-D/2),(.24,.09,.17),r,'stone',r.uniform(-.8,.5)) for x in np.arange(-W/2-.2,W/2+.3,.40)]; h.solid(x0-.20,-D-.28,W/2+.20,.27); return h
 # ================================================================================================================ the houses
 HOMES=dict(
  oh_dwelling=lambda n:long(n,lit=(1,1,0),shed=(1,5.6,-.35,-3.0,1.5,2.05,1.35,201)),
@@ -404,6 +404,11 @@ def supper(m,v=0):                     # a long table under the open sky: laid f
         x=-L+.36+(2*L-.72)*k/(n-1)+r.normal(0,.04); z=.66+r.uniform(0,.08); down=k==(1,3)[v]
         if down: m.add(tube([(x-.06,.18,z+.12),(x+.06,.20,z+.16)],[.18,.18],8),'wood',bias=.9); [m.add(tube([(x+.05,.2+a,z+.14+b),(x+.38,.16+a*1.3,z+.12+b)],[.026,.020],4),'wood',bias=1.4) for a,b in((.1,0),(-.09,.08),(-.09,-.08))]; continue
         m.add(ell((x,.42,z),(.18,.035,.15),pw=3,nu=8,nv=4),'wood',bias=r.choice((.6,1.,1.4))); [m.add(tube([(x+a*.10,.40,z+b*.09),(x+a*.15,0,z+b*.13)],[.028,.022],4),'wood',bias=.5) for a,b in((1,.8),(-1,.8),(0,-1))]
+def trough(m):                         # a hollowed trunk on two stones: licked dry
+    r=RNG(66); n=9; U=np.linspace(-.92,.92,n); g=noise(67,1.5); O=[(-.30,.46),(-.34,.28),(-.20,.12),(.20,.12),(.34,.28),(.30,.46),(.21,.45),(.15,.27),(-.15,.27),(-.21,.45)]; P=A([[(x,y*(1+.05*g([x,k,0])),z*(1+.10*g([x*2,k,1]))) for z,y in O] for k,x in enumerate(U)])
+    for a in range(10): b=(a+1)%10; raw(m,A([P[i,k] for i in range(n) for k in(a,b)]),[f for i in range(n-1) for f in([2*i,2*i+1,2*i+3],[2*i,2*i+3,2*i+2])],'ink' if a in(6,7,8) and a!=6 else 'bark',[(.4 if a==7 else 1.4)+r.choice((-.2,.2)) if a in(7,8) else (1.9 if a in(5,9) else .5+r.choice((-.4,0,.4))) for i in range(n-1) for _ in(0,1)],(0,1,.4) if a in(5,6,7,8,9) else (0,.1,O[a][0]+O[b][0]))
+    for i,q in((0,-1),(n-1,1)): raw(m,P[i],[[0,k,k+1] for k in range(1,5)],'wood',1.3,(q,0,0)); raw(m,P[i]+A([-q*.05,0,0]),[[9,0,5],[9,5,6],[9,6,7],[9,7,8]],'wood',.9,(-q,.3,0))
+    [stone(m,(x,.06,z),(.13,.11,.12),r) for x in(-.6,.58) for z in(-.12,.15)]
 def sacks(m,v=0):                      # emptied to the last grain: two still gape, one lies as it fell
     r=RNG(70+v)
     for k,(x,z,a,q,l) in enumerate(((-.40,-.02,20,1.,9),(.06,-.12,-28,1.15,-7)) if not v else ((-.16,0,-24,1.05,-10),)):
@@ -416,7 +421,7 @@ def beds(m):                           # what stands and lies on the beds of a k
         z=-1.25+.82*k; L=1.3
         for _ in range(3): x=r.uniform(-L*.85,L*.85); m.add(ell((x,.012,z+.04),(.14,.012,.10),nu=8,nv=3),'ink',bias=.6); [m.add(ell((x+a,.03,z+b),(.09,.055,.07),nu=6,nv=4),'earth',bias=c) for a,b,c in((.20,.08,1.3),(.12,.17,.7))]
         for _ in range((3,4,2,4)[k]): x=r.uniform(-L*.9,L*.9); h=r.uniform(.20,.40); a=r.normal(0,.10); m.add(tube([(x,.0,z),(x+a,h,z+.03)],[.018,.010],4),'must',bias=r.uniform(-1.2,-.2)); [m.add(ell((x+a*q+s*.05,h*q,z+.05),(.07,.02,.035),(0,r.uniform(-40,40),s*35),nu=5,nv=3),'moss',bias=r.uniform(-.4,1.)) for q,s in((.6,1),(.95,-1))]
-    m.add(tube([(1.12,.05,-.4),(1.30,1.02,-.55)],[.022,.020],5),'wood',bias=1.7); m.add(tube([(1.20,1.03,-.55),(1.40,1.01,-.55)],[.020,.020],4),'wood',bias=1.7); brick(m,(1.10,.07,-.38),(.09,.10,.012),(-10,6,8),'iron',1.2)
+    m.add(tube([(1.12,.05,-.4),(1.72,.50,-.62)],[.022,.020],5),'wood',bias=1.7); m.add(tube([(1.70,.44,-.72),(1.74,.56,-.52)],[.020,.020],4),'wood',bias=1.7); brick(m,(1.10,.07,-.38),(.09,.10,.012),(-10,6,8),'iron',1.2)
 def fence(m,L=2.4,seed=6,gone=.13):    # pales that somebody has split, two rails; some have gone into the stove
     r=RNG(seed)
     for y in(.30,.68): timber(m,(-L/2-.06,y+r.normal(0,.03),-.05),(L/2+.06,y+r.normal(0,.05),-.05),.08,.05,(0,0,1),.5,r=r,seg=3)
@@ -424,7 +429,7 @@ def fence(m,L=2.4,seed=6,gone=.13):    # pales that somebody has split, two rail
         if r.random()<gone: continue
         h=r.uniform(.66,.98); t=r.normal(0,.05); timber(m,(x,-.03,0),(x+t,h,.02),r.uniform(.09,.15),.05,(0,0,1),r.choice((.6,1.,1.5)),r=r,seg=1)
     timber(m,(-L/2,-.05,-.08),(-L/2+r.normal(0,.05),1.08,-.08),.13,.12,(0,0,1),1.2,r=r,seg=2)
-THINGS=dict(oh_oven=oven,oh_supper=supper,oh_supper_b=lambda m:supper(m,1),oh_sacks=sacks,oh_sacks_b=lambda m:sacks(m,1),oh_beds=beds,oh_steps=steps,oh_fence=fence,oh_fence_b=lambda m:fence(m,2.4,9,.2),oh_fence_c=lambda m:fence(m,2.4,23,.34))
+THINGS=dict(oh_oven=oven,oh_supper=supper,oh_supper_b=lambda m:supper(m,1),oh_sacks=sacks,oh_sacks_b=lambda m:sacks(m,1),oh_beds=beds,oh_trough=trough,oh_steps=steps,oh_fence=fence,oh_fence_b=lambda m:fence(m,2.4,9,.2),oh_fence_c=lambda m:fence(m,2.4,23,.34))
 # ---------------------------------------------------------------------------------------------------------------- the ground round them, for the pieces of the maps
 def blob(x,z,rx_,rz_,seed,n=14,rag=.28):       # a patch with an edge nobody has built
     g=RNG(seed); a=np.linspace(0,2*PI,n,endpoint=False); k=1+g.uniform(-rag,rag,n); return [(round(float(x+rx_*q*np.cos(t)),2),round(float(z+rz_*q*np.sin(t)),2)) for t,q in zip(a,k)]
