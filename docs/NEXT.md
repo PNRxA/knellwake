@@ -2,6 +2,12 @@
 
 The list from the first play by hand (0.1.1, with a pad). Nothing here is begun. Causes marked "guess" have not been looked into.
 
+## How far this goes (decided)
+**Only act 1 and the mechanics.** No work on act 2, act 3 or later: no texts, maps, models, people, enemies, bosses, sounds or story steps of theirs. What all acts share (skills, the bowl, potion,
+things, menus, arrow, how doors work) changes for all, so act 2 has to stay playable to its end and its tests green; where act 2 only needs a number or a button's name to go on
+working, that much is allowed. **Until act 2 has its turn it still speaks of bells**; the test for the old words looks at act 1 and what is shared. Wherever a point below says acts 1 and 2,
+act 1 is meant.
+
 ## No bells any more: hunger (decided)
 Bells are too common a theme. **Every trace goes**, and **hunger** takes their place. **The game stays *Knellwake* for now**: the name, the ids, file names and the launcher's entry are
 not touched; a new name is a question for later. Rough count of what has bells: 200 files, 39 sounds, 12 models, some music, the drawings of act 3, the film.
