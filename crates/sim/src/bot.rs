@@ -141,7 +141,11 @@ impl Bot {
             let far = d.reach() + 0.6;
             let near = |f: &&crate::mirror::FoeView| f.can_be_hit() && f.pos.dist(h.pos) < far;
             let whole = d.own.gathers.is_some() && h.since < d.windup + d.active;
-            input.keep[slot] = whole || m.foes.values().any(|f| near(&f));
+            // (A lid: as long as somebody is about to strike.)
+            let lid = d.own.guards.is_some();
+            input.keep[slot] = whole
+                || !lid && m.foes.values().any(|f| near(&f))
+                || lid && Self::strikes_soon(h, m, 500.0);
         }
         input
     }
@@ -238,7 +242,9 @@ impl Bot {
             let soon = self.soon(c, h, m);
             // (Whoever has a lid holds it up, and need not go anywhere.)
             let lid = h.kit.skills.iter().position(|s| s.own.guards.is_some());
-            if let Some(slot) = lid.filter(|s| soon && h.ready(*s) && !m.hot(c, h.pos)) {
+            let near = m.foes.values().filter(|f| f.pos.dist(h.pos) < 3.4);
+            let pays = h.dodge_in > 0.0 || near.count() >= 2;
+            if let Some(slot) = lid.filter(|s| soon && pays && h.ready(*s) && !m.hot(c, h.pos)) {
                 input.skill = Some(slot);
                 return input;
             }
@@ -429,7 +435,10 @@ impl Bot {
         }
         if own.guards.is_some() {
             // (A lid that slams is also a blow; the others are for when somebody strikes.)
-            return (own.ends.is_some() && off < 3.2 && around(h.pos, 3.5) >= 2).then_some(7);
+            // (In a crowd it is up before one has seen every blow.)
+            let slams = own.ends.is_some() && off < 3.2;
+            let crowd = around(h.pos, 3.5) >= 2;
+            return (crowd && (slams || Self::strikes_soon(h, m, 700.0))).then_some(3);
         }
         if own.ribbon.is_some() {
             let some = around(foe.pos, 5.0) >= 3;
@@ -489,6 +498,14 @@ impl Bot {
                 (off < d.reach() && (some >= 2 || big || rose && h.burning.len() > 1)).then_some(5)
             }
         }
+    }
+
+    /// Somebody close by strikes within so many ms, whether it was noticed or not.
+    fn strikes_soon(h: &Hero, m: &Mirror, ms: f64) -> bool {
+        m.threats.iter().any(|t| {
+            let left = f64::from(t.lands) - m.now;
+            !t.spent && (0.0..ms).contains(&left) && t.from.dist(h.pos) < 4.0
+        })
     }
 
     /// Something to find that is not far, and not behind a wall.

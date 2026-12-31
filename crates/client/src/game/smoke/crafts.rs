@@ -16,6 +16,10 @@ pub struct Bout {
     /// It is in the slot, and ready.
     laid: bool,
     pub over: bool,
+    /// A picture of this moment is wanted, by this name.
+    pub shot: Option<String>,
+    /// Just before and while it is taken.
+    pub near: bool,
 }
 
 /// So long one watches what comes of it.
@@ -27,6 +31,22 @@ fn long(h: &Hero) -> f32 {
         4.0
     } else {
         2.6
+    }
+}
+
+/// When there is something to be seen of it, in seconds since the button.
+fn moments(h: &Hero) -> [f32; 3] {
+    let own = &h.kit.skills[0].own;
+    if own.stands.is_some() || own.ribbon.is_some() {
+        [0.5, 1.6, 4.2]
+    } else if own.later > 0.0 {
+        [0.9, 1.36, 1.5]
+    } else if own.gathers.is_some() {
+        [0.8, 1.42, 1.55]
+    } else if own.held || own.again > 0.0 {
+        [0.32, 0.8, 1.3]
+    } else {
+        [0.22, 0.34, 0.5]
     }
 }
 
@@ -52,13 +72,36 @@ impl Bout {
             h.save.sheet.level = 20;
         }
         // (Weak enough that somebody is left to show the next one on.)
-        h.stats.power = 24.0;
+        // (And without tree and relics, or one would see what those do.)
+        let relics = h.save.worn.iter().any(|i| i.relic != 0);
+        if relics || !h.save.learned.is_empty() {
+            h.save.worn.retain(|i| i.relic == 0);
+            h.save.learned.clear();
+            h.dress();
+            self.laid &= self.since.is_some();
+        }
+        if self.since.is_some() {
+            h.stats.power = 24.0;
+        } else if h.stats.power <= 24.0 {
+            h.dress();
+            h.save.skills.slots[1..].fill(0);
+        }
         h.hp = h.stats.hp;
         h.bell = 0.0;
         self.waits += dt;
         if let Some(s) = &mut self.since {
+            let before = *s;
             *s += dt;
-            if *s < long(h) {
+            let now = moments(h);
+            let now = now.iter().position(|m| before < *m && *s >= *m);
+            let s = *s;
+            self.near = moments(h)
+                .iter()
+                .any(|m| (*m - 0.15..*m + 0.04).contains(&s));
+            if let (Some(k), Some((id, way))) = (now, self.list.get(self.at)) {
+                self.shot = Some(format!("craft_{id}_{way}_{k}"));
+            }
+            if s < long(h) {
                 return;
             }
             (self.since, self.laid, self.waits) = (None, false, 0.0);
@@ -109,6 +152,13 @@ impl Bout {
         }
         let many = m.foes.values().filter(up);
         let many = many.filter(|f| f.pos.dist(h.pos) < 5.0).count();
+        // (Not more than one can see.)
+        if many > 6 {
+            return Input {
+                drink: false,
+                ..bot
+            };
+        }
         let enough = many >= 3 || self.waits > 8.0 && many >= 2 || self.waits > 16.0 && many >= 1;
         let far = near.is_some_and(|f| f.pos.dist(h.pos) > 1.8) || self.waits > 6.0;
         // A lid waits for somebody who strikes.

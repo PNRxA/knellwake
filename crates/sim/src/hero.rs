@@ -23,6 +23,8 @@ use crate::save::Save;
 /// After a wound nothing else hits for so long.
 const MERCY: f32 = 0.35;
 /// A button pressed so shortly before it is possible still counts.
+/// The same after the lid has caught something.
+const CAUGHT: f32 = 0.6;
 const EARLY: f32 = 0.35;
 const FLINCH: f32 = 0.22;
 /// So much of the bell goes with a part of one's gold, and so many times as much gold comes back when
@@ -1781,7 +1783,8 @@ impl Hero {
             }
         }
         if stopped > 0 {
-            self.mercy = MERCY;
+            // (Time to lower it again: whoever has caught one blow of three is not struck by the second.)
+            self.mercy = CAUGHT;
             self.catches(stopped, m, out);
         }
         // Several at once count as the worst of them.

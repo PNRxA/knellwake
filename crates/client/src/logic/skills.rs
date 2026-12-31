@@ -71,6 +71,11 @@ pub fn numbers(d: &AttackDef, power: f32, haste: f32) -> Vec<Line> {
         }
         if g.heals > 0.0 {
             all.push(("Heals", format!("{} for each blow", percent(g.heals))));
+            let [power, left] = g.lends;
+            all.push((
+                "Stronger",
+                format!("by {} for {}", percent(power), secs(left)),
+            ));
         }
         all.push(("Stays up", secs(d.active)));
     } else if own.gathers.is_some() {

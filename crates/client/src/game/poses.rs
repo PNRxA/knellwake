@@ -107,7 +107,7 @@ fn of_skill(d: &AttackDef) -> Option<(Act, f32, f32)> {
         _ if own.held => Act::Sow,
         (_, "winding_sheet") => Act::Throw,
         (Strike::Shots { .. }, _) => Act::Shoot,
-        (Strike::Arc { .. }, _) => Act::Heavy,
+        (Strike::Arc { .. }, _) => Act::LightB,
         _ if d.leaves.is_some() => Act::Raise,
         _ => Act::Mow,
     };

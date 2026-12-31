@@ -236,6 +236,9 @@ pub struct Guards {
     /// Without an answer it stays up, and each blow that is caught gives back this part of one's health.
     #[serde(default)]
     pub heals: f32,
+    /// And lends so much power (a part of it) for so many seconds.
+    #[serde(default)]
+    pub lends: [f32; 2],
     /// If nothing was caught one waits only this part of the time.
     #[serde(default = "whole")]
     pub idle: f32,

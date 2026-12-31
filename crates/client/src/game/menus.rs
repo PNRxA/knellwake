@@ -16,6 +16,7 @@ use crate::logic::buttons::{Action, Bindings, name};
 use crate::logic::fame::bells;
 use crate::logic::saves::{Character, Place, tidy_name};
 use crate::logic::settings::Settings;
+use crate::logic::skills;
 use crate::logic::tabs::{Tab, turn_names, turned};
 use crate::net::tunnel::{Line, tidy_code};
 use crate::net::{HostView, State};
@@ -1291,13 +1292,19 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &mut Settings, out: &
         p.plate(at[0], dy, dw, dh, EDGE);
         p.lines(at[0] + 9.0, dy + 18.0, dw - 18.0, s, DIM);
     };
+    let roomy = p.w >= 600.0;
+    // (A thing that is about a skill nobody uses now says so, where there is room for it.)
+    let idle = |i: &Item| {
+        let s = skills::idle_thing(f.content, &hero.save, i).filter(|_| roomy);
+        s.map(|s| (s, DIM))
+    };
     match &shown {
         Some((old, Some(item), _)) => {
             let l = Look {
                 item,
                 beside: Beside::Worn(old.as_ref()),
                 says: "In the bag",
-                foot: None,
+                foot: idle(item),
             };
             cards::draw(p, f.content, &l, at, true);
         }
@@ -1306,7 +1313,7 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &mut Settings, out: &
                 item,
                 beside: Beside::Itself,
                 says: bag::slot_name(*s),
-                foot: None,
+                foot: idle(item),
             };
             cards::draw(p, f.content, &l, at, true);
         }

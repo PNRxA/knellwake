@@ -1026,7 +1026,11 @@ impl Smoke {
         }
         if let Some(b) = self.bout.as_mut().filter(|_| self.playing) {
             b.step(g, self.t, dt);
-            if b.over && self.done.is_none() {
+            let (shot, over) = (b.shot.take(), b.over);
+            if let Some(n) = shot {
+                self.shot(&n);
+            }
+            if over && self.done.is_none() {
                 self.end(g, Ok("every skill was used".into()));
             }
         }
@@ -1173,7 +1177,9 @@ impl Smoke {
         {
             return;
         }
-        self.bot.learn(&g.content, &mut r.hero);
+        if self.bout.is_none() {
+            self.bot.learn(&g.content, &mut r.hero);
+        }
         let c = g.content.clone();
         // With `--wears=1`: in each area something else of what has a sound of its own, so that all of it is heard once.
         let here = r.session.mirror.area.area;

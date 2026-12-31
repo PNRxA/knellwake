@@ -300,6 +300,31 @@ fn a_new_warden_learns_and_the_slots_fill_by_themselves() {
     assert_eq!(l.h.choose_way(&l.m, 1, 9), Err(Refused::Unknown));
 }
 
+/// The first minutes are not poor: all four slots are full long before ten of them are over.
+#[test]
+fn a_new_warden_has_four_skills_soon() {
+    let mut t = Table::new(77);
+    t.join("Ada");
+    let bot = &mut t.players[0].bot;
+    (bot.explore, bot.lapse, bot.slow) = (true, 0.25, 450.0);
+    let mut last = 1;
+    let done = t.run(900.0, |t| {
+        let h = &t.players[0].hero;
+        let level = h.save.sheet.level;
+        if level != last {
+            println!(
+                "level {level} after {:.0} s: {:?}",
+                t.time, h.save.skills.slots
+            );
+        }
+        last = level;
+        level >= 3
+    });
+    assert!(done && t.time < 480.0, "{} s", t.time);
+    let s = t.players[0].hero.save.skills.slots;
+    assert!(!s.contains(&0), "{s:?}");
+}
+
 // ---- Slots ---------------------------------------------------------------------------------------
 
 #[test]
@@ -505,7 +530,7 @@ fn mown_field() {
     let out = l.run(2.0, input);
     let (n, sum) = struck(&l, &out, 0);
     assert_eq!(n, 4);
-    assert!(near(sum, 3.0), "{sum}");
+    assert!(near(sum, 5.0), "{sum}");
     assert!(l.h.pos.dist(HERE) > 1.5);
     // Gleaning: the others come back sooner, this one does not.
     let mut l = Lab::with(1, 3);
@@ -581,7 +606,7 @@ fn hallowed_ground() {
     assert_eq!(times(&l, &out, 0), 0);
     let out = l.run(0.3, Input::default());
     let (n, sum) = struck(&l, &out, 0);
-    assert!(n == 1 && near(sum, 3.0) && staggers(&out, 0) > 30);
+    assert!(n == 1 && near(sum, 4.0) && staggers(&out, 0) > 30);
     // Row of Graves: three, one behind the other.
     let mut l = Lab::with(3, 3);
     l.foe(0, ahead(2.5));
@@ -634,8 +659,8 @@ fn coffin_lid() {
     let out = l.uses(ahead(2.0), 1.0);
     assert!(!hurt(&out) && out.iter().any(|o| matches!(o, Out::Caught { .. })));
     let (n, sum) = struck(&l, &out, 0);
-    assert!(n == 1 && near(sum, 2.8));
-    assert!(l.h.cooldowns[0] > 6.5);
+    assert!(n == 1 && near(sum, 3.8));
+    assert!(l.h.cooldowns[0] > 5.0);
     // Nothing to catch: no blow, and it is up again sooner. Too late: it hurts.
     let mut l = Lab::with(5, 0);
     l.foe(0, ahead(2.5));
@@ -649,12 +674,37 @@ fn coffin_lid() {
     l.foe(0, ahead(2.5));
     l.h.hp = l.h.stats.hp * 0.5;
     l.threat(400);
-    let mut out = l.uses(ahead(2.0), 1.0);
+    let input = Input {
+        aim: ahead(2.0),
+        skill: Some(0),
+        keep: [true, false, false, false],
+        ..Default::default()
+    };
+    let mut out = l.run(1.0, input);
     l.threat(500);
-    out.extend(l.run(1.5, Input::default()));
+    out.extend(l.run(
+        1.2,
+        Input {
+            skill: None,
+            ..input
+        },
+    ));
     assert!(!hurt(&out) && times(&l, &out, 0) == 0);
     let part = l.h.hp / l.h.stats.hp;
-    assert!((part - 0.6).abs() < 0.01, "{part}");
+    assert!((part - 0.66).abs() < 0.01, "{part}");
+    // And one strikes harder for a while.
+    l.foes[0].2 = ahead(1.5);
+    let blow = Input {
+        aim: ahead(1.5),
+        attack: true,
+        ..Default::default()
+    };
+    let out = l.run(0.3, blow);
+    assert!(
+        near(struck(&l, &out, 0).1, 0.9 * 1.4),
+        "{:?}",
+        struck(&l, &out, 0)
+    );
     // Splinters: nails to all sides, farther than the blow would reach.
     let mut l = Lab::with(5, 2);
     l.foe(0, ahead(5.5));
@@ -832,7 +882,10 @@ fn grave_salt() {
     let (tap, _, _) = one(2, 0.1);
     let (held, _, _) = one(2, 2.0);
     assert_eq!((tap.0, held.0), (1, 1));
-    assert!(near(held.1, 4.0) && tap.1 < 2.0, "{tap:?} {held:?}");
+    assert!(
+        near(held.1, 8.0) && tap.1 < held.1 / 2.0,
+        "{tap:?} {held:?}"
+    );
     // Salted Earth: the ground burns on after the button is let go.
     let mut l = Lab::with(8, 3);
     l.foe(0, ahead(2.8));

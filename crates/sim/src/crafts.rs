@@ -11,6 +11,7 @@ use crate::geom::{V2, turn};
 use crate::ground::Ground;
 use crate::hero::{Burning, Flying, Hero, Out, Source};
 use crate::mirror::{FoeView, Mirror};
+use crate::powers::Boost;
 use crate::skills::{Burst, RibbonDef, Stands};
 
 /// A thing that waits for somebody does so from this moment on.
@@ -334,6 +335,14 @@ impl Hero {
         if g.heals > 0.0 {
             let more = self.stats.hp * g.heals * many as f32;
             self.hp = (self.hp + more).min(self.stats.hp);
+            let [power, left] = g.lends;
+            self.boosts.retain(|b| b.power != power || b.guard > 0.0);
+            self.boosts.push(Boost {
+                left,
+                power,
+                speed: 0.0,
+                guard: 0.0,
+            });
             if let Some(b) = &mut self.blow {
                 b.caught = true;
             }

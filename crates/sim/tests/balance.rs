@@ -1,7 +1,7 @@
 //! Each skill and each variant alone against the four everybody had before: how fast and how whole one gets through a map
 //! with it. Averages over maps, seeds and builds; a single run says nothing.
 //!
-//! `cargo test --release -p knell-sim --test balance -- --ignored --nocapture`; `RUNS=6`, `ONLY=7` (one skill), `MAPS=almonry,cloister`,
+//! `cargo test --release -p knell-sim --test balance -- --ignored --nocapture`; `RUNS=6`, `ONLY=7,8` (some skills), `MAPS=almonry,cloister`,
 //! `HOW=alone` (nothing but this one) or `with` (this one with three of the usual ones, the default is both).
 
 mod common;
@@ -90,7 +90,10 @@ fn each_skill_and_variant_against_the_usual_four() {
         "" => "graveyard,cloister,scriptorium,undercroft".to_owned(),
         some => some.to_owned(),
     };
-    let only: u8 = var("ONLY").parse().unwrap_or(0);
+    let only: Vec<u8> = var("ONLY")
+        .split(',')
+        .filter_map(|k| k.parse().ok())
+        .collect();
     let c = Content::game().unwrap();
     let usual = [(1, 0), (2, 0), (3, 0), (4, 0)];
     let mut cases: Vec<(String, Vec<(u8, u8)>)> = Vec::new();
@@ -99,7 +102,7 @@ fn each_skill_and_variant_against_the_usual_four() {
     let how = var("HOW");
     for s in &c.hero.pool {
         for way in 0..=3u8 {
-            if only != 0 && s.id != only {
+            if !only.is_empty() && !only.contains(&s.id) {
                 continue;
             }
             let name = usize::from(way).checked_sub(1).map(|w| &s.ways[w].name);

@@ -22,6 +22,13 @@ enum What {
     Ring { r: f32 },
     /// An arc before somebody, from the left to the right.
     Arc { yaw: f32, half: f32, r: f32 },
+    /// Handfuls of something small that fly outwards, so many streaks of it.
+    Spray {
+        yaw: f32,
+        half: f32,
+        r: f32,
+        n: usize,
+    },
 }
 
 struct Brief {
@@ -117,7 +124,28 @@ impl Fx {
         let ahead = V3::new(yaw.sin(), 0.0, yaw.cos());
         let at = p + ahead * 0.62 + V3::new(0.0, 0.92, 0.0);
         let b = Basis::from_axis_angle(V3::UP, yaw) * Basis::from_scale(V3::splat(1.12));
-        self.holds(id, "lid", Transform3D::new(b, at));
+        let x = Transform3D::new(b, at);
+        self.holds(id, "lid", x);
+        // Its edge and its cross in bone: dark wood alone is not seen in a crowd at night.
+        let bone = self.a.ramp.bone;
+        let rim = [
+            (0.0, 0.80),
+            (0.20, 0.80),
+            (0.35, 0.42),
+            (0.18, -0.79),
+            (0.0, -0.79),
+        ];
+        let at = |u: f32, v: f32, z: f32| x * V3::new(u, v, z);
+        for z in [0.09, -0.06] {
+            for s in [-1.0f32, 1.0] {
+                for k in rim.windows(2) {
+                    let (a, b) = (k[0], k[1]);
+                    self.stroke(at(a.0 * s, a.1, z), at(b.0 * s, b.1, z), 2.0, bone, 4.4);
+                }
+            }
+            self.stroke(at(0.0, 0.55, z), at(0.0, -0.4, z), 2.0, bone, 3.4);
+            self.stroke(at(-0.17, 0.25, z), at(0.17, 0.25, z), 2.0, bone, 3.4);
+        }
     }
 
     /// A blow on wood.
@@ -183,6 +211,9 @@ impl Fx {
         let ramp = self.a.ramp.slash;
         self.brief(p, What::Arc { yaw, half, r }, ramp, 0.26);
         let ahead = V3::new(yaw.sin(), 0.0, yaw.cos());
+        let up = V3::new(0.0, 1.0, 0.2).normalized();
+        let at = p + V3::UP * 0.95;
+        self.slash(at, ahead, up, r, 1.0, half * 2.0, 0.24, ramp, true);
         self.glow(
             p + ahead * (r * 0.6) + V3::UP * 0.8,
             r * 0.7,
@@ -194,8 +225,21 @@ impl Fx {
 
     /// A handful of salt, to both sides of where one looks by `half` (or all around), so far.
     pub fn salt(&mut self, p: V3, yaw: f32, half: f32, r: f32, much: f32) {
-        let ramp = self.a.ramp.bone;
-        let n = (13.0 * much) as usize;
+        let ramp = self.a.ramp.white;
+        let n = (22.0 * much) as usize;
+        let streaks = if half < PI { 9.0 } else { 20.0 } * much.min(1.6);
+        let n_of = streaks as usize;
+        self.brief(
+            p,
+            What::Spray {
+                yaw,
+                half,
+                r,
+                n: n_of,
+            },
+            ramp,
+            0.24,
+        );
         for i in 0..n {
             let a = yaw + self.rng.range(-half, half);
             let far = r * self.rng.range(0.45, 1.0);
@@ -207,15 +251,15 @@ impl Fx {
                 g: 9.8,
                 l0: if self.soft { 0.0 } else { 1.0 },
                 l1: -1.5,
-                tail: 0.02,
+                tail: 0.05,
                 ..LOOK
             };
-            let f = if i % 3 == 0 { "dot2" } else { "dot1" };
+            let f = if i % 3 == 0 { "dot3" } else { "dot2" };
             self.part(p + V3::new(0.0, 1.0, 0.0) + dir * 0.4, v, f, ramp, life, o);
         }
         let ahead = if half < PI { r * 0.6 } else { 0.0 };
         let at = p + V3::new(yaw.sin(), 0.0, yaw.cos()) * ahead;
-        self.dust(at, (4.0 * much) as usize, r * 0.3, 1.2, false);
+        self.dust(at, (7.0 * much) as usize, r * 0.35, 1.2, false);
     }
 
     /// The ribbon round somebody: two turns of it, a knot over the head, its ends in the wind. `full`: how much it has kept,
@@ -232,23 +276,25 @@ impl Fx {
         };
         for i in 0..PARTS {
             let (a, b) = (at(i), at(i + 1));
+            self.stroke(a, b, 5.0, edge, 3.4 + 2.2 * full);
             self.stroke(a, b, 3.0, dark, 0.0);
-            let up = V3::new(0.0, 0.045, 0.0);
-            self.stroke(a + up, b + up, 1.0, edge, 2.6 + 2.4 * full);
         }
         // The knot, by which one finds them in a crowd.
-        let top = p + V3::UP * (high + 0.42 + 0.03 * (t * 3.0).sin());
+        let top = p + V3::UP * (high + 0.55 + 0.03 * (t * 3.0).sin());
         for s in [-1.0f32, 1.0] {
-            let out = top + V3::new(0.24 * s, 0.11, 0.0);
-            let under = top + V3::new(0.24 * s, -0.09, 0.0);
-            let end = top + V3::new(0.15 * s + 0.05 * (t * 5.0 + s).sin(), -0.34, 0.0);
-            for (w, c, l) in [(5.0, edge, 4.6), (3.0, dark, 0.0)] {
+            let out = top + V3::new(0.38 * s, 0.19, 0.0);
+            let under = top + V3::new(0.38 * s, -0.13, 0.0);
+            let end = top + V3::new(0.22 * s + 0.06 * (t * 5.0 + s).sin(), -0.46, 0.0);
+            for (w, c, l) in [(6.0, edge, 5.0), (3.0, dark, 0.0)] {
                 self.stroke(top, out, w, c, l);
                 self.stroke(out, under, w, c, l);
                 self.stroke(under, top, w, c, l);
                 self.stroke(top, end, w, c, l);
             }
         }
+        // (Red is the wardens': one sees whose it is.)
+        let half = V3::new(0.05, 0.0, 0.0);
+        self.stroke(top - half, top + half, 5.0, ramp.red, 4.5);
     }
 
     /// A thread between two who are tied together. Every frame.
@@ -320,7 +366,16 @@ impl Fx {
                 let way = to - b.p;
                 let side = V3::new(-way.z, 0.0, way.x).normalized_or_zero();
                 let end = b.p + way * far;
-                // Folds along it, and a hem that flutters.
+                // The cloth itself, in bands that sway,
+                for j in 1..=16 {
+                    let v = j as f32 / 16.0;
+                    let wide = half * (0.25 + 0.75 * far) * (0.35 + 0.65 * v);
+                    let sway = 0.16 * (v * 9.0 - t * 24.0).sin();
+                    let mid = b.p.lerp(end, v) + V3::UP * (1.0 - 0.7 * v + sway);
+                    let l = (3.0 + 1.1 * (v * 9.0 - t * 24.0).cos() - u) * bright;
+                    self.stroke(mid - side * wide, mid + side * wide, 8.0, b.ramp, l);
+                }
+                // folds along it, and a hem that flutters.
                 for k in -3..=3 {
                     let s = k as f32 / 3.0;
                     let spread = half * (0.25 + 0.75 * far);
@@ -353,6 +408,14 @@ impl Fx {
                             + V3::UP * (0.15 + wave)
                     };
                     self.stroke(hem(i), hem(i + 1), 2.0, b.ramp, level);
+                    // (The cloth within, darker, and higher towards the middle.)
+                    for (k, w, l) in [(0.8f32, 6.0, 2.6), (0.6, 6.0, 3.5), (0.4, 6.0, 2.9)] {
+                        let q =
+                            |n: usize| round(b.p, r * k, a(n)) + V3::UP * (0.15 + high * (1.0 - k));
+                        if (i + (k * 10.0) as usize) % 4 != 0 {
+                            self.stroke(q(i), q(i + 1), w, b.ramp, (l - u) * bright);
+                        }
+                    }
                     if i % 3 == 0 {
                         let top = round(b.p, r * 0.25, a(i)) + V3::UP * high;
                         self.stroke(hem(i), top, 1.0, b.ramp, level - 1.0);
@@ -366,6 +429,21 @@ impl Fx {
                     let a = |k: usize| round(b.p, r, k as f32 * TAU / PARTS as f32) + V3::UP * 0.08;
                     let w = if u < 0.5 { 3.0 } else { 2.0 };
                     self.stroke(a(i), a(i + 1), w, b.ramp, level);
+                }
+            }
+            What::Spray { yaw, half, r, n } => {
+                for i in 0..n {
+                    let k = (i as f32 + 0.5) / n as f32;
+                    let lot = (i as f32 * 7.13 + b.seed).sin();
+                    let a = yaw + half * (2.0 * k - 1.0) + 0.06 * lot;
+                    let far = r * (0.86 + 0.14 * lot);
+                    let at = |v: f32| {
+                        round(b.p, 0.4 + far * v, a) + V3::UP * (1.0 + 0.7 * v - 1.55 * v * v)
+                    };
+                    let front = eased(u * 1.2);
+                    let back = (front - 0.30).max(0.0);
+                    let w = if i % 2 == 0 { 3.0 } else { 2.0 };
+                    self.stroke(at(back), at(front), w, b.ramp, level);
                 }
             }
             What::Arc { yaw, half, r } => {

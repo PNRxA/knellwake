@@ -1741,6 +1741,9 @@ impl Stage {
             };
             self.own_shots.insert(key, (id, f.pos));
             view.fx.bolt(id, up(f.pos, 1.1), v3(f.dir), false);
+            if hero.flying.len() > 2 {
+                view.fx.bolt_small(id);
+            }
         }
         let over: Vec<_> = self
             .own_shots
@@ -1754,6 +1757,7 @@ impl Stage {
             }
         }
         let ground = c.area(m.area.area).map(|a| &a.ground);
+        let many = self.bolts.len() > 2;
         for b in &mut self.bolts {
             b.pos += b.dir * (19.0 * dt);
             b.left -= 19.0 * dt;
@@ -1769,6 +1773,9 @@ impl Stage {
             }
             if b.left > 0.0 {
                 view.fx.bolt(b.id, up(b.pos, 1.1), v3(b.dir), false);
+                if many {
+                    view.fx.bolt_small(b.id);
+                }
             } else {
                 view.fx.bolt_end(b.id, true);
             }
