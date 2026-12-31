@@ -1255,7 +1255,7 @@ impl World {
         for d in dead {
             let def = &c.foes[d.foe.def];
             let size = if d.foe.elite { 2.5 } else { 1.0 };
-            let size = if d.foe.spent { 0.0 } else { size };
+            let size = if d.foe.spent { 0.0 } else { size * d.foe.worth };
             let xp = def.xp * size * crate::content::level_times(level) * tier.xp;
             // The last boss there is: the next tier is open.
             let last = c.areas[area].def.exits.iter().all(|e| {

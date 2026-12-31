@@ -45,6 +45,12 @@ const BOUND: f32 = 7.0;
 const CANDLE: u8 = 40;
 /// Health, armour and poise a boss has more for each further player.
 pub(crate) const BOSSES: f32 = 0.85;
+/// For each further player: so many more of a pack, and so much more health for each of them. (Together with `foe::PACKED`
+/// and `foe::STEADY` a pack costs each of four about what it costs one alone; with the numbers only it cost a third.)
+const MORE: f32 = 0.5;
+const STURDY: f32 = 0.85;
+/// What a pack gives, in experience, gold and things, grows only as if there were so many more.
+const PAID: f32 = 0.3;
 /// Torn ground stays until so many newer furrows are there.
 pub const FURROWS: usize = 6;
 /// A waypoint is open once somebody has been so near.
@@ -488,6 +494,7 @@ impl Run {
         self.packs(c, dt, prey);
         self.runners(c, area, prey);
         self.holes(c, dt, prey);
+        self.walled_in(c, area, dt, prey);
         self.row(c, area, dt, prey);
         self.pulls(c, area, dt, prey);
         self.act(c, area, at, dt, prey);
@@ -585,8 +592,9 @@ impl Run {
             let Some(def) = c.foe_index(&s.foe) else {
                 continue;
             };
-            let more = if s.more {
-                1.0 + 0.3 * players.saturating_sub(1) as f32
+            // (There is only ever one of a boss.)
+            let more = if s.more && !c.foes[def].is_boss() {
+                1.0 + MORE * players.saturating_sub(1) as f32
             } else {
                 1.0
             };
@@ -602,6 +610,11 @@ impl Run {
                 self.add(c, def, group, at, (players, elite));
                 let f = self.foes.last_mut().expect("just added");
                 f.burden = burden;
+                f.worth = if more > 1.0 {
+                    (1.0 + PAID * players.saturating_sub(1) as f32) / more
+                } else {
+                    1.0
+                };
                 if s.lit {
                     f.lit = c.foes[def].tinder.map(|t| t.secs * 3.0);
                 }
@@ -1920,7 +1933,7 @@ impl Run {
     pub fn hp_times(&self, c: &Content, players: usize, boss: bool) -> f32 {
         let more = players.saturating_sub(1) as f32;
         let tier = c.growth.tiers[self.tier].hp;
-        let more = 1.0 + more * if boss { BOSSES } else { 0.35 };
+        let more = 1.0 + more * if boss { BOSSES } else { STURDY };
         c.foe_times(self.level).1 * tier * more * c.areas[self.area].def.sturdy
     }
 }
