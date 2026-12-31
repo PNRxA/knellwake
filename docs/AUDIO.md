@@ -431,6 +431,23 @@ Also not verified: which terms applied to the account before that day, and wheth
 The flask borrows its sounds: `thing/bottle` as it is lifted, `pitcher_monk/drink` for the gulps, `ui/error` when it is refused. It should have its own: `hero/flask_drink` (a cork, two quick gulps, a breath; 0.7 s, soft enough
 for the middle of a fight), `hero/flask_filled` (a small warm sign that a draught is back; there is none now) and `hero/flask_empty` (a dry shake).
 
+**Things that break** use what there is: `thing/pot_break` (jars, oil), `thing/barrel_burst` (barrels, shelves, stacks, carts), `thing/post` (crates, tables, coffins), `hero/hit_wood`, `hit_cloth`, `hit_straw`, `hit_iron` (stools, crosses, sacks, shrubs, candle stands),
+`thing/straw_search`, `thing/stone_land` and `stone_loose`, `world/fire_start`, `world/fire_out`, `thing/bottle` for the sip of broth. Wanted, short and dry, none longer than 0.8 s:
+
+| Sound | What | Takes |
+| --- | --- | --- |
+| `break/crate` | thin boards split at one blow, a few land | 4 |
+| `break/table` | a thick board cracks, then falls with its legs | 3 |
+| `break/hurdle` | light pales snap, two or three at once | 3 |
+| `break/sack` | cloth tears, grain runs out | 3 |
+| `break/shrub` | dry twigs and leaves torn through | 3 |
+| `break/stone` | a cracked gravestone gives: one crack, then crumbs | 3 |
+| `break/heavy` | a cart or a stack tips over and comes apart, 0.3 s of creaking, then the blow | 3 |
+| `break/creak` | wood that has been struck and still stands | 4 |
+| `break/oil` | a jar bursts and what was in it catches fire in the same moment | 3 |
+| `break/candles` | an iron stand falls, three candles go out | 2 |
+| `break/sip` | a little broth runs into the flask | 2 |
+
 ## Limits
 The plan (Pro) has 304 minutes of music a month and a fixed number of credits. `generate.py` stops 10,000 credits before the plan's end, so that nothing beyond it is ever
 charged. `measure.py` stops at 140 MB in all; music is three quarters of it. New music is encoded a step smaller (`quality` 5 in `prompts.json`).

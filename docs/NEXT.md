@@ -63,8 +63,7 @@ graphics card, and the drawing cost of the new houses of act 1 at this distance.
     sounds of its own (`docs/AUDIO.md`); act 2 has the same rules, but nothing there was tuned for them.
 11. **Skills to choose:** more skills than slots, put into the slots freely, each with variants that change how it works; found or learned on the way, changed at any quiet time.
     Saves have to be carried over. Belongs with the skill tree.
-12. **Things that break:** crates, jars, fences, carts, tables, hay, shrubs, gravestones: they burst from blows of either side, some burn or fall on enemies, now and then
-    something is in them. The same for all friends. Never what the story or a way needs.
+12. **Things that break: done for act 1** (`crates/sim/src/breaks.rs`, `view/breaks.rs`, `docs/CONTENT.md`, "Things that break"; the map tool puts them, `docs/MAPS.md`). Open: a try by hand; sounds of their own (`docs/AUDIO.md`); act 2 has none yet.
 
 ## From before
 * Groups had it too easy: mended for packs (`docs/CONTENT.md`, "Packs for four"). At bosses four are as they were.
