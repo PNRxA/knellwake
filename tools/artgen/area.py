@@ -8,10 +8,37 @@ from PIL import Image
 from scipy import ndimage as nd
 from kit import RAMP,HERE,D
 PX=46.; SP=.64; CP=.768375; YS=1.2; PZ=PX*SP; BAY=2.25
+CRACKED=('grave_s0','grave_s1','grave_s2','grave_s3')
+def lay_out(A,geo,name,place,lights,wicks,extra):
+    """what breaks (`breaks` of a prop in the game's data) is no part of the scenery: the game puts it there, and takes it away. Comes last, so that nothing else moves"""
+    if name=='lych_lane':        # a hedge is a hedge all through: no ruin in it
+        W=[h['shape']['wall'] for h in A.get('hedges',[]) if h['kind']=='hedge']
+        def within(x,z): return any(np.hypot(x0+(x1-x0)*u-x,z0+(z1-z0)*u-z)<.3 for x0,z0,x1,z1,_ in W for u in [np.clip(((x-x0)*(x1-x0)+(z-z0)*(z1-z0))/max((x1-x0)**2+(z1-z0)**2,1e-9),0,1)])
+        place[:]=[p for p in place if not(p[0] in('ruin','ruin_b','sidewall','sidewall_b') and within(p[1],p[2]))]
+    out=[]
+    for i,q in enumerate(p for p in geo.get('props',[]) if p.get('breaks')):
+        (x,z),yaw,s,mesh=q['at'],q.get('yaw',0),q.get('scale',1),q['mesh']; there=next((p for p in place if abs(p[1]-x)<2e-3 and abs(p[2]-z)<2e-3 and not mesh.startswith('br_')),None)
+        if there: place.remove(there); mesh=there[0]
+        if mesh in CRACKED: mesh='br_'+mesh
+        out.append([mesh,x,z,yaw,s,q['breaks']])
+        if q['breaks']=='candles':
+            if mesh.startswith('br_'): lights.append(dict(p=[x,1.0,round(z+.15,2)],r=2.2,s=2.4,k=1,cast=0,flick=1))
+            for l in lights:
+                if np.hypot(l['p'][0]-x,l['p'][2]-z)<.7: l['of']=i
+        if q['breaks']=='oil': lights.append(dict(p=[x,.8,round(z+.12,2)],r=1.5,s=2.0,k=1,cast=0,flick=1,of=i))
+    if not out: return
+    # what is only strewn makes room for them (never what somebody has put there: that is why it is asked for by name)
+    new=[(p[1],p[2]) for p in out if p[0].startswith('br_') and p[0][3:] not in CRACKED]; GO={'tuft','stones','gravelight','offering','ribbons','thorn_low','pilgrim_pack','camp','bell_shard','ox_bones','habit_heap','fallen_cross','broken_cart','chalk_ring','net_of_bells','skull_heap','book_drift','lectern_down','angel_down','wall_stub','garden_plot','fallen_tree','table_laid','sheaf_wet','bones','drum'}; BIG={'tuft':.45,'stones':.6,'gravelight':.4,'offering':.4,'ribbons':.7,'thorn_low':.3}
+    hit=[p for p in place if p[0] in GO and any(np.hypot(p[1]-x,p[2]-z)<BIG.get(p[0],1.15) for x,z in new)]
+    for p in hit:
+        place.remove(p)
+        if p[0] in('gravelight','camp','pilgrim_pack'): lights[:]=[l for l in lights if np.hypot(l['p'][0]-p[1],l['p'][2]-p[2])>.35]
+    extra['breaks']=out; print(len(out),'things that break;',len(hit),'strewn things made room:',sorted({p[0] for p in hit}))
 def finish(v,extra):
     """area.json: everything the client needs besides the pictures"""
     A,geo,name,out,X0,Z0,WX,WZ,W,H,MOON,place,lights,wicks,walk,runs=(v[k] for k in 'A geo name out X0 Z0 WX WZ W H MOON place lights wicks walk runs'.split())
-    for p in place:        # no two tables next to each other laid alike
+    geo['props']=v.get('every') or geo.get('props',[]); lay_out(A,geo,name,place,lights,wicks,extra)
+    for p in place+extra.get('breaks',[]):        # no two tables next to each other laid alike
         if p[0]=='trestle_table': p[0]=('trestle_table','table_alms','table_linen')[int(p[1]*.27+p[2]*.13)%3]
     desc=dict(name=name,title=A.get('title',name),rect=[float(X0),float(Z0),WX,WZ],moon=MOON,look=A.get('look',{}),weather=A.get('weather',{}),place=place,lights=lights,wicks=wicks,walk=[p.tolist() for p in walk],props=[[p['mesh'],*p['at'],p.get('yaw',0),p.get('scale',1)] for p in geo.get('props',[])],straw=[i for i,g in enumerate(geo.get('gates',[])) if g['key']=='straw_wall'],bank=next(([round((g['wall'][0]+g['wall'][2])/2,2),round(abs(g['wall'][2]-g['wall'][0])/2,2),g['wall'][1],3.2] for g in geo.get('gates',[]) if g['key']=='to_sea'),[0,0,0,0]),gates=[g['wall'] for g in geo.get('gates',[])],dry=[c['rect'] for c in A.get('courts',[]) if c.get('north')=='inn'],walls=[[*map(lambda v:round(float(v),3),(*a,*b))] for a,b,_ in runs],spawns=A.get('spawns',geo.get('spawns',[])),**extra)
     json.dump(desc,open(out+'area.json','w')); print(name,W,'x',H,'px',len(place),'modules',len(lights),'lights',len(wicks),'wicks',{f:os.path.getsize(out+f)//1024 for f in os.listdir(out)})
@@ -22,6 +49,7 @@ def build(path):
     if not geo or 'walk' not in geo: geo={**json.load(open(HERE+f'../../godot/data/{name}.json')),**geo}
     if name=='root_cellar': A.update(title='The Root Cellar',margin=[5.,5.,5.,4.],moon=[-.42,.78,-.46],courts=[dict(id='cellar',rect=[0,0,26,11],floor='cobble',north='inn',south='inn',bays=['vault_wall','vault_wall_b','vault_wall','vault_wall_c']),dict(id='stair',rect=[10.6,10.9,15.4,16],floor='slab',north='none',south='none')],props=[['straw_blown',5,5.4,10],['straw_blown',20.4,4.4,-20],['apple_crates',22.6,8.4,12],['straw_blown',12.2,8.6,0],['basket',14.8,1.0],['sheaf',2.0,1.2,30]],wetness=.12)
     if name=='hollow_elm': A.update(title='The Hollow Elm',margin=[5.,5.,5.,4.],moon=[-.42,.78,-.46],courts=[dict(id='elm',rect=[.6,-.4,17.4,16.4],floor='garden'),dict(id='way',rect=[6.8,15.6,11.2,18.4],floor='garden')],features={},wetness=0.,indoors=True,masses=[],ground=[dict(kind='earth',shape=dict(poly=[[-2,-3],[20,-3],[20,20],[-2,20]]))],lights=[dict(candles=[9,1.9,9,.9]),dict(candles=[13.4,6.2,5,.3]),dict(candles=[3.6,8.4,5,.3]),dict(candles=[6.6,13.6,4,.25])],props=[['feather_heap',12.6,8.4,20],['feather_heap',5.6,4.0,120],['bone_charm',9,-.1,0]])
+    every=geo.get('props',[]); geo['props']=[p for p in every if not p['mesh'].startswith('br_')]      # (put there for breaking: `lay_out`)
     import drove; daylight=drove.day(name,A)      # act 2: the map tool's words, painted like Rowanfall
     shape=lambda p:p if isinstance(p,list) else p['poly'] if 'poly' in p else [[p['circle'][0]+p['circle'][2]*np.sin(a),p['circle'][1]-p['circle'][2]*np.cos(a)] for a in np.linspace(0,2*np.pi,24,endpoint=False)]
     walk=[np.array(shape(p),float) for p in geo['walk']]; courts=A.get('courts',[]); MOON=A.get('moon',[-.42,.78,-.46]); rng=np.random.default_rng(zlib.crc32(name.encode()))
