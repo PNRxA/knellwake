@@ -17,6 +17,7 @@
     { "key": "orchard", "piece": "orchard" },
     { "key": "burner", "piece": "charcoal" }
   ],
+  "rebuilt": { "farm": "farm_now" },
   "packs": [
     {"key": "horse", "at": "coach", "mood": "busy", "waves": [[{"foe": "gaunt", "n": 2, "within": 0.8, "more": false}]]},
     {"key": "road", "left": 0, "waves": [[{"foe": "gaunt", "n": 5, "within": 2.5}]]},

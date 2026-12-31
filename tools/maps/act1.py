@@ -1,5 +1,8 @@
 """The courts of act 1, made by hand: writes godot/pieces/act1.json. Run it with its whole path after any change."""
+import os,sys
 from kit import *
+# (what a house takes of the ground is known where it is modelled)
+_kit=sys.modules.pop("kit"); sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),"../artgen")); import oldhouses; sys.modules["kit"]=_kit
 
 # ---- The almonry: yards, kitchens, a wash house -------------------------------------------------
 piece("gate_yard",["almonry","start"],"yard",
@@ -129,6 +132,30 @@ place("farm",["lane","yard"],17,{"fire":[6,8],"fight":[[8,-6,5]],"event":[[-3,-2
   props=[prop("trough",7,2,.7,90),prop("haycock",11,-9,1.2),prop("haycock",12,-3,1.1),prop("gatepost",-3,12,.35),prop("gatepost",9,12,.35),cart(-9,4,-24),lantern(3.4,-3)],
   walls=[(-14,12,-3,12,.8),(9,12,14,12,.8),(-14,0,-14,12,.8)],
   ground=[("earth",{"circle":[0,2,11]}),("mud",{"wall":[4,16,2,-2,4]})],lights=[(-3,-3.8,7)],art=[["drum",1,-3,40],["bones",10,6]])
+# The farm as it is now (recipe of the Lych Lane, `rebuilt`): crooked houses, each turned a little from the next, with gardens and fences between them.
+# In metres of the map, since the farm lies there mirrored: (36, 106) is its middle.
+def lay_farm():
+    X=lambda x:round(36-x,2); Z=lambda z:round(z-106,2); homes=[]; block=[]; art=[]; rails=[]; props=[]; g=[]
+    def home(name,x,z,yaw,side=1): homes.append([name,X(x),Z(z),-yaw,-side]); block.extend(poly(*q) for q in oldhouses.plan(name,X(x),Z(z),-yaw,-side))
+    def fence(*p): rails.extend(wall(X(a[0]),Z(a[1]),X(b[0]),Z(b[1]),.30) for a,b in zip(p,p[1:]))
+    def thing(mesh,x,z,r,yaw=0,to=None,mid=False): props.append(prop(mesh,X(x),Z(z),r,-yaw,to and [-to[0],to[1]],mid))
+    def lies(mesh,x,z,yaw=0,s=1): art.append([mesh,X(x),Z(z),-yaw,s])
+    def spot(kind,x,z,rx,rz,seed): g.append((kind,{"poly":[[X(a),Z(b)] for a,b in oldhouses.blob(x,z,rx,rz,seed)]}))
+    def lane(kind,w,seed,*p): g.extend((kind,{"circle":[X(a),Z(b),q]}) for a,b,q in oldhouses.trodden(p,w,seed))
+    home("oh_dwelling",40.9,99.9,5); home("oh_barn",21.4,96.8,-7); home("oh_cot",48.9,95.2,-9); home("oh_far",29.8,88.4,8); home("oh_byre",48.0,113.2,6)
+    # the garden before the byre, the yard to the south, the paddock in the west
+    fence((40.4,117.8),(45.0,118.4),(51.4,117.8),(51.9,114.0)); fence((25.6,118.2),(21.8,117.7),(21.3,113.2)); fence((40.2,117.6),(40.6,114.6))
+    fence((26.6,90.4),(26.9,87.0))
+    thing("gatepost",39.4,118.2,.3); thing("gatepost",26.6,118.2,.3); thing("oh_oven",36.2,97.6,.8,-8); thing("oh_supper",43.4,100.62,.5,4,[1.1,0],True); thing("oh_supper_b",37.3,111.4,.5,9,[1.3,0],True)
+    thing("trough",27.4,108.6,.6,-74,[.75,0],True); thing("cart",22.6,107.0,.6,18,[1.4,0]); thing("lantern",34.8,103.2,.25); thing("lantern",33.4,90.6,.25); thing("woodpile",51.9,94.4,.45,-9)
+    thing("scarecrow",42.6,115.6,.3,12)
+    for q in (("oh_beds",43.2,112.4,4),("oh_sacks",24.8,98.2,-7),("oh_sacks_b",50.6,114.3,30),("bones",24.8,112.4,0),("oh_steps",39.2,101.0,-14),("oh_steps",47.6,96.6,10),("tuft",18.6,97.9,0),("tuft",45.9,96.9,40),("tuft",27.6,88.9,0),("stones",37.0,103.0,20),("stones",46.2,117.2,80),("tuft",38.0,101.0,10),("tuft",44.0,114.9,70),("tuft",33.0,88.0,0)): lies(*q)
+    spot("earth",36,108,11.5,8.2,1); spot("earth",29,100.5,7,5.5,2); spot("grass",24.0,111.5,3.6,2.4,3); spot("grass",38.0,113.8,2.6,1.7,4); spot("grass",45.6,107.6,3.0,1.3,5); spot("grass",36.6,101.2,1.3,1.6,6); spot("grass",25.4,102.6,2.2,1.3,7); spot("grass",30.2,107.2,2.0,1.0,8); spot("grass",44.0,103.6,1.7,.7,14)
+    lane("mud",2.0,41,(52,104.2),(47,105.6),(42,106),(37.4,105.8),(33.6,103.6),(32.6,98.6),(33.6,94.6),(35.4,91.6),(36.2,86.6)); lane("mud",1.7,42,(35,105.4),(33.4,110),(32.6,114.6),(32.6,121)); lane("mud",1.4,43,(33.4,102),(28.6,100.2),(24.4,99.0),(20.4,98.2)); lane("mud",1.1,44,(43.4,106.4),(44.9,109.4),(45.2,112),(47.6,114.6)); lane("mud",1.1,45,(48.6,100.4),(48.8,97.4)); lane("mud",1.1,46,(34.8,92.2),(31.8,90.4),(30.6,89.4))
+    spot("gravel",41.6,101.0,2.2,.5,9); spot("earth",36.2,99.2,1.0,.7,12); spot("grass",43.2,112.5,2.2,2.2,13); [g.append(("mud",{"poly":[[X(a),Z(b)] for a,b in oldhouses.blob(43.2,112.4-1.25+.82*k,1.42,.29,60+k,16,.10)]})) for k in range(4)]
+    place("farm_now",["rebuilt"],17,{},props=props,ground=g,art=art,features={"puddles":[[X(34.2),Z(107.6),1.1,.38],[X(28.6),Z(103.6),.8,.3],[X(48.6),Z(103.8),.9,.3],[X(33.8),Z(116.4),.7,.3]]})
+    p=P[-1]; p["art"]["lights"]=[{"candles":[X(43.5),Z(100.6),1,.1,.74]}]; p["area"]["block"]=block; p["area"]["rails"]=rails; p["art"]["homes"]=homes; p["art"]["masses"]=[{"kind":"home","shape":b} for b in block]
+lay_farm()
 place("well_shrine",["lane","shrine"],16,{"fire":[6,5],"fight":[[0,6,6]],"event":[[0,-2]],"find":[[-10,-7]]},
   props=[shrine(0,-4.4),well(-6,1),tree(9,-7,False,60),tree(-10,7,True,10),tomb(8,-1,80),lantern(6,-6)],
   walls=[(-12,-9,-4,-9,.9),(4,-9,12,-9,.9)],

@@ -96,14 +96,17 @@ class Model:
     def n_i(s): return int(sum(len(f) for f in s.F)*3)
     def save(s,cull=False):
         """KMSH1: json header, then quantised arrays (positions u16 in the box, normals i8, ramp u8, bias i8/16, bones and weights u8, indices u16/u32).
-        cull: drop triangles that neither the fixed camera nor the moon can see (only for things that are never turned)."""
+        cull: drop triangles that neither the fixed camera nor the moon can see (only for things that are never turned).
+        cull='eye': only what the camera can see, turned by up to 14 degrees or mirrored (something else throws the shadow); equal corners are kept once."""
         V=np.concatenate(s.V);N=np.concatenate(s.N);U=np.concatenate(s.U);B=np.concatenate(s.B);W=np.concatenate(s.W);F=np.concatenate(s.F).astype(np.int64); parts=s.parts
         if cull:
             Q=V*(1,YS,1); fn=np.cross(Q[F[:,1]]-Q[F[:,0]],Q[F[:,2]]-Q[F[:,0]]); s_=np.sign((fn*N[F].mean(1)).sum(1)); fn*=s_[:,None]; fn/=np.linalg.norm(fn,axis=1,keepdims=True)+1e-12
-            F=F[(fn@EYE>.01)|(fn@MOON>.01)]; F=F[(V[F][:,:,1].max(1)>-.02)]; parts=[]
+            F=F[(fn@EYE>.01)|((fn@MOON>.01) if cull!='eye' else (fn@ry(14).T@EYE>.01)|(fn@ry(-14).T@EYE>.01))]; F=F[(V[F][:,:,1].max(1)>-.02)]; parts=[]
         else: F=F[np.linalg.norm(np.cross(V[F[:,1]]-V[F[:,0]],V[F[:,2]]-V[F[:,0]]),axis=1)>1e-12] if not s.skinned else F
         used,inv=np.unique(F,return_inverse=True); 
         if len(used)<len(V): V,N,U,B,W=V[used],N[used],U[used],B[used],W[used]; F=inv.reshape(F.shape)
+        if cull=='eye':
+            _,one,inv=np.unique(np.round(np.concatenate([V*2000,N*60,U*16],1)).astype(int),axis=0,return_index=True,return_inverse=True); V,N,U,B,W=V[one],N[one],U[one],B[one],W[one]; F=inv.reshape(-1)[F]
         lo=V.min(0);hi=V.max(0);sc=np.maximum(hi-lo,1e-6); sk=s.skinned
         h=json.dumps(dict(nv=len(V),ni=int(F.size),lo=[round(float(x),5) for x in lo],size=[round(float(x),5) for x in sc],bones=s.bones if sk else [],parts=parts if sk else [])).encode(); h+=b' '*(-len(h)%4)
         with open(D+f'mesh/{s.name}.kmsh','wb') as o:
