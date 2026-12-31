@@ -455,6 +455,10 @@ impl Smoke {
             return None;
         }
         let mut i = self.playing.then(|| self.bot.think(1.0 / 60.0, c, h, m))?;
+        let t = self.t;
+        if let Some(w) = self.video.as_mut().and_then(|v| v.walks(t, c, h, m)) {
+            return Some(w);
+        }
         if self.ring_in < self.hush {
             // (Nothing else in hand just before.)
             (i.attack, i.skill, i.toll) = (false, None, self.ring_in <= 0.0);
