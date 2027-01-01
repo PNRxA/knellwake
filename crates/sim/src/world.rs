@@ -684,7 +684,8 @@ impl World {
             return Err(No::Unable);
         }
         let foes = self.runs.get(&p.area).map_or(&[][..], |r| &r.foes);
-        let near = |f: &Foe| f.awake && f.pos.dist(p.pos) < PEACE;
+        // (Whoever is led somewhere, or helps, is no reason to stay.)
+        let near = |f: &Foe| f.awake && !f.friend_of_players() && f.pos.dist(p.pos) < PEACE;
         if foes.iter().any(near) {
             Err(No::Fighting)
         } else {

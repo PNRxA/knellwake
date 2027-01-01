@@ -226,7 +226,11 @@ impl Smoke {
                 ..Tour::default()
             };
         } else if x.t > 60.0 {
-            let s = format!("no way to {} within a minute, now in {here:?}", a.def.key);
+            let near = Self::awake(g);
+            let s = format!(
+                "no way to {} within a minute, now in {here:?}; awake there: {near:?}",
+                a.def.key
+            );
             return self.end(g, Err(s));
         } else if x.t > 8.0 && here == Some(a.def.id) && g.going.is_none() && g.loaded.is_none() {
             // Already there: nothing to load.
@@ -238,6 +242,14 @@ impl Smoke {
             };
         }
         self.tour = Some(x);
+    }
+
+    /// Who is awake in this area: kind, place, and how far from the hero.
+    fn awake(g: &Game) -> Vec<(u8, V2, f32)> {
+        let Some(r) = &g.run else { return vec![] };
+        let all = r.session.mirror.foes.values().filter(|f| !f.is_calm());
+        all.map(|f| (f.snap.kind, f.pos, f.pos.dist(r.hero.pos)))
+            .collect()
     }
 
     /// Every waystone burns for whoever goes on this tour.

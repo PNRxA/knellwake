@@ -194,3 +194,56 @@ fn a_guest_goes_through_every_door_as_the_host_does() {
     }
     assert!(n >= 24, "{n}");
 }
+
+/// From every waystone one gets to the next, in any part of the story, once no enemy is near. Whoever is led somewhere and stands beside it
+/// is no enemy: the Grey Cloak waits ten metres from the first stone of the undercroft, and kept everybody there.
+#[test]
+fn one_gets_away_from_every_waystone() {
+    let c = Content::game().unwrap();
+    let mut all = Save::default();
+    let areas: Vec<_> = c
+        .areas
+        .iter()
+        .filter(|a| c.released(a.def.act) && !a.def.waypoints.is_empty())
+        .collect();
+    for a in &areas {
+        let groups = (0..a.def.groups.len()).fold(0u32, |b, i| b | 1 << i);
+        all.quiet.push((0, a.def.id, groups));
+    }
+    let mut held = vec![];
+    // (With nothing done of the story; and with all that comes before this area.)
+    for before in [false, true] {
+        let mut save = all.clone();
+        for a in &areas {
+            let mut t = Table::with(c.clone(), 5);
+            t.world.begin(&save);
+            let id = t.join("Ada");
+            t.players[0].passive = true;
+            for b in &areas {
+                t.world
+                    .open_ways(&[(b.def.id, (1 << b.def.waypoints.len()) - 1)]);
+            }
+            let home = areas[usize::from(a.def.id == areas[0].def.id)].def.id;
+            for (i, w) in a.def.waypoints.iter().enumerate() {
+                let way = i as u8;
+                let area = a.def.id;
+                t.world.handle(id, ClientMsg::Travel { area, way });
+                t.run(1.5, |_| false);
+                assert_eq!(t.players[0].mirror.area.area, area, "{}", a.def.key);
+                let to = ClientMsg::Travel { area: home, way: 0 };
+                t.world.handle(id, to);
+                t.run(0.5, |_| false);
+                if t.players[0].mirror.area.area != home {
+                    held.push(format!("{}/{}", a.def.key, w.key));
+                    break;
+                }
+            }
+            if before {
+                for e in a.def.events.iter().filter(|e| e.story && !e.side) {
+                    save.story.insert(format!("{}/{}", a.def.key, e.key), 1);
+                }
+            }
+        }
+    }
+    assert!(held.is_empty(), "nobody gets away from {held:?}");
+}
