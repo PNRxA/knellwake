@@ -1143,7 +1143,7 @@ impl KnellDemo {
             .area
             .as_ref()
             .and_then(|a| a.spawn("boss"))
-            .unwrap_or(V3::ZERO)
+            .unwrap_or_else(|| place_of(&self.args))
             + V3::new(-0.5, 0.0, 2.2);
         let script = vec![
             (0.0, Do::Go(-2.9, 2.4)),

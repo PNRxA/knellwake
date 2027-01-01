@@ -41,6 +41,9 @@ pub struct Features {
     /// middle, radius
     #[serde(default)]
     roses: Vec<[f32; 3]>,
+    /// middle, radius: a round of worn stones, laid like a table for seven
+    #[serde(default)]
+    plates: Vec<[f32; 3]>,
     /// middle, and size if it is another than usual
     #[serde(default)]
     ledgers: Vec<Vec<f32>>,
@@ -1120,6 +1123,9 @@ impl Painter {
         for r in &self.recipe.features.roses {
             c.rose(r[0], r[1], r[2]);
         }
+        for r in &self.recipe.features.plates {
+            c.plate(r[0], r[1], r[2]);
+        }
         if !self.recipe.indoors {
             c.growth();
             c.mounds();
@@ -2112,6 +2118,119 @@ impl Canvas<'_> {
         }
     }
 
+    /// A floor laid like a table, by hand and long ago: rings of stones round a middle, and in one of them a hollow for each of seven
+    /// bowls. No joint runs true, some stones have sunk, some have gone, and then one sees what lies there otherwise.
+    fn plate(&mut self, cx: f32, cz: f32, big: f32) {
+        use std::f32::consts::TAU;
+        /// where a ring ends (shares of the radius), and how many stones it has
+        const RINGS: [(f32, f32); 5] = [
+            (0.15, 1.0),
+            (0.39, 9.0),
+            (0.62, 17.0),
+            (0.89, 21.0),
+            (1.0, 31.0),
+        ];
+        const SEATS: f32 = 7.0;
+        let Some(part) = self.part(cx - big, cz - big, cx + big, cz + big) else {
+            return;
+        };
+        let seed = hash(self.p.recipe.seed, cx as i32, cz as i32, 130);
+        let line = 1.25 / PX;
+        let disc = self.mask(part, |i, j| {
+            let k = j * BW + i;
+            let (x, z) = (self.x(i) - cx, self.z(j) - cz);
+            x.hypot(z) < big * (1.0 - 0.05 * self.n2[k])
+        });
+        for j in disc.y.clone() {
+            for i in disc.x.clone() {
+                if !disc.has(i as i32, j as i32) {
+                    continue;
+                }
+                let k = j * BW + i;
+                let (sx, sz) = self.strays(k);
+                let (x, z) = (self.x(i) - cx + sx / PX, self.z(j) - cz + sz / PZ);
+                let (r, a) = (x.hypot(z), z.atan2(x));
+                let q = (r / big).min(0.999);
+                let n = RINGS.iter().position(|e| q < e.0).unwrap_or(4);
+                let (from, to) = (if n == 0 { 0.0 } else { RINGS[n - 1].0 }, RINGS[n].0);
+                // (the stones of a ring are not equally long)
+                let many = RINGS[n].1;
+                let u = (a / TAU + 0.37 * n as f32).rem_euclid(1.0) * many;
+                let u = u + 0.16 * (u * TAU * 2.0 / many * 3.0).sin();
+                let of = u.rem_euclid(many).floor();
+                let mut dice = Dice::new(seed, n as i32, of as i32, 131);
+                let (fate, tone) = (dice.unit(), dice.pick(&[-0.55, -0.2, 0.0, 0.25, 0.5]));
+                // a stone that has gone: the edge before all, hardly any in the middle
+                if fate < [0.0, 0.03, 0.05, 0.05, 0.20][n] {
+                    continue;
+                }
+                // how far to the next joint, and on which side it lies
+                let (near, far) = ((q - from) * big, (to - q) * big);
+                let (left, right) = (u - u.floor(), 1.0 - (u - u.floor()));
+                let arc = r * TAU / many;
+                let (c, s) = (a.cos(), a.sin());
+                let mut edge = (far, c, s);
+                if n > 0 {
+                    for e in [(near, -c, -s), (left * arc, s, -c), (right * arc, -s, c)] {
+                        if e.0 < edge.0 {
+                            edge = e;
+                        }
+                    }
+                }
+                let way = self.trodden(k);
+                let sunk = fate > 0.92;
+                let blot = (self.n1[k] - 0.5) * 2.2 + (self.n3[k] - 0.5) * 1.1;
+                let mut l = 2.75 + self.p.recipe.pale * 0.7 + tone - 0.7 * f32::from(sunk);
+                l = if way > 0.0 { trod(l, way, 3.9) } else { l } + blot * (0.55 - 0.25 * way);
+                let lit = -0.45 * edge.1 - 0.90 * edge.2;
+                let mut ramp = self.p.ink.stone;
+                if edge.0 < line {
+                    l = 0.6;
+                    if self.n3[k] > 0.56 && way < 0.5 {
+                        ramp = self.p.ink.moss;
+                        l = 1.7;
+                    }
+                } else if edge.0 < line * if sunk { 3.4 } else { 2.1 } {
+                    l += if sunk { -1.3 * lit } else { lit } * (1.0 - 0.4 * way);
+                }
+                if n == 3 {
+                    // the hollows: dark where the rim throws its shade, pale opposite
+                    let b = (a / TAU * SEATS + 0.25).rem_euclid(1.0) - 0.5;
+                    let seat = (a / TAU * SEATS + 0.25).floor() as i32;
+                    let b = b * TAU / SEATS;
+                    let (dx, dz) = (q * b.cos() - 0.755, q * b.sin());
+                    let d = dx.hypot(dz);
+                    let lost = hash(seed, seat, 0, 132).is_multiple_of(5) && self.n2[k] > 0.47;
+                    if d < 0.098 && !lost {
+                        // (back to the directions of the picture: where in the hollow are we)
+                        let (ox, oz) = (c * dx - s * dz, s * dx + c * dz);
+                        let to_light = (-0.45 * ox - 0.90 * oz) / 0.098;
+                        ramp = self.p.ink.stone;
+                        l = if d > 0.098 - line * 1.3 / big {
+                            0.7 + 2.9 * f32::from(to_light < -0.3)
+                        } else {
+                            1.75 - 1.15 * to_light + blot * 0.3
+                        };
+                    }
+                }
+                if n == 0 && (q - 0.105).abs() < line * 0.6 / big {
+                    l = 0.9;
+                }
+                self.ramp[k] = ramp;
+                self.lev[k] = l.clamp(0.2, 5.6);
+                self.wet[k] = 128;
+            }
+        }
+        for (x, z, lean, long) in [
+            (-0.46, -0.70, 0.55, 0.95),
+            (0.38, -0.52, -0.35, 0.80),
+            (0.05, 0.10, 0.8, 0.60),
+        ] {
+            let (x, y) = (self.i(cx + x * big), self.j(cz + z * big));
+            self.crack(&disc, x, y, lean, (long * big * PZ) as i32, seed);
+        }
+    }
+
     /// Edges go under earth, moss sits in the joints, gardens are turf between their paths.
     fn growth(&mut self) {
         let ink = self.p.ink;
@@ -2638,7 +2757,9 @@ mod tests {
         let worn = Painter::of_area("gatehouse");
         assert!(worn.recipe.worn.is_some());
         let books = Painter::of_area("scriptorium");
-        for p in [painter(), worn, of(OPEN), books, fields, sea] {
+        let hall = Painter::of_area("high_table");
+        assert!(!hall.recipe.features.plates.is_empty());
+        for p in [painter(), worn, of(OPEN), books, hall, fields, sea] {
             let canvas = |x, z| match (&p.recipe.land, &p.recipe.shore, &p.levels) {
                 (Some(l), ..) => p.by_day(l, x, z),
                 (_, Some(s), Some(l)) => p.at_the_sea(s, l, x, z),
@@ -2650,6 +2771,9 @@ mod tests {
             } else if p.recipe.shut {
                 // (carpets, boards and the joists behind a wall)
                 (12, 17)
+            } else if !p.recipe.features.plates.is_empty() {
+                // (the round at the foot of the hall)
+                (16, 24)
             } else {
                 (0, 0)
             };
