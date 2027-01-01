@@ -179,12 +179,16 @@ fn sources() -> Vec<Source> {
         for (dir, names) in [
             ("data", &["key", "name", "line"][..]),
             ("recipes", &["name", "line"]),
-            ("assets/areas", &["title"]),,
+            ("assets/areas", &["title"]),
         ] {
             let path = format!("godot/{dir}/{}.json", a.def.key);
             if root().join(&path).exists() {
                 let mut texts = vec![];
                 fields(&json(&path), names, &mut texts);
+                // (Small rooms have no title in their looks.)
+                if texts.is_empty() && dir == "assets/areas" {
+                    continue;
+                }
                 add(&path, texts, &["toll"]);
             }
         }
