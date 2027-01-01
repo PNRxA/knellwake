@@ -183,7 +183,7 @@ The Gatehouse, in the same way, 28 places all over it (three candles lit on the 
 
 
 ## Rooms built by hand (`tools/artgen/halls.py`)
-The insides of act 1: the Gatehouse is a room of this sort, the Cloister (below) is built with the same parts; the Scriptorium follows.
+The insides of act 1: the Gatehouse is a room of this sort, the Cloister and the Scriptorium (below) are built with the same parts.
 - **A room is a line in `ROOMS`**, and `area.py` then puts up that instead of bays: `pieces` (what stands round it), `open` (edges that get field stones and fences; where a door of the map is, nothing), `beams`, `swap` (what its things are made of),
   `floors` (other floors within one), `ways`, `spots`, `candles`. The game's data know nothing of it: nobody, no step and no solid line moves, so saves do not either.
 - **Walls come in stretches, not in bays** (`Stretch`): five to nine metres as one mesh, out of `plaster`, `planks`, `masonry`, `window`, `shelf`, `joists`, `post`, `brace`, `plate`, bent as a whole by `settled`. Two that lean against each other are two houses that
@@ -210,6 +210,22 @@ Pale stone, arcades, moonlight: hewn stones set by hand, every face a little out
 - The moon falls through the arches of the courts (`windows`), and finds more of the ground than elsewhere (`MOON`).
 
 Far, 91 places all over the map, before: 71 + 38 draws and 196 000 + 185 000 triangles on average, 404 000 + 666 000 at the dearest of them; now 69 + 37 draws and 159 000 + 45 000, 192 000 + 101 000 at the dearest. Reduced flash in two fights there: at most 5.6 % raw, 6.6 % still over 0.1 s. A square of its ground takes 16 ms instead of 12 (median), the slowest 28 as before.
+
+## The Scriptorium (`tools/artgen/stacks.py`)
+A great library gone quiet and hungry: shelves that sag and lean, timber and plaster between them, warm islands of candles in brown dark.
+- **`bay`** is one stand of shelves with a fate (`full`, `thin`, `bare`, `fallen`, `bowls`, `burnt`); `books_`, `free_`, `rack`, `side_`, `low_` put them together to stretches of 2.3 to 6.7 m. A book is one face, a little crooked, and its upper edge, with the dark
+  behind it; they come in sets, and lean into the gaps. Three bays cost 1 300 to 2 600 triangles instead of 12 000.
+- `lay` follows the edge of the ground as in the Cloister, with pieces of its own, and puts heaps of books into the steps that are left over (one mesh, turned any way, so that the engine draws them in one call). `standing` makes the free walls:
+  seen from the front shelves back to back, seen along them either racks or desks of chained books. `tools/maps/gaps.py scriptorium` looks at all of it.
+- **Each room has one thing** (`rooms`): bowls in line round a candle and sandals in two rows at the door; shelves that lean on each other like dominoes; footprints of ink and pages on a line in the copying hall; a kettle with bindings in it in the bindery;
+  trees that bear pages in the garden under the open roof; charred shelves; the valley with its seven tables on one hide; the desk on legs of books, with every book on the laying of tables open before it; shelves of bowls before the stair.
+  Between them `strew` lays one of five low things wherever a picture would show only boards.
+- `HOLES`: where the ceiling has come down there is moonlight, rubble, and rain (`dry` is the rest of the room).
+- **Its own shade**: `"palette": "ramps_books"` (`BOOKS` in `palette.py`): the dark end of wood, earth, stone and leather is brown there, not blue. Strong red is left to the warden and the warnings: carpets on a `worn` map are faded brown and threadbare where
+  people walk, and behind the walls of a room that is `shut` one sees joists in the dark, not land.
+- What is lower than 0.62 m here, and the lamps, throw no shadow (`flat` in `view/area.rs`): half of the draw calls of the shadow map.
+
+@@COST@@
 
 ## Things that break (`tools/artgen/breakprops.py`, `view/breaks.rs`)
 What stands is one mesh below 1.45 m; struck, it leans; broken, one flat mesh lies in its place until the place begins anew, and 5 to 14 bits fly for a second or two (`Fx::toss`, never more than 110 in the air).

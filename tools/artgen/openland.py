@@ -318,8 +318,8 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
     if name=='scriptorium':          # lamps on long chains, where nothing else gives light
         for _ in range(int(WX*WZ/14)):
             x,z=X0+r.uniform(3,WX-3),Z0+r.uniform(3,WZ-3)
-            if walkm(x,z)<1.4 or any((x-l['p'][0])**2+((z-l['p'][2])*1.1)**2<7.2**2 for l in lights) or stacks.open_to_the_sky(x,z): continue
-            put('lamp_hang',x,z,0,1,1,1,0); lights.append(dict(p=[round(x,2),1.7,round(z,2)],r=4.5,s=2.8,k=1,cast=1,flick=1))
+            if walkm(x,z)<1.4 or any((x-l['p'][0])**2+((z-l['p'][2])*1.1)**2<7.9**2 for l in lights) or stacks.open_to_the_sky(x,z): continue
+            put('lamp_hang',x,z,0,1,1,1,0); lights.append(dict(p=[round(x,2),1.7,round(z,2)],r=4.9,s=2.8,k=1,cast=1,flick=1))
     for q in place:                  # a candle on every desk
         if q[0]=='candle_stand': lights.append(dict(p=[q[1],1.1,round(q[2]+.15,2)],r=2.6,s=2.6,k=1,cast=0,flick=1))
         if q[0]=='writing_desk': lights.append(dict(p=[round(q[1]+.5,2),1.2,round(q[2]+.2,2)],r=2.0,s=2.5,k=1,cast=0,flick=1))

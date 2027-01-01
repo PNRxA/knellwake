@@ -446,9 +446,9 @@ def innards(m):                          # what was between the covers: nobody c
 import props,placeprops,cloisters as _c
 THINGS=dict(sc_desk=desk,sc_desk_b=lambda m:desk(m,1),sc_desk_c=lambda m:desk(m,2),sc_desk_d=lambda m:desk(m,3),sc_lamp=lamp,sc_lamp_b=lambda m:lamp(m,1),sc_stand=stand_wax,sc_stand_b=lambda m:stand_wax(m,1),sc_post=post,sc_post_b=lambda m:post(m,1),sc_post_c=lambda m:post(m,2),sc_tower=tower,sc_tower_b=lambda m:tower(m,1),sc_tower_c=lambda m:tower(m,2),sc_case=case,sc_fall=fall,sc_fall_b=lambda m:fall(m,1),sc_master=master,sc_kettle=kettle,sc_bind=binders,sc_bind_b=lambda m:binders(m,1),
  sc_ceiling=ceiling,sc_ceiling_b=lambda m:ceiling(m,1),sc_tree=tree,sc_tree_b=lambda m:tree(m,1),sc_chart=chart,sc_opened=opened,sc_soles=soles,sc_gap=gap,sc_tally=tally,sc_flat=flat,sc_sleeper=sleeper,sc_trail=trail,sc_queue=queue,sc_prints=prints,sc_drift=drift,sc_innards=innards,sc_globe=crooked(placeprops.great_globe,3601,.05,.03,0.),sc_press=crooked(placeprops.book_press,3603,-.05,.04,6.),sc_brazier=crooked(props.brazier,3605,.04,.02,0.),sc_barrel=crooked(placeprops.barrel,3607,.05,.03,0.),sc_coffin=crooked(props.coffin,3609,.0,.03,0.),
- sc_heap=lambda m:heap(m,2601),sc_heap_b=lambda m:heap(m,2609,(.75,.55),.36,17,2),sc_heap_c=lambda m:heap(m,2617,(1.2,.65),.50,32,4))
+ sc_heap=lambda m:heap(m,2617,(1.0,.66),.44,30,3))
 # ---------------------------------------------------------------------------------------------------------------- round the ground of the map
-NORTH=dict(sc_books_a=3,sc_books_b=3,sc_books_c=2,sc_books_d=2,sc_books_e=.6,sc_books_f=.6,sc_win=2.2,sc_notes=1.3,sc_door=1.2,sc_nook=1.3,sc_broken=.5)      # how often
+NORTH=dict(sc_books_a=3,sc_books_b=3,sc_books_c=2,sc_books_d=2,sc_books_e=.6,sc_books_f=.6,sc_win=2.2,sc_notes=1.3,sc_door=1.2,sc_nook=1.3,sc_broken=.5,sc_low_c=.25,sc_side_l2=.2,sc_side_r2=.2)      # how often
 def dealt(L,of,r,last,much=None):        # pieces that together are as long as L, no kind twice within three
     out=[]; left=L
     while left>1.1 or not out:
@@ -468,11 +468,11 @@ def lay(A_,at,rect,put,cluster,doors=(),wins=None,lights=None,seed=61):
             into=max(float(at(*(a+(b-a)*k))) for k in np.linspace(.08,.92,max(3,int(L/.3)))); a,b=[p+m*float(np.clip(into+.12,-.3,1.3)) for p in(a,b)]      # (behind every corner of the ground)
             c=(a+b)/2; kind='north' if m[1]<-.52 else 'south' if m[1]>.60 else 'side'; burnt=near(A_,*c,'burnt_stacks')<19
             if kind=='north':
-                of=[k for k in NORTH if k!='sc_broken' or r.random()<.5] if solid(c,m,5.0) else ['sc_low','sc_low_b','sc_low_c']
+                of=[k for k in NORTH if k[:6] not in('sc_low','sc_sid') and (k!='sc_broken' or r.random()<.5)] if solid(c,m,5.0) else ['sc_low','sc_low_b','sc_low_c']
                 if burnt and of[0]!='sc_low': of=['sc_broken','sc_char_a','sc_char_b','sc_nook']
             else: of=['sc_low','sc_low_b','sc_low_c'] if kind=='south' else ['sc_side_l','sc_side_l2'] if m[0]<0 else ['sc_side_r','sc_side_r2']
             if t[0]<0 and kind!='side': a,b,t=b,a,-t
-            seen={k for k,x,z in put_ if np.hypot(x-c[0],z-c[1])<17}; few=[k for k in of if k not in seen]; of=few if any(WIDE[k]<=L*1.15 for k in few) else of; names,s=dealt(L,of,r,last,NORTH); u=0.
+            seen={k for k,x,z in put_ if np.hypot(x-c[0],z-c[1])<17}; few=[k for k in of if k not in seen]; of=few if any(WIDE[k]<=L*1.15 for k in few) else of; names,s=dealt(L,of,r,last if kind=='north' else [],NORTH); u=0.
             for k in names:
                 w=WIDE[k]*s; p=a+t*(u+w/2)+m*(.42 if kind=='north' else 0); u+=w
                 if any(min(d[0],d[2])-.8<p[0]<max(d[0],d[2])+.8 and min(d[1],d[3])-.8<p[1]<max(d[1],d[3])+.8 for d in doors): continue
@@ -490,8 +490,8 @@ def lay(A_,at,rect,put,cluster,doors=(),wins=None,lights=None,seed=61):
     left=over&(deep>.20); D=np.where(left,deep,0); n=0
     while True:
         j,i=np.unravel_index(int(D.argmax()),D.shape); v=D[j,i]
-        if v<.42: break
-        gx,gz=X0+(i+.5)*q,Z0+(j+.5)*q; y,x_=np.ogrid[0:D.shape[0],0:D.shape[1]]; D[np.hypot(x_-i,(y-j)*1.25)*q<1.9]=0; k=('sc_heap','sc_heap_b','sc_heap_c')[int(r.integers(3))]; s=round(float(np.clip(v/.62,.62,1.15)),2); put(k,gx,gz,int(r.integers(-30,31))+180*int(r.integers(2)),s,round(s*r.uniform(.9,1.3),2),s); n+=1
+        if v<.70: break
+        gx,gz=X0+(i+.5)*q,Z0+(j+.5)*q; y,x_=np.ogrid[0:D.shape[0],0:D.shape[1]]; D[np.hypot(x_-i,(y-j)*1.25)*q<3.1]=0; k='sc_heap'; s=round(float(np.clip(v/.62,.62,1.15)),2); put(k,gx,gz,int(r.integers(360)),s,round(s*r.uniform(.9,1.35),2),round(s*r.uniform(.85,1.2),2)); n+=1      # (one mesh, turned any way: the engine draws them in one call)
     print(len(put_),'stretches to the north,',n,'heaps')
 def standing(x0,z0,x1,z1,t,seed=0):      # shelves that stand free: (mesh, x, z, yaw, sx, sy, sz, height) ...
     L=np.hypot(x1-x0,z1-z0); a,b=A((x0,z0),float),A((x1,z1),float); d=(b-a)/L; r=RNG(int(abs(x0*7+z0*13+x1))+seed); out=[]; up=abs(d[0])<.60; burnt=np.hypot((x0+x1)/2-122,(z0+z1)/2-76)<17
