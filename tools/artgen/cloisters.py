@@ -29,7 +29,7 @@ def ashlar(m,a,b,y0,top,seed,z=0.,tone=0.,ramps=PALE,big=1.,skip=None,deep=.34,m
     if back:                            # the dark in the joints
         n=max(1,round((b-a)/.28)); us=np.linspace(a,b,n+1); ys=np.arange(y0,H+.01,.28); ys=ys if len(ys)>1 else A([y0,y0+.28]); P=A([[(u,y,z-.03) for u in us] for y in ys])
         patches(m,P,[[1 if (ys[j]+.42)<top((us[i]+us[i+1])/2) and not(skip and skip((us[i]+us[i+1])/2,(ys[j]+ys[j+1])/2)) else None for i in range(n)] for j in range(len(ys)-1)],lambda k:('wall',-1.6),(0,0,1),9)
-def column(m,x,y0,y1,r,w=.13,z=-.12,tone=1.0,cap=True,lean=0.):          # round, on a worn base, a bell of plain leaves above it
+def column(m,x,y0,y1,r,w=.13,z=-.12,tone=1.0,cap=True,lean=0.):          # round, on a worn base, a cup of plain leaves above it
     k=r.uniform(.92,1.1); X=lambda y:x+lean*(y-y0); n=7
     m.add(ell((x,y0+.05,z),(w*1.55,.07,w*1.55),(0,r.uniform(-9,9),r.uniform(-4,4)),pw=3.,nu=8,nv=4),'statue',bias=tone+.1); top=y1-(.20 if cap else 0); q=(y0+top)/2+r.uniform(-.15,.15)
     m.add(tube([(X(y0),y0+.06,z),(X(q),q,z),(X(top),top,z)],[w*k,w*k*.94,w*k*.90],n),'statue',bias=tone); m.add(tube([(X(q),q-.012,z),(X(q),q+.012,z)],[w*k*1.01]*2,n),'wall',bias=-.3)

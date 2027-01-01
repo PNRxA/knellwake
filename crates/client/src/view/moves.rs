@@ -133,8 +133,8 @@ pub enum Act {
     Ram,
     /// what hangs from his hands goes down
     DropWeight,
-    /// bell and buoy round him
-    Clang,
+    /// the whole cask round him
+    Slop,
     /// a rope of weed
     ThrowRope,
     /// hand over hand
@@ -260,7 +260,7 @@ impl Act {
         Act::Stroke,
         Act::Ram,
         Act::DropWeight,
-        Act::Clang,
+        Act::Slop,
         Act::ThrowRope,
         Act::HaulRope,
         Act::HookSwing,
@@ -366,7 +366,7 @@ impl Act {
             ("oarsman", "stroke") => Act::Stroke,
             ("oarsman", "ram") => Act::Ram,
             ("buoyman", "weight") => Act::DropWeight,
-            ("buoyman", "clang") => Act::Clang,
+            ("buoyman", "slop") => Act::Slop,
             ("wrackman", "tie") => Act::ThrowRope,
             ("wrackman", "haul") => Act::HaulRope,
             ("wrackman", "hook") => Act::HookSwing,
@@ -455,7 +455,7 @@ pub enum Cue {
     Anchor,
     /// and tears it open on its way back: length
     Furrow(f32),
-    /// her bell sounds
+    /// what is in the copper, or in the cask, boils over
     Call,
     /// rooks fly up from her (or come home)
     Rooks(bool),
@@ -572,7 +572,7 @@ pub fn get(a: Act) -> &'static Move {
         Act::Stroke => &T_STROKE,
         Act::Ram => &T_RAM,
         Act::DropWeight => &T_DROPWEIGHT,
-        Act::Clang => &T_CLANG,
+        Act::Slop => &T_SLOP,
         Act::ThrowRope => &T_THROWROPE,
         Act::HaulRope => &T_HAULROPE,
         Act::HookSwing => &T_HOOKSWING,
@@ -798,7 +798,7 @@ static T_RAM: Move = beast(
     &[(1.18, Cue::Pierce(3.0)), (1.22, Cue::Splash(10))],
 );
 static T_DROPWEIGHT: Move = beast(1.1, 2.0, &[(1.1, Cue::Call)]);
-static T_CLANG: Move = beast(
+static T_SLOP: Move = beast(
     1.0,
     1.9,
     &[

@@ -363,8 +363,8 @@ impl Fx {
             }
             Cue::Call => {
                 let h = f.bone(super::super::clips::Bone::Head).origin;
-                self.rays(h, 12, 0.6, 1.9, 1.6, r.bronze, 0.35);
-                self.twinkle(h, 8, 0.8, r.gold);
+                self.splash(h, 16, 0.9, 3.4);
+                self.twinkle(h, 8, 0.8, r.white);
             }
             _ => return false,
         }
