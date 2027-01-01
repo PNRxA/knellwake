@@ -196,6 +196,8 @@ def rug(m):                              # round, or was meant to be: rags plait
     r=RNG(725); g=noise(726,1.); n=22; T=np.linspace(0,2*PI,n,endpoint=False); k=lambda t,q:q*(1+.085*g([np.cos(t),np.sin(t),0])+.02*g([3*np.cos(t),3*np.sin(t),q])); C=[('red',-1.1),('wicker',-1.0),('capeb',.0),('red',-.5),('sack',-1.),('plumcloth',-.5),('red',-.7)]; Q=np.linspace(1,0,8)
     for i,(c,b) in enumerate(C):
         V=[(1.34*k(t,q)*np.cos(t),.018+.006*i,.92*k(t,q)*np.sin(t)) for q in Q[i:i+2] for t in T]; F=[f for a in range(n) for f in([a,(a+1)%n,(a+1)%n+n],[a,(a+1)%n+n,a+n])]; raw(m,V,F,[c if r.random()>.10 else 'sack' for a in range(n) for _ in(0,1)],[b+r.choice((-.3,0,.25))+(.5 if 2<a<9 else 0) for a in range(n) for _ in(0,1)],(0,1,0))
+def rags(m):                             # all that lies on the floor of the Gatehouse, as one mesh: it costs one draw call instead of five. Round 12.3, 3.6
+    for of,x,z in((rug,13.6,.4),(runner,11.6,4.4),(lambda q:pallet_(q,'red',-1.,712),10.2,6.9),(lambda q:pallet_(q,'plumcloth',-.2,713),11.8,7.0),(lambda q:pallet_(q,'moss',-.1,714),13.4,6.9)): q=Model('q'); q.skinned=False; q.fit=lambda v,_=None,x=x,z=z:A(v,float)+A([x-12.3,0,z-3.6]); of(q); m.F+=[f+m.n for f in q.F]; m.V+=q.V; m.N+=q.N; m.U+=q.U; m.B+=q.B; m.W+=q.W; m.n+=q.n
 def crooked(of,seed,lean=.06,sag=.05,twist=6.):      # a thing that stood straight, as somebody would have made it who had no plane
     def b(m):
         g=noise(seed,1.3); h=noise(seed+1,1.1); R_=ry(RNG(seed).uniform(-twist,twist)); q=Model('q'); q.skinned=False
@@ -218,24 +220,26 @@ def well(m):                             # a ring of field stones that leans, a 
     timber(m,(-1.12,1.86,0),(1.18,2.0,0),.15,.14,(0,0,1),1.2,r=r,seg=4); m.add(tube([(.12,1.90,.04),(.10,.98,.10)],[.014]*2,4),'sack',bias=.6); m.add(tube([(.10,.70,.10),(.10,.98,.10)],[.11,.14],8),'wood',bias=1.2); m.add(ell((.10,.98,.10),(.11,.008,.11),nu=8,nv=3),'ink',bias=.4)
 MESHES=dict(gh_west=gh_west,gh_gable=gh_gable,gh_east=gh_east,gh_front=lambda:front('gh_front',(('stones',0,2.9),('door',2.9,4.7),('lit',4.7,7.3),('boards',7.3,8.9)),811,-.02),gh_front_b=lambda:front('gh_front_b',(('boards',0,2.1),('dark',2.1,4.6),('stones',4.6,6.9)),823,.03),gh_front_c=lambda:front('gh_front_c',(('lit',0,2.3),('stones',2.3,4.2),('dark',4.2,6.0)),837,-.03),
     gh_side=lambda:side('gh_side',12.3,641,((-6.0,1.45),(-3.4,1.0),(-.9,1.25),(1.9,.85),(4.0,1.15),(6.05,.95))),gh_side_b=lambda:side('gh_side_b',12.3,643,((-6.0,1.30),(-3.9,1.15),(-.6,.9),(1.4,1.2),(4.4,.8),(6.05,1.05))),gh_sill=lambda:sill('gh_sill',10.9,645),gh_sill_b=lambda:sill('gh_sill_b',4.2,647),gh_cheek=lambda:cheek('gh_cheek',3.5,651),beam_gate=beam_gate,beam_stump=beam_stump)
-THINGS=dict(gh_steps=treads,gh_hearth=hearth,gh_table=laid,gh_bench=hollow_bench,gh_bed=bed,gh_bed_b=lambda m:bed(m,1),gh_pallet=lambda m:pallet_(m,'red',-1.,712),gh_pallet_b=lambda m:pallet_(m,'plumcloth',-.2,713),gh_pallet_c=lambda m:pallet_(m,'moss',-.1,714),gh_runner=runner,gh_board=side_board,gh_basket=empty_basket,gh_well=well,gh_rug=rug,**{'gh_'+k:crooked(getattr(homeprops,f),n,*a) for k,f,n,*a in(('shelf','osk_shelf',750,-.07,.06,2),('tools','tool_wall',752,.0,.10,0),('wax','wax_table',753,.03,.06,5),('workbench','workbench',754,.04,.07,5),('manger','manger',755,.05,.06,3))})
+THINGS=dict(gh_steps=treads,gh_hearth=hearth,gh_table=laid,gh_bench=hollow_bench,gh_bed=bed,gh_bed_b=lambda m:bed(m,1),gh_rags=rags,gh_board=side_board,gh_basket=empty_basket,gh_well=well,**{'gh_'+k:crooked(getattr(homeprops,f),n,*a) for k,f,n,*a in(('shelf','osk_shelf',750,-.07,.06,2),('tools','tool_wall',752,.0,.10,0),('wax','wax_table',753,.03,.06,5),('workbench','workbench',754,.04,.07,5),('manger','manger',755,.05,.06,3))})
 # ================================================================================================================ the rooms
 # pieces: mesh, x, z, yaw, and from which height up it hides somebody; x is its middle. swap: what things are made of here. beams: as `homes`. worn: where feet go, and how far
 ROOMS=dict(gatehouse=dict(
-    pieces=[('gh_west',7.7,-4.14),('gh_gable',13.65,-4.16),('gh_east',20.45,-4.14),('gh_side',4.84,2.05),('gh_side_b',24.18,2.05),('gh_sill',10.45,8.28),('gh_sill_b',22.05,8.28),('gh_cheek',15.68,10.1),('gh_cheek',20.32,10.1),('gh_steps',18,9.9),('oh_bowls',12.1,12.9,-2),('oh_sacks',24.6,26.1,20),('tuft',1.0,12.7),('tuft',20.9,12.6),('stones',8.9,12.7,40),('tuft',25.3,23.6),('stones',1.0,19.4,70),
+    pieces=[('gh_west',7.7,-4.14),('gh_gable',13.65,-4.16),('gh_east',20.45,-4.14),('gh_side',4.84,2.05),('gh_side_b',24.18,2.05),('gh_sill',10.45,8.28),('gh_sill_b',22.05,8.28),('gh_cheek',15.68,10.1),('gh_cheek',20.32,10.1),('gh_steps',18,9.9),('gh_rags',12.3,3.6),('oh_bowls',12.1,12.9,-2),('oh_sacks',24.6,26.1,20),('tuft',1.0,12.7),('tuft',20.9,12.6),('tuft',25.3,23.6),
         ('gh_front_b',3.1,11.84),('gh_front',11.0,11.82),('gh_front_c',23.35,11.84)],
     open=[(-.28,12.2,-.28,28),(26.28,12.2,26.28,28),(-.2,28.28,26.2,28.28)], candles=[(25.66,16.8,3,.26),(.36,21.6,4,.26),(16.4,10.9,3,.2)],
     floors=[((12.5,-4,15.6,-2.1),'slab')],     # (flags before the fire)
     ways=[((6,27.6),(18,10),2.3),((25.6,20.5),(18,10),2.1),((18,10),(14.4,-.9)),((18,10),(17,-.2)),((18,10),(9.6,3.9)),((9.6,.8),(13.6,-1.4)),((18,10),(20.6,15.2)),((6,27.6),(6.4,16),1.9),((18,12.4),(10.5,12.7)),((13,22),(18,12))],
     spots=[(14,-1.6,1.5),(17,-.5,1.0),(9,3.5,1.5),(20.7,15.3,1.4),(18.2,18.3,1.0),(10.45,12.7,1.1),(13,20.2,2.0),(6,27.4,1.7),(25.4,20.5,1.7),(7.4,7.3,1.0),(18,8.2,1.3)],
     beams=[('beam_gate',14.5,1.2,0,1),('beam_stump',14.5,7.7,0,1)],
-    swap=dict(hearth='gh_hearth',trestle_table='gh_table',pallet=[('gh_bed',180),('gh_bed_b',172)],rug='gh_rug',osk_shelf='gh_shelf',tool_wall='gh_tools',wax_table='gh_wax',workbench='gh_workbench',manger='gh_manger',trough='oh_trough',bench='gh_bench',basket='gh_basket',runner='gh_runner',dresser='gh_board',bedroll='gh_pallet',bedroll_b='gh_pallet_b',bedroll_c='gh_pallet_c',well='gh_well')))
+    swap=dict(hearth='gh_hearth',trestle_table='gh_table',pallet=[('gh_bed',180),('gh_bed_b',172)],rug='',osk_shelf='gh_shelf',tool_wall='gh_tools',wax_table='gh_wax',workbench='gh_workbench',manger='gh_manger',trough='oh_trough',bench='gh_bench',basket='gh_basket',runner='',dresser='gh_board',bedroll='',bedroll_b='',bedroll_c='',well='gh_well')))
 def swap(name,place):                    # what the things of the map are made of here: another mesh, several in turn, each with a turn of its own
     n={}
     for p in place:
         to=ROOMS[name]['swap'].get(p[0]); k=p[0]
         if isinstance(to,list): to=to[n.get(k,0)%len(to)]; n[k]=n.get(k,0)+1
+        if to=='': p[0]=''            # (a part of something else now)
         if to: p[0],p[3]=(to,p[3]) if isinstance(to,str) else (to[0],(p[3]+to[1])%360)
+    place[:]=[p for p in place if p[0]]
 def walks(geo,links,wide=1.5,q=.25):       # where feet go: the shortest ways between places, round everything solid, and a little off the walls. Gives lines with their breadth
     import heapq
     W=np.concatenate([np.array(p['poly']) for p in geo['walk']]); X0,Z0=W.min(0)-.5; n,m=((W.max(0)+.5-[X0,Z0])/q).astype(int)+1; z,x=np.mgrid[0:m,0:n]; x=X0+(x+.5)*q; z=Z0+(z+.5)*q; ok=np.zeros((m,n),bool)
@@ -283,7 +287,7 @@ def put_up(name,geo,runs,put,cluster):     # everything round the ground of a ma
             if any(min(a,c)-.9<x<max(a,c)+.9 and min(b,d)-.9<z<max(b,d)+.9 for a,b,c,d,_ in doors): continue      # (a door stands there, and brings its own piers)
             if upright: put('oh_wall' if r.random()<.6 else 'oh_wall_b',x+r.normal(0,.04),z,90+r.uniform(-3,3),L/n/2.25*1.02,r.uniform(.95,1.2),.9)
             else:
-                k+=1; stone_=k%3==1; put(('oh_wall','oh_wall_b')[k%2] if stone_ else ('oh_fence','oh_fence_b','oh_fence_c')[int(r.integers(3))],x,z+r.normal(0,.04),r.uniform(-3,3),L/n/2.25*1.03,r.uniform(.60,.72) if stone_ else r.uniform(.80,1.),.8 if stone_ else 1)
+                k+=1; stone_=k%3==1; put(('oh_wall','oh_wall_b')[k%2] if stone_ else ('oh_fence','oh_fence_b')[int(r.integers(2))],x,z+r.normal(0,.04),r.uniform(-3,3),L/n/2.25*1.03,r.uniform(.60,.72) if stone_ else r.uniform(.80,1.),.8 if stone_ else 1)
     for c in R.get('candles',()): cluster(*c)
 if __name__=='__main__':
     import sys

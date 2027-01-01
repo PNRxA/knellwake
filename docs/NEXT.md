@@ -57,8 +57,10 @@ Lych Lane nearly all A, the Almonry mixed, its far end mostly B. A fight among B
   The piece `farm` is still what the map tool lays out; `farm_now` takes its place at the end.
 * **The rest of the Lych Lane is done**: eight houses more, among them the first two ruins, before the last bend; field-stone walls; the barn yard and the garden. Open: a walk through it by hand.
 * **The Almonry is done**: 39 houses where its long rows were, whole in the west, fallen in towards the cloister, halls without roofs, and hunger wherever one looks. Open: a walk through it by hand;
-  whether it is too dark now that most windows are. Next: the insides of Gatehouse, Cloister and Scriptorium.
-* Gatehouse: bent beams, uneven plaster, worn floor. Cloister and Scriptorium: worn floor, uneven stone, things that tell of people.
+  whether it is too dark now that most windows are.
+* **The Gatehouse is done** (docs/STYLE.md, "Rooms built by hand"): three crooked houses joined, a beam across that gives way, a floor worn where people walk, a table laid with empty bowls, and the yard with the front of the same house. Nothing solid and nobody has
+  moved. Open: a walk through it by hand; whether the beam is in the way of anybody's eye; the lanterns, the anvil and the candle frame are still the old, straight ones.
+* **Next: Cloister and Scriptorium**, with the same tools (`tools/artgen/halls.py`): worn floor, uneven stone, things that tell of people. Both are fought in: after the floor, first of all a fight under a beam, with its warnings, has to be looked at.
 * Houses solid, together with fault 2. Wall and roof are parts of their own, so that only what hides somebody fades.
 * 8 to 10 houses, none beside its twin. Fewer triangles than in the draft (twice those of today), simpler ones for shadows.
 * Soon and cheap: floors without an even grid, smoke from lived-in chimneys, no more square orange and blue chimneys, a light at the end of each lane.
