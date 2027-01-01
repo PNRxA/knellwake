@@ -328,7 +328,7 @@ place("inner_gate",["alms","end"],16,{"fire":[-8,7],"fight":[[1,4,7]],"exit":[[0
 
 # ---- The cloister: the four courts that were there first, now one landmark in the middle ------------
 def old_abbey():
-    """Takes the courts of tools/maps/old, without the last one (which is the belfry's), and puts
+    """Takes the courts of tools/maps/old, without the last one (which is the high court's), and puts
     buildings where there was nothing between them."""
     here=__file__.rsplit("/",1)[0]
     a=json.load(open(here+"/old/cloister.json")); looks=json.load(open(here+"/old/cloister_looks.json"))
