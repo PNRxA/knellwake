@@ -464,7 +464,7 @@ HOMES=dict(
  oh_alms=lambda n:long(n,W=8.2,D=3.9,he=1.95,rise=2.25,seed=302,lit=(1,0,1),door_u=.34,dormer=.30,lean=.02,hood=True,ivyside=1,chim=.36,give=.68),
  oh_bake=lambda n:long(n,W=8.8,D=4.0,he=1.9,rise=1.9,seed=318,lit=(1,1,0),roof='shingle',door_u=.16,dormer=0,lean=-.02,hood=False,ivyside=-1,chim=.05,shed=(1,8.8,-.4,-3.0,1.6,1.9,1.3,431,'stones','shingle')),
  oh_wide=lambda n:long(n,W=6.6,D=3.8,he=1.72,rise=2.2,seed=333,lit=(0,1,0),door_u=.44,dormer=.24,lean=.04,hood=True,ivyside=1,chim=-.36),
- oh_slim=lambda n:gable(n,W=3.3,D=3.7,he=2.0,up=1.1,rise=2.3,seed=347,j=.28,lit=(0,1),roof='shingle',lean=.05,ivyside=1,flue=0,door_at=2.35,shed=(1,3.3,-.5,-2.8,1.5,1.9,1.2,441,'boards','thatch')),
+ oh_slim=lambda n:gable(n,W=3.3,D=3.7,he=2.0,up=1.1,rise=2.3,seed=347,j=.28,lit=(0,1),roof='shingle',lean=-.04,ivyside=1,flue=0,door_at=2.35,shed=(1,3.3,-.5,-2.8,1.5,1.9,1.2,441,'boards','thatch')),
  oh_fallen_b=lambda n:fallen(n,W=6.2,D=3.8,he=1.7,rise=1.8,seed=358,gap=(.14,.50),lean=.04,roof='shingle',door_u=.78,sag=.6,wallof='stones',ivyside=1),
  oh_torn_b=lambda n:torn(n,W=3.8,D=3.9,he=1.9,up=.9,rise=2.1,seed=371,lean=.05,roof='shingle',ivyside=-1),
  oh_shell_b=lambda n:shell(n,W=5.8,D=3.9,he=1.7,rise=1.5,seed=383,lean=-.03,door_u=.72))

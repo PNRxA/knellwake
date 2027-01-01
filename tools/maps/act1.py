@@ -214,7 +214,7 @@ def lay_almonry():
     p=plot("upper",(64,61),("oh_wide",64.4,60.7,-4,-1)); p.thing("oh_oven",60.15,61.0,.8,12); p.lies("oh_sacks_b",67.9,61.9,-20); p.done()
     p=plot("green",(47,57),("oh_far",47.0,57.4,6)); p.lies("oh_steps",48.2,58.6,-8); p.done()
     # where bread was given out: the hatch is open, the tray is empty, and the line of bowls still waits before it
-    p=Plot("alms_hatch",(66,91)); p.home("oh_alms",65.8,91.55,0); p.wall(57,91,61.5,91); p.wall(70.1,91,75,91); p.lies("oh_bowls",65.3,97.7,82); p.lies("oh_bowls_b",70.6,96.2,35); p.lies("oh_sacks",62.0,92.9,15); p.lies("tuft",70.6,92.0,40); p.done()
+    p=Plot("alms_hatch",(66,91)); p.home("oh_alms",65.8,91.55,-1.5); p.wall(57,91,61.5,91); p.wall(70.1,91,75,91); p.lies("oh_bowls",65.3,97.7,82); p.lies("oh_bowls_b",70.6,96.2,35); p.lies("oh_sacks",62.0,92.9,15); p.lies("tuft",70.6,92.0,40); p.done()
     # the long table of the poor, under the open sky: the first thing one sees beyond the gate
     p=Plot("alms_table",(34,124)); p.thing("oh_board",34.6,124.4,.5,-7,[2.5,0],True); p.spot("earth",34.6,124.8,3.9,1.5,651); p.lies("oh_bowls_b",30.6,122.9,-38); p.lies("oh_sacks_b",38.3,122.8,40); p.done()
     p=plot("lane",(73,82),("oh_slim",72.6,82.2,-6)); p.fence((75.6,82.0),(78.8,81.2)); p.fence((67.2,83.2),(70.0,82.6)); p.done()
@@ -234,7 +234,7 @@ def lay_almonry():
     p=plot("vale",(82,44),("oh_low",82.6,44.5,-5)); p.lies("oh_bowls_b",80.8,46.6,15); p.done()
     p=plot("top",(98,28),("oh_tall",98.2,28.6,6,-1)); p.lies("oh_steps",99.0,29.8,8); p.done()
     # --- the bakers' house, with the great oven before it: its fire is the last one that burns
-    p=Plot("alms_bakers",(132,18)); p.mass("thicket",(125,15),(139,15),(139,20.2),(125,20.2)); p.home("oh_bake",131.6,20.85,0); p.lies("oh_sacks",138.9,21.9,-12); p.lies("tuft",126.0,21.3,0); p.done()
+    p=Plot("alms_bakers",(132,18)); p.mass("thicket",(125,15),(139,15),(139,20.2),(125,20.2)); p.home("oh_bake",131.6,20.85,1.5); p.lies("oh_sacks",138.9,21.9,-12); p.lies("tuft",126.0,21.3,0); p.done()
     # --- the far half
     p=Plot("alms_copse",(132,104)); p.mass("thicket",(122,104),(122,108),(124,108),(124,110),(128,110),(128,108),(130,108),(130,106),(132,106),(132,104),(136,104),(136,106),(140,106),(140,104),(142,104),(142,100),(140,100),(140,98),(128,98),(128,100),(126,100),(126,102),(124,102),(124,104)); p.home("oh_torn_b",126.0,110.4,-6); p.home("oh_fallen_b",137.6,106.4,5); p.spot("earth",126.4,111.6,2.8,1.0,661); p.spot("earth",137.4,107.8,3.3,1.0,662); p.lies("tuft",123.4,111.2,10); p.lies("stones",140.9,107.4,40); p.done()
     p=plot("brewers",(148,109),("oh_barn",148.4,111.9,-4)); p.thing("oh_oven",143.35,111.3,.8,-10); p.done()
