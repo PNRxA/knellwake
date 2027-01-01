@@ -82,6 +82,7 @@ evenly and slowly after a beginning are voices, thumps and the hum, each one not
 
 **How clear the full bowl is.** Measured, not guessed: a fight mixed from the game's own files at its own levels (one warden, four or five enemies, music; and the same 1.6 times as dense), the cue laid into it at 60 places, band by band
 against what masks it. The bell that was here before stood 10.8 dB above the mask (median; 6.0 dB in the worst tenth) for 0.33 s, and was heard clearly in 88 % of the places. `bowl/full` stands 16.4 dB above it (11.9) for 0.70 s, in 100 %.
+In a take of the game itself (two wardens, the cloister, with its music) it stood 19 to 24 dB above what else was heard, five times; the fights were thin at those moments.
 In the same way, old and new: Feast 28 and 34 dB, Pouring 25 and 23, friend pointing 11 and 15, turning tide 14 and 16, level up 21 and 20, downed 21 and 18, novice 28 and 18, rare drop 10 and 12, relic 15 and 18.
 
 ## Telegraphs

@@ -2875,14 +2875,14 @@ impl Smoke {
                 self.end(g, Err(s));
             }
             _ if won => {
-                // (Whoever begins in act 2 does not meet the gaunt and the Wheelbearer any more.)
+                // (Whoever begins in act 2 does not meet the Wheelbearer any more, and may begin behind the wall of straw.)
                 let first = [
                     "hero/hit_bone",
                     "gaunt/telegraph",
                     "penitent/telegraph",
                     "wheelbearer/intro",
                     "wheelbearer/telegraph",
-                    "world/gate",
+                    "world/fire_start",
                     "music/cloister_explore",
                     "music/cloister_combat",
                     "music/wheelbearer",
@@ -2893,7 +2893,7 @@ impl Smoke {
                     "bowl/full",
                     "bowl/pour",
                     "old_harrow/stamp",
-                    "world/fire_start",
+                    "world/gate",
                     "world/gust",
                     "music/victory",
                 ];

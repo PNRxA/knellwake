@@ -2487,6 +2487,12 @@ impl Stage {
                     d.key.starts_with("shrine_") && on
                 };
                 let nth = (0..area.def.events.len()).filter(lit).count();
+                // (The last place of a task is done in the same moment as the task, and is heard as well.)
+                let last = sounds::of_point(&e.key, e.points.len());
+                let last = last.filter(|_| state == EventState::Done);
+                if let Some(s) = last {
+                    self.hear(s, 1.0, None);
+                }
                 let s = if e.key.starts_with("shrine_") && state == EventState::Done {
                     ["step/shrine_1", "step/shrine_2", "step/shrine_3"][nth.clamp(1, 3) - 1]
                 } else if dry_cup {
