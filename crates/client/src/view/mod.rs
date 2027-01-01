@@ -31,6 +31,7 @@ pub mod figure;
 mod flora;
 pub mod fx;
 mod ground;
+pub use ground::lay_down_brushes;
 mod hens;
 mod homes;
 pub mod hud;

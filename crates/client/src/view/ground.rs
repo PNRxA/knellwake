@@ -31,6 +31,23 @@ fn desk(s: &Shared) -> std::sync::MutexGuard<'_, Desk> {
     s.0.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
+/// All threads that may still paint. Nobody waits for one that is no longer needed, but the engine must not unload this library under it.
+static HANDS: Mutex<Vec<std::thread::JoinHandle<()>>> = Mutex::new(Vec::new());
+
+/// At the very end: lets whoever still paints finish their square. (Never longer than two seconds.)
+pub fn lay_down_brushes() {
+    let hands = std::mem::take(&mut *HANDS.lock().unwrap_or_else(PoisonError::into_inner));
+    let end = std::time::Instant::now() + std::time::Duration::from_secs(2);
+    for h in hands {
+        while !h.is_finished() && std::time::Instant::now() < end {
+            std::thread::sleep(std::time::Duration::from_millis(1));
+        }
+        if h.is_finished() {
+            h.join().ok();
+        }
+    }
+}
+
 /// The threads and what they have painted. Knows nothing of the engine.
 pub struct Studio {
     painter: Arc<LazyLock<Painter, Make>>,
@@ -66,7 +83,7 @@ impl Studio {
     fn hire(&self, threads: usize) {
         for _ in 0..threads {
             let (p, shared) = (self.painter.clone(), self.shared.clone());
-            std::thread::spawn(move || {
+            let hand = std::thread::spawn(move || {
                 LazyLock::force(&p);
                 loop {
                     let mut d = desk(&shared);
@@ -87,6 +104,9 @@ impl Studio {
                     d.done.push((s, b));
                 }
             });
+            let mut all = HANDS.lock().unwrap_or_else(PoisonError::into_inner);
+            all.retain(|h| !h.is_finished());
+            all.push(hand);
         }
     }
     /// Begins with what one sees on arriving at `at`, while everybody is still somewhere else.
