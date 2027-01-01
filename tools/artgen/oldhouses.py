@@ -380,7 +380,7 @@ def holed(a,b,seed,t0=-.1,t1=.86,ease=.10):        # a roof that has fallen in b
     e=noise(seed,2.1); return lambda x,t:t0<t<t1+.10*e([x*6,2,0]) and a-ease*(1-t)+.07*e([1,t*6,0])<x<b+ease*(1-t)+.07*e([5,t*6,3])
 def void(m,x0,x1,z,h,back=1.5):                    # the dark behind a gap, and a little floor before it
     raw(m,[(x0,.0,z-back),(x1,.0,z-back),(x1,h,z-back),(x0,h,z-back)],[[0,1,2],[0,2,3]],'ink',.7,(0,0,1)); raw(m,[(x0,.07,z),(x1,.07,z),(x1,.07,z-back),(x0,.07,z-back)],[[0,1,2],[0,2,3]],'earth',-1.7,(0,1,0))
-def rubble(m,x,z,rx_,rz_,h,n,seed,ramps=('stone','wall','stone','sack')):      # a slope of what has come down, stones and two or three beams in it
+def rubble(m,x,z,rx_,rz_,h,n,seed,ramps=('stone','wall','wall')):      # a slope of what has come down, stones and two or three beams in it
     r=RNG(seed); g=noise(seed,2.); T=np.linspace(0,2*PI,10); Q=(0,.4,.75,1); P=A([[[x+rx_*q*np.cos(t),h*(1-q)**1.15*(1+.2*g([q*2,t,0]))-.02*(q==1),z+rz_*q*np.sin(t)] for t in T] for q in Q]); V,F,C=cells(P); raw(m,V,F,'earth',[-1.1+.4*((j*7+i*3)%3) for j,i in C],(0,1,.3))
     for _ in range(n):
         t,q=r.uniform(0,2*PI),np.sqrt(r.random()); s=r.uniform(.09,.20)*(1.2-.5*q); stone(m,(x+rx_*q*np.cos(t),h*(1-q)**1.15+s*.2,z+rz_*q*np.sin(t)),(s*r.uniform(.9,1.5),s*.7,s),r,r.choice(ramps),r.choice((-1.2,-.7,-.3,.1)),50,6,4)

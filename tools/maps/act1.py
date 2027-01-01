@@ -195,7 +195,7 @@ def lay_lane():
     # the first house that the silence has been in: its roof lies in it, and nobody has carried a stone away
     p=Plot("plot_hill",(113,37)); p.home("oh_fallen",113.4,38.0,-6); p.spot("earth",113.6,39.4,3.4,1.2,161); p.spot("grass",111.0,39.0,1.0,.5,162); p.fence((118.4,39.6),(121.0,41.4)); p.lies("oh_sacks_b",110.8,39.6,-30); p.lies("stones",116.9,39.4,10); p.lies("tuft",110.0,38.9,0); p.lies("tuft",117.4,38.7,60); p.done()
     # and by the last bend one that is half gone
-    p=Plot("plot_bend",(100,29)); p.home("oh_torn",100.4,29.8,-8); p.spot("earth",100.8,31.3,3.0,1.1,171); p.lies("bones",104.0,31.4,0); p.lies("stones",103.8,30.0,70); p.lies("tuft",97.9,30.7,30); p.done()
+    p=Plot("plot_bend",(100,29)); p.home("oh_torn",100.4,29.8,-8); p.spot("earth",100.8,31.3,3.0,1.1,171); p.lies("stones",103.8,30.0,70); p.lies("tuft",97.9,30.7,30); p.done()
     # the barn yard of the farm: a floor of clay, swept to the last grain, and a rack without a blade
     p=Plot("plot_barnyard",(23,101)); p.spot("mud",23.6,102.4,2.5,1.7,181); p.lies("oh_threshing",23.6,102.4,6); p.thing("oh_rack",16.9,100.6,.45,-10,[.75,0],True); p.lies("tuft",18.9,101.0,0); p.lies("stones",26.6,104.4,15); p.done()
 lay_lane()
