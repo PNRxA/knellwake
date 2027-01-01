@@ -183,7 +183,7 @@ The Gatehouse, in the same way, 28 places all over it (three candles lit on the 
 
 
 ## Rooms built by hand (`tools/artgen/halls.py`)
-The insides of act 1. The Gatehouse is the first; Cloister and Scriptorium follow with the same tools.
+The insides of act 1: the Gatehouse is a room of this sort, the Cloister (below) is built with the same parts; the Scriptorium follows.
 - **A room is a line in `ROOMS`**, and `area.py` then puts up that instead of bays: `pieces` (what stands round it), `open` (edges that get field stones and fences; where a door of the map is, nothing), `beams`, `swap` (what its things are made of),
   `floors` (other floors within one), `ways`, `spots`, `candles`. The game's data know nothing of it: nobody, no step and no solid line moves, so saves do not either.
 - **Walls come in stretches, not in bays** (`Stretch`): five to nine metres as one mesh, out of `plaster`, `planks`, `masonry`, `window`, `shelf`, `joists`, `post`, `brace`, `plate`, bent as a whole by `settled`. Two that lean against each other are two houses that
@@ -191,11 +191,25 @@ The insides of act 1. The Gatehouse is the first; Cloister and Scriptorium follo
 - What lies on the floor and never hides anybody (rugs, sacks of straw) is one mesh (`rags`): one draw call, not five.
 - What is cut off so that one sees in (`side`, `sill`) ends raggedly: posts sawn at any height, stones, a plate with a length missing. `front` is the same house from its yard: a low front and a roof of slabs, no higher than the floor behind it allows
   (a metre of height covers 1.44 m).
+- **A beam lies over nothing that lives or is looked at** when one stands in the middle of the room: in the Gatehouse it bows round the dog's basket and has broken off before the beds.
 - **Beams** (`Beam`, names with `beam_`) are two parts of a `home`. They are thin, so they never cover "a good part" of anybody; they give way at a touch instead (`Veil::touches`), before whoever lives and before every rim of a warning, each half on its own.
   Their posts stand on the walls, outside of the ground one walks on.
 - **Worn floors** (`worn` in the recipe of the ground, `view/painter.rs`): `walks` finds the shortest ways between the places named in `ways`, round everything solid; there stones and boards are paler and smoother, and nothing grows. Joints wander by up to a quarter of a
   metre, one stone in nine has sunk in, one in seven is cracked, a board may have split. All of it in the painted square: no mesh, no draw call. A map without `worn` is painted to the pixel as before (`what_is_painted` prints a number for each map).
+  On an open map its ways are those of the map (`cloisters.worn`). `pale` in the same recipe makes slabs, cobbles and gravel so many steps lighter: only the Cloister has it.
 - `crooked(of, seed)` makes of a thing that stood straight one that somebody without a plane has made. `tools/maps/gaps.py <map>` looks at a room against the last commit, and whether a wall or post stands further in than feet are stopped.
+
+## The Cloister (`tools/artgen/cloisters.py`)
+Pale stone, arcades, moonlight: hewn stones set by hand, every face a little out of line (`ashlar`: two triangles for a face, two for its top, and the dark behind it).
+- **Nothing that stops feet has moved.** `lay` follows the edge of the ground, rounds its steps off towards the solid and puts up stretches along that line, turned as it runs: to the north arcades and walls, to the south and where the solid is thin what is no
+  higher than a hip (`low`), at the sides `along`. What is left over of a step gets fallen stone (`heap`). So a map laid out on a grid of 2 m no longer looks like one. `openland.py` asks for it instead of its own edges; `standing` makes of a free wall a broken arcade.
+- **`arcade`**: bays of their own breadth and height, each with a fate: `whole`, `open` (its crown is gone), `stub` (only columns), `blind` (walled up). Behind them the walk, its slates, rafters where they are gone. No stretch twice within 15 m, if there is another that fits.
+- **Houses** (`STONE`, `HOUSES`) are crooked houses of the same stone, all of them within what is solid on the map anyway.
+- `SWAP` says what the old things are made of here; `LEFT` what somebody has left: benches with two hollows, rows of bowls, sandals by a door; `strew` lays fallen arches and footings into the grass where nothing else would be seen. Names and strokes are scratched
+  into some walls, behind the arches of the refectory stands the long table with empty bowls. All that lies in the open is low enough to step over, and looks it.
+- The moon falls through the arches of the courts (`windows`), and finds more of the ground than elsewhere (`MOON`).
+
+Far, 91 places all over the map, before: 71 + 38 draws and 196 000 + 185 000 triangles on average, 404 000 + 666 000 at the dearest of them; now 69 + 37 draws and 159 000 + 45 000, 192 000 + 101 000 at the dearest. Reduced flash in two fights there: at most 5.6 % raw, 6.6 % still over 0.1 s. A square of its ground takes 16 ms instead of 12 (median), the slowest 28 as before.
 
 ## Things that break (`tools/artgen/breakprops.py`, `view/breaks.rs`)
 What stands is one mesh below 1.45 m; struck, it leans; broken, one flat mesh lies in its place until the place begins anew, and 5 to 14 bits fly for a second or two (`Fx::toss`, never more than 110 in the air).

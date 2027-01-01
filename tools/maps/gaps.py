@@ -16,10 +16,11 @@ def line(w,x,z): x0,z0,x1,z1,t=w; u=np.clip(((x-x0)*(x1-x0)+(z-z0)*(z1-z0))/max(
 def covers(s,x,z): return bool(inside(s["poly"],np.array(x),np.array(z))) if "poly" in s else line(s["wall"],x,z)<=0 if "wall" in s else np.hypot(x-s["circle"][0],z-s["circle"][1])<s["circle"][2]
 def shift(s,x,z): return {"poly":[[a+x,b+z] for a,b in s["poly"]]} if "poly" in s else {"wall":[s["wall"][0]+x,s["wall"][1]+z,s["wall"][2]+x,s["wall"][3]+z,s["wall"][4]]}
 def walls_within(name,room):       # what of a room built by hand stands where one can walk: its walls and posts, between a doorstep and the eaves
-    R=json.loads(subprocess.run([sys.executable,"halls.py","--room",name],cwd=HERE+"/../artgen",capture_output=True,check=True).stdout); bad=[]      # (asked from outside: both folders have a `kit`)
-    for m,x,z,*more in R:
+    R=json.loads(subprocess.run([sys.executable,"halls.py","--room",name],cwd=HERE+"/../artgen",capture_output=True,check=True).stdout); R=[(*r,1,1,1)[:7] if len(r)>3 else (*r,0,1,1,1) for r in R]; bad=[]      # (asked from outside: both folders have a `kit`)
+    if name=="cloister": R=[p for p in json.load(open(G+f"assets/gen/area/{name}/area.json"))["place"] if p[0].startswith(("cl_arc","cl_wall","cl_low","cl_along","cl_bones","cl_free")) and "down" not in p[0]]      # (its walls are laid by cloisters.py)
+    for m,x,z,yaw,sx,sy,sz,*_ in R:
         if m.startswith(("tuft","stones","oh_")): continue      # (low, one steps over it)
-        b=open(G+f"assets/gen/mesh/{m}.kmsh","rb").read(); n=int.from_bytes(b[4:8],"little"); h=json.loads(b[8:8+n]); v=np.frombuffer(b,"<u2",h["nv"]*3,8+n).reshape(-1,3)/65535*h["size"]+h["lo"]; a=np.radians(more[0] if more else 0); v=v[(v[:,1]>.3)&(v[:,1]<1.2)]
+        b=open(G+f"assets/gen/mesh/{m}.kmsh","rb").read(); n=int.from_bytes(b[4:8],"little"); h=json.loads(b[8:8+n]); v=np.frombuffer(b,"<u2",h["nv"]*3,8+n).reshape(-1,3)/65535*h["size"]+h["lo"]; a=np.radians(yaw); v=v*[sx,sy,sz]; v=v[(v[:,1]>.3)&(v[:,1]<1.2)]
         deep=max((room(x+np.cos(a)*p[0]+np.sin(a)*p[2],z-np.sin(a)*p[0]+np.cos(a)*p[2]) for p in v),default=0)
         if deep>.25: bad.append(f"{m} at {x}, {z} stands {deep:.2f} m within the ground")
     return bad
@@ -74,4 +75,4 @@ def look(name):
     bad+=[f"twins: {a[0]} at {a[1]:.0f}, {a[2]:.0f} and {b[1]:.0f}, {b[2]:.0f}" for i,a in enumerate(homes) for b in homes[:i] if a[0]==b[0] and abs(a[1]-b[1])<24 and abs(a[2]-b[2])<20]
     bad+=walls_within(name,lambda x,z:at(d1,x,z))
     print(f"{name}: {len(homes)} houses in {len(plots)} plots;",f"{len(bad)} faults" if bad else "every gap is wide enough, or shut"); [print("  ",b) for b in bad]; return not bad
-if __name__=="__main__": sys.exit(0 if all([look(n) for n in sys.argv[1:] or ("lych_lane","almonry","gatehouse")]) else 1)
+if __name__=="__main__": sys.exit(0 if all([look(n) for n in sys.argv[1:] or ("lych_lane","almonry","gatehouse","cloister")]) else 1)

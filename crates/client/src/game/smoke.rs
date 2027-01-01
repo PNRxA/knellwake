@@ -173,6 +173,8 @@ pub struct Smoke {
     kept: usize,
     tries: u8,
     frames_to_go: u8,
+    /// An enemy was too near for a skill to be changed.
+    beset: bool,
     /// The last seconds: when, how much was lost, and where one was.
     recent: VecDeque<(f32, f32, V2)>,
     gaps: VecDeque<(f32, f32)>,
@@ -419,6 +421,7 @@ impl Smoke {
             kept: 0,
             tries: 0,
             frames_to_go: 0,
+            beset: false,
             recent: VecDeque::new(),
             gaps: VecDeque::new(),
             placed: 0.0,
@@ -1783,9 +1786,21 @@ impl Smoke {
             85 => {
                 let h = g.run.as_ref().map(|r| &r.hero);
                 let there = h.is_some_and(|h| h.save.skills.slots[1] == 5);
-                ok(there, "A on a skill does not put it into the slot")?;
+                // (Whoever begins again beside an enemy may not change anything, and that is right.)
+                let quiet = g
+                    .run
+                    .as_ref()
+                    .is_some_and(|r| r.hero.may_change(&r.session.mirror));
+                self.beset = !there && !quiet;
+                ok(
+                    there || self.beset,
+                    "A on a skill does not put it into the slot",
+                )?;
                 let waits = h.is_some_and(|h| !h.ready(1));
-                ok(waits, "what has just come into a slot is ready")?;
+                ok(
+                    waits || self.beset,
+                    "what has just come into a slot is ready",
+                )?;
                 self.focus(g, "Shut Fast")?;
                 send(pad(A, true));
                 send(pad(A, false));
@@ -1793,7 +1808,7 @@ impl Smoke {
             86 => {
                 let h = g.run.as_ref().map(|r| &r.hero);
                 let there = h.is_some_and(|h| h.skill_in(1) == Some((5, 1)));
-                ok(there, "A on a variant does not choose it")?;
+                ok(there || self.beset, "A on a variant does not choose it")?;
                 self.shot("tab_skills_changed");
                 // (Not learned yet: nothing happens.)
                 self.focus(g, "Slammed Shut")?;
@@ -1803,7 +1818,7 @@ impl Smoke {
             87 => {
                 let h = g.run.as_ref().map(|r| &r.hero);
                 let still = h.is_some_and(|h| h.skill_in(1) == Some((5, 1)));
-                ok(still, "something that is not known was taken")?;
+                ok(still || self.beset, "something that is not known was taken")?;
                 self.shot("tab_skills_unknown");
                 self.focus(g, "Black Ribbon")?;
             }

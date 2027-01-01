@@ -121,3 +121,6 @@ The looks get a list `pieces`: which piece lies where (`at`, `mirrored`), so tha
 
 Ways in and out, gates that one could go round, ground that cannot be reached or where nothing happens, how far it is between fights, the tide (nobody trapped, every fight to be reached at some water), not more than three fights without a rest, something new often enough (`pace.rs`), and bots, alone and four. **What it cannot see: whether it is fun, and whether it looks like something.**
 Maps of rooms and passages are trees: they have no round ways.
+
+The ground is laid out in squares of 2 m, and its steps stop feet. What is seen there need not show them: `cloisters.lay` puts walls along the edge with its steps rounded off (docs/STYLE.md, "The Cloister"). `tools/maps/gaps.py cloister` names
+every wall that stands further in than feet are stopped; after a change of a recipe run `tools/artgen/area.py cloister.json`, and it. The houses of the Cloister stand in `HOUSES` of `cloisters.py`, by metres of the map: if its seed changes, they have to be placed anew.

@@ -120,6 +120,29 @@ pub struct Worn {
     spots: Vec<[f32; 3]>,
 }
 impl Worn {
+    /// Only what can be seen in this rectangle: a large map has many ways.
+    fn near(&self, lo: [f32; 2], hi: [f32; 2]) -> Self {
+        let touches = |p: &[f32; 2], r: f32| {
+            p[0] + r > lo[0] && p[0] - r < hi[0] && p[1] + r > lo[1] && p[1] - r < hi[1]
+        };
+        let mut lines = vec![];
+        for (l, wide) in &self.lines {
+            // (in pieces: of a long way only some are near)
+            for p in l.windows(2) {
+                let (a, b) = (p[0], p[1]);
+                let middle = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
+                let half = (a[0] - b[0]).hypot(a[1] - b[1]) * 0.5;
+                if touches(&middle, half + wide * 0.5) {
+                    lines.push((p.to_vec(), *wide));
+                }
+            }
+        }
+        let spots = self.spots.iter().filter(|s| touches(&[s[0], s[1]], s[2]));
+        Self {
+            lines,
+            spots: spots.copied().collect(),
+        }
+    }
     /// 0 never trodden .. 1 in the middle of the way
     fn at(&self, x: f32, z: f32) -> f32 {
         let to = |a: [f32; 2], b: [f32; 2]| {
@@ -164,6 +187,9 @@ pub struct Recipe {
     /// a floor that people have walked on for a few hundred years; maps without it are painted as ever
     #[serde(default)]
     worn: Option<Worn>,
+    /// so many steps lighter than elsewhere is what is laid and strewn here: slabs, cobbles, gravel
+    #[serde(default)]
+    pale: f32,
     /// what is solid in the middle of the ground
     #[serde(default)]
     holes: Vec<Vec<[f32; 2]>>,
@@ -1045,6 +1071,7 @@ impl Painter {
         if let Some(w) = &self.recipe.worn {
             let drift = noise(gx, gy, 130.0, seed ^ 0xA100, 2);
             let sway = noise(gx, gy, 170.0, seed ^ 0xB200, 2);
+            let w = w.near([c.x(0), c.z(0)], [c.x(BW - 1), c.z(BH - 1)]);
             c.worn = (0..BW * BH)
                 .map(|k| {
                     let much = w.at(c.x(k % BW), c.z(k / BW));
@@ -1223,6 +1250,7 @@ impl Canvas<'_> {
             })
             .collect();
         let ink = self.p.ink;
+        let pale = self.p.recipe.pale;
         let seed = self.p.recipe.seed;
         let mut lush: Vec<bool> = (0..BW * BH)
             .map(|k| self.n2[k] + 0.35 * self.n3[k] + (self.rich[k] - 0.5) * 0.9 > 0.70)
@@ -1279,10 +1307,10 @@ impl Canvas<'_> {
                         let big = 0.5 + 2.3 * h(35) - if d > -0.3 { 0.8 } else { 0.0 };
                         if dx.hypot(dy * 1.5) < big {
                             let lit = if dy < -0.4 { 0.9 } else { 0.0 };
-                            (ink.stone, 2.1 + 1.2 * h(36) + lit, 0)
+                            (ink.stone, 2.1 + 1.2 * h(36) + lit + pale, 0)
                         } else {
                             let deep = if self.n2[k] > 0.5 { 2.5 } else { 2.0 };
-                            (ink.earth, deep, 0)
+                            (ink.earth, deep + pale * 0.6, 0)
                         }
                     }
                     (Kind::Water, _) => (ink.water, 1.6, 255),
@@ -1876,7 +1904,7 @@ impl Canvas<'_> {
                         0.03,
                     )
                 {
-                    let l = r.pick(&[1.7, 2.1, 2.5, 3.0]);
+                    let l = r.pick(&[1.7, 2.1, 2.5, 3.0]) + p.recipe.pale;
                     self.lay(&m, l, id, if mossy < 0.5 { 0.35 } else { 0.0 }, 0.9);
                     if sunk {
                         self.sink(&m, 2);
@@ -1907,7 +1935,7 @@ impl Canvas<'_> {
                         0.05,
                     )
                 {
-                    let l = r.pick(&[2.1, 2.5, 2.5, 2.9, 3.3]);
+                    let l = r.pick(&[2.1, 2.5, 2.5, 2.9, 3.3]) + p.recipe.pale;
                     self.lay(&m, l, id, if mossy < 0.4 { 0.5 } else { 0.12 }, 1.0);
                     if sunk {
                         self.sink(&m, 4);
