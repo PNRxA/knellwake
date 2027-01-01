@@ -58,9 +58,14 @@ impl Character {
     }
 }
 
-/// Only what the fonts have, and not too long.
+/// Only what the fonts have.
+pub fn in_names(c: char) -> bool {
+    c.is_ascii_alphanumeric() || " -'àäèéêöü".contains(c)
+}
+
+/// Only what can be in a name, and not too long.
 pub fn tidy_name(typed: &str) -> String {
-    let ok = |c: &char| c.is_ascii_alphanumeric() || " -'àäèéêöü".contains(*c);
+    let ok = |c: &char| in_names(*c);
     let s: String = typed.trim_start().chars().filter(ok).take(16).collect();
     s.trim_end().to_owned()
 }

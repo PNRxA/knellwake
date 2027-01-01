@@ -71,6 +71,8 @@ graphics card, and the drawing cost of the new houses of act 1 at this distance.
 
 ## From before
 * Groups had it too easy: mended for packs (`docs/CONTENT.md`, "Packs for four"). At bosses four are as they were.
-* An on-screen keyboard for the pad (names, join codes); vibration that can be switched off.
+* **Playing by pad alone: done.** A keyboard on the screen for names, codes and gold (`logic/keyboard.rs`, `game/keys.rs`), vibration in three steps (the one table of strengths is in `logic/feel.rs`; only
+  `game/feel.rs` tells the engine), and `scripts/smoke.sh pad`, a part of `short`, which goes from the first start to joining with events of a pad only.
+  Open: a try by hand with real pads, above all whether the strengths are right, and on Windows and macOS.
 * Act 3 (branches `act3-later`, `act3-art-later`).
 * A menu for a warden's file kept aside; new tapes for `sight`; sounds not yet heard in the game: the Reeve's own toll, `step/clapper_1`, `thing/hurdle_rattle`.
