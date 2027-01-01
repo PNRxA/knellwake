@@ -20,10 +20,18 @@ pub enum Act {
     Roll,
     Shoot,
     Nova,
-    Toll,
+    Pour,
     Raise,
     /// a full turn with the blade held out
     Mow,
+    /// a coffin lid held up, for as long as it takes
+    Lid,
+    /// something thrown out with the whole arm
+    Throw,
+    /// a handful from the hip; again and again
+    Sow,
+    /// down on one knee, something set on the ground, and up
+    SetDown,
     // everybody
     Hit,
     Stagger,
@@ -108,6 +116,66 @@ pub enum Act {
     Startle,
     Feathers,
     Crow,
+    /// a windfall comes at one
+    Bump,
+    /// and goes to pieces
+    Burst,
+    /// a Toper swings his jug
+    JugSwipe,
+    /// and falls flat on whoever is there
+    Totter,
+    // Rowanfall and its rookery (beast/village.rs, beast/nest.rs)
+    /// both arms up: a pillar of salt
+    SaltRise,
+    /// oar over the head and down
+    Stroke,
+    /// all of them at once, oar levelled
+    Ram,
+    /// what hangs from his hands goes down
+    DropWeight,
+    /// the whole cask round him
+    Slop,
+    /// a rope of weed
+    ThrowRope,
+    /// hand over hand
+    HaulRope,
+    /// a boat hook, from the side
+    HookSwing,
+    /// a key into a lock that is somebody
+    KeyStab,
+    /// the whole ring, round
+    KeyRing,
+    /// a lock that nobody else sees
+    OpenSluice,
+    /// he whistles for his hands
+    PipeUp,
+    /// out of the wave and down
+    EelBite,
+    /// a neck that spits
+    EelSpray,
+    /// a hoop of him across the wall
+    EelCoil,
+    /// the Reeve's rod, flat
+    RodSweep,
+    /// he is there and holds one
+    Seize,
+    /// the pans fly round, then everything comes down
+    Reckon,
+    /// three knocks
+    Summons,
+    /// he counts, and sees nothing else
+    CountUp,
+    /// two pans, tipped out together
+    Collection,
+    RootCall,
+    Branches,
+    WingBlast,
+    SendBrood,
+    BigPeck,
+    BigFlap,
+    Heave,
+    /// a nest root falls in two and sinks
+    Split,
     // later in the cloister (beast/choir.rs)
     Alarm,
     Dig,
@@ -129,7 +197,7 @@ pub enum Act {
 }
 
 impl Act {
-    pub const BEASTS: [Act; 71] = [
+    pub const BEASTS: [Act; 105] = [
         Act::Peck,
         Act::Hop,
         Act::Flare,
@@ -184,6 +252,40 @@ impl Act {
         Act::Startle,
         Act::Feathers,
         Act::Crow,
+        Act::Bump,
+        Act::Burst,
+        Act::JugSwipe,
+        Act::Totter,
+        Act::SaltRise,
+        Act::Stroke,
+        Act::Ram,
+        Act::DropWeight,
+        Act::Slop,
+        Act::ThrowRope,
+        Act::HaulRope,
+        Act::HookSwing,
+        Act::KeyStab,
+        Act::KeyRing,
+        Act::OpenSluice,
+        Act::PipeUp,
+        Act::EelBite,
+        Act::EelSpray,
+        Act::EelCoil,
+        Act::RodSweep,
+        Act::Seize,
+        Act::Reckon,
+        Act::Summons,
+        Act::CountUp,
+        Act::Collection,
+        Act::RootCall,
+        Act::Branches,
+        Act::WingBlast,
+        Act::SendBrood,
+        Act::BigPeck,
+        Act::BigFlap,
+        Act::Heave,
+        Act::Split,
+        Act::Stagger,
         Act::Alarm,
         Act::Dig,
         Act::Spade,
@@ -256,6 +358,39 @@ impl Act {
             ("strawbeast", "startle" | "stampede") => Act::Startle,
             ("weathercock", "feathers") => Act::Feathers,
             ("weathercock", "crow") => Act::Crow,
+            ("windfall", "bump") => Act::Bump,
+            ("windfall", "burst") => Act::Burst,
+            ("toper", "swipe") => Act::JugSwipe,
+            ("toper", "fall") => Act::Totter,
+            ("salt_saint", "pillar") => Act::SaltRise,
+            ("oarsman", "stroke") => Act::Stroke,
+            ("oarsman", "ram") => Act::Ram,
+            ("buoyman", "weight") => Act::DropWeight,
+            ("buoyman", "slop") => Act::Slop,
+            ("wrackman", "tie") => Act::ThrowRope,
+            ("wrackman", "haul") => Act::HaulRope,
+            ("wrackman", "hook") => Act::HookSwing,
+            ("harbourmaster", "key") => Act::KeyStab,
+            ("harbourmaster", "ring_of_keys") => Act::KeyRing,
+            ("harbourmaster", "open") => Act::OpenSluice,
+            ("harbourmaster", "whistle") => Act::PipeUp,
+            ("eel_father", "bite") => Act::EelBite,
+            ("eel_father", "spray") => Act::EelSpray,
+            ("eel_father", "coil") => Act::EelCoil,
+            ("the_reeve", "rod") => Act::RodSweep,
+            ("the_reeve", "seize") => Act::Seize,
+            ("the_reeve", "reckoning") => Act::Reckon,
+            ("the_reeve", "summon") => Act::Summons,
+            ("the_reeve", "count") => Act::CountUp,
+            ("the_reeve", "collection") => Act::Collection,
+            ("mother_rook", "roots") => Act::RootCall,
+            ("mother_rook", "branches") => Act::Branches,
+            ("mother_rook", "wing") => Act::WingBlast,
+            ("mother_rook", "send") => Act::SendBrood,
+            ("mother_rook", "peck") => Act::BigPeck,
+            ("mother_rook", "flap") => Act::BigFlap,
+            ("nest_root", "heave") => Act::Heave,
+            ("nest_root", "split") => Act::Split,
             ("novice", "alarm") => Act::Alarm,
             ("delver", "dig") => Act::Dig,
             ("delver", "spade") => Act::Spade,
@@ -320,8 +455,8 @@ pub enum Cue {
     Anchor,
     /// and tears it open on its way back: length
     Furrow(f32),
-    /// her bell sounds
-    Toll,
+    /// what is in the copper, or in the cask, boils over
+    Call,
     /// rooks fly up from her (or come home)
     Rooks(bool),
     /// a sheaf goes up in flames
@@ -365,9 +500,13 @@ pub fn get(a: Act) -> &'static Move {
         Act::Roll => &ROLL,
         Act::Shoot => &SHOOT,
         Act::Nova => &NOVA,
-        Act::Toll => &TOLL,
+        Act::Pour => &POUR,
         Act::Raise => &RAISE,
         Act::Mow => &MOW,
+        Act::Lid => &LID,
+        Act::Throw => &THROW,
+        Act::Sow => &SOW,
+        Act::SetDown => &SET_DOWN,
         Act::Hit => &HIT,
         Act::Stagger => &STAGGER,
         Act::Kneel => &KNEEL,
@@ -425,6 +564,39 @@ pub fn get(a: Act) -> &'static Move {
         Act::Startle => &R_STARTLE,
         Act::Feathers => &R_FEATHERS,
         Act::Crow => &R_CROW,
+        Act::Bump => &O_BUMP,
+        Act::Burst => &O_BURST,
+        Act::JugSwipe => &O_SWIPE,
+        Act::Totter => &O_TOTTER,
+        Act::SaltRise => &T_SALTRISE,
+        Act::Stroke => &T_STROKE,
+        Act::Ram => &T_RAM,
+        Act::DropWeight => &T_DROPWEIGHT,
+        Act::Slop => &T_SLOP,
+        Act::ThrowRope => &T_THROWROPE,
+        Act::HaulRope => &T_HAULROPE,
+        Act::HookSwing => &T_HOOKSWING,
+        Act::KeyStab => &T_KEYSTAB,
+        Act::KeyRing => &T_KEYRING,
+        Act::OpenSluice => &T_OPENSLUICE,
+        Act::PipeUp => &T_PIPEUP,
+        Act::EelBite => &T_EELBITE,
+        Act::EelSpray => &T_EELSPRAY,
+        Act::EelCoil => &T_EELCOIL,
+        Act::RodSweep => &V_ROD,
+        Act::Seize => &V_SEIZE,
+        Act::Reckon => &V_RECKON,
+        Act::Summons => &V_SUMMONS,
+        Act::CountUp => &V_COUNT,
+        Act::Collection => &V_COLLECTION,
+        Act::RootCall => &V_ROOTS,
+        Act::Branches => &V_BRANCHES,
+        Act::WingBlast => &V_WING,
+        Act::SendBrood => &V_BROOD,
+        Act::BigPeck => &V_PECK,
+        Act::BigFlap => &V_FLAP,
+        Act::Heave => &V_HEAVE,
+        Act::Split => &V_SPLIT,
         Act::Dig => &C_DIG,
         Act::Spade => &C_SPADE,
         Act::Climb => &C_CLIMB,
@@ -601,6 +773,105 @@ static R_STARTLE: Move = beast(
 );
 static R_FEATHERS: Move = beast(0.8, 1.45, &[]);
 static R_CROW: Move = beast(1.2, 2.4, &[]);
+static O_BUMP: Move = beast(0.5, 1.0, &[(0.48, Cue::Dust(0.3))]);
+static O_BURST: Move = beast(0.3, 0.7, &[(0.29, Cue::Juice(16)), (0.30, Cue::Dust(0.5))]);
+static O_SWIPE: Move = beast(
+    0.85,
+    1.7,
+    &[(0.80, Cue::Cut(2.2, 0.9)), (0.86, Cue::Juice(6))],
+);
+static O_TOTTER: Move = beast(
+    1.0,
+    3.1,
+    &[
+        (0.99, Cue::Stamp(1.0)),
+        (1.0, Cue::Dust(1.4)),
+        (1.0, Cue::Straw(9)),
+        (1.02, Cue::Juice(12)),
+    ],
+);
+static T_SALTRISE: Move = beast(1.0, 1.9, &[(1.0, Cue::Dust(0.4))]);
+static T_STROKE: Move = beast(0.8, 1.5, &[(0.74, Cue::Chop(2.4)), (0.80, Cue::Splash(8))]);
+static T_RAM: Move = beast(
+    1.2,
+    2.2,
+    &[(1.18, Cue::Pierce(3.0)), (1.22, Cue::Splash(10))],
+);
+static T_DROPWEIGHT: Move = beast(1.1, 2.0, &[(1.1, Cue::Call)]);
+static T_SLOP: Move = beast(
+    1.0,
+    1.9,
+    &[
+        (0.94, Cue::Round(2.4, 1.0)),
+        (1.0, Cue::Call),
+        (1.0, Cue::Stamp(0.8)),
+    ],
+);
+static T_THROWROPE: Move = beast(0.9, 1.8, &[(0.9, Cue::Splash(8))]);
+static T_HAULROPE: Move = beast(1.0, 1.8, &[(1.0, Cue::Dust(0.8)), (1.0, Cue::Splash(8))]);
+static T_HOOKSWING: Move = beast(
+    0.8,
+    1.7,
+    &[(0.76, Cue::Cut(2.1, 0.9)), (0.8, Cue::Splash(6))],
+);
+static T_KEYSTAB: Move = beast(0.8, 1.7, &[(0.76, Cue::Pierce(3.2)), (0.8, Cue::Lane(3.6))]);
+static T_KEYRING: Move = beast(
+    1.2,
+    2.1,
+    &[
+        (0.80, Cue::Round(1.8, 2.2)),
+        (1.14, Cue::Round(3.2, 1.4)),
+        (1.2, Cue::Stamp(1.0)),
+        (1.2, Cue::Dust(2.4)),
+    ],
+);
+static T_OPENSLUICE: Move = beast(1.4, 2.0, &[(1.4, Cue::Stamp(0.6)), (1.4, Cue::Splash(16))]);
+static T_PIPEUP: Move = beast(1.2, 2.1, &[]);
+static T_EELBITE: Move = beast(1.1, 1.9, &[(0.10, Cue::Splash(20)), (1.1, Cue::Splash(24))]);
+static T_EELSPRAY: Move = beast(1.2, 2.1, &[(0.12, Cue::Splash(18)), (1.2, Cue::Splash(12))]);
+static T_EELCOIL: Move = beast(
+    1.4,
+    2.2,
+    &[
+        (0.2, Cue::Splash(20)),
+        (1.38, Cue::Splash(24)),
+        (1.42, Cue::Stamp(1.0)),
+    ],
+);
+static V_ROD: Move = beast(0.8, 1.7, &[(0.75, Cue::Cut(2.6, 1.0))]);
+static V_SEIZE: Move = beast(0.9, 2.4, &[(0.92, Cue::Dust(0.9))]);
+static V_RECKON: Move = beast(
+    1.4,
+    2.7,
+    &[
+        (1.30, Cue::Round(2.2, 1.9)),
+        (1.40, Cue::Stamp(1.0)),
+        (1.40, Cue::Dust(2.0)),
+    ],
+);
+static V_SUMMONS: Move = beast(
+    1.2,
+    2.0,
+    &[
+        (0.51, Cue::Stamp(0.4)),
+        (0.87, Cue::Stamp(0.4)),
+        (1.23, Cue::Stamp(0.4)),
+    ],
+);
+static V_COUNT: Move = beast(3.0, 3.5, &[]);
+static V_COLLECTION: Move = beast(1.6, 3.2, &[(1.60, Cue::Stamp(0.7)), (1.60, Cue::Dust(1.2))]);
+static V_ROOTS: Move = beast(1.2, 1.9, &[]);
+static V_BRANCHES: Move = beast(1.1, 2.0, &[(0.5, Cue::Straw(6)), (0.9, Cue::Straw(8))]);
+static V_WING: Move = beast(1.0, 2.0, &[(1.0, Cue::Dust(2.6))]);
+static V_BROOD: Move = beast(1.0, 1.8, &[]);
+static V_PECK: Move = beast(
+    0.7,
+    1.4,
+    &[(0.69, Cue::Pierce(3.2)), (0.70, Cue::Dust(0.6))],
+);
+static V_FLAP: Move = beast(1.2, 2.1, &[(1.2, Cue::Dust(3.0)), (1.2, Cue::Stamp(1.0))]);
+static V_HEAVE: Move = beast(1.1, 2.0, &[(1.1, Cue::Stamp(1.0)), (1.1, Cue::Dust(1.6))]);
+static V_SPLIT: Move = beast(0.1, 1.7, &[(0.05, Cue::Straw(10)), (0.6, Cue::Dust(1.0))]);
 static C_DIG: Move = beast(
     1.10,
     1.80,
@@ -681,11 +952,11 @@ static S_CAST: Move = beast(
     &[(0.95, Cue::Pierce(12.0)), (0.96, Cue::Anchor)],
 );
 static S_HAUL: Move = beast(0.8, 1.9, &[(0.82, Cue::Furrow(12.0))]);
-static S_CALL_WATER: Move = beast(1.6, 2.4, &[(0.8, Cue::Toll), (1.6, Cue::Toll)]);
+static S_CALL_WATER: Move = beast(1.6, 2.4, &[(0.8, Cue::Call), (1.6, Cue::Call)]);
 static S_SPOUTS: Move = beast(1.3, 2.0, &[(0.5, Cue::Splash(20)), (1.3, Cue::Splash(30))]);
 static S_BREAKER: Move = beast(1.2, 2.2, &[(0.5, Cue::Splash(20)), (1.2, Cue::Splash(44))]);
 static S_UNDERTOW: Move = beast(1.3, 2.2, &[(0.5, Cue::Splash(20)), (1.3, Cue::Splash(36))]);
-static S_DROWNED: Move = beast(1.2, 1.8, &[(0.5, Cue::Splash(16)), (1.2, Cue::Toll)]);
+static S_DROWNED: Move = beast(1.2, 1.8, &[(0.5, Cue::Splash(16)), (1.2, Cue::Call)]);
 static S_LASH: Move = beast(
     0.85,
     1.9,
@@ -698,7 +969,7 @@ static S_TIDE_FALL: Move = beast(
     &[
         (0.45, Cue::Stamp(1.0)),
         (0.5, Cue::Splash(40)),
-        (1.8, Cue::Toll),
+        (1.8, Cue::Call),
     ],
 );
 static KINDLE: Move = beast(
@@ -1184,8 +1455,8 @@ static NOVA: Move = Move {
     plant: true,
     cues: &[(0.90, Cue::Dust(1.4))],
 };
-/// the hand bell goes up, swings back behind the head and is rung with the whole body
-static TOLL: Move = Move {
+/// the bowl goes up from the belt, brim-full, over the head, and is emptied before the feet with the whole body
+static POUR: Move = Move {
     clip: "Idle",
     keys: &[(0.0, 0.2), (1.0, 0.6)],
     over: &[
@@ -1225,13 +1496,13 @@ static TOLL: Move = Move {
             Rot(UpperL),
             &[
                 z(0.0),
-                k(0.22, -60.0, 0.0, 20.0, Io),
-                k(0.40, -196.0, 0.0, 14.0, Io),
-                k(0.50, -86.0, 0.0, 6.0, In),
-                k(0.60, -112.0, 0.0, 6.0, Out),
-                k(0.70, -90.0, 0.0, 6.0, Io),
-                k(0.80, -104.0, 0.0, 6.0, Io),
-                z(1.1),
+                k(0.16, -40.0, 0.0, 14.0, Io),
+                k(0.34, -158.0, 0.0, 12.0, Io),
+                k(0.42, -160.0, 0.0, 12.0, Io),
+                k(0.50, -72.0, 0.0, 10.0, In),
+                k(0.66, -58.0, 0.0, 14.0, Out),
+                k(0.98, -62.0, 0.0, 14.0, Io),
+                z(1.22),
             ],
         ),
         (
@@ -1315,6 +1586,93 @@ static RAISE: Move = Move {
     len: 3.0,
     contact: 0.45,
     blend: 0.12,
+    two_hands: false,
+    ..PLAIN
+};
+
+static LID: Move = Move {
+    clip: "Idle_Shield",
+    keys: &[(0.0, 0.0), (2.4, 0.5)],
+    over: &[
+        (
+            Rot(Chest),
+            &[
+                z(0.0),
+                k(0.08, 14.0, 0.0, 0.0, Out),
+                k(2.4, 14.0, 0.0, 0.0, Lin),
+            ],
+        ),
+        (
+            Rot(UpperR),
+            &[
+                z(0.0),
+                k(0.08, -46.0, 0.0, 26.0, Out),
+                k(2.4, -46.0, 0.0, 26.0, Lin),
+            ],
+        ),
+        (
+            Rot(UpperL),
+            &[
+                z(0.0),
+                k(0.08, -50.0, 0.0, -20.0, Out),
+                k(2.4, -50.0, 0.0, -20.0, Lin),
+            ],
+        ),
+    ],
+    len: 2.4,
+    contact: 0.05,
+    blend: 0.05,
+    two_hands: false,
+    plant: false,
+    ..PLAIN
+};
+static THROW: Move = Move {
+    clip: "OverhandThrow",
+    keys: &[
+        (0.0, 0.10),
+        (0.18, 0.42),
+        (0.26, 0.66),
+        (0.40, 0.84),
+        (0.70, 1.25),
+    ],
+    len: 0.70,
+    contact: 0.24,
+    blend: 0.06,
+    two_hands: false,
+    cues: &[(0.24, Cue::Dust(0.5))],
+    ..PLAIN
+};
+static SOW: Move = Move {
+    clip: "Spell_Simple_Shoot",
+    keys: &[(0.0, 0.0), (0.12, 0.12), (0.24, 0.30), (0.50, 0.50)],
+    over: &[(
+        Rot(Chest),
+        &[
+            z(0.0),
+            k(0.10, 0.0, 26.0, 0.0, Io),
+            k(0.24, 8.0, -24.0, 0.0, Out),
+            z(0.50),
+        ],
+    )],
+    len: 0.50,
+    contact: 0.16,
+    blend: 0.06,
+    two_hands: false,
+    plant: false,
+    ..PLAIN
+};
+static SET_DOWN: Move = Move {
+    clip: "Fixing_Kneeling",
+    keys: &[
+        (0.0, 0.10),
+        (0.24, 0.70),
+        (0.42, 0.95),
+        (0.60, 4.30),
+        (0.85, 4.85),
+    ],
+    len: 0.85,
+    contact: 0.30,
+    blend: 0.08,
     two_hands: false,
     ..PLAIN
 };
@@ -1673,7 +2031,7 @@ static CHANT: Move = Move {
 const BACK: [f32; 3] = [0.0, 1.66, -0.40];
 const BACK_ROT: [f32; 3] = [-20.0, 0.0, 0.0];
 
-/// Kneels under the wheel, head down; a hand comes off the floor; he looks up into the light, stands and lets the wheel ring on the stones.
+/// Kneels under the wheel, head down; a hand comes off the floor; he looks up into the light, stands and lets the wheel strike the stones.
 static W_INTRO: Move = Move {
     clip: "Idle",
     keys: &[(0.0, 0.0), (4.2, 2.4)],
@@ -2833,9 +3191,13 @@ pub const ALL: &[Act] = &[
     Act::Roll,
     Act::Shoot,
     Act::Nova,
-    Act::Toll,
+    Act::Pour,
     Act::Raise,
     Act::Mow,
+    Act::Lid,
+    Act::Throw,
+    Act::Sow,
+    Act::SetDown,
     Act::Hit,
     Act::Stagger,
     Act::Kneel,

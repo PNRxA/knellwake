@@ -1,7 +1,7 @@
-//! `cargo run -p knell-maps -- <recipe> [--seeds N] [--draw folder] [--keep] [--cost]`
+//! `cargo run -p knell-maps -- <recipe> [--seeds N] [--draw folder] [--keep] [--plain] [--cost]`
 //!
 //! Without `--seeds`: the map of the recipe's own seed, checked. With it: tries so many seeds and
-//! says how each does. `--keep` writes the files of the recipe's seed.
+//! says how each does. `--keep` writes the files of the recipe's seed; with `--plain` as well no bots try it first.
 
 use std::path::Path;
 use std::process::ExitCode;
@@ -25,6 +25,8 @@ struct Args {
     seeds: u64,
     draw: Option<String>,
     keep: bool,
+    /// Only the ground is looked at: for changes that are not about fights.
+    plain: bool,
     /// Only what each fight costs.
     cost: bool,
 }
@@ -36,6 +38,7 @@ fn args() -> Option<Args> {
         seeds: 0,
         draw: None,
         keep: false,
+        plain: false,
         cost: false,
     };
     while let Some(k) = all.next() {
@@ -43,6 +46,7 @@ fn args() -> Option<Args> {
             "--seeds" => a.seeds = all.next()?.parse().ok()?,
             "--draw" => a.draw = Some(all.next()?),
             "--keep" => a.keep = true,
+            "--plain" => a.plain = true,
             "--cost" => a.cost = true,
             _ => return None,
         }
@@ -134,7 +138,7 @@ fn one(r: &Kind, pieces: &[Piece], seed: u64, a: &Args) -> Result<Vec<Fault>, Fa
         costs(&c, area, seed, secs[1] * 3.0);
         return Ok(faults);
     }
-    if faults.is_empty() {
+    if faults.is_empty() && !a.plain {
         let mut least = 0.0;
         let tries = [
             ("alone", 1, false, 0),

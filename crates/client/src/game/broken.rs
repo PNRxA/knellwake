@@ -27,6 +27,24 @@ fn die_while_saving() {
     die("saving");
 }
 
+/// The moment of a trade at which this game is to die, if any.
+static MOMENT: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+/// One of them has come: `--die=trade_<name>`.
+pub fn moment(name: &str) {
+    if MOMENT.get().is_some_and(|m| m == name) {
+        die(name);
+    }
+}
+
+/// How many frames ago our word on a trade was sent. (0: not yet.)
+static SAID: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// It is on its way: `--die=trade_said` a moment later, before anybody can have answered.
+pub fn said() {
+    SAID.store(1, std::sync::atomic::Ordering::Relaxed);
+}
+
 #[derive(Default)]
 pub struct Broken {
     pub what: String,
@@ -41,6 +59,9 @@ pub struct Broken {
 
 impl Broken {
     pub fn new(what: Option<&String>, when: Option<&String>) -> Self {
+        if let Some(m) = when.and_then(|w| w.strip_prefix("trade_")) {
+            MOMENT.set(m.to_owned()).ok();
+        }
         Self {
             what: what.cloned().unwrap_or_default(),
             when: when.cloned().unwrap_or_default(),
@@ -55,6 +76,13 @@ impl Broken {
     /// `fights`: won in this area.
     pub fn step(&mut self, g: &mut Game, dt: f32, fights: u32) {
         self.t += dt;
+        let ago = SAID.load(std::sync::atomic::Ordering::Relaxed);
+        if ago > 0 {
+            SAID.store(ago + 1, std::sync::atomic::Ordering::Relaxed);
+        }
+        if ago == 2 {
+            moment("said");
+        }
         if self.is("saves") {
             g.saves = Saves::new(std::path::Path::new("/dev/null/nowhere"));
         }
@@ -87,7 +115,7 @@ impl Broken {
         let at = v3(r.hero.pos);
         match self.what.as_str() {
             "bag" if r.save_in.is_none() && r.hero.save.pack.pop().is_some() => self.what.clear(),
-            "nan" if self.t > 9.0 => r.hero.bell = f32::NAN,
+            "nan" if self.t > 9.0 => r.hero.bowl = f32::NAN,
             "lies" if self.t > 9.0 => {
                 r.hero.downed = true;
                 r.hero.act = HeroAct::Downed;
@@ -139,14 +167,14 @@ impl Broken {
         let more = things > self.things && self.things > 0;
         self.things = things;
         match self.when.as_str() {
-            "saving" if fights >= 2 => {
+            "saving" if fights >= 2 && self.things > 0 => {
                 files::HALFWAY.set(die_while_saving).ok();
             }
             "picked" if more && fights >= 2 => die("picked"),
             "maps" if g.going.as_ref().is_some_and(|w| w.0 > 0.1) => die("maps"),
             "bag"
                 if g.screen != Screen::None
-                    || fights >= 2 && r.calm > 1.0 && !s.pack.is_empty() =>
+                    || fights >= 2 && r.calm > 1.0 && things > 2 && !s.pack.is_empty() =>
             {
                 if g.screen == Screen::None {
                     // Something is thrown away, and the screen stays open.

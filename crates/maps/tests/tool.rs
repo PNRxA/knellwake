@@ -165,11 +165,16 @@ mod land {
         let read = |f: String| {
             std::fs::read_to_string(format!("{dir}/{f}")).map_err(|e| format!("{f}: {e}"))
         };
+        let game = Content::game().unwrap();
         let mut n = 0;
         for f in std::fs::read_dir(format!("{dir}/recipes")).unwrap() {
             let name = f.unwrap().file_name().into_string().unwrap();
             let key = name.trim_end_matches(".json");
             let r = Wild::load(&read(format!("recipes/{name}")).unwrap(), dir).unwrap();
+            // (Acts that are shut are looked at again when they are opened.)
+            if !game.released(r.act) {
+                continue;
+            }
             let pieces = Piece::read(&read(format!("pieces/{}.json", r.pieces)).unwrap()).unwrap();
             let (made, _) = wild::make(&r, &pieces, r.seed).unwrap();
             let same = |a: String, b: &serde_json::Value| {

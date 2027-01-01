@@ -32,6 +32,11 @@ impl Beast {
                 p
             }
             Kind::Scarecrow => vec!["scarecrow", "hat"],
+            Kind::NineRooks => {
+                let mut p = vec!["rook_one"; 9];
+                p.push("rook_wall");
+                p
+            }
             _ => return None,
         })
     }
@@ -237,6 +242,29 @@ impl Beast {
         self.head = root * v(0.0, 1.7, 0.1);
         self.hand = self.chest;
         self.shocked(n, 0.0, 0.4);
+    }
+
+    // --- Nine rooks on a wall: each busy with something of its own, until all nine look the other way at once ---------------------------------------
+    pub(super) fn nine(&mut self, n: &Now) {
+        let away = self.whim(n.t, 11.0, 3.0, 0.0);
+        for i in 0..9u8 {
+            let k = f32::from(i);
+            let t = n.t + k * 1.7;
+            // (one after the other, but quickly)
+            let turned = 180.0 * sm(away * 2.4 - k * 0.12);
+            let own = 26.0 * ((t * 0.7).sin() * 1.6).round() / 1.6 * (1.0 - turned / 180.0);
+            let u = (t * 0.31).fract() * 9.0;
+            let hop = if u < 1.0 { 0.07 * (u * PI).sin() } else { 0.0 };
+            let peck = 34.0 * f32::from(u8::from((t * 0.23).fract() < 0.05));
+            let p = v(-1.76 + 0.44 * k, 0.66 + hop, 0.02 * f32::from(i % 2));
+            self.at[usize::from(i)] = Some(at(p, e(peck - 36.0, turned + own + 52.0, 0.0)));
+        }
+        self.at[9] = Some(at(v(0.0, 0.0, 0.0), e(0.0, 0.0, 0.0)));
+        self.hips = v(0.0, 0.8, 0.0);
+        self.chest = v(0.0, 0.9, 0.0);
+        self.head = v(0.0, 1.0, 0.0);
+        self.hand = self.chest;
+        self.shocked(n, 0.0, 0.2);
     }
 
     // --- Weathercock: turns on his pin, never smoothly; what he does he does with the wind -----------------------------------------------------------

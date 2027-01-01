@@ -221,7 +221,7 @@ def oh_harrow(m):        # what he drags: a frame of beams with iron teeth. Orig
         for x in np.linspace(-.9,.9,7): m.add(tube([(x,.30,z),(x,.14,z),(x+.0,-.10,z+.10)],[.026,.036,.004],5),'iron',bias=2.6); m.add(ell((x,.27,z),(.04,.03,.04)),'iron',bias=1.6)
     for s in (1,-1): m.add(tube([(s*.86,.24,.02),(s*.80,.26,.14)],[.04,.04],6),'iron',bias=2)
     g=np.random.default_rng(3); [m.add(tube([(x,.10,z),(x+g.uniform(-.2,.2),.05,z-.2),(x+g.uniform(-.2,.2),.02,z-.35)],[.02,.024,.004],4),g.choice(['straw','grass','earth']),bias=g.uniform(-1,1)) for x,z in zip(g.uniform(-.8,.8,22),g.uniform(-1.3,-.1,22))]
-def clod(m): v,f=ell((0,0,0),(.12,.09,.11),pw=3,nu=8,nv=6); g=np.random.default_rng(5); m.add((v+g.normal(0,.016,v.shape),f),'earth',bias=.6,flat=True); stalks(m,(0,.04,0),.02,.07,.0,.12,4,2,ramp='grass',th=.02)
+def clod(m): v,f=ell((0,0,0),(.12,.085,.105),pw=2.4,nu=9,nv=6); g=np.random.default_rng(5); m.add((v*(1+g.normal(0,.07,(len(v),1))),f),'earth',bias=-.7); stalks(m,(0,.05,0),.015,.045,.0,.07,3,2,ramp='grass',th=.016,bias=-.8)      # dark and whole: a pale one with a gap in it is a skull
 def oh_link(m): m.add(tube([(0,.0,0),(.045,-.07,0),(0,-.15,0),(-.045,-.07,0),(0,0,0)],[.018]*5,5),'iron',bias=2.4)
 if __name__=='__main__':
     P=dict(st_body=st_body,st_leg=st_leg,hr_body=hr_body,hr_head=hr_head,hr_leg_u=hr_leg_u,hr_leg_l=hr_leg_l,hr_tail=hr_tail,gl_torso=gl_torso,gl_head=gl_head,gl_leg_u=gl_leg_u,gl_leg_l=gl_leg_l,gl_arm_u=gl_arm_u,gl_arm_l=gl_arm_l,gl_rake=gl_rake,

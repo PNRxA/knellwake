@@ -37,7 +37,9 @@ X=dict(
  sky='262440 3d3a5e 5e567f 8a789c b993a6 e0b0ac f4d2c0 fff2e2', sand='2a2030 4a3a48 6c5560 8c7276 ab8c86 c6a89a dfc6b4 f4e4d2', weed='0c1618 162a2a 24403a 3a5a46 587a56 82985f b4b884 e2e0b4',
  shell='3a2a38 6a5060 967a80 c0a49c dec8b4 f0e2cc fbf4e4 ffffff', drown='0e121c 1a2634 2a3e4e 40606e 608690 88acae b6ccc4 e4ece0',
  # people: light to brown, brown to dark; warm in every light
- skin='3a1f22 7a4236 a9664c cf8a66 e8ab84 f5c9a4 fce2c6 fff3e2', skind='1e1012 3c2019 5a3224 794732 9a6143 ba7f5a d6a27c edc9a4')
+ skin='3a1f22 7a4236 a9664c cf8a66 e8ab84 f5c9a4 fce2c6 fff3e2', skind='1e1012 3c2019 5a3224 794732 9a6143 ba7f5a d6a27c edc9a4',
+ # by day: leaves of many years, a ploughed field, chalk
+ mould='1a1418 2c2022 42302a 5a4433 755b3f 8f744d ac9262 cbb486', furrow='1e1218 33201f 4a2f28 644134 7f5643 9a6f55 b88d6d d6b18f', chalk='4a4850 6b6868 8d8880 aea897 cbc4ac e0dac2 f0ecd8 fffbe8')
 # the same places by day: only what the ground, plants, water and stone are made of changes; figures keep their colours
 DAY=dict(
  stone='2a1f2b 4a4150 6b6068 8d8178 ad9f88 cbbd9c e6dab4 fbf3d2', wall='261b27 41374a 5c5160 7a6e70 9a8c7d bba98d d9c9a4 f4e9c4', moss='1a2620 24382c 35523a 557038 7e8c3a aaa646 d2bf5a efdc86', grass='1d2a22 2a4030 44602f 6d7c33 98933a c2a845 e0c35c f6e08c',

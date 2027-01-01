@@ -6,7 +6,10 @@ use std::f32::consts::{PI, TAU};
 use std::rc::Rc;
 
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
-use godot::classes::{ArrayMesh, MeshInstance3D, MultiMesh, Node3D, ShaderMaterial};
+use godot::classes::image::Format;
+use godot::classes::{
+    ArrayMesh, Image, ImageTexture, MeshInstance3D, MultiMesh, Node3D, ShaderMaterial,
+};
 use godot::obj::NewAlloc;
 use godot::prelude::*;
 
@@ -14,8 +17,10 @@ use super::assets::{Assets, material, param};
 use super::figure::Figure;
 use super::lights::{CP, Hue, Light, PPM, SP, YS};
 use super::moves::Cue;
+use super::warned::{self, Rim};
 
 mod choir;
+mod crafts;
 mod harvest;
 mod salt;
 
@@ -224,6 +229,10 @@ struct Bolt {
     hue: Hue,
     ramp: u8,
     size: f32,
+    small: bool,
+    /// a feather of sheet iron, not a flame
+    feather: Option<Gd<MeshInstance3D>>,
+    age: f32,
 }
 struct Charge {
     who: u32,
@@ -295,21 +304,71 @@ struct Nova {
     /// Somebody else's, or one that a newer spell has pushed aside: only the drawing on the floor and a few low blades.
     quiet: bool,
 }
-struct Toll {
+struct Pour {
     last: f32,
     p: V3,
     r: f32,
     t: f32,
-    peal: bool,
+    feast: bool,
+    quiet: f32,
+    /// The other one of a Feast: where this wave is inside of it there is no rim, and nothing splashes.
+    other: Option<V3>,
+    /// It belongs to a Feast, as one of its waves or as what was poured before. Of those round one middle only the one that is
+    /// farthest out has a rim; `under`: how far this one is behind it, 0 to 1.
+    joined: bool,
+    under: f32,
     node: Gd<MeshInstance3D>,
 }
-impl Toll {
-    /// How far it has come: fast out of the bell, slower as it spreads.
-    fn front(&self) -> f32 {
-        let u = self.t / (0.62 + 0.05 * self.r);
-        self.r * (1.0 - (1.0 - u.min(1.0)).powf(1.9)) + (u - 1.0).max(0.0) * 1.5
+/// Whose bowl it was, and how much of it.
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub enum Poured {
+    /// Two as one.
+    Feast,
+    Own,
+    Friend,
+    /// A little of it, by a rule of the tree or of a thing.
+    Splash,
+}
+impl Poured {
+    /// 0: all of it is seen; towards 1 it is lower, paler and dries sooner.
+    fn quiet(self) -> f32 {
+        match self {
+            Poured::Feast | Poured::Own => 0.0,
+            Poured::Friend => 0.5,
+            Poured::Splash => 1.0,
+        }
     }
 }
+/// Waves whose middles are no farther from each other are round the same one.
+const JOINS: f32 = 1.5;
+/// So long the floor stays wet.
+const DRIES: f32 = 2.6;
+impl Pour {
+    fn long(&self) -> f32 {
+        0.62 + 0.05 * self.r
+    }
+    fn dries(&self) -> f32 {
+        DRIES * (1.0 - 0.65 * self.quiet)
+    }
+    /// Whether its front at `p` has run into the other one.
+    fn sunk(&self, p: V3) -> bool {
+        let inside = |o: V3| (p - o).length() < self.last - 0.4;
+        self.under > 0.5 || self.other.is_some_and(inside)
+    }
+    /// How far it has come: fast out of the bowl, slower as it spreads.
+    fn front(&self) -> f32 {
+        let u = self.t / self.long();
+        self.r * (1.0 - (1.0 - u.min(1.0)).powf(1.9)) + (u - 1.0).max(0.0) * 0.3
+    }
+}
+/// Two who pour as one: a table laid between them, for a moment.
+struct Feast {
+    t: f32,
+    /// what stands there, its place, how it is turned, and when its cup goes up (below 0: it has none)
+    set: Vec<(Gd<MeshInstance3D>, V3, f32, f32)>,
+    along: Vec<V3>,
+}
+const FEAST: f32 = 1.9;
 struct Beam {
     id: u32,
     p: V3,
@@ -369,10 +428,15 @@ pub struct Fx {
     ticking: Vec<Gd<ShaderMaterial>>,
     /// effects that leave the rims of warnings free
     cleared: Vec<Gd<ShaderMaterial>>,
+    /// where rims are in this frame, and which of them cross which tile of the picture
+    hot: Vec<Rim>,
+    /// weathercocks that throw their feathers in this moment
+    pub cocks: Vec<V3>,
+    rim_tiles: Option<Gd<ImageTexture>>,
     slash_mat: Gd<ShaderMaterial>,
     ring_mat: Gd<ShaderMaterial>,
-    warn_mat: Gd<ShaderMaterial>,
-    toll_mat: Gd<ShaderMaterial>,
+    pub warn_mat: Gd<ShaderMaterial>,
+    pour_mat: Gd<ShaderMaterial>,
     beam_mat: Gd<ShaderMaterial>,
     pub mark_mat: Gd<ShaderMaterial>,
     parts: Vec<Part>,
@@ -387,6 +451,7 @@ pub struct Fx {
     /// times of the last impacts, for the reduced-flash budget
     struck: Vec<f32>,
     harvest: harvest::Harvest,
+    crafts: crafts::Crafts,
     nets: Vec<salt::Net>,
     spouts: Vec<salt::Spout>,
     /// pieces of the wall of water, and how many of them are used
@@ -396,11 +461,16 @@ pub struct Fx {
     pub sea: bool,
     /// middle of the picture on the ground
     pub centre: V3,
+    /// half its width and depth in metres
+    pub half: (f32, f32),
     /// earth and grass do not crack like stone
     pub soil: bool,
+    /// what falls out of the sky where the game says it is skulls
+    pub sky: Option<&'static str>,
     warnings: Vec<Warning>,
     novas: Vec<Nova>,
-    tolls: Vec<Toll>,
+    pours: Vec<Pour>,
+    feasts: Vec<Feast>,
     beams: Vec<Beam>,
     rolling: Vec<Rolling>,
     next: u32,
@@ -431,9 +501,9 @@ impl Fx {
         let (sprites, strokes_mm) = (batch(3200, &sprite, false), batch(2400, &stroke, false));
         let (flames, marks) = (batch(700, &flame, false), batch(260, &mark_mat, true));
         let ring_mat = material("ring", &[("r_a", f32::from(a.ramp.soul).to_variant())]);
-        let (warn_mat, toll_mat, beam_mat) = (
+        let (warn_mat, pour_mat, beam_mat) = (
             material("telegraph", &[]),
-            material("toll", &[]),
+            material("pour", &[]),
             material("beam", &[]),
         );
         Self {
@@ -462,7 +532,7 @@ impl Fx {
                 flame.clone(),
                 ring_mat.clone(),
                 warn_mat.clone(),
-                toll_mat.clone(),
+                pour_mat.clone(),
                 beam_mat.clone(),
             ],
             cleared: vec![
@@ -471,14 +541,17 @@ impl Fx {
                 flame.clone(),
                 ring_mat.clone(),
                 warn_mat.clone(),
-                toll_mat.clone(),
+                pour_mat.clone(),
                 beam_mat.clone(),
                 slash_mat.clone(),
             ],
+            hot: vec![],
+            cocks: vec![],
+            rim_tiles: None,
             slash_mat,
             ring_mat,
             warn_mat,
-            toll_mat,
+            pour_mat,
             beam_mat,
             mark_mat,
             parts: vec![],
@@ -492,16 +565,20 @@ impl Fx {
             charges: vec![],
             struck: vec![],
             harvest: harvest::Harvest::default(),
+            crafts: crafts::Crafts::default(),
             nets: vec![],
             spouts: vec![],
             breaker: vec![],
             breaking: 0,
             sea: false,
             centre: V3::ZERO,
+            half: (7.0, 6.1),
             soil: false,
+            sky: None,
             warnings: vec![],
             novas: vec![],
-            tolls: vec![],
+            pours: vec![],
+            feasts: vec![],
             beams: vec![],
             rolling: vec![],
             next: 1,
@@ -538,6 +615,116 @@ impl Fx {
         };
         self.sprite(p, c, ramp, level, 10.0, 2.0, false, bias);
     }
+    /// Rings of the water round whoever stands in it.
+    pub fn wades(&mut self, p: V3, r: f32, deep: f32) {
+        let rain = self.a.ramp.foam;
+        let beat = (self.t * 8.0).floor();
+        for k in 0..2 {
+            let u = ((beat / 8.0) * 0.7 + 0.5 * k as f32 + p.x * 0.3).fract();
+            let q = r + 0.10 + deep * 0.3 + 0.32 * u;
+            for i in 0..14 {
+                let a = TAU * (i as f32 + 0.5 * k as f32) / 14.0;
+                // broken, and thinner the wider it runs
+                if (i * 5 + k * 3 + beat as i32 / 3) % 7 < 2 + (u * 4.0) as i32 {
+                    continue;
+                }
+                let at = |a: f32| p + V3::new(q * a.cos(), 0.03, q * 0.85 * a.sin());
+                self.stroke(at(a), at(a + 0.34), 1.0, rain, 5.5 - 2.5 * u);
+            }
+        }
+    }
+    /// Wasps round `p`, `r` metres wide. `mood` 0: bees at home, 1: they sting, 2: beside themselves, low over the ground, and harmless.
+    pub fn swarm(&mut self, seed: u32, p: V3, r: f32, n: usize, mood: u8) {
+        let t = (self.t * 24.0).floor() / 24.0;
+        let (ink, gold) = (self.a.ramp.ink, self.a.ramp.gold);
+        let at = |i: usize, t: f32| {
+            let mut g = Rng::new(u64::from(seed) * 977 + i as u64);
+            let (a, q, h, w) = (
+                g.range(0.0, TAU),
+                g.unit().sqrt(),
+                g.unit(),
+                g.range(0.6, 1.4),
+            );
+            let (fast, low, high) =
+                [(1.1, 0.5, 1.2), (4.6, 0.15, 1.0), (1.5, 0.05, 0.30)][usize::from(mood.min(2))];
+            let turn = a + t * fast * w * if i.is_multiple_of(2) { 1.0 } else { -1.0 };
+            // each on a crooked loop of its own, that comes back through the middle
+            let q = r * (0.25 + 0.75 * q) * (0.72 + 0.28 * (t * fast * 1.7 + a * 3.0).sin());
+            let y = low + (high - low) * h + 0.16 * (t * fast * 1.3 * w + a).sin();
+            p + V3::new(q * turn.cos(), y, q * turn.sin() * 0.9)
+        };
+        for i in 0..n {
+            let (now, was) = (at(i, t), at(i, t - 0.045));
+            if mood == 1 {
+                self.stroke(was, now, 1.0, gold, 4.5);
+            }
+            // a dark half and a yellow one
+            let big = mood > 0;
+            self.dot(now, big, ink, 0.8, 0.0);
+            let half = if big { 0.045 } else { 0.022 };
+            let side = if (now.x - was.x) > 0.0 { half } else { -half };
+            self.dot(now + V3::new(side, 0.0, 0.03), big, gold, -0.8, 0.0);
+        }
+    }
+    /// Smoke that stands over a pot of wet straw and leans with the wind. It needs no memory, and no place among the sparks.
+    pub fn reek(&mut self, seed: u32, p: V3, n: usize) {
+        let ramp = self.a.ramp.dust;
+        self.plume(
+            seed,
+            p,
+            n,
+            (V3::new(0.9, 0.0, 0.0), 1.8, 0.16),
+            (ramp, 0.6, false),
+        );
+    }
+    /// The same with a wind of its own: where it leans to, how high it goes, how far it spreads; its colour and shade.
+    pub fn plume(
+        &mut self,
+        seed: u32,
+        p: V3,
+        n: usize,
+        (lean, high, wide): (V3, f32, f32),
+        (ramp, level, big): (u8, f32, bool),
+    ) {
+        let t = (self.t * 12.0).floor() / 12.0;
+        for i in 0..n {
+            let turn = t * 0.30 + i as f32 / n as f32;
+            let mut g = Rng::new(u64::from(seed) * 131 + i as u64 * 7 + turn.floor() as u64 * 7919);
+            let u = turn.fract();
+            let q = p
+                + lean * (u * u)
+                + V3::new(
+                    (0.03 + wide * u) * g.range(-1.0, 1.0) + 0.08 * (u * 8.0 - t).sin(),
+                    0.45 + high * u + 0.05 * g.unit(),
+                    g.range(-0.06, 0.06),
+                );
+            if big {
+                // billows that grow, turn and fray
+                let of = &self.a.sheet.smoke;
+                let cell = of[((u * of.len() as f32) as usize).min(of.len() - 1)];
+                self.sprite(q, cell, ramp, level, 10.0, 0.0, g.unit() < 0.5, 0.0);
+                continue;
+            }
+            let of = if u < 0.18 {
+                &self.a.sheet.dustS
+            } else {
+                &self.a.sheet.dust
+            };
+            // thick where it leaves the pot, a few flakes at the end
+            let k = ((u - 0.18).max(0.0) / 0.82 * of.len() as f32) as usize;
+            let cell = of[if u < 0.18 { 0 } else { k.min(of.len() - 1) }];
+            self.sprite(
+                q,
+                cell,
+                ramp,
+                level - 1.4 * u,
+                10.0,
+                0.0,
+                g.unit() < 0.5,
+                0.0,
+            );
+        }
+    }
     pub fn leaf(&mut self, p: V3, cell: u16, ramp: u8, level: f32, mirror: bool) {
         self.sprite(p, cell, ramp, level, 10.0, 0.0, mirror, 0.0);
     }
@@ -558,6 +745,14 @@ impl Fx {
     }
     /// height and half width in pixels
     pub fn flame(&mut self, p: V3, h: f32, w: f32, seed: f32, ramp: u8, level: f32) {
+        let (mut h, mut w) = (h, w);
+        // fire on the floor burns low and thin where a blow is about to fall
+        if p.y < 0.4 && self.hot.iter().any(|r| r.inside(p.x, p.z) > 0.0) {
+            if (seed * 7.31).fract() < 0.4 {
+                return;
+            }
+            (h, w) = (h * 0.55, w * 0.8);
+        }
         self.flames.push(
             p,
             1.0,
@@ -592,6 +787,7 @@ impl Fx {
         match f {
             "dust" => &s.dust,
             "dustS" => &s.dustS,
+            "smoke" => &s.smoke,
             "dot1" => &s.dot1,
             "dot2" => &s.dot2,
             "dot3" => &s.dot3,
@@ -1008,6 +1204,13 @@ impl Fx {
         }
     }
     /// The boss's wheel breaks in pieces.
+    /// Gold comes down like rain.
+    pub fn coins(&mut self, at: V3, n: usize) {
+        self.toss("coin_loose", at, n, 3.6, 4.2);
+        let gold = self.a.ramp.gold;
+        self.twinkle(at, 12, 0.8, gold);
+        self.sparks(at, V3::UP, 16, 5.0, gold, 0.9);
+    }
     pub fn break_wheel(&mut self, x: Transform3D) {
         let c = x.origin;
         self.toss("bone", c, 10, 5.0, 6.0);
@@ -1316,20 +1519,45 @@ impl Fx {
         if let Some(b) = self.bolts.iter_mut().find(|b| b.id == id) {
             (b.p, b.dir) = (p, dir);
         } else {
+            let from_him = |c: &V3| (p.x - c.x).hypot(p.z - c.z) < 1.5;
+            let feather = (hostile && self.cocks.iter().any(from_him)).then(|| {
+                let n = self.a.named("wc_feather", 3.0, 100 + (id % 20) as usize);
+                self.root.add_child(&n);
+                n
+            });
             self.bolts.push(Bolt {
+                feather,
+                age: 0.0,
                 id,
                 p,
                 dir,
                 hue,
                 ramp,
                 size: if hostile { 0.7 } else { 1.0 },
+                small: false,
             });
+        }
+    }
+    /// One of a handful: smaller, and without a great light of its own.
+    pub fn bolt_small(&mut self, id: u32) {
+        if let Some(b) = self.bolts.iter_mut().find(|b| b.id == id) {
+            (b.size, b.small) = (0.7, true);
         }
     }
     pub fn bolt_end(&mut self, id: u32, hit: bool) {
         if let Some(i) = self.bolts.iter().position(|b| b.id == id) {
-            let b = self.bolts.swap_remove(i);
-            if hit {
+            let mut b = self.bolts.swap_remove(i);
+            if let Some(n) = &mut b.feather {
+                n.queue_free();
+                let r = self.a.ramp.steel;
+                self.sparks(b.p, b.dir * -1.0, 7, 4.0, r, 0.4);
+            }
+            if hit && b.small {
+                // (One of a handful: a star, and no great light for each.)
+                self.hit_star(b.p, b.ramp);
+                self.sparks(b.p, b.dir, 7, 6.0, b.ramp, 0.7);
+                self.glow(b.p, 1.8, 1.0, b.hue, 0.25);
+            } else if hit {
                 self.hit_star(b.p, b.ramp);
                 self.sparks(b.p, b.dir, 22, 8.0, b.ramp, 0.7);
                 self.rays(b.p, 7, 0.2, 1.3, 2.0, b.ramp, 0.14);
@@ -1405,10 +1633,10 @@ impl Fx {
             .filter(|w| w.id == id)
             .for_each(|w| w.out = w.out.max(0.01));
     }
-    /// What the front of a peal does to a thing at `p` in this moment: how much a flame ducks (below 0) or flares, and the way it pushes.
+    /// What the front of a Feast does to a thing at `p` in this moment: how much a flame ducks (below 0) or flares, and the way it pushes.
     pub fn swept(&self, p: V3) -> (f32, V3) {
         let mut all = (0.0f32, V3::ZERO);
-        for t in self.tolls.iter().filter(|t| t.peal) {
+        for t in self.pours.iter().filter(|t| t.feast) {
             let d = V3::new(p.x - t.p.x, 0.0, p.z - t.p.z);
             let behind = t.front() - d.length();
             if (-0.7..0.5).contains(&behind) {
@@ -1473,6 +1701,11 @@ impl Fx {
     }
     /// Something falls from high above and is on the floor in `dur` seconds.
     pub fn fall(&mut self, mesh: &str, p: V3, size: f32, dur: f32, hot: bool) {
+        // by day nobody throws skulls: a bough out of her tree, a sheaf off his back
+        let (mesh, size, hot) = match self.sky.filter(|_| mesh == "skull") {
+            Some(m) => (m, 1.0, false),
+            None => (mesh, size, hot),
+        };
         let mut node = self.a.named(mesh, 13.0, 90 + self.falling.len() % 20);
         self.root.add_child(&node);
         node.set_visible(false);
@@ -1538,6 +1771,13 @@ impl Fx {
         self.root.add_child(&m);
         m
     }
+    /// One of which only some pixels are drawn (`thin`: the part that is not), so that one sees who stands behind it.
+    fn ghostly(&mut self, name: &str, sub: usize, thin: f32) -> Gd<MeshInstance3D> {
+        let mut m = self.spectre(name, sub);
+        param(&mut m, "thin", thin);
+        param(&mut m, "lift", if self.soft { -2.2 } else { -0.8 });
+        m
+    }
     fn floor_disc(&mut self, mat: &Gd<ShaderMaterial>, p: V3) -> Gd<MeshInstance3D> {
         let mut m = MeshInstance3D::new_alloc();
         m.set_mesh(&self.a.plane);
@@ -1581,42 +1821,185 @@ impl Fx {
             n.quiet = true;
         }
     }
-    /// The ring of sound of the hand bell; `peal` when two wardens ring together.
-    pub fn toll(&mut self, p: V3, r: f32, peal: bool) {
-        let mat = self.toll_mat.clone();
+    /// The bowl is emptied: a dark wave in a ring.
+    pub fn pour(&mut self, p: V3, r: f32, how: Poured) {
+        let feast = how == Poured::Feast;
+        // (So much of it at once is too much for reduced flash.)
+        let quiet = if feast && self.soft { 0.6 } else { how.quiet() };
+        let mat = self.pour_mat.clone();
         let mut node = self.floor_disc(&mat, p);
         for (k, v) in [
-            ("size", r + 0.4),
-            ("ramp", f32::from(self.a.ramp.gold)),
-            ("peal", f32::from(u8::from(peal))),
+            ("size", r + 1.1),
+            ("ramp", f32::from(self.a.ramp.plumcloth)),
+            ("foam", f32::from(self.a.ramp.shell)),
+            ("front", 0.0),
+            ("feast", f32::from(u8::from(feast))),
+            ("quiet", quiet),
             ("cool", f32::from(u8::from(self.soft))),
+            ("seed", self.rng.range(0.0, 90.0).floor()),
         ] {
             param(&mut node, k, v);
         }
-        let gold = self.a.ramp.gold;
-        let up = p + V3::new(0.0, 1.9, 0.0);
-        self.rays(
-            up,
-            if peal { 14 } else { 8 },
-            0.25,
-            if peal { 2.2 } else { 1.3 },
-            2.0,
-            gold,
-            0.2,
+        self.drops(
+            p + V3::new(0.0, 0.2, 0.0),
+            match how {
+                Poured::Feast => 26,
+                Poured::Own => 14,
+                Poured::Friend => 6,
+                Poured::Splash => 5,
+            },
+            2.6,
+            2.4,
         );
-        self.twinkle(up, 8, 0.6, gold);
-        self.dust(p, 14, 0.6, 7.0, false);
-        self.trauma = (self.trauma + if peal { 0.6 } else { 0.35 }).min(1.0);
-        self.tolls.push(Toll {
+        let shakes = match how {
+            Poured::Feast => 0.6,
+            Poured::Own => 0.35,
+            _ => 0.0,
+        };
+        self.trauma = (self.trauma + shakes).min(1.0);
+        self.pours.push(Pour {
             last: 0.0,
             p,
             r,
             t: 0.0,
-            peal,
+            feast,
+            quiet,
+            other: None,
+            joined: false,
+            under: 0.0,
             node,
         });
     }
-    /// Loot on the floor, marked by a column of light. tier 0 plain, 1 rare, 2 of the bells.
+    /// Drops of it, dark ones and pale ones: `out` along the floor, `up` into the air.
+    fn drops(&mut self, p: V3, n: usize, out: f32, up: f32) {
+        let (dark, pale) = (self.a.ramp.plumcloth, self.a.ramp.shell);
+        for i in 0..n {
+            let b = self.rng.ball();
+            let v = V3::new(b.x * out, up * self.rng.range(0.4, 1.0), b.z * out);
+            let light = i % 3 == 0;
+            let o = Look {
+                g: 9.0,
+                l0: if light { 0.0 } else { -0.4 },
+                l1: -1.6,
+                ..LOOK
+            };
+            let life = self.rng.range(0.3, 0.6);
+            let f = if light { "dot1" } else { "dot2" };
+            self.part(p, v, f, if light { pale } else { dark }, life, o);
+        }
+    }
+    /// What runs over the lip of a bowl held at `p`, this frame.
+    pub fn runs_over(&mut self, p: V3, dt: f32) {
+        let (dark, pale) = (self.a.ramp.plumcloth, self.a.ramp.shell);
+        for k in 0..4 {
+            let o = V3::new((k as f32 - 1.5) * 0.055, 0.0, 0.0);
+            let foot = V3::new(p.x + o.x * 1.7, 0.02, p.z + 0.16);
+            let (ramp, l) = if k == 1 {
+                (pale, 5.6)
+            } else {
+                (dark, 3.4 - k as f32 * 0.4)
+            };
+            self.stroke(p + o, foot, 3.0, ramp, l);
+        }
+        if self.rng.unit() < dt * 40.0 {
+            self.drops(V3::new(p.x, 0.05, p.z + 0.16), 2, 1.4, 1.8);
+        }
+    }
+    /// True in the moment in which a front goes past `p`, and from where it comes.
+    pub fn laps(&self, p: V3) -> Option<(V3, bool)> {
+        self.pours.iter().find_map(|t| {
+            let d = V3::new(p.x - t.p.x, 0.0, p.z - t.p.z);
+            let (r, now) = (d.length(), t.front());
+            let over = t.quiet < 1.0 && r > 0.5 && t.last < r && now >= r;
+            over.then(|| (d / r, t.feast))
+        })
+    }
+    /// It meets somebody: it climbs up at them, breaks, and leaves a stain behind them.
+    pub fn licks(&mut self, p: V3, from: V3, wide: f32, much: bool) {
+        let (dark, pale) = (self.a.ramp.plumcloth, self.a.ramp.shell);
+        let side = V3::new(-from.z, 0.0, from.x);
+        let foot = p - from * (wide * 0.7) + V3::new(0.0, 0.03, 0.06);
+        for k in 0..if much { 9 } else { 6 } {
+            let o = side * (self.rng.range(-1.0, 1.0) * wide);
+            let tall = self.rng.range(0.35, 1.0) * if much { 1.2 } else { 0.85 };
+            let s = Stroke {
+                a: foot + o,
+                o: (V3::new(0.0, 1.0, 0.0) + from * 0.25).normalized_or_zero(),
+                len: tall,
+                w: self.rng.range(2.0, 4.0),
+                ramp: if k % 3 == 0 { pale } else { dark },
+                life: self.rng.range(0.25, 0.42),
+                t: 0.0,
+            };
+            self.strokes.push(s);
+        }
+        self.drops(
+            foot + V3::new(0.0, 0.3, 0.0),
+            if much { 8 } else { 5 },
+            1.6,
+            2.6,
+        );
+    }
+    /// Two who pour as one: their waves, each `r` metres, run into one, and what they had poured already goes under in it.
+    pub fn feast(&mut self, a: V3, b: V3, r: f32) {
+        for p in [a, b] {
+            self.pour(p, r, Poured::Feast);
+        }
+        let n = self.pours.len() - 2;
+        for (i, q) in self.pours.iter_mut().enumerate() {
+            let (to_a, to_b) = ((q.p - a).length(), (q.p - b).length());
+            let before = !q.feast && q.quiet < 1.0 && to_a.min(to_b) < JOINS;
+            if i < n && !before {
+                continue;
+            }
+            q.joined = true;
+            let other = if to_a < to_b { b } else { a };
+            let o = other - q.p;
+            // (On one spot they are one anyway.)
+            if o.length() > 0.3 {
+                q.other = Some(other);
+                let o = Vector2::new(o.x, o.z).to_variant();
+                q.node.set_instance_shader_parameter("other", &o);
+            }
+        }
+        self.table(a, b);
+    }
+    /// The table from the one to the other.
+    fn table(&mut self, a: V3, b: V3) {
+        const PIECE: f32 = 1.1;
+        let mut way = V3::new(b.x - a.x, 0.0, b.z - a.z);
+        let far = way.length();
+        // (Too near to each other for a table between them: it stands behind both.)
+        let (mid, n) = if far > 3.0 {
+            let n = ((far - 1.5) / PIECE).floor().clamp(1.0, 11.0) as usize;
+            (a + way * 0.5, n)
+        } else {
+            way = V3::new(1.0, 0.0, 0.0);
+            (a.lerp(b, 0.5) - V3::new(0.0, 0.0, 1.7), 4)
+        };
+        let way = way.normalized_or_zero();
+        let yaw = (-way.z).atan2(way.x);
+        let across = V3::new(-way.z, 0.0, way.x);
+        let (mut set, mut along) = (vec![], vec![]);
+        for i in 0..n {
+            let at = mid + way * ((i as f32 - (n as f32 - 1.0) * 0.5) * PIECE);
+            along.push(at);
+            set.push((self.ghostly("feast_table", i, 0.75), at, yaw, -1.0));
+            for (k, side) in [(0, -1.0f32), (1, 1.0)] {
+                let o = across * (side * 0.50) + way * (0.24 * side);
+                let turn = yaw
+                    + if side > 0.0 {
+                        0.0
+                    } else {
+                        std::f32::consts::PI
+                    };
+                let late = 0.12 + 0.05 * ((i * 2 + k) % 5) as f32;
+                set.push((self.ghostly("feast_arm", i + 1, 0.5), at + o, turn, late));
+            }
+        }
+        self.feasts.push(Feast { t: 0.0, set, along });
+    }
+    /// Loot on the floor, marked by a column of light. tier 0 plain, 1 rare, 2 brimming.
     pub fn loot(&mut self, p: V3, tier: u8) -> u32 {
         let id = self.next;
         self.next += 1;
@@ -1889,6 +2272,7 @@ impl Fx {
         self.tick_harvest(dt);
         self.tick_nets(dt);
         self.tick_spouts(dt);
+        self.tick_crafts(dt);
         self.tick_falling(self.real);
         for (p, r, s, hue) in std::mem::take(&mut self.steady) {
             self.light(p, r, s, hue, false);
@@ -1901,6 +2285,9 @@ impl Fx {
         };
         self.dim_now += (self.dim - self.dim_now) * k;
         self.trauma = (self.trauma - dt * 1.5).max(0.0);
+    }
+    pub fn ramp_char(&self) -> u8 {
+        self.a.ramp.char
     }
     pub fn ramp_fire(&self) -> u8 {
         self.a.ramp.fire
@@ -1955,9 +2342,18 @@ impl Fx {
             }
             if c.t > c.life {
                 c.fade += dt * 2.2;
-                param(&mut c.node, "fade", c.fade.clamp(0.001, 1.0));
             }
             let long = c.half.x.max(c.half.y).max(c.half.z);
+            // Small ones shrink away: eaten into, a clod of ten pixels has two holes and looks at us.
+            let small = long < 0.32;
+            if c.fade > 0.0 && !small {
+                param(&mut c.node, "fade", c.fade.clamp(0.001, 1.0));
+            }
+            let shape = if small {
+                c.b * Basis::from_scale(V3::splat((1.0 - c.fade).max(0.02)))
+            } else {
+                c.b
+            };
             let near = 1.0 - (c.p.y / 1.6).min(1.0);
             if near > 0.05 && c.fade < 0.5 && long > 0.08 {
                 shades.push((c.p, long * near, (long * 0.55).max(c.r * 1.3) * near));
@@ -1967,7 +2363,7 @@ impl Fx {
             if k != c.tick {
                 c.tick = k;
                 c.node
-                    .set_global_transform(Transform3D::new(c.b, snap(c.p)));
+                    .set_global_transform(Transform3D::new(shape, snap(c.p)));
             } else if !c.rest {
                 c.node.set_global_position(snap(c.p));
             }
@@ -2015,12 +2411,33 @@ impl Fx {
                 soul,
                 0.0,
             );
-            self.light(p, 1.6 + 2.0 * u, 1.0 + 2.0 * u, Hue::Soul, true);
+            // (reduced flash: one step of light that grows with the spell, not three at once)
+            let s = if self.soft {
+                0.3 + 0.7 * u
+            } else {
+                1.0 + 2.0 * u
+            };
+            self.light(p, 1.6 + 2.0 * u, s, Hue::Soul, true);
         }
         self.charges.retain(|c| c.t < c.dur);
         for i in 0..self.bolts.len() {
-            let b = &self.bolts[i];
-            let (p, d, r, h, s) = (b.p, b.dir, b.ramp, b.hue, b.size);
+            let b = &mut self.bolts[i];
+            b.age += dt;
+            if let Some(n) = &mut b.feather {
+                // it turns about its quill as it flies, so that it flashes, and a thin red line shows where it came from
+                let roll = Basis::from_axis_angle(V3::BACK, (b.age * 24.0).floor() * 0.52);
+                let way = Basis::from_axis_angle(V3::UP, b.dir.x.atan2(b.dir.z));
+                let big = Basis::from_scale(V3::new(2.0, 2.0, 1.5));
+                n.set_transform(Transform3D::new(way * roll * big, snap(b.p)));
+                let (p, d, r) = (b.p, b.dir, b.ramp);
+                let long = (b.age * 9.0).min(1.5);
+                let steel = self.a.ramp.steel;
+                self.stroke(p - d * long, p - d * 0.3, 3.0, r, 4.4);
+                self.stroke(p - d * (long * 0.6), p, 1.5, steel, 6.0);
+                self.mark(p, 0.30, 0.16, 1.4);
+                continue;
+            }
+            let (p, d, r, h, s, age) = (b.p, b.dir, b.ramp, b.hue, b.size, b.age);
             for k in 0..5 {
                 let k = k as f32;
                 self.flame(
@@ -2039,7 +2456,18 @@ impl Fx {
                 r,
                 if self.soft { 5.0 } else { 6.5 },
             );
-            self.light(p, 3.0 * s, 2.4, h, true);
+            let bright = if self.soft {
+                0.9 * (age / 0.25).min(1.0)
+            } else {
+                2.4
+            };
+            let small = self.bolts[i].small;
+            let (wide, bright) = if small {
+                (1.4, bright * 0.4)
+            } else {
+                (3.0 * s, bright)
+            };
+            self.light(p, wide, bright, h, true);
             if self.rng.unit() < dt * 40.0 {
                 let v = self.rng.ball() * 0.6 - d * 1.5;
                 self.part(
@@ -2067,7 +2495,8 @@ impl Fx {
                 w.out = w.out.max(0.01);
             }
             if w.out > 0.0 {
-                w.out += dt * 7.0;
+                // (a large one that is gone at once is a flash, too)
+                w.out += dt * if self.soft { 2.4 } else { 7.0 };
             }
             param(
                 &mut w.node,
@@ -2083,62 +2512,105 @@ impl Fx {
             }
             on
         });
-        for i in 0..self.tolls.len() {
-            let q = &mut self.tolls[i];
+        // (Where the waves of Feasts are by now, and how far out.)
+        let joined = self.pours.iter().filter(|q| q.joined);
+        let joined: Vec<(V3, f32)> = joined.map(|q| (q.p, q.front())).collect();
+        for i in 0..self.pours.len() {
+            let q = &mut self.pours[i];
             q.t += dt;
             let u = q.t / (0.62 + 0.05 * q.r);
             let front = q.front();
             let was = std::mem::replace(&mut q.last, front);
+            let long = q.long();
             param(&mut q.node, "front", front);
-            param(&mut q.node, "gone", ((u - 0.72) / 0.6).clamp(0.0, 1.0));
-            if q.peal && u < 1.15 {
-                // The wave has a body: grass and dust stand up in it, and lean the way it goes.
-                let (mid, grass) = (q.p, self.a.ramp.dust);
-                let gold = self.a.ramp.gold;
-                let n = ((front - was).max(0.0) * 26.0).min(60.0) as usize + 8;
+            param(&mut q.node, "gone", ((u - 0.80) / 0.55).clamp(0.0, 1.0));
+            let dry = ((q.t - long * 0.6) / q.dries()).clamp(0.0, 1.0);
+            param(&mut q.node, "dry", dry);
+            if q.joined {
+                let all = joined.iter().filter(|o| (o.0 - q.p).length() < JOINS);
+                let most = all.map(|o| o.1).fold(front, f32::max);
+                q.under = ((most - front - 0.05) / 0.3).clamp(0.0, 1.0);
+                param(&mut q.node, "under", q.under);
+            }
+            if u < 1.0 {
+                // The crest breaks here and there, and throws drops ahead.
+                let (mid, feast) = (q.p, q.feast);
+                let many = if feast { 14.0 } else { 7.0 * (1.0 - q.quiet) };
+                let n = ((front - was).max(0.0) * many).min(24.0) as usize;
                 for _ in 0..n {
                     let a = self.rng.range(0.0, TAU);
                     let o = V3::new(a.cos(), 0.0, a.sin());
-                    let at = mid + o * (front - self.rng.range(0.0, 1.3));
-                    let h = self.rng.range(0.25, 0.8) * (1.2 - u).max(0.2);
-                    let tip = at + V3::new(0.0, h, 0.0) + o * h;
-                    let ramp = if self.rng.below(3) == 0 { gold } else { grass };
-                    self.stroke(at, tip, 1.0, ramp, if self.soft { 2.6 } else { 4.4 });
+                    let h = if feast { 0.5 } else { 0.3 };
+                    if self.pours[i].sunk(mid + o * front) {
+                        continue;
+                    }
+                    self.drops(mid + o * front + V3::new(0.0, h, 0.0), 1, 1.2, 2.0);
                 }
-                if self.rng.unit() < dt * 30.0 {
-                    let a = self.rng.range(0.0, TAU);
-                    let at = mid + V3::new(a.cos(), 0.0, a.sin()) * front;
-                    self.dust(at, 2, 0.3, 2.0, true);
-                }
-                // Light travels with it, at eight places.
-                for k in 0..8 {
-                    let a = k as f32 * TAU / 8.0 + 0.4;
-                    let at = mid + V3::new(a.cos() * front, 0.6, a.sin() * front);
-                    let s = 2.2 * (1.15 - u) * if self.soft { 0.6 } else { 1.0 };
-                    self.light(at, 1.9, s, Hue::Candle, false);
+                if feast {
+                    // Light travels with it, at eight places.
+                    for k in 0..8 {
+                        let a = k as f32 * TAU / 8.0 + 0.4;
+                        let at = mid + V3::new(a.cos() * front, 0.6, a.sin() * front);
+                        if self.pours[i].sunk(at) {
+                            continue;
+                        }
+                        let s = 1.3 * (1.1 - u) * if self.soft { 0.6 } else { 1.0 };
+                        self.light(at, 1.9, s, Hue::White, false);
+                    }
                 }
             }
-            let q = &self.tolls[i];
-            let (p, r, s) = (q.p, front, if q.peal { 3.4 } else { 2.6 });
-            let s = s
+            // It glows, but faintly: the floor before it is lit, not the whole place.
+            let q = &self.pours[i];
+            let s = if q.feast { 1.5 } else { 1.1 }
+                * (1.0 - 0.7 * q.quiet)
                 * (1.0 - (u / 1.3).clamp(0.0, 1.0))
                 * if self.soft {
                     0.6 * (q.t / 0.12).min(1.0)
                 } else {
                     1.0
                 };
-            self.light(
-                p + V3::new(0.0, 1.2, 0.0),
-                (r * 0.9 + 1.0).min(7.0),
-                s,
-                Hue::White,
-                true,
-            );
+            let at = q.p + V3::new(0.0, 1.2, 0.0);
+            self.light(at, (front * 0.9 + 1.0).min(7.0), s, Hue::White, true);
         }
-        self.tolls.retain_mut(|q| {
-            let on = q.t < (0.62 + 0.05 * q.r) * 1.34;
+        self.pours.retain_mut(|q| {
+            let on = q.t < q.long() * 0.6 + q.dries();
             if !on {
                 q.node.queue_free();
+            }
+            on
+        });
+        for i in 0..self.feasts.len() {
+            let f = &mut self.feasts[i];
+            f.t += dt;
+            let t = f.t;
+            let up = if self.soft { 0.35 } else { 0.16 };
+            let gone = ((t - FEAST + 0.55) / 0.55).clamp(0.0, 1.0);
+            let fade = (1.0 - t / up).max(gone).clamp(0.0, 1.0);
+            for (n, at, yaw, late) in &mut f.set {
+                n.set_visible(fade < 1.0);
+                param(n, "fade", fade);
+                let mut at = *at;
+                let mut lean = 0.0;
+                if *late >= 0.0 {
+                    // The cups go up, meet over the table, and stay there.
+                    let k = ((t - *late) / 0.28).clamp(0.0, 1.0);
+                    let k = 1.0 - (1.0 - k) * (1.0 - k);
+                    at.y = 0.72 + 0.52 * k;
+                    lean = -0.34 * k;
+                }
+                let turn =
+                    Basis::from_axis_angle(V3::UP, *yaw) * Basis::from_axis_angle(V3::RIGHT, lean);
+                n.set_global_transform(Transform3D::new(turn, at));
+            }
+            let s = (1.0 - fade) * if self.soft { 0.8 } else { 1.2 };
+            for at in f.along.clone().into_iter().step_by(2) {
+                self.light(at + V3::new(0.0, 1.1, 0.0), 2.6, s, Hue::Candle, false);
+            }
+        }
+        self.feasts.retain_mut(|f| {
+            let on = f.t < FEAST;
+            if !on {
+                f.set.iter_mut().for_each(|s| s.0.queue_free());
             }
             on
         });
@@ -2456,33 +2928,71 @@ impl Fx {
         self.dim = dim;
     }
 
-    /// The rims that everything else has to leave free, for `warned.gdshaderinc`: two for each, the nearest to the middle of the picture.
-    pub fn hot_rims(&self) -> Vec<Vector4> {
-        const MOST: usize = 24;
-        let mut all: Vec<(f32, [Vector4; 2])> = vec![];
+    /// The rims that everything else has to leave free, the nearest to the middle of the picture first.
+    pub fn hot_rims(&self) -> Vec<Rim> {
+        let mut all: Vec<(f32, Rim)> = vec![];
         for w in self.warnings.iter().filter(|w| w.out <= 0.0) {
             let (k, sx, sz, arg, fwd) = w.shape.sizes();
             let p = w.at * V3::new(0.0, 0.0, fwd);
             let turn = w.at.basis.col_c();
-            all.push((
-                p.distance_to(self.centre),
-                [
-                    Vector4::new(k, sx, sz, arg),
-                    Vector4::new(p.x, p.z, turn.x, turn.z),
-                ],
-            ));
+            let rim = Rim {
+                shape: [k, sx, sz, arg],
+                at: [p.x, p.z, turn.x, turn.z],
+            };
+            all.push((p.distance_to(self.centre), rim));
         }
         for w in self.waves.iter().filter(|w| w.hostile && w.r > 0.1) {
-            all.push((
-                w.p.distance_to(self.centre) * 0.5,
-                [
-                    Vector4::new(3.0, w.r, w.r, w.inner),
-                    Vector4::new(w.p.x, w.p.z, 0.0, 1.0),
-                ],
-            ));
+            let rim = Rim {
+                shape: [3.0, w.r, w.r, w.inner],
+                at: [w.p.x, w.p.z, 0.0, 1.0],
+            };
+            all.push((w.p.distance_to(self.centre) * 0.5, rim));
         }
         all.sort_by(|a, b| a.0.total_cmp(&b.0));
-        all.into_iter().take(MOST).flat_map(|a| a.1).collect()
+        all.into_iter().take(warned::MOST).map(|a| a.1).collect()
+    }
+    /// Tells every effect and every plant where the rims are. `size` and `org` of the picture as for the lights.
+    pub fn free_rims(
+        &mut self,
+        size: [usize; 2],
+        org: [f32; 2],
+        plants: Option<&mut Gd<ShaderMaterial>>,
+    ) {
+        let was = !self.hot.is_empty();
+        self.hot = self.hot_rims();
+        if self.hot.is_empty() && !was {
+            return;
+        }
+        let mut t = warned::Tiles::default();
+        t.build(size, org, &self.hot);
+        let bytes = PackedByteArray::from(&t.ids[..]);
+        let (w, h) = (t.across as i32 * 2, t.down as i32);
+        let Some(img) = Image::create_from_data(w, h, false, Format::RGBA8, &bytes) else {
+            return;
+        };
+        let same = self
+            .rim_tiles
+            .as_mut()
+            .filter(|t| t.get_width() == w && t.get_height() == h);
+        match same {
+            Some(t) => t.update(&img),
+            None => self.rim_tiles = ImageTexture::create_from_image(&img),
+        }
+        let mut all = [Vector4::ZERO; warned::MOST * 2];
+        for (i, r) in self.hot.iter().enumerate() {
+            for (k, [x, y, z, w]) in [r.shape, r.at].into_iter().enumerate() {
+                all[i * 2 + k] = Vector4::new(x, y, z, w);
+            }
+        }
+        let all = PackedVector4Array::from(&all[..]).to_variant();
+        let n = (self.hot.len() as i32).to_variant();
+        for m in self.cleared.iter_mut().chain(plants) {
+            m.set_shader_parameter("warns", &all);
+            m.set_shader_parameter("warns_n", &n);
+            if let Some(t) = &self.rim_tiles {
+                m.set_shader_parameter("warn_tiles", &t.to_variant());
+            }
+        }
     }
     /// Hand the lists to the renderer and forget them.
     pub fn flush(&mut self) {
@@ -2490,25 +3000,13 @@ impl Fx {
         self.strokes_mm.flush();
         self.flames.flush();
         self.marks.flush();
-        let rims = self.hot_rims();
-        for m in &mut self.cleared {
-            show_rims(m, &rims);
-        }
-        let tick = (self.t * 12.0).floor().to_variant();
+        // (reduced flash: fire sways, it does not dance)
+        let rate = if self.soft { 4.0 } else { 12.0 };
+        let tick = (self.t * rate).floor().to_variant();
         for m in &mut self.ticking {
             m.set_shader_parameter("tick", &tick);
         }
     }
-}
-
-/// Everything drawn with this material leaves the rims of warnings free (`Fx::hot_rims`).
-pub fn show_rims(m: &mut Gd<ShaderMaterial>, rims: &[Vector4]) {
-    if !rims.is_empty() {
-        let mut all = [Vector4::ZERO; 48];
-        all[..rims.len()].copy_from_slice(rims);
-        m.set_shader_parameter("warns", &PackedVector4Array::from(&all[..]).to_variant());
-    }
-    m.set_shader_parameter("warns_n", &(rims.len() as i32 / 2).to_variant());
 }
 
 #[cfg(test)]

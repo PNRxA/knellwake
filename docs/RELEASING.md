@@ -10,6 +10,11 @@ published as soon as they are ready, and macOS is added when it is done.** `scri
 2. GitHub, *Actions*, *Release*, *Run workflow*, branch `main`, tick *Publish this version as a release*. Or
    `gh workflow run release.yml -f publish=true`. Pushing a tag `vX.Y.Z` that fits the version does the same.
 
+**Release notes:** the field *What is new* takes Markdown and stands first in the release's text, above the table of files; left empty, there is
+none. It has one line on GitHub's page, so write `\n` for a new line. With `gh`, whole files work:
+`gh workflow run release.yml -f publish=true -f notes="$(cat notes.md)"`. The run's summary shows the whole text, in a trial too. A pushed tag
+takes no notes; edit the release afterwards.
+
 Without the tick it is a trial: Linux and Windows are checked, built and started, and stay with the run for 14 days.
 
 The run makes the tag and the release once the checks, Linux and Windows have passed. The release then has the game and the

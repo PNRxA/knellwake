@@ -20,6 +20,8 @@ Only places with `after` have a single way in, with a gate: for bosses and steps
 | `size` | metres each way |
 | `places` | a piece with `land` (the radius it needs), by `tags` or `piece`. `near`: where about, 0 to 1 each way. `way`: it is on the way, in this order. `fire`, `after`. `lit`: its fire burns only after these events |
 | `masses` | how much of `building`, `ruin`, `rock`, `thicket`, `graves`, `water` |
+| `rebuilt` | places that are built anew when all else lies where it lies: `{"farm": "farm_now"}`, the place and the piece that takes over. Nothing else of the map moves; the tool says so if somebody or something no longer has room |
+| `plots` | pieces put down anywhere when the map is done, breakable things too: `piece`, `at` (its origin, in metres of the map), `takes` (what lies at these spots goes: masses, walls, hedges, single things; the tool says so if there is nothing), `r` (so far round it nothing is strewn by chance). Nothing else moves, neither on the ground nor in the picture: the looks keep what was there before, and `area.py` strews that map first and builds on it then (`tools/artgen/plots.py`). `art.clear` names what chance has put in the way |
 | `packs` | in the order of the way, each with `waves` (and `place`, as below) and a `mood`: `awake`, `asleep` and `busy` (see 0.35 and 0.6 as far), `walks` (on a round). `off`: beside the way. `at`: in this place. At most 32 |
 | `finds` | how many `chest`, `shrine`, `note`, `gold`, `pot` |
 | `lights` | what stands beside the way every 24 m, so that one finds it without a map |
@@ -27,6 +29,7 @@ Only places with `after` have a single way in, with a gate: for bosses and steps
 | `road` | the main way becomes a road (`kind`, `width`) with pieces of `hedge` on both sides (`off` from its middle, `long`, `gap`: least and most metres) and `fields` more between the fields. No path is ever shut by one. In the looks: `hedges` (`kind`, `shape`) |
 | `rows` | between the places everything is planted: `trees` and what is seldom `between` them (`mesh`, `r`, `of`: how often), `under` a tree (nobody bumps into it), `gap` from tree to tree, `lane` from row to row, `block` (each is shifted a little), `off` ways, free around `fights`. Added last: nothing else moves |
 | `sturdy`, `helpers` | as in an area |
+| `breaks {sets, each}` | what can be broken (`crates/maps/src/breaks.rs`): what stands there anyway and is made of wood, clay or straw becomes breakable, and at each fight heaps (`sets`, by name, in turn) are put down until there are `each` (least, most) things to break within 9 m, rather at walls, never on the way, on a place of an errand, a find, a waystone or where enemies stand. Between two heaps, and between a heap and a wall, there is room for the biggest enemy (1.25 m), or none at all. Comes last, with random numbers of its own: nothing else of a map moves. New things have meshes `br_...`; they are not in the scenery that `area.py` builds, but in its list `breaks`, and what is only strewn makes room for them |
 | `calm`, `chaff` | so many legs at the end of the way are left without packs, for a flight; `chaff`: something as wide as that lies on the floor there, and burns |
 | `tide`, `flats {wade, deep, dry, bank, sunk, mounds, mound, only}` | the water comes over the whole map (or `only` around some places and between them), but for the `dry` places, a `bank` so wide along the way (but not on the legs `sunk`), and some `mounds` |
 | `sluices` with `pool` | a sluice: the shape (metres from the middle of the place) fills while it is shut |
@@ -44,9 +47,11 @@ The looks (`godot/assets/areas/<map>.json`) get: `masses` (each hole in the grou
 
 Bots play it three ways: one who only looks at what is seen on the way, one who goes to every pack, and four. A person is taken to be somewhere in between, 2.6 times as slow: **a guess, since nobody has played any of it**, so the length of a map is always given as a range (the graveyard: 8 to 20 minutes).
 
+`--keep --plain`: writes the files after looking at the ground only, without bots.
+
 `--cost`: only how much of their health each fight costs one alone and each of four (the mean of eight runs), to set `danger` (how hard they hit) and `sturdy` (how much they stand). Longer fights are fairer than harder blows: with `danger` alone the falls grow faster than the losses.
 
-How dangerous it is: the part of their health a bot loses for each pack that overlooks one blow in four (`Bot::lapse` 0.25), at the level of the map. Aim: about 10 % in the first map, 15 to 20 % in the graveyard, 30 % at the end of act 1. The mean of three runs, since one is much like dice. The tool always counts with the experience of the long campaign (`CONTENT.md`, "Acts"). It also sends bots three levels above the map (there should still be something to do) and two below (possible, but hard: in the graveyard 43 % a pack and 8 falls in three runs).
+How dangerous it is: the part of their health a bot loses for each pack that overlooks one blow in four (`Bot::lapse` 0.25), at the level of the map. Aim: 10 to 15 % alone, and no single blow beyond the limits in `CONTENT.md`, "How hard one blow may be". (The columns "Lost a pack" and "Each of four" below are from before those limits.) The mean of three runs, since one is much like dice. The tool always counts with the experience of the long campaign (`CONTENT.md`, "Acts"). It also sends bots three levels above the map (there should still be something to do) and two below (possible, but hard: in the graveyard 43 % a pack and 8 falls in three runs).
 
 `road.fields`, `road.skew`: more pieces between the fields, and how far they are turned from square. A pack `at` `abbey/2` is at the third spot of that place. `hazards` with `place`, `by`, `within`: only there. `danger`: as in an area.
 
@@ -60,7 +65,7 @@ How dangerous it is: the part of their health a bot loses for each pack that ove
 | `cloister` 2 | 220 x 196 | 225 | 509 | 16 % | 10 to 22 |
 | `scriptorium` 4 | 180 x 150 | 223 | 378 | 19 % | 10 to 16 |
 | `undercroft` 3 | 196 x 164 | 219 | 406 | 21 % | 9 to 18 |
-| `belfry_court` 1 | 180 x 176 | 248 | 413 | 23 % | 11 to 18 |
+| `high_table` 1 | 180 x 176 | 248 | 413 | 23 % | 11 to 18 |
 
 **The maps of act 2**, measured in the same way.
 
@@ -84,7 +89,7 @@ How dangerous it is: the part of their health a bot loses for each pack that ove
 | `wreck_field` 3 | 228 x 196 | 504 | 758 | 18 % | 6 % | 22 to 33 |
 | `drowned_village` 4 | 228 x 196 | 401 | 610 | 20 % | 3 % | 17 to 26 |
 | `sea_wall` 3 | 376 x 124 | 179 | 256 | 21 % | 27 % | 8 to 11 |
-| `bell_chapel` 2 | 212 x 188 | 262 | 457 | 18 % | 12 % | 11 to 20 |
+| `low_chapel` 2 | 212 x 188 | 262 | 457 | 18 % | 12 % | 11 to 20 |
 
 Act 2: they begin easier than act 1 ends, and climb past it: aimed at 9, 14, 16, 18, 20, 22, 24 %. `rowan_inn` and the side places `root_cellar` and `hollow_elm` are made by hand. The first Rowanfall is a map of the tests now (`crates/sim/tests/data`); a save of version 3 that stood in it, or in the first Saltmere, goes on at the beginning of the Drove Road (`save.rs`, `moved`).
 
@@ -103,12 +108,12 @@ Written by `tools/maps/<act>.py`, which is shorter to work with. Around their ow
 | `sockets` | where others can be joined: `at` (the middle of a straight part of the edge), `out` (`north`...), `width` (4 m or more) |
 | `spots` | `start`, `fire`, `fight` ([x, z, radius], one is drawn), `exit`, `event`, `find` |
 | `area` | `walk`, `block`, `props`, `rails`, `water`, `patches`, `flats`, `rafts`, `flames`, as in an area |
-| `art` | `courts`, `features`, `windows`, `props`, `lights`, as in the looks of an area |
+| `art` | `courts`, `features`, `windows`, `props`, `lights`, as in the looks of an area; `homes`: [name, x, z, yaw, side] of a crooked house (docs/STYLE.md), whose ground `oldhouses.plan` gives to the piece's `block` |
 
 ## Recipes: `godot/recipes/<map>.json`
 
 `courts` in their order: first the main way, then branches (`from`). Each has `tags` or a `piece`, `after` (its way in is shut until these are cleared), `fire`, `event`, `hazards`, `new` (what there is besides a fight) and a `group`: `waves` as in an area, but instead of `at` a
-`place` as seen by whoever comes in: `middle`, `far`, `left`, `right`, `near`, `behind`. `ways`: exits to other maps. `secs`: how long a bot alone may take. `tide`, `art`, `passage`: into the files as they are.
+`place` as seen by whoever comes in: `middle`, `far`, `left`, `right`, `near`, `behind`. `ways`: exits to other maps. `moved`: [from, to] of a find that chance has put where nobody gets to (it keeps its number). `secs`: how long a bot alone may take. `tide`, `art`, `passage`: into the files as they are.
 
 The looks get a list `pieces`: which piece lies where (`at`, `mirrored`), so that something can be hung on a piece by its name.
 
@@ -116,3 +121,6 @@ The looks get a list `pieces`: which piece lies where (`at`, `mirrored`), so tha
 
 Ways in and out, gates that one could go round, ground that cannot be reached or where nothing happens, how far it is between fights, the tide (nobody trapped, every fight to be reached at some water), not more than three fights without a rest, something new often enough (`pace.rs`), and bots, alone and four. **What it cannot see: whether it is fun, and whether it looks like something.**
 Maps of rooms and passages are trees: they have no round ways.
+
+The ground is laid out in squares of 2 m, and its steps stop feet. What is seen there need not show them: `cloisters.lay` puts walls along the edge with its steps rounded off (docs/STYLE.md, "The Cloister"). `tools/maps/gaps.py cloister` names
+every wall that stands further in than feet are stopped; after a change of a recipe run `tools/artgen/area.py cloister.json`, and it. The houses of the Cloister stand in `HOUSES` of `cloisters.py`, by metres of the map: if its seed changes, they have to be placed anew.

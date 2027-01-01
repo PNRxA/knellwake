@@ -1,6 +1,6 @@
 # Style: how the picture is made
 
-The look is called *pixelnight*: a live 3D world drawn as pixel art, 640 x 360 real pixels (a little more on other window shapes), enlarged by whole numbers.
+The look is called *pixelnight*: a live 3D world drawn as pixel art, 960 x 540 real pixels (640 x 360 in the near view; a little more on other window shapes), enlarged.
 Everything is in `crates/client/src/view` (Rust) and `godot/shaders`. The GDScript count is zero.
 
 ## Pipeline
@@ -16,7 +16,7 @@ The view knows no rules; it is told who stands where and what happens. Metres, x
 
 | Call | What |
 | --- | --- |
-| `View::new(parent, Options)`, `resize`, `set_options`, `load_area(name)` | set-up; options: `quality`, `reduced_flash`, `shake`, `outline` |
+| `View::new(parent, Options)`, `resize`, `set_options`, `load_area(name)` | set-up; options: `quality`, `reduced_flash`, `shake`, `outline`, `camera` |
 | `spawn(Kind, pos, yaw) -> Id`, `despawn`, `place(id, pos, yaw)` | standing, walking and running follow from the motion |
 | `act(id, Act, rate) -> seconds` | one-shot action with its own trail, dust and footwork; returns the time until the blow lands |
 | `settle(id)`, `watch(id, other)` | break off an action; turn the head |
@@ -24,13 +24,13 @@ The view knows no rules; it is told who stands where and what happens. Metres, x
 | `kill(id, Death, dir, power)` | the body belongs to the view from then on: `Burst`, `Thrown`, `Fold`, `Dissolve`, `Wheel` |
 | `warn(Shape, at, yaw, s) -> id`, `fx.unwarn(id)` | circle, cone, lane, ring; the front reaches the rim when the blow lands |
 | `charge(id, s)`, `muzzle(id)`, `fx.bolt(id, p, dir, hostile)`, `fx.bolt_end(id, hit)` | projectiles; call `bolt` every frame |
-| `fx.nova(p, r, s)`, `fx.toll(p, r, peal)`, `fx.loot(p, tier) -> id`, `fx.loot_taken(id)` | spells, the Toll, loot beams |
+| `fx.nova(p, r, s)`, `fx.pour(p, r, how)`, `fx.loot(p, tier) -> id`, `fx.loot_taken(id)` | spells, the Pouring, loot beams |
 | `dress(id, Outfit)` | a warden, or their reflection, changes what they wear, or body, hair and skin |
 | `tide(level, turns)` | how high the sea stands, 0..=1; `Some(true)`: about to rise |
 | `choir(singers, kept)` | a green thread with notes from the nearest singer to everybody who cannot die while the choir sings; all of them, whenever they change |
 | `walls(&[Wall])` | every frame, all walls of books: `Stands`, `Falls { left }` (seconds until the first part is down), `Lies` |
 | `barrel(id, p, yaw)`, `fx.barrel_end(id, broken)` | a barrel that rolls; water or dust follows from what lies under it |
-| `bells(n)` | how many of the eight candles burn on the hearse in the gatehouse |
+| `tables(n)` | how many of the eight candles burn on the hearse in the gatehouse |
 | `figure_mut(id)`: `talking`, `swing`, `arms` | somebody speaks (hands and head); the way a censer has swung; which arms The Heap still has |
 | `fx.arm(a, b, s)` | The Heap throws an arm |
 | `nets(&[(id, id)])` | all nets that hang between two figures now; a missing one falls |
@@ -39,7 +39,9 @@ The view knows no rules; it is told who stands where and what happens. Metres, x
 | `to_window(p)`, `to_floor(pixel)` | for text and for the mouse |
 | `advance(dt)` | once per frame, after everything else |
 
-`view::hud::Hud` draws text and gauges on the same grid: `talk` (somebody speaks: name, text letter by letter, and their face, cut out of the living picture and enlarged), `health`, `toll`, `slots`, `boss`, `card`, `plate`, `tip`, `number()`. Dim is set by the nova itself.
+**The way on** (`view/signpost.rs`): `hud.lead` is the present step. Out of view an arrow stands at the edge, in view a mark hangs over the place: the red sign of the map, both in the pixels of the texts, nothing that blinks or bobs, half a second to come and to go. `Hud::boxes` lists what else is written there; the arrow slides along the edge past it.
+
+`view::hud::Hud` draws text and gauges on the same grid: `talk` (somebody speaks: name, text letter by letter, and their portrait, or without one their face, cut out of the living picture and enlarged), `health`, `pour`, `slots`, `boss`, `card`, `plate`, `tip`, `number()`. Dim is set by the nova itself.
 
 **Kinds**: `Warden(Outfit)` (see below), `Gaunt`, `Mourner`, `Penitent`, `Pallbearer`, `Candler`, `Wheelbearer`. Only wardens wear strong red.
 **Advice for the simulation**: give attackers *below* the hero about 0.7 m more distance than those beside him; whoever stands there covers him.
@@ -57,10 +59,28 @@ The view knows no rules; it is told who stands where and what happens. Metres, x
 
 Every base in `loot.json` that is worn where one can see it has a look of its own (a test asks for it). To add one: a mesh in `tools/artgen/outfits.py`, its key at the **end** of its list in `LOOKS`.
 Four skinned pieces (coat, hood, gloves, boots) share the hero's skeleton. Each owns its region of the body, so nothing lies under anything and nothing can poke through.
-They carry one class and number, so `resolve` draws them as one figure. Red cloth takes the player's colour; whatever is modelled in `gold` takes the trim of the rarity: bronze, steel, gold, the green of the bell, embers.
+They carry one class and number, so `resolve` draws them as one figure. Red cloth takes the player's colour; whatever is modelled in `gold` takes the trim of the rarity: bronze, steel, gold, the green of souls, embers.
 Trails of the sword chain and the leap scale with the blade (`Outfit::sweep`); the whirl keeps the radius that really hits.
 
+## The keyboard on the screen (`game/keys.rs`)
+A plate with a brass edge in the middle of the darkened screen, in the pixels of the texts: what is being written above, the keys below, the buttons at its foot. Names have keys of 29 x 21, codes and numbers larger ones with plain letters twice
+as large (in those of titles C and E look alike, so no code is ever written with them); a code has a place for each of its eight signs. The key with the focus is gold and filled, as buttons are. It has to fit into 480 x 270, the largest letters at 1080p (`everything_has_room_at_the_largest_letters`).
+
+## Portraits (`tools/artgen/portraits.py`, `faces.py`)
+Everybody who speaks in act 1 has one, `assets/gen/portrait/<who>.kpng`: three pictures of 96 x 96 side by side, calm, eyes shut, speaking. One pixel of theirs is one of the texts. `view/talk.rs` draws them; whoever is not in its
+list `PORTRAITS` is shown by their figure as before, and a test compares list, files and speakers. A head is modelled out of solids that melt together, lit from the left and brought down to the tones of the ramps; eyes, brows, mouth
+and folds are set by hand (`stamp`, `dab`, `stroke`, at places of the face). To look at some: `python3 portraits.py osk,maud out.png calm,shut,say`. Clothes and colours are those of the figure.
+
+## How much one sees
+Settings, Picture, "Camera distance", each player for themselves: near 640 x 360, middle 800 x 450, far 960 x 540 (the normal view), wider in wide windows. A figure has the same pixels in all three.
+`fit` in `view/mod.rs` gives size and magnification. A whole number (near; far at 1080p and 4K, or within 4 % of one) is enlarged as it is; anything else goes through `sharp.gdshader`: square pixels with
+sharp edges, only what lies on an edge is mixed, and the picture then moves by fractions of a pixel of the window, or edges would tremble. `Glass` holds where the picture lies: mouse, names, sounds
+all go through it. Texts and gauges go by the magnification of the near view (`View::plain`), so they are as large at every distance.
+**No rule may depend on this setting.** At far one sees 10.5 m to each side of the middle, and on the floor 10.7 m up and 7.7 m down from the warden (a head shows from 10.4 m down); the camera runs up to 2.6 m ahead.
+Packs therefore stand there, asleep, before anybody is within 20 m of one of their places (`UNSEEN` in `run.rs`); later waves climb out of the ground.
+
 ## Finding the hero
+At night the line round the local warden is pale instead of dark, and his light a little larger, both more so the further out the camera is (`own_line` in `resolve`); by day the dark line is seen better. The setting "Outline your warden" makes it brighter, day and night.
 Saturated red, a soft light of his own, and a second drawing of him nearer to the eye (every other pixel): where somebody covers him, `resolve` turns it into an outline with sparse dots.
 
 ## The ground is painted in the game (`view/painter.rs`, `view/ground.rs`)
@@ -76,11 +96,125 @@ No picture of a floor is stored. `area.json` holds a recipe (which kind of groun
 ## Places of the night (`tools/artgen/openland.py`)
 Maps with `ground` in their looks. The generator puts something on every edge of the walkable ground, and the painter does the rest.
 - Without an entry in `WALLED` the land ends in thorn, cypress and ruins (Lych Lane, graveyard). With one, every edge gets a wall: north high, south low, sides from above. `FLOOR` says what `flagstone` means there, `SWAP` what a thing is made of there.
-- Each place has to differ from the others **at first glance**, in light, colour and ground: Lych Lane wet mud and thorn; gatehouse the one warm room; graveyard grass, crosses, candles; almonry red tiles, ovens, lit windows; cloister grey slabs and moonlight;
+- Each place has to differ from the others **at first glance**, in light, colour and ground: Lych Lane wet mud and thorn; gatehouse the one warm room; graveyard grass, crosses, candles; almonry red tiles under halls without roofs, one great oven, empty tables; cloister grey slabs and moonlight;
   scriptorium boards and walls of books; undercroft black, water, as far as one's own lamp (`dark`); belfry cobbles, rounds of pale stone, the most moon.
 - **Something to remember on every screen**: along the way somebody really walks, wherever only ground would be seen, the generator lays something low (`LIE`: a fallen tree, a camp with embers, a broken cart ...), never two of a kind within 42 m. Check with stills every 12 m: `tour --stops=x:z,x:z,...`, half a second each.
 - **What one sees is solid, or low**: `the_built_area_reads_back_and_names_known_meshes` lists everything higher than 0.62 m that one could walk through, and everything solid that is invisible. Its list of exceptions only shrinks.
 - The gatehouse shows how far one is: eight candles on an iron frame, one for each finished place, and the room grows brighter with each.
+
+## Crooked houses (`tools/artgen/oldhouses.py`, `view/homes.rs`)
+The look of act 1: houses built by hand that nobody has kept straight. The Lych Lane (ten kinds, thirteen houses) and the Almonry (sixteen kinds, 39 houses) are built of them; the rest of act 1 follows with the same parts.
+- **A new house is a line in `HOMES`**: a body (`gable`, `long`, `barn`, `byre`) with its size, seed and lean, and what is put on it: lean-to, gablet, hood, chimney, doors, windows, ivy; walls of plaster, boards or
+  field stones; roofs of thatch, shingles or slabs. All is bent as one at the end (`bent`), so nothing comes apart. A house may be turned by up to 14 degrees and mirrored; no twin stands beside its twin.
+- **Three meshes each**: `_w` walls, `_r` roof with chimney, `_s` a few boxes that only throw the shadow. The first two hold only what the camera can see of them.
+- **What hides somebody gives way, and only that.** A part knows for every quarter of a metre of floor how far south the spot is that covers it (`Veil`); it turns to a grid when a good part of somebody is behind it. So behind a house the
+  roof goes and the front stays, and whoever stands before a house changes nothing.
+- **What one sees is solid**: `plan(name)` is the ground a house takes, sheds and chimneys too; the pieces of the map tool ask for it. `a_crooked_house_stands_where_its_walls_are` compares it with the meshes,
+  `the_houses_of_the_lane_are_solid_and_hold_nobody` runs against every wall from 48 sides. Leave 1.6 m between two solid things, or none at all.
+- **Ruined by the silence** (`fallen`, `torn`, `shell`): the same house with something gone. `breach` says where a wall ends, `holed` where a roof does, `rafters` and `rubble` what is left and what came down,
+  `void` is the dark behind a gap. That dark is what keeps a fight before a ruin readable: no lit room, no furniture to be seen in it. What has fallen stays within the plan or below the knee.
+  In the lane only the last two houses are ruins; in the Almonry the west is whole, two in the middle have fallen in, and in the east only the bakers' house is lit.
+- Low walls are field stones without mortar (`oh_wall`, `oh_wall_b`, a third of the triangles of `ruin`), in `area.py` for the whole lane and the Almonry.
+- Houses between the places are `plots` (docs/MAPS.md; `Plot`, `lay_lane` and `lay_almonry` in `tools/maps/act1.py`, in metres of the map). `tools/maps/gaps.py`, which `act1.py` calls, names every
+  gap under 1.6 m, every pack, find, way or step that loses its room, whatever is cut off, and twins in one picture: before the map tool runs.
+- **The Almonry's edges** are thorn, with field stones where an edge runs straight for 5.5 m (`openland.py`); of the walls round its yards some are hedges, some field stones (`of_stone`). Its halls have lost their
+  roofs: to the north stand bays of timber and plaster (`oh_bay` and three more, 2.25 m, 1 250 to 1 400 triangles), broken more the further east.
+- The hedge of lane and Almonry (`laneprops.py`) sags and bulges between its ends, and no piece is as high as the next; as many triangles as before, and the solid line is where it was.
+- Fences are `rails`: they stop feet, not shots. Doors are shut to be seen: a latch, or a beam in irons.
+- Smoke and lit windows only where somebody lives. Around the houses the generator strews nothing of its own.
+- Hunger: tables laid with empty plates, a cold oven, empty sacks, a garden dug over for the last root, a rack without hay, a threshing floor swept to the last grain (`THINGS`).
+  In the Almonry a table of five metres with nothing on it, a hatch with an empty tray, baskets without bread, bowls in a line on the ground: all low, or solid, and none of it bright.
+
+| | triangles, walls + roof + shadow | KB |
+| --- | --- | --- |
+| dwelling, with lean-to and dormer | 4 140 + 4 307 + 72 | 221 |
+| barn | 3 394 + 5 131 + 72 | 248 |
+| byre | 2 820 + 834 + 36 | 78 |
+| the far one | 3 679 + 3 216 + 48 | 181 |
+| empty cottage, with a shed | 4 018 + 1 828 + 60 | 163 |
+| tall one, with a stone shed | 5 188 + 2 911 + 60 | 219 |
+| low one, with a shed | 4 289 + 2 753 + 72 | 177 |
+| ruin, fallen in | 4 059 + 2 835 + 48 | 169 |
+| ruin, half gone | 4 488 + 1 860 + 48 | 169 |
+| ruin, four walls and rafters (not placed yet) | 3 756 + 167 + 12 | 78 |
+| before: a house of five bays | 22 000, all of them in the shadow, too | 7 to 28 a part, 5 parts |
+
+Far (960 x 540), picture + shadow map, before and now, at the same places (render.sh, `tour`):
+
+| | before: draws; triangles | now: draws; triangles |
+| --- | --- | --- |
+| 40,106 | 73 + 49; 82 000 + 124 000 | 75 + 48; 75 000 + 97 000 |
+| 32,100 | 70 + 34; 75 000 + 197 000 | 75 + 36; 93 000 + 194 000 |
+| 47,104 | 76 + 48; 96 000 + 167 000 | 78 + 49; 104 000 + 155 000 |
+| 40.5,95.2, behind the dwelling | 77 + 45; 127 000 + 185 000 | 84 + 46; 141 000 + 179 000 |
+
+So five houses cost about what one long one did: a little more in the picture, less in the shadow.
+
+The rest of the lane, counted in the same way (`tour`, far):
+
+| | before: draws; triangles | now: draws; triangles |
+| --- | --- | --- |
+| 52,191, the first house | 82 + 46; 140 000 + 157 000 | 71 + 38; 102 000 + 110 000 |
+| 58,95, by the thorn | 93 + 60; 191 000 + 289 000 | 89 + 50; 186 000 + 224 000 |
+| 113,41, the first ruin | 55 + 39; 66 000 + 228 000 | 63 + 38; 63 000 + 191 000 |
+| 99,33, the second | 85 + 47; 154 000 + 321 000 | 83 + 44; 131 000 + 285 000 |
+| 40,106, the farm | 78 + 54; 79 000 + 104 000 | 79 + 49; 80 000 + 97 000 |
+
+The Almonry, in the same way:
+
+| | before: draws; triangles | now: draws; triangles |
+| --- | --- | --- |
+| 66,97, before the hatch | 65 + 48; 131 000 + 216 000 | 69 + 54; 100 000 + 117 000 |
+| 132,26, the bakers' house | 71 + 48; 145 000 + 193 000 | 67 + 38; 113 000 + 139 000 |
+| 112,92, the first ruin | 95 + 39; 328 000 + 540 000 | 85 + 40; 184 000 + 220 000 |
+| 166,56, the far end | 81 + 47; 190 000 + 233 000 | 82 + 46; 152 000 + 199 000 |
+| mean of 90 places all over the map | 72 + 41; 144 000 + 187 000 | 76 + 42; 151 000 + 164 000 |
+| the dearest of them | 362 000 + 483 000 triangles | 272 000 + 374 000 |
+
+The Gatehouse, in the same way, 28 places all over it (three candles lit on the frame):
+
+| | before: draws; triangles | now: draws; triangles |
+| --- | --- | --- |
+| 14,2, before the hearth | 58 + 52; 160 000 + 135 000 | 58 + 41; 87 000 + 65 000 |
+| 18,10, on the steps | 56 + 60; 129 000 + 155 000 | 55 + 52; 72 000 + 80 000 |
+| 15,22, by the well | 40 + 73; 106 000 + 178 000 | 50 + 75; 70 000 + 98 000 |
+| mean of all | 48 + 51; 111 000 + 127 000 | 48 + 46; 69 000 + 67 000 |
+| the dearest of them | 168 000 + 180 000 triangles | 94 000 + 98 000 |
+
+
+## Rooms built by hand (`tools/artgen/halls.py`)
+The insides of act 1: the Gatehouse is a room of this sort, the Cloister (below) is built with the same parts; the Scriptorium follows.
+- **A room is a line in `ROOMS`**, and `area.py` then puts up that instead of bays: `pieces` (what stands round it), `open` (edges that get field stones and fences; where a door of the map is, nothing), `beams`, `swap` (what its things are made of),
+  `floors` (other floors within one), `ways`, `spots`, `candles`. The game's data know nothing of it: nobody, no step and no solid line moves, so saves do not either.
+- **Walls come in stretches, not in bays** (`Stretch`): five to nine metres as one mesh, out of `plaster`, `planks`, `masonry`, `window`, `shelf`, `joists`, `post`, `brace`, `plate`, bent as a whole by `settled`. Two that lean against each other are two houses that
+  were joined; no two are equally high. One draw call for three bays, and about half the triangles of the old ones.
+- What lies on the floor and never hides anybody (rugs, sacks of straw) is one mesh (`rags`): one draw call, not five.
+- What is cut off so that one sees in (`side`, `sill`) ends raggedly: posts sawn at any height, stones, a plate with a length missing. `front` is the same house from its yard: a low front and a roof of slabs, no higher than the floor behind it allows
+  (a metre of height covers 1.44 m).
+- **A beam lies over nothing that lives or is looked at** when one stands in the middle of the room: in the Gatehouse it bows round the dog's basket and has broken off before the beds.
+- **Beams** (`Beam`, names with `beam_`) are two parts of a `home`. They are thin, so they never cover "a good part" of anybody; they give way at a touch instead (`Veil::touches`), before whoever lives and before every rim of a warning, each half on its own.
+  Their posts stand on the walls, outside of the ground one walks on.
+- **Worn floors** (`worn` in the recipe of the ground, `view/painter.rs`): `walks` finds the shortest ways between the places named in `ways`, round everything solid; there stones and boards are paler and smoother, and nothing grows. Joints wander by up to a quarter of a
+  metre, one stone in nine has sunk in, one in seven is cracked, a board may have split. All of it in the painted square: no mesh, no draw call. A map without `worn` is painted to the pixel as before (`what_is_painted` prints a number for each map).
+  On an open map its ways are those of the map (`cloisters.worn`). `pale` in the same recipe makes slabs, cobbles and gravel so many steps lighter: only the Cloister has it.
+- `crooked(of, seed)` makes of a thing that stood straight one that somebody without a plane has made. `tools/maps/gaps.py <map>` looks at a room against the last commit, and whether a wall or post stands further in than feet are stopped.
+
+## The Cloister (`tools/artgen/cloisters.py`)
+Pale stone, arcades, moonlight: hewn stones set by hand, every face a little out of line (`ashlar`: two triangles for a face, two for its top, and the dark behind it).
+- **Nothing that stops feet has moved.** `lay` follows the edge of the ground, rounds its steps off towards the solid and puts up stretches along that line, turned as it runs: to the north arcades and walls, to the south and where the solid is thin what is no
+  higher than a hip (`low`), at the sides `along`. What is left over of a step gets fallen stone (`heap`). So a map laid out on a grid of 2 m no longer looks like one. `openland.py` asks for it instead of its own edges; `standing` makes of a free wall a broken arcade.
+- **`arcade`**: bays of their own breadth and height, each with a fate: `whole`, `open` (its crown is gone), `stub` (only columns), `blind` (walled up). Behind them the walk, its slates, rafters where they are gone. No stretch twice within 15 m, if there is another that fits.
+- **Houses** (`STONE`, `HOUSES`) are crooked houses of the same stone, all of them within what is solid on the map anyway.
+- `SWAP` says what the old things are made of here; `LEFT` what somebody has left: benches with two hollows, rows of bowls, sandals by a door; `strew` lays fallen arches and footings into the grass where nothing else would be seen. Names and strokes are scratched
+  into some walls, behind the arches of the refectory stands the long table with empty bowls. All that lies in the open is low enough to step over, and looks it.
+- The moon falls through the arches of the courts (`windows`), and finds more of the ground than elsewhere (`MOON`).
+
+Far, 91 places all over the map, before: 71 + 38 draws and 196 000 + 185 000 triangles on average, 404 000 + 666 000 at the dearest of them; now 69 + 37 draws and 159 000 + 45 000, 192 000 + 101 000 at the dearest. Reduced flash in two fights there: at most 5.6 % raw, 6.6 % still over 0.1 s. A square of its ground takes 16 ms instead of 12 (median), the slowest 28 as before.
+
+## Things that break (`tools/artgen/breakprops.py`, `view/breaks.rs`)
+What stands is one mesh below 1.45 m; struck, it leans; broken, one flat mesh lies in its place until the place begins anew, and 5 to 14 bits fly for a second or two (`Fx::toss`, never more than 110 in the air).
+Wood, clay, straw and cloth look whole; stones that will not hold have a crack. A jar of oil has a flame at its mouth. Everything within 9 m broken at once, far view, draw calls before, in that moment, afterwards:
+Almonry 66, 77, 68; undercroft 26, 36, 25; graveyard 66, 75, 73; scriptorium 43, 53, 43; in the shadow up to 7 more for that moment (`render.sh tour --smash=1`). Reduced flash, oil and a cart in the lane: most 9.0 % raw, 6.4 % still.
 
 ## Daylight and open country
 An area with `"palette": "ramps_day"` and `"land": true` (`rowanfall.json`): `tools/artgen/land.py` puts up hedges, dry-stone walls, hurdles, ropes, barns and trees and writes the recipe; ground, shade and plants are painted in the game.
@@ -124,31 +258,77 @@ They fall to pieces when killed; Old Harrow sinks down first (2.6 s).
 Walls are placed by the builder from the polygon edges: tall towards the north, low towards the south. A tall wall hides 1.44 m of floor behind it for each metre of height: leave **4.5 m**
 between a court and the one north of it. What can hide the hero (`occl`) turns into a grid while he is behind it. Slanted edges get a low wall; they are not tested with a real area.
 
+## The Pouring (the words: HUNGER.md)
+`pour.gdshader` finds the height of the wave along the line of sight, so it stands up from the floor and hides feet; dark wine (`plumcloth`) with a torn rim (`shell`), never green, gold or red.
+Behind it a film of every other pixel dries within 2.6 s. `Fx::feast(a, b, r)` sends out both waves and lays the table of two. In the game: `--pour=18.2` pours in that second, `--pour=again` lets friends do it every ten.
+`Poured` says whose it was: `Own`, `Friend` (a quarter lower, every other pixel, a darker rim, dry after 1.8 s, no shaking), `Splash` (what nodes and relics do: half as high, hardly any drops) and `Feast`.
+**A Feast has one pale rim**, round all of it: a wave has none where it is inside the other one (`other` in the shader), nor what was poured before once the Feast has come past it (`under`), nothing splashes there, and it has
+no second line behind the first. Inside there are only dark seams, so that the red of warnings is the brightest thing on the floor.
+The table hides nobody: of its cloth one pixel in four is drawn, of the arms and cups every other one (`thin` in `figure.gdshader`), so whoever stands behind it and the rims on the floor are seen through it.
+Reduced flash, 1280 x 720 at 30 a second, raw, most between two pictures, near: Pouring 7.6 % by night (`crowd --alone`), 8.2 % by day (`harvest --alone`); Feast with both its waves, as in the game, 8.7 % by night and by day, far 3.0 %.
+There the Feast's wave is lower and half-drawn as well. In a fight of the running game (two wardens, the Almonry, far, 26 s with two Feasts; `SOFT=true scripts/video.sh friends ... --pour=again`): during the Feasts 3.3 %, and 5.7 % before
+they had one rim; most of all 7.8 %, when neither pours; still at most 7.6 %.
+
 ## Reduced flash
-Wired through `Fx::soft`. No white figures, crescents and stars capped below white, light swells over 0.1 s to 60 %, lightning redrawn 4 times a second instead of 15, no candle flicker, dimming eased,
-half the shake. By day light swells even less. Measured with `--soft`: at most 9.7 % of the picture changes by a tenth of full brightness between two pictures (nova, night), 9.5 % in the stubble.
-At dawn on open water, `--soft`: 9.5 % (spouts), 8.3 % (breaker), 7.8 % at most for the other attacks of the Tidewife that were measured, under 3 % for Cockler, Grey Angler, Strandling and Shallow Twin.
-In both modes nothing flashes the whole screen and only one struck figure at a time turns white, for 0.06 s.
+Wired through `Fx::soft`. No white figures, crescents and stars capped below white, light swells over 0.1 s to 60 %, a bolt's light over 0.25 s to 0.9 instead of at once to 2.4, lightning redrawn 4 times a second instead of 15,
+no candle flicker, dimming eased, half the shake. By day light swells even less. A warning goes away in 0.4 s instead of 0.14 s, its front line is half as wide (`calm` in `telegraph.gdshader`), and the card of a boss
+opens evenly over 0.7 s. In both modes nothing flashes the whole screen, only one struck figure at a time turns white, for 0.06 s, and what gives way before somebody (`Thing::faded`) does so over 0.25 s: a wall of pale straw gone at once is a flash.
+
+Limit: under 10 % of the picture changes by a tenth of full brightness from one picture to the next. Two ways to count it, on squares of 40 px:
+- **raw**, `scripts/measure.py flash`: the same place of the screen against the last brightness that counted. A walk over pale cobbles counts too, although nothing flashes.
+- **still**, `scripts/measure.py still`: a square counts only if it also differs from the same place in the world, that is after the picture before has been shifted by what the camera moved.
+
+The real game with `--smoke=solo`, one player, one fight each, every step of 1/30 s a picture:
+
+| | pictures | still, most | still, over 0.1 s | raw, most | raw, more than 3 changes in a second |
+| --- | --- | --- | --- | --- | --- |
+| The Reeve | 1187 | 6.8 % | 15.3 % | 21.2 % | 4.5 % |
+| Mother Rook | 2087 | 8.5 % | 10.2 % | 16.5 % | 1.7 % |
+| Old Harrow | 1739 | 7.5 % | 20.5 % | 26.4 % | 1.9 % |
+| Out of the burning barn | 1025 | 6.2 % | 10.1 % | 12.0 % | 0.2 % |
+
+Far (960 x 540), 38 s of Mother Rook, 1141 pictures: still at most 4.0 %, over 0.1 s 4.9 %, raw 7.7 %: flashes are as large as before, the picture is larger.
+
+The skills (`--crafts`, 18 of the 36, one fight in the Lych Lane each, 79 pictures of each): still at most 3.1 %, over 0.1 s 4.7 % (Half Moon), raw 4.1 % (Warden's Leap); more than 3 changes in a second on 1.5 % (Grave Salt).
+
+What is above a tenth over 0.1 s is a large warning that spreads over the floor, or a ring that runs outwards, once each time. The change of a map is not in the table: its fade is in `game/mod.rs`.
+Review scenes with `--soft`, raw: at most 9.7 % (nova, night), 9.5 % in the stubble; at dawn on open water 9.5 % (spouts), 8.3 % (breaker), 7.8 % at most for the other attacks of the Tidewife that were measured, under 3 % for her people.
+These were taken before the points above.
 
 ## Cost (counted, never timed: there is no GPU on the build machine, so no frame rate is known)
-Crowd scene, 40 enemies and a warden, 648 x 368:
+Texture reads per pixel in `resolve` (648 x 368), mean / 95 % / most, with the painted ground: `scripts/render.sh <scene> <out> --reads --stats --quality=..`, then `scripts/measure.py reads`.
 
 | | High | Medium (no reflections) | Low (also no shafts, 2048 shadow map) |
 | --- | --- | --- | --- |
-| Texture reads per pixel in `resolve`: mean / 95 % / most | 33.8 / 107 / 206 | 20.5 / 31 / 56 | 19.6 / 30 / 55 |
+| `crowd`, night, 40 enemies and a warden, nothing wet in view | 18.1 / 31 / 56 | 18.1 / 31 / 56 | 17.2 / 30 / 55 |
+| `harvest`, day, plants, 23 figures | 22.7 / 36 / 50 | 22.7 / 36 / 50 | 21.6 / 35 / 49 |
+| `tour`, cloister 66,169, wet stones | 25.7 / 99 / 183 | 16.9 / 24 / 27 | 15.9 / 23 / 26 |
+| `tour`, belfry court 60,60, wet stones | 28.2 / 99 / 146 | 13.6 / 18 / 25 | 12.7 / 17 / 24 |
 
-The prototype marched the shafts in 16 reads per pixel; the painter sums them now, and they cost one. (These numbers are older than the painted ground, which reads as often: one texel of an array instead of one of a map.)
-Draw calls 80 (visible) + 75 (shadow), triangles 390 000 + 406 000 as reported by the engine. The visible ones are drawn twice, by the depth/normal pre-pass and the colour pass.
+Near against far, High (648 x 368 and 968 x 548 pixels, 2.2 times as many): reads mean / 95 % / most; draw calls and triangles, picture + shadow map:
+
+| | near, reads | far, reads | near, draws; triangles | far, draws; triangles |
+| --- | --- | --- | --- | --- |
+| `crowd` | 17.5 / 27 / 41 | 14.8 / 26 / 42 | 86 + 60; 362 000 + 259 000 | 93 + 60; 377 000 + 274 000 |
+| cloister 66,169 | 25.7 / 99 / 182 | 23.1 / 96 / 182 | 44 + 24; 152 000 + 79 000 | 64 + 27; 180 000 + 95 000 |
+| belfry court 60,60 | 28.2 / 99 / 152 | 29.8 / 99 / 180 | 43 + 13; 56 000 + 28 000 | 56 + 23; 78 000 + 84 000 |
+| lych lane 84,190 | 19.7 / 42 / 162 | 22.5 / 96 / 162 | 48 + 29; 107 000 + 187 000 | 67 + 33; 122 000 + 290 000 |
+| rowanfall 120,90 | 17.5 / 20 / 24 | 17.0 / 20 / 24 | 40 + 22; 176 000 + 70 000 | 54 + 29; 201 000 + 102 000 |
+
+So a pixel costs the same, and far costs what its 2.2 times as many pixels cost. (Counted before the line round the warden was closed at night, which adds a read or two at his edge.)
+
+So the reflections are the only thing that makes a pixel dear, and only where something is wet: there High reads up to seven times as often as Medium. The shafts cost one read.
+As reported by the engine, picture + shadow map: crowd 83 + 60 draw calls, 362 000 + 259 000 triangles; harvest 77 + 59, 335 000 + 246 000 (plants are among them, two triangles a card); an empty place 43 + 13 to 44 + 24.
+The visible ones are drawn twice, by the depth/normal pre-pass and the colour pass.
 A warden is 6 meshes (4 pieces, weapon, cloak) where it used to be 3: four wardens cost 12 more draws in the picture, 12 more in the shadow map and 3 more for the second drawing of the local one,
 if the engine merges none of them. Six standing side by side took it from 60 objects to 53 draw calls, scenery included.
-Fight in the stubble (`harvest`, 29 figures, a day scene with plants): 23.4 reads per pixel in `resolve` (95 % 39, most 50); 70-88 draw calls + 65-78 in the shadow map, 266 000 + 283 000 triangles; plants are among them, two triangles a card.
-Saltmere, High, mean / 95 % / most: causeway at half tide 27.8 / 105 / 165, flats at high water 40.4 / 106 / 152, its six enemies 49.6 / 114 / 168, Tidewife 40.9 / 103 / 186; the cloister in the same kind of view 23-30 / 100 / 159-177. Open water costs more on average, not at the peaks.
+Saltmere, High, mean / 95 % / most (not measured again): causeway at half tide 27.8 / 105 / 165, flats at high water 40.4 / 106 / 152, its six enemies 49.6 / 114 / 168, Tidewife 40.9 / 103 / 186. Open water costs more on average, not at the peaks.
 Passes: shadow map, depth + normals, colour, copy of the picture, resolve, tone mapping, enlargement (from how Godot's Forward+ works, not measured).
 At most 64 lights in the picture, 8 per 16 px tile, 8 shadow bodies per light. Skinned vertices are the likeliest limit on weak hardware: 3 000-5 000 per enemy, 16 000 for the boss.
 
 ## Tools
 - The ramp table holds 128 (`R` = class * 64 + ramp % 64, the rest in `G` as 8 * (ramp / 64)); 61 are used.
 - `tools/artgen/build.sh` rebuilds all generated art. Ramp numbers are baked into the meshes: after a change of the palette always run all of it, and add new ramps at the end.
-- `scripts/render.sh <scene> <outdir> [WxH] ...` renders `gallery crowd boss tour hud beasts harvest harrow outfits` without the game; options are in its head.
-- `scripts/strip.sh` makes contact sheets; `scripts/measure.py crawl|flash|reads|colours` gives the numbers above.
+- `scripts/render.sh <scene> <outdir> [WxH] ...` renders `gallery crowd boss tour hud beasts harvest harrow outfits` without the game; options are in its head; `tour --walk=x:z,x:z --speed=6` goes along a road.
+- `scripts/strip.sh` makes contact sheets; `scripts/measure.py crawl|flash|still|reads|colours` gives the numbers above.
 - `*.kpng` are PNG files under another name, so that Godot neither imports nor strips them. An export preset must include `*.kpng,*.kmsh,*.kanm,*.json` under `assets/gen`.

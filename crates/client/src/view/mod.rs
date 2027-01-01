@@ -22,6 +22,7 @@
 pub mod area;
 pub mod assets;
 mod beast;
+pub mod breaks;
 pub mod clips;
 pub mod cloth;
 pub mod demo;
@@ -30,16 +31,23 @@ pub mod figure;
 mod flora;
 pub mod fx;
 mod ground;
+pub use ground::lay_down_brushes;
 mod hens;
+mod homes;
 pub mod hud;
+pub mod hud_flask;
 pub mod lights;
 mod mirror;
 pub mod moves;
 pub mod outfit;
+mod over;
 mod painter;
 pub mod pose;
+pub mod signpost;
 pub mod talk;
 pub mod topple;
+mod warned;
+pub mod ways;
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -50,7 +58,7 @@ use godot::classes::rendering_server::{ShadowQuality, ViewportRenderInfo, Viewpo
 use godot::classes::texture_rect::{ExpandMode, StretchMode};
 use godot::classes::{
     Camera3D, CanvasLayer, ColorRect, DirectionalLight3D, Environment, Image, ImageTexture,
-    MeshInstance3D, Node3D, RenderingServer, ShaderMaterial, SubViewport, TextureRect,
+    Material, MeshInstance3D, Node3D, RenderingServer, ShaderMaterial, SubViewport, TextureRect,
     WorldEnvironment, canvas_item, directional_light_3d, sub_viewport, viewport,
 };
 use godot::obj::{NewAlloc, NewGd};
@@ -95,6 +103,7 @@ pub struct Options {
     pub shake: f32,
     /// A thin pale line round the local warden.
     pub outline: bool,
+    pub camera: Distance,
 }
 impl Default for Options {
     fn default() -> Self {
@@ -103,8 +112,21 @@ impl Default for Options {
             reduced_flash: false,
             shake: 1.0,
             outline: false,
+            camera: Distance::Far,
         }
     }
+}
+
+/// How much of the world one sees. The pixels of the figures stay as they are, there are more of them.
+#[derive(Clone, Copy, PartialEq, Eq, Debug, Default)]
+pub enum Distance {
+    /// 640 x 360
+    Near,
+    /// 800 x 450
+    Middle,
+    /// 960 x 540
+    #[default]
+    Far,
 }
 
 /// How a body leaves the world.
@@ -122,11 +144,59 @@ pub enum Death {
     Wheel,
 }
 
-/// Low-resolution size and whole-number magnification for a window: 640 x 360 or a little more, never less.
-pub fn fit(win: (i32, i32)) -> (i32, i32, i32) {
-    let k = (win.0 / 640).min(win.1 / 360).max(1);
-    let even = |a: i32| (a + k - 1) / k + ((a + k - 1) / k) % 2;
-    (even(win.0.max(640)), even(win.1.max(360)), k)
+/// Low-resolution size and magnification for a window. Near: the largest whole number that shows 640 x 360 or a little more, never less.
+/// Else 800 x 450 or 960 x 540 (wider for wide windows): a whole number only where it is one, or as good as one.
+pub fn fit(win: (i32, i32), camera: Distance) -> (i32, i32, f32) {
+    let (w, h) = (win.0.max(640) as f32, win.1.max(360) as f32);
+    let (bw, bh) = match camera {
+        Distance::Near => (640.0, 360.0),
+        Distance::Middle => (800.0, 450.0),
+        Distance::Far => (960.0, 540.0),
+    };
+    let k = (w / bw).min(h / bh).max(1.0);
+    let k = match camera {
+        Distance::Near => k.floor(),
+        _ if (k - k.round()).abs() < 0.04 * k => k.round(),
+        _ => k,
+    };
+    let even = |a: f32| {
+        let n = (a / k - 0.01).ceil() as i32;
+        n + n % 2
+    };
+    (even(w), even(h), k)
+}
+
+/// Where the low-resolution picture lies in the window.
+#[derive(Clone, Copy, Debug)]
+struct Glass {
+    /// world pixel in the corner of the picture
+    org: Vector2,
+    /// by so many pixels of the window it is moved: the sub-pixel remainder of the camera
+    shift: Vector2,
+    k: f32,
+}
+impl Glass {
+    fn of(q: Vector2, k: f32, frac: Vector2) -> Self {
+        // (Whole numbers stay on the pixels of the window. Else every edge moves as smoothly as the camera, or it would tremble.)
+        let shift = frac * k;
+        Self {
+            org: q,
+            shift: if k.fract() == 0.0 {
+                shift.round()
+            } else {
+                shift
+            },
+            k,
+        }
+    }
+    fn window(&self, q: Vector2) -> Vector2 {
+        (q - Vector2::splat(EDGE as f32)) * self.k + self.shift
+    }
+    /// The point on the floor under a pixel of the window.
+    fn floor(&self, p: Vector2) -> V3 {
+        let q = (p - self.shift) / self.k + Vector2::splat(EDGE as f32) + self.org;
+        V3::new(q.x / PPM, 0.0, q.y / (PPM * SP))
+    }
 }
 
 pub struct View {
@@ -135,6 +205,11 @@ pub struct View {
     pub opts: Options,
     /// how many threads paint the ground; `None`: as many as the machine can spare
     pub painters: Option<usize>,
+    /// The area one is likely to go to next: its ground is painted while one still walks towards the way out.
+    /// several may be asked for in one frame: what is chosen in the list, and a way out close by
+    ahead: Vec<(String, ground::Studio)>,
+    /// The followed figure is looked at in a menu: no friend stands before it.
+    pub mirrored: bool,
     pub fx: Fx,
     pub time: f32,
     /// Frames until what the last map needed is forgotten: its nodes go at the end of a frame.
@@ -159,7 +234,10 @@ pub struct View {
     lights_tex: Option<Gd<ImageTexture>>,
     mirror_tex: Option<Gd<ImageTexture>>,
     size: (i32, i32),
-    scale: i32,
+    win: (i32, i32),
+    scale: f32,
+    /// enlarges by what is not a whole number
+    sharp: Gd<ShaderMaterial>,
     /// camera: where it wants to be, where it is, speed
     goal: V3,
     look: V3,
@@ -266,7 +344,9 @@ impl View {
             lights_tex: None,
             mirror_tex: None,
             size: (0, 0),
-            scale: 1,
+            win: (1280, 720),
+            scale: 1.0,
+            sharp: material("sharp", &[("edge", (EDGE as f32).to_variant())]),
             goal: V3::ZERO,
             look: V3::ZERO,
             vel: V3::ZERO,
@@ -278,6 +358,8 @@ impl View {
             count: false,
             fades: Vec::new(),
             painters: None,
+            ahead: vec![],
+            mirrored: false,
             nets: vec![],
             choir: (vec![], vec![]),
         };
@@ -286,28 +368,94 @@ impl View {
         Ok(v)
     }
 
+    /// Who is carried on a back goes where that back goes; and nine rooks that remember leave when somebody comes.
+    fn pair_up(&mut self) {
+        let riders = self.figures.iter().filter(|x| !x.1.dead);
+        let on: Vec<(Id, Id)> = riders.filter_map(|(id, f)| Some((*id, f.rides?))).collect();
+        for (id, f) in &mut self.figures {
+            f.bears = on.iter().any(|x| x.1 == *id);
+        }
+        for (id, by) in on {
+            let Some(b) = self.figures.get(&by) else {
+                continue;
+            };
+            let (mut p, yaw) = (b.pose.pos, b.pose.yaw);
+            let up = b.pose.bone(Bone::Chest).origin.y - 1.36;
+            p -= V3::new(yaw.sin(), 0.0, yaw.cos()) * 0.31;
+            // (looking over the left shoulder)
+            p += V3::new(yaw.cos(), 0.0, -yaw.sin()) * 0.17;
+            if let Some(f) = self.figures.get_mut(&id) {
+                f.pose.pos = p;
+                f.pose.yaw = yaw;
+                f.pose.hips_offset = V3::new(0.0, 0.78 + up.clamp(-0.4, 0.2), 0.0);
+            }
+        }
+        let wardens = self.figures.values().filter(|f| f.kind.is_warden());
+        let wardens: Vec<V3> = wardens.map(|f| f.pose.pos).collect();
+        for f in self.figures.values_mut() {
+            let p = f.pose.pos;
+            let come = |w: &V3| w.distance_to(p) < 6.0;
+            if f.kind == Kind::NineRooks && f.posed && f.visible && wardens.iter().any(come) {
+                self.fx.rooks(p + V3::UP * 0.9, 9, true);
+                f.show(false);
+            }
+        }
+    }
     // --- the stage ---------------------------------------------------------------------------------------------------------------------
     /// Tell the view the size of the window, in real pixels.
     pub fn resize(&mut self, win: (i32, i32)) {
-        let (w, h, k) = fit(win);
-        if (w, h) != self.size || k != self.scale {
+        let same = std::mem::replace(&mut self.win, win) == win;
+        let (w, h, k) = fit(win, self.opts.camera);
+        if !same || (w, h) != self.size || k != self.scale {
             self.size = (w, h);
             self.scale = k;
             self.vp.set_size(Vector2i::new(w + EDGE * 2, h + EDGE * 2));
             self.cam.set_size((h + EDGE * 2) as f32 / PPM);
-            self.screen
-                .set_size(Vector2::new((w + EDGE * 2) as f32, (h + EDGE * 2) as f32) * k as f32);
+            let whole = k.fract() == 0.0;
+            let sharp = (!whole).then(|| self.sharp.clone().upcast::<Material>());
+            self.screen.set_material(sharp.as_ref());
+            self.screen.set_texture_filter(if whole {
+                canvas_item::TextureFilter::NEAREST
+            } else {
+                canvas_item::TextureFilter::LINEAR
+            });
+            let all = if whole {
+                Vector2::new((w + EDGE * 2) as f32, (h + EDGE * 2) as f32) * k
+            } else {
+                self.window()
+            };
+            self.screen.set_size(all);
             self.tiles_tex = None;
             self.mirror_tex = None;
         }
     }
-    /// Low-resolution size and magnification.
-    pub fn grid(&self) -> (i32, i32, i32) {
-        (self.size.0, self.size.1, self.scale)
+    /// So many pixels of the window one of the world is.
+    pub fn magnified(&self) -> f32 {
+        self.scale
+    }
+    /// The same if one stood near: texts and gauges go by that, however far away the camera is.
+    pub fn plain(&self) -> i32 {
+        fit(self.win, Distance::Near).2 as i32
+    }
+    /// The size of the window, or the smallest one that is drawn for.
+    pub fn window(&self) -> Vector2 {
+        Vector2::new(self.win.0.max(640) as f32, self.win.1.max(360) as f32)
     }
     pub fn set_options(&mut self, o: Options) {
         self.opts = o;
+        self.resize(self.win);
+        let own = match o.camera {
+            Distance::Near => 0.40,
+            Distance::Middle => 0.55,
+            Distance::Far => 0.70,
+        };
+        self.resolve
+            .set_shader_parameter("own_line", &own.to_variant());
         self.fx.soft = o.reduced_flash;
+        let calm = f32::from(u8::from(o.reduced_flash));
+        self.fx
+            .warn_mat
+            .set_shader_parameter("calm", &calm.to_variant());
         let on = |b: bool| b.to_variant();
         self.resolve
             .set_shader_parameter("reflections", &on(o.quality == Quality::High));
@@ -331,10 +479,14 @@ impl View {
         if let Some(a) = self.area.take() {
             a.free();
         }
+        // (What has been begun for some other area is of no use any more.)
+        let mut all = std::mem::take(&mut self.ahead).into_iter();
+        let ahead = all.find(|x| x.0 == name).map(|x| x.1);
+        drop(all);
         let a = Area::load(
             &self.assets,
             name,
-            self.painters,
+            (self.painters, ahead),
             &mut self.stage,
             &mut self.resolve,
             &mut self.fx.mark_mat,
@@ -344,6 +496,31 @@ impl View {
         self.area = Some(a);
         self.stale = 3;
         Ok(())
+    }
+    /// Half the width and half the depth of the picture, in metres.
+    fn half(&self) -> (f32, f32) {
+        (
+            self.size.0 as f32 / 2.0 / PPM,
+            self.size.1 as f32 / 2.0 / (PPM * SP),
+        )
+    }
+    /// Somebody comes near a way to this area, and would stand at `at` there. Call it as long as that is so.
+    pub fn prepare(&mut self, name: &str, at: V3) {
+        // (The last one is what was asked for last.)
+        const AHEAD: usize = 3;
+        let new = match self.ahead.iter().position(|x| x.0 == name) {
+            Some(i) => self.ahead.remove(i),
+            None => (name.to_owned(), area::studio_of(&self.assets, name)),
+        };
+        if self.ahead.len() >= AHEAD {
+            self.ahead.remove(0);
+        }
+        self.ahead.push(new);
+        let half = self.half();
+        if let Some((_, s)) = self.ahead.last_mut() {
+            // (Whether there are trees nobody has read yet: a row more does no harm.)
+            s.look_ahead((at.x, at.z), half, area::CROWNS);
+        }
     }
     /// How high the sea stands, 0..=1, and whether it is about to turn (`Some(true)`: to rise). Every frame, where there is a tide.
     pub fn tide(&mut self, level: f32, turns: Option<bool>) {
@@ -503,6 +680,12 @@ impl View {
             a.open(open, now);
         }
     }
+    /// The doors to other maps: the wall, where one stands before it, how it stands. Every frame.
+    pub fn ways(&mut self, all: &[([f32; 5], [f32; 2], ways::Door)]) {
+        if let Some(a) = &mut self.area {
+            a.ways(all);
+        }
+    }
     /// Break off what the figure is doing.
     pub fn settle(&mut self, id: Id) {
         if let Some(f) = self.figures.get_mut(&id) {
@@ -585,6 +768,22 @@ impl View {
             (true, Kind::OldHarrow) => {
                 f.play(Act::HarrowFall, 1.0);
                 self.fades.push((id, 2.6));
+                return;
+            }
+            (true, Kind::NestRoot) => {
+                f.play(Act::Split, 1.0);
+                self.fades.push((id, 1.5));
+                // the whole tree feels it: twigs and must come down, some of her brood go up
+                let at = f.pose.pos;
+                let mother = |f: &&Figure| f.kind == Kind::MotherRook && !f.dead;
+                let nest = self.figures.values().find(mother).map(|f| f.pose.pos);
+                if let Some(p) = nest.filter(|p| p.distance_to(at) < 26.0) {
+                    self.fx.straw(p + V3::UP * 4.2, 26, 1.6, V3::ZERO);
+                    self.fx.rooks(p + V3::UP * 3.4, 6, true);
+                    self.fx.tremor(p, 4.5, 0.7);
+                    let much = if self.opts.reduced_flash { 0.2 } else { 0.55 };
+                    self.fx.trauma = self.fx.trauma.max(much);
+                }
                 return;
             }
             (true, _) if how != Death::Dissolve => Death::Burst,
@@ -679,10 +878,10 @@ impl View {
     pub fn cut_to(&mut self, at: V3) {
         (self.goal, self.look, self.vel) = (at, at, V3::ZERO);
     }
-    /// How many places of the act have their bells back, 0..=8: as many candles burn on the hearse in the gatehouse.
-    pub fn bells(&mut self, places: u8) {
+    /// How many places of the act have their tables laid again, 0..=8: as many candles burn on the hearse in the gatehouse.
+    pub fn tables(&mut self, places: u8) {
         if let Some(a) = &mut self.area {
-            a.bells = places;
+            a.tables = places;
         }
     }
     /// How far the roof of the Rowan Inn has been mended, 0..=7: beams, laths, thatch, a wreath.
@@ -702,35 +901,55 @@ impl View {
             a.walls(all);
         }
     }
+    /// A thing that breaks (by its number in the area) holds `left` blows more. `dir`: it was struck that way just now;
+    /// nobody has seen it: `None`. Says what kind it is, if something has changed.
+    pub fn broke(&mut self, thing: usize, left: u8, dir: Option<V3>) -> Option<String> {
+        let a = self.area.as_mut()?;
+        a.broke(&mut self.fx, thing, left, dir).map(str::to_owned)
+    }
+    /// How many there are here; and all of them whole again.
+    pub fn breakable(&self) -> usize {
+        self.area.as_ref().map_or(0, area::Area::breakable)
+    }
+    pub fn mend(&mut self) {
+        if let Some(a) = &mut self.area {
+            a.mend();
+        }
+    }
     pub fn shake(&mut self, trauma: f32) {
         self.fx.trauma = (self.fx.trauma + trauma).min(1.0);
     }
     /// World -> window pixels, for text and bars. Moves with the picture, so nothing swims.
     pub fn to_window(&self, p: V3) -> Vector2 {
-        let q = lights::project([p.x, p.y, p.z], [self.org.x, self.org.y]);
-        (Vector2::new(q[0].round(), q[1].round()) - Vector2::splat(EDGE as f32)) * self.scale as f32
-            + self.shift
+        self.glass().window(self.to_picture(p).round())
     }
     /// Window pixels -> the point on the floor under them.
     pub fn to_floor(&self, p: Vector2) -> V3 {
-        let q = (p - self.shift) / self.scale as f32 + Vector2::splat(EDGE as f32);
-        V3::new(
-            (q.x + self.org.x) / PPM,
-            0.0,
-            (q.y + self.org.y) / (PPM * SP),
-        )
+        self.glass().floor(p)
+    }
+    fn glass(&self) -> Glass {
+        Glass {
+            org: self.org,
+            shift: self.shift,
+            k: self.scale,
+        }
     }
     /// The low-resolution picture itself, for portraits cut out of the living scene.
     pub fn picture(&self) -> Option<Gd<godot::classes::ViewportTexture>> {
         self.vp.get_texture()
     }
-    /// Position in that picture.
+    /// How large it is.
+    pub fn picture_size(&self) -> Vector2 {
+        let (w, h) = (self.size.0 + EDGE * 2, self.size.1 + EDGE * 2);
+        Vector2::new(w as f32, h as f32)
+    }
     /// The middle of somebody's face in the world.
     pub fn face_of(&self, id: Id) -> Option<V3> {
         let f = self.figure(id)?;
         let up = V3::new(0.0, 0.06, 0.0);
         Some(f.bone(clips::Bone::Head).origin + if f.is_made() { V3::ZERO } else { up })
     }
+    /// Position in the low-resolution picture.
     pub fn to_picture(&self, p: V3) -> Vector2 {
         let q = lights::project([p.x, p.y, p.z], [self.org.x, self.org.y]);
         Vector2::new(q[0], q[1])
@@ -760,10 +979,22 @@ impl View {
         self.centre = V3::new(ix / PPM, 0.0, -iy / PPM / SP);
         let (w, h) = (self.size.0 + EDGE * 2, self.size.1 + EDGE * 2);
         self.org = Vector2::new(ix - w as f32 / 2.0, -iy - h as f32 / 2.0);
-        let k = self.scale as f32;
-        self.shift = (Vector2::new(ix - fx, fy - iy) * k).round();
-        self.screen
-            .set_position(self.shift - Vector2::splat(EDGE as f32) * k);
+        let k = self.scale;
+        self.shift = Glass::of(self.org, k, Vector2::new(ix - fx, fy - iy)).shift;
+        if k.fract() == 0.0 {
+            self.screen
+                .set_position(self.shift - Vector2::splat(EDGE as f32) * k);
+        } else {
+            // (A picture that covers the window lies on whole pixels; what is left over goes to the shader.)
+            self.screen.set_position(Vector2::ZERO);
+            for (name, v) in [
+                ("glass", self.window().to_variant()),
+                ("shift", self.shift.to_variant()),
+                ("k", k.to_variant()),
+            ] {
+                self.sharp.set_shader_parameter(name, &v);
+            }
+        }
     }
 
     /// Whoever burns, burns: flames over the straw.
@@ -821,7 +1052,11 @@ impl View {
             let large = f.radius() > 0.55 || f.bone(Bone::Head).origin.y > 2.15;
             let before = f.pose.pos.z > h.z - 0.2 && f.pose.pos.z < h.z + 5.0;
             let near = (f.pose.pos.x - h.x).abs() < f.radius() + 1.3;
-            f.veil(Some(*id) != me && large && before && near);
+            // (Never the living: a friend is no wall.)
+            let foe = !f.kind.is_warden() && !f.kind.is_friend();
+            f.veil(Some(*id) != me && foe && large && before && near);
+            let close = f.pose.pos.distance_to(h) < 2.0;
+            f.tuck(self.mirrored && close && Some(*id) != me && !foe);
         }
     }
     /// Crowns must not hide the hero nor whoever stands near them.
@@ -834,10 +1069,11 @@ impl View {
             .iter()
             .filter(|(id, f)| !f.dead && f.visible && Some(**id) != self.me)
             .map(|(_, f)| {
-                let (p, r) = (f.pose.pos, 0.55 + f.radius() * 0.9);
+                // (where it is seen: somebody may sit in the tree)
+                let (p, r) = (f.center(), 0.55 + f.radius() * 0.9);
                 (
-                    p.distance_squared_to(h),
-                    Vector4::new(p.x, p.z, r, f.center().y),
+                    f.pose.pos.distance_squared_to(h),
+                    Vector4::new(p.x, p.z, r, p.y),
                 )
             })
             .collect();
@@ -879,6 +1115,44 @@ impl View {
         self.slow -= dt;
         let fx_dt = dt * creep;
         self.fx.centre = self.centre;
+        self.fx.half = self.half();
+        let throws = |f: &&Figure| {
+            f.kind == Kind::Weathercock && f.act.is_some_and(|a| a.0 == Act::Feathers)
+        };
+        let cocks = self.figures.values().filter(throws);
+        self.fx.cocks = cocks.map(|f| f.pose.pos).collect();
+        self.fx.sky = self.figures.values().find_map(|f| match f.kind {
+            Kind::MotherRook => Some("fall_bough"),
+            Kind::OldHarrow => Some("fall_sheaf"),
+            _ => None,
+        });
+        // Mother Rook stays up there as long as one root holds her tree; the Reeve's scales spill what was in them
+        let holds: Vec<V3> = self
+            .figures
+            .values()
+            .filter(|f| f.kind == Kind::NestRoot && !f.dead)
+            .map(|f| f.pose.pos)
+            .collect();
+        for f in self.figures.values_mut() {
+            match f.kind {
+                Kind::MotherRook => {
+                    let near = |p: &V3| p.distance_to(f.pose.pos) < 26.0;
+                    f.aloft = holds.iter().any(near);
+                }
+                // (nobody sits on air)
+                Kind::Jory if f.posed => {
+                    f.posed = self.area.as_ref().is_some_and(|a| a.seat(f.pose.pos));
+                }
+                Kind::Reeve => {
+                    let had = std::mem::replace(&mut f.had, f.scales);
+                    if had > f.scales + 1 {
+                        self.fx.coins(f.bone(Bone::Head).origin, 6 + had * 4);
+                    }
+                }
+                _ => {}
+            }
+        }
+        self.pair_up();
         self.fx.sea = self.area.as_ref().is_some_and(|a| a.has_sea());
         // limbs
         let mut events = Vec::new();
@@ -889,7 +1163,7 @@ impl View {
             if let Some((_, yaw)) = shown {
                 f.pose.yaw = yaw;
             }
-            // The front of a peal takes hold of bodies and cloaks as it passes.
+            // The front of a Feast takes hold of bodies and cloaks as it passes.
             let (lean, push) = self.fx.swept(f.pose.pos);
             if lean != 0.0 && !f.dead {
                 f.pose
@@ -899,12 +1173,37 @@ impl View {
             let mut out = Vec::new();
             f.advance(dt, &mut out);
             events.extend(out.into_iter().map(|e| (*id, e)));
-        }
-        if let Some(a) = self.area.as_ref().filter(|a| a.has_sea()) {
-            for f in self.figures.values_mut() {
-                f.wade(a.depth(f.pose.pos), dt);
+            if let Some(at) = f.pours() {
+                self.fx.runs_over(at, dt);
+            }
+            if let Some((from, much)) = self.fx.laps(f.pose.pos)
+                && !f.dead
+                && !f.kind.is_warden()
+            {
+                self.fx.licks(f.pose.pos, from, f.radius(), much);
             }
         }
+        if let Some(a) = &self.area {
+            let water = a.has_water();
+            for f in self.figures.values_mut() {
+                let depth = if water {
+                    a.depth(f.pose.pos)
+                } else {
+                    (0.0, false)
+                };
+                // (whoever is as large as a cart does not notice)
+                let step = if f.dead || f.kind.is_boss() {
+                    0.0
+                } else {
+                    a.step(f.pose.pos)
+                };
+                f.wade(depth, step, dt);
+                if water && !a.has_sea() && f.wet > 0.05 && !f.dead {
+                    self.fx.wades(f.pose.pos, f.radius(), f.wet);
+                }
+            }
+        }
+        self.pair_up();
         for f in self.figures.values_mut() {
             f.draw(self.time, dt, snap, self.opts.reduced_flash);
         }
@@ -996,10 +1295,7 @@ impl View {
         self.move_camera(dt);
         // light, effects
         self.fx.lights.clear();
-        let half = (
-            self.size.0 as f32 / 2.0 / PPM,
-            self.size.1 as f32 / 2.0 / (PPM * SP),
-        );
+        let half = self.half();
         let wardens: Vec<V3> = self
             .figures
             .values()
@@ -1033,7 +1329,12 @@ impl View {
             let (far, strong, hue) = if dark {
                 (6.4, 2.6, Hue::Candle)
             } else {
-                (2.6, 1.25, Hue::Warden)
+                // (Smaller in a larger picture: a little more light goes along.)
+                match self.opts.camera {
+                    Distance::Near => (2.6, 1.25, Hue::Warden),
+                    Distance::Middle => (2.8, 1.4, Hue::Warden),
+                    Distance::Far => (3.0, 1.55, Hue::Warden),
+                }
             };
             // (held right above the head: it must not throw one's own shadow over what one wants to see)
             let at = if dark {
@@ -1150,6 +1451,9 @@ impl View {
         self.fx.real = dt;
         self.fx.advance(fx_dt, &foes);
         self.upload(&bodies);
+        let plants = self.area.as_mut().and_then(area::Area::plants);
+        let size = [self.size.0 as usize, self.size.1 as usize];
+        self.fx.free_rims(size, [self.org.x, self.org.y], plants);
         self.fx.flush();
     }
 
@@ -1209,8 +1513,10 @@ impl View {
                 let (p, h) = (f.pose.pos, f.bone(Bone::Head).origin.y + 0.6);
                 m.add(p.x, p.z, 1.3 + f.radius() * 1.4, h);
             }
+            let near = self.half();
+            let near = (near.0 + 5.0, near.1 + 10.0);
             for (p, half, h) in a.tall() {
-                if (p.x - self.centre.x).abs() < 12.0 && (p.z - self.centre.z).abs() < 16.0 {
+                if (p.x - self.centre.x).abs() < near.0 && (p.z - self.centre.z).abs() < near.1 {
                     m.add(p.x, p.z, half, h);
                 }
             }
@@ -1306,14 +1612,76 @@ impl View {
 mod tests {
     use super::*;
 
+    use Distance::{Far, Middle, Near};
+    const WINDOWS: [(i32, i32); 9] = [
+        (1280, 720),
+        (1366, 768),
+        (1280, 800),
+        (1600, 900),
+        (1920, 1080),
+        (2560, 1440),
+        (3440, 1440),
+        (3840, 2160),
+        (1917, 1033),
+    ];
+
     #[test]
     fn whole_pixels_for_every_window() {
-        assert_eq!(fit((1280, 720)), (640, 360, 2));
-        assert_eq!(fit((1920, 1080)), (640, 360, 3));
-        assert_eq!(fit((2560, 1440)), (640, 360, 4));
-        assert_eq!(fit((1280, 800)), (640, 400, 2));
-        assert_eq!(fit((3440, 1440)), (860, 360, 4));
-        let (w, h, k) = fit((1366, 768));
-        assert!(w * k >= 1366 && h * k >= 768 && w % 2 == 0 && h % 2 == 0);
+        let near = |w| fit(w, Near);
+        assert_eq!(near((1280, 720)), (640, 360, 2.0));
+        assert_eq!(near((1920, 1080)), (640, 360, 3.0));
+        assert_eq!(near((2560, 1440)), (640, 360, 4.0));
+        assert_eq!(near((1280, 800)), (640, 400, 2.0));
+        assert_eq!(near((3440, 1440)), (860, 360, 4.0));
+        for camera in [Near, Middle, Far] {
+            for win in WINDOWS {
+                let (w, h, k) = fit(win, camera);
+                assert!(w as f32 * k >= win.0 as f32 - 0.1 && h as f32 * k >= win.1 as f32 - 0.1);
+                assert!(w % 2 == 0 && h % 2 == 0);
+            }
+        }
+    }
+    #[test]
+    fn every_window_shows_as_much_of_the_world() {
+        assert_eq!(fit((1920, 1080), Far), (960, 540, 2.0));
+        assert_eq!(fit((3840, 2160), Far), (960, 540, 4.0));
+        assert_eq!(fit((2560, 1440), Far), (960, 540, 1440.0 / 540.0));
+        assert_eq!(fit((1280, 720), Far), (960, 540, 720.0 / 540.0));
+        assert_eq!(fit((1920, 1080), Middle), (800, 450, 2.4));
+        assert_eq!(fit((640, 360), Far), (640, 360, 1.0));
+        for win in WINDOWS {
+            for (camera, high) in [(Middle, 450), (Far, 540)] {
+                let (w, h, _) = fit(win, camera);
+                assert!(h >= high * 95 / 100 && w >= high * 16 / 9 * 95 / 100);
+                assert!(h <= high * 9 / 8, "{win:?}: {w} x {h}");
+            }
+        }
+    }
+    /// Where one points is where one points, whatever the window, the distance and the place of the camera between two pixels.
+    #[test]
+    fn a_pixel_of_the_window_is_a_place_on_the_floor_and_back() {
+        for camera in [Near, Middle, Far] {
+            for win in WINDOWS {
+                let (w, h, k) = fit(win, camera);
+                for frac in [(0.0, 0.0), (0.31, -0.47), (-0.5, 0.5), (0.123, 0.01)] {
+                    let org = Vector2::new(2911.0 - w as f32 / 2.0, -731.0 - h as f32 / 2.0);
+                    let g = Glass::of(org, k, Vector2::new(frac.0, frac.1));
+                    for (x, y) in [(0.5, 0.5), (0.31, 0.77), (0.0, 0.0), (1.0, 1.0)] {
+                        let p = Vector2::new(x * win.0 as f32, y * win.1 as f32);
+                        let f = g.floor(p);
+                        let q = lights::project([f.x, 0.0, f.z], [org.x, org.y]);
+                        let q = Vector2::new(q[0], q[1]);
+                        let back = g.window(q);
+                        assert!(back.distance_to(p) < 0.02, "{win:?} {camera:?}: {p} {back}");
+                        // (Texts go with the pixel of the world they stand on.)
+                        let off = g.window(q.round()) - p;
+                        assert!(off.x.abs().max(off.y.abs()) <= k * 0.5 + 0.02);
+                        // The shader reads the same place.
+                        let read = (p - g.shift) / k + Vector2::splat(EDGE as f32);
+                        assert!(read.distance_to(q) < 0.02);
+                    }
+                }
+            }
+        }
     }
 }

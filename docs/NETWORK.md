@@ -14,25 +14,27 @@ let mut hero = Hero::new(content.clone(), save, seed);  // save: knell_sim::Save
 let mut session = Session::alone(content.clone(), seed, &hero);
 
 // every frame
-let input = Input { go, aim, attack, skill, dodge, toll, help };   // ground metres; aim is a place, not a direction
+let input = Input { go, aim, attack, skill, keep, dodge, pour, help };   // ground metres; aim is a place, not a direction
 for s in session.update(dt, &input, &mut hero) {
     match s {
         Show::World(msg) => ...,     // ServerMsg, to be shown or heard; state has been taken in already
-        Show::Own(out) => ...,       // Out: Swing, Skill, Falls, Struck, Hurt, Evaded, Dodge, Toll, Level, Down, Up
+        Show::Own(out) => ...,       // Out: Swing, Skill, Falls, Struck, Hurt, Evaded, Dodge, Pour, Level, Down, Up
         Show::Notice(n) => ...,      // Joined, CouldNotJoin, Reconnecting, Reconnected, Alone: texts are in it
     }
 }
 ```
 
-`skill`, `dodge`, `toll`: true (or `Some(0..=3)`) in the frame of the press. `attack`, `help`: while held. Presses a little too early
+`skill`, `dodge`, `pour`: true (or `Some(0..=3)`) in the frame of the press. `attack`, `help`, `keep` (each slot's button): while held. Presses a little too early
 are remembered. **Pause**: do not call `update`; only while `session.state() == State::Alone`, since friends play on.
 
 ### What to draw
 
 | | |
 | --- | --- |
-| Own character | `hero.pos`, `face` (radians, 0 = +x, a quarter turn = +z), `act` and `since` (seconds), `aim`, `hp`/`stats.hp`, `bell` (0-100), `cooldowns`, `ready(i)` and `stock` (some skills have two charges), `downed`, `lifting` |
+| Own character | `hero.pos`, `face` (radians, 0 = +x, a quarter turn = +z), `act` and `since` (seconds), `aim`, `hp`/`stats.hp`, `bowl` (0-100), `cooldowns`, `ready(i)` and `stock` (some skills have two charges), `downed`, `lifting` |
 | Own shots, burning ground | `hero.flying`, `hero.burning` |
+| What skills leave or hold | `hero.standing` (candles), `hero.stirring()` (earth about to heave), `hero.ribbon`, `hero.guards()` (the lid is up), `hero.holding()` (the slot whose button has to stay down) |
+| Skills | `hero.kit.skills` are those in the four slots (an empty one has no `key`), `hero.skill_in(slot)` which and in what variant. `HeroAct::Skill1` to `Skill9` are the skills by their `id`, not the buttons; `PlayerState::way` is the variant |
 | Enemies | `session.mirror.foes`: `pos`, `face`, and `snap` with `kind`, `act`, `attack`, `since` (1/50 s), `hp` (of 255), `armour` (of 127), `elite` |
 | Friends | `session.mirror.friends`: `info` (name, level, look, area, host, downed), `pos`, `face`, `state`. `state` is `None` while they are in another area or nothing has come yet: don't draw them |
 | Announced attacks | `session.mirror.threats`: `lands - at` is the whole wind-up, progress `(mirror.now - at) / (lands - at)`. Shape: `attack_def(&content, kind, attack)?.strike` from `from` along `dir`, blasts at `marks`. They disappear by themselves, also when called off. A `sweep` is a lane that begins along `dir` and turns by `degrees` during `active` |
@@ -46,24 +48,26 @@ are remembered. **Pause**: do not call `update`; only while `session.state() == 
 | Lines of letters | a telegraph with eight marks (`Where::Line`): letter number i is written at `at + 200 ms * (i + 1)`. Show the last place from the beginning: that is where one can stop it |
 | Choir | while three with `choir` are neither `Stagger` nor `Rise`, blows on their group that would kill come back as `Hit` with `blocked` |
 | Falling walls | `ZoneKind::Topple(i)`: the area's `topples[i]` begins to creak; one zone for each part, all at the same `at`. Start the picture with the first: `View::topple(at, turn, many, wait)`. While its bit in `area.open` (after those of gates and roots) is set it stands; not set: it lies there, also for whoever comes later |
-| Time for bells | an event that is filled and whose `keep` is counted: `mirror.errands[i].left` is how long the first full point still is |
+| Time for tables | an event that is filled and whose `keep` is counted: `mirror.errands[i].left` is how long the first full point still is |
 | Places behind us | `mirror.behind(&content, act)`: how many places of an act come before the farthest fire one has been at: 0 to 8 in act 1, for the candles of the gatehouse |
-| People | `mirror.people(&content, my_pos)`: who is here, and what they have to say now (`SayDef`: `content.said(&s.text)` has the speaker and the words, `s.hint` a text with `{toll}` and the like). Nothing of it goes over the network: each client finds it out from the state of the story |
+| People | `mirror.people(&content, my_pos)`: who is here, and what they have to say now (`SayDef`: `content.said(&s.text)` has the speaker and the words, `s.hint` a text with `{pour}` and the like). Nothing of it goes over the network: each client finds it out from the state of the story |
 | Arms | `mirror.arms(&content, foe)`: how many the Heap has just now, 0 to 6 (`None`: not one of those) |
-| Beat | the telegraph of `downbeat`, `voices` (1.125 s) and `fermata` (2.0 s) lands on the beat, within 35 ms; beats are where the time of the world divides by 3000 ms. `Cancel` for him: that beat is silent. `Cracked` for him: a Toll has broken it, 6 s of silence |
+| Beat | the telegraph of `downbeat`, `voices` (1.125 s) and `fermata` (2.0 s) lands on the beat, within 35 ms; beats are where the time of the world divides by 3000 ms. `Cancel` for him: that beat is silent. `Cracked` for him: a Pouring has broken it, 6 s of silence |
 | A rope | `ClientMsg::Tied { enemy, on }` (the hero says by itself that it was caught, or has cut it), `ServerMsg::Tied { player, enemy, on }`: `mirror.ties` |
 | The Reeve's scales | `ClientMsg::Tithe { enemy }` (the hero says by itself that it was struck), `ServerMsg::Scales { enemy, full }` (0 to 4: `mirror.scales`), `ServerMsg::Spill { at, enemy }`: everything comes back, and more. What he has taken is `save.weighed` until then, and comes back in any case when one leaves |
+| Things that break | `area.things` (in the order of the props), `mirror.broken` and `mirror.took(i)`: what is broken, and how many blows others have taken. `mirror.broke`: what has happened in this frame, with the direction. For one's own blows and dodges `Out::Smashed` comes at once; the same word of the world later changes nothing. **What is in the way**: `hero.ways(&mirror)` for the own hero (what we have just broken ourselves is gone already), `mirror.open()` for all else; both go where a plain number for the gates went before (`Ground::clearance` and the like) |
 | Being helped up | `ServerMsg::Lifting { player, part }`, ten times a second while it changes: `mirror.lifts` (0 to 1), for friends and for oneself. `ClientMsg::Lift` is gone: `HeroAct::Help` in one's state is enough, the world counts |
 | Wind | The `face` of any Weathercock (kind 54) is where the wind blows to: all of them look the same way. Cloth and straw in the picture should follow it. It turns by a quarter when `crow` lands |
 | From post to post | `Act::Hopping`, 0.55 s; `pos` goes along, the height of the jump is the picture's |
-| Quarrel | `ServerMsg::Quarrel { at, by, enemy }`, 0.4 s ahead, after a Toll into the beat: `by` turns to `enemy` and strikes it, the blow lands at `at` (then `enemy` staggers and loses 35 % of its health). Their `act` is `Stagger` all the while: the figure should play the blow instead until `at`. Each is struck once; `by` already faces the right way in the snapshots |
+| Quarrel | `ServerMsg::Quarrel { at, by, enemy }`, 0.4 s ahead, after a Pouring into the beat: `by` turns to `enemy` and strikes it, the blow lands at `at` (then `enemy` staggers and loses 35 % of its health). Their `act` is `Stagger` all the while: the figure should play the blow instead until `at`. Each is struck once; `by` already faces the right way in the snapshots |
 | Nets | `mirror.nets(&content)`: from where to where |
+| Burning oil and hay | a danger with `ZoneKind::Thing(i)`: announced until `at + windup`, then burning, as all others |
 | Roots | An enemy (`foe` in `roots`) and a bit in `area.open`, after those of the gates. `Act::Rise`: it is growing, the way is still open |
 | Events | `mirror.events`: state, and how full each point is (0 to 1), in the order of the content |
 | Things to find | `area.def.finds`, and `mirror.found`: indices of those that are open, broken or taken. `ServerMsg::Found { by, done }` when it happens; what is in it comes as `Loot` and `Gold` |
 | Steps and errands | `mirror.ready(&content, i)`: can be begun now. `mirror.errands[&i]`: `by` (who carries it), `at` (the thing, or the front of what comes), `left` (seconds, 0: nobody counts). `mirror.carries()`: my hands are full. `mirror.story`: what is done in this world. Answer a question with `ClientMsg::Choose` (only the host's counts; show others what is being asked) |
 | Figures on our side | in `mirror.foes`, with `friend`: `Idle`, `Move`, `Stagger` (cowers). No health bar |
-| Elites | `snap.burden`: 0 none, 1 echoing (cracked bell mouth on the back), 2 bellbound (bell on a chain), 3 candlebound (candle on the head). `Act::Riding`: draw it on the back of whoever is beside it |
+| Elites | `snap.burden`: 0 none, 1 echoing (cracked bell mouth on the back), 2 gorged (still a bell on a chain), 3 candlebound (candle on the head). `Act::Riding`: draw it on the back of whoever is beside it |
 | Held fast | `hero.held` (seconds; a dodge frees) |
 | Furrows, wind | `mirror.furrows`; `mirror.gust` (announced from `at`, blows from `at + windup` of its hazard for `gust.secs`) |
 | How far the world is | `mirror.realm`: `AreaState` of every area somebody has been in, `mirror.tier` |
@@ -80,14 +84,14 @@ again in the glue.
 `Hit` has the real damage, after armour (`armoured`) and shields (`blocked`); `Out::Struck` comes at once, for sparks, sound and stop
 frames. So: sparks from `Struck`, number from `Hit` (`by == mirror.me` is ours). `Cracked`, `Death` (`xp` is ours, `Hero` has added it),
 `Loot { pos, item }` (ours alone; the world forgets it: the glue keeps what lies around, and puts it into `hero.save.pack` or calls
-`hero.wear(item)`, which returns the old piece), `Toll`, `Peal`, `Cast` (a friend's skill), `Hurt`, `Downed`, `Lifted`, `Wake`, `Phase`, `Area`, `Joined`, `Left`, `Chat`,
+`hero.wear(item)`, which returns the old piece), `Pour`, `Feast`, `Cast` (a friend's skill: which, in what variant, how large and long; `then`: its end), `Drink` (a friend drinks), `Hurt`, `Downed`, `Lifted`, `Wake`, `Phase`, `Area`, `Joined`, `Left`, `Chat`,
 `Ping`. `Welcome` and `Enter` mean: another world or area, build the place anew.
 Item names and values: `knell_sim::loot::describe`.
 
 `Joined`/`Left`/`Notice::Joined` do not stop anything: no pause, no loading, except that the guest changes to the host's place.
 
 Two rules about numbers: take the hero's skills from `hero.kit`, not from the content (the tree changes them), and the level of enemies from `mirror.foe_level(&content)` (**new name**; `mirror.level` is that of the water).
-`Out::Burst` and `Out::Chime` are what tree and relics do. `Gold` is in the purse already. `No(why)`: travelling was refused. `TierOpen`: the next tier can be chosen.
+`Out::Burst` and `Out::Splash` are what tree and relics do. `Gold` is in the purse already. `No(why)`: travelling was refused. `TierOpen`: the next tier can be chosen.
 
 `Shoved` and `Out::Shoved`: something has caught up with us and we were put ahead of it. `Story`: a part of the story is done.
 
@@ -100,6 +104,7 @@ A world of one's own begins with `world.begin(&hero.save)` (the session does it)
 ```rust
 let mut hero = Hero::new(content.clone(), Save::read(&content, &text)?, seed);   // SaveError::Newer: leave the file alone
 std::fs::write(.., hero.save.write());                  // write to a new file first, then rename
+hero.put_skill(&mirror, slot, id)?; hero.choose_way(&mirror, id, way)?;   // Err(Refused::Fighting | Unknown); hero.may_change(&mirror) asks
 hero.learn(node_id); hero.forget();                     // open_nodes(&content, &hero.save.learned), save.free_points(), save.respec_price(&content)
 hero.wear(item); hero.reroll(Place::Pack(i), affix);    // save.reroll_price(..): None if there is nothing to reroll
 hero.save.carry(&content, item); .stow(&content, Place::Pack(i)); .sell(&content, Place::Stash(i));
@@ -108,13 +113,17 @@ session.say(ClientMsg::Follow { friend });
 session.set_tier(tier, &hero);                          // only in our own world; begins it anew for everybody
 ```
 
+`hero.save.story`, the diary and the maps seen are kept by name. Whoever renames an area, a step or a text writes the old and the new name into `crates/sim/src/renamed.rs` (`name_now`) and raises `SAVE_VERSION`; older files are then read with the new names.
+
+`ServerMsg::Pour` is a friend's Pouring: `radius` in eighths of a metre, `small` for the splash of a node or relic. `Feast` follows the `Pour` of `by`.
+
 After changing `hero.save.worn` or `.learned` by hand call `hero.dress()`. Waypoints one has been at are kept in the save and open again in the next world of one's own.
 Friends can be in different areas of one world at once; an area without anybody stands still, and remembers what was cleared.
 
 To say something that is not fighting: `session.say(ClientMsg::Chat(Text::new(..)))`, `Ping`, `Exit { exit }` (index in the area; the
 world checks distance and groups). After changing looks: `ClientMsg::Sheet(hero.save.sheet.clone())`.
 
-`hero.struggles(&mirror)`: they have gone down three times at about the same place (25 m), in their own world, which is not gentle: a good moment to offer it, once. Then call `hero.gentle_asked()`, whatever they answer; it is kept in the save, and nobody asks again.
+`hero.struggles(&mirror)`: they have gone down three times at about the same place (25 m) or before the same boss, in their own world, which is not gentle: a good moment to offer it, once. Then call `hero.gentle_asked()`, whatever they answer; it is kept in the save, and nobody asks again.
 
 ### Playing with friends
 
@@ -153,7 +162,7 @@ session.say(ClientMsg::TradeConfirm { turn });      // the `turn` of the view th
 session.say(ClientMsg::TradeStop);
 ```
 
-`mirror.trade` is what the window shows (`TradeView`): who, how far it is, both sides (`laid`, `ok`: agrees, `full`: what they would get does not fit), and `wait`, ms until one may agree. `ServerMsg::TradeOver { why }` ends it. The hero tells the world by itself how much room is in the bag. `hero.laid()` still lies in the bag: if something of it is worn or sold meanwhile the trade fails with `Unable`, and nobody has lost anything.
+`mirror.trade` is what the window shows (`TradeView`): who, how far it is, both sides (`laid`, `ok`: agrees), and `wait`, ms until one may agree. `ServerMsg::TradeOver { why }` ends it. A bag has no end; one side holds 24 things at once. `hero.laid()` still lies in the bag: if something of it is worn or sold meanwhile the trade fails with `Unable`, and nobody has lost anything.
 
 **When it counts.** Two saves on two computers cannot change in the same moment. So:
 
@@ -171,6 +180,12 @@ Each trade has a name for ever (`DealId`: the mark of the host's save and a numb
 A world without a host among its players (the dedicated server) judges from memory: if it ends in just that moment only the other one of the two knows.
 
 **What the world looks at**: no more than 24 things and 999,999,999 gold on a side (types and `MOST_GOLD`), every thing known to this version, with affixes that exist, each once (`trade::known`). It does not see the bags: whether somebody has what they lay out is found out when it is put aside, by their own game. There are no broken numbers on the wire, since there are no fractions.
+
+### What is broken
+
+The world counts the blows and is always right. `ClientMsg::Smash { area, thing, blows, dir }` says what a player has struck, `ServerMsg::Broke { at, thing, by, dir, left }` tells everybody in the area (at most 13 bytes, once for each blow). Whoever comes into
+an area hears `Rubble` first: one bit for each broken thing, at most 32 bytes, and those that have taken blows. As nothing ever becomes whole but when the place begins anew (`Wake`, `Enter`, `Welcome`), the own hero may go through what they have broken
+before the world has answered. A guest who loses the world goes on with what was broken (`World::keep_broken`). `Broth` is a sip out of one of them, for one player alone.
 
 ## Below it
 

@@ -6,6 +6,7 @@ use serde::{Deserialize, Serialize};
 
 use super::buttons::Bindings;
 use super::files;
+use super::shelf::Sorting;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -16,6 +17,8 @@ pub struct Settings {
     pub effects: f32,
     pub world: f32,
     pub menu: f32,
+    /// How strongly the pad shakes: 0 not at all, 1 lightly, 2 as meant
+    pub vibration: u8,
     /// How kind one's own world is: 0 gentle, 1 as meant, 2 hard.
     pub ease: u8,
     /// Whose voice one's own warden has: 0 = goes with the body, 1 = the first, 2 = the second.
@@ -24,19 +27,28 @@ pub struct Settings {
     pub shake: f32,
     /// 0 low, 1 medium, 2 high
     pub quality: u8,
+    /// How much of the world one sees: 0 near, 1 middle, 2 far
+    pub camera: u8,
     pub fullscreen: bool,
     pub vsync: bool,
     pub outline: bool,
     pub numbers: bool,
     /// The small map in the corner.
     pub corner_map: bool,
+    /// The arrow to the next step, and the mark over its place.
+    pub arrow: bool,
     /// -1 smaller, 0, 1 larger
     pub ui: i8,
     /// Nobody in our world sees anybody's internet address.
     pub hide_hosting: bool,
     pub hide_joining: bool,
+    /// Whoever asks to trade is refused without asking.
+    pub no_trades: bool,
     /// Instead of the one the game was built with.
     pub lilypad: String,
+    /// In which order the things of the bag and of the stash stand.
+    pub bag_order: Sorting,
+    pub stash_order: Sorting,
     pub keys: Bindings,
     /// The character played last.
     pub last: Option<usize>,
@@ -50,20 +62,26 @@ impl Default for Settings {
             effects: 0.9,
             world: 0.7,
             menu: 0.7,
+            vibration: 2,
             ease: 1,
             voice: 0,
             reduced_flash: false,
             shake: 0.8,
             quality: 2,
+            camera: 2,
             fullscreen: false,
             vsync: true,
             outline: false,
             numbers: true,
             corner_map: true,
+            arrow: true,
             ui: 0,
             hide_hosting: false,
             hide_joining: false,
+            no_trades: false,
             lilypad: String::new(),
+            bag_order: Sorting::default(),
+            stash_order: Sorting::default(),
             keys: Bindings::default(),
             last: None,
         }
@@ -124,6 +142,8 @@ impl Settings {
             };
         }
         self.quality = self.quality.min(2);
+        self.camera = self.camera.min(2);
+        self.vibration = self.vibration.min(2);
         self.voice = self.voice.min(2);
         self.ease = self.ease.min(2);
         self.ui = self.ui.clamp(-1, 1);
@@ -167,9 +187,13 @@ mod tests {
         };
         s.store(&dir).unwrap();
         assert_eq!(Settings::load(&dir), s);
-        std::fs::write(path(&dir), r#"{"music": 7, "quality": 9, "new_thing": 1}"#).unwrap();
+        std::fs::write(
+            path(&dir),
+            r#"{"music": 7, "quality": 9, "camera": 7, "vibration": 9, "new_thing": 1}"#,
+        )
+        .unwrap();
         let m = Settings::load(&dir);
-        assert!(m.music == 1.0 && m.quality == 2);
+        assert!(m.music == 1.0 && m.quality == 2 && m.camera == 2 && m.vibration == 2);
         std::fs::write(path(&dir), "oh").unwrap();
         assert_eq!(Settings::load(&dir), Settings::default());
         std::fs::remove_dir_all(dir).ok();
@@ -187,6 +211,8 @@ mod tests {
         assert!(s.reduced_flash && s.fullscreen && !s.vsync && !s.numbers);
         assert!(s.hide_hosting && s.hide_joining && s.outline);
         assert_eq!((s.quality, s.last, s.ease), (1, Some(2), 0));
+        // (Nobody had a choice then.)
+        assert_eq!((s.camera, s.vibration), (2, 2));
         assert_eq!(s.keys.desk[&Action::Dodge], Button::Key(86));
         // One field that a later version has changed beyond recognition.
         let odd = text.replacen("\"quality\": 1", "\"quality\": \"ultra\"", 1);
@@ -194,6 +220,31 @@ mod tests {
         std::fs::write(path(&dir), odd).unwrap();
         let s = Settings::load(&dir);
         assert_eq!((s.quality, s.music, s.last), (2, 0.15, Some(2)));
+        std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// The button that empties the bowl had another name once. Whoever had set it finds it where it was, and with its new name afterwards.
+    #[test]
+    fn the_button_of_the_bowl_is_kept_under_its_old_name() {
+        use super::super::buttons::{Action, Button};
+        let dir = files::scratch("settings-pour");
+        let mut old = serde_json::from_str::<serde_json::Value>(include_str!(
+            "../../tests/saves/settings-v1.json"
+        ))
+        .unwrap();
+        old["keys"]["desk"]["toll"] = serde_json::json!({ "key": 82 });
+        old["keys"]["pad"]["toll"] = serde_json::json!({ "pad": 14 });
+        std::fs::write(path(&dir), old.to_string()).unwrap();
+        for _ in 0..2 {
+            let s = Settings::load(&dir);
+            assert_eq!(s.keys.of(Action::Pour, false), Some(Button::Key(82)));
+            assert_eq!(s.keys.of(Action::Pour, true), Some(Button::Pad(14)));
+            // (And nothing else is lost by it.)
+            assert_eq!((s.master, s.quality), (0.55, 1));
+            s.store(&dir).unwrap();
+        }
+        let now = std::fs::read_to_string(path(&dir)).unwrap();
+        assert!(now.contains("\"pour\"") && !now.contains("\"toll\""));
         std::fs::remove_dir_all(dir).ok();
     }
 

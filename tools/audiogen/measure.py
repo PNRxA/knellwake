@@ -14,10 +14,10 @@ from dsp import SR
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", ".."))
 AUDIO = os.path.join(ROOT, "godot", "assets", "audio")
-MAX_TOTAL_MB = 90
+MAX_TOTAL_MB = 140
 # (loudest 400 ms in LUFS, tolerance down): short clicks stay below when the limiter has done all it may.
-LOUD = {"hero": (-20, 4), "bell": (-17, 3), "gaunt": (-20, 4), "mourner": (-20, 4), "penitent": (-20, 4),
-        "wheelbearer": (-17, 3), "world": (-22, 4), "ui": (-26, 4),
+LOUD = {"hero": (-20, 4), "bowl": (-17, 4), "bowl/splash": (-21, 4), "break": (-19, 4), "skill": (-20, 5), "gaunt": (-20, 4), "mourner": (-20, 4), "penitent": (-20, 4),
+        "wheelbearer": (-17, 3), "world": (-22, 4), "ui": (-26, 4), "relic": (-22, 4), "nest_root": (-19, 4),
         "stookling": (-23, 4), "rook": (-23, 4), "hurdle_ram": (-20, 4), "gleaner": (-20, 4), "pressman": (-20, 4),
         "rookwife": (-20, 4), "tatterjack": (-20, 4), "old_harrow": (-17, 3),
         "voice_a": (-20, 2), "voice_b": (-20, 2), "pallbearer": (-20, 4), "candler": (-20, 4), "cockler": (-23, 4), "creelman": (-20, 4),
@@ -27,7 +27,7 @@ LOUD = {"hero": (-20, 4), "bell": (-17, 3), "gaunt": (-20, 4), "mourner": (-20, 
         "novice": (-21, 4), "people": (-22, 3), "dog": (-22, 4), "penny": (-22, 4), "house": (-22, 4), "step": (-19, 4), "thing": (-19, 4), "the_heap": (-18, 4), "drover": (-20, 4), "salt_saint": (-20, 4), "oarsman": (-20, 4), "buoyman": (-20, 4), "wrackman": (-20, 4), "harbourmaster": (-18, 4), "eel_father": (-17, 4), "windfall": (-21, 4), "toper": (-20, 4), "the_reeve": (-18, 4), "mother_rook": (-17, 4), "strawbeast": (-19, 4), "weathercock": (-20, 4),
         "choirmaster": (-18, 4), "delver": (-20, 4), "scrivener": (-20, 4), "thurifer": (-20, 4), "chorister": (-20, 4)}
 BED, MUSIC = -26, -18
-LONGEST = {"hero": 2.7, "bell": 5.1, "gaunt": 2, "mourner": 2, "penitent": 2, "wheelbearer": 4.5, "world": 4.1, "ui": 3.1,
+LONGEST = {"relic": 1.4, "nest_root": 1.8, "hero": 2.7, "bowl": 4.6, "break": 1.1, "skill": 0.8, "gaunt": 2, "mourner": 2, "penitent": 2, "wheelbearer": 4.5, "world": 4.1, "ui": 3.1,
            "stookling": 1, "rook": 0.8, "hurdle_ram": 2, "gleaner": 2, "pressman": 2.3, "rookwife": 2, "tatterjack": 2, "old_harrow": 5,
            "voice_a": 1.6, "voice_b": 1.6, "pallbearer": 2.2, "candler": 2, "cockler": 1, "creelman": 2, "netmender": 2, "grey_angler": 1.5,
            "shallow_twin": 2, "strandling": 2, "tidewife": 4.6,
@@ -41,18 +41,19 @@ TOGETHER = [{"gaunt", "mourner", "penitent", "pallbearer", "candler"}, {"gaunt",
             {"gaunt", "penitent", "delver", "chorister", "thurifer"}, {"gaunt", "chorister", "choirmaster"}, {"gaunt", "mourner", "the_heap"},
             {"stookling", "hurdle_ram", "gleaner", "pressman", "rookwife", "rook", "tatterjack"}, {"stookling", "old_harrow"}, {"salt_saint", "cockler", "grey_angler", "netmender"}, {"salt_saint", "wrackman"}, {"oarsman", "buoyman", "creelman", "netmender", "cockler"},
             {"shallow_twin", "wrackman", "buoyman", "salt_saint"}, {"harbourmaster", "cockler"}, {"creelman", "wrackman", "cockler"}, {"gleaner", "toper", "stookling", "tatterjack"}, {"toper", "pressman", "gleaner"}, {"the_reeve", "stookling"},
-            {"mother_rook", "rook"}, {"stookling", "drover", "strawbeast", "weathercock", "gaunt"},
+            {"mother_rook", "rook"}, {"mother_rook", "nest_root"}, {"windfall", "stookling", "tatterjack"}, {"windfall", "drover", "weathercock"}, {"stookling", "drover", "strawbeast", "weathercock", "gaunt"},
             {"cockler", "creelman", "netmender", "grey_angler", "shallow_twin", "strandling"},
             {"boxhound", "trellis_crawler", "pitcher_monk", "skepbearer", "shriekroot", "graftling"}, {"mother_vetch", "heartroot", "shriekroot"}]
 TELEGRAPH_MAX_S, TELEGRAPH_AUDIBLE_S = 0.6, 0.06
 # The notes a tuned sound must ring (Hz), each within 15 cents.
-NOTES = {"bell/toll_weak": [587.33], "bell/toll_full": [587.33, 293.66], "bell/toll_peal": [587.33, 880.0, 293.66],
-         "bell/toll_ready": [1174.66], "hero/level_up": [587.33], "hero/revive": [293.66], "world/player_joined": [440.0],
-         "world/player_left": [293.66], "world/drop_relic": [587.33, 880.0, 293.66], "world/drop_rare": [1174.66, 1760.0],
-         "bell/echo": [587.33], "hero/heal": [587.33], "hero/boost": [293.66, 440.0], "hero/cool": [1174.66], "ui/learn": [587.33, 880.0],
+NOTES = {"step/cup_1": [146.83], "step/cup_2": [440.0], "step/two_tables": [146.83], "the_reeve/collection": [277.18], "ui/trade_done": [587.33, 880.0],
+         "bowl/full": [293.66, 587.33], "bowl/feast": [146.83, 293.66], "ui/skill_learned": [587.33, 880.0],
+         "hero/level_up": [293.66, 587.33], "hero/revive": [293.66], "world/player_joined": [440.0],
+         "world/player_left": [293.66], "world/drop_relic": [587.33, 880.0, 293.66], "world/drop_rare": [587.33, 880.0],
+         "hero/heal": [587.33], "hero/boost": [293.66, 440.0], "hero/cool": [1174.66], "ui/learn": [587.33, 880.0],
          "world/waypoint": [293.66, 587.33, 880.0], "world/travel": [293.66],
          "world/tide_warn": [293.66, 587.33], "tidewife/call": [293.66],
-         "event/begin": [293.66, 440.0], "event/done": [293.66, 587.33, 880.0], "event/mute_answer_3": [146.83], "event/mute_peal": [146.83, 220.0, 293.66],
+         "event/begin": [293.66, 440.0], "event/done": [293.66, 587.33, 880.0], "event/dry_answer_3": [146.83], "event/dry_feast": [146.83, 220.0, 293.66],
          "mother_vetch/hum": [293.66],
          "scrivener/letter_1": [293.66],
          "scrivener/letter_2": [329.63],
@@ -65,9 +66,9 @@ NOTES = {"bell/toll_weak": [587.33], "bell/toll_full": [587.33, 293.66], "bell/t
          "chorister/note_1_loop": [293.66], "chorister/note_2_loop": [349.23], "chorister/note_3_loop": [440.0],
          "choirmaster/fermata": [146.83, 293.66, 349.23, 440.0], "choirmaster/downbeat": [146.83],
          "step/shrine_1": [293.66], "step/shrine_2": [349.23], "step/shrine_3": [440.0],
-         "step/frame_1": [293.66], "step/frame_2": [440.0], "step/frame_3": [293.66, 440.0, 587.33],
+         "step/trestle_1": [293.66], "step/trestle_2": [440.0], "step/trestle_3": [293.66, 440.0, 587.33],
          "the_reeve/reckoning": [277.18], "step/post_in": [293.66], "step/bread": [440.0, 587.33],
-         "buoyman/clang": [293.66], "house/foghorn": [146.83], "step/ebb_way": [293.66, 440.0], "step/drowned_bell": [146.83], "step/three_bells": [293.66],
+         "house/foghorn": [146.83], "step/ebb_way": [293.66, 440.0], "step/drowned_table": [146.83], "step/three_tables": [293.66],
          "step/cow_home": [587.33, 880.0], "step/someone_home": [293.66, 440.0, 587.33],
          "ui/step_done": [293.66, 440.0, 587.33], "ui/side_done": [440.0, 587.33]}
 # Seconds that something else in the game counts with.
@@ -131,7 +132,7 @@ def main():
             if s["loop"] or music:
                 loud, goal, tol = dsp.integrated(x), MUSIC if music else BED, 1.5
             else:
-                loud, (goal, tol) = dsp.loudest(x), LOUD[cat]
+                loud, (goal, tol) = dsp.loudest(x), LOUD.get(name, LOUD[cat])
             if not goal - tol <= loud <= goal + 1:
                 no(f"loudness {loud:.1f}, wanted {goal}")
             e, n = dsp.envelope(x)

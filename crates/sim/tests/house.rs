@@ -8,8 +8,8 @@ use knell_sim::*;
 
 const AREA: u8 = 4;
 
-fn toll(pos: V2) -> ClientMsg {
-    ClientMsg::Toll {
+fn pour(pos: V2) -> ClientMsg {
+    ClientMsg::Pour {
         pos: pos.into(),
         radius: 48,
         damage: 1,
@@ -114,7 +114,7 @@ fn a_monk_swells_with_the_dead_and_bursts() {
 }
 
 #[test]
-fn bees_follow_and_a_toll_scatters_them() {
+fn bees_follow_and_a_pouring_scatters_them() {
     let mut f = Field::new(AREA, v2(30.0, -20.0));
     f.w.put(AREA, "skepbearer", v2(40.0, -20.0)).unwrap();
     assert!(f.until(8.0, |f| f.m.clouds.iter().any(|c| c.seeks.is_some())));
@@ -127,7 +127,7 @@ fn bees_follow_and_a_toll_scatters_them() {
             .find(|c| c.holds(here, f.m.now))
             .unwrap()
             .id;
-    f.w.handle(f.me, toll(here));
+    f.w.handle(f.me, pour(here));
     f.run(0.3);
     assert!(
         !f.m.clouds.iter().any(|c| c.holds(here, f.m.now)),
@@ -337,15 +337,15 @@ fn an_echoing_one_strikes_every_place_twice() {
 }
 
 #[test]
-fn one_bound_to_a_bell_steadies_the_others_until_it_is_rung() {
-    let (mut f, id) = burdened(Burden::Bellbound);
+fn one_who_is_gorged_steadies_the_others_until_a_pouring() {
+    let (mut f, id) = burdened(Burden::Gorged);
     let other = f.w.put(AREA, "gaunt", v2(5.0, 5.0)).unwrap();
     f.hit(other, 1, 250);
     assert_ne!(f.foe(other).unwrap().act, Act::Stagger);
     let far = f.w.put(AREA, "gaunt", v2(-6.5, 7.0)).unwrap();
     f.w.handle(
         f.me,
-        ClientMsg::Toll {
+        ClientMsg::Pour {
             pos: Pos::new(4.0, 2.0),
             radius: 16,
             damage: 1,
@@ -390,16 +390,16 @@ fn a_candle_must_be_snuffed() {
 
 // ---- Events ------------------------------------------------------------------------------------
 
-/// The mute bell: three Tolls by one, or one peal by two.
+/// The dry cup: three Pourings by one, or one Feast by two.
 #[test]
-fn a_bell_can_be_rung_alone_or_together() {
+fn a_table_can_be_laid_alone_or_together() {
     for hands in [1, 2] {
         let mut w = World::new(common::courts(), 5);
         let all: Vec<_> = (0..hands)
             .map(|_| w.join(Sheet::default(), false, None).unwrap())
             .collect();
         let at = v2(69.4, -4.6);
-        let mut tolls = 0;
+        let mut pours = 0;
         let mut done = false;
         for i in 0..30 * 90 {
             for p in &all {
@@ -411,8 +411,8 @@ fn a_bell_can_be_rung_alone_or_together() {
                 };
                 w.handle(*p, ClientMsg::State(s));
                 if i % 420 == 30 && !done {
-                    w.handle(*p, toll(at));
-                    tolls += 1;
+                    w.handle(*p, pour(at));
+                    pours += 1;
                 }
             }
             w.step(1.0 / 30.0);
@@ -427,7 +427,7 @@ fn a_bell_can_be_rung_alone_or_together() {
             });
         }
         assert!(done);
-        assert_eq!(tolls, if hands == 1 { 3 } else { 2 });
+        assert_eq!(pours, if hands == 1 { 3 } else { 2 });
     }
 }
 

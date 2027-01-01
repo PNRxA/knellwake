@@ -14,6 +14,8 @@ type V3 = Vector3;
 #[derive(Clone, Copy, Debug)]
 pub enum Cmd {
     Act(Act),
+    /// drinks for so many seconds
+    Sip(f32),
     /// to a point, metres a second, looking where it goes
     Go(f32, f32, f32),
     /// look at a point
@@ -55,9 +57,15 @@ pub struct Stage {
     pub actors: Vec<Actor>,
     pub look: V3,
     /// rings on their way: middle, start, reach, seconds, width
+    /// wasps: where, how wide, their mood
+    swarms: Vec<(V3, f32, u8)>,
     waves: Vec<(V3, f32, f32, f32, f32)>,
     /// squares of stubble and when they catch
     fires: Vec<(f32, V3)>,
+    /// a wall of fire: from where, where to, how fast, how wide
+    pub front: Option<(V3, V3, f32, f32)>,
+    /// a picture for a cover: nothing is announced on the floor
+    pub plain: bool,
     /// somebody else holds the camera
     pub held: bool,
     /// the camera goes with this actor
@@ -117,6 +125,39 @@ impl Stage {
             v.fx.burn(f.1, 0.5, 4.0);
         }
         self.fires.retain(|f| f.0 > t);
+        if let Some((a, b, speed, half)) = self.front {
+            let d = b - a;
+            let at = a + d.normalized() * (speed * t).min(d.length());
+            v.fx.fire_front(at, d, half, dt);
+            // as the game does it: whatever can burn within a circle behind the front, square by square
+            let q = |x: f32| x.floor() + 0.5;
+            let mid = at - d.normalized() * 2.2;
+            for (i, j) in (-3..=3).flat_map(|i| (-3..=3).map(move |j| (i, j))) {
+                let p = mid + V3::new(i as f32, 0.0, j as f32);
+                let p = V3::new(q(p.x), 0.0, q(p.z));
+                let ragged = 2.6 + 0.7 * (p.x * 1.7 + p.z * 2.9).sin();
+                if p.distance_to(mid) < ragged && !v.fx.on_fire(p) {
+                    v.fx.burn(p, 0.5, 3.0);
+                }
+            }
+            for (k, at) in [(0.5f32, a.lerp(b, 0.62)), (1.6, a.lerp(b, 0.85))] {
+                if t >= k && t - dt < k {
+                    v.fx.beam(at, 1.2);
+                }
+                if t >= k && t < k + 1.2 && !self.plain {
+                    v.fx.wave(9300 + (k * 10.0) as u32, at, 1.6, 0.12, v.assets.ramp.ember);
+                }
+            }
+        }
+        for (i, (p, r, mood)) in self.swarms.iter().enumerate() {
+            v.fx.swarm(i as u32, *p, *r, 40, *mood);
+            let ramp = if *mood == 1 {
+                v.assets.ramp.ember
+            } else {
+                v.assets.ramp.dust
+            };
+            v.fx.wave(9100 + i as u32, *p, *r, 0.10, ramp);
+        }
         self.waves.retain(|w| t - w.1 < w.3);
         for (i, w) in self.waves.iter().enumerate() {
             let r = w.4 + (w.2 - w.4) * (t - w.1) / w.3;
@@ -125,6 +166,11 @@ impl Stage {
         for a in &mut self.actors {
             while a.script.first().is_some_and(|c| c.0 <= t) {
                 match a.script.remove(0).1 {
+                    Cmd::Sip(secs) => {
+                        if let Some(f) = v.figure_mut(a.id) {
+                            f.sip(secs);
+                        }
+                    }
                     Cmd::Act(x) => {
                         a.go = a.go.filter(|_| matches!(x, Act::Charge | Act::Plough));
                         v.act(a.id, x, 1.0);
@@ -232,6 +278,18 @@ fn key(kind: Kind) -> &'static str {
         Kind::StrawBeast => "strawbeast",
         Kind::RibbonCow => "ribbon_cow",
         Kind::Weathercock => "weathercock",
+        Kind::Windfall => "windfall",
+        Kind::Toper => "toper",
+        Kind::SaltSaint => "salt_saint",
+        Kind::Oarsman => "oarsman",
+        Kind::Buoyman => "buoyman",
+        Kind::Wrackman => "wrackman",
+        Kind::Harbourmaster => "harbourmaster",
+        Kind::EelFather => "eel_father",
+        Kind::Reeve => "the_reeve",
+        Kind::MotherRook => "mother_rook",
+        Kind::NestRoot => "nest_root",
+        Kind::ToperHome => "toper_home",
         Kind::Novice => "novice",
         Kind::Delver => "delver",
         Kind::OpenGrave => "open_grave",
@@ -403,6 +461,237 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
         v.nets(&[(s.actors[3].id, s.actors[4].id)]);
         return s;
     }
+    if who == "wasps" {
+        // a swarm that stings, one that is beside itself; the old woman, still in her tree
+        s.swarms = vec![
+            (c + V3::new(-2.6, 0.0, 0.4), 1.3, 1),
+            (c + V3::new(2.6, 0.0, 0.4), 1.3, 2),
+        ];
+        s.add(v, Kind::Windfall, c + V3::new(-0.6, 0.0, 2.2), face, vec![]);
+        let i = s.add(
+            v,
+            Kind::Villager(0),
+            c + V3::new(0.0, 0.0, 0.0),
+            face,
+            vec![(0.0, Cmd::Posed(true)), (2.6, Cmd::Posed(false))],
+        );
+        s.actors[i].yaw = 0.7;
+        let i = s.add(
+            v,
+            Kind::Warden(set(dress)),
+            c + V3::new(1.0, 0.0, 2.0),
+            3.4,
+            vec![],
+        );
+        v.me = Some(s.actors[i].id);
+        return s;
+    }
+    if who == "hungry" {
+        // the four of Rowanfall: two ask, one has just been given something, one eats; and she who sits in her tree
+        for q in 0..4u8 {
+            let script = match q {
+                0 | 1 => vec![(0.0, Cmd::Posed(true))],
+                2 => vec![(0.0, Cmd::Posed(true)), (1.0, Cmd::Posed(false))],
+                _ => vec![],
+            };
+            let p = c + V3::new(-3.0 + 1.6 * f32::from(q), 0.0, 0.3 * f32::from(q % 2));
+            s.add(v, Kind::Hungry(q), p, 0.3, script);
+        }
+        s.add(
+            v,
+            Kind::RookwifeOld,
+            c + V3::new(3.6, 0.0, 0.4),
+            -0.3,
+            vec![],
+        );
+        return s;
+    }
+    if who == "shore" {
+        let all = [
+            Kind::Lampman,
+            Kind::Fenn,
+            Kind::FisherA,
+            Kind::FisherB,
+            Kind::Ferryman,
+            Kind::Wrecker,
+            Kind::Teacher,
+            Kind::SluiceKeeper,
+            Kind::Mason,
+            Kind::Sister,
+        ];
+        for (i, k) in all.into_iter().enumerate() {
+            let (col, row) = ((i % 5) as f32, (i / 5) as f32);
+            let p = c + V3::new(-3.2 + 1.6 * col + 0.5 * row, 0.0, -1.2 + 2.0 * row);
+            s.add(v, k, p, 0.3, vec![]);
+        }
+        return s;
+    }
+    if who == "tide" {
+        for (k, x, z) in [
+            (Kind::SaltSaint, -4.8, -1.0),
+            (Kind::Oarsman, -2.9, 0.4),
+            (Kind::Buoyman, -1.0, -0.6),
+            (Kind::Wrackman, 1.3, 0.6),
+            (Kind::Harbourmaster, 3.6, -0.8),
+            (Kind::Warden(set(dress)), 5.4, 0.8),
+        ] {
+            s.add(v, k, c + V3::new(x, 0.0, z), 0.3, vec![]);
+        }
+        return s;
+    }
+    if let Some(which) = who.strip_prefix("cover_") {
+        // pictures for the cover: four wardens from behind, and what they have come for
+        // (Room above them for the name. By night all of it keeps off the upper and the lower edge, which some cards cut away.)
+        s.look = c + match which {
+            "night" => V3::new(0.0, 0.0, -2.62),
+            "rook" => V3::new(0.0, 0.0, -1.7),
+            _ => V3::new(-1.2, 0.0, -1.7),
+        };
+        let mut four = vec![];
+        let places = match which {
+            "night" => [(-3.2, 1.8), (-1.35, 2.0), (1.3, 2.0), (3.2, 1.75)],
+            _ => [(-3.1, 2.5), (-1.1, 3.3), (1.0, 3.2), (3.0, 2.3)],
+        };
+        for (i, (x, z)) in places.into_iter().enumerate() {
+            let (body, hair) = ((i % 2) as u8, [3, 1, 2, 4][i]);
+            let o = Outfit {
+                body,
+                hair,
+                cloak: i as u8,
+                ..set([2, 3, 5, 4][i])
+            };
+            four.push((Kind::Warden(o), x, z));
+        }
+        match which {
+            "night" => {
+                let boss = c + V3::new(0.0, 0.0, -1.6);
+                let i = s.add(v, Kind::Wheelbearer, boss, 0.2, vec![(0.3, Cmd::Lit)]);
+                s.actors[i].script.push((1.0, Cmd::Act(Act::WheelSlam)));
+                for (k, x, z) in four {
+                    let p = c + V3::new(x, 0.0, z - 1.3);
+                    s.add(v, k, p, yaw(boss - p), vec![]);
+                }
+            }
+            "rook" => {
+                let boss = c + V3::new(0.0, 0.0, 0.2);
+                s.add(
+                    v,
+                    Kind::MotherRook,
+                    boss,
+                    0.15,
+                    vec![(1.0, Cmd::Act(Act::WingBlast))],
+                );
+                s.add(v, Kind::NestRoot, c + V3::new(4.4, 0.0, 0.2), 0.4, vec![]);
+                s.add(v, Kind::NestRoot, c + V3::new(-4.6, 0.0, 0.0), 0.9, vec![]);
+                for (k, x, z) in four {
+                    let p = c + V3::new(1.15 * x, 0.0, z - 0.6);
+                    s.add(v, k, p, yaw(boss - p), vec![]);
+                }
+                for (x, z) in [(-2.4, -0.6), (2.6, -0.8), (0.4, -2.6)] {
+                    v.fx.rooks(c + V3::new(x, 2.6, z), 7, true);
+                }
+            }
+            _ => {
+                let (a, b) = (c + V3::new(-9.5, 0.0, 0.0), c + V3::new(9.0, 0.0, 0.0));
+                s.front = Some((a, b, 2.0, 4.6));
+                s.plain = true;
+                for (n, (k, x, z)) in four.into_iter().enumerate() {
+                    let p = c + V3::new(-5.0 + 0.95 * x, 0.0, (z - 2.6) * 2.9);
+                    let go = vec![(0.0, Cmd::Go(b.x, p.z + 0.4, 2.5))];
+                    let i = s.add(v, k, p, 1.5, go);
+                    if n == 1 {
+                        let by = s.actors[i].id;
+                        let j = s.add(v, Kind::Jory, p, 1.5, vec![]);
+                        let id = s.actors[j].id;
+                        if let Some(f) = v.figures.get_mut(&id) {
+                            f.rides = Some(by);
+                        }
+                    }
+                }
+            }
+        }
+        return s;
+    }
+    if who == "step" {
+        // across what lies in the way (the middle of the picture): walking, dodging, struck on it, and an enemy after them
+        let at = |x: f32, z: f32| c + V3::new(x, 0.0, z);
+        let go = |t: f32, x: f32, z: f32, s: f32| (t, Cmd::Go(at(x, z).x, at(x, z).z, s));
+        let w = Kind::Warden(set(dress));
+        s.add(v, w, at(-0.5, -2.2), 0.0, vec![go(0.2, -0.5, 2.4, 2.2)]);
+        s.add(
+            v,
+            w,
+            at(1.0, 2.2),
+            std::f32::consts::PI,
+            vec![go(0.5, 1.0, -2.2, 7.5), (0.5, Cmd::Act(Act::Roll))],
+        );
+        s.add(
+            v,
+            w,
+            at(0.2, 0.0),
+            0.0,
+            vec![
+                (0.4, Cmd::Act(Act::LightA)),
+                (1.2, Cmd::Hit(1.0, 1.0, 0.2)),
+                (1.9, Cmd::Act(Act::Heavy)),
+            ],
+        );
+        s.add(
+            v,
+            Kind::Gaunt,
+            at(-1.3, -2.4),
+            0.0,
+            vec![go(0.6, -1.3, 2.4, 2.6)],
+        );
+        s.add(
+            v,
+            Kind::HurdleRam,
+            at(4.4, 0.1),
+            -1.57,
+            vec![go(1.0, -4.0, 0.1, 4.0)],
+        );
+        v.warn(super::Shape::Circle(1.7), at(0.0, 0.0), 0.0, 2.0);
+        return s;
+    }
+    if who == "flight" {
+        // the last leg through the barn: somebody runs with Jory on their back, the fire comes after them
+        let (a, b) = (c + V3::new(-7.5, 0.0, 0.0), c + V3::new(9.0, 0.0, 0.0));
+        s.front = Some((a, b, 1.6, 3.2));
+        let p = c + V3::new(-2.5, 0.0, 0.4);
+        let go = vec![(0.0, Cmd::Go(b.x, p.z, 2.6))];
+        let i = s.add(v, Kind::Warden(set(dress)), p, 1.57, go);
+        let by = s.actors[i].id;
+        let j = s.add(v, Kind::Jory, p, 1.57, vec![]);
+        let id = s.actors[j].id;
+        if let Some(f) = v.figures.get_mut(&id) {
+            f.rides = Some(by);
+        }
+        v.me = Some(by);
+        return s;
+    }
+    if who == "pells" {
+        // Jory's people, somebody dead who is polite, nine on a wall; and Jory on a back
+        for (k, x, z) in [
+            (Kind::MumPell, -4.2, 0.0),
+            (Kind::DadPell, -2.8, 0.2),
+            (Kind::FarmerDead, -1.3, 0.0),
+            (Kind::NineRooks, 3.6, -1.0),
+        ] {
+            s.add(v, k, c + V3::new(x, 0.0, z), 0.3, vec![]);
+        }
+        for (x, yaw) in [(0.4, 0.8), (1.9, 3.6)] {
+            let p = c + V3::new(x, 0.0, 1.2);
+            let i = s.add(v, Kind::Warden(set(dress)), p, yaw, vec![]);
+            let by = s.actors[i].id;
+            let j = s.add(v, Kind::Jory, p, yaw, vec![]);
+            let id = s.actors[j].id;
+            if let Some(f) = v.figures.get_mut(&id) {
+                f.rides = Some(by);
+            }
+            v.me = Some(by);
+        }
+        return s;
+    }
     if who == "pack" {
         // twelve of the drove road at once: does every one of them stand out from the ground, and every warning?
         let all = [
@@ -441,6 +730,8 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
             0.6,
             vec![],
         );
+        // (crowns open and large ones give way only for somebody who plays)
+        v.me = s.actors.last().map(|a| a.id);
         return s;
     }
     if who == "warnings" {
@@ -558,6 +849,33 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
         }
     }
     let i = s.add(v, kind, c, face, script);
+    // `--set=`: how full the Reeve's scales are; whoever breaks his balance has it raining
+    if kind == Kind::Reeve
+        && let Some(f) = v.figure_mut(s.actors[i].id)
+    {
+        f.scales = dress;
+        f.had = dress;
+    }
+    // `--set=1`: high water
+    if matches!(kind, Kind::Buoyman | Kind::EelFather)
+        && let Some(f) = v.figure_mut(s.actors[i].id)
+    {
+        f.aloft = dress > 0;
+    }
+    // Mother Rook flies while a root stands
+    if kind == Kind::MotherRook
+        && matches!(
+            what,
+            "idle" | "roots" | "branches" | "wing" | "send" | "fall"
+        )
+    {
+        let script = if what == "fall" {
+            vec![(1.2, Cmd::Kill(0.0, 1.0))]
+        } else {
+            vec![]
+        };
+        s.add(v, Kind::NestRoot, c + V3::new(3.4, 0.0, 1.6), 0.4, script);
+    }
     // `--set=`: how many arms the Heap has
     if let Some(f) = v
         .figure_mut(s.actors[i].id)
@@ -705,10 +1023,13 @@ pub fn bodies(v: &mut View, c: V3, what: &str, face: f32) -> Stage {
         let script = match what {
             "run" => vec![(0.0, Cmd::Go(e.x, e.z, 5.6))],
             "walk" => vec![(0.0, Cmd::Go(e.x, e.z, 1.7))],
+            "sip" => vec![(0.4, Cmd::Sip(0.6))],
             "strike" => vec![(0.4, Cmd::Act(Act::LightA)), (0.9, Cmd::Act(Act::Heavy))],
             _ => vec![],
         };
         let o = set(dress).on((i % 2) as u8, [0, 4, 1, 2, 5, 3][i], [1, 0, 4, 2, 0, 3][i]);
+        // (from every side)
+        let face = if what == "sip" { i as f32 * 1.05 } else { face };
         s.add(v, Kind::Warden(o), p, face, script);
     }
     if matches!(what, "run" | "walk") {

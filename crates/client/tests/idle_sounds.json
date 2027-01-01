@@ -1,0 +1,93 @@
+{
+ "Act 2 after the Mill Brook: comes with its bosses and places": [
+  "event/boat_free",
+  "event/haul",
+  "house/lamp_light",
+  "house/lamp_loop",
+  "house/spar",
+  "thing/chalk",
+  "thing/post"
+ ],
+ "Act 3: these enemies and bosses are not in the game yet": [
+  "buoyman/slop",
+  "eel_father/spray",
+  "eel_father/stranded",
+  "eel_father/wave_loop",
+  "harbourmaster/open",
+  "harbourmaster/wet",
+  "netmender/alone",
+  "oarsman/lost",
+  "oarsman/ram",
+  "salt_saint/crust",
+  "salt_saint/crust_burst",
+  "salt_saint/gaze_loop",
+  "salt_saint/wash",
+  "strandling/stranded",
+  "tidewife/dive",
+  "tidewife/stranded",
+  "tidewife/swim_loop",
+  "tidewife/wade",
+  "wrackman/cut",
+  "wrackman/haul"
+ ],
+ "Act 3: these places and what happens in them are not in the game yet": [
+  "house/foghorn",
+  "music/epilogue",
+  "music/flood_flight",
+  "step/drowned_table",
+  "step/ebb_way",
+  "step/three_tables",
+  "thing/bottle",
+  "thing/dead_wake",
+  "thing/hurdle_open",
+  "thing/knock",
+  "world/flood_loop",
+  "world/gull",
+  "world/mist_lifts",
+  "world/raft",
+  "world/table_missing",
+  "world/wave_break"
+ ],
+ "No area has such a floor, and no door such a lock": [
+  "hero/step_leaves",
+  "hero/step_wood",
+  "thing/key"
+ ],
+ "Not wired yet: no moment in the messages tells it, or nobody has got to it": [
+  "dog/found",
+  "elite/cauldron_ward",
+  "event/brazier_out",
+  "hero/proj_charge",
+  "step/cow_bolts",
+  "weathercock/hop",
+  "windfall/baked"
+ ],
+ "Not wired yet: the mill, its sluice and the lift of the undercroft": [
+  "thing/grind_loop",
+  "thing/lift_loop",
+  "thing/lift_stop",
+  "thing/sluice_open",
+  "thing/wheel_loop"
+ ],
+ "Spare: something made later says it better": [
+  "event/brazier_light",
+  "root/grow",
+  "thing/beam_fall",
+  "thing/wall_break",
+  "world/candle"
+ ],
+ "The Glasshouse is not released": [
+  "event/bud_close",
+  "event/bud_open",
+  "graftling/leap",
+  "graftling/mend",
+  "music/mother_vetch_phase3",
+  "pitcher_monk/drink",
+  "world/bees_loop",
+  "world/bees_scatter",
+  "world/glass_fall",
+  "world/spores_burn",
+  "world/spores_loop",
+  "world/spores_scatter"
+ ]
+}

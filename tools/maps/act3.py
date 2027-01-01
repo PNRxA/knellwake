@@ -52,7 +52,7 @@ place("lost_hut",["dunes","side"],16,{"fire":[9,8],"fight":[[2,3,7]],"event":[[-
   masses=[("building",[(-9,-13),(0,-13),(0,-7),(-9,-7)])],props=[prop("fish_barrel",2,-9,.45),nets(8,-5,20)]+fences(-10,8,0,8),ground=SAND(15),art=marram((5,-10),(11,2)))
 
 # ---- Saltmere: causeways, sandbanks, a quay -------------------------------------------------------------------------
-start("landing",["salt"],[("cobble",{"circle":[0,0,12]})],[prop("tide_bell",3,-8,.5),rack(6,7,20)])
+start("landing",["salt"],[("cobble",{"circle":[0,0,12]})],[prop("tide_bowl",3,-8,.5),rack(6,7,20)])
 place("causeway_end",["salt","open"],18,{"fire":[-12,8],"fight":[[1,1,8]],"event":[[0,0]],"find":[[11,-10]]},
   props=[prop("stake_row",-6,-9,.3,0,[2,0],True),prop("stake_row",6,-9,.3,0,[2,0],True),post(11,5),post(11,-3),wreck(-8,9,15)],
   ground=[("cobble",{"wall":[-17,0,17,0,6]})]+WET(17)[:0])
@@ -136,7 +136,7 @@ place("lamp_head",["wrecks","landmark"],22,{"fire":[-16,9],"fight":[[0,4,9]],"ev
   props=[prop("great_lamp",0,-7,1.2),prop("coal_heap",-6,-9,.8),prop("coal_heap",7,-9,.8),post(-11,-4),post(11,-4)],
   walls=[(-14,12,-5,14,.8),(5,14,14,12,.8)],ground=[("shingle",{"circle":[0,0,21]})],lights=[(0,-6,9)],mirror=False)
 place("cargo",["wrecks","yard"],19,{"fire":[-12,9],"fight":[[2,3,8]],"event":[[0,-3]],"find":[[12,-10]]},
-  props=[prop("cargo_bells",-5,-8,1.0),prop("fish_barrel",3,-9,.45),prop("fish_barrel",4.2,-8.6,.45),prop("cargo_crate",8,-6,.7),prop("cargo_crate",9,-4.4,.7),prop("cargo_crate",-10,-2,.7),drift(9,9,30)],ground=WET(18)+[("planks",{"circle":[2,-3,8]})])
+  props=[prop("cargo_cups",-5,-8,1.0),prop("fish_barrel",3,-9,.45),prop("fish_barrel",4.2,-8.6,.45),prop("cargo_crate",8,-6,.7),prop("cargo_crate",9,-4.4,.7),prop("cargo_crate",-10,-2,.7),drift(9,9,30)],ground=WET(18)+[("planks",{"circle":[2,-3,8]})])
 place("village_gate_sea",["wrecks","end"],17,{"fire":[-9,8],"fight":[[0,1,8]],"exit":[[12.4,1,1.8]],"event":[[7,4]],"find":[[-11,-9]]},
   props=[gate_post(12,-2),gate_post(12,4),prop("street_lamp_wet",8,8,.25),wreck(-5,-9,10)],
   walls=[(12,-14,12,-2.8,.9),(12,4.8,12,14,.9)],ground=[("cobble",{"circle":[4,0,12]})])
@@ -160,7 +160,7 @@ place("alley",["drowned","lane"],20,{"fire":[-15,0],"fight":[[1,0,6],[9,8,6]],"e
   masses=[dhouse(-12,-12,-2,-4.6),dhouse(2,-12,12,-4.6),dhouse(-12,4.6,-3,12)],
   props=[slamp(0,-4),slamp(5,4),prop("cargo_crate",-1.4,6,.7),prop("plank_walk",6,10,.3,0,[2,0],True)],ground=STREET(19))
 place("sluice_house",["drowned","landmark"],20,{"fire":[-14,9],"fight":[[0,5,8]],"event":[[0,-3]],"find":[[14,-10]]},
-  masses=[dhouse(-7,-15,7,-7)],props=[prop("sluice_wheel",0,-5.6,.5),slamp(-9,-6),slamp(9,-6),prop("tide_bell",11,3,.5)],ground=[("shingle",{"circle":[0,0,19]})],lights=[(0,-6.2,6)])
+  masses=[dhouse(-7,-15,7,-7)],props=[prop("sluice_wheel",0,-5.6,.5),slamp(-9,-6),slamp(9,-6),prop("tide_bowl",11,3,.5)],ground=[("shingle",{"circle":[0,0,19]})],lights=[(0,-6.2,6)])
 place("church_wet",["drowned","landmark"],22,{"fire":[-16,10],"fight":[[0,3,9]],"event":[[0,-4]],"find":[[16,-9]]},
   walls=[(-11,-15,11,-15,.9),(-11,-15,-11,-4,.9),(11,-15,11,-4,.9)],
   props=[prop("chapel_pillar",x,z,.6) for x in(-7,7) for z in(-11,-5,2,8)]+[prop("chapel_bench",x,z,.3,0,[1,0],True) for x in(-3,3) for z in(-1,2)],ground=[("flagstone",{"circle":[0,0,21]})],lights=[(0,-13,7)])
@@ -170,7 +170,7 @@ place("wall_gate",["drowned","end"],17,{"fire":[-9,8],"fight":[[0,1,8]],"exit":[
   props=[gate_post(12,-2),gate_post(12,4),slamp(8,8),prop("wave_break",4,-10,.8)],
   walls=[(12,-14,12,-2.8,.9),(12,4.8,12,14,.9)],ground=[("shingle",{"circle":[0,0,16]})])
 place("school_yard",["drowned","side"],18,{"fire":[-11,9],"fight":[[1,5,7]],"exit":[[0,-3.6,1.4]],"event":[[5,3]],"find":[[13,-7]]},
-  masses=[dhouse(-9,-14,9,-5.6)],props=[prop("school_bell",4,-4.6,.3),slamp(-6,-4),prop("chapel_bench",10,2,.3,90,[.9,0],True)],ground=STREET(17),lights=[(0,-4.8,6)])
+  masses=[dhouse(-9,-14,9,-5.6)],props=[prop("school_pan",4,-4.6,.3),slamp(-6,-4),prop("chapel_bench",10,2,.3,90,[.9,0],True)],ground=STREET(17),lights=[(0,-4.8,6)])
 place("roof_row",["drowned","side"],18,{"fire":[0,13],"fight":[[0,2,8]],"event":[[0,0]],"find":[[-12,-9]]},
   masses=[dhouse(-14,-14,-5,-8),dhouse(3,-15,13,-8)],props=[prop("plank_walk",-1,-10,.3,0,[2,0],True),slamp(8,7)],ground=STREET(17))
 
@@ -196,7 +196,7 @@ place("wall_tower",["seawall","end"],17,{"fire":[-8,8],"fight":[[-3,0,6]],"exit"
 place("low_flat",["seawall","side"],16,{"fire":[0,-10],"fight":[[0,0,7]],"event":[[0,0]],"find":[[-10,6]]},
   props=[wreck(-6,-6,40),post(6,-7),drift(6,7,-20)],ground=WET(15),features={"puddles":[[2,2,3,1.6]]})
 
-# ---- The bell chapel: a crypt, a nave without a roof, a basin ---------------------------------------------------------------
+# ---- The low chapel: a crypt, a nave without a roof, a basin ---------------------------------------------------------------
 def pil(x,z): return prop("chapel_pillar",x,z,.6)
 def cpil(x,z): return prop("crypt_pillar",x,z,.55)
 def pew(x,z,yaw=0): return prop("chapel_bench",x,z,.3,yaw,[1,0],True)
@@ -209,11 +209,11 @@ place("nave_east",["chapel","landmark"],22,{"fire":[-16,9],"fight":[[0,3,9],[9,-
 place("crypt_hall",["chapel","open"],20,{"fire":[-13,-9],"fight":[[0,0,8]],"event":[[0,0]],"find":[[13,-10]]},
   props=[cpil(x,z) for x in(-10,-4,4,10) for z in(-5,5)]+[tomb(-7,-12),tomb(7,-12)],ground=FLAG(19),features={"puddles":[[0,0,4,2.4],[-8,9,2,1]]},lights=[(0,-13,5)])
 place("ossuary_wet",["chapel","yard"],19,{"fire":[-12,9],"fight":[[1,2,8]],"event":[[0,0]],"find":[[12,-10]]},
-  walls=[(-13,-10,-4,-10,.9),(4,-10,13,-10,.9),(-13,-10,-13,-2,.9)],props=[cpil(-5,-4),cpil(6,-4),tomb(9,6,90),tomb(-8,5,90),prop("tide_bell",0,9,.5)],ground=FLAG(18),features={"puddles":[[3,3,3,1.8]]})
+  walls=[(-13,-10,-4,-10,.9),(4,-10,13,-10,.9),(-13,-10,-13,-2,.9)],props=[cpil(-5,-4),cpil(6,-4),tomb(9,6,90),tomb(-8,5,90),prop("tide_bowl",0,9,.5)],ground=FLAG(18),features={"puddles":[[3,3,3,1.8]]})
 place("choir_wet",["chapel","yard"],19,{"fire":[13,8],"fight":[[-1,2,8]],"event":[[0,0]],"find":[[-13,-9]]},
   props=[pew(-8,z,90) for z in(-6,-2,2,6)]+[pew(8,z,90) for z in(-6,-2,2,6)]+[pil(-12,-9),pil(12,-9)],ground=FLAG(18),lights=[(0,-10,5)])
-place("bell_shaft",["chapel","landmark"],21,{"fire":[-15,9],"fight":[[0,5,8]],"event":[[0,-2.6]],"find":[[15,-9]]},
-  props=[prop("drowned_bell",0,-6.4,2.0),cpil(-9,-9),cpil(9,-9),cpil(-10,3),cpil(10,3)],ground=FLAG(20),lights=[(0,-9.6,8)],features={"puddles":[[0,-1,5,2.4]]},mirror=False)
+place("well_shaft",["chapel","landmark"],21,{"fire":[-15,9],"fight":[[0,5,8]],"event":[[0,-2.6]],"find":[[15,-9]]},
+  props=[prop("sunken_table",0,-6.4,2.0),cpil(-9,-9),cpil(9,-9),cpil(-10,3),cpil(10,3)],ground=FLAG(20),lights=[(0,-9.6,8)],features={"puddles":[[0,-1,5,2.4]]},mirror=False)
 place("basin",["chapel","end"],25,{"fire":[0,21],"fight":[[0,0,13]],"exit":[[0,-21,1.7]],"event":[[0,14]],"find":[[17,15]]},
   props=[prop("chapel_pillar",-15,3,.7),prop("chapel_pillar",15,3,.7),prop("chapel_pillar",0,-14.6,.7)],
   walls=[(-20,-14,-12,-21,1),(-12,-21,-3.6,-21,1),(3.6,-21,12,-21,1),(12,-21,20,-14,1),(20,-14,20,10,1),(-20,-14,-20,10,1),(-20,10,-13,17,1),(20,10,13,17,1)],

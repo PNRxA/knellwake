@@ -41,7 +41,7 @@ const FLIGHT: &str = r#""points": [[8, 0]], "radius": 3, "outrun": { "to": [36, 
 const DEFEND: &str = r#""points": [[20, 0]], "radius": 3, "defend": 25, "waves": [[{ "foe": "gaunt", "n": 3, "at": [32, 0], "within": 3 }]]"#;
 const CHOOSE: &str = r#""points": [[8, 0]], "radius": 2, "choose": 2"#;
 const LIGHT: &str = r#""points": [[8, 0], [14, 5], [20, -5]], "radius": 1.5, "hold": 2"#;
-const RING: &str = r#""points": [[8, 0], [24, 0]], "radius": 3, "toll": 1.0"#;
+const POUR: &str = r#""points": [[8, 0], [24, 0]], "radius": 3, "pour": 1.0"#;
 const ALL: [(&str, &str); 9] = [
     ("carry", CARRY),
     ("free", FREE),
@@ -51,7 +51,7 @@ const ALL: [(&str, &str); 9] = [
     ("defend", DEFEND),
     ("choose", CHOOSE),
     ("light", LIGHT),
-    ("ring", RING),
+    ("pour", POUR),
 ];
 
 fn table(job: &str, players: usize) -> Table {
@@ -282,17 +282,64 @@ fn a_friends_story_is_not_mine() {
     // Bryn has begun, and chosen otherwise.
     t.players[1].hero.save.story = story(&[("trial/job", 2)]);
     t.run(0.3, |_| false);
-    assert_eq!(
-        t.players[1].hero.save.story,
-        story(&[("trial/job", 2), ("trial/next", 1)])
-    );
+    let own = |t: &Table| t.players[1].hero.save.story.clone();
+    assert_eq!(own(&t), story(&[("trial/job", 2)]), "done before they came");
+    // What is done while they are there is theirs.
+    let said = |event: u8| ServerMsg::Story {
+        whole: false,
+        steps: [(AREA, event, 1)].into_iter().collect(),
+    };
+    let p = &mut t.players[1];
+    p.hero.take(&p.mirror, &said(1));
+    assert_eq!(own(&t), story(&[("trial/job", 2), ("trial/next", 1)]));
     // Cass has not begun: nothing of the middle is hers.
     let mut cass = Hero::new(c.clone(), Save::default(), 1);
     let m = &mut t.players[1].mirror;
-    let part = ServerMsg::Story([(AREA, 2, 1)].into_iter().collect());
+    let part = said(2);
     m.take(&c, &part);
     cass.take(m, &part);
     assert!(cass.save.story.is_empty());
+    // What only needs an enemy beaten is hers as well: that they have done together. (Of the whole game, as it is played.)
+    let c = knell_sim::Content::game().unwrap();
+    let mut n = 0;
+    for a in &c.areas {
+        for (i, e) in a
+            .def
+            .events
+            .iter()
+            .enumerate()
+            .filter(|(_, e)| e.story && !e.side)
+        {
+            let group = |k: &String| a.def.groups.iter().any(|g| g.key == *k);
+            if e.after.is_empty() || !e.after.iter().all(group) {
+                continue;
+            }
+            // (Who has done all before it. In this map: what stands before it, and what waits for no enemy.)
+            let all = c.areas.iter().take_while(|b| b.def.key != a.def.key);
+            let all = all.flat_map(|b| b.def.events.iter().map(|e| (&b.def.key, e)));
+            let here = a.def.events.iter().enumerate();
+            let here = here.filter(|(k, e)| *k < i || !e.after.iter().any(group));
+            let before = all.chain(here.map(|(_, e)| (&a.def.key, e)));
+            let before = before.filter(|(_, e)| e.story);
+            let story = before
+                .map(|(b, e)| (format!("{b}/{}", e.key), 1))
+                .collect::<BTreeMap<_, _>>();
+            let had = story.len();
+            let save = Save {
+                story,
+                ..Default::default()
+            };
+            let mut dara = Hero::new(c.clone(), save, 1);
+            let part = ServerMsg::Story {
+                whole: false,
+                steps: [(a.def.id, i as u8, 1)].into_iter().collect(),
+            };
+            dara.take(m, &part);
+            assert_eq!(dara.save.story.len(), had + 1, "{}/{}", a.def.key, e.key);
+            n += 1;
+        }
+    }
+    assert!(n > 1);
 }
 
 /// On another day: the same steps are done, the same groups stay away, and one begins at the fire
@@ -385,19 +432,19 @@ fn whoever_was_led_waits_where_all_fell() {
     assert!(who(&t).unwrap().dist(at) < 1.0);
 }
 
-/// Bells that have to ring together: one sees how long the first of them still does, and whoever is
+/// Tables that have to be laid together: one sees how long the first of them still is, and whoever is
 /// too late begins anew and has lost nothing.
 #[test]
-fn it_is_shown_how_long_a_bell_still_rings() {
-    let job = r#""points": [[8, 0], [24, 0]], "radius": 3, "toll": 1.0, "keep": 12"#;
+fn it_is_shown_how_long_a_trestle_still_stays_laid() {
+    let job = r#""points": [[8, 0], [24, 0]], "radius": 3, "pour": 1.0, "keep": 12"#;
     let mut t = table(job, 1);
     t.players[0].passive = true;
-    let rings = |t: &mut Table, x: f32| {
+    let pours = |t: &mut Table, x: f32| {
         let p = &mut t.players[0];
-        (p.hero.pos, p.hero.bell) = (v2(x, 0.0), 100.0);
+        (p.hero.pos, p.hero.bowl) = (v2(x, 0.0), 100.0);
         p.passive = false;
         p.input = Some(Input {
-            toll: true,
+            pour: true,
             ..Default::default()
         });
         t.frame();
@@ -405,15 +452,15 @@ fn it_is_shown_how_long_a_bell_still_rings() {
         t.run(0.6, |_| false);
     };
     let left = |t: &Table| t.players[0].mirror.errands.get(&0).map_or(0.0, |e| e.left);
-    rings(&mut t, 8.0);
+    pours(&mut t, 8.0);
     assert!((10.0..12.0).contains(&left(&t)), "{}", left(&t));
     t.run(5.0, |_| false);
     assert!((5.0..7.0).contains(&left(&t)), "{}", left(&t));
     let hp = t.players[0].hero.hp;
     t.run(9.0, |_| false);
     assert!(state(&t) != EventState::Done && t.players[0].hero.hp >= hp);
-    rings(&mut t, 8.0);
-    rings(&mut t, 24.0);
+    pours(&mut t, 8.0);
+    pours(&mut t, 24.0);
     assert!(done(&t));
 }
 
@@ -546,4 +593,35 @@ fn what_was_lost_twice_is_easier_to_hold() {
     }
     assert!(asked.windows(2).all(|w| w[1] <= w[0] + 0.3), "{asked:?}");
     assert!(asked[4] < asked[0] * 0.5, "{asked:?}");
+}
+
+/// Whoever lets it fall far from where it lay, and far from where it belongs, finds it there again.
+#[test]
+fn what_falls_far_away_lies_there() {
+    let mut t = table(
+        r#""points": [[8, 0]], "radius": 1.6, "keep": 9, "carry": { "to": [2, 6] }"#,
+        1,
+    );
+    t.players[0].passive = true;
+    let hold = |t: &mut Table, x: f32, secs: f32| {
+        let end = t.time + secs;
+        while t.time < end {
+            t.players[0].hero.pos = v2(x, 0.0);
+            t.frame();
+        }
+    };
+    hold(&mut t, 8.0, 0.5);
+    assert!(t.players[0].mirror.carries());
+    for x in 8..50 {
+        hold(&mut t, x as f32, 0.15);
+    }
+    assert!(t.players[0].mirror.carries());
+    t.world.handle(PlayerId(0), ClientMsg::Hurt { amount: 3 });
+    t.run(0.4, |_| false);
+    let lies = |t: &Table| t.players[0].mirror.errands[&0];
+    assert!(
+        lies(&t).by.is_none() && lies(&t).at.x > 45.0,
+        "{:?}",
+        lies(&t)
+    );
 }

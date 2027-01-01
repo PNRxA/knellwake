@@ -47,7 +47,7 @@ def build(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights
             for i in range(k): put('quay_edge' if rng.random()<.6 else 'quay_edge_b',X0+s[0]*q+L*(i+.5)/k,z-.10,0,L/k/BAY)
     for b in geo.get('block',[]):
         if 'wall' in b: x0,z0,x1,z1,t=b['wall']; L=np.hypot(x1-x0,z1-z0); k=max(1,int(round(L/BAY))); yaw=round(float(np.degrees(np.arctan2(-(z1-z0),x1-x0))),1); [put('groyne' if i%2 else 'groyne_b',x0+(x1-x0)*(i+.5)/k,z0+(z1-z0)*(i+.5)/k,yaw,L/k/BAY,1.05) for i in range(k)]
-    HIGH=dict(chapel_pillar=2.9,tide_bell=1.9,lamp_post=0,eel_rack=1.4,boat_wreck=1.2)
+    HIGH=dict(chapel_pillar=2.9,tide_bowl=1.9,lamp_post=0,eel_rack=1.4,boat_wreck=1.2)
     for p in geo.get('props',[])+[dict(mesh=v[0],at=v[1:3],yaw=v[3] if len(v)>3 else 0,scale=v[4] if len(v)>4 else 1) for v in A.get('props',[])]:
         k,(x,z),yaw,s=p['mesh'],p['at'],p.get('yaw',0),p.get('scale',1); put(k,x,z,yaw,s,s,s,HIGH.get(k,0))
         if k=='beacon': lights.append(dict(p=[round(x+.1,2),4.4,round(z+.2,2)],r=5.6,s=2.2,k=1,cast=0,flick=1))

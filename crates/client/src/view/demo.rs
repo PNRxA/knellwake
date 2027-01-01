@@ -6,7 +6,7 @@ use std::collections::HashMap;
 use godot::classes::{DirAccess, INode, Node, Os};
 use godot::prelude::*;
 
-use super::fx::Rng;
+use super::fx::{Poured, Rng};
 use super::hud::{Hud, Slot, Tip};
 use super::moves;
 use super::*;
@@ -77,8 +77,8 @@ enum Do {
     Roll(f32, f32),
     Shoot(f32, f32),
     Nova,
-    Toll,
-    Peal,
+    Pour,
+    Feast,
 }
 
 struct Shot {
@@ -108,10 +108,16 @@ struct Play {
     giant: Option<V3>,
 }
 enum Late {
-    Strike { reach: f32, half: f32, power: f32 },
+    Strike {
+        reach: f32,
+        half: f32,
+        power: f32,
+    },
     Loose(V3),
     NovaGoes(V3, f32),
-    TollGoes(bool),
+    PourGoes(bool),
+    /// A friend pours there, and both are one.
+    Joins(V3, V3),
     Loot(V3, u8),
     Spill(V3),
 }
@@ -247,10 +253,22 @@ impl Play {
                 view.fx.nova(here, 5.0, c);
                 self.late.push((t + c, Late::NovaGoes(here, 5.0)));
             }
-            Do::Toll | Do::Peal => {
-                let c = act(self, Act::Toll, 1.0);
+            Do::Pour | Do::Feast => {
+                let c = act(self, Act::Pour, 1.0);
                 self.late
-                    .push((t + c, Late::TollGoes(matches!(d, Do::Peal))));
+                    .push((t + c, Late::PourGoes(matches!(d, Do::Feast))));
+            }
+        }
+    }
+
+    /// Whoever a wave reaches is thrown off balance.
+    fn sways(&mut self, view: &mut View, from: V3, r: f32) {
+        for m in &mut self.mobs {
+            let d = m.p - from;
+            if d.length() < r && m.hp > 0.0 && m.kind != Kind::Wheelbearer && m.busy < 0.8 {
+                view.act(m.id, Act::Stagger, 0.8);
+                (m.busy, m.lands, m.act) = (1.1, 0.0, None);
+                m.v += flat(d) * 4.5;
             }
         }
     }
@@ -369,17 +387,19 @@ impl Play {
                         }
                     }
                 }
-                Late::TollGoes(peal) => {
-                    let r = if peal { 7.5 } else { 5.0 };
-                    view.fx.toll(here, r, peal);
-                    for m in &mut self.mobs {
-                        let d = m.p - here;
-                        if d.length() < r && m.hp > 0.0 && m.kind != Kind::Wheelbearer {
-                            view.act(m.id, Act::Stagger, 0.8);
-                            (m.busy, m.lands, m.act) = (1.1, 0.0, None);
-                            m.v += flat(d) * 4.5;
-                        }
+                Late::PourGoes(feast) => {
+                    // (As in the game: one is always a little later than the other, and there are two waves.)
+                    view.fx.pour(here, 5.0, Poured::Own);
+                    if feast {
+                        let there = here + V3::new(5.0, 0.0, -1.0);
+                        self.late.push((t + 0.2, Late::Joins(here, there)));
                     }
+                    self.sways(view, here, 5.0);
+                }
+                Late::Joins(a, b) => {
+                    view.fx.pour(b, 5.0, Poured::Friend);
+                    view.fx.feast(a, b, 7.5);
+                    self.sways(view, (a + b) * 0.5, 10.0);
                 }
                 Late::Spill(p) => {
                     view.fx.slick(p, 2.4, 7.0);
@@ -766,6 +786,12 @@ impl KnellDemo {
             Some("medium") => Quality::Medium,
             _ => Quality::High,
         };
+        // (The numbers in docs/STYLE.md were counted near.)
+        opts.camera = match self.args.get("camera").map(String::as_str) {
+            Some("far") => super::Distance::Far,
+            Some("middle") => super::Distance::Middle,
+            _ => super::Distance::Near,
+        };
         let me = self.to_gd().upcast::<Node>();
         if let Some(mut r) = me.get_viewport() {
             r.set_disable_3d(true);
@@ -804,7 +830,7 @@ impl KnellDemo {
                 let face = self.num("face", 0.35);
                 v.cut_to(p);
                 self.stage = Some(match self.args.get("bodies") {
-                    // `--bodies=stand`, run, walk or strike: the two bodies side by side
+                    // `--bodies=stand`, run, walk, strike or sip: the two bodies side by side
                     Some(x) if x == "heads" => {
                         let body = self.num("body", 0.0) as u8;
                         super::demo_harvest::heads(
@@ -879,8 +905,10 @@ impl KnellDemo {
                         let name = q.next().unwrap_or_default();
                         let mut n = || q.next().and_then(|x| x.parse::<f32>().ok()).unwrap_or(0.0);
                         let (x, z, turn) = (n(), n(), n());
-                        if name == "bells" {
-                            a.bells = x as u8;
+                        if name == "tables" {
+                            a.tables = x as u8;
+                        } else if name == "open" {
+                            a.open(x as u32, true);
                         } else if name == "mended" {
                             a.mended(x as u8);
                         } else {
@@ -924,7 +952,7 @@ impl KnellDemo {
             (5.7, Do::Go(-0.4, 0.4)),
             (6.3, Do::Nova),
             (8.3, Do::Roll(2.2, 0.9)),
-            (8.95, Do::Toll),
+            (8.95, Do::Pour),
             (10.1, Do::Leap),
         ];
         let mut p = Play::new(v, c + V3::new(-6.5, 0.0, 1.0), script);
@@ -973,7 +1001,7 @@ impl KnellDemo {
             (4.6, Do::Shoot(1.0, 0.0)),
             (5.6, Do::Nova),
             (7.4, Do::Go(0.4, 0.4)),
-            (8.0, Do::Toll),
+            (8.0, Do::Pour),
         ];
         let mut p = Play::new(v, c + V3::new(-5.4, 0.0, 1.4), script);
         p.centre = c;
@@ -1002,6 +1030,14 @@ impl KnellDemo {
         Ok(())
     }
 
+    /// A Feast; with `--alone` a Pouring.
+    fn two(&self) -> Do {
+        match self.args.contains_key("alone") {
+            true => Do::Pour,
+            false => Do::Feast,
+        }
+    }
+
     fn open_crowd(&mut self, v: &mut View, n: usize) {
         let c = v
             .area
@@ -1009,13 +1045,14 @@ impl KnellDemo {
             .and_then(|a| a.spawn("boss"))
             .unwrap_or(V3::ZERO)
             + V3::new(-1.0, 0.0, 2.6);
+        let two = self.two();
         let script = vec![
             (0.2, Do::Go(-0.5, 0.6)),
             (1.25, Do::Light),
             (1.80, Do::Light2),
             (2.40, Do::Heavy),
             (3.60, Do::Dash(-2.4, -1.0)),
-            (4.15, Do::Peal),
+            (4.15, two),
             (5.05, Do::Go(0.8, 1.2)),
             (5.55, Do::Light),
             (6.10, Do::Light2),
@@ -1057,6 +1094,7 @@ impl KnellDemo {
         let mut fire = super::demo_harvest::Stage::default();
         fire.fire(c + V3::new(3.0, 0.0, -4.5));
         self.stage = Some(fire);
+        let two = self.two();
         let script = vec![
             (0.10, Do::Go(-1.6, 0.5)),
             (0.95, Do::Light),
@@ -1069,7 +1107,7 @@ impl KnellDemo {
             (5.55, Do::Roll(2.4, -1.0)),
             (6.15, Do::Leap),
             (7.60, Do::Light),
-            (8.15, Do::Peal),
+            (8.15, two),
             (9.10, Do::Go(-0.6, 0.2)),
             (9.60, Do::Heavy),
         ];
@@ -1320,6 +1358,16 @@ impl KnellDemo {
                 view.fx.barrel_end(1, true);
             }
         }
+        // everything that breaks nearby does, after so many seconds: --smash=1
+        if let Some(at) = self.args.get("smash").and_then(|a| a.parse::<f32>().ok())
+            && t >= at
+            && t - dt < at
+        {
+            let c = view.middle();
+            if let Some(a) = &mut view.area {
+                a.smash(&mut view.fx, c, 9.0);
+            }
+        }
         // --stops=12:40,24:40: half a second at each place, to see what a road looks like
         if let Some(all) = self.args.get("stops") {
             let i = (t / 0.5) as usize;
@@ -1333,6 +1381,37 @@ impl KnellDemo {
                 }
             }
         }
+        // --walk=12:40,24:40 --speed=6: along these places, to see a road as one goes it
+        if let Some(all) = self.args.get("walk") {
+            let num = |x: &str| x.parse::<f32>().unwrap_or(0.0);
+            let spot = |p: &str| p.split_once(':').map(|(x, z)| (num(x), num(z)));
+            let all: Vec<V3> = all
+                .split(',')
+                .filter_map(spot)
+                .map(|(x, z)| V3::new(x, 0.0, z))
+                .collect();
+            let along = |mut left: f32| {
+                for two in all.windows(2) {
+                    let long = (two[1] - two[0]).length();
+                    if left < long {
+                        return two[0] + (two[1] - two[0]) * (left / long);
+                    }
+                    left -= long;
+                }
+                all.last().copied().unwrap_or(V3::ZERO)
+            };
+            let gone = t * self.args.get("speed").map_or(6.0, |v| num(v));
+            // (Corners are cut a little.)
+            let of = |gone: f32| (along((gone - 1.2).max(0.0)) + along(gone + 1.2)) * 0.5;
+            let (at, next) = (of(gone), of(gone + 0.4));
+            if let Some(me) = view.me {
+                view.place(me, at, yaw_of(next - at));
+            }
+            if t < dt * 1.5 {
+                view.cut_to(at);
+            }
+            view.frame(at);
+        }
         // the sea to show: --tide=0.4, or --tide=run for a quick ebb and flood
         if let Some(a) = self.args.get("tide") {
             let k = a.parse().unwrap_or_else(|_| {
@@ -1345,6 +1424,12 @@ impl KnellDemo {
             view.tide(k, None);
         }
         // wind to show: announced at 2 s
+        if self.args.contains_key("burn")
+            && t >= 1.0
+            && let Some(a) = &mut view.area
+        {
+            a.open(1, false);
+        }
         if self.args.contains_key("gust") && t >= 2.0 && t - dt < 2.0 {
             view.fx.gust(V3::new(1.0, 0.0, 0.25), 1.6, 1.6);
         }
@@ -1373,7 +1458,7 @@ impl KnellDemo {
                     });
             }
             h.health = 0.72 + 0.02 * (t * 0.7).sin();
-            h.toll = (0.15 + t * 0.09) % 1.0;
+            h.pour = (0.15 + t * 0.09) % 1.0;
             h.slots = [
                 ("slash", 0.0),
                 ("bolt", (0.8 - t * 0.21).rem_euclid(1.0)),
@@ -1424,6 +1509,7 @@ impl KnellDemo {
                 }
                 h.talk = Some(super::talk::Talk {
                     who: s.actors.get(i).map(|a| a.id),
+                    face: ["osk", "tamsin", "penny", "dog"][i.min(3)].into(),
                     name: name.into(),
                     text: text.into(),
                     hint: "E  go on".into(),

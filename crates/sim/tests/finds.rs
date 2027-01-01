@@ -46,7 +46,7 @@ fn what_lies_around_is_found_once_and_for_everybody_near() {
     t.players[0].hero.hp = 20.0;
     t.players[1].hero.hp = 20.0;
     to(&mut t, 18.0);
-    assert!(t.players[0].hero.hp > 60.0 && t.players[0].hero.bell >= 100.0);
+    assert!(t.players[0].hero.hp > 60.0 && t.players[0].hero.bowl >= 100.0);
     assert!(t.players[1].hero.hp < 60.0, "too far away");
     // A pot wants a blow.
     to(&mut t, 22.0);
@@ -121,7 +121,8 @@ fn a_pack_comes_together_and_from_more_than_one_side() {
             r#""groups": [ {{ "key": "p", "zone": [44, 0, 7], "rest": [2, 0], "pack": {pack},
                 "waves": [[{{ "foe": "gaunt", "n": 7, "at": [46, 0], "within": 4 }}, {{ "foe": "mourner", "n": 3, "at": [47, 0], "within": 3 }}]] }} ]"#
         ));
-        let me = v2(32.0, 0.0);
+        // (Near enough that they wake, wherever chance has laid the first of them.)
+        let me = v2(33.0, 0.0);
         t.players[0].hero.pos = me;
         t.players[1].hero.pos = v2(2.0, 0.0);
         let blow = |t: &Table| {

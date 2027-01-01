@@ -593,6 +593,11 @@ impl Pose {
                 let mut df = leg.pos - w;
                 df.y = 0.0;
                 let mx = 0.38 * self.scale;
+                // (put somewhere else, not walked there: the old place has no hold on the foot)
+                if df.length() > mx * 3.0 {
+                    leg.pos = w;
+                    df = V3::ZERO;
+                }
                 if df.length() > mx {
                     leg.pos -= df.normalized() * (df.length() - mx);
                     df = df.normalized() * mx;

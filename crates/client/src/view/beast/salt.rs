@@ -51,7 +51,7 @@ impl Beast {
                 let mut p = vec![
                     "tw_skirt",
                     "tw_torso",
-                    "tw_buoy",
+                    "tw_copper",
                     "tw_arm_u",
                     "tw_arm_l",
                     "tw_arm_u",
@@ -741,7 +741,7 @@ impl Beast {
             _ => {}
         }
         dive *= 1.0 - lift;
-        // when she dives only the buoy is left on the water, nodding, with her hair behind it
+        // when she dives only the copper is left on the water, nodding, with her hair behind it
         y += (-1.62 - y) * dive;
         b.x += 24.0 * dive;
         head.0 += dive * (-16.0 + 7.0 * (n.t * 1.9).sin());

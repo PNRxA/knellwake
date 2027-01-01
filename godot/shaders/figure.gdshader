@@ -11,6 +11,7 @@ instance uniform float over = -1.0;     // ramp override (afterimages)
 instance uniform float veil = 0.0; uniform vec3 hole = vec3(0.0, 0.0, 1.0); /* veil 1: half-drawn where it covers the local warden: middle and size of that in world pixels */
 instance uniform float lift = 0.0; instance uniform float through = 0.0;
 instance uniform float flip = 0.0;      // a reflection without anybody above it, all of wet glass: 1000 + z of the figure
+instance uniform float thin = 0.0;      // so much of it is left out, pixel by pixel: what is only a vision hides nobody
 instance uniform float trim = -1.0;     // wardens: the ramp of what is 'gold' on the things they wear, by rarity
 instance uniform float hair = -1.0; instance uniform float skin = -1.0;      // wardens: ramp, and in the fraction how much lighter or darker (n/8 - 4)
 uniform float hair_mark = -5.0; uniform float skin_mark = -5.0;
@@ -33,10 +34,14 @@ void vertex() {
 }
 void fragment() {
 	if (veil > 0.5) { vec2 e = (wpx - hole.xy) / vec2(hole.z, hole.z * 1.35); ivec2 q = ivec2(floor(wpx)); if (dot(e, e) < 1.0 && ((q.x + q.y) & 1) == 0) discard; }
+	if (thin > 0.0) { ivec2 q = ivec2(floor(wpx)); int x = q.x & 3, y = q.y & 3; int b = ((x ^ y) & 1) * 8 + (y & 1) * 4 + (((x ^ y) >> 1) & 1) * 2 + ((y >> 1) & 1); if ((float(b) + 0.5) / 16.0 < thin) discard; }
 	if (through > 0.5) { ivec2 q = ivec2(floor(wpx)); if (((q.x + q.y) & 1) == 0) discard; }
 	bool edge = false; float f = abs(fade); bool ghost = f > 1.5 && high > 0.22;
 	// it stands in front of somebody: its foot stays, of the rest one pixel in eight, and `resolve` draws no lines round those
-	if (ghost) { ivec2 q = ivec2(floor(wpx)); if ((q.x & 3) != ((q.y & 2) == 0 ? 0 : 2) || (q.y & 1) != 0) discard; }
+	if (ghost) {      // (1.5 .. 2: on its way there, pixel by pixel)
+		ivec2 q = ivec2(floor(wpx)); int x = q.x & 3, y = q.y & 3; int b = ((x ^ y) & 1) * 8 + (y & 1) * 4 + (((x ^ y) >> 1) & 1) * 2 + ((y >> 1) & 1);
+		if (((q.x & 3) != ((q.y & 2) == 0 ? 0 : 2) || (q.y & 1) != 0) && (float(b) + 0.5) / 16.0 < (f - 1.5) * 2.0) discard;
+	}
 	else if (f > 1.5) { }
 	else if (f > 0.0) { float h = hash1(wpx / 2.0) * 0.75 + hash1(wpx / 7.0) * 0.25; if (h < f) discard; edge = h < f + 0.13; }
 	vec3 n = normalize(wn); bool fig = cls > 0.5 && cls < 9.5;

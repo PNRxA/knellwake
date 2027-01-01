@@ -1,7 +1,8 @@
 """Open maps (`ground`, `paths`, `masses` in the looks): puts something on every hole in the ground and along the rim, and hands the rest to the painter in
 the game (crates/client/src/view/painter.rs). Nothing solid stands further than 0.3 m outside of its hole."""
-import heapq,zlib
+import heapq
 import numpy as np
+from kit import dice
 BAY=2.25
 def rects(p):             # a stepped outline as few upright boxes: bands between the heights where it changes
     p=np.array(p,float); zs=sorted(set(p[:,1])); out=[]
@@ -14,32 +15,39 @@ def rects(p):             # a stepped outline as few upright boxes: bands betwee
     return out
 # Places with walls instead of thorn: what stands to the north (bays, some of them rarer), low to the south, at the sides, and where it would hide too much
 WALLED=dict(
+ hollow_elm=dict(north=['elm_in'],south='elm_in_low',side='elm_in_low',low='elm_in_low',high=2.4),
  cloister=dict(north=['bay','bay_l','bay','bay_ivy','bay'],south='parapet',side='sidewall',low='ruin',high=3.0),
- almonry=dict(north=['house','house','house_lit','house','house_door','house_lit'],south='parapet',side='sidewall',low='ruin',high=2.9,roof='shingles',building='house'),
  scriptorium=dict(north=['shelf','shelf','shelf_b','shelf','shelf_c'],south='shelf_low',side='shelf_side',low='shelf_low',high=3.3,glass=5),
  undercroft=dict(north=['vault_wall','vault_wall','vault_wall_b','vault_wall','vault_wall_c'],south='vault_low',side='vault_side',low='vault_low',high=2.8),
- belfry_court=dict(north=['far_wall'],south='parapet',side='sidewall',low='ruin',high=3.4))
+ high_table=dict(north=['far_wall'],south='parapet',side='sidewall',low='ruin',high=3.4))
 # what the same word means there: boards among the books, red tiles where one cooks
-FLOOR=dict(scriptorium=dict(flagstone='plank'),almonry=dict(flagstone='tile'),belfry_court=dict(flagstone='cobble'))
+FLOOR=dict(scriptorium=dict(flagstone='plank'),almonry=dict(flagstone='tile'),high_table=dict(flagstone='cobble'))
 SWAP=dict(scriptorium=dict(column='oak_post',lantern='candle_stand',tree='oak_post',tree_b='oak_post'),undercroft=dict(column='vault_pillar'),almonry=dict(column='oak_post'))
 def inner_wall(name,x0,z0,x1,z1,t):       # a wall that stands free on such a map: (mesh, x, z, yaw, sx, sy, sz, height) ...
+    if name=='cloister': import cloisters; return cloisters.standing(x0,z0,x1,z1,t)
     L=np.hypot(x1-x0,z1-z0); n=max(1,round(L/BAY)); yaw=float(np.degrees(np.arctan2(-(z1-z0),x1-x0))); yaw=(yaw+90)%180-90; up=abs(yaw)>58; out=[]
     if name=='scriptorium':
         for i in range(n): u=(i+.5)/n; x,z=x0+(x1-x0)*u,z0+(z1-z0)*u; out.append(('shelf_side',x,z,round(yaw-90 if yaw>0 else yaw+90,1),1,1,L/n/BAY,2.2) if up else (['shelf','shelf_c','shelf'][i%3],x,z,round(yaw,1),L/n/BAY,.86,1,2.6))
         if up: x,z=max(((x0,z0),(x1,z1)),key=lambda p:p[1]); out.append(('shelf_end',x,z+.05,0,1,1,1,2.2))
         return out
-    if name=='almonry' and not up and abs(yaw)<4 and L>4: return [(['house','house_lit','house'][i%3],x0+(x1-x0)*(i+.5)/n,z0+.0,0,L/n/BAY,.80,1,2.2) for i in range(n)]
+    if name=='almonry' and abs(yaw)<4 and round(z0,1) in(16,49,63.4,117):      # the north sides of pantry, kitchens, inner gate and hall
+        return [(['oh_bay','oh_bay_d','oh_bay_c','oh_bay_b','oh_bay_d','oh_bay','oh_bay_b','oh_bay_c','oh_bay','oh_bay_b','oh_bay_d'][(i+int(x0))%11] if max(x0,x1)<150 else ['oh_bay_b','oh_bay_c','oh_bay_b','oh_bay_d'][(i+int(x0))%4],x0+(x1-x0)*(i+.5)/n,z0+.1,0,L/n/BAY,1,1,2.2) for i in range(n)]
     return None
+def of_stone(h): x0,z0,x1,z1,_=h['shape']['wall']; return int(x0*3+z0*7+x1)%5>2      # the Almonry's yards: some have a wall of field stones round them, the others a hedge
 def wayside(name,A,geo,place,lights,walkm,free,taken,r,X0,Z0,WX,WZ,put,ps,way):
     # no picture without something to remember: wherever a way shows only ground for a screen's width, something lies beside it
     SMALL={'tuft','stones','gravelight','offering','lamp_hang','parapet','parapet_b','vault_low','shelf_low','thorn_low','candle_stand','lantern','post'}
-    if name=='drove_road': SMALL|={'vane_post','stump','milestone_field','straw_blown','ribbon_lost','cow_parsley','salt_lick','gatepost','dry_post'}
-    SIZE=dict(pumpkins=.9,apple_crates=.9,playthings=1.0,flour_sacks=.8,hat=.4,thatch_pile=1.2,yoke_rack=1.0,salt_lick=.4,flower_tub=.5,fallen_tree=2.6,camp=1.4,broken_cart=1.8,fallen_cross=1.3,pilgrim_pack=1.1,wall_stub=1.8,ox_bones=1.5,bell_shard=.9,habit_heap=1.6,garden_plot=1.4,angel_down=1.5,chalk_ring=1.3,table_laid=1.2,net_of_bells=1.2,book_drift=1.2,lectern_down=1.3,skull_heap=1.1)
+    if name in('drove_road','orchards','mill_brook','rowanfall','rookery','threshing_hill','tithe_barn'): SMALL|={'reeds','lilies','bridge_post','smudge_pot'}|{'vane_post','stump','milestone_field','straw_blown','ribbon_lost','cow_parsley','salt_lick','gatepost','dry_post'}
+    SIZE=dict(eel_basket=.8,jug_heap=.8,pumpkins=.9,apple_crates=.9,playthings=1.0,flour_sacks=.8,hat=.4,thatch_pile=1.2,yoke_rack=1.0,salt_lick=.4,flower_tub=.5,feather_heap=.5,nest_low=.8,fallen_tree=2.6,camp=1.4,broken_cart=1.8,fallen_cross=1.3,pilgrim_pack=1.1,wall_stub=1.8,ox_bones=1.5,crock_broken=.9,habit_heap=1.6,garden_plot=1.4,angel_down=1.5,chalk_ring=1.3,table_laid=1.2,bowls_tied=1.2,book_drift=1.2,lectern_down=1.3,skull_heap=1.1)
     # what happened there; each of them twice at the most
     LIE=[(k_,SIZE[k_]) for k_ in dict(
-        drove_road='broken_cart hat ox_bones camp fallen_tree apple_crates pilgrim_pack table_laid wall_stub playthings flour_sacks pumpkins',scriptorium='book_drift lectern_down chalk_ring pilgrim_pack habit_heap',undercroft='skull_heap chalk_ring bell_shard habit_heap net_of_bells pilgrim_pack angel_down',
-        belfry_court='net_of_bells angel_down wall_stub bell_shard habit_heap camp chalk_ring broken_cart pilgrim_pack',cloister='habit_heap garden_plot angel_down table_laid fallen_tree chalk_ring net_of_bells wall_stub broken_cart camp fallen_cross pilgrim_pack bell_shard',
-        almonry='table_laid garden_plot broken_cart pilgrim_pack fallen_tree wall_stub habit_heap camp fallen_cross net_of_bells ox_bones',graveyard='angel_down fallen_tree fallen_cross pilgrim_pack chalk_ring wall_stub camp broken_cart ox_bones bell_shard net_of_bells').get(name,'fallen_tree camp broken_cart fallen_cross pilgrim_pack wall_stub ox_bones bell_shard table_laid net_of_bells').split()]
+        rowanfall='playthings apple_crates flour_sacks hat broken_cart pumpkins table_laid jug_heap pilgrim_pack',rookery='fallen_tree feather_heap camp hat ox_bones pilgrim_pack broken_cart nest_low wall_stub playthings',
+        threshing_hill='broken_cart ox_bones hat pumpkins camp wall_stub flour_sacks pilgrim_pack table_laid fallen_tree',
+        tithe_barn='flour_sacks hat playthings jug_heap apple_crates pilgrim_pack camp_cold table_laid pumpkins'.replace('camp_cold ',''),
+        orchards='apple_crates hat broken_cart playthings camp fallen_tree table_laid pumpkins flour_sacks wall_stub pilgrim_pack ox_bones',mill_brook='eel_basket flour_sacks jug_heap camp fallen_tree playthings pilgrim_pack table_laid broken_cart wall_stub hat ox_bones',
+        drove_road='broken_cart hat ox_bones camp fallen_tree apple_crates pilgrim_pack table_laid wall_stub playthings flour_sacks pumpkins',scriptorium='book_drift lectern_down chalk_ring pilgrim_pack habit_heap',undercroft='skull_heap chalk_ring crock_broken habit_heap bowls_tied pilgrim_pack angel_down',
+        high_table='bowls_tied angel_down wall_stub crock_broken habit_heap camp chalk_ring broken_cart pilgrim_pack',cloister='habit_heap garden_plot angel_down table_laid fallen_tree chalk_ring bowls_tied wall_stub broken_cart camp fallen_cross pilgrim_pack crock_broken',
+        almonry='table_laid garden_plot broken_cart pilgrim_pack fallen_tree wall_stub habit_heap camp fallen_cross bowls_tied ox_bones',graveyard='angel_down fallen_tree fallen_cross pilgrim_pack chalk_ring wall_stub camp broken_cart ox_bones crock_broken bowls_tied').get(name,'fallen_tree camp broken_cart fallen_cross pilgrim_pack wall_stub ox_bones crock_broken table_laid bowls_tied').split()]
     seen=[(q[1],q[2]) for q in place if q[0] not in SMALL and not q[0].startswith('grave_')]; lain=[]; stops=[]
     for a,b in zip(way,way[1:]): stops+=[a+(b-a)*u for u in np.arange(0,1,4/max(np.hypot(*(b-a)),4))]
     for P_ in ps: stops+=list(P_[::2])
@@ -61,12 +69,26 @@ def wayside(name,A,geo,place,lights,walkm,free,taken,r,X0,Z0,WX,WZ,put,ps,way):
         return [np.array([X0+i+.5,Z0+j+.5]) for j,i in o[::-1]]
     todo=[np.array(p['at'],float) for p in A.get('pieces',[])]; now=np.array(geo.get('start',todo[0]),float)
     while todo: nx=min(range(len(todo)),key=lambda i:np.hypot(*(todo[i]-now))); stops=walk_to(now,todo[nx])[::4]+stops; now=todo.pop(nx)
+    lanes=[(np.array(q,float),np.array(e,float),w['width']/2) for w in A.get('paths',[]) if w.get('width',9)<6 for q,e in zip(w['points'],w['points'][1:])]
+    def trodden(x,z):        # metres to the edge of the next lane, negative on it
+        o=9.
+        for q,e,h in lanes: d=e-q; t=min(max(((x-q[0])*d[0]+(z-q[1])*d[1])/max(d@d,1e-9),0),1); o=min(o,np.hypot(*(q+d*t-(x,z)))-h)
+        return o
     for c in stops:
         if any(abs(c[0]-x)<6.0 and -4.9<z-c[1]<4.4 for x,z in seen): continue
+        if any(m_==13. and np.hypot(c[0]-x,c[1]-z)<m_ for x,z,m_ in taken): continue
         for _ in range(60):
-            a,q=r.uniform(0,6.28),r.uniform(1.5,4.2); x,z=c[0]+q*np.cos(a),c[1]+q*np.sin(a)*.8; k,R_=next((o for o in LIE[len(lain)%len(LIE):]+LIE if sum(l[0]==o[0] for l in lain)<2 and all(np.hypot(l[1]-x,l[2]-z)>42 for l in lain if l[0]==o[0])),(None,0))
+            a,q=r.uniform(0,6.28),r.uniform(1.5,4.2); x,z=c[0]+q*np.cos(a),c[1]+q*np.sin(a)*.8; k,R_=next((o for o in LIE[len(lain)%len(LIE):]+LIE if (o[0] not in('table_laid','broken_cart') or _<22) and sum(l[0]==o[0] for l in lain)<2 and all(np.hypot(l[1]-x,l[2]-z)>42 for l in lain if l[0]==o[0])),(None,0))
             if k is None: continue
             if any(np.hypot(l[1]-x,l[2]-z)<10.5 for l in lain): continue
+            if k in('table_laid','broken_cart'):       # nobody fights on a laid table: these stand with their back to a hedge or a wall, where one does not get behind them
+                x=c[0]+r.uniform(-3.4,3.4); back=[z_ for z_ in np.arange(c[1]-.4,c[1]-5.4,-.2) if walkm(x,z_)<.62 and walkm(x,z_-.8)<.1]
+                if not back or any(np.hypot(l[1]-x,l[2]-back[0])<10.5 for l in lain) or min(walkm(x+dx*R_*.8,back[0]) for dx in(-1,0,1))<.2 or not free(x,back[0],R_*.6): continue
+                z=back[0]; turn=int(r.integers(-7,8))
+                if k=='table_laid' and (trodden(x,z)<.7 or any('door' in q[0] and abs(q[1]-x)<3.2 and abs(q[2]-z)<2.5 for q in place)):       # nobody lays a table across a lane or before a church door: something small has been put down there
+                    k,R_=dict(cloister='offering').get(name,'bread_basket'),.4
+                    if any(l[0]==k for l in lain): break      # (one is enough)
+                put(k,x,z,turn); lain.append((k,x,z,turn,R_)); seen.append((x,z)); taken.append((x,z,R_)); break
             if min(walkm(x+dx*R_,z+dz*R_*.6) for dx in(-1,0,1) for dz in(-1,0,1))<.35 or not free(x,z,R_*.75): continue
             turn=int(r.integers(-24,25))+180*int(r.integers(2)); put(k,x,z,turn); lain.append((k,x,z,turn,R_)); seen.append((x,z)); taken.append((x,z,R_))
             if k=='camp': lights.append(dict(p=[round(float(x),2),.4,round(float(z),2)],r=2.6,s=2.3,k=1,cast=0,flick=1))
@@ -78,7 +100,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
     crows=[]
     # a shrine that has to be lit is dark: its candles come with the game
     lights[:]=[l for l in lights if not any(q['mesh']=='wayside_shrine' and np.hypot(l['p'][0]-q['at'][0],l['p'][2]-q['at'][1])<2 for q in geo.get('props',[]))]
-    r=np.random.default_rng(zlib.crc32(name.encode())+int(A.get('seed',0))); roofs=[]; masses=A.get('masses',[])
+    r=np.random.default_rng(dice(name)+int(A.get('seed',0))); roofs=[]; masses=A.get('masses',[])
     poly=lambda m:np.array(m['shape']['poly'],float)
     def inside(p,x,z):
         v=False
@@ -86,6 +108,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
             if (az>z)!=(bz>z) and x<(bx-ax)*(z-az)/(bz-az)+ax: v=not v
         return v
     solid=[(m['kind'],poly(m)) for m in masses]
+    if name=='almonry': solid.sort(key=lambda q:q[0]!='home')      # (its houses stand in the thorn: none grows through their floors)
     def what(x,z):
         for k,p in solid:
             if p[:,0].min()<=x<=p[:,0].max() and p[:,1].min()<=z<=p[:,1].max() and inside(p,x,z): return k
@@ -104,13 +127,22 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
     # places with a face of their own
     P={p['key']+('' if i==0 else str(i)):p for i,p in enumerate(A.get('pieces',[]))}; key=lambda k:[p for p in A.get('pieces',[]) if p['key']==k]
     near=lambda x,z,k,far:any(np.hypot(p['at'][0]-x,p['at'][1]-z)<far for p in key(k)); wins=[]
-    walled=WALLED.get(name); indoors=bool(A.get('indoors'))
+    walled=WALLED.get(name); indoors=bool(A.get('indoors')); stone=None
+    if name=='cloister': import cloisters as stone      # arcades, walls and houses set by hand (cloisters.py)
     for k,p in solid:
-        if k=='building' and not indoors:
+        if k=='building' and not indoors and not stone:
             all_=rects(p); front=max(all_,key=lambda a:(a[3],a[2]-a[0]))
             for a in all_:
                 cx,cz=(a[0]+a[2])/2,a[3]; hut=any(near(cx,cz,k_,13) for k_ in('digger_hut','farm','charcoal')); building(*a,'hut' if hut else (walled or {}).get('building','crypt'),door=not hut and a is front and a[2]-a[0]>=4,lit=1 if near(cx,cz,'mausoleum',12) else 0)
                 if near(cx,cz,'mausoleum',12): lights.append(dict(p=[round(cx-(a[2]-a[0])/max(1,round((a[2]-a[0])/BAY))*0,2),1.0,round(cz+1.0,2)],r=3.4,s=2.6,k=1,cast=1,flick=1))
+    homes=[]; smoke=[]
+    for name_,x,z,yaw,side in A.get('homes',stone.HOUSES if stone else []):      # crooked houses (oldhouses.py): walls and roof are parts of their own; smoke and light where somebody lives
+        import oldhouses; h=oldhouses.home(name_); homes.append([name_,x,z,yaw,side])
+        for q in h.smoke: X,Z=oldhouses.put((q[0],q[2]),x,z,yaw,side); smoke.append([X,round(float(q[1]),2),Z])
+        for a,y,b,rr in h.lamps: X,Z=oldhouses.put((a,b),x,z,yaw,side); lights.append(dict(p=[X,y,Z],r=rr,s=2.3,k=1,cast=0,flick=1))
+    for q in geo.get('rails',[]) if homes else []:      # their fences
+        x0,z0,x1,z1,t=q['wall']; L=np.hypot(x1-x0,z1-z0); m=max(1,round(L/2.4)); yaw=round(float(np.degrees(np.arctan2(-(z1-z0),x1-x0))),1)
+        for i in range(m): u=(i+.5)/m; put(['oh_fence','oh_fence_b','oh_fence_c'][int(r.integers(3))],x0+(x1-x0)*u,z0+(z1-z0)*u,yaw+(180 if abs(yaw)>90 else 0),round(L/m/2.4,3))
     for p in key('lost_chapel'):
         x,z=p['at']; n=7
         for i in range(n):
@@ -129,9 +161,18 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
         if q: p[0]=q; p[7]={'oak_post':1.5,'vault_pillar':1.5}.get(q,0)
     for p in place:
         if p[0]=='haycock': p[0]='haycock_wet'
-    for h in A.get('hedges',[]) if not walled or name=='almonry' else []:
+    for h in A.get('hedges',[]) if not walled else []:
         x0,z0,x1,z1,t=h['shape']['wall']; L=np.hypot(x1-x0,z1-z0); m=max(1,round(L/1.45)); yaw=round(float(np.degrees(np.arctan2(-(z1-z0),x1-x0))),1)
-        for i in range(m): u=(i+.5)/m; put('hedge' if r.random()<.6 else 'hedge_b',x0+(x1-x0)*u,z0+(z1-z0)*u,yaw+int(r.integers(2))*180,round(L/m/1.45,3),round(r.uniform(.85,1.15),2),round(r.uniform(.9,1.05),2),.9)
+        for i in range(m): u=(i+.5)/m; q=['hedge' if r.random()<.6 else 'hedge_b',x0+(x1-x0)*u,z0+(z1-z0)*u,yaw+int(r.integers(2))*180,round(L/m/1.45,3),round(r.uniform(.72,1.22),2),round(r.uniform(.9,1.05),2),.9]; q[3]=round(q[3]+(q[6]-.975)*80,1); name=='almonry' and of_stone(h) or put(*q)      # (no piece as high as the next, none quite in line)
+    if name=='almonry':              # along its edges, where they are straight for a while, somebody has laid field stones; the rest is thorn
+        for q in walk:
+            q=np.array(q['poly'] if isinstance(q,dict) else q,float); g_=np.random.default_rng(dice(name)+7)
+            for a,b in zip(q,np.roll(q,-1,0)):
+                L=np.hypot(*(b-a)); t=(b-a)/max(L,1e-6); c=(a+b)/2; m=np.array([t[1],-t[0]]); m=-m if float(at(sd,*(c+m*.5)))>0 else m; n_=max(1,round(L/BAY)); skip=g_.random(n_)
+                for i in range(n_ if L>=5.5 else 0):
+                    x,z=a+(b-a)*(i+.5)/n_+m*.12
+                    if skip[i]<.28 or any(k=='home' and p[:,0].min()-1.3<x<p[:,0].max()+1.3 and p[:,1].min()-1.3<z<p[:,1].max()+1.3 for k,p in solid): continue
+                    put('oh_wall' if skip[i]<.68 else 'oh_wall_b',x,z,round(float(np.degrees(np.arctan2(-t[1],t[0])))%180+(skip[i]-.64)*16,1),round(L/n_/BAY,3),1,1,.9)
     for p in key('hay_field'):       # left behind when it began to rain, or when something else began
         x,z=p['at']; q=-1 if p['mirrored'] else 1; put('oh_harrow',x+5.2*q,z+4.4,24*q,.8,.8,.8,.4); crows.append([round(x-3.5*q,2),round(z+3.0,2),7]); crows.append([round(x+2.5*q,2),round(z-6.0,2),5]); [put('sheaf_wet',x+a*q,z+b,int(r.integers(0,360))) for a,b in ((-5.5,-1.5),(-6.3,-.9),(6.4,-2.2))]
     for p in key('lych_foot'):
@@ -143,7 +184,8 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
             x_,z_=x+r.uniform(-.32,.32),z+r.uniform(-.28,.28); d=float(at(sd,x_,z_))
             if not -5.6<d<-.42: continue
             k=what(x_,z_)
-            if k in('building','water','graves') or walled and k!='thicket': continue
+            if k in('building','home','water','graves') or walled and k!='thicket': continue
+            if name=='almonry' and d<-2.1 and (int(round(x/step*2))*7+j*3)%10>2: continue      # (houses stand in it, and far more edge is in a picture than in the lane: behind the first two rows it is thin)
             if any(abs(x_-p['at'][0])<8.6 and -12.6<z_-p['at'][1]<-9.0 for p in key('lost_chapel')): continue
             south=float(at(sd,x_,z_-1.6))>0             # right in front of somebody who stands behind it: stay low
             if k=='ruin' and r.random()<.45:
@@ -153,7 +195,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
             if d<-1.7 and not south and r.random()<.13: put('cypress' if r.random()<.6 else 'cypress_b',x_+.6,z_-.4,int(r.integers(0,360)),1,1,1,2.6)
             elif d<-1.7 and r.random()<.05: put('tree' if r.random()<.5 else 'tree_b',x_+.5,z_+.3,int(r.integers(0,360)),1,1,1,2.6)
     for k,p in solid:
-        if k!='ruin': continue
+        if k!='ruin' or stone: continue
         for a in rects(p):
             w=a[2]-a[0]; m=max(1,round(w/BAY))
             for z,t in ((a[3]-.24,.7),(a[1]+.24,1.0)):
@@ -165,10 +207,11 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
                 for i in range(m):
                     z=a[1]+(i+.5)*d/m
                     if float(at(sd,x+(.8 if x>a[0]+1 else -.8),z))>0 and r.random()<.75: put('sidewall' if r.random()<.5 else 'sidewall_b',x,z,0,1,1,round(d/m/BAY,3))
-    if walled:                       # every edge of the free ground gets its wall
+    if stone: stone.lay(lambda x,z:at(sd,x,z),(X0,Z0,X0+WX,Z0+WZ),put,cluster,homes,[e['door'] for e in geo.get('exits',[]) if e.get('door')]+[g['wall'] for g in geo.get('gates',[])],[(c.get('north'),c['rect']) for c in A.get('courts',[])],[m['shape']['poly'] for m in masses if m['kind']=='water'],wins)
+    elif walled:                     # every edge of the free ground gets its wall
         free_=lambda x,z:float(at(sd,x,z))>0; edges=[]
         rings=[np.array(q['poly'] if isinstance(q,dict) else q,float) for q in walk]+[p for k,p in solid if k not in('water','thicket') and not(k=='building' and not indoors)]
-        for q in rings:
+        for q in rings if name!='hollow_elm' else []:      # (that one is round, area.py has done it)
             for a,b in zip(q,np.roll(q,-1,0)):
                 L=np.hypot(*(b-a)); t=(b-a)/max(L,1e-6); c=(a+b)/2; m=np.array([t[1],-t[0]])
                 if L<.5 or free_(*(c+m*.5))==free_(*(c-m*.5)): continue
@@ -190,7 +233,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
                         put(walled['north'][rr%len(walled['north'])],x,z-.42,0,s,1,1,3.0); free_(x,z-3.2) or put('rear_skulls' if rr%4==0 else 'rear',x,z-2.3,0,s)
                         if i and i%3==0: cluster(x-s*BAY/2,z+.05,int(r.integers(4,7)),.34)
                         continue
-                    put(walled['north'][rr%len(walled['north'])],x,z-.14,0,s,1,1,walled['high'])
+                    put(walled['north'][rr%len(walled['north'])],x,z-(.42 if name=='high_table' else .14),0,s,1,1,walled['high'])      # (its buttresses stand half a metre out)
                     if walled.get('roof'): roofs.append([walled['roof'],[round(x,3),2.92,round(z-.02,3)],[round(s,3),1.35,2.1],3.2]); roofs.append(['ridge',[round(x,3),4.22,round(z-2.1,3)],[round(s,3),1,1],3.4]); rr%4==0 and roofs.append(['chimney',[round(x,3),3.5,round(z-1.3,3)],[1,1,1],3.6])
                 elif m[1]>.8: put(walled['south'],x,z+.24,0,s,1,1,0)
                 else: put(walled['side'],x+np.sign(m[0])*.26,z,0,1,.62 if walled['side']=='shelf_side' else 1,s,.6)
@@ -272,7 +315,8 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
     for x,z in way[1:5]:
         for q in ((x-5.5,z+4.6),(x+5.5,z+5.0)):
             if walkm(*q)>.6 and not paved(*q,.2) and free(q[0],q[1],1.1): put('ribbons',q[0],q[1],int(r.integers(-15,15)))
-    wayside(name,A,geo,place,lights,walkm,free,taken,r,X0,Z0,WX,WZ,put,ps,way)
+    taken+=[(h[1],h[2]-2,13.) for h in homes]      # (around houses everything has its place already)
+    if name!='hollow_elm': wayside(name,A,geo,place,lights,walkm,free,taken,r,X0,Z0,WX,WZ,put,ps,way)
     # moonlight comes through rents in the clouds, in slanting bundles, and through what is left of the trees
     if name=='scriptorium':          # lamps on long chains, where nothing else gives light
         for _ in range(int(WX*WZ/14)):
@@ -285,16 +329,20 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
         if q[0]=='house_lit': lights.append(dict(p=[round(q[1],2),1.0,round(q[2]+1.0,2)],r=2.7,s=2.4,k=1,cast=0,flick=0))
         if q[0]=='great_oven': lights.append(dict(p=[q[1],.9,round(q[2]+1.3,2)],r=5.6,s=3.3,k=1,cast=1,flick=1))
         if q[0]=='master_desk': lights.append(dict(p=[q[1],1.6,round(q[2]+.9,2)],r=5.0,s=3.0,k=1,cast=1,flick=1))
-    for _ in range(0 if indoors or name in('belfry_court','cloister') else int(WX*WZ/60)):
+    for _ in range(0 if indoors or name in('high_table','cloister') else int(WX*WZ/60)):
         x,z=X0+r.uniform(2,WX-2),Z0+r.uniform(0,WZ-6)
         if any((x-w['x'])**2+((z-w['z'])*1.2)**2<11.5**2 for w in wins): continue
-        big=r.random()<(.75 if name=='belfry_court' else .35); wins.append(dict(x=round(x,2),z=round(z,2),n=int(r.integers(2,5)),w=round(r.uniform(2.0,3.2) if big else r.uniform(1.2,1.9),2),h=round(r.uniform(6,9.5) if big else r.uniform(3.6,6.2),2),kind='cloud'))
+        big=r.random()<(.75 if name=='high_table' else .35); wins.append(dict(x=round(x,2),z=round(z,2),n=int(r.integers(2,5)),w=round(r.uniform(2.0,3.2) if big else r.uniform(1.2,1.9),2),h=round(r.uniform(6,9.5) if big else r.uniform(3.6,6.2),2),kind='cloud'))
     for q in place:
         if q[0] in('tree','tree_b') and walkm(q[1],q[2])>-3: wins.append(dict(x=round(q[1]+2.0,2),z=round(q[2]+.2,2),n=1,w=4.6,h=4.4,kind='leaves'))
     print(len(plots),'burying places',lit,'lights on the way',len(crows),'flocks',len(wins),'rents')
     print(small,'small',len(mounds),'mounds',len(place),'things',len(roofs),'roof pieces')
-    if name=='belfry_court': f=A.setdefault('features',{}); f['roses']=list(f.get('roses',[]))+[[p['at'][0],round(p['at'][1]+dz,2),R_] for k_,dz,R_ in(('frame_west',1.2,5.2),('frame_mid',1.2,6.4),('frame_east',1.2,5.2),('bell_foot',-1.5,7.5),('scaffold',1.,4.2)) for p in key(k_)]      # the court is laid in rounds of pale stone, one under every bell
+    if name=='high_table': f=A.setdefault('features',{}); f['roses']=list(f.get('roses',[]))+[[p['at'][0],round(p['at'][1]+dz,2),R_] for k_,dz,R_ in(('trestle_west',1.2,5.2),('trestle_mid',1.2,6.4),('trestle_east',1.2,5.2),('spit_foot',-1.5,7.5),('scaffold',1.,4.2)) for p in key(k_)]      # the court is laid in rounds of pale stone, one under every table
     if name=='cloister': A['ground']=A['ground']+[dict(kind='cobble' if c.get('floor')=='cobble' else 'flagstone',shape=dict(poly=[[x0-.6,z0-.6],[x1+.6,z0-.6],[x1+.6,z1+.6],[x0-.6,z1+.6]])) for c in A.get('courts',[]) if c.get('floor')!='garden' for x0,z0,x1,z1 in [c['rect']]]      # the courts keep the floors they had
     pools=[m['shape']['poly'] for m in masses if m['kind']=='water']; A['ground']=A['ground']+[dict(kind='water',shape=dict(poly=p)) for p in pools]      # still water: it stops one, but it is ground to be painted
-    g=dict(seed=int(A.get('seed',1)),features={k:v for k,v in A.get('features',{}).items()},wetness=A.get('wetness',.05),windows=wins,fog=dict(inner=1.0,outer=-1.8,amount=.9),ground=[dict(kind=FLOOR.get(name,{}).get(q['kind'],q['kind']),shape=q['shape']) for q in A['ground']],paths=A.get('paths',[]),holes=[b['poly'] for b in geo.get('block',[]) if 'poly' in b and b['poly'] not in pools],open=A.get('open',dict(belfry_court=.55,cloister=.34).get(name,0.)),flood=.44 if A.get('dark') else 0.,mounds=mounds,indoors=indoors)
-    return dict(ground=g,roofs=roofs,crows=crows,dark=bool(A.get('dark')))
+    g=dict(seed=int(A.get('seed',1)),features={k:v for k,v in A.get('features',{}).items()},wetness=A.get('wetness',.05),windows=wins,fog=dict(inner=1.0,outer=-1.8,amount=.9),ground=[dict(kind=FLOOR.get(name,{}).get(q['kind'],q['kind']),shape=q['shape']) for q in A['ground']],paths=A.get('paths',[]),holes=[b['poly'] for b in geo.get('block',[]) if 'poly' in b and b['poly'] not in pools],open=A.get('open',dict(high_table=.74,cloister=.34).get(name,0.)),flood=.44 if A.get('dark') else 0.,mounds=mounds,indoors=indoors)
+    wild=not indoors or name=='scriptorium'
+    if wild:                 # the night has its grass and flowers too (painter/wild.rs); in a town between walls there is less of it
+        import json; from kit import D,RAMP; C=json.load(open(D+'sprites.json')); g['wild']=dict(cells={k:C[k] for k in 'rowan birch bush berry grass tall reed fern heather thistle flower leaf stub apple'.split()},dry=RAMP['wheat'],leaf=RAMP['must'],pale=RAMP['bone'],much=dict(almonry=.7,cloister=.8).get(name,1.),joints=dict(high_table=5.).get(name,1.),pages=C['page'] if name=='scriptorium' else [])
+    if stone: stone.swap(place); stone.strew(A,walkm,place,put); [put(*q) for q in stone.LEFT]; g['worn']=stone.worn(A,geo); g['pale']=stone.FLOOR; g['open']=stone.MOON
+    return dict(ground=g,homes=homes,smoke=smoke,roofs=roofs,crows=crows,dark=bool(A.get('dark')),plants=wild)

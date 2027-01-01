@@ -58,7 +58,7 @@
     {"wall":[117,155,138.57,153.77,1.100000023841858]},
     {"wall":[17,123,31.5,123.09,1.100000023841858]}
   ],
-  "danger": 1.7000000476837158,
+  "danger": 1.5499999523162842,
   "events": [
     {"gold":14,"keep":9999,"key":"cow_1","lead":{"bolts":12,"foe":"ribbon_cow","near":10,"to":[207,112]},"name":"act2/cow_1","points":[[33,57]],"radius":4,"story":true,"text":"act2/lead_her"},
     {"gives":"gloves","gold":14,"keep":9999,"key":"cow_2","lead":{"bolts":12,"foe":"ribbon_cow","near":10,"to":[207,112]},"name":"act2/cow_2","points":[[95,109]],"radius":4,"story":true,"text":"act2/lead_her"},
@@ -66,7 +66,7 @@
     {"carry":{"to":[152,22]},"gold":25,"keep":9999,"key":"hat","loot":1,"name":"act2/hat","points":[[124,69]],"radius":2,"side":true,"story":true,"text":"act2/hat_text"}
   ],
   "exits": [
-    {"after":[],"arrive":[102,34],"at":[14,114,1.4],"to":"belfry_court"},
+    {"after":[],"arrive":[102,34],"at":[14,114,1.4],"to":"high_table"},
     {"after":["cow_1","cow_2","cow_3","last"],"arrive":[4,21],"at":[211,112,1.8],"to":"rowan_inn"}
   ],
   "finds": [
@@ -124,24 +124,25 @@
   ],
   "gates": [],
   "groups": [
-    {"ground":"open","key":"file","left":1,"new":["stookling"],"pack":true,"rest":[18,108],"side":false,"sight":1,"walks":[[31,69],[53,69],[66.86,77],[53,69]],"waves":[[{"at":[53,69],"foe":"stookling","n":10,"within":2.5}]],"zone":[53,69,7]},
-    {"ground":"open","key":"banks","left":2,"new":[],"pack":true,"rest":[18,108],"side":false,"sight":0.35,"walks":[],"waves":[[{"at":[27,50],"foe":"stookling","n":12,"within":4}]],"zone":[27,50,7]},
-    {"ground":"open","key":"herd","left":1,"new":["drover"],"pack":true,"rest":[116,75],"side":false,"sight":1,"walks":[],"waves":[[{"at":[82,120],"foe":"strawbeast","more":false,"n":3,"within":2.5},{"at":[80.56,124.32],"foe":"drover","more":false,"n":2,"within":0.5},{"at":[82,120],"foe":"stookling","n":6,"within":2}]],"zone":[82,120,7]},
-    {"ground":"open","key":"vane","left":1,"new":["weathercock"],"pack":true,"rest":[116,75],"side":false,"sight":1,"walks":[],"waves":[[{"at":[129,65],"foe":"weathercock","more":false,"n":1,"within":1},{"at":[129,65],"foe":"stookling","n":9,"within":3}]],"zone":[129,65,7]},
-    {"ground":"open","key":"lost","left":2,"new":[],"pack":true,"rest":[116,75],"side":false,"sight":1,"walks":[[150.59,74],[135,83],[126.34,78],[135,83]],"waves":[[{"at":[135,83],"foe":"gaunt","n":11,"within":3},{"at":[136.47,86.99],"foe":"mourner","n":2,"within":1}]],"zone":[135,83,6.6]},
-    {"ground":"open","key":"run","left":2,"new":[],"pack":true,"rest":[188,119],"side":false,"sight":1,"walks":[],"waves":[[{"at":[152,118],"foe":"strawbeast","more":false,"n":5,"within":4},{"at":[151.9,122.55],"foe":"drover","n":2,"within":3},{"at":[152,118],"foe":"stookling","n":8,"within":3}]],"zone":[152,118,7]},
-    {"ground":"open","key":"lane","left":1,"new":[],"pack":true,"rest":[188,119],"side":false,"sight":1,"walks":[],"waves":[[{"at":[209,63],"foe":"weathercock","more":false,"n":2,"within":1},{"at":[209,63],"foe":"gaunt","n":10,"within":3.5}]],"zone":[209,63,7]},
-    {"ground":"open","key":"pennies","left":2,"new":[],"pack":true,"rest":[188,119],"side":false,"sight":0.6,"walks":[],"waves":[[{"at":[194,71],"foe":"stookling","n":9,"within":3},{"at":[193.22,66.78],"foe":"drover","n":2,"within":1},{"at":[194,71],"foe":"strawbeast","more":false,"n":2,"within":2}],[{"at":[195.02,76.52],"buried":true,"foe":"gaunt","n":8,"within":3}]],"zone":[194,71,6.6]},
-    {"ground":"open","key":"last","left":3,"new":[],"pack":true,"rest":[188,119],"side":false,"sight":1,"walks":[],"waves":[[{"at":[198,112],"foe":"stookling","n":11,"within":4},{"at":[198,112],"foe":"weathercock","more":false,"n":2,"within":1}],[{"at":[197.91,116.55],"foe":"drover","n":2,"within":2},{"at":[197.91,116.55],"foe":"strawbeast","more":false,"n":4,"within":3},{"at":[202.54,112.79],"foe":"stookling","n":8,"within":3}]],"zone":[198,112,7]},
-    {"ground":"open","key":"supper","left":1,"new":[],"pack":true,"rest":[116,75],"side":true,"sight":0.6,"walks":[],"waves":[[{"at":[115,145],"foe":"drover","n":3,"within":2},{"at":[115,145],"foe":"strawbeast","more":false,"n":3,"within":4},{"at":[115,145],"foe":"stookling","n":7,"within":3}]],"zone":[115,145,7]},
-    {"ground":"open","key":"stacks","left":3,"new":[],"pack":true,"rest":[20,114],"side":true,"sight":0.35,"walks":[],"waves":[[{"at":[54,143],"foe":"stookling","n":12,"within":5}]],"zone":[54,143,7]},
-    {"ground":"open","key":"field","left":2,"new":[],"pack":true,"rest":[116,75],"side":true,"sight":1,"walks":[],"waves":[[{"at":[160,32],"foe":"stookling","n":10,"within":4},{"at":[160,32],"foe":"weathercock","more":false,"n":2,"within":1}]],"zone":[160,32,7]},
-    {"ground":"open","key":"fold","left":1,"new":[],"pack":true,"rest":[116,75],"side":true,"sight":1,"walks":[],"waves":[[{"at":[85,28],"foe":"drover","n":2,"within":1},{"at":[85,28],"foe":"strawbeast","more":false,"n":3,"within":3},{"at":[85,28],"foe":"gaunt","n":8,"within":3}]],"zone":[85,28,7]},
-    {"ground":"open","key":"strays","left":0,"new":[],"pack":true,"rest":[20,114],"side":true,"sight":1,"walks":[[17,148.61],[11,159],[11,159],[11,159]],"waves":[[{"at":[11,159],"foe":"gaunt","n":9,"within":2.5}]],"zone":[11,159,6.6]},
-    {"ground":"open","key":"strays_b","left":1,"new":[],"pack":true,"rest":[188,119],"side":true,"sight":0.35,"walks":[],"waves":[[{"at":[205,23],"foe":"stookling","n":8,"within":3}]],"zone":[205,23,7]},
-    {"ground":"open","key":"strays_c","left":0,"new":[],"pack":true,"rest":[18,108],"side":true,"sight":1,"walks":[],"waves":[[{"at":[15,11],"foe":"mourner","n":2,"within":2},{"at":[15,11],"foe":"gaunt","n":6,"within":3}]],"zone":[15,11,7]}
+    {"ground":"open","key":"file","left":1,"new":["stookling"],"pack":true,"rest":[18,108],"side":false,"sight":1,"walks":[[31,69],[53,69],[66.86,77],[53,69]],"waves":[[{"at":[53,69],"foe":"stookling","n":13,"within":2.5}]],"zone":[53,69,7]},
+    {"ground":"open","key":"banks","left":2,"new":[],"pack":true,"rest":[18,108],"side":false,"sight":0.35,"walks":[],"waves":[[{"at":[27,50],"foe":"stookling","n":16,"within":4}]],"zone":[27,50,7]},
+    {"ground":"open","key":"herd","left":1,"new":["drover"],"pack":true,"rest":[116,75],"side":false,"sight":1,"walks":[],"waves":[[{"at":[82,120],"foe":"strawbeast","more":false,"n":3,"within":2.5},{"at":[80.56,124.32],"foe":"drover","more":false,"n":2,"within":0.5},{"at":[82,120],"foe":"stookling","n":8,"within":2}]],"zone":[82,120,7]},
+    {"ground":"open","key":"vane","left":1,"new":["weathercock"],"pack":true,"rest":[116,75],"side":false,"sight":1,"walks":[],"waves":[[{"at":[129,65],"foe":"weathercock","more":false,"n":1,"within":1},{"at":[129,65],"foe":"stookling","n":12,"within":3}]],"zone":[129,65,7]},
+    {"ground":"open","key":"lost","left":2,"new":[],"pack":true,"rest":[116,75],"side":false,"sight":1,"walks":[[150.59,74],[135,83],[126.34,78],[135,83]],"waves":[[{"at":[135,83],"foe":"gaunt","n":14,"within":3},{"at":[136.47,86.99],"foe":"mourner","n":3,"within":1}]],"zone":[135,83,6.6]},
+    {"ground":"open","key":"run","left":2,"new":[],"pack":true,"rest":[188,119],"side":false,"sight":1,"walks":[],"waves":[[{"at":[152,118],"foe":"strawbeast","more":false,"n":5,"within":4},{"at":[151.9,122.55],"foe":"drover","n":2,"within":3},{"at":[152,118],"foe":"stookling","n":10,"within":3}]],"zone":[152,118,7]},
+    {"ground":"open","key":"lane","left":1,"new":[],"pack":true,"rest":[188,119],"side":false,"sight":1,"walks":[],"waves":[[{"at":[209,63],"foe":"weathercock","more":false,"n":2,"within":1},{"at":[209,63],"foe":"gaunt","n":13,"within":3.5}]],"zone":[209,63,7]},
+    {"ground":"open","key":"pennies","left":2,"new":[],"pack":true,"rest":[188,119],"side":false,"sight":0.6,"walks":[],"waves":[[{"at":[194,71],"foe":"stookling","n":12,"within":3},{"at":[193.22,66.78],"foe":"drover","n":2,"within":1},{"at":[194,71],"foe":"strawbeast","more":false,"n":2,"within":2}],[{"at":[195.02,76.52],"buried":true,"foe":"gaunt","n":10,"within":3}]],"zone":[194,71,6.6]},
+    {"ground":"open","key":"last","left":3,"new":[],"pack":true,"rest":[188,119],"side":false,"sight":1,"walks":[],"waves":[[{"at":[198,112],"foe":"stookling","n":14,"within":4},{"at":[198,112],"foe":"weathercock","more":false,"n":2,"within":1}],[{"at":[197.91,116.55],"foe":"drover","n":2,"within":2},{"at":[197.91,116.55],"foe":"strawbeast","more":false,"n":4,"within":3},{"at":[202.54,112.79],"foe":"stookling","n":10,"within":3}]],"zone":[198,112,7]},
+    {"ground":"open","key":"supper","left":1,"new":[],"pack":true,"rest":[116,75],"side":true,"sight":0.6,"walks":[],"waves":[[{"at":[115,145],"foe":"drover","n":3,"within":2},{"at":[115,145],"foe":"strawbeast","more":false,"n":3,"within":4},{"at":[115,145],"foe":"stookling","n":9,"within":3}]],"zone":[115,145,7]},
+    {"ground":"open","key":"stacks","left":3,"new":[],"pack":true,"rest":[20,114],"side":true,"sight":0.35,"walks":[],"waves":[[{"at":[54,143],"foe":"stookling","n":16,"within":5}]],"zone":[54,143,7]},
+    {"ground":"open","key":"field","left":2,"new":[],"pack":true,"rest":[116,75],"side":true,"sight":1,"walks":[],"waves":[[{"at":[160,32],"foe":"stookling","n":13,"within":4},{"at":[160,32],"foe":"weathercock","more":false,"n":2,"within":1}]],"zone":[160,32,7]},
+    {"ground":"open","key":"fold","left":1,"new":[],"pack":true,"rest":[116,75],"side":true,"sight":1,"walks":[],"waves":[[{"at":[85,28],"foe":"drover","n":2,"within":1},{"at":[85,28],"foe":"strawbeast","more":false,"n":3,"within":3},{"at":[85,28],"foe":"gaunt","n":10,"within":3}]],"zone":[85,28,7]},
+    {"ground":"open","key":"strays","left":0,"new":[],"pack":true,"rest":[20,114],"side":true,"sight":1,"walks":[[17,148.61],[11,159],[11,159],[11,159]],"waves":[[{"at":[11,159],"foe":"gaunt","n":12,"within":2.5}]],"zone":[11,159,6.6]},
+    {"ground":"open","key":"strays_b","left":1,"new":[],"pack":true,"rest":[188,119],"side":true,"sight":0.35,"walks":[],"waves":[[{"at":[205,23],"foe":"stookling","n":10,"within":3}]],"zone":[205,23,7]},
+    {"ground":"open","key":"strays_c","left":0,"new":[],"pack":true,"rest":[18,108],"side":true,"sight":1,"walks":[],"waves":[[{"at":[15,11],"foe":"mourner","n":3,"within":2},{"at":[15,11],"foe":"gaunt","n":8,"within":3}]],"zone":[15,11,7]}
   ],
   "hazards": [],
+  "helpers": ["mourner","weathercock"],
   "hums": [],
   "id": 20,
   "key": "drove_road",
@@ -344,6 +345,7 @@
     {"at":[206.81,58.71],"mesh":"vane_post","r":0}
   ],
   "start": [20,114],
+  "sturdy": 1.5,
   "topples": [],
   "walk": [
     {"poly":[[4,30],[6,30],[6,26],[8,26],[8,22],[10,22],[10,12],[8,12],[8,6],[14,6],[14,4],[20,4],[20,6],[22,6],[22,8],[30,8],[30,10],[38,10],[38,12],[40,12],[40,14],[42,14],[42,16],[46,16],[46,20],[48,20],[48,22],[50,22],[50,24],[52,24],[52,26],[56,26],[56,24],[58,24],[58,16],[56,16],[56,12],[54,12],[54,10],[52,10],[52,6],[56,6],[56,8],[118,8],[118,10],[120,10],[120,14],[122,14],[122,16],[124,16],[124,18],[128,18],[128,16],[130,16],[130,10],[128,10],[128,6],[140,6],[140,8],[144,8],[144,10],[160,10],[160,8],[162,8],[162,6],[164,6],[164,4],[168,4],[168,2],[172,2],[172,4],[176,4],[176,6],[178,6],[178,8],[184,8],[184,10],[194,10],[194,8],[212,8],[212,10],[214,10],[214,14],[216,14],[216,42],[218,42],[218,44],[220,44],[220,60],[218,60],[218,66],[216,66],[216,76],[214,76],[214,80],[212,80],[212,82],[210,82],[210,84],[208,84],[208,94],[210,94],[210,96],[218,96],[218,98],[220,98],[220,114],[218,114],[218,140],[216,140],[216,144],[214,144],[214,148],[212,148],[212,156],[210,156],[210,158],[196,158],[196,156],[194,156],[194,154],[192,154],[192,152],[190,152],[190,140],[192,140],[192,134],[186,134],[186,122],[184,122],[184,120],[182,120],[182,118],[180,118],[180,116],[174,116],[174,118],[172,118],[172,126],[170,126],[170,144],[168,144],[168,148],[166,148],[166,150],[164,150],[164,148],[160,148],[160,146],[158,146],[158,144],[156,144],[156,142],[154,142],[154,140],[150,140],[150,138],[144,138],[144,136],[140,136],[140,134],[138,134],[138,132],[134,132],[134,134],[132,134],[132,138],[134,138],[134,142],[136,142],[136,144],[138,144],[138,146],[140,146],[140,148],[142,148],[142,150],[144,150],[144,158],[124,158],[124,160],[104,160],[104,162],[100,162],[100,160],[92,160],[92,152],[90,152],[90,150],[84,150],[84,152],[82,152],[82,160],[74,160],[74,162],[60,162],[60,160],[44,160],[44,158],[30,158],[30,160],[20,160],[20,162],[6,162],[6,142],[4,142],[4,132],[6,132],[6,130],[8,130],[8,126],[10,126],[10,124],[12,124],[12,118],[10,118],[10,100],[8,100],[8,88],[6,88],[6,82],[8,82],[8,78],[10,78],[10,74],[12,74],[12,46],[10,46],[10,42],[8,42],[8,40],[6,40],[6,36],[4,36]]}

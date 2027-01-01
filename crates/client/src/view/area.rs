@@ -1,21 +1,26 @@
 //! An area as `tools/artgen/area.py` built it: recipe of its ground, wall modules, props, lights, candles, rain. Any size; only what the picture shows costs anything.
 
+use super::pose::smooth;
 use super::topple::{Topple, Wall};
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
-use godot::classes::{MeshInstance3D, Node3D, ShaderMaterial};
+use godot::classes::multi_mesh::TransformFormat;
+use godot::classes::{MeshInstance3D, MultiMesh, MultiMeshInstance3D, Node3D, ShaderMaterial};
 use godot::obj::NewAlloc;
 use godot::prelude::*;
 use serde::Deserialize;
 
 use super::assets::{Assets, GEN, json, material, param, texture};
+use super::breaks::{self, Piece};
 use super::flora::Flora;
 use super::fx::{Fx, Rng, snap};
-use super::ground::Ground;
+use super::ground::{Ground, Studio};
 use super::hens::Hen;
+use super::homes::{Home, Homes, smoke};
 use super::lights::{Hue, PPM};
+use super::over::Over;
 use super::painter::{Inks, Painter, Recipe};
 
 type V3 = Vector3;
@@ -58,6 +63,9 @@ struct Lamp {
     flick: u8,
     #[serde(default)]
     flame: Option<[f32; 3]>,
+    /// the light of a thing that breaks, by its number
+    #[serde(default)]
+    of: Option<usize>,
 }
 #[derive(Deserialize, Clone, Debug)]
 pub struct Spawn {
@@ -65,6 +73,38 @@ pub struct Spawn {
     pub x: f32,
     pub z: f32,
 }
+/// A crown is five metres up and hides what lies six further north.
+pub const CROWNS: f32 = 6.5;
+
+/// Whoever paints the ground of this area, with one thread. The description is read aside, too: that of a large area takes a while.
+pub fn studio_of(a: &Assets, name: &str) -> Studio {
+    #[derive(Deserialize)]
+    struct Part {
+        ground: Recipe,
+        walk: Vec<Vec<[f32; 2]>>,
+        rect: [f32; 4],
+        moon: [f32; 3],
+    }
+    let ink = Inks {
+        stone: a.ramp.stone,
+        moss: a.ramp.moss,
+        earth: a.ramp.earth,
+        water: a.ramp.water,
+        leaf: a.ramp.leather,
+        pale: a.ramp.bone,
+        dry: a.ramp.wheat,
+        wood: a.ramp.wood,
+        red: a.ramp.red,
+        gold: a.ramp.gold,
+    };
+    let text = super::assets::bytes(&format!("{GEN}area/{name}/area.json"));
+    let make = move || {
+        let p: Part = serde_json::from_slice(&text).expect("the tests read them all");
+        Painter::new(p.ground, &p.walk, p.rect, p.moon, ink)
+    };
+    Studio::new(make, 1)
+}
+
 /// The built description. The gameplay part (`walk`, `walls`, `spawns`) is carried through unchanged for whoever needs it.
 #[derive(Deserialize, Clone, Debug)]
 pub struct Desc {
@@ -101,9 +141,21 @@ pub struct Desc {
     /// what lies on top of something: mesh, x y z, stretch, and from which height up it hides somebody behind it
     #[serde(default)]
     roofs: Vec<(String, [f32; 3], [f32; 3], f32)>,
+    /// houses made of parts, see `homes`
+    #[serde(default)]
+    pub homes: Vec<Home>,
+    /// the mouths of chimneys under which somebody lives
+    #[serde(default)]
+    smoke: Vec<[f32; 3]>,
     /// what is mended step by step: mesh, x, z, yaw, there from so many steps on, and until so many
     #[serde(default)]
     grows: Vec<(String, f32, f32, f32, u8, u8)>,
+    /// under one roof: the sun only comes through the gaps between its boards
+    #[serde(default)]
+    roofed: bool,
+    /// the wheel of a mill: its hub. It turns as long as the first gate is open; shut, the brook stands over the ford
+    #[serde(default)]
+    wheel: Option<[f32; 3]>,
     /// hens: where they like to be, there from so many steps on
     #[serde(default)]
     hens: Vec<(f32, f32, u8)>,
@@ -126,10 +178,24 @@ pub struct Desc {
     /// The solid things as the game has them: mesh, x, z, yaw, scale
     #[serde(default)]
     pub props: Vec<(String, f32, f32, f32, f32)>,
+    /// what breaks, in the order of the game: mesh, x, z, yaw, scale, kind
+    #[serde(default)]
+    pub breaks: Vec<(String, f32, f32, f32, f32, String)>,
     #[serde(default)]
     pub gates: Vec<[f32; 5]>,
+    /// which of the gates are a wall of straw: it burns down, and ashes stay
+    #[serde(default)]
+    pub straw: Vec<usize>,
+    /// sea fog behind a way that is shut: middle, half its width, the line it ends at, depth
+    #[serde(default)]
+    pub bank: [f32; 4],
     #[serde(default)]
     pub spawns: Vec<Spawn>,
+}
+
+/// So many drops or leaves for a picture of this size, that there are as many in every metre as in one of 640 x 360.
+fn as_thick(n: usize, half: (f32, f32)) -> usize {
+    (n as f32 * half.0 * half.1 / 42.5).round() as usize
 }
 
 /// Something that stands there. It is built only while the camera is near: a large map has thousands.
@@ -142,8 +208,11 @@ struct Thing {
     z: f32,
     h: f32,
     node: Option<Gd<MeshInstance3D>>,
-    faded: bool,
+    /// 0 whole .. 1 only a grid of it
+    faded: f32,
 }
+/// The ground goes on so far beyond the rectangle of the map: whoever stands at its edge sees farther than that.
+const BEYOND: f32 = 12.0;
 /// metres of a square of things
 const PLOT: f32 = 8.0;
 
@@ -181,8 +250,33 @@ impl Things {
             z: p.z,
             h,
             node: None,
-            faded: false,
+            faded: 0.0,
         });
+    }
+    /// Another thing in its place, or the same one another way.
+    fn change(
+        &mut self,
+        a: &Assets,
+        root: &mut Gd<Node3D>,
+        i: usize,
+        mesh: Option<&str>,
+        at: Transform3D,
+    ) {
+        let t = &mut self.all[i];
+        t.at = at;
+        if let Some(mesh) = mesh.filter(|m| **m != *t.mesh) {
+            t.mesh = mesh.into();
+            t.faded = 0.0;
+            if let Some(mut old) = t.node.take() {
+                old.queue_free();
+                let n = a.named(mesh, 13.0, t.sub);
+                root.add_child(&n);
+                t.node = Some(n);
+            }
+        }
+        if let Some(n) = &mut t.node {
+            n.set_transform(at);
+        }
     }
     /// Builds what the picture round `c` can show, and takes away what has been left behind.
     fn near(&mut self, a: &Assets, root: &mut Gd<Node3D>, c: V3, half: (f32, f32)) {
@@ -211,7 +305,7 @@ impl Things {
                 n.set_transform(t.at);
                 root.add_child(&n);
                 t.node = Some(n);
-                t.faded = false;
+                t.faded = 0.0;
             }
         }
         let (xs, zs) = within(PLOT * 1.5);
@@ -231,7 +325,7 @@ impl Things {
         }
     }
     /// What stands between the camera and somebody, or a warning on the floor, turns to a grid.
-    fn part(&mut self, seen: &[V3]) {
+    fn part(&mut self, seen: &[V3], dt: f32) {
         let here = self.built.iter().filter_map(|p| self.plots.get(p));
         for i in here.flatten() {
             let t = &mut self.all[*i];
@@ -244,9 +338,16 @@ impl Things {
                     && w.z < t.z - 0.15
                     && w.z > t.z - t.h * 1.44 - 0.15
             });
-            if hide != t.faded {
-                t.faded = hide;
-                param(n, "fade", if hide { 2.0 } else { 0.0 });
+            // (not at once: a wall of pale straw that is gone in one picture is a flash)
+            let to = if hide { 1.0 } else { 0.0 };
+            if to != t.faded {
+                t.faded += (to - t.faded).clamp(-dt / 0.25, dt / 0.25);
+                let fade = if t.faded > 0.0 {
+                    1.51 + 0.49 * t.faded
+                } else {
+                    0.0
+                };
+                param(n, "fade", fade);
             }
         }
     }
@@ -258,15 +359,24 @@ struct Gate {
     /// 0 shut .. 1 open
     at: f32,
     open: bool,
+    /// what is left of a wall of straw once it has burnt; none: not straw
+    ash: Vec<Gd<MeshInstance3D>>,
+    /// not iron: the brook that stands over its ford (`Area::spill`)
+    low: bool,
 }
 const GATE: f32 = 2.6;
 
 pub struct Area {
     pub desc: Desc,
     gates: Vec<Gate>,
+    /// the doors to other maps
+    ways: Vec<super::ways::Way>,
     root: Gd<Node3D>,
     live: Ground,
     things: Things,
+    homes: Homes,
+    /// what lies in the way and is stepped on
+    over: Over,
     /// flocks that still sit there, each with its birds
     crows: Vec<(V3, Vec<Gd<MeshInstance3D>>)>,
     /// milliseconds of the last frames: handing over the ground, building things
@@ -277,13 +387,19 @@ pub struct Area {
     /// direction, strength now, where its front is
     pub gust: Vector4,
     sea: Option<Sea>,
+    /// where a brook can stand over its ford: x0 z0 x1 z1
+    spill: Option<[f32; 4]>,
     /// how many candles burn on the hearse in the gatehouse
-    pub bells: u8,
+    pub tables: u8,
     /// what comes and goes with the steps of mending
     grown: Vec<(Gd<MeshInstance3D>, u8, u8)>,
     hens: Vec<Hen>,
+    /// the mill's wheel, how far it has turned, how fast it goes
+    wheel: Option<(Gd<MeshInstance3D>, f32, f32)>,
     /// walls of books that fall or have fallen
     fallen: Vec<Topple>,
+    /// what breaks, in the order of the game
+    pieces: Vec<Piece>,
 }
 
 /// The water of the area.
@@ -296,8 +412,58 @@ struct Sea {
     rafts: Vec<(Gd<MeshInstance3D>, [f32; 5])>,
 }
 
+/// A roof nobody sees: it only keeps the sun out, in long boards with a gap here and there. So the light comes down in bundles, and lies on whoever
+/// walks through them.
+fn roof(a: &Rc<Assets>, rect: [f32; 4]) -> Gd<MultiMeshInstance3D> {
+    const HIGH: f32 = 6.0;
+    const BOARD: f32 = 0.45;
+    let mut at: Vec<[f32; 3]> = Vec::new();
+    let (x0, x1) = (rect[0] - 12.0, rect[0] + rect[2] + 12.0);
+    for j in 0..((rect[3] + 24.0) / BOARD) as i32 {
+        let z = rect[1] - 12.0 + (j as f32 + 0.5) * BOARD;
+        // nine boards share their gaps, each a little further on: together they are one slanted slit
+        let mut g = Rng::new(9000 + (j / 11) as u64);
+        let (row, shut) = ((j % 11) as f32, j % 11 > 8);
+        let mut x = x0;
+        while x < x1 {
+            let long = g.range(5.0, 15.0);
+            let gap = g.range(0.35, 1.0);
+            let lean = row * BOARD * 1.1;
+            let to = if shut { long + gap } else { long };
+            at.push([x + lean + to * 0.5, z, to]);
+            x += long + gap;
+        }
+    }
+    let mut mm = MultiMesh::new_gd();
+    mm.set_transform_format(TransformFormat::TRANSFORM_3D);
+    mm.set_mesh(&a.plane);
+    mm.set_instance_count(at.len() as i32);
+    for (i, [x, z, long]) in at.into_iter().enumerate() {
+        // (they overlap: no light between two boards that lie close)
+        let b = Basis::from_scale(V3::new(long, 1.0, BOARD * 1.12));
+        mm.set_instance_transform(i as i32, Transform3D::new(b, V3::new(x, HIGH, z)));
+    }
+    let mut n = MultiMeshInstance3D::new_alloc();
+    n.set_multimesh(&mm);
+    n.set_cast_shadows_setting(ShadowCastingSetting::SHADOWS_ONLY);
+    n
+}
 impl Gate {
     fn put(&mut self) {
+        if !self.ash.is_empty() {
+            let gone = self.at > 0.62;
+            // (it leans and sinks before it is gone)
+            for m in &mut self.nodes {
+                let mut p = m.get_position();
+                p.y = -1.5 * smooth(0.35, 0.62, self.at);
+                m.set_position(p);
+                m.set_visible(!gone);
+            }
+            for m in &mut self.ash {
+                m.set_visible(self.at > 0.40);
+            }
+            return;
+        }
         for m in &mut self.nodes {
             let p = m.get_position();
             // (Height on the pixel grid as well, or it would shimmer.)
@@ -325,7 +491,7 @@ impl Area {
             h.here = steps >= h.from;
         }
     }
-    /// One candle for every place that has its bells back; the room grows brighter with each.
+    /// One candle for every place that has its table laid again; the room grows brighter with each.
     fn hearse(&self, fx: &mut Fx, beat: f32) {
         // x and height of the wicks, as in `hearse` of homeprops.py, in the order in which they are lit
         const WICKS: [(f32, f32); 8] = [
@@ -338,7 +504,7 @@ impl Area {
             (0.34, 1.29),
             (0.0, 1.29),
         ];
-        let lit = usize::from(self.bells).min(WICKS.len());
+        let lit = usize::from(self.tables).min(WICKS.len());
         let fire = fx.ramp_fire();
         for h in self.desc.place.iter().filter(|m| m.0 == "hearse") {
             for (i, (x, y)) in WICKS.iter().take(lit).enumerate() {
@@ -351,6 +517,84 @@ impl Area {
                 let at = V3::new(h.1, 1.5, h.2 + 0.3);
                 fx.light(at, 2.4 + 0.55 * n, 1.7 + 0.18 * n, Hue::Candle, false);
             }
+        }
+    }
+    /// Thing number `i` holds `left` blows more (0: it is broken). `dir`: the way it was struck, if one sees it happen;
+    /// otherwise it is just so. Says what it is if something has changed.
+    pub fn broke(&mut self, fx: &mut Fx, i: usize, left: u8, dir: Option<V3>) -> Option<&str> {
+        let p = self.pieces.get_mut(i).filter(|p| left < p.left)?;
+        p.left = left;
+        let (a, root) = (&self.assets, &mut self.root);
+        let foot = p.at.origin;
+        let falls = matches!(&*p.kind, "shelf" | "stack" | "cart");
+        match dir {
+            Some(d) if left > 0 => {
+                let at = p.struck(d);
+                self.things.change(a, root, p.thing, None, at);
+                breaks::chips(fx, &p.kind, foot);
+            }
+            Some(d) if falls => p.tips = Some((d, 0.0)),
+            Some(d) => {
+                let wreck = breaks::stuff(&p.kind).wreck;
+                self.things
+                    .change(a, root, p.thing, Some(wreck), p.rests(d));
+                breaks::burst(fx, &p.kind, foot, d);
+            }
+            None if left > 0 => {
+                // (Whoever comes later finds it leaning; which way nobody has told them.)
+                let at = p.struck(V3::BACK);
+                self.things.change(a, root, p.thing, None, at);
+            }
+            None => {
+                let wreck = breaks::stuff(&p.kind).wreck;
+                self.things
+                    .change(a, root, p.thing, Some(wreck), p.rests(V3::ZERO));
+            }
+        }
+        Some(&p.kind)
+    }
+    /// Everything that breaks within `r` of `c` does, away from there: for looking at it (`render.sh tour --smash`).
+    pub fn smash(&mut self, fx: &mut Fx, c: V3, r: f32) {
+        for i in 0..self.pieces.len() {
+            let by = self.pieces[i].at.origin - c;
+            if by.length() < r {
+                self.broke(fx, i, 0, Some(by.normalized_or_zero()));
+            }
+        }
+    }
+    /// How many things here break.
+    pub fn breakable(&self) -> usize {
+        self.pieces.len()
+    }
+    /// Everything stands again.
+    pub fn mend(&mut self) {
+        for (p, d) in self.pieces.iter_mut().zip(&self.desc.breaks) {
+            if p.left == u8::MAX {
+                continue;
+            }
+            (p.left, p.lean, p.tips) = (u8::MAX, Basis::IDENTITY, None);
+            let (a, root) = (&self.assets, &mut self.root);
+            self.things.change(a, root, p.thing, Some(&d.0), p.at);
+        }
+    }
+    /// What falls over just now.
+    fn tip(&mut self, fx: &mut Fx, dt: f32) {
+        for p in &mut self.pieces {
+            let Some((dir, t)) = p.tips else { continue };
+            let t = t + dt;
+            let (a, root) = (&self.assets, &mut self.root);
+            if t < breaks::TIPS {
+                p.tips = Some((dir, t));
+                self.things
+                    .change(a, root, p.thing, None, p.tipping(dir, t));
+                continue;
+            }
+            p.tips = None;
+            let wreck = breaks::stuff(&p.kind).wreck;
+            self.things
+                .change(a, root, p.thing, Some(wreck), p.rests(dir));
+            breaks::burst(fx, &p.kind, p.at.origin + dir * 0.9, dir);
+            fx.dust(p.at.origin + dir * 1.3, 8, 1.1, 2.0, true);
         }
     }
     /// The walls of books that stand, fall and lie here now, all of them, always in the same order.
@@ -372,7 +616,7 @@ impl Area {
     pub fn load(
         a: &Rc<Assets>,
         name: &str,
-        threads: Option<usize>,
+        (threads, ahead): (Option<usize>, Option<Studio>),
         stage: &mut Gd<Node3D>,
         resolve: &mut Gd<ShaderMaterial>,
         marks: &mut Gd<ShaderMaterial>,
@@ -395,25 +639,14 @@ impl Area {
             }
         }
         let live = {
-            let r = desc.ground.clone().ok_or("no ground in the area file")?;
-            let ink = Inks {
-                stone: a.ramp.stone,
-                moss: a.ramp.moss,
-                earth: a.ramp.earth,
-                water: a.ramp.water,
-                leaf: a.ramp.leather,
-                pale: a.ramp.bone,
-                dry: a.ramp.wheat,
-                wood: a.ramp.wood,
-                red: a.ramp.red,
-                gold: a.ramp.gold,
+            if desc.ground.is_none() {
+                return Err("no ground in the area file".into());
+            }
+            let studio = match ahead {
+                Some(s) => s.at_full_strength(threads, 1),
+                None => studio_of(a, name).at_full_strength(threads, 1),
             };
-            let (walk, rect, moon) = (desc.walk.clone(), desc.rect, desc.moon);
-            let g = Ground::new(
-                move || Painter::new(r, &walk, rect, moon, ink),
-                threads,
-                desc.tide,
-            )?;
+            let g = Ground::new(studio, desc.tide)?;
             for m in [&mut mat, &mut *marks, &mut *resolve] {
                 m.set_shader_parameter("squares", &g.texture.to_variant());
             }
@@ -426,7 +659,7 @@ impl Area {
         g.set_cast_shadows_setting(ShadowCastingSetting::OFF);
         root.add_child(&g);
         g.set_transform(Transform3D::new(
-            Basis::from_scale(V3::new(r[2], 1.0, r[3])),
+            Basis::from_scale(V3::new(r[2] + BEYOND * 2.0, 1.0, r[3] + BEYOND * 2.0)),
             V3::new(r[0] + r[2] * 0.5, 0.0, r[1] + r[3] * 0.5),
         ));
         let v = |c: [f32; 3]| V3::new(c[0], c[1], c[2]).to_variant();
@@ -490,16 +723,30 @@ impl Area {
         };
         let flora = desc.plants.then(|| Flora::new(a, r, &root));
         let mut live = live;
-        if desc.plants {
-            // (a crown is five metres up and hides what lies six further north)
-            live.tall = 6.5;
+        if desc.plants && desc.day > 0.5 {
+            live.tall = CROWNS;
         }
         let mut things = Things::default();
+        let mut over = Over::default();
         for (i, (mesh, x, z, yaw, sx, sy, sz, h)) in desc.place.iter().enumerate() {
             let b = Basis::from_axis_angle(V3::UP, yaw.to_radians())
                 * Basis::from_scale(V3::new(*sx, *sy, *sz));
             let at = Transform3D::new(b, snap(V3::new(*x, 0.0, *z)));
             things.add(a, mesh, i, at, *h);
+            over.add(a, mesh, at);
+        }
+        let mut pieces = Vec::new();
+        for (i, (mesh, x, z, yaw, s, kind)) in desc.breaks.iter().enumerate() {
+            let b =
+                Basis::from_axis_angle(V3::UP, yaw.to_radians()) * Basis::from_scale(V3::splat(*s));
+            let at = Transform3D::new(b, snap(V3::new(*x, 0.0, *z)));
+            pieces.push(Piece::new(kind, things.all.len(), at));
+            // (So that nothing has to be fetched in the middle of a fight.)
+            let s = breaks::stuff(kind);
+            for m in s.bits.iter().map(|b| b.0).chain([s.wreck]) {
+                a.mesh(m);
+            }
+            things.add(a, mesh, 20 + i % 90, at, 0.0);
         }
         for (i, (mesh, p, s, h)) in desc.roofs.iter().enumerate() {
             let b = Basis::from_scale(V3::new(s[0], s[1], s[2]));
@@ -554,22 +801,69 @@ impl Area {
             }
             mm.set_visible_instance_count(of.len() as i32);
         }
+        let [x, w, z, d] = desc.bank;
+        resolve.set_shader_parameter("bank", &Vector4::new(x, w, z, d).to_variant());
         let mut gates = Vec::new();
-        let bar = if desc.day > 0.5 && !desc.tide {
+        resolve.set_shader_parameter(
+            "roofed",
+            &if desc.roofed { 1.0f32 } else { 0.0 }.to_variant(),
+        );
+        if desc.roofed {
+            root.add_child(&roof(a, desc.rect));
+        }
+        let wheel = desc.wheel.map(|[x, y, z]| {
+            let mut n = a.named("mill_wheel", 13.0, 39);
+            n.set_position(snap(V3::new(x, y, z)));
+            root.add_child(&n);
+            (n, 0.0, 1.0)
+        });
+        let bar = if desc.wheel.is_some() {
+            "flood"
+        } else if desc.day > 0.5 && !desc.tide {
             "hurdle"
         } else {
             "railing"
         };
-        for [x0, z0, x1, z1, _] in desc.gates.iter().copied() {
+        let mut spill = None;
+        for (gate, [x0, z0, x1, z1, wide]) in desc.gates.iter().copied().enumerate() {
+            let straw = desc.straw.contains(&gate);
             let (dx, dz) = (x1 - x0, z1 - z0);
             let l = dx.hypot(dz);
             let n = (l / 2.25).round().max(1.0);
             let yaw = (-dz).atan2(dx);
+            let water = bar == "flood";
+            if water {
+                // (no thing at all: the painted brook itself rises over its stones)
+                let (z, w) = (z0, wide * 0.5);
+                let bed = Vector4::new(x0.min(x1), z - w, x0.max(x1), z + w);
+                for (k, v) in [
+                    ("spill", bed.to_variant()),
+                    ("water_ramp", f32::from(a.ramp.weed).to_variant()),
+                    ("white_ramp", f32::from(a.ramp.foam).to_variant()),
+                ] {
+                    mat.set_shader_parameter(k, &v);
+                }
+                spill = Some([bed.x, bed.y, bed.z, bed.w]);
+            }
             let mut nodes = Vec::new();
-            for i in 0..n as usize {
+            let mut ash = Vec::new();
+            for i in 0..if water { 0 } else { n as usize } {
                 let u = (i as f32 + 0.5) / n;
-                let mut m = a.named(bar, 13.0, 40 + i);
+                let mut m = a.named(if straw { "straw_wall" } else { bar }, 13.0, 40 + i);
                 root.add_child(&m);
+                if straw {
+                    let b = Basis::from_axis_angle(V3::UP, yaw)
+                        * Basis::from_scale(V3::new(l / n / 2.05, 1.0, 1.2));
+                    let p = snap(V3::new(x0 + dx * u, 0.0, z0 + dz * u));
+                    m.set_transform(Transform3D::new(b, p));
+                    let mut left = a.named("straw_wall_ash", 13.0, 60 + i);
+                    left.set_transform(Transform3D::new(b, p));
+                    left.set_visible(false);
+                    root.add_child(&left);
+                    ash.push(left);
+                    nodes.push(m);
+                    continue;
+                }
                 let b = Basis::from_axis_angle(V3::UP, yaw)
                     * Basis::from_scale(V3::new(l / n / 2.25, 1.55, 1.6));
                 let p = V3::new(x0 + dx * u, 0.0, z0 + dz * u);
@@ -577,28 +871,36 @@ impl Area {
                 nodes.push(m);
             }
             gates.push(Gate {
+                low: water,
                 nodes,
+                ash,
                 at: 0.0,
                 open: false,
             });
         }
         Ok(Self {
             gates,
-            desc,
+            ways: vec![],
             root,
             live,
             crows,
             things,
+            homes: Homes::new(a, &desc.homes),
+            over,
             took: vec![],
             flora,
             assets: a.clone(),
             ground: mat,
             gust: Vector4::ZERO,
             sea,
-            bells: 0,
+            spill,
+            tables: 0,
             fallen: vec![],
+            pieces,
             grown,
             hens,
+            wheel,
+            desc,
         })
     }
     pub fn free(mut self) {
@@ -612,6 +914,27 @@ impl Area {
                 g.at = if g.open { 1.0 } else { 0.0 };
                 g.put();
             }
+        }
+    }
+
+    /// The doors to other maps: the wall, where one stands before it, how it stands. Every frame.
+    pub fn ways(&mut self, all: &[([f32; 5], [f32; 2], super::ways::Door)]) {
+        use super::ways::{Way, parts};
+        if self.ways.len() != all.len() {
+            // (Built once, when it is known what there is.)
+            for (wall, from, door) in all.iter().skip(self.ways.len()) {
+                let near = |m: &Place| {
+                    m.0 == "gatehouse_front"
+                        && (m.1 - (wall[0] + wall[2]) / 2.0).hypot(m.2 - wall[1]) < 2.0
+                };
+                let arch = self.desc.place.iter().any(near);
+                let parts = parts(*wall, *from, arch);
+                let way = Way::new(&self.assets, &mut self.root, parts, *door);
+                self.ways.push(way);
+            }
+        }
+        for (w, (_, _, door)) in self.ways.iter_mut().zip(all) {
+            w.set(*door);
         }
     }
 
@@ -641,7 +964,22 @@ impl Area {
     /// Metres of water over the ground there, and whether one swims.
     pub fn depth(&self, p: V3) -> (f32, bool) {
         let Some(s) = &self.sea else {
-            return (0.0, false);
+            // a brook, a pond: to the ankles; where it stands over its ford, to the knees
+            let up = self.gates.iter().find(|g| g.low).map_or(1.0, |g| g.at);
+            let over = self.spill.is_some_and(|q| {
+                p.x > q[0] + 0.3 && p.x < q[2] - 0.3 && p.z > q[1] && p.z < q[3] && up < 0.5
+            });
+            let wet = self.desc.day > 0.5 && self.live.wetness(p) == 2;
+            return (
+                if over {
+                    0.34
+                } else if wet {
+                    0.13
+                } else {
+                    0.0
+                },
+                false,
+            );
         };
         let Some(c) = self.live.tide(p) else {
             return (0.0, false);
@@ -706,6 +1044,20 @@ impl Area {
     pub fn has_sea(&self) -> bool {
         self.sea.is_some()
     }
+    /// Something one can sit on: a gate in a field, within reach.
+    pub fn seat(&self, p: V3) -> bool {
+        let near = |m: &Place| (m.1 - p.x).hypot(m.2 - p.z) < 1.3;
+        let place = self.desc.place.iter();
+        place.filter(|m| m.0 == "field_gate").any(near)
+    }
+    /// How high one stands on what lies there.
+    pub fn step(&self, p: V3) -> f32 {
+        self.over.at(p)
+    }
+    /// One can stand in water here.
+    pub fn has_water(&self) -> bool {
+        self.sea.is_some() || self.desc.day > 0.5
+    }
     /// What stands here and may be mirrored: middle, half width, height.
     pub fn tall(&self) -> impl Iterator<Item = (V3, f32, f32)> {
         let a = self.assets.clone();
@@ -727,6 +1079,11 @@ impl Area {
         self.live.wetness(p)
     }
 
+    /// How long the last arrival has waited for its ground.
+    pub fn waited(&self) -> std::time::Duration {
+        self.live.waited
+    }
+
     /// Candles, lamps and rain round the centre of the picture. half = half its width and depth in metres.
     pub fn tick(
         &mut self,
@@ -745,6 +1102,7 @@ impl Area {
         }
         let from = std::time::Instant::now();
         self.things.near(&self.assets, &mut self.root, centre, half);
+        self.homes.near(&self.assets, &mut self.root, centre, half);
         if let Some(t) = self.took.last_mut() {
             t[1] = from.elapsed().as_secs_f32() * 1000.0;
         }
@@ -755,14 +1113,44 @@ impl Area {
         for f in &mut self.fallen {
             f.tick(fx, dt);
         }
+        self.tip(fx, dt);
+        for w in &mut self.ways {
+            w.tick(fx, fx.real);
+        }
         for g in &mut self.gates {
             let to = if g.open { 1.0 } else { 0.0 };
             if g.at != to {
-                let by = fx.real * if g.open { 0.55 } else { 2.5 };
+                // (a flood takes two seconds to come)
+                let by = fx.real
+                    * match g.open {
+                        _ if !g.ash.is_empty() => 0.25,
+                        o if o || g.low => 0.55,
+                        _ => 2.5,
+                    };
                 g.at += (to - g.at).clamp(-by, by);
                 g.put();
+                if !g.ash.is_empty() {
+                    // four seconds: it catches at one end, stands in flames, sinks together
+                    let n = g.ash.len() as f32;
+                    for (i, m) in g.ash.iter().enumerate() {
+                        let u = (g.at * 1.35 - 0.35 * i as f32 / n).clamp(0.0, 1.0);
+                        let p = m.get_position();
+                        let high = 2.4 * smooth(0.0, 0.3, u) * (1.0 - 0.85 * smooth(0.5, 1.0, u));
+                        if u > 0.0 {
+                            let p = V3::new(p.x, (1.7 * (1.0 - u)).max(0.1), p.z);
+                            fx.blaze(p, 0.95, high, 13, i as f32 * 0.31);
+                            let soot = (fx.ramp_char(), 1.9, true);
+                            let lean = V3::new(1.1, 0.0, 0.0);
+                            let k = (10.0 * (1.0 - u * u)) as usize;
+                            let top = p + V3::UP * (0.6 * high);
+                            fx.plume(720 + i as u32, top, k, (lean, 2.6, 0.5), soot);
+                            fx.light(p + V3::UP, 4.5, 2.2 * (1.0 - u * u), Hue::Candle, i == 1);
+                        }
+                    }
+                    continue;
+                }
                 let n = fx.rng.below(g.nodes.len().max(1));
-                if let Some(m) = g.nodes.get(n) {
+                if let Some(m) = g.nodes.get(n).filter(|_| !g.low) {
                     let p = m.get_position();
                     fx.dust(V3::new(p.x, 0.0, p.z + 0.1), 1, 0.9, 1.2, false);
                 }
@@ -779,7 +1167,7 @@ impl Area {
         for (i, w) in self.desc.wicks.iter().enumerate() {
             if near(w.0, w.2, 1.0) {
                 let y = w.1 + [0.16, 0.27, 0.40][usize::from(w.3.min(2))];
-                // A peal goes through the candles: they duck, and flare up behind it.
+                // A Feast goes through the candles: they duck, and flare up behind it.
                 let (lean, push) = fx.swept(V3::new(w.0, 0.0, w.2));
                 fx.flame(
                     V3::new(w.0, y - 0.02, w.2) + push * 0.12,
@@ -793,6 +1181,13 @@ impl Area {
         }
         for (i, l) in self.desc.lights.iter().enumerate() {
             if !near(l.p[0], l.p[2], l.r + 1.0) {
+                continue;
+            }
+            // (Its candles are out.)
+            if l.of
+                .and_then(|i| self.pieces.get(i))
+                .is_some_and(|p| p.left == 0)
+            {
                 continue;
             }
             let p = V3::new(l.p[0], l.p[1], l.p[2]);
@@ -830,7 +1225,7 @@ impl Area {
         }
         // long slanted strokes, thinner over the middle where the fight is
         let mut r = Rng::new(1000 + (t * 24.0) as u64);
-        for _ in 0..self.desc.weather.rain {
+        for _ in 0..as_thick(self.desc.weather.rain as usize, half) {
             let p = V3::new(
                 centre.x + r.range(-half.0, half.0),
                 r.range(0.2, 4.0),
@@ -850,16 +1245,51 @@ impl Area {
         }
         self.ground
             .set_shader_parameter("tick", &(t * 12.0).floor().to_variant());
+        if self.spill.is_some() {
+            let come = self
+                .gates
+                .iter()
+                .find(|g| g.low)
+                .map_or(0.0, |g| 1.0 - g.at);
+            self.ground
+                .set_shader_parameter("spill_k", &come.to_variant());
+        }
         self.sea_tick(t, &mut fx.mark_mat);
         self.leaves(fx, t, centre, half);
         if let Some(f) = &mut self.flora {
             f.near(&self.assets, &self.live, self.live.jumped);
             f.char(&fx.take_burnt(), true);
             f.char(&fx.take_grown(), false);
-            f.rims(&fx.hot_rims());
             f.tick(if still { (tk / 4.0).floor() * 4.0 } else { tk }, self.gust);
         }
-        self.things.part(behind);
+        // the pots smoke, the bees have work to do
+        let homes = self.desc.place.iter().enumerate();
+        for (i, m) in homes.filter(|(_, m)| near(m.1, m.2, 2.5)) {
+            let p = V3::new(m.1, 0.0, m.2);
+            match &*m.0 {
+                "smudge_pot" => fx.reek(i as u32, p, 24),
+                "bee_skeps" => fx.swarm(i as u32, p + V3::new(0.0, 0.2, 0.3), 1.0, 9, 0),
+                _ => {}
+            }
+        }
+        smoke(fx, &self.desc.smoke, near);
+        self.things.part(behind, dt);
+        self.homes.part(behind, dt);
+        let turns = self.gates.first().is_none_or(|g| g.open);
+        if let Some((n, turned, speed)) = &mut self.wheel {
+            // (heavy: it needs a while to stand, and longer to go again)
+            let want = if turns { 1.0 } else { 0.0 };
+            *speed += (want - *speed).clamp(-0.6 * dt, 0.35 * dt);
+            *turned = (*turned + *speed * 0.8 * dt) % std::f32::consts::TAU;
+            // in key drawings, like everything
+            let a = (*turned * 24.0).floor() / 24.0;
+            n.set_basis(Basis::from_axis_angle(V3::RIGHT, a));
+            let p = n.get_position();
+            if *speed > 0.2 && fx.rng.unit() < dt * 4.0 * *speed {
+                let x = p.x + fx.rng.range(-0.4, 0.4);
+                fx.splash(V3::new(x, 0.1, p.z + 1.2), 2, 0.2, 0.9);
+            }
+        }
         for h in &mut self.hens {
             h.tick(t, dt, wardens);
         }
@@ -879,8 +1309,8 @@ impl Area {
         let sheet = &self.assets.sheet.leaf;
         let t = (t * 24.0).floor() / 24.0;
         let blow = self.gust.z;
-        for i in 0..self.desc.weather.leaves {
-            let mut g = Rng::new(u64::from(i) * 7919 + 13);
+        for i in 0..as_thick(self.desc.weather.leaves as usize, half) {
+            let mut g = Rng::new(i as u64 * 7919 + 13);
             let (a, b, p) = (g.unit(), g.unit(), g.unit());
             let fall = g.range(0.45, 0.85);
             let h = 4.6 * (1.0 - (t * fall / 4.6 + p).fract());
@@ -896,6 +1326,9 @@ impl Area {
             let ramp = if i % 3 == 0 { r.leafred } else { r.leafgold };
             fx.leaf(q, cell, ramp, 0.2 + 1.2 * turn.sin(), i % 2 == 0);
         }
+    }
+    pub fn plants(&mut self) -> Option<&mut Gd<ShaderMaterial>> {
+        self.flora.as_mut().map(Flora::material)
     }
     pub fn open_land(&self) -> bool {
         self.desc.day > 0.5
@@ -921,6 +1354,72 @@ mod tests {
     use super::super::assets;
     use super::*;
 
+    /// Of a house one sees what stops one, and is stopped by what one sees: its front and its sides, sheds and chimneys too.
+    #[test]
+    fn a_crooked_house_stands_where_its_walls_are() {
+        use knell_sim::{V2, geom::Shape, v2};
+        let gen_ = concat!(env!("CARGO_MANIFEST_DIR"), "/../../godot/assets/gen/");
+        let c = knell_sim::Content::game().unwrap();
+        let mut houses = 0;
+        for a in &c.areas {
+            let path = format!("{gen_}area/{}/area.json", a.def.key);
+            let Ok(text) = std::fs::read(path) else {
+                continue;
+            };
+            let d: Desc = serde_json::from_slice(&text).unwrap();
+            // Every spot of a wall between a doorstep and the eaves.
+            let mut wall: Vec<V2> = vec![];
+            for (name, x, z, yaw, side) in &d.homes {
+                houses += 1;
+                let raw = |k: &str| {
+                    let b = std::fs::read(format!("{gen_}mesh/{name}_{k}.kmsh")).unwrap();
+                    assets::Raw::parse(&b).unwrap()
+                };
+                let (w, r, s) = (raw("w"), raw("r"), raw("s"));
+                let many = (w.i.len() + r.i.len()) / 3;
+                assert!(many < 10_000 && s.i.len() / 3 < 120, "{name}: {many}");
+                let (sin, cos) = yaw.to_radians().sin_cos();
+                let of = |m: &assets::Raw| -> Vec<[V3; 3]> {
+                    let all = m.i.as_chunks::<3>().0.iter();
+                    all.map(|t| t.map(|i| m.v[i as usize])).collect()
+                };
+                for [a, b, c] in of(&w).into_iter().chain(of(&r)) {
+                    for (u, v) in [(0.0, 0.0), (0.33, 0.33), (0.5, 0.0), (0.0, 0.5), (0.5, 0.5)] {
+                        let p = a + (b - a) * u + (c - a) * v;
+                        if p.y > 0.22 && p.y < 1.1 {
+                            let (px, pz) = (p.x * side, p.z);
+                            wall.push(v2(x + cos * px + sin * pz, z - sin * px + cos * pz));
+                        }
+                    }
+                }
+            }
+            if d.homes.is_empty() {
+                continue;
+            }
+            for p in &wall {
+                let out = a.ground.clearance(*p, 0);
+                assert!(out < 0.25, "one walks {out:.2} m into the wall at {p:?}");
+            }
+            for s in &a.def.block {
+                let (lo, hi) = s.bounds();
+                let m = (lo + hi) * 0.5;
+                // (A part of a house is a rectangle that is turned a little; thorn lies square.)
+                let house = |p: &[knell_sim::V2]| p.len() == 4 && (p[0].z - p[1].z).abs() > 0.01;
+                let near = d.homes.iter().any(|h| m.dist(v2(h.1, h.2)) < 5.0);
+                if !near || !matches!(s, Shape::Poly(p) if house(p)) {
+                    continue;
+                }
+                s.edge(0.3, |p, out| {
+                    // (Its back is not drawn; where two parts meet there is no edge.)
+                    let seen = out.z > -0.5 && a.ground.clearance(p + out * 0.4, 0) > 0.0;
+                    let gap = wall.iter().map(|w| w.dist(p)).fold(f32::MAX, f32::min);
+                    assert!(!seen || gap < 0.4, "nothing to be seen at {p:?}: {gap:.2}");
+                });
+            }
+        }
+        assert!(houses >= 5);
+    }
+
     #[test]
     fn the_built_area_reads_back_and_names_known_meshes() {
         let gen_ = concat!(env!("CARGO_MANIFEST_DIR"), "/../../godot/assets/gen/");
@@ -945,7 +1444,8 @@ mod tests {
         // travel to; the game wants nothing solid there.
         const PASSED: [&str; 5] = ["gatehouse_front", "lamp_hang", "swing", "ribbons", "shrine"];
         let mut ghosts = vec![];
-        for a in &c.areas {
+        // (What this release keeps shut need not be drawn from its newest data yet.)
+        for a in c.areas.iter().filter(|a| c.released(a.def.act)) {
             let path = format!("{gen_}area/{}/area.json", a.def.key);
             if !std::path::Path::new(&path).exists() {
                 // (Not built yet: the game keeps the way there shut.)
@@ -970,7 +1470,23 @@ mod tests {
                     same && near(p.3, q.yaw) && near(p.4, q.scale),
                     "{again}: {p:?}"
                 );
-                assert!(d.place.iter().any(|m| near(m.1, p.1) && near(m.2, p.2)));
+                let drawn = d.place.iter().any(|m| near(m.1, p.1) && near(m.2, p.2));
+                assert!(drawn != q.breaks.is_some(), "{again}: {p:?}");
+            }
+            // What breaks is drawn by itself, each at the place where the game has it.
+            let things = a.things.iter().map(|t| &a.def.props[t.prop]);
+            assert_eq!(d.breaks.len(), a.things.len(), "{again}");
+            for (p, q) in d.breaks.iter().zip(things) {
+                let same =
+                    near(p.1, q.at.x) && near(p.2, q.at.z) && Some(&p.5) == q.breaks.as_ref();
+                assert!(
+                    same && near(p.3, q.yaw) && near(p.4, q.scale),
+                    "{again}: {p:?}"
+                );
+                assert!(low(&p.0, 0.0), "(it is there)");
+            }
+            for l in d.lights.iter().filter_map(|l| l.of) {
+                assert!(["candles", "oil"].contains(&&*d.breaks[l].5));
             }
             let gates: Vec<_> = a.def.gates.iter().map(|g| g.wall).collect();
             assert_eq!(d.gates, gates, "{again}");
@@ -996,7 +1512,11 @@ mod tests {
                     .ground
                     .as_ref()
                     .is_some_and(|g| g.is_water(lo.x, lo.z, hi.x, hi.z));
-                if !water && !d.place.iter().any(|m| seen(&m)) {
+                let house = d
+                    .homes
+                    .iter()
+                    .any(|h| (h.1 - lo.x.max(h.1.min(hi.x))).hypot(h.2 - hi.z) < 8.0);
+                if !water && !house && !d.place.iter().any(|m| seen(&m)) {
                     ghosts.push(format!("in {}: {b:?} is invisible", a.def.key));
                 }
             }

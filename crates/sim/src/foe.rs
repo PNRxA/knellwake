@@ -6,6 +6,7 @@
 
 use knell_protocol::{Act, Angle, EnemyId, EnemySnap, ServerMsg};
 
+use crate::breaks::Open;
 use crate::content::Burden;
 use crate::content::{AttackDef, FoeDef, Mind, Strike, Where};
 use crate::fair::{self, Coming, Runner, Yard};
@@ -22,6 +23,12 @@ pub const FAR: i32 = 3;
 const COMING: i32 = 2;
 /// Seconds between the beginnings of two attacks on the same player, at least.
 const GAP: f32 = 0.25;
+/// A blow that is announced for so long is a heavy one.
+pub const HEAVY: f32 = 0.9;
+/// Seconds between the beginnings of two heavy blows of ordinary enemies at the same player, or at
+/// friends who stand as near to each other as this. (Bosses and light blows do not wait for it.)
+const HEAVIES: f32 = 1.0;
+const TOGETHER: f32 = 6.0;
 /// Near enough to the last letter to wipe it out.
 const WIPES: f32 = 1.1;
 /// So much faster than they walk do they gather.
@@ -33,6 +40,8 @@ const RUSH: f32 = 1.4;
 /// Seconds to get into reach once it is one's turn.
 const PATIENCE: f32 = 3.0;
 pub const RISE: f32 = 0.9;
+/// And whoever comes for the first time, whom nobody can strike meanwhile: quicker, or fights would take longer.
+pub const COMES: f32 = 0.8;
 /// How long a boss takes to stand up when somebody comes.
 const GETS_UP: f32 = 2.7;
 const CHANGE: f32 = 1.6;
@@ -74,7 +83,7 @@ pub struct Foe {
     pub owner: Option<EnemyId>,
     /// Does not end with that one.
     pub stays: bool,
-    /// Seconds somebody has stood in it (a hole); 1 for a runner who has rung.
+    /// Seconds somebody has stood in it (a hole); 1 for a runner who has given the alarm.
     pub(crate) filled: f32,
     /// An attack it has been told to make, and where to.
     pub order: Option<(usize, V2)>,
@@ -110,12 +119,15 @@ pub struct Foe {
     pub waited: f32,
     /// Seconds before the next attack.
     pause: f32,
+    /// What its phase begins with, until that has been struck: a stagger only puts it off.
     next: Option<usize>,
     /// Which way it circles.
     pub(crate) side: f32,
     think: f32,
     /// Out of reach just now.
     pub(crate) aloft: bool,
+    /// Is on its way out of the ground for the first time.
+    pub comes: bool,
     /// Attacks since it last lay down.
     bouts: u8,
     /// Has gone somewhere else with this high water.
@@ -136,6 +148,10 @@ pub struct Foe {
     boss: bool,
     /// A boss has more armour and stands more firmly before more players: so many times.
     stout: f32,
+    /// What it is worth to whoever beats it: less, if it is one of more than there would be for one alone.
+    pub worth: f32,
+    /// Seconds in a place nobody can get to.
+    pub walled: f32,
 }
 
 /// A player, as enemies see them.
@@ -187,6 +203,10 @@ pub struct Mate {
 
 /// ([`Foe::tempo`])
 const CROWDED: f32 = 0.6;
+/// The same for ordinary enemies; and so much harder is each of them thrown off its feet for each further player, or four
+/// who strike at once would never let any of them come to a blow.
+const PACKED: f32 = 0.7;
+const STEADY: f32 = 1.0;
 /// So many times as fast they get to their place in the boat.
 const SEATED: f32 = 2.2;
 /// So far beside the wind one is out of it, in radians.
@@ -198,7 +218,7 @@ pub struct Around<'a> {
     pub yard: Yard<'a>,
     pub runners: &'a [Option<Runner>; 8],
     pub ground: &'a Ground,
-    pub open: u32,
+    pub open: Open,
     pub prey: &'a [Option<Prey>; 8],
     pub flows: &'a [Option<Flow>; 8],
     pub mates: &'a [Mate],
@@ -233,6 +253,8 @@ pub struct Turns<'c> {
     now: [(i32, i32); 8],
     /// Seconds until the next attack on them may begin.
     pub gap: [f32; 8],
+    /// The same for the next heavy one.
+    pub lull: [f32; 8],
 }
 
 /// What an enemy does to the world.
@@ -336,8 +358,11 @@ impl Foe {
             sees: true,
             boss: d.is_boss(),
             stout: 1.0,
+            worth: 1.0,
+            walled: 0.0,
             friend: d.friend,
             aloft: false,
+            comes: false,
             bouts: 0,
             moved: false,
             soaked: 0.0,
@@ -349,12 +374,20 @@ impl Foe {
 
     pub fn begin(&mut self, act: Act, secs: f32) {
         (self.act, self.since, self.until) = (act, 0.0, secs);
+        self.comes = false;
+    }
+
+    /// Comes out of the ground, for everybody to see. Until it is there it can neither strike nor be struck.
+    pub fn come(&mut self) {
+        self.begin(Act::Rise, COMES);
+        self.comes = true;
     }
 
     /// Can't be hit.
     pub fn untouchable(&self) -> bool {
         self.friend
             || self.aloft
+            || self.comes && self.act == Act::Rise
             || matches!(self.act, Act::Hidden | Act::Change | Act::Riding)
             || self.dying.is_some()
     }
@@ -587,6 +620,7 @@ impl Foe {
                 }
                 if over {
                     self.pos = self.from;
+                    self.next = self.next.filter(|i| *i != self.attack);
                     self.begin(Act::Strike, d.attack(self.attack).active);
                     out(Deed::Lands);
                 }
@@ -660,6 +694,8 @@ impl Foe {
             self.armour *= stout / self.stout;
             self.armour_max *= stout / self.stout;
             self.stout = stout;
+        } else {
+            self.stout = 1.0 + STEADY * players.saturating_sub(1) as f32;
         }
     }
 
@@ -670,7 +706,7 @@ impl Foe {
         if self.boss {
             1.0 + CROWDED * more as f32
         } else {
-            1.0
+            1.0 + PACKED * more as f32
         }
     }
 
@@ -841,7 +877,8 @@ impl Foe {
         if let Some((_, for_)) = &mut self.turn {
             *for_ += a.dt;
             if *for_ > PATIENCE && a.times.iter().all(|t| t.group != self.group) {
-                self.turn = None;
+                // (Nor does it wait for ever for what a phase begins with.)
+                (self.turn, self.next) = (None, None);
                 self.pause = 0.8;
             }
         }
@@ -852,8 +889,8 @@ impl Foe {
         // (Those who strike on a beat do so all together.)
         let gap =
             |turns: &Turns| turns.gap[t] <= 0.0 || a.times.iter().any(|x| x.group == self.group);
-        if heeds && self.turn.is_none() && self.pause <= 0.0 && gap(turns) {
-            let pick = self.next.take().or_else(|| self.choose(d, a, dist, rng));
+        if heeds && self.turn.is_none() && self.pause <= 0.0 && (self.boss || gap(turns)) {
+            let pick = self.next.or_else(|| self.choose(d, a, dist, rng));
             if let Some(i) = pick {
                 let at = d.attack(i);
                 let (near, far) = (i32::from(at.near), i32::from(at.far));
@@ -886,7 +923,11 @@ impl Foe {
             let reach = dist <= at.range[1] + 0.35 && dist >= at.range[0] - 0.3;
             let (near, far) = (i32::from(at.near), i32::from(at.far));
             let room = turns.now[t].0 + near <= NEAR && turns.now[t].1 + far <= FAR;
-            if reach && self.sees && faces && room && gap(turns) && self.in_time(d, a, i) {
+            let heavy = !self.boss && at.windup >= HEAVY && at.damage > 0.0;
+            let room = room && !(heavy && turns.lull[t] > 0.0);
+            // (What hurts nobody need not wait for its helpers' blows.)
+            let gap = gap(turns) || self.boss && at.damage <= 0.0;
+            if reach && self.sees && faces && room && gap && self.in_time(d, a, i) {
                 self.turn = None;
                 if !self.announce(d, a, i, goal, (rng, turns), out) {
                     // It waits a moment, or does something else. (A boss has made up its mind.)
@@ -898,6 +939,11 @@ impl Foe {
                 turns.now[t].0 += near;
                 turns.now[t].1 += far;
                 turns.gap[t] = GAP;
+                for (k, p) in a.prey.iter().enumerate().filter(|_| heavy) {
+                    if p.is_some_and(|p| p.pos.dist(prey.pos) < TOGETHER) {
+                        turns.lull[k] = HEAVIES;
+                    }
+                }
                 return;
             }
         }
@@ -1312,11 +1358,11 @@ impl Foe {
     }
 
     /// Is pushed, by a blow. (Not while it attacks: everybody has been told where that lands.)
-    pub fn push(&mut self, d: &FoeDef, ground: &Ground, open: u32, by: V2) {
+    pub fn push(&mut self, d: &FoeDef, ground: &Ground, open: Open, by: V2) {
         self.shift(d, ground, open, by * (1.0 / d.weight.max(0.5)));
     }
 
-    pub fn shift(&mut self, d: &FoeDef, ground: &Ground, open: u32, by: V2) {
+    pub fn shift(&mut self, d: &FoeDef, ground: &Ground, open: Open, by: V2) {
         if !matches!(self.act, Act::Windup | Act::Strike | Act::Riding) && d.speed > 0.0 {
             self.pos = if d.flies {
                 self.pos + by

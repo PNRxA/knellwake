@@ -12,7 +12,14 @@ mod entry {
     struct KnellExtension;
 
     #[gdextension]
-    unsafe impl ExtensionLibrary for KnellExtension {}
+    unsafe impl ExtensionLibrary for KnellExtension {
+        /// Everything has been saved and the scene is gone; only threads can still be in here.
+        fn on_stage_deinit(stage: InitStage) {
+            if stage == InitStage::Scene {
+                crate::view::lay_down_brushes();
+            }
+        }
+    }
 }
 
 pub mod net;

@@ -9,7 +9,7 @@
  },
  "wick_beach": {
   "who": "Abel Wick",
-  "text": "That's the Patience out there, our light. She has not been lit since the bell went down. Set fire to the basket, so she knows somebody's coming."
+  "text": "That's the Patience out there, our light. She has not been lit since the table went down. Set fire to the basket, so she knows somebody's coming."
  },
  "wick_lit": {
   "who": "Abel Wick",
@@ -337,7 +337,7 @@
  },
  "note_cargo": {
   "who": "A cargo list",
-  "text": "Six bells, five clappers. The sixth shipped separately, by a gentleman in grey, who carried it himself."
+  "text": "Six cloths, five cups. The sixth shipped separately, by a gentleman in grey, who carried it himself."
  },
  "note_rope": {
   "who": "On a rope's end",
@@ -409,7 +409,7 @@
  },
  "note_church_b": {
   "who": "In the vestry",
-  "text": "The bell went through the floor and took the floor along. It rings down there when nobody pulls."
+  "text": "The table went through the floor and took the floor along. Somebody lays it down there every evening, and nobody is down there."
  },
  "note_well": {
   "who": "At the village well",
@@ -461,27 +461,27 @@
  },
  "wick_chapel": {
   "who": "Abel Wick",
-  "text": "It's below. It went down through the floor on the evening it all began. She has sat by it ever since, and won't let it out."
+  "text": "It's below, the table. It went down through the floor on the evening it all began. She has sat at it ever since, and won't have it laid for anybody else."
  },
- "wick_rung": {
+ "wick_laid": {
   "who": "Abel Wick",
-  "text": "Three of them. I heard three. I've waited so long to have to count."
+  "text": "Three of them. I saw three light up, one after the other. I've waited so long to have to count."
  },
- "ring": {
+ "table": {
   "who": "",
-  "text": "The Drowned Bell"
+  "text": "The Drowned Table"
  },
- "ring_do": {
+ "table_do": {
   "who": "",
-  "text": "Ring it at the lowest water, and she will come"
+  "text": "Pour at the lowest water, and she will come"
  },
  "nun": {
   "who": "A chapel sister",
-  "text": "I was to ring for the drowned. Then I was one. It is an awkward position, but somebody has to hold the rope."
+  "text": "I was to lay for the drowned. Then I was one. It is an awkward position, but somebody has to hold the spoon."
  },
  "nun_after": {
   "who": "A chapel sister",
-  "text": "You can let go of the rope now, they said. I had forgotten that one can."
+  "text": "You can put the spoon down now, they said. I had forgotten that one can."
  },
  "note_pew": {
   "who": "Carved into a bench",
@@ -503,13 +503,13 @@
   "who": "Brother Osk",
   "text": "It has not finished growing. Nor have you. That was meant kindly."
  },
- "clapper": {
+ "cup": {
   "who": "",
-  "text": "The Third Clapper"
+  "text": "The Third Cup"
  },
- "clapper_do": {
+ "cup_do": {
   "who": "",
-  "text": "It lies where she lay. Take it up, and the bell can answer"
+  "text": "It lies where she lay. Take it up, and her table can be laid"
  },
  "tamsin_three": {
   "who": "Tamsin Vane",
@@ -541,7 +541,7 @@
  },
  "maud_day_2": {
   "who": "Maud Tallow",
-  "text": "Wat's still down there with his light. I heard the bell, and I thought: he has heard it, too."
+  "text": "Wat's still down there with his light. I saw the tables light up, and I thought: he has seen it, too."
  },
  "novice_day": {
   "who": "A novice",

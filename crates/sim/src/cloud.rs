@@ -37,7 +37,7 @@ pub struct Cloud {
     pub damage: f32,
     pub flash: f32,
     pub seeks: Option<PlayerId>,
-    /// Scattered by a Toll until then: hurts nobody.
+    /// Scattered by a Pouring until then: hurts nobody.
     pub stunned: u32,
 }
 

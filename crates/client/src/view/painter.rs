@@ -9,9 +9,11 @@ use serde::Deserialize;
 mod land;
 use land::off_rect;
 mod shore;
+mod wild;
 pub use land::{Land, OVER};
 use shore::Levels;
 pub use shore::{Shore, TH, TW};
+use wild::Wild;
 
 /// size of a square in pixels of the low resolution: 6 m by 6.25 m
 pub const W: usize = 276;
@@ -106,6 +108,62 @@ pub struct Path {
     width: f32,
 }
 
+/// Where feet go: there the floor is pale and smooth, and nothing grows. Everywhere on such a map the joints wander, and here and there something has
+/// sunk in or cracked.
+#[derive(Deserialize, Clone, Debug)]
+pub struct Worn {
+    /// middle line and breadth
+    #[serde(default)]
+    lines: Vec<(Vec<[f32; 2]>, f32)>,
+    /// where one stands: middle, radius
+    #[serde(default)]
+    spots: Vec<[f32; 3]>,
+}
+impl Worn {
+    /// Only what can be seen in this rectangle: a large map has many ways.
+    fn near(&self, lo: [f32; 2], hi: [f32; 2]) -> Self {
+        let touches = |p: &[f32; 2], r: f32| {
+            p[0] + r > lo[0] && p[0] - r < hi[0] && p[1] + r > lo[1] && p[1] - r < hi[1]
+        };
+        let mut lines = vec![];
+        for (l, wide) in &self.lines {
+            // (in pieces: of a long way only some are near)
+            for p in l.windows(2) {
+                let (a, b) = (p[0], p[1]);
+                let middle = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
+                let half = (a[0] - b[0]).hypot(a[1] - b[1]) * 0.5;
+                if touches(&middle, half + wide * 0.5) {
+                    lines.push((p.to_vec(), *wide));
+                }
+            }
+        }
+        let spots = self.spots.iter().filter(|s| touches(&[s[0], s[1]], s[2]));
+        Self {
+            lines,
+            spots: spots.copied().collect(),
+        }
+    }
+    /// 0 never trodden .. 1 in the middle of the way
+    fn at(&self, x: f32, z: f32) -> f32 {
+        let to = |a: [f32; 2], b: [f32; 2]| {
+            let (ex, ez) = (b[0] - a[0], b[1] - a[1]);
+            let l = (ex * ex + ez * ez).max(1e-9);
+            let t = (((x - a[0]) * ex + (z - a[1]) * ez) / l).clamp(0.0, 1.0);
+            (a[0] + ex * t - x).hypot(a[1] + ez * t - z)
+        };
+        let lines = self.lines.iter().map(|(l, wide)| {
+            let d = l
+                .windows(2)
+                .map(|p| to(p[0], p[1]))
+                .fold(f32::MAX, f32::min);
+            1.0 - d / (wide * 0.5)
+        });
+        let spots = self.spots.iter();
+        let spots = spots.map(|[a, b, r]| 1.0 - (x - a).hypot(z - b) / r);
+        lines.chain(spots).fold(0.0, f32::max)
+    }
+}
+
 /// What `area.json` says about the ground.
 #[derive(Deserialize, Clone, Debug, Default)]
 pub struct Recipe {
@@ -126,6 +184,12 @@ pub struct Recipe {
     ground: Vec<Patch>,
     #[serde(default)]
     paths: Vec<Path>,
+    /// a floor that people have walked on for a few hundred years; maps without it are painted as ever
+    #[serde(default)]
+    worn: Option<Worn>,
+    /// so many steps lighter than elsewhere is what is laid and strewn here: slabs, cobbles, gravel
+    #[serde(default)]
+    pale: f32,
     /// what is solid in the middle of the ground
     #[serde(default)]
     holes: Vec<Vec<[f32; 2]>>,
@@ -145,6 +209,9 @@ pub struct Recipe {
     /// fields by daylight
     #[serde(default)]
     land: Option<Land>,
+    /// what grows under the night sky
+    #[serde(default)]
+    wild: Option<Wild>,
     /// ground that the sea comes over
     #[serde(default)]
     shore: Option<Shore>,
@@ -213,6 +280,8 @@ struct Layer {
     /// outline, or the middle line if there is a thickness
     line: Vec<[f32; 2]>,
     thick: Option<f32>,
+    /// the pieces of a line that matter here, if not all of them do
+    near: Option<Vec<[[f32; 2]; 2]>>,
     lo: [f32; 2],
     hi: [f32; 2],
 }
@@ -226,10 +295,33 @@ impl Layer {
             hi: [far(0, 1.0) + r, far(1, 1.0) + r],
             line,
             thick,
+            near: None,
         }
+    }
+    /// From now on `off` is only asked for places in this rectangle, and whatever is more than `reach` is as good as far away.
+    fn keep_near(&mut self, lo: [f32; 2], hi: [f32; 2], reach: f32) {
+        let Some(w) = self.thick.filter(|_| self.line.len() > 1) else {
+            return;
+        };
+        let far = reach + w * 0.5;
+        let near = |i: usize, a: &[f32; 2], b: &[f32; 2]| {
+            a[i].min(b[i]) - far <= hi[i] && a[i].max(b[i]) + far >= lo[i]
+        };
+        let all = self.line.windows(2).map(|p| [p[0], p[1]]);
+        let some = all.filter(|[a, b]| near(0, a, b) && near(1, a, b));
+        self.near = Some(some.collect());
     }
     /// Metres to its edge, negative inside.
     fn off(&self, x: f32, z: f32) -> f32 {
+        let to = |a: [f32; 2], b: [f32; 2]| {
+            let (ex, ez) = (b[0] - a[0], b[1] - a[1]);
+            let l = (ex * ex + ez * ez).max(1e-9);
+            let t = (((x - a[0]) * ex + (z - a[1]) * ez) / l).clamp(0.0, 1.0);
+            (a[0] + ex * t - x).hypot(a[1] + ez * t - z)
+        };
+        if let (Some(near), Some(w)) = (&self.near, self.thick) {
+            return near.iter().fold(f32::MAX, |d, p| d.min(to(p[0], p[1]))) - w * 0.5;
+        }
         let n = self.line.len();
         let (mut d, mut inside) = (f32::MAX, false);
         for i in 0..n {
@@ -238,9 +330,7 @@ impl Layer {
                 break;
             }
             let (ex, ez) = (b[0] - a[0], b[1] - a[1]);
-            let l = (ex * ex + ez * ez).max(1e-9);
-            let t = (((x - a[0]) * ex + (z - a[1]) * ez) / l).clamp(0.0, 1.0);
-            d = d.min((a[0] + ex * t - x).hypot(a[1] + ez * t - z));
+            d = d.min(to(a, b));
             if (a[1] > z) != (b[1] > z) && x < ex * (z - a[1]) / ez + a[0] {
                 inside = !inside;
             }
@@ -268,6 +358,12 @@ pub struct Inks {
     pub gold: u8,
 }
 
+/// The tone of what feet have polished: about `to`, paler than it was, and all of it alike.
+fn trod(l: f32, way: f32, to: f32) -> f32 {
+    let pale = to + (l - 2.6) * 0.45;
+    let way = (way * 3.0).ceil() / 3.0;
+    l + (pale - l) * way
+}
 fn hash(a: u32, b: i32, c: i32, d: u32) -> u32 {
     let mut h = a ^ 0x9E37_79B9;
     for x in [b as u32, c as u32, d] {
@@ -527,6 +623,8 @@ struct Canvas<'a> {
     rich: Vec<f32>,
     /// the ramp that grass has here by day
     tone_grass: u8,
+    /// how trodden a pixel is, 0..1, and how far the joints have wandered there, in pixels across and down (nothing on a map that is not `worn`)
+    worn: Vec<(f32, f32, f32)>,
     /// carpets lie on top of whatever floor there is: pixel, ramp, step
     cloth: Vec<(usize, u8, f32)>,
 }
@@ -620,6 +718,8 @@ fn clean(m: &mut [bool], k: usize, times: usize) {
     }
 }
 
+/// So many pixels at most a joint strays from its line on a worn floor.
+const WANDER: f32 = 11.0;
 const KINDS: [&str; 6] = ["slab", "cobble", "garden", "ledger", "plank", "tile"];
 const PLANK: usize = 4;
 const TILE: usize = 5;
@@ -672,6 +772,15 @@ impl Painter {
                 _ => "",
             };
         }
+        let (x, z) = if self.recipe.worn.is_some() {
+            // (one floor does not end at the other as if cut with a knife)
+            (
+                x + (luck - 0.5) * 1.1,
+                z + ((luck * 7.3).fract() - 0.5) * 0.8,
+            )
+        } else {
+            (x, z)
+        };
         self.court(x, z).map_or(
             "slab",
             |c| if c.floor.is_empty() { "slab" } else { &c.floor },
@@ -695,9 +804,11 @@ impl Painter {
                 floor.push(lit[k]);
             }
         }
+        let wild = self.recipe.wild.as_ref();
         Painted {
             floor,
             air: self.air(&c, sx, sz),
+            cards: wild.map_or_else(Vec::new, |w| c.undergrowth(w, sx, sz)),
             ..Painted::default()
         }
     }
@@ -949,12 +1060,31 @@ impl Painter {
             near: vec![],
             rich: vec![],
             tone_grass: 0,
+            worn: vec![],
             cloth: vec![],
         };
         for j in 0..BH {
             for i in 0..BW {
                 c.s.push(self.field.smooth(c.x(i), c.z(j)));
             }
+        }
+        if let Some(w) = &self.recipe.worn {
+            let drift = noise(gx, gy, 130.0, seed ^ 0xA100, 2);
+            let sway = noise(gx, gy, 170.0, seed ^ 0xB200, 2);
+            let w = w.near([c.x(0), c.z(0)], [c.x(BW - 1), c.z(BH - 1)]);
+            c.worn = (0..BW * BH)
+                .map(|k| {
+                    let much = w.at(c.x(k % BW), c.z(k / BW));
+                    // (its edge frays)
+                    let fray = (c.n2[k] - 0.5) * 0.5 + (c.n1[k] - 0.5) * 0.5;
+                    let much = ((much + fray) * 2.0).clamp(0.0, 1.0) * f32::from(much > 0.0);
+                    (
+                        much,
+                        (sway[k] - 0.5) * 2.0 * WANDER,
+                        (drift[k] - 0.5) * 2.0 * WANDER * 0.64,
+                    )
+                })
+                .collect();
         }
         c
     }
@@ -1120,6 +1250,7 @@ impl Canvas<'_> {
             })
             .collect();
         let ink = self.p.ink;
+        let pale = self.p.recipe.pale;
         let seed = self.p.recipe.seed;
         let mut lush: Vec<bool> = (0..BW * BH)
             .map(|k| self.n2[k] + 0.35 * self.n3[k] + (self.rich[k] - 0.5) * 0.9 > 0.70)
@@ -1176,10 +1307,10 @@ impl Canvas<'_> {
                         let big = 0.5 + 2.3 * h(35) - if d > -0.3 { 0.8 } else { 0.0 };
                         if dx.hypot(dy * 1.5) < big {
                             let lit = if dy < -0.4 { 0.9 } else { 0.0 };
-                            (ink.stone, 2.1 + 1.2 * h(36) + lit, 0)
+                            (ink.stone, 2.1 + 1.2 * h(36) + lit + pale, 0)
                         } else {
                             let deep = if self.n2[k] > 0.5 { 2.5 } else { 2.0 };
-                            (ink.earth, deep, 0)
+                            (ink.earth, deep + pale * 0.6, 0)
                         }
                     }
                     (Kind::Water, _) => (ink.water, 1.6, 255),
@@ -1269,8 +1400,8 @@ impl Canvas<'_> {
                         }
                     }
                     (Kind::Mud, d) => {
-                        let l = 3.4 + (self.n3[k] - 0.5) * 2.2 + (self.n2[k] - 0.5) * 1.6;
-                        (ink.earth, if d > -0.2 { l + 1.0 } else { l.max(2.3) }, 128)
+                        let l = 3.75 + (self.n3[k] - 0.5) * 2.6 + (self.n2[k] - 0.5) * 2.2;
+                        (ink.earth, if d > -0.2 { l + 1.0 } else { l.max(3.05) }, 128)
                     }
                     // trodden: pale and bare in the middle, darker towards the grass; under laid stones it is dark
                     (kind, d) => {
@@ -1287,7 +1418,7 @@ impl Canvas<'_> {
                         // an open place, not a way: hollows and backs in soft steps, clods, grass that comes in from the rim
                         if !laid && middle.is_none() {
                             let land = self.n1[k] * 0.55 + self.n2[k] * 0.30 + self.n3[k] * 0.22;
-                            l = 2.9 + ((land - 0.34) * 7.0).clamp(0.0, 3.0);
+                            l = 3.05 + ((land - 0.36) * 7.0).clamp(0.0, 2.8);
                             let g = grain(5, 3, 48);
                             if g < 0.07 {
                                 l += if gy.rem_euclid(3) == 0 { 1.5 } else { -0.8 };
@@ -1383,16 +1514,26 @@ impl Canvas<'_> {
         (ramp, l, 0)
     }
 
+    /// How far a joint has wandered here, in pixels, and how trodden it is (0 on every floor that is not worn).
+    fn strays(&self, k: usize) -> (f32, f32) {
+        self.worn.get(k).map_or((0.0, 0.0), |w| (w.1, w.2))
+    }
+    fn trodden(&self, k: usize) -> f32 {
+        self.worn.get(k).map_or(0.0, |w| w.0)
+    }
     /// A stone with worn corners.
     fn block(&self, a: [f32; 4], round: f32, ragged: f32) -> Option<Mask> {
-        let r = self.part(a[0], a[1], a[2], a[3])?;
+        let more = if self.worn.is_empty() { 0.0 } else { WANDER };
+        let (mx, mz) = (more / PX, more * 0.64 / PZ);
+        let r = self.part(a[0] - mx, a[1] - mz, a[2] + mx, a[3] + mz)?;
         let to = |x: f32, z: f32| (x * PX - self.gx as f32, z * PZ - self.gy as f32);
         let ((x0, y0), (x1, y1)) = (to(a[0], a[1]), to(a[2], a[3]));
         let (mx, my) = ((x0 + x1) * 0.5, (y0 + y1) * 0.5);
         let c = round * PX;
         Some(self.mask(r, |i, j| {
-            let qx = (i as f32 + 0.5 - mx).abs() - (x1 - x0) * 0.5 + c;
-            let qy = (j as f32 + 0.5 - my).abs() - (y1 - y0) * 0.5 + c * 0.64;
+            let (dx, dy) = self.strays(j * BW + i);
+            let qx = (i as f32 + 0.5 + dx - mx).abs() - (x1 - x0) * 0.5 + c;
+            let qy = (j as f32 + 0.5 + dy - my).abs() - (y1 - y0) * 0.5 + c * 0.64;
             qx.max(0.0).hypot(qy.max(0.0) / 0.64) <= c + (self.n3[j * BW + i] - 0.5) * ragged * PX
         }))
     }
@@ -1423,12 +1564,15 @@ impl Canvas<'_> {
                     continue;
                 }
                 let k = j * BW + i;
+                let way = self.trodden(k);
+                let l0 = if way > 0.0 { trod(l0, way, 4.1) } else { l0 };
+                let (moss, rim) = (moss * (1.0 - way), rim * (1.0 - 0.45 * way));
                 let mut l = l0;
                 let g = blot(i, j);
                 if g > 0.74 {
-                    l += 0.8;
+                    l += 0.8 * (1.0 - 0.6 * way);
                 } else if g < 0.26 {
-                    l -= 0.8;
+                    l -= 0.8 * (1.0 - 0.6 * way);
                 }
                 if !(has(i, j, 0, -1) && has(i, j, -1, 0)) {
                     l = l0 + 1.35 * rim;
@@ -1461,7 +1605,13 @@ impl Canvas<'_> {
         let mut r = Dice(seed | 1);
         let (knot, high) = (x + w * r.range(0.2, 0.8), r.range(0.25, 0.75));
         let knotty = r.unit() < 0.45;
-        let tall = (m.y.end - m.y.start).max(1) as f32;
+        // (on a worn floor the mask is taller than the board, which lies aslant in it)
+        let first = if self.worn.is_empty() {
+            0.0
+        } else {
+            (WANDER * 0.64).floor()
+        };
+        let tall = (m.y.end - m.y.start).max(1) as f32 - 2.0 * first;
         for j in m.y.clone() {
             for i in m.x.clone() {
                 if !m.has(i as i32, j as i32) {
@@ -1469,7 +1619,9 @@ impl Canvas<'_> {
                 }
                 let k = j * BW + i;
                 let at = self.x(i);
-                let row = (j - m.y.start) as f32;
+                let row = (j - m.y.start) as f32 + self.strays(k).1.round() - first;
+                let way = self.trodden(k);
+                let l0 = if way > 0.0 { trod(l0, way, 3.5) } else { l0 };
                 // each line of grain goes on for a hand or two and bends round the knot
                 let (dx, dy) = ((at - knot) * 9.0, row - tall * high);
                 let bend = if knotty {
@@ -1481,13 +1633,14 @@ impl Canvas<'_> {
                 let piece = (at * 2.6 + line as f32 * 0.37).floor() as i32;
                 let g = hash(seed, line, piece, 9) as f32 / u32::MAX as f32;
                 let mut l = l0
-                    + if g > 0.80 {
-                        0.7
-                    } else if g < 0.24 {
-                        -0.7
-                    } else {
-                        0.0
-                    };
+                    + (1.0 - 0.5 * way)
+                        * if g > 0.80 {
+                            0.7
+                        } else if g < 0.24 {
+                            -0.7
+                        } else {
+                            0.0
+                        };
                 if knotty && dx.hypot(dy * 0.8) < 1.3 {
                     l = l0 - 1.3;
                 }
@@ -1505,6 +1658,44 @@ impl Canvas<'_> {
                 self.ramp[k] = self.p.ink.wood;
                 self.wet[k] = 0;
                 self.lev[k] = l;
+            }
+        }
+    }
+    /// What has sunk in lies in the shade of its neighbours: dark along its upper edge, `n` pixels deep, and its lower edge catches the light.
+    fn sink(&mut self, m: &Mask, n: i32) {
+        for j in m.y.clone() {
+            for i in m.x.clone() {
+                let (x, y) = (i as i32, j as i32);
+                if !m.has(x, y) {
+                    continue;
+                }
+                let k = j * BW + i;
+                let under = (1..=n).find(|d| !m.has(x, y - d) || !m.has(x - d, y));
+                self.lev[k] = match under {
+                    Some(d) => self.lev[k].min(0.3 + 0.35 * d as f32),
+                    None if !m.has(x, y + 1) => self.lev[k] + 1.3,
+                    None => self.lev[k] - 0.5,
+                };
+            }
+        }
+    }
+    /// A board that has split along its grain and lost a piece: one looks down between the joists.
+    fn split(&mut self, m: &Mask, seed: u32, at: f32) {
+        let mut r = Dice::new(seed, 5, 5, 92);
+        let half = r.range(0.10, 0.38);
+        let thick = r.range(1.0, 3.6);
+        for j in m.y.clone() {
+            for i in m.x.clone() {
+                let k = j * BW + i;
+                let u = (self.x(i) - at) / half;
+                let y = j as f32 - (m.y.start + m.y.end) as f32 * 0.5 + self.strays(k).1;
+                // (wide in the middle, splinters towards both ends)
+                let wide = thick * (1.0 - u.abs()) + 2.5 * (self.n3[k] - 0.5);
+                if u.abs() < 1.0 && y.abs() < wide && m.has(i as i32, j as i32) {
+                    self.lev[k] = 0.1;
+                } else if u.abs() < 1.0 && y > 0.0 && y < wide + 1.2 && m.has(i as i32, j as i32) {
+                    self.lev[k] = (self.lev[k] + 1.1).min(5.0);
+                }
             }
         }
     }
@@ -1594,7 +1785,10 @@ impl Canvas<'_> {
             v.iter_mut().for_each(|q| *q *= STRIP / all);
             v
         };
-        let (rows, wide): (&[f32], &[f32]) = if kind == PLANK {
+        let worn = self.p.recipe.worn.is_some();
+        let (rows, wide): (&[f32], &[f32]) = if kind == PLANK && worn {
+            (&[0.23, 0.29, 0.36, 0.44], &[0.9, 1.6, 2.3, 3.4])
+        } else if kind == PLANK {
             (&[0.26, 0.30, 0.34], &[1.5, 2.1, 2.8, 3.4])
         } else if kind == TILE {
             (&[0.36], &[0.36])
@@ -1604,6 +1798,8 @@ impl Canvas<'_> {
             (&[0.66, 0.78, 0.92], &[0.72, 0.95, 1.2, 1.5])
         };
         let strip = |x: f32| (x / STRIP).floor() as i32;
+        // (a stone whose joints wander may reach in from outside)
+        let more = if worn { WANDER / PX } else { 0.0 };
         for a in strip(z0 - 1.0)..=strip(z1 + 1.0) {
             let mut z = a as f32 * STRIP;
             for (n, h) in deal(&mut Dice::new(seed, a, 0, 1), rows)
@@ -1612,7 +1808,7 @@ impl Canvas<'_> {
             {
                 let top = z;
                 z += h;
-                if top > z1 || z < z0 {
+                if top > z1 + more || z < z0 - more {
                     continue;
                 }
                 let row = a * 64 + n as i32;
@@ -1623,7 +1819,7 @@ impl Canvas<'_> {
                     for (i, w) in line.into_iter().enumerate() {
                         let left = x;
                         x += w;
-                        if left > x1 || x < x0 {
+                        if left > x1 + more || x < x0 - more {
                             continue;
                         }
                         let id = hash(seed, row, b * 64 + i as i32, 4);
@@ -1646,6 +1842,14 @@ impl Canvas<'_> {
         }
         let gap = r.unit();
         let mossy = r.unit();
+        let worn = p.recipe.worn.is_some();
+        // On a worn floor one in nine has sunk in, and one in seven is broken. (Dice of its own: the others lie as they ever did.)
+        let fate = if worn {
+            Dice::new(id, 7, 7, 91).unit()
+        } else {
+            1.0
+        };
+        let (sunk, broken) = (fate < 0.11, (0.11..0.25).contains(&fate));
         match kind {
             TILE => {
                 if gap > 0.05
@@ -1683,7 +1887,13 @@ impl Canvas<'_> {
                 let to = [x + 0.012, z + 0.012, x + w - 0.012, z + h - 0.012];
                 if let Some(m) = self.block(to, 0.015, 0.008) {
                     let l = r.pick(&[2.2, 2.6, 2.6, 3.0, 3.4]);
-                    self.board(&m, l, id, [x, w]);
+                    self.board(&m, if sunk { l - 0.9 } else { l }, id, [x, w]);
+                    if sunk {
+                        self.sink(&m, 3);
+                    }
+                    if broken {
+                        self.split(&m, id, x + w * r.range(0.25, 0.75));
+                    }
                 }
             }
             1 => {
@@ -1694,8 +1904,11 @@ impl Canvas<'_> {
                         0.03,
                     )
                 {
-                    let l = r.pick(&[1.7, 2.1, 2.5, 3.0]);
+                    let l = r.pick(&[1.7, 2.1, 2.5, 3.0]) + p.recipe.pale;
                     self.lay(&m, l, id, if mossy < 0.5 { 0.35 } else { 0.0 }, 0.9);
+                    if sunk {
+                        self.sink(&m, 2);
+                    }
                 }
             }
             2 => {
@@ -1722,9 +1935,12 @@ impl Canvas<'_> {
                         0.05,
                     )
                 {
-                    let l = r.pick(&[2.1, 2.5, 2.5, 2.9, 3.3]);
+                    let l = r.pick(&[2.1, 2.5, 2.5, 2.9, 3.3]) + p.recipe.pale;
                     self.lay(&m, l, id, if mossy < 0.4 { 0.5 } else { 0.12 }, 1.0);
-                    if r.unit() < 0.24 {
+                    if sunk {
+                        self.sink(&m, 4);
+                    }
+                    if r.unit() < 0.24 || broken {
                         let at = self.i(x + w * r.range(0.25, 0.75));
                         let lean = r.range(-0.7, 0.7);
                         self.crack(&m, at, self.j(z + 0.05), lean, 60, id);
@@ -1869,7 +2085,8 @@ impl Canvas<'_> {
         clean(&mut g, 3, 2);
         for k in 0..BW * BH {
             let boards = |r: &[f32; 4]| off_rect(r, self.x(k % BW), self.z(k / BW)) < 0.6;
-            if self.s[k] <= -3.2 || self.ramp[k] == ink.wood || rooms.iter().any(boards) {
+            let bare = self.trodden(k) > 0.3;
+            if bare || self.s[k] <= -3.2 || self.ramp[k] == ink.wood || rooms.iter().any(boards) {
                 continue;
             }
             if e[k] {
@@ -1921,7 +2138,10 @@ impl Canvas<'_> {
         let ink = self.p.ink;
         // (Where one may grow is asked of the bare ground: what the neighbours have drawn must not decide it, they differ from square to square.)
         let bare: Vec<bool> = (0..BW * BH)
-            .map(|k| self.ramp[k] == ink.moss || (self.lev[k] < 1.0 && self.ramp[k] != ink.wood))
+            .map(|k| {
+                (self.ramp[k] == ink.moss || (self.lev[k] < 1.0 && self.ramp[k] != ink.wood))
+                    && self.trodden(k) < 0.3
+            })
             .collect();
         for (a, b) in round(sx, sz) {
             let mut r = Dice::new(self.p.recipe.seed, a, b, 50);
@@ -2143,7 +2363,8 @@ impl Canvas<'_> {
                 let x = (a as f32 + r.unit()) * WIDE;
                 let z = (b as f32 + r.unit()) * DEEP;
                 let (rx, rz) = (r.range(0.7, 1.7), r.range(0.35, 0.65));
-                if p.field.at(x, z) > 0.0 {
+                let inside = || p.recipe.worn.is_some() && p.style(x, z, 0.5) == "plank";
+                if p.field.at(x, z) > 0.0 && !inside() {
                     all.push([x, z, rx, rz]);
                 }
             }
@@ -2184,17 +2405,21 @@ impl Canvas<'_> {
             // (boards stay dry)
             *w &= *r != p.ink.wood;
         }
+        // (what stands under water already has no edge of its own)
+        let old: Vec<bool> = self.ramp.iter().map(|r| *r == p.ink.water).collect();
         for k in 0..BW * BH {
-            if !wa[k] {
+            if !wa[k] || old[k] {
                 continue;
             }
             self.ramp[k] = p.ink.water;
             self.wet[k] = 255;
-            let there = |o: Option<usize>| o.is_none_or(|q| wa.get(q).is_none_or(|x| *x));
+            let there = |o: Option<usize>| o.is_none_or(|q| wa.get(q).is_none_or(|x| *x) || old[q]);
             self.lev[k] = if !there(k.checked_sub(BW)) {
                 0.4
             } else if !there(k.checked_add(BW)) {
-                3.6
+                4.8
+            } else if !there(k.checked_add(2 * BW)) {
+                2.8
             } else {
                 1.6
             };
@@ -2311,11 +2536,59 @@ mod tests {
 
     /// What two neighbours paint on both sides of their common edge has to be the same picture.
     #[test]
+    fn a_line_cut_to_its_surroundings_is_as_far_as_before() {
+        let line: Vec<_> = (0..200)
+            .map(|i| i as f32 * 0.7)
+            .map(|x| [x, 20.0 + 9.0 * (x * 0.2).sin()])
+            .collect();
+        let all = Layer::new("earth", line.clone(), Some(3.0));
+        let mut cut = Layer::new("earth", line, Some(3.0));
+        cut.keep_near([40.0, 10.0], [46.0, 16.0], 9.0);
+        assert!(cut.near.as_ref().unwrap().len() < 80);
+        let mut close = 0;
+        for i in 0..=60 {
+            for j in 0..=60 {
+                let (x, z) = (40.0 + i as f32 * 0.1, 10.0 + j as f32 * 0.1);
+                assert_eq!(all.off(x, z).min(9.0), cut.off(x, z).min(9.0));
+                close += u32::from(all.off(x, z) < 9.0);
+            }
+        }
+        assert!(close > 1000, "{close}");
+        // Far from everything: as far as one likes, and no crash.
+        cut.keep_near([0.0, 500.0], [6.0, 506.0], 9.0);
+        assert!(cut.off(3.0, 503.0) > 9.0);
+    }
+
+    /// Feet make a floor pale and smooth where they go, and a map that says nothing of them is painted as if nobody had thought of it.
+    #[test]
+    fn where_people_walk_the_floor_is_pale() {
+        const ROOM: &str =
+            r#"{"seed": 7, "courts": [{"rect": [-9, -9, 9, 14], "floor": "KIND"}] WORN}"#;
+        for kind in ["slab", "cobble", "plank"] {
+            let on = |worn: &str| of(&ROOM.replace("KIND", kind).replace("WORN", worn));
+            let (old, nobody) = (on(""), on(r#", "worn": null"#));
+            assert_eq!(old.paint(0, 0).floor, nobody.paint(0, 0).floor);
+            let new =
+                on(r#", "worn": {"lines": [[[[-9, 2], [9, 2]], 2.0]], "spots": [[2, 4.6, 0.8]]}"#);
+            let c = new.canvas(0, 0);
+            let mean = |z: f32| {
+                let (a, b) = (c.j(z - 0.3) as usize, c.j(z + 0.3) as usize);
+                let l = &c.lev[a * BW..b * BW];
+                l.iter().sum::<f32>() / l.len() as f32
+            };
+            let (way, beside) = (mean(2.0), mean(0.3));
+            assert!(way > beside + 0.4, "{kind}: {way:.2} and {beside:.2}");
+        }
+    }
+
+    #[test]
     fn squares_meet_without_a_seam() {
         const NEAR: i32 = 6;
         let fields = Painter::of_area("rowanfall");
         let sea = Painter::of_area("saltmere");
-        for p in [painter(), of(OPEN), fields, sea] {
+        let worn = Painter::of_area("gatehouse");
+        assert!(worn.recipe.worn.is_some());
+        for p in [painter(), worn, of(OPEN), fields, sea] {
             let canvas = |x, z| match (&p.recipe.land, &p.recipe.shore, &p.levels) {
                 (Some(l), ..) => p.by_day(l, x, z),
                 (_, Some(s), Some(l)) => p.at_the_sea(s, l, x, z),
@@ -2353,6 +2626,42 @@ mod tests {
 
     /// `cargo test --release -- --ignored --nocapture how_long`
     #[test]
+    #[ignore = "only prints a number for each map: the same before and after a change, if no pixel is another"]
+    fn what_is_painted() {
+        use std::hash::{DefaultHasher, Hash, Hasher};
+        for name in [
+            "rowanfall",
+            "drove_road",
+            "orchards",
+            "mill_brook",
+            "threshing_hill",
+            "rookery",
+            "cloister",
+            "graveyard",
+            "scriptorium",
+            "undercroft",
+            "high_table",
+            "almonry",
+            "lych_lane",
+            "rowan_inn",
+            "root_cellar",
+            "hollow_elm",
+            "tithe_barn",
+            "saltmere",
+        ] {
+            let p = Painter::of_area(name);
+            let mut h = DefaultHasher::new();
+            for z in -3..22 {
+                for x in -3..24 {
+                    let b = p.paint(x, z);
+                    (b.floor, b.air, b.cards).hash(&mut h);
+                }
+            }
+            println!("{name}: {:016x}", h.finish());
+        }
+    }
+
+    #[test]
     #[ignore = "only prints times"]
     fn how_long_it_takes() {
         // time this thread has really worked, whatever else the machine does (Linux)
@@ -2364,7 +2673,14 @@ mod tests {
                 .unwrap_or(0.0)
                 / 1e6
         };
-        for name in ["cloister", "graveyard", "rowanfall", "saltmere"] {
+        for name in [
+            "cloister",
+            "graveyard",
+            "rowanfall",
+            "orchards",
+            "mill_brook",
+            "saltmere",
+        ] {
             let t = cpu();
             let p = Painter::of_area(name);
             println!("{name}: to begin with {:.1} ms", cpu() - t);

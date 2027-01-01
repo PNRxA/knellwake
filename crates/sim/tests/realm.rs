@@ -31,6 +31,12 @@ fn two_groups_of_friends_in_two_areas_at_once() {
     t.run(0.2, |_| false);
     assert_eq!([0, 1, 2, 3].map(|i| area(&t, i)), [1, 1, 2, 2]);
     t.run(60.0, |_| false);
+    // (How long two need for the first group is another matter: `slow.rs`.)
+    t.run(120.0, |t| {
+        t.players
+            .iter()
+            .all(|p| p.mirror.realm.iter().all(|a| a.cleared != 0))
+    });
     for (i, p) in t.players.iter().enumerate() {
         let here = if i < 2 { 1 } else { 2 };
         assert_eq!(p.mirror.area.area, here);
@@ -57,7 +63,7 @@ fn two_groups_of_friends_in_two_areas_at_once() {
     let foes = t.world.foes(1).iter().filter(|f| !f.elite && f.def == 0);
     for f in foes {
         assert!(
-            (f.hp_max / c.foes[0].hp - 1.35).abs() < 0.01,
+            (f.hp_max / c.foes[0].hp - 1.85).abs() < 0.01,
             "{}",
             f.hp_max
         );
@@ -145,7 +151,7 @@ fn a_harder_night_begins_anew_for_everybody() {
             (p.mirror.tier, p.mirror.area.area, p.mirror.area.cleared),
             (2, 1, 0)
         );
-        assert_eq!(p.mirror.foe_level(&c), 1 + c.growth.tiers[2].levels);
+        assert_eq!(p.mirror.foe_level(&c), c.growth.tiers[2].level(1));
         assert!(p.hero.pos.dist(c.areas[0].def.start) < 3.0);
     }
     assert!(

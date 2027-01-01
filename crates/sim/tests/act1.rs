@@ -51,16 +51,16 @@ fn hit(t: &mut Table, enemy: EnemyId, damage: u16) {
     t.world.handle(PlayerId(0), hit);
 }
 
-fn toll(t: &mut Table) {
+fn pour(t: &mut Table) {
     let pos = t.players[0].hero.pos.into();
-    let ring = ClientMsg::Toll {
+    let pour = ClientMsg::Pour {
         pos,
         radius: 48,
         damage: 1,
         crack: 90,
         small: false,
     };
-    t.world.handle(PlayerId(0), ring);
+    t.world.handle(PlayerId(0), pour);
 }
 
 #[test]
@@ -85,7 +85,7 @@ fn a_novice_fetches_the_next_pack_unless_it_is_caught() {
         };
         assert_eq!(t.run(14.0, up), !caught, "{caught}");
         if !caught {
-            // It rings for as long as its sound lasts.
+            // It stays laid for as long as its sound lasts.
             let heard = &t.players[0].heard;
             assert!(heard.iter().any(|m| matches!(m, ServerMsg::Called { .. })));
             let n = t.content.foe_index("novice").unwrap();
@@ -117,15 +117,15 @@ fn a_grave_gives_gaunts_until_it_is_closed() {
     t.run(2.0, |t| kind(t, "delver")[0].2 != Act::Hidden);
     hit(&mut t, d, 5000);
     assert!(grave(&t).is_none() && kind(&t, "gaunt").len() >= gaunts);
-    // Standing in one closes it, and so does a Toll.
-    for rings in [false, true] {
+    // Standing in one closes it, and so does a Pouring.
+    for pours in [false, true] {
         let at = v2(60.0, 0.0);
         let id = t.world.put(99, "open_grave", at).unwrap();
         let there = |t: &Table| kind(t, "open_grave").iter().any(|x| x.0 == id);
-        if rings {
+        if pours {
             stand(&mut t, at + v2(4.0, 0.0));
             t.run(0.3, |_| false);
-            toll(&mut t);
+            pour(&mut t);
             assert!(!there(&t));
         } else {
             stand(&mut t, at);
@@ -375,8 +375,8 @@ fn all_strike_on_the_beat() {
 }
 
 #[test]
-fn a_toll_into_the_beat_brings_silence() {
-    let mut rung = None;
+fn a_pouring_into_the_beat_brings_silence() {
+    let mut poured = None;
     let (t, said) = concert(30.0, |t| {
         let Some(m) = kind(t, "choirmaster").first().copied() else {
             return;
@@ -386,12 +386,12 @@ fn a_toll_into_the_beat_brings_silence() {
             .foes(99)
             .iter()
             .any(|f| f.id == m.0 && f.attack == 0);
-        if rung.is_none() && t.time > 12.0 && m.2 == Act::Windup && up {
+        if poured.is_none() && t.time > 12.0 && m.2 == Act::Windup && up {
             stand(t, m.1 + v2(-2.0, 0.0));
             // (The world hears of it with the next state.)
             t.run(0.1, |_| false);
             let before: f32 = t.world.foes(99).iter().map(|f| f.hp).sum();
-            toll(t);
+            pour(t);
             // Each turns on another and hits them; nobody gets two.
             t.run(0.2, |_| false);
             let heard = t.players[0].heard.iter();
@@ -406,14 +406,14 @@ fn a_toll_into_the_beat_brings_silence() {
             t.run(0.4, |_| false);
             let after: f32 = t.world.foes(99).iter().map(|f| f.hp).sum();
             assert!(after < before * 0.95, "{before} {after}");
-            rung = Some(t.players[0].mirror.now as u32);
+            poured = Some(t.players[0].mirror.now as u32);
         }
     });
-    let rung = rung.expect("he beats time");
-    let quiet = |s: &&(u8, u8, u32)| s.2 > rung + 1200 && s.2 < rung + 6000 && s.0 != 47;
+    let poured = poured.expect("he beats time");
+    let quiet = |s: &&(u8, u8, u32)| s.2 > poured + 1200 && s.2 < poured + 6000 && s.0 != 47;
     assert_eq!(said.iter().filter(quiet).count(), 0);
     // And then they begin again.
-    assert!(said.iter().any(|s| s.2 > rung + 6000));
+    assert!(said.iter().any(|s| s.2 > poured + 6000));
     assert!(!kind(&t, "choirmaster").is_empty());
 }
 

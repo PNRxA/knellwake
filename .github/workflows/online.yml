@@ -1,0 +1,59 @@
+# Two games find each other by a code over the real online server, as friends at home do. Only by hand, never part of CI or of a
+# release: it needs the server, and that is somebody else's machine.
+#
+# It plays the Linux package of a trial run of release.yml: the address is in it already and stands here nowhere. These logs are
+# public: what the games say goes into files, `smoke.sh` (ONLINE=1) deletes those with a code or an address in them, and only a few
+# kinds of lines are shown. Nothing is uploaded.
+name: Online
+
+on:
+  workflow_dispatch:
+    inputs:
+      run:
+        description: Number of the run of "Release" whose Linux package is played (from its address in the browser)
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: online
+
+jobs:
+  online:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    permissions:
+      contents: read
+      actions: read # for the package of the other run
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: packages-linux-x86_64
+          path: packages
+          run-id: ${{ inputs.run }}
+          github-token: ${{ github.token }}
+      - name: Unpack it
+        run: |
+          sudo apt-get update && sudo apt-get install -y xvfb mesa-vulkan-drivers libvulkan1
+          for Z in packages/*.zip; do unzip -q "$Z" -d game; done
+          G=$(find "$PWD/game" -name knellwake.x86_64 -type f); [ -x "$G" ] && echo "GAME=$G" >> "$GITHUB_ENV"
+      - name: The guest joins by code, is cut off and comes back
+        run: ONLINE=1 RES=640x360 scripts/smoke.sh together out/together > out-together.txt 2>&1
+      - name: They change maps together and come to an end
+        if: ${{ !cancelled() }}
+        run: ONLINE=1 RES=640x360 LIMIT=2400 WALL=2400 scripts/smoke.sh story out/story > out-story.txt 2>&1
+      - name: What they saw
+        if: ${{ !cancelled() }}
+        run: |
+          for F in out/*/*.log; do
+            [ -e "$F" ] || continue; echo "== $F"
+            grep -oE 'SMOKE: (a friend is here|the friend is (lost|back)|left while joining|step [a-z_/]+ done after [0-9]+ s|into [a-z_]+)|SMOKE ok|SMOKE FAILED.{0,200}' "$F" || true
+            # (Only logs without a code or an address are still here. Numbers that look like one are left out all the same.)
+            grep -E -A2 'SCRIPT ERROR|SHADER ERROR|panicked|^ERROR|USER ERROR|no sound:' "$F" | grep -vE 'leaked|still in use|ObjectDB|RID|PagedAllocator|resources still' |
+              sed -E 's/[0-9]+(\.[0-9]+){3}(:[0-9]+)?/(address)/g; s/[A-Za-z2-7]{40,}/(key)/g' | cut -c1-300 | head -12 || true
+          done
+          grep -hE '^(host [0-9]+, guest [0-9]+|deleted, |not heard in |[a-z_]+ failed$|over the real server)' out-*.txt || true

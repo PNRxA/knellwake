@@ -30,6 +30,12 @@ pub const CLOAKS: [u32; 4] = [0xc9242e, 0xf9bb48, 0x8fc4e8, 0xdac79e];
 /// The same, light enough for small numbers.
 pub const STRIKES: [u32; 4] = [0xff6f7c, 0xf9bb48, 0x9fd4f4, 0xf6ecca];
 
+/// The colour of a cloak as words over the floor have it.
+fn light(c: u32) -> u32 {
+    let i = CLOAKS.iter().position(|x| *x == c);
+    i.map_or(c, |i| STRIKES[i])
+}
+
 pub fn col(c: u32, a: f32) -> Color {
     let f = |s: u32| ((c >> s) & 255) as f32 / 255.0;
     Color::from_rgba(f(16), f(8), f(0), a)
@@ -55,6 +61,8 @@ pub enum Op {
     Icon(Rect2, Rect2, Color),
     Picture(Rect2, Rect2),
     Chart(Rect2, Rect2),
+    /// Of those in `talk::PORTRAITS`: to here, from there.
+    Portrait(usize, Rect2, Rect2),
 }
 
 /// Seconds that a task is explained after each change.
@@ -78,6 +86,7 @@ pub struct KnellCanvas {
     icons: Option<Gd<ImageTexture>>,
     picture: Option<Gd<ViewportTexture>>,
     chart: Option<Gd<ImageTexture>>,
+    portraits: Vec<Gd<ImageTexture>>,
     base: Base<Node2D>,
 }
 #[godot_api]
@@ -85,7 +94,7 @@ impl INode2D for KnellCanvas {
     fn draw(&mut self) {
         let ops = std::mem::take(&mut self.ops);
         let (font, icons, pic) = (self.font.clone(), self.icons.clone(), self.picture.clone());
-        let chart = self.chart.clone();
+        let (chart, portraits) = (self.chart.clone(), self.portraits.clone());
         let mut b = self.base_mut();
         for o in ops {
             match o {
@@ -107,6 +116,11 @@ impl INode2D for KnellCanvas {
                 }
                 Op::Chart(d, s) => {
                     if let Some(t) = &chart {
+                        b.draw_texture_rect_region(t, d, s);
+                    }
+                }
+                Op::Portrait(i, d, s) => {
+                    if let Some(t) = portraits.get(i) {
                         b.draw_texture_rect_region(t, d, s);
                     }
                 }
@@ -136,7 +150,7 @@ pub struct Mate {
     pub down: bool,
     /// In another area, or not heard of yet.
     pub away: bool,
-    pub bell: bool,
+    pub bowl: bool,
 }
 
 /// A word in the world, at a place.
@@ -153,7 +167,7 @@ pub struct Label {
 pub struct Tip {
     pub name: String,
     pub kind: String,
-    /// colour of the name: 0 plain, 1 rare, 2 of the bells
+    /// colour of the name: 0 plain, 1 rare, 2 brimming
     pub tier: u8,
     pub lines: Vec<(String, bool)>,
     pub flavour: String,
@@ -168,8 +182,8 @@ impl Tip {
             lines: vec![
                 ("38-52 damage".into(), false),
                 ("+14% stagger".into(), true),
-                ("+9 Toll from each heavy blow".into(), true),
-                ("Killing a shield bearer rings the bell".into(), true),
+                ("+9 to the bowl from each heavy blow".into(), true),
+                ("Killing a shield bearer fills the bowl".into(), true),
             ],
             flavour: "It was made to cut ropes.".into(),
             at: Vector2::new(400.0, 60.0),
@@ -188,22 +202,31 @@ struct Number {
 
 pub struct Hud {
     pub health: f32,
-    /// 0..1; full = the bell can be rung
-    pub toll: f32,
+    /// 0..1; full = the bowl can be emptied
+    pub pour: f32,
     /// Health and its most, as numbers.
     pub hp: (i32, i32),
     pub slots: Vec<Slot>,
-    pub bell_key: String,
+    pub bowl_key: String,
+    pub flask: Option<super::hud_flask::Shown>,
     pub mates: Vec<Mate>,
     pub labels: Vec<Label>,
     /// Somebody or something beyond the edge of the picture: place, colour, name.
     pub arrows: Vec<(V3, u32, String)>,
+    /// The present step of what is followed.
+    pub lead: Option<super::signpost::Lead>,
+    /// Where its arrow was drawn last, and when: it slides from place to place.
+    pub(super) led: std::cell::Cell<Option<((f32, f32), f32)>>,
+    /// How much of the upper right corner the small map takes.
+    pub map: (f32, f32),
     /// Lines that come and go at the side: text, colour, seconds since.
     pub news: Vec<(String, u32, f32)>,
     /// Large words in the middle: text, line below, seconds since.
     pub banner: Option<(String, String, f32)>,
     /// What one can do here.
     pub prompt: Option<(String, String)>,
+    /// The picture and the colour of the thing it speaks of.
+    pub prompt_of: Option<(String, u32)>,
     /// Something to do nearby: its name, what to do, how far it is (0 to 1).
     pub task: Option<(String, String, f32)>,
     /// Level, and the part of the way to the next.
@@ -243,6 +266,25 @@ pub struct Hud {
     on: bool,
 }
 
+/// How much of the upper edge the small map takes, with a little air.
+const MAP: f32 = 104.0 + 8.0 + 10.0;
+
+/// What there is to do, in lines that leave the small map free in a window so wide.
+fn task_lines(wide: &dyn Fn(&str) -> f32, what: &str, w: f32) -> Vec<String> {
+    let most = (w - 2.0 * MAP - 20.0).max(120.0);
+    let mut lines = vec![String::new()];
+    for word in what.split_whitespace() {
+        let last = lines.last_mut().expect("never empty");
+        let more = format!("{last}{}{word}", if last.is_empty() { "" } else { " " });
+        if last.is_empty() || wide(&more) <= most {
+            *last = more;
+        } else {
+            lines.push(word.to_owned());
+        }
+    }
+    lines
+}
+
 impl Hud {
     pub fn new(parent: &Gd<Node>, view: &View) -> Result<Self, String> {
         let mut layer = CanvasLayer::new_alloc();
@@ -255,21 +297,28 @@ impl Hud {
             c.font = Some(texture(&format!("{GEN}tex/font.kpng")));
             c.icons = Some(texture(&format!("{GEN}tex/icons.kpng")));
             c.picture = view.picture();
+            let one = |who| texture(&format!("{GEN}portrait/{who}.kpng"));
+            c.portraits = super::talk::PORTRAITS.into_iter().map(one).collect();
         }
         layer.add_child(&canvas);
         let icons: HashMap<String, [f32; 4]> = json(&format!("{GEN}icons.json"))?;
         Ok(Self {
             health: 1.0,
-            toll: 0.0,
+            pour: 0.0,
             hp: (100, 100),
             slots: Vec::new(),
-            bell_key: "Q".into(),
+            bowl_key: "Q".into(),
+            flask: None,
             mates: Vec::new(),
             labels: Vec::new(),
             arrows: Vec::new(),
+            lead: None,
+            led: std::cell::Cell::default(),
+            map: (0.0, 0.0),
             news: Vec::new(),
             banner: None,
             prompt: None,
+            prompt_of: None,
             task: None,
             level: (1, 0.0),
             alarm: 0.0,
@@ -296,6 +345,9 @@ impl Hud {
             k: 1.0,
             on: true,
         })
+    }
+    pub(super) fn time(&self) -> f32 {
+        self.t
     }
     /// The map of the area: three bytes for each pixel.
     pub fn set_chart(&mut self, w: usize, h: usize, rgb: &[u8]) {
@@ -404,6 +456,9 @@ impl Hud {
         self.text(o, f, (x - w / 2.0).round(), y, s, c, true);
     }
     /// part: how much of the icon from the bottom, 1 = all
+    pub fn has_icon(&self, n: &str) -> bool {
+        self.icons.contains_key(n)
+    }
     pub fn icon(&self, o: &mut Vec<Op>, n: &str, x: f32, y: f32, part: f32, c: Color) {
         if let Some(i) = self.icons.get(n) {
             let cut = (i[3] * (1.0 - part)).round();
@@ -451,9 +506,8 @@ impl Hud {
             self.numbers.clear();
             return;
         }
-        let (w, h, k) = view.grid();
-        let whole = Vector2::new((w * k) as f32, (h * k) as f32);
-        self.k = if self.pixel > 0 { self.pixel } else { k } as f32;
+        let whole = view.window();
+        self.k = self.pixel_in(view);
         let (w, h) = ((whole.x / self.k).floor(), (whole.y / self.k).floor());
         let mut o = Vec::new();
         let mut taken: Vec<Rect2> = Vec::new();
@@ -478,7 +532,7 @@ impl Hud {
                 self.fill(&mut o, left, y - 9.0, tw, 12.0, col(INK, 0.72));
                 self.fill(&mut o, left, y + 2.0, tw, 1.0, col(l.color, 0.8));
             }
-            self.centred(&mut o, Face::Small, x, y, &l.text, col(l.color, 1.0));
+            self.centred(&mut o, Face::Small, x, y, &l.text, col(light(l.color), 1.0));
             if let Some(b) = l.bar {
                 self.fill(&mut o, x - 17.0, y + 3.0, 34.0, 4.0, col(INK, 1.0));
                 let bw = (32.0 * b.clamp(0.0, 1.0)).round();
@@ -530,7 +584,7 @@ impl Hud {
             self.edges(&mut o, w, h);
             self.pointers(&mut o, view, w, h);
             self.candle(&mut o, h);
-            self.bell_and_skills(&mut o, w, h);
+            self.bowl_and_skills(&mut o, w, h);
             self.friends(&mut o);
             self.words(&mut o, w, h);
         }
@@ -588,6 +642,7 @@ impl Hud {
 
     /// Arrows at the edge towards whatever is outside of the picture.
     fn pointers(&self, o: &mut Vec<Op>, view: &View, w: f32, h: f32) {
+        let mut boxes = self.boxes(w, h);
         for (at, c, name) in &self.arrows {
             let p = view.to_window(*at) / self.k;
             let (l, t, r, b) = (20.0, 30.0, w - 20.0, h - 52.0);
@@ -617,15 +672,62 @@ impl Hud {
                 }
             }
             let at = q - way * 16.0;
+            let wide = self.width(Face::Small, name) / 2.0;
+            boxes.push((at.x - wide, at.y - 6.0, at.x + wide, at.y + 6.0));
+            boxes.push((q.x - 6.0, q.y - 6.0, q.x + 6.0, q.y + 6.0));
             self.centred(
                 o,
                 Face::Small,
                 at.x.round(),
                 at.y.round() + 3.0,
                 name,
-                col(*c, 1.0),
+                col(light(*c), 1.0),
             );
         }
+        if let Some(l) = &self.lead {
+            self.signpost(o, view, l, (w, h), &boxes, self.t);
+        }
+    }
+
+    /// What is written or drawn at the edges just now: nothing else goes there.
+    fn boxes(&self, w: f32, h: f32) -> Vec<(f32, f32, f32, f32)> {
+        let n = self.slots.len() as f32;
+        let wide = |s: &str| self.width(Face::Small, s);
+        let mid = |half: f32, t: f32, b: f32| (w / 2.0 - half, t, w / 2.0 + half, b);
+        let mut all = vec![
+            (0.0, h - 42.0, 144.0, h),
+            mid(n * 13.0 + 20.0, h - 42.0, h),
+            (w - self.map.0, 0.0, w, self.map.1),
+        ];
+        if !self.mates.is_empty() {
+            all.push((0.0, 0.0, 140.0, 12.0 + 25.0 * self.mates.len() as f32));
+        }
+        let mut under = 0.0;
+        if let Some((name, what, _)) = &self.task {
+            let lines = task_lines(&wide, what, w);
+            let told = self.task_since < TOLD;
+            let lines = if told { &lines[..] } else { &[] };
+            let half = lines.iter().map(|l| wide(l)).fold(120.0, f32::max);
+            under = 34.0 + 12.0 * lines.len() as f32;
+            all.push(mid(half.max(wide(name)) / 2.0 + 10.0, 0.0, under));
+        }
+        if let Some((key, what)) = &self.prompt {
+            all.push(mid(
+                (wide(key) + wide(what)) / 2.0 + 24.0,
+                h - 72.0,
+                h - 42.0,
+            ));
+        }
+        if let Some((s, line, _)) = &self.banner {
+            let half = self.width(Face::Title, s).max(wide(line)) / 2.0 + 14.0;
+            let y = (h * 0.15).round().max(under + 20.0);
+            all.push(mid(half, y - 15.0, y + 26.0));
+        }
+        for (i, (s, _, _)) in self.news.iter().rev().take(7).enumerate() {
+            let y = h - 60.0 - 12.0 * i as f32;
+            all.push((w - 14.0 - wide(s), y - 9.0, w, y + 3.0));
+        }
+        all
     }
 
     fn friends(&self, o: &mut Vec<Op>) {
@@ -667,8 +769,8 @@ impl Hud {
             if !m.away {
                 self.fill(o, x + 10.0, y + 14.0, hp, 2.0, col(RED, 1.0));
             }
-            if m.bell {
-                self.icon(o, "bell", x + 107.0, y, 1.0, col(0xffffff, 1.0));
+            if m.bowl {
+                self.icon(o, "bowl_small", x + 108.0, y + 2.0, 1.0, col(0xffffff, 1.0));
             }
         }
     }
@@ -682,22 +784,26 @@ impl Hud {
             let y = h - 60.0 - 12.0 * i as f32;
             self.text(o, Face::Small, x, y, s, col(*c, a), true);
         }
+        // (How far down what stands above in the middle reaches.)
+        let mut under = 0.0f32;
         if let Some((name, what, part)) = &self.task {
             // After a few seconds without a change only the name and how far it is.
             let a = (TOLD - self.task_since).clamp(0.0, 1.0);
-            let wide = if a > 0.0 {
-                self.width(Face::Small, what)
-            } else {
-                0.0
-            };
-            let all = wide.max(120.0).max(self.width(Face::Small, name)) + 20.0;
+            // (In as many lines as it needs beside the small map.)
+            let lines = task_lines(&|s| self.width(Face::Small, s), what, w);
+            let lines = if a > 0.0 { &lines[..] } else { &[] };
+            let wide = lines.iter().map(|l| self.width(Face::Small, l));
+            let wide = wide.fold(120.0f32, f32::max);
+            let all = wide.max(self.width(Face::Small, name)) + 20.0;
             let x = ((w - all) / 2.0).round();
-            let bar = if a > 0.0 { 37.0 } else { 24.0 };
+            let bar = 24.0 + 12.0 * lines.len() as f32 + lines.len().min(1) as f32;
             self.fill(o, x, 8.0, all, bar + 1.0, col(INK, 0.4 + 0.26 * a));
             self.centred(o, Face::Small, w / 2.0, 19.0, name, col(GOLD, 1.0));
-            if a > 0.0 {
-                self.centred(o, Face::Small, w / 2.0, 31.0, what, col(PALE, a));
+            for (i, l) in lines.iter().enumerate() {
+                let y = 31.0 + 12.0 * i as f32;
+                self.centred(o, Face::Small, w / 2.0, y, l, col(PALE, a));
             }
+            under = 8.0 + bar + 1.0;
             let (bx, bw) = ((w / 2.0 - 60.0).round(), 120.0);
             self.fill(o, bx, bar, bw, 4.0, col(EDGE, 1.0));
             self.fill(
@@ -711,8 +817,16 @@ impl Hud {
         }
         if let Some((key, what)) = &self.prompt {
             let kw = self.width(Face::Small, key) + 8.0;
+            // (A thing on the ground: what it is, and how rare.)
+            let icon = self.prompt_of.as_ref();
+            let kw = kw + if icon.is_some() { 24.0 } else { 0.0 };
             let all = kw + 5.0 + self.width(Face::Small, what);
             let (x, y) = (((w - all) / 2.0).round(), h - 62.0);
+            if let Some((n, c)) = icon {
+                let side = x + kw - 22.0;
+                self.plate(o, side - 1.0, y - 7.0, 23.0, 23.0, *c);
+                self.icon(o, n, side, y - 6.0, 1.0, col(0xffffff, 1.0));
+            }
             self.fill(o, x - 6.0, y - 4.0, all + 12.0, 19.0, col(INK, 0.6));
             self.key(o, x, y, key);
             self.text(
@@ -721,13 +835,21 @@ impl Hud {
                 x + kw + 5.0,
                 y + 8.0,
                 what,
-                col(PALE, 1.0),
+                col(icon.map_or(PALE, |i| i.1), 1.0),
                 true,
             );
         }
         if let Some((s, line, t)) = self.banner.as_ref().filter(|_| self.card.is_none()) {
             let a = (t / 0.35).min(1.0).min((4.2 - t) / 0.7).clamp(0.0, 1.0);
-            let y = (h * 0.15).round();
+            // (Below what there is to do, if that is told just now.)
+            let y = (h * 0.15).round().max(under + 20.0);
+            // (On a ground of its own: it has to be read on pale stubble, too.)
+            let wide = self
+                .width(Face::Title, s)
+                .max(self.width(Face::Small, line))
+                + 28.0;
+            let left = ((w - wide) / 2.0).round();
+            self.fill(o, left, y - 15.0, wide, 41.0, col(INK, 0.62 * a));
             self.centred(o, Face::Title, w / 2.0, y, s, col(BONE, a));
             let tw = (self.width(Face::Title, s) + 30.0) * (t / 0.8).min(1.0);
             self.fill(
@@ -759,10 +881,20 @@ impl Hud {
         self.k
     }
     /// Width and height of the picture in the pixels used here.
+    /// So many pixels of the window one of ours is.
+    pub fn scale(&self) -> f32 {
+        self.k
+    }
     pub fn room(&self, view: &View) -> (f32, f32) {
-        let (w, h, k) = view.grid();
-        let u = if self.pixel > 0 { self.pixel } else { k } as f32;
-        (((w * k) as f32 / u).floor(), ((h * k) as f32 / u).floor())
+        let (all, u) = (view.window(), self.pixel_in(view));
+        ((all.x / u).floor(), (all.y / u).floor())
+    }
+    fn pixel_in(&self, view: &View) -> f32 {
+        if self.pixel > 0 {
+            self.pixel as f32
+        } else {
+            view.plain() as f32
+        }
     }
 
     /// Health is a candle that burns down.
@@ -832,10 +964,11 @@ impl Hud {
         self.fill(o, x - 3.0, y + 16.0, part, 1.0, col(GOLD, 1.0));
     }
 
-    fn bell_and_skills(&self, o: &mut Vec<Op>, w: f32, h: f32) {
+    fn bowl_and_skills(&self, o: &mut Vec<Op>, w: f32, h: f32) {
         let n = self.slots.len() as f32;
         let x0 = (w / 2.0 - n * 13.0 - 16.0).round();
         let y = h - 34.0;
+        self.flask(o, x0 - 36.0, y);
         for (i, s) in self.slots.iter().enumerate() {
             let x = x0 + 26.0 * i as f32;
             let ready = s.cool <= 0.0;
@@ -861,40 +994,25 @@ impl Hud {
             }
             self.centred(o, Face::Small, x + 12.0, y + 32.0, &s.key, col(DIM, 1.0));
         }
-        // the hand bell fills with sound
+        // the bowl fills
         let x = x0 + 26.0 * n + 6.0;
-        let full = self.toll >= 0.995;
-        let sway = if full {
-            ((self.t * 9.0).sin() * 1.4).round()
+        let full = self.pour >= 0.995;
+        let name = if full {
+            format!("bowl_over{}", (self.t * 3.0) as usize % 2)
         } else {
-            0.0
+            format!("bowl{}", (self.pour.clamp(0.0, 1.0) * 8.0) as usize)
         };
-        self.icon(
-            o,
-            "bigbell_dark",
-            x + sway,
-            y - 5.0,
-            1.0,
-            col(0xffffff, 1.0),
-        );
-        self.icon(
-            o,
-            "bigbell",
-            x + sway,
-            y - 5.0,
-            self.toll.clamp(0.0, 1.0),
-            col(0xffffff, 1.0),
-        );
-        let c = if full { GREEN } else { DIM };
+        self.icon(o, &name, x, y - 5.0, 1.0, col(0xffffff, 1.0));
+        let c = if full { GOLD } else { DIM };
         self.centred(
             o,
             Face::Small,
             x + 16.0,
             y + 32.0,
             &if full {
-                format!("{}  Toll!", self.bell_key)
+                format!("{}  Pour!", self.bowl_key)
             } else {
-                self.bell_key.clone()
+                self.bowl_key.clone()
             },
             col(c, 1.0),
         );
@@ -918,8 +1036,15 @@ impl Hud {
         h: f32,
     ) {
         let Some(f) = view.figure(id) else { return };
-        let open = (t / 0.22).min(1.0) * ((3.0 - t) / 0.2).clamp(0.0, 1.0);
-        let open = 1.0 - (1.0 - open) * (1.0 - open);
+        // (reduced flash: a quarter of the picture must not go dark at once)
+        let still = view.opts.reduced_flash;
+        let (up, down) = if still { (0.7, 0.6) } else { (0.22, 0.2) };
+        let open = (t / up).min(1.0) * ((3.0 - t) / down).clamp(0.0, 1.0);
+        let open = if still {
+            open
+        } else {
+            1.0 - (1.0 - open) * (1.0 - open)
+        };
         let bh = (82.0 * open).round();
         if bh < 4.0 {
             return;
@@ -932,7 +1057,10 @@ impl Hud {
             view.to_picture(f.bone(super::clips::Bone::Head).origin + V3::new(0.0, 0.02, 0.0));
         let (pw, zoom) = (252.0, 3.0);
         let src = Vector2::new(pw / zoom, bh / zoom);
+        // Never beyond the edge of the picture, however far up they stand: there is nothing there but stripes.
+        let all = view.picture_size() - src;
         let at = (head - src * 0.5).floor();
+        let at = Vector2::new(at.x.clamp(0.0, all.x), at.y.clamp(0.0, all.y));
         o.push(Op::Picture(
             Rect2::new(
                 Vector2::new(40.0, y) * self.k,
@@ -944,7 +1072,7 @@ impl Hud {
         self.fill(o, 40.0 + pw, y, 1.0, bh, col(BRASS, 1.0));
         if open >= 1.0 {
             let x = 40.0 + pw + 18.0;
-            let slide = (12.0 * (1.0 - ((t - 0.22) / 0.3).clamp(0.0, 1.0)).powi(2)).round();
+            let slide = (12.0 * (1.0 - ((t - up) / 0.3).clamp(0.0, 1.0)).powi(2)).round();
             self.text(
                 o,
                 Face::Title,
@@ -959,11 +1087,11 @@ impl Hud {
                 o,
                 x,
                 y + 49.0,
-                (tw * ((t - 0.3) / 0.4).clamp(0.0, 1.0)).round(),
+                (tw * ((t - up - 0.08) / 0.4).clamp(0.0, 1.0)).round(),
                 1.0,
                 col(BRASS, 1.0),
             );
-            if t > 0.6 {
+            if t > up + 0.38 {
                 self.text(o, Face::Small, x, y + 62.0, line, col(DIM, 1.0), false);
             }
         }
@@ -1098,6 +1226,29 @@ mod cooldown {
             (12.4, "12"),
         ] {
             assert_eq!(super::seconds(left), words);
+        }
+    }
+}
+
+#[cfg(test)]
+mod upper_edge {
+    use super::*;
+
+    #[test]
+    fn what_there_is_to_do_leaves_the_small_map_free() {
+        let all = include_str!("../../../../godot/assets/gen/font.json");
+        let all: serde_json::Value = serde_json::from_str(all).unwrap();
+        let one = |c: char| all["small"]["g"][c.to_string().as_str()][5].as_f64();
+        let wide = |s: &str| s.chars().map(|c| one(c).unwrap_or(4.0) as f32).sum();
+        let c = knell_sim::Content::everything().unwrap();
+        for e in c.areas.iter().flat_map(|a| &a.def.events) {
+            let what = format!("{}. 88:88 left", c.words(&e.text));
+            for w in [480.0, 640.0, 960.0] {
+                let lines = task_lines(&wide, &what, w);
+                let long = lines.iter().map(|l| wide(l)).fold(0.0, f32::max);
+                assert!((w + long) / 2.0 + 10.0 <= w - MAP + 1.0, "{what} at {w}");
+                assert!(lines.len() < 5, "{what} at {w}: {lines:?}");
+            }
         }
     }
 }

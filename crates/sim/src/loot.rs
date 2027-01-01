@@ -39,11 +39,13 @@ pub fn roll_for(
     rng: &mut Rng,
 ) -> Option<Item> {
     let known = |b: &BaseDef| b.from_level <= level && slot.is_none_or(|s| s == b.slot);
-    // Each slot as often as any other, however many kinds there are for it.
+    // (Those with a rule of their own share what the plain ones of their slot have: they make
+    // nothing else rarer, weapons least of all.)
     let share = |b: &BaseDef| {
-        let same = d.bases.iter().filter(|o| o.slot == b.slot && known(o));
+        let same = || d.bases.iter().filter(|o| o.slot == b.slot && known(o));
+        let plain = same().filter(|o| o.effects.is_empty()).count();
         if known(b) {
-            1.0 / same.count().max(1) as f32
+            plain as f32 / same().count().max(1) as f32
         } else {
             0.0
         }

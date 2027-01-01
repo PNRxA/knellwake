@@ -1,4 +1,4 @@
-//! People who talk, wayside bells, fires that have to be lit, and what is given for certain.
+//! People who talk, wayside tables, fires that have to be lit, and what is given for certain.
 
 mod common;
 
@@ -13,7 +13,7 @@ fn place() -> Table {
         "events": [ { "key": "lamp", "name": "act1/shrine_1", "text": "act1/light_it", "points": [[30, 0]], "radius": 2, "hold": 1, "keep": 999, "story": true, "gives": "hood" }, { "key": "book", "name": "act1/book", "text": "act1/book_do", "options": ["act1/book_keep", "act1/book_burn"], "points": [[32, -2]], "radius": 2, "keep": 9, "story": true, "choose": 2 } ],
         "people": [
             { "who": "osk", "at": [28, 3], "says": [ { "text": "act1/osk_meets" }, { "text": "act1/osk_lit_1", "after": ["lamp"] }, { "text": "act1/osk_fell", "after": ["lamp"], "fallen": true } ] },
-            { "who": "osk", "at": [60, 3], "after": ["lamp"], "says": [ { "text": "act1/osk_bell", "hint": "act1/hint_toll" } ] },
+            { "who": "osk", "at": [60, 3], "after": ["lamp"], "says": [ { "text": "act1/osk_bowl", "hint": "act1/hint_pour" } ] },
             { "who": "dog", "at": [10, 3], "until": ["lamp"], "says": [ { "text": "act1/dog_1" } ] },
             { "who": "monk", "at": [32, -4], "until": ["book=2"], "says": [ { "text": "act1/monk_book" }, { "text": "act1/osk_kept", "after": ["book=1"] } ] } ],
         "hums": [ { "at": [45, 0], "radius": 5, "charge": 60, "until": ["pack"] } ],
@@ -52,13 +52,13 @@ fn people_say_what_is_due_and_are_never_in_two_places() {
     assert!(says(&t, 10.0, "dog").is_some());
     stand(&mut t, 30.0, 2.0);
     assert_eq!(says(&t, 28.0, "osk").unwrap().2, "act1/osk_lit_1");
-    assert_eq!(says(&t, 60.0, "osk").unwrap().2, "act1/osk_bell");
+    assert_eq!(says(&t, 60.0, "osk").unwrap().2, "act1/osk_bowl");
     assert!(says(&t, 60.0, "dog").is_none(), "the dog is gone");
     assert_eq!(here(&t, 60.0).iter().filter(|h| h.0 == "osk").count(), 1);
-    let said = t.content.said("act1/osk_bell").unwrap();
+    let said = t.content.said("act1/osk_bowl").unwrap();
     assert!(said.who == "Brother Osk" && !said.text.is_empty());
     // Words of older areas stand for themselves.
-    assert_eq!(t.content.words("The Mute Bell"), "The Mute Bell");
+    assert_eq!(t.content.words("The Dry Cup"), "The Dry Cup");
 }
 
 #[test]
@@ -81,6 +81,13 @@ fn whoever_falls_gets_up_at_the_last_fire_that_burns() {
         d.slot == Slot::Hood && i.rarity >= 1
     });
     assert_eq!(hoods.count(), 1);
+    // Whatever it gives is marked as a reward: no rule sells it.
+    let told = t.players[0].heard.iter().filter_map(|m| match m {
+        ServerMsg::Loot { gift, .. } => Some(*gift),
+        _ => None,
+    });
+    let told: Vec<bool> = told.collect();
+    assert!(!told.is_empty() && told.iter().all(|gift| *gift));
     stand(&mut t, 50.0, 0.3);
     assert!((falls(&mut t) - 32.0).abs() < 2.0);
     let says = here(&t, 30.0);
@@ -88,13 +95,13 @@ fn whoever_falls_gets_up_at_the_last_fire_that_burns() {
 }
 
 #[test]
-fn a_wayside_bell_fills_ours_until_it_is_no_longer_needed() {
+fn a_wayside_table_fills_ours_until_it_is_no_longer_needed() {
     let mut t = place();
     stand(&mut t, 38.0, 1.0);
-    assert!(t.players[0].hero.bell < 20.0);
+    assert!(t.players[0].hero.bowl < 20.0);
     stand(&mut t, 44.0, 2.0);
-    assert!(t.players[0].hero.bell >= 100.0);
-    t.players[0].hero.bell = 0.0;
+    assert!(t.players[0].hero.bowl >= 100.0);
+    t.players[0].hero.bowl = 0.0;
     t.players[0].hero.pos = v2(66.0, 0.0);
     assert!(t.run(3.0, |t| t.world.foes(99).len() == 1));
     let id = t.world.foes(99)[0].id;
@@ -110,7 +117,7 @@ fn a_wayside_bell_fills_ours_until_it_is_no_longer_needed() {
     t.world.handle(PlayerId(0), hit);
     assert!(t.run(2.0, |t| t.players[0].mirror.area.cleared == 1));
     stand(&mut t, 44.0, 1.0);
-    assert!(t.players[0].hero.bell < 20.0);
+    assert!(t.players[0].hero.bowl < 20.0);
 }
 
 /// The room above the gate: no enemies, a way in and out, and whoever has been met moves in.
@@ -171,12 +178,12 @@ fn people_know_what_was_answered() {
     }
 }
 
-/// Whoever wins against the first one in iron without the bell hears what Osk thinks of it; whoever
+/// Whoever wins against the first one in iron without the bowl hears what Osk thinks of it; whoever
 /// has used it does not.
 #[test]
-fn osk_notices_whether_one_has_used_the_bell() {
+fn osk_notices_whether_one_has_used_the_bowl() {
     let text = include_str!("../../../godot/data/lych_lane.json");
-    for rung in [false, true] {
+    for poured in [false, true] {
         let c = Content::alone(text).unwrap();
         let mut t = Table::with(c.clone(), 5);
         t.world.open_ways(&[(10, 1)]);
@@ -201,16 +208,16 @@ fn osk_notices_whether_one_has_used_the_bell() {
             let osk = all.into_iter().find(|p| p.0.who == "osk").unwrap();
             osk.1.unwrap().text.clone()
         };
-        assert_eq!(says(&t), "act1/osk_bell");
-        if rung {
-            let ring = ClientMsg::Toll {
-                pos: point("way_bell").into(),
+        assert_eq!(says(&t), "act1/osk_bowl");
+        if poured {
+            let pour = ClientMsg::Pour {
+                pos: point("way_table").into(),
                 radius: 96,
                 damage: 1,
                 crack: 90,
                 small: false,
             };
-            t.world.handle(id, ring);
+            t.world.handle(id, pour);
         }
         let foes = t.world.foes(10).iter();
         let foes: Vec<_> = foes
@@ -232,10 +239,10 @@ fn osk_notices_whether_one_has_used_the_bell() {
             }
         }
         t.run(1.0, |_| false);
-        let now = if rung {
-            "act1/osk_bell_rang"
+        let now = if poured {
+            "act1/osk_bowl_poured"
         } else {
-            "act1/osk_bell_without"
+            "act1/osk_bowl_without"
         };
         assert_eq!(says(&t), now);
         let said = &c.said(now).unwrap().text;
@@ -256,7 +263,7 @@ fn a_guest_sees_the_hosts_inn() {
     let mut t = Table::with(c.clone(), 3);
     t.world.open_ways(&ways(&[
         "lych_lane",
-        "belfry_court",
+        "high_table",
         "drove_road",
         "rowan_inn",
     ]));

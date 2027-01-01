@@ -14,17 +14,114 @@
       "windup": 0.22, "recover": 0.42, "damage": 1.6, "stagger": 16, "push": 0.9, "step": 0.8 }
   ],
   "skills": [
-    { "key": "scythe_turn", "name": "Mown Field", "strike": { "ring": { "inner": 0, "radius": 3.0 } },
-      "windup": 0.2, "recover": 0.3, "cooldown": 6, "damage": 1.9, "stagger": 16, "push": 1.0 },
-    { "key": "coffin_nail", "name": "Coffin Nail", "strike": { "shots": { "count": 1, "degrees": 0, "speed": 19, "size": 0.35, "reach": 13 } },
-      "windup": 0.16, "recover": 0.22, "cooldown": 4, "damage": 1.7, "stagger": 12, "push": 0.6 },
-    { "key": "hallowed_ground", "name": "Hallowed Ground", "strike": { "blast": { "radius": 2.6, "at": "target" } }, "range": [0, 8],
-      "windup": 0.3, "recover": 0.25, "cooldown": 11, "damage": 0.9, "stagger": 10, "push": 0, "leaves": { "radius": 2.6, "secs": 4, "damage": 0.38 } },
-    { "key": "warden_leap", "name": "Warden's Leap", "strike": { "dash": { "length": 5.5, "width": 2.4 } },
-      "windup": 0.12, "active": 0.24, "recover": 0.28, "cooldown": 9, "damage": 2.2, "stagger": 26, "push": 1.4 }
+    { "id": 1, "level": 1, "text": "A full turn with the blade: everybody around you is struck and pushed away.",
+      "blow": { "key": "scythe_turn", "name": "Mown Field", "strike": { "ring": { "inner": 0, "radius": 3.0 } },
+        "windup": 0.2, "recover": 0.3, "cooldown": 6, "damage": 1.9, "stagger": 16, "push": 1.0 },
+      "ways": [
+        { "key": "half_moon", "name": "Half Moon", "level": 5, "text": "One wide stroke instead of a turn: it reaches much farther, but only ahead.",
+          "blow": { "strike": { "arc": { "reach": 5.0, "degrees": 150 } } } },
+        { "key": "walking_field", "name": "Walking Field", "level": 9, "text": "You keep turning for a while and may walk meanwhile: four smaller strokes, and none pushes away.",
+          "blow": { "strike": { "ring": { "inner": 0, "radius": 2.8 } }, "active": 1.4, "damage": 1.25, "stagger": 9, "push": 0, "own": { "again": 0.38, "walk": 0.8, "counts": 0.5 } } },
+        { "key": "gleaning", "name": "Gleaning", "level": 12, "text": "Each enemy it hits brings your other skills back half a second sooner.",
+          "blow": { "damage": 1.6 },
+          "effects": [ { "when": { "on": "lands", "of": ["scythe_turn"], "do": [ { "cool": { "secs": 0.5, "of": ["coffin_nail", "hallowed_ground", "warden_leap", "coffin_lid", "winding_sheet", "grave_candle", "grave_salt", "black_ribbon"] } } ] } } ] }
+      ] },
+    { "id": 2, "level": 1, "text": "A nail as long as a hand flies straight on, through everybody in its way.",
+      "blow": { "key": "coffin_nail", "name": "Coffin Nail", "strike": { "shots": { "count": 1, "degrees": 0, "speed": 19, "size": 0.35, "reach": 13 } },
+        "windup": 0.16, "recover": 0.22, "cooldown": 4, "damage": 1.7, "stagger": 12, "push": 0.6 },
+      "ways": [
+        { "key": "handful_of_nails", "name": "Handful of Nails", "level": 4, "text": "Five nails at once, spread out, but they do not fly far.",
+          "blow": { "strike": { "shots": { "count": 5, "degrees": 48, "speed": 19, "size": 0.3, "reach": 6.5 } }, "damage": 0.8, "stagger": 7, "own": { "counts": 0.6 } } },
+        { "key": "nailed_down", "name": "Nailed Down", "level": 7, "text": "The nail stops in the first one it hits, and throws them off balance.",
+          "blow": { "damage": 2.4, "stagger": 48, "push": 0, "own": { "stops": true } } },
+        { "key": "drawn_nail", "name": "Drawn Nail", "level": 13, "text": "It hangs on a thread: at the end of its way it turns round and comes back to you, through everybody once more.",
+          "blow": { "strike": { "shots": { "count": 1, "degrees": 0, "speed": 19, "size": 0.35, "reach": 9 } }, "damage": 1.05, "stagger": 9, "push": 0.2, "own": { "returns": true } } }
+      ] },
+    { "id": 3, "level": 2, "text": "The ground you point at is blessed, and burns whoever has got up out of it.",
+      "blow": { "key": "hallowed_ground", "name": "Hallowed Ground", "strike": { "blast": { "radius": 2.6, "at": "target" } }, "range": [0, 8],
+        "windup": 0.3, "recover": 0.25, "cooldown": 11, "damage": 0.9, "stagger": 10, "push": 0, "leaves": { "radius": 2.6, "secs": 4, "damage": 0.38 } },
+      "ways": [
+        { "key": "walking_ground", "name": "Walking Ground", "level": 6, "text": "A smaller one around yourself that goes where you go, and lasts longer.",
+          "blow": { "strike": { "ring": { "inner": 0, "radius": 2.2 } }, "leaves": { "radius": 2.2, "secs": 6, "damage": 0.3 }, "own": { "follows": true } } },
+        { "key": "turned_earth", "name": "Turned Earth", "level": 9, "text": "Nothing at first. A second later the earth heaves, much harder, and throws off balance. It burns only for a moment.",
+          "blow": { "damage": 4.0, "stagger": 40, "leaves": { "radius": 2.6, "secs": 1, "damage": 0.38 }, "own": { "later": 1.0 } } },
+        { "key": "row_of_graves", "name": "Row of Graves", "level": 15, "text": "Three smaller ones in a row, away from you.",
+          "blow": { "strike": { "blast": { "radius": 1.8, "at": "target" } }, "damage": 0.9, "leaves": { "radius": 1.8, "secs": 4, "damage": 0.38 }, "own": { "row": 3 } } }
+      ] },
+    { "id": 4, "level": 2, "text": "A leap with the blade ahead, through everybody.",
+      "blow": { "key": "warden_leap", "name": "Warden's Leap", "strike": { "dash": { "length": 5.5, "width": 2.4 } },
+        "windup": 0.12, "active": 0.24, "recover": 0.28, "cooldown": 9, "damage": 2.2, "stagger": 26, "push": 1.4 },
+      "ways": [
+        { "key": "heavy_landing", "name": "Heavy Landing", "level": 8, "text": "You leap over them and hurt nobody on the way. Where you land everybody around is struck.",
+          "blow": { "damage": 0, "own": { "ends": { "radius": 3.2, "damage": 2.2, "stagger": 32, "push": 1.0 } } } },
+        { "key": "parting_earth", "name": "Parting Earth", "level": 10, "text": "You leap back, away from where you point, and the earth bursts where you stood.",
+          "blow": { "damage": 0, "cooldown": 7, "own": { "back": true, "starts": { "radius": 3.2, "damage": 3.2, "stagger": 34, "push": 0.6 } } } },
+        { "key": "nobody_there", "name": "Nobody There", "level": 14, "text": "Nothing can hurt you while you leap, and you get farther. The blow is weaker.",
+          "blow": { "strike": { "dash": { "length": 7.5, "width": 2.4 } }, "active": 0.32, "damage": 1.7, "stagger": 16, "own": { "safe": true } } }
+      ] },
+    { "id": 5, "level": 3, "text": "You hold up a coffin lid for a moment. The first blow or shot it catches does nothing to you, and is answered all around.",
+      "blow": { "key": "coffin_lid", "name": "Coffin Lid", "strike": { "ring": { "inner": 0, "radius": 3.4 } },
+        "windup": 0.04, "active": 1.0, "recover": 0.12, "cooldown": 6.5,
+        "own": { "walk": 0.35, "guards": { "answers": { "radius": 3.4, "damage": 3.8, "stagger": 40, "push": 1.6 }, "idle": 0.5 } } },
+      "ways": [
+        { "key": "shut_fast", "name": "Shut Fast", "level": 7, "text": "It stays up for as long as you hold the button, a second and a half at most, and catches everything. It answers nothing, but each blow it catches heals you, and makes you stronger for a while.",
+          "blow": { "active": 1.5, "cooldown": 5.5, "own": { "held": true, "walk": 0.6, "guards": { "answers": null, "heals": 0.08, "lends": [0.6, 6], "idle": 0.5 } } } },
+        { "key": "splinters", "name": "Splinters", "level": 11, "text": "The answer is a ring of nails that fly in all directions, instead of one blow close by.",
+          "blow": { "own": { "walk": 0.35, "guards": { "answers": null, "nails": 12, "nail_damage": 2.2, "idle": 0.5 } } } },
+        { "key": "slammed_shut", "name": "Slammed Shut", "level": 16, "text": "At the end you slam it down ahead of you, whether it has caught something or not; at once if it has.",
+          "blow": { "active": 0.6, "own": { "walk": 0.35, "guards": { "answers": null, "idle": 1 }, "ends": { "radius": 2.5, "damage": 2.9, "stagger": 38, "push": 0.8, "ahead": 1.7 } } } }
+      ] },
+    { "id": 6, "level": 4, "text": "You throw out a shroud, and draw everybody it touches towards you. Those who are striking or very heavy hardly move.",
+      "blow": { "key": "winding_sheet", "name": "Winding Sheet", "strike": { "lane": { "length": 9, "width": 2.6 } },
+        "windup": 0.22, "recover": 0.25, "cooldown": 7, "damage": 1.5, "stagger": 20, "push": -9 },
+      "ways": [
+        { "key": "gathered_folds", "name": "Gathered Folds", "level": 8, "text": "It falls where you point, and draws everybody around to the middle, not to you.",
+          "blow": { "strike": { "blast": { "radius": 3.8, "at": "target" } }, "range": [0, 8], "push": -4 } },
+        { "key": "the_other_end", "name": "The Other End", "level": 12, "text": "It draws nobody. It draws you, to the last one it touches.",
+          "blow": { "damage": 1.6, "stagger": 26, "push": 0, "own": { "hauls": true } } },
+        { "key": "tight_knot", "name": "Tight Knot", "level": 17, "text": "A moment later it is pulled tight: everybody close to where you stood is drawn in and struck again.",
+          "blow": { "damage": 0.9, "stagger": 12 },
+          "effects": [ { "when": { "on": "falls", "of": ["winding_sheet"], "do": [ { "blast": { "radius": 4, "damage": 1.4, "stagger": 24, "after": 0.7, "push": -2 } } ] } } ] }
+      ] },
+    { "id": 7, "level": 5, "text": "You set down a candle. Its flame leaps to the nearest enemy, again and again, until it has burnt down. It leaves those alone who are asleep.",
+      "blow": { "key": "grave_candle", "name": "Grave Candle", "strike": { "blast": { "radius": 0.5, "at": "target" } }, "range": [0, 6],
+        "windup": 0.25, "recover": 0.25, "cooldown": 13,
+        "own": { "counts": 0.4, "stands": { "secs": 9, "every": 0.7, "reach": 6.5, "damage": 0.55, "stagger": 4 } } },
+      "ways": [
+        { "key": "three_stubs", "name": "Three Stubs", "level": 10, "text": "Three short ones instead of one tall one. Each reaches less far and burns down sooner.",
+          "blow": { "own": { "counts": 0.4, "stands": { "secs": 5.5, "every": 0.8, "reach": 4.5, "damage": 0.42, "stagger": 4, "many": 3, "apart": 1.5 } } } },
+        { "key": "vigil_light", "name": "Vigil Light", "level": 11, "text": "Its flame is weaker, but while you stand near it you are healed.",
+          "blow": { "own": { "counts": 0.4, "stands": { "secs": 9, "every": 0.9, "reach": 6.5, "damage": 0.5, "stagger": 4, "heals": 0.02, "near": 3.5 } } } },
+        { "key": "waiting_wick", "name": "Waiting Wick", "level": 15, "text": "It does nothing until an enemy comes close, or its time is over. Then it bursts.",
+          "blow": { "cooldown": 9, "own": { "stands": { "secs": 12, "waits": 1.7, "bursts": { "radius": 3.2, "damage": 3.0, "stagger": 30, "push": 0.8 } } } } }
+      ] },
+    { "id": 8, "level": 6, "text": "Hold the button: you cast handfuls of salt ahead of you, one after the other, and may walk slowly meanwhile.",
+      "blow": { "key": "grave_salt", "name": "Grave Salt", "strike": { "arc": { "reach": 4.4, "degrees": 60 } },
+        "windup": 0.15, "active": 2.4, "recover": 0.2, "cooldown": 7, "damage": 0.75, "stagger": 7, "push": 0.05, "own": { "again": 0.24, "walk": 0.5, "held": true, "counts": 0.35 } },
+      "ways": [
+        { "key": "salt_ring", "name": "Salt Ring", "level": 11, "text": "To all sides at once, but not as far.",
+          "blow": { "strike": { "ring": { "inner": 0, "radius": 3.0 } }, "damage": 0.85 } },
+        { "key": "full_hand", "name": "Full Hand", "level": 13, "text": "Nothing while you hold the button. When you let go you throw it all at once, the harder the longer you have held it.",
+          "blow": { "strike": { "arc": { "reach": 6, "degrees": 80 } }, "active": 0.8, "damage": 2.2, "stagger": 40, "push": 1.2, "own": { "gathers": [1, 4], "walk": 0.75, "held": true } } },
+        { "key": "salted_earth", "name": "Salted Earth", "level": 16, "text": "Less at once, but where it falls the ground goes on burning.",
+          "blow": { "damage": 0.45, "leaves": { "radius": 1.5, "secs": 3.5, "damage": 0.34 }, "own": { "again": 0.24, "walk": 0.5, "held": true, "counts": 0.3, "trail": [0.55, 2.6] } } }
+      ] },
+    { "id": 9, "level": 8, "text": "You tie a ribbon to one enemy. It keeps a part of all you do to them. When they die, or the time is over, it bursts and gives that to everybody around.",
+      "blow": { "key": "black_ribbon", "name": "Black Ribbon", "strike": { "ring": { "inner": 0, "radius": 3.2 } }, "range": [0, 9],
+        "windup": 0.15, "recover": 0.2, "cooldown": 9,
+        "own": { "ribbon": { "secs": 6, "keeps": 0.4, "least": 1.6, "most": 8, "radius": 3.2, "stagger": 24 } } },
+      "ways": [
+        { "key": "passed_on", "name": "Passed On", "level": 12, "text": "If they die in time it does not burst: it goes on to the next one, with all it has kept, and for as long again.",
+          "blow": { "own": { "ribbon": { "secs": 5, "keeps": 0.5, "least": 2.2, "most": 14, "radius": 3.6, "stagger": 24, "passes": 8 } } } },
+        { "key": "tied_together", "name": "Tied Together", "level": 14, "text": "It ties up to three others to them, who get a part of everything you do to the first. It hardly bursts.",
+          "blow": { "own": { "ribbon": { "secs": 7, "keeps": 0, "least": 1, "most": 1, "radius": 2.5, "ties": { "many": 3, "within": 7, "part": 0.45 } } } } },
+        { "key": "heavy_ribbon", "name": "Heavy Ribbon", "level": 17, "text": "Again and again they stumble under it, but it keeps less.",
+          "blow": { "own": { "ribbon": { "secs": 6, "keeps": 0.2, "least": 1.2, "most": 5, "radius": 3.0, "stagger": 16, "trips": { "every": 1.2, "damage": 0.35, "stagger": 26 } } } } }
+      ] }
   ],
-  "toll": { "radius": 6, "damage": 0.8, "crack": 90, "peal_secs": 1.0, "peal_apart": 14, "peal_radius": 10, "peal_times": 2.2,
+  "pour": { "radius": 6, "damage": 0.8, "crack": 90, "feast_secs": 1.0, "feast_apart": 14, "feast_radius": 10, "feast_times": 2.2,
             "charge_hit": 3, "charge_hurt": 5 },
-  "lift": 2.2, "lift_many": [1, 1.8, 2.4], "lift_grace": 1, "lifted_hp": 0.45, "mend": [5, 0.06],
+  "lift": 2.2, "lift_many": [1, 1.8, 2.4], "lift_grace": 1, "lifted_hp": 0.45, "mend": [5, 0.06, 0.35],
+  "flask": { "draughts": 3, "heals": 0.4, "secs": 1.2, "sip": 0.6, "walk": 0.6, "pause": 2.5, "blow": 0.005, "foe": 0.02 },
   "xp": { "first": 160, "grow": 1.32, "most_level": 40, "long": { "each": 1700, "early": [0.4, 0.75], "foes": { "from": 4, "damage": 0.01, "health": 0.022 }, "above": [1, 0.6, 0.25, 0.08, 0.02], "below": 1.25 } }
 }

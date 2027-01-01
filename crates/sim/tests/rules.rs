@@ -64,8 +64,8 @@ fn hit(w: &mut World, id: PlayerId, enemy: EnemyId, damage: u16, stagger: u8, di
     w.handle(id, m);
 }
 
-fn ring(pos: V2) -> ClientMsg {
-    ClientMsg::Toll {
+fn pour(pos: V2) -> ClientMsg {
+    ClientMsg::Pour {
         pos: pos.into(),
         radius: 48,
         damage: 14,
@@ -201,14 +201,14 @@ fn stagger_breaks_off_an_attack_but_not_a_firm_one() {
 }
 
 #[test]
-fn armour_holds_until_a_toll_cracks_it() {
+fn armour_holds_until_a_pouring_cracks_it() {
     let (mut w, me) = world();
     let g = w.put(1, "penitent", v2(-4.0, 7.0)).unwrap();
     hit(&mut w, me, g, 50, 0, v2(1.0, 0.0));
     let f = foe(&w, g);
     assert_eq!((f.hp, f.armour), (f.hp_max - 20.0, f.armour_max - 50.0));
     w.drain();
-    w.handle(me, ring(HERE));
+    w.handle(me, pour(HERE));
     let out: Vec<_> = w.drain().into_iter().map(|m| m.1).collect();
     assert!(
         has(&out, |m| matches!(m, ServerMsg::Cracked { .. })),
@@ -220,7 +220,7 @@ fn armour_holds_until_a_toll_cracks_it() {
     assert_eq!(foe(&w, g).hp, before - 50.0);
     // Too far away for the next one.
     let far = w.put(1, "gaunt", v2(5.0, 7.0)).unwrap();
-    w.handle(me, ring(HERE));
+    w.handle(me, pour(HERE));
     assert_ne!(foe(&w, far).act, Act::Stagger);
 }
 
@@ -250,31 +250,31 @@ fn a_shield_covers_the_front_only() {
 }
 
 #[test]
-fn two_tolls_are_a_peal_that_lifts_friends() {
+fn two_pourings_are_a_feast_that_lifts_friends() {
     let (mut w, ada) = world();
     let [bryn, cass] = [(); 2].map(|()| w.join(sheet(), false, None).unwrap());
     stand(&mut w, bryn, HERE + v2(3.0, 0.0));
     stand(&mut w, cass, HERE + v2(5.0, 0.0));
     w.handle(cass, ClientMsg::Downed);
-    w.handle(cass, ring(HERE));
+    w.handle(cass, pour(HERE));
     w.drain();
-    let toll = |w: &mut World, id, x| {
-        w.handle(id, ring(HERE + v2(x, 0.0)));
+    let pour = |w: &mut World, id, x| {
+        w.handle(id, pour(HERE + v2(x, 0.0)));
         w.drain().into_iter().map(|m| m.1).collect::<Vec<_>>()
     };
-    // Whoever is down can't ring, and one alone is no peal.
-    let out = toll(&mut w, ada, 0.0);
-    assert!(!has(&out, |m| matches!(m, ServerMsg::Peal { .. })));
+    // Whoever is down can't pour, and one alone is no Feast.
+    let out = pour(&mut w, ada, 0.0);
+    assert!(!has(&out, |m| matches!(m, ServerMsg::Feast { .. })));
     run(&mut w, 1.2);
-    let out = toll(&mut w, bryn, 3.0);
+    let out = pour(&mut w, bryn, 3.0);
     assert!(
-        !has(&out, |m| matches!(m, ServerMsg::Peal { .. })),
+        !has(&out, |m| matches!(m, ServerMsg::Feast { .. })),
         "too late"
     );
     run(&mut w, 0.5);
-    let out = toll(&mut w, ada, 0.0);
+    let out = pour(&mut w, ada, 0.0);
     assert!(
-        has(&out, |m| matches!(m, ServerMsg::Peal { .. })),
+        has(&out, |m| matches!(m, ServerMsg::Feast { .. })),
         "{out:?}"
     );
     let lifted = ServerMsg::Lifted {
@@ -282,9 +282,9 @@ fn two_tolls_are_a_peal_that_lifts_friends() {
         by: Some(ada),
     };
     assert!(out.contains(&lifted), "{out:?}");
-    let out = toll(&mut w, bryn, 3.0);
+    let out = pour(&mut w, bryn, 3.0);
     assert!(
-        !has(&out, |m| matches!(m, ServerMsg::Peal { .. })),
+        !has(&out, |m| matches!(m, ServerMsg::Feast { .. })),
         "that one is used up"
     );
 }
@@ -583,7 +583,10 @@ fn friends_can_be_in_different_areas() {
     w.drain();
     w.handle(ada, ClientMsg::Exit { exit: 0 });
     w.handle(ada, ClientMsg::Exit { exit: 200 });
-    assert!(w.drain().is_empty(), "too far from it");
+    // Too far from it: she stays, and hears that it was no use.
+    let no = |m: &(Recipient, ServerMsg)| m.1 == ServerMsg::No(No::Unable) && m.0.includes(ada);
+    let out = w.drain();
+    assert!(out.len() == 2 && out.iter().all(no), "{out:?}");
     stand(&mut w, ada, v2(18.0, 5.0));
     w.handle(ada, ClientMsg::Exit { exit: 0 });
     let out = w.drain();
@@ -610,7 +613,8 @@ fn friends_can_be_in_different_areas() {
     stand(&mut w, ada, v2(18.0, 5.0));
     w.drain();
     w.handle(ada, ClientMsg::Exit { exit: 0 });
-    assert!(w.drain().is_empty());
+    let out = w.drain();
+    assert!(out.len() == 1 && out.iter().all(no), "{out:?}");
 }
 
 #[test]
@@ -705,7 +709,7 @@ fn nonsense_does_no_harm() {
                 dir: Angle(any as u8),
                 push: 255,
             },
-            2 => ClientMsg::Toll {
+            2 => ClientMsg::Pour {
                 pos,
                 radius: any as u8,
                 damage: any as u16,
@@ -729,11 +733,17 @@ fn nonsense_does_no_harm() {
                 friend: PlayerId((any >> 8) as u8 % 9),
             },
             10 => ClientMsg::Spark { pos },
-            _ => ClientMsg::Cast {
-                source: 255,
+            _ => ClientMsg::Cast(Cast {
+                skill: 255,
+                way: any as u8,
+                then: any.is_multiple_of(2),
+                size: 255,
+                secs: 255,
+                many: 255,
+                on: Some(EnemyId(any as u16)),
                 pos,
                 aim: pos,
-            },
+            }),
         };
         let who = [me, bryn, PlayerId(5), PlayerId(255)][r.below(4)];
         w.handle(who, m);
@@ -752,7 +762,7 @@ fn nonsense_does_no_harm() {
 /// In a gentle world wounds are lighter, and the first blow of a fight that would be the last is not.
 #[test]
 fn a_gentle_world_gives_a_second_chance() {
-    let blow = |ease: u8, hp: f32| {
+    let blow = |ease: u8, hp: f32, damage: u16| {
         let mut t = Table::new(3);
         t.join("Ada");
         t.world.set_ease(ease);
@@ -770,7 +780,7 @@ fn a_gentle_world_gives_a_second_chance() {
                 radius: 32,
                 windup: 0,
                 life: 0,
-                damage: 100,
+                damage,
             };
             p.mirror.take(&t.content, &ServerMsg::Zone(zone));
             for _ in 0..if i == 0 { 150 } else { 30 } {
@@ -789,17 +799,21 @@ fn a_gentle_world_gives_a_second_chance() {
             })
             .unwrap()
     };
-    let (gentle, normal, hard) = (blow(GENTLE, 900.0), blow(NORMAL, 900.0), blow(HARD, 900.0));
+    let (gentle, normal, hard) = (
+        blow(GENTLE, 900.0, 100),
+        blow(NORMAL, 900.0, 100),
+        blow(HARD, 900.0, 100),
+    );
     assert_eq!(
         (hurt(&gentle.0), hurt(&normal.0), hurt(&hard.0)),
-        (60.0, 100.0, 135.0)
+        (25.0, 100.0, 135.0)
     );
-    let (outs, _, down) = blow(GENTLE, 20.0);
+    let (outs, _, down) = blow(GENTLE, 20.0, 400);
     assert!(
         outs.iter().any(|o| matches!(o, Out::Spared)) && down,
         "once, not twice"
     );
-    let (outs, _, down) = blow(NORMAL, 20.0);
+    let (outs, _, down) = blow(NORMAL, 20.0, 400);
     assert!(!outs.iter().any(|o| matches!(o, Out::Spared)) && down);
 }
 
@@ -854,6 +868,41 @@ fn a_gentle_world_is_offered_once() {
         falls(&mut t, 1, here);
     }
     assert!(!t.players[1].hero.struggles(&t.players[1].mirror));
+}
+
+/// Two who stand still on the very same spot are a heap nobody can read.
+#[test]
+fn friends_who_stand_still_make_room_for_each_other() {
+    let foes = std::fs::read_to_string("../../godot/data/foes.json").unwrap();
+    let mut t = Table::with(other(&foes), 4);
+    for n in ["Ada", "Bryn", "Cass"] {
+        t.join(n);
+    }
+    for p in &mut t.players {
+        p.passive = true;
+    }
+    // (They come in beside each other; and only when all is quiet does it matter how one stands.)
+    t.run(2.5, |_| false);
+    t.players
+        .iter_mut()
+        .for_each(|p| p.hero.pos = v2(10.0, 5.0));
+    let gaps = |t: &Table| {
+        let at: Vec<V2> = t.players.iter().map(|p| p.hero.pos).collect();
+        [at[0].dist(at[1]), at[1].dist(at[2]), at[0].dist(at[2])]
+    };
+    assert!(t.players.iter().all(|p| p.hero.at_ease(&p.mirror)));
+    t.run(0.4, |_| false);
+    assert!(gaps(&t).iter().any(|g| *g < 0.6), "gently: {:?}", gaps(&t));
+    t.run(6.0, |_| false);
+    let apart = gaps(&t);
+    assert!(apart.iter().all(|g| (0.8..3.0).contains(g)), "{apart:?}");
+    // And then they stand.
+    let was: Vec<V2> = t.players.iter().map(|p| p.hero.pos).collect();
+    t.run(2.0, |_| false);
+    for (p, was) in t.players.iter().zip(was) {
+        let off = p.hero.pos.dist(was);
+        assert!(off < 0.1, "{off}: {apart:?}");
+    }
 }
 
 /// Each of four has as much of a boss as one alone: he stands longer, in health and in armour, and

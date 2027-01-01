@@ -11,7 +11,8 @@ fn content() -> std::sync::Arc<Content> {
 }
 
 /// The same fight, once more: what the character does in it, as text.
-fn fight(save: Save) -> String {
+fn fight(mut save: Save) -> String {
+    save.skills = four();
     let mut t = small(21);
     t.join("Ada");
     let p = &mut t.players[0];
@@ -54,7 +55,7 @@ fn fight(save: Save) -> String {
         (
             5.0,
             Input {
-                toll: true,
+                pour: true,
                 attack: true,
                 ..Default::default()
             },
@@ -174,7 +175,7 @@ fn fight(save: Save) -> String {
         }
         if frame == 290 {
             p.hero.hp = p.hero.stats.hp * 0.3;
-            p.hero.bell = p.hero.bell.max(100.0);
+            p.hero.bowl = p.hero.bowl.max(100.0);
         }
         for o in all {
             if !matches!(o, Out::Send(ClientMsg::State(_))) {
@@ -184,7 +185,7 @@ fn fight(save: Save) -> String {
         if frame % 6 == 0 {
             log.push_str(&format!(
                 "{:.0} {:.0} {:?}\n",
-                p.hero.hp, p.hero.bell, p.hero.stock
+                p.hero.hp, p.hero.bowl, p.hero.stock
             ));
         }
     }
@@ -194,6 +195,7 @@ fn fight(save: Save) -> String {
 fn with(learned: Vec<u8>, relic: Option<&RelicDef>, c: &Content) -> Save {
     let mut s = Save {
         learned,
+        skills: four(),
         ..Default::default()
     };
     s.sheet.level = 25;
@@ -350,7 +352,7 @@ fn mastery_begins_where_the_tree_ends() {
     let before = h.stats;
     assert!(h.master(1) && h.stats.hp > before.hp);
     assert!(h.master(0) && h.stats.power > before.power);
-    assert!(h.master(2) && h.stats.bell > before.bell);
+    assert!(h.master(2) && h.stats.bowl > before.bowl);
     assert!(!h.master(0) && !h.master(7) && h.save.free_mastery() == 0);
     // It is kept, and a save that has more than its level gives loses some.
     let mut back = Save::read(&c, &h.save.write()).unwrap();
@@ -476,17 +478,12 @@ fn the_smith_replaces_one_affix_and_takes_gold() {
     s.pack.push(bare);
     assert_eq!(s.reroll_price(&c, Place::Pack(1)), None);
     // Into the stash, back, and sold.
-    assert!(s.stow(&c, Place::Pack(0)) && s.stash.len() == 1 && s.pack.len() == 1);
-    assert!(s.stow(&c, Place::Stash(0)) && s.stash.is_empty());
-    assert!(!s.stow(&c, Place::Stash(3)) && !s.stow(&c, Place::Worn(0)));
+    assert!(s.stow(Place::Pack(0)) && s.stash.len() == 1 && s.pack.len() == 1);
+    assert!(s.stow(Place::Stash(0)) && s.stash.is_empty());
+    assert!(!s.stow(Place::Stash(3)) && !s.stow(Place::Worn(0)));
     let gold = s.gold;
     let got = s.sell(&c, Place::Pack(1)).unwrap();
     assert!(got > 0 && s.gold == gold + got && s.pack.len() == 1);
-    // A full pack takes no more.
-    let one = s.pack[0].clone();
-    while s.carry(&c, one.clone()).is_ok() {}
-    assert_eq!(s.pack.len(), c.growth.prices.pack);
-    assert!(s.pack.len() < 100);
 }
 
 #[test]
@@ -532,11 +529,11 @@ fn old_characters_live_on() {
     assert_eq!((&*s.sheet.name, s.sheet.look[2], s.gold), ("Ada", 3, 140));
     assert_eq!((s.worn.len(), s.worn[0].relic, s.pack.len()), (1, 0, 1));
     assert_eq!((s.free_points(), s.tier, s.stash.len()), (6, 0, 0));
-    // More than one can carry now goes to the stash.
+    // However much it was, it stays where it was.
     let one = r#"{ "base": 40, "rarity": 0, "level": 5, "affixes": [] }"#;
     let many = VERSION_1.replace(one, &[one; 55].join(","));
     let much = Save::read(&c, &many).unwrap();
-    assert_eq!((much.pack.len(), much.stash.len()), (24, 31));
+    assert_eq!((much.pack.len(), much.stash.len()), (55, 0));
     // Written and read again it is the same.
     assert_eq!(Save::read(&c, &s.write()).unwrap(), s);
     // Also as a part of something larger, as the game keeps it.
@@ -617,8 +614,9 @@ fn nobody_runs_away_from_the_level_of_the_maps() {
 #[test]
 fn ways_into_later_acts_are_shut() {
     let c = Content::game().unwrap();
-    assert!(c.released(1) && !c.released(4));
-    assert!(c.leads("rowanfall").is_some() && c.leads("glasshouse").is_none());
+    assert!(c.released(1) && c.released(2) && !c.released(3) && !c.released(4));
+    assert!(c.leads("rowanfall").is_some() && c.leads("dunes").is_none());
+    assert!(c.leads("glasshouse").is_none());
     let whole = Content::everything().unwrap();
     assert!(whole.leads("glasshouse").is_some());
     assert_eq!(c.hash, whole.hash);

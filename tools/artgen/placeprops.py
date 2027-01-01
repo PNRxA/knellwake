@@ -1,5 +1,5 @@
 """What tells the last places of act 1 apart: the almonry (houses, washing, barrels, the oven), the scriptorium (walls of books, lamps, desks),
-the undercroft (pillars and vaults), the court of the belfry (frames with bells, ropes). North walls are bays of 2.25 m like everywhere."""
+the undercroft (pillars and vaults), the scaffolds and ropes of the high court. North walls are bays of 2.25 m like everywhere."""
 import numpy as np
 from kit import *
 from figures import weapon
@@ -33,7 +33,7 @@ def great_oven(m):        # a dome of brick as big as a cart; the mouth glows
         t=j/7*PI/2; n=int(18*np.cos(t))+2
         for i in range(n): a=2*PI*(i+.5*(j%2))/n; p=A([1.16*np.cos(t)*np.sin(a),.86+1.06*np.sin(t+.10),-.05+.86*np.cos(t)*np.cos(a)]); np.cos(a)>-.2 and not(abs(p[0])<.50 and p[1]<1.42 and p[2]>.2) and m.add(ell(p,(.145,.062,.05),(-57*t*np.cos(a),a*57,0),pw=4,nu=8,nv=5),'rust',bias=r.choice((-.6,.3,1.,1.5)))
     m.add(tube([(-.46,.84,.80),(-.46,1.08,.80),(-.32,1.34,.76),(0,1.46,.72),(.32,1.34,.76),(.46,1.08,.80),(.46,.84,.80)],[.085]*7,6),'wall',bias=1.2); m.add(slab([(-.42,.0),(.42,.0),(.42,.24),(.28,.48),(0,.58),(-.28,.48),(-.42,.24)],.02,(0,.85,.70)),'fire',bias=-.9,flat=True); [m.add(tube([(x,.87,.74),(x+.03,.87+h*.5,.74),(x,.87+h,.74)],[.08,.06,.004],6),'fire',bias=1.8) for x,h in ((-.22,.22),(-.04,.36),(.16,.28))]
-    m.add(box((0,2.35,-.35),(.30,.75,.26),bev=.05),'wall',bias=.3); m.add(box((0,3.08,-.35),(.38,.07,.34),bev=.2),'wall',bias=1.2); m.add(tube([(1.25,.0,.95),(1.02,1.75,.70)],[.024,.022],5),'wood',bias=1.6); m.add(slab([(-.16,0),(.16,0),(.18,.30),(0,.42),(-.18,.30)],.015,(1.00,1.72,.70),(-8,0,8)),'wood',bias=1.9,flat=True); [m.add(ell((-.85+.24*i,.92,.86),(.115,.065,.085)),'must',bias=b) for i,b in enumerate((.8,1.2))]
+    m.add(box((0,2.35,-.35),(.30,.75,.26),bev=.05),'wall',bias=.3); m.add(box((0,3.08,-.35),(.38,.07,.34),bev=.2),'wall',bias=1.2); m.add(tube([(1.25,.0,.95),(1.02,1.75,.70)],[.024,.022],5),'wood',bias=1.6); m.add(slab([(-.16,0),(.16,0),(.18,.30),(0,.42),(-.18,.30)],.015,(1.00,1.72,.70),(-8,0,8)),'wood',bias=1.9,flat=True)      # (and nothing has come out of it)
 def house(m,v=0):         # the wall of a house, 2.9 m high: stone below, timber above; v 0 plain, 1 a lit window, 2 a door
     r=RNG(1030+v); m.add(box((0,1.4,-.14),(BAY/2,1.4,.06)),'sack',bias=-1.7); hole=(lambda x,y:abs(x)<.52 and y<2.0) if v==2 else (lambda x,y:False); courses(m,r,-BAY/2,BAY/2,0,1.0,0,.26,skip=hole,d=.13)
     m.add(box((0,1.95,-.05),(BAY/2,.95,.05)),'sack',bias=-.7); [m.add(ell((r.uniform(-1,1),r.uniform(1.2,2.7),-.005),(r.uniform(.10,.26),r.uniform(.05,.12),.012),nu=8,nv=5),'sack',bias=r.choice((-1.6,-.1))) for _ in range(6)]
@@ -121,15 +121,7 @@ def vault_wall(m,v=0):    # rough stones, a rib at the left of every bay, a nich
 def vault_side(m): r=RNG(1220); [m.add(box((r.uniform(-.02,.02),.28+.42*j,-BAY/2+BAY/4*(i+.5)),(.22,.20,BAY/8-.015),bev=.10),'wall',bias=r.choice((-.5,0,.5))) for j in range(3) for i in range(4)]; m.add(box((0,1.38,0),(.27,.07,BAY/2),bev=.15),'wall',bias=1.2)
 def vault_low(m): r=RNG(1230); [m.add(box((-BAY/2+BAY/4*(i+.5),.17,0),(BAY/8-.012,.17,.20),(0,r.uniform(-3,3),0),bev=.14),'wall',bias=r.choice((0,.4,.9))) for i in range(4)]
 def rubble(m): r=RNG(1240); [m.add(box((r.normal(0,.36),.10+max(0,.30-.5*abs(r.normal(0,.4)))*r.random(),r.normal(0,.26)),tuple(r.uniform(.07,.22,3)),tuple(r.uniform(-40,40,3)),bev=.12),'wall',bias=r.uniform(-.2,1.3)) for _ in range(19)]; [m.add(ell((r.normal(0,.4),.05,r.normal(.1,.3)),(.10,.06,.09),nu=7,nv=5),'moss',bias=-.4) for _ in range(4)]
-# ---------------------------------------------------------------- the court of the belfry
-def bell_shape(m,c,s,ramp='bronze',b=1.4):
-    c=A(c,float); m.add(tube([c+A(p)*s for p in ((0,1.0,0),(0,.94,0),(0,.80,0),(0,.45,0),(0,.14,0),(0,0,0))],[.10*s,.36*s,.44*s,.52*s,.72*s,.86*s],22),ramp,bias=b); ring(m,c+(0,.015*s,0),.86*s,.040*s,ramp,b+.9,25); [ring(m,c+(0,y*s,0),R*s,.020*s,ramp,b-1.2,25) for y,R in ((.22,.68),(.72,.468))]; m.add(ell(c+(0,-.06*s,0),(.09*s,.13*s,.09*s)),'iron',bias=1.4)
-def bell_frame(m):        # 4 m high, oak as thick as a man; a bell in it, its wheel and rope
-    for q in (1,-1):
-        for z in (-.8,.8): m.add(box((q*1.55,1.95,z*.62),(.15,2.05,.15),(z*9,0,q*4),bev=.08),'wood',bias=.8)
-        m.add(box((q*1.60,.14,0),(.19,.14,1.05),bev=.1),'wood',bias=.4); m.add(box((q*1.50,3.95,0),(.17,.15,.75),bev=.1),'wood',bias=1.3); m.add(box((q*1.58,1.5,0),(.10,.10,.62),bev=.1),'wood',bias=.5); m.add(box((q*.98,.75,.50),(.09,.95,.08),(0,0,q*48),bev=.1),'wood',bias=.6)
-    m.add(box((0,3.95,-.45),(1.75,.14,.13),bev=.1),'wood',bias=.9); m.add(box((0,3.95,.45),(1.75,.14,.13),bev=.1),'wood',bias=1.4); m.add(box((0,.16,.55),(1.7,.13,.12),bev=.1),'wood',bias=1.); m.add(tube([(-1.5,3.55,0),(1.5,3.55,0)],[.14,.14],8),'wood',bias=1.6); [m.add(tube([(x,3.70,0),(x,3.25,0)],[.05]*2,6),'iron',bias=1.6) for x in (-.18,.18)]
-    bell_shape(m,(0,2.02,0),1.18); ring(m,(1.18,3.45,0),.72,.050,'wood',1.8,25,'x'); [m.add(tube([(1.18,3.45,0),(1.18,3.45+.70*np.sin(t),.70*np.cos(t))],[.028]*2,5),'wood',bias=1.2) for t in np.arange(0,6.2,.785)]; m.add(tube([(1.18,3.45,.74),(1.20,2.2,.78),(1.16,1.0,.80),(1.22,.50,.84)],[.024,.024,.026,.045],6),'sack',bias=1.4); m.add(tube([(1.17,1.35,.79),(1.17,1.05,.80)],[.045,.045],7),'red',bias=.4)
+# ---------------------------------------------------------------- the high court (its tables: tableprops.py)
 def scaffold(m):          # 4 m of poles and boards, rope at the knots, a bucket on a hoist
     r=RNG(1300); X=(-2.0,0,2.0)
     for x in X:
@@ -168,9 +160,6 @@ def camp(m):              # they left in the night: a ring of stones with embers
     m.add(tube([(.78,.03,.30),(.78,.10,.30),(.78,.24,.30)],[.10,.17,.15],12),'iron',bias=1.2); m.add(tube([(.78+.15*np.cos(t),.24+.12*np.sin(t),.30) for t in np.linspace(0,PI,7)],[.012]*7,4),'iron',bias=2.)
     m.add(box((-1.05,.05,.10),(.62,.045,.36),(0,24,0),bev=.4),'plumcloth',bias=.2); m.add(box((-1.28,.10,.22),(.30,.04,.30),(0,40,4),bev=.4),'plumcloth',bias=1.1); m.add(ell((-1.45,.13,-.10),(.20,.11,.15),(0,30,0)),'sack',bias=.8)
     m.add(ell((.30,.06,.78),(.13,.06,.06),(0,20,0)),'leather',bias=1.2); m.add(tube([(-.35,.05,.85),(-.95,.05,.98)],[.022,.022],5),'wood',bias=1.6)
-def bell_shard(m):        # a small bell, cracked, half sunk into the ground on its side
-    k=Model('k'); bell_shape(k,(0,0,0),.62,b=1.2); k.add(slab([(-.02,0),(.05,.0),(.02,.26),(.07,.44),(-.01,.40),(-.05,.20)],.02,(.10,.04,.50),e=(-14,0,0)),'ink'); lay(m,k,rz(-68)@ry(30),(.20,-.02,0),floor=-9); r=RNG(1440)
-    [m.add(box((r.normal(-.55,.22),.05,r.normal(.30,.22)),(r.uniform(.05,.13),.022,r.uniform(.04,.10)),tuple(r.uniform(-30,30,3)),bev=.1),'bronze',bias=r.uniform(.2,2.)) for _ in range(7)]; [m.add(ell((x,.05,z),(.24,.09,.13)),'moss',bias=b) for x,z,b in ((.35,.42,.3),(-.1,.45,-.3),(.55,-.05,0))]
 def ox_bones(m):          # an ox in its yoke; nobody has taken the harness off
     r=RNG(1450); m.add(tube([(-.9,.16,0),(-.3,.22,.02),(.4,.20,.0),(1.0,.12,.06)],[.050,.060,.055,.035],7),'bone',bias=.2)
     for i in range(8):
@@ -210,15 +199,14 @@ def chalk_ring(m):        # somebody has drawn a ring of names on the floor, put
     for i in range(24): a=PI*2*i/24+.05; x,z=1.01*np.sin(a),1.0*np.cos(a); m.add(box((x,.010,z),(.012+.03*r.random(),.004,.045),(0,57*a+r.uniform(-20,20),0)),'wax',bias=.1)
     for i in range(6): a=PI*2*i/6+.3; x,z=1.24*np.sin(a),1.2*np.cos(a); h=r.uniform(.05,.16); m.add(ell((x,.015,z),(.075,.018,.065)),'wax',bias=-.4); m.add(tube([(x,.0,z),(x,h,z)],[.036,.030],7),'wax',bias=.5); i%3==0 and m.add(tube([(x,h+.005,z),(x+.004,h+.05,z),(x,h+.12,z)],[.010,.026,.002],7),'fire',bias=2.4)
     [m.add(ell((q*.10,.02,.05),(.040,.022,.115),(0,q*8,0)),'leather',bias=1.) for q in (1,-1)]
-def table_laid(m):        # a cloth on the ground, bread, a jug, bowls for four, nobody has touched it; three spoons
-    r=RNG(1550); m.add(box((0,.012,0),(1.05,.012,.70),(0,7,0),bev=.05),'linen',bias=.4); [m.add(box((0,.026,z),(1.05,.003,.02),(0,7,0)),'capeb',bias=1.4) for z in (-.5,.5)]
-    for x,z in ((-.62,-.30),(.55,-.36),(-.55,.34),(.62,.28)): m.add(tube([(x,.02,z),(x,.075,z),(x,.07,z)],[.07,.13,.10],12),'wood',bias=1.4); m.add(ell((x,.070,z),(.10,.010,.10)),'sack',bias=-.4)
-    for x,z in ((-.38,-.28),(.32,-.32),(-.30,.36)): m.add(tube([(x,.03,z-.09),(x,.03,z+.06)],[.010,.012],4),'steel',bias=1.8); m.add(ell((x,.032,z+.09),(.028,.012,.042)),'steel',bias=2.2)
-    m.add(ell((-.05,.09,-.05),(.21,.09,.14),(0,30,0)),'wicker',bias=.8); m.add(tube([(.14,.02,.18),(.14,.16,.18),(.14,.26,.18),(.14,.30,.18)],[.07,.10,.06,.07],10),'bronze',bias=.7); [m.add(ell((-.20+r.normal(0,.05),.05,.16+r.normal(0,.05)),(.045,.040,.045),nu=8,nv=6),'apple',bias=r.uniform(-.4,.7)) for _ in range(4)]
-def net_of_bells(m):      # little hand bells, tied together and thrown away, so that nobody could ring them
-    r=RNG(1560); m.add(tube([(1.0*np.sin(t)*(1+.12*np.sin(3*t)),.03,.55*np.cos(t)*(1+.15*np.cos(2*t))) for t in np.linspace(0,6.2832,25)],[.018]*25,5),'sack',bias=.6)
-    for i in range(13):
-        a=6.28*i/13; q=1.0 if i%3 else .45; x,z=1.0*q*np.sin(a),.55*q*np.cos(a); k=Model('k'); s_=r.uniform(.13,.19); k.add(tube([(0,0,0),(0,.05*s_/.15,0),(0,.13*s_/.15,0),(0,.16*s_/.15,0)],[s_,s_*.72,s_*.5,s_*.1],10),'gold' if i%4 else 'bronze',bias=r.uniform(-1.2,.2)); k.add(tube([(0,.15*s_/.15,0),(0,.34*s_/.15,0)],[.018,.020],5),'wood',bias=1.); lay(m,k,ry(r.uniform(0,360))@rx(r.uniform(60,100)),(x,s_*.62,z),floor=-9)
+def table_laid(m):        # a low board on trestles in the grass, a cloth over it, bread, a jug, bowls for four, nobody has touched it; three spoons
+    r=RNG(1550); T=.47; [m.add(box((0,T-.03,-.42+.21*k),(1.12,.028,.10),bev=.12),'wood',bias=(1.2,.5,1.5,.8,1.1)[k]) for k in range(5)]
+    for x in (-.80,.80): m.add(box((x,T-.085,0),(.045,.035,.44),bev=.1),'wood',bias=.4); [m.add(tube([(x,T-.08,q*.30),(x*1.03,-.02,q*.47)],[.042,.036],6),'wood',bias=.9) for q in (1,-1)]; m.add(box((x,.17,0),(.028,.024,.36)),'wood',bias=.2)
+    m.add(box((-.10,T+.008,0),(.72,.010,.515),bev=.04),'wax',bias=.2); [m.add(box((-.10,T-.075,q*.520),(.72,.085,.010),bev=.05),'wax',bias=-.3) for q in (1,-1)]; [m.add(box((-.10,T-.13,q*.532),(.72,.012,.004)),'red',bias=.4) for q in (1,-1)]; [m.add(box((-.10+q*.60,T+.019,0),(.018,.003,.515)),'red',bias=.4) for q in (1,-1)]
+    for x,z in ((-.62,-.28),(.42,-.32),(-.55,.30),(.50,.30)): m.add(tube([(x,T+.01,z),(x,T+.055,z),(x,T+.05,z)],[.06,.115,.09],12),'wood',bias=1.4); m.add(ell((x,T+.050,z),(.088,.010,.088)),'must',bias=.4)
+    for x,z in ((-.40,-.26),(.22,-.30),(-.32,.32)): m.add(tube([(x,T+.022,z-.09),(x,T+.022,z+.06)],[.010,.012],4),'steel',bias=1.8); m.add(ell((x,T+.024,z+.09),(.028,.010,.042)),'steel',bias=2.2)
+    m.add(ell((-.07,T+.07,-.02),(.21,.075,.13),(0,30,0)),'wicker',bias=.8); [m.add(box((-.07+.07*k,T+.135,-.02-.03*k),(.012,.006,.075),(0,30,0)),'wax',bias=.4) for k in (-1,0,1)]; m.add(tube([(.90,T,.10),(.90,T+.06,.10),(.90,T+.11,.10),(.90,T+.135,.10)],[.055,.085,.050,.058],10),'bronze',bias=1.); [m.add(ell((.16+r.normal(0,.05),T+.045,.16+r.normal(0,.05)),(.042,.038,.042),nu=8,nv=6),'apple',bias=r.uniform(-.2,.9)) for _ in range(4)]
+    for q in (1,-1): m.add(tube([(-.72,.13,q*.88),(.66,.12,q*.92)],[.125,.110],9),'bark',bias=.9); [m.add(ell((x,.13,q*(.88+.02*(x>0))),(.012,.108,.108)),'wood',bias=1.8) for x in (-.725,.665)]      # logs to sit on
 def book_drift(m):        # swept together, or slid together: a hundred books, some open
     r=RNG(1480)
     for i in range(70): q=np.sqrt(r.random()); a=r.uniform(0,6.28); x,z=1.15*q*np.cos(a),.62*q*np.sin(a); y=.04+.34*(1-q)**1.1+r.uniform(0,.03); m.add(box((x,y,z),(.125,.028,.165),(r.uniform(-24,24),r.uniform(0,180),r.uniform(-20,20)),bev=.1),SPINES[int(r.integers(10))],bias=r.uniform(-.4,1.1))
@@ -232,6 +220,6 @@ def skull_heap(m):        # an ossuary shelf has given way
         q=np.sqrt(r.random()); a=r.uniform(0,6.28); x,z=1.0*q*np.cos(a),.52*q*np.sin(a); y=.09+.30*(1-q); t=r.uniform(-60,60); m.add(ell((x,y,z),(.098,.100,.108),(0,t,0),nu=10,nv=7),'bone',bias=r.uniform(-1.1,.7)); f=np.radians(t); [m.add(ell((x+.092*np.sin(f)+q_*.036*np.cos(f),y+.006,z+.092*np.cos(f)-q_*.036*np.sin(f)),(.024,.026,.020),nu=6,nv=5),'ink') for q_ in (1,-1)]
     for _ in range(14): a=r.uniform(0,PI); x,z=r.normal(0,.7),r.normal(.1,.4); m.add(tube([(x,.05,z),(x+.38*np.cos(a),.05,z+.38*np.sin(a))],[.030,.026],5),'bone',bias=r.uniform(-.9,.5))
 if __name__=='__main__':
-    P=dict(habit_heap=habit_heap,garden_plot=garden_plot,angel_down=angel_down,chalk_ring=chalk_ring,table_laid=table_laid,net_of_bells=net_of_bells,fallen_tree=fallen_tree,broken_cart=broken_cart,fallen_cross=fallen_cross,camp=camp,bell_shard=bell_shard,ox_bones=ox_bones,pilgrim_pack=pilgrim_pack,wall_stub=wall_stub,book_drift=book_drift,lectern_down=lectern_down,skull_heap=skull_heap,stave=stave,hoop=hoop,shelf_fall=shelf_fall,shelf_fall_b=lambda m:shelf_fall(m,2),loose_book=loose_book,loose_book_b=lambda m:loose_book(m,'sky'),barrel=barrel,wash_line=wash_line,beehive=beehive,great_oven=great_oven,house=lambda m:house(m,0),house_lit=lambda m:house(m,1),house_door=lambda m:house(m,2),chimney=chimney,shelf=shelf,shelf_b=lambda m:shelf(m,1),shelf_c=lambda m:shelf(m,2),shelf_side=shelf_side,shelf_end=shelf_end,shelf_low=shelf_low,writing_desk=writing_desk,book_pile=book_pile,book_press=book_press,great_globe=great_globe,master_desk=master_desk,lamp_hang=lamp_hang,oak_post=oak_post,candle_stand=candle_stand,
-        vault_pillar=vault_pillar,vault_wall=vault_wall,vault_wall_b=lambda m:vault_wall(m,1),vault_wall_c=lambda m:vault_wall(m,2),vault_side=vault_side,vault_low=vault_low,rubble=rubble,bell_frame=bell_frame,scaffold=scaffold,rope_lift=rope_lift,far_wall=far_wall)
+    P=dict(habit_heap=habit_heap,garden_plot=garden_plot,angel_down=angel_down,chalk_ring=chalk_ring,table_laid=table_laid,fallen_tree=fallen_tree,broken_cart=broken_cart,fallen_cross=fallen_cross,camp=camp,ox_bones=ox_bones,pilgrim_pack=pilgrim_pack,wall_stub=wall_stub,book_drift=book_drift,lectern_down=lectern_down,skull_heap=skull_heap,stave=stave,hoop=hoop,shelf_fall=shelf_fall,shelf_fall_b=lambda m:shelf_fall(m,2),loose_book=loose_book,loose_book_b=lambda m:loose_book(m,'sky'),barrel=barrel,wash_line=wash_line,beehive=beehive,great_oven=great_oven,house=lambda m:house(m,0),house_lit=lambda m:house(m,1),house_door=lambda m:house(m,2),chimney=chimney,shelf=shelf,shelf_b=lambda m:shelf(m,1),shelf_c=lambda m:shelf(m,2),shelf_side=shelf_side,shelf_end=shelf_end,shelf_low=shelf_low,writing_desk=writing_desk,book_pile=book_pile,book_press=book_press,great_globe=great_globe,master_desk=master_desk,lamp_hang=lamp_hang,oak_post=oak_post,candle_stand=candle_stand,
+        vault_pillar=vault_pillar,vault_wall=vault_wall,vault_wall_b=lambda m:vault_wall(m,1),vault_wall_c=lambda m:vault_wall(m,2),vault_side=vault_side,vault_low=vault_low,rubble=rubble,scaffold=scaffold,rope_lift=rope_lift,far_wall=far_wall)
     for n,b in P.items(): weapon(n,b)

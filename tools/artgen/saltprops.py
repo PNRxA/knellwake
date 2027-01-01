@@ -21,10 +21,13 @@ def groyne(m,seed=0):     # one bay: five rotten posts and what is left of the p
 def lamp_post(m):
     pile(m,0,0,2.0,.10,3,(.05,.0)); m.add(tube([(.05,1.86,0),(.22,2.12,0),(.46,2.10,0),(.52,1.98,0)],[.035,.034,.030,.022],6),'iron',bias=1.6); c=A([.52,1.72,0]); m.add(ell(c+(0,.19,0),(.17,.07,.17),pw=1.6),'iron',bias=1.8); m.add(box(c+(0,-.16,0),(.13,.025,.13),bev=.3),'iron',bias=1.6); m.add(box(c,(.085,.14,.085),bev=.4),'fire',bias=2.0)
     [m.add(tube([c+(a*.12,.15,b*.12),c+(a*.12,-.15,b*.12)],[.016]*2,4),'iron',bias=1.6) for a in (1,-1) for b in (1,-1)]; coil(m,.03,0,1.1,.115,2)
-def tide_bell(m):         # a bell between two posts, green with salt; the float below lifts its tongue
-    for q in (1,-1): pile(m,q*.46,0,2.05,.10,8+q,(-q*.10,0)); 
-    m.add(tube([(-.62,1.98,0),(0,2.06,0),(.62,1.98,0)],[.09,.085,.09],7),'wood',bias=1.2); m.add(tube([(0,2.0,0),(0,1.86,0)],[.05,.05],6),'iron',bias=1.4); m.add(tube([(0,1.86,0),(0,1.80,0),(0,1.62,0),(0,1.36,0),(0,1.24,0)],[.07,.16,.20,.27,.32],14),'bronze',bias=2.0); m.add(tube([(.32*np.sin(t),1.24,.32*np.cos(t)) for t in np.linspace(0,2*PI,19)],[.028]*19,5),'bronze',bias=3.2); m.add(ell((0,1.18,0),(.06,.08,.06)),'iron',bias=1)
-    m.add(tube([(0,1.18,0),(0,.62,0)],[.014,.014],4),'sack',bias=1); m.add(ell((0,.46,0),(.17,.20,.17)),'red',bias=.4); m.add(tube([(0,.46,0),(0,.30,0)],[.18,.16],10),'linen',bias=1.8); drip(m,(0,1.24,0),.30,9,.26,seed=2)
+def tide_bowl(m):         # a bowl as wide as a wheel hangs low between two posts, for whoever comes by water: each flood fills it, each ebb has emptied it a little
+    y=.98
+    for q in (1,-1): pile(m,q*.52,0,2.05,.10,8+q,(-q*.10,0)); m.add(tube([(q*.24,2.02,0),(q*.34,1.52,.0),(q*.395,y,0)],[.019]*3,5),'sack',bias=1.)
+    m.add(tube([(-.68,1.98,0),(0,2.06,0),(.68,1.98,0)],[.09,.085,.09],7),'wood',bias=1.2)
+    m.add(tube([(0,y-.33,0),(0,y-.30,0),(0,y-.22,0),(0,y-.10,0),(0,y,0)],[.13,.21,.32,.39,.41],18),'wood',bias=1.9); m.add(tube([(.405*np.sin(t),y+.005,.405*np.cos(t)) for t in np.linspace(0,2*PI,23)],[.036]*23,5),'wood',bias=3.2)
+    m.add(ell((0,y+.012,0),(.375,.014,.375),nu=20,nv=5),'drown',bias=.6); m.add(ell((.12,y+.024,-.12),(.15,.008,.09),nu=10,nv=4),'foam',bias=.6)
+    m.add(tube([(-.06,y+.02,.10),(-.28,y+.17,.17),(-.47,y+.30,.23)],[.024,.020,.026],6),'wicker',bias=2.4); m.add(ell((.20,y+.03,.14),(.065,.030,.050)),'shell',bias=1.2); m.add(ell((.33,y+.045,-.02),(.045,.030,.040)),'shell',bias=.4); drip(m,(0,y-.10,0),.39,8,.24,seed=2)
 def basketcage(m,c,rx,ry,L,ax='x',seed=0,ramp='wicker'):
     """an eel trap: hoops and withies, a dark throat"""
     c=A(c,float); P=(lambda u,a,s=1.:c+((u,ry*s*np.cos(a),rx*s*np.sin(a)) if ax=='x' else (rx*s*np.sin(a),u,ry*s*np.cos(a)) if ax=='y' else (rx*s*np.sin(a),ry*s*np.cos(a),u)))
@@ -103,6 +106,6 @@ def netheap(m):          # a wet net thrown down in folds, floats still on it
     for k in range(9): a=.7*k; m.add(ell((.56*np.cos(a)*(1+.1*np.sin(3*a)),.05,.38*np.sin(a)+.02),(.055,.045,.05)),'orange',bias=g.uniform(-1.,.2))
 def plank(m): m.add(box((0,.05,0),(.95,.03,.12),(0,0,2),bev=.1),'wood',bias=1.); m.add(box((.1,.10,.10),(.7,.03,.11),(0,14,-3),bev=.1),'wood',bias=.3)
 if __name__=='__main__':
-    P=dict(mooring_post=mooring_post,lamp_post=lamp_post,tide_bell=tide_bell,eel_rack=eel_rack,salt_pan=salt_pan,chapel_pillar=chapel_pillar,boat_wreck=boat_wreck,raft=raft,bollard=bollard,shells=shells,ropecoil=ropecoil,netheap=netheap,plank=plank,beacon=beacon,gable_l=lambda m:gable(m,1),gable_r=lambda m:gable(m,-1),sea_anchor=anchor)
+    P=dict(mooring_post=mooring_post,lamp_post=lamp_post,tide_bowl=tide_bowl,eel_rack=eel_rack,salt_pan=salt_pan,chapel_pillar=chapel_pillar,boat_wreck=boat_wreck,raft=raft,bollard=bollard,shells=shells,ropecoil=ropecoil,netheap=netheap,plank=plank,beacon=beacon,gable_l=lambda m:gable(m,1),gable_r=lambda m:gable(m,-1),sea_anchor=anchor)
     for n,b in dict(groyne=groyne,groyne_b=lambda m:groyne(m,1),quay_edge=quay_edge,quay_edge_b=lambda m:quay_edge(m,1)).items(): weapon(n,b,False)
     for n,b in P.items(): weapon(n,b)
