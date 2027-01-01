@@ -15,6 +15,7 @@ use knell_sim::{Burden, Content, FindKind, Hero, Mirror, Out, Strike, V2, attack
 use super::poses::{self, Shown};
 use crate::logic::bag::Around;
 use crate::logic::errands;
+use crate::logic::feel::Feel;
 use crate::logic::sounds::{self, Throat, Voice};
 use crate::logic::talk::Line;
 use crate::view::hud::{BONE, CLOAKS, DIM, GOLD, GREEN, HOT, Hud, Label, Mate, STRIKES};
@@ -36,6 +37,36 @@ pub fn yaw(face: f32) -> f32 {
 }
 pub fn up(p: V2, y: f32) -> Vector3 {
     Vector3::new(p.x, y, p.z)
+}
+
+/// What one feels of what happens to oneself.
+fn felt(hero: &Hero, o: &Out) -> Option<Feel> {
+    /// Skills that come down with weight. (Not those that are thrown, set down or go on for a while.)
+    const WEIGHTY: [&str; 3] = ["scythe_turn", "warden_leap", "coffin_lid"];
+    let key = |s: usize| hero.kit.skills.get(s).map_or("", |k| k.key.as_str());
+    match o {
+        Out::Hurt { amount } => Some(Feel::Hurt(amount / hero.stats.hp.max(1.0))),
+        Out::Struck { burns: true, .. } | Out::Struck { light: true, .. } => None,
+        Out::Struck { crit: true, .. } => Some(Feel::Critical),
+        Out::Struck { skill: None, .. } if hero.act == HeroAct::Swing3 => Some(Feel::Heavy),
+        Out::Falls { skill: Some(s), .. } if WEIGHTY.contains(&key(*s)) => Some(Feel::Skill),
+        // (What comes later and wide: the end of a leap, the answer of a lid, the earth that heaves.)
+        Out::Bursts { radius, .. } if *radius >= 1.5 => Some(Feel::Skill),
+        Out::Caught { .. } => Some(Feel::Skill),
+        Out::Toll => Some(Feel::Special),
+        Out::Down => Some(Feel::Down),
+        Out::Up => Some(Feel::Up),
+        _ => None,
+    }
+}
+
+/// How far a blow reaches that shakes the ground.
+fn reach(s: &Strike) -> Option<f32> {
+    match s {
+        Strike::Blast { radius, .. } if *radius > 2.0 => Some(*radius),
+        Strike::Wave { .. } => Some(0.0),
+        _ => None,
+    }
 }
 
 /// Something to hear: name, pitch, and where (`None`: everywhere).
@@ -178,6 +209,8 @@ pub struct Stage {
     pub left: u32,
     pub pings: Vec<Pointed>,
     pub sounds: Vec<Heard>,
+    /// What is felt in the hands.
+    pub feels: Vec<Feel>,
     throat: Throat,
     /// Whose voice the own warden has.
     pub voice: Voice,
@@ -342,6 +375,7 @@ impl Stage {
     ) {
         let Some(me) = self.me else { return };
         let here = v3(hero.pos);
+        self.feels.extend(felt(hero, o));
         match o {
             Out::Send(_) | Out::SaveThen(_) | Out::Save => {}
             // (A place of its own for this is still to come.)
@@ -907,7 +941,7 @@ impl Stage {
     ) {
         self.sync_own(view, hero, m, dt);
         self.sync_foes(view, c, hero, m, dt);
-        self.sync_threats(view, c, m, still);
+        self.sync_threats(view, c, hero, m, still);
         self.sync_shots(view, c, hero, m, dt, still);
         self.sync_ground(view, c, hero, m, dt, still);
         self.sync_friends(view, c, m, dt);
@@ -958,6 +992,7 @@ impl Stage {
     pub fn shut(&mut self, why: String) {
         self.news.push((why, HOT));
         self.hear("thing/hurdle_rattle", 1.0, None);
+        self.feels.push(Feel::Shut);
     }
 
     /// The doors to other maps, as they stand now. `opening`: that one is being gone through.
@@ -1432,7 +1467,7 @@ impl Stage {
         }
     }
 
-    fn sync_threats(&mut self, view: &mut View, c: &Content, m: &Mirror, still: bool) {
+    fn sync_threats(&mut self, view: &mut View, c: &Content, hero: &Hero, m: &Mirror, still: bool) {
         let mut seen = BTreeSet::new();
         for t in m.threats.iter().filter(|t| m.now >= f64::from(t.at)) {
             let Some(def) = attack_def(c, t.kind, t.attack) else {
@@ -1551,6 +1586,17 @@ impl Stage {
                 told.landed = true;
                 if let ("spouts", Strike::Blast { radius, .. }) = (def.key.as_str(), &def.strike) {
                     t.marks.iter().for_each(|p| view.fx.spout(v3(*p), *radius));
+                }
+                if foe.is_boss()
+                    && let Some(r) = reach(&def.strike)
+                {
+                    let all = t
+                        .marks
+                        .iter()
+                        .copied()
+                        .chain(t.marks.is_empty().then_some(t.from));
+                    let far = all.map(|p| p.dist(hero.pos) - r).fold(f32::MAX, f32::min);
+                    self.feels.push(Feel::Boss(far));
                 }
                 let (_, lands) = sounds::of_attack(&foe.key, &def.key);
                 if let Some((s, p)) = lands {

@@ -5,8 +5,10 @@ mod between;
 mod broken;
 mod cards;
 mod crafts;
+mod feel;
 mod flask;
 mod guide;
+mod keys;
 mod menus;
 mod players;
 pub mod poses;
@@ -45,6 +47,7 @@ use crate::logic::bag;
 use crate::logic::buttons::{Action, Button, Buttons, key, name};
 use crate::logic::chart::Sheet;
 use crate::logic::fame::falls;
+use crate::logic::feel::Feel;
 use crate::logic::saves::{Character, Place, Saves};
 use crate::logic::settings::Settings;
 use crate::logic::signpost;
@@ -52,6 +55,7 @@ use crate::logic::sounds::{self, Mood, piece};
 use crate::logic::tabs::{self, At, Tab, To};
 use crate::logic::talk::{self, Line, Talk};
 use crate::logic::ways::{self, Way};
+use crate::net::tunnel::tidy_code;
 use crate::net::{self, Notice, Session, Show, State};
 use crate::view::hud::{DIM, Face, GOLD, GREEN, HOT, Hud, INK, Label, Slot, col};
 use crate::view::lights::Hue;
@@ -129,6 +133,9 @@ struct Game {
     audio: Audio,
     ui: Ui,
     buttons: Buttons,
+    shaker: feel::Shaker,
+    /// What lies in the clipboard looks like a code. (Only that is kept, not what it is.)
+    pastes: bool,
     screen: Screen,
     run: Option<Run>,
     trouble: String,
@@ -194,6 +201,7 @@ enum News {
     Event(Gd<InputEvent>),
     Close,
     Unfocused,
+    Focused,
 }
 type Heard = Rc<RefCell<Vec<News>>>;
 
@@ -214,6 +222,7 @@ impl INode for KnellEars {
         let n = match what {
             NodeNotification::WM_CLOSE_REQUEST => News::Close,
             NodeNotification::APPLICATION_FOCUS_OUT => News::Unfocused,
+            NodeNotification::APPLICATION_FOCUS_IN => News::Focused,
             _ => return,
         };
         self.heard.borrow_mut().push(n);
@@ -299,7 +308,14 @@ impl INode for KnellGame {
             match h {
                 News::Event(e) => g.event(e),
                 News::Close => g.quit = true,
-                News::Unfocused => g.buttons.let_go(),
+                News::Unfocused => {
+                    g.buttons.let_go();
+                    g.shaker.away = true;
+                }
+                News::Focused => {
+                    g.shaker.away = false;
+                    g.looks_for_code();
+                }
             }
         }
         if let Some((path, left)) = &mut self.shot {
@@ -507,6 +523,8 @@ impl Game {
             audio,
             ui: Ui::default(),
             buttons: Buttons::default(),
+            shaker: feel::Shaker::default(),
+            pastes: false,
             screen: Screen::Title,
             run: None,
             trouble: String::new(),
@@ -600,6 +618,7 @@ impl Game {
         };
         let e = match e.try_cast::<InputEventJoypadButton>() {
             Ok(b) => {
+                self.shaker.device = b.get_device();
                 let n = Button::Pad(b.get_button_index().ord().max(0) as u8);
                 if b.is_pressed() {
                     self.down(n)
@@ -614,6 +633,10 @@ impl Game {
             let before = self.buttons.pressed().len();
             self.buttons
                 .axis(a.get_axis().ord().max(0) as u8, a.get_axis_value());
+            // (A stick that lies there and trembles is nobody's.)
+            if self.buttons.pressed().len() > before {
+                self.shaker.device = a.get_device();
+            }
             if let Some(b) = self.buttons.pressed().get(before).copied() {
                 self.bind(b);
             }
@@ -645,9 +668,29 @@ impl Game {
 
     fn paste(&mut self) {
         let s = DisplayServer::singleton().clipboard_get().to_string();
+        if let Screen::Join { typed, .. } = &mut self.screen {
+            // (Only a code, and the whole of it.)
+            self.pastes = tidy_code(&s).is_some();
+            if let Some(code) = tidy_code(&s) {
+                *typed = code;
+                self.ui.writing_on.at = usize::MAX;
+            } else {
+                self.audio.say(&self.view, "ui/error");
+            }
+            return;
+        }
         self.buttons
             .typed
             .extend(s.trim().chars().take(40).filter(|c| !c.is_control()));
+    }
+
+    /// Whether there is anything to paste where a code is asked for. (Asked when one comes there or back to the window: on some
+    /// systems it takes a while.)
+    fn looks_for_code(&mut self) {
+        if matches!(self.screen, Screen::Join { .. }) {
+            let d = DisplayServer::singleton();
+            self.pastes = d.clipboard_has() && tidy_code(&d.clipboard_get().to_string()).is_some();
+        }
     }
 
     // ---- Settings ------------------------------------------------------------------------------
@@ -738,6 +781,7 @@ impl Game {
             self.screen = s;
             self.ui.reset();
             self.buttons.eat();
+            self.looks_for_code();
         }
     }
 
@@ -808,6 +852,7 @@ impl Game {
     }
 
     fn end(mut self) {
+        self.shaker.stop();
         self.leave_run();
         self.store();
         self.stage.clear(&mut self.view, true);
@@ -885,6 +930,7 @@ impl Game {
                 self.store();
             }
             Do::Store => self.store(),
+            Do::Feel => self.shaker.more.push(Feel::Try),
             Do::PutOn(i) => {
                 if let Some(r) = &mut self.run {
                     let ok = bag::put_on(&mut r.hero, i);
@@ -1148,6 +1194,7 @@ impl Game {
                         },
                         s => s,
                     };
+                    self.ui.writing_on.stays_shut();
                 }
                 if let (Some(s), Some(r)) = (self.server(), &mut self.run)
                     && let Err(e) = r.session.join_code(&s, &code, self.settings.hide_joining)
@@ -1296,6 +1343,7 @@ impl Game {
         self.hud.advance(&self.view, dt);
         part(4);
         self.hear(dt);
+        self.feels(dt);
         part(5);
         self.parts = parts;
         self.buttons.next();
@@ -2570,6 +2618,7 @@ impl Game {
             trouble: &self.trouble,
             shut: self.saves.shut(),
             typed: &typed,
+            pastes: self.pastes,
             version,
         };
         self.ui.news.clear();
