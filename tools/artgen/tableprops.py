@@ -73,16 +73,16 @@ def crock_broken(m):      # half of a great mixing bowl, and the other half in p
     m.add(tube([(.565*np.sin(t),.30,.565*np.cos(t)) for t in b],[.016]*20,4),'blueblack',bias=1.2); m.add(ell((-.02,.06,-.02),(.30,.03,.28),nu=12,nv=4),'plumcloth',bias=-.3); r=RNG(1440); m.add(tube([(-.10,.40,-.545),(-.05,.27,-.50),(-.14,.15,-.42),(-.06,.07,-.28)],[.012,.016,.013,.004],4),'ink'); m.add(tube([(-.05,.27,-.50),(.08,.20,-.47),(.13,.11,-.37)],[.012,.012,.003],4),'ink')
     for x,z,s,t in ((.52,.42,.19,20),(.22,.62,.15,80),(.72,.12,.12,140),(-.30,.60,.11,200),(.55,.72,.08,10)): m.add(slab([(-s,-s*.5),(-.2*s,-s*.8),(s,-s*.2),(s*.6,s*.7),(-s*.4,s*.6)],.020,(x,.045,z),(-74+r.uniform(-9,9),t,r.uniform(-9,9)),bevel=.1),'wax' if t%40 else 'must',bias=r.uniform(.0,1.),flat=True)
     [m.add(ell((x,.03,z),(.22,.07,.12),nu=8,nv=5),'moss',bias=b_) for x,z,b_ in ((-.42,.36,.2),(.48,-.22,-.2))]
-def bowls_tied(m):        # bowls and their spoons in a net, thrown away, so that nobody has to lay for anybody
+def bowls_tied(m):        # bowls and their spoons in a net, thrown away, so that nobody has to lay for anybody. Low enough to step over
     r=RNG(1560); n=0
-    for y,R,k in ((0,(.74,.40),7),(.17,(.30,.15),3)):
+    for y,R,k in ((0,(.74,.40),7),(.10,(.30,.13),3)):
         for i in range(k):
             a=2*PI*i/k+.3+y*4; c=(R[0]*np.sin(a)+r.normal(0,.03),y+.02,R[1]*np.cos(a)+r.normal(0,.03)); s=r.uniform(.19,.23); q=Model('q'); warm(q,s,n%3==1,r.uniform(.2,1.3)); lay(m,q,rx(r.uniform(-18,30))@rz(r.uniform(-24,24)),c,floor=.0); n+=1
     spoon(m,(-.98,.06,.34),(-.52,.22,.40),s=1.3); spoon(m,(.92,.05,.40),(.58,.26,.30),s=1.3)
-    dome=lambda u,a:(1.06*np.cos(u)*np.sin(a),.03+.46*np.sin(u)**.9,.64*np.cos(u)*np.cos(a))
+    dome=lambda u,a:(1.06*np.cos(u)*np.sin(a),.03+.34*np.sin(u)**.9,.64*np.cos(u)*np.cos(a))
     for i in range(7): a=2*PI*i/7+.2; m.add(tube([dome(u,a+.35*np.sin(u*2)) for u in np.linspace(.0,1.45,7)],[.013]*7,3),'sack',bias=.8)
     for u in (.02,.55): m.add(tube([dome(u,a) for a in np.linspace(0,2*PI,21)],[.013 if u>.1 else .024]*21,4),'sack',bias=.6)
-    m.add(tube([(0,.46,0),(.03,.56,.02),(.10,.59,.06)],[.040,.030,.05],6),'sack',bias=1.4); m.add(tube([(.10,.58,.06),(.34,.42,.40),(.62,.05,.70)],[.018,.016,.022],5),'sack',bias=1.2)
+    m.add(tube([(0,.35,0),(.05,.41,.03),(.12,.41,.08)],[.036,.028,.045],6),'sack',bias=1.4); m.add(tube([(.12,.40,.08),(.34,.33,.40),(.62,.05,.70)],[.018,.016,.022],5),'sack',bias=1.2)
 def second_cup(m):        # one of the seven, half in the threshing floor where Harrow stood: as long as an arm, straw round it, worn bright where hands have held it
     k=Model('k'); k.add(tube([(0,0,0),(0,.05,0),(0,.10,0),(0,.30,0),(0,.40,0),(0,.46,0),(0,.54,0)],[.34,.30,.10,.075,.135,.085,.10],16),'gold',bias=.5); k.add(tube([(0,.52,0),(0,.60,0),(0,.78,0),(0,1.02,0),(0,1.16,0)],[.10,.26,.40,.45,.47],20),'gold',bias=.9)
     hoop(k,(0,1.15,0),.455,.034,'gold',2.); hoop(k,(0,.03,0),.33,.030,'gold',1.8); hoop(k,(0,.86,0),.430,.020,'red',.6); [k.add(ell((.440*np.sin(t),.95,.440*np.cos(t)),(.030,.040,.030),nu=7,nv=5),'red' if i%2 else 'gold',bias=1.) for i,t in enumerate(np.arange(9)*2*PI/9)]
