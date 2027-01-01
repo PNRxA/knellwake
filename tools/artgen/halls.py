@@ -130,12 +130,13 @@ class Beam:                              # two parts that give way each on its o
         elif what=='ladle': m.add(tube([c,c-(0,.30,0)],[.014,.012],4),'wood',bias=1.8); m.add(ell(c-(0,.34,-.03),(.055,.045,.05),nu=7,nv=4),'wood',bias=1.2)
         elif what=='hook': m.add(tube([c,c-(0,.10,0),c-(-.06,.17,0),c-(-.10,.10,0)],[.014]*4,4),'iron',bias=1.6)      # for a ham: bare
     def save(b): b.w.save('eye'); b.rr.save('eye'); b.s.save(False)
-def beam_gate():                         # right across the room from wall to wall, in two lengths scarfed over the middle; x from -9.6 to 9.6
-    b=Beam('beam_gate',671); y=2.72; z=lambda x:.45*x/9.6
-    for m,q in ((b.w,-1),(b.rr,1)):
-        P=[(q*9.55,y+.04,z(q*9.55)),(q*6.3,y-.10+.05*q,z(q*6.3)+.05),(q*3.2,y-.17,z(q*3.2)-.04),(-q*.25,y-.20+.06*q,z(0)+.04*q)]; b.run(m,P,.25,.75,[(q*.35,y-.19,z(0)),(q*5.0,y-.12,z(q*5))]); timber(m,(q*9.5,0,z(q*9.5)),(q*9.56,y-.05,z(q*9.5)),.24,.22,(0,0,1),.9,r=b.r); timber(m,(q*9.5,1.72,z(q*9.5)),(q*8.55,y-.14,z(q*8.6)),.15,.13,(0,0,1),1.1,r=b.r,bend=.07)
-    [b.hang(b.w,(x,y-.25,z(x)+.06),L,k) for x,L,k in((-7.4,.12,'herbs'),(-6.9,.18,'herbs'),(-2.1,.22,'hook'),(-1.6,.16,'hook'))]; [b.hang(b.rr,(x,y-.22,z(x)+.06),L,k) for x,L,k in((2.0,.15,'ladle'),(2.3,.10,'ladle'),(6.6,.14,'herbs'))]
-    brick(b.s,(0,y-.1,0),(9.5,.12,.12),(0,-2.7,0),'wood'); return b
+def beam_gate():                         # right across the room from its west wall, in two lengths scarfed over the middle; x from -9.6. It bows round the place over the dog's basket, and the east
+    b=Beam('beam_gate',671); y=2.72; z=lambda x:.45*x/9.6-.80*np.exp(-((x+3.0)/2.3)**2)      # length has broken off before the beds: an iron chain from the rafters has held it since
+    P=[(-9.55,y+.04,z(-9.55)),(-7.2,y-.06,z(-7.2)+.04),(-5.2,y-.13,z(-5.2)),(-3.1,y-.17,z(-3.1)),(-1.2,y-.20,z(-1.2)),(.25,y-.26,z(.25)-.04)]; b.run(b.w,P,.25,.75,[(-.35,y-.22,z(-.35)),(-5.0,y-.12,z(-5.))]); timber(b.w,(-9.5,0,z(-9.5)),(-9.56,y-.05,z(-9.5)),.24,.22,(0,0,1),.9,r=b.r); timber(b.w,(-9.5,1.72,z(-9.5)),(-8.55,y-.14,z(-8.6)),.15,.13,(0,0,1),1.1,r=b.r,bend=.07)
+    b.run(b.rr,[(-.25,y-.14,z(0)+.04),(2.2,y-.18,z(2.2)-.04),(4.4,y-.10,z(4.4)+.05),(6.2,y-.20,z(6.2))],.25,.75,[(.35,y-.19,z(.35)),(5.3,y-.14,z(5.3))]); [timber(b.rr,(6.1,y-.19+d,z(6.2)),(6.2+l,y-.24+d*1.5,z(6.2)),.06,.05,(0,0,1),2.,r=b.r,seg=1) for d,l in((-.07,.28),(.0,.46),(.07,.20))]
+    for k in range(9): c=A((5.3+.006*k,y+.06+.15*k,z(5.3))); b.rr.add(tube([c-(0,.07,0),c+((.035,0,0) if k%2 else (0,0,.035)),c+(0,.07,0),c-((.035,0,0) if k%2 else (0,0,.035)),c-(0,.07,0)],[.014]*5,3),'iron',bias=1.3)
+    [b.hang(b.w,(x,y-.25,z(x)+.06),L,k) for x,L,k in((-7.4,.12,'herbs'),(-6.9,.18,'herbs'),(-1.5,.22,'hook'),(-1.0,.16,'hook'))]; [b.hang(b.rr,(x,y-.22,z(x)+.06),L,k) for x,L,k in((2.0,.15,'ladle'),(2.3,.10,'ladle'),(4.5,.14,'herbs'))]
+    brick(b.s,(-1.7,y-.1,-.2),(7.9,.12,.12),(0,-1.5,0),'wood'); return b
 def beam_stump():                        # the second one came down in some winter: its two ends are still in the walls, one on a prop
     b=Beam('beam_stump',677); y=2.55
     b.run(b.w,[(-9.5,y,.1),(-7.9,y-.05,.0),(-6.9,y-.16,-.05)],.24,.7); timber(b.w,(-9.5,0,.1),(-9.45,y,.1),.23,.2,(0,0,1),.9,r=b.r); timber(b.w,(-9.45,1.5,.1),(-8.5,y-.1,.05),.14,.13,(0,0,1),1.1,r=b.r,bend=.07); [timber(b.w,(-6.95,y-.14+d,-.05),(-6.95+l,y-.2+d*1.5,-.05),.06,.05,(0,0,1),2.,r=b.r,seg=1) for d,l in((-.07,.30),(.0,.16),(.07,.36))]

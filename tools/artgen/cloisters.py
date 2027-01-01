@@ -22,9 +22,9 @@ def ashlar(m,a,b,y0,top,seed,z=0.,tone=0.,ramps=PALE,big=1.,skip=None,deep=.34,m
             w=r.uniform(.26,.62)*big; c=u+w/2; l,h=max(u,a),min(u+w,b); u+=w; t=top((l+h)/2)
             if h-l<.07 or (p+q)/2>t or skip and skip((l+h)/2,(p+q)/2): continue
             e=lambda:r.uniform(.008,.020); zz=z+r.uniform(0,out)+(.05 if r.random()<.06 else 0); j_=lambda:r.normal(0,.006); k_=lambda:r.normal(0,.012)
-            P=[(l+e(),W(l,p)+e()+k_(),zz+j_()),(h-e(),W(h,p)+e()+k_(),zz+j_()),(h-e(),W(h,q)-e()+k_(),zz+j_()),(l+e(),W(l,q)-e()+k_(),zz+j_())]; mo=r.random()<moss*6*(g([l*1.1,p*.6,9])>.45)*(1. if p<.45 else .25); ra='moss' if mo else r.choice(ramps); bi=.85+tone+row+r.choice((-.65,-.2,.1,.35,.5))-(.55 if p<.30 else 0)-(1.3 if mo else 0)-(.6 if ra=='dust' else 0)
+            P=[(l+e(),W(l,p)+e()+k_(),zz+j_()),(h-e(),W(h,p)+e()+k_(),zz+j_()),(h-e(),W(h,q)-e()+k_(),zz+j_()),(l+e(),W(l,q)-e()+k_(),zz+j_())]; mo=r.random()<moss*3.5*(g([l*1.1,p*.6,9])>.55)*(1. if p<.45 else .25); ra='moss' if mo else r.choice(ramps); bi=.85+tone+row+r.choice((-.65,-.2,.1,.35,.5))-(.55 if p<.30 else 0)-(1.3 if mo else 0)-(.6 if ra=='dust' else 0)
             quad(P,ra,bi); bare=(q+Y[min(j+2,len(Y)-1)])/2>t or j+2>=len(Y); d=deep if bare else .06
-            quad([P[3],P[2],(P[2][0],P[2][1],zz-d),(P[3][0],P[3][1],zz-d)],'moss' if bare and r.random()<.16 else ra,bi+(.85 if bare else .75)-(.0 if ra!='moss' else .2))
+            quad([P[3],P[2],(P[2][0],P[2][1],zz-d),(P[3][0],P[3][1],zz-d)],'moss' if bare and r.random()<.07 else ra,bi+(.85 if bare else .75)-(.0 if ra!='moss' else .2))
     if F: raw(m,V,F,R,B,(0,.5,1))
     if back:                            # the dark in the joints
         n=max(1,round((b-a)/.28)); us=np.linspace(a,b,n+1); ys=np.arange(y0,H+.01,.28); ys=ys if len(ys)>1 else A([y0,y0+.28]); P=A([[(u,y,z-.03) for u in us] for y in ys])
@@ -70,7 +70,7 @@ def arcade(name,bays,seed,H=2.58,roof=None,lean=.02,sag=.16,skew=.0,ground=.50,m
         k,x,c,w=arch_(u); f=bays[k][2]; return f!='blind' and abs(x)<1 and y>ground and y<spring[k]+rise(x,bays[k][1])+.20 and (y>y1-.05 or True) or abs(x)>=1 and ground<y<y1+.02
     ashlar(m,0,W,y1+.02,top,seed+11,z=.0,skip=hollow,tone=-.10,high=H)
     low=lambda u:ground+.05*e([u*1.5,0,7])-(.20 if bays[arch_(u)[0]][2]=='stub' and e([u*2.,5,0])>.25 else 0)
-    ashlar(m,0,W,0,low,seed+12,z=.06,tone=.0,deep=.36,big=1.1,moss=.12,high=ground+.05)
+    ashlar(m,0,W,0,low,seed+12,z=.06,tone=.0,deep=.36,big=.92,moss=.10,high=ground+.05)
     for k,x in enumerate(X):             # the columns; where both neighbours are gone one of them has broken off
         f={bays[i][2] for i in(k-1,k) if 0<=i<len(bays)}; h=spring[k]+.02 if f!={'stub'} else r.uniform(.80,1.15); column(m,x,ground-.02,h,r,w=.135,z=-.10,cap=f!={'stub'},lean=r.normal(0,.03))
     for k,(b,h,f) in enumerate(bays):
@@ -84,6 +84,8 @@ def arcade(name,bays,seed,H=2.58,roof=None,lean=.02,sag=.16,skew=.0,ground=.50,m
         ashlar(m,0,W,0,lambda u:(H+.75 if not roof or roof is True else H+.65)-.12*(e([u*1.3,3,0])+1),seed+13,z=-2.1,tone=-1.25,ramps=DIM,big=1.35,out=.03,moss=.03)
         for what,x in inner:
             if what=='door': raw(m,[(x-.42,0,-2.03),(x+.42,0,-2.03),(x+.42,1.25,-2.03),(x,1.72,-2.03),(x-.42,1.25,-2.03)],[[0,1,2],[0,2,3],[0,3,4]],'ink',1.2,(0,0,1)); sandals(m,x+.64,-1.66,seed+3)
+            if what=='board':            # the long table, scrubbed white; a bowl for each, a bench without anybody
+                [timber(m,(x-2.5,.78,z),(x+2.6,.76+r.normal(0,.012),z),.24,.06,(0,1,0),1.7+r.normal(0,.3),r=r,seg=4,bend=.004) for z in(-1.34,-1.08,-.82)]; timber(m,(x-2.5,.72,-.68),(x+2.6,.70,-.68),.11,.03,(0,0,1),.5,r=r); [timber(m,(x+q*2.1,0,z),(x+q*2.1,.74,z),.10,.10,(0,0,1),.4,r=r,seg=1) for q in(1,-1) for z in(-.75,)]; [bowl(m,(x-2.2+.56*i+r.normal(0,.04),.80,-.86-.36*(i%2)),.13,r,i==5) for i in range(9)]
             if what=='bowls': [bowl(m,(x+.34*i+r.normal(0,.03),.05,-.62+r.normal(0,.03)),.12,r,i==3) for i in range(5)]
         if roof: rooflet(m,0,W,H,seed+14,hole=None if roof is True else roof)
     [scratched(m,x,y,seed+70+i) for i,(x,y) in enumerate(marks)]; [leaves(m,seed+80+i,(x,H-.1,.05),5,17,(r.normal(0,.25),-.8),(0,0,1),.10,.14,high=H+.1,wide=.62) for i,x in enumerate(ivy)]
@@ -95,7 +97,7 @@ def drum(m,c,r,w=.15,L=.5,turn=None):    # a piece of a column that lies there
     c=A(c,float); a=r.uniform(0,PI) if turn is None else turn; d=A((np.cos(a),.0,np.sin(a)))*L/2; m.add(tube([c-d+(0,w*.9,0),c+d+(0,w*.9,0)],[w,w*.95],8),'statue',bias=r.uniform(-.2,.5)); brick
 def heap(m,seed,R=(.9,.55),h=.40,n=15,pieces=1):       # what has come down from a wall: hewn stones, drums, a wedge or two, grass between them
     r=RNG(seed); rubble(m,0,0,R[0],R[1],h*.8,0,seed)
-    for _ in range(n): a,q=r.uniform(0,2*PI),np.sqrt(r.random()); s=r.uniform(.10,.21)*(1.15-.4*q); brick(m,(R[0]*q*np.cos(a),h*.8*(1-q)**1.1+s*.30,R[1]*q*np.sin(a)),(s*r.uniform(.9,1.6),s*.55,s),(r.uniform(-15,15),r.uniform(-40,40),r.uniform(-15,15)),'moss' if r.random()<.08 else r.choice(PALE),.5+r.uniform(-.8,.5))
+    for _ in range(n): a,q=r.uniform(0,2*PI),np.sqrt(r.random()); s=r.uniform(.10,.21)*(1.15-.4*q); brick(m,(R[0]*q*np.cos(a),h*.8*(1-q)**1.1+s*.30,R[1]*q*np.sin(a)),(s*r.uniform(.9,1.6),s*.55,s),(r.uniform(-15,15),r.uniform(-40,40),r.uniform(-15,15)),r.choice(PALE),.5+r.uniform(-.8,.5))
     [drum(m,(r.uniform(-.5,.5)*R[0],h*.15,R[1]*r.uniform(.3,.9)),r) for _ in range(pieces)]
 def wall_(name,W,seed,H=2.5,gap=None,windows=(),niches=(),lean=.02,sag=.18,tower=(),marks=(),door_=None):       # a wall without arches: small windows with nothing behind them, a niche for a dish, buttresses
     s=Stretch(name,W,H,seed,lean,sag,.02,.09); m=s.m; r=s.r; e=noise(seed+5,1.7); f=breach(W,H,*gap,seed+6,.75,2.0) if gap else (lambda u:H); top=lambda u:min(f(u),H+.16*e([u*1.4,0,0]))
@@ -103,7 +105,7 @@ def wall_(name,W,seed,H=2.5,gap=None,windows=(),niches=(),lean=.02,sag=.18,tower
     ashlar(m,0,W,0,top,seed+1,skip=win,tone=-.1,moss=.07); ashlar(m,0,W,0,lambda u:.30,seed+2,z=.10,tone=.1,moss=.12,big=1.2,deep=.12,back=False)
     for c in windows: raw(m,[(c-.24,.9,-.10),(c+.24,.9,-.10),(c+.24,2.12,-.10),(c-.24,2.12,-.10)],[[0,1,2],[0,2,3]],'ink',1.,(0,0,1)); brick(m,(c,.90,.06),(.32,.05,.10),(0,0,r.uniform(-4,4)),'statue',1.1); [brick(m,(c+q*.25,1.35+.28*k,.05),(.055+.02*(k%2),.13,.04),(0,0,r.uniform(-3,3)),'dust',.5+r.normal(0,.2)) for q in(1,-1) for k in(-1,0,1)]; [brick(m,(c+q*.14,1.93,.05),(.055,.20,.04),(0,0,q*34),'dust',.8) for q in(1,-1)]
     for c in niches: raw(m,[(c-.27,.68,-.14),(c+.27,.68,-.14),(c+.27,1.22,-.14),(c-.27,1.22,-.14)],[[0,1,2],[0,2,3]],'ink',1.6,(0,0,1)); brick(m,(c,.70,.05),(.33,.045,.16),(0,0,r.uniform(-3,3)),'statue',1.2); brick(m,(c,1.24,.05),(.36,.07,.09),(0,0,r.uniform(-4,4)),'dust',.8); bowl(m,(c,.75,.02),.13,r)
-    for c in tower: ashlar(m,c-.24,c+.24,0,lambda u:min(f(c)-.1,1.9),seed+40+int(c*9),z=.34,tone=.15,deep=.34,big=.95); raw(m,[(c+.23,0,.32),(c+.23,0,-.02),(c+.23,min(f(c),1.85),-.02),(c+.23,min(f(c),1.85),.32)],[[0,1,2],[0,2,3]],'wall',-.9,(1,0,0))
+    for c in tower: ashlar(m,c-.24,c+.24,0,lambda u:min(f(c)-.1,1.9),seed+40+int(c*9),z=.26,tone=.15,deep=.26,big=.95); raw(m,[(c+.23,0,.24),(c+.23,0,-.02),(c+.23,min(f(c),1.85),-.02),(c+.23,min(f(c),1.85),.24)],[[0,1,2],[0,2,3]],'wall',-.9,(1,0,0))
     if door_ is not None: raw(m,[(door_-.52,0,-.12),(door_+.52,0,-.12),(door_+.52,1.5,-.12),(door_-.52,1.5,-.12)],[[0,1,2],[0,2,3]],'ink',1.2,(0,0,1)); door(m,(0,0,-.02),(1,0,0),door_,.84,1.42,seed+8,bar=True); ring(m,door_,.52,1.15,.48,seed+9); sandals(m,door_+.66,.26,seed)
     if gap: c=(gap[0]+gap[1])/2; q=Model('q'); q.skinned=False; q.fit=lambda v,_=None:m.fit(A(v,float)+(c,0,-.05)); heap(q,seed+7,((gap[1]-gap[0])*.62,.26),.55,13,0); join(m,q)
     [scratched(m,x,y,seed+70+i) for i,(x,y) in enumerate(marks)]; return s
@@ -114,15 +116,57 @@ def low(name,W,seed,H=.66,gone=.25,cope=.6):       # what stands to the south, o
         w=min(r.uniform(.45,.95),W-u); c=u+w/2; u+=w
         if r.random()<cope: brick(m,(c,t(c)+.055,-.17),(w/2-.015,.055,.25),(r.uniform(-3,3),r.uniform(-4,4),r.uniform(-4,4)),r.choice(('statue','dust')),1.0+r.uniform(-.3,.3))
     return s
-def along(name,L,seed,H=.95):            # a wall one looks along: its crown, its end, a course or two on both sides; from z=-L/2 to L/2
-    m=Model(name); m.skinned=False; r=RNG(seed); g=noise(seed+1,.8); b=noise(seed+2,.35); h=lambda z:H+.22*g([0,0,z])-.35*max(0,g([0,5,z*.8])-.5); x_=lambda z:.13*b([0,0,z]); z=-L/2
+def along(name,L,seed,H=.95):            # a wall one looks along: no two stones of its crown alike, here and there it has lost some; from z=-L/2 to L/2
+    m=Model(name); m.skinned=False; r=RNG(seed); g=noise(seed+1,1.3); b=noise(seed+2,.5); h=lambda z:max(.30,H+.20*g([0,0,z])-.75*max(0,g([0,5,z*.7])-.25)); x_=lambda z:.10*b([0,0,z]); z=-L/2
     while z<L/2-.08:
-        k=min(r.uniform(.32,.72),L/2-z); c=z+k/2; z+=k; y=h(c); X=x_(c)+r.normal(0,.02); w=r.uniform(.21,.27); tw=r.uniform(-5,5); brick(m,(X,y/2-.05,c),(w-.03,y/2,k/2+.01),(0,tw*.4,0),'wall',-1.3)
+        k=min(r.uniform(.24,.56),L/2-z); k=L/2-z if L/2-z-k<.15 else k; c=z+k/2; z+=k; y=h(c)+r.normal(0,.03); X=x_(c)+r.normal(0,.025); w=r.uniform(.19,.27); tw=r.uniform(-9,9); brick(m,(X,y/2-.06,c),(w-.04,y/2,k/2+.01),(0,tw*.4,0),'wall',-1.2)
         for q in (1,-1):
-            for v in range(3): brick(m,(X+q*(w-.05),.16+v*.30,c+r.uniform(-.06,.06)),(.07,min(.135,max(.02,(y-.16-v*.30)/2+.07)),k/2-.012),(0,tw*.4,0),r.choice(PALE),-.35+r.choice((-.5,0,.3))) if .05+v*.30<y else None
-        if r.random()<.45: [brick(m,(X+q*w*.52,y+.02+r.normal(0,.02),c+r.uniform(-.05,.05)),(w*.50,.07,k/2-.015),(r.uniform(-5,5),tw+r.uniform(-4,4),r.uniform(-6,6)),r.choice(PALE),.8+r.uniform(-.6,.4)) for q in(1,-1)]
-        elif r.random()<.85: brick(m,(X,y+.03,c),(w+r.uniform(.0,.05),.07,k/2-.01),(r.uniform(-4,4),tw,r.uniform(-4,4)),'moss' if r.random()<.14 else r.choice(('statue','dust','statue')),.75+r.uniform(-.4,.3))
+            for v in range(3): brick(m,(X+q*(w-.05)+r.normal(0,.012),.16+v*.30,c+r.uniform(-.06,.06)),(.07,min(.135,max(.02,(y-.16-v*.30)/2+.07)),k/2-.012),(0,tw*.5,0),r.choice(PALE),-.1+r.choice((-.5,0,.3))) if .05+v*.30<y else None
+        u=r.random(); top=lambda a,f,l,t:brick(m,(X+a,y+.02+r.normal(0,.02),c+r.uniform(-.03,.03)),(f,r.uniform(.05,.09),l),(r.uniform(-6,6),tw+t,r.uniform(-7,7)),r.choice(('statue','dust','statue','stone')),.85+r.uniform(-.55,.4))
+        if u<.50: a=r.uniform(-.35,.35)*w; top(-w/2+a/2,(w+a)/2-.01,k/2-.015,r.uniform(-4,4)); top(w/2+a/2,(w-a)/2-.01,k/2-.03,r.uniform(-4,4))
+        elif u<.86: top(0,w+r.uniform(-.02,.04),k/2-.012,0)
+    for _ in range(int(L*1.6)): q=r.uniform(.06,.14); brick(m,(r.choice((-1,1))*r.uniform(.30,.46),q*.4,r.uniform(-L/2,L/2)),(q*1.2,q*.6,q),(r.uniform(-12,12),r.uniform(0,90),r.uniform(-12,12)),r.choice(PALE),.3+r.uniform(-.6,.5))
     return m
+# ---------------------------------------------------------------------------------------------------------------- things
+def pillar(m,v):                         # a column of drums that have slid on each other; `v` 0: what is left of two arches springs from it, 1: it leans, 2: its upper half lies round it
+    r=RNG(1301+v); y=.20; x=z=0.; n=(5,4,2)[v]; lean=(.02,.075,-.03)[v]; brick(m,(0,.07,0),(.40,.08,.40),(0,r.uniform(-8,8),0),'statue',.5); m.add(ell((0,.17,0),(.35,.08,.35),pw=2.6,nu=10,nv=4),'statue',bias=1.)
+    for k in range(n):
+        h=r.uniform(.34,.44); x+=lean*.4+r.normal(0,.022); z+=r.normal(0,.018); w=.235-.008*k; m.add(tube([(x,y,z),(x,y+.02,z),(x,y+h-.02,z),(x,y+h,z)],[w*.90,w,w*.98,w*.88],9),r.choice(('statue','dust','statue')),bias=.85+r.choice((-.4,0,.3))); y+=h
+    if v<2: m.add(tube([(x,y,z),(x,y+.08,z),(x,y+.24,z)],[.23,.28,.38],9),'dust',bias=.9); m.add(ell((x,y+.27,z),(.37,.06,.35),(r.uniform(-4,4),r.uniform(-12,12),r.uniform(-5,5)),pw=3.2,nu=10,nv=4),'statue',bias=1.3); v==1 and [brick(m,(x+a,y+.36+.5*h,z+b),(w_,h,d_),(r.uniform(-4,4),t,r.uniform(-5,5)),c_,1.+e_) for a,b,w_,h,d_,t,c_,e_ in((-.10,.02,.19,.11,.17,14,'dust',0),(.16,-.05,.12,.07,.14,-20,'statue',.3))]; y+=.33
+    if v==0:
+        for q in (1,-1):
+            n_=(3,2)[q<0]
+            for k in range(n_): a=.16+.30*k; c=A((x+q*(.30+.62*(1-np.cos(a))),y+.02+.95*np.sin(a)*.85,z)); brick(m,c,(.15,.16,.20),(0,r.uniform(-4,4),-q*np.degrees(a)*.8),r.choice(('statue','dust')),1.1+r.uniform(-.3,.4))
+        brick(m,(x,y+.20,z),(.20,.22,.20),(0,3,0),'statue',.7); leaves(m,1390,(x+.1,y-.05,z+.22),4,14,(.1,-.9),(0,0,1),.06,.10,high=3.,wide=.3)
+    for _ in range((5,7,9)[v]): q=r.uniform(.07,.15); a=r.uniform(-.4,PI+.4); brick(m,(np.cos(a)*r.uniform(.45,.75),q*.45,np.sin(a)*r.uniform(.42,.62)),(q*1.25,q*.6,q),(r.uniform(-15,15),r.uniform(0,90),r.uniform(-12,12)),r.choice(PALE),.6+r.uniform(-.6,.5))
+    if v==2: drum(m,(.42,0,.50),r,.21,.42,.5)
+def chest(m):                            # an abbot on his own tomb, worn to a shape by hands; the bowl on his breast has a hollow where a coin was laid every winter
+    r=RNG(1331)
+    brick(m,(0,.08,0),(1.02,.09,.60),(0,1.5,.6),'statue',.2); brick(m,(0,.44,0),(.84,.30,.42),(0,0,-.5),'wall',-.6); ring_=lambda x:[brick(m,(x+q*.15,.38,.45),(.032,.20,.035),(0,0,q*2),'dust',.9) for q in(1,-1)]
+    for k in range(5): x=-.66+.33*k+r.normal(0,.01); raw(m,[(x-.12,.20,.432),(x+.12,.20,.432),(x+.12,.55,.432),(x,.70,.432),(x-.12,.55,.432)],[[0,1,2],[0,2,3],[0,3,4]],'ink',1.5,(0,0,1)); ring_(x); [brick(m,(x+q*.07,.61,.45),(.026,.10,.03),(0,0,q*42),'dust',1.1) for q in(1,-1)]
+    for a,b,t in ((-1.02,.28,1.6),(.31,1.0,-3.2)): brick(m,((a+b)/2,.80+.01*t,0),((b-a)/2,.065,.56),(0,t*.5,t),'statue',1.)
+    m.add(ell((.08,.94,0),(.55,.11,.19),(0,2,0),pw=2.3,nu=12,nv=6),'dust',bias=.5); m.add(ell((-.56,.97,0),(.13,.11,.12),nu=9,nv=6),'dust',bias=.9); brick(m,(-.62,.89,0),(.18,.045,.22),(0,4,0),'statue',.6); [m.add(tube([(-.30,.98,q*.19),(-.05,1.05,q*.13),(.05,1.06,q*.03)],[.05,.045,.035],6),'dust',bias=.8) for q in(1,-1)]; bowl(m,(.10,1.02,.0),.11,r); [brick(m,(r.uniform(-.9,.9),.05,.72),(.09,.045,.06),(0,r.uniform(0,90),8),'statue',.4) for _ in range(4)]
+def bench(m):                            # forty brothers, seven hundred years: two hollows, polished
+    U=np.linspace(-.95,.95,15); dip=lambda x:.075*(np.exp(-((x+.42)/.19)**2)+np.exp(-((x-.44)/.21)**2)); P=A([[(x,(.43-dip(x)*k)*t+(.28 if t==0 else 0),z+.02*np.sin(x*4)) for x in U] for z,k,t in((-.20,.4,1),(0,1,1),(.20,.9,1),(.21,.0,0))]); V,F,C=cells(P); raw(m,V,F,'statue',[(1.2,1.7,.1)[a]+(1.1 if dip((U[b]+U[b+1])/2)>.04 and a<2 else 0) for a,b in C],(0,1,.5))
+    [brick(m,(x,.15,.0),(.13,.16,.15),(0,t,0),'dust',.2) for x,t in((-.68,4),(.70,-6))]; bowl(m,(.02,.43,-.03),.10,RNG(1351))
+def shoesrow(m):                         # by the door, in a row, the smallest last
+    r=RNG(1371); [sandals(m,-1.1+.42*i+r.normal(0,.04),r.normal(0,.05),1372+i) for i in range(6) if i!=3]
+def scree(m,v=0): r=RNG(1381+v); [brick(m,(r.normal(0,.34),q*.35,r.normal(0,.24)),(q*1.2,q*.5,q),(r.uniform(-14,14),r.uniform(0,90),r.uniform(-14,14)),r.choice(PALE),.3+r.uniform(-.7,.5)) for q in r.uniform(.07,.17,7)]
+def paled(of,seed,lean=.05,sag=.03,twist=4.,more=-.1):        # a thing of the old dark stone in the pale one, and no longer straight
+    from halls import crooked
+    def b(m): crooked(of,seed,lean,sag,twist)(m); [u.__setitem__((u[:,0]==RAMP['wall'],1),u[u[:,0]==RAMP['wall'],1]+more) or u.__setitem__((u[:,0]==RAMP['wall'],0),RAMP['statue']) for u in m.U]
+    return b
+import props
+SWAP=dict(column=['cl_pillar_a','cl_pillar_c','cl_pillar_b'],tomb='cl_tomb',grave0='cl_grave_a',grave1='cl_grave_b',grave2='cl_grave_c',statue_a='cl_saint_a',statue_b='cl_saint_b',well='gh_well',trough='oh_trough',drum='cl_heap_b',stones=['cl_scree','cl_scree_b'],table_alms='oh_bare',table_laid='oh_supper',trestle_table='gh_table',bread_basket='gh_basket',bench='cl_bench',lantern='cl_lantern')
+# what tells of them, put down by hand: mesh, x, z, yaw. All of it low enough to step over
+LEFT=[('cl_bench',93.0,90.55,2),('cl_bench',146.6,109.75,-3),('cl_bench',80.5,86.9,1),('cl_bench',99.2,111.9,-4),('cl_bench',155.8,66.3,3),('oh_bowls',131.0,110.0,1),('oh_bowls',142.6,110.15,-2),('oh_bowls_b',129.5,122.9,2),('oh_bowls_b',112.0,126.9,-3),('cl_sandals',124.6,85.75,3),('cl_sandals',151.6,66.35,-4),('oh_bowls_b',71.6,167.5,3)]
+def swap(place):
+    n={}
+    for p in place:
+        to=SWAP.get(p[0]); k=p[0]
+        if isinstance(to,list): to=to[n.get(k,0)%len(to)]; n[k]=n.get(k,0)+1
+        if to: p[0]=to
+FLOOR,MOON=1.6,.46                       # how much paler its floors are than elsewhere, and how much of the ground the moon finds
 def bones(name,W,seed):                  # the wall of the charnel: niches full of skulls and long bones, swept clean below
     s=wall_(name,W,seed,2.62,lean=.02,sag=.14); m=s.m; r=s.r; n=round(W/1.65)
     for i in range(n):
@@ -162,17 +206,23 @@ MESHES=dict(
  cl_wall_a=lambda:wall_('cl_wall_a',6.6,961,2.55,windows=(1.5,5.1),niches=(3.3,),tower=(.3,6.3),marks=((3.9,1.5),)),
  cl_wall_b=lambda:wall_('cl_wall_b',6.4,973,2.45,gap=(2.3,4.5),windows=(1.1,),tower=(.3,),lean=-.04),
  cl_wall_c=lambda:wall_('cl_wall_c',4.4,985,2.35,door_=2.7,windows=(1.1,),tower=(.25,),lean=.035),
- cl_wall_d=lambda:wall_('cl_wall_d',2.3,997,2.30,niches=(1.15,),lean=-.03,sag=.05),
+ cl_wall_d=lambda:wall_('cl_wall_d',2.3,997,2.30,tower=(.3,),lean=-.03,sag=.05),
+ cl_wall_e=lambda:wall_('cl_wall_e',2.3,999,2.45,windows=(1.2,),lean=.04,sag=.05),
+ cl_wall_f=lambda:wall_('cl_wall_f',2.4,1001,2.35,gap=(1.5,2.9),lean=.02,sag=.05),
  cl_low=lambda:low('cl_low',4.5,1031),cl_low_b=lambda:low('cl_low_b',4.5,1039,.62,.55,.35),cl_low_c=lambda:low('cl_low_c',2.25,1043,.68,.2),
  cl_along=lambda:along('cl_along',4.5,1051),cl_along_b=lambda:along('cl_along_b',4.5,1061,.80),cl_along_c=lambda:along('cl_along_c',2.25,1069,.9),
  cl_bones=lambda:bones('cl_bones',6.75,1083),
  cl_free_a=lambda:arcade('cl_free_a',[(2.15,.90,'whole'),(2.25,.95,'open'),(2.15,.9,'stub')],1091,2.35,None,.05,.16,.0,.55,walk=False),
- cl_free_b=lambda:arcade('cl_free_b',[(2.10,.9,'stub'),(2.30,.92,'whole')],1097,2.30,None,-.05,.08,.0,.52,walk=False,ivy=(3.3,)),
+ cl_free_b=lambda:arcade('cl_free_b',[(2.10,.9,'stub'),(2.30,.92,'whole')],1097,2.30,None,-.05,.08,.0,.52,walk=False,ivy=(4.2,)),
  cl_free_c=lambda:arcade('cl_free_c',[(2.20,.9,'stub'),(2.10,.9,'open'),(2.30,.9,'stub')],1103,2.25,None,.03,.10,.0,.58,walk=False),
+ cl_free_e=lambda:arcade('cl_free_e',[(2.20,.92,'whole'),(2.30,.9,'stub')],1117,2.32,None,.06,.10,.0,.56,walk=False,marks=((3.0,.40),)),
+ cl_free_f=lambda:arcade('cl_free_f',[(2.15,.90,'open'),(2.25,.95,'whole'),(2.20,.92,'whole')],1123,2.38,None,-.045,.20,.0,.54,walk=False,ivy=(.3,)),
+ cl_arc_t=lambda:arcade('cl_arc_t',[(2.25,.95,'whole'),(2.35,1.0,'whole'),(2.15,.9,'open')],1129,2.60,holed(.62,1.05,1130),.03,.24,.01,inner=(('board',3.3),)),
  cl_free_d=lambda:wall_('cl_free_d',4.5,1109,1.55,gap=(2.0,3.4),lean=.04,sag=.1),
  cl_arc_e=lambda:arcade('cl_arc_e',[(2.20,.86,'whole'),(2.30,.95,'open')],947,2.48,holed(.45,1.05,948),.045,.12,-.02),
 )
-THINGS=dict(cl_heap=lambda m:heap(m,1003),cl_heap_b=lambda m:heap(m,1011,(.70,.50),.36,11,1),cl_heap_c=lambda m:heap(m,1019,(1.15,.60),.46,18,2))
+THINGS=dict(**{f'cl_pillar_{k}':(lambda m,v=v:pillar(m,v)) for v,k in enumerate('abc')},cl_tomb=chest,cl_bench=bench,cl_sandals=shoesrow,cl_scree=scree,cl_scree_b=lambda m:scree(m,1),cl_grave_a=paled(lambda m:props.grave(m,0),1401,.09),cl_grave_b=paled(lambda m:props.grave(m,1),1403,-.07),cl_grave_c=paled(lambda m:props.grave(m,2),1405,.05),
+ cl_saint_a=paled(lambda m:props.statue(m,'sword'),1407,-.03,.02,3.,.0),cl_saint_b=paled(lambda m:props.statue(m,'pray'),1409,.045,.02,3.,.0),cl_lantern=paled(props.lantern,1411,.035,.0,3.),cl_heap=lambda m:heap(m,1003),cl_heap_b=lambda m:heap(m,1011,(.70,.50),.36,11,1),cl_heap_c=lambda m:heap(m,1019,(1.15,.60),.46,18,2))
 # the houses; `homes` of the looks say where they stand (tools/maps/act1.py)
 STONE=dict(
  cl_cellar=lambda n:house(n,11.0,4.9,2.45,1.95,1201,.02,.46,.30,(1.3,5.6,7.6,9.7),(.3,4.5,10.7),chim=.30,ivy=(4.6,)),
@@ -188,7 +238,7 @@ HOUSES=[('cl_cellar',69,166.7,0,1),('cl_guest',130.5,167.7,0,1),('cl_guest_b',13
 def worn(A,geo):                         # where feet went for seven hundred years: along the ways of the map, and where the brothers stood
     return dict(lines=[[[[round(float(x),2),round(float(z),2)] for x,z in p['points']],round(p['width']*.62,2)] for p in A.get('paths',[])],spots=[[p['at'][0],p['at'][1],2.2] for p in A.get('pieces',[])])
 # ---------------------------------------------------------------------------------------------------------------- round the ground of an open map
-WIDE=dict(cl_arc_a=6.75,cl_arc_b=6.75,cl_arc_c=6.75,cl_arc_d=4.5,cl_arc_e=4.5,cl_wall_a=6.6,cl_wall_b=6.4,cl_wall_c=4.4,cl_wall_d=2.3,cl_bones=6.75,cl_free_a=6.55,cl_free_b=4.4,cl_free_c=6.6,cl_free_d=4.5,cl_low=4.5,cl_low_b=4.5,cl_low_c=2.25,cl_along=4.5,cl_along_b=4.5,cl_along_c=2.25)
+WIDE=dict(cl_arc_a=6.75,cl_arc_b=6.75,cl_arc_c=6.75,cl_arc_d=4.5,cl_arc_e=4.5,cl_wall_a=6.6,cl_wall_b=6.4,cl_wall_c=4.4,cl_wall_d=2.3,cl_wall_e=2.3,cl_wall_f=2.4,cl_bones=6.75,cl_free_a=6.55,cl_free_b=4.4,cl_free_c=6.6,cl_free_d=4.5,cl_free_e=4.5,cl_free_f=6.6,cl_arc_t=6.75,cl_low=4.5,cl_low_b=4.5,cl_low_c=2.25,cl_along=4.5,cl_along_b=4.5,cl_along_c=2.25)
 def outline(free,q,R=1.9,off=.28):        # the edge of the free ground with its steps rounded off towards the solid: loops of points in cells, the solid on their right; and what is left before them
     from scipy import ndimage as nd
     f=np.pad(free,90); d=nd.distance_transform_edt(~f)*q; big=d<R; C=nd.distance_transform_edt(big)*q>R-off; C|=f; step={}
@@ -216,10 +266,10 @@ def dealt(L,of,r,last):                  # pieces that together are as long as L
     out=[]; left=L
     while left>1.1 or not out:
         fit=[k for k in of if WIDE[k]<=left*1.16 and k not in last[-2:]] or [k for k in of if WIDE[k]<=left*1.16] or [min(of,key=lambda k:WIDE[k])]
-        p=A([WIDE[k] for k in fit]); k=fit[int(r.choice(len(fit),p=p/p.sum()))]; out.append(k); last.append(k); left-=WIDE[k]
+        p=A([WIDE[k]*(2.2 if k[:6]=='cl_arc' else 1) for k in fit]); k=fit[int(r.choice(len(fit),p=p/p.sum()))]; out.append(k); last.append(k); left-=WIDE[k]
     return out,L/sum(WIDE[k] for k in out)
 def turned(t): return float(np.degrees(np.arctan2(-t[1],t[0])))      # of something whose front looks down the screen
-def lay(at,rect,put,cluster,homes=(),doors=(),courts=(),water=(),seed=77):
+def lay(at,rect,put,cluster,homes=(),doors=(),courts=(),water=(),wins=None,seed=77):
     """everything round the ground: arcades and walls to its north, what is low to its south, walls one looks along at its sides, and fallen stone in every step that is left over"""
     import sys; sys.setrecursionlimit(9000); r=RNG(seed); X0,Z0,X1,Z1=rect; q=.1; nx,nz=int((X1-X0)/q),int((Z1-Z0)/q); z,x=np.mgrid[0:nz,0:nx]; free=at(X0+(x+.5)*q,Z0+(z+.5)*q)>0
     wet=lambda x,z:any(np.hypot(*(A(w,float)-(x,z)).T).min()<2.4 or within(w,x,z) for w in water)
@@ -238,18 +288,20 @@ def lay(at,rect,put,cluster,homes=(),doors=(),courts=(),water=(),seed=77):
             if kind=='north':
                 ruin=min(1,.30+.35*(c[0]>100)+r.uniform(-.25,.25)); of=(['cl_arc_a','cl_arc_b','cl_arc_d','cl_arc_e']+(['cl_wall_a','cl_wall_c'] if here is None else [])+(['cl_arc_c','cl_wall_b'] if ruin>.45 else [])) if solid(c,m,5.6) else ['cl_wall_a','cl_wall_b','cl_wall_c'] if solid(c,m,3.6) else ['cl_low','cl_low_b','cl_low_c']
                 if here=='ossuary': of=['cl_bones']
-                if of[0]!='cl_low' and L<5.: of=of+['cl_wall_d']
+                if c[1]<110 and c[1]>108 and 123<c[0]<151: of=['cl_arc_t']
+                if of[0]!='cl_low' and L<5.: of=of+['cl_wall_d','cl_wall_e','cl_wall_f']
             else: of=['cl_low','cl_low_b','cl_low_c'] if kind=='south' else ['cl_along','cl_along_b','cl_along_c']
             if t[0]<0 and kind!='side': a,b,t=b,a,-t
             names,s=dealt(L,of,r,last); u=0.
             for k in names:
-                w=WIDE[k]*s; p=a+t*(u+w/2); u+=w
+                w=WIDE[k]*s; p=a+t*(u+w/2)+m*(.14 if kind=='north' else 0); u+=w
                 if any(x0-.9<p[0]<x1+.9 and z0-.5<p[1]<z1+1.3 for x0,z0,x1,z1 in houses) or any(min(d[0],d[2])-.8<p[0]<max(d[0],d[2])+.8 and min(d[1],d[3])-.8<p[1]<max(d[1],d[3])+.8 for d in doors): continue
                 sy=r.uniform(.94,1.07)
-                if kind=='side': g=p+m*.10; put(k,g[0],g[1],round(float(np.degrees(np.arctan2(t[0],t[1])))+180*int(r.integers(2)),1),1,sy,round(s*1.03,3))
+                if kind=='side': g=p+m*.27; put(k,g[0],g[1],round(float(np.degrees(np.arctan2(t[0],t[1])))+180*int(r.integers(2)),1),1,sy,round(s*1.03,3))
                 elif kind=='south': g=p+m*.30; put(k,g[0],g[1],round(turned(t),1),round(s*1.02,3),sy,1)
                 else:
                     put(k,p[0],p[1],round(turned(t),1),round(s*1.01,3),sy,1); put_.append((k,*p))
+                    if wins is not None and k in('cl_arc_a','cl_arc_b','cl_arc_d','cl_arc_t','cl_arc_e') and abs(t[1])<.3 and (here or r.random()<.45): wins.append(dict(x=round(float(p[0])-.2,2),z=round(float(p[1])+1.75,2),n=3 if w>5 else 2,w=1.25,h=4.3))      # (the moon through the arches)
                     if here!='ossuary' and k[:6]=='cl_arc' and r.random()<.55: g=p-m*.34+t*(r.uniform(-.3,.3)*w); cluster(g[0],g[1],int(r.integers(4,7)),.34)
     # what is left over of the steps
     left=over&(deep>.20); D=np.where(left,deep,0); n=0
@@ -263,11 +315,11 @@ def lay(at,rect,put,cluster,homes=(),doors=(),courts=(),water=(),seed=77):
 def standing(x0,z0,x1,z1,t,seed=0):      # a wall that stands free: (mesh, x, z, yaw, sx, sy, sz, height) ...
     L=np.hypot(x1-x0,z1-z0); a,b=A((x0,z0),float),A((x1,z1),float); d=(b-a)/L; r=RNG(int(abs(x0*7+z0*13+x1))+seed); out=[]; up=abs(d[0])<.53
     if d[0]<0 and not up: a,b,d=b,a,-d
-    of=['cl_along','cl_along_b','cl_along_c'] if up else ['cl_low_c','cl_low'] if L<3.6 else ['cl_free_a','cl_free_b','cl_free_c','cl_free_d']; names,s=dealt(L,of,r,[]); u=0.
+    of=['cl_along','cl_along_b','cl_along_c'] if up else ['cl_low_c','cl_low'] if L<3.6 else ['cl_free_a','cl_free_b','cl_free_c','cl_free_d','cl_free_e','cl_free_f']; names,s=dealt(L,of,r,[]); u=0.
     for k in names:
         w=WIDE[k]*s; p=a+d*(u+w/2); u+=w
-        if up: out.append((k,p[0],p[1],round(float(np.degrees(np.arctan2(d[0],d[1])))+180*int(r.integers(2)),1),round(min(1.5,t/.62),2),r.uniform(.85,1.1),round(s*1.02,3),0))
-        else: n=A((-d[1],d[0])); n=n if n[1]>0 else -n; g=p+n*(t/2-.08); out.append((k,g[0],g[1],round(turned(d),1),round(s*1.01,3),r.uniform(.92,1.08),1,0))
+        if up: out.append((k,p[0],p[1],round(float(np.degrees(np.arctan2(d[0],d[1])))+180*int(r.integers(2)),1),round(min(1.4,t/.74),2),r.uniform(.85,1.1),round(s*1.02,3),0))
+        else: n=A((-d[1],d[0])); n=n if n[1]>0 else -n; g=p+n*(t/2-.22); out.append((k,g[0],g[1],round(turned(d),1),round(s*1.01,3),r.uniform(.92,1.08),1,0))
     return out
 if __name__=='__main__':
     import sys
