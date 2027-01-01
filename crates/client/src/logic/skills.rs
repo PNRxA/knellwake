@@ -292,7 +292,7 @@ mod tests {
         for k in ["long_stride", "briar_nails", "thorn_bed", "second_swath"] {
             assert!(idle(&c, &save, node(k)).is_some(), "{k}");
         }
-        // The chain, the bell and what is about every skill always work.
+        // The chain, the bowl and what is about every skill always work.
         for k in [
             "ground_edge",
             "echo",

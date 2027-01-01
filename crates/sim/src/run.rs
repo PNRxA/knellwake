@@ -40,7 +40,7 @@ const SITS: f32 = 16.0;
 const FIRE: f32 = 0.055;
 /// The second blow of one that is `Echoing` comes so many ms after the first.
 pub const ECHO: u16 = 900;
-/// How far one that is `Bellbound` steadies the others.
+/// How far one who is `Gorged` steadies the others.
 const BOUND: f32 = 7.0;
 /// `id` of the candle in `foes.json`.
 const CANDLE: u8 = 40;
@@ -669,7 +669,7 @@ impl Run {
         if s.burden.is_some() || !fits || self.rng.unit() >= chance {
             return s.burden;
         }
-        let all = [Burden::Echoing, Burden::Bellbound, Burden::Candlebound];
+        let all = [Burden::Echoing, Burden::Gorged, Burden::Candlebound];
         Some(all[self.rng.below(3)])
     }
 
@@ -1647,7 +1647,7 @@ impl Run {
         let sung = self.sung(c, i);
         let keeps = |w: &Foe| w.owner == Some(id) && c.foes[w.def].thing;
         let warded = self.foes.iter().any(keeps);
-        let steady = b.by.is_some() && self.bellbound(self.foes[i].pos).is_some();
+        let steady = b.by.is_some() && self.gorged(self.foes[i].pos).is_some();
         let f = &mut self.foes[i];
         let guard = f.guarded(d, b.push).filter(|_| b.by.is_some());
         let mut damage = b.damage * guard.unwrap_or(1.0);
@@ -1757,9 +1757,9 @@ impl Run {
         self.unbalance(c, at, i, secs);
     }
 
-    /// The nearest one bound to a bell that reaches `pos`.
-    fn bellbound(&self, pos: V2) -> Option<EnemyId> {
-        let bound = |f: &&Foe| f.burden == Some(Burden::Bellbound) && f.pos.dist(pos) < BOUND;
+    /// The nearest one who is gorged that reaches `pos`.
+    fn gorged(&self, pos: V2) -> Option<EnemyId> {
+        let bound = |f: &&Foe| f.burden == Some(Burden::Gorged) && f.pos.dist(pos) < BOUND;
         self.foes.iter().find(bound).map(|f| f.id)
     }
 
@@ -1849,8 +1849,8 @@ impl Run {
         }
     }
 
-    /// Rings a bell at `pos`: whoever is near is thrown off balance and loses armour.
-    /// `crack`: armour it takes; `times`: how much stronger than a Toll everything else is.
+    /// Empties a bowl at `pos`: whoever is near is thrown off balance and loses armour.
+    /// `crack`: armour it takes; `times`: how much stronger than a Pouring everything else is.
     pub fn ring(&mut self, c: &Content, at: u32, pos: V2, r: Ring, by: Blow) {
         let Ring {
             radius,
@@ -1870,13 +1870,13 @@ impl Run {
         };
         self.jolt(c, at, pos, radius * 0.6, s);
         self.startle(c, pos, |s| s.hears);
-        // One bound to a bell gives it on to all around.
-        let bound = |f: &&Foe| ids.contains(&f.id) && f.burden == Some(Burden::Bellbound);
-        let bells: Vec<V2> = self.foes.iter().filter(bound).map(|f| f.pos).collect();
+        // One who is gorged gives it on to all around.
+        let bound = |f: &&Foe| ids.contains(&f.id) && f.burden == Some(Burden::Gorged);
+        let gorged: Vec<V2> = self.foes.iter().filter(bound).map(|f| f.pos).collect();
         for i in 0..self.foes.len() {
             let f = &self.foes[i];
             let falls = !c.foes[f.def].is_boss() && !f.untouchable() && f.awake;
-            if falls && bells.iter().any(|b| b.dist(f.pos) < BOUND + 2.0) {
+            if falls && gorged.iter().any(|b| b.dist(f.pos) < BOUND + 2.0) {
                 self.unbalance(c, at, i, 2.2);
             }
         }
@@ -1890,7 +1890,7 @@ impl Run {
                 f.begin(Act::Rise, RISE);
             }
             if f.aloft && c.foes[f.def].aloft {
-                // (It hangs on a bell, too.)
+                // (It hangs on a buoy, too.)
                 self.unbalance(c, at, i, crate::crew::DOWN);
                 self.foes[i].aloft = false;
                 continue;
@@ -1953,7 +1953,7 @@ pub(crate) fn spread(dir: V2, count: u8, degrees: f32) -> impl Iterator<Item = f
     (0..count).map(move |k| first + (gap * f32::from(k)).to_radians())
 }
 
-/// How a bell is rung.
+/// How a bowl is emptied.
 #[derive(Debug, Clone, Copy)]
 pub struct Ring {
     pub radius: f32,

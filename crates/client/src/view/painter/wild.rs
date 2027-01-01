@@ -5,7 +5,7 @@ use std::f32::consts::TAU;
 
 use serde::Deserialize;
 
-use super::land::{Bed, Cells, bell, one};
+use super::land::{Bed, Cells, gauss, one};
 use super::*;
 
 /// What to plant with, and in which colours of the night.
@@ -80,7 +80,7 @@ impl Canvas<'_> {
             for _ in 0..7 + (d.unit() * 12.0) as usize {
                 let of = if fern { &c.fern } else { &c.tall };
                 let cell = one(d, of);
-                let at = [x + bell(d, 0.36), 0.0, z + bell(d, 0.22)];
+                let at = [x + gauss(d, 0.36), 0.0, z + gauss(d, 0.22)];
                 let dry = !fern && d.unit() < 0.4;
                 let (ramp, lev) = (if dry { w.dry } else { moss }, on(k, d));
                 b.card(d, at, cell, ramp, lev, (0, 3, 0));
@@ -91,7 +91,7 @@ impl Canvas<'_> {
             if turf(k) && lush[k] < 0.52 && sort[k] > 0.50 {
                 for _ in 0..3 + (d.unit() * 6.0) as usize {
                     let cell = one(d, &c.flower);
-                    let at = [x + bell(d, 0.45), 0.0, z + bell(d, 0.28)];
+                    let at = [x + gauss(d, 0.45), 0.0, z + gauss(d, 0.28)];
                     let lev = d.range(-0.6, 0.6);
                     b.card(d, at, cell, w.pale, lev, (0, 1, 0));
                 }
@@ -102,7 +102,7 @@ impl Canvas<'_> {
             if (turf(k) || self.ramp[k] == earth) && lush[k] > 0.40 {
                 let (n, long) = (4 + (d.unit() * 9.0) as usize, d.unit() * TAU);
                 for _ in 0..n {
-                    let (a, q) = (bell(d, 0.55), bell(d, 0.16));
+                    let (a, q) = (gauss(d, 0.55), gauss(d, 0.16));
                     let at = [
                         x + a * long.cos() - q * long.sin(),
                         0.0,
@@ -138,7 +138,7 @@ impl Canvas<'_> {
             };
             let long = d.unit() * TAU;
             for _ in 0..n {
-                let (a, q) = (bell(d, 0.10 * n as f32), bell(d, 0.05 * n as f32));
+                let (a, q) = (gauss(d, 0.10 * n as f32), gauss(d, 0.05 * n as f32));
                 let (a, q) = (a.clamp(-1.8, 1.8), q.clamp(-0.8, 0.8));
                 let x = self.x(i) + a * long.cos() - q * long.sin();
                 let z = self.z(j) + (a * long.sin() + q * long.cos()) * 0.7;

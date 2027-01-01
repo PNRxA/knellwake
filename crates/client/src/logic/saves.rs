@@ -723,9 +723,9 @@ mod tests {
         assert_eq!((&*c.save.sheet.name, c.save.sheet.level), ("Ada", 4));
         assert_eq!((c.save.worn.len(), c.save.pack.len()), (1, 2));
         assert_eq!(c.played, 1234.5);
-        // Its entry has an older name, and still shows its bell.
+        // Its entry has an older name, and still shows its cup.
         let game = knell_sim::Content::game().unwrap();
-        assert_eq!(super::super::fame::bells(&game.foes, &c.felled), 1);
+        assert_eq!(super::super::fame::cups(&game.foes, &c.felled), 1);
         s.store(0, &c).unwrap();
         assert_eq!(s.load(0), Place::Taken(c));
         std::fs::remove_dir_all(dir).ok();

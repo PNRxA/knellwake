@@ -98,7 +98,7 @@ fn watch(area: u8, players: usize) -> usize {
     came
 }
 
-/// A blow and a Toll while somebody is still coming out do nothing to them.
+/// A blow and a Pouring while somebody is still coming out do nothing to them.
 #[test]
 fn nobody_is_struck_before_they_are_there() {
     let c = Content::game().unwrap();

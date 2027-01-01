@@ -90,7 +90,8 @@
   "world/spores_loop",
   "world/spores_scatter"
  ],
- "the draft of the Pouring uses other sounds (docs/HUNGER.md, slice 1 and 5)": [
+ "Bells: the Pouring uses other sounds until it has its own (docs/HUNGER.md, slice 5)": [
+  "bell/chime",
   "bell/toll_full",
   "bell/toll_peal",
   "bell/toll_weak"

@@ -33,7 +33,7 @@ All can be changed under Settings, Buttons. The names on the screen are those of
 | Skill 3 | 2 | LB |
 | Skill 4 | 3 | RT |
 | Dodge: nothing hurts for 0.28 s | space | A |
-| Toll the bell, when it is full | Q | LT |
+| Empty the bowl, when it is full | Q | LT |
 | Drink from the flask | R | press the left stick |
 | Take, talk, read, help a friend up (hold), go on | E | B |
 | Point at something | middle button | RS |
@@ -83,8 +83,8 @@ the last the story again. Every player sees their own. It can be switched off un
 Red marks on the floor show where a blow lands, and when: it falls as the bright front reaches the edge. Walk out, or dodge
 through. A button pressed up to 0.18 s early still counts; a dodge breaks off your own blow.
 
-Blows charge the hand bell. The **Toll** throws everybody around you off balance and cracks armour: that is the way to open a
-Penitent, a Pallbearer and the boss. When two wardens toll within a second it is a **peal**: larger, stronger, and it lifts
+Blows that land fill the wooden bowl. The **Pouring** throws everybody around you off balance and cracks armour: that is the way to open a
+Penitent, a Pallbearer and the boss. When two wardens pour within a second it is a **Feast**: larger, stronger, and it lifts
 friends who are down.
 
 **The flask** at your belt holds three draughts of broth; it stands beside the skills, with a stroke for each draught and one that grows. A draught gives back 40 % of your health in about a second. You can walk
@@ -148,7 +148,7 @@ This version has acts 1 and 2. Act 3 comes as an update, and wardens keep everyt
 **Saint Ebb's Cloister**, eight maps: the Lych Lane, the Gatehouse, the Almonry, the Sisters' Graveyard, the Cloister, the
 Scriptorium, the Undercroft and the Belfry Court. The Gatehouse is the safe place; people you have helped move in there, a
 smith and a mule with your stash among them.
-* Shrines are lit by standing beside them. Some bells want to be answered with yours. What has to be done in a time shows it.
+* Shrines are lit by standing beside them. Some things want you to empty your bowl beside them. What has to be done in a time shows it.
 * While enough Choristers sing, nobody near them dies: green threads show whom they hold. Strike the singers.
 * Walls of books creak before they fall. Barrels roll the way you strike them, over friend and foe.
 

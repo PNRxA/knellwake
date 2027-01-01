@@ -80,7 +80,7 @@ impl Lab {
             let now = Input {
                 skill: input.skill.filter(|_| first),
                 dodge: input.dodge && first,
-                toll: input.toll && first,
+                pour: input.pour && first,
                 ..input
             };
             out.extend(self.h.step(FRAME, &now, &mut self.m));
@@ -136,7 +136,7 @@ fn three_blows_make_a_chain() {
         .collect();
     assert_eq!(swings[..4], [0, 1, 2, 0]);
     assert!(struck(&out) >= 3);
-    assert!(l.h.bell >= 9.0, "it charges the bell: {}", l.h.bell);
+    assert!(l.h.bowl >= 9.0, "it charges the bowl: {}", l.h.bowl);
     // Nobody there: nothing is hit.
     l.h.pos = HERE;
     let out = l.run(
@@ -375,7 +375,7 @@ fn a_candler_shoots_burns_and_heals() {
 fn every_press_counts_in_the_same_frame() {
     let one = |input: Input| {
         let mut l = Lab::new();
-        l.h.bell = 100.0;
+        l.h.bowl = 100.0;
         let out = l.run(FRAME * 1.5, input);
         (l.h.act, l.h.pos.dist(HERE), out)
     };
@@ -401,11 +401,11 @@ fn every_press_counts_in_the_same_frame() {
     assert_eq!(one(attack).0, HeroAct::Swing1);
     assert_eq!(
         one(Input {
-            toll: true,
+            pour: true,
             ..plain
         })
         .0,
-        HeroAct::Toll
+        HeroAct::Pour
     );
     let skills = [
         HeroAct::Skill1,

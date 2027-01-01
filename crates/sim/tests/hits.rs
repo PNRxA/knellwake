@@ -26,7 +26,7 @@ fn wardens(c: &Arc<Content>, level: u8, finds: u32, luck: f32) -> (f32, f32) {
         save.sheet.level = level.min(c.hero.xp.most_level);
         let mut h = Hero::new(c.clone(), save, seed);
         let mut bot = Bot::new(seed);
-        bot.branch = Some([Branch::Blade, Branch::Bell, Branch::Rose][seed as usize % 3]);
+        bot.branch = Some([Branch::Blade, Branch::Bowl, Branch::Rose][seed as usize % 3]);
         let level = level.max(2) - 1;
         let find = |_| loot::roll(&c.loot, level, (0, luck), &mut rng);
         bot.tidy(c, &mut h, (0..finds).filter_map(find).collect());
@@ -43,7 +43,7 @@ struct Blow {
     key: String,
     heavy: bool,
     boss: bool,
-    /// A boss with a bell, at the end of an act.
+    /// A boss with a cup, at the end of an act.
     great: bool,
     /// Parts of the health of an ordinary warden and of a poor one.
     part: f32,
@@ -78,7 +78,7 @@ fn blows(c: &Arc<Content>, a: &AreaDef, tier: usize) -> Vec<Blow> {
     let mut all = Vec::new();
     for d in who.iter().map(|i| &c.foes[*i]) {
         let boss = d.is_boss();
-        let great = d.fame.as_ref().is_some_and(|f| f.bell);
+        let great = d.fame.as_ref().is_some_and(|f| f.cup);
         let strikes = d
             .attacks
             .iter()

@@ -110,7 +110,7 @@ pub enum Kind {
     /// eleven of them (`posed`: twelve), only to be seen in the water
     Children,
     // later in the cloister (beast/choir.rs)
-    /// runs and rings a bell, never strikes
+    /// runs and gives the alarm, never strikes
     Novice,
     /// walks on two spades that have become its hands
     Delver,
@@ -118,7 +118,7 @@ pub enum Kind {
     OpenGrave,
     /// bent over the desk at its belly, pages round it
     Scrivener,
-    /// a cope like a bell; `Figure::swing` is where his censer is
+    /// a cope as wide as a tent; `Figure::swing` is where his censer is
     Thurifer,
     /// one of three who sing; the ring over its head says that it does
     Chorister,
@@ -148,7 +148,7 @@ pub enum Kind {
     Drover,
     /// cattle of plaited straw
     StrawBeast,
-    /// one of the three that belong to the inn: a red ribbon, a bell
+    /// one of the three that belong to the inn: a red ribbon
     RibbonCow,
     /// Jory's mother, the twin of that ribbon in her hair
     MumPell,
@@ -1462,7 +1462,7 @@ impl Figure {
             tone(r.skind, 0.7),
             tone(r.skind, -0.6),
         ][usize::from(o.skin.min(4))];
-        // worn, kept, hallowed, ringing (it glows like the bell's own light), relic (like embers)
+        // worn, kept, hallowed, ringing (it glows like what is in the bowl), relic (like embers)
         let trim = |rarity: u8| {
             f32::from([r.bronze, r.steel, r.gold, r.soul, r.ember][usize::from(rarity.min(4))])
         };
@@ -2746,7 +2746,7 @@ impl Figure {
         let turn = Basis::from_axis_angle(V3::BACK, left * 74.0 * DEG)
             * Basis::from_scale(V3::splat(0.78));
         let belt = hips * rest.affine_inverse() * Transform3D::new(turn, at);
-        if act != Some(Act::Toll) || !(0.2..1.68).contains(&t) {
+        if act != Some(Act::Pour) || !(0.2..1.68).contains(&t) {
             return (belt, false);
         }
         let hand = self.gs[Bone::HandL as usize].origin;
@@ -2760,7 +2760,7 @@ impl Figure {
     /// The lip of the bowl while something runs out of it.
     pub fn pours(&self) -> Option<V3> {
         let (act, t) = phase(self.act);
-        let on = act == Some(Act::Toll) && (1.0..1.44).contains(&t) && self.visible;
+        let on = act == Some(Act::Pour) && (1.0..1.44).contains(&t) && self.visible;
         on.then(|| {
             let hand = self.gs[Bone::HandL as usize].origin;
             self.shown * (hand + V3::new(0.0, 0.03, 0.26))

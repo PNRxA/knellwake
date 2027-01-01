@@ -13,7 +13,7 @@ fn shut() -> Option<std::sync::Arc<Content>> {
     (!c.released(3)).then_some(c)
 }
 
-/// A character saved by a bot of the first release after it had taken up the second clapper. Never
+/// A character saved by a bot of the first release after it had taken up the second cup. Never
 /// change this file: such characters exist.
 const AT_THE_END: &str = include_str!("data/save_act2_end.json");
 
@@ -207,7 +207,7 @@ fn whoever_was_at_the_end_goes_on_to_the_sea() {
 /// A guest who has not been in the barn yet comes to a friend who is through: that does not make it
 /// theirs, and alone they can still do it all.
 #[test]
-fn a_guest_who_lacks_the_barn_and_the_clapper_can_still_have_them() {
+fn a_guest_who_lacks_the_barn_and_the_cup_can_still_have_them() {
     let Some(c) = shut() else { return };
     let mut host = Save::read(&c, AT_THE_END).unwrap();
     let lost = [

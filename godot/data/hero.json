@@ -119,7 +119,7 @@
           "blow": { "own": { "ribbon": { "secs": 6, "keeps": 0.2, "least": 1.2, "most": 5, "radius": 3.0, "stagger": 16, "trips": { "every": 1.2, "damage": 0.35, "stagger": 26 } } } } }
       ] }
   ],
-  "toll": { "radius": 6, "damage": 0.8, "crack": 90, "peal_secs": 1.0, "peal_apart": 14, "peal_radius": 10, "peal_times": 2.2,
+  "pour": { "radius": 6, "damage": 0.8, "crack": 90, "feast_secs": 1.0, "feast_apart": 14, "feast_radius": 10, "feast_times": 2.2,
             "charge_hit": 3, "charge_hurt": 5 },
   "lift": 2.2, "lift_many": [1, 1.8, 2.4], "lift_grace": 1, "lifted_hp": 0.45, "mend": [5, 0.06, 0.35],
   "flask": { "draughts": 3, "heals": 0.4, "secs": 1.2, "sip": 0.6, "walk": 0.6, "pause": 2.5, "blow": 0.005, "foe": 0.02 },

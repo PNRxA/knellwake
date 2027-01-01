@@ -92,7 +92,7 @@ impl Power {
     }
 }
 
-/// What there is to hear of it. (A blast and a chime say so when they come.)
+/// What there is to hear of it. (A blast and a splash say so when they come.)
 fn heard(what: &Do) -> Option<Works> {
     Some(match what {
         Do::Blast { push, .. } if *push < 0.0 => Works::Draws,
@@ -104,7 +104,7 @@ fn heard(what: &Do) -> Option<Works> {
         Do::Boost { .. } => Works::Boost,
         Do::Cool { .. } => Works::Cool,
         Do::Spark {} => Works::Spark,
-        Do::Blast { .. } | Do::Chime { .. } | Do::Charge { .. } => return None,
+        Do::Blast { .. } | Do::Splash { .. } | Do::Charge { .. } => return None,
     })
 }
 
@@ -157,7 +157,7 @@ impl Hero {
 
     fn perform(&mut self, what: Do, at: V2, victim: Option<EnemyId>, out: &mut Vec<Out>) {
         match what {
-            Do::Blast { after, .. } | Do::Chime { after, .. } => {
+            Do::Blast { after, .. } | Do::Splash { after, .. } => {
                 if self.pending.len() < PENDING {
                     self.pending.push(Pending {
                         left: after,
@@ -262,7 +262,7 @@ impl Hero {
                     self.hp = (self.hp + self.stats.hp * part).min(self.stats.hp);
                 }
             }
-            Do::Charge { bell } => self.charge(bell),
+            Do::Charge { bowl } => self.charge(bowl),
             Do::Cool { secs, of } => {
                 for (i, c) in self.cooldowns.iter_mut().enumerate() {
                     if of.is_empty() || of.contains(&self.kit.skills[i].key) {
@@ -335,14 +335,14 @@ impl Hero {
                         }
                     }
                 }
-                Do::Chime {
+                Do::Splash {
                     radius,
                     damage,
                     crack,
                     ..
                 } => {
-                    out.push(Out::Chime { at: p.at, radius });
-                    out.push(Out::Send(ClientMsg::Toll {
+                    out.push(Out::Splash { at: p.at, radius });
+                    out.push(Out::Send(ClientMsg::Pour {
                         pos: p.at.into(),
                         radius: (radius * 8.0).min(112.0) as u8,
                         damage: (damage * self.power()).round() as u16,

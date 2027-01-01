@@ -161,7 +161,7 @@ impl Run {
 
 /// A runner is there when it is as near as this.
 const THERE: f32 = 4.0;
-/// One who has rung and is as far away as this is not seen again.
+/// One who has given the alarm and is as far away as this is not seen again.
 const GONE: f32 = 26.0;
 /// How far it looks for somebody to wake.
 const LOOKS: f32 = 70.0;
@@ -183,13 +183,13 @@ impl Run {
             if !runs || !f.awake || f.act != Act::Move {
                 continue;
             }
-            let (id, pos, mine, rung) = (f.id, f.pos, f.group, f.filled > 0.0);
+            let (id, pos, mine, called) = (f.id, f.pos, f.group, f.filled > 0.0);
             let sleeps = |g: usize| {
                 let up = self.foes.iter().any(|f| f.group == g && f.awake);
                 g != mine && self.stages[g] != Stage::Cleared && !up
             };
             let known = self.runs.get(&id).is_some_and(|e| sleeps(e.0));
-            if !known && !rung {
+            if !known && !called {
                 let near = (0..area.def.groups.len())
                     .filter(|g| sleeps(*g) && middle(*g).dist(pos) < LOOKS)
                     .min_by(|a, b| middle(*a).dist(pos).total_cmp(&middle(*b).dist(pos)));
@@ -207,14 +207,14 @@ impl Run {
             let hunter = prey.iter().flatten().map(|p| p.pos);
             let hunter = hunter.min_by(|a, b| a.dist(pos).total_cmp(&b.dist(pos)));
             let f = &mut self.foes[i];
-            if rung {
+            if called {
                 // It has done what it could: nobody has to hunt it down to be done here.
                 f.group = crate::place::NOBODY;
                 if hunter.is_none_or(|h| h.dist(pos) > GONE) {
                     away.push(id);
                 }
             }
-            f.slot = match self.runs.get(&id).filter(|_| !rung) {
+            f.slot = match self.runs.get(&id).filter(|_| !called) {
                 Some((_, way)) if way.distance(pos).is_some_and(|d| d < THERE) => {
                     let mut all = d.attacks.iter();
                     let alarm = all.position(|a| matches!(a.strike, Strike::Alarm { .. }));

@@ -40,7 +40,7 @@
   ],
   "events": [
     { "key": "shrine_1", "name": "act1/shrine_1", "text": "act1/light_it", "place": "shrine", "radius": 2.2, "hold": 2.5, "keep": 9999, "story": true, "gives": "hood", "gold": 6 },
-    { "key": "way_bell", "name": "act1/way_bell", "text": "act1/answer_it", "place": "oak", "radius": 9, "toll": 1, "keep": 9999, "loot": 1, "gold": 10 },
+    { "key": "way_bell", "name": "act1/way_bell", "text": "act1/answer_it", "place": "oak", "radius": 9, "pour": 1, "keep": 9999, "loot": 1, "gold": 10 },
     { "key": "dog", "name": "act1/dog", "text": "act1/feed_it", "place": "farm", "radius": 1.6, "keep": 9999, "story": true, "carry": { "to": "farm/1" } },
     { "key": "shrine_2", "name": "act1/shrine_2", "text": "act1/light_it", "place": "well", "radius": 2.2, "hold": 3.5, "keep": 9999, "story": true, "gives": "weapon", "gold": 8,
       "waves": [[{ "foe": "gaunt", "n": 5, "within": 2 }], [{ "foe": "mourner", "n": 1, "within": 1 }, { "foe": "gaunt", "n": 3, "within": 2 }]] },

@@ -14,7 +14,7 @@ use serde::{Deserialize, Serialize};
 struct Step {
     go: [f32; 2],
     aim: [f32; 2],
-    /// attack, dodge, toll, help
+    /// attack, dodge, pour, help, drink
     held: [bool; 5],
     skill: Option<u8>,
     keep: [bool; 4],
@@ -27,7 +27,7 @@ pub struct Tape {
     /// As JSON, like a saved game.
     save: String,
     hp: f32,
-    bell: f32,
+    bowl: f32,
     face: f32,
     steps: VecDeque<Step>,
 }
@@ -64,7 +64,7 @@ impl Tape {
             version: PROTOCOL_VERSION,
             save: serde_json::to_string(&hero.save).map_err(|e| e.to_string())?,
             hp: hero.hp,
-            bell: hero.bell,
+            bowl: hero.bowl,
             face: hero.face,
             steps: VecDeque::new(),
         };
@@ -76,7 +76,7 @@ impl Tape {
         self.steps.push_back(Step {
             go: [i.go.x, i.go.z],
             aim: [i.aim.x, i.aim.z],
-            held: [i.attack, i.dodge, i.toll, i.help, i.drink],
+            held: [i.attack, i.dodge, i.pour, i.help, i.drink],
             skill: i.skill.map(|s| s as u8),
             keep: i.keep,
             said,
@@ -111,7 +111,7 @@ impl Tape {
     /// The warden as they were when it began.
     pub fn dress(&self, hero: &mut Hero) {
         hero.dress();
-        (hero.hp, hero.bell, hero.face) = (self.hp, self.bell, self.face);
+        (hero.hp, hero.bowl, hero.face) = (self.hp, self.bowl, self.face);
     }
 
     /// What the player does and what the world says, step by step.
@@ -120,7 +120,7 @@ impl Tape {
         self.steps
             .into_iter()
             .map(|s| {
-                let [attack, dodge, toll, help, drink] = s.held;
+                let [attack, dodge, pour, help, drink] = s.held;
                 let i = Input {
                     go: v(s.go),
                     aim: v(s.aim),
@@ -128,7 +128,7 @@ impl Tape {
                     skill: s.skill.map(usize::from),
                     keep: s.keep,
                     dodge,
-                    toll,
+                    pour,
                     help,
                     drink,
                 };

@@ -101,7 +101,7 @@ fn a_lone_bot_clears_all_areas() {
 #[test]
 fn bots_clear_them_together() {
     for players in [2, 4] {
-        let branch = Some(Branch::Bell);
+        let branch = Some(Branch::Bowl);
         let (secs, downs) = play_through(Game {
             players,
             seed: 7,
@@ -115,7 +115,7 @@ fn bots_clear_them_together() {
 /// Each way to play gets through on its own: no worse than twice the time of the best.
 #[test]
 fn each_branch_of_the_tree_is_a_way_to_play() {
-    let all = [Branch::Blade, Branch::Bell, Branch::Rose].map(|b| {
+    let all = [Branch::Blade, Branch::Bowl, Branch::Rose].map(|b| {
         let runs = [31, 32].map(|seed| {
             play_through(Game {
                 players: 1,
@@ -168,7 +168,7 @@ fn costs(seeds: std::ops::Range<u64>) -> Vec<(String, f32, u32)> {
         t.players[0].bot = Bot::new(seed);
         t.players[0].bot.lapse = SKILLED;
         t.players[0].bot.branch =
-            Some([Branch::Blade, Branch::Bell, Branch::Rose][seed as usize % 3]);
+            Some([Branch::Blade, Branch::Bowl, Branch::Rose][seed as usize % 3]);
         let (mut told, mut hurt, mut down) = ((1, 0), 0.0, 0);
         let done = t.run(8000.0, |t| {
             let p = &t.players[0];
@@ -287,7 +287,7 @@ fn many_worlds_and_all_tiers() {
     // (`WORLDS=8`: only so many, and no other tiers.)
     let some = std::env::var("WORLDS").ok().and_then(|n| n.parse().ok());
     for seed in 100..100 + some.unwrap_or(30u64) {
-        let branch = Some([Branch::Blade, Branch::Bell, Branch::Rose][seed as usize % 3]);
+        let branch = Some([Branch::Blade, Branch::Bowl, Branch::Rose][seed as usize % 3]);
         let players = [1, 1, 2, 4][seed as usize % 4];
         let (secs, downs) = play_through(Game {
             players,
@@ -300,7 +300,7 @@ fn many_worlds_and_all_tiers() {
     if some.is_some() {
         return;
     }
-    for branch in [Branch::Blade, Branch::Bell, Branch::Rose] {
+    for branch in [Branch::Blade, Branch::Bowl, Branch::Rose] {
         let mut t = Table::new(9);
         t.join("Ada");
         t.players[0].bot.branch = Some(branch);

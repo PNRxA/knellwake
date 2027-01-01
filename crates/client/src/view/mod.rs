@@ -877,10 +877,10 @@ impl View {
     pub fn cut_to(&mut self, at: V3) {
         (self.goal, self.look, self.vel) = (at, at, V3::ZERO);
     }
-    /// How many places of the act have their bells back, 0..=8: as many candles burn on the hearse in the gatehouse.
-    pub fn bells(&mut self, places: u8) {
+    /// How many places of the act have their tables laid again, 0..=8: as many candles burn on the hearse in the gatehouse.
+    pub fn tables(&mut self, places: u8) {
         if let Some(a) = &mut self.area {
-            a.bells = places;
+            a.tables = places;
         }
     }
     /// How far the roof of the Rowan Inn has been mended, 0..=7: beams, laths, thatch, a wreath.
@@ -1162,7 +1162,7 @@ impl View {
             if let Some((_, yaw)) = shown {
                 f.pose.yaw = yaw;
             }
-            // The front of a peal takes hold of bodies and cloaks as it passes.
+            // The front of a Feast takes hold of bodies and cloaks as it passes.
             let (lean, push) = self.fx.swept(f.pose.pos);
             if lean != 0.0 && !f.dead {
                 f.pose

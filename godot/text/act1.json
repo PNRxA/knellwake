@@ -24,7 +24,7 @@
   "answer_it": {"who": "", "text": "Answer it with your own"},
   "dog": {"who": "", "text": "The hungry dog"},
   "feed_it": {"who": "", "text": "There is a good bone on the farm's step"},
-  "hint_toll": {"who": "", "text": "{toll} rings your bell"},
+  "hint_toll": {"who": "", "text": "{pour} empties your bowl"},
   "hint_tree": {"who": "", "text": "{tree}: you have learned something"},
   "tamsin_meets": {"who": "Tamsin Vane", "text": "You're the bell I heard. It's cracked. Don't look at me like that, I collect cracked things."},
   "tamsin_work": {"who": "Tamsin Vane", "text": "Bring me what you take off them and I'll make it hit harder. I don't do pretty."},

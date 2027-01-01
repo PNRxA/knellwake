@@ -37,7 +37,7 @@
   ],
   "danger": 1.399999976158142,
   "events": [
-    {"gold":40,"keep":150,"key":"frames","loot":1,"name":"act1/frames","points":[[26,87],[70,63],[152,91]],"radius":4,"story":true,"text":"act1/frames_do","toll":1},
+    {"gold":40,"keep":150,"key":"frames","loot":1,"name":"act1/frames","points":[[26,87],[70,63],[152,91]],"radius":4,"story":true,"text":"act1/frames_do","pour":1},
     {"gold":40,"keep":9999,"key":"novice","lead":{"foe":"novice_free","near":8,"to":[98,154]},"loot":1,"name":"act1/novice_5","points":[[18.92,145.9]],"radius":2.4,"side":true,"story":true,"text":"act1/lead_him"}
   ],
   "exits": [

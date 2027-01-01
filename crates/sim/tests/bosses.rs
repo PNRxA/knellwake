@@ -51,7 +51,7 @@ fn fight(c: &Arc<Content>, boss: &str, (players, slow): (usize, f64), seed: u64,
         p.hero.save.sheet.level = area.level;
         p.hero.dress();
         (p.bot.lapse, p.bot.slow) = (0.25, slow);
-        p.bot.branch = Some([Branch::Blade, Branch::Bell, Branch::Rose][(k + seed as usize) % 3]);
+        p.bot.branch = Some([Branch::Blade, Branch::Bowl, Branch::Rose][(k + seed as usize) % 3]);
         let bag = (0..14).filter_map(|_| loot::roll(&c.loot, area.level, (0, 1.0), &mut rng));
         p.bot.tidy(c, &mut p.hero, bag.collect());
         p.hero.hp = p.hero.stats.hp;
@@ -94,9 +94,9 @@ fn fight(c: &Arc<Content>, boss: &str, (players, slow): (usize, f64), seed: u64,
     });
 }
 
-/// (The Reeve's own toll comes only when nobody disturbs him, which bots do: see below. Old Harrow's
+/// (The Reeve's Collection comes only when nobody disturbs him, which bots do: see below. Old Harrow's
 /// burning plough is so rare that no number of fights here is sure to have it.)
-const SELDOM: [&str; 3] = ["count", "own_toll", "fire_plough"];
+const SELDOM: [&str; 3] = ["count", "collection", "fire_plough"];
 
 #[test]
 fn bosses_do_all_they_can() {
@@ -131,9 +131,9 @@ fn bosses_do_all_they_can() {
     }
 }
 
-/// Whoever lets him count in peace hears his own bell.
+/// Whoever lets him count in peace gets the Collection.
 #[test]
-fn the_reeve_left_in_peace_tolls() {
+fn the_reeve_left_in_peace_collects() {
     let area = r#"{ "id": 99, "key": "trial", "name": "Trial", "line": "-", "level": 1, "start": [2, 0],
         "walk": [ { "poly": [[0,-14],[90,-14],[90,14],[0,14]] } ],
         "waypoints": [ { "key": "in", "at": [2, 0] } ], "groups": [] }"#;
@@ -147,7 +147,7 @@ fn the_reeve_left_in_peace_tolls() {
     t.players[0].hero.save.gold = 1000;
     let c = t.content.clone();
     let mut did = vec![];
-    let struck = (Act::Strike, "own_toll".to_string());
+    let struck = (Act::Strike, "collection".to_string());
     for _ in 0..60 * 120 {
         let h = &mut t.players[0].hero;
         (h.pos, h.hp) = (v2(30.0, 0.0), 9999.0);
@@ -163,7 +163,7 @@ fn the_reeve_left_in_peace_tolls() {
     }
     let has = |act, key: &str| did.contains(&(act, key.to_string()));
     assert!(
-        did.contains(&struck) && has(Act::Windup, "count") && has(Act::Windup, "own_toll"),
+        did.contains(&struck) && has(Act::Windup, "count") && has(Act::Windup, "collection"),
         "{did:?}"
     );
 }

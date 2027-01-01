@@ -80,7 +80,7 @@ pub fn tree(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
             60.0 + 34.0 * f32::from(n[1]),
         )
     };
-    for (i, name) in ["Blade", "Bell", "Rose"].iter().enumerate() {
+    for (i, name) in ["Blade", "Bowl", "Rose"].iter().enumerate() {
         p.text(Face::Small, x + 4.0 + 108.0 * i as f32, 54.0, name, GOLD);
     }
     let nodes = &f.content.growth.tree;
@@ -664,7 +664,7 @@ fn drawing(key: &str) -> &'static [&'static str] {
             "  #+#+#oo#+#+# ",
             "  ####oooo#### ",
         ],
-        // A bell between two posts, on a hill.
+        // A bowl between two posts, on a hill.
         "threshing_hill" => &[
             "    #######    ",
             "    # +#+ #    ",

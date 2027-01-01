@@ -37,7 +37,7 @@
     {"key": "court", "new": ["wheelbearer"], "at": "court", "left": 0, "waves": [[{"foe": "wheelbearer", "n": 1, "within": 0, "more": false}]]}
   ],
   "events": [
-    {"key": "frames", "name": "act1/frames", "text": "act1/frames_do", "place": ["west", "mid", "east"], "radius": 4, "toll": 1, "keep": 150, "story": true, "loot": 1, "gold": 40},
+    {"key": "frames", "name": "act1/frames", "text": "act1/frames_do", "place": ["west", "mid", "east"], "radius": 4, "pour": 1, "keep": 150, "story": true, "loot": 1, "gold": 40},
     {"key": "novice", "side": true, "name": "act1/novice_5", "text": "act1/lead_him", "place": "yard", "radius": 2.4, "keep": 9999, "story": true, "loot": 1, "gold": 40, "lead": {"foe": "novice_free", "to": "foot", "near": 8}}
   ],
   "people": [

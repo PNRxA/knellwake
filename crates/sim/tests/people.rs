@@ -1,4 +1,4 @@
-//! People who talk, wayside bells, fires that have to be lit, and what is given for certain.
+//! People who talk, wayside tables, fires that have to be lit, and what is given for certain.
 
 mod common;
 
@@ -95,13 +95,13 @@ fn whoever_falls_gets_up_at_the_last_fire_that_burns() {
 }
 
 #[test]
-fn a_wayside_bell_fills_ours_until_it_is_no_longer_needed() {
+fn a_wayside_table_fills_ours_until_it_is_no_longer_needed() {
     let mut t = place();
     stand(&mut t, 38.0, 1.0);
-    assert!(t.players[0].hero.bell < 20.0);
+    assert!(t.players[0].hero.bowl < 20.0);
     stand(&mut t, 44.0, 2.0);
-    assert!(t.players[0].hero.bell >= 100.0);
-    t.players[0].hero.bell = 0.0;
+    assert!(t.players[0].hero.bowl >= 100.0);
+    t.players[0].hero.bowl = 0.0;
     t.players[0].hero.pos = v2(66.0, 0.0);
     assert!(t.run(3.0, |t| t.world.foes(99).len() == 1));
     let id = t.world.foes(99)[0].id;
@@ -117,7 +117,7 @@ fn a_wayside_bell_fills_ours_until_it_is_no_longer_needed() {
     t.world.handle(PlayerId(0), hit);
     assert!(t.run(2.0, |t| t.players[0].mirror.area.cleared == 1));
     stand(&mut t, 44.0, 1.0);
-    assert!(t.players[0].hero.bell < 20.0);
+    assert!(t.players[0].hero.bowl < 20.0);
 }
 
 /// The room above the gate: no enemies, a way in and out, and whoever has been met moves in.
@@ -178,12 +178,12 @@ fn people_know_what_was_answered() {
     }
 }
 
-/// Whoever wins against the first one in iron without the bell hears what Osk thinks of it; whoever
+/// Whoever wins against the first one in iron without the bowl hears what Osk thinks of it; whoever
 /// has used it does not.
 #[test]
-fn osk_notices_whether_one_has_used_the_bell() {
+fn osk_notices_whether_one_has_used_the_bowl() {
     let text = include_str!("../../../godot/data/lych_lane.json");
-    for rung in [false, true] {
+    for poured in [false, true] {
         let c = Content::alone(text).unwrap();
         let mut t = Table::with(c.clone(), 5);
         t.world.open_ways(&[(10, 1)]);
@@ -209,8 +209,8 @@ fn osk_notices_whether_one_has_used_the_bell() {
             osk.1.unwrap().text.clone()
         };
         assert_eq!(says(&t), "act1/osk_bell");
-        if rung {
-            let ring = ClientMsg::Toll {
+        if poured {
+            let ring = ClientMsg::Pour {
                 pos: point("way_bell").into(),
                 radius: 96,
                 damage: 1,
@@ -239,7 +239,7 @@ fn osk_notices_whether_one_has_used_the_bell() {
             }
         }
         t.run(1.0, |_| false);
-        let now = if rung {
+        let now = if poured {
             "act1/osk_bell_rang"
         } else {
             "act1/osk_bell_without"

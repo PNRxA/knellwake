@@ -6,7 +6,7 @@ use std::collections::BTreeSet;
 use knell_sim::{Content, Said, V2};
 
 /// Names of buttons that texts may ask for.
-pub const KEYS: [&str; 5] = ["toll", "tree", "use", "dodge", "strike"];
+pub const KEYS: [&str; 5] = ["pour", "tree", "use", "dodge", "strike"];
 
 /// So near a new line opens, and an old one can be asked for.
 const NEAR: f32 = 3.5;
@@ -57,7 +57,7 @@ pub struct Came {
     pub does: String,
 }
 
-/// Puts what is to be pressed into a hint: `{toll} rings your bell`.
+/// Puts what is to be pressed into a hint: `{pour} empties your bowl`.
 pub fn with_keys(hint: &str, key: impl Fn(&str) -> Option<String>) -> String {
     let mut out = String::new();
     let mut rest = hint;
@@ -310,12 +310,12 @@ mod tests {
 
     #[test]
     fn hints_name_the_buttons_in_use() {
-        let key = |k: &str| (k == "toll").then(|| "Q".to_owned());
+        let key = |k: &str| (k == "pour").then(|| "Q".to_owned());
         assert_eq!(
-            with_keys("{toll} rings your bell", key),
-            "Q rings your bell"
+            with_keys("{pour} empties your bowl", key),
+            "Q empties your bowl"
         );
-        assert_eq!(with_keys("{what}: {toll}", key), "{what}: Q");
+        assert_eq!(with_keys("{what}: {pour}", key), "{what}: Q");
         assert_eq!(with_keys("nothing {", key), "nothing {");
         // Whatever the texts of the game ask for is known.
         let c = knell_sim::Content::everything().unwrap();

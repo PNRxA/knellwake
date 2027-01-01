@@ -17,6 +17,7 @@ use crate::logic::bag::Around;
 use crate::logic::errands;
 use crate::logic::sounds::{self, Throat, Voice};
 use crate::logic::talk::Line;
+use crate::view::fx::Poured;
 use crate::view::hud::{BONE, CLOAKS, DIM, GOLD, GREEN, HOT, Hud, Label, Mate, STRIKES};
 use crate::view::lights::Hue;
 use crate::view::outfit::Outfit;
@@ -56,7 +57,7 @@ struct Body {
     last: (Vector3, f32),
     elite: bool,
     asleep: bool,
-    /// A rare one: whether one has heard it, and seconds until its bell sways.
+    /// A rare one: whether one has heard it, and seconds until its burden sways.
     met: bool,
     sways: f32,
 }
@@ -150,7 +151,7 @@ pub struct Stage {
     pub lantern: f32,
     /// Places of each task that are done, and in whose hands a thing is.
     filled: BTreeMap<usize, usize>,
-    /// How far the mute bell is.
+    /// How far the dry cup is.
     answer: f32,
     hands: BTreeMap<usize, bool>,
     /// Walls that have been seen falling: which, and when.
@@ -202,7 +203,7 @@ pub struct Stage {
     /// Waystones that are awake, as last seen; the wind that has been told of.
     ways: Option<u32>,
     gust: Option<u32>,
-    /// The sea; events as last seen, the one that is near (name, what to do, how far), seconds until the mute bell strains.
+    /// The sea; events as last seen, the one that is near (name, what to do, how far), seconds until the dry cup stirs.
     pub sea: Option<Sea>,
     tasks: Vec<EventState>,
     pub task: Option<(String, String, f32)>,
@@ -488,8 +489,8 @@ impl Stage {
                     self.hear("hero/after_blow", 1.0, Some(v3(*at)));
                 }
             }
-            Out::Chime { at, radius } => {
-                view.fx.toll(v3(*at), *radius, false);
+            Out::Splash { at, radius } => {
+                view.fx.pour(v3(*at), *radius, Poured::Splash);
                 self.hear("house/pour", 1.5, Some(v3(*at)));
             }
             // What skills and relics do of their own accord, and what one hears of it.
@@ -510,10 +511,9 @@ impl Stage {
                 self.hear("hero/dodge", 1.0, None);
                 self.speak("dodge");
             }
-            Out::Toll => {
-                self.begin_own(view, hero, HeroAct::Toll);
-                view.fx.toll(here, hero.kit.toll.radius, false);
-                // (A draft, of sounds that are there.)
+            Out::Pour => {
+                self.begin_own(view, hero, HeroAct::Pour);
+                view.fx.pour(here, hero.kit.pour.radius, Poured::Own);
                 self.hear("house/pour", 0.8, None);
                 self.hear("world/wave_break", 1.15, None);
             }
@@ -534,7 +534,7 @@ impl Stage {
                 view.fx.twinkle(up(hero.pos, 1.0), 20, 0.9, soul);
                 view.fx.glow(up(hero.pos, 1.0), 3.0, 2.0, Hue::Soul, 0.6);
                 self.news
-                    .push(("Saved by the bell, this once".into(), GOLD));
+                    .push(("Not yet. There is still some in the bowl".into(), GOLD));
                 self.hear("hero/revive", 1.0, None);
             }
             Out::Down => {
@@ -693,7 +693,7 @@ impl Stage {
                     dir = from.map_or(dir, |f| v3(at - f).normalized_or_zero());
                 }
                 let dice = view.fx.rng.unit();
-                let lesser = def.is_some_and(|d| d.is_boss() && !d.has_bell());
+                let lesser = def.is_some_and(|d| d.is_boss() && !d.has_cup());
                 let how = if lesser {
                     Death::Burst
                 } else if boss {
@@ -739,13 +739,24 @@ impl Stage {
                 self.loot.things.push((p, item.clone(), lies));
                 self.hear(sounds::of_drop(item.rarity), 1.0, Some(v3(p)));
             }
-            ServerMsg::Toll { by, pos, .. } if *by != m.me => {
-                let p = v3((*pos).into());
-                view.fx.toll(p, c.hero.toll.radius, false);
-                self.hear("house/pour", 0.8, Some(p));
-                self.hear("world/wave_break", 1.15, Some(p));
+            ServerMsg::Pour {
+                by,
+                pos,
+                radius,
+                small,
+                ..
+            } if *by != m.me => {
+                let (p, r) = (v3((*pos).into()), f32::from(*radius) / 8.0);
+                if *small {
+                    view.fx.pour(p, r, Poured::Splash);
+                    self.hear("house/pour", 1.5, Some(p));
+                } else {
+                    view.fx.pour(p, r, Poured::Friend);
+                    self.hear("house/pour", 0.8, Some(p));
+                    self.hear("world/wave_break", 1.15, Some(p));
+                }
             }
-            ServerMsg::Peal {
+            ServerMsg::Feast {
                 by,
                 with,
                 pos,
@@ -753,7 +764,8 @@ impl Stage {
                 ..
             } => {
                 for p in [pos, other] {
-                    view.fx.toll(v3((*p).into()), c.hero.toll.peal_radius, true);
+                    view.fx
+                        .pour(v3((*p).into()), c.hero.pour.feast_radius, Poured::Feast);
                 }
                 view.fx.feast(v3((*pos).into()), v3((*other).into()));
                 self.hear("world/wave_break", 0.8, None);
@@ -1079,7 +1091,7 @@ impl Stage {
         self.lesser = m.foes.iter().find_map(|(id, f)| {
             let awake = !matches!(f.snap.act, Does::Idle | Does::Hidden);
             let d = c.foe(f.snap.kind);
-            let up = awake && d.is_some_and(|d| d.is_boss() && !d.has_bell());
+            let up = awake && d.is_some_and(|d| d.is_boss() && !d.has_cup());
             up.then_some(*id)
         });
         // (Out of sight, not broken.)
@@ -1160,14 +1172,14 @@ impl Stage {
                 continue;
             };
             b.since += dt;
-            // One hears a rare one before one knows it, once; and the bell on whoever is bound to one.
+            // One hears a rare one before one knows it, once; and the cauldron on whoever is gorged.
             let awake = !matches!(f.snap.act, Does::Hidden | Does::Idle);
             if f.snap.elite && awake && f.pos.dist(hero.pos) < 13.0 {
                 b.sways -= dt;
-                let bell = f.snap.burden == Burden::Bellbound as u8 && f.snap.act == Does::Move;
+                let gorged = f.snap.burden == Burden::Gorged as u8 && f.snap.act == Does::Move;
                 let s = match b.met {
                     false => Some("elite/appear"),
-                    true if bell && b.sways < 0.0 => Some("elite/bell_sway"),
+                    true if gorged && b.sways < 0.0 => Some("elite/bell_sway"),
                     true => None,
                 };
                 if let Some(s) = s {
@@ -1182,11 +1194,11 @@ impl Stage {
             if b.act != f.snap.act {
                 let before = std::mem::replace(&mut b.act, f.snap.act);
                 // A voice of the choir breaks off; somebody whose candle nobody snuffed gets up again;
-                // and whoever is bound to a bell gives a Toll on to all around.
+                // and whoever is gorged gives a Pouring on to all around.
                 let burden = f.snap.burden;
                 let s = match f.snap.act {
                     Does::Stagger if def.key == "chorister" => Some("chorister/silenced"),
-                    Does::Stagger if burden == Burden::Bellbound as u8 => Some("elite/bell_break"),
+                    Does::Stagger if burden == Burden::Gorged as u8 => Some("elite/bell_break"),
                     Does::Rise if burden == Burden::Candlebound as u8 => Some("elite/stand_up"),
                     _ => None,
                 };
@@ -1923,7 +1935,7 @@ impl Stage {
         self.voices(c, at, m);
         Self::sync_walls(view, c, m);
         // (A candle in the gatehouse for each place of the act that lies behind us.)
-        view.bells(m.behind(c, 1) as u8);
+        view.tables(m.behind(c, 1) as u8);
         view.mended(m.behind(c, 2) as u8);
         let mut here = m.people(c, at);
         // (Whoever is on somebody's back stands nowhere.)
@@ -2341,7 +2353,7 @@ impl Stage {
         self.blaze = self.blaze.max(8.0);
     }
 
-    /// Things that stand for how far a task is: the posts for the harrow, and the clapper it has left.
+    /// Things that stand for how far a task is: the posts for the harrow, and the cup it has left.
     fn sync_marks(&mut self, view: &mut View, c: &Content, m: &Mirror) {
         let events = c.area(m.area.area).map_or(&[][..], |a| &a.def.events);
         for (i, e) in events.iter().enumerate() {
@@ -2357,7 +2369,7 @@ impl Stage {
             let over = state == EventState::Done || m.all_done(c, std::slice::from_ref(&e.key));
             for (k, p) in e.points.iter().enumerate() {
                 let done = over || full.get(k).is_some_and(|x| *x >= 1.0);
-                // (The clapper lies there from the end of the fight on.)
+                // (The cup lies there from the end of the fight on.)
                 let there = e.key != "clapper" || m.ready(c, i) || over;
                 let names = kinds[usize::from(done)];
                 let key = 3000 + i * 8 + k;
@@ -2412,8 +2424,8 @@ impl Stage {
                         format!("{}: you ran out of time", c.words(&e.name)),
                     ),
                 };
-                // (The great bell answers for itself.)
-                let bell = e.key == "mute_bell" && state == EventState::Done;
+                // (The dry cup answers for itself.)
+                let dry_cup = e.key == "mute_bell" && state == EventState::Done;
                 // (The shrines are three notes of one chord, in the order in which they are lit.)
                 let lit = |i: &usize| {
                     let d = &area.def.events[*i];
@@ -2423,7 +2435,7 @@ impl Stage {
                 let nth = (0..area.def.events.len()).filter(lit).count();
                 let s = if e.key.starts_with("shrine_") && state == EventState::Done {
                     ["step/shrine_1", "step/shrine_2", "step/shrine_3"][nth.clamp(1, 3) - 1]
-                } else if bell {
+                } else if dry_cup {
                     "event/mute_peal"
                 } else if e.key == "mute_bell" && state == EventState::Waiting {
                     "event/mute_silent"
@@ -2477,7 +2489,7 @@ impl Stage {
             let full = m.events.get(i).map_or(&[][..], |x| &x.1);
             let n = full.iter().filter(|p| **p >= 0.99).count();
             let before = self.filled.insert(i, n).unwrap_or(n);
-            // (The mute bell answers each Toll: a dead blow, half a note, and at last all of the bell.)
+            // (The dry cup answers each Pouring: a dead blow, half a note, and at last all of it.)
             if e.key == "mute_bell" {
                 let part = full.first().copied().unwrap_or(0.0);
                 let was = std::mem::replace(&mut self.answer, part);
@@ -2515,7 +2527,7 @@ impl Stage {
                 let far = e.points.first().map_or(99.0, |p| p.dist(hero.pos));
                 self.mill = (1.0 - far / 40.0).max(0.2);
             }
-            // The mute bell strains while it waits for its answer.
+            // The dry cup stirs while it waits for its answer.
             if e.key == "mute_bell" && state == EventState::Running {
                 self.strain -= dt;
                 if self.strain < 0.0 {
@@ -2815,7 +2827,7 @@ impl Stage {
                 health: s.map_or(0.0, |s| f32::from(s.hp) / f32::from(s.hp_max.max(1))),
                 down: f.info.downed,
                 away: s.is_none(),
-                bell: s.is_some_and(|s| s.bell >= 100),
+                bowl: s.is_some_and(|s| s.bowl >= 100),
             }
         };
         m.friends.values().map(of).collect()

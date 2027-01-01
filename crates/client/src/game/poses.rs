@@ -85,7 +85,7 @@ pub fn of_hero(h: &HeroDef, act: HeroAct, skill: Option<&AttackDef>) -> Option<(
         HeroAct::Swing2 => with(Act::LightB, &h.chain[1]),
         HeroAct::Swing3 => with(Act::Heavy, &h.chain[2]),
         HeroAct::Dodge => Some((Act::Roll, h.dodge.secs, 0.12)),
-        HeroAct::Toll => Some((Act::Toll, 0.16, 0.5)),
+        HeroAct::Pour => Some((Act::Pour, 0.16, 0.5)),
         HeroAct::Flinch => Some((Act::Hit, 0.05, 0.3)),
         HeroAct::Downed => Some((Act::Collapse, 1.0, 1.0)),
         HeroAct::Help => Some((Act::Kneel, 1.0, 1.0)),

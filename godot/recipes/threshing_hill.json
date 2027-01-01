@@ -31,7 +31,7 @@
     {"key": "strays_c", "off": true, "left": 1, "waves": [[{"foe": "drover", "n": 1, "within": 1}, {"foe": "strawbeast", "n": 3, "within": 3, "more": false}, {"foe": "tatterjack", "n": 3, "within": 2}, {"foe": "gaunt", "n": 6, "within": 3}]]}
   ],
   "events": [
-    { "key": "posts", "name": "act2/posts", "text": "act2/posts_do", "place": ["low", "mid", "high"], "radius": 3.2, "toll": 1, "keep": 9999, "story": true, "gold": 40 },
+    { "key": "posts", "name": "act2/posts", "text": "act2/posts_do", "place": ["low", "mid", "high"], "radius": 3.2, "pour": 1, "keep": 9999, "story": true, "gold": 40 },
     { "key": "price", "name": "act2/price", "text": "act2/price_do", "place": ["scare", "well", "rick"], "radius": 2.2, "hold": 2, "keep": 9999, "story": true, "side": true, "gold": 45, "loot": 2 },
     { "key": "clapper", "name": "act2/clapper", "text": "act2/clapper_do", "place": "top", "radius": 2.2, "hold": 1.5, "after": ["threshing"], "keep": 9999, "story": true, "gold": 60 }
   ],

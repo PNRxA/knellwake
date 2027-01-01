@@ -165,7 +165,7 @@ fn before(
         p.hero.hp = p.hero.stats.hp;
         // (Below 0: they never get out of the way at all.)
         (p.bot.lapse, p.bot.slow, p.bot.careless) = (0.25, slow.max(0.0), slow < 0.0);
-        p.bot.branch = Some([Branch::Blade, Branch::Bell, Branch::Rose][(k + seed as usize) % 3]);
+        p.bot.branch = Some([Branch::Blade, Branch::Bowl, Branch::Rose][(k + seed as usize) % 3]);
         let bag = (0..14).filter_map(|_| loot::roll(&c.loot, area.level, (0, 1.0), &mut rng));
         p.bag = bag.collect();
     }
@@ -294,7 +294,7 @@ fn way(
         p.hero.dress();
         p.bot.explore = true;
         (p.bot.lapse, p.bot.slow, p.bot.careless) = (0.25, slow.max(0.0), slow < 0.0);
-        p.bot.branch = Some([Branch::Blade, Branch::Bell, Branch::Rose][(k + seed as usize) % 3]);
+        p.bot.branch = Some([Branch::Blade, Branch::Bowl, Branch::Rose][(k + seed as usize) % 3]);
         let n = (2 * u32::from(area.level)).min(14) * u32::from(area.level > 1);
         let bag = (0..n).filter_map(|_| loot::roll(&c.loot, area.level, (0, 1.0), &mut rng));
         p.bot.tidy(c, &mut p.hero, bag.collect());

@@ -37,7 +37,7 @@ pub struct ActDef {
 #[serde(rename_all = "snake_case")]
 pub enum Branch {
     Blade,
-    Bell,
+    Bowl,
     Rose,
 }
 
@@ -123,7 +123,7 @@ fn one() -> f32 {
 #[serde(deny_unknown_fields)]
 pub struct Rule {
     pub on: On,
-    /// Keys of the attacks it is about; `ground` is burning ground, `toll` the bell. Empty: all of
+    /// Keys of the attacks it is about; `ground` is burning ground, `pour` the bowl. Empty: all of
     /// the kit.
     #[serde(default)]
     pub of: Vec<String>,
@@ -155,7 +155,7 @@ pub enum On {
     /// A dodge begins, or saves us.
     Dodges,
     Evades,
-    Tolls,
+    Pours,
     Hurt,
 }
 
@@ -200,8 +200,8 @@ pub enum Do {
         secs: f32,
         damage: f32,
     },
-    /// A small ring of the bell.
-    Chime {
+    /// A small splash out of the bowl.
+    Splash {
         radius: f32,
         damage: f32,
         crack: f32,
@@ -213,7 +213,7 @@ pub enum Do {
         part: f32,
     },
     Charge {
-        bell: f32,
+        bowl: f32,
     },
     /// Cooldowns are so many seconds shorter. `of` empty: all.
     Cool {
@@ -356,7 +356,7 @@ impl Content {
             }
             Ok::<(), String>(())
         };
-        names.extend(["ground", "toll"]);
+        names.extend(["ground", "pour"]);
         let g = &self.growth;
         let ids: BTreeSet<u8> = g.tree.iter().map(|n| n.id).collect();
         ensure(
@@ -466,8 +466,8 @@ pub fn build(
             Effect::When(r) => rules.push(r.clone()),
             Effect::Kit(change) => {
                 change.apply_all(kit.chain.iter_mut());
-                if change.of.iter().any(|o| o == "toll") {
-                    let t = &mut kit.toll;
+                if change.of.iter().any(|o| o == "pour") {
+                    let t = &mut kit.pour;
                     t.radius = (t.radius * change.size).min(14.0);
                     t.damage *= change.damage;
                     t.crack *= change.stagger;

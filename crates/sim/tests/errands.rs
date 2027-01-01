@@ -41,7 +41,7 @@ const FLIGHT: &str = r#""points": [[8, 0]], "radius": 3, "outrun": { "to": [36, 
 const DEFEND: &str = r#""points": [[20, 0]], "radius": 3, "defend": 25, "waves": [[{ "foe": "gaunt", "n": 3, "at": [32, 0], "within": 3 }]]"#;
 const CHOOSE: &str = r#""points": [[8, 0]], "radius": 2, "choose": 2"#;
 const LIGHT: &str = r#""points": [[8, 0], [14, 5], [20, -5]], "radius": 1.5, "hold": 2"#;
-const RING: &str = r#""points": [[8, 0], [24, 0]], "radius": 3, "toll": 1.0"#;
+const RING: &str = r#""points": [[8, 0], [24, 0]], "radius": 3, "pour": 1.0"#;
 const ALL: [(&str, &str); 9] = [
     ("carry", CARRY),
     ("free", FREE),
@@ -438,19 +438,19 @@ fn whoever_was_led_waits_where_all_fell() {
     assert!(who(&t).unwrap().dist(at) < 1.0);
 }
 
-/// Bells that have to ring together: one sees how long the first of them still does, and whoever is
+/// Tables that have to be laid together: one sees how long the first of them still is, and whoever is
 /// too late begins anew and has lost nothing.
 #[test]
-fn it_is_shown_how_long_a_bell_still_rings() {
-    let job = r#""points": [[8, 0], [24, 0]], "radius": 3, "toll": 1.0, "keep": 12"#;
+fn it_is_shown_how_long_a_trestle_still_stays_laid() {
+    let job = r#""points": [[8, 0], [24, 0]], "radius": 3, "pour": 1.0, "keep": 12"#;
     let mut t = table(job, 1);
     t.players[0].passive = true;
-    let rings = |t: &mut Table, x: f32| {
+    let pours = |t: &mut Table, x: f32| {
         let p = &mut t.players[0];
-        (p.hero.pos, p.hero.bell) = (v2(x, 0.0), 100.0);
+        (p.hero.pos, p.hero.bowl) = (v2(x, 0.0), 100.0);
         p.passive = false;
         p.input = Some(Input {
-            toll: true,
+            pour: true,
             ..Default::default()
         });
         t.frame();
@@ -458,15 +458,15 @@ fn it_is_shown_how_long_a_bell_still_rings() {
         t.run(0.6, |_| false);
     };
     let left = |t: &Table| t.players[0].mirror.errands.get(&0).map_or(0.0, |e| e.left);
-    rings(&mut t, 8.0);
+    pours(&mut t, 8.0);
     assert!((10.0..12.0).contains(&left(&t)), "{}", left(&t));
     t.run(5.0, |_| false);
     assert!((5.0..7.0).contains(&left(&t)), "{}", left(&t));
     let hp = t.players[0].hero.hp;
     t.run(9.0, |_| false);
     assert!(state(&t) != EventState::Done && t.players[0].hero.hp >= hp);
-    rings(&mut t, 8.0);
-    rings(&mut t, 24.0);
+    pours(&mut t, 8.0);
+    pours(&mut t, 24.0);
     assert!(done(&t));
 }
 

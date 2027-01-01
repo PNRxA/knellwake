@@ -55,7 +55,7 @@ fn fight(mut save: Save) -> String {
         (
             5.0,
             Input {
-                toll: true,
+                pour: true,
                 attack: true,
                 ..Default::default()
             },
@@ -175,7 +175,7 @@ fn fight(mut save: Save) -> String {
         }
         if frame == 290 {
             p.hero.hp = p.hero.stats.hp * 0.3;
-            p.hero.bell = p.hero.bell.max(100.0);
+            p.hero.bowl = p.hero.bowl.max(100.0);
         }
         for o in all {
             if !matches!(o, Out::Send(ClientMsg::State(_))) {
@@ -185,7 +185,7 @@ fn fight(mut save: Save) -> String {
         if frame % 6 == 0 {
             log.push_str(&format!(
                 "{:.0} {:.0} {:?}\n",
-                p.hero.hp, p.hero.bell, p.hero.stock
+                p.hero.hp, p.hero.bowl, p.hero.stock
             ));
         }
     }

@@ -185,7 +185,7 @@ pub fn of_attack(kind: &str, attack: &str) -> ((String, f32), Option<(String, f3
         ("weathercock", "crow") => own("weathercock/crow"),
         ("the_reeve", "count") => own("the_reeve/count"),
         ("mother_rook", "send") => own("mother_rook/send_warn"),
-        ("the_reeve", "own_toll") => own("the_reeve/own_toll_warn"),
+        ("the_reeve", "collection") => own("the_reeve/own_toll_warn"),
         ("old_harrow", "gather") => own("old_harrow/gather_warn"),
         _ => of_foe(kind, "telegraph"),
     };
@@ -198,9 +198,8 @@ pub fn of_attack(kind: &str, attack: &str) -> ((String, f32), Option<(String, f3
         ("wheelbearer", _) => own("wheelbearer/sweep"),
         ("stookling", "flare") => own("stookling/flare"),
         ("windfall", "bump") => own("windfall/bump"),
-        ("the_reeve", "seize" | "reckoning" | "own_toll" | "summon") => {
-            own(&format!("the_reeve/{attack}"))
-        }
+        ("the_reeve", "collection") => own("the_reeve/own_toll"),
+        ("the_reeve", "seize" | "reckoning" | "summon") => own(&format!("the_reeve/{attack}")),
         ("mother_rook", "wing" | "branches" | "flap" | "roots" | "send") => {
             own(&format!("mother_rook/{attack}"))
         }
@@ -321,6 +320,8 @@ fn rank(name: &str) -> u8 {
         n if n.starts_with("voice_") && !n.ends_with("/effort") && !n.ends_with("/dodge") => 3,
         n if n.starts_with("event/") || n.starts_with("elite/") => 2,
         n if n.starts_with("bell/") || n.ends_with("/telegraph") || n.ends_with("/windup") => 3,
+        // (The Pouring, until it has sounds of its own.)
+        "house/pour" | "world/wave_break" => 3,
         "hero/hurt" | "hero/downed" | "hero/revive" | "wheelbearer/intro" | "wheelbearer/phase" => {
             3
         }
@@ -340,7 +341,7 @@ fn gap(name: &str) -> f64 {
         "voice_a/hurt" | "voice_b/hurt" => 0.6,
         "voice_a/cough" | "voice_b/cough" => 2.0,
         "hero/after_blow" | "hero/burst" => 0.15,
-        "bell/chime" | "world/gold" => 0.25,
+        "house/pour" | "world/gold" => 0.25,
         "windfall/sting" => 0.5,
         "relic/scale" | "relic/quill" | "relic/chaff" => 0.6,
         "ui/trade_lay" => 0.15,
@@ -429,7 +430,7 @@ impl Chooser {
             _ => roll % count.max(1),
         };
         self.last.insert(name.to_owned(), (i, now));
-        // (Steps and blows of the same file still differ a little; bells are in tune.)
+        // (Steps and blows of the same file still differ a little; ringing ones are in tune.)
         let tuned = name.starts_with("bell/") || name.starts_with("ui/") || rank == 3;
         let wobble = if tuned {
             1.0
@@ -517,7 +518,7 @@ pub fn ambience() -> std::collections::BTreeSet<&'static str> {
 pub fn piece(
     mood: Mood,
     area: &str,
-    (boss, bell): (&str, bool),
+    (boss, cup): (&str, bool),
     mended: usize,
     turns: &Turns,
 ) -> String {
@@ -533,7 +534,7 @@ pub fn piece(
         Mood::Explore => own(|p| &p.explore, turns.explore),
         Mood::Combat => own(|p| &p.combat, turns.combat),
         Mood::Lesser => "music/mini_boss".into(),
-        Mood::Boss | Mood::BossLate if !bell => "music/mini_boss".into(),
+        Mood::Boss | Mood::BossLate if !cup => "music/mini_boss".into(),
         Mood::Boss => format!("music/{boss}"),
         // (Hers follows the water, not her wounds.)
         Mood::BossLate if boss == "tidewife" => "music/tidewife".into(),
@@ -813,7 +814,7 @@ mod tests {
             for f in &c.foes {
                 for x in [Mood::Explore, Mood::Combat, Mood::Boss, Mood::BossLate] {
                     for n in 0..2 {
-                        let boss = (f.key.as_str(), f.has_bell());
+                        let boss = (f.key.as_str(), f.has_cup());
                         asked.insert(piece(x, &a.def.key, boss, 0, &turn(n)));
                     }
                 }
@@ -926,7 +927,7 @@ mod tests {
                 let spawns = a.def.groups.iter().flat_map(|g| g.waves.iter().flatten());
                 let foes = spawns.filter_map(|s| c.foes.iter().find(|f| f.key == s.foe));
                 let bosses = foes.filter(|f| f.is_boss());
-                let bosses = bosses.map(|f| (f.key.as_str(), f.has_bell()));
+                let bosses = bosses.map(|f| (f.key.as_str(), f.has_cup()));
                 for boss in bosses.chain([("", false)]) {
                     for mended in [0, 3] {
                         has(&piece(x, &a.def.key, boss, mended, &turn(0)));

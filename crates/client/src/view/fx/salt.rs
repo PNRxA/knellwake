@@ -361,7 +361,7 @@ impl Fx {
                 self.furrow(p + fwd * (l - 0.4), p + fwd * 2.0, 0.55, 0.32, 0.0);
                 self.sand(p + fwd * (l * 0.6), 14, 3.4);
             }
-            Cue::Toll => {
+            Cue::Call => {
                 let h = f.bone(super::super::clips::Bone::Head).origin;
                 self.rays(h, 12, 0.6, 1.9, 1.6, r.bronze, 0.35);
                 self.twinkle(h, 8, 0.8, r.gold);

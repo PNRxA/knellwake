@@ -13,7 +13,7 @@ use super::ui::Pen;
 use super::window;
 use crate::logic::bag;
 use crate::logic::buttons::{Action, Bindings, name};
-use crate::logic::fame::bells;
+use crate::logic::fame::cups;
 use crate::logic::saves::{Character, Place, tidy_name};
 use crate::logic::settings::Settings;
 use crate::logic::skills;
@@ -303,7 +303,7 @@ fn title(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
         Face::Small,
         x,
         95.0,
-        "Seven bells are silent. Carry the eighth.",
+        "Seven tables are bare. Bring a bowl.",
         PALE,
     );
     let mut y = p.h * 0.44;
@@ -407,7 +407,7 @@ fn wardens(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
                 }
             }
             Place::Taken(c) => {
-                warden_line(p, x, y, w, c, bells(&f.content.foes, &c.felled));
+                warden_line(p, x, y, w, c, cups(&f.content.foes, &c.felled));
                 if h.hit {
                     out.push(Do::Start(i));
                 }
@@ -449,7 +449,7 @@ fn wardens(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
     p.hints(&[(accept(p), "Play"), ("X", "Delete"), (back(p), "Back")]);
 }
 
-fn warden_line(p: &mut Pen, x: f32, y: f32, w: f32, c: &Character, bells: usize) {
+fn warden_line(p: &mut Pen, x: f32, y: f32, w: f32, c: &Character, cups: usize) {
     let cloak = c.save.sheet.look[0] & 3;
     p.fill(
         x + 6.0,
@@ -470,8 +470,8 @@ fn warden_line(p: &mut Pen, x: f32, y: f32, w: f32, c: &Character, bells: usize)
     );
     let tw = p.width(Face::Small, &s);
     p.text(Face::Small, x + w - tw - 10.0, y + 16.0, &s, DIM);
-    // One for each that has been rung.
-    for i in 0..bells {
+    // One for each that has been brought back.
+    for i in 0..cups {
         p.icon("bell", x + w - tw - 36.0 - 18.0 * i as f32, y + 3.0);
     }
 }

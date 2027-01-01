@@ -266,16 +266,16 @@ impl Bot {
             }
             return input;
         }
-        // Somebody hangs up there on a bell of his own: it answers ours.
+        // Somebody hangs up there on a buoy of his own: it answers ours.
         let hangs = m.foes.values().filter(|f| {
             let d = c.foe(f.snap.kind);
             f.aloft && !f.is_calm() && d.is_some_and(|d| d.aloft)
         });
         let hangs = hangs.min_by(|a, b| a.pos.dist(h.pos).total_cmp(&b.pos.dist(h.pos)));
         let alone = near.is_none_or(|n| n.pos.dist(h.pos) > 6.0);
-        if let Some(f) = hangs.filter(|f| h.bell >= 100.0 && f.pos.dist(h.pos) < 16.0) {
-            input.toll = f.pos.dist(h.pos) < c.hero.toll.radius - 1.0;
-            if input.toll || alone {
+        if let Some(f) = hangs.filter(|f| h.bowl >= 100.0 && f.pos.dist(h.pos) < 16.0) {
+            input.pour = f.pos.dist(h.pos) < c.hero.pour.radius - 1.0;
+            if input.pour || alone {
                 input.go = self.towards(c, h, m, f.pos);
                 return input;
             }
@@ -345,7 +345,7 @@ impl Bot {
                 if to.dist(h.pos) > stay {
                     input.go = self.towards(c, h, m, to);
                 }
-                input.toll = to.dist(h.pos) < stay + 1.0 && self.rings(c, h, m);
+                input.pour = to.dist(h.pos) < stay + 1.0 && self.waits(c, h, m);
                 return input;
             }
             let next = plan
@@ -367,7 +367,7 @@ impl Bot {
         let reach = 1.6 + radius;
         let crowd = m.foes.values().filter(|f| f.pos.dist(h.pos) < 5.0).count();
         let tough = foe.snap.armour > 0 && to.len() < 5.0;
-        let few = if self.branch == Some(Branch::Bell) {
+        let few = if self.branch == Some(Branch::Bowl) {
             2
         } else {
             4
@@ -376,15 +376,15 @@ impl Bot {
             .clouds
             .iter()
             .any(|c| c.seeks.is_some() && c.holds(h.pos, m.now));
-        // Somebody beats time: the bell is for the moment the hands go up.
+        // Somebody beats time: the bowl is for the moment the hands go up.
         let times = m.foes.values().filter_map(|f| {
             let d = c.foe(f.snap.kind)?;
             d.beat.as_ref().filter(|_| f.pos.dist(h.pos) < 16.0)?;
             let up = f.snap.act == Act::Windup && d.is_sign(d.attack(f.snap.attack as usize));
-            Some(up && f.pos.dist(h.pos) < c.hero.toll.radius)
+            Some(up && f.pos.dist(h.pos) < c.hero.pour.radius)
         });
         let now = times.max().unwrap_or(crowd >= few || tough);
-        input.toll = h.bell >= 100.0 && (now || bees);
+        input.pour = h.bowl >= 100.0 && (now || bees);
         let closes = c.foe(foe.snap.kind).is_some_and(|d| d.closes > 0.0);
         if to.len() > reach {
             input.go = self.towards(c, h, m, foe.pos);
@@ -619,19 +619,19 @@ impl Bot {
         Some((area.ground.free(*p, 0.5, m.open()), e.radius * 0.6))
     }
 
-    /// Whether a bell here wants an answer that has not been given.
-    fn rings(&self, c: &Content, h: &Hero, m: &Mirror) -> bool {
+    /// Whether something here waits for a Pouring that has not been given.
+    fn waits(&self, c: &Content, h: &Hero, m: &Mirror) -> bool {
         let Some(area) = c.area(m.area.area) else {
             return false;
         };
-        h.bell >= 100.0
+        h.bowl >= 100.0
             && area.def.events.iter().enumerate().any(|(i, e)| {
                 let near = |(k, p): (usize, &V2)| {
                     let full = m.events.get(i).and_then(|g| g.1.get(k));
                     p.dist(h.pos) < e.radius + 1.0 && full.is_none_or(|f| *f < 0.99)
                 };
                 let wet = e.dry && m.depth(c, h.pos) > Depth::Dry;
-                e.toll > 0.0 && !wet && m.ready(c, i) && e.points.iter().enumerate().any(near)
+                e.pour > 0.0 && !wet && m.ready(c, i) && e.points.iter().enumerate().any(near)
             })
     }
 
