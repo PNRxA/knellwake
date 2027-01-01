@@ -413,6 +413,7 @@ def patched(A_,seed=97):                 # where the floor is gone: what grows t
             out.append(dict(kind=('grass','grass','earth')[int(r.integers(3))],shape=dict(poly=[list(p) for p in blob(x,z,r.uniform(.8,2.1)*(1.2 if edge else .8),r.uniform(.5,1.3)*(1.2 if edge else .8),int(r.integers(1e6)))])))
     return A_['ground']+out
 FLOOR,MOON=.9,.16
+BEAMS=[dict(x=124.2,z=92.6,n=2,w=1.25,h=4.6),dict(x=126.6,z=92.4,n=2,w=1.25,h=4.9),dict(x=128.6,z=92.8,n=1,w=1.1,h=4.2)]      # the moon through the window without glass
 def strew(A_,at,place,put):
     for p in list(place):
         if p[0]=='gr_coffin': put('gr_pit',p[1]+.02,p[2]+.02,p[3])      # (what breaks is not drawn here, and where it stood nothing else may: area.rs asks)
