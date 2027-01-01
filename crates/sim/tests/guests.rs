@@ -73,11 +73,7 @@ fn a_new_warden_brings_nothing_home_from_the_end_of_a_friends_story() {
         };
         clean(&t, 1, "in it");
         // What is done there now is far ahead of them.
-        for k in [
-            "threshing_hill/clapper",
-            "rowanfall/house_2",
-            "tithe_barn/bar",
-        ] {
+        for k in ["threshing_hill/cup", "rowanfall/house_2", "tithe_barn/bar"] {
             let m = part(&c, k, 1);
             let p = &mut t.players[1];
             p.hero.take(&p.mirror, &m);
@@ -165,12 +161,12 @@ fn whoever_is_as_far_as_the_host_goes_on_with_them() {
             live(&mut t, k, n);
             assert_eq!(has(&t, k), Some(n), "{k}");
         }
-        // The clapper lies behind the gate that the posts open.
-        live(&mut t, "threshing_hill/clapper", 0);
-        assert_eq!(has(&t, "threshing_hill/clapper"), None);
+        // The cup lies behind the gate that the posts open.
+        live(&mut t, "threshing_hill/cup", 0);
+        assert_eq!(has(&t, "threshing_hill/cup"), None);
         live(&mut t, "threshing_hill/posts", 0);
-        live(&mut t, "threshing_hill/clapper", 0);
-        assert_eq!(has(&t, "threshing_hill/clapper"), Some(0));
+        live(&mut t, "threshing_hill/cup", 0);
+        assert_eq!(has(&t, "threshing_hill/cup"), Some(0));
         // What one has answered stays.
         live(&mut t, "rowanfall/house_4", 1);
         assert_eq!(has(&t, "rowanfall/house_4"), Some(2));

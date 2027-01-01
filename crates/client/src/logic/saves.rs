@@ -401,6 +401,19 @@ fn parse(text: &str) -> Result<Character, Bad> {
             *f = "wheelbearer".into();
         }
         c.felled.dedup();
+        // (The steps of the story are renamed by `Save` itself.)
+        let mut heard = Vec::with_capacity(c.heard.len());
+        for k in &c.heard {
+            let k = knell_sim::name_now(k).into_owned();
+            if !heard.contains(&k) {
+                heard.push(k);
+            }
+        }
+        c.heard = heard;
+        for (k, bits) in std::mem::take(&mut c.seen) {
+            let k = knell_sim::name_now(&k).into_owned();
+            c.seen.entry(k).or_insert(bits);
+        }
         c
     };
     // (An older save has been brought up to date by reading it and looks different for that reason.)
@@ -729,6 +742,54 @@ mod tests {
         s.store(0, &c).unwrap();
         assert_eq!(s.load(0), Place::Taken(c));
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    /// A warden of 0.1.2 at the end of the second act, as a file: the diary, the maps and the story are all there under the names of
+    /// today, the file of before is kept beside it, and the new one is read as it is.
+    #[test]
+    fn a_warden_from_before_the_new_names_keeps_everything() {
+        let game = Content::game().unwrap();
+        for (text, steps, fallen) in [
+            (include_str!("../../tests/saves/v5-act2-end.json"), 48, 2),
+            (include_str!("../../tests/saves/v5.json"), 5, 0),
+        ] {
+            let dir = files::scratch("names");
+            let s = Saves::new(&dir);
+            std::fs::create_dir_all(s.dir.clone()).unwrap();
+            std::fs::write(s.path(0), text).unwrap();
+            let old: serde_json::Value = serde_json::from_str(text).unwrap();
+            let Place::Taken(c) = s.load(0) else {
+                panic!("a warden of 0.1.2 can't be read any more")
+            };
+            assert_eq!(c.save.story.len(), steps);
+            assert_eq!(super::super::fame::cups(&game.foes, &c.felled), fallen);
+            let many = |k: &str| old[k].as_array().map_or(0, Vec::len);
+            assert_eq!(c.heard.len(), many("heard"));
+            assert!(c.heard.iter().all(|k| game.texts.contains_key(k)));
+            let seen = old["seen"].as_object().unwrap();
+            assert_eq!(c.seen.len(), seen.len());
+            for (k, bits) in seen {
+                let now = &c.seen[&*knell_sim::name_now(k)];
+                assert!(bits.as_array().unwrap().iter().eq(now.iter()), "{k}");
+            }
+            for k in c.seen.keys() {
+                let a = game.area_by_key(k).expect(k);
+                assert!(
+                    super::super::atlas::has_seen(&c.seen, a, a.def.start),
+                    "{k}"
+                );
+            }
+            let things = |k: &str| old["save"][k].as_array().unwrap().len();
+            assert_eq!(
+                (c.save.worn.len(), c.save.pack.len()),
+                (things("worn"), things("pack"))
+            );
+            s.store(0, &c).unwrap();
+            assert_eq!(s.load(0), Place::Taken(c));
+            let before = std::fs::read_to_string(files::older(&s.path(0))).unwrap();
+            assert_eq!(before, text);
+            std::fs::remove_dir_all(dir).ok();
+        }
     }
 
     #[test]

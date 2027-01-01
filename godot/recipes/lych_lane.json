@@ -40,25 +40,25 @@
   ],
   "events": [
     { "key": "shrine_1", "name": "act1/shrine_1", "text": "act1/light_it", "place": "shrine", "radius": 2.2, "hold": 2.5, "keep": 9999, "story": true, "gives": "hood", "gold": 6 },
-    { "key": "way_bell", "name": "act1/way_bell", "text": "act1/answer_it", "place": "oak", "radius": 9, "pour": 1, "keep": 9999, "loot": 1, "gold": 10 },
+    { "key": "way_table", "name": "act1/way_table", "text": "act1/answer_it", "place": "oak", "radius": 9, "pour": 1, "keep": 9999, "loot": 1, "gold": 10 },
     { "key": "dog", "name": "act1/dog", "text": "act1/feed_it", "place": "farm", "radius": 1.6, "keep": 9999, "story": true, "carry": { "to": "farm/1" } },
     { "key": "shrine_2", "name": "act1/shrine_2", "text": "act1/light_it", "place": "well", "radius": 2.2, "hold": 3.5, "keep": 9999, "story": true, "gives": "weapon", "gold": 8,
       "waves": [[{ "foe": "gaunt", "n": 5, "within": 2 }], [{ "foe": "mourner", "n": 1, "within": 1 }, { "foe": "gaunt", "n": 3, "within": 2 }]] },
     { "key": "shrine_3", "name": "act1/shrine_3", "text": "act1/light_it", "place": "hill", "radius": 2.2, "hold": 2.5, "keep": 9999, "story": true, "gives": "charm", "gold": 10 }
   ],
   "people": [
-    { "who": "osk", "place": "shrine", "by": [-3, -1], "yaw": 40, "until": ["way_bell"], "says": [
+    { "who": "osk", "place": "shrine", "by": [-3, -1], "yaw": 40, "until": ["way_table"], "says": [
       { "text": "act1/osk_meets" }, { "text": "act1/osk_shrine", "after": ["horse"] }, { "text": "act1/osk_lit_1", "after": ["shrine_1"] },
       { "text": "act1/osk_fell", "after": ["shrine_1"], "fallen": true } ] },
     { "who": "osk", "place": "oak", "by": [-9, 9], "yaw": 30, "after": ["shrine_1"], "says": [
-      { "text": "act1/osk_bell", "hint": "act1/hint_toll" }, { "text": "act1/osk_bell_without", "after": ["iron"] }, { "text": "act1/osk_bell_rang", "after": ["way_bell"] } ] },
+      { "text": "act1/osk_bowl", "hint": "act1/hint_pour" }, { "text": "act1/osk_bowl_without", "after": ["iron"] }, { "text": "act1/osk_bowl_poured", "after": ["way_table"] } ] },
     { "who": "dog", "place": "farm", "by": [5.4, 11], "yaw": 180, "says": [ { "text": "act1/dog_1", "hint": "act1/feed_it" }, { "text": "act1/dog_2", "after": ["dog"] } ] },
     { "who": "osk", "place": "well", "by": [2.8, -0.4], "yaw": 250, "after": ["iron"], "says": [
       { "text": "act1/osk_well" }, { "text": "act1/osk_lit_2", "after": ["shrine_2"] }, { "text": "act1/osk_fell", "after": ["shrine_2"], "fallen": true } ] },
     { "who": "osk", "place": "hill", "by": [-3, -1], "yaw": 40, "after": ["shrine_3"], "says": [
       { "text": "act1/osk_lit_3" }, { "text": "act1/osk_gate", "after": ["climb"] } ] }
   ],
-  "hums": [ { "place": "oak", "radius": 15, "charge": 120, "until": ["way_bell"] } ],
+  "hums": [ { "place": "oak", "radius": 15, "charge": 120, "until": ["way_table"] } ],
   "lights": { "mesh": "lantern", "r": 0.25 },
   "road": { "kind": "mud", "width": 5, "hedge": "hedge", "off": [5.2, 6.8], "long": [8, 17], "gap": [5, 10], "fields": 16 },
   "strewn": [ { "mesh": "tree", "r": 0.55, "n": 18 }, { "mesh": "tree_b", "r": 0.55, "n": 16 }, { "mesh": "stump", "r": 0.5, "n": 6 }, { "mesh": "haycock", "r": 1.1, "n": 5 }, { "mesh": "grave0", "r": 0.4, "n": 5 } ],

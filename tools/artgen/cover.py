@@ -1,8 +1,8 @@
 """Covers: a picture from the game itself (demo scenes cover_night, cover_rook, cover_barn, 1280x720) and the name in the game's own letters.
     python3 cover.py in.png out.png   -> 1920x1080, and out_wide.png 1200x630, out_square.png 1080x1080, out_launcher.png 960x540 (half the first), every pixel of the game a square of pixels
 The first and the last keep the outer 8 % at the top and the bottom free of all that matters: launchers show them on cards of 2:1.
-docs/cover.png is scripts/render.sh beasts <dir> 1280x720 --area=belfry_court --at=102,33 --who=cover_night --times=1.0,
-with the place of the first cover: `git show 14a308b:godot/assets/gen/area/belfry_court/area.json` (since then an angel lies behind the third warden)"""
+docs/cover.png is scripts/render.sh beasts <dir> 1280x720 --area=high_table --at=102,33 --who=cover_night --times=1.0,
+with the place of the first cover: `git show 14a308b:godot/assets/gen/area/high_table/area.json` (since then an angel lies behind the third warden)"""
 import json,sys
 import numpy as np
 from PIL import Image

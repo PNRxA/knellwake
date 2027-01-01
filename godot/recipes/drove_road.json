@@ -62,7 +62,7 @@
   "finds": { "chest": 6, "shrine": 2, "note": 5, "gold": 10, "pot": 14 },
   "notes": ["act2/letter_1", "act2/note_tally", "act2/note_toll", "act2/note_rick", "act2/note_shepherd"],
   "ways": [
-    { "place": "hill", "to": "belfry_court", "arrive": [102, 34] },
+    { "place": "hill", "to": "high_table", "arrive": [102, 34] },
     { "place": "foot", "to": "rowan_inn", "arrive": [4, 21], "after": ["cow_1", "cow_2", "cow_3", "last"] }
   ],
   "art": { "wetness": 0.0, "weather": { "straw": 30 } }

@@ -436,7 +436,7 @@ const ACT: [&str; 8] = [
     "cloister",
     "scriptorium",
     "undercroft",
-    "belfry_court",
+    "high_table",
 ];
 
 /// Where one fights there is something to break; nowhere else than in act 1.

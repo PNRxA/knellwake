@@ -60,7 +60,7 @@
   "events": [
     {"gold":40,"keep":9999,"key":"posts","name":"act2/posts","points":[[88,154],[174,106],[86,82]],"radius":3.2,"story":true,"text":"act2/posts_do","pour":1},
     {"gold":45,"hold":2,"keep":9999,"key":"price","loot":2,"name":"act2/price","points":[[28,83],[184,156],[30,23]],"radius":2.2,"side":true,"story":true,"text":"act2/price_do"},
-    {"after":["threshing"],"gold":60,"hold":1.5,"keep":9999,"key":"clapper","name":"act2/clapper","points":[[136,54]],"radius":2.2,"story":true,"text":"act2/clapper_do"}
+    {"after":["threshing"],"gold":60,"hold":1.5,"keep":9999,"key":"cup","name":"act2/cup","points":[[136,54]],"radius":2.2,"story":true,"text":"act2/cup_do"}
   ],
   "exits": [
     {"after":[],"arrive":[168,24],"at":[38,161,1.4],"to":"tithe_barn"},
@@ -171,7 +171,7 @@
     {"after":["rookery/nine_rooks=2"],"at":[97,151.4],"says":[{"text":"act2/rooks_gone"}],"who":"nine_rooks","yaw":90},
     {"after":["threshing"],"at":[140.4,24],"says":[{"text":"act2/jory_hill"}],"who":"jory","yaw":200},
     {"after":["threshing"],"at":[142,24.4],"says":[{"text":"act2/mum_hill"}],"who":"mum_pell","yaw":220},
-    {"after":["threshing"],"at":[133.8,22.4],"before":3,"says":[{"text":"act2/osk_fog"},{"after":["clapper"],"text":"act2/osk_wait"}],"who":"osk","yaw":190}
+    {"after":["threshing"],"at":[133.8,22.4],"before":3,"says":[{"text":"act2/osk_fog"},{"after":["cup"],"text":"act2/osk_wait"}],"who":"osk","yaw":190}
   ],
   "perches": [
     [104.65,156.93],

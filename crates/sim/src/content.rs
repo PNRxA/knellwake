@@ -27,7 +27,7 @@ const FILES: [&str; 33] = [
     include_str!("../../../godot/data/cloister.json"),
     include_str!("../../../godot/data/scriptorium.json"),
     include_str!("../../../godot/data/undercroft.json"),
-    include_str!("../../../godot/data/belfry_court.json"),
+    include_str!("../../../godot/data/high_table.json"),
     include_str!("../../../godot/data/drove_road.json"),
     include_str!("../../../godot/data/rowan_inn.json"),
     include_str!("../../../godot/data/root_cellar.json"),

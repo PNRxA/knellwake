@@ -2,11 +2,11 @@
 godot/assets/areas/<name>.json (what only the eye sees: floors, wall styles, windows, candles, puddles) ->
 godot/assets/gen/area/<name>/: area.json (module and prop transforms, lights, wicks, spawns, and the recipe from which the game paints the ground,
 view/painter.rs). Format of the input: docs/STYLE.md, "Area description"."""
-import os,sys,json,zlib
+import os,sys,json
 import numpy as np
 from PIL import Image
 from scipy import ndimage as nd
-from kit import RAMP,HERE,D
+from kit import RAMP,HERE,D,dice
 PX=46.; SP=.64; CP=.768375; YS=1.2; PZ=PX*SP; BAY=2.25
 CRACKED=('grave_s0','grave_s1','grave_s2','grave_s3')
 def lay_out(A,geo,name,place,lights,wicks,extra):
@@ -52,7 +52,7 @@ def build(path):
     every=geo.get('props',[]); geo['props']=[p for p in every if not p['mesh'].startswith('br_')]      # (put there for breaking: `lay_out`)
     import drove; daylight=drove.day(name,A)      # act 2: the map tool's words, painted like Rowanfall
     shape=lambda p:p if isinstance(p,list) else p['poly'] if 'poly' in p else [[p['circle'][0]+p['circle'][2]*np.sin(a),p['circle'][1]-p['circle'][2]*np.cos(a)] for a in np.linspace(0,2*np.pi,24,endpoint=False)]
-    walk=[np.array(shape(p),float) for p in geo['walk']]; courts=A.get('courts',[]); MOON=A.get('moon',[-.42,.78,-.46]); rng=np.random.default_rng(zlib.crc32(name.encode()))
+    walk=[np.array(shape(p),float) for p in geo['walk']]; courts=A.get('courts',[]); MOON=A.get('moon',[-.42,.78,-.46]); rng=np.random.default_rng(dice(name))
     allp=np.concatenate(walk); m=A.get('margin',[7.5,8.,7.5,6.]); X0=np.floor(allp[:,0].min()-m[0]); Z0=np.floor(allp[:,1].min()-m[1]); X1=allp[:,0].max()+m[2]; Z1=allp[:,1].max()+m[3]
     W=int(np.ceil((X1-X0)*PX/2)*2); H=int(np.ceil((Z1-Z0)*PZ/2)*2); WX=W/PX; WZ=H/PZ; assert W<=16384 and H<=16384; wide=bool(A.get('ground') or A.get('land') or geo.get('tide'))      # open maps: the game paints the ground, no picture is made
     yy,xx=np.mgrid[0:1 if wide else H,0:1 if wide else W].astype(np.float32); X=X0+(xx+.5)/PX; Z=Z0+(yy+.5)/PZ
@@ -175,7 +175,7 @@ def build(path):
         else: lights.append({**dict(k=1,cast=0,flick=0),**l})
     if wide: import openland; return finish(locals(),openland.build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster))
     # the floor, moonlight and fog are painted in the game, from this (view/painter.rs)
-    f=A.get('fog',{}); return finish(locals(),dict(ground=dict(seed=zlib.crc32(name.encode()),courts=[dict(rect=c['rect'],floor=c.get('floor','slab')) for c in courts],features=A.get('features',{}),wetness=A.get('wetness',.05),windows=[dict(x=w['x'],z=w['z'],n=w.get('n',3),w=w.get('w',1.36),h=w.get('h',4.5)) for w in A.get('windows',[])],fog=dict(inner=f.get('inner',3.2),outer=f.get('outer',.2),amount=f.get('amount',1.)))))
+    f=A.get('fog',{}); return finish(locals(),dict(ground=dict(seed=dice(name),courts=[dict(rect=c['rect'],floor=c.get('floor','slab')) for c in courts],features=A.get('features',{}),wetness=A.get('wetness',.05),windows=[dict(x=w['x'],z=w['z'],n=w.get('n',3),w=w.get('w',1.36),h=w.get('h',4.5)) for w in A.get('windows',[])],fog=dict(inner=f.get('inner',3.2),outer=f.get('outer',.2),amount=f.get('amount',1.)))))
 if __name__=='__main__':
     S_=HERE+'../../godot/assets/areas/'
     for f in (sys.argv[1:] or sorted(os.listdir(S_))):

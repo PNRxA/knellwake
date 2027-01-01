@@ -1,0 +1,291 @@
+{
+ "version": 3,
+ "sheet": {
+  "name": "Ada",
+  "level": 9,
+  "look": [
+   0,
+   130,
+   34,
+   33,
+   34,
+   33,
+   0,
+   0
+  ]
+ },
+ "xp": 3294.0,
+ "gold": 886,
+ "learned": [
+  1,
+  2,
+  3,
+  4,
+  5,
+  6,
+  7,
+  8
+ ],
+ "worn": [
+  {
+   "base": 40,
+   "rarity": 1,
+   "level": 9,
+   "affixes": [
+    {
+     "id": 6,
+     "value": 5
+    },
+    {
+     "id": 3,
+     "value": 24
+    }
+   ],
+   "relic": 0
+  },
+  {
+   "base": 20,
+   "rarity": 1,
+   "level": 9,
+   "affixes": [
+    {
+     "id": 8,
+     "value": 8
+    }
+   ],
+   "relic": 0
+  },
+  {
+   "base": 11,
+   "rarity": 1,
+   "level": 9,
+   "affixes": [
+    {
+     "id": 7,
+     "value": 7
+    }
+   ],
+   "relic": 0
+  },
+  {
+   "base": 31,
+   "rarity": 1,
+   "level": 9,
+   "affixes": [
+    {
+     "id": 4,
+     "value": 4
+    },
+    {
+     "id": 7,
+     "value": 6
+    }
+   ],
+   "relic": 0
+  },
+  {
+   "base": 2,
+   "rarity": 4,
+   "level": 9,
+   "affixes": [
+    {
+     "id": 3,
+     "value": 18
+    },
+    {
+     "id": 8,
+     "value": 11
+    },
+    {
+     "id": 2,
+     "value": 8
+    }
+   ],
+   "relic": 9
+  },
+  {
+   "base": 52,
+   "rarity": 4,
+   "level": 9,
+   "affixes": [
+    {
+     "id": 2,
+     "value": 7
+    },
+    {
+     "id": 7,
+     "value": 2
+    },
+    {
+     "id": 8,
+     "value": 8
+    }
+   ],
+   "relic": 11
+  }
+ ],
+ "pack": [
+  {
+   "base": 10,
+   "rarity": 1,
+   "level": 9,
+   "affixes": [
+    {
+     "id": 8,
+     "value": 11
+    },
+    {
+     "id": 7,
+     "value": 3
+    }
+   ],
+   "relic": 0
+  },
+  {
+   "base": 10,
+   "rarity": 0,
+   "level": 9,
+   "affixes": [],
+   "relic": 0
+  },
+  {
+   "base": 51,
+   "rarity": 0,
+   "level": 9,
+   "affixes": [],
+   "relic": 0
+  },
+  {
+   "base": 21,
+   "rarity": 0,
+   "level": 9,
+   "affixes": [],
+   "relic": 0
+  },
+  {
+   "base": 3,
+   "rarity": 0,
+   "level": 9,
+   "affixes": [],
+   "relic": 0
+  },
+  {
+   "base": 31,
+   "rarity": 0,
+   "level": 9,
+   "affixes": [],
+   "relic": 0
+  },
+  {
+   "base": 52,
+   "rarity": 1,
+   "level": 9,
+   "affixes": [
+    {
+     "id": 3,
+     "value": 14
+    }
+   ],
+   "relic": 0
+  },
+  {
+   "base": 50,
+   "rarity": 2,
+   "level": 9,
+   "affixes": [
+    {
+     "id": 1,
+     "value": 4
+    },
+    {
+     "id": 3,
+     "value": 12
+    },
+    {
+     "id": 7,
+     "value": 4
+    },
+    {
+     "id": 9,
+     "value": 5
+    }
+   ],
+   "relic": 0
+  },
+  {
+   "base": 2,
+   "rarity": 0,
+   "level": 9,
+   "affixes": [],
+   "relic": 0
+  },
+  {
+   "base": 3,
+   "rarity": 2,
+   "level": 9,
+   "affixes": [
+    {
+     "id": 2,
+     "value": 8
+    },
+    {
+     "id": 3,
+     "value": 27
+    },
+    {
+     "id": 8,
+     "value": 13
+    }
+   ],
+   "relic": 0
+  },
+  {
+   "base": 52,
+   "rarity": 1,
+   "level": 9,
+   "affixes": [
+    {
+     "id": 6,
+     "value": 3
+    },
+    {
+     "id": 3,
+     "value": 17
+    }
+   ],
+   "relic": 0
+  }
+ ],
+ "stash": [],
+ "tier": 0,
+ "ways": [
+  [
+   2,
+   7
+  ]
+ ],
+ "story": {
+  "almonry/iron": 1,
+  "belfry_court/frames": 1,
+  "drove_road/cow_1": 1,
+  "drove_road/cow_2": 1,
+  "drove_road/cow_3": 1,
+  "lych_lane/dog": 1,
+  "lych_lane/shrine_1": 1,
+  "lych_lane/shrine_2": 1,
+  "lych_lane/shrine_3": 1,
+  "scriptorium/book": 1,
+  "undercroft/lantern": 1
+ },
+ "quiet": [
+  [
+   0,
+   2,
+   31
+  ]
+ ],
+ "at": [
+  2,
+  2
+ ]
+}

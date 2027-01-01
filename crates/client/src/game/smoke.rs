@@ -640,7 +640,7 @@ impl Smoke {
         let key = g.content.area(area).map_or("", |a| a.def.key.as_str());
         let name = match (key, phase) {
             ("cloister", 0) if near >= 5 && m.area.cleared != 0 => "garth",
-            ("belfry_court", 1..) => "wheelbearer",
+            ("high_table", 1..) => "wheelbearer",
             // (In the middle of it.)
             ("rowanfall" | "threshing_hill", _) if near >= 4 && hot > 8 => "stubble",
             ("threshing_hill", 2..) => "old_harrow",
@@ -2523,7 +2523,7 @@ impl Smoke {
             say("refectory");
         }
         if h.pos.dist(knell_sim::v2(63.0, -7.0)) < 4.0 {
-            say("bell_walk");
+            say("cellarers_walk");
         }
         if h.pos.dist(knell_sim::v2(36.0, -9.0)) < 3.0 {
             say("north_wall");

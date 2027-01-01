@@ -57,7 +57,7 @@ killed)
   BAD=0
   for W in ${WHEN:-saving picked bag maps boss fight}; do
     # (The boss is at the end of act 1: that one begins there.)
-    B=; [ $W = boss ] && B=--begin=belfry_court:7
+    B=; [ $W = boss ] && B=--begin=high_table:7
     U=$T/$W; ARGS=($B --smoke=solo --seed=${SEED:-5} --steps=6 --shots=none --die=$W --user="$U" ${BREAK:+--break=$BREAK})
     setsid "$ROOT/scripts/play.sh" 1500 "$T/$W.log" "${ARGS[@]}" >/dev/null & P=$!; PIDS+=($P)
     if [ $W = fight ]; then
@@ -123,7 +123,7 @@ doors)
 tapes)
   # From the areas in which these fights are; whoever plays has things of that level.
   mkdir -p "$ROOT/crates/client/tests/tapes"; BAD=0
-  for B in ${BEGIN:-cloister:4 belfry_court:7 rowanfall:9}; do
+  for B in ${BEGIN:-cloister:4 high_table:7 rowanfall:9}; do
     "$ROOT/scripts/play.sh" 3000 "$T/tapes_${B%:*}.log" --smoke=solo --seed=${SEED:-5} --steps=6 --shots=none --begin=$B --only=1 --limit=1500 --tapes="$ROOT/crates/client/tests/tapes" --user="$T/${B%:*}" || BAD=1
   done
   keep; exit $BAD ;;
@@ -213,7 +213,7 @@ together|trade|story)
     B=${BEGIN:-tithe_barn:15}; N=(); BAD=0
     for P in "ada host 5 3" "bryn join 9 2" "cyd join 11 1" "dara join 13 0"; do
       [ ${#N[@]} -gt ${FRIENDS:-1} ] && break
-      set -- $P; MORE="--begin=$B --until=${UNTIL:-tithe_barn/flight,threshing_hill/clapper} ${STEPS:+--steps=$STEPS}" client "$@"; N+=("${PIDS[-1]}:$1")
+      set -- $P; MORE="--begin=$B --until=${UNTIL:-tithe_barn/flight,threshing_hill/cup} ${STEPS:+--steps=$STEPS}" client "$@"; N+=("${PIDS[-1]}:$1")
     done
     if [ -n "${CUT:-}" ]; then
       # The guest is killed as soon as this step is done: it is theirs. They come back and see the rest through.
@@ -222,7 +222,7 @@ together|trade|story)
       sleep 0.7; cut "$BRYN" || { echo "the guest was not killed"; BAD=1; }
       python3 -c 'import json, sys; sys.exit(sys.argv[2] not in json.load(open(sys.argv[1]))["save"]["story"])' "$T/bryn/characters/warden-1.json" "$CUT" \
         && echo "bryn has kept $CUT" || { echo "bryn has lost $CUT"; BAD=1; }
-      MORE="--until=${AFTER:-threshing_hill/clapper}" client bryn_again join 9 2 bryn; N[1]=${PIDS[-1]}:bryn_again
+      MORE="--until=${AFTER:-threshing_hill/cup}" client bryn_again join 9 2 bryn; N[1]=${PIDS[-1]}:bryn_again
     fi
     for P in "${N[@]}"; do wait "${P%%:*}" || { echo "${P#*:} failed"; BAD=1; }; grep -hE "SMOKE( ok|: step| FAILED)" "$T/${P#*:}.log" | sed "s/^/${P#*:}: /"; done
     keep; exit $((BAD + ${LEAK:-0}))

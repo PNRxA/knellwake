@@ -13,7 +13,7 @@ fn place() -> Table {
         "events": [ { "key": "lamp", "name": "act1/shrine_1", "text": "act1/light_it", "points": [[30, 0]], "radius": 2, "hold": 1, "keep": 999, "story": true, "gives": "hood" }, { "key": "book", "name": "act1/book", "text": "act1/book_do", "options": ["act1/book_keep", "act1/book_burn"], "points": [[32, -2]], "radius": 2, "keep": 9, "story": true, "choose": 2 } ],
         "people": [
             { "who": "osk", "at": [28, 3], "says": [ { "text": "act1/osk_meets" }, { "text": "act1/osk_lit_1", "after": ["lamp"] }, { "text": "act1/osk_fell", "after": ["lamp"], "fallen": true } ] },
-            { "who": "osk", "at": [60, 3], "after": ["lamp"], "says": [ { "text": "act1/osk_bell", "hint": "act1/hint_toll" } ] },
+            { "who": "osk", "at": [60, 3], "after": ["lamp"], "says": [ { "text": "act1/osk_bowl", "hint": "act1/hint_pour" } ] },
             { "who": "dog", "at": [10, 3], "until": ["lamp"], "says": [ { "text": "act1/dog_1" } ] },
             { "who": "monk", "at": [32, -4], "until": ["book=2"], "says": [ { "text": "act1/monk_book" }, { "text": "act1/osk_kept", "after": ["book=1"] } ] } ],
         "hums": [ { "at": [45, 0], "radius": 5, "charge": 60, "until": ["pack"] } ],
@@ -52,10 +52,10 @@ fn people_say_what_is_due_and_are_never_in_two_places() {
     assert!(says(&t, 10.0, "dog").is_some());
     stand(&mut t, 30.0, 2.0);
     assert_eq!(says(&t, 28.0, "osk").unwrap().2, "act1/osk_lit_1");
-    assert_eq!(says(&t, 60.0, "osk").unwrap().2, "act1/osk_bell");
+    assert_eq!(says(&t, 60.0, "osk").unwrap().2, "act1/osk_bowl");
     assert!(says(&t, 60.0, "dog").is_none(), "the dog is gone");
     assert_eq!(here(&t, 60.0).iter().filter(|h| h.0 == "osk").count(), 1);
-    let said = t.content.said("act1/osk_bell").unwrap();
+    let said = t.content.said("act1/osk_bowl").unwrap();
     assert!(said.who == "Brother Osk" && !said.text.is_empty());
     // Words of older areas stand for themselves.
     assert_eq!(t.content.words("The Mute Bell"), "The Mute Bell");
@@ -208,10 +208,10 @@ fn osk_notices_whether_one_has_used_the_bowl() {
             let osk = all.into_iter().find(|p| p.0.who == "osk").unwrap();
             osk.1.unwrap().text.clone()
         };
-        assert_eq!(says(&t), "act1/osk_bell");
+        assert_eq!(says(&t), "act1/osk_bowl");
         if poured {
             let ring = ClientMsg::Pour {
-                pos: point("way_bell").into(),
+                pos: point("way_table").into(),
                 radius: 96,
                 damage: 1,
                 crack: 90,
@@ -240,9 +240,9 @@ fn osk_notices_whether_one_has_used_the_bowl() {
         }
         t.run(1.0, |_| false);
         let now = if poured {
-            "act1/osk_bell_rang"
+            "act1/osk_bowl_poured"
         } else {
-            "act1/osk_bell_without"
+            "act1/osk_bowl_without"
         };
         assert_eq!(says(&t), now);
         let said = &c.said(now).unwrap().text;
@@ -263,7 +263,7 @@ fn a_guest_sees_the_hosts_inn() {
     let mut t = Table::with(c.clone(), 3);
     t.world.open_ways(&ways(&[
         "lych_lane",
-        "belfry_court",
+        "high_table",
         "drove_road",
         "rowan_inn",
     ]));

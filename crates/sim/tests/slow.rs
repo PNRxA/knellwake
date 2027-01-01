@@ -111,7 +111,7 @@ fn how_slow_one_may_be() {
 fn the_first_act_is_there_for_everybody() {
     let c = Content::everything().unwrap();
     let mut falls = 0;
-    for key in ["undercroft", "belfry_court"] {
+    for key in ["undercroft", "high_table"] {
         for seed in 1..=2 {
             let p = plays(&c, key, (600.0, GENTLE), seed);
             println!("{key}: {p:?}");

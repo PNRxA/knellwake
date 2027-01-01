@@ -26,6 +26,9 @@ A sketch, to be looked at by the owner before it is built (the words may all cha
 Order: a picture and a few seconds of the new attack, and the words, shown first. Then texts and names, models and icons, sounds and music (credits are there), then the houses in the
 new theme. Before new houses and new texts, so that nothing is made twice. Saved wardens, their steps and things go on. At the end a test looks for the old words, the name apart.
 
+Done: the attack (Pouring and Feast) and the names that are saved (docs/HUNGER.md, slices 1 and 2). Next: slice 3, the words of acts 1 and 2. New recordings for the attack: docs/AUDIO.md, "Wanted".
+The tapes of `sight` have to be recorded anew (they are of protocol 6, now it is 14).
+
 ## Faults, first: done
 1 to 5 (the pad's B, doors, gates that can't be seen, the dark before a shut gate, enemies out of nothing) are mended for act 1 and in what all acts share.
 Tests: `crates/sim/tests/doors.rs`, `comes.rs`; `logic/ways.rs`, `view/ways.rs`, `game/ui.rs`; in the client `scripts/smoke.sh doors`.

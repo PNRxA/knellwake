@@ -595,9 +595,9 @@ pub fn murmur(who: &str, key: &str) -> &'static str {
 /// What is heard when a place of a task is done (the `n`th, from 1 on); `None`: the ring alone tells.
 pub fn of_point(event: &str, n: usize) -> Option<String> {
     match event {
-        "frames" => Some(format!("step/frame_{}", n.clamp(1, 3))),
+        "trestles" => Some(format!("step/frame_{}", n.clamp(1, 3))),
         "spoons" => Some("thing/spoon".into()),
-        "rope" => Some("thing/rope_tie".into()),
+        "hoist" => Some("thing/rope_tie".into()),
         "posts" => Some("step/post_in".into()),
         _ => None,
     }

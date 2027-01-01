@@ -542,7 +542,7 @@ Health lost to a pack, by each, in per cent (0.45 s slow; before: 16 worlds, aft
 | cloister | 13, 13 | 8, 14 | 6, 11 | 5, 10 | 1.7, 2.6 |
 | scriptorium | 12, 13 | 8, 14 | 6, 9 | 5, 11 | 1.6, 2.7 |
 | undercroft | 10, 8 | 8, 14 | 8, 11 | 6, 12 | 1.2, 2.7 |
-| belfry_court | 15, 13 | 7, 10 | 7, 9 | 6, 10 | 0.8, 2.9 |
+| high_table | 15, 13 | 7, 10 | 7, 9 | 6, 10 | 0.8, 2.9 |
 | mean | 11.4, 10.6 | 6.9, 12.0 | 5.7, 9.9 | 4.6, 10.0 | |
 
 How long a boss of act 1 takes, before and after (0.45 s slow, 16 fights each, `how_often_a_boss_is_tried`): the Heap alone 28 s and 28 s, for four 25 s and 28 s; the Choirmaster 39 and 39, for four 38 and 38; the Wheelbearer 49 and 48, for four 44 and 46.

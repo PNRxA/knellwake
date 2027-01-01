@@ -1,9 +1,11 @@
 """Tiny modelling kit: solids with one ramp id per part, rigid or blended bone weights. Writes godot/assets/gen/mesh/<name>.kmsh."""
-import numpy as np, json, os
+import numpy as np, json, os, zlib
 HERE=os.path.dirname(os.path.abspath(__file__))+'/'
 D=HERE+'../../godot/assets/gen/'
 RAMP=json.load(open(D+'ramps.json'))
 YS=1.2; EYE=np.array([0,.64,.768375]); MOON=np.array([-.42,.78,-.46])
+# The dice of an area come from its name. One that got a new name keeps those it was made with, or everything in it would stand elsewhere.
+def dice(name): return {'high_table':3041674567}.get(name) or zlib.crc32(name.encode())
 def rx(a): a=np.radians(a);c,s=np.cos(a),np.sin(a);return np.array([[1,0,0],[0,c,-s],[0,s,c]])
 def ry(a): a=np.radians(a);c,s=np.cos(a),np.sin(a);return np.array([[c,0,s],[0,1,0],[-s,0,c]])
 def rz(a): a=np.radians(a);c,s=np.cos(a),np.sin(a);return np.array([[c,-s,0],[s,c,0],[0,0,1]])

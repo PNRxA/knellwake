@@ -247,9 +247,9 @@ A map takes about 20 minutes. Play the first tune three times round, let the sec
 | `almonry` | `cloister_explore_2`, `lane_explore` | `almonry_combat`, `cloister_combat` |
 | `graveyard` | `graveyard_explore`, `undercroft_explore` | `undercroft_combat`, `cloister_combat` |
 | `cloister` | `cloister_explore`, `cloister_explore_2` | `cloister_combat`, `almonry_combat` |
-| `scriptorium` | `scriptorium_explore`, `cloister_explore_2` | `belfry_combat`, `almonry_combat` |
-| `undercroft` | `undercroft_explore`, `graveyard_explore` | `undercroft_combat`, `belfry_combat` |
-| `belfry_court` | `belfry_explore`, `cloister_explore` | `belfry_combat`, `cloister_combat` |
+| `scriptorium` | `scriptorium_explore`, `cloister_explore_2` | `high_table_combat`, `almonry_combat` |
+| `undercroft` | `undercroft_explore`, `graveyard_explore` | `undercroft_combat`, `high_table_combat` |
+| `high_table` | `high_table_explore`, `cloister_explore` | `high_table_combat`, `cloister_combat` |
 | `drove_road` | `drove_road_explore`, `mill_explore` | `drove_road_combat`, `orchards_combat` |
 | `orchards` | `orchards_explore`, `rowanfall_explore` | `orchards_combat`, `rowanfall_combat` |
 | `root_cellar`, `hollow_elm` | `barn_explore`, `rookery_explore` | `rookery_combat` |
@@ -311,7 +311,7 @@ All of it is in the common key and exact to the millisecond; `measure.py` checks
 | `cloister` | `world/cloister_loop`, `world/rain_loop` | `cloister_explore` |
 | `scriptorium` | `world/scriptorium_loop` | `cloister_explore_2` |
 | `undercroft` | `world/undercroft_loop` | `undercroft_explore` |
-| `belfry_court` | `world/rain_loop` | `cloister_explore`, then `wheelbearer` |
+| `high_table` | `world/rain_loop` | `cloister_explore`, then `wheelbearer` |
 
 ## Act 3: what is for what
 The six enemies and the Tidewife are above. Beyond `idle`, `telegraph`, `attack`, `hurt`, `death`:

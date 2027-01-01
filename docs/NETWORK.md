@@ -113,6 +113,10 @@ session.say(ClientMsg::Follow { friend });
 session.set_tier(tier, &hero);                          // only in our own world; begins it anew for everybody
 ```
 
+`hero.save.story`, the diary and the maps seen are kept by name. Whoever renames an area, a step or a text writes the old and the new name into `crates/sim/src/renamed.rs` (`name_now`) and raises `SAVE_VERSION`; older files are then read with the new names.
+
+`ServerMsg::Pour` is a friend's Pouring: `radius` in eighths of a metre, `small` for the splash of a node or relic. `Feast` follows the `Pour` of `by`.
+
 After changing `hero.save.worn` or `.learned` by hand call `hero.dress()`. Waypoints one has been at are kept in the save and open again in the next world of one's own.
 Friends can be in different areas of one world at once; an area without anybody stands still, and remembers what was cleared.
 

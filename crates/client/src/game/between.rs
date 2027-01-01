@@ -471,8 +471,8 @@ const VALE: [(&str, f32, f32, &str); 18] = [
     ("cloister", 0.53, 0.66, "graveyard"),
     ("scriptorium", 0.69, 0.71, "cloister"),
     ("undercroft", 0.88, 0.66, "scriptorium"),
-    ("belfry_court", 0.77, 0.43, "undercroft"),
-    ("drove_road", 0.57, 0.39, "belfry_court"),
+    ("high_table", 0.77, 0.43, "undercroft"),
+    ("drove_road", 0.57, 0.39, "high_table"),
     ("rowan_inn", 0.37, 0.50, "drove_road"),
     ("orchards", 0.20, 0.47, "rowan_inn"),
     ("root_cellar", 0.07, 0.545, "orchards"),
@@ -560,7 +560,7 @@ fn drawing(key: &str) -> &'static [&'static str] {
             " #+#######o#+# ",
             " #+#########+# ",
         ],
-        "belfry_court" => &[
+        "high_table" => &[
             "       #       ",
             "      ###      ",
             "     #+++#     ",

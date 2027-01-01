@@ -302,7 +302,7 @@ mod tests {
             "act1/book_do",
             "act1/book",
             "act1/light_it",
-            "act1/hint_toll",
+            "act1/hint_pour",
             "gone",
         ];
         assert_eq!(all(&not), 0);

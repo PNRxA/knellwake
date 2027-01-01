@@ -1,6 +1,6 @@
-# Hunger instead of bells: the words (a proposal)
+# Hunger instead of bells: the words (decided: the column "New")
 
-Nothing in here is built but a draft of the attack (branch `hunger`). The name of the game, its ids, file names and launcher entry stay.
+**Done: slices 1 and 2** of the order below: the attack, its words and its code, and the names that are saved. The rest still speaks of bells. The name of the game, its ids, file names and launcher entry stay.
 
 ## The story
 Every evening supper was laid for the dead of Orrow Vale, at seven tables, each with one cup that was filled and never drunk by the living. The dead lay still. One winter night the
@@ -158,6 +158,21 @@ Lines that show the tone (about 45 are to be written; these are samples):
 * **Tapes** in `crates/client/tests/tapes` are to be looked at once: they hold numbers, but the maps they were made on must not move.
 * Not touched: `knell-*` crates, `knellwake` files, folders, app id. A 'toll' that is money, and `bellows`, are no bells.
 
+**Keys that have changed** (slice 2, `crates/sim/src/renamed.rs`; `SAVE_VERSION` 7, `PROTOCOL_VERSION` 14):
+
+| | Old | New |
+| --- | --- | --- |
+| area, and the files and music of that name | `belfry_court`, `belfry_explore`, `belfry_combat` | `high_table`, `high_table_explore`, `high_table_combat` |
+| steps and events | `belfry_court/frames`, `lych_lane/way_bell`, `cloister/mute_bell`, `undercroft/rope`, `threshing_hill/clapper` | `high_table/trestles`, `lych_lane/way_table`, `cloister/dry_cup`, `undercroft/hoist`, `threshing_hill/cup` |
+| texts of act 1 | `osk_bell`, `osk_bell_rang`, `osk_bell_without`, `osk_belfry`, `way_bell`, `hint_toll`, `mute_bell` and `_do`, `rope` and `_do`, `frames` and `_do`, `be_1` to `be_4` | `osk_bowl`, `osk_bowl_poured`, `osk_bowl_without`, `osk_high_table`, `way_table`, `hint_pour`, `dry_cup`, `hoist`, `trestles`, `ht_1` to `ht_4` |
+| texts of act 2 | `clapper` and `_do` | `cup` and `_do` |
+| not saved: groups, pieces | `ringer`, `two_bells`, `under_bell`, `ringers`, `bell_walk`; `belfry_stair`, `bell_foot`, `frame_west`, `frame_mid`, `frame_east` | `spoon`, `two_pans`, `under_spit`, `scullery`, `cellarers_walk`; `kitchen_stair`, `spit_foot`, `trestle_west`, `trestle_mid`, `trestle_east` |
+
+* Act 3 keeps `bell_chapel` and its `ring` until slice 6: then they come into the same table, and `SAVE_VERSION` goes up again.
+* An area's pictures take their dice from its name. `dice` in `tools/artgen/kit.py` gives `high_table` the old ones, so nothing in it stands elsewhere.
+* Things, affixes, relics, nodes and the last tier keep their keys until their names change (slice 3): they are saved by number.
+* Raw recordings are not in git. Whoever has them renames `music/belfry_*` to `music/high_table_*` before `build.py` is run again.
+
 ## What has to be made anew
 * **Sounds: 65 to 70.** 56 in `tools/audiogen/build.py` are built on recordings of bells (`hand`, `tower`, `weak`...), among them quiet ones nobody thinks of: confirm, learn, waypoint, drops, level.
   Another 10 or so have a bell in their own recording (novice, buoyman, `bell_missing`, `hero/downed`). About 8 new raw recordings (a wooden bowl struck, a low hum of a wet rim, pouring, cloth, spoons,
@@ -168,8 +183,8 @@ Lines that show the tone (about 45 are to be written; these are samples):
 * **Icons: about 9**; the cover, the launcher picture and the film of 0.1.1 (two of its captions speak of bells, and it shows the old ring).
 
 ## Order: 8 slices, each leaves the game green
-1. **The attack**: this draft made good (own sounds, chimes as small splashes, `--soft` measured, small Pourings of friends quieter); words in code from `toll`, `peal`, `bell` to `pour`, `feast`, `bowl`. Protocol up.
-2. **Saved names**: the table old -> new and its test, *before* any key in the data changes. Then the keys of areas, events and texts.
+1. **Done.** **The attack**: this draft made good (own sounds, chimes as small splashes, `--soft` measured, small Pourings of friends quieter); words in code from `toll`, `peal`, `bell` to `pour`, `feast`, `bowl`. Protocol up.
+2. **Done.** **Saved names**: the table old -> new and its test, *before* any key in the data changes. Then the keys of areas, events and texts.
 3. **Words of acts 1 and 2 and the interface**: texts, tree, things, foes, README, PLAYING.
 4. **Models and icons of acts 1 and 2**, with the maps they stand in (cloister, high table, lych lane).
 5. **Sounds** (8 recordings, about 65 built), then the listening.

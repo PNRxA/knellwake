@@ -75,9 +75,9 @@ fn the_second_act_has_an_end() {
     t.run(0.3, |_| false);
     assert_eq!(osk(&t).as_deref(), Some("act2/osk_fog"));
     // The last step of the story can be done, and is kept.
-    let clapper = def.event("clapper").unwrap() as u8;
-    let taken = |t: &Table| t.players[0].mirror.story.contains_key(&(hill, clapper));
-    assert!(t.run(120.0, taken), "the clapper is not taken");
+    let cup = def.event("cup").unwrap() as u8;
+    let taken = |t: &Table| t.players[0].mirror.story.contains_key(&(hill, cup));
+    assert!(t.run(120.0, taken), "the cup is not taken");
     assert_eq!(osk(&t).as_deref(), Some("act2/osk_wait"));
     // Nobody gets on, however long they stay.
     t.run(60.0, |_| false);
@@ -90,7 +90,7 @@ fn the_second_act_has_an_end() {
     let done = t.run(3.0, |t| t.players[0].mirror.area.area == 20);
     assert!(done, "no way back");
     let save = &t.players[0].hero.save;
-    assert!(save.story.contains_key("threshing_hill/clapper"));
+    assert!(save.story.contains_key("threshing_hill/cup"));
     if let Ok(f) = std::env::var("KEEP") {
         let mut save = save.clone();
         save.at = Some((hill, 3));
@@ -184,7 +184,7 @@ fn whoever_was_at_the_end_goes_on_to_the_sea() {
     let old: serde_json::Value = serde_json::from_str(AT_THE_END).unwrap();
     let save = Save::read(&c, AT_THE_END).unwrap();
     assert_eq!(old["sheet"]["level"], save.sheet.level);
-    assert!(save.story.contains_key("threshing_hill/clapper"));
+    assert!(save.story.contains_key("threshing_hill/cup"));
     let (hill, dunes) = (of(&c, "threshing_hill").1, of(&c, "dunes").1);
     assert_eq!(save.at.map(|a| a.0), Some(hill));
     let mut t = table(&c, &save);
@@ -210,11 +210,7 @@ fn whoever_was_at_the_end_goes_on_to_the_sea() {
 fn a_guest_who_lacks_the_barn_and_the_cup_can_still_have_them() {
     let Some(c) = shut() else { return };
     let mut host = Save::read(&c, AT_THE_END).unwrap();
-    let lost = [
-        "tithe_barn/bar",
-        "tithe_barn/flight",
-        "threshing_hill/clapper",
-    ];
+    let lost = ["tithe_barn/bar", "tithe_barn/flight", "threshing_hill/cup"];
     let done = lost.iter().map(|k| ((*k).to_string(), 0));
     host.story.extend(done);
     let mut mine = host.clone();

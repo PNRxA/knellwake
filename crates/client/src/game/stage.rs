@@ -2359,7 +2359,7 @@ impl Stage {
         for (i, e) in events.iter().enumerate() {
             let kinds: [&[&str]; 2] = match e.key.as_str() {
                 "posts" => [&["harrow_post"], &["harrow_post_in"]],
-                "clapper" => [&["bell_clapper"], &[]],
+                "cup" => [&["bell_clapper"], &[]],
                 _ => continue,
             };
             let (state, full) = m
@@ -2370,7 +2370,7 @@ impl Stage {
             for (k, p) in e.points.iter().enumerate() {
                 let done = over || full.get(k).is_some_and(|x| *x >= 1.0);
                 // (The cup lies there from the end of the fight on.)
-                let there = e.key != "clapper" || m.ready(c, i) || over;
+                let there = e.key != "cup" || m.ready(c, i) || over;
                 let names = kinds[usize::from(done)];
                 let key = 3000 + i * 8 + k;
                 if self.finds.get(&key).is_some_and(|x| x.0 == done) || !there {
@@ -2425,7 +2425,7 @@ impl Stage {
                     ),
                 };
                 // (The dry cup answers for itself.)
-                let dry_cup = e.key == "mute_bell" && state == EventState::Done;
+                let dry_cup = e.key == "dry_cup" && state == EventState::Done;
                 // (The shrines are three notes of one chord, in the order in which they are lit.)
                 let lit = |i: &usize| {
                     let d = &area.def.events[*i];
@@ -2437,9 +2437,9 @@ impl Stage {
                     ["step/shrine_1", "step/shrine_2", "step/shrine_3"][nth.clamp(1, 3) - 1]
                 } else if dry_cup {
                     "event/mute_peal"
-                } else if e.key == "mute_bell" && state == EventState::Waiting {
+                } else if e.key == "dry_cup" && state == EventState::Waiting {
                     "event/mute_silent"
-                } else if e.key == "frames" && state == EventState::Waiting {
+                } else if e.key == "trestles" && state == EventState::Waiting {
                     "step/frames_lost"
                 } else if e.lead.as_ref().is_some_and(|l| l.ahead) && state == EventState::Done {
                     "step/lantern_out"
@@ -2457,7 +2457,7 @@ impl Stage {
                     // (She has what she wanted, and climbs down.)
                     self.hear("thing/put", 1.0, None);
                     "people/tree_down"
-                } else if e.key == "clapper" && state == EventState::Done {
+                } else if e.key == "cup" && state == EventState::Done {
                     "step/clapper_2"
                 } else if e.key != "dog"
                     && e.carry.is_some_and(|x| x.secs <= 0.0)
@@ -2490,7 +2490,7 @@ impl Stage {
             let n = full.iter().filter(|p| **p >= 0.99).count();
             let before = self.filled.insert(i, n).unwrap_or(n);
             // (The dry cup answers each Pouring: a dead blow, half a note, and at last all of it.)
-            if e.key == "mute_bell" {
+            if e.key == "dry_cup" {
                 let part = full.first().copied().unwrap_or(0.0);
                 let was = std::mem::replace(&mut self.answer, part);
                 if part > was + 0.2 {
@@ -2528,7 +2528,7 @@ impl Stage {
                 self.mill = (1.0 - far / 40.0).max(0.2);
             }
             // The dry cup stirs while it waits for its answer.
-            if e.key == "mute_bell" && state == EventState::Running {
+            if e.key == "dry_cup" && state == EventState::Running {
                 self.strain -= dt;
                 if self.strain < 0.0 {
                     self.strain = view.fx.rng.range(6.0, 10.0);
