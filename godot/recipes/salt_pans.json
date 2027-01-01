@@ -1,5 +1,5 @@
 {
-  "id": 32, "act": 3, "key": "salt_pans", "name": "The Salt Pans", "line": "They look at you until you stay.", "level": 19, "danger": 2.1, "sturdy": 1.8, "pieces": "act3", "seed": 2, "secs": [220, 700],
+  "id": 32, "act": 3, "key": "salt_pans", "name": "The Salt Pans", "line": "They look at you until you stay.", "level": 19, "danger": 2.1, "sturdy": 1.8, "helpers": ["salt_saint", "creelman"], "pieces": "act3", "seed": 2, "secs": [220, 700],
   "size": [228, 196],
   "ground": ["shingle", "salt"],
   "masses": { "rock": 6, "water": 3 },
@@ -55,7 +55,7 @@
   "notes": ["act3/note_pans", "act3/bottle_6", "act3/note_saints", "act3/note_keys", "act3/bottle_3", "act3/note_boots"],
   "ways": [
     { "place": "gate", "to": "saltmere", "arrive": [194.2, 29] },
-    { "place": "exit", "to": "glasshouse", "arrive": [0, 5], "after": ["last", "harbour", "spar_2"] }
+    { "place": "exit", "to": "wreck_field", "arrive": [28, 45], "after": ["last", "harbour", "spar_2"] }
   ],
   "art": { "wetness": 0.25, "weather": { "spray": 10 } }
 }

@@ -1,0 +1,199 @@
+{
+  "version": 4,
+  "sheet": {
+    "name": "",
+    "level": 18,
+    "look": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0
+    ]
+  },
+  "xp": 1628.0,
+  "gold": 1080,
+  "learned": [
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    21
+  ],
+  "worn": [
+    {
+      "base": 30,
+      "rarity": 0,
+      "level": 16,
+      "affixes": [],
+      "relic": 0
+    },
+    {
+      "base": 11,
+      "rarity": 1,
+      "level": 16,
+      "affixes": [
+        {
+          "id": 7,
+          "value": 8
+        },
+        {
+          "id": 4,
+          "value": 3
+        }
+      ],
+      "relic": 0
+    },
+    {
+      "base": 3,
+      "rarity": 2,
+      "level": 16,
+      "affixes": [
+        {
+          "id": 9,
+          "value": 6
+        },
+        {
+          "id": 1,
+          "value": 8
+        },
+        {
+          "id": 2,
+          "value": 12
+        },
+        {
+          "id": 3,
+          "value": 40
+        }
+      ],
+      "relic": 0
+    },
+    {
+      "base": 50,
+      "rarity": 3,
+      "level": 16,
+      "affixes": [
+        {
+          "id": 7,
+          "value": 7
+        },
+        {
+          "id": 2,
+          "value": 11
+        },
+        {
+          "id": 8,
+          "value": 13
+        },
+        {
+          "id": 1,
+          "value": 3
+        },
+        {
+          "id": 3,
+          "value": 23
+        },
+        {
+          "id": 9,
+          "value": 3
+        }
+      ],
+      "relic": 0
+    },
+    {
+      "base": 40,
+      "rarity": 2,
+      "level": 16,
+      "affixes": [
+        {
+          "id": 5,
+          "value": 6
+        },
+        {
+          "id": 3,
+          "value": 27
+        },
+        {
+          "id": 6,
+          "value": 6
+        }
+      ],
+      "relic": 0
+    },
+    {
+      "base": 20,
+      "rarity": 2,
+      "level": 16,
+      "affixes": [
+        {
+          "id": 4,
+          "value": 2
+        },
+        {
+          "id": 3,
+          "value": 43
+        },
+        {
+          "id": 8,
+          "value": 13
+        },
+        {
+          "id": 6,
+          "value": 7
+        }
+      ],
+      "relic": 0
+    }
+  ],
+  "pack": [],
+  "stash": [],
+  "tier": 1,
+  "ways": [
+    [
+      20,
+      1
+    ],
+    [
+      27,
+      7
+    ]
+  ],
+  "story": {
+    "threshing_hill/clapper": 0,
+    "threshing_hill/posts": 0,
+    "threshing_hill/price": 0
+  },
+  "quiet": [
+    [
+      0,
+      27,
+      32767
+    ]
+  ],
+  "at": [
+    27,
+    3
+  ],
+  "mark": 15360466453249296213,
+  "deals": [],
+  "dealt": [],
+  "undealt": [],
+  "judged": [],
+  "asked": false,
+  "weighed": 0
+}

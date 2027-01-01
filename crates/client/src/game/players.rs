@@ -11,7 +11,6 @@ use serde::Serialize;
 use super::Game;
 use super::menus::Screen;
 use super::stage::v3;
-use crate::logic::bag;
 use crate::logic::buttons::{Action, Button, key};
 use crate::logic::saves::Place;
 use crate::logic::settings::Settings;
@@ -202,19 +201,13 @@ impl Player {
         };
         on(Action::Attack, i.attack);
         on(Action::Dodge, i.dodge);
-        on(Action::Toll, i.toll);
+        on(Action::Pour, i.pour);
         // (Taking things: a press now and then, not held.)
         on(Action::Use, i.help || (self.t * 3.0).fract() < 0.2);
-        let skills = [
-            Action::Skill1,
-            Action::Skill2,
-            Action::Skill3,
-            Action::Skill4,
-        ];
-        for (n, a) in skills.into_iter().enumerate() {
-            on(a, i.skill == Some(n));
+        for (n, a) in super::skills::BUTTONS.into_iter().enumerate() {
+            on(a, i.skill == Some(n) || i.keep[n]);
         }
-        let Some(h) = g.run.as_ref().map(|r| (r.hero.pos, r.hero.aim)) else {
+        let Some(h) = g.run.as_ref().map(|r| (r.hero.pos, r.hero.kit.clone())) else {
             return;
         };
         let to = i.aim - h.0;
@@ -228,7 +221,7 @@ impl Player {
             on(Action::Right, i.go.x > 0.38);
             on(Action::Up, i.go.z < -0.38);
             on(Action::Down, i.go.z > 0.38);
-            let (x, y) = point_at(g, i.aim, i.skill == Some(2));
+            let (x, y) = point_at(g, i.aim, i.skill.is_some_and(|s| h.1.skills[s].is_placed()));
             g.buttons.point(x, y);
         }
         self.hold(g, want);
@@ -262,11 +255,8 @@ impl Player {
                 }
             });
         }
-        let (w, h, k) = g.view.grid();
-        let (x, y) = (
-            self.rng.range(0.0, (w * k) as f32),
-            self.rng.range(0.0, (h * k) as f32),
-        );
+        let all = g.view.window();
+        let (x, y) = (self.rng.range(0.0, all.x), self.rng.range(0.0, all.y));
         g.buttons.point(x, y);
         g.buttons
             .axis(self.rng.below(6) as u8, self.rng.range(-1.0, 1.0));
@@ -329,16 +319,21 @@ impl Player {
             Who::Quitter => self.leave_and_return(g, dt)?,
             Who::Packrat => {
                 if let Some(r) = g.run.as_mut().filter(|_| self.moments.is_empty()) {
-                    // A bag that is full from the start.
+                    // More than anybody has ever carried, and a rule that sells the plain things.
                     self.moments.push("filled");
                     let loot = &g.content.loot;
                     let mut rng = Rng::new(3);
-                    while r.hero.save.pack.len() < bag::ROOM {
+                    while r.hero.save.pack.len() < 5000 {
                         r.hero
                             .save
                             .pack
                             .extend(knell_sim::loot::roll(loot, 1, (0, 1.0), &mut rng));
                     }
+                    r.hero.save.rules = vec![knell_sim::SellRule {
+                        on: true,
+                        rarities: vec![0, 1],
+                        ..Default::default()
+                    }];
                     // (Put there by hand: that is the new beginning.)
                     let s = &r.hero.save;
                     let here =
@@ -346,7 +341,7 @@ impl Player {
                     let known = r.began + g.stage.found as usize;
                     let gone = r.sold + g.stage.left as usize;
                     self.missing = known as i64 - gone as i64 - here as i64;
-                } else if g.stage.news.iter().any(|n| n.0 == "Your bag is full") {
+                } else if g.stage.news.iter().any(|n| n.0.contains(" sold: ")) {
                     self.refused += 1;
                 }
             }
@@ -464,16 +459,9 @@ impl Player {
         };
         self.calm_again = 0.0;
         let s = &r.hero.save;
-        if s.pack.len() > bag::ROOM {
-            return Err(format!(
-                "{} things in a bag for {}",
-                s.pack.len(),
-                bag::ROOM
-            ));
-        }
         let h = &r.hero;
         let sound =
-            h.hp.is_finite() && h.pos.x.is_finite() && h.pos.z.is_finite() && h.bell.is_finite();
+            h.hp.is_finite() && h.pos.x.is_finite() && h.pos.z.is_finite() && h.bowl.is_finite();
         if !sound || h.hp > h.stats.hp + 0.5 {
             return Err(format!(
                 "the hero is out of order: {} of {}, {:?}",

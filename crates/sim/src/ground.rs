@@ -3,6 +3,7 @@
 //! Made once for each area: a grid with the distance to the nearest wall at every node. Gates are
 //! looked at separately, since they open.
 
+use crate::breaks::{Body, Open};
 use crate::content::AreaDef;
 use crate::geom::{Shape, V2, mix, on_segment, v2};
 
@@ -27,7 +28,23 @@ pub struct Ground {
     gates: Vec<[f32; 5]>,
     /// The distance in the middle of each cell of the path finding, without gates.
     rooms: Vec<f32>,
+    /// What stands here until it breaks. All of it is in the distances above; those below are without it.
+    things: Vec<Body>,
+    bare: Bare,
+    /// By squares of [`PLOT`] metres: the things that count there (as bits, and one after the other).
+    plots: Vec<(crate::breaks::Broken, Vec<u8>)>,
+    plots_wide: usize,
 }
+
+/// As if everything were broken that can be. Empty: there is nothing of the kind.
+#[derive(Debug, Default)]
+struct Bare {
+    dist: Vec<f32>,
+    air: Vec<f32>,
+    rooms: Vec<f32>,
+}
+
+const PLOT: f32 = 4.0;
 
 /// Shapes by squares of the ground, so that one need not ask each of them.
 struct Near<'a> {
@@ -70,8 +87,10 @@ const POST: f32 = 0.2;
 impl Ground {
     pub fn new(def: &AreaDef) -> Self {
         let mut solid = def.block.clone();
-        solid.extend(def.props.iter().map(crate::content::PropDef::body));
+        let stays = def.props.iter().filter(|p| p.breaks.is_none());
+        solid.extend(stays.map(crate::content::PropDef::body));
         solid.extend(def.topples.iter().map(crate::content::ToppleDef::foot));
+        solid.extend(def.exits.iter().filter_map(|e| e.door).map(Shape::Wall));
         let mut g = Self::measure(def, &solid);
         if !def.water.is_empty() || !def.rails.is_empty() || !def.perches.is_empty() {
             let air = std::mem::take(&mut g.dist);
@@ -82,9 +101,75 @@ impl Ground {
             g.air = air;
         }
         let (w, h) = (g.w / CELL, g.h / CELL);
-        let room = |c| g.clearance(g.origin + centre(c, w), u32::MAX);
-        g.rooms = (0..w * h).map(room).collect();
+        let rooms = |g: &Self| -> Vec<f32> {
+            let room = |c| g.clearance(g.origin + centre(c, w), u32::MAX);
+            (0..w * h).map(room).collect()
+        };
+        g.rooms = rooms(&g);
+        let breaks = def.props.iter().filter(|p| p.breaks.is_some());
+        g.things = breaks.map(|p| Body::new(&p.body())).collect();
+        if !g.things.is_empty() {
+            g.bare = Bare {
+                dist: g.dist.clone(),
+                air: g.air.clone(),
+                rooms: std::mem::take(&mut g.rooms),
+            };
+            g.stand();
+            g.rooms = rooms(&g);
+        }
         g
+    }
+
+    /// Puts all that can break into the distances.
+    fn stand(&mut self) {
+        let reach = |b: &Body, more: f32| {
+            let r = v2(b.r + more, b.r + more);
+            let lo = v2(b.a.x.min(b.b.x), b.a.z.min(b.b.z)) - r;
+            let hi = v2(b.a.x.max(b.b.x), b.a.z.max(b.b.z)) + r;
+            (lo - self.origin, hi - self.origin)
+        };
+        let squares = |(lo, hi): (V2, V2), size: f32, w: usize, h: usize| {
+            let to = |v: f32, most: usize| ((v / size).max(0.0) as usize).min(most - 1);
+            let xs = to(lo.x, w)..=to(hi.x, w);
+            (to(lo.z, h)..=to(hi.z, h)).flat_map(move |z| xs.clone().map(move |x| (x, z)))
+        };
+        let size = PLOT / NODE;
+        let wide = (self.w as f32 / size) as usize + 1;
+        let deep = (self.h as f32 / size) as usize + 1;
+        let mut plots = vec![(crate::breaks::Broken::default(), vec![]); wide * deep];
+        for (i, b) in self.things.iter().enumerate() {
+            // (A little more: the distance at a spot is taken from the nodes around it.)
+            for (x, z) in squares(reach(b, FAR + NODE * 2.0), PLOT, wide, deep) {
+                let p = &mut plots[z * wide + x];
+                p.0.set(i as u8);
+                p.1.push(i as u8);
+            }
+            for (x, z) in squares(reach(b, FAR), NODE, self.w, self.h) {
+                let off = b.off(self.origin + v2(x as f32, z as f32) * NODE);
+                let n = z * self.w + x;
+                self.dist[n] = self.dist[n].min(off);
+                if let Some(d) = self.air.get_mut(n) {
+                    *d = d.min(off);
+                }
+            }
+        }
+        (self.plots, self.plots_wide) = (plots, wide);
+    }
+
+    /// Whether something that counts at `p` is broken, and what stands there then.
+    fn ruined(&self, p: V2, open: &Open) -> Option<impl Iterator<Item = &Body>> {
+        if self.things.is_empty() || open.broken.is_none() {
+            return None;
+        }
+        let at = (p - self.origin) * (1.0 / PLOT);
+        let (all, each) = self
+            .plots
+            .get(at.z as usize * self.plots_wide + at.x as usize)?;
+        let broken = open.broken;
+        all.meets(&broken).then(|| {
+            let whole = each.iter().filter(move |i| !broken.has(**i));
+            whole.map(|i| &self.things[usize::from(*i)])
+        })
     }
 
     fn measure(def: &AreaDef, block: &[Shape]) -> Self {
@@ -149,26 +234,30 @@ impl Ground {
             air: Vec::new(),
             gates,
             rooms: Vec::new(),
+            things: Vec::new(),
+            bare: Bare::default(),
+            plots: Vec::new(),
+            plots_wide: 0,
         }
     }
 
     /// Distance from `p` to the nearest wall (at most 3 m); negative inside of it. `open`: a bit
-    /// for each gate that does not count.
-    pub fn clearance(&self, p: V2, open: u32) -> f32 {
-        self.measured(&self.dist, p, open)
+    /// for each gate that does not count, and what is broken.
+    pub fn clearance(&self, p: V2, open: impl Into<Open>) -> f32 {
+        self.measured(&self.dist, &self.bare.dist, p, open.into())
     }
 
     /// The same for what flies: water is no wall.
-    pub fn air(&self, p: V2, open: u32) -> f32 {
-        let d = if self.air.is_empty() {
-            &self.dist
+    pub fn air(&self, p: V2, open: impl Into<Open>) -> f32 {
+        let (d, bare) = if self.air.is_empty() {
+            (&self.dist, &self.bare.dist)
         } else {
-            &self.air
+            (&self.air, &self.bare.air)
         };
-        self.measured(d, p, open)
+        self.measured(d, bare, p, open.into())
     }
 
-    fn measured(&self, dist: &[f32], p: V2, open: u32) -> f32 {
+    fn measured(&self, dist: &[f32], bare: &[f32], p: V2, open: Open) -> f32 {
         let at = (p - self.origin) * (1.0 / NODE);
         let max = v2(self.w as f32 - 1.001, self.h as f32 - 1.001);
         if !(at.x >= 0.0 && at.z >= 0.0 && at.x < max.x && at.z < max.z) {
@@ -177,9 +266,14 @@ impl Ground {
         let (x, z) = (at.x as usize, at.z as usize);
         let (fx, fz) = (at.x.fract(), at.z.fract());
         let i = z * self.w + x;
+        let ruined = self.ruined(p, &open);
+        let dist = if ruined.is_some() { bare } else { dist };
         let row = |i: usize| dist[i] * (1.0 - fx) + dist[i + 1] * fx;
         let mut d = row(i) * (1.0 - fz) + row(i + self.w) * fz;
-        for g in self.shut(open) {
+        for b in ruined.into_iter().flatten() {
+            d = d.min(b.off(p));
+        }
+        for g in self.shut(open.gates) {
             d = d.min(p.dist(on_segment(p, v2(g[0], g[1]), v2(g[2], g[3]))) - g[4] / 2.0);
         }
         d
@@ -193,7 +287,8 @@ impl Ground {
     }
 
     /// Where the walls push to at `p`.
-    pub fn away(&self, p: V2, open: u32) -> V2 {
+    pub fn away(&self, p: V2, open: impl Into<Open>) -> V2 {
+        let open = open.into();
         Self::uphill(p, &|p| self.clearance(p, open))
     }
 
@@ -204,12 +299,14 @@ impl Ground {
     }
 
     /// Goes from `from` by `by` as far as the walls let a body of radius `r`, sliding along them.
-    pub fn slide(&self, from: V2, by: V2, r: f32, open: u32) -> V2 {
+    pub fn slide(&self, from: V2, by: V2, r: f32, open: impl Into<Open>) -> V2 {
+        let open = open.into();
         self.go(from, by, r, open, false)
     }
 
     /// The same; `leaps`: over water and railings.
-    pub fn go(&self, from: V2, by: V2, r: f32, open: u32, leaps: bool) -> V2 {
+    pub fn go(&self, from: V2, by: V2, r: f32, open: impl Into<Open>, leaps: bool) -> V2 {
+        let open = open.into();
         let clearance = |p| {
             if leaps {
                 self.air(p, open)
@@ -232,7 +329,8 @@ impl Ground {
     }
 
     /// The nearest place to `p` with room for `r`, if it is not far.
-    pub fn free(&self, p: V2, r: f32, open: u32) -> V2 {
+    pub fn free(&self, p: V2, r: f32, open: impl Into<Open>) -> V2 {
+        let open = open.into();
         let at = Self::beside(p, r, |p| self.clearance(p, open));
         if self.clearance(at, open) >= r {
             return at;
@@ -257,12 +355,14 @@ impl Ground {
     }
 
     /// Whether a body of radius `r` can go straight from `a` to `b`.
-    pub fn clear(&self, a: V2, b: V2, r: f32, open: u32) -> bool {
+    pub fn clear(&self, a: V2, b: V2, r: f32, open: impl Into<Open>) -> bool {
+        let open = open.into();
         Self::free_way(a, b, r, |p| self.clearance(p, open))
     }
 
     /// Whether one sees `b` from `a`, and can shoot there.
-    pub fn sees(&self, a: V2, b: V2, open: u32) -> bool {
+    pub fn sees(&self, a: V2, b: V2, open: impl Into<Open>) -> bool {
+        let open = open.into();
         Self::free_way(a, b, 0.05, |p| self.air(p, open))
     }
 
@@ -280,12 +380,19 @@ impl Ground {
     }
 
     /// The way to `goal` from everywhere within `reach` metres of walking.
-    pub fn flow(&self, goal: V2, open: u32, reach: f32) -> Flow {
+    pub fn flow(&self, goal: V2, open: impl Into<Open>, reach: f32) -> Flow {
         self.flow_where(goal, open, reach, |_| true)
     }
 
     /// The same, only over ground of which `ok` says so.
-    pub fn flow_where(&self, goal: V2, open: u32, reach: f32, ok: impl Fn(V2) -> bool) -> Flow {
+    pub fn flow_where(
+        &self,
+        goal: V2,
+        open: impl Into<Open>,
+        reach: f32,
+        ok: impl Fn(V2) -> bool,
+    ) -> Flow {
+        let open = open.into();
         let (w, h) = (self.w / CELL, self.h / CELL);
         let mut flow = Flow {
             origin: self.origin,
@@ -297,11 +404,14 @@ impl Ground {
         let Some(start) = flow.cell(self.free(goal, TIGHT + 0.1, open)) else {
             return flow;
         };
-        let shut: Vec<[f32; 5]> = self.shut(open).copied().collect();
+        let shut: Vec<[f32; 5]> = self.shut(open.gates).copied().collect();
         let passable = |c: usize| {
-            let mut room = self.rooms[c];
+            let p = self.origin + centre(c, w);
+            let mut room = match self.ruined(p, &open) {
+                None => self.rooms[c],
+                Some(whole) => whole.map(|b| b.off(p)).fold(self.bare.rooms[c], f32::min),
+            };
             for g in &shut {
-                let p = self.origin + centre(c, w);
                 let off = p.dist(on_segment(p, v2(g[0], g[1]), v2(g[2], g[3])));
                 room = room.min(off - g[4] / 2.0);
             }
@@ -382,7 +492,7 @@ pub struct Flow {
     w: usize,
     h: usize,
     steps: Vec<u16>,
-    pub open: u32,
+    pub open: Open,
 }
 
 impl Flow {

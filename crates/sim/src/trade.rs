@@ -56,17 +56,6 @@ fn sound(c: &Content, l: &Laid) -> bool {
 // ---- In the save ---------------------------------------------------------------------------------
 
 impl Save {
-    /// Places in the bag that are kept free for what was promised.
-    pub fn promised(&self) -> usize {
-        self.deals.iter().map(|d| d.gets.items.len()).sum()
-    }
-
-    pub fn room(&self, c: &Content) -> usize {
-        let most = c.growth.prices.pack;
-        most.saturating_sub(self.pack.len() + self.promised())
-    }
-
-    /// (However full it is: nothing falls away.)
     fn receive(&mut self, l: Laid) {
         self.pack.extend(l.items.into_vec());
         self.gold = self.gold.saturating_add(l.gold);
@@ -186,10 +175,8 @@ impl Hero {
     /// Lays this out, in place of what lay there.
     pub fn offer(&mut self, laid: Laid) -> ClientMsg {
         self.laid = laid;
-        self.told_room = self.save.room(&self.content) as u8;
         ClientMsg::TradeOffer {
             laid: self.laid.clone(),
-            room: self.told_room,
         }
     }
 
@@ -214,16 +201,6 @@ impl Hero {
         ClientMsg::TradeCannot(id)
     }
 
-    /// The bag has got fuller or emptier while we trade.
-    pub(crate) fn room_changes(&mut self, m: &Mirror, out: &mut Vec<Out>) {
-        let trade = m.trade.as_ref();
-        let open = trade.is_some_and(|t| t.stage != TradeStage::Settling) && self.trading;
-        if open && self.save.room(&self.content) as u8 != self.told_room {
-            let laid = std::mem::take(&mut self.laid);
-            out.push(Out::Send(self.offer(laid)));
-        }
-    }
-
     pub(crate) fn trades(&mut self, m: &Mirror, msg: &ServerMsg, out: &mut Vec<Out>) {
         match msg {
             ServerMsg::Welcome { .. } => {
@@ -240,10 +217,7 @@ impl Hero {
                 }
             }
             ServerMsg::Trade(t) if t.stage != TradeStage::Settling && !self.trading => {
-                // It has just begun: how much room there is.
                 self.trading = true;
-                let laid = std::mem::take(&mut self.laid);
-                out.push(Out::Send(self.offer(laid)));
             }
             ServerMsg::TradeOver { .. } => {
                 self.trading = false;
@@ -260,9 +234,9 @@ impl Hero {
                 // (Never more than we have laid out, whatever the world says.)
                 let same = *gives == self.laid;
                 let mut after = self.save.clone();
-                let fits = after.put_aside(gives) && after.room(&c) >= gets.items.len();
+                let there = after.put_aside(gives);
                 let rich = after.gold.checked_add(gets.gold).is_some();
-                if !(same && fits && rich && sound(&c, gets)) {
+                if !(same && there && rich && sound(&c, gets)) {
                     return out.push(Out::Send(ClientMsg::TradeCannot(*deal)));
                 }
                 after.deals.push(Deal {
@@ -306,7 +280,6 @@ impl Hero {
 #[derive(Debug, Clone, Default)]
 struct Side {
     laid: Laid,
-    room: u8,
     ok: bool,
     held: bool,
 }
@@ -332,12 +305,6 @@ pub(crate) struct Trade {
 }
 
 impl Trade {
-    /// Whether what side `i` gets does not fit.
-    fn full(&self, i: usize) -> bool {
-        let (gets, gives) = (&self.sides[1 - i].laid, &self.sides[i].laid);
-        gets.items.len() > usize::from(self.sides[i].room) + gives.items.len()
-    }
-
     fn changed(&mut self, now: u32) {
         self.turn = self.turn.wrapping_add(1);
         self.since = now;
@@ -375,7 +342,6 @@ impl World {
             let side = |j: usize| TradeSide {
                 laid: t.sides[j].laid.clone(),
                 ok: t.sides[j].ok,
-                full: t.full(j),
             };
             let stage = match t.stage {
                 Stage::Asked(_) if k == 0 => TradeStage::Asking,
@@ -500,12 +466,7 @@ impl World {
                     }
                     return true;
                 }
-                // (Until they say how much room there is.)
-                let side = Side {
-                    room: u8::MAX,
-                    ..Side::default()
-                };
-                let mut sides = [side.clone(), side];
+                let mut sides = [Side::default(), Side::default()];
                 sides[0].laid = gift.clone().unwrap_or_default();
                 self.trades.all.push(Trade {
                     who: [id, *with],
@@ -528,8 +489,6 @@ impl World {
                     t.stage = Stage::Open;
                     t.changed(now);
                     self.show_trade(i);
-                } else if self.trades.all[i].full(1) {
-                    self.end_trade(i, TradeEnd::Unable);
                 } else {
                     for s in &mut self.trades.all[i].sides {
                         s.ok = true;
@@ -537,24 +496,18 @@ impl World {
                     self.trade_due(i);
                 }
             }
-            ClientMsg::TradeOffer { laid, room } => {
+            ClientMsg::TradeOffer { laid } => {
                 let Some((i, k)) = mine else { return true };
                 let t = &mut self.trades.all[i];
-                let asked = matches!(t.stage, Stage::Asked(_));
-                if t.stage != Stage::Open && !asked {
+                if t.stage != Stage::Open {
                     return true;
                 }
                 if !sound(&c, laid) {
                     self.end_trade(i, TradeEnd::Unable);
                     return true;
                 }
-                let full = t.full(k);
-                t.sides[k].room = *room;
-                // (Until it is open only the room counts: a gift stays as it is.)
-                if !asked && t.sides[k].laid != *laid {
+                if t.sides[k].laid != *laid {
                     t.sides[k].laid = laid.clone();
-                    t.changed(now);
-                } else if t.full(k) && !full {
                     t.changed(now);
                 }
                 self.show_trade(i);
@@ -563,7 +516,7 @@ impl World {
                 let Some((i, k)) = mine else { return true };
                 let t = &mut self.trades.all[i];
                 let may = t.stage == Stage::Open && t.turn == *turn && now >= t.since + PAUSE;
-                if !may || t.full(0) || t.full(1) {
+                if !may {
                     self.show_trade(i);
                     return true;
                 }

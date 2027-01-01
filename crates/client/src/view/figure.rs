@@ -1,6 +1,8 @@
 //! One figure on the stage: skinned body, weapons, cape. Poses are held on a grid of 12 drawings a second and 16 facings, the root moves every frame
 //! on the pixel grid.
 
+mod sip;
+
 use std::f32::consts::{PI, TAU};
 use std::rc::Rc;
 
@@ -70,14 +72,14 @@ pub enum Kind {
     Twin(Outfit),
     /// a drowned swimmer
     Strandling,
-    /// the boss: ribs of a ship, a bell buoy for a head
+    /// the boss: ribs of a ship, a ship's copper for a head
     Tidewife,
     // the third act (beast/tide.rs)
     /// white, out of a church front, open arms, no face
     SaltSaint,
     /// rows through the air, eight in two rows
     Oarsman,
-    /// `aloft`: his buoy swims above everybody and he hangs from it
+    /// `aloft`: his cask swims above everybody and he hangs from it
     Buoyman,
     /// a heap of weed with a hook
     Wrackman,
@@ -103,12 +105,12 @@ pub enum Kind {
     SluiceKeeper,
     /// forty years on one wall
     Mason,
-    /// rang for the drowned, then was one
+    /// laid for the drowned, then was one
     Sister,
     /// eleven of them (`posed`: twelve), only to be seen in the water
     Children,
     // later in the cloister (beast/choir.rs)
-    /// runs and rings a bell, never strikes
+    /// runs and gives the alarm, never strikes
     Novice,
     /// walks on two spades that have become its hands
     Delver,
@@ -116,7 +118,7 @@ pub enum Kind {
     OpenGrave,
     /// bent over the desk at its belly, pages round it
     Scrivener,
-    /// a cope like a bell; `Figure::swing` is where his censer is
+    /// a cope as wide as a tent; `Figure::swing` is where his censer is
     Thurifer,
     /// one of three who sing; the ring over its head says that it does
     Chorister,
@@ -146,7 +148,7 @@ pub enum Kind {
     Drover,
     /// cattle of plaited straw
     StrawBeast,
-    /// one of the three that belong to the inn: a red ribbon, a bell
+    /// one of the three that belong to the inn: a red ribbon
     RibbonCow,
     /// Jory's mother, the twin of that ribbon in her hair
     MumPell,
@@ -1150,8 +1152,12 @@ pub struct Figure {
     pub bears: bool,
     /// says something just now: the hands join in
     pub talking: bool,
+    /// how far the face of whoever speaks is lifted
+    lifts: f32,
     chat: f32,
     burdened: bool,
+    /// Drinks: seconds since, and for how long.
+    sips: (f32, f32),
     /// the old woman of the orchards: 1 = sits in her tree, 0 = stands before it
     perch: f32,
     /// Mother Rook: one of her roots still holds (`View` sees to it)
@@ -1198,6 +1204,7 @@ pub struct Figure {
     white: bool,
     flash_on: f32,
     veiled: bool,
+    tucked: bool,
     tick: i64,
     sub: usize,
     loco: u8,
@@ -1275,6 +1282,11 @@ impl Figure {
             Kind::Warden(_) | Kind::Twin(_) => {
                 pose.grip = Some(grip() * V3::new(0.0, -0.18, 0.0));
                 pose.grip_axis = grip().basis.col_b();
+                if matches!(kind, Kind::Warden(_)) {
+                    hold("bowl", Bone::Hips, Transform3D::IDENTITY);
+                    hold("bowl_full", Bone::Hips, Transform3D::IDENTITY);
+                    hold("flask", Bone::HandL, sip::grip());
+                }
             }
             Kind::Pallbearer => {
                 let b = Basis::from_euler(EulerOrder::YXZ, V3::new(-6.0, 22.0, -5.0) * DEG);
@@ -1325,6 +1337,7 @@ impl Figure {
             rides: None,
             bears: false,
             burdened: false,
+            sips: (1.0, 0.0),
             perch: if matches!(kind, Kind::MotherRook | Kind::Buoyman | Kind::EelFather) {
                 1.0
             } else {
@@ -1335,6 +1348,7 @@ impl Figure {
             aloft: false,
             flock: ROOKS,
             talking: false,
+            lifts: 0.0,
             chat: 0.0,
             swing: None,
             arms: 2,
@@ -1370,6 +1384,7 @@ impl Figure {
             white: false,
             flash_on: 0.0,
             veiled: false,
+            tucked: false,
             tick: -1,
             sub,
             loco: 0,
@@ -1447,7 +1462,7 @@ impl Figure {
             tone(r.skind, 0.7),
             tone(r.skind, -0.6),
         ][usize::from(o.skin.min(4))];
-        // worn, kept, hallowed, ringing (it glows like the bell's own light), relic (like embers)
+        // worn, kept, hallowed, brimming (it glows like what is in the bowl), relic (like embers)
         let trim = |rarity: u8| {
             f32::from([r.bronze, r.steel, r.gold, r.soul, r.ember][usize::from(rarity.min(4))])
         };
@@ -1538,6 +1553,14 @@ impl Figure {
         if on != self.veiled {
             self.veiled = on;
             self.set("veil", f32::from(u8::from(on)));
+        }
+    }
+    /// Out of the picture for a while, though they are there: somebody looks at themselves in the bag.
+    pub fn tuck(&mut self, on: bool) {
+        if on != self.tucked {
+            self.tucked = on;
+            let seen = self.visible && !on;
+            self.each(|m| m.set_visible(seen));
         }
     }
     pub fn show(&mut self, on: bool) {
@@ -2087,6 +2110,20 @@ impl Figure {
             self.pose.offsets.truncate(s.posture.len());
             self.gestures(matches!(want, 0 | 4));
         }
+        if self.kind.is_friend() {
+            // Whoever speaks lifts their face: we look down on them, and see it large beside their words.
+            self.lifts += (f32::from(u8::from(self.talking)) - self.lifts) * 0.15;
+            if s.weapon.is_none()
+                && !matches!(
+                    self.kind,
+                    Kind::Jory | Kind::Villager(0 | 2) | Kind::Hungry(_)
+                )
+            {
+                self.pose.offsets.truncate(s.posture.len());
+            }
+            let up = V3::new(-34.0 * self.lifts, 0.0, 0.0);
+            self.pose.offsets.push((Bone::Head, up * DEG));
+        }
         if self.kind.is_warden() && (self.bears || self.burdened) {
             if self.kind.outfit().is_some_and(|o| o.body != 1) {
                 self.pose.offsets.truncate(s.posture.len());
@@ -2120,6 +2157,9 @@ impl Figure {
                     }
                 }
             }
+        }
+        if matches!(self.kind, Kind::Warden(_)) {
+            self.bends_to_drink();
         }
         if self.kind == Kind::Wheelbearer {
             // his weight goes from leg to leg, the torso drags behind
@@ -2195,6 +2235,7 @@ impl Figure {
         self.gait += ((if walking { 1.0 } else { 0.0 }) - self.gait) * (1.0 - (-5.0 * dt).exp());
         self.pose.sim(dt);
         self.age += dt;
+        self.holds_flask(dt);
         self.stride(dt, out);
         // capes need every step, the others only their drawings
         self.acc += dt;
@@ -2300,7 +2341,25 @@ impl Figure {
                 g.set_global_transform(self.shown);
             }
         }
-        for h in self.held.iter_mut().filter(|_| self.beast.is_none()) {
+        let shut = self.dead || self.burdened || !self.visible;
+        let bowl = matches!(self.kind, Kind::Warden(_)).then(|| self.bowl());
+        for (i, h) in self
+            .held
+            .iter_mut()
+            .enumerate()
+            .filter(|_| self.beast.is_none())
+        {
+            if let (Some((x, full)), 1 | 2) = (bowl, i) {
+                // (the bowl and what is in it: one of the two is seen)
+                let on = !shut && full == (i == 2);
+                h.node.set_visible(on);
+                h.node.set_global_transform(self.shown * x);
+                if let Some(g) = &mut h.through {
+                    g.set_visible(on);
+                    g.set_global_transform(self.shown * x);
+                }
+                continue;
+            }
             let b = self.gs[h.bone as usize];
             let x = if h.upright {
                 Transform3D::new(h.xf.basis, b.origin + h.xf.origin)
@@ -2583,8 +2642,8 @@ impl Figure {
             })
             .collect()
     }
-    /// The water takes the feet, or everything up to the chest.
-    pub fn wade(&mut self, depth: (f32, bool), dt: f32) {
+    /// The water takes the feet, or everything up to the chest; what lies in the way lifts them.
+    pub fn wade(&mut self, depth: (f32, bool), step: f32, dt: f32) {
         let k = 1.0 - (-7.0 * dt).exp();
         self.wet += (depth.0 - self.wet) * k;
         // some fly, some swim, one is only seen in it, and the Tidewife sees to it herself
@@ -2598,7 +2657,19 @@ impl Figure {
                 | Kind::EelFather
                 | Kind::Buoyman
         );
-        self.sunk += (if own { 0.0 } else { depth.0 } - self.sunk) * k;
+        let to = if own { 0.0 } else { depth.0 - step };
+        let k = if step > 0.0 {
+            1.0 - (-16.0 * dt).exp()
+        } else {
+            k
+        };
+        let by = (to - self.sunk) * k;
+        // (up and down in strides: never more than a hand's breadth between two drawings)
+        self.sunk += if step > 0.0 || self.sunk < 0.0 {
+            by.clamp(-2.6 * dt, 2.6 * dt)
+        } else {
+            by
+        };
     }
     /// Wind in the cloak: direction times strength.
     pub fn blow(&mut self, w: V3) {
@@ -2664,6 +2735,43 @@ fn charred(name: &str) -> Option<&'static str> {
         "oh_leg_l" => "oh_leg_l_lit",
         _ => return None,
     })
+}
+
+impl Figure {
+    /// Where the bowl of a warden is, before the figure is put into the world, and whether it is full: at the belt, mouth to the body;
+    /// for the Pouring in the left hand, level until the blow and then tipped over.
+    fn bowl(&self) -> (Transform3D, bool) {
+        let (act, t) = phase(self.act);
+        let hips = self.gs[Bone::Hips as usize];
+        let rest = self.assets.lib.rest_g[Bone::Hips as usize];
+        let left = self.assets.lib.rest_g[Bone::HandL as usize]
+            .origin
+            .x
+            .signum();
+        let at = rest.origin + V3::new(left * 0.215, -0.02, 0.10);
+        let turn = Basis::from_axis_angle(V3::BACK, left * 74.0 * DEG)
+            * Basis::from_scale(V3::splat(0.78));
+        let belt = hips * rest.affine_inverse() * Transform3D::new(turn, at);
+        if act != Some(Act::Pour) || !(0.2..1.68).contains(&t) {
+            return (belt, false);
+        }
+        let hand = self.gs[Bone::HandL as usize].origin;
+        let tip = smooth(0.92, 1.10, t) * (1.0 - smooth(1.50, 1.66, t));
+        let b = Basis::from_axis_angle(V3::RIGHT, 118.0 * DEG * tip)
+            * Basis::from_scale(V3::splat(1.25));
+        let at = hand + V3::new(0.0, 0.10, 0.09);
+        (Transform3D::new(b, at), t < 1.12)
+    }
+
+    /// The lip of the bowl while something runs out of it.
+    pub fn pours(&self) -> Option<V3> {
+        let (act, t) = phase(self.act);
+        let on = act == Some(Act::Pour) && (1.0..1.44).contains(&t) && self.visible;
+        on.then(|| {
+            let hand = self.gs[Bone::HandL as usize].origin;
+            self.shown * (hand + V3::new(0.0, 0.03, 0.26))
+        })
+    }
 }
 
 /// 0..1 the warning, then seconds after the blow.

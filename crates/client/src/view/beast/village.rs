@@ -122,8 +122,8 @@ impl Beast {
                 dip.z = dip.z * (1.0 - on) - 17.0 * on;
                 lag *= 1.0 - on;
             }
-            Some(Act::OwnToll) => {
-                // the pans come up on both sides and meet above him like two halves of a bell
+            Some(Act::Collection) => {
+                // the pans come up on both sides and meet above him like two halves of a shell
                 let up = tr(n.u, &[(0.0, 0.0), (1.1, 1.0), (1.50, 1.08), (1.60, 0.0)]);
                 clash = tr(
                     n.u,

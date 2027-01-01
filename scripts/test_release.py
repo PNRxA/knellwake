@@ -263,6 +263,28 @@ class Release(unittest.TestCase):
         self.assertNotEqual(r.returncode, 0)
         self.assertIn("gh failed", r.stderr)
 
+    def test_notes(self):
+        out = str(self.zips())
+        for given, head in (
+                ("One\\n\\n- `$(id)` \"two\" ${{ x }}", "## What is new\n\nOne\n\n- `$(id)` \"two\" ${{ x }}\n\n## Which file"),
+                ("- a\r\n- b \\n c\r\n", "## What is new\n\n- a\n- b \\n c\n\n## Which file"),
+                ("# Mine\\ntext", "# Mine\ntext\n\n## Which file"),
+                ("  \\n ", "## Which file"), ("", "## Which file")):
+            with self.subTest(given):
+                self.ok("publish", out, INPUT_NOTES=given, **self.BUTTON)
+                self.assertTrue(self.there()["body"].startswith(head), self.there()["body"][:200])
+                self.assertIn(release.MACOS_LATER, self.there()["body"])
+        # They stay when the Mac's files come, and the run's summary shows them before.
+        self.ok("publish", out, INPUT_NOTES="Hello", **self.BUTTON)
+        self.ok("publish", str(self.zips("macos")), "macos", keep=True, **self.BUTTON)
+        self.assertTrue(self.there()["body"].startswith("## What is new\n\nHello\n\n"))
+        self.assertNotIn(release.MACOS_LATER, self.there()["body"])
+        summary = self.dir / "summary"
+        self.ok("plan", INPUT_NOTES="Hello", GITHUB_STEP_SUMMARY=str(summary),
+                **self.BUTTON | {"INPUT_PUBLISH": "false"})
+        self.assertIn("Hello\n\n## Which file", summary.read_text())
+        self.refused("marks of the macOS part", "plan", INPUT_NOTES="<!-- macos -->", **self.BUTTON)
+
     def test_latest(self):
         out = str(self.zips())
         for tag, kw, latest in (("v1.10.0", {}, "v1.10.0"), ("v1.2.2", {}, "v1.2.3"),
@@ -391,6 +413,10 @@ class Workflows(unittest.TestCase):
         for name, flow in self.flows.items():
             self.assertEqual(flow["permissions"], {"contents": "read"}, name)
             for n, job in flow["jobs"].items():
+                if name == "online.yml":
+                    # (It reads the package of another run.)
+                    self.assertEqual(job["permissions"], {"contents": "read", "actions": "read"})
+                    continue
                 writes = n in ("release", "macos-release")
                 self.assertEqual("permissions" in job, writes, n)
                 if writes:
@@ -399,10 +425,23 @@ class Workflows(unittest.TestCase):
 
     def test_the_same_tools_and_pinned_actions(self):
         for key in ("GODOT", "RUSTUP_TOOLCHAIN"):
-            self.assertEqual(*(flow["env"][key] for flow in self.flows.values()))
+            self.assertEqual(*(self.flows[n]["env"][key] for n in ("ci.yml", "release.yml")))
         for name, path in self.FILES.items():
             for used in re.findall(r"uses: (\S+)", path.read_text()):
                 self.assertRegex(used, r"@[0-9a-f]{40}$|^\./", name)
+
+    def test_what_is_typed_in_never_gets_into_a_command(self):
+        for name, path in self.FILES.items():
+            for line in path.read_text().splitlines():
+                if "inputs.notes" in line:
+                    self.assertEqual(line.strip(), "INPUT_NOTES: ${{ inputs.notes }}", name)
+
+    def test_the_online_test_is_by_hand_and_keeps_its_logs(self):
+        self.assertEqual(set(self.flows["online.yml"][True]), {"workflow_dispatch"})
+        self.assertNotIn("upload-artifact", self.FILES["online.yml"].read_text())
+        for step in self.flows["online.yml"]["jobs"]["online"]["steps"]:
+            if "smoke.sh" in step.get("run", ""):
+                self.assertRegex(step["run"], r"^ONLINE=1 .* > \S+ 2>&1$")
 
     def test_the_online_servers_address_stands_in_one_line_only(self):
         """Anywhere else it would get into tests or builds made at home."""

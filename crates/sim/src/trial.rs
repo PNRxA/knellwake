@@ -13,6 +13,8 @@ pub struct One {
     pub mirror: Mirror,
     pub bot: Bot,
     pub passive: bool,
+    /// Says yes when it is offered a gentler world.
+    pub takes: bool,
     /// What they do if a test says so, instead of their bot.
     pub input: Option<Input>,
     pub downs: u32,
@@ -20,6 +22,9 @@ pub struct One {
     pub least: f32,
     pub dealt: f32,
     pub crowd: usize,
+    /// Draughts, and for how many seconds of a fight there was none left.
+    pub drunk: u32,
+    pub dry: f32,
     pub found: Vec<Item>,
     pub bag: Vec<Item>,
     pub heard: Vec<ServerMsg>,
@@ -38,7 +43,7 @@ pub const FRAME: f32 = 1.0 / 60.0;
 
 impl Table {
     pub fn new(seed: u64) -> Self {
-        Self::with(Content::everything().expect("the content is tested"), seed)
+        Self::with(Content::game().expect("the content is tested"), seed)
     }
 
     pub fn with(content: Arc<Content>, seed: u64) -> Self {
@@ -73,12 +78,15 @@ impl Table {
             mirror: Mirror::default(),
             bot: Bot::new(seed),
             passive: false,
+            takes: false,
             input: None,
             downs: 0,
             hurt: 0.0,
             least: 1.0,
             dealt: 0.0,
             crowd: 0,
+            drunk: 0,
+            dry: 0.0,
             found: Vec::new(),
             bag: Vec::new(),
             heard: Vec::new(),
@@ -115,6 +123,11 @@ impl Table {
             }
         }
         for p in &mut self.players {
+            // (As the game does it: it asks when all is quiet, and the answer counts from then on.)
+            if p.takes && p.hero.at_ease(&p.mirror) && p.hero.struggles(&p.mirror) {
+                p.hero.gentle_asked();
+                self.world.set_ease(crate::GENTLE);
+            }
             if p.hero.at_ease(&p.mirror) && !p.passive {
                 p.bot
                     .tidy(&self.content, &mut p.hero, std::mem::take(&mut p.bag));
@@ -123,6 +136,9 @@ impl Table {
                 }
             }
             p.mirror.step(&self.content, FRAME);
+            if p.hero.flask().left == 0 && !p.hero.at_ease(&p.mirror) {
+                p.dry += FRAME;
+            }
             p.crowd = p.crowd.max(
                 p.mirror
                     .foes
@@ -145,6 +161,7 @@ impl Table {
                         self.world.handle(p.id, m);
                     }
                     Out::Down => p.downs += 1,
+                    Out::Drink => p.drunk += 1,
                     Out::Hurt { amount } => {
                         p.hurt += amount;
                         p.least = p.least.min(p.hero.hp / p.hero.stats.hp);

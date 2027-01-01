@@ -174,6 +174,8 @@ def smoke(frames=7):
         m=g>0; l=E(); l[m]=np.where(top<-.30,2.3,np.where(top<.42,1.5,.9))[m]; l[m&(top>.62)&(g<.30)]=3.0+.6*(1-u)
         l[m&(g+.55*(1-N)<1.45*max(0,u-.25))]=-1; l[m&(g<.08+.50*u)&((X+Y)%2).astype(bool)]=-1; put('smoke',l)
 smoke()
+# loose leaves of a book on the floor: flat, one corner up, turned, crumpled
+art('page',["   5555555  ","  53333355  "," 555555555  ","533333555   ","5555555554  "," 344444443  "],oy='b'); art('page',["  44555     "," 55333555   ","553335553355","5555533335  "," 344555555  ","   334443   "],oy='b'); art('page',["55555555555 "," 53333533335","  5555355555","  533335333 ","   34444444 "],oy='b'); art('page',["  555   "," 53355  ","5535345 ","4553554 "," 34443  "],oy='b')
 Image.fromarray(A).save(D+'tex/atlas.kpng','PNG'); json.dump(IDX,open(D+'sprites.json','w')); print(n[0],'cells')
 # used part of each cell, so that plants need not draw empty card
 from PIL import Image as _I; import numpy as _n

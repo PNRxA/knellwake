@@ -100,7 +100,7 @@
   ],
   "exits": [
     {"after":[],"arrive":[194.2,29],"at":[14,73,1.4],"to":"saltmere"},
-    {"after":["last","harbour","spar_2"],"arrive":[0,5],"at":[189.6,27,1.8],"to":"glasshouse"}
+    {"after":["last","harbour","spar_2"],"arrive":[28,45],"at":[189.6,27,1.8],"to":"wreck_field"}
   ],
   "finds": [
     {"at":[11,185],"kind":"chest"},
@@ -191,6 +191,7 @@
   ],
   "hazards": [],
   "hums": [],
+  "helpers": ["salt_saint","creelman"],
   "id": 32,
   "key": "salt_pans",
   "level": 19,

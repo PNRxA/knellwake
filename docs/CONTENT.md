@@ -15,7 +15,7 @@ of the tests: unknown fields, unknown keys, places out of reach, attacks nobody 
 | `keep {min, max}` | Stays away, and attacks from there |
 | `flank {}` | Goes for the back of the target |
 | `pack {each, most}` | Faster for each of its kind nearby |
-| `burrow {again, speed}` | Goes under the ground when it has not attacked for `again` seconds and comes up beside the target. Not hit down there; a Toll brings it up |
+| `burrow {again, speed}` | Goes under the ground when it has not attacked for `again` seconds and comes up beside the target. Not hit down there; a Pouring brings it up |
 | `guard {degrees, through}` | Blows from the front do only `through`, unless it attacks or is off balance |
 | `tend {behind}` | Stays behind the others |
 | `stay {radius}` | Never farther than this from where it began (bosses) |
@@ -41,7 +41,7 @@ of the tests: unknown fields, unknown keys, places out of reach, attacks nobody 
 | `range` | From how far it is begun |
 | `windup`, `active`, `recover`, `cooldown` | The aim is fixed when `windup` begins. At least 0.25 s |
 | `near`, `far` | What it takes of the attention of its target. A player has 5 of `near` and 2 of `far`, and at least 0.25 s between two attacks: that is what keeps 25 enemies fair |
-| `firm` | Only a Toll breaks it off |
+| `firm` | Only a Pouring breaks it off |
 | `then` | Goes on into another attack |
 | `leaves {radius, secs, damage, slick, fire}` | Danger that stays; a dash leaves it all along its way. `slick`: one slides. `fire`: sets fire to stubble |
 | `push` | Metres away from it; negative: towards it |
@@ -65,7 +65,7 @@ of the tests: unknown fields, unknown keys, places out of reach, attacks nobody 
 `armour` takes 60 % of each blow until it has burst; `poise` is the stagger that throws it off balance (it fades). `phases` make a boss:
 `below` (part of health), `lit` (burns from then on), `attacks`, `speed`, `pause`, `armour`, `first`.
 
-Every boss has `fame`, and nobody else: `title` (under the name when it gets up), `bell` (holds a bell and has the pieces `music/<key>` and `music/<key>_phase2`; the others are lesser bosses with `music/mini_boss`), `fall` (the large and the small line when it falls) and `changes`, one `{ "line", "sound" }` for each phase after the first. Every area has a `line` that stands under its name; for a map from a recipe it is in the recipe. The check of the content refuses whatever lacks one of them.
+Every boss has `fame`, and nobody else: `title` (under the name when it gets up), `cup` (holds one of the seven cups and has the pieces `music/<key>` and `music/<key>_phase2`; the others are lesser bosses with `music/mini_boss`), `fall` (the large and the small line when it falls) and `changes`, one `{ "line", "sound" }` for each phase after the first. Every area has a `line` that stands under its name; for a map from a recipe it is in the recipe. The check of the content refuses whatever lacks one of them.
 
 Health grows with the area's level (14 % each) and the players there (35 % each, bosses 85 %), groups by 30 % each.
 
@@ -75,28 +75,28 @@ Health grows with the area's level (14 % each) and the players there (35 % each,
 | --- | --- | --- | --- | --- |
 | Gaunt | swarm | starved corpse, head in a gibbet cage, club | shambles; faster in a pack; many rise from the ground | Mow them down; step back from the slow overhead fall |
 | Mourner | lunger | tall pointed shroud, empty face, sickle | circles wide towards your back, then glides 6.5 m through you | Step aside, hit it while it recovers |
-| Penitent | bruiser | rusted plates, split helm, halberd | slow, wide sweeps that blows don't stop | Toll cracks the armour; stay out of the 150° in front |
-| Pallbearer | shield | **new**: broad mourner in black, cloth tied over the mouth, a coffin lid held upright on the left arm, a maul in the right hand | always turns the lid to you, slowly; shoves you with it | Get behind it, or Toll |
+| Penitent | bruiser | rusted plates, split helm, halberd | slow, wide sweeps that blows don't stop | Pouring cracks the armour; stay out of the 150° in front |
+| Pallbearer | shield | **new**: broad mourner in black, cloth tied over the mouth, a coffin lid held upright on the left arm, a maul in the right hand | always turns the lid to you, slowly; shoves you with it | Get behind it, or Pouring |
 | Candler | shooter, zoner, support | **new**: thin and stooped, blindfolded, tallow running down head and shoulders, a long pole with a burning cage | keeps 5.5 to 10 m away behind the others; throws embers, spills fire, rekindles the wounded | Reach it first |
-| The Wheelbearer | boss | huge, iron muzzle, hooks in the hump, a cart wheel | three phases: blows and charges; then it calls gaunts, throws spokes and skulls; then quakes and double stamps | Two Tolls break its armour: 3 s to hit it |
+| The Wheelbearer | boss | huge, iron muzzle, hooks in the hump, a cart wheel | three phases: blows and charges; then it calls gaunts, throws spokes and skulls; then quakes and double stamps | Two Pourings break its armour: 3 s to hit it |
 
 Of the same act, for its other maps (not in any map of the game yet):
 
 | Kind | Role | Moves | What to do |
 | --- | --- | --- | --- |
 | Novice | fetches others | runs away from you to the next pack, rings for 1.4 s | Catch it, or be ready |
-| Delver | source | keeps away, digs from place to place; opens up to three **open graves** that give a Gaunt every few seconds | Stand in a grave for a second, or a Toll; with the Delver its graves end, the Gaunts stay |
+| Delver | source | keeps away, digs from place to place; opens up to three **open graves** that give a Gaunt every few seconds | Stand in a grave for a second, or a Pouring; with the Delver its graves end, the Gaunts stay |
 | Scrivener | zoner | walks backwards; writes eight letters in a row across your way, 0.2 s each; 0.4 s after the last all go off | Out to the front or back, or stand where the last one will be |
 | Thurifer | presence | slow; a censer goes round him at 3 m, 1.7 s a turn | Close to him it passes overhead |
 | Chorister | support, three together | keep away; while all three sing, none of theirs can die | Any blow silences one for 4 s |
 | The Heap | mini-boss | bones; its armour is its **arms**, two at first, six at most. Whoever falls within 8 m becomes one; each blow of its own costs one | Kill the others away from it. Without arms it runs for 4.5 s and takes 1.6 times the damage |
-| The Choirmaster | mini-boss | on a lectern with wheels, keeps away; the blows of all others land **on his beat**, every 3 s, and only then. Each fourth time he holds his hands up for 2 s | Be elsewhere at the beat. A Toll while his hands go up: 6 s of silence, and the others turn on each other: each hits the nearest, for 35 % of their health. Hit him while he holds: that beat is silent |
+| The Choirmaster | mini-boss | on a lectern with wheels, keeps away; the blows of all others land **on his beat**, every 3 s, and only then. Each fourth time he holds his hands up for 2 s | Be elsewhere at the beat. A Pouring while his hands go up: 6 s of silence, and the others turn on each other: each hits the nearest, for 35 % of their health. Hit him while he holds: that beat is silent |
 
 Animation: `act` says what a body does; `Windup` lasts `windup`, `Strike` `active`, `Recover` `recover`; `Rise` 0.9 s, `Change` 1.6 s.
 
 More keys of a kind: `flies` (no walls, no water), `tinder {secs, speed}` (can be set on fire: faster, sets fire to stubble and its like, and that is its end),
 `fall {secs, times}` (off balance it lies there for so long and takes so many times the damage),
-`startles {attack, hears, fire}` (strikes at nobody; a Toll within `hears`, a fire within `fire` or somebody who drives it makes it do that attack away from there, over friend and foe),
+`startles {attack, hears, fire}` (strikes at nobody; a Pouring within `hears`, a fire within `fire` or somebody who drives it makes it do that attack away from there, over friend and foe),
 `leaps` (over railings and water), `swims` (water carries it nowhere, and it is fast there), `strands` (seconds the ebb throws it off balance for, away from stone), `friend` (on the players' side: nobody can hurt it), `thing` (belongs to the place or to somebody; a group is
 cleared without it), `stump {..}` (what it leaves instead of dying, and what grows from that again), `last` (an attack it does when it dies), `warded` (blows do only this part while one it has called lives), `gaze {reach, secs, slow, guard, most, bursts}` (whom it sees grows a crust of salt, a layer each `secs`: each makes slower and harder to hurt by this part; the last bursts for this part of their health; water washes it off, out of sight it crumbles: `hero.layers()`, `mirror.gazes`), `aloft` (hangs out of reach while the water is high; a Toll brings it down for 5 s), `below` (nothing reaches it but when it is off balance), `tires [n, secs]` (after n attacks it lies there), `moves` (at the highest water it goes somewhere else, at most so far from home), `soaks` (seconds it is helpless when water comes to it; it never walks into any), `counts` (the attack it does when its scales are full: with it, `takes` weighs), `net {..}`, `closes` (a hole: no blow hurts it; standing in it for so many seconds or a Toll ends it), `orbit {radius, size, secs, damage, push}` (goes round it while it is on its feet), `choir` (while so many of these sing in a group, nobody of it dies; a blow silences one for as long as its `fall`). `beat {secs, signs, hushed, part}` (beats time for its group, `beat.rs`: its attacks `signs`, one after the other, each land on a beat, by the clock of the world), `arms {most, first, radius, speed, secs, times}` (its armour is arms; attacks use them with `arms`, negative: gives some, and `needs`). `relic: true` (leaves one for everybody, for certain). `soft` of an attack: while it is announced, blows put off balance so many times as much. `call` with `stalls`: they come out of things of that mesh within 20 m, if there are any (the Choirmaster: `choir_stall`). `call` with `stays`: those called do not end with whoever called them.
 
@@ -109,41 +109,79 @@ cleared without it), `stump {..}` (what it leaves instead of dying, and what gro
 | Gleaner | zoner | on stilts, keeps 3.6-6 m away, drags you in with the rake, sweeps the ring around her | Staggering topples her for 3.2 s; inside the ring is safe |
 | Pressman | bruiser | slow, throws casks that leave slippery must | Don't fight on it: one goes on the way one went |
 | Rookwife | support, shooter | sends four rooks, calls them home through you | The rooks fall at a blow; all end with her |
-| Drover | herdsman | keeps 6 to 12 m away, behind his Straw Cattle | They run away from his whistle, from a fire and from your Toll, 14 m, over everybody. Don't stand on the other side; ring on theirs |
+| Drover | herdsman | keeps 6 to 12 m away, behind his Straw Cattle | They run away from his whistle, from a fire and from your Pouring, 14 m, over everybody. Don't stand on the other side; ring on theirs |
 | Straw Cattle | thing | graze | Harmless until frightened. Nobody has to kill them |
 | Weathercock | shooter | sits on a post, hops to another when it is hurt | Its feathers only fly with the wind. Come from where it blows; every 8 s at the earliest it turns the wind towards you |
-| Windfall | thing | rolls after you, 14 m from its place at most | It only bumps. Struck, it bursts into wasps that follow for 6 s (a Toll scatters them). Fire bakes it. Nobody has to kill it |
+| Windfall | thing | rolls after you, 14 m from its place at most | It only bumps. Struck, it bursts into wasps that follow for 6 s (a Pouring scatters them). Fire bakes it. Nobody has to kill it |
 | Toper | bruiser | reels | Strikes hard, but somewhere, and his friends three times as hard: stand so that they are there |
 | Tatterjack | ambusher | stands among the scarecrows | Find the one that is none, and strike first |
-| The Reeve | lesser boss | each blow takes a tenth of your gold and lays it into his scales; after four he counts for 3 s and rings his own Toll | One good blow or a Toll while he counts, and all of it spills, and a quarter more. If he falls it comes back as well |
+| The Reeve | lesser boss | each blow takes a tenth of your gold and lays it into his scales; after four he counts for 3 s and rings his own Pouring | One good blow or a Pouring while he counts, and all of it spills, and a quarter more. If he falls it comes back as well |
 | Mother Rook | lesser boss | nearly out of reach while one of the four roots of her tree stands (blows do 3 %); branches fall on marks, a wing pushes, rooks come in fours | Cut the four roots: she lies on the ground for 5 s, and fights as a bird until they grow again after 22 s |
 | Salt Saint | zoner | stands, arms open; after the highest water it stands somewhere else | Break its view, or stand in water; the crust also protects, up to the fifth layer |
 | Oarsman | pack | eight in two rows, a boat that is not there | Left row, right row, 1.2 s apart: go through on the off beat, or throw two of them off balance |
-| Buoyman | shooter | hangs from his own bell as high as the water stands, drops weights | Wait for the ebb, or answer with your bell: he comes down for 5 s |
+| Buoyman | shooter | hangs from a cask as high as the water stands, drops weights | Wait for the ebb, or answer with a Pouring: he comes down for 5 s |
 | Wrackman | bruiser | shuffles, throws a rope of weed | It has two ends: dodge, and he is dragged; three blows cut it |
 | The Harbourmaster | lesser boss | thrusts with his keys, opens sluices where you stand | He never walks into water. Turn a wheel while he stands in a dry pool: helpless for 4.5 s |
-| The Eel Father | lesser boss | a wave that bites | After four bites he lies there for 5 s |
+| The Eel Father | lesser boss | a wave that bites | After three bites he lies there for 6 s |
 | Old Harrow | boss | ploughs 16 m, rears and stamps, swings the harrow; calls stooklings; burns in the end | Lure him over his own furrows: he stumbles for 3 s |
 
 (Against more players a boss has 85 % more health, armour and poise for each, strikes more often, calls more helpers and hits 15 % harder for each: each of four should have as much to do as one alone. `a_boss_grows_with_those_who_come`.)
 
 ## hero.json
 
-The same attack format, `damage` being a part of the weapon's power. `chain`: three blows, `skills`: four, `toll`. A blow charges the bell by `charge_hit`,
-a wound by `charge_hurt`; full at 100. `mend`: seconds without a wound, and the part of health that then comes back each second; half of it comes back whenever a group is cleared.
+The same attack format, `damage` being a part of the weapon's power. `chain`: three blows, `skills`: nine to choose from (see "Skills"), `pour`. A blow fills the bowl by `charge_hit`,
+a wound by `charge_hurt`; full at 100. `mend`: seconds without a wound, the part of health that then comes back each second, and up to which part (0.35; at a waystone and in areas without groups all of it).
+
+**The flask** (`flask`, rules in `flask.rs`): `draughts` 3, each `heals` 0.4 of one's health in `secs` 1.2; `sip` 0.6 s at the mouth, walking at `walk` 0.6 of one's speed and striking nothing; `pause` 2.5 s between two. `blow` 0.005 of a draught for each
+blow that lands (hallowed ground 0.3 of that), `foe` 0.02 for each enemy that falls within reach of its experience. Full at a waystone (3 m, nobody after one) and on waking; not when a friend helps one up. Like health and skills it is decided by each player's own
+game at once; the world only tells the friends (`Drink`). What is left is saved (`save.flask`; not there: full), at once with each draught, so leaving the game gives nothing back that the waystone one wakes at would not give.
+A pack fills it by about a quarter of a draught. Nothing in tree, relics or things was built on the healing after a fight: leech, Sap, the Borrowed Shroud, the Lantern of the Drowned, the Last Penny, the Reeve's Scale and Jory's Last Button all heal *in* one, and are
+worth more than before.
 
 **Helping up**: `lift` seconds for one who kneels beside a friend, `lift_many` times as fast with one, two or three. The world counts (`World::help_up`). Light blows (less than 12 % of one's health) don't stop it; heavy ones, a dodge and walking away do, but what was done stays for `lift_grace` seconds and then goes back as slowly as it came.
 In 108 falls in the middle of fights of act 1 (bots, four, middle tier) 80 % got up before, 41 % within ten seconds, and 12 % ended with all four down; now it is 95 %, 73 % and 4 % of 146, after 7 s on the mean instead of 15 (`tests/friends.rs`). A third less damage while kneeling changed nothing in that, so it is not in.
+
+### Skills
+
+`skills` in `hero.json`, the pool: `id` (1 to 9, in saves and messages, never changed), `level`, `text`, `blow` (an attack) and three `ways`, each with `key`, `name`, `text`, `level`, the parts of `blow` that are different (whole parts: a new `own` replaces the old one), and
+`effects` as in the tree that hold while it is in a slot. A skill's `key` is the same in all its variants: whatever tree, relics and charms say `of` it holds for each of them. `growth::forged` makes one as somebody has it; `hero.kit.skills` are the four in the slots.
+`own` is what only skills can do:
+
+| | |
+| --- | --- |
+| `again`, `walk`, `held` | Goes on while it is `active`: falls anew each `again` seconds from where one is and points by then, walking at `walk` of one's speed; with `held` no longer than the button |
+| `gathers [least, most]` | Falls when the button is let go: so many times as hard, from a tap to all of `active` |
+| `trail [every, ahead]` | Leaves its ground ahead meanwhile |
+| `counts` | What one hit counts for bowl, flask and leech; a blow is 1. For everything that hits often |
+| `stops`, `returns` | Shots: they end in the first one, or come back |
+| `follows`, `row`, `later` | Ground that goes along; so many places in a row; comes down so many seconds later |
+| `safe`, `back`, `starts`, `ends` | A dash that nothing hits; away from the target; what bursts where it begins and ends (`ends` also for a lid) |
+| `hauls` | Draws us to the farthest it touches. (`push` below 0 draws them) |
+| `stands {secs, every, reach, damage, many, apart, heals, near, waits, bursts}` | Something that stands there. It strikes nobody who sleeps |
+| `guards {answers, nails, heals, lends, idle}` | No blow and no shot gets through while it is `active`; `heals` and `lends` (power, seconds) come with each that is caught; fire on the ground, clouds and nets do. `idle`: the part of the wait if nothing was caught |
+| `ribbon {secs, keeps, least, most, radius, passes, ties, trips}` | Tied to whoever is nearest to where one points |
+
+**Learning** is only the level: nothing about it is saved but what was looked at. `save.skills`: `slots` (by id, 0: none), `ways` (the chosen variants, also of skills in no slot), `had` (known whatever the level), `seen`. An empty slot takes the first skill that is free (`Save::fill_slots`).
+**Saves up to version 5** had the same four skills from level 1 on: they keep them in their slots, `had` whatever their level is, and know at once what their level gives; that has the mark of new things.
+**Changing** (`Hero::put_skill`, `choose_way`): only if `Hero::may_change`, that is `at_ease` and no boss awake in the area. What is new in a slot has no use ready and its whole wait before it; two that change places keep what they have.
+**What decides what**: a skill, its hits and its wait are decided by the player's own game like everything of the warden; the world gets `Hit`s. Friends get a `Cast` (which skill and variant, how large, how long, how many, tied to whom; `then`: what comes at its end) and the variant in `PlayerState`, for the picture only.
+
+`cargo test --release -p knell-sim --test balance -- --ignored --nocapture` plays each skill and variant alone, and with three of the usual ones, through maps of act 1 (`RUNS`, `ONLY`, `MAPS`, `HOW`).
+Bots who notice slowly and overlook one blow in four, through graveyard, cloister, scriptorium and undercroft, six worlds each: with one of them in the place of the leap (or of its plain self) a map takes from 4 % less to 9 % more time than with the usual four; alone it takes 8 to 32 % more, with none 27 %.
+What a bot does badly looks weaker than it is: the lids (a person sees the blow coming), Parting Earth, Full Hand. Below a difference of 10 % in health lost the numbers say nothing.
 
 ## loot.json
 
 `bases` (slot, one stat that grows with the level), `rarities` (weight, number of affixes, factor for the base), `affixes`, `relics`. `id`s are in people's saves: never change or
 reuse one. Everybody rolls for themselves; `loot` of an enemy is the chance, 1 and more means so many things, the first of them at least hallowed.
-A **relic** is an item of the last rarity with a rule of its own (`effects`, see below).
+Every base falls as often as any other; those with a rule of their own share what the plain ones of their slot have, so that they make nothing else rarer.
+A **relic** is an item of the last rarity with a rule of its own (`effects`, see below), from `from_level` on: 14 from the beginning, four more from level 9, in act 2.
+A **charm** from level 9 on is a base with a small rule: `text` and `effects` on the base itself. Six of them, of fire and wind. A relic never lies on such a base.
 
 ## Acts, and what is in this release
 
 `growth.json`, `acts`: `released` (its areas can be entered; the ways into others are shut, and the boss of the last open area opens the next tier) and `whole` (all of its maps are in the game). Areas and kinds have an `act` (1 if nothing is said). `content.released(act)` tells which figures and sounds have to be there.
+**The switch for an act** is its `released` in `growth.json`. While it is `false` each host refuses to let anybody into its areas (`Content::is_open`: ways, waypoints, saves from later, friends, worlds that go on without their host), and its maps are not played by the tests. A gate with `act` stays shut until that act is released; a person with `before` is there only until then. `--acts` and `--draft` of the client work in debug builds only. `tests/release.rs` proves all this, and that a character saved at the end goes on after the switch.
 `Content::game()` is this release; `Content::everything()` has all ways open, for tests.
 
 **Experience.** Until act 1 is `whole`, levels come as in the short version (`xp.first`, `grow`). From then on `xp.long` counts: `each` for one level, times what the level makes of enemies, and by how far somebody is above the place: `above` [1, 0.6, 0.25, 0.08, 0.02], `below` 1.25. So one map is about one level, and whoever clears everything
@@ -151,19 +189,21 @@ or helps a friend is at most two levels ahead (`nobody_runs_away_from_the_level_
 
 ## growth.json
 
-`tree`: 24 nodes in three branches (`blade`, `bell`, `rose`), one point for each level after the first. `after`: one of these has to be learned before. `at`: column and row in the picture.
-`tiers`: the whole world once more, harder; the next one opens when the last boss falls. `prices`: gold for the smith, forgetting, what things are sold for, room in pack and stash.
+`tree`: 24 nodes in three branches (`blade`, `bowl`, `rose`), one point for each level after the first. `after`: one of these has to be learned before. `at`: column and row in the picture.
+`tiers`: the whole world once more, harder; the next one opens when the last boss falls. `prices`: gold for the smith, forgetting, what things are sold for.
+
+**Bag and stash have no end.** `save.rules` (`SellRule`: `rarities` by number, `slots`, `below` so many levels under one's own, `worse` than what is worn; all of it has to be so) sell what is picked up: `hero.pick(item, free)`, where `free` is false for what one has dropped oneself and for rewards (`ServerMsg::Loot { gift }`). A relic is only meant by a rule that names rarity 4, and what the game does not know by none. Sales, by hand too, are the last 20 in `save.sold`; `save.buy_back(i)` takes one back for what it went for. `tests/bag.rs`.
 
 Nodes and relics have `effects`:
 
 | Effect | |
 | --- | --- |
 | `stat {stat, value}` | As on items |
-| `kit {of, damage, cooldown, time, size, stagger, shots, degrees, charges, lasts, leaves}` | Changes attacks of the hero by `key` (or `toll`) |
+| `kit {of, damage, cooldown, time, size, stagger, shots, degrees, charges, lasts, burns}` | Changes attacks of the hero by `key` (or `pour`): of a skill in whatever slot and in whatever variant. `lasts` and `burns`: seconds more of the ground it leaves, and what its wounds are multiplied with |
 | `when {on, of, chance, every, nth, below, do}` | When this happens, that is done |
 
-`on`: `falls` (a blow comes down), `lands` (it hits somebody), `crits`, `kills`, `dodges`, `evades` (a dodge that saved us), `tolls`, `hurt`. `of`: only these attacks; `ground` is hallowed ground.
-`do`: `blast`, `shots`, `grow` (hallowed ground), `bloom` (all hallowed ground bursts), `bleed`, `chime` (a small bell), `heal`, `charge` (the bell), `cool` (cooldowns), `boost`, `spark` (sets fire to stubble).
+`on`: `falls` (a blow comes down), `lands` (it hits somebody), `crits`, `kills`, `dodges`, `evades` (a dodge that saved us), `pours`, `hurt`. `of`: only these attacks; `ground` is hallowed ground.
+`do`: `blast`, `shots`, `grow` (hallowed ground), `bloom` (all hallowed ground bursts), `bleed`, `splash` (a little of the bowl), `heal`, `charge` (the bowl), `cool` (cooldowns), `boost`, `spark` (sets fire to stubble).
 What a rule does sets off no other rule, except by killing. The tests refuse a node or relic that changes nothing in a fight.
 
 ## An area
@@ -176,7 +216,7 @@ What a rule does sets off no other rule, except by killing. The tests refuse a n
 | `waypoints` | Places to come back to; open once somebody has been within 4.5 m. At most 32 |
 | `gates` | A wall until the groups in `after` are cleared. At most 32 gates and 32 groups; the order is on the wire |
 | `groups` | `zone` (x, z, radius) wakes them; they stand there from 15 m farther. `waves`: the next comes when `left` or fewer are alive. `buried`: under the ground until then. `posed`, `lit`: see above. `rest`: where one wakes after it has been cleared |
-| `exits` | To another area, by key. One that does not exist stays shut |
+| `exits` | To another area, by key. One that does not exist stays shut. `door` (x1, z1, x2, z2, thickness; in a recipe beside `arrive`, on the finished map): solid for everybody at all times, drawn as piers and leaves (`view/ways.rs`); a press before it leads on, or says in one line what is missing (`logic/ways.rs`; words of its own: the text `act1/shut_<area>_<key>`). Every exit of act 1 has one, but for the lift |
 | `rails` | Stop feet, but no shots and no eyes, like `water` |
 | `tide {low, rise, high, fall}` | Seconds of each. It goes by the clock of the world, plus what was added by those who call the water |
 | `flats` | `{shape, without, wade, deep}`: ground the tide comes over. From level `wade` (0 to 1) on one wades (0.66 as fast), from `deep` on one swims (0.4), and a current of 4.6 m/s carries everybody to the nearest shore. Never a wall. `without`: stone that stands out |
@@ -187,21 +227,45 @@ What a rule does sets off no other rule, except by killing. The tests refuse a n
 | `gates` with `lever {at, radius, hold, shut, again}` | Open, until somebody has stood at `at` for `hold` seconds: then shut for `shut` seconds, and after `again` more it can be used once more. Whoever stands in it is put beside it. In the mill the bit of the gate in `area.open` says whether the wheel turns |
 | `gates` with `pool` | A sluice: it stops nobody; while it is shut (by its `lever`, or by the strike `sluice {}`, which fills the pool at its target) this shape stands under water, and one wades |
 | `side` | A side place (`root_cellar`): in the order of the areas it lies before the one it is entered from, has no fire of its own and is no step of the act |
-| `events` | `points` with a `radius` have to be full all at the same time: by standing there (`hold` seconds for one; more are faster), or by Tolls (`toll`: the part each fills; a peal fills it). `keep`: how long a full one stays full. `dry`: only while the ground is. `high`: only while the water is high. `waves` come against it. `loot`, `gold` for everybody there |
+| `events` | `points` with a `radius` have to be full all at the same time: by standing there (`hold` seconds for one; more are faster), or by Pourings (`pour`: the part each fills; a Feast fills it). `keep`: how long a full one stays full. `dry`: only while the ground is. `high`: only while the water is high. `waves` come against it. `loot`, `gold` for everybody there |
 | `events`, what they are worth | Each wave of an event gives experience and things once, however often it begins anew; of a `defend` only the first one does. So nobody farms a defence |
-| `events`, more | One thing each: `hold` or `toll` (above); `carry {to, secs}` (the thing lies at the first point; full hands, a dodge or a wound drops it, after `secs` it is back there; 0: no hurry); `lead {foe, to, near, ahead}` (a figure with `friend`: goes while somebody is within `near`; `ahead`: it knows the way and waits, else it follows; it cowers from enemies and never dies); `outrun {to, speed, wait, load, fire}` (comes from the first point along the way to `to`; whoever is caught is put 7 m ahead for a tenth of their health; `load`: somebody has to be carried, whoever is nearest has them on their back and cannot strike, and nobody can lose them; `fire`: what comes is a fire, and what can burn so far around its front does); `defend` (seconds; `waves` come again and again; a point that is lost begins anew); `choose` (so many answers; the host decides) |
+| `events`, more | One thing each: `hold` or `pour` (above); `carry {to, secs}` (the thing lies at the first point; full hands, a dodge or a wound drops it, after `secs` it is back there; 0: no hurry); `lead {foe, to, near, ahead}` (a figure with `friend`: goes while somebody is within `near`; `ahead`: it knows the way and waits, else it follows; it cowers from enemies and never dies); `outrun {to, speed, wait, load, fire}` (comes from the first point along the way to `to`; whoever is caught is put 7 m ahead for a tenth of their health; `load`: somebody has to be carried, whoever is nearest has them on their back and cannot strike, and nobody can lose them; `fire`: what comes is a fire, and what can burn so far around its front does); `defend` (seconds; `waves` come again and again; a point that is lost begins anew; each time it was lost it has to be held a fifth less long, down to two fifths, and from the third try on one wave comes after the other); `choose` (so many answers; the host decides) |
 | `events`: `story`, `after` | `story`: stays done, is saved with the character (`area/event`), counts in `after` of gates and exits like a group. `after`: what has to be done before: events or groups here, or `area/event`. `fire` (of a `carry`): when it is there it sets fire to what can burn so far around. **None can get stuck:** whatever goes wrong begins again close by. `crates/sim/tests/errands.rs` tries each kind alone, with four, with people coming and going, without the host, and done badly |
 | `waves`: `unless` | They do not come if one of these was done, or answered so: `rowanfall/house_1=2` (whoever was fed does not stand in the way at the hill) |
-| `finds` | Things that lie around, at most 128: `chest` (things and gold for everybody near), `pot` (breaks at a blow), `gold`, `shrine` (half the health back, a full bell, 45 s of strength for those within 9 m), `note` (`text`: key of a text). `after` as for gates. Each once |
+| `finds` | Things that lie around, at most 128: `chest` (things and gold for everybody near), `pot` (breaks at a blow), `gold`, `shrine` (half the health back, a full bowl, 45 s of strength for those within 9 m), `note` (`text`: key of a text). `after` as for gates. Each once |
 | `people` | who talks: `who` (figure; of several of the same kind only the nearest is there), `at`, `yaw`, `after`, `until` (groups or events here, or `area/event`; `book=2`: if the second answer was given), `does` (`smith`, `stash`), `says`: `text`, `hint` (what to press), `after`, `fallen` (only after one was struck down here); the last one that is due is said. The world knows nothing of them, so nothing can depend on them |
-| `hums` | fill the bells of all near: `at`, `radius`, `charge` a second (of 100), `until` |
+| `hums` | fill the bowls of all near: `at`, `radius`, `charge` a second (of 100), `until` |
 | `topples` | walls that creak and come down once on whoever comes near: `at` (middle of the foot), `turn` (0: to the south, 90: to the east), `many` parts of 2.25 m, `wait` seconds until they fall (0.55 s more until they hit), `near`, `damage` (twice that for enemies). They reach 3.4 m, then lie there and block: gate bits after those of the roots, open while they stand. The content is refused if anything could be cut off by them (`topple.rs`; the picture: `view/topple.rs`) |
 | `danger` | how hard enemies and dangers hit here, compared with others of their level (1). It evens out which enemies a map has: many slow strikes hurt less than many quick ones. It is not there for what one wears; the map tool measures it |
 | `sturdy` | how much its enemies stand, compared with others of their level (1): so many times the health. From the second act on, those who play have grown faster than their level says |
+| `helpers` | kinds that want an answer: against three players or more one of them comes with each wave that has none and no boss |
 | `waypoints`, more | `after`: does not burn before. In maps with packs one gets up at the last fire one has been at |
 | `events`, more | `gives`: a thing for this slot for certain, besides `loot`. `side`: nobody has to. `options`: the answers of `choose`, as texts. A point with nobody near stays full for its `keep` if no waves come. `name` and `text` may be keys of texts |
 | `groups`, more | `side`: nobody has to clear it. `sight`: how far they see before they are awake, as part of what their kind sees. `walks`: places they go round to until they see somebody. `pack`: they gather out of reach first, up to 2.6 s, on two sides and with one or two behind, then come together; one pack in eight calls the nearest one (`ServerMsg::Called`). In all maps no more wake while 12 + 7 for each player are awake; the last pack may go beyond that. `ground`, `new`: for the check of variety only |
 | `hazards` | With `cloud` and `vents`: a cloud from one of these places. Else: something that comes down near players in `zone`, `every` so many seconds. Enemies are hurt by it, too. `during`: only while this event runs. `sets_fire`; or `gust {metres, secs}`: wind that pushes everybody in the zone who has nothing solid within 2.6 m on the side it comes from |
+
+### Things that break (`breaks.json`, `crates/sim/src/breaks.rs`)
+
+A prop with `"breaks": "crate"` is a thing of that kind: solid like every prop until it is broken, then in nobody's way. At most 256 in an area. Act 1 only, so far.
+**What it is made of says whether it breaks**: wood, clay, straw, cloth and wax do, everywhere in the act; stone and iron hold, but for small gravestones with a crack that one can see.
+
+| Of a kind | |
+| --- | --- |
+| `blows` | so many it holds. One that throws somebody off balance (`stagger` 12 and more: the third of the chain, most skills), and every blast, ring and wave of an enemy, counts twice; a charge bursts everything |
+| `light` | whoever dodges into it bursts it |
+| `holds` | how often something is in it, compared with `gold`, `broth` and `thing`; without it: never |
+| `does` | `falls`: 0.3 s after the last blow it comes down 1.3 m farther on, the way it was struck, on enemies within 1.25 m (34 at level 1, throws them off balance). Players are never hurt by it. `oil`: is on fire. `hay`: catches fire from what burns beside it. `dark`: its light goes out |
+
+- **Fire** (`fire`): a warning on the floor for 0.6 s, then 2.5 s of flames, 1.5 m round. A player loses 4 health each half second (at level 1, `danger` counts), an enemy 5 % of its own, bosses nothing. The jar of oil shows it before:
+  a flame burns at its mouth. `fair.rs` counts such a fire as what is on its way.
+- **Who breaks**: blows, skills, shots, bursts of rules and dodges of players; blows, shots, leaps and charges of enemies; what falls from above; the Pouring within 0.6 of its radius, one blow. A shot goes on through what it has broken and
+  ends at what still stands.
+- **Little is in them**, and for each player their own, whoever broke it and wherever they are in the area. For each thing with `holds` 1: 16 % a little gold (0.9 at level 1, growing as all gold does), 10 % 0.05 to 0.1 of a draught of broth, 0.6 % a thing.
+  Measured: everything of 240 crates is some 37 gold and 1.7 draughts; a map has 78 to 249 things, most with less in them. One fight gives more than smashing a whole map.
+- **How hard the act is has stayed**: part of their health lost for each pack, mean of eight runs, without them and with them (`knell-maps <map> --cost`): Lych Lane 5 and 5 % alone, 5 and 5 % with four; Almonry 8, 8 and 6, 8; graveyard 13, 15 and 11, 11;
+  cloister 13, 12 and 10, 8; scriptorium 11, 12 and 15, 15; undercroft 14, 14 and 11, 14; belfry 18, 19 and 20, 19. (The heaps have moved a little since.)
+- Whole again only when the place begins anew: after everybody was down, or in another night. Nothing of it is saved.
+- **Never**: what stands beside a waystone, a door, a gate, somebody who talks, a place of an errand, a find. `crates/sim/tests/breaks.rs` looks at all areas for that, and that nobody is shut in or gets stuck, whatever is broken.
 
 Doors should be 3 m wide or more: large enemies have to get through. The Cloister: lychgate (start) - arcade - garth, a square with a
 well - down to the round ossuary, where they rise around you - refectory, a hall with columns - up the stair to the bell walk with falling masonry - court of the Wheelbearer.
@@ -227,14 +291,14 @@ channels at low tide float at high tide: so every state of the water shuts one w
 | **Shallow Twin** | your own outline in wet glass, upside-down hood | does your steps mirrored: you go left, it goes right | does nothing by itself; **answers** each of your blows with one of its own | Steer it with your feet; strike, then step |
 | **Strandling** | long drowned swimmer, hair like weed, no legs to speak of | fast and nearly unseen in water; lies gasping on dry ground | drags at the feet at every shore while the water is high | Time is a weapon: wait for the ebb |
 
-**The Tidewife** (boss): three men tall, ribs of a ship under a skirt of nets, a bell buoy where the head should be, an anchor on a chain. The chapel floor is a basin with four stone islands. **She calls
+**The Tidewife** (boss): three men tall, ribs of a ship under a skirt of nets, a ship's copper where the head should be, its lid half open, an anchor on a chain. The chapel floor is a basin with four stone islands. **She calls
 the water.** Low: she wades heavily, swings the anchor, and drags it back through the line it has drawn. High: she dives and circles the islands, throws up spouts under your feet and sends a wave across
 that one meets on another island or with a dodge. When the ebb takes her by surprise she lies stranded: that is the time to hit her. Each phase the water changes faster; in the last one it no longer goes quite away.
 
 **Way through** (the groups in `saltmere.json`): landing - causeway - saltern; quay to the east; the sands between them, which only the ebb leaves dry, with a sandbank and a boat; the nave of the chapel - its gate opens when saltern, quay
 and nave are cleared - the basin. The sands need not be cleared for the gate.
 
-**Things** (new meshes): `causeway_stone`, `groyne`, `raft` (3 x 6 m), `mooring_post`, `boat_wreck`, `chapel_pillar`, `tide_bell` (rings at the turn), `eel_rack`, `salt_pan`, `lamp_post`, `creel` (is an enemy that stands still).
+**Things** (new meshes): `causeway_stone`, `groyne`, `raft` (3 x 6 m), `mooring_post`, `boat_wreck`, `chapel_pillar`, `tide_bowl` (each flood fills it), `eel_rack`, `salt_pan`, `lamp_post`, `creel` (is an enemy that stands still).
 
 # The Vetch Glasshouse (area 4)
 
@@ -419,7 +483,7 @@ Undertower, that nobody has cast and that the eighth rope belongs to.
 # Elites and events
 
 A rare elite carries one of three **burdens**, which change how it fights; each shows by a thing it wears:
-**echoing** (a cracked bell mouth on the back): each of its attacks falls a second time on the same place, 0.9 s later. **Bellbound** (a bell on a chain round the neck): while it stands, blows throw nobody near it off balance; but a Toll
+**echoing** (a cracked bell mouth on the back): each of its attacks falls a second time on the same place, 0.9 s later and half as hard. **Gorged** (`gorged`; still drawn with a bell on a chain round the neck): while it stands, blows throw nobody near it off balance; but a Pouring
 that reaches it throws down all of them. **Candlebound** (a candle on the head): when it dies the candle stays; if nobody snuffs it within 5 s, the enemy stands up again with half its health.
 
 A burden comes by chance (3 %, and 1.2 % more in each tier) to those of `more` groups who have at least 60 health and can walk; `"burden": "echoing"` in a wave sets one. It is drawn by `snap.burden`.
@@ -428,7 +492,7 @@ One **event** in each area, not needed for anything, with good loot for everybod
 
 | Area | Event | Alone | Together |
 | --- | --- | --- | --- |
-| Cloister | *The Mute Bell*: the great bell on the bell walk wants to sound; the dead come to stop it | three Tolls at it, one after the other, before it falls silent again | one peal |
+| Cloister | *The Mute Bell*: the great bell on the bell walk wants to sound; the dead come to stop it | three Pourings beside it, one after the other, before it falls silent again | one Feast |
 | Rowanfall | *Three Fires*: three braziers around the stubble field have to burn at once, and go out after a while | run | one each |
 | Saltmere | *The Ferryman's Rope*: a boat is stuck in the sand; haul while it is dry | two ebbs | the more hands the faster |
 | Glasshouse | *The Night Flower*: four buds open to whoever stands by them, and close again | run in the right order | one each |
@@ -444,7 +508,7 @@ and sees the second 0.3 s after it was announced has to have a way out of both. 
 ## Texts: `godot/text/<act>.json`
 
 All that is said and read in an act, in one file, ready to be translated: key -> `who` (empty: a thing, or what one sees) and `text`. Written `act1/osk_meets` in the data; every key is checked. Keys never change once released: characters remember what they have heard by them.
-In hints `{toll}`, `{tree}`, `{use}`, `{dodge}`, `{strike}` stand for the button of the device in use. Said with enemies near: two short sentences at most.
+In hints `{pour}`, `{tree}`, `{use}`, `{dodge}`, `{strike}` stand for the button of the device in use. Said with enemies near: two short sentences at most.
 
 ## Always a way out (`fair.rs`)
 
@@ -460,7 +524,43 @@ Before an enemy announces a blow, the world looks at whether everybody within 24
 | 0.45 s | 12 %, 26 %, 2.7 | 11 %, 14 %, 0 |
 | 0.6 s | 16 %, 31 %, 3.3 | 17 %, 19 %, 0 |
 
-So gentle needs no longer announcements: less damage is enough. (A bot is slow here, but never clumsy.)
+So gentle needs no longer announcements: less damage is enough. (A bot is slow here, but never clumsy. Gentle was 60 % of the damage then; now it is 25 %.)
+
+**Somebody who never dodges** is stuck at bosses on normal: 60 tries and more. That is what the offer is for (`hero.struggles`, `NETWORK.md`). `a_careless_bot_falls_and_gets_there` plays on normal, takes it when the game makes it, may fall 1.2 times a map in all (it is 0.5), and has to get past every boss in three tries after that. In 48 fights each on gentle one alone needed more than three tries at Mother Rook once, four together never.
+
+**Packs for four.** In 0.1.2 a pack cost each of four about 40 % of what it cost one alone. Two things were behind that: four who strike at once kept every enemy off its feet, and killed it before its first blow. More enemies *alone* made it easier still.
+Now with each further player there are 50 % more of them (`MORE` in `run.rs`), each with 85 % more health (`STURDY`), twice as hard to throw off balance as for one alone, and so on (`STEADY` in `foe.rs`), and with 70 % shorter pauses (`PACKED`). There is always a way out
+as before, and no single blow is harder. Experience, gold and things grow as if there were only 30 % more (`PAID`). `a_pack_is_as_hard_for_four_as_for_one` holds it, on average over maps and worlds.
+
+Health lost to a pack, by each, in per cent (0.45 s slow; before: 16 worlds, after: 12):
+
+| | alone: before, after | two | three | four | draughts alone, left before the boss |
+| --- | --- | --- | --- | --- | --- |
+| lych_lane | 6, 5 | 3, 7 | 3, 6 | 2, 6 | 0.8, 2.9 |
+| almonry | 9, 9 | 6, 10 | 4, 10 | 3, 10 | 1.2, 2.8 |
+| graveyard | 15, 13 | 8, 15 | 6, 13 | 5, 11 | 1.8, 2.8 |
+| cloister | 13, 13 | 8, 14 | 6, 11 | 5, 10 | 1.7, 2.6 |
+| scriptorium | 12, 13 | 8, 14 | 6, 9 | 5, 11 | 1.6, 2.7 |
+| undercroft | 10, 8 | 8, 14 | 8, 11 | 6, 12 | 1.2, 2.7 |
+| high_table | 15, 13 | 7, 10 | 7, 9 | 6, 10 | 0.8, 2.9 |
+| mean | 11.4, 10.6 | 6.9, 12.0 | 5.7, 9.9 | 4.6, 10.0 | |
+
+How long a boss of act 1 takes, before and after (0.45 s slow, 16 fights each, `how_often_a_boss_is_tried`): the Heap alone 28 s and 28 s, for four 25 s and 28 s; the Choirmaster 39 and 39, for four 38 and 38; the Wheelbearer 49 and 48, for four 44 and 46.
+
+Drawn from `WHO=1:450,4:450 MAP=almonry RUNS=12 cargo test --release -p knell-sim --test slow how_each -- --ignored --nocapture`.
+
+## How hard one blow may be (`hits.rs`)
+
+As a part of the full health of somebody who has just come to that map, dressed in the best of 14 finds from the level before. `no_single_blow_is_too_hard` holds every enemy of the release to it, new ones too:
+
+| | at most |
+| --- | --- |
+| ordinary enemy, warned less than 0.9 s | 25 % |
+| ordinary enemy, warned 0.9 s and more | 45 % |
+| elite (1.35 times), lesser boss, also against four | 60 % |
+| boss with a cup, also against four | 75 % |
+
+Nobody ordinary, elite or not, kills whoever is dressed worse than 85 of 100. On later nights light blows do not either. `cargo test --release -p knell-sim --test hits -- --nocapture` shows the hardest of each map, `ALL=1` all, `TIER=4` those of the fifth night. So the way to more pressure is not `danger` but more and quicker small blows: cooldowns, `GAP`, `helpers`, `sturdy`.
 
 ## How enemies grow
 
@@ -474,5 +574,5 @@ So gentle needs no longer announcements: less damage is enough. (A bot is slow h
 | 4 to 25 | +23 % | +54 % | better things of the same slots, and the tree |
 
 - So enemies above level 4 have 1 % more damage and 2.2 % more health for each level (at 25: 1.21 and 1.46 times), and the two stay together. The first rise is left as it is: that is what the first hour feels like.
-- **`danger` of an area need not rise from act to act.** Differences between maps come from *which* enemies stand there: slow, heavy blows are avoided more often than quick, small ones. In act 1 the factors go from 0.75 (`lych_lane`) to 1.9 (`undercroft`), only to bring the loss a pack to 7 to 23 %.
+- **`danger` of an area need not rise from act to act.** Differences between maps come from *which* enemies stand there: slow, heavy blows are avoided more often than quick, small ones. In acts 1 and 2 the factors go from 0.8 to 1.75; more than that, and single blows are too hard.
 - Measured up to level 25 only. **Whatever gives power after that (mastery, relics, runes) has to be measured in the same test before `foes` is trusted for acts 4 to 7**: raise its last level, and look whether one straight line still fits.

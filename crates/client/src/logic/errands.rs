@@ -80,13 +80,13 @@ mod tests {
     #[test]
     fn the_time_for_the_frames_is_told_wherever_one_is() {
         let c = Content::game().unwrap();
-        let area = c.area_by_key("belfry_court").unwrap();
-        let i = area.def.event("frames").unwrap();
+        let area = c.area_by_key("high_table").unwrap();
+        let i = area.def.event("trestles").unwrap();
         let mut m = Mirror::default();
         m.area.area = area.def.id;
         let far = v2(-500.0, 0.0);
         assert_eq!(task(&c, &m, PlayerId(0), far), None);
-        // One rings: everybody in the area is told by the world.
+        // One begins it: everybody in the area is told by the world.
         m.events = vec![(EventState::Waiting, vec![]); area.def.events.len()];
         m.events[i] = (EventState::Running, vec![1.0, 0.0, 0.0]);
         let one = knell_sim::Errand {

@@ -117,6 +117,7 @@
   ],
   "hazards": [],
   "hums": [],
+  "helpers": ["creelman"],
   "id": 30,
   "key": "dunes",
   "level": 17,

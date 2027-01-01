@@ -174,7 +174,10 @@ impl Fx {
             let d = V3::new(a.sin(), 0.0, a.cos());
             let at = p + d * mid;
             let off = at - self.centre;
-            if off.x.abs() > 8.6 || off.z.abs() > 9.0 || self.breaking >= PIECES {
+            if off.x.abs() > self.half.0 + 1.6
+                || off.z.abs() > self.half.1 + 2.9
+                || self.breaking >= PIECES
+            {
                 continue;
             }
             if self.breaker.len() <= self.breaking {
@@ -196,7 +199,7 @@ impl Fx {
         if self.rng.unit() < 0.6 {
             let a = self.rng.range(0.0, std::f32::consts::TAU);
             let at = p + V3::new(a.sin(), 0.0, a.cos()) * (mid - width * 0.8);
-            if (at - self.centre).length() < 9.0 {
+            if (at - self.centre).length() < self.half.0 + 2.0 {
                 self.splash(at, 4, 0.4, 1.6);
             }
         }
@@ -254,8 +257,8 @@ impl Fx {
         self.nets = nets;
     }
 
-    /// Drops and foam fly up: how many, how far out, how high.
-    pub fn splash(&mut self, p: V3, n: usize, r: f32, up: f32) {
+    /// Water slops over, high above any water: only its drops.
+    fn slops(&mut self, p: V3, n: usize, r: f32, up: f32) {
         let (rain, white) = (self.a.ramp.rain, self.a.ramp.white);
         for i in 0..n {
             let b = self.rng.ball();
@@ -282,6 +285,11 @@ impl Fx {
                 look,
             );
         }
+    }
+    /// Drops and foam fly up: how many, how far out, how high.
+    pub fn splash(&mut self, p: V3, n: usize, r: f32, up: f32) {
+        self.slops(p, n, r, up);
+        let (rain, white) = (self.a.ramp.rain, self.a.ramp.white);
         for _ in 0..2 + n / 6 {
             let b = self.rng.ball();
             let at = p + V3::new(b.x, 0.0, b.z) * r + V3::new(0.0, 0.05, 0.0);
@@ -358,10 +366,9 @@ impl Fx {
                 self.furrow(p + fwd * (l - 0.4), p + fwd * 2.0, 0.55, 0.32, 0.0);
                 self.sand(p + fwd * (l * 0.6), 14, 3.4);
             }
-            Cue::Toll => {
+            Cue::Call => {
                 let h = f.bone(super::super::clips::Bone::Head).origin;
-                self.rays(h, 12, 0.6, 1.9, 1.6, r.bronze, 0.35);
-                self.twinkle(h, 8, 0.8, r.gold);
+                self.slops(h, 26, 0.9, 3.4);
             }
             _ => return false,
         }

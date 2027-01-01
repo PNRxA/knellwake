@@ -1,0 +1,41 @@
+{
+  "id": 34,
+  "act": 3,
+  "key": "captains_cabin",
+  "name": "The Captain's Cabin",
+  "line": "Dry for as long as she held her breath.",
+  "level": 20,
+  "side": true,
+  "danger": 2.2,
+  "start": [7, 10],
+  "walk": [
+    {"poly": [[0, 2], [2, 0], [12, 0], [14, 2], [14, 9], [0, 9]]},
+    {"poly": [[5, 8], [9, 8], [9, 13], [5, 13]]}
+  ],
+  "tide": {"low": 40, "rise": 10, "high": 24, "fall": 10},
+  "flats": [
+    {"shape": {"poly": [[0, 0], [14, 0], [14, 9], [0, 9]]}, "wade": 0.15, "deep": 9}
+  ],
+  "props": [
+    {"mesh": "stern_window", "at": [7, 0.7], "r": 0.4, "to": [2.4, 0], "mid": true},
+    {"mesh": "chart_table", "at": [7, 4], "r": 0.6, "to": [0.8, 0], "mid": true},
+    {"mesh": "sea_chest", "at": [2, 3], "r": 0.6},
+    {"mesh": "bunk", "at": [12.4, 4.4], "r": 0.4, "yaw": 90, "to": [0.9, 0], "mid": true},
+    {"mesh": "coat_hooks", "at": [2.2, 7.6], "r": 0.3}
+  ],
+  "waypoints": [],
+  "groups": [],
+  "events": [
+    {"key": "names", "name": "act3/names", "text": "act3/names_do", "points": [[11, 1.8]], "radius": 1.4, "hold": 3, "keep": 9999, "story": true, "side": true, "gold": 20},
+    {"key": "chest", "name": "act3/cabin", "text": "act3/cabin_do", "points": [[3.2, 3.6]], "radius": 1.4, "hold": 2.5, "dry": true, "keep": 9999, "story": true, "side": true, "gives": "weapon", "gold": 70, "loot": 1}
+  ],
+  "people": [
+    {"who": "sign", "at": [7, 2], "yaw": 180, "says": [{"text": "act3/cabin_window"}]}
+  ],
+  "finds": [
+    {"kind": "gold", "at": [13, 8]}
+  ],
+  "exits": [
+    {"at": [7, 12.4, 1.2], "to": "wreck_field", "arrive": [152, 171.4]}
+  ]
+}

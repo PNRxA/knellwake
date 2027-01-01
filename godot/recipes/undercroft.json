@@ -3,7 +3,7 @@
   "key": "undercroft",
   "name": "The Undercroft",
   "line": "Follow the lantern.",
-  "level": 6, "danger": 1.9,
+  "level": 6, "danger": 1.3,
   "pieces": "act1",
   "seed": 3,
   "secs": [150, 600],
@@ -16,7 +16,7 @@
     {"key": "tombs", "piece": "tomb_rows", "near": [0.2, 0.75], "way": true, "fire": true},
     {"key": "sunk", "piece": "sunk_vault", "near": [0.5, 0.62], "way": true},
     {"key": "choir", "piece": "choir", "near": [0.74, 0.36], "way": true, "fire": true},
-    {"key": "stair", "piece": "belfry_stair", "near": [0.92, 0.12], "way": true, "fire": true},
+    {"key": "stair", "piece": "kitchen_stair", "near": [0.92, 0.12], "way": true, "fire": true},
     {"key": "wine", "piece": "wine_cellar", "near": [0.8, 0.86]},
     {"key": "candles", "piece": "candle_vault", "near": [0.5, 0.12]},
     {"key": "cells", "piece": "novice_cells"}
@@ -43,7 +43,7 @@
     {"key": "lantern", "name": "act1/lantern", "text": "act1/lantern_do", "place": "foot", "radius": 2.4, "keep": 9999, "story": true, "gold": 20, "lead": {"foe": "grey_cloak", "to": "tombs", "near": 11, "ahead": true}},
     {"key": "wat", "side": true, "name": "act1/wat", "text": "act1/wat_do", "place": "candles", "radius": 2.4, "keep": 9999, "story": true, "choose": 2, "options": ["act1/wat_end", "act1/wat_leave"], "gives": "charm", "gold": 25},
     {"key": "novice", "side": true, "name": "act1/novice_4", "text": "act1/lead_him", "place": "cells", "radius": 2.4, "keep": 9999, "story": true, "loot": 1, "gold": 35, "lead": {"foe": "novice_free", "to": "choir", "near": 8}},
-    {"key": "rope", "side": true, "name": "act1/rope", "text": "act1/rope_do", "place": ["wine", "sunk", "nave", "tombs"], "radius": 1.6, "hold": 0.3, "keep": 9999, "story": true, "loot": 1, "gold": 25}
+    {"key": "hoist", "side": true, "name": "act1/hoist", "text": "act1/hoist_do", "place": ["wine", "sunk", "nave", "tombs"], "radius": 1.6, "hold": 0.3, "keep": 9999, "story": true, "loot": 1, "gold": 25}
   ],
   "people": [
     {"who": "osk", "place": "foot", "by": [-4, -1], "yaw": 40, "says": [{"text": "act1/osk_crypt"}, {"text": "act1/osk_fell", "fallen": true}]},
@@ -58,10 +58,11 @@
   ],
   "finds": {"chest": 8, "shrine": 2, "note": 5, "gold": 9, "pot": 16},
   "notes": ["act1/cr_1", "act1/cr_2", "act1/cr_3", "act1/cr_4", "act1/cr_5"],
+  "breaks": {"sets": ["jars", "candles", "stack", "crates", "oil_barrel", "sacks", "shelf"], "each": [4, 7]},
   "ways": [
-    {"place": "foot", "to": "scriptorium", "arrive": [156, 19.5]},
-    {"place": "stair", "to": "belfry_court", "arrive": [98, 160], "after": ["choirmaster", "last", "lantern"]},
-    {"place": "stair", "to": "gatehouse", "arrive": [8, 3], "after": ["rope"]}
+    {"place": "foot", "to": "scriptorium", "door": [21.8, 10.4, 26.2, 10.4, 0.8], "arrive": [156, 19.5]},
+    {"place": "stair", "to": "high_table", "door": [169.2, 14, 174.8, 14, 0.8], "arrive": [98, 160], "after": ["choirmaster", "last", "lantern"]},
+    {"place": "stair", "to": "gatehouse", "arrive": [8, 3], "after": ["hoist"]}
   ],
   "art": {"wetness": 0.05, "indoors": true, "dark": true, "fog": {"inner": 2.4, "outer": 0.1, "amount": 1.0}}
 }

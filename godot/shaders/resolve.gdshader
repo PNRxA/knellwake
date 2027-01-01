@@ -12,6 +12,7 @@ uniform sampler2DArray squares : filter_nearest, repeat_disable; uniform sampler
 uniform sampler2D tiles : filter_nearest, repeat_disable;  // two texels per tile: 8 light numbers, 255 = none
 uniform sampler2D lights : filter_nearest, repeat_disable; // column = light; row 0 xyz radius, row 1 strength kind bodies -, rows 2.. bodies xz radius height
 uniform vec4 rect;
+uniform vec4 bank = vec4(0.0);   // by day: a bank of sea fog behind a way that is shut: middle, half its width, the line it ends at, how far it goes back
 uniform vec3 moon_dir = vec3(-0.42, 0.78, -0.46);
 uniform vec3 moon_tint = vec3(0.66, 0.92, 1.08);
 uniform vec3 fog_color = vec3(0.150, 0.205, 0.290);
@@ -29,6 +30,7 @@ uniform bool reflections = true;
 uniform bool shafts = true;
 uniform bool hero_line = false; // accessibility: a pale line round wardens
 uniform vec3 hero_shape = vec3(1.0, 0.36, 0.27); // line and dots of the local warden behind others
+uniform float own_line = 0.0;   // how pale the line round the local warden is at night, 0..1
 uniform bool review = false;    // review: red = the local warden, covered or not; green = lines of a warning; blue = class / 32
 uniform bool unlined = false;   // review: without the lines that keep the local warden visible, to see that the check notices
 uniform bool count = false;     // review: brightness = texture reads / 256
@@ -50,18 +52,19 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 	ivec2 mx = ivec2(vs) - 1; rc++; vec3 c = texelFetch(scr, p, 0).rgb; float id = floor(c.r + 0.5); cls = floor(id / 64.0); float ramp = mod(id, 64.0) + 64.0 * floor(c.g / 8.0), lv = mod(c.g, 8.0); float bb = floor(c.b + 0.5), sub = floor(bb / 16.0), fl = mod(bb, 16.0);
 	rc++; float d0 = texelFetch(dep, p, 0).r; vec4 v = ip * vec4((vec2(p) + 0.5) / vs * 2.0 - 1.0, d0, 1.0); v.xyz /= v.w; bool thr = cls == 1.0 && sub == 127.0; if (thr) { v.z -= THROUGH; sub = 126.0; } float z = -v.z; zz = z; wp = (iv * vec4(v.xyz, 1.0)).xyz; wp.y /= YS; lit = 0;
 	bool ground = cls < 0.5; wet = ground ? floor(fl / 4.0) : 0.0; float open_ = ground ? mod(fl, 4.0) : 1.0; if (ground) fl = 0.0; if (cls == 13.0 && fl == 4.0) fl = 0.0;      // (4: it gives way, see figure.gdshader)
-	bool line = false; float lramp = 0.0, lcls = 0.0, best = 1e9, inner = 0.0, rim = 0.0; bool glass = cls == 14.0; bool fx = cls == 10.0 || cls == 11.0 || glass; int near = 0;
+	bool line = false; float lramp = 0.0, lcls = 0.0, lsub = 0.0, best = 1e9, inner = 0.0, rim = 0.0; bool glass = cls == 14.0; bool fx = cls == 10.0 || cls == 11.0 || glass; int near = 0;
 	if (!fx) {
 		ivec2 of[4] = { ivec2(-1, 0), ivec2(0, -1), ivec2(1, 0), ivec2(0, 1) };
 		for (int i = 0; i < 4; i++) {
-			ivec2 q = clamp(p + of[i], ivec2(0), mx); rc++; vec3 nc = texelFetch(scr, q, 0).rgb; float nid = floor(nc.r + 0.5), ng = floor(nid / 64.0), ns = floor((floor(nc.b + 0.5)) / 16.0); bool nt = ng == 1.0 && ns == 127.0; if (nt) { ns = 126.0; if (cls != 1.0) { near++; continue; } } if (ng == 13.0 && mod(floor(nc.b + 0.5), 16.0) == 4.0) continue;
+			ivec2 q = clamp(p + of[i], ivec2(0), mx); rc++; vec3 nc = texelFetch(scr, q, 0).rgb; float nid = floor(nc.r + 0.5), ng = floor(nid / 64.0), ns = floor((floor(nc.b + 0.5)) / 16.0); bool nt = ng == 1.0 && ns == 127.0; if (nt) { ns = 126.0; if (cls != 1.0 && day > 0.5) { near++; continue; } if (cls != 1.0) { float zn = viewz(q, vs, ip, rc) + THROUGH; if (ground || zn < z - 0.02) { if (zn < best) { line = true; best = zn; lramp = mod(nid, 64.0) + 64.0 * floor(nc.g / 8.0); lcls = 1.0; lsub = 126.0; } } else near++; continue; } } if (ng == 13.0 && mod(floor(nc.b + 0.5), 16.0) == 4.0) continue;
 			if (ng != cls || (ns != sub && !ground)) {
-				if (ng > 0.5 && ng != 10.0 && ng != 11.0 && ng != 14.0) { float zn = viewz(q, vs, ip, rc) + (nt ? THROUGH : 0.0); if ((zn < z - 0.02 || ground) && zn < best) { line = true; best = zn; lramp = mod(nid, 64.0) + 64.0 * floor(nc.g / 8.0); lcls = ng; } if (i < 2 && zn > z) rim += 0.5; }
+				if (ng > 0.5 && ng != 10.0 && ng != 11.0 && ng != 14.0) { float zn = viewz(q, vs, ip, rc) + (nt ? THROUGH : 0.0); if ((zn < z - 0.02 || ground) && zn < best) { line = true; best = zn; lramp = mod(nid, 64.0) + 64.0 * floor(nc.g / 8.0); lcls = ng; lsub = ns; } if (i < 2 && zn > z) rim += 0.5; }
 				else if (i < 2 && ng < 0.5) rim += 0.5;
 			} else if (cls > 0.5 && cls < 21.5) { float zn = viewz(q, vs, ip, rc) + (nt ? THROUGH : 0.0); if (zn < z - (cls < 12.5 ? 0.10 : 0.22)) inner = 1.0; }
 		}
 	}
-	if (cls > 1.5 && !fx && near < 3 && !unlined) {      // the outline of the local warden on whoever or whatever covers him
+	bool mine = line && lcls == 1.0 && lsub == 126.0;      // (at night a whole line round him where he is seen; the red one is for where he is not)
+	if (cls > 1.5 && !fx && near < 3 && !unlined && !(mine && near == 0)) {      // the outline of the local warden on whoever or whatever covers him
 		int cor = 0; if (near == 0) { rc += 4; for (int i = 0; i < 4; i++) { vec3 nc = texelFetch(scr, clamp(p + ivec2((i & 1) * 2 - 1, (i & 2) - 1), ivec2(0), mx), 0).rgb; if (floor(nc.r / 64.0) == 1.0 && floor(floor(nc.b + 0.5) / 16.0) == 127.0) cor++; } }
 		// (On straw and pale stone a dark red is seen, elsewhere the bright one.)
 		if (near > 0 || cor > 1) { rc++; return dot(pal(ramp, clamp(lv, 0.0, 6.9)), vec3(0.3, 0.59, 0.11)) > 0.42 ? vec3(0.36, 0.02, 0.07) : hero_shape; }
@@ -79,6 +82,7 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 	}
 	bool fig = cls > 0.5 && cls < 9.5; bool own = fl > 1.5 || line;
 	if (line && hero_line && lcls == 1.0) return vec3(0.96, 0.90, 0.74);
+	if (mine && fl < 1.5) { rc++; return mix(texelFetch(ramps, ivec2(0, int(lramp)), 0).rgb, vec3(0.74, 0.80, 0.78), own_line * (1.0 - day)); }
 	if (own) { rc++; lit = fl > 1.5 ? 9 : 0; return line ? texelFetch(ramps, ivec2(0, int(lramp)), 0).rgb : pal(ramp, lv); }
 	float gr = ramp, gl = lv; if (glass) { ground = true; open_ = 1.0; ramp = sky_ramp; lv = 4.0; }      // a picture in the water: the water itself, with somebody in it
 	vec3 wn = vec3(0.0, 1.0, 0.0); if (!ground) { rc++; wn = normalize(mat3(iv) * (texelFetch(nrm, p, 0).rgb * 2.0 - 1.0)); }
@@ -137,6 +141,10 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 	if (ground) { bool pool = wet > 1.5; lv = (pool ? lv * 0.8 : lv * 0.66) - dim * 0.5; if (moonlit) lv += pool ? 0.6 : 1.7 + lv * 0.28; else if (mo > 0.2) lv += pool ? 0.2 : 0.75; lv += float(st) * (pool ? 0.45 : 0.98); if (st == 0) lv -= gloom * 1.5; }
 	else if (fig) { lv = lv * 0.90 + (cls < 1.5 ? 0.35 : 0.1) - dim * 0.9 + rim * 1.0 + float(st) * (dim > 0.5 ? 0.62 : 0.36); if (moonlit) lv += 0.5; if (st == 0) lv -= gloom * 1.0; if (inner > 0.0) lv = min(lv - 1.9, 1.2); }
 	else { lv = lv * 0.66 - dim * 0.7 + rim * 0.7 + float(st) * 0.8; if (moonlit) lv += 1.0; if (st == 0) lv -= gloom * 1.4; if (inner > 0.0) lv = min(lv - 1.6, 0.9); }
+	if (ground && wet > 1.5 && gloom < 0.5) {      // the night sky lies in it, in long flat strips that hardly move: water, not a hole
+		vec2 g = floor(wp.xz * vec2(PPM, PPM * SP)); float n = vnoise(vec2((g.x + tick * 0.22) / 38.0, g.y / 5.5)) * 0.62 + vnoise(vec2((g.x - tick * 0.15) / 15.0, g.y / 2.6) + 11.0) * 0.38;
+		lv += (n > 0.66 ? 2.6 : (n > 0.55 ? 1.5 : (n > 0.44 ? 0.7 : 0.2))) * (moonlit ? 1.25 : 0.85) * (1.0 - gloom) * (1.0 - 0.7 * dim);
+	}
 	rc++; vec3 raw = pal(ramp, clamp(lv, 0.0, 6.9)), o = raw; lit = max(st, moonlit ? 1 : 0);
 	if (st > 0) o = toned(o, kind, fig ? min(max(st - 1, 0), kind == 2 ? 1 : 9) : st); else if (moonlit) o = mix(o, moon_tint * dot(o, vec3(0.38, 0.55, 0.15)), fig && (ramp == skin_ramps.x || ramp == skin_ramps.y) ? 0.10 : 0.40);      // (a face stays warm)
 	if (ground && wet > 1.5 && st > 0) {      // a lamp over standing water: the water keeps its colour, small waves carry the light in short dashes
@@ -183,6 +191,11 @@ void fragment() {
 			rc++; vec4 a = airy(vec2(wp.x, wp.z - wp.y * YS * CP / SP)); float y = wp.y / 1.2;
 			float s = y < 1.0 ? mix(a.r, a.g, clamp(y, 0.0, 1.0)) : (y < 2.0 ? mix(a.g, a.b, y - 1.0) : a.b * clamp(3.2 - y, 0.0, 1.0));
 			float e = s * moon + (bayer(w) - 0.5) * 0.035; o += shaft_color * (e > 0.27 ? 2.0 : (e > 0.13 ? 1.0 : 0.0));
+		}
+		if (bank.y > 0.0 && wp.z < bank.z - 0.4 && wp.y < 2.0 && abs(wp.x - bank.x) < bank.y + 9.0) {      // it lies low and even, thicker the further back; crowns stand out of it, and the first of the road is seen
+			vec2 g = floor(wp.xz * vec2(PPM, PPM * SP)); float n = vnoise(vec2((g.x + tick * 0.5) / 150.0, g.y / 30.0)) * 0.65 + vnoise(vec2((g.x - tick * 0.35) / 64.0, g.y / 15.0) + 7.0) * 0.35;
+			float e = smoothstep(0.2, bank.w * 1.5, bank.z - wp.z) * smoothstep(bank.y + 9.0, bank.y - 1.0, abs(wp.x - bank.x)) * (1.0 - smoothstep(0.7, 2.0, wp.y)) * (0.64 + 0.34 * n);
+			o = mix(o, vec3(0.80, 0.78, 0.76), floor(e * 9.0 + bayer(w)) / 9.0);
 		}
 		if (day > 0.5) {       // the land fades into bright haze behind the edge
 			rc++; float far = airy(wp.xz).a; float e = far + (bayer(w) - 0.5) * 0.10; o = mix(o, fog_color, e > 0.62 ? 0.42 : (e > 0.40 ? 0.26 : (e > 0.20 ? 0.12 : 0.0)));

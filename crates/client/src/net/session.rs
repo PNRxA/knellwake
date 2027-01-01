@@ -524,6 +524,9 @@ impl Session {
         world.open_ways(&hero.save.ways);
         // (Doors that the story has opened here stay open. Ours goes on from the next start.)
         world.keep_story(&self.mirror.story);
+        world.keep_broken(self.mirror.broken);
+        // (But what is done in it does not become ours for that.)
+        hero.borrowed |= matches!(self.place, Place::Away(_));
         // At the same place, and also down if we were.
         let pos = hero.pos;
         let me = world.join(hero.save.sheet.clone(), true, None);

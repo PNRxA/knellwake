@@ -24,7 +24,7 @@ const NEAR: f32 = 6.5;
 const RAMS: u32 = 3;
 /// So long nobody knows the count when two of them are off balance at once.
 const LOST: f32 = 6.0;
-/// Whoever hangs on his own bell lies there for so long after a Toll.
+/// Whoever hangs on his own buoy lies there for so long after a Pouring.
 pub(crate) const DOWN: f32 = 5.0;
 
 #[derive(Debug, Clone, Default)]

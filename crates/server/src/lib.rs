@@ -13,5 +13,5 @@ mod outbox;
 pub mod sigpipe;
 
 pub use entrance::{Entrance, Who};
-pub use hub::{Hub, Log, Options, Visitor};
+pub use hub::{FILMED, Hub, Log, Options, Visitor};
 pub use outbox::Outbox;

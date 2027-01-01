@@ -1,5 +1,5 @@
 {
-  "id": 3, "act": 3, "key": "saltmere", "name": "Saltmere", "line": "Mind the tide.", "level": 18, "danger": 2.9, "sturdy": 2.1, "pieces": "act3", "seed": 2, "secs": [220, 700],
+  "id": 3, "act": 3, "key": "saltmere", "name": "Saltmere", "line": "Mind the tide.", "level": 18, "danger": 2.9, "sturdy": 2.1, "helpers": ["creelman", "wrackman"], "pieces": "act3", "seed": 2, "secs": [220, 700],
   "size": [228, 196],
   "ground": ["wet_sand", "cobble"],
   "masses": { "rock": 5, "water": 5 },

@@ -7,10 +7,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 macro_rules! actions {
-    ($($name:ident $label:literal),* $(,)?) => {
+    ($($(#[$m:meta])* $name:ident $label:literal),* $(,)?) => {
         #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
         #[serde(rename_all = "snake_case")]
-        pub enum Action { $($name),* }
+        pub enum Action { $($(#[$m])* $name),* }
         impl Action {
             pub const ALL: &[Action] = &[$(Action::$name),*];
             pub fn label(self) -> &'static str {
@@ -21,8 +21,9 @@ macro_rules! actions {
 }
 actions! {
     Up "Walk up", Down "Walk down", Left "Walk left", Right "Walk right",
-    Attack "Attack", Skill1 "Mown Field", Skill2 "Coffin Nail", Skill3 "Hallowed Ground", Skill4 "Warden's Leap",
-    Dodge "Dodge", Toll "Toll the bell", Use "Take, help, open", Ping "Point at something", Bag "Bag", Map "Map", Menu "Menu",
+    Attack "Attack", Skill1 "Skill 1", Skill2 "Skill 2", Skill3 "Skill 3", Skill4 "Skill 4",
+    Dodge "Dodge", #[serde(alias = "toll")] Pour "Empty the bowl", Drink "Drink from the flask", Use "Take, help, open", Ping "Point at something", Errand "Which errand is shown", Bag "Bag and other tabs", Map "Map", Menu "Menu",
+    Yes "Accept a request", No "Refuse a request",
 }
 
 /// Something that can be pressed.
@@ -53,6 +54,8 @@ pub mod key {
     pub const UP: i32 = SPECIAL | 16;
     pub const RIGHT: i32 = SPECIAL | 17;
     pub const DOWN: i32 = SPECIAL | 18;
+    pub const PAGE_UP: i32 = SPECIAL | 19;
+    pub const PAGE_DOWN: i32 = SPECIAL | 20;
     pub const SHIFT: i32 = SPECIAL | 21;
     pub const CTRL: i32 = SPECIAL | 22;
     pub const META: i32 = SPECIAL | 23;
@@ -141,12 +144,16 @@ impl Default for Bindings {
                 (A::Skill3, c('2')),
                 (A::Skill4, c('3')),
                 (A::Dodge, Key(key::SPACE)),
-                (A::Toll, c('Q')),
+                (A::Pour, c('Q')),
+                (A::Drink, c('R')),
                 (A::Use, c('E')),
                 (A::Ping, Mouse(3)),
+                (A::Errand, c('F')),
                 (A::Bag, Key(key::TAB)),
                 (A::Map, c('M')),
                 (A::Menu, Key(key::ESCAPE)),
+                (A::Yes, c('T')),
+                (A::No, c('N')),
             ]),
             pad: BTreeMap::from([
                 (A::Up, Axis(1, true)),
@@ -159,12 +166,16 @@ impl Default for Bindings {
                 (A::Skill3, Pad(9)),
                 (A::Skill4, Axis(5, false)),
                 (A::Dodge, Pad(0)),
-                (A::Toll, Axis(4, false)),
+                (A::Pour, Axis(4, false)),
+                (A::Drink, Pad(7)),
                 (A::Use, Pad(1)),
                 (A::Ping, Pad(8)),
+                (A::Errand, Pad(12)),
                 (A::Bag, Pad(4)),
                 (A::Map, Pad(11)),
                 (A::Menu, Pad(6)),
+                (A::Yes, Pad(14)),
+                (A::No, Pad(13)),
             ]),
         }
     }
@@ -180,6 +191,19 @@ impl Bindings {
                 if !mine.values().any(|x| *x == b) {
                     mine.entry(a).or_insert(b);
                 }
+            }
+        }
+        // (The flask is newer than many of these files, and nobody can do without it.)
+        for (mine, some) in [
+            (
+                &mut self.desk,
+                ["F", "C", "G", "V", "X"].map(|k| Button::Key(i32::from(k.as_bytes()[0]))),
+            ),
+            (&mut self.pad, [12, 8, 11, 13, 14].map(Button::Pad)),
+        ] {
+            let free = some.into_iter().find(|b| !mine.values().any(|x| x == b));
+            if let Some(b) = free {
+                mine.entry(Action::Drink).or_insert(b);
             }
         }
     }
@@ -207,6 +231,8 @@ impl Bindings {
 #[derive(Debug, Default)]
 pub struct Buttons {
     held: BTreeSet<Button>,
+    /// Held, but the press has been used up: does nothing more until it is let go.
+    spent: BTreeSet<Button>,
     pressed: Vec<Button>,
     axes: BTreeMap<u8, f32>,
     /// Whether the pad was used last. Decides which names are shown.
@@ -231,6 +257,7 @@ impl Buttons {
 
     pub fn up(&mut self, b: Button) {
         self.held.remove(&b);
+        self.spent.remove(&b);
     }
 
     pub fn axis(&mut self, axis: u8, v: f32) {
@@ -241,7 +268,7 @@ impl Buttons {
             if deep > DEEP {
                 self.down(b);
             } else if deep < 0.4 {
-                self.held.remove(&b);
+                self.up(b);
             }
         }
     }
@@ -259,6 +286,7 @@ impl Buttons {
     /// The window has lost the keyboard: nothing is held any more.
     pub fn let_go(&mut self) {
         self.held.clear();
+        self.spent.clear();
         self.pressed.clear();
         self.axes.clear();
     }
@@ -284,7 +312,9 @@ impl Buttons {
 
     pub fn holds(&self, k: &Bindings, a: Action) -> bool {
         // (Pressed and let go within one frame counts for that frame.)
-        let on = |b: Option<Button>| b.is_some_and(|b| self.is(b) || self.was(b));
+        let on = |b: Option<Button>| {
+            b.is_some_and(|b| (self.is(b) && !self.spent.contains(&b)) || self.was(b))
+        };
         on(k.of(a, false)) || on(k.of(a, true))
     }
 
@@ -293,8 +323,9 @@ impl Buttons {
         on(k.of(a, false)) || on(k.of(a, true))
     }
 
-    /// Takes a press away, so that nobody else acts on it.
+    /// Takes a press away, so that nobody else acts on it, also not while the button is still held.
     pub fn eat(&mut self) {
+        self.spent.extend(&self.held);
         self.pressed.clear();
         self.typed.clear();
     }
@@ -361,8 +392,8 @@ mod tests {
     fn a_new_button_changes_places_with_the_old_one() {
         let mut b = Bindings::default();
         let (q, e) = (Button::Key('Q' as i32), Button::Key('E' as i32));
-        b.set(Action::Toll, e);
-        assert_eq!(b.of(Action::Toll, false), Some(e));
+        b.set(Action::Pour, e);
+        assert_eq!(b.of(Action::Pour, false), Some(e));
         assert_eq!(b.of(Action::Use, false), Some(q));
         assert_eq!(b.pad, Bindings::default().pad);
         let text = serde_json::to_string(&b).unwrap();
@@ -370,6 +401,19 @@ mod tests {
         let mut old: Bindings = serde_json::from_str(r#"{"desk": {}}"#).unwrap();
         old.complete();
         assert_eq!(old, Bindings::default());
+    }
+
+    /// Whoever has set their buttons before there was a flask gets one for it, whatever they have given away.
+    #[test]
+    fn an_older_file_gets_a_button_for_the_flask() {
+        let mut old = Bindings::default();
+        old.desk.remove(&Action::Drink);
+        old.pad.remove(&Action::Drink);
+        old.desk.insert(Action::Pour, Button::Key('R' as i32));
+        old.pad.insert(Action::Ping, Button::Pad(7));
+        old.complete();
+        assert_eq!(old.of(Action::Drink, false), Some(Button::Key('C' as i32)));
+        assert_eq!(old.of(Action::Drink, true), Some(Button::Pad(8)));
     }
 
     #[test]

@@ -77,6 +77,8 @@ pub struct FoeView {
     pub grazes: bool,
     /// Out of reach just now.
     pub aloft: bool,
+    /// Comes out of the ground for the first time: not there yet.
+    pub comes: bool,
     track: Track,
 }
 
@@ -92,6 +94,7 @@ impl FoeView {
     pub fn can_be_hit(&self) -> bool {
         !self.friend
             && !self.aloft
+            && !self.comes
             && !matches!(self.snap.act, Act::Hidden | Act::Change | Act::Riding)
     }
 }
@@ -121,6 +124,8 @@ pub struct Threat {
     pub(crate) spent: bool,
     /// Something has ended it before its time (a crash, a stumble), in ms.
     pub until: Option<u32>,
+    /// The second time of a blow, half as hard.
+    pub echo: bool,
 }
 
 /// A line of torn ground: one is slow there.
@@ -197,6 +202,17 @@ pub struct Tide {
     pub turns_in: f32,
 }
 
+/// A thing of the place takes a blow.
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub struct Break {
+    pub at: u32,
+    pub thing: u8,
+    pub by: Option<PlayerId>,
+    pub dir: V2,
+    /// Blows it still holds; 0: broken.
+    pub left: u8,
+}
+
 #[derive(Debug)]
 pub struct Mirror {
     pub me: PlayerId,
@@ -234,6 +250,12 @@ pub struct Mirror {
     pub errands: BTreeMap<u8, Errand>,
     /// Things here that are open or taken, by index.
     pub found: BTreeSet<u8>,
+    /// Things that are broken here, and how many blows others have taken.
+    pub broken: crate::breaks::Broken,
+    cracks: BTreeMap<u8, u8>,
+    /// Told, but not shown yet; and what of it has happened in this frame, for the picture.
+    breaking: Vec<Break>,
+    pub broke: Vec<Break>,
     /// What is done of the story in this world: area and event, and what was chosen (from 1 on).
     pub story: BTreeMap<(u8, u8), u8>,
     /// Whether we have been struck down in this area, and got up again.
@@ -278,6 +300,10 @@ impl Default for Mirror {
             events: Vec::new(),
             errands: BTreeMap::new(),
             found: BTreeSet::new(),
+            broken: Default::default(),
+            cracks: BTreeMap::new(),
+            breaking: Vec::new(),
+            broke: Vec::new(),
             story: BTreeMap::new(),
             fallen: false,
             tier: 0,
@@ -406,7 +432,7 @@ impl Mirror {
                 self.errands.insert(*event, new);
             }
             ServerMsg::Found { done, .. } => self.found.extend(done.iter()),
-            ServerMsg::Story(some) => {
+            ServerMsg::Story { steps: some, .. } => {
                 self.story
                     .extend(some.iter().map(|(a, e, v)| ((*a, *e), *v)));
             }
@@ -429,6 +455,11 @@ impl Mirror {
                 marks,
             } => {
                 let lands = at.saturating_add(u32::from(*windup));
+                // (It begins where the blow itself has landed.)
+                let first = |t: &Threat| {
+                    (t.enemy, t.attack) == (*enemy, *attack) && t.lands.abs_diff(*at) < 40
+                };
+                let echo = *windup == crate::run::ECHO && self.threats.iter().any(first);
                 self.threats.push(Threat {
                     enemy: *enemy,
                     kind: *kind,
@@ -440,6 +471,7 @@ impl Mirror {
                     marks: marks.iter().map(|m| (*m).into()).collect(),
                     spent: false,
                     until: None,
+                    echo,
                 });
             }
             ServerMsg::Cancel { at, enemy } => {
@@ -500,6 +532,23 @@ impl Mirror {
                     self.ties.insert(*player, *enemy);
                 }
             }
+            &ServerMsg::Broke {
+                at,
+                thing,
+                by,
+                dir,
+                left,
+            } => self.breaking.push(Break {
+                at,
+                thing,
+                by,
+                dir: dir.into(),
+                left,
+            }),
+            ServerMsg::Rubble { broken, cracked } => {
+                self.broken = crate::breaks::Broken::read(broken);
+                self.cracks = cracked.iter().copied().collect();
+            }
             ServerMsg::Trade(t) => self.trade = Some(t.clone()),
             ServerMsg::TradeOver { .. } => self.trade = None,
             ServerMsg::Lifting { player, part } => {
@@ -520,6 +569,7 @@ impl Mirror {
                 self.clouds.clear();
                 self.flashes.clear();
                 self.pairs.clear();
+                self.whole();
                 self.last = None;
             }
             _ => {}
@@ -543,6 +593,7 @@ impl Mirror {
         self.events.clear();
         self.errands.clear();
         self.found.clear();
+        self.whole();
         // (Each area counts its enemies for itself.)
         self.gone.clear();
         self.shift = 0.0;
@@ -557,6 +608,30 @@ impl Mirror {
         for f in self.friends.values_mut() {
             (f.state, f.track) = (None, Track::default());
         }
+    }
+
+    /// Everything stands.
+    fn whole(&mut self) {
+        self.broken = Default::default();
+        self.cracks.clear();
+        self.breaking.clear();
+        self.broke.clear();
+    }
+
+    /// What is in nobody's way: gates that are open, things that are broken.
+    pub fn open(&self) -> crate::breaks::Open {
+        crate::breaks::Open {
+            gates: self.area.open,
+            broken: self.broken,
+        }
+    }
+
+    /// How many blows this thing has taken.
+    pub fn took(&self, thing: u8) -> u8 {
+        if self.broken.has(thing) {
+            return u8::MAX;
+        }
+        self.cracks.get(&thing).copied().unwrap_or(0)
     }
 
     fn friend(&mut self, info: PlayerInfo) {
@@ -591,10 +666,13 @@ impl Mirror {
             return;
         }
         self.clock(s.at);
-        for (id, state) in s.players.iter() {
-            if let Some(f) = self.friends.get_mut(id) {
-                f.track.add(s.at, state.pos.into(), state.face.radians());
-                f.state = Some(*state);
+        for (id, f) in &mut self.friends {
+            let here = s.players.iter().find(|p| p.0 == *id);
+            f.state = here.map(|p| p.1);
+            match here {
+                Some((_, p)) => f.track.add(s.at, p.pos.into(), p.face.radians()),
+                // (Gone to another area. An older snapshot that came after that word had them here again.)
+                None => f.track = Track::default(),
             }
         }
         let mut before = std::mem::take(&mut self.foes);
@@ -607,6 +685,7 @@ impl Mirror {
                 snap: *e,
                 friend: c.foe(e.kind).is_some_and(|d| d.friend),
                 aloft: false,
+                comes: e.act == Act::Rise,
                 grazes: c
                     .foe(e.kind)
                     .is_some_and(|d| d.thing && d.last.is_some() || d.startles.is_some()),
@@ -614,6 +693,7 @@ impl Mirror {
             });
             f.track.add(s.at, pos, face);
             f.snap = *e;
+            f.comes &= e.act == Act::Rise;
             self.foes.insert(e.id, f);
         }
         self.last = Some(s.clone());
@@ -630,6 +710,20 @@ impl Mirror {
             to.max(self.now)
         };
         let now = self.now;
+        self.broke.clear();
+        let due = |b: &Break| f64::from(b.at) <= now;
+        for b in self.breaking.iter().filter(|b| due(b)) {
+            if b.left == 0 {
+                self.broken.set(b.thing);
+            } else {
+                let area = c.area(self.area.area);
+                let def = area.and_then(|a| c.breaks_as(a, b.thing));
+                let took = def.map_or(0, |d| d.blows.saturating_sub(b.left));
+                self.cracks.insert(b.thing, took);
+            }
+            self.broke.push(*b);
+        }
+        self.breaking.retain(|b| !due(b));
         let level = self.level(c);
         for f in self.foes.values_mut() {
             (f.pos, f.face) = f.track.at(now);
@@ -647,7 +741,7 @@ impl Mirror {
         self.fires
             .retain(|_, at| now < f64::from(*at) + f64::from(crate::fire::BURNS) * 1000.0);
         let ground = c.area(self.area.area).map(|a| &a.ground);
-        let open = self.area.open;
+        let open = self.open();
         self.shots.retain(|s| {
             let p = s.pos(now);
             let wall = |g: &Ground| g.air(p, open) < s.size * 0.3;
@@ -702,7 +796,7 @@ impl Mirror {
                 h.gust?,
                 (self.now - f64::from(g.at)) as f32 / 1000.0 - h.windup,
             );
-            let open = self.area.open;
+            let open = self.open();
             let now = since >= 0.0 && since < gust.secs && h.zone.contains(p);
             let on = now && !crate::growth::sheltered(&area.ground, p, g.dir, open);
             on.then(|| g.dir * (gust.metres / gust.secs))
@@ -783,6 +877,7 @@ impl Mirror {
         };
         let mut all: Vec<&PersonDef> = area.def.people.iter().collect();
         all.retain(|p| self.all_done(c, &p.after) && !self.any_done(c, &p.until));
+        all.retain(|p| p.before.is_none_or(|act| !c.released(act)));
         all.sort_by(|a, b| a.at.dist(at).total_cmp(&b.at.dist(at)));
         let mut seen = BTreeSet::new();
         all.retain(|p| seen.insert(&p.who));
@@ -791,7 +886,7 @@ impl Mirror {
         all.into_iter().map(|p| (p, says(p))).collect()
     }
 
-    /// How fast a bell fills by itself here: from 0 to 100 each second.
+    /// How fast a bowl fills by itself here: from 0 to 100 each second.
     pub fn hum(&self, c: &Content, at: V2) -> f32 {
         let hums = c.area(self.area.area).into_iter().flat_map(|a| &a.def.hums);
         let near = hums.filter(|h| h.at.dist(at) < h.radius && !self.any_done(c, &h.until));
@@ -887,7 +982,7 @@ impl Mirror {
                 ZoneKind::Attack { kind, attack } => attack_def(c, kind, attack)
                     .and_then(|a| a.leaves)
                     .is_some_and(|l| l.slick),
-                ZoneKind::Hazard(_) | ZoneKind::Topple(_) => false,
+                ZoneKind::Hazard(_) | ZoneKind::Topple(_) | ZoneKind::Thing(_) => false,
             };
             slick && V2::from(z.pos).dist(p) < f32::from(z.radius) / 16.0
         })
@@ -909,7 +1004,7 @@ impl Mirror {
         let area = c.area(self.area.area);
         self.foes.values().filter_map(move |f| {
             let g = c.foe(f.snap.kind)?.gaze.as_ref()?;
-            let sees = |a: &crate::content::Area| a.ground.sees(f.pos, p, self.area.open);
+            let sees = |a: &crate::content::Area| a.ground.sees(f.pos, p, self.open());
             let calm = f.is_calm() || f.snap.act == Act::Stagger;
             (!calm && f.pos.dist(p) < g.reach && area.is_some_and(sees)).then_some((f, g))
         })

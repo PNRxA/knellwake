@@ -38,11 +38,19 @@ pub fn roll_for(
     slot: Option<Slot>,
     rng: &mut Rng,
 ) -> Option<Item> {
-    let fits = |b: &BaseDef| {
-        let ok = b.from_level <= level && slot.is_none_or(|s| s == b.slot);
-        if ok { 1.0 } else { 0.0 }
+    let known = |b: &BaseDef| b.from_level <= level && slot.is_none_or(|s| s == b.slot);
+    // (Those with a rule of their own share what the plain ones of their slot have: they make
+    // nothing else rarer, weapons least of all.)
+    let share = |b: &BaseDef| {
+        let same = || d.bases.iter().filter(|o| o.slot == b.slot && known(o));
+        let plain = same().filter(|o| o.effects.is_empty()).count();
+        if known(b) {
+            plain as f32 / same().count().max(1) as f32
+        } else {
+            0.0
+        }
     };
-    let mut base = &d.bases[rng.pick(d.bases.iter().map(fits))?];
+    let mut base = &d.bases[rng.pick(d.bases.iter().map(share))?];
     let weights = d.rarities.iter().enumerate().map(|(i, r)| match i {
         _ if i < at_least || i == RELIC && slot.is_some() => 0.0,
         0 | 1 => r.weight,
@@ -52,9 +60,13 @@ pub fn roll_for(
     let mut relic = 0;
     if rarity == RELIC {
         // Which one comes first, then a thing of its kind.
-        let known = |r: &crate::content::RelicDef| if r.from_level <= level { 1.0 } else { 0.0 };
-        let r = &d.relics[rng.pick(d.relics.iter().map(known))?];
-        let kind = |b: &BaseDef| if b.slot == r.slot { fits(b) } else { 0.0 };
+        let old = |r: &crate::content::RelicDef| if r.from_level <= level { 1.0 } else { 0.0 };
+        let r = &d.relics[rng.pick(d.relics.iter().map(old))?];
+        // (One that has a rule of its own already is no relic besides.)
+        let kind = |b: &BaseDef| {
+            let ok = b.slot == r.slot && known(b) && b.effects.is_empty();
+            if ok { 1.0 } else { 0.0 }
+        };
         base = &d.bases[rng.pick(d.bases.iter().map(kind))?];
         relic = r.id;
     }
@@ -161,7 +173,7 @@ pub fn describe(d: &LootDef, item: &Item) -> Option<Described> {
         name.clone_from(&r.name);
     }
     Some(Described {
-        text: relic.map(|r| r.text.clone()),
+        text: relic.map(|r| r.text.clone()).or(base.text.clone()),
         name,
         slot: base.slot,
         stats,

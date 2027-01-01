@@ -3,6 +3,7 @@
 //! to react [`REACT`] seconds from now, from where they are and with the dodge they have. If not,
 //! the enemy waits.
 
+use crate::breaks::Open;
 use crate::content::{AttackDef, HeroDef, OrbitDef, Strike};
 use crate::geom::V2;
 use crate::ground::Ground;
@@ -193,7 +194,7 @@ pub struct Runner {
 pub struct Yard<'a> {
     pub hero: &'a HeroDef,
     pub ground: &'a Ground,
-    pub open: u32,
+    pub open: Open,
     /// Seconds until they begin to do something ([`REACT`]).
     pub react: f32,
 }

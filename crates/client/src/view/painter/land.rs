@@ -14,14 +14,14 @@ pub struct Cells {
     birch: Vec<u8>,
     bush: Vec<u8>,
     berry: Vec<u8>,
-    grass: Vec<u8>,
-    tall: Vec<u8>,
+    pub(super) grass: Vec<u8>,
+    pub(super) tall: Vec<u8>,
     reed: Vec<u8>,
-    fern: Vec<u8>,
+    pub(super) fern: Vec<u8>,
     heather: Vec<u8>,
     thistle: Vec<u8>,
-    flower: Vec<u8>,
-    leaf: Vec<u8>,
+    pub(super) flower: Vec<u8>,
+    pub(super) leaf: Vec<u8>,
     stub: Vec<u8>,
     apple: Vec<u8>,
 }
@@ -130,10 +130,10 @@ impl Land {
 }
 
 /// Roughly normal, mean 0.
-fn bell(r: &mut Dice, sd: f32) -> f32 {
+pub(super) fn gauss(r: &mut Dice, sd: f32) -> f32 {
     (r.unit() + r.unit() + r.unit() + r.unit() - 2.0) * 1.732 * sd
 }
-fn one(r: &mut Dice, of: &[u8]) -> u8 {
+pub(super) fn one(r: &mut Dice, of: &[u8]) -> u8 {
     let i = (r.unit() * of.len() as f32) as usize;
     of.get(i.min(of.len().saturating_sub(1)))
         .copied()
@@ -213,7 +213,7 @@ fn crown(l: &Land, seed: u32, &(x, z, size, red): &(f32, f32, f32, u8)) -> Vec<L
 }
 
 /// Cards of one square, packed: x z y u16, cell, ramp, level i8/16, class*8 + sway, phase, sub*2 + mirror.
-struct Bed {
+pub(super) struct Bed {
     out: Vec<u8>,
     x0: f32,
     z0: f32,
@@ -221,8 +221,18 @@ struct Bed {
 /// Cards may lie this far outside of the square they belong to.
 pub const OVER: f32 = 3.5;
 impl Bed {
+    pub(super) fn of(sx: i32, sz: i32) -> Self {
+        Self {
+            out: vec![],
+            x0: sx as f32 * WIDE,
+            z0: sz as f32 * DEEP,
+        }
+    }
+    pub(super) fn done(self) -> Vec<u8> {
+        self.out
+    }
     #[allow(clippy::too_many_arguments)]
-    fn card(
+    pub(super) fn card(
         &mut self,
         r: &mut Dice,
         [x, y, z]: [f32; 3],
@@ -282,8 +292,8 @@ impl Bed {
                     (2, 0, sub),
                 );
             }
-            let p = at(1.0 + bell(d, 0.05), 1.05);
-            let lev = -1.0 + 3.0 * dot(LIGHT) + l.lift * 0.8 + bell(d, 0.15);
+            let p = at(1.0 + gauss(d, 0.05), 1.05);
+            let lev = -1.0 + 3.0 * dot(LIGHT) + l.lift * 0.8 + gauss(d, 0.15);
             let sway = u8::from(d.unit() < 0.6);
             let c = one(d, cells);
             self.card(d, p, c, l.ramp, lev, (2, sway, sub));
@@ -366,6 +376,14 @@ impl Canvas<'_> {
             }));
         }
         out
+    }
+    /// Of a line with a thickness only what lies within `reach` metres of its edge from anywhere on this canvas: a lane goes
+    /// through the whole map in a hundred short pieces, and each place asks all of them.
+    fn nearby(&self, mut line: Layer, reach: f32) -> Layer {
+        // (`wide` works a few pixels beyond the edge)
+        let to = [self.x(BW - 1) + 0.5, self.z(BH - 1) + 0.5];
+        line.keep_near([self.x(0), self.z(0)], to, reach);
+        line
     }
     pub(super) fn more(&self, sc: f32, k: u32, octaves: u32) -> Vec<f32> {
         noise(
@@ -463,8 +481,39 @@ impl Canvas<'_> {
             .ways
             .iter()
             .filter(|w| touches(&w.0, w.1 * 0.5 + 2.0))
-            .map(|w| Layer::new("earth", w.0.clone(), Some(w.1)))
+            .map(|w| self.nearby(Layer::new("earth", w.0.clone(), Some(w.1)), 9.0))
             .collect();
+        // metres from the middle of the next lane that carts have used
+        let half: Vec<(&Layer, f32)> = l
+            .ways
+            .iter()
+            .filter(|w| touches(&w.0, w.1 * 0.5 + 2.0))
+            .zip(&ways)
+            .filter(|(w, _)| w.0.len() > 1 && w.1 < 7.0)
+            .map(|(w, of)| (of, w.1 * 0.5))
+            .collect();
+        let lane = self.wide(|x, z| {
+            half.iter()
+                .map(|(w, h)| w.off(x, z) + h)
+                .fold(9.0, f32::min)
+        });
+        // where a second lane comes in, or this one ends, all wheels go their own way
+        let meet = self.wide(|x, z| {
+            let (mut one, mut two) = (9.0f32, 9.0f32);
+            for (w, h) in &half {
+                let d = w.off(x, z) + h;
+                let end = |p: &[f32; 2]| (p[0] - x).hypot(p[1] - z) - 0.9;
+                let ends = [w.line.first(), w.line.last()];
+                two = ends.into_iter().flatten().map(end).fold(two, f32::min);
+                if d < one {
+                    two = two.min(one);
+                    one = d;
+                } else {
+                    two = two.min(d);
+                }
+            }
+            two
+        });
         let way = self.wide(|x, z| ways.iter().map(|w| w.off(x, z)).fold(9.0, f32::min));
         let mut earth: Vec<bool> = (0..n)
             .map(|k| way[k] < (self.n2[k] - 0.5) * 1.3 + (self.n3[k] - 0.5) * 0.5)
@@ -473,14 +522,35 @@ impl Canvas<'_> {
             .tracks
             .iter()
             .filter(|w| touches(&w.0, 2.0))
-            .map(|w| Layer::new("earth", w.0.clone(), Some(w.1)))
+            .map(|w| self.nearby(Layer::new("earth", w.0.clone(), Some(w.1)), 9.0))
             .collect();
-        if !paths.is_empty() {
-            let d = self.wide(|x, z| paths.iter().map(|w| w.off(x, z)).fold(9.0, f32::min));
+        // a drove is one broad band: worn bare in the middle, thin grass towards its sides
+        let bands: Vec<(Layer, f32)> = l
+            .droves
+            .iter()
+            .filter(|w| touches(&w.0, w.1 * 0.5 + 2.0))
+            .map(|w| {
+                // (nothing asks for more than the half of its width)
+                let all = Layer::new("drove", w.0.clone(), Some(w.1));
+                (self.nearby(all, w.1 * 0.5 + 1.0), w.1 * 0.5)
+            })
+            .collect();
+        if !bands.is_empty() {
+            let q = self.wide(|x, z| {
+                let of = bands.iter().map(|(w, h)| (w.off(x, z) + h) / h);
+                of.fold(9.0, f32::min)
+            });
+            let slow = self.more(190.0, 25, 2);
             for (k, e) in earth.iter_mut().enumerate() {
-                *e |= d[k] < (self.n2[k] - 0.5) * 0.55 + (self.n3[k] - 0.5) * 0.35 - 0.05;
+                *e |= q[k] < 0.60 + (slow[k] - 0.5) * 0.7 + (self.n3[k] - 0.5) * 0.07;
             }
         }
+        // metres from the next rut that goes along with it
+        let rut = if paths.is_empty() {
+            vec![9.0; n]
+        } else {
+            self.wide(|x, z| paths.iter().map(|w| w.off(x, z)).fold(9.0, f32::min))
+        };
         for r in &l.yards {
             for j in 0..BH {
                 for i in 0..BW {
@@ -491,15 +561,36 @@ impl Canvas<'_> {
                 }
             }
         }
-        clean(&mut earth, 5, 2);
-        let (n20, n16) = (self.more(20.0, 21, 2), self.more(16.0, 23, 2));
+        // between the wheels the grass has been left alone, here and there
+        let crown = self.more(170.0, 27, 2);
+        clean(&mut earth, 13, 5);
+        // trodden earth: two broad tones, calm enough to fight on; what tells of its use are the ruts
+        let grain = self.more(7.0, 23, 1);
         for k in 0..n {
             if earth[k] {
-                let up = f32::from(n20[k] > 0.58) - f32::from(n16[k] < 0.40);
                 self.ramp[k] = t.earth;
-                self.lev[k] = (3.6 + (self.n1[k] - 0.5) * 2.9 + up)
-                    .floor()
-                    .clamp(1.4, 5.0);
+                let broad = self.n1[k] + (self.n2[k] - 0.5) * 0.35;
+                let mut lev: f32 = match broad {
+                    b if b > 0.64 => 4.0,
+                    b if b < 0.33 => 2.6,
+                    _ => 3.3,
+                };
+                let off = if meet[k] < 1.9 {
+                    9.0
+                } else {
+                    lane[k] - 0.74 + (self.n2[k] - 0.5) * 0.22
+                };
+                let deep = rut[k] + (self.n2[k] - 0.5) * 0.16;
+                let kept = self.n2[k] + crown[k] * 0.5 > 0.50;
+                if kept && (off.abs() < 0.085 || deep < 0.0) {
+                    lev -= 1.1;
+                } else if kept && ((off > 0.0 && off < 0.15) || deep < 0.035) {
+                    lev += 0.8;
+                }
+                if grain[k] > 0.80 {
+                    lev -= 1.0;
+                }
+                self.lev[k] = lev.clamp(1.4, 5.0);
             }
         }
         // stubble: drills that follow the plough, bands of cut straw
@@ -510,34 +601,54 @@ impl Canvas<'_> {
             .map(|p| Layer::new("stubble", p.clone(), None))
             .collect();
         if !field.is_empty() {
+            let weeds = self.more(64.0, 29, 3);
             let d = self.wide(|x, z| field.iter().map(|w| w.off(x, z)).fold(9.0, f32::min));
             for j in 0..BH {
-                let (gz, z) = (self.gy + j as i32, self.z(j));
-                let sway = (z * 0.35).sin() * 0.25;
+                let z = self.z(j);
                 for i in 0..BW {
                     let k = j * BW + i;
                     if earth[k] || d[k] > (self.n2[k] - 0.5) * 0.9 + (self.n3[k] - 0.5) * 0.5 {
                         continue;
                     }
-                    let along = ((self.x(i) + sway) * 2.2).floor() as i32;
-                    let l0 = match (gz + along).rem_euclid(7) {
+                    let x = self.x(i);
+                    let row = Row::at(x, z);
+                    let along = ((x * row.dir.1 - z * row.dir.0) * 2.2).floor() as i32;
+                    let turn = row.px.floor() as i32 + along;
+                    // up the field and down again: every other swathe lies the other way
+                    let swathe = 0.35 - 0.7 * f32::from(turn.div_euclid(98) % 2 != 0);
+                    let l0 = match turn.rem_euclid(7) {
                         0 => 2.4,
                         1 | 2 => 3.4,
                         3 | 4 => 3.9,
                         _ => 3.0,
                     };
                     let bright = if self.n3[k] > 0.62 { 0.4 } else { 0.0 };
-                    let soil = self.n3[k] < 0.26;
+                    let soil = self.n3[k] < 0.26 || (row.edge < 0.10 + self.n3[k] * 0.35);
+                    if weeds[k] + (self.n3[k] - 0.5) * 0.12 > 0.67 {
+                        // the grass comes back first
+                        continue;
+                    }
                     self.ramp[k] = if soil { t.earth } else { t.stubble };
                     self.lev[k] = if soil {
                         2.6
                     } else {
-                        (l0 + (self.n1[k] - 0.5) * 1.4 + bright).clamp(1.0, 5.6)
+                        (l0 + (self.n1[k] - 0.5) * 1.4 + bright + swathe).clamp(1.0, 5.6)
                     };
                 }
             }
         }
         self.turf(&earth, t.grass);
+        // between the wheels it is left alone, in long strips that no edge sets off; and the ruts go on
+        // where the band is green
+        for k in 0..n {
+            let strip = lane[k] < 0.33 + (self.n3[k] - 0.5) * 0.34 - (1.9 - meet[k]).max(0.0);
+            if earth[k] && strip && crown[k] + (self.n3[k] - 0.5) * 0.2 > 0.52 {
+                self.ramp[k] = t.grass;
+                self.lev[k] = 2.7 + (self.n2[k] - 0.5) * 1.8;
+            } else if !earth[k] && self.ramp[k] == t.grass && rut[k] < 0.0 {
+                self.lev[k] = (self.lev[k] - 1.1).max(1.4);
+            }
+        }
         self.ploughed(l, &earth);
         // tufts drawn into the meadow
         let dens = self.more(40.0, 7, 2);
@@ -571,6 +682,23 @@ impl Canvas<'_> {
                         self.lev[k + q] = (l + 1.3).min(6.0);
                         self.lev[k + BW + q] = (l - 2.0).max(0.3);
                     }
+                }
+            }
+        }
+        // stones the wheels have thrown aside, mostly along the edge
+        for (a, b) in round(sx, sz) {
+            let mut r = Dice::new(seed, a, b, 433);
+            for _ in 0..(WIDE * DEEP * 1.1) as usize {
+                let (x, z) = ((a as f32 + r.unit()) * WIDE, (b as f32 + r.unit()) * DEEP);
+                let (w, u) = (r.range(0.035, 0.10), r.unit());
+                let (i, j) = (self.i(x), self.j(z));
+                if i < 0 || j < 0 || i >= BW as i32 || j >= BH as i32 {
+                    continue;
+                }
+                let k = j as usize * BW + i as usize;
+                let rut = (lane[k] - 0.74).abs() < 0.2;
+                if earth[k] && !rut && (way[k] > -0.55 || u < 0.16) {
+                    self.pebble([x, z, w, w * 0.75], 2.2, t.stone, [5.2, 4.0, 1.8]);
                 }
             }
         }
@@ -609,8 +737,9 @@ impl Canvas<'_> {
                 .then(|| s.wide(|x, z| of.iter().map(|w| w.off(x, z)).fold(9.0, f32::min)))
         };
         if let Some(d) = off(&l.furrows, self) {
+            let weeds = self.more(58.0, 31, 3);
             for j in 0..BH {
-                let gy = self.gy + j as i32;
+                let (gy, z) = (self.gy + j as i32, self.z(j));
                 for i in 0..BW {
                     let k = j * BW + i;
                     let rag = (self.n2[k] - 0.5) * 1.4 + (self.n3[k] - 0.5) * 0.5;
@@ -619,21 +748,30 @@ impl Canvas<'_> {
                     }
                     // the plough went along the slope, and round every stone
                     let x = self.x(i);
+                    let gy = gy + bow(x, z);
+                    if weeds[k] + (self.n3[k] - 0.5) * 0.10 > 0.69 {
+                        continue;
+                    }
                     let own = gy.div_euclid(12) as f32 * 1.7;
+                    // a water furrow between two lands
+                    let land = gy.div_euclid(12).rem_euclid(9);
                     let bow = 1.3 * (x * 0.23 + own * 0.1).sin() + 0.8 * (x * 0.9 + own).sin();
                     let row = (gy + bow.round() as i32).rem_euclid(12);
                     let lump = self.n3[k] > 0.60;
                     self.ramp[k] = t.furrow;
-                    self.lev[k] = match row {
-                        0 => 0.7,
-                        1 | 2 => 1.5,
-                        3 | 4 if lump => 5.0,
-                        3 | 4 => 4.2,
-                        5..=7 if lump => 4.3,
-                        5..=7 => 3.4,
-                        _ if lump => 3.2,
-                        _ => 2.5,
-                    };
+                    let up = if land < 4 { 0.35 } else { -0.25 };
+                    self.lev[k] = up
+                        + match row {
+                            _ if land == 0 && row > 6 => 0.5,
+                            0 => 0.7,
+                            1 | 2 => 1.5,
+                            3 | 4 if lump => 5.0,
+                            3 | 4 => 4.2,
+                            5..=7 if lump => 4.3,
+                            5..=7 => 3.4,
+                            _ if lump => 3.2,
+                            _ => 2.5,
+                        };
                     // stubble that was not turned under
                     if self.n3[k] > 0.80 && row > 4 {
                         self.ramp[k] = t.stubble;
@@ -642,10 +780,10 @@ impl Canvas<'_> {
             }
         }
         if let Some(d) = off(&l.chalk, self) {
-            let thin = self.more(26.0, 91, 2);
+            let thin = self.more(86.0, 91, 3);
             for k in 0..BW * BH {
                 let more = (-d[k] / 9.0).clamp(0.0, 1.0);
-                let bare = thin[k] + (self.n3[k] - 0.5) * 0.10 > 0.74 - 0.22 * more;
+                let bare = thin[k] + (self.n3[k] - 0.5) * 0.16 > 0.79 - 0.15 * more;
                 if d[k] < 0.0 && bare && self.ramp[k] != t.stubble {
                     self.ramp[k] = t.chalk;
                     self.lev[k] = (3.4 + (self.n1[k] - 0.5) * 2.4 - f32::from(self.n3[k] < 0.24))
@@ -786,7 +924,7 @@ impl Canvas<'_> {
                     && of(1, -1.0) - more < self.z(BH - 1)
                     && of(1, 1.0) + more > self.z(0)
             })
-            .map(|w| Layer::new("drove", w.0.clone(), Some(w.1)))
+            .map(|w| self.nearby(Layer::new("drove", w.0.clone(), Some(w.1)), 9.0))
             .collect();
         if near.is_empty() {
             return vec![9.0; BW * BH];
@@ -1130,7 +1268,7 @@ impl Canvas<'_> {
             let ramp = if *red == 1 { t.leafred } else { t.leafgold };
             let mut d = seeded(seed, *x, *z, 440);
             for _ in 0..if *red == 2 { 260 } else { 1000 } {
-                let (a, w) = (d.unit() * TAU, bell(&mut d, 1.05).abs() * 2.0);
+                let (a, w) = (d.unit() * TAU, gauss(&mut d, 1.05).abs() * 2.0);
                 let more = (d.unit() * 3.0).floor() - 1.5;
                 if w > 3.5 {
                     // (farther than the 4.5 m within which a canvas asks for this tree)
@@ -1324,11 +1462,7 @@ impl Canvas<'_> {
     fn plants(&self, l: &Land, sx: i32, sz: i32, wd: &[f32]) -> Vec<u8> {
         let (t, c) = (&l.tones, &l.cells);
         let seed = self.p.recipe.seed;
-        let mut b = Bed {
-            out: vec![],
-            x0: sx as f32 * WIDE,
-            z0: sz as f32 * DEEP,
-        };
+        let mut b = Bed::of(sx, sz);
         let home = |x: f32, z: f32| Painter::square(x, z) == (sx, sz);
         for (n, tree) in l.trees.iter().enumerate().filter(|t| home(t.1.0, t.1.1)) {
             let &(x, z, _, red) = tree;
@@ -1401,9 +1535,9 @@ impl Canvas<'_> {
             let mut d = seeded(seed, p[0], p[1], 451);
             for _ in 0..26 {
                 let at = [
-                    p[0] + bell(&mut d, 0.7),
+                    p[0] + gauss(&mut d, 0.7),
                     1.9 + d.range(-0.3, 0.8),
-                    p[1] + bell(&mut d, 0.5),
+                    p[1] + gauss(&mut d, 0.5),
                 ];
                 let cell = one(&mut d, &c.leaf);
                 b.card(&mut d, at, cell, t.leafred, 0.5, (2, 1, 15));
@@ -1425,8 +1559,8 @@ impl Canvas<'_> {
         for (x, z, n, wide, dry) in l.tufts.iter().filter(|f| home(f.0, f.1)) {
             let mut d = seeded(seed, *x, *z, 454);
             for _ in 0..*n {
-                let off = bell(&mut d, *wide).clamp(-3.0, 3.0);
-                let at = [x + off, 0.0, z + bell(&mut d, wide.min(0.35) * 0.5)];
+                let off = gauss(&mut d, *wide).clamp(-3.0, 3.0);
+                let at = [x + off, 0.0, z + gauss(&mut d, wide.min(0.35) * 0.5)];
                 let (cell, lev) = (one(&mut d, &c.tall), d.range(-0.6, 0.6));
                 let ramp = if *dry == 1 { t.stubble } else { t.grass };
                 b.card(&mut d, at, cell, ramp, lev, (0, 2, 0));
@@ -1527,14 +1661,35 @@ impl Canvas<'_> {
             }
         }
         let meadow = |k: usize| self.ramp[k] == t.grass && herd[k] > -0.2;
+        // an island of grass in a field: it stands high there
+        let field = |k: usize| self.ramp[k] == t.stubble || self.ramp[k] == t.furrow;
+        let weed = |k: usize| {
+            [k - 26, k + 26, k - 13 * BW, k + 13 * BW]
+                .into_iter()
+                .any(field)
+        };
         many(7.0, &mut |d, x, z, k| {
-            if meadow(k) && lush[k] > 0.47 {
+            if meadow(k) && (lush[k] > 0.47 || weed(k)) {
                 let (cell, lev) = (one(d, &c.grass), self.lev[k] - 2.7 + d.range(-0.3, 0.8));
                 b.card(d, [x, 0.0, z], cell, t.grass, lev, (0, 1, 0));
             }
         });
+        if !grove.is_empty() {
+            // short grass under the trees, and what flowers late in it
+            many(5.0, &mut |d, x, z, k| {
+                if self.ramp[k] == t.grass && grove[k] < -0.2 && lush[k] > 0.36 {
+                    let of = match d.unit() {
+                        u if u < 0.90 => &c.grass,
+                        u if u < 0.97 => &c.flower,
+                        _ => &c.fern,
+                    };
+                    let (cell, lev) = (one(d, of), self.lev[k] - 2.9 + d.range(-0.3, 0.8));
+                    b.card(d, [x, 0.0, z], cell, t.grass, lev, (0, 1, 0));
+                }
+            });
+        }
         many(2.2, &mut |d, x, z, k| {
-            if meadow(k) && (lush[k] > 0.62 || self.s[k] < 0.6) {
+            if meadow(k) && (lush[k] > 0.62 || self.s[k] < 0.6 || weed(k)) {
                 let (cell, lev) = (one(d, &c.tall), self.lev[k] - 2.4 + d.range(-0.4, 0.8));
                 b.card(d, [x, 0.0, z], cell, t.grass, lev, (0, 2, 0));
             }
@@ -1542,7 +1697,9 @@ impl Canvas<'_> {
         many(9.0, &mut |d, x, z, k| {
             if self.ramp[k] == t.stubble {
                 let (cell, lev) = (one(d, &c.stub), d.range(-1.0, 0.7));
-                let z = (z / 0.36).round() * 0.36;
+                let row = Row::at(x, z);
+                let to = ((row.px / 10.5).round() * 10.5 - row.px) / PZ;
+                let (x, z) = (x + row.dir.0 * to, z + row.dir.1 * to);
                 b.card(d, [x, 0.0, z], cell, t.stubble, lev, (0, 0, 0));
             }
         });
@@ -1555,7 +1712,7 @@ impl Canvas<'_> {
                         _ => &c.thistle,
                     };
                     let cell = one(d, of);
-                    let at = [x + bell(d, 0.3), 0.0, z + bell(d, 0.2)];
+                    let at = [x + gauss(d, 0.3), 0.0, z + gauss(d, 0.2)];
                     b.card(d, at, cell, t.grass, 0.0, (0, 1, 0));
                 }
             }
@@ -1577,13 +1734,21 @@ impl Canvas<'_> {
                 }
             });
         }
+        // what grows again on the trodden band, thicker towards its sides
+        let of_old = self.herds(l);
+        many(3.4, &mut |d, x, z, k| {
+            if self.ramp[k] == t.earth && of_old[k] < 0.0 && d.unit() < 0.75 + of_old[k] * 0.22 {
+                let (cell, lev) = (one(d, &c.grass), d.range(-0.8, 0.6));
+                b.card(d, [x, 0.0, z], cell, t.grass, lev, (0, 1, 0));
+            }
+        });
         // islands of long grass
         many(1.0 / 46.0, &mut |d, x, z, k| {
             if meadow(k) && self.s[k] > -4.0 {
                 for _ in 0..8 + (d.unit() * 18.0) as usize {
                     let of = if d.unit() < 0.8 { &c.tall } else { &c.thistle };
                     let cell = one(d, of);
-                    let at = [x + bell(d, 0.42), 0.0, z + bell(d, 0.26)];
+                    let at = [x + gauss(d, 0.42), 0.0, z + gauss(d, 0.26)];
                     let ramp = if d.unit() < 0.35 { t.stubble } else { t.grass };
                     let lev = d.range(-0.6, 1.0);
                     b.card(d, at, cell, ramp, lev, (0, 3, 0));
@@ -1593,3 +1758,33 @@ impl Canvas<'_> {
     }
 }
 type Square = (i32, i32);
+/// How far the plough has strayed from a straight line, in pixels: no field is ruled with a ruler.
+fn bow(x: f32, z: f32) -> i32 {
+    (13.0 * (x * 0.085 + z * 0.021).sin() + 6.0 * (x * 0.23 - z * 0.05).sin()).round() as i32
+}
+/// Where a place lies in a stubble field: it was cut in strips, each in a direction of its own.
+struct Row {
+    /// across the rows, in pixels
+    px: f32,
+    /// that way, as x and z
+    dir: (f32, f32),
+    /// metres to the next strip
+    edge: f32,
+}
+impl Row {
+    fn at(x: f32, z: f32) -> Self {
+        let u = x * 0.93 + z * 0.37 + 0.6 * (z * 0.21).sin();
+        let turn: f32 = match (u / 12.0).floor().rem_euclid(3.0) as i32 {
+            0 => 0.16,
+            1 => 1.02,
+            _ => -0.52,
+        };
+        let dir = turn.sin_cos();
+        let own = u.rem_euclid(12.0);
+        Self {
+            px: (x * dir.0 + z * dir.1) * PZ + bow(x, z) as f32 * 0.6,
+            dir,
+            edge: own.min(12.0 - own),
+        }
+    }
+}

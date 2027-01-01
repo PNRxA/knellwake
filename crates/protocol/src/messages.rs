@@ -40,7 +40,7 @@ pub enum ClientMsg {
     /// My blow has landed on this enemy.
     Hit {
         enemy: EnemyId,
-        /// 0: the chain, 1-4: a skill.
+        /// 0: the chain, 1-4: the skill in that slot.
         source: u8,
         damage: u16,
         /// How much it puts the enemy off balance.
@@ -50,21 +50,19 @@ pub enum ClientMsg {
         dir: Angle,
         push: u8,
     },
-    /// I use a skill (or the chain): others show it.
-    Cast {
-        source: u8,
-        pos: Pos,
-        aim: Pos,
-    },
-    /// I ring the hand bell here.
-    Toll {
+    /// I use a skill: others show it.
+    Cast(Cast),
+    /// I drink from my flask: others show it.
+    Drink,
+    /// I empty the bowl here.
+    Pour {
         pos: Pos,
         /// In 1/8 m.
         radius: u8,
         damage: u16,
         /// Armour it takes away.
         crack: u16,
-        /// An echo or a chime: makes no peal.
+        /// An echo or a splash: makes no Feast.
         small: bool,
     },
     /// Something of mine sets fire to what can burn here.
@@ -114,10 +112,9 @@ pub enum ClientMsg {
     TradeAnswer {
         yes: bool,
     },
-    /// All that I lay out, each time it changes, and how many places are free in my bag.
+    /// All that I lay out, each time it changes.
     TradeOffer {
         laid: Laid,
-        room: u8,
     },
     /// I agree to what I saw in this state of the trade.
     TradeConfirm {
@@ -149,6 +146,33 @@ pub enum ClientMsg {
         deal: DealId,
         yes: bool,
     },
+    /// I have struck something of the place that can break (by index in this area), so hard, that way.
+    Smash {
+        area: u8,
+        thing: u8,
+        blows: u8,
+        dir: Angle,
+    },
+}
+
+/// A skill of somebody, as large and as long as tree and relics have made it. Only for the picture: what it does is said by
+/// their `Hit`s.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Cast {
+    /// `id` in `hero.json`, and which variant (0: the plain one).
+    pub skill: u8,
+    pub way: u8,
+    /// `false`: it begins. `true`: what comes at its end, or in between: the answer of a lid, what was gathered is thrown, a
+    /// ribbon or a candle bursts.
+    pub then: bool,
+    /// How far it reaches, in 1/16 m, how long what it leaves stays, in 1/10 s, and how many there are of it.
+    pub size: u8,
+    pub secs: u8,
+    pub many: u8,
+    /// Whom it is tied to.
+    pub on: Option<EnemyId>,
+    pub pos: Pos,
+    pub aim: Pos,
 }
 
 /// The name of one trade, for ever: by whose world it was judged, and which one it was.
@@ -183,8 +207,6 @@ pub struct TradeSide {
     pub laid: Laid,
     /// They agree.
     pub ok: bool,
-    /// What they would get does not fit into their bag.
-    pub full: bool,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -408,19 +430,25 @@ pub enum ServerMsg {
     Loot {
         pos: Pos,
         item: Item,
+        /// For something that was done, not out of an enemy or a chest: no rule sells it.
+        gift: bool,
     },
     /// Yours alone, and already in your purse (`Hero` has added it).
     Gold {
         pos: Pos,
         amount: u16,
     },
-    Toll {
+    Pour {
         at: u32,
         by: PlayerId,
         pos: Pos,
+        /// Eighths of a metre.
+        radius: u8,
+        /// Only a splash, of a rule of theirs.
+        small: bool,
     },
-    /// Two tolls as one, at both places. The `Toll` of `by` came just before.
-    Peal {
+    /// Two pourings as one, at both places. The `Pour` of `by` came just before.
+    Feast {
         at: u32,
         by: PlayerId,
         with: PlayerId,
@@ -430,9 +458,11 @@ pub enum ServerMsg {
     Cast {
         at: u32,
         by: PlayerId,
-        source: u8,
-        pos: Pos,
-        aim: Pos,
+        cast: Cast,
+    },
+    /// They drink from their flask.
+    Drink {
+        by: PlayerId,
     },
     Hurt {
         player: PlayerId,
@@ -532,8 +562,11 @@ pub enum ServerMsg {
         left: u16,
     },
     /// Of the story of this world: area, event, and what was chosen (from 1 on; 0: nothing to
-    /// choose). All of it for who comes in, and each new one.
-    Story(List<(u8, u8, u8), 128>),
+    /// choose). `whole`: all of it, for who comes in; otherwise what has just been done.
+    Story {
+        whole: bool,
+        steps: List<(u8, u8, u8), 128>,
+    },
     /// A pack that has woken here calls the next one.
     Called {
         pos: Pos,
@@ -600,6 +633,24 @@ pub enum ServerMsg {
         at: u32,
         enemy: EnemyId,
     },
+    /// Something of the place was struck, that way, and holds `left` blows more. 0: it is broken, for everybody.
+    Broke {
+        at: u32,
+        thing: u8,
+        by: Option<PlayerId>,
+        dir: Angle,
+        left: u8,
+    },
+    /// For who comes in: all that is broken here (one bit for each), and how many blows others have taken.
+    Rubble {
+        broken: List<u8, 32>,
+        cracked: List<(u8, u8), 64>,
+    },
+    /// Yours alone, and already in your flask: this part of a draught, of 255.
+    Broth {
+        pos: Pos,
+        part: u8,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -663,6 +714,8 @@ pub enum ZoneKind {
     Attack { kind: u8, attack: u8 },
     /// Under a wall that comes down (`topples` of the area, by index): one for each of its parts.
     Topple(u8),
+    /// Oil or hay that burns, by index among the things that break.
+    Thing(u8),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

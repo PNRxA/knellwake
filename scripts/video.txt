@@ -1,0 +1,30 @@
+music | cloister_combat | 0 | 60 | 0
+music | rowanfall_combat | 57 | 200 | 0
+still | Knellwake
+cut | mood | 1.8 | 3
+cut | gate | 17.5 | 5 | Four skills, a dodge and a bell
+cut | gate | 73.8 | 4.8 | Toll the bell when it is charged
+cut | gate | 206.6 | 5
+cut | clo | 194.2 | 4.5
+cut | scr | 138.4 | 3.8
+cut | dro | 103.6 | 3.6
+cut | orc | 102.2 | 3.8
+cut | mil | 134.5 | 4
+cut | und | 69.2 | 4.8
+cut | bel | 159.8 | 5.2
+cut | row | 177.6 | 4
+cut | roo | 117.2 | 5.8
+cut | coop | 20.6 | 5 | Join friends with a code
+cut | coop | 29 | 4.6 | Help each other up
+cut | coop | 43.8 | 5.2
+cut | barn | 197.3 | 6.2 | Out of the burning barn
+cut | new | 3.4 | 4.2 | Choose how your warden looks | 965
+cut | bag | 6.2 | 4.4 | What you wear is what you see | 950
+cut | bag | 10.7 | 4.5 | Unlimited bag and stash | 950
+cut | rules | 6.2 | 4.6 | Sell by your own rules | 965
+cut | trade | 10.4 | 5.2 | Trade anything | 965
+cut | tree | 6.9 | 3.3
+cut | travel | 6 | 4.8 | Travel between waystones | 965
+cut | mil | 170.4 | 5.2
+still | Knellwake | Out now: github.com/PNRxA/knellwake | Windows, macOS, Linux
+cut | mood | 3.4 | 4.5

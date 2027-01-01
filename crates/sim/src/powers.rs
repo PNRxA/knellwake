@@ -1,11 +1,13 @@
 //! Plays out the rules of tree and relics ([`Rule`]): what happens, and what is done about it.
 
-use knell_protocol::{ClientMsg, EnemyId};
+use knell_protocol::{ClientMsg, EnemyId, Item};
 
 use crate::content::{Content, Do, On, Rule};
 use crate::geom::V2;
-use crate::hero::{Burning, Flying, Hero, Out};
+use crate::growth::Effect;
+use crate::hero::{Burning, Flying, Hero, Out, Works};
 use crate::mirror::Mirror;
+use crate::save::Save;
 
 /// Patches of our own ground at once, and things that are still to come.
 const PATCHES: usize = 16;
@@ -16,6 +18,10 @@ pub(crate) struct Power {
     pub rule: Rule,
     count: u32,
     ready_in: f32,
+    /// Seconds until it is said again that it works: some do many times a second.
+    pub(crate) quiet: f32,
+    /// Of what it is, if it is worn.
+    pub(crate) by: Option<String>,
 }
 
 /// Something that comes a moment later.
@@ -55,14 +61,51 @@ pub(crate) struct Bleed {
     part: f32,
 }
 
-impl From<Rule> for Power {
-    fn from(rule: Rule) -> Self {
-        Self {
+impl Power {
+    /// The rules of all that is learned and worn, each with whose it is, if it is of something worn.
+    pub(crate) fn of(c: &Content, save: &Save, rules: Vec<Rule>) -> Vec<Self> {
+        let relic = |i: &Item| {
+            c.loot
+                .relics
+                .iter()
+                .find(|r| i.relic != 0 && r.id == i.relic)
+        };
+        let base = |i: &Item| c.loot.bases.iter().find(|b| b.id == i.base);
+        let relics = save.worn.iter().filter_map(relic);
+        let mut worn: Vec<(&str, &[Effect])> =
+            relics.map(|r| (r.key.as_str(), &r.effects[..])).collect();
+        let bases = save.worn.iter().filter_map(base);
+        worn.extend(bases.map(|b| (b.key.as_str(), &b.effects[..])));
+        let is = |e: &Effect, rule: &Rule| matches!(e, Effect::When(r) if r == rule);
+        let whose = |rule: &Rule| {
+            let one = worn.iter().find(|w| w.1.iter().any(|e| is(e, rule)));
+            one.map(|w| w.0.to_owned())
+        };
+        let one = |rule: Rule| Self {
+            by: whose(&rule),
             rule,
             count: 0,
             ready_in: 0.0,
-        }
+            quiet: 0.0,
+        };
+        rules.into_iter().map(one).collect()
     }
+}
+
+/// What there is to hear of it. (A blast and a splash say so when they come.)
+fn heard(what: &Do) -> Option<Works> {
+    Some(match what {
+        Do::Blast { push, .. } if *push < 0.0 => Works::Draws,
+        Do::Shots { .. } => Works::Shots,
+        Do::Grow { .. } => Works::Grow,
+        Do::Bloom { .. } => Works::Bloom,
+        Do::Bleed { .. } => Works::Bleed,
+        Do::Heal { .. } => Works::Heal,
+        Do::Boost { .. } => Works::Boost,
+        Do::Cool { .. } => Works::Cool,
+        Do::Spark {} => Works::Spark,
+        Do::Blast { .. } | Do::Splash { .. } | Do::Charge { .. } => return None,
+    })
 }
 
 impl Hero {
@@ -95,6 +138,16 @@ impl Hero {
                 continue;
             }
             p.ready_in = r.every;
+            if p.quiet <= 0.0 {
+                p.quiet = 0.6;
+                out.extend(p.by.clone().map(|by| Out::Worn { at, by }));
+                out.extend(
+                    r.does
+                        .iter()
+                        .filter_map(heard)
+                        .map(|how| Out::Works { at, how }),
+                );
+            }
             all.extend(r.does.iter().cloned());
         }
         for d in all {
@@ -104,7 +157,7 @@ impl Hero {
 
     fn perform(&mut self, what: Do, at: V2, victim: Option<EnemyId>, out: &mut Vec<Out>) {
         match what {
-            Do::Blast { after, .. } | Do::Chime { after, .. } => {
+            Do::Blast { after, .. } | Do::Splash { after, .. } => {
                 if self.pending.len() < PENDING {
                     self.pending.push(Pending {
                         left: after,
@@ -132,15 +185,20 @@ impl Hero {
                 };
                 for i in 0..count {
                     let dir = V2::from_angle(first + (gap * f32::from(i)).to_radians());
-                    self.flying.push(Flying {
-                        skill: 1,
+                    self.throws(Flying {
+                        id: 0,
                         pos: at,
                         dir,
                         left: reach,
                         speed: 17.0,
                         size: 0.3,
                         damage,
-                        by_rule: true,
+                        stagger: 12.0,
+                        push: 0.6,
+                        stops: false,
+                        returns: None,
+                        home: false,
+                        by: None,
                         // (Not the one it comes from.)
                         hit: victim.into_iter().collect(),
                     });
@@ -152,12 +210,13 @@ impl Hero {
                 damage,
             } => {
                 self.grow(Burning {
-                    skill: 2,
                     pos: at,
                     left: secs,
                     radius,
                     damage,
                     next: 0.25,
+                    number: 0,
+                    follows: false,
                 });
             }
             Do::Bloom {
@@ -203,7 +262,7 @@ impl Hero {
                     self.hp = (self.hp + self.stats.hp * part).min(self.stats.hp);
                 }
             }
-            Do::Charge { bell } => self.charge(bell),
+            Do::Charge { bowl } => self.charge(bowl),
             Do::Cool { secs, of } => {
                 for (i, c) in self.cooldowns.iter_mut().enumerate() {
                     if of.is_empty() || of.contains(&self.kit.skills[i].key) {
@@ -243,6 +302,7 @@ impl Hero {
     pub(crate) fn powers_step(&mut self, dt: f32, c: &Content, m: &Mirror, out: &mut Vec<Out>) {
         for p in &mut self.powers {
             p.ready_in -= dt;
+            p.quiet -= dt;
         }
         self.boosts.retain_mut(|b| {
             b.left -= dt;
@@ -263,6 +323,8 @@ impl Hero {
                     ..
                 } => {
                     out.push(Out::Burst { at: p.at, radius });
+                    let near = |q: V2, r: f32| q.dist(p.at) < radius + r * 0.5;
+                    self.bursts(m, stagger, false, p.at, near, out);
                     for (id, f) in m.foes.iter().filter(|f| f.1.can_be_hit()) {
                         let r = c.foe(f.snap.kind).map_or(0.4, |d| d.radius);
                         let off = f.pos - p.at;
@@ -273,14 +335,14 @@ impl Hero {
                         }
                     }
                 }
-                Do::Chime {
+                Do::Splash {
                     radius,
                     damage,
                     crack,
                     ..
                 } => {
-                    out.push(Out::Chime { at: p.at, radius });
-                    out.push(Out::Send(ClientMsg::Toll {
+                    out.push(Out::Splash { at: p.at, radius });
+                    out.push(Out::Send(ClientMsg::Pour {
                         pos: p.at.into(),
                         radius: (radius * 8.0).min(112.0) as u8,
                         damage: (damage * self.power()).round() as u16,

@@ -5,7 +5,7 @@
   "name": "The Root Cellar", "line": "Somebody was counting the days.",
   "level": 10,
   "side": true,
-  "danger": 1.6,
+  "danger": 1.4,
   "start": [13, 13],
   "walk": [
     {"poly": [[0, 0], [26, 0], [26, 11], [0, 11]]},

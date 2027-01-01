@@ -1,5 +1,8 @@
 """The courts of act 1, made by hand: writes godot/pieces/act1.json. Run it with its whole path after any change."""
+import os,sys
 from kit import *
+# (what a house takes of the ground is known where it is modelled)
+_kit=sys.modules.pop("kit"); sys.path.insert(0,os.path.join(os.path.dirname(os.path.abspath(__file__)),"../artgen")); import oldhouses; sys.modules["kit"]=_kit
 
 # ---- The almonry: yards, kitchens, a wash house -------------------------------------------------
 piece("gate_yard",["almonry","start"],"yard",
@@ -116,8 +119,8 @@ place("road_shrine",["lane","shrine"],13,{"fire":[4,4],"fight":[[0,8,5]],"event"
   props=[shrine(0,-4.4),lantern(-6,3),prop("milestone",7,-3,.4),tree(-8,-6,False,20)],
   walls=[(-13,-8,-4,-8,.9),(4,-8,13,-8,.9)],
   ground=[("grass",{"circle":[0,0,11]}),("cobble",{"circle":[0,-2,4.5]}),("mud",{"wall":[-13,6,13,2,5]})],lights=[(0,-3.6,7)])
-place("bell_oak",["lane","landmark"],16,{"fire":[-10,8],"fight":[[3,1,5]],"event":[[0,-4]],"find":[[-11,-6]]},
-  props=[prop("tree",0,-8,1.3),prop("wayside_bell",0,-5.4,.6),cart(-9,2,30),lantern(6,7),tree(10,-9,True,40)],
+place("table_oak",["lane","landmark"],16,{"fire":[-10,8],"fight":[[3,1,5]],"event":[[0,-4]],"find":[[-11,-6]]},
+  props=[prop("tree",0,-8,1.3),prop("wayside_table",0,-5.4,.6),cart(-9,2,30),lantern(6,7),tree(10,-9,True,40)],
   walls=[(-14,11,-3,12,.9),(6,12,14,10,.9)],
   ground=[("grass",{"circle":[0,0,15]}),("earth",{"circle":[0,-4,8]}),("mud",{"wall":[0,16,0,2,4.5]})])
 place("ford",["lane","open"],15,{"fight":[[0,0,7]],"event":[[0,0]],"find":[[10,-8]]},
@@ -129,6 +132,130 @@ place("farm",["lane","yard"],17,{"fire":[6,8],"fight":[[8,-6,5]],"event":[[-3,-2
   props=[prop("trough",7,2,.7,90),prop("haycock",11,-9,1.2),prop("haycock",12,-3,1.1),prop("gatepost",-3,12,.35),prop("gatepost",9,12,.35),cart(-9,4,-24),lantern(3.4,-3)],
   walls=[(-14,12,-3,12,.8),(9,12,14,12,.8),(-14,0,-14,12,.8)],
   ground=[("earth",{"circle":[0,2,11]}),("mud",{"wall":[4,16,2,-2,4]})],lights=[(-3,-3.8,7)],art=[["drum",1,-3,40],["bones",10,6]])
+# The farm as it is now (recipe of the Lych Lane, `rebuilt`): crooked houses, each turned a little from the next, with gardens and fences between them.
+# In metres of the map, since the farm lies there mirrored: (36, 106) is its middle.
+def lay_farm():
+    X=lambda x:round(36-x,2); Z=lambda z:round(z-106,2); homes=[]; block=[]; art=[]; rails=[]; props=[]; g=[]
+    def home(name,x,z,yaw,side=1): homes.append([name,X(x),Z(z),-yaw,-side]); block.extend(poly(*q) for q in oldhouses.plan(name,X(x),Z(z),-yaw,-side))
+    def fence(*p): rails.extend(wall(X(a[0]),Z(a[1]),X(b[0]),Z(b[1]),.30) for a,b in zip(p,p[1:]))
+    def thing(mesh,x,z,r,yaw=0,to=None,mid=False): props.append(prop(mesh,X(x),Z(z),r,-yaw,to and [-to[0],to[1]],mid))
+    def lies(mesh,x,z,yaw=0,s=1): art.append([mesh,X(x),Z(z),-yaw,s])
+    def spot(kind,x,z,rx,rz,seed): g.append((kind,{"poly":[[X(a),Z(b)] for a,b in oldhouses.blob(x,z,rx,rz,seed)]}))
+    def lane(kind,w,seed,*p): g.extend((kind,{"circle":[X(a),Z(b),q]}) for a,b,q in oldhouses.trodden(p,w,seed))
+    home("oh_dwelling",40.9,99.9,5); home("oh_barn",21.4,96.8,-7); home("oh_cot",48.9,95.2,-9); home("oh_far",29.8,88.4,8); home("oh_byre",48.0,113.2,6)
+    # the garden before the byre, the yard to the south, the paddock in the west
+    fence((40.4,117.8),(45.0,118.4),(51.4,117.8),(51.9,114.0)); fence((25.6,118.2),(21.8,117.7),(21.3,113.2)); fence((40.2,117.6),(40.6,114.6))
+    thing("gatepost",39.4,118.2,.3); thing("gatepost",26.6,118.2,.3); thing("oh_oven",36.2,97.6,.8,-8); thing("oh_supper",43.4,100.62,.5,4,[1.1,0],True); thing("oh_supper_b",37.3,111.4,.5,9,[1.3,0],True)
+    thing("oh_trough",27.2,108.2,.42,-24,[.65,0],True); thing("cart",22.6,107.0,.6,18,[1.4,0]); thing("lantern",34.8,103.2,.25); thing("lantern",33.4,90.6,.25); thing("woodpile",51.9,94.4,.45,-9)
+    thing("scarecrow",42.6,115.6,.3,12)
+    for q in (("oh_beds",43.2,112.4,4),("oh_sacks",24.8,98.2,-7),("oh_sacks_b",50.6,114.3,30),("bones",24.8,112.4,0),("oh_steps",39.2,101.0,-14),("oh_steps",47.6,96.6,10),("tuft",18.6,97.9,0),("tuft",45.9,96.9,40),("tuft",27.6,88.9,0),("stones",37.0,103.0,20),("stones",46.2,117.2,80),("tuft",38.0,101.0,10),("tuft",44.0,114.9,70),("tuft",33.0,88.0,0)): lies(*q)
+    spot("earth",36,108,11.5,8.2,1); spot("earth",29,100.5,7,5.5,2); spot("grass",24.0,111.5,3.6,2.4,3); spot("grass",38.0,113.8,2.6,1.7,4); spot("grass",45.6,107.6,3.0,1.3,5); spot("grass",36.6,101.2,1.3,1.6,6); spot("grass",25.4,102.6,2.2,1.3,7); spot("grass",30.2,107.2,2.0,1.0,8); spot("grass",44.0,103.6,1.7,.7,14)
+    lane("mud",2.0,41,(52,104.2),(47,105.6),(42,106),(37.4,105.8),(33.6,103.6),(32.6,98.6),(33.6,94.6),(35.4,91.6),(36.2,86.6)); lane("mud",1.7,42,(35,105.4),(33.4,110),(32.6,114.6),(32.6,121)); lane("mud",1.4,43,(33.4,102),(28.6,100.2),(24.4,99.0),(20.4,98.2)); lane("mud",1.1,44,(43.4,106.4),(44.9,109.4),(45.2,112),(47.6,114.6)); lane("mud",1.1,45,(48.6,100.4),(48.8,97.4)); lane("mud",1.1,46,(34.8,92.2),(31.8,90.4),(30.6,89.4))
+    spot("gravel",41.6,101.0,2.2,.5,9); spot("earth",36.2,99.2,1.0,.7,12); spot("grass",43.2,112.5,2.2,2.2,13); spot("earth",43.2,112.4,1.9,1.9,60)
+    place("farm_now",["rebuilt"],17,{},props=props,ground=g,art=art,features={"puddles":[[X(34.2),Z(107.6),1.1,.38],[X(28.6),Z(103.6),.8,.3],[X(48.6),Z(103.8),.9,.3],[X(33.8),Z(116.4),.7,.3]]})
+    p=P[-1]; p["art"]["lights"]=[{"candles":[X(43.5),Z(100.6),1,.1,.74]}]; p["area"]["block"]=block; p["area"]["rails"]=rails; p["art"]["homes"]=homes; p["art"]["masses"]=[{"kind":"home","shape":b} for b in block]
+lay_farm()
+# Houses between the places (recipe of the Lych Lane, `plots`; docs/MAPS.md): all in metres of the map, round `at`. The same kit as at the farm; the Almonry can use it as it is.
+class Plot:
+    def __init__(s,key,at): s.key,s.at=key,at; s.homes=[]; s.block=[]; s.art=[]; s.rails=[]; s.props=[]; s.g=[]; s.masses=[]; s.lights=[]; s.puddles=[]
+    def to(s,x,z): return round(x-s.at[0],2),round(z-s.at[1],2)
+    def home(s,name,x,z,yaw,side=1): X,Z=s.to(x,z); s.homes.append([name,X,Z,yaw,side]); s.block.extend(poly(*q) for q in oldhouses.plan(name,X,Z,yaw,side))
+    def fence(s,*p): s.rails.extend(wall(*s.to(*a),*s.to(*b),.30) for a,b in zip(p,p[1:]))
+    def wall(s,x0,z0,x1,z1): s.block.append(wall(*s.to(x0,z0),*s.to(x1,z1),.9))
+    def thing(s,mesh,x,z,r,yaw=0,to=None,mid=False): s.props.append(prop(mesh,*s.to(x,z),r,yaw,to,mid))
+    def lies(s,mesh,x,z,yaw=0,k=1): s.art.append([mesh,*s.to(x,z),yaw,k])
+    def spot(s,kind,x,z,rx,rz,seed): s.g.append((kind,{"poly":[[*s.to(a,b)] for a,b in oldhouses.blob(x,z,rx,rz,seed)]}))
+    def lane(s,kind,w,seed,*p): s.g.extend((kind,{"circle":[*s.to(a,b),q]}) for a,b,q in oldhouses.trodden(p,w,seed))
+    def mass(s,kind,*p): P_=[s.to(*q) for q in p]; s.block.append(poly(*P_)); s.masses.append({"kind":kind,"shape":poly(*P_)})
+    def candle(s,x,z,y=.74): s.lights.append({"candles":[*s.to(x,z),1,.1,y]})
+    def done(s):
+        place(s.key,["plot"],1,{},props=s.props,ground=s.g,art=s.art,features={"puddles":[[*s.to(x,z),a,b] for x,z,a,b in s.puddles]} if s.puddles else None,mirror=False); p=P[-1]
+        if s.block: p["area"]["block"]=s.block
+        if s.rails: p["area"]["rails"]=s.rails
+        if s.homes: p["art"]["homes"]=s.homes
+        if s.lights: p["art"]["lights"]=s.lights
+        solid=s.masses+[{"kind":"home","shape":b} for b in s.block if "poly" in b and not any(m["shape"]==b for m in s.masses)]
+        if solid: p["art"]["masses"]=solid
+def lay_lane():
+    # the first house after the coach: somebody still lives there, and lays the table every evening
+    p=Plot("plot_first",(52,188)); p.home("oh_tall",51.6,187.6,-6)
+    p.spot("earth",52.0,189.4,4.0,1.7,101); p.lane("mud",1.2,102,(53.0,188.5),(54.4,189.8),(56.2,190.8)); p.thing("oh_supper",50.2,190.3,.5,5,[1.1,0],True); p.candle(50.3,190.2)
+    p.lies("oh_sacks_b",54.5,188.3,20); p.lies("oh_steps",52.9,188.2,-8); p.lies("tuft",49.3,188.3,10); p.lies("tuft",47.2,189.0,60); p.lies("stones",54.3,190.9,40); p.done()
+    # the charcoal burner's: long, low, its kiln gone out
+    p=Plot("plot_burner",(31,184)); p.home("oh_low",31.6,183.8,7); p.spot("earth",31.4,186.0,4.8,1.9,111); p.lane("mud",1.2,112,(32.6,184.6),(33.4,186.2),(34.6,187.6)); p.thing("woodpile",27.25,180.86,.45,8); p.lies("oh_sacks",28.9,185.5,12); p.lies("tuft",26.4,184.9,0); p.lies("tuft",35.5,184.6,50); p.lies("stones",27.2,186.9,30); p.done()
+    # above the first shrine: nobody at home; the garden is dug over
+    p=Plot("plot_shrine",(45,155)); p.home("oh_cot",45.6,155.4,6,-1); p.spot("earth",45.0,157.2,3.0,1.2,121); p.lane("mud",1.1,122,(44.6,156.4),(46.6,158.6),(49.0,160.8)); p.lies("oh_steps",44.4,156.3,8); p.lies("oh_beds",39.6,157.6,-5); p.spot("earth",39.6,157.6,2.2,2.3,123); p.fence((37.4,160.4),(36.9,155.2)); p.fence((37.4,160.4),(42.2,160.0)); p.lies("tuft",48.4,156.0,20); p.lies("tuft",41.8,156.2,70); p.done()
+    # where thorn has taken a yard back, one house still has a light
+    p=Plot("plot_thorn",(56,90)); p.mass("thicket",(38,78),(38,82),(40,82),(40,86),(42,86),(42,88),(52,88),(52,86),(54,86),(54,88),(56,88),(56,90),(58,90),(58,92),(62,92),(62,90),(64,90),(64,84),(62,84),(62,82),(54,82),(54,78),(52,78),(52,76),(50,76),(50,74),(46,74),(46,76),(40,76),(40,78)); p.home("oh_tall",59.4,91.1,5,-1)
+    p.spot("earth",58.8,93.0,3.0,1.0,131); p.lane("mud",1.1,132,(58.4,93.2),(57.4,95.0),(56.0,96.4)); p.lies("oh_steps",58.5,92.5,10); p.lies("oh_sacks",62.0,93.2,-20); p.lies("tuft",56.4,92.6,0); p.done()
+    # a byre by the well, its door barred
+    p=Plot("plot_well",(95,76)); p.home("oh_byre",94.4,76.6,-6,-1); p.spot("earth",93.6,78.2,3.4,1.1,141); p.thing("oh_rack",97.95,77.0,.45,-12,[.75,0],True); p.lies("tuft",91.6,77.3,0); p.lies("tuft",97.0,77.6,80); p.lies("bones",97.6,79.4,30); p.done()
+    # the barn of the hay field stands empty, and its floor is swept
+    p=Plot("plot_barn",(129,86)); p.home("oh_barn",129.4,87.3,-7,-1); p.spot("earth",128.6,89.0,4.4,1.3,151); p.lies("oh_threshing",126.4,90.2,-10); p.lies("oh_sacks",134.2,89.4,15); p.lies("tuft",124.6,88.2,0); p.lies("tuft",134.0,88.6,40); p.done()
+    # the first house that the silence has been in: its roof lies in it, and nobody has carried a stone away
+    p=Plot("plot_hill",(113,37)); p.home("oh_fallen",113.4,38.0,-6); p.spot("earth",113.6,39.4,3.4,1.2,161); p.spot("grass",111.0,39.0,1.0,.5,162); p.fence((118.4,39.6),(121.0,41.4)); p.lies("oh_sacks_b",110.8,39.6,-30); p.lies("stones",116.9,39.4,10); p.lies("tuft",110.0,38.9,0); p.lies("tuft",117.4,38.7,60); p.done()
+    # and by the last bend one that is half gone
+    p=Plot("plot_bend",(100,29)); p.home("oh_torn",100.4,29.8,-8); p.spot("earth",100.8,31.3,3.0,1.1,171); p.lies("stones",103.8,30.0,70); p.lies("tuft",97.9,30.7,30); p.done()
+    # the barn yard of the farm: a floor of clay, swept to the last grain, and a rack without a blade
+    p=Plot("plot_barnyard",(23,101)); p.spot("mud",23.6,102.4,2.5,1.7,181); p.lies("oh_threshing",23.6,102.4,6); p.thing("oh_rack",16.9,100.6,.45,-10,[.75,0],True); p.lies("tuft",18.9,101.0,0); p.lies("stones",26.6,104.4,15); p.done()
+lay_lane()
+
+# The Almonry: single houses where its long rows were (recipe, `plots`). In its west somebody still lives, in the middle two have fallen in, and towards the cloister
+# hardly one is whole. Hunger shows more than in the lane: this is where bread was given out. What a house takes of the map is checked by tools/maps/gaps.py.
+def lay_almonry():
+    def plot(key,at,*homes,**more):        # homes: name, x, z, yaw, side; round each some earth is trodden, and grass grows at its corners
+        p=Plot("alms_"+key,at); [p.home(*h) for h in homes]
+        for i,(n,x,z,yaw,*_) in enumerate(homes): k=sum(map(ord,key))+i*7; p.spot("earth",x,z+1.3,2.6+(k%5)*.3,1.0+(k%3)*.15,600+k); p.lies("tuft",x-2.6-(k%4)*.2,z+.75,k*37%360); k%3 and p.lies("stones",x+2.7,z+1.0,k*53%360)
+        return p
+    # --- the near half
+    p=plot("west",(35,94),("oh_tall",35.3,94.4,5,-1)); p.lies("oh_steps",34.4,95.6,-6); p.lies("oh_sacks_b",38.7,95.0,25); p.done()
+    p=plot("bend",(49,85),("oh_low",49.6,85.6,-5)); p.lies("oh_sacks",46.4,87.0,-15); p.lies("oh_bowls_b",50.6,87.3,8); p.done()
+    p=plot("corner",(58,81),("oh_cot",57.9,82.2,7)); p.lies("oh_steps",58.9,83.4,10); p.done()
+    p=plot("upper",(64,61),("oh_wide",64.4,60.7,-4,-1)); p.thing("oh_oven",60.15,61.0,.8,12); p.lies("oh_sacks_b",67.9,61.9,-20); p.done()
+    p=plot("green",(47,57),("oh_far",47.0,57.4,6)); p.lies("oh_steps",48.2,58.6,-8); p.done()
+    # where bread was given out: the hatch is open, the tray is empty, and the line of bowls still waits before it
+    p=Plot("alms_hatch",(66,91)); p.home("oh_alms",65.8,91.55,-1.5); p.wall(57,91,61.5,91); p.wall(70.1,91,75,91); p.lies("oh_bowls",65.3,97.7,82); p.lies("oh_bowls_b",70.6,96.2,35); p.lies("oh_sacks",62.0,92.9,15); p.lies("tuft",70.6,92.0,40); p.done()
+    # the long table of the poor, under the open sky: the first thing one sees beyond the gate
+    p=Plot("alms_table",(34,124)); p.thing("oh_board",34.6,124.4,.5,-7,[2.5,0],True); p.spot("earth",34.6,124.8,3.9,1.5,651); p.lies("oh_bowls_b",30.6,122.9,-38); p.lies("oh_sacks_b",38.3,122.8,40); p.done()
+    # two beside the road from the gate, so that one comes into a village
+    p=plot("road",(33,104),("oh_far",33.0,104.6,-5)); p.lies("oh_steps",34.1,105.8,8); p.lies("oh_sacks_b",36.2,105.4,-25); p.done()
+    p=plot("gate_row",(21,114),("oh_slim",21.5,114.5,4)); p.done()
+    p=plot("lane",(73,82),("oh_slim",72.6,82.2,-6)); p.fence((75.6,82.0),(78.8,81.2)); p.fence((67.2,83.2),(70.0,82.6)); p.done()
+    p=plot("south",(50,133),("oh_dwelling",50.2,133.2,5,-1)); p.fence((53.0,133.2),(59.8,133.6)); p.lies("oh_beds",57.3,131.4,3); p.spot("earth",57.3,131.4,2.1,2.1,652); p.lies("oh_steps",49.2,134.5,6); p.done()
+    p=plot("pantry",(64,10),("oh_low",62.6,10.5,4,-1),("oh_tall",47.2,10.5,-5)); p.done()
+    p=plot("orchard",(83,8),("oh_cot",83.6,8.6,-6,-1)); p.lies("oh_bowls_b",82.4,10.4,-10); p.done()
+    p=plot("wash",(20,38),("oh_dwelling",19.6,38.5,-4)); p.lies("oh_sacks",16.2,40.0,10); p.lies("oh_steps",20.6,39.7,4); p.done()
+    p=plot("stairs",(33,37),("oh_slim",32.6,37.0,7,-1)); p.done()
+    # --- the middle: a hamlet in the thorn; the first two that have fallen in look east
+    p=Plot("alms_middle",(104,92)); p.mass("thicket",(84,106),(84,110),(86,110),(86,112),(90,112),(90,114),(94,114),(94,112),(96,112),(96,110),(98,110),(98,106),(100,106),(100,102),(102,102),(102,100),(112,100),(112,96),(114,96),(114,90),(112,90),(112,86),(114,86),(114,84),(116,84),(116,80),(118,80),(118,76),(120,76),(120,74),(122,74),(122,70),(124,70),(124,68),(126,68),(126,58),(128,58),(128,54),(126,54),(126,52),(124,52),(124,54),(122,54),(122,58),(124,58),(124,60),(122,60),(122,62),(120,62),(120,64),(118,64),(118,66),(116,66),(116,68),(112,68),(112,70),(110,70),(110,72),(108,72),(108,76),(106,76),(106,80),(104,80),(104,82),(102,82),(102,84),(98,84),(98,86),(96,86),(96,92),(98,92),(98,96),(94,96),(94,98),(88,98),(88,100),(86,100),(86,106))
+    p.home("oh_barn",104.6,93.4,5,-1); p.done()
+    p=plot("crossing",(91,114),("oh_far",91.7,113.6,4,-1)); p.lies("oh_sacks_b",94.9,114.6,-30); p.done()
+    p=plot("row",(106,100),("oh_wide",105.4,100.5,4)); p.lies("oh_steps",104.9,101.7,0); p.lies("oh_bowls_b",109.8,101.5,-6); p.done()
+    p=plot("first",(112,86),("oh_fallen",112.3,86.3,-5)); p.lies("oh_sacks_b",115.9,87.0,30); p.done()
+    p=plot("second",(123,71),("oh_torn",122.9,70.6,6,-1)); p.done()
+    p=plot("kitchens",(105,41),("oh_slim",105.3,40.8,5)); p.done()
+    p=plot("vale",(82,44),("oh_low",82.6,44.5,-5)); p.lies("oh_bowls_b",80.8,46.6,15); p.done()
+    p=plot("top",(98,28),("oh_tall",98.2,28.6,6,-1)); p.lies("oh_steps",99.0,29.8,8); p.done()
+    # --- the bakers' house, with the great oven before it: its fire is the last one that burns
+    p=Plot("alms_bakers",(132,18)); p.mass("thicket",(125,15),(139,15),(139,20.2),(125,20.2)); p.home("oh_bake",131.6,20.85,1.5); p.lies("oh_sacks",138.9,21.9,-12); p.lies("tuft",126.0,21.3,0); p.done()
+    # --- the far half
+    p=Plot("alms_copse",(132,104)); p.mass("thicket",(122,104),(122,108),(124,108),(124,110),(128,110),(128,108),(130,108),(130,106),(132,106),(132,104),(136,104),(136,106),(140,106),(140,104),(142,104),(142,100),(140,100),(140,98),(128,98),(128,100),(126,100),(126,102),(124,102),(124,104)); p.home("oh_torn_b",126.0,110.4,-6); p.home("oh_fallen_b",137.6,106.4,5); p.spot("earth",126.4,111.6,2.8,1.0,661); p.spot("earth",137.4,107.8,3.3,1.0,662); p.lies("tuft",123.4,111.2,10); p.lies("stones",140.9,107.4,40); p.done()
+    p=plot("brewers",(148,109),("oh_barn",148.4,111.9,-4)); p.thing("oh_oven",143.35,111.3,.8,-10); p.done()
+    p=plot("garden",(150,73),("oh_shell",150.2,76.2,-5)); p.mass("thicket",(144,72),(144,74),(146,74),(146,76),(154,76),(154,70),(146,70),(146,72)); p.done()
+    p=plot("north",(113,10),("oh_shell_b",113.0,10.4,4,-1)); p.done()
+    p=plot("behind",(131,4),("oh_cot",130.6,4.7,5)); p.done()
+    p=plot("field",(152,6),("oh_fallen",151.6,6.6,-5,-1)); p.done()
+    p=plot("sleepers",(174,8),("oh_torn",174.6,8.5,-6)); p.done()
+    p=plot("porters",(114,48),("oh_torn_b",113.9,48.2,5,-1)); p.done()
+    p=plot("pans",(165,50),("oh_torn",164.9,50.4,-7,-1)); p.done()
+    p=plot("gate",(171,46),("oh_fallen_b",171.2,46.2,6,-1)); p.done()
+    p=plot("east",(183,28),("oh_shell",183.0,28.4,-4,-1)); p.done()
+    p=plot("steps",(171,105),("oh_shell_b",172.0,106.2,-5)); p.done()
+    p=plot("lastfield",(183,112),("oh_fallen",181.8,111.9,4)); p.done()
+    p=plot("emptied",(147,135),("oh_torn",147.0,135.2,5)); p.lies("oh_sacks_b",150.6,136.2,-25); p.done()
+    # the second table stands south of the hall; nobody has sat there this winter
+    p=Plot("alms_table_b",(124,141)); p.thing("oh_board",124.6,141.2,.5,4,[2.5,0],True); p.spot("earth",124.6,141.5,3.9,1.6,671); p.lies("oh_bowls",124.2,143.7,3); p.lies("oh_sacks",129.4,140.6,20); p.done()
+lay_almonry()
 place("well_shrine",["lane","shrine"],16,{"fire":[6,5],"fight":[[0,6,6]],"event":[[0,-2]],"find":[[-10,-7]]},
   props=[shrine(0,-4.4),well(-6,1),tree(9,-7,False,60),tree(-10,7,True,10),tomb(8,-1,80),lantern(6,-6)],
   walls=[(-12,-9,-4,-9,.9),(4,-9,12,-9,.9)],
@@ -229,7 +356,7 @@ def old_abbey():
     art["features"]={k:[off(v,0) for v in all if inside(v[0],v[1])] for k,all in looks["features"].items()}
     area={"block":walls+[poly(*[m(*q) for q in p]) for p in solid]+[wall(*m(x0,z0),*m(x1,z1),.9) for x0,z0,x1,z1 in low],"props":props}
     P.append({"key":"abbey","tags":["close","landmark"],"ground":"open","mirror":False,"land":46,
-      # Lychyard, garth, ossuary, refectory, bell walk.
+      # Lychyard, garth, ossuary, refectory, cellarer's walk.
       "spots":{"fire":m(34.5,7),"fight":[m(3,1)+[7],m(34,-3)+[8],m(34,25)+[7],m(63,22)+[8],m(63,-7)+[8]],
                "event":[m(69.4,-5),m(56,22),m(72,22),m(28,8),m(41,31),m(6,7)],"find":[m(25.5,29)]},
       "area":area,"art":art})
@@ -326,24 +453,24 @@ place("novice_cells",["crypt","yard"],15,{"fire":[8,6],"fight":[[0,4,6]],"event"
 place("choir",["crypt","landmark"],19,{"fire":[13,9],"fight":[[0,-2,8]],"event":[[0,-10]],"find":[[-13,8]]},
   props=[prop("choir_stall",-9,-7,.7,90,[1.2,0],True),prop("choir_stall",-9,0,.7,90,[1.2,0],True),prop("choir_stall",9,-7,.7,-90,[1.2,0],True),prop("choir_stall",9,0,.7,-90,[1.2,0],True),brazier(-5,-13),brazier(5,-13)]+pillars([-14,14],[-10,4]),
   walls=[(-9,-15,9,-15,1.2)],ground=[("flagstone",{"circle":[0,-3,14]})],lights=[(-9,-9.4,8),(9,-9.4,8),(0,-14,9)])
-place("belfry_stair",["crypt","end"],15,{"fire":[-7,6],"fight":[[1,4,7]],"exit":[[0,-9,1.6],[10.6,-1,1.4]],"event":[[0,-3]],"find":[[-10,-5]]},
+place("kitchen_stair",["crypt","end"],15,{"fire":[-7,6],"fight":[[1,4,7]],"exit":[[0,-9,1.6],[10.6,-1,1.4]],"event":[[0,-3]],"find":[[-10,-5]]},
   walls=[(-13,-10,-3,-10,1.3),(3,-10,13,-10,1.3)],props=[brazier(-5,-8),brazier(5,-8),prop("rope_lift",11,2.4,.6)]+pillars([-7,6],[1]),
   ground=[("flagstone",{"circle":[0,-2,13]})],lights=[(-3,-9,8),(3,-9,8)])
-# ---- The belfry court ---------------------------------------------------------------------------------
-place("bell_foot",["bells","start"],14,{"start":[0,6],"fire":[-7,4],"exit":[[0,11,1.5]],"fight":[[0,-4,6]],"event":[[0,0]],"find":[[9,3]]},
+# ---- The high court ---------------------------------------------------------------------------------
+place("spit_foot",["tables","start"],14,{"start":[0,6],"fire":[-7,4],"exit":[[0,11,1.5]],"fight":[[0,-4,6]],"event":[[0,0]],"find":[[9,3]]},
   props=[column(-6,8),column(6,8),lantern(-3,8.6),lantern(3,8.6,180),statue(-9,-6),statue(9,-6,True)],ground=[("flagstone",{"circle":[0,2,13]})],features={"puddles":[[2,-2,2,.6]]})
 def frame(key,extra=(),**k):
-    place(key,["bells","frame"],16,{"fire":[8,9],"fight":[[0,4,7]],"event":[[0,-3]],"find":[[-11,-6]]},
-      props=[prop("bell_frame",0,-6,1.2)]+list(extra),ground=[("flagstone",{"circle":[0,-3,10]})],lights=[(-3,-7,7),(3,-7,7)],**k)
-frame("frame_west",[statue(-8,2),grave(8,-4,1),grave(9,0,2),cart(-7,8,20)])
-frame("frame_mid",[column(-7,-1),column(7,-1),column(-7,6),column(7,6)],features={"puddles":[[0,1,2.4,.7]]})
-frame("frame_east",[tomb(8,1,80),tomb(-8,1,100),tree(10,-7,True)])
-place("scaffold",["bells","yard"],15,{"fire":[0,10],"fight":[[0,3,7]],"event":[[0,0]],"find":[[10,-8]]},
+    place(key,["tables","frame"],16,{"fire":[8,9],"fight":[[0,4,7]],"event":[[0,-3]],"find":[[-11,-6]]},
+      props=[prop("trestle",0,-6,1.2)]+list(extra),ground=[("flagstone",{"circle":[0,-3,10]})],lights=[(-3,-7,7),(3,-7,7)],**k)
+frame("trestle_west",[statue(-8,2),grave(8,-4,1),grave(9,0,2),cart(-7,8,20)])
+frame("trestle_mid",[column(-7,-1),column(7,-1),column(-7,6),column(7,6)],features={"puddles":[[0,1,2.4,.7]]})
+frame("trestle_east",[tomb(8,1,80),tomb(-8,1,100),tree(10,-7,True)])
+place("scaffold",["tables","yard"],15,{"fire":[0,10],"fight":[[0,3,7]],"event":[[0,0]],"find":[[10,-8]]},
   props=[prop("scaffold",-7,-6,1,0,[2,0],True),prop("scaffold",6,-7,1,0,[2,0],True),barrel(9,2),cart(-8,4,-30),lantern(0,-4)],ground=[("cobble",{"circle":[0,0,13]})])
-place("ringers_yard",["bells","yard"],15,{"fire":[8,8],"fight":[[-1,3,7]],"event":[[-5,-6]],"find":[[9,-7]]},
+place("scullery_yard",["tables","yard"],15,{"fire":[8,8],"fight":[[-1,3,7]],"event":[[-5,-6]],"find":[[9,-7]]},
   walls=[(-10,-9,2,-9,1),(-10,-9,-10,0,1)],props=[prop("pallet",-8,-7,.5,0,[.7,0],True),table_(-3,-5),lantern(0,-7),well(7,-1)],ground=[("cobble",{"circle":[0,0,13]})])
-place("fallen_bell",["bells","landmark"],16,{"fire":[-9,8],"fight":[[3,5,7]],"event":[[0,-7]],"find":[[10,-8]]},
-  props=[prop("greatbell",0,-2,1.35),column(-8,-6),column(8,-6),lantern(-4,3)],ground=[("flagstone",{"circle":[0,-2,8]}),("earth",{"circle":[0,0,13]})],art=[["bones",4,1]])
+place("fallen_spit",["tables","landmark"],16,{"fire":[-9,8],"fight":[[3,5,7]],"event":[[0,-7]],"find":[[10,-8]]},
+  props=[prop("great_spit",0,-2,1.35),column(-8,-6),column(8,-6),lantern(-4,3)],ground=[("flagstone",{"circle":[0,-2,8]}),("earth",{"circle":[0,0,13]})],art=[["bones",4,1]])
 def old_court():
     here=__file__.rsplit("/",1)[0]
     a=json.load(open(here+"/old/cloister.json")); looks=json.load(open(here+"/old/cloister_looks.json"))
@@ -351,7 +478,7 @@ def old_court():
     m=lambda x,z:[round(x-mx,2),round(z-mz,2)]
     court=lambda x,z: z<-27
     off=lambda v:[round(v[0]-mx,2),round(v[1]-mz,2)]+list(v[2:])
-    P.append({"key":"court","tags":["bells","shut"],"ground":"open","mirror":False,"land":17,
+    P.append({"key":"court","tags":["tables","shut"],"ground":"open","mirror":False,"land":17,
       "spots":{"fire":[0,12],"fight":[[0,0,11]],"exit":[m(63,-50)+[1.6]],"event":[[0,0]],"find":[[-11,8]]},
       "area":{"props":[dict(p,at=m(*p["at"])) for p in a["props"] if court(*p["at"]) and abs(p["at"][0]-mx)<12]},
       "art":{"courts":[dict(c,rect=m(*c["rect"][:2])+m(*c["rect"][2:])) for c in looks["courts"] if c.get("id")=="court"],
@@ -361,3 +488,4 @@ def old_court():
         "features":{k:[off(v) for v in al if court(v[0],v[1])] for k,al in looks["features"].items()}}})
 old_court()
 save("act1")
+import gaps; [gaps.look(n) for n in("lych_lane","almonry","gatehouse")]

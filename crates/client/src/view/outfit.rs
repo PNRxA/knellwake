@@ -41,10 +41,10 @@ const SLOTS: [Slot; PLACES] = [
 ];
 /// The looks by the keys of `godot/data/loot.json`. Their numbers travel and are saved: only ever add at the end, at most 31.
 const LOOKS: [&[&str]; PLACES] = [
-    &["", "sexton_blade", "bell_founder_sword", "thorn_brand"],
+    &["", "sexton_blade", "carver_sword", "thorn_brand"],
     &["", "wool_hood", "visored_hood"],
     &["", "road_coat", "plated_coat"],
-    &["", "rope_gloves", "ringer_gloves"],
+    &["", "rope_gloves", "baker_gloves"],
     &["", "mud_boots", "greaves"],
 ];
 const RARITIES: u8 = 5;
@@ -83,7 +83,7 @@ impl Outfit {
         let o = self.on(self.body, self.hair, self.skin);
         o.cloak & 3 | o.body << 2 | (o.hair * SKINS + o.skin) << 3
     }
-    /// The warden of the title picture: visor, plates, founder's sword.
+    /// The warden of the title picture: visor, plates, carver's sword.
     pub fn knight(cloak: u8) -> Self {
         let w = |look| Wear { look, rarity: 2 };
         Self {
@@ -145,7 +145,7 @@ impl Outfit {
     pub fn blade(&self) -> (f32, f32) {
         BLADES[self.look(0)]
     }
-    /// How far a cut with this blade is drawn, 1 = the founder's sword.
+    /// How far a cut with this blade is drawn, 1 = the carver's sword.
     pub fn sweep(&self) -> f32 {
         // (an arm's length is always there)
         (self.blade().1 + 0.6) / (BLADES[2].1 + 0.6)

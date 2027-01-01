@@ -5,8 +5,9 @@ use std::collections::BTreeMap;
 use std::sync::Arc;
 
 use knell_protocol::{Act, EnemyId};
-use serde::Deserialize;
+use serde::{Deserialize, Serialize};
 
+use crate::breaks::{self, BreaksDef, Thing};
 pub use crate::cloud::CloudDef;
 use crate::fire::Stubble;
 use crate::geom::{Shape, V2, mix};
@@ -14,7 +15,7 @@ use crate::ground::Ground;
 pub use crate::growth::*;
 pub use crate::tide::{FlatDef, RaftDef, TideDef, Waters};
 
-const FILES: [&str; 27] = [
+const FILES: [&str; 33] = [
     include_str!("../../../godot/data/foes.json"),
     include_str!("../../../godot/data/hero.json"),
     include_str!("../../../godot/data/loot.json"),
@@ -26,7 +27,7 @@ const FILES: [&str; 27] = [
     include_str!("../../../godot/data/cloister.json"),
     include_str!("../../../godot/data/scriptorium.json"),
     include_str!("../../../godot/data/undercroft.json"),
-    include_str!("../../../godot/data/belfry_court.json"),
+    include_str!("../../../godot/data/high_table.json"),
     include_str!("../../../godot/data/drove_road.json"),
     include_str!("../../../godot/data/rowan_inn.json"),
     include_str!("../../../godot/data/root_cellar.json"),
@@ -41,6 +42,12 @@ const FILES: [&str; 27] = [
     include_str!("../../../godot/data/lightship.json"),
     include_str!("../../../godot/data/saltmere.json"),
     include_str!("../../../godot/data/salt_pans.json"),
+    include_str!("../../../godot/data/captains_cabin.json"),
+    include_str!("../../../godot/data/wreck_field.json"),
+    include_str!("../../../godot/data/school.json"),
+    include_str!("../../../godot/data/drowned_village.json"),
+    include_str!("../../../godot/data/sea_wall.json"),
+    include_str!("../../../godot/data/low_chapel.json"),
     include_str!("../../../godot/data/glasshouse.json"),
 ];
 
@@ -50,6 +57,9 @@ const TEXTS: [(&str, &str); 3] = [
     ("act2", include_str!("../../../godot/text/act2.json")),
     ("act3", include_str!("../../../godot/text/act3.json")),
 ];
+
+/// What the things are like that break.
+const BREAKS: &str = include_str!("../../../godot/data/breaks.json");
 
 #[derive(Debug, thiserror::Error)]
 pub enum ContentError {
@@ -67,6 +77,7 @@ pub struct Content {
     pub hero: HeroDef,
     pub loot: LootDef,
     pub growth: GrowthDef,
+    pub breaks: BreaksDef,
     pub areas: Vec<Area>,
     /// The same on both sides, or they can't play together.
     pub hash: u32,
@@ -78,6 +89,8 @@ pub struct Area {
     pub ground: Ground,
     pub stubble: Stubble,
     pub waters: Waters,
+    /// What breaks here, in the order of the props.
+    pub things: Vec<Thing>,
 }
 
 fn one() -> f32 {
@@ -138,7 +151,7 @@ pub struct FoeDef {
     /// gone it is off balance.
     pub warded: Option<f32>,
     /// A hole in the ground: blows do nothing, but whoever stands in it for so long closes it, and
-    /// so does a Toll.
+    /// so does a Pouring.
     #[serde(default)]
     pub closes: f32,
     /// Something that goes round it all the time while it is on its feet.
@@ -153,7 +166,7 @@ pub struct FoeDef {
     pub relic: bool,
     /// Whom it sees grows a crust ([`GazeDef`]).
     pub gaze: Option<GazeDef>,
-    /// Hangs over the water while it is high, out of reach. A Toll brings it down.
+    /// Hangs over the water while it is high, out of reach. A Pouring brings it down.
     #[serde(default)]
     pub aloft: bool,
     /// Always below: nothing reaches it but when it is off balance.
@@ -168,7 +181,7 @@ pub struct FoeDef {
     /// After so many attacks it lies there for so many seconds.
     pub tires: Option<(u8, f32)>,
     /// It weighs what it takes from those it strikes ([`AttackDef::takes`]). When its scales are full
-    /// it does this attack: it counts. A good blow or a Toll meanwhile, and everything spills.
+    /// it does this attack: it counts. A good blow or a Pouring meanwhile, and everything spills.
     pub counts: Option<String>,
     /// Its armour is arms, made of those who fall beside it.
     pub arms: Option<ArmsDef>,
@@ -199,8 +212,10 @@ pub struct FoeDef {
 pub struct Fame {
     /// Stands under the name.
     pub title: String,
-    /// Holds one of the bells, and has a piece of its own. The others are lesser bosses.
-    pub bell: bool,
+    /// Holds one of the cups, and has a piece of its own. The others are lesser bosses.
+    pub cup: bool,
+    /// A lesser one with a piece of its own all the same: its name in the audio manifest.
+    pub piece: Option<String>,
     /// The large line and the small one.
     pub fall: [String; 2],
     /// One for each phase after the first.
@@ -220,9 +235,9 @@ impl FoeDef {
         !self.phases.is_empty()
     }
 
-    /// Holds a bell.
-    pub fn has_bell(&self) -> bool {
-        self.fame.as_ref().is_some_and(|f| f.bell)
+    /// Holds one of the cups.
+    pub fn has_cup(&self) -> bool {
+        self.fame.as_ref().is_some_and(|f| f.cup)
     }
 
     /// What the check of the content says about its fame, if something is missing.
@@ -268,18 +283,18 @@ pub struct BeatDef {
     /// The attacks that are the sign for a beat, one after the other; each lands on its beat. A call
     /// that has nobody left to call is left out, for the first of them.
     pub signs: Vec<String>,
-    /// Seconds of silence after a Toll into the sign, and the part of their health the others lose.
+    /// Seconds of silence after a Pouring into the sign, and the part of their health the others lose.
     pub hushed: f32,
     pub part: f32,
 }
 
-/// A Toll, a fire or somebody who drives it (`Strike::Drive`) makes it do its `attack` straight away
+/// A Pouring, a fire or somebody who drives it (`Strike::Drive`) makes it do its `attack` straight away
 /// from there: the same for friend and foe.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StartleDef {
     pub attack: String,
-    /// It hears a Toll from so far, and is afraid of a fire as near as this.
+    /// It hears a Pouring from so far, and is afraid of a fire as near as this.
     pub hears: f32,
     pub fire: f32,
 }
@@ -408,7 +423,7 @@ pub enum Mind {
     Ride { reach: f32 },
     /// Walks about without any aim.
     Potter {},
-    /// Strikes nobody: runs to the next pack that is not awake and rings (its attack `alarm`). When
+    /// Strikes nobody: runs to the next pack that is not awake and makes a noise there (its attack `alarm`). When
     /// there is none it only keeps away.
     Runs {},
     /// Sits in a boat that is not there any more: eight in two rows (`crew.rs`).
@@ -482,7 +497,7 @@ pub struct AttackDef {
     pub weight: f32,
     /// Goes on without a pause into the attack with this key.
     pub then: Option<String>,
-    /// Blows alone don't interrupt it, only a Toll.
+    /// Blows alone don't interrupt it, only a Pouring.
     #[serde(default)]
     pub firm: bool,
     /// Danger that stays where it came down (a dash: all along its way).
@@ -542,6 +557,9 @@ pub struct AttackDef {
     /// Hero only: times it can be used more before it has to recover.
     #[serde(default)]
     pub charges: u8,
+    /// Hero only: what a skill does besides its blow.
+    #[serde(default)]
+    pub own: crate::skills::Own,
 }
 
 fn short() -> f32 {
@@ -785,8 +803,13 @@ pub struct HeroDef {
     pub chain: Vec<AttackDef>,
     /// So long after a blow the next one still belongs to the chain.
     pub chain_gap: f32,
+    /// All there are to choose from.
+    #[serde(rename = "skills")]
+    pub pool: Vec<crate::skills::SkillDef>,
+    /// Those in the four slots, as they are with their variants, the tree and what is worn. Only in the kit of a hero.
+    #[serde(skip)]
     pub skills: Vec<AttackDef>,
-    pub toll: TollDef,
+    pub pour: PourDef,
     /// Seconds beside a friend until they are up.
     pub lift: f32,
     /// How fast that is with one, two or three who help.
@@ -795,8 +818,10 @@ pub struct HeroDef {
     pub lift_grace: f32,
     /// Part of the health one gets up with.
     pub lifted_hp: f32,
-    /// Seconds without a wound until health comes back, and how much of it each second.
-    pub mend: [f32; 2],
+    /// Seconds without a wound until health comes back by itself, how much of it each second, and up to
+    /// which part. (At a waystone and where nobody fights: all of it.)
+    pub mend: [f32; 3],
+    pub flask: crate::flask::FlaskDef,
     pub xp: Xp,
 }
 
@@ -821,18 +846,18 @@ impl Dodge {
 
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct TollDef {
+pub struct PourDef {
     pub radius: f32,
     pub damage: f32,
     /// Armour it takes away.
     pub crack: f32,
-    /// Two tolls within so many seconds and metres are a peal.
-    pub peal_secs: f32,
-    pub peal_apart: f32,
-    pub peal_radius: f32,
-    /// What a peal does compared with a toll.
-    pub peal_times: f32,
-    /// Charge of the bell for each blow that lands, and for each blow taken. Full at 100.
+    /// Two pourings within so many seconds and metres are a Feast.
+    pub feast_secs: f32,
+    pub feast_apart: f32,
+    pub feast_radius: f32,
+    /// What a Feast does compared with a Pouring.
+    pub feast_times: f32,
+    /// Charge of the bowl for each blow that lands, and for each blow taken. Full at 100.
     pub charge_hit: f32,
     pub charge_hurt: f32,
 }
@@ -908,7 +933,7 @@ pub struct LootDef {
     pub relics: Vec<RelicDef>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum Slot {
     Weapon,
@@ -935,15 +960,15 @@ pub enum Stat {
     Haste,
     /// Percent.
     Crit,
-    /// Percent more charge for the bell.
-    Bell,
+    /// Percent more charge for the bowl.
+    Bowl,
     /// Health for each blow that lands.
     Leech,
     /// Percent more health.
     Vigour,
     /// Percent more gold.
     Greed,
-    /// How much more than one Toll the bell can hold, in percent.
+    /// How much more than one Pouring the bowl can hold, in percent.
     Throat,
 }
 
@@ -961,6 +986,11 @@ pub struct BaseDef {
     /// Its value at level 1, and how much of that each level adds.
     pub value: f32,
     pub grow: f32,
+    /// A small rule of its own (charms), and how it is said.
+    #[serde(default)]
+    pub effects: Vec<crate::growth::Effect>,
+    #[serde(default)]
+    pub text: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -1019,6 +1049,10 @@ pub struct AreaDef {
     /// each act than their level says.)
     #[serde(default = "one")]
     pub sturdy: f32,
+    /// Kinds that want an answer: with three players or more one of them comes with each wave that
+    /// has none, instead of only more of the same.
+    #[serde(default)]
+    pub helpers: Vec<String>,
     pub start: V2,
     /// Ground: the union of these.
     pub walk: Vec<Shape>,
@@ -1085,6 +1119,22 @@ impl AreaDef {
     pub fn event(&self, key: &str) -> Option<usize> {
         self.events.iter().position(|e| e.key == key)
     }
+
+    /// Whether some gate here waits for this.
+    pub fn opens_gate(&self, e: &EventDef) -> bool {
+        let mut all = self.gates.iter().flat_map(|g| &g.after);
+        all.any(|k| answer(k).0 == e.key)
+    }
+
+    /// The steps of the story without which one gets no further than this area.
+    pub fn steps_on(&self) -> impl Iterator<Item = &EventDef> {
+        let out = |e: &EventDef| {
+            let mut all = self.exits.iter().flat_map(|x| &x.after);
+            all.any(|k| answer(k).0 == e.key)
+        };
+        let main = self.events.iter().filter(|e| e.story && !e.side);
+        main.filter(move |e| self.opens_gate(e) || out(e))
+    }
 }
 
 /// Somebody who is there and talks. The world knows nothing of them: they are in nobody's way, and
@@ -1104,6 +1154,8 @@ pub struct PersonDef {
     pub after: Vec<String>,
     #[serde(default)]
     pub until: Vec<String>,
+    /// Only as long as this act is not in the release.
+    pub before: Option<u8>,
     /// What there is to do with them: `smith`, `stash`.
     #[serde(default)]
     pub does: String,
@@ -1115,7 +1167,7 @@ pub struct PersonDef {
 #[serde(deny_unknown_fields)]
 pub struct SayDef {
     pub text: String,
-    /// What to press, as a text with `{toll}` and the like in it.
+    /// What to press, as a text with `{pour}` and the like in it.
     #[serde(default)]
     pub hint: String,
     #[serde(default)]
@@ -1141,7 +1193,7 @@ pub(crate) fn answer(key: &str) -> (&str, Option<u8>) {
     }
 }
 
-/// Fills the bells of all who are near.
+/// Fills the bowls of all who are near.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HumDef {
@@ -1173,6 +1225,8 @@ pub struct PropDef {
     pub to: V2,
     #[serde(default)]
     pub mid: bool,
+    /// It breaks, and is of this kind (`breaks.json`).
+    pub breaks: Option<String>,
 }
 
 impl PropDef {
@@ -1260,9 +1314,9 @@ pub struct EventDef {
     /// Seconds for one player to fill a point by standing there; more are faster.
     #[serde(default)]
     pub hold: f32,
-    /// Filled by Tolls instead, by this part each. A peal fills it.
+    /// Filled by Pourings instead, by this part each. A Feast fills it.
     #[serde(default)]
-    pub toll: f32,
+    pub pour: f32,
     /// A full point stays full for so long; one that is not empties in that time.
     pub keep: f32,
     /// Only while the ground there is dry.
@@ -1363,7 +1417,7 @@ pub struct LeadDef {
     /// It knows the way itself, and waits for those who follow. Else it stays behind them.
     #[serde(default)]
     pub ahead: bool,
-    /// A Toll near it frightens it: it runs so many metres away from there, and has to be fetched.
+    /// A Pouring near it frightens it: it runs so many metres away from there, and has to be fetched.
     #[serde(default)]
     pub bolts: f32,
 }
@@ -1393,6 +1447,8 @@ pub struct GateDef {
     pub wall: [f32; 5],
     /// Opens when all these groups are cleared.
     pub after: Vec<String>,
+    /// And not before this act is in the release: the end of what there is to play.
+    pub act: Option<u8>,
     /// Somebody can shut it for a while.
     pub lever: Option<LeverDef>,
     /// It holds back water and nobody: while it is shut this stands under water, and one wades.
@@ -1482,9 +1538,9 @@ pub struct Spawn {
 pub enum Burden {
     /// Each of its attacks falls a second time on the same place, a moment later.
     Echoing = 1,
-    /// While it stands, blows throw nobody near it off balance; but a Toll that reaches it does,
+    /// While it stands, blows throw nobody near it off balance; but a Pouring that reaches it does,
     /// all of them.
-    Bellbound = 2,
+    Gorged = 2,
     /// Leaves a candle; if nobody snuffs it, it stands up again.
     Candlebound = 3,
 }
@@ -1510,6 +1566,24 @@ pub struct ExitDef {
     pub arrive: V2,
     #[serde(default)]
     pub after: Vec<String>,
+    /// The door that leads there, solid at all times: x1, z1, x2, z2, thickness. Whoever may go on is
+    /// led on by a press, and nobody walks through it. None: a way without a door.
+    pub door: Option<[f32; 5]>,
+}
+
+impl ExitDef {
+    /// Whether somebody at `p` can go through, give or take `slack`.
+    pub fn near(&self, p: V2, slack: f32) -> bool {
+        let at = V2 {
+            x: self.at[0],
+            z: self.at[1],
+        };
+        let door = self.door.map(|d| {
+            let (a, b) = (V2 { x: d[0], z: d[1] }, V2 { x: d[2], z: d[3] });
+            p.dist(crate::geom::on_segment(p, a, b)) - d[4] / 2.0
+        });
+        p.dist(at) < self.at[2] + slack || door.is_some_and(|d| d < slack)
+    }
 }
 
 /// Something that comes down now and then near players in its zone. Hurts enemies too.
@@ -1589,6 +1663,14 @@ impl Content {
         self.growth.acts.iter().any(|a| a.act == act && a.released)
     }
 
+    /// Whether anybody may be in this area. Each host asks this before it lets somebody in: the one
+    /// switch is `released` of the act in `growth.json`.
+    pub fn is_open(&self, area: usize) -> bool {
+        self.areas
+            .get(area)
+            .is_some_and(|a| self.released(a.def.act))
+    }
+
     /// Whether the experience of the long campaign counts.
     pub fn long(&self) -> bool {
         self.growth.acts.first().is_some_and(|a| a.whole)
@@ -1653,6 +1735,7 @@ impl Content {
         areas: &[&str],
     ) -> Result<Content, ContentError> {
         let mut all = vec![foes, hero, loot, growth];
+        all.push(BREAKS);
         all.extend(areas);
         // (Without the line ends, which git may change.)
         let hash = all.iter().flat_map(|s| s.bytes()).filter(|b| *b != b'\r');
@@ -1664,6 +1747,8 @@ impl Content {
         let hero = serde_json::from_str(hero).map_err(|e| ContentError::Json("hero", e))?;
         let loot = serde_json::from_str(loot).map_err(|e| ContentError::Json("loot", e))?;
         let growth = serde_json::from_str(growth).map_err(|e| ContentError::Json("growth", e))?;
+        let breaks: BreaksDef =
+            serde_json::from_str(BREAKS).map_err(|e| ContentError::Json("breaks", e))?;
         let defs: Result<Vec<AreaDef>, _> = areas.iter().map(|a| serde_json::from_str(a)).collect();
         let defs = defs.map_err(|e| ContentError::Json("an area", e))?;
         let area = |def: AreaDef| {
@@ -1672,6 +1757,7 @@ impl Content {
                 waters: Waters::new(&def, &ground),
                 ground,
                 stubble: Stubble::new(&def),
+                things: breaks::things(&def, &breaks),
                 def,
             }
         };
@@ -1695,6 +1781,7 @@ impl Content {
             hero,
             loot,
             growth,
+            breaks,
             areas,
             hash: mix(&[hash]) as u32,
         };
@@ -1731,6 +1818,11 @@ impl Content {
     /// What stands behind the key of a text. (Older areas have the words themselves in its place.)
     pub fn said(&self, key: &str) -> Option<&Said> {
         self.texts.get(key)
+    }
+
+    /// The kind of enemy with this key.
+    pub fn foe_named(&self, key: &str) -> Option<&FoeDef> {
+        self.foe_index(key).map(|i| &self.foes[i])
     }
 
     /// The words of an event's name or text.
@@ -1818,9 +1910,10 @@ impl Content {
             }
         }
         ensure(
-            self.hero.chain.len() == 3 && self.hero.skills.len() == 4,
+            self.hero.chain.len() == 3 && self.hero.skills.is_empty(),
             "the hero's kit".into(),
         )?;
+        self.check_skills()?;
         ensure(
             !self.loot.bases.is_empty() && !self.loot.rarities.is_empty(),
             "loot".into(),
@@ -1876,6 +1969,8 @@ impl Content {
                         format!("{k}: {} is no friend", l.foe),
                     )?;
                 }
+                let itself = e.after.contains(&e.key);
+                ensure(!itself, format!("{k}: waits for itself"))?;
                 let group = |x: &&String| a.def.groups.iter().any(|g| g.key == **x);
                 for x in e.after.iter().filter(|x| !group(x)) {
                     let (area, event) = x.split_once('/').unwrap_or((&a.def.key, x));
@@ -1893,7 +1988,7 @@ impl Content {
                     + u8::from(e.outrun.is_some())
                     + u8::from(e.defend > 0.0)
                     + u8::from(e.choose > 0)
-                    + u8::from(e.hold > 0.0 || e.toll > 0.0);
+                    + u8::from(e.hold > 0.0 || e.pour > 0.0);
                 ensure(kinds == 1, format!("{k}: is one thing to do, not {kinds}"))?;
             }
             // (Whatever looks like a key is one.)
@@ -1905,6 +2000,11 @@ impl Content {
             let notes = a.def.finds.iter().map(|f| &f.text);
             for t in says.chain(of).chain(notes) {
                 ensure(there(t), format!("{k}: no text {t}"))?;
+            }
+            for h in &a.def.helpers {
+                let d = self.foe_index(h).map(|i| &self.foes[i]);
+                let ok = d.is_some_and(|d| !d.is_boss() && !d.thing);
+                ensure(ok, format!("{k}: {h} is no helper"))?;
             }
             let during = |h: &HazardDef| h.during.as_ref().is_none_or(|e| a.def.event(e).is_some());
             ensure(
@@ -1946,6 +2046,17 @@ impl Content {
                     };
                     ensure(ok, format!("{k}: after what is {x}?"))?;
                 }
+            }
+            ensure(
+                a.things.len() <= breaks::MOST,
+                format!("{k}: {} things that break", a.things.len()),
+            )?;
+            for p in &a.def.props {
+                let kind = |b: &String| self.breaks.kinds.iter().any(|x| x.key == *b);
+                ensure(
+                    p.breaks.as_ref().is_none_or(kind),
+                    format!("{k}: how does a {} break?", p.mesh),
+                )?;
             }
             // However many walls lie there, one gets everywhere.
             if !a.def.topples.is_empty() {

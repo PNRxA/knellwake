@@ -1,0 +1,58 @@
+{
+  "id": 35, "act": 3, "key": "drowned_village", "name": "The Drowned Village", "line": "Everybody is at home.", "level": 22, "danger": 4.0, "sturdy": 2.5, "helpers": ["shallow_twin", "creelman"], "pieces": "act3", "seed": 4, "secs": [220, 760],
+  "size": [228, 196],
+  "ground": ["cobble", "wet_sand"],
+  "masses": { "building": 7, "rock": 2, "water": 2 },
+  "tide": { "low": 34, "rise": 12, "high": 28, "fall": 12 },
+  "flats": { "wade": 0.3, "deep": 0.8, "dry": ["street", "sluice", "church", "exit", "school", "roofs"], "bank": 6, "mounds": 22, "mound": 4 },
+  "sluices": [
+    { "key": "alley_wet", "place": "alley", "wall": [0, 0, 0, 0, 0], "after": ["sluice=1"], "pool": { "poly": [[-17, -16], [17, -16], [17, 16], [-17, 16]] } },
+    { "key": "quay_wet", "place": "quay", "wall": [0, 0, 0, 0, 0], "after": ["sluice=1"], "pool": { "poly": [[-17, -8], [17, -8], [17, 14], [-17, 14]] } },
+    { "key": "market_wet", "place": "market", "wall": [0, 0, 0, 0, 0], "after": ["sluice=1"], "pool": { "poly": [[-20, -9], [20, -9], [20, 12], [-20, 12]] } }
+  ],
+  "places": [
+    { "key": "street", "piece": "street_end", "near": [0.06, 0.3], "way": true, "fire": true },
+    { "key": "mirror", "piece": "mirror_square", "near": [0.26, 0.16], "way": true },
+    { "key": "market", "piece": "market", "near": [0.28, 0.56], "way": true, "fire": true },
+    { "key": "quay", "piece": "quay_steps", "near": [0.14, 0.88], "way": true },
+    { "key": "sluice", "piece": "sluice_house", "near": [0.48, 0.86], "way": true, "fire": true },
+    { "key": "alley", "piece": "alley", "near": [0.56, 0.46], "way": true },
+    { "key": "church", "piece": "church_wet", "near": [0.62, 0.14], "way": true, "fire": true },
+    { "key": "exit", "piece": "wall_gate", "near": [0.93, 0.4], "way": true, "fire": true },
+    { "key": "school", "piece": "school_yard", "near": [0.84, 0.84] },
+    { "key": "roofs", "piece": "roof_row", "near": [0.9, 0.08] }
+  ],
+  "packs": [
+    {"key": "street", "left": 1, "waves": [[{"foe": "strandling", "n": 3, "within": 3}, {"foe": "cockler", "n": 8, "within": 4}], [{"foe": "wrackman", "n": 2, "within": 2, "place": "far"}, {"foe": "gaunt", "n": 7, "within": 3, "place": "left"}]]},
+    {"key": "mirror", "at": "mirror", "new": ["shallow_twin"], "left": 1, "waves": [[{"foe": "shallow_twin", "n": 2, "within": 3}, {"foe": "gaunt", "n": 8, "within": 4}], [{"foe": "grey_angler", "n": 2, "within": 2, "place": "far"}, {"foe": "strandling", "n": 2, "within": 2, "place": "left"}], [{"foe": "wrackman", "n": 2, "within": 2, "place": "left"}, {"foe": "cockler", "n": 6, "within": 3, "place": "behind"}]]},
+    {"key": "lane", "mood": "walks", "left": 1, "waves": [[{"foe": "netmender", "n": 2, "within": 2, "more": false}, {"foe": "wrackman", "n": 1, "within": 1}, {"foe": "cockler", "n": 6, "within": 3}], [{"foe": "gaunt", "n": 6, "within": 3, "place": "behind", "unless": ["drowned_village/sluice=2"]}], [{"foe": "buoyman", "n": 1, "within": 1, "place": "far"}, {"foe": "strandling", "n": 3, "within": 3, "place": "left"}, {"foe": "cockler", "n": 5, "within": 3}]]},
+    {"key": "market", "at": "market/0", "new": ["the market"], "mood": "busy", "left": 1, "waves": [[{"foe": "buoyman", "n": 2, "within": 5}, {"foe": "creelman", "n": 2, "within": 2, "place": "far"}, {"foe": "gaunt", "n": 9, "within": 4}], [{"foe": "shallow_twin", "n": 1, "within": 1, "place": "far"}, {"foe": "wrackman", "n": 2, "within": 2, "place": "left"}, {"foe": "gaunt", "n": 5, "within": 3, "place": "right", "unless": ["drowned_village/sluice=2"]}]]},
+    {"key": "quay", "at": "quay", "mood": "busy", "left": 1, "waves": [[{"foe": "oarsman", "n": 8, "within": 1.5, "more": false}], [{"foe": "strandling", "n": 3, "within": 3, "place": "far"}, {"foe": "mourner", "n": 3, "within": 2, "place": "behind", "unless": ["drowned_village/sluice=2"]}]]},
+    {"key": "wheel", "at": "sluice", "new": ["sluice"], "left": 0, "waves": [[{"foe": "salt_saint", "n": 1, "within": 2, "place": "far", "more": false}, {"foe": "netmender", "n": 2, "within": 2, "more": false}, {"foe": "cockler", "n": 8, "within": 4}], [{"foe": "wrackman", "n": 2, "within": 2, "place": "left"}, {"foe": "grey_angler", "n": 2, "within": 2, "place": "right"}]]},
+    {"key": "alley", "at": "alley/0", "left": 1, "waves": [[{"foe": "wrackman", "n": 3, "within": 3}, {"foe": "cockler", "n": 7, "within": 3}], [{"foe": "creelman", "n": 2, "within": 2, "place": "far"}, {"foe": "gaunt", "n": 7, "within": 3, "place": "behind", "unless": ["drowned_village/sluice=2"]}], [{"foe": "strandling", "n": 3, "within": 3, "place": "left"}, {"foe": "shallow_twin", "n": 1, "within": 1, "place": "far"}]]},
+    {"key": "roofers", "left": 1, "waves": [[{"foe": "buoyman", "n": 2, "within": 3}, {"foe": "shallow_twin", "n": 1, "within": 1}, {"foe": "gaunt", "n": 7, "within": 3}], [{"foe": "wrackman", "n": 2, "within": 2, "place": "left"}, {"foe": "cockler", "n": 7, "within": 3, "place": "behind"}]]},
+    {"key": "church", "at": "church", "left": 1, "waves": [[{"foe": "salt_saint", "n": 2, "within": 5, "place": "far", "more": false}, {"foe": "shallow_twin", "n": 2, "within": 3}, {"foe": "gaunt", "n": 8, "within": 4}], [{"foe": "strandling", "n": 3, "within": 3, "place": "left"}, {"foe": "buoyman", "n": 1, "within": 1, "place": "far"}, {"foe": "penitent", "n": 1, "within": 1, "place": "right", "unless": ["drowned_village/sluice=2"]}], [{"foe": "wrackman", "n": 2, "within": 2, "place": "left"}, {"foe": "grey_angler", "n": 2, "within": 2, "place": "far"}, {"foe": "cockler", "n": 5, "within": 3}]]},
+    {"key": "last", "at": "exit", "left": 0, "waves": [[{"foe": "shallow_twin", "n": 2, "within": 3}, {"foe": "wrackman", "n": 2, "within": 2}, {"foe": "cockler", "n": 7, "within": 3}], [{"foe": "oarsman", "n": 8, "within": 1.5, "place": "far", "more": false}, {"foe": "gaunt", "n": 5, "within": 3, "place": "left", "unless": ["drowned_village/sluice=2"]}]]},
+    {"key": "school", "at": "school", "off": true, "mood": "asleep", "left": 1, "waves": [[{"foe": "strandling", "n": 4, "within": 3}, {"foe": "cockler", "n": 7, "within": 4, "buried": true}]]},
+    {"key": "roofs", "at": "roofs", "off": true, "mood": "asleep", "left": 1, "waves": [[{"foe": "buoyman", "n": 3, "within": 4}, {"foe": "wrackman", "n": 2, "within": 2}]]},
+    {"key": "strays", "off": true, "mood": "walks", "left": 1, "waves": [[{"foe": "grey_angler", "n": 2, "within": 3}, {"foe": "strandling", "n": 2, "within": 2}, {"foe": "cockler", "n": 6, "within": 3}]]},
+    {"key": "strays_b", "off": true, "left": 1, "waves": [[{"foe": "netmender", "n": 2, "within": 2, "more": false}, {"foe": "creelman", "n": 1, "within": 1}, {"foe": "gaunt", "n": 7, "within": 3}]]},
+    {"key": "strays_c", "off": true, "left": 1, "waves": [[{"foe": "shallow_twin", "n": 2, "within": 3}, {"foe": "cockler", "n": 7, "within": 3}]]}
+  ],
+  "events": [
+    { "key": "sluice", "name": "act3/sluice", "text": "act3/sluice_do", "options": ["act3/sluice_open", "act3/sluice_leave"], "place": "sluice", "radius": 2.4, "keep": 9999, "story": true, "choose": 2, "after": ["wheel"], "gold": 40, "gives": "hood" }
+  ],
+  "people": [
+    { "who": "sluice_keeper", "place": "sluice", "by": [4, -4], "yaw": 170, "says": [ { "text": "act3/keeper" }, { "text": "act3/keeper_open", "after": ["sluice=1"] }, { "text": "act3/keeper_shut", "after": ["sluice=2"] } ] }
+  ],
+  "lights": { "mesh": "street_lamp_wet", "r": 0.25 },
+  "strewn": [ { "mesh": "street_lamp_wet", "r": 0.25, "n": 14 }, { "mesh": "cargo_crate", "r": 0.7, "n": 9 }, { "mesh": "boat_moored", "r": 0.8, "to": [1.4, 0], "mid": true, "n": 7 }, { "mesh": "chapel_bench", "r": 0.3, "to": [0.9, 0], "mid": true, "n": 7 } ],
+  "finds": { "chest": 7, "shrine": 2, "note": 6, "gold": 11, "pot": 14 },
+  "notes": ["act3/note_street", "act3/bottle_5", "act3/note_shop", "act3/note_church_b", "act3/note_well", "act3/note_roof"],
+  "ways": [
+    { "place": "street", "to": "wreck_field", "arrive": [205.8, 149] },
+    { "place": "school", "to": "school", "arrive": [8, 13] },
+    { "place": "exit", "to": "sea_wall", "arrive": [24, 45], "after": ["last", "sluice", "church"] }
+  ],
+  "art": { "wetness": 0.25, "weather": { "spray": 10 } }
+}

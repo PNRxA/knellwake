@@ -25,14 +25,17 @@ def mr_head(m):           # origin at the back of the skull; bald around the bea
         if q<0: m.add(ell((q*.200,.114,.276),(.012,.018,.018)),'ink')
     m.add(tube([(.12,.24,.20),(.185,.13,.30),(.17,.00,.36)],[.012,.016,.010],5),'flesh',bias=.8); [plume(m,(.17*np.sin(a),.05+.18*np.cos(a),.05),(np.sin(a)*.6,.35+.5*np.cos(a),-1),r.uniform(.14,.30),.040,'rook',r.uniform(0,1.6),up=(np.sin(a),np.cos(a),0)) for a in np.linspace(-2.2,2.2,13)]
 def mr_jaw(m): m.add(tube([(0,.0,.0),(0,-.02,.26),(0,-.05,.50),(0,-.08,.62)],[.095,.078,.046,.005],9,flat=.7),'bone',bias=-.5); m.add(ell((0,.035,.22),(.045,.018,.20)),'gore',bias=.8)
-def mr_wing(m):           # hinge at the shoulder, spreads along +x, 1.15 m; the hand hangs on its end
-    r=RNG(2104); m.add(tube([(0,0,.06),(.45,.06,.16),(.85,.05,.14),(1.15,.0,.04)],[.150,.120,.090,.075],8,flat=.7),'rook',bias=-0.9)
-    for k in range(9): plume(m,(.10+.125*k,-.02,.06),(.10+.05*k,-.10,-1),r.uniform(.72,.95) if k%4!=2 else .45,.085,'rook',(.2,1.,-.4,.7)[k%4],bend=-.04)
-    for k in range(9): plume(m,(.05+.13*k,.055,.12),(.15,-.02,-1),r.uniform(.34,.46),.070,'blueblack' if k%3 else 'rook',r.uniform(.4,1.5),bend=.03)
-def mr_tip(m):            # nine fingers, one broken, one missing
-    r=RNG(2105); m.add(tube([(0,0,.02),(.30,.02,.04),(.52,.0,-.02)],[.080,.060,.030],7,flat=.7),'rook',bias=-0.7)
-    for k in range(9):
-        if k!=5: a=np.radians(-86+10.5*k); plume(m,(.06*k,-.01,-.02),(np.cos(a),-.06,np.sin(a)),(.85+.055*k)*(.45 if k==3 else r.uniform(.9,1.06)),.072,'rook',(.3,1.1,-.3)[k%3],bend=-.05)
+def mr_wing(m):           # hinge at the shoulder, spreads along +x, 1.15 m; the hand hangs on its end. Feathered all round: raised, one sees it from below and from the front
+    r=RNG(2104); m.add(tube([(0,0,.06),(.45,.06,.16),(.85,.05,.14),(1.15,.0,.04)],[.140,.095,.070,.060],8,flat=.7),'rook',bias=-0.9)
+    for k in range(12): plume(m,(.06+.100*k,-.02,.06),(.10+.05*k*.8,-.10,-1),r.uniform(.78,1.02) if k%5!=3 else .52,.098,'rook',(.2,1.,-.4,.7)[k%4],bend=-.04)
+    for k in range(11): plume(m,(.03+.11*k,.055,.12),(.15,-.02,-1),r.uniform(.40,.54),.080,'blueblack' if k%3 else 'rook',r.uniform(.4,1.5),bend=.03)
+    for k in range(12): plume(m,(.02+.098*k,-.055,.13),(.22,-.10,-1),r.uniform(.36,.58),.078,'rook' if k%3 else 'blueblack',r.uniform(-.2,1.3),bend=-.02)      # its underside
+    for k in range(12): t=k/11; plume(m,(.02+1.08*t,.045*(-1)**k,.13+.10*np.sin(PI*t)),(.62,.10*(-1)**k,-.62),r.uniform(.24,.36),.066,'rook',r.uniform(.2,1.7),bend=.04)      # the leading edge: short ones that lap over the bone
+def mr_tip(m):            # twelve fingers, one broken, one missing
+    r=RNG(2105); m.add(tube([(0,0,.02),(.30,.02,.04),(.52,.0,-.02)],[.066,.048,.024],7,flat=.7),'rook',bias=-0.7)
+    for k in range(12):
+        if k!=7: a=np.radians(-90+8.2*k); plume(m,(.045*k,-.01,-.02),(np.cos(a),-.06,np.sin(a)),(.88+.042*k)*(.45 if k==4 else r.uniform(.9,1.06)),.084,'rook',(.3,1.1,-.3)[k%3],bend=-.05)
+    for k in range(8): a=np.radians(-84+9*k); plume(m,(.05*k,.03*(-1)**k,.03),(np.cos(a),.02,np.sin(a)),r.uniform(.36,.50),.070,'blueblack' if k%3 else 'rook',r.uniform(.2,1.4),bend=.02)
 def mr_tail(m): r=RNG(2106); [plume(m,(.05*k,.0,0),(.16*k,-.12-.02*abs(k),-1),r.uniform(.62,.86) if k!=2 else .40,.090,'rook',(.2,1.,-.3)[k%3],bend=-.05) for k in range(-3,4)]; m.add(ell((0,.02,-.02),(.24,.12,.20)),'rook',bias=-0.9)
 def mr_leg(m):            # along -y, 0.70 long: feathered thigh, scaly shin
     r=RNG(2107); m.add(tube([(0,.10,0),(0,-.10,0),(0,-.30,.02)],[.17,.150,.065],9),'rook',bias=-1.1); [plume(m,(.12*np.sin(a),-.06,.12*np.cos(a)),(np.sin(a)*.3,-1,np.cos(a)*.3),r.uniform(.18,.28),.045,'rook',r.uniform(0,1.4),up=(np.sin(a),0,np.cos(a))) for a in np.arange(0,6,.8)]; m.add(tube([(0,-.28,.02),(0,-.50,-.02),(0,-.70,.0)],[.050,.042,.050],7),'char',bias=1.4); [m.add(tube([(.044*np.sin(t),-.34-.06*k,.044*np.cos(t)) for t in np.linspace(0,2*PI,9)],[.012]*9,4),'char',bias=2.2) for k in range(6)]
@@ -69,6 +72,13 @@ def elm_b(m): elm(m,2132,7.8)
 def elm_fallen(m):        # 6 m; it took its roots along
     m.add(tube([(-2.7,.42,0),(-1.2,.40,.05),(.6,.36,-.03),(2.0,.30,.04),(3.2,.24,.0)],[.42,.36,.31,.24,.12],12),'bark',bias=0.2); m.add(ell((-2.85,.55,0),(.22,.78,.74)),'earth',bias=.4); [m.add(tube([(-2.9,.55+.3*np.sin(a),.3*np.cos(a)),(-3.15,.55+.8*np.sin(a),.8*np.cos(a)),(-3.05,.65+1.15*np.sin(a),1.15*np.cos(a))],[.12,.07,.012],6),'bark',bias=0.9) for a in np.arange(-.3,5.6,.62)]
     [m.add(tube([(x,.42,z*.2),(x+.35,.60+h*.5,z*.6),(x+.75,.60+h,z)],[.10,.055,.008],6),'bark',bias=1.1) for x,z,h in ((.6,.9,.5),(1.3,-.8,.7),(1.9,.7,.4),(2.3,-.5,.5))]; [m.add(tube([(x,.70,.10),(x+.5,.72,.16),(x+1.0,.66,.12)],[.02,.07,.02],5,flat=.4),'bark',bias=b) for x,b in ((-2.2,.4),(-.9,1.),(.2,.1))]; [m.add(ell((x,.58,.20),(.16,.045,.11)),'moss',bias=b) for x,b in ((-1.7,.4),(-.3,1.),(1.1,.6))]; nest(m,(2.75,.18,.55),.8,9)
+def fall_bough(m):        # what she tears out of the crown: a forked bough with half a nest in its fork. Origin in its middle, 1.7 m
+    r=RNG(2141); m.add(tube([(-.85,.10,0),(-.35,.02,.03),(.10,-.02,0),(.50,.10,-.12),(.90,.30,-.22)],[.105,.115,.095,.060,.012],8),'bark',bias=.4); m.add(tube([(.05,-.02,0),(.42,-.06,.22),(.82,.02,.46)],[.080,.055,.010],7),'bark',bias=.8)
+    m.add(ell((-.86,.10,0),(.035,.095,.095)),'wood',bias=1.8); [m.add(tube([(x,.03,z),(x+.16,.10+h,z+.12*q),(x+.30,.12+1.7*h,z+.26*q)],[.030,.020,.004],5),'bark',bias=1.2) for x,z,q,h in ((-.40,.05,1,.12),(-.15,0,-1,.16),(.40,-.06,-1,.10),(.45,.20,1,.14),(.62,-.12,1,.16))]
+    for _ in range(26): t=r.uniform(0,2*PI); d=A((np.cos(t+1.4),r.uniform(-.25,.35),np.sin(t+1.4)))*.20; c=A((.24+.20*np.cos(t),.07+r.normal(0,.03),.05+.17*np.sin(t))); m.add(tube([c-d,c,c+d],[.004,.013,.004],4),'straw' if r.random()<.35 else 'bark',bias=r.uniform(.2,1.8))
+def fall_sheaf(m):        # torn off his back and thrown high: a wisp of straw as thick as a man, its band half open. 1.2 m
+    r=RNG(2142); m.add(tube([(0,-.55,0),(0,-.18,0),(0,.02,0),(0,.30,0),(0,.55,0)],[.24,.20,.13,.25,.34],10),'straw',bias=-.3); m.add(tube([(0,-.02,0),(0,.07,0)],[.155,.150],10),'red',bias=.4)
+    for k in range(46): a=r.uniform(0,2*PI); q=1 if k%3 else -1; R=r.uniform(.10,.16); e=r.uniform(.30,.52); m.add(tube([(R*np.sin(a),.03*q,R*np.cos(a)),(R*1.7*np.sin(a),.30*q,R*1.7*np.cos(a)),(e*np.sin(a),r.uniform(.52,.74)*q,e*np.cos(a))],[.018,.022,.005],4),'straw',bias=r.uniform(-.6,1.8))
 def elm_stump(m): r=RNG(2134); m.add(tube([(0,-.05,0),(0,.30,0),(0,.55,0)],[.62,.50,.48],14),'bark',bias=0.4); m.add(tube([(0,.55,0),(0,.57,0)],[.47,.46],14),'wood',bias=1.6); [m.add(tube([(R*np.sin(t),.575,R*np.cos(t)) for t in np.linspace(0,2*PI,17)],[.009]*17,4),'wood',bias=.2) for R in (.12,.22,.32,.41)]; [m.add(tube([(.75*np.sin(a),-.02,.75*np.cos(a)),(.48*np.sin(a),.16,.48*np.cos(a)),(.40*np.sin(a),.42,.40*np.cos(a))],[.04,.12,.05],6),'bark',bias=0.7) for a in np.arange(0,6.2,.9)]; [m.add(tube([(x,.55,-.25+.05*k),(x+r.normal(0,.04),.95+.1*(k%3),-.30)],[.05,.006],5),'wood',bias=1.4) for k,x in enumerate((-.2,.0,.2,.35))]; [m.add(ell((.44,.20+.12*k,.28),(.13,.030,.10)),'must',bias=1.2) for k in range(2)]
 def root_foot(m): r=RNG(2135); [m.add(tube([(.55*np.sin(a),-.05,.50*np.cos(a)),(.28*np.sin(a),.16,.25*np.cos(a)),(.10*np.sin(a),.50,.08*np.cos(a))],[.03,.10,.09],6),'bark',bias=r.uniform(0,1.2)) for a in np.arange(.2,6.2,.8)]; m.add(tube([(0,0,0),(0,.30,0),(-.03,.60,0)],[.26,.22,.20],10),'bark',bias=.2)
 def root_arch(m):         # feet 3 m apart (the other one is `root_foot`); one goes under it. Origin at the left foot
@@ -131,4 +141,4 @@ def hungry(v):
     m.save()
 if __name__=='__main__':
     [hungry(v) for v in range(4)]
-    for n,b in {k:v for k,v in globals().items() if callable(v) and (k[:3] in('mr_','nr_') or k in 'elm_in elm_in_b elm_in_low root_spot elm_a elm_b elm_fallen elm_stump root_foot root_arch nest_low nest_tree hollow_elm feather_heap bone_charm root_stair shiny_shelf'.split())}.items(): weapon(n,b)
+    for n,b in {k:v for k,v in globals().items() if callable(v) and (k[:3] in('mr_','nr_') or k[:5]=='fall_' or k in 'elm_in elm_in_b elm_in_low root_spot elm_a elm_b elm_fallen elm_stump root_foot root_arch nest_low nest_tree hollow_elm feather_heap bone_charm root_stair shiny_shelf'.split())}.items(): weapon(n,b)

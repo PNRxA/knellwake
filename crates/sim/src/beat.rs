@@ -1,5 +1,5 @@
 //! Those who strike in time: while somebody beats time for a group, all blows of the others land on
-//! the beat, all at once, and nothing happens in between. A Toll while the hands go up breaks it.
+//! the beat, all at once, and nothing happens in between. A Pouring while the hands go up breaks it.
 
 use knell_protocol::{Act, EnemyId, ServerMsg};
 
@@ -8,7 +8,7 @@ use crate::foe::{Around, Foe};
 use crate::geom::V2;
 use crate::run::{Blow, Run, Scope};
 
-/// So long after a Toll into the beat the others hit each other.
+/// So long after a Pouring into the beat the others hit each other.
 const QUARREL: f32 = 0.4;
 
 /// How a group strikes just now.
@@ -112,7 +112,7 @@ impl Run {
         }
     }
 
-    /// A Toll into the beat: silence for a while, and what was meant for the players hits those
+    /// A Pouring into the beat: silence for a while, and what was meant for the players hits those
     /// who stand together.
     pub(crate) fn breaks(&mut self, c: &Content, at: u32, i: usize) {
         let (id, group, pos, part) = {

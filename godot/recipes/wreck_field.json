@@ -1,0 +1,55 @@
+{
+  "id": 33, "act": 3, "key": "wreck_field", "name": "The Wreck Field", "line": "Everybody who ever steered by a light.", "level": 20, "danger": 3.2, "sturdy": 2.3, "helpers": ["buoyman", "creelman"], "pieces": "act3", "seed": 3, "secs": [220, 720],
+  "size": [228, 196],
+  "ground": ["wet_sand", "planks"],
+  "masses": { "rock": 5, "water": 4 },
+  "tide": { "low": 34, "rise": 12, "high": 28, "fall": 12 },
+  "flats": { "wade": 0.25, "deep": 0.75, "dry": ["shore", "rig", "lamp", "exit"], "bank": 6, "sunk": [1, 4], "mounds": 16, "mound": 4 },
+  "places": [
+    { "key": "shore", "piece": "wreck_shore", "near": [0.06, 0.24], "way": true, "fire": true },
+    { "key": "hull", "piece": "long_hull", "near": [0.26, 0.5], "way": true },
+    { "key": "boats", "piece": "two_boats", "near": [0.14, 0.86], "way": true, "fire": true },
+    { "key": "rig", "piece": "rigging", "near": [0.44, 0.84], "way": true, "fire": true },
+    { "key": "masts", "piece": "mast_wood", "near": [0.52, 0.46], "way": true },
+    { "key": "cargo", "piece": "cargo", "near": [0.44, 0.12], "way": true, "fire": true },
+    { "key": "lamp", "piece": "lamp_head", "near": [0.8, 0.3], "way": true, "fire": true },
+    { "key": "exit", "piece": "village_gate_sea", "near": [0.92, 0.72], "way": true, "fire": true },
+    { "key": "cabin", "piece": "cabin_wreck", "near": [0.7, 0.88] },
+    { "key": "lone", "piece": "lone_hull", "near": [0.7, 0.06] }
+  ],
+  "packs": [
+    {"key": "shore", "left": 1, "waves": [[{"foe": "wrackman", "n": 2, "within": 3}, {"foe": "cockler", "n": 8, "within": 4}], [{"foe": "strandling", "n": 3, "within": 3, "place": "far"}, {"foe": "creelman", "n": 1, "within": 1, "place": "left"}]]},
+    {"key": "crew", "at": "hull/0", "new": ["oarsman"], "left": 1, "waves": [[{"foe": "oarsman", "n": 8, "within": 1.5, "more": false}], [{"foe": "cockler", "n": 8, "within": 3, "place": "behind"}]]},
+    {"key": "round", "mood": "walks", "left": 1, "waves": [[{"foe": "netmender", "n": 2, "within": 2, "more": false}, {"foe": "wrackman", "n": 1, "within": 1}, {"foe": "gaunt", "n": 7, "within": 3}], [{"foe": "grey_angler", "n": 2, "within": 2, "place": "far"}]]},
+    {"key": "boats", "at": "boats", "mood": "busy", "left": 1, "waves": [[{"foe": "creelman", "n": 2, "within": 2, "place": "far"}, {"foe": "strandling", "n": 3, "within": 3}, {"foe": "cockler", "n": 7, "within": 4}], [{"foe": "wrackman", "n": 2, "within": 2, "place": "left"}, {"foe": "cockler", "n": 6, "within": 3, "place": "right"}]]},
+    {"key": "rig", "at": "rig", "new": ["buoyman"], "left": 1, "waves": [[{"foe": "buoyman", "n": 2, "within": 4}, {"foe": "cockler", "n": 8, "within": 4}], [{"foe": "wrackman", "n": 2, "within": 2, "place": "far"}, {"foe": "gaunt", "n": 7, "within": 3, "place": "behind"}]]},
+    {"key": "masts", "at": "masts/0", "left": 1, "waves": [[{"foe": "netmender", "n": 2, "within": 2, "more": false}, {"foe": "grey_angler", "n": 2, "within": 3, "place": "far"}, {"foe": "cockler", "n": 7, "within": 3}], [{"foe": "buoyman", "n": 1, "within": 1, "place": "far"}, {"foe": "strandling", "n": 3, "within": 3, "place": "left"}]]},
+    {"key": "second_crew", "left": 1, "waves": [[{"foe": "oarsman", "n": 8, "within": 1.5, "more": false}], [{"foe": "creelman", "n": 1, "within": 1, "place": "far"}, {"foe": "wrackman", "n": 1, "within": 1, "place": "left"}, {"foe": "cockler", "n": 6, "within": 3}]]},
+    {"key": "cargo", "at": "cargo", "mood": "busy", "left": 1, "waves": [[{"foe": "wrackman", "n": 2, "within": 3}, {"foe": "buoyman", "n": 2, "within": 3}, {"foe": "gaunt", "n": 9, "within": 4}], [{"foe": "netmender", "n": 2, "within": 2, "place": "left", "more": false}, {"foe": "cockler", "n": 7, "within": 3, "place": "far"}]]},
+    {"key": "lamp", "at": "lamp", "left": 0, "waves": [[{"foe": "salt_saint", "n": 1, "within": 2, "place": "far", "more": false}, {"foe": "creelman", "n": 2, "within": 2, "place": "far"}, {"foe": "cockler", "n": 9, "within": 4}], [{"foe": "wrackman", "n": 2, "within": 2, "place": "left"}, {"foe": "grey_angler", "n": 2, "within": 2, "place": "right"}]]},
+    {"key": "last", "at": "exit", "left": 0, "waves": [[{"foe": "oarsman", "n": 8, "within": 1.5, "more": false}, {"foe": "buoyman", "n": 1, "within": 2, "place": "far"}], [{"foe": "wrackman", "n": 2, "within": 2, "place": "left"}, {"foe": "strandling", "n": 3, "within": 3, "place": "right"}, {"foe": "cockler", "n": 7, "within": 3}]]},
+    {"key": "cabin", "at": "cabin", "off": true, "mood": "busy", "left": 1, "waves": [[{"foe": "strandling", "n": 4, "within": 4}, {"foe": "buoyman", "n": 2, "within": 3}, {"foe": "cockler", "n": 6, "within": 4, "buried": true}]]},
+    {"key": "lone", "at": "lone", "off": true, "mood": "busy", "left": 1, "waves": [[{"foe": "oarsman", "n": 8, "within": 1.5, "more": false}]]},
+    {"key": "strays", "off": true, "mood": "walks", "left": 1, "waves": [[{"foe": "creelman", "n": 2, "within": 2}, {"foe": "wrackman", "n": 1, "within": 1}, {"foe": "cockler", "n": 6, "within": 3}]]},
+    {"key": "strays_b", "off": true, "left": 1, "waves": [[{"foe": "grey_angler", "n": 2, "within": 3}, {"foe": "netmender", "n": 2, "within": 2, "more": false}, {"foe": "cockler", "n": 5, "within": 3}]]},
+    {"key": "strays_c", "off": true, "mood": "asleep", "left": 1, "waves": [[{"foe": "buoyman", "n": 2, "within": 3}, {"foe": "gaunt", "n": 8, "within": 4}]]}
+  ],
+  "events": [
+    { "key": "spar_3", "name": "act3/spar_3", "text": "act3/spar_3_do", "place": "rig", "radius": 2.4, "hold": 4, "high": true, "keep": 9999, "story": true, "after": ["rig"], "gold": 30 },
+    { "key": "guide", "name": "act3/guide", "text": "act3/guide_do", "place": ["lamp", "lamp", "lamp"], "radius": 2.6, "defend": 60, "keep": 14, "story": true, "after": ["lamp"], "gold": 50, "loot": 2, "gives": "coat",
+      "waves": [ [ { "foe": "cockler", "n": 6, "by": [0, 17], "within": 3 }, { "foe": "strandling", "n": 2, "by": [-16, 8], "within": 2 } ], [ { "foe": "wrackman", "n": 2, "by": [15, 10], "within": 2 }, { "foe": "cockler", "n": 5, "by": [-15, 10], "within": 3 } ], [ { "foe": "creelman", "n": 2, "by": [0, 18], "within": 3 }, { "foe": "cockler", "n": 6, "by": [16, 6], "within": 3 } ] ] }
+  ],
+  "people": [
+    { "who": "lampman", "place": "lamp", "by": [2.6, -5], "yaw": 180, "says": [ { "text": "act3/wick_wrecks" }, { "text": "act3/wick_guide", "after": ["lamp"] }, { "text": "act3/wick_guided", "after": ["guide"] } ] }
+  ],
+  "lights": { "mesh": "lamp_post", "r": 0.25 },
+  "strewn": [ { "mesh": "boat_wreck", "r": 1.1, "to": [2, 0], "mid": true, "n": 14 }, { "mesh": "mast_fallen", "r": 0.4, "to": [3, 0], "mid": true, "n": 10 }, { "mesh": "hull_rib", "r": 0.4, "n": 16 }, { "mesh": "anchor", "r": 0.7, "n": 6 }, { "mesh": "driftwood", "r": 0.35, "to": [1.1, 0], "mid": true, "n": 8 } ],
+  "finds": { "chest": 7, "shrine": 2, "note": 6, "gold": 11, "pot": 13 },
+  "notes": ["act3/note_oars", "act3/bottle_8", "act3/note_figure", "act3/note_cargo", "act3/note_rope", "act3/note_plank"],
+  "ways": [
+    { "place": "shore", "to": "salt_pans", "arrive": [194.2, 27] },
+    { "place": "cabin", "to": "captains_cabin", "arrive": [7, 10] },
+    { "place": "exit", "to": "drowned_village", "arrive": [20, 57], "after": ["last", "spar_3", "guide"] }
+  ],
+  "art": { "wetness": 0.25, "weather": { "spray": 10 } }
+}

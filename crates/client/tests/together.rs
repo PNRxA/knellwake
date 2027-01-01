@@ -267,3 +267,31 @@ fn a_token_is_for_one_host() {
         "still with Ada"
     );
 }
+
+/// The host is through, and closes the game: the world goes on for the guest, and nothing of what was
+/// done in it is the guest's.
+#[test]
+fn a_lost_world_does_not_make_its_story_ours() {
+    let c = Content::game().unwrap();
+    let (mut ada, mut bryn) = (One::new(&c, "Ada", 8), One::new(&c, "Bryn", 9));
+    for a in c.areas.iter().filter(|a| c.released(a.def.act)) {
+        for e in a.def.events.iter().filter(|e| e.story) {
+            let key = format!("{}/{}", a.def.key, e.key);
+            ada.hero.save.story.insert(key, e.choose.min(1));
+        }
+    }
+    ada.session = knell_client::net::Session::alone(c.clone(), 8, &ada.hero);
+    (ada.bot, bryn.bot) = (None, None);
+    let addr = ada.session.open(guests(), 4).unwrap();
+    bryn.session.join_address(&format!("ws://{addr}"));
+    until("Bryn sees it", &c, [&mut ada, &mut bryn], |[_, b]| {
+        !b.session.is_own() && b.session.mirror.story.len() > 20
+    });
+    let own = |b: &One| (b.hero.save.story.clone(), b.hero.save.quiet.clone());
+    assert_eq!(own(&bryn), Default::default());
+    ada.session.quit(std::time::Duration::from_millis(400));
+    until("Bryn is alone", &c, [&mut bryn], |[b]| b.session.is_own());
+    for_secs(1.0, &c, [&mut bryn]);
+    assert!(bryn.session.mirror.story.len() > 20, "doors stay open");
+    assert_eq!(own(&bryn), Default::default());
+}

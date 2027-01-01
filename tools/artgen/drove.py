@@ -36,12 +36,20 @@ def build(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights
             else:
                 p=np.array(shape(s),float); (x0,z0),(x1,z1)=p.min(0),p.max(0); w=min(x1-x0,z1-z0); long=(x1-x0)>(z1-z0); lines.append((np.array([[x0+w/2-.1,(z0+z1)/2],[x1-w/2+.1,(z0+z1)/2]] if long else [[(x0+x1)/2,z0+w/2-.1],[(x0+x1)/2,z1-w/2+.1]]),w*1.05))
     bands=[]; tracks=[]
+    main=[np.stack([np.interp(np.linspace(0,1,400),np.linspace(0,1,len(P)),P[:,k]) for k in(0,1)],1) for P,w,kind in droves if kind=='drove' and w>8 and len(P)>2]
+    def lay(c,w):          # ruts begin and end somewhere, but not where the ways meet, and no second pair runs along in the great one
+        on=[2<i<len(c)-3 and (w>8 or not any(np.hypot(*(m-q).T).min()<5.4 for m in main)) and not any(np.hypot(*(q-P[e]))<4.5 for P,W,k in droves if len(P)>2 for e in(0,-1)) for i,q in enumerate(c)]; run=[]
+        for q,o in zip([*c,None],[*on,False]):
+            if o: run.append(q); continue
+            if len(run)>8: tracks.append([n2_(np.array(run)),.17])
+            run=[]
     for i,(P,w,kind) in enumerate(droves):
         t=np.concatenate([[0],np.cumsum(np.hypot(*np.diff(P,axis=0).T))]); u=np.linspace(0,t[-1],max(3,int(t[-1]/.9)+1)); c=np.stack([np.interp(u,t,P[:,0]),np.interp(u,t,P[:,1])],1); d=np.gradient(c,axis=0); d/=np.hypot(*d.T)[:,None]+1e-9; m=np.stack([-d[:,1],d[:,0]],1)
         if kind!='drove': lines.append((c,w)); continue
-        bands.append([np.round(c,2).tolist(),round(float(w)+1.2,2)]); n=max(2,int(round((w+1.)/1.9)))
-        for j in range(n):       # cattle go one behind the other, and never quite where the last herd went
-            o=(j-(n-1)/2)*1.9; off=o+.75*np.sin(u*.19+j*2.1+i)+.22*np.sin(u*.53+j*1.3); tracks.append([n2_(c+m*off[:,None]),round(float(r.uniform(.42,.85)),2)])
+        bands.append([np.round(c,2).tolist(),round(float(w)+1.2,2)])
+        if len(P)==2 and w>8: continue      # the wide places at a halt: trodden all over
+        for j,o in enumerate((-1.9,.15,2.1) if w>8 else (-.74,.74)):       # three teams abreast on the broad one, elsewhere one cart
+            off=o+(.32 if w>8 else .10)*np.sin(u*.16+j*2.1+i)+.05*np.sin(u*.53+j*1.3); lay(c+m*off[:,None],w)
     if name!='drove_road': lines=[(c,w*(.55 if w<4 else .72)) for c,w in lines]
     A.setdefault('features',{})['paths']=[dict(via=n2_(c),w=round(w,2)) for c,w in lines]+[dict(via=[[x,z],[x+.4,z]],w=(1.7 if name=='drove_road' else 1.15)*R) for (x,z),R in earth+mud]
     geo=dict(geo,patches=[dict(kind='stubble',shape=g['shape']) for g in A['ground'] if g['kind']=='stubble'],water=[dict(poly=p) for p in brook([np.array(m['shape']['poly'],float) for m in A.get('masses',[]) if m['kind']=='water'],SHALLOWS.get(name,[]),inpoly)] or geo.get('water',[]))
@@ -108,7 +116,7 @@ def build(A,geo,name,out,walk,runs,shape,at,sd,ok,q,X,Z,S,X0,Z0,W,H,place,lights
     for c,w in tracks[::2]:
         for i in range(6,len(c)-2,31):
             x,z=np.array(c[i])+r.normal(0,.5,2)
-            if f(x,z)>.6: put('ribbon_lost' if r.random()<.2 else 'straw_blown',x,z,int(r.integers(-30,30)))
+            if f(x,z)>.6: put('ribbon_lost' if r.random()<.06 else 'straw_blown',x,z,int(r.integers(-30,30)))
     print(len(tracks),'tracks',len(L['hedges']),'bushes',len(L['trees']),'trees'); return D
 # where the brook runs over stones and one gets across: the water goes on, thin and bright; and the stones one steps on
 SHALLOWS=dict(mill_brook=[[96.8,23.8,107.2,32.2],[102.6,144.8,113.4,152.4]]); FORDS=dict(mill_brook=[[102,28,8.6],[108,148.6,8.6]])
