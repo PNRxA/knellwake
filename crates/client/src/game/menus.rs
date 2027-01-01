@@ -517,8 +517,11 @@ pub fn looks(
     use crate::view::outfit::Outfit;
     if let Some(at) = f.figure {
         // (The whole of them, with room for the cloak.)
-        p.plate(x, y, 152.0, 212.0, EDGE);
-        p.picture(x + 1.0, y + 1.0, 150.0, 210.0, at, 2.0);
+        // (At the largest letters there is less room below, and less of the floor is seen.)
+        let high = (p.h - 34.0 - y).min(212.0);
+        p.plate(x, y, 152.0, high, EDGE);
+        let at = at - godot::prelude::Vector2::new(0.0, (212.0 - high) / 12.0);
+        p.picture(x + 1.0, y + 1.0, 150.0, high - 2.0, at, 2.0);
     }
     let (x, mut y) = (x + 164.0, y);
     let o = Outfit::plain(*look);
@@ -567,10 +570,11 @@ fn new_warden(
     let x = head(p, "New warden", w);
     p.writes(f, Kind::Name, typed, |s| !tidy_name(s).is_empty());
     p.text(Face::Small, x, 60.0, "Name", DIM);
-    let y: f32 = 98.0;
+    // (Closer together at the largest letters: the buttons come below all that is chosen, not across it.)
+    let y: f32 = if p.h < 300.0 { 92.0 } else { 98.0 };
     // (First in the order, so that Enter after the name is enough.)
     let ok = !tidy_name(typed).is_empty();
-    let by = (y + 156.0).min(p.h - 52.0);
+    let by = (y + 156.0).min(p.h - 47.0);
     if p.button_if(x + 164.0, by, 106.0, "Begin", ok) {
         out.push(Do::Create {
             slot,

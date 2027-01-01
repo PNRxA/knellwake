@@ -153,6 +153,7 @@ fn script() -> Vec<Want> {
             named(g, "Mab Ash") && !g.ui.has_keys()
         }),
         Button("Woman"),
+        Shot("new_warden_by_pad"),
         Button("Begin"),
         Is("a game has begun, and it is saved", |g| {
             let saved =

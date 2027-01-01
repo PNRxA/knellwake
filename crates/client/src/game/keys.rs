@@ -83,7 +83,7 @@ impl Pen<'_> {
     ) -> bool {
         self.ui.writing = true;
         *into = kind.tidy(into);
-        if std::mem::take(&mut self.ui.writing_on.offers) && self.ui.pad {
+        if std::mem::take(&mut self.ui.writing_on.offers) && self.ui.pad && f.typed.is_empty() {
             self.opens_keys(kind, f);
         }
         let w = &mut self.ui.writing_on;
