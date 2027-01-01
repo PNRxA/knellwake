@@ -2038,7 +2038,13 @@ impl Smoke {
             }
             51 => {
                 let words = g.guide.next.as_ref().map(|n| n.words.clone());
-                if !words.is_some_and(|w| w.starts_with("The wayside")) {
+                // (Only where there is one: a warden whose game was killed may begin in any area.)
+                let here = g.run.as_ref().map(|r| r.session.mirror.area.area);
+                let area = here.and_then(|a| g.content.area(a));
+                let e = area.and_then(|a| a.def.events.iter().find(|e| !e.story));
+                let want = e.map(|e| g.content.words(&e.name).to_string());
+                let shown = |want: &String| words.is_some_and(|w| w.starts_with(want));
+                if !want.as_ref().is_none_or(shown) {
                     return self.end(g, Err("the errand that was chosen is not shown".into()));
                 }
                 g.buttons.axis(0, 1.0);
