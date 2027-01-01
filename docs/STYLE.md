@@ -181,10 +181,10 @@ between a court and the one north of it. What can hide the hero (`occl`) turns i
 ## The Pouring (the words: HUNGER.md)
 `pour.gdshader` finds the height of the wave along the line of sight, so it stands up from the floor and hides feet; dark wine (`plumcloth`) with a torn rim (`shell`), never green, gold or red.
 Behind it a film of every other pixel dries within 2.6 s. `Fx::feast(a, b)` lays the table of two. In the game: `--pour=18.2` pours in that second, `--pour=again` lets friends do it every ten.
-`Poured` says whose it was: `Own`, `Friend` (half as high, every other pixel, a darker rim, dry after 1.8 s, no shaking), `Splash` (what nodes and relics do: lower still, hardly any drops) and `Feast`.
+`Poured` says whose it was: `Own`, `Friend` (a quarter lower, every other pixel, a darker rim, dry after 1.8 s, no shaking), `Splash` (what nodes and relics do: half as high, hardly any drops) and `Feast`.
 The table hides nobody: of its cloth one pixel in four is drawn, of the arms and cups every other one (`thin` in `figure.gdshader`), so whoever stands behind it and the rims on the floor are seen through it.
-Reduced flash, 1280 x 720 at 30 a second, raw, most between two pictures: Pouring 7.6 % by night (`crowd --alone`), 8.2 % by day (`harvest --alone`); Feast 8.3 % by night, 7.8 % by day. There the Feast's wave is half-drawn as well, without its second
-and third crest (before that: 14.2 % and 11.8 %).
+Reduced flash, 1280 x 720 at 30 a second, raw, most between two pictures: Pouring 7.6 % by night (`crowd --alone`), 8.2 % by day (`harvest --alone`); Feast 8.3 % by night, 7.8 % by day. There the Feast's wave is lower and half-drawn as well
+(before that: 14.2 % and 11.8 %). Measured in the review scenes, not in a fight of the running game.
 
 ## Reduced flash
 Wired through `Fx::soft`. No white figures, crescents and stars capped below white, light swells over 0.1 s to 60 %, a bolt's light over 0.25 s to 0.9 instead of at once to 2.4, lightning redrawn 4 times a second instead of 15,

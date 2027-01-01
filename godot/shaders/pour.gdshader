@@ -46,7 +46,6 @@ void fragment() {
 		if (d < rim) shown = d < rim * 0.6 ? 6.3 : 4.8;
 		else if (abs(d - ridge) < 0.045 && lace > 0.40) shown = 5.4;
 		else if (quiet < 0.1 && d < 0.80 && strings < 0.05 - 0.05 * d) shown = 5.0 - d * 2.6;
-		if (feast > 0.5 && quiet < 0.1 && abs(d - 1.50) < 0.03 + 0.05 * lace && lace > 0.34) shown = 5.6;
 		bool crest = shown > 0.0;
 		if (crest) { of = foam; lv = shown; }
 		lv -= cool * (crest ? 1.2 : 0.2) + quiet * (crest ? 1.5 : 0.0);

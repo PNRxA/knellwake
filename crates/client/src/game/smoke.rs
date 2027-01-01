@@ -478,6 +478,9 @@ impl Smoke {
         if self.pour_in < self.hush {
             // (Nothing else in hand just before.)
             let now = h.bowl >= 100.0 && (-0.05..=0.0).contains(&self.pour_in);
+            if now && (self.again || !self.pours.is_empty()) {
+                godot_print!("VIDEO {t:.1}: pours");
+            }
             (i.attack, i.skill, i.pour) = (false, None, now);
             i.dodge = false;
         }
@@ -2220,7 +2223,9 @@ impl Smoke {
             t if self.again && t > 8.3 => -0.5,
             t => t,
         };
-        if ready && !(1.0..9.9).contains(&to) {
+        // (For a film each is emptied only once.)
+        let fills = !(1.0..9.9).contains(&to) && !(self.again && to <= 0.0);
+        if ready && fills {
             r.hero.bowl = 100.0;
         }
         let quiet = r.calm > 1.0 && f.pos.dist(r.hero.pos) < 6.0;
@@ -2268,6 +2273,9 @@ impl Smoke {
     fn watch(&mut self, g: &mut Game, dt: f32) {
         self.be_a_friend(g);
         let at = self.pours.iter().map(|p| p - self.t);
+        if !self.pours.is_empty() {
+            self.pour_in = f32::MAX;
+        }
         if let (Some(to), Some(r)) = (at.clone().find(|d| (-0.9..1.2).contains(d)), &mut g.run) {
             // (Nothing else in hand while it runs out.)
             self.pour_in = if to < 0.0 { (to - 0.05).min(-0.06) } else { to };
