@@ -23,8 +23,24 @@ for yy,l in ((7,4),(10,6),(13,5)): paint(a,(np.abs(y-yy-.5)<.5)&(x<7)&(x>7-l),'M
 I['roll']=outline(a)
 def bell(s=1.,W=20,H=20):
     yy,xx=np.mgrid[0:H,0:W]; X_=(xx+.5)/s; Y_=(yy+.5)/s; a=new(W,H); u=(Y_-4)/11; w=np.where(u<.75,2.4+3.0*np.clip(u,0,1)**.6*1.2,5.8+5*(u-.75)); m=(u>0)&(u<1)&(np.abs(X_-10)<w); paint(a,m,'A2'); paint(a,m&(X_<10-w*.15),'A3'); paint(a,m&(X_<10-w*.45)&(X_>10-w*.8),'A5'); paint(a,m&(X_>10+w*.55),'U3'); paint(a,m&(np.abs(u-.80)<.05),'A4'); paint(a,m&(u>.92),'A4'); paint(a,np.hypot(X_-10,Y_-16.2)<1.7,'M3'); paint(a,(np.abs(X_-10)<1.2)&(Y_>1.6)&(Y_<4.2),'U4'); return outline(a)
-I['bell']=bell(); I['bigbell']=bell(1.6,32,30)
-a=bell(1.6,32,30); g=a[...,:3]@np.array([.3,.59,.11]); cols=np.array([C(n) for n in ('K1','N0','N1','N2','N3')],np.uint8); q=np.clip((g/255*5).astype(int),0,4); b=cols[q]; b[...,3]=a[...,3]; I['bigbell_dark']=b
+I['bell']=bell();
+# the warden's bowl, cut open: nine fillings, and two pictures of it running over
+def bowl(f,over=-1,W=32,H=32):
+    H_=lambda h:tuple(int(h[i:i+2],16) for i in (0,2,4))+(255,)
+    yy,xx=np.mgrid[0:H,0:W]; X_=xx+.5-16; Y_=yy+.5; a=new(W,H); t=9.; b=26.
+    half=lambda y,r:r*np.sqrt(np.clip(1-np.clip((y-t)/(b-t),0,1)**2.4,0,1)); m=(Y_>t)&(Y_<b)&(np.abs(X_)<half(Y_,14.5)); wood=[H_(h) for h in ('2a1a14','4e2e1c','7a4a28','a56c3a','d09a5c')]
+    a[m]=wood[2]; a[m&(X_<-5)]=wood[3]; a[m&(X_>6)]=wood[1]; a[m&(((Y_+(.10*X_)**2)%5)<1.)]=wood[1]; a[(np.abs(X_)<6)&(Y_>=b-1)&(Y_<b+2)]=wood[1]; a[(np.abs(X_)<6)&(Y_>=b-1)&(Y_<b)]=wood[2]
+    q=(Y_>t)&(Y_<b-2.6)&(np.abs(X_)<half(Y_+2.6,14.5)-2.2); a[q]=H_('120c1a'); top=b-2.6-(b-2.6-t-1.5)*f; l=q&(Y_>top)
+    a[l]=H_('613860'); a[l&(Y_>top+4)]=H_('47284a'); a[l&(Y_>top+9)]=H_('2f1a35'); a[l&(((X_*3+Y_*5).astype(int)%17)==0)]=H_('9f6f8c')
+    if f>0: a[l&(Y_<top+2)]=H_('c49aa6'); a[l&(Y_<top+1)]=H_('fbf4e4')
+    rim=(Y_>=t-1)&(Y_<t+1)&(np.abs(X_)<15.5)&~((Y_>t)&q); a[rim]=wood[4]; a[rim&(X_>7)]=wood[3]
+    if over>=0:
+        h=(np.abs(X_)<12.5)&(Y_<t+1)&(Y_>t-1.2-2.6*np.sqrt(np.clip(1-(X_/12.5)**2,0,1))-.8*np.sin(X_*.8+over*3)); a[h]=H_('7e4f76'); g=np.pad(h,1); a[h&~g[:-2,1:-1]]=H_('fbf4e4')
+        for x0,n in ((-11,7+3*over),(10,10-3*over)): s=(np.abs(X_-x0)<1.1)&(Y_>=t-2)&(Y_<t+n); a[s]=H_('9f6f8c'); a[s&(Y_>=t+n-2)]=H_('fbf4e4')
+    return outline(a)
+for k in range(9): I['bowl%d'%k]=bowl(k/8)
+I['bowl_small']=bowl(1.)[::2,::2]
+for k in range(2): I['bowl_over%d'%k]=bowl(1.13,k)
 # candle: cap, body (stretched), flame frames
 a=new(6,10); a[1:9,1:]=C('B4'); a[1:3,1:]=C('B5'); a[7:9,1:]=C('B2'); a[2:8,0]=C('B2'); I['wax_l']=a
 a=new(1,10); a[1:9]=C('B4'); a[1:3]=C('B5'); a[7:9]=C('B2'); I['wax']=a
@@ -206,7 +222,7 @@ def flask(full):
     c='U4' if full else 'N2'; paint(a,belly&(r>7.6)&(X_<11),c); paint(a,neck&(X_<10),c); paint(a,(np.abs(X_-11)<4)&(np.abs(Y_-10.2)<1),'R4' if full else 'N2'); paint(a,(np.abs(X_-11)<2)&(Y_>1.6)&(Y_<5.4),'M4' if full else 'N2'); paint(a,(np.abs(X_-10)<.9)&(Y_>1.6)&(Y_<5),'M5' if full else 'N3')
     return outline(a)
 I['flask']=flask(True); I['flask_dark']=flask(False)
-W=256; at=np.zeros((224,W,4),np.uint8); J={}; X0=1;Y0=1;h=0
+W=256; at=np.zeros((256,W,4),np.uint8); J={}; X0=1;Y0=1;h=0
 for n,a in I.items():
     if X0+a.shape[1]+1>W: X0=1;Y0+=h+1;h=0
     at[Y0:Y0+a.shape[0],X0:X0+a.shape[1]]=a; J[n]=[X0,Y0,a.shape[1],a.shape[0]]; X0+=a.shape[1]+1; h=max(h,a.shape[0])

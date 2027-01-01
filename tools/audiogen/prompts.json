@@ -7678,7 +7678,7 @@
     ]
    }
   },
-  "music/belfry_explore": {
+  "music/high_table_explore": {
    "seconds": 166.667,
    "takes": 3,
    "pick": 3,
@@ -8262,7 +8262,7 @@
     ]
    }
   },
-  "music/belfry_combat": {
+  "music/high_table_combat": {
    "seconds": 133.333,
    "takes": 4,
    "pick": 4,

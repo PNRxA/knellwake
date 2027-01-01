@@ -41,7 +41,7 @@ fn plays(
     }
     s.ways = set.iter().copied().filter(|x| x.1 > 0).collect();
     (p.bot.lapse, p.bot.slow) = (0.25, 450.0);
-    p.bot.branch = Some([Branch::Blade, Branch::Bell, Branch::Rose][seed as usize % 3]);
+    p.bot.branch = Some([Branch::Blade, Branch::Bowl, Branch::Rose][seed as usize % 3]);
     let n = (2 * u32::from(level)).min(14) * u32::from(level > 1);
     let bag = (0..n).filter_map(|_| loot::roll(&c.loot, level, (0, 1.0), &mut rng));
     p.bot.tidy(c, &mut p.hero, bag.collect());

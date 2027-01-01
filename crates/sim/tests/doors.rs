@@ -14,7 +14,7 @@ fn all(c: &Content) -> Vec<(&Area, String, [f32; 5], Option<usize>)> {
         out.extend(gates.map(|g| (a, format!("{}/{}", a.def.key, g.key), g.wall, None)));
         for (i, e) in a.def.exits.iter().enumerate() {
             // (A lift on a rope is no door.)
-            if e.after != ["rope"] {
+            if e.after != ["hoist"] {
                 let name = format!("{} to {}", a.def.key, e.to);
                 let door = e.door.unwrap_or_else(|| panic!("{name}: no door"));
                 out.push((a, name, door, Some(i)));

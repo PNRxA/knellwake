@@ -31,7 +31,7 @@ numbered! {
         Strike,
         /// After it: open to blows.
         Recover,
-        /// Off balance, after a hard blow or a Toll.
+        /// Off balance, after a hard blow or a Pouring.
         Stagger,
         /// Under the ground. Can't be hit.
         Hidden,
@@ -70,7 +70,7 @@ numbered! {
         Skill7,
         Skill8,
         Skill9,
-        Toll,
+        Pour,
         Flinch,
         Downed,
         /// Kneeling beside a downed friend.
@@ -173,8 +173,8 @@ pub struct PlayerState {
     pub since: u8,
     pub hp: u16,
     pub hp_max: u16,
-    /// Charge of the hand bell; 100 for one Toll, at most 200.
-    pub bell: u8,
+    /// How full the bowl is; 100 for one Pouring, at most 200.
+    pub bowl: u8,
     /// Which variant of the skill in `act`, 0: the plain one.
     pub way: u8,
 }
@@ -198,7 +198,7 @@ impl From<PlayerState> for [u8; 16] {
             h1,
             m0,
             m1,
-            p.bell,
+            p.bowl,
             p.way,
         ]
     }
@@ -215,7 +215,7 @@ impl From<[u8; 16]> for PlayerState {
             since: b[9],
             hp: u16::from_le_bytes([b[10], b[11]]),
             hp_max: u16::from_le_bytes([b[12], b[13]]),
-            bell: b[14].min(200),
+            bowl: b[14].min(200),
             way: b[15].min(3),
         }
     }

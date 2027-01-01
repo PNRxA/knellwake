@@ -65,7 +65,7 @@ fn hit(w: &mut World, id: PlayerId, enemy: EnemyId, damage: u16, stagger: u8, di
 }
 
 fn ring(pos: V2) -> ClientMsg {
-    ClientMsg::Toll {
+    ClientMsg::Pour {
         pos: pos.into(),
         radius: 48,
         damage: 14,
@@ -201,7 +201,7 @@ fn stagger_breaks_off_an_attack_but_not_a_firm_one() {
 }
 
 #[test]
-fn armour_holds_until_a_toll_cracks_it() {
+fn armour_holds_until_a_pouring_cracks_it() {
     let (mut w, me) = world();
     let g = w.put(1, "penitent", v2(-4.0, 7.0)).unwrap();
     hit(&mut w, me, g, 50, 0, v2(1.0, 0.0));
@@ -250,7 +250,7 @@ fn a_shield_covers_the_front_only() {
 }
 
 #[test]
-fn two_tolls_are_a_peal_that_lifts_friends() {
+fn two_pourings_are_a_feast_that_lifts_friends() {
     let (mut w, ada) = world();
     let [bryn, cass] = [(); 2].map(|()| w.join(sheet(), false, None).unwrap());
     stand(&mut w, bryn, HERE + v2(3.0, 0.0));
@@ -258,23 +258,23 @@ fn two_tolls_are_a_peal_that_lifts_friends() {
     w.handle(cass, ClientMsg::Downed);
     w.handle(cass, ring(HERE));
     w.drain();
-    let toll = |w: &mut World, id, x| {
+    let pour = |w: &mut World, id, x| {
         w.handle(id, ring(HERE + v2(x, 0.0)));
         w.drain().into_iter().map(|m| m.1).collect::<Vec<_>>()
     };
-    // Whoever is down can't ring, and one alone is no peal.
-    let out = toll(&mut w, ada, 0.0);
-    assert!(!has(&out, |m| matches!(m, ServerMsg::Peal { .. })));
+    // Whoever is down can't pour, and one alone is no Feast.
+    let out = pour(&mut w, ada, 0.0);
+    assert!(!has(&out, |m| matches!(m, ServerMsg::Feast { .. })));
     run(&mut w, 1.2);
-    let out = toll(&mut w, bryn, 3.0);
+    let out = pour(&mut w, bryn, 3.0);
     assert!(
-        !has(&out, |m| matches!(m, ServerMsg::Peal { .. })),
+        !has(&out, |m| matches!(m, ServerMsg::Feast { .. })),
         "too late"
     );
     run(&mut w, 0.5);
-    let out = toll(&mut w, ada, 0.0);
+    let out = pour(&mut w, ada, 0.0);
     assert!(
-        has(&out, |m| matches!(m, ServerMsg::Peal { .. })),
+        has(&out, |m| matches!(m, ServerMsg::Feast { .. })),
         "{out:?}"
     );
     let lifted = ServerMsg::Lifted {
@@ -282,9 +282,9 @@ fn two_tolls_are_a_peal_that_lifts_friends() {
         by: Some(ada),
     };
     assert!(out.contains(&lifted), "{out:?}");
-    let out = toll(&mut w, bryn, 3.0);
+    let out = pour(&mut w, bryn, 3.0);
     assert!(
-        !has(&out, |m| matches!(m, ServerMsg::Peal { .. })),
+        !has(&out, |m| matches!(m, ServerMsg::Feast { .. })),
         "that one is used up"
     );
 }
@@ -709,7 +709,7 @@ fn nonsense_does_no_harm() {
                 dir: Angle(any as u8),
                 push: 255,
             },
-            2 => ClientMsg::Toll {
+            2 => ClientMsg::Pour {
                 pos,
                 radius: any as u8,
                 damage: any as u16,

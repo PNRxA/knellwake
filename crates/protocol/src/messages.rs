@@ -54,15 +54,15 @@ pub enum ClientMsg {
     Cast(Cast),
     /// I drink from my flask: others show it.
     Drink,
-    /// I ring the hand bell here.
-    Toll {
+    /// I empty the bowl here.
+    Pour {
         pos: Pos,
         /// In 1/8 m.
         radius: u8,
         damage: u16,
         /// Armour it takes away.
         crack: u16,
-        /// An echo or a chime: makes no peal.
+        /// An echo or a splash: makes no Feast.
         small: bool,
     },
     /// Something of mine sets fire to what can burn here.
@@ -438,13 +438,17 @@ pub enum ServerMsg {
         pos: Pos,
         amount: u16,
     },
-    Toll {
+    Pour {
         at: u32,
         by: PlayerId,
         pos: Pos,
+        /// Eighths of a metre.
+        radius: u8,
+        /// Only a splash, of a rule of theirs.
+        small: bool,
     },
-    /// Two tolls as one, at both places. The `Toll` of `by` came just before.
-    Peal {
+    /// Two pourings as one, at both places. The `Pour` of `by` came just before.
+    Feast {
         at: u32,
         by: PlayerId,
         with: PlayerId,

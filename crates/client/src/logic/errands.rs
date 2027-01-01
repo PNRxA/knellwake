@@ -80,8 +80,8 @@ mod tests {
     #[test]
     fn the_time_for_the_frames_is_told_wherever_one_is() {
         let c = Content::game().unwrap();
-        let area = c.area_by_key("belfry_court").unwrap();
-        let i = area.def.event("frames").unwrap();
+        let area = c.area_by_key("high_table").unwrap();
+        let i = area.def.event("trestles").unwrap();
         let mut m = Mirror::default();
         m.area.area = area.def.id;
         let far = v2(-500.0, 0.0);

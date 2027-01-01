@@ -39,7 +39,7 @@ friends)
   [[ " $* " == *" --trade="* ]] && MORE=(--friend=Bryn)
   run ada "$OUT/$NAME.log" host "$S" "$OUT/$NAME.avi" "${ALL[@]}" "${MORE[@]}" --with="$T/pace/ada:$N" --name=Ada --looks=1:2:1 --cloak=1 --gear=3:3,11:2,21:3,31:2,41:2
   # (The others are never drawn, and go on until the first has what it wants.)
-  run bryn "$T/bryn.log" join f900-901 "" "${ALL[@]}" --with="$T/pace/bryn:$N" --name=Bryn --looks=0:3:2 --cloak=0 --gear=2:3,10:3,21:2,31:3,41:3 --branch=bell --friend=Ada >/dev/null
+  run bryn "$T/bryn.log" join f900-901 "" "${ALL[@]}" --with="$T/pace/bryn:$N" --name=Bryn --looks=0:3:2 --cloak=0 --gear=2:3,10:3,21:2,31:3,41:3 --branch=bowl --friend=Ada >/dev/null
   [ "$N" -gt 2 ] && run cyd "$T/cyd.log" join f900-901 "" "${ALL[@]}" --with="$T/pace/cyd:$N" --name=Cyd --looks=1:4:3 --cloak=2 --gear=1:3,11:3,20:3,30:3,40:2 --branch=rose >/dev/null
   wait "${PIDS[1]}" ;;
 *) echo "scout, take, friends or cut"; exit 2 ;;

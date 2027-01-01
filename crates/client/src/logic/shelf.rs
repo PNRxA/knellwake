@@ -118,7 +118,7 @@ fn better(hero: &Hero, d: &Described, old: Option<&Described>) -> f32 {
         Stat::Leech => v / 20.0,
         Stat::Greed => v / 1000.0,
         Stat::Crit => v / 150.0,
-        Stat::Bell | Stat::Throat => v / 300.0,
+        Stat::Bowl | Stat::Throat => v / 300.0,
         _ => v / 100.0,
     };
     bag::compare(d, old).into_iter().map(part).sum()

@@ -67,7 +67,7 @@ struct Player {
     area: usize,
     state: PlayerState,
     pos: V2,
-    last_toll: Option<(u32, V2)>,
+    last_pour: Option<(u32, V2)>,
     /// For their own drops.
     luck: Rng,
 }
@@ -335,7 +335,7 @@ impl World {
                 ..Default::default()
             },
             pos,
-            last_toll: None,
+            last_pour: None,
             luck: Rng::new(mix(&[self.seed, seat as u64, self.joined])),
         });
         self.crowd_changed(area);
@@ -600,7 +600,7 @@ impl World {
             return;
         };
         let from = std::mem::replace(&mut p.area, to);
-        (p.info.area, p.pos, p.last_toll) = (area, pos, None);
+        (p.info.area, p.pos, p.last_pour) = (area, pos, None);
         p.state.pos = pos.into();
         self.tell(
             id,
@@ -906,7 +906,7 @@ impl World {
                 }
                 self.send(others(self), ServerMsg::Hurt { player: id, amount });
             }
-            ClientMsg::Toll {
+            ClientMsg::Pour {
                 pos,
                 radius,
                 damage,
@@ -918,7 +918,7 @@ impl World {
                     times: 1.0,
                     crack: f32::from(crack),
                 };
-                self.toll(id, area, pos.into(), r, f32::from(damage), small);
+                self.pour(id, area, pos.into(), r, f32::from(damage), small);
             }
             ClientMsg::Spark { pos } => {
                 if let Some(run) = self.runs.get_mut(&area) {
@@ -1033,9 +1033,9 @@ impl World {
         }
     }
 
-    fn toll(&mut self, id: PlayerId, area: usize, pos: V2, r: Ring, damage: f32, small: bool) {
+    fn pour(&mut self, id: PlayerId, area: usize, pos: V2, r: Ring, damage: f32, small: bool) {
         let content = self.content.clone();
-        let (at, t) = (self.now(), &content.hero.toll);
+        let (at, t) = (self.now(), &content.hero.pour);
         let seat = usize::from(id.0);
         let since = |then: u32| at.saturating_sub(then) as f32 / 1000.0;
         let answers = self
@@ -1044,16 +1044,16 @@ impl World {
             .flatten()
             .filter(|_| !small)
             .find_map(|p| {
-                let (then, there) = p.last_toll.filter(|_| p.info.id != id && p.area == area)?;
-                let both = since(then) <= t.peal_secs && there.dist(pos) <= t.peal_apart;
+                let (then, there) = p.last_pour.filter(|_| p.info.id != id && p.area == area)?;
+                let both = since(then) <= t.feast_secs && there.dist(pos) <= t.feast_apart;
                 both.then_some((p.info.id, there))
             });
         let Some(p) = self.seats[seat].as_mut().filter(|p| !p.info.downed) else {
             return;
         };
-        // (One toll makes one peal.)
+        // (One Pouring makes one Feast.)
         if !small {
-            p.last_toll = answers.is_none().then_some((at, pos));
+            p.last_pour = answers.is_none().then_some((at, pos));
         }
         let blow = Blow {
             damage,
@@ -1064,45 +1064,47 @@ impl World {
         };
         self.send(
             self.near(area, pos),
-            ServerMsg::Toll {
+            ServerMsg::Pour {
                 at,
                 by: id,
                 pos: pos.into(),
+                radius: (r.radius * 8.0).round() as u8,
+                small,
             },
         );
         let Some((with, other)) = answers else {
             let run = self.run(area);
             run.ring(&content, at, pos, r, blow);
             if !small {
-                run.rung(&content.areas[area], pos, false);
+                run.poured(&content.areas[area], pos, false);
             }
             return self.collect(area);
         };
         if let Some(q) = self.seats[usize::from(with.0)].as_mut() {
-            q.last_toll = None;
+            q.last_pour = None;
         }
-        let peal = ServerMsg::Peal {
+        let feast = ServerMsg::Feast {
             at,
             by: id,
             with,
             pos: pos.into(),
             other: other.into(),
         };
-        self.send(self.everybody(Some(area)), peal);
+        self.send(self.everybody(Some(area)), feast);
         // One ring that holds both.
         let (middle, radius) = (
             (pos + other) * 0.5,
-            t.peal_radius.max(r.radius) + pos.dist(other) * 0.5,
+            t.feast_radius.max(r.radius) + pos.dist(other) * 0.5,
         );
-        let peal = Ring {
+        let feast = Ring {
             radius,
-            times: t.peal_times,
-            crack: r.crack * t.peal_times,
+            times: t.feast_times,
+            crack: r.crack * t.feast_times,
         };
         let run = self.run(area);
-        run.ring(&content, at, middle, peal, blow);
+        run.ring(&content, at, middle, feast, blow);
         for at in [pos, other] {
-            run.rung(&content.areas[area], at, true);
+            run.poured(&content.areas[area], at, true);
         }
         self.collect(area);
         for friend in (0..MAX_PLAYERS as u8).map(PlayerId) {

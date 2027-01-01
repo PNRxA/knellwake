@@ -87,7 +87,7 @@ impl Bout {
             h.save.skills.slots[1..].fill(0);
         }
         h.hp = h.stats.hp;
-        h.bell = 0.0;
+        h.bowl = 0.0;
         self.waits += dt;
         if let Some(s) = &mut self.since {
             let before = *s;

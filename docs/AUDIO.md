@@ -55,7 +55,7 @@ Very short clicks stay up to 4 dB below: their peaks may not go higher.
 | goes down | `downed` (2) | `hero/downed`: the fall, the bell clatters |
 | stands up again | `revive` (2) | `hero/revive`: the glow |
 | breathes spores | `cough` (3), at most every 2 s | none |
-| new level, peal | `cheer` (3) | `hero/level_up`, `bell/toll_peal` |
+| new level, Feast | `cheer` (3) | `hero/level_up`; the Feast as under "Wanted" |
 
 `hero/hurt`, `hero/downed` and `hero/revive` no longer have a voice in them. No voice was cloned and no person named: each take is a new
 voice from the same description. Takes were picked by pitch to fit together, and most of the man's are lowered by 8 to 15 %. Whether each set sounds like one person needs an ear.
@@ -247,9 +247,9 @@ A map takes about 20 minutes. Play the first tune three times round, let the sec
 | `almonry` | `cloister_explore_2`, `lane_explore` | `almonry_combat`, `cloister_combat` |
 | `graveyard` | `graveyard_explore`, `undercroft_explore` | `undercroft_combat`, `cloister_combat` |
 | `cloister` | `cloister_explore`, `cloister_explore_2` | `cloister_combat`, `almonry_combat` |
-| `scriptorium` | `scriptorium_explore`, `cloister_explore_2` | `belfry_combat`, `almonry_combat` |
-| `undercroft` | `undercroft_explore`, `graveyard_explore` | `undercroft_combat`, `belfry_combat` |
-| `belfry_court` | `belfry_explore`, `cloister_explore` | `belfry_combat`, `cloister_combat` |
+| `scriptorium` | `scriptorium_explore`, `cloister_explore_2` | `high_table_combat`, `almonry_combat` |
+| `undercroft` | `undercroft_explore`, `graveyard_explore` | `undercroft_combat`, `high_table_combat` |
+| `high_table` | `high_table_explore`, `cloister_explore` | `high_table_combat`, `cloister_combat` |
 | `drove_road` | `drove_road_explore`, `mill_explore` | `drove_road_combat`, `orchards_combat` |
 | `orchards` | `orchards_explore`, `rowanfall_explore` | `orchards_combat`, `rowanfall_combat` |
 | `root_cellar`, `hollow_elm` | `barn_explore`, `rookery_explore` | `rookery_combat` |
@@ -311,7 +311,7 @@ All of it is in the common key and exact to the millisecond; `measure.py` checks
 | `cloister` | `world/cloister_loop`, `world/rain_loop` | `cloister_explore` |
 | `scriptorium` | `world/scriptorium_loop` | `cloister_explore_2` |
 | `undercroft` | `world/undercroft_loop` | `undercroft_explore` |
-| `belfry_court` | `world/rain_loop` | `cloister_explore`, then `wheelbearer` |
+| `high_table` | `world/rain_loop` | `cloister_explore`, then `wheelbearer` |
 
 ## Act 3: what is for what
 The six enemies and the Tidewife are above. Beyond `idle`, `telegraph`, `attack`, `hurt`, `death`:
@@ -430,6 +430,20 @@ Also not verified: which terms applied to the account before that day, and wheth
 ## Wanted
 The flask borrows its sounds: `thing/bottle` as it is lifted, `pitcher_monk/drink` for the gulps, `ui/error` when it is refused. It should have its own: `hero/flask_drink` (a cork, two quick gulps, a breath; 0.7 s, soft enough
 for the middle of a fight), `hero/flask_filled` (a small warm sign that a draught is back; there is none now) and `hero/flask_empty` (a dry shake).
+
+**The Pouring and the Feast** (docs/HUNGER.md, slice 5) borrow theirs; `bell/toll_*`, `bell/chime` and `bell/echo` are not heard any more. Wanted, none of them with a bell, a chime or struck metal in it, and as clear in a fight as a bell was:
+
+| Sound | What | Now | Takes |
+| --- | --- | --- | --- |
+| `bowl/pour` | 0.9 s: thick water thrown out of a wooden bowl onto stone, a low wave runs off in all directions; its weight in the first 0.1 s | `house/pour` at 0.8, `world/wave_break` | 5 |
+| `bowl/pour_friend` | the same from some way off, without the weight | the same | 3 |
+| `bowl/feast` | 4 to 5 s: two at once, then a cloth over a long table, cups set down together, a low breath of many people | `world/wave_break` at 0.8, `world/shrine_light` | 4 |
+| `bowl/full` | 1 s, soft, on D: a wet finger on the rim of a wooden bowl, a hum that stands out below the blows | `pitcher_monk/swell` at 1.2 | 2 |
+| `bowl/weak` | 0.3 s: a knock on the empty bowl, two drops | `hero/hit_wood` at 1.3 | 4 |
+| `bowl/splash` | 0.3 s: a handful of water on stone; often heard, so quiet and short | `house/pour` at 1.5 | 6 |
+| `bowl/again` | the Pouring through a wall, a second later: the node Echo | `house/pour` at 1.5 | 2 |
+
+Still bells, and to be replaced with the same slice: pointing at something (`bell/toll_ready`), `event/mute_*`, `elite/bell_*`, `step/clapper_*`, `step/two_bells`, and about 50 more that `tools/audiogen/build.py` mixes from recordings of bells.
 
 **Things that break** use what there is: `thing/pot_break` (jars, oil), `thing/barrel_burst` (barrels, shelves, stacks, carts), `thing/post` (crates, tables, coffins), `hero/hit_wood`, `hit_cloth`, `hit_straw`, `hit_iron` (stools, crosses, sacks, shrubs, candle stands),
 `thing/straw_search`, `thing/stone_land` and `stone_loose`, `world/fire_start`, `world/fire_out`, `thing/bottle` for the sip of broth. Wanted, short and dry, none longer than 0.8 s:

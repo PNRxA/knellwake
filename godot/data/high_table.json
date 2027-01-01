@@ -37,7 +37,7 @@
   ],
   "danger": 1.399999976158142,
   "events": [
-    {"gold":40,"keep":150,"key":"frames","loot":1,"name":"act1/frames","points":[[26,87],[70,63],[152,91]],"radius":4,"story":true,"text":"act1/frames_do","toll":1},
+    {"gold":40,"keep":150,"key":"trestles","loot":1,"name":"act1/trestles","points":[[26,87],[70,63],[152,91]],"radius":4,"story":true,"text":"act1/trestles_do","pour":1},
     {"gold":40,"keep":9999,"key":"novice","lead":{"foe":"novice_free","near":8,"to":[98,154]},"loot":1,"name":"act1/novice_5","points":[[18.92,145.9]],"radius":2.4,"side":true,"story":true,"text":"act1/lead_him"}
   ],
   "exits": [
@@ -55,10 +55,10 @@
     {"at":[171,73],"kind":"shrine"},
     {"at":[117,129],"kind":"shrine"},
     {"at":[5,131],"kind":"shrine"},
-    {"at":[165,125],"kind":"note","text":"act1/be_1"},
-    {"at":[139,73],"kind":"note","text":"act1/be_2"},
-    {"at":[101,107],"kind":"note","text":"act1/be_3"},
-    {"at":[53,103],"kind":"note","text":"act1/be_4"},
+    {"at":[165,125],"kind":"note","text":"act1/ht_1"},
+    {"at":[139,73],"kind":"note","text":"act1/ht_2"},
+    {"at":[101,107],"kind":"note","text":"act1/ht_3"},
+    {"at":[53,103],"kind":"note","text":"act1/ht_4"},
     {"at":[129,33],"kind":"gold"},
     {"at":[49,153],"kind":"gold"},
     {"at":[13,73],"kind":"gold"},
@@ -108,18 +108,18 @@
     {"at":[60.15,92.76],"kind":"pot"}
   ],
   "gates": [
-    {"after":["frames"],"key":"to_court","wall":[98.6,54,105.4,54,0.8]}
+    {"after":["trestles"],"key":"to_court","wall":[98.6,54,105.4,54,0.8]}
   ],
   "groups": [
     {"ground":"open","key":"bearers","left":2,"new":[],"pack":true,"rest":[98,160],"side":false,"sight":1,"walks":[],"waves":[[{"at":[79,135],"foe":"pallbearer","n":4,"within":2},{"at":[77.66,130.65],"foe":"candler","n":2,"within":1}],[{"at":[79,135],"buried":true,"foe":"gaunt","n":7,"within":3.5}]],"zone":[79,135,7]},
-    {"ground":"open","key":"under_bell","left":5,"new":[],"pack":true,"rest":[62,75],"side":false,"sight":0.6,"walks":[],"waves":[[{"at":[75,117],"foe":"penitent","n":2,"within":2},{"at":[75,117],"foe":"gaunt","n":7,"within":4},{"at":[73.54,112.69],"foe":"novice","more":false,"n":1,"within":1}],[{"at":[76.91,122.63],"foe":"mourner","n":5,"within":3}]],"zone":[75,117,7]},
+    {"ground":"open","key":"under_spit","left":5,"new":[],"pack":true,"rest":[62,75],"side":false,"sight":0.6,"walks":[],"waves":[[{"at":[75,117],"foe":"penitent","n":2,"within":2},{"at":[75,117],"foe":"gaunt","n":7,"within":4},{"at":[73.54,112.69],"foe":"novice","more":false,"n":1,"within":1}],[{"at":[76.91,122.63],"foe":"mourner","n":5,"within":3}]],"zone":[75,117,7]},
     {"ground":"open","key":"west","left":5,"new":["censer and letters"],"pack":true,"rest":[62,75],"side":false,"sight":1,"walks":[],"waves":[[{"at":[26,94],"foe":"thurifer","n":1,"within":1},{"at":[21.54,94.92],"foe":"scrivener","n":2,"within":2},{"at":[26,94],"foe":"gaunt","n":7,"within":4}],[{"at":[26.23,98.6],"foe":"pallbearer","n":3,"within":2}]],"zone":[26,94,7]},
     {"ground":"open","key":"round","left":1,"new":[],"pack":true,"rest":[62,75],"side":false,"sight":1,"walks":[[19.95,92],[39,81],[39,63],[39,81]],"waves":[[{"at":[39,81],"foe":"mourner","n":5,"within":2},{"at":[39,81],"foe":"candler","n":2,"within":1.5},{"at":[39,81],"foe":"penitent","n":1,"within":1}]],"zone":[39,81,7]},
     {"ground":"open","key":"mid","left":4,"new":["choir and iron"],"pack":true,"rest":[62,75],"side":false,"sight":1,"walks":[],"waves":[[{"at":[73.96,72.25],"foe":"chorister","more":false,"n":3,"within":2},{"at":[70,70],"foe":"penitent","n":2,"within":2},{"at":[70,70],"foe":"gaunt","n":7,"within":4}],[{"at":[73.96,72.25],"foe":"delver","more":false,"n":2,"within":2},{"at":[64.83,67.06],"foe":"mourner","n":4,"within":2}]],"zone":[70,70,7]},
     {"ground":"open","key":"march","left":2,"new":[],"pack":true,"rest":[62,75],"side":false,"sight":1,"walks":[[83,59],[83,81],[93,81],[83,81]],"waves":[[{"at":[83,81],"foe":"pallbearer","n":3,"within":1.5},{"at":[83,81],"foe":"thurifer","n":1,"within":1},{"at":[83,81],"foe":"gaunt","n":4,"within":2}]],"zone":[83,81,7]},
     {"ground":"open","key":"east","left":4,"new":[],"pack":true,"rest":[105,158],"side":false,"sight":1,"walks":[],"waves":[[{"at":[156.55,98.12],"foe":"scrivener","n":2,"within":2},{"at":[152,98],"foe":"pallbearer","n":3,"within":2},{"at":[156.55,98.12],"foe":"candler","n":1,"within":1}],[{"at":[152,98],"foe":"thurifer","n":2,"within":3},{"at":[152,98],"foe":"gaunt","n":6,"within":4}]],"zone":[152,98,7]},
     {"ground":"open","key":"everybody","left":6,"new":["all at once"],"pack":true,"rest":[105,158],"side":false,"sight":1,"walks":[],"waves":[[{"at":[127,99],"foe":"gaunt","n":9,"within":4},{"at":[127,99],"foe":"mourner","n":3,"within":2},{"at":[131.18,97.2],"foe":"candler","n":2,"within":1.5}],[{"at":[125.85,94.54],"foe":"penitent","n":2,"within":2},{"at":[131.18,97.2],"foe":"chorister","more":false,"n":3,"within":2},{"at":[131.18,97.2],"foe":"scrivener","n":1,"within":1}]],"zone":[127,99,7]},
-    {"ground":"open","key":"ringers","left":4,"new":[],"pack":true,"rest":[98,160],"side":true,"sight":0.35,"walks":[],"waves":[[{"at":[23,155],"foe":"gaunt","n":11,"within":4},{"at":[18.49,155.57],"foe":"candler","n":1,"within":1}],[{"at":[23,155],"elite":true,"foe":"penitent","more":false,"n":1,"within":1}]],"zone":[23,155,7]},
+    {"ground":"open","key":"scullery","left":4,"new":[],"pack":true,"rest":[98,160],"side":true,"sight":0.35,"walks":[],"waves":[[{"at":[23,155],"foe":"gaunt","n":11,"within":4},{"at":[18.49,155.57],"foe":"candler","n":1,"within":1}],[{"at":[23,155],"elite":true,"foe":"penitent","more":false,"n":1,"within":1}]],"zone":[23,155,7]},
     {"ground":"open","key":"masons","left":0,"new":[],"pack":true,"rest":[105,158],"side":true,"sight":0.6,"walks":[],"waves":[[{"at":[156,153],"foe":"pallbearer","n":4,"within":3},{"at":[157.73,157.21],"foe":"scrivener","n":1,"within":1}]],"zone":[156,153,7]},
     {"ground":"open","key":"strays","left":0,"new":[],"pack":true,"rest":[62,75],"side":true,"sight":1,"walks":[[170.05,58],[151,47],[145,47],[151,47]],"waves":[[{"at":[151,47],"foe":"gaunt","n":8,"within":2.5},{"at":[151,47],"foe":"mourner","n":2,"within":2}]],"zone":[151,47,7]},
     {"ground":"open","key":"late","left":0,"new":[],"pack":true,"rest":[105,158],"side":true,"sight":0.6,"walks":[],"waves":[[{"at":[119,169],"foe":"mourner","n":7,"within":3.5}]],"zone":[119,169,7]},
@@ -130,17 +130,17 @@
     {"damage":26,"every":[6,11],"key":"masonry","near":6,"radius":1.5,"windup":1.5,"zone":{"poly":[[0,0],[180,0],[180,176],[0,176]]}}
   ],
   "hums": [
-    {"at":[26,87],"charge":50,"radius":6,"until":["frames"]},
-    {"at":[70,63],"charge":50,"radius":6,"until":["frames"]},
-    {"at":[152,91],"charge":50,"radius":6,"until":["frames"]}
+    {"at":[26,87],"charge":50,"radius":6,"until":["trestles"]},
+    {"at":[70,63],"charge":50,"radius":6,"until":["trestles"]},
+    {"at":[152,91],"charge":50,"radius":6,"until":["trestles"]}
   ],
   "id": 16,
-  "key": "belfry_court",
+  "key": "high_table",
   "level": 7,
   "line": "Three frames, and one great wheel.",
   "name": "The Belfry Court",
   "people": [
-    {"at":[102,156],"says":[{"text":"act1/osk_belfry"},{"after":["frames"],"text":"act1/osk_court"},{"fallen":true,"text":"act1/osk_fell"}],"who":"osk","yaw":40}
+    {"at":[102,156],"says":[{"text":"act1/osk_high_table"},{"after":["trestles"],"text":"act1/osk_court"},{"fallen":true,"text":"act1/osk_fell"}],"who":"osk","yaw":40}
   ],
   "props": [
     {"at":[104,162],"mesh":"column","r":0.45},

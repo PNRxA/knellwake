@@ -201,7 +201,7 @@ impl Player {
         };
         on(Action::Attack, i.attack);
         on(Action::Dodge, i.dodge);
-        on(Action::Toll, i.toll);
+        on(Action::Pour, i.pour);
         // (Taking things: a press now and then, not held.)
         on(Action::Use, i.help || (self.t * 3.0).fract() < 0.2);
         for (n, a) in super::skills::BUTTONS.into_iter().enumerate() {
@@ -461,7 +461,7 @@ impl Player {
         let s = &r.hero.save;
         let h = &r.hero;
         let sound =
-            h.hp.is_finite() && h.pos.x.is_finite() && h.pos.z.is_finite() && h.bell.is_finite();
+            h.hp.is_finite() && h.pos.x.is_finite() && h.pos.z.is_finite() && h.bowl.is_finite();
         if !sound || h.hp > h.stats.hp + 0.5 {
             return Err(format!(
                 "the hero is out of order: {} of {}, {:?}",

@@ -111,7 +111,7 @@ fn how_slow_one_may_be() {
 fn the_first_act_is_there_for_everybody() {
     let c = Content::everything().unwrap();
     let mut falls = 0;
-    for key in ["undercroft", "belfry_court"] {
+    for key in ["undercroft", "high_table"] {
         for seed in 1..=2 {
             let p = plays(&c, key, (600.0, GENTLE), seed);
             println!("{key}: {p:?}");
@@ -165,7 +165,7 @@ fn before(
         p.hero.hp = p.hero.stats.hp;
         // (Below 0: they never get out of the way at all.)
         (p.bot.lapse, p.bot.slow, p.bot.careless) = (0.25, slow.max(0.0), slow < 0.0);
-        p.bot.branch = Some([Branch::Blade, Branch::Bell, Branch::Rose][(k + seed as usize) % 3]);
+        p.bot.branch = Some([Branch::Blade, Branch::Bowl, Branch::Rose][(k + seed as usize) % 3]);
         let bag = (0..14).filter_map(|_| loot::roll(&c.loot, area.level, (0, 1.0), &mut rng));
         p.bag = bag.collect();
     }
@@ -294,7 +294,7 @@ fn way(
         p.hero.dress();
         p.bot.explore = true;
         (p.bot.lapse, p.bot.slow, p.bot.careless) = (0.25, slow.max(0.0), slow < 0.0);
-        p.bot.branch = Some([Branch::Blade, Branch::Bell, Branch::Rose][(k + seed as usize) % 3]);
+        p.bot.branch = Some([Branch::Blade, Branch::Bowl, Branch::Rose][(k + seed as usize) % 3]);
         let n = (2 * u32::from(area.level)).min(14) * u32::from(area.level > 1);
         let bag = (0..n).filter_map(|_| loot::roll(&c.loot, area.level, (0, 1.0), &mut rng));
         p.bot.tidy(c, &mut p.hero, bag.collect());

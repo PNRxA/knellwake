@@ -88,6 +88,27 @@ fn a_blow_bursts_what_is_light_and_two_what_is_not() {
     assert!(broken(&t, 0, 1));
 }
 
+/// As far as two thirds of it, all around; a splash does it, too.
+#[test]
+fn a_pouring_bursts_what_is_light() {
+    let mut t = field(&[
+        thing("jar", 20.0, 0.0, ""),
+        thing("jar", 20.0, 5.0, ""),
+        thing("jar", 27.0, 0.0, ""),
+    ]);
+    put(&mut t, 18.0, 2.0);
+    t.players[0].hero.bowl = 100.0;
+    let pour = Input {
+        aim: v2(20.0, 2.0),
+        pour: true,
+        ..Default::default()
+    };
+    acts(&mut t, 0.1, pour);
+    t.run(1.0, |_| false);
+    assert!(t.players[0].hero.bowl < 100.0, "it was emptied");
+    assert!(broken(&t, 0, 0) && broken(&t, 0, 1) && !broken(&t, 0, 2));
+}
+
 #[test]
 fn a_dodge_goes_through_what_is_light() {
     for (kind, through) in [("crate", true), ("barrel", false)] {
@@ -415,7 +436,7 @@ const ACT: [&str; 8] = [
     "cloister",
     "scriptorium",
     "undercroft",
-    "belfry_court",
+    "high_table",
 ];
 
 /// Where one fights there is something to break; nowhere else than in act 1.

@@ -28,24 +28,24 @@ fn the_first_minute_is_a_blow_and_no_words() {
     }
 }
 
-/// The bell is full before one reaches the one in iron, whichever way one comes.
+/// The bowl is full before one reaches the one in iron, whichever way one comes.
 #[test]
-fn the_first_toll_is_sure_to_come() {
+fn the_first_pouring_is_sure_to_come() {
     let c = lane();
     let a = c.area_by_key("lych_lane").unwrap();
     let iron = a.def.groups.iter().find(|g| g.key == "iron").unwrap();
     let hum = &a.def.hums[0];
     let at = iron.waves[0][0].at;
-    // (Seconds at a run from the edge of the sound to where a Toll reaches him.)
-    let way = hum.radius - hum.at.dist(at) - c.hero.toll.radius;
+    // (Seconds at a run from the edge of the table's light to where a Pouring reaches him.)
+    let way = hum.radius - hum.at.dist(at) - c.hero.pour.radius;
     let secs = way.max(0.0) / c.hero.speed;
     let full = secs * hum.charge;
     let sees = c.foes[c.foe_index("penitent").unwrap()].sight;
     assert!(way > 0.0 && full >= 100.0, "{way} m, {full} full");
     assert!(sees < 40.0);
-    // One Toll cracks him.
+    // One Pouring cracks him.
     let armour = c.foes[c.foe_index("penitent").unwrap()].armour;
-    assert!(armour <= c.hero.toll.crack);
+    assert!(armour <= c.hero.pour.crack);
 }
 
 /// Lines that are said with enemies near are two short sentences at most.

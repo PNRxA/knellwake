@@ -91,7 +91,7 @@
     {"at":[42,130],"court":"tombs","key":"tomb_rows","mirrored":false},
     {"at":[110,102],"court":"sunk","key":"sunk_vault","mirrored":false},
     {"at":[142,54],"court":"choir","key":"choir","mirrored":false},
-    {"at":[172,24],"court":"stair","key":"belfry_stair","mirrored":false},
+    {"at":[172,24],"court":"stair","key":"kitchen_stair","mirrored":false},
     {"at":[160,134],"court":"wine","key":"wine_cellar","mirrored":false},
     {"at":[102,24],"court":"candles","key":"candle_vault","mirrored":true},
     {"at":[26,72],"court":"cells","key":"novice_cells","mirrored":true}

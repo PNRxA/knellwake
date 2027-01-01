@@ -12,10 +12,11 @@ use crate::content::{Content, Slot};
 use crate::geom::Rng;
 use crate::growth::{open_nodes, points};
 use crate::loot;
+use crate::renamed::name_now;
 use crate::trade::Deal;
 
 /// Raise it with every change that an older game could not read, and add a step to [`migrate`].
-pub const SAVE_VERSION: u32 = 6;
+pub const SAVE_VERSION: u32 = 7;
 
 /// However it is read (also as a part of something else), one of an older version is brought up to
 /// date, and one of a newer version is an error.
@@ -281,6 +282,19 @@ fn migrate(v: &mut Value) -> Result<(), SaveError> {
         let had = serde_json::json!({ "slots": FOUR, "had": FOUR, "seen": FOUR.map(|s| (s, 0)) });
         o.insert("skills".into(), had);
         o.insert("version".into(), 6.into());
+    }
+    // 6: steps of the story had names that spoke of bells. (An older game would not know the new ones, and shut every gate
+    // behind them.)
+    if version < 7
+        && let Some(o) = v.as_object_mut()
+    {
+        if let Some(Value::Object(story)) = o.get_mut("story") {
+            let old = std::mem::take(story);
+            for (k, chosen) in old {
+                story.entry(name_now(&k)).or_insert(chosen);
+            }
+        }
+        o.insert("version".into(), 7.into());
     }
     Ok(())
 }

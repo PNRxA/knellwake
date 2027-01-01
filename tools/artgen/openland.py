@@ -1,7 +1,8 @@
 """Open maps (`ground`, `paths`, `masses` in the looks): puts something on every hole in the ground and along the rim, and hands the rest to the painter in
 the game (crates/client/src/view/painter.rs). Nothing solid stands further than 0.3 m outside of its hole."""
-import heapq,zlib
+import heapq
 import numpy as np
+from kit import dice
 BAY=2.25
 def rects(p):             # a stepped outline as few upright boxes: bands between the heights where it changes
     p=np.array(p,float); zs=sorted(set(p[:,1])); out=[]
@@ -19,9 +20,9 @@ WALLED=dict(
  almonry=dict(north=['house','house','house_lit','house','house_door','house_lit'],south='parapet',side='sidewall',low='ruin',high=2.9,roof='shingles',building='house'),
  scriptorium=dict(north=['shelf','shelf','shelf_b','shelf','shelf_c'],south='shelf_low',side='shelf_side',low='shelf_low',high=3.3,glass=5),
  undercroft=dict(north=['vault_wall','vault_wall','vault_wall_b','vault_wall','vault_wall_c'],south='vault_low',side='vault_side',low='vault_low',high=2.8),
- belfry_court=dict(north=['far_wall'],south='parapet',side='sidewall',low='ruin',high=3.4))
+ high_table=dict(north=['far_wall'],south='parapet',side='sidewall',low='ruin',high=3.4))
 # what the same word means there: boards among the books, red tiles where one cooks
-FLOOR=dict(scriptorium=dict(flagstone='plank'),almonry=dict(flagstone='tile'),belfry_court=dict(flagstone='cobble'))
+FLOOR=dict(scriptorium=dict(flagstone='plank'),almonry=dict(flagstone='tile'),high_table=dict(flagstone='cobble'))
 SWAP=dict(scriptorium=dict(column='oak_post',lantern='candle_stand',tree='oak_post',tree_b='oak_post'),undercroft=dict(column='vault_pillar'),almonry=dict(column='oak_post'))
 def inner_wall(name,x0,z0,x1,z1,t):       # a wall that stands free on such a map: (mesh, x, z, yaw, sx, sy, sz, height) ...
     L=np.hypot(x1-x0,z1-z0); n=max(1,round(L/BAY)); yaw=float(np.degrees(np.arctan2(-(z1-z0),x1-x0))); yaw=(yaw+90)%180-90; up=abs(yaw)>58; out=[]
@@ -43,7 +44,7 @@ def wayside(name,A,geo,place,lights,walkm,free,taken,r,X0,Z0,WX,WZ,put,ps,way):
         tithe_barn='flour_sacks hat playthings jug_heap apple_crates pilgrim_pack camp_cold table_laid pumpkins'.replace('camp_cold ',''),
         orchards='apple_crates hat broken_cart playthings camp fallen_tree table_laid pumpkins flour_sacks wall_stub pilgrim_pack ox_bones',mill_brook='eel_basket flour_sacks jug_heap camp fallen_tree playthings pilgrim_pack table_laid broken_cart wall_stub hat ox_bones',
         drove_road='broken_cart hat ox_bones camp fallen_tree apple_crates pilgrim_pack table_laid wall_stub playthings flour_sacks pumpkins',scriptorium='book_drift lectern_down chalk_ring pilgrim_pack habit_heap',undercroft='skull_heap chalk_ring bell_shard habit_heap net_of_bells pilgrim_pack angel_down',
-        belfry_court='net_of_bells angel_down wall_stub bell_shard habit_heap camp chalk_ring broken_cart pilgrim_pack',cloister='habit_heap garden_plot angel_down table_laid fallen_tree chalk_ring net_of_bells wall_stub broken_cart camp fallen_cross pilgrim_pack bell_shard',
+        high_table='net_of_bells angel_down wall_stub bell_shard habit_heap camp chalk_ring broken_cart pilgrim_pack',cloister='habit_heap garden_plot angel_down table_laid fallen_tree chalk_ring net_of_bells wall_stub broken_cart camp fallen_cross pilgrim_pack bell_shard',
         almonry='table_laid garden_plot broken_cart pilgrim_pack fallen_tree wall_stub habit_heap camp fallen_cross net_of_bells ox_bones',graveyard='angel_down fallen_tree fallen_cross pilgrim_pack chalk_ring wall_stub camp broken_cart ox_bones bell_shard net_of_bells').get(name,'fallen_tree camp broken_cart fallen_cross pilgrim_pack wall_stub ox_bones bell_shard table_laid net_of_bells').split()]
     seen=[(q[1],q[2]) for q in place if q[0] not in SMALL and not q[0].startswith('grave_')]; lain=[]; stops=[]
     for a,b in zip(way,way[1:]): stops+=[a+(b-a)*u for u in np.arange(0,1,4/max(np.hypot(*(b-a)),4))]
@@ -97,7 +98,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
     crows=[]
     # a shrine that has to be lit is dark: its candles come with the game
     lights[:]=[l for l in lights if not any(q['mesh']=='wayside_shrine' and np.hypot(l['p'][0]-q['at'][0],l['p'][2]-q['at'][1])<2 for q in geo.get('props',[]))]
-    r=np.random.default_rng(zlib.crc32(name.encode())+int(A.get('seed',0))); roofs=[]; masses=A.get('masses',[])
+    r=np.random.default_rng(dice(name)+int(A.get('seed',0))); roofs=[]; masses=A.get('masses',[])
     poly=lambda m:np.array(m['shape']['poly'],float)
     def inside(p,x,z):
         v=False
@@ -217,7 +218,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
                         put(walled['north'][rr%len(walled['north'])],x,z-.42,0,s,1,1,3.0); free_(x,z-3.2) or put('rear_skulls' if rr%4==0 else 'rear',x,z-2.3,0,s)
                         if i and i%3==0: cluster(x-s*BAY/2,z+.05,int(r.integers(4,7)),.34)
                         continue
-                    put(walled['north'][rr%len(walled['north'])],x,z-(.42 if name=='belfry_court' else .14),0,s,1,1,walled['high'])      # (its buttresses stand half a metre out)
+                    put(walled['north'][rr%len(walled['north'])],x,z-(.42 if name=='high_table' else .14),0,s,1,1,walled['high'])      # (its buttresses stand half a metre out)
                     if walled.get('roof'): roofs.append([walled['roof'],[round(x,3),2.92,round(z-.02,3)],[round(s,3),1.35,2.1],3.2]); roofs.append(['ridge',[round(x,3),4.22,round(z-2.1,3)],[round(s,3),1,1],3.4]); rr%4==0 and roofs.append(['chimney',[round(x,3),3.5,round(z-1.3,3)],[1,1,1],3.6])
                 elif m[1]>.8: put(walled['south'],x,z+.24,0,s,1,1,0)
                 else: put(walled['side'],x+np.sign(m[0])*.26,z,0,1,.62 if walled['side']=='shelf_side' else 1,s,.6)
@@ -313,19 +314,19 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
         if q[0]=='house_lit': lights.append(dict(p=[round(q[1],2),1.0,round(q[2]+1.0,2)],r=2.7,s=2.4,k=1,cast=0,flick=0))
         if q[0]=='great_oven': lights.append(dict(p=[q[1],.9,round(q[2]+1.3,2)],r=5.6,s=3.3,k=1,cast=1,flick=1))
         if q[0]=='master_desk': lights.append(dict(p=[q[1],1.6,round(q[2]+.9,2)],r=5.0,s=3.0,k=1,cast=1,flick=1))
-    for _ in range(0 if indoors or name in('belfry_court','cloister') else int(WX*WZ/60)):
+    for _ in range(0 if indoors or name in('high_table','cloister') else int(WX*WZ/60)):
         x,z=X0+r.uniform(2,WX-2),Z0+r.uniform(0,WZ-6)
         if any((x-w['x'])**2+((z-w['z'])*1.2)**2<11.5**2 for w in wins): continue
-        big=r.random()<(.75 if name=='belfry_court' else .35); wins.append(dict(x=round(x,2),z=round(z,2),n=int(r.integers(2,5)),w=round(r.uniform(2.0,3.2) if big else r.uniform(1.2,1.9),2),h=round(r.uniform(6,9.5) if big else r.uniform(3.6,6.2),2),kind='cloud'))
+        big=r.random()<(.75 if name=='high_table' else .35); wins.append(dict(x=round(x,2),z=round(z,2),n=int(r.integers(2,5)),w=round(r.uniform(2.0,3.2) if big else r.uniform(1.2,1.9),2),h=round(r.uniform(6,9.5) if big else r.uniform(3.6,6.2),2),kind='cloud'))
     for q in place:
         if q[0] in('tree','tree_b') and walkm(q[1],q[2])>-3: wins.append(dict(x=round(q[1]+2.0,2),z=round(q[2]+.2,2),n=1,w=4.6,h=4.4,kind='leaves'))
     print(len(plots),'burying places',lit,'lights on the way',len(crows),'flocks',len(wins),'rents')
     print(small,'small',len(mounds),'mounds',len(place),'things',len(roofs),'roof pieces')
-    if name=='belfry_court': f=A.setdefault('features',{}); f['roses']=list(f.get('roses',[]))+[[p['at'][0],round(p['at'][1]+dz,2),R_] for k_,dz,R_ in(('frame_west',1.2,5.2),('frame_mid',1.2,6.4),('frame_east',1.2,5.2),('bell_foot',-1.5,7.5),('scaffold',1.,4.2)) for p in key(k_)]      # the court is laid in rounds of pale stone, one under every bell
+    if name=='high_table': f=A.setdefault('features',{}); f['roses']=list(f.get('roses',[]))+[[p['at'][0],round(p['at'][1]+dz,2),R_] for k_,dz,R_ in(('trestle_west',1.2,5.2),('trestle_mid',1.2,6.4),('trestle_east',1.2,5.2),('spit_foot',-1.5,7.5),('scaffold',1.,4.2)) for p in key(k_)]      # the court is laid in rounds of pale stone, one under every bell
     if name=='cloister': A['ground']=A['ground']+[dict(kind='cobble' if c.get('floor')=='cobble' else 'flagstone',shape=dict(poly=[[x0-.6,z0-.6],[x1+.6,z0-.6],[x1+.6,z1+.6],[x0-.6,z1+.6]])) for c in A.get('courts',[]) if c.get('floor')!='garden' for x0,z0,x1,z1 in [c['rect']]]      # the courts keep the floors they had
     pools=[m['shape']['poly'] for m in masses if m['kind']=='water']; A['ground']=A['ground']+[dict(kind='water',shape=dict(poly=p)) for p in pools]      # still water: it stops one, but it is ground to be painted
-    g=dict(seed=int(A.get('seed',1)),features={k:v for k,v in A.get('features',{}).items()},wetness=A.get('wetness',.05),windows=wins,fog=dict(inner=1.0,outer=-1.8,amount=.9),ground=[dict(kind=FLOOR.get(name,{}).get(q['kind'],q['kind']),shape=q['shape']) for q in A['ground']],paths=A.get('paths',[]),holes=[b['poly'] for b in geo.get('block',[]) if 'poly' in b and b['poly'] not in pools],open=A.get('open',dict(belfry_court=.74,cloister=.34).get(name,0.)),flood=.44 if A.get('dark') else 0.,mounds=mounds,indoors=indoors)
+    g=dict(seed=int(A.get('seed',1)),features={k:v for k,v in A.get('features',{}).items()},wetness=A.get('wetness',.05),windows=wins,fog=dict(inner=1.0,outer=-1.8,amount=.9),ground=[dict(kind=FLOOR.get(name,{}).get(q['kind'],q['kind']),shape=q['shape']) for q in A['ground']],paths=A.get('paths',[]),holes=[b['poly'] for b in geo.get('block',[]) if 'poly' in b and b['poly'] not in pools],open=A.get('open',dict(high_table=.74,cloister=.34).get(name,0.)),flood=.44 if A.get('dark') else 0.,mounds=mounds,indoors=indoors)
     wild=not indoors or name=='scriptorium'
     if wild:                 # the night has its grass and flowers too (painter/wild.rs); in a town between walls there is less of it
-        import json; from kit import D,RAMP; C=json.load(open(D+'sprites.json')); g['wild']=dict(cells={k:C[k] for k in 'rowan birch bush berry grass tall reed fern heather thistle flower leaf stub apple'.split()},dry=RAMP['wheat'],leaf=RAMP['must'],pale=RAMP['bone'],much=dict(almonry=.7,cloister=.8).get(name,1.),joints=dict(belfry_court=5.).get(name,1.),pages=C['page'] if name=='scriptorium' else [])
+        import json; from kit import D,RAMP; C=json.load(open(D+'sprites.json')); g['wild']=dict(cells={k:C[k] for k in 'rowan birch bush berry grass tall reed fern heather thistle flower leaf stub apple'.split()},dry=RAMP['wheat'],leaf=RAMP['must'],pale=RAMP['bone'],much=dict(almonry=.7,cloister=.8).get(name,1.),joints=dict(high_table=5.).get(name,1.),pages=C['page'] if name=='scriptorium' else [])
     return dict(ground=g,homes=homes,smoke=smoke,roofs=roofs,crows=crows,dark=bool(A.get('dark')),plants=wild)

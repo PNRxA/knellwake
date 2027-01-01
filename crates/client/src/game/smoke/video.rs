@@ -151,7 +151,7 @@ impl Video {
             Out::Hurt { amount } => self.did.1 += amount,
             Out::Evaded => self.did.2 += 1,
             Out::Swing(n) => self.did.3 += &n.to_string(),
-            Out::Send(knell_protocol::ClientMsg::Toll { .. }) => self.did.3.push('T'),
+            Out::Send(knell_protocol::ClientMsg::Pour { .. }) => self.did.3.push('T'),
             Out::Skill(n) => self.did.3.push(['M', 'N', 'H', 'L'][n % 4]),
             _ => {}
         }

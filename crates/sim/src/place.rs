@@ -17,7 +17,7 @@ pub const GROWS: f32 = 1.7;
 const SPACE: f32 = 1.1;
 /// Clouds that seek look where to go so often.
 const AIMS: u32 = 500;
-/// A Toll drives a cloud away for so long, and so fast.
+/// A Pouring drives a cloud away for so long, and so fast.
 const BLOWN: u32 = 1700;
 const BLOWS: f32 = 4.5;
 /// Those who seek are scattered for so long.
@@ -116,7 +116,7 @@ impl Run {
                 d.cloud.vel = near.map_or(V2::ZERO, |(_, p)| (p - pos).unit() * d.def.speed);
                 d.turns = at + AIMS;
             } else {
-                // The wind of the bell is over.
+                // The wind of the Pouring is over.
                 d.cloud.vel = d.cloud.vel.unit() * d.def.speed;
                 d.turns = u32::MAX;
             }
@@ -193,7 +193,7 @@ impl Run {
         self.sparks.push(pos);
     }
 
-    /// A bell is rung: clouds within `radius` are driven away.
+    /// A bowl is emptied: clouds within `radius` are driven away.
     pub(crate) fn blow_away(&mut self, at: u32, pos: V2, radius: f32) {
         for d in &mut self.clouds {
             let p = d.cloud.pos(f64::from(at));

@@ -4980,11 +4980,11 @@
    "credits": 2752,
    "prompt": "Composition plan, 5 parts of 14 bars: running through a burning barn with a child on your back; breathless, relentless, desperate; racing low strings on D; fast hand drums like a heartbeat; crackling dry percussion; high fiddle alarm figures"
   },
-  "music/belfry_combat": {
+  "music/high_table_combat": {
    "category": "music",
    "use": "act 1, the belfry court and the scriptorium, fight: 144 BPM",
    "files": [
-    "res://assets/audio/music/belfry_combat.ogg"
+    "res://assets/audio/music/high_table_combat.ogg"
    ],
    "seconds": [
     101.5752
@@ -5002,11 +5002,11 @@
    "credits": 7336,
    "prompt": "Composition plan, 5 parts of 16 bars: clear memorable melody in front, chords change every two bars: D minor, B flat, F, C, G minor, A; desperate fight in a storm below a tower; urgent, noble, driving; racing cello ostinato; broad viol melody; rolling tenor drums; wordless choir"
   },
-  "music/belfry_explore": {
+  "music/high_table_explore": {
    "category": "music",
    "use": "act 1, the belfry court",
    "files": [
-    "res://assets/audio/music/belfry_explore.ogg"
+    "res://assets/audio/music/high_table_explore.ogg"
    ],
    "seconds": [
     142.1389

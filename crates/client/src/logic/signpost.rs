@@ -664,7 +664,7 @@ mod tests {
         "cloister",
         "scriptorium",
         "undercroft",
-        "belfry_court",
+        "high_table",
     ];
 
     /// The whole of act 1, by somebody who knows nothing but the arrow.
@@ -684,13 +684,13 @@ mod tests {
         let c = w.c.clone();
         for a in c.areas.iter().filter(|a| a.def.act == 1) {
             let on = a.def.exits.iter().map(|e| &e.after);
-            for k in on.flatten().filter(|k| *k != "rope") {
+            for k in on.flatten().filter(|k| *k != "hoist") {
                 if a.def.event(k).is_some() {
                     assert!(w.done.contains(&format!("{}/{k}", a.def.key)), "{k}");
                 }
             }
         }
-        assert!(w.done.contains("belfry_court/frames"), "{:?}", w.done);
+        assert!(w.done.contains("high_table/trestles"), "{:?}", w.done);
     }
 
     /// Every errand of act 1, chosen where it is and from the first map and the last.
@@ -698,7 +698,7 @@ mod tests {
     fn the_arrow_leads_to_every_errand_of_act_one() {
         let c = Content::game().unwrap();
         let mut n = 0;
-        for from in ["", "gatehouse", "belfry_court"] {
+        for from in ["", "gatehouse", "high_table"] {
             for key in ACT {
                 let a = c.area_by_key(key).unwrap();
                 for (i, e) in a.def.events.iter().enumerate() {
@@ -757,7 +757,7 @@ mod tests {
             .filter(|e| is_search(&c, e))
             .map(|e| e.key.as_str())
             .collect();
-        assert_eq!(all, ["spoons", "rope"]);
+        assert_eq!(all, ["spoons", "hoist"]);
     }
 
     #[test]
