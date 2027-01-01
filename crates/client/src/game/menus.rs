@@ -477,7 +477,7 @@ fn warden_line(p: &mut Pen, x: f32, y: f32, w: f32, c: &Character, cups: usize) 
     p.text(Face::Small, x + w - tw - 10.0, y + 16.0, &s, DIM);
     // One for each that has been brought back.
     for i in 0..cups {
-        p.icon("bell", x + w - tw - 36.0 - 18.0 * i as f32, y + 3.0);
+        p.icon("cup", x + w - tw - 36.0 - 18.0 * i as f32, y + 3.0);
     }
 }
 
