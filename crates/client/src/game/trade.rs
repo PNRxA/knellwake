@@ -12,6 +12,7 @@ use super::menus::{
 use super::shelves::{Board, Which};
 use super::ui::Pen;
 use crate::logic::buttons::{Action, name};
+use crate::logic::keyboard::Kind;
 use crate::logic::settings::Settings;
 use crate::logic::trade;
 use crate::net::State;
@@ -187,6 +188,16 @@ pub fn table(
     }
     let gold = hero.laid().gold;
     p.plate(left, gy, col, 17.0, EDGE);
+    // (With a pad one goes there and presses A, and numbers to choose from open.)
+    let h = p.spot(left, gy, col, 17.0);
+    p.ui.names[h.index] = "gold".into();
+    if h.on {
+        p.plate(left, gy, col, 17.0, GOLD);
+        p.fill(left + 2.0, gy + 2.0, col - 4.0, 13.0, BRASS, 0.55);
+        if h.hit && open && p.ui.pad {
+            p.opens_keys(Kind::Gold, f);
+        }
+    }
     p.text(
         Face::Small,
         left + 6.0,
@@ -198,7 +209,8 @@ pub fn table(
     let hw = p.width(Face::Small, &have);
     p.text(Face::Small, left + col - 6.0 - hw, gy + 11.0, &have, DIM);
     // (By steps, or typed.)
-    let mut to = trade::typed(gold, f.typed);
+    let line = format!("{gold} of {}", hero.save.gold);
+    let mut to = trade::typed(gold, &p.counts(f, line));
     let steps: [(&str, i64); 6] = [
         ("-100", -100),
         ("-10", -10),

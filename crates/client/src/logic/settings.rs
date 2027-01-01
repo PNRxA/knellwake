@@ -17,6 +17,8 @@ pub struct Settings {
     pub effects: f32,
     pub world: f32,
     pub menu: f32,
+    /// How strongly the pad shakes: 0 not at all, 1 lightly, 2 as meant
+    pub vibration: u8,
     /// How kind one's own world is: 0 gentle, 1 as meant, 2 hard.
     pub ease: u8,
     /// Whose voice one's own warden has: 0 = goes with the body, 1 = the first, 2 = the second.
@@ -60,6 +62,7 @@ impl Default for Settings {
             effects: 0.9,
             world: 0.7,
             menu: 0.7,
+            vibration: 2,
             ease: 1,
             voice: 0,
             reduced_flash: false,
@@ -140,6 +143,7 @@ impl Settings {
         }
         self.quality = self.quality.min(2);
         self.camera = self.camera.min(2);
+        self.vibration = self.vibration.min(2);
         self.voice = self.voice.min(2);
         self.ease = self.ease.min(2);
         self.ui = self.ui.clamp(-1, 1);
@@ -185,11 +189,11 @@ mod tests {
         assert_eq!(Settings::load(&dir), s);
         std::fs::write(
             path(&dir),
-            r#"{"music": 7, "quality": 9, "camera": 7, "new_thing": 1}"#,
+            r#"{"music": 7, "quality": 9, "camera": 7, "vibration": 9, "new_thing": 1}"#,
         )
         .unwrap();
         let m = Settings::load(&dir);
-        assert!(m.music == 1.0 && m.quality == 2 && m.camera == 2);
+        assert!(m.music == 1.0 && m.quality == 2 && m.camera == 2 && m.vibration == 2);
         std::fs::write(path(&dir), "oh").unwrap();
         assert_eq!(Settings::load(&dir), Settings::default());
         std::fs::remove_dir_all(dir).ok();
@@ -208,7 +212,7 @@ mod tests {
         assert!(s.hide_hosting && s.hide_joining && s.outline);
         assert_eq!((s.quality, s.last, s.ease), (1, Some(2), 0));
         // (Nobody had a choice then.)
-        assert_eq!(s.camera, 2);
+        assert_eq!((s.camera, s.vibration), (2, 2));
         assert_eq!(s.keys.desk[&Action::Dodge], Button::Key(86));
         // One field that a later version has changed beyond recognition.
         let odd = text.replacen("\"quality\": 1", "\"quality\": \"ultra\"", 1);

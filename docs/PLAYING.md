@@ -58,6 +58,25 @@ All can be changed under Settings, Buttons. The names on the screen are those of
 At a waystone and in the settings LB and RB (Q and E) turn the pages as well. *Friends* shows who is here, with level, health and place; from there you can trade
 with them, and at a waystone go to them. The **menu** has only settings, inviting friends, joining a friend, and leaving.
 
+### With a pad alone
+Everything can be reached without mouse and keyboard. Where there is something to write (the name of a new warden, a friend's code) a **keyboard opens on the screen** by itself if
+the pad was used last; for gold in a trade go to the amount and press A.
+
+| On it | Pad |
+| --- | --- |
+| From key to key, write it | left stick or D-pad, A |
+| Delete, space (in names) | X, Y |
+| Back and forth in the line | LB, RB |
+| Finished | Start |
+| Put it away; what is written stays, and A on the line opens it again | B |
+
+Words of a name begin with a capital letter by themselves; *Capital letter* turns that round for one letter. For a code there are only the signs that codes have, and **Paste** if the clipboard holds one.
+Whoever types on a real keyboard meanwhile simply goes on there, and the one on the screen is gone.
+
+**Vibration** (Settings, Sound): *off*, *light* or *normal*; each change can be felt at once. The pad shakes shortly when you are hit, the harder the blow the more; at your third blow when it lands, at critical hits,
+at skills with weight and at the full special attack; when you fall and when you are up again; when a boss's large blow comes down near you; and lightly at a shut gate or when something can't be done.
+It is still in menus otherwise, while another window is in front, and while you play with mouse and keyboard. Not every pad can do it on every system.
+
 ## Beginning
 A new warden is a man or a woman, with a colour of hair, skin and cloak and a voice; all of it can be changed later at a
 waystone, under *Mirror*. Under Settings, Playing, the difficulty is *gentle*, *normal* or *hard*, at any time; among friends
@@ -192,7 +211,8 @@ removed warden is only renamed. Wardens keep level, things, looks, the story, th
 ## Checking it
 ```sh
 just check                    # formatting, clippy, tests
-just smoke                    # title, menus, bag, settings in the real client
+just smoke                    # by pad alone from the first start to joining a friend; then title, menus, bag, settings in the real client
+just smoke pad                # only the first of these
 just smoke no_vulkan          # with OpenGL there is a message instead of the game
 just smoke solo               # a bot plays the whole campaign in the real client (hours); time, waits and falls by map
 scripts/smoke.sh area almonry:2 out/smoke   # one map, by somebody of that level

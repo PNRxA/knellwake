@@ -56,6 +56,8 @@ pub struct Audio {
     /// By how much the music was off his beat lately, and how many seconds it has been held to it.
     pub off: Option<(f64, f32)>,
     level: Vec<(&'static str, Group, f32)>,
+    /// Something was said no to, which is felt as well as heard.
+    pub refused: bool,
     /// What has been played, for the smoke run.
     pub played: HashMap<String, u32>,
     /// Asked for, and not there.
@@ -106,6 +108,7 @@ impl Audio {
             down: (0.0, 0.0),
             pair: None,
             level: Vec::new(),
+            refused: false,
             played: HashMap::new(),
             lacks: std::collections::BTreeSet::new(),
         })
@@ -186,6 +189,7 @@ impl Audio {
 
     /// `centre`: the point of the world in the middle of the picture.
     pub fn play(&mut self, view: &View, h: &Heard, centre: Vector3) {
+        self.refused |= h.name == "ui/error";
         if sounds::find(&self.m, &h.name).is_none() {
             return self.missing(&h.name);
         }

@@ -185,6 +185,7 @@ Lines that show the tone (about 45 are to be written; these are samples):
 ## Order: 8 slices, each leaves the game green
 1. **Done.** **The attack**: this draft made good (own sounds, chimes as small splashes, `--soft` measured, small Pourings of friends quieter); words in code from `toll`, `peal`, `bell` to `pour`, `feast`, `bowl`. Protocol up.
 2. **Done.** **Saved names**: the table old -> new and its test, *before* any key in the data changes. Then the keys of areas, events and texts.
+   Open, for slice 4 or 5: two Feasts over each other are still many pale lines at once (one crest less each, or paler inside); the sound of a full bowl has to be as clear as the bell was.
 3. **Words of acts 1 and 2 and the interface**: texts, tree, things, foes, README, PLAYING.
 4. **Models and icons of acts 1 and 2**, with the maps they stand in (cloister, high table, lych lane).
 5. **Sounds** (8 recordings, about 65 built), then the listening.

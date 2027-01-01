@@ -2,6 +2,7 @@
 
 use godot::prelude::*;
 
+use super::keys::Writing;
 use super::shelves::{BAR, Region, Shelves};
 use crate::logic::buttons::{Button, Buttons, key};
 use crate::logic::tabs;
@@ -15,6 +16,9 @@ pub struct Ui {
     /// What the things are called, in the same order. (For the smoke run, which reads the screen.)
     pub names: Vec<String>,
     last: Vec<Rect2>,
+    /// Which of them left and right change instead of leading away from them; in this picture and in the one before.
+    slides: Vec<usize>,
+    slid: Vec<usize>,
     mouse: Vector2,
     moved: bool,
     click: bool,
@@ -31,6 +35,8 @@ pub struct Ui {
     dir: (i32, i32),
     /// A text field has the focus: letters are letters.
     pub writing: bool,
+    /// The keyboard on the screen, and where in the line one writes.
+    pub writing_on: Writing,
     /// So many tabs or pages on.
     pub pages: i32,
     /// This screen has just been opened, and nobody has moved in it yet.
@@ -71,8 +77,10 @@ impl Ui {
     /// A new screen: nothing of the old one counts.
     pub fn reset(&mut self) {
         (self.focus, self.drag, self.writing) = (0, None, false);
+        self.writing_on.reset();
         self.last.clear();
         self.rects.clear();
+        self.slides.clear();
         self.regions.clear();
         // (The press that opened it neither chooses anything in it nor closes it again.)
         (self.accept, self.back, self.click) = (false, false, false);
@@ -85,6 +93,7 @@ impl Ui {
         self.t += dt;
         self.pad = b.pad;
         self.last = std::mem::take(&mut self.rects);
+        self.slid = std::mem::take(&mut self.slides);
         self.names.clear();
         self.regions_before = std::mem::take(&mut self.regions);
         (self.scrolled, self.wheeled) = (None, None);
@@ -130,6 +139,16 @@ impl Ui {
         self.sort = b.was(Button::Pad(8)) || letters && b.was(Button::Key('R' as i32));
         self.turn = b.was(Button::Pad(7)) || letters && b.was(Button::Key('F' as i32));
         self.pages = if letters { tabs::turns(b) } else { 0 };
+        if self.writing_on.begin(b, self.go, dt) {
+            // (Nothing of it is for what lies below.)
+            if self.go != (0, 0) {
+                self.sounds.push("ui/move");
+            }
+            (self.accept, self.back, self.click, self.moved) = (false, false, false, false);
+            (self.other, self.third, self.sort, self.turn) = (false, false, false, false);
+            (self.go, self.pages) = ((0, 0), 0);
+            return;
+        }
         self.wheel(b);
         if self.go.1 != 0 && self.scrolls() {
             // (The row below, or above, comes to where one is.)
@@ -233,12 +252,20 @@ impl Ui {
 
     /// Where a press on the cross leads from there.
     fn beyond(&self, focus: usize, go: (i32, i32)) -> usize {
-        let Some(from) = self.last.get(focus).copied() else {
+        Self::leads_to((&self.last, &self.slid), focus, go)
+    }
+
+    /// The same among these things, of which some are changed by left and right.
+    fn leads_to((all, slid): (&[Rect2], &[usize]), focus: usize, go: (i32, i32)) -> usize {
+        let Some(from) = all.get(focus).copied() else {
             return 0;
         };
+        if go.1 == 0 && slid.contains(&focus) {
+            return focus;
+        }
         let (dx, dy) = (go.0 as f32, go.1 as f32);
         let c = from.center();
-        let others = self.last.iter().enumerate().filter(|(i, _)| *i != focus);
+        let others = all.iter().enumerate().filter(|(i, _)| *i != focus);
         let best = others.filter_map(|(i, r)| {
             let d = r.center() - c;
             let along = d.x * dx + d.y * dy;
@@ -256,7 +283,7 @@ impl Ui {
         }
         if dx == 0.0 {
             // From the last to the first, and back.
-            let edge = self.last.iter().enumerate();
+            let edge = all.iter().enumerate();
             let far = edge.min_by(|a, b| (a.1.center().y * dy).total_cmp(&(b.1.center().y * dy)));
             if let Some((i, r)) = far
                 && (r.center().y - c.y).abs() > 2.0
@@ -265,6 +292,21 @@ impl Ui {
             }
         }
         focus
+    }
+
+    /// The first thing in the present picture to which no way leads by the cross alone, if there is one.
+    pub fn lost(&self) -> Option<usize> {
+        let (mut seen, mut i) = (vec![self.focus], 0);
+        while let Some(at) = seen.get(i).copied() {
+            for go in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+                let next = Self::leads_to((&self.rects, &self.slides), at, go);
+                if !seen.contains(&next) {
+                    seen.push(next);
+                }
+            }
+            i += 1;
+        }
+        (0..self.rects.len()).find(|i| !seen.contains(i))
     }
 
     /// The first press on the shortest way to that thing by the cross alone; (0, 0): there. `None`: no way leads to it.
@@ -311,6 +353,19 @@ impl Pen<'_> {
     pub fn centred(&mut self, f: Face, x: f32, y: f32, s: &str, c: u32) {
         self.hud
             .centred(&mut self.o, f, x.round(), y.round(), s, col(c, 1.0));
+    }
+    /// Plain letters twice as large, around this middle: for codes, in which every sign has to be told from every other.
+    pub fn large(&mut self, mid: f32, y: f32, s: &str, c: u32) {
+        let from = self.o.len();
+        let x = mid - self.width(Face::Head, s);
+        self.text(Face::Head, 0.0, 0.0, s, c);
+        let at = Vector2::new(x.round(), y.round()) * self.hud.pixel_now();
+        for o in &mut self.o[from..] {
+            if let Op::Font(to, ..) = o {
+                to.position = to.position * 2.0 + at;
+                to.size *= 2.0;
+            }
+        }
     }
     pub fn width(&self, f: Face, s: &str) -> f32 {
         self.hud.width(f, s)
@@ -444,6 +499,7 @@ impl Pen<'_> {
 
     fn row(&mut self, x: f32, y: f32, w: f32, s: &str) -> Hot {
         let h = self.spot(x, y, w, 15.0);
+        self.ui.names[h.index] = s.into();
         if h.on {
             self.fill(x, y, w, 15.0, BRASS, 0.35);
             self.fill(x, y, 2.0, 15.0, GOLD, 1.0);
@@ -476,6 +532,7 @@ impl Pen<'_> {
     /// 0 to 1, in steps of a twentieth.
     pub fn slider(&mut self, x: f32, y: f32, w: f32, s: &str, v: &mut f32) -> bool {
         let h = self.row(x, y, w, s);
+        self.ui.slides.push(h.index);
         let (bx, bw) = (x + w - 132.0, 100.0);
         let old = *v;
         if h.hit && !self.ui.pad && self.ui.click {
@@ -498,6 +555,7 @@ impl Pen<'_> {
     /// One of several words.
     pub fn choice(&mut self, x: f32, y: f32, w: f32, s: &str, all: &[&str], i: &mut usize) -> bool {
         let h = self.row(x, y, w, s);
+        self.ui.slides.push(h.index);
         let n = all.len();
         let old = *i;
         if h.hit {
@@ -505,6 +563,7 @@ impl Pen<'_> {
             self.ui.sounds.push("ui/confirm");
         } else if h.on && self.ui.go.0 != 0 {
             *i = (*i + n).saturating_add_signed(self.ui.go.0 as isize) % n;
+            self.ui.sounds.push("ui/move");
         }
         let t = all[(*i).min(n - 1)];
         let tw = self.width(Face::Small, t);
@@ -653,6 +712,29 @@ mod tests {
                     assert!(closed || b1 == Button::Key('E' as i32));
                 }
             }
+        }
+    }
+
+    /// Left and right change a slider or a choice; they do not lead to the pages above it, which lie a little further to the side.
+    #[test]
+    fn sideways_steps_stay_on_what_they_change() {
+        let at = |x: f32, y: f32, w: f32| Rect2::new(Vector2::new(x, y), Vector2::new(w, 15.0));
+        let mut ui = Ui::default();
+        let mut b = Buttons::default();
+        for (focus, slides, to) in [(2, true, 2), (2, false, 1)] {
+            ui.rects = vec![
+                at(0.0, 0.0, 90.0),
+                at(300.0, 0.0, 90.0),
+                at(40.0, 30.0, 300.0),
+            ];
+            ui.slides = if slides { vec![2] } else { vec![] };
+            ui.focus = focus;
+            b.down(Button::Pad(14));
+            ui.begin(&b, 1.0, 0.016);
+            assert_eq!((ui.focus, ui.go), (to, (1, 0)));
+            b.up(Button::Pad(14));
+            b.next();
+            ui.begin(&b, 1.0, 0.016);
         }
     }
 

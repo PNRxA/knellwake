@@ -9,6 +9,8 @@ What all acts share (skills, the bowl, potion, things, menus, arrow, how doors w
 1 and 2, act 1 is meant, the bells apart.
 
 ## No bells any more: hunger (decided)
+**The owner has said yes (1 January) to the new attack and to the names in `docs/HUNGER.md` (branch `hunger`): everywhere, as listed there.**
+
 Bells are too common a theme. **Every trace goes**, and **hunger** takes their place. **The game stays *Knellwake* for now**: the name, the ids, file names and the launcher's entry are
 not touched; a new name is a question for later. Rough count of what has bells: 200 files, 39 sounds, 12 models, some music, the drawings of act 3, the film.
 
@@ -46,6 +48,8 @@ Open: the ways out of act 2 have no `door` yet (their maps are not touched): one
 9. **Portraits: done for act 1** (`tools/artgen/portraits.py`, `view/talk.rs`). Open: figures of their own for Wat, the ghost and the dead monk; the novices look alike.
 
 ## The look of act 1 (chosen: a mix)
+**The owner has seen the farm and said yes (1 January): the rest of act 1 is built like it.**
+
 Models, stages and pictures' scripts are on the branch `act1-look` (`tools/artgen/oldhouses.py`, `looks_act1.py`, `scripts/look.sh`).
 **A, crooked old village**, is the base; **B, ruined by the silence**, comes in more and more the nearer the cloister is, so that one sees the silence spread:
 Lych Lane nearly all A, the Almonry mixed, its far end mostly B. A fight among B houses has to be looked at first: it is busier.
@@ -70,6 +74,8 @@ graphics card, and the drawing cost of the new houses of act 1 at this distance.
 
 ## From before
 * Groups had it too easy: mended for packs (`docs/CONTENT.md`, "Packs for four"). At bosses four are as they were.
-* An on-screen keyboard for the pad (names, join codes); vibration that can be switched off.
+* **Playing by pad alone: done.** A keyboard on the screen for names, codes and gold (`logic/keyboard.rs`, `game/keys.rs`), vibration in three steps (the one table of strengths is in `logic/feel.rs`; only
+  `game/feel.rs` tells the engine), and `scripts/smoke.sh pad`, a part of `short`, which goes from the first start to joining with events of a pad only.
+  Open: a try by hand with real pads, above all whether the strengths are right, and on Windows and macOS.
 * Act 3 (branches `act3-later`, `act3-art-later`).
 * A menu for a warden's file kept aside; new tapes for `sight`; sounds not yet heard in the game: the Reeve's own toll, `step/clapper_1`, `thing/hurdle_rattle`.

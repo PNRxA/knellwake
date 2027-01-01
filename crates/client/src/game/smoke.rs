@@ -2,11 +2,12 @@
 //!
 //! `--smoke=solo`: a new warden clears the area. `--smoke=host --code-file=F`: opens the world, writes the code to F (never to
 //! the log), expects a friend who comes, is lost, and comes back. `--smoke=join --code-file=F`: joins. `--smoke=look`: pictures of
-//! the screens. Fixed steps and a fixed seed give the same pictures every time, as long as one plays alone.
+//! the screens. `--smoke=pad`: from the first start to joining a friend by pad alone (`smoke/pad.rs`). Fixed steps and a fixed seed give the same pictures every time, as long as one plays alone.
 
 mod crafts;
 mod dealers;
 mod doors;
+mod pad;
 mod tour;
 pub mod video;
 
@@ -41,6 +42,8 @@ enum Role {
     Host,
     Join,
     Look,
+    /// Goes through all screens with nothing but a pad.
+    Pad,
     /// Plays recorded fights and measures how much one sees.
     Tapes,
     /// Loads each map twice: how long, and how much memory.
@@ -166,6 +169,7 @@ pub struct Smoke {
     wears: Option<(Option<u8>, usize)>,
     /// Events of the engine count: they are ours.
     pub by_hand: bool,
+    pads: Option<pad::Pad>,
     kept: usize,
     tries: u8,
     frames_to_go: u8,
@@ -288,6 +292,7 @@ impl Smoke {
             "host" => Role::Host,
             "join" => Role::Join,
             "look" => Role::Look,
+            "pad" => Role::Pad,
             "tapes" => Role::Tapes,
             "maps" => Role::Maps,
             _ => Role::Solo,
@@ -410,6 +415,7 @@ impl Smoke {
             films: 0,
             wears: args.contains_key("wears").then_some((None, 0)),
             by_hand: false,
+            pads: (role == Role::Pad).then(pad::Pad::new),
             kept: 0,
             tries: 0,
             frames_to_go: 0,
@@ -598,6 +604,11 @@ impl Smoke {
         let all: Vec<_> = self.all_heard.iter().map(String::as_str).collect();
         godot_print!("SMOKE: longest without music: {:.1} s", self.silent.1);
         godot_print!("SMOKE: all that was heard: {}", all.join(" "));
+        let felt = g.shaker.hands.told.iter();
+        let felt: Vec<_> = felt.map(|(what, n)| format!("{what} {n}")).collect();
+        if !felt.is_empty() {
+            godot_print!("SMOKE: felt with the pad: {}", felt.join(", "));
+        }
         if let Some(r) = &g.run {
             let s = &r.hero.save;
             self.report.level = s.sheet.level;
@@ -1048,6 +1059,7 @@ impl Smoke {
         match self.role {
             Role::Tapes => return self.play_tapes(g, dt),
             Role::Maps => return self.load_maps(g),
+            Role::Pad => return self.by_pad(g),
             _ => {}
         }
         self.record(g);
@@ -1510,6 +1522,31 @@ impl Smoke {
                     self.step -= 1;
                     return;
                 };
+                // (With a pad on the keyboard on the screen, sign by sign.)
+                if self.pad {
+                    let done = match &g.screen {
+                        Screen::Join { typed, .. } => typed.chars().count(),
+                        _ => 0,
+                    };
+                    let open = g.ui.writing_on.open.as_ref();
+                    let next = code
+                        .chars()
+                        .filter(|c| *c != '-' && !c.is_whitespace())
+                        .nth(done);
+                    let way = match (next, open) {
+                        (Some(c), Some(o)) => o.keys.way_to(crate::logic::keyboard::Key::Sign(c)),
+                        (Some(_), None) => None,
+                        (None, _) => return self.press(g, Button::Pad(6)),
+                    };
+                    let Some(way) = way else {
+                        return self.end(g, Err("the code can't be written with the pad".into()));
+                    };
+                    let cross = [((-1, 0), 13), ((1, 0), 14), ((0, -1), 11), ((0, 1), 12)];
+                    let b = cross.iter().find(|c| c.0 == way).map_or(0, |c| c.1);
+                    self.press(g, Button::Pad(b));
+                    self.step -= 1;
+                    return;
+                }
                 g.buttons.typed.extend(code.trim().chars());
             }
             10 => self.press(g, ENTER),
@@ -1847,6 +1884,10 @@ impl Smoke {
 
     /// Pictures of the screens, with something in the bag.
     fn look(&mut self, g: &mut Game, n: usize) {
+        // (What is on the screen now was put there by the step before.)
+        if let Err(e) = pad::all_reached(g) {
+            return self.end(g, Err(format!("at {n}: {e}")));
+        }
         match n {
             0 => {
                 if let Some(r) = &mut g.run {

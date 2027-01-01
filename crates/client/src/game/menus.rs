@@ -14,15 +14,15 @@ use super::window;
 use crate::logic::bag;
 use crate::logic::buttons::{Action, Bindings, name};
 use crate::logic::fame::cups;
+use crate::logic::feel;
+use crate::logic::keyboard::{Kind, dashed};
 use crate::logic::saves::{Character, Place, tidy_name};
 use crate::logic::settings::Settings;
 use crate::logic::skills;
 use crate::logic::tabs::{Tab, turn_names, turned};
 use crate::net::tunnel::{Line, tidy_code};
 use crate::net::{HostView, State};
-use crate::view::hud::{
-    BONE, BRASS, CLOAKS, DIM, EDGE, Face, GOLD, GREEN, HOT, INK, PALE, PANEL, RED,
-};
+use crate::view::hud::{BONE, BRASS, CLOAKS, DIM, EDGE, Face, GOLD, GREEN, HOT, INK, PALE, PANEL};
 
 /// (No `Debug`: a typed code belongs into no log.)
 #[derive(Clone, PartialEq, Default)]
@@ -122,6 +122,8 @@ pub enum Do {
     /// Settings have changed.
     Apply,
     Store,
+    /// So strong does the pad shake from now on: once, to try it.
+    Feel,
     PutOn(usize),
     TakeOff(Slot),
     Drop(usize),
@@ -217,6 +219,8 @@ pub struct Facts<'a> {
     /// Another window of the game has the characters.
     pub shut: bool,
     pub typed: &'a [char],
+    /// What lies in the clipboard looks like a code.
+    pub pastes: bool,
     pub version: &'a str,
 }
 
@@ -272,6 +276,7 @@ pub fn draw(p: &mut Pen, s: &mut Screen, f: &Facts, set: &mut Settings) -> Vec<D
             }
         }
     }
+    p.keyboard();
     out
 }
 
@@ -476,58 +481,6 @@ fn warden_line(p: &mut Pen, x: f32, y: f32, w: f32, c: &Character, cups: usize) 
     }
 }
 
-/// Letters to choose from, for those without a keyboard.
-fn letters(p: &mut Pen, x: f32, y: f32, into: &mut String, code: bool) -> f32 {
-    let rows: &[&str] = if code {
-        &["0123456789", "ABCDEFGHJK", "MNPQRSTVWX", "YZ"]
-    } else {
-        &["ABCDEFGHIJ", "KLMNOPQRST", "UVWXYZ'- "]
-    };
-    for (j, r) in rows.iter().enumerate() {
-        for (i, c) in r.chars().enumerate() {
-            let shown = if c == ' ' {
-                "_".to_string()
-            } else {
-                c.to_string()
-            };
-            if p.button(x + 22.0 * i as f32, y + 19.0 * j as f32, 20.0, &shown) {
-                let small = !code && into.chars().last().is_some_and(char::is_alphabetic);
-                into.push(if small { c.to_ascii_lowercase() } else { c });
-            }
-        }
-    }
-    let y2 = y + 19.0 * (rows.len() as f32 - 1.0);
-    if p.button(x + 22.0 * 10.0, y2, 50.0, "Delete") {
-        into.pop();
-    }
-    19.0 * rows.len() as f32
-}
-
-fn write(p: &mut Pen, f: &Facts, into: &mut String, most: usize) {
-    p.ui.writing = true;
-    for c in f.typed {
-        match c {
-            '\u{8}' => {
-                into.pop();
-            }
-            c if !c.is_control() && into.chars().count() < most => into.push(*c),
-            _ => {}
-        }
-    }
-}
-
-fn field(p: &mut Pen, x: f32, y: f32, w: f32, s: &str, empty: &str) {
-    p.plate(x, y, w, 22.0, GOLD);
-    if s.is_empty() {
-        p.text(Face::Small, x + 8.0, y + 14.0, empty, 0x4a5468);
-    }
-    p.text(Face::Head, x + 8.0, y + 16.0, s, BONE);
-    if p.ui.t.fract() < 0.55 {
-        let at = x + 9.0 + p.width(Face::Head, s);
-        p.fill(at, y + 5.0, 1.0, 12.0, GOLD, 1.0);
-    }
-}
-
 /// Colours for the swatches: about what one sees on the figure.
 const HAIR: [u32; 6] = [0x5e3d28, 0x24222c, 0x9c4020, 0x8c6438, 0xd4a862, 0xdadad2];
 const SKIN: [u32; 5] = [0xf0caa4, 0xdca67a, 0xb87c4e, 0x86532f, 0x573722];
@@ -564,8 +517,11 @@ pub fn looks(
     use crate::view::outfit::Outfit;
     if let Some(at) = f.figure {
         // (The whole of them, with room for the cloak.)
-        p.plate(x, y, 152.0, 212.0, EDGE);
-        p.picture(x + 1.0, y + 1.0, 150.0, 210.0, at, 2.0);
+        // (At the largest letters there is less room below, and less of the floor is seen.)
+        let high = (p.h - 34.0 - y).min(212.0);
+        p.plate(x, y, 152.0, high, EDGE);
+        let at = at - godot::prelude::Vector2::new(0.0, (212.0 - high) / 12.0);
+        p.picture(x + 1.0, y + 1.0, 150.0, high - 2.0, at, 2.0);
     }
     let (x, mut y) = (x + 164.0, y);
     let o = Outfit::plain(*look);
@@ -612,16 +568,13 @@ fn new_warden(
 ) {
     let w = 384.0;
     let x = head(p, "New warden", w);
-    write(p, f, typed, 16);
+    p.writes(f, Kind::Name, typed, |s| !tidy_name(s).is_empty());
     p.text(Face::Small, x, 60.0, "Name", DIM);
-    field(p, x, 66.0, w, typed, "Enter a name");
-    let mut y = 98.0;
-    if p.ui.pad {
-        y += letters(p, x, y, typed, false) + 6.0;
-    }
+    // (Closer together at the largest letters: the buttons come below all that is chosen, not across it.)
+    let y: f32 = if p.h < 300.0 { 92.0 } else { 98.0 };
     // (First in the order, so that Enter after the name is enough.)
     let ok = !tidy_name(typed).is_empty();
-    let by = (y + 156.0).min(p.h - 52.0);
+    let by = (y + 156.0).min(p.h - 47.0);
     if p.button_if(x + 164.0, by, 106.0, "Begin", ok) {
         out.push(Do::Create {
             slot,
@@ -633,6 +586,7 @@ fn new_warden(
     if p.button(x + 278.0, by, 106.0, "Back") || p.ui.back {
         out.push(Do::Go(Screen::Wardens));
     }
+    p.field(f, (x, 66.0, w), Kind::Name, typed, "Enter a name");
     p.hints(&[(accept(p), "Choose"), (back(p), "Back")]);
 }
 
@@ -686,6 +640,15 @@ fn settings(
                 changed |= p.slider(x, y, w, s, v);
                 y += step;
             }
+            y += 6.0;
+            let mut v = usize::from(set.vibration);
+            if p.choice(x, y, w, "Vibration", &feel::STEPS, &mut v) {
+                set.vibration = v as u8;
+                changed = true;
+                out.push(Do::Feel);
+            }
+            let s = "Only while you play with a pad that can vibrate.";
+            p.text(Face::Small, x + 7.0, y + 29.0, s, DIM);
         }
         1 => {
             changed |= p.tick(x, y, w, "Fullscreen", &mut set.fullscreen);
@@ -808,6 +771,7 @@ fn settings(
                     y + 15.0 * (i % rows) as f32,
                 );
                 let h = p.spot(cx, cy, cw, 14.0);
+                p.ui.names[h.index] = a.label().into();
                 if h.on {
                     p.fill(cx, cy, cw, 14.0, BRASS, 0.35);
                 }
@@ -1422,7 +1386,7 @@ fn invite(
     p.plate(x, y, w, 30.0, BRASS);
     match (&h.code, *shown) {
         (Some(code), true) => {
-            p.centred(Face::Title, x + w / 2.0, y + 21.0, code, BONE);
+            p.large(x + w / 2.0, y + 24.0, code, BONE);
         }
         (Some(_), false) => p.centred(
             Face::Small,
@@ -1511,38 +1475,29 @@ fn join(
 ) {
     let w = 290.0;
     let x = head(p, "Join a friend", w);
-    if !f.joining {
-        write(p, f, typed, 24);
-    }
     p.text(Face::Small, x, 58.0, "Your friend's code", DIM);
-    field(p, x, 64.0, w, typed, "XXXX-XXXX");
-    let mut y = 94.0;
-    if p.ui.pad && !f.joining {
-        y += letters(p, x, y, typed, true) + 4.0;
-    }
-    y += 22.0;
     if f.joining {
+        p.plate(x, 64.0, w, 22.0, EDGE);
+        p.text(Face::Head, x + 8.0, 80.0, &dashed(typed), DIM);
         let dots = ".".repeat(1 + (p.ui.t * 2.0) as usize % 3);
-        p.text(
-            Face::Small,
-            x,
-            y + 11.0,
-            &format!("Connecting {dots}"),
-            GREEN,
-        );
-        if p.button(x + 150.0, y, 140.0, "Stop") || p.ui.back {
+        let s = format!("Connecting {dots}");
+        p.text(Face::Small, x, 127.0, &s, GREEN);
+        if p.button(x + 150.0, 116.0, 140.0, "Stop") || p.ui.back {
             out.push(Do::CancelJoin);
         }
         return;
     }
+    if p.writes(f, Kind::Code, typed, |s| tidy_code(s).is_some()) {
+        out.push(Do::Paste);
+    }
+    let y = 116.0;
     let code = tidy_code(typed);
     if p.button_if(x, y, 92.0, "Join", code.is_some())
         && let Some(c) = code
     {
         out.push(Do::Join(c));
     }
-    if p.button(x + 99.0, y, 92.0, "Paste") {
-        typed.clear();
+    if p.button_if(x + 99.0, y, 92.0, "Paste", f.pastes) {
         out.push(Do::Paste);
     }
     if p.button(x + 198.0, y, 92.0, "Back") || p.ui.back {
@@ -1552,19 +1507,15 @@ fn join(
             Screen::Pause
         }));
     }
-    if p.tick(
-        x,
-        y,
-        w,
-        "Hide my IP address (slower)",
-        &mut set.hide_joining,
-    ) {
+    let hide = "Hide my IP address (slower)";
+    if p.tick(x, 94.0, w, hide, &mut set.hide_joining) {
         out.push(Do::Store);
     }
+    p.field(f, (x, 64.0, w), Kind::Code, typed, "XXXX-XXXX");
     if !f.trouble.is_empty() {
         p.lines(x, y + 34.0, w, f.trouble, HOT);
     }
-    let _ = RED;
+    p.hints(&[(accept(p), "Choose"), (back(p), "Back")]);
 }
 
 #[cfg(test)]
