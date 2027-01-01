@@ -115,6 +115,39 @@ impl Smoke {
         there
     }
 
+    /// Goes to the gold, presses A, and writes this number with the keyboard on the screen. `true`: written, and it is shut again.
+    fn writes_gold(&mut self, g: &mut Game, all: &str) -> Result<bool, String> {
+        let gold = g.run.as_ref().map_or(0, |r| r.hero.laid().gold);
+        let now = if gold == 0 {
+            String::new()
+        } else {
+            gold.to_string()
+        };
+        let Some(o) = &g.ui.writing_on.open else {
+            if now != all {
+                self.name(g, "gold");
+            }
+            return Ok(now == all);
+        };
+        let Some(next) = all.strip_prefix(now.as_str()) else {
+            return Err(format!("{gold} gold instead of {all}"));
+        };
+        let Some(next) = next.chars().next() else {
+            if !self.taken.contains("trade_gold") && !self.out.is_empty() {
+                self.shot("trade_gold");
+                return Ok(false);
+            }
+            self.press(g, Button::Pad(6));
+            return Ok(false);
+        };
+        let way = o.keys.way_to(crate::logic::keyboard::Key::Sign(next));
+        let cross = [((-1, 0), 13), ((1, 0), 14), ((0, -1), 11), ((0, 1), 12)];
+        let way = way.ok_or("a number is missing")?;
+        let b = cross.iter().find(|c| c.0 == way).map_or(0, |c| c.1);
+        self.press(g, Button::Pad(b));
+        Ok(false)
+    }
+
     /// Opens the window and turns to this tab, by the buttons. `true` when it is open there.
     fn turns_to(&mut self, g: &mut Game, tab: Tab) -> bool {
         let right = [Button::Key('E' as i32), Button::Pad(10)][usize::from(self.pad)];
@@ -323,6 +356,9 @@ impl Smoke {
             (true, 1) | (false, 2) => table,
             // One thing and 110 gold against two things and 50 gold.
             (true, 2) | (false, 3 | 4) => self.name(g, "bag 0"),
+            // (With a pad on the numbers that open there.)
+            (true, 3) if self.pad => self.writes_gold(g, "110")?,
+            (true, 4) if self.pad => true,
             (true, 3) => self.name(g, "+100"),
             (true, 4) => self.name(g, "+10"),
             // Ada agrees too early; Bryn lays out more, and that takes back her word.

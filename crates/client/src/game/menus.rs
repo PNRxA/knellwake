@@ -1386,7 +1386,7 @@ fn invite(
     p.plate(x, y, w, 30.0, BRASS);
     match (&h.code, *shown) {
         (Some(code), true) => {
-            p.large(x + w / 2.0, y + 25.0, code, BONE);
+            p.large(x + w / 2.0, y + 24.0, code, BONE);
         }
         (Some(_), false) => p.centred(
             Face::Small,
