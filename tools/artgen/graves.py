@@ -296,13 +296,14 @@ def pit(m):                             # dug up again, or open from below: nobo
     r=RNG(2711); raw(m,[(.66*np.sin(t)*(1+.12*np.sin(t*5)),.02,1.28*np.cos(t)) for t in np.linspace(0,2*PI,14,endpoint=False)]+[(0,.02,0)],[[14,i,(i+1)%14] for i in range(14)],'earth',-1.9,(0,1,0)); [m.add(ell((.95+r.normal(0,.10),.02,z),(r.uniform(.26,.40),r.uniform(.12,.20),r.uniform(.28,.42)),(0,r.uniform(0,90),0),nu=8,nv=4),'earth',bias=r.uniform(-.1,1.)) for z in(-.8,-.25,.35,.85)]; [pebble(m,(.75*np.sin(t),.03,1.35*np.cos(t)),r.uniform(.06,.12),r,('earth','stone','earth'),r.uniform(-.2,1.)) for t in r.uniform(0,6.28,10)]
     timber(m,(-.95,.03,-.9),(-.78,.04,1.0),.15,.04,(0,1,0),1.2,r=r,seg=2); bowl(m,(-.74,.02,-1.25),.13,r); spoonlet(m,(-.50,.02,-1.22),20)
 def ledger(m,v=0):                      # a stone in the floor, over somebody: worn by feet, askew, and grass has found its rim
-    r=RNG(2771+v); w,l=((.46,.98),(.52,.86),(.40,.92))[v]; P=[(x*w+r.normal(0,.02),z*l+r.normal(0,.02)) for x,z in((-1,-1),(.1,-1.02),(1,-.98),(1.02,.2),(1,1),(-.2,1.02),(-.98,.98))]; t=r.normal(0,.012,2); y=lambda x,z:.055+t[0]*x+t[1]*z; n=len(P); ra=('statue','dust','statue')[v]; split=v==1
+    r=RNG(2771+v); w,l=((.46,.98),(.52,.86),(.40,.92))[v]; P=[(x*w+r.normal(0,.02),z*l+r.normal(0,.02)) for x,z in((-1,-1),(.1,-1.02),(1,-.98),(1.02,.2),(1,1),(-.2,1.02),(-.98,.98))]; t=r.uniform(-.006,.006,2); y=lambda x,z:.021+t[0]*x+t[1]*z; n=len(P); ra=('statue','dust','statue')[v]; split=v==1
     raw(m,[(0,y(0,0),0)]+[(x,y(x,z),z) for x,z in P],[[0,i+1,(i+1)%n+1] for i in range(n)],ra,[-.55-.3*(split and i<2) for i in range(n)],(0,1,0)); raw(m,[q for x,z in P for q in((x,y(x,z),z),(x,-.03,z))],[f for i in range(n) for f in([2*i,2*((i+1)%n),2*((i+1)%n)+1],[2*i,2*((i+1)%n)+1,2*i+1])],ra,-.9,(0,.2,1)); q=lambda x,z,a,b,e=0:brick(m,(x,y(x,z)+.004,z),(a,.004,b),(0,e,0),'ink',1.6)
     for k in range(7): a=PI*k/6; b=PI*(k+1)/6; k<6 and q(.17*np.cos((a+b)/2),-.38*l+.17*np.sin((a+b)/2),.046,.013,90-np.degrees((a+b)/2))      # a bowl
     q(0,-.38*l,.20,.014); [q(r.normal(0,.03),.05*l+.15*i,w*r.uniform(.35,.62),.013,r.normal(0,3)) for i in range(4)]; split and q(.08,.30,.5,.012,24)
     for _ in range(12): i=int(r.integers(n)); u=r.random(); x,z=(A(P[i])*(1-u)+A(P[(i+1)%n])*u)*1.03; raw(m,[(x-.05,0,z),(x+.05,0,z),(x+r.normal(0,.05),r.uniform(.09,.19),z)],[[0,1,2]],'moss',r.uniform(-.3,1.1),(0,.5,1))
+# (what lies in a place where one fights is flatter than 3 cm: a warning on the floor is drawn over it)
 def spread(m,v=0):                      # a cloth on the grass, bowls round it, and where they sat the grass has not got up again. They have eaten nothing: there was nothing
-    r=RNG(2721+v); g=noise(2722+v,1.1); L,D=((2.5,.72),(1.5,.66))[v]; n=14; U=np.linspace(-L,L,n); Z=(-D,-D*.35,D*.35,D); P=A([[(x+.10*g([z*3,x,0]),.035+.022*abs(g([x*2,z*2,0])),z+.10*g([x*1.2,z,4])+r.normal(0,.05)*(abs(z)==D)) for x in U] for z in Z]); V,F,C=cells(P); raw(m,V,F,'sack',[-1.45+.42*g([i*1.7,j*.35,0]) for j,i in C],(0,1,0))
+    r=RNG(2721+v); g=noise(2722+v,1.1); L,D=((2.5,.72),(1.5,.66))[v]; n=14; U=np.linspace(-L,L,n); Z=(-D,-D*.35,D*.35,D); P=A([[(x+.10*g([z*3,x,0]),.014+.012*min(1,abs(g([x*2,z*2,0]))),z+.10*g([x*1.2,z,4])+r.normal(0,.05)*(abs(z)==D)) for x in U] for z in Z]); V,F,C=cells(P); raw(m,V,F,'sack',[-1.45+.42*g([i*1.7,j*.35,0]) for j,i in C],(0,1,0))
     for i in range((6,4)[v]): x=-L+2*L*(i+.5)/(6,4)[v]+r.normal(0,.06); z=D*.62*(1 if i%2 else -1); bowl(m,(x,.05,z),r.uniform(.14,.17),r,i==3); spoonlet(m,(x+.20,.06,z-.05),r.uniform(20,110))
     m.add(tube([(.1,.04,0),(.12,.16,0)],[.055,.042],6),'wax',bias=.5); m.add(tube([(-.35,.04,.05),(-.36,.10,.05)],[.055,.045],6),'wax',bias=.1)
 def remains(m,v=0):                     # somebody who has not got up again, and why should they: the bowl beside them is empty
@@ -368,7 +369,7 @@ def standing(x0,z0,x1,z1,t,seed=0):      # a wall that stands free: (mesh, x, z,
         out.append((k,x0,z0+u+w/2,180*int(r.integers(2)),round(min(1.4,t/.74),2),r.uniform(.9,1.1),round(s*1.02,3),0) if up else (k,x0+u+w/2,z0+t/2-.24,0,round(s*1.01,3),r.uniform(.93,1.08),1,0)); u+=w
     return out
 # ---------------------------------------------------------------------------------------------------------------- what the old things are made of here
-HOUSES=[('gr_crypt_m',72,50.82,0,1),('gr_crypt_l',67.5,52.43,0,1),('gr_crypt_r',76.45,52.47,0,1),('gr_hut',41.5,22.72,0,1)]
+HOUSES=[('gr_crypt_m',72,50.82,0,1),('gr_crypt_l',67.5,52.43,0,1),('gr_crypt_r',76.24,52.45,0,1),('gr_hut',41.5,22.72,0,1)]
 # (a list: which of them, the part of the map decides. So no two parts are alike, and no picture has more sorts of them in it than before: each sort is a draw call)
 S4=lambda k:[f'gr_stone_{k}a',f'gr_stone_{k}b']
 SWAP=dict(grave_s0=S4(0),grave_s1=S4(1)[::-1],grave_s2=S4(2),grave_s3=S4(3)[::-1],grave_wire=['gr_wire'],grave_kerb=['gr_kerb'],grave_fence=['gr_rail'],grave_fresh=['gr_fresh'],grave_broken=['gr_broke'],grave_cross=['gr_sticks','gr_spoon_b','gr_sticks_b','gr_spoon'],
@@ -414,7 +415,7 @@ def patched(A_,seed=97):                 # where the floor is gone: what grows t
 FLOOR,MOON=.9,.16
 def strew(A_,at,place,put):
     for p in list(place):
-        if p[0]=='gr_coffin': put('gr_pit',p[1],p[2],p[3])
+        if p[0]=='gr_coffin': put('gr_pit',p[1]+.02,p[2]+.02,p[3])      # (what breaks is not drawn here, and where it stood nothing else may: area.rs asks)
 worn=cloisters.worn
 if __name__=='__main__':
     import sys

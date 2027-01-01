@@ -95,7 +95,7 @@ No picture of a floor is stored. `area.json` holds a recipe (which kind of groun
 
 ## Places of the night (`tools/artgen/openland.py`)
 Maps with `ground` in their looks. The generator puts something on every edge of the walkable ground, and the painter does the rest.
-- Without an entry in `WALLED` the land ends in thorn, cypress and ruins (Lych Lane, graveyard). With one, every edge gets a wall: north high, south low, sides from above. `FLOOR` says what `flagstone` means there, `SWAP` what a thing is made of there.
+- Without an entry in `WALLED` the land ends in thorn, cypress and ruins (Lych Lane; the graveyard has walls of its own, `graves.py`). With one, every edge gets a wall: north high, south low, sides from above. `FLOOR` says what `flagstone` means there, `SWAP` what a thing is made of there.
 - Each place has to differ from the others **at first glance**, in light, colour and ground: Lych Lane wet mud and thorn; gatehouse the one warm room; graveyard grass, crosses, candles; almonry red tiles under halls without roofs, one great oven, empty tables; cloister grey slabs and moonlight;
   scriptorium boards and walls of books; undercroft black, water, as far as one's own lamp (`dark`); belfry cobbles, rounds of pale stone, the most moon.
 - **Something to remember on every screen**: along the way somebody really walks, wherever only ground would be seen, the generator lays something low (`LIE`: a fallen tree, a camp with embers, a broken cart ...), never two of a kind within 42 m. Check with stills every 12 m: `tour --stops=x:z,x:z,...`, half a second each.
@@ -183,7 +183,7 @@ The Gatehouse, in the same way, 28 places all over it (three candles lit on the 
 
 
 ## Rooms built by hand (`tools/artgen/halls.py`)
-The insides of act 1: the Gatehouse is a room of this sort, the Cloister and the Scriptorium (below) are built with the same parts.
+The insides of act 1: the Gatehouse is a room of this sort, the Cloister, the Scriptorium and the Graveyard (below) are built with the same parts.
 - **A room is a line in `ROOMS`**, and `area.py` then puts up that instead of bays: `pieces` (what stands round it), `open` (edges that get field stones and fences; where a door of the map is, nothing), `beams`, `swap` (what its things are made of),
   `floors` (other floors within one), `ways`, `spots`, `candles`. The game's data know nothing of it: nobody, no step and no solid line moves, so saves do not either.
 - **Walls come in stretches, not in bays** (`Stretch`): five to nine metres as one mesh, out of `plaster`, `planks`, `masonry`, `window`, `shelf`, `joists`, `post`, `brace`, `plate`, bent as a whole by `settled`. Two that lean against each other are two houses that
@@ -226,6 +226,31 @@ A great library gone quiet and hungry: shelves that sag and lean, timber and pla
 - What is lower than 0.62 m here, and the lamps, throw no shadow (`flat` in `view/area.rs`): half of the draw calls of the shadow map.
 
 Far, 132 places all over the map, before: 66 + 34 draws and 134 000 + 165 000 triangles on average, 205 000 + 296 000 at the dearest of them; now 66 + 31 draws and 73 000 + 37 000, 86 000 + 55 000 at the dearest. Reduced flash in two fights there (14 s): at most 7.7 % raw, 5.0 % still, 6.8 % still over 0.1 s, nowhere more than 3 changes in a second.
+
+## The Graveyard (`tools/artgen/graves.py`)
+The Sisters' Graveyard: dark grass, leaning stones, a few warm islands; field stones in the west, hewn and fallen stone the nearer the way to the Cloister is (`Round.near`).
+- **`edges.py`** lays what stands round the ground, here, in the Cloister and in the Scriptorium: one `lay`, and a `Pieces` for each that says which pieces there are for north, south and the sides, how long, how often, and what goes into a left-over step.
+  A new map needs only a `Pieces` of its own.
+- **`rocks`** is a wall of field stones out of flat faces (a stone: seven round a hump, and its upper edge): a fifth of the triangles of the round stones in `oldhouses.py`. `field`, `knee`, `row`: north, south, and a wall one looks along. `slab_` is one
+  upright stone: its outline worn, damp below, light on its edge.
+- **The 610 stones that stop feet are where they were**; `SWAP` says what each kind looks like, and the part of the map (`chosen`) which of two it is: no two parts are alike, and no picture has more sorts in it than it can pay for. The poor lie under their spoons.
+- **Each place has one thing**: the crypt is three houses that were one, tipped over and sunk in each its own way (`rolled`), and behind its open door sits somebody who eats; the chapel has its window without glass and an altar laid for five with one bowl turned over;
+  six angels hold out bowls, hide their faces or have lost their heads; the terrace has a wall of niches with a clean bowl in each; eight graves are open round a cloth on the grass; the gravedigger lives under coffin lids; the vault has the wall of skulls; the gate is two towers
+  that have moved apart.
+- Floors: `worn` as in the Cloister; `patched` lets grass and earth into every paved place, `LEFT` lays stones with names askew into it.
+- `tools/maps/gaps.py graveyard` looks at it from both sides: nothing that looks solid may stand where one walks (tombs, angels, trunks and houses, too), and wherever feet are stopped something has to be seen (`unseen`).
+- What is lower than 0.62 m here throws no shadow (`flat` in `view/area.rs`), as in the Scriptorium.
+
+| far | before: draws; triangles | now: draws; triangles |
+| --- | --- | --- |
+| 126,95.5, the chapel | 71 + 50; 185 000 + 145 000 | 72 + 47; 105 000 + 51 000 |
+| 72,55.5, the crypt | 62 + 46; 154 000 + 113 000 | 65 + 31; 109 000 + 39 000 |
+| 178,119, the terrace | 69 + 43; 154 000 + 239 000 | 76 + 40; 100 000 + 58 000 |
+| 170,20, the gate | 64 + 53; 169 000 + 324 000 | 69 + 54; 106 000 + 76 000 |
+| mean of 145 places all over the map | 82 + 51; 213 000 + 253 000 | 80 + 46; 113 000 + 66 000 |
+| the dearest of them | 421 000 + 646 000 triangles | 147 000 + 129 000 |
+
+Reduced flash in two fights there (12 s each, `render.sh pack --soft`): at most 2.3 % raw, 1.2 to 3.3 % still, 3.3 % still over 0.1 s, nowhere more than 3 changes in a second.
 
 ## Things that break (`tools/artgen/breakprops.py`, `view/breaks.rs`)
 What stands is one mesh below 1.45 m; struck, it leans; broken, one flat mesh lies in its place until the place begins anew, and 5 to 14 bits fly for a second or two (`Fx::toss`, never more than 110 in the air).
