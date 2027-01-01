@@ -15,7 +15,7 @@ use crate::loot;
 use crate::trade::Deal;
 
 /// Raise it with every change that an older game could not read, and add a step to [`migrate`].
-pub const SAVE_VERSION: u32 = 5;
+pub const SAVE_VERSION: u32 = 6;
 
 /// However it is read (also as a part of something else), one of an older version is brought up to
 /// date, and one of a newer version is an error.
@@ -58,8 +58,15 @@ pub struct Save {
     pub judged: Vec<DealId>,
     /// They have been asked once whether they want it gentler (`Hero::struggles`).
     pub asked: bool,
+    /// What is left in the flask; nothing said: it is full.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub flask: Option<crate::flask::Held>,
+    /// They have drunk from it, and need no hint.
+    pub drank: bool,
     /// Gold of theirs that lies in somebody's scales. It comes back, whatever happens.
     pub weighed: u32,
+    /// Which skills are in the slots, and how.
+    pub skills: crate::skills::Skills,
 }
 
 /// How many sales can be taken back.
@@ -194,7 +201,10 @@ impl Default for Save {
             undealt: Vec::new(),
             judged: Vec::new(),
             asked: false,
+            flask: None,
+            drank: false,
             weighed: 0,
+            skills: Default::default(),
         }
     }
 }
@@ -263,8 +273,20 @@ fn migrate(v: &mut Value) -> Result<(), SaveError> {
     {
         o.insert("version".into(), 5.into());
     }
+    // 5: everybody had the same four skills, from the first level on, each on its own button. They keep them there, whatever
+    // their level is. (An older game would forget what was chosen.)
+    if version < 6
+        && let Some(o) = v.as_object_mut()
+    {
+        let had = serde_json::json!({ "slots": FOUR, "had": FOUR, "seen": FOUR.map(|s| (s, 0)) });
+        o.insert("skills".into(), had);
+        o.insert("version".into(), 6.into());
+    }
     Ok(())
 }
+
+/// The skills there were before one could choose, as they were on the buttons.
+const FOUR: [u8; 4] = [1, 2, 3, 4];
 
 /// Areas whose old, small versions are gone: their numbers belong to other maps now, much later in
 /// the campaign.
@@ -320,6 +342,7 @@ impl Save {
         }
         kept.truncate(points(s.sheet.level));
         s.learned = kept;
+        s.tidy_skills(c);
         let older = s.sold.len().saturating_sub(BUY_BACK);
         s.sold.drain(..older);
         s.judge();

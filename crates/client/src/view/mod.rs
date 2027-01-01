@@ -22,6 +22,7 @@
 pub mod area;
 pub mod assets;
 mod beast;
+pub mod breaks;
 pub mod clips;
 pub mod cloth;
 pub mod demo;
@@ -31,7 +32,9 @@ mod flora;
 pub mod fx;
 mod ground;
 mod hens;
+mod homes;
 pub mod hud;
+pub mod hud_flask;
 pub mod lights;
 mod mirror;
 pub mod moves;
@@ -39,9 +42,11 @@ pub mod outfit;
 mod over;
 mod painter;
 pub mod pose;
+pub mod signpost;
 pub mod talk;
 pub mod topple;
 mod warned;
+pub mod ways;
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -674,6 +679,12 @@ impl View {
             a.open(open, now);
         }
     }
+    /// The doors to other maps: the wall, where one stands before it, how it stands. Every frame.
+    pub fn ways(&mut self, all: &[([f32; 5], [f32; 2], ways::Door)]) {
+        if let Some(a) = &mut self.area {
+            a.ways(all);
+        }
+    }
     /// Break off what the figure is doing.
     pub fn settle(&mut self, id: Id) {
         if let Some(f) = self.figures.get_mut(&id) {
@@ -887,6 +898,21 @@ impl View {
     pub fn walls(&mut self, all: &[topple::Wall]) {
         if let Some(a) = &mut self.area {
             a.walls(all);
+        }
+    }
+    /// A thing that breaks (by its number in the area) holds `left` blows more. `dir`: it was struck that way just now;
+    /// nobody has seen it: `None`. Says what kind it is, if something has changed.
+    pub fn broke(&mut self, thing: usize, left: u8, dir: Option<V3>) -> Option<String> {
+        let a = self.area.as_mut()?;
+        a.broke(&mut self.fx, thing, left, dir).map(str::to_owned)
+    }
+    /// How many there are here; and all of them whole again.
+    pub fn breakable(&self) -> usize {
+        self.area.as_ref().map_or(0, area::Area::breakable)
+    }
+    pub fn mend(&mut self) {
+        if let Some(a) = &mut self.area {
+            a.mend();
         }
     }
     pub fn shake(&mut self, trauma: f32) {

@@ -39,7 +39,9 @@ The view knows no rules; it is told who stands where and what happens. Metres, x
 | `to_window(p)`, `to_floor(pixel)` | for text and for the mouse |
 | `advance(dt)` | once per frame, after everything else |
 
-`view::hud::Hud` draws text and gauges on the same grid: `talk` (somebody speaks: name, text letter by letter, and their face, cut out of the living picture and enlarged), `health`, `toll`, `slots`, `boss`, `card`, `plate`, `tip`, `number()`. Dim is set by the nova itself.
+**The way on** (`view/signpost.rs`): `hud.lead` is the present step. Out of view an arrow stands at the edge, in view a mark hangs over the place: the red sign of the map, both in the pixels of the texts, nothing that blinks or bobs, half a second to come and to go. `Hud::boxes` lists what else is written there; the arrow slides along the edge past it.
+
+`view::hud::Hud` draws text and gauges on the same grid: `talk` (somebody speaks: name, text letter by letter, and their portrait, or without one their face, cut out of the living picture and enlarged), `health`, `toll`, `slots`, `boss`, `card`, `plate`, `tip`, `number()`. Dim is set by the nova itself.
 
 **Kinds**: `Warden(Outfit)` (see below), `Gaunt`, `Mourner`, `Penitent`, `Pallbearer`, `Candler`, `Wheelbearer`. Only wardens wear strong red.
 **Advice for the simulation**: give attackers *below* the hero about 0.7 m more distance than those beside him; whoever stands there covers him.
@@ -59,6 +61,11 @@ Every base in `loot.json` that is worn where one can see it has a look of its ow
 Four skinned pieces (coat, hood, gloves, boots) share the hero's skeleton. Each owns its region of the body, so nothing lies under anything and nothing can poke through.
 They carry one class and number, so `resolve` draws them as one figure. Red cloth takes the player's colour; whatever is modelled in `gold` takes the trim of the rarity: bronze, steel, gold, the green of the bell, embers.
 Trails of the sword chain and the leap scale with the blade (`Outfit::sweep`); the whirl keeps the radius that really hits.
+
+## Portraits (`tools/artgen/portraits.py`, `faces.py`)
+Everybody who speaks in act 1 has one, `assets/gen/portrait/<who>.kpng`: three pictures of 96 x 96 side by side, calm, eyes shut, speaking. One pixel of theirs is one of the texts. `view/talk.rs` draws them; whoever is not in its
+list `PORTRAITS` is shown by their figure as before, and a test compares list, files and speakers. A head is modelled out of solids that melt together, lit from the left and brought down to the tones of the ramps; eyes, brows, mouth
+and folds are set by hand (`stamp`, `dab`, `stroke`, at places of the face). To look at some: `python3 portraits.py osk,maud out.png calm,shut,say`. Clothes and colours are those of the figure.
 
 ## How much one sees
 Settings, Picture, "Camera distance", each player for themselves: near 640 x 360, middle 800 x 450, far 960 x 540 (the normal view), wider in wide windows. A figure has the same pixels in all three.
@@ -90,6 +97,44 @@ Maps with `ground` in their looks. The generator puts something on every edge of
 - **Something to remember on every screen**: along the way somebody really walks, wherever only ground would be seen, the generator lays something low (`LIE`: a fallen tree, a camp with embers, a broken cart ...), never two of a kind within 42 m. Check with stills every 12 m: `tour --stops=x:z,x:z,...`, half a second each.
 - **What one sees is solid, or low**: `the_built_area_reads_back_and_names_known_meshes` lists everything higher than 0.62 m that one could walk through, and everything solid that is invisible. Its list of exceptions only shrinks.
 - The gatehouse shows how far one is: eight candles on an iron frame, one for each finished place, and the room grows brighter with each.
+
+## Crooked houses (`tools/artgen/oldhouses.py`, `view/homes.rs`)
+The look of act 1: houses built by hand that nobody has kept straight. The farm of the Lych Lane has five; the rest of act 1 follows with the same parts.
+- **A new house is a line in `HOMES`**: a body (`gable`, `long`, `barn`, `byre`) with its size, seed and lean, and what is put on it: lean-to, gablet, hood, chimney, doors, windows, ivy; walls of plaster, boards or
+  field stones; roofs of thatch, shingles or slabs. All is bent as one at the end (`bent`), so nothing comes apart. A house may be turned by up to 14 degrees and mirrored; no twin stands beside its twin.
+- **Three meshes each**: `_w` walls, `_r` roof with chimney, `_s` a few boxes that only throw the shadow. The first two hold only what the camera can see of them.
+- **What hides somebody gives way, and only that.** A part knows for every quarter of a metre of floor how far south the spot is that covers it (`Veil`); it turns to a grid when a good part of somebody is behind it. So behind a house the
+  roof goes and the front stays, and whoever stands before a house changes nothing.
+- **What one sees is solid**: `plan(name)` is the ground a house takes, sheds and chimneys too; the pieces of the map tool ask for it. `a_crooked_house_stands_where_its_walls_are` compares it with the meshes,
+  `the_houses_of_the_farm_are_solid_and_hold_nobody` runs against every wall from 48 sides. Leave 1.6 m between two solid things, or none at all.
+- Fences are `rails`: they stop feet, not shots. Doors are shut to be seen: a latch, or a beam in irons.
+- Smoke and lit windows only where somebody lives. Around the houses the generator strews nothing of its own.
+- Hunger: tables laid with empty plates, a cold oven, empty sacks, a garden dug over for the last root (`THINGS`).
+
+| | triangles, walls + roof + shadow | KB |
+| --- | --- | --- |
+| dwelling, with lean-to and dormer | 4 140 + 4 307 + 72 | 221 |
+| barn | 3 394 + 5 131 + 72 | 248 |
+| byre | 2 820 + 834 + 36 | 78 |
+| the far one | 3 679 + 3 216 + 48 | 181 |
+| empty cottage, with a shed | 4 018 + 1 828 + 60 | 163 |
+| before: a house of five bays | 22 000, all of them in the shadow, too | 7 to 28 a part, 5 parts |
+
+Far (960 x 540), picture + shadow map, before and now, at the same places (render.sh, `tour`):
+
+| | before: draws; triangles | now: draws; triangles |
+| --- | --- | --- |
+| 40,106 | 73 + 49; 82 000 + 124 000 | 75 + 48; 75 000 + 97 000 |
+| 32,100 | 70 + 34; 75 000 + 197 000 | 75 + 36; 93 000 + 194 000 |
+| 47,104 | 76 + 48; 96 000 + 167 000 | 78 + 49; 104 000 + 155 000 |
+| 40.5,95.2, behind the dwelling | 77 + 45; 127 000 + 185 000 | 84 + 46; 141 000 + 179 000 |
+
+So five houses cost about what one long one did: a little more in the picture, less in the shadow.
+
+## Things that break (`tools/artgen/breakprops.py`, `view/breaks.rs`)
+What stands is one mesh below 1.45 m; struck, it leans; broken, one flat mesh lies in its place until the place begins anew, and 5 to 14 bits fly for a second or two (`Fx::toss`, never more than 110 in the air).
+Wood, clay, straw and cloth look whole; stones that will not hold have a crack. A jar of oil has a flame at its mouth. Everything within 9 m broken at once, far view, draw calls before, in that moment, afterwards:
+Almonry 66, 77, 68; undercroft 26, 36, 25; graveyard 66, 75, 73; scriptorium 43, 53, 43; in the shadow up to 7 more for that moment (`render.sh tour --smash=1`). Reduced flash, oil and a cart in the lane: most 9.0 % raw, 6.4 % still.
 
 ## Daylight and open country
 An area with `"palette": "ramps_day"` and `"land": true` (`rowanfall.json`): `tools/artgen/land.py` puts up hedges, dry-stone walls, hurdles, ropes, barns and trees and writes the recipe; ground, shade and plants are painted in the game.
@@ -157,6 +202,8 @@ The real game with `--smoke=solo`, one player, one fight each, every step of 1/3
 | Out of the burning barn | 1025 | 6.2 % | 10.1 % | 12.0 % | 0.2 % |
 
 Far (960 x 540), 38 s of Mother Rook, 1141 pictures: still at most 4.0 %, over 0.1 s 4.9 %, raw 7.7 %: flashes are as large as before, the picture is larger.
+
+The skills (`--crafts`, 18 of the 36, one fight in the Lych Lane each, 79 pictures of each): still at most 3.1 %, over 0.1 s 4.7 % (Half Moon), raw 4.1 % (Warden's Leap); more than 3 changes in a second on 1.5 % (Grave Salt).
 
 What is above a tenth over 0.1 s is a large warning that spreads over the floor, or a ring that runs outwards, once each time. The change of a map is not in the table: its fade is in `game/mod.rs`.
 Review scenes with `--soft`, raw: at most 9.7 % (nova, night), 9.5 % in the stubble; at dawn on open water 9.5 % (spouts), 8.3 % (breaker), 7.8 % at most for the other attacks of the Tidewife that were measured, under 3 % for her people.

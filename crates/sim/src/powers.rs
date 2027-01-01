@@ -185,15 +185,20 @@ impl Hero {
                 };
                 for i in 0..count {
                     let dir = V2::from_angle(first + (gap * f32::from(i)).to_radians());
-                    self.flying.push(Flying {
-                        skill: 1,
+                    self.throws(Flying {
+                        id: 0,
                         pos: at,
                         dir,
                         left: reach,
                         speed: 17.0,
                         size: 0.3,
                         damage,
-                        by_rule: true,
+                        stagger: 12.0,
+                        push: 0.6,
+                        stops: false,
+                        returns: None,
+                        home: false,
+                        by: None,
                         // (Not the one it comes from.)
                         hit: victim.into_iter().collect(),
                     });
@@ -205,12 +210,13 @@ impl Hero {
                 damage,
             } => {
                 self.grow(Burning {
-                    skill: 2,
                     pos: at,
                     left: secs,
                     radius,
                     damage,
                     next: 0.25,
+                    number: 0,
+                    follows: false,
                 });
             }
             Do::Bloom {
@@ -317,6 +323,8 @@ impl Hero {
                     ..
                 } => {
                     out.push(Out::Burst { at: p.at, radius });
+                    let near = |q: V2, r: f32| q.dist(p.at) < radius + r * 0.5;
+                    self.bursts(m, stagger, false, p.at, near, out);
                     for (id, f) in m.foes.iter().filter(|f| f.1.can_be_hit()) {
                         let r = c.foe(f.snap.kind).map_or(0.4, |d| d.radius);
                         let off = f.pos - p.at;

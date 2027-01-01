@@ -30,7 +30,18 @@
     {"mesh": "woodpile", "at": [11.8, -3.45], "r": 0.3, "to": [0.8, 0], "mid": true},
     {"mesh": "workbench", "at": [21, 14], "r": 0.45},
     {"mesh": "anvil", "at": [18.2, 17.4], "r": 0.4},
-    {"mesh": "manger", "at": [7.6, 13.3], "r": 0.45}
+    {"mesh": "manger", "at": [7.6, 13.3], "r": 0.45},
+    {"mesh": "br_crate", "at": [0.37, 16.4], "r": 0.34, "yaw": 8, "breaks": "crate"},
+    {"mesh": "br_crate_b", "at": [0.38, 17.09], "r": 0.34, "yaw": 353, "breaks": "crate"},
+    {"mesh": "br_jar", "at": [0.93, 16.78], "r": 0.24, "yaw": 0, "breaks": "jar"},
+    {"mesh": "br_barrel", "at": [25.6, 27.6], "r": 0.36, "yaw": 0, "breaks": "barrel"},
+    {"mesh": "br_crate", "at": [24.9, 27.63], "r": 0.34, "yaw": 351, "breaks": "crate"},
+    {"mesh": "br_sack", "at": [24.27, 27.69], "r": 0.28, "yaw": 12, "breaks": "sack"},
+    {"mesh": "br_jar_b", "at": [24.62, 27.12], "r": 0.24, "yaw": 0, "breaks": "jar"},
+    {"mesh": "br_jar", "at": [12.4, 27.74], "r": 0.24, "yaw": 30, "breaks": "jar"},
+    {"mesh": "br_jar_b", "at": [12.88, 27.72], "r": 0.24, "yaw": 0, "breaks": "jar"},
+    {"mesh": "br_shrub", "at": [0.42, 24.9], "r": 0.38, "yaw": 0, "breaks": "shrub"},
+    {"mesh": "br_shrub_b", "at": [0.44, 25.66], "r": 0.38, "yaw": 60, "breaks": "shrub"}
   ],
   "waypoints": [
     {"key": "hearth", "at": [14.4, -0.6]}
@@ -50,7 +61,7 @@
     {"who": "novice_6", "at": [14.4, 6.6], "yaw": 0, "after": ["belfry_court/novice"], "says": [{"text": "act1/novice_home"}]}
   ],
   "exits": [
-    {"at": [6, 27, 1.5], "to": "lych_lane", "arrive": [66, 20.5]},
-    {"at": [25, 20.5, 1.5], "to": "almonry", "arrive": [20, 132]}
+    {"at": [6, 27, 1.5], "to": "lych_lane", "arrive": [66, 20.5], "door": [3.8, 28.1, 8.2, 28.1, 0.6]},
+    {"at": [25, 20.5, 1.5], "to": "almonry", "arrive": [20, 132], "door": [26.1, 18.4, 26.1, 22.6, 0.6]}
   ]
 }

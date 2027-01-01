@@ -61,6 +61,8 @@ pub enum Op {
     Icon(Rect2, Rect2, Color),
     Picture(Rect2, Rect2),
     Chart(Rect2, Rect2),
+    /// Of those in `talk::PORTRAITS`: to here, from there.
+    Portrait(usize, Rect2, Rect2),
 }
 
 /// Seconds that a task is explained after each change.
@@ -84,6 +86,7 @@ pub struct KnellCanvas {
     icons: Option<Gd<ImageTexture>>,
     picture: Option<Gd<ViewportTexture>>,
     chart: Option<Gd<ImageTexture>>,
+    portraits: Vec<Gd<ImageTexture>>,
     base: Base<Node2D>,
 }
 #[godot_api]
@@ -91,7 +94,7 @@ impl INode2D for KnellCanvas {
     fn draw(&mut self) {
         let ops = std::mem::take(&mut self.ops);
         let (font, icons, pic) = (self.font.clone(), self.icons.clone(), self.picture.clone());
-        let chart = self.chart.clone();
+        let (chart, portraits) = (self.chart.clone(), self.portraits.clone());
         let mut b = self.base_mut();
         for o in ops {
             match o {
@@ -113,6 +116,11 @@ impl INode2D for KnellCanvas {
                 }
                 Op::Chart(d, s) => {
                     if let Some(t) = &chart {
+                        b.draw_texture_rect_region(t, d, s);
+                    }
+                }
+                Op::Portrait(i, d, s) => {
+                    if let Some(t) = portraits.get(i) {
                         b.draw_texture_rect_region(t, d, s);
                     }
                 }
@@ -200,10 +208,17 @@ pub struct Hud {
     pub hp: (i32, i32),
     pub slots: Vec<Slot>,
     pub bell_key: String,
+    pub flask: Option<super::hud_flask::Shown>,
     pub mates: Vec<Mate>,
     pub labels: Vec<Label>,
     /// Somebody or something beyond the edge of the picture: place, colour, name.
     pub arrows: Vec<(V3, u32, String)>,
+    /// The present step of what is followed.
+    pub lead: Option<super::signpost::Lead>,
+    /// Where its arrow was drawn last, and when: it slides from place to place.
+    pub(super) led: std::cell::Cell<Option<((f32, f32), f32)>>,
+    /// How much of the upper right corner the small map takes.
+    pub map: (f32, f32),
     /// Lines that come and go at the side: text, colour, seconds since.
     pub news: Vec<(String, u32, f32)>,
     /// Large words in the middle: text, line below, seconds since.
@@ -282,6 +297,8 @@ impl Hud {
             c.font = Some(texture(&format!("{GEN}tex/font.kpng")));
             c.icons = Some(texture(&format!("{GEN}tex/icons.kpng")));
             c.picture = view.picture();
+            let one = |who| texture(&format!("{GEN}portrait/{who}.kpng"));
+            c.portraits = super::talk::PORTRAITS.into_iter().map(one).collect();
         }
         layer.add_child(&canvas);
         let icons: HashMap<String, [f32; 4]> = json(&format!("{GEN}icons.json"))?;
@@ -291,9 +308,13 @@ impl Hud {
             hp: (100, 100),
             slots: Vec::new(),
             bell_key: "Q".into(),
+            flask: None,
             mates: Vec::new(),
             labels: Vec::new(),
             arrows: Vec::new(),
+            lead: None,
+            led: std::cell::Cell::default(),
+            map: (0.0, 0.0),
             news: Vec::new(),
             banner: None,
             prompt: None,
@@ -324,6 +345,9 @@ impl Hud {
             k: 1.0,
             on: true,
         })
+    }
+    pub(super) fn time(&self) -> f32 {
+        self.t
     }
     /// The map of the area: three bytes for each pixel.
     pub fn set_chart(&mut self, w: usize, h: usize, rgb: &[u8]) {
@@ -618,6 +642,7 @@ impl Hud {
 
     /// Arrows at the edge towards whatever is outside of the picture.
     fn pointers(&self, o: &mut Vec<Op>, view: &View, w: f32, h: f32) {
+        let mut boxes = self.boxes(w, h);
         for (at, c, name) in &self.arrows {
             let p = view.to_window(*at) / self.k;
             let (l, t, r, b) = (20.0, 30.0, w - 20.0, h - 52.0);
@@ -647,6 +672,9 @@ impl Hud {
                 }
             }
             let at = q - way * 16.0;
+            let wide = self.width(Face::Small, name) / 2.0;
+            boxes.push((at.x - wide, at.y - 6.0, at.x + wide, at.y + 6.0));
+            boxes.push((q.x - 6.0, q.y - 6.0, q.x + 6.0, q.y + 6.0));
             self.centred(
                 o,
                 Face::Small,
@@ -656,6 +684,50 @@ impl Hud {
                 col(light(*c), 1.0),
             );
         }
+        if let Some(l) = &self.lead {
+            self.signpost(o, view, l, (w, h), &boxes, self.t);
+        }
+    }
+
+    /// What is written or drawn at the edges just now: nothing else goes there.
+    fn boxes(&self, w: f32, h: f32) -> Vec<(f32, f32, f32, f32)> {
+        let n = self.slots.len() as f32;
+        let wide = |s: &str| self.width(Face::Small, s);
+        let mid = |half: f32, t: f32, b: f32| (w / 2.0 - half, t, w / 2.0 + half, b);
+        let mut all = vec![
+            (0.0, h - 42.0, 144.0, h),
+            mid(n * 13.0 + 20.0, h - 42.0, h),
+            (w - self.map.0, 0.0, w, self.map.1),
+        ];
+        if !self.mates.is_empty() {
+            all.push((0.0, 0.0, 140.0, 12.0 + 25.0 * self.mates.len() as f32));
+        }
+        let mut under = 0.0;
+        if let Some((name, what, _)) = &self.task {
+            let lines = task_lines(&wide, what, w);
+            let told = self.task_since < TOLD;
+            let lines = if told { &lines[..] } else { &[] };
+            let half = lines.iter().map(|l| wide(l)).fold(120.0, f32::max);
+            under = 34.0 + 12.0 * lines.len() as f32;
+            all.push(mid(half.max(wide(name)) / 2.0 + 10.0, 0.0, under));
+        }
+        if let Some((key, what)) = &self.prompt {
+            all.push(mid(
+                (wide(key) + wide(what)) / 2.0 + 24.0,
+                h - 72.0,
+                h - 42.0,
+            ));
+        }
+        if let Some((s, line, _)) = &self.banner {
+            let half = self.width(Face::Title, s).max(wide(line)) / 2.0 + 14.0;
+            let y = (h * 0.15).round().max(under + 20.0);
+            all.push(mid(half, y - 15.0, y + 26.0));
+        }
+        for (i, (s, _, _)) in self.news.iter().rev().take(7).enumerate() {
+            let y = h - 60.0 - 12.0 * i as f32;
+            all.push((w - 14.0 - wide(s), y - 9.0, w, y + 3.0));
+        }
+        all
     }
 
     fn friends(&self, o: &mut Vec<Op>) {
@@ -896,6 +968,7 @@ impl Hud {
         let n = self.slots.len() as f32;
         let x0 = (w / 2.0 - n * 13.0 - 16.0).round();
         let y = h - 34.0;
+        self.flask(o, x0 - 36.0, y);
         for (i, s) in self.slots.iter().enumerate() {
             let x = x0 + 26.0 * i as f32;
             let ready = s.cool <= 0.0;

@@ -8,8 +8,9 @@ use knell_protocol::{ClientMsg, Laid, TradeStage, TradeView};
 
 use super::super::Game;
 use super::super::menus::Screen;
-use super::{ENTER, ESC_OR_START, Smoke};
+use super::{ENTER, Smoke};
 use crate::logic::buttons::{Button, key};
+use crate::logic::tabs::{At, Tab};
 
 #[derive(Default)]
 pub struct Dealer {
@@ -112,6 +113,23 @@ impl Smoke {
             self.press(g, ENTER);
         }
         there
+    }
+
+    /// Opens the window and turns to this tab, by the buttons. `true` when it is open there.
+    fn turns_to(&mut self, g: &mut Game, tab: Tab) -> bool {
+        let right = [Button::Key('E' as i32), Button::Pad(10)][usize::from(self.pad)];
+        match super::super::window::at(&g.screen) {
+            At::World => self.press(g, Button::Key(key::TAB)),
+            At::Window {
+                tab: t,
+                part: false,
+            } if t == tab => return true,
+            // (On every second step, so that the button is up in between.)
+            At::Window { .. } => self.press(g, right),
+            // (A table that is just closing: once it is gone.)
+            At::Start | At::Elsewhere => {}
+        }
+        false
     }
 
     /// Something to give away: three things in the bag, and gold.
@@ -272,6 +290,7 @@ impl Smoke {
             Err(format!("{now:?} things and gold instead of {:?}", (n, g)))
         };
         let more = 1;
+        let with = format!("Trade with {}", d.friend);
         let gift = t.is_some_and(|t| t.theirs.laid != Laid::default());
         Ok(match (host, d.n) {
             // Ada walks up to Bryn and presses the button for using things; Bryn takes the hand.
@@ -281,15 +300,7 @@ impl Smoke {
                     return Ok(false);
                 }
                 d.had = now;
-                match g.screen {
-                    Screen::None => self.press(g, ESC_OR_START[usize::from(self.pad)]),
-                    Screen::Pause => {
-                        self.name(g, "Trade");
-                    }
-                    Screen::Friends { .. } => return Ok(self.name(g, &d.friend)),
-                    _ => return Err("the way to the list".into()),
-                }
-                false
+                return Ok(self.turns_to(g, Tab::Friends) && self.name(g, &with));
             }
             (true, 0) => {
                 d.had = now;
@@ -348,9 +359,9 @@ impl Smoke {
             (false, 10) if t.is_none() && open == 0 => is(d.had.0 - more, d.had.1 + 10)?,
             // A gift straight from the bag: Bryn only has to accept.
             (true, 11) => {
-                self.press(g, Button::Key(key::TAB));
-                d.wait = 0.5;
-                matches!(g.screen, Screen::None)
+                let there = self.turns_to(g, Tab::Bag);
+                d.wait = 0.3;
+                there
             }
             (true, 12) if matches!(g.screen, Screen::Friends { .. }) => self.name(g, &d.friend),
             (true, 12) => {
@@ -377,12 +388,12 @@ impl Smoke {
                 is(d.had.0 + 1 - more, d.had.1 + 10)?
             }
             // Bryn asks by the list, and Ada does not want to.
-            (false, 14) => {
-                self.press(g, ESC_OR_START[usize::from(self.pad)]);
-                g.screen == Screen::None
+            (false, 14) => self.turns_to(g, Tab::Friends),
+            (false, 15) => {
+                self.shot("tab_friends");
+                self.name(g, &with)
             }
-            (false, 15) => self.name(g, "Trade"),
-            (false, 16) => self.name(g, &d.friend),
+            (false, 16) => true,
             (false, 17) if stage.is_none() && d.since > 0.8 => {
                 let said = |n: &(String, u32, f32)| n.0.contains("does not want to trade");
                 if !g.hud.news.iter().any(said) {

@@ -207,6 +207,21 @@ def f(a): [(paint(a,(x>o)&(x<o+5.2)&(y>3+d)&(y<13+d),'U2'),paint(a,(x>o)&(x<o+2)
 thing('mud_boots',f)
 def f(a): [(paint(a,(x>o)&(x<o+5.2)&(y>3+d)&(y<13+d),'M3'),paint(a,(x>o+.4)&(x<o+2)&(y>3+d)&(y<13+d),'M5'),paint(a,(x>o)&(x<o+8.6)&(y>=11.4+d)&(y<15.6+d)&(x-o<4+1.4*(y-10.4-d)),'M3'),paint(a,(x>o+4.6)&(x<o+8.4)&(np.abs(y-12.9-d)<.45),'M5'),paint(a,(x>o)&(x<o+8.6)&(y>=15.2+d)&(y<16.2+d),'M2'),disc(a,o+2.6,4.2+d,2.6,'M4'),disc(a,o+2.1,3.7+d,1.1,'M5'),paint(a,(x>o)&(x<o+5.2)&(np.abs(y-10-d)<.6),'A3')) for o,d in ((9,-1.2),(2,2))]
 thing('greaves',f)
+# the flask of broth, 22x28: a round belly in a net of cord, a cork; `flask`: the broth in it, `flask_dark`: empty
+# ---------------------------------------------------------------- the skills one can choose: a lid, a shroud, a candle, salt, a ribbon
+a=new(); m=(np.abs(x-10)<np.where(y<7,2.6+.75*(y-2),6.6-.33*(y-7)))&(y>2)&(y<18.4); paint(a,m,'U2'); paint(a,m&(x<8.4),'U3'); paint(a,m&(np.abs(np.abs(x-10)-np.where(y<7,1.7+.75*(y-2),5.7-.33*(y-7)))<.55),'U4'); paint(a,(np.abs(x-10)<.95)&(y>5)&(y<14.6),'M4'); paint(a,(np.abs(y-8)<.95)&(np.abs(x-10)<3.1),'M4'); paint(a,(np.abs(x-9.6)<.4)&(y>5)&(y<14.6),'M5'); I['lid']=outline(a)
+a=new(); c=10+2.2*np.sin(y*.62); w=np.clip(2.1+.42*(y-3),0,7.2); m=(np.abs(x-c)<w)&(y>2.4)&(y<17+1.0*np.sin(x*1.5)); paint(a,m,'B4'); paint(a,m&(x<c-.2*w),'B5'); paint(a,m&(np.abs(x-c-.35*w)<.55),'B2'); paint(a,m&(np.abs(x-c+.62*w)<.45),'B3'); paint(a,m&(x>c+.7*w),'B3'); paint(a,(np.hypot(x-c,(y-3.2)*1.2)<2.3),'B3'); paint(a,(np.hypot(x-c+.5,(y-2.9)*1.2)<1.1),'B5'); I['sheet']=outline(a)
+a=new(); paint(a,(np.abs(x-10)<2.7)&(y>9)&(y<17.4),'B4'); paint(a,(x>7.3)&(x<9.2)&(y>9)&(y<17.4),'B5'); paint(a,(np.abs(x-12.1)<.7)&(y>9.6)&(y<13.5),'B3'); paint(a,(np.abs(x-8)<.8)&(y>9)&(y<12.2),'B5'); paint(a,(np.hypot((x-10)/5.6,(y-17.4)/1.7)<1),'U3'); paint(a,(np.hypot((x-10)/5.6,(y-17.0)/1.0)<1)&(np.abs(x-10)>2.6),'U4'); flame(a,10,9.6,8.2,4.); I['candle']=outline(a)
+a=new(); m=(np.abs(x-10)<1.4+.92*(17.4-y).clip(0)*0+(y-9.5)*.95)&(y>9.5)&(y<17.8); paint(a,m,'M4'); paint(a,m&(x<10-(y-9.5)*.2),'M5'); paint(a,m&(x>10+(y-9.5)*.55),'M3'); [disc(a,q,r,z,'M5') for q,r,z in ((10,8.2,1.),(6.6,5.8,.9),(13.2,6.2,.9),(10.2,4.6,.8),(4,9,.8),(15.8,9.4,.8),(8,2.4,.7),(13,2.6,.7))]; I['salt']=outline(a)
+a=new(); [(paint(a,(np.hypot((x-10-s*4.3)/4.2,(y-7.4-s*.0)/3.3)<1),'N2'),paint(a,(np.abs(np.hypot((x-10-s*4.3)/4.2,(y-7.4)/3.3)-.86)<.14),'M4'),paint(a,(np.hypot((x-10-s*4.6)/1.9,(y-7.4)/1.3)<1),'K1')) for s in (-1,1)]; [(line(a,10,8.6,10+s*4.6,17,1.55,'N2'),line(a,10+s*.9,8.8,10+s*5.5,16.8,.45,'M4')) for s in (-1,1)]; disc(a,10,7.8,2.1,'R4'); disc(a,9.4,7.2,.9,'R5'); I['ribbon']=outline(a)
+def flask(full):
+    H,W=28,22; yy,xx=np.mgrid[0:H,0:W]; X_=xx+.5; Y_=yy+.5; a=new(W,H); r=np.hypot(X_-11,Y_-17.4); neck=(np.abs(X_-11)<2.7)&(Y_>5)&(Y_<11); belly=r<8.9
+    paint(a,neck|belly,'U2' if full else 'N0'); inside=r<7.4
+    if full: paint(a,inside,'A3'); paint(a,inside&(np.hypot(X_-9,Y_-15)<4.6),'A4'); paint(a,np.hypot(X_-8,Y_-13.8)<2.,'A6'); [paint(a,np.hypot(X_-p,Y_-q)<1.1,'A5') for p,q in ((13.6,20.4),(10.4,22),(14.6,15.6))]
+    else: paint(a,inside,'N1'); paint(a,np.hypot(X_-8,Y_-13.8)<1.6,'N3')
+    c='U4' if full else 'N2'; paint(a,belly&(r>7.6)&(X_<11),c); paint(a,neck&(X_<10),c); paint(a,(np.abs(X_-11)<4)&(np.abs(Y_-10.2)<1),'R4' if full else 'N2'); paint(a,(np.abs(X_-11)<2)&(Y_>1.6)&(Y_<5.4),'M4' if full else 'N2'); paint(a,(np.abs(X_-10)<.9)&(Y_>1.6)&(Y_<5),'M5' if full else 'N3')
+    return outline(a)
+I['flask']=flask(True); I['flask_dark']=flask(False)
 W=256; at=np.zeros((256,W,4),np.uint8); J={}; X0=1;Y0=1;h=0
 for n,a in I.items():
     if X0+a.shape[1]+1>W: X0=1;Y0+=h+1;h=0

@@ -16,7 +16,7 @@ pub use quant::{Angle, Pos};
 pub use state::{Act, EnemySnap, HeroAct, PlayerState, Snapshot};
 
 /// Raise it with every change to the wire format or to what the messages mean.
-pub const PROTOCOL_VERSION: u16 = 11;
+pub const PROTOCOL_VERSION: u16 = 13;
 
 /// Most players one world can hold; ids are seat numbers below this.
 pub const MAX_PLAYERS: usize = 8;
@@ -66,7 +66,7 @@ mod tests {
         }
         assert_eq!(
             (PROTOCOL_VERSION, sum),
-            (11, 17_316_375_292_901_420_429),
+            (13, 16_102_026_836_590_744_006),
             "raise PROTOCOL_VERSION if the wire has changed, then write both numbers here"
         );
     }

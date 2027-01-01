@@ -15,8 +15,9 @@ struct Step {
     go: [f32; 2],
     aim: [f32; 2],
     /// attack, dodge, toll, help
-    held: [bool; 4],
+    held: [bool; 5],
     skill: Option<u8>,
+    keep: [bool; 4],
     said: Vec<ServerMsg>,
 }
 
@@ -75,8 +76,9 @@ impl Tape {
         self.steps.push_back(Step {
             go: [i.go.x, i.go.z],
             aim: [i.aim.x, i.aim.z],
-            held: [i.attack, i.dodge, i.toll, i.help],
+            held: [i.attack, i.dodge, i.toll, i.help, i.drink],
             skill: i.skill.map(|s| s as u8),
+            keep: i.keep,
             said,
         });
     }
@@ -118,15 +120,17 @@ impl Tape {
         self.steps
             .into_iter()
             .map(|s| {
-                let [attack, dodge, toll, help] = s.held;
+                let [attack, dodge, toll, help, drink] = s.held;
                 let i = Input {
                     go: v(s.go),
                     aim: v(s.aim),
                     attack,
                     skill: s.skill.map(usize::from),
+                    keep: s.keep,
                     dodge,
                     toll,
                     help,
+                    drink,
                 };
                 (i, s.said)
             })

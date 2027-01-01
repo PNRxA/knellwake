@@ -583,7 +583,10 @@ fn friends_can_be_in_different_areas() {
     w.drain();
     w.handle(ada, ClientMsg::Exit { exit: 0 });
     w.handle(ada, ClientMsg::Exit { exit: 200 });
-    assert!(w.drain().is_empty(), "too far from it");
+    // Too far from it: she stays, and hears that it was no use.
+    let no = |m: &(Recipient, ServerMsg)| m.1 == ServerMsg::No(No::Unable) && m.0.includes(ada);
+    let out = w.drain();
+    assert!(out.len() == 2 && out.iter().all(no), "{out:?}");
     stand(&mut w, ada, v2(18.0, 5.0));
     w.handle(ada, ClientMsg::Exit { exit: 0 });
     let out = w.drain();
@@ -610,7 +613,8 @@ fn friends_can_be_in_different_areas() {
     stand(&mut w, ada, v2(18.0, 5.0));
     w.drain();
     w.handle(ada, ClientMsg::Exit { exit: 0 });
-    assert!(w.drain().is_empty());
+    let out = w.drain();
+    assert!(out.len() == 1 && out.iter().all(no), "{out:?}");
 }
 
 #[test]
@@ -729,11 +733,17 @@ fn nonsense_does_no_harm() {
                 friend: PlayerId((any >> 8) as u8 % 9),
             },
             10 => ClientMsg::Spark { pos },
-            _ => ClientMsg::Cast {
-                source: 255,
+            _ => ClientMsg::Cast(Cast {
+                skill: 255,
+                way: any as u8,
+                then: any.is_multiple_of(2),
+                size: 255,
+                secs: 255,
+                many: 255,
+                on: Some(EnemyId(any as u16)),
                 pos,
                 aim: pos,
-            },
+            }),
         };
         let who = [me, bryn, PlayerId(5), PlayerId(255)][r.below(4)];
         w.handle(who, m);

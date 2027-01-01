@@ -19,7 +19,11 @@ const HERE: V2 = v2(-6.0, 6.0);
 impl Lab {
     fn new() -> Self {
         let c = courts();
-        let mut h = Hero::new(c.clone(), Save::default(), 1);
+        let save = Save {
+            skills: four(),
+            ..Save::default()
+        };
+        let mut h = Hero::new(c.clone(), save, 1);
         let mut m = Mirror::default();
         let hello = ServerMsg::Welcome {
             you: PlayerId(0),

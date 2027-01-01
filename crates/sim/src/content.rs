@@ -7,6 +7,7 @@ use std::sync::Arc;
 use knell_protocol::{Act, EnemyId};
 use serde::{Deserialize, Serialize};
 
+use crate::breaks::{self, BreaksDef, Thing};
 pub use crate::cloud::CloudDef;
 use crate::fire::Stubble;
 use crate::geom::{Shape, V2, mix};
@@ -57,6 +58,9 @@ const TEXTS: [(&str, &str); 3] = [
     ("act3", include_str!("../../../godot/text/act3.json")),
 ];
 
+/// What the things are like that break.
+const BREAKS: &str = include_str!("../../../godot/data/breaks.json");
+
 #[derive(Debug, thiserror::Error)]
 pub enum ContentError {
     #[error("{0} cannot be read: {1}")]
@@ -73,6 +77,7 @@ pub struct Content {
     pub hero: HeroDef,
     pub loot: LootDef,
     pub growth: GrowthDef,
+    pub breaks: BreaksDef,
     pub areas: Vec<Area>,
     /// The same on both sides, or they can't play together.
     pub hash: u32,
@@ -84,6 +89,8 @@ pub struct Area {
     pub ground: Ground,
     pub stubble: Stubble,
     pub waters: Waters,
+    /// What breaks here, in the order of the props.
+    pub things: Vec<Thing>,
 }
 
 fn one() -> f32 {
@@ -550,6 +557,9 @@ pub struct AttackDef {
     /// Hero only: times it can be used more before it has to recover.
     #[serde(default)]
     pub charges: u8,
+    /// Hero only: what a skill does besides its blow.
+    #[serde(default)]
+    pub own: crate::skills::Own,
 }
 
 fn short() -> f32 {
@@ -793,6 +803,11 @@ pub struct HeroDef {
     pub chain: Vec<AttackDef>,
     /// So long after a blow the next one still belongs to the chain.
     pub chain_gap: f32,
+    /// All there are to choose from.
+    #[serde(rename = "skills")]
+    pub pool: Vec<crate::skills::SkillDef>,
+    /// Those in the four slots, as they are with their variants, the tree and what is worn. Only in the kit of a hero.
+    #[serde(skip)]
     pub skills: Vec<AttackDef>,
     pub toll: TollDef,
     /// Seconds beside a friend until they are up.
@@ -803,8 +818,10 @@ pub struct HeroDef {
     pub lift_grace: f32,
     /// Part of the health one gets up with.
     pub lifted_hp: f32,
-    /// Seconds without a wound until health comes back, and how much of it each second.
-    pub mend: [f32; 2],
+    /// Seconds without a wound until health comes back by itself, how much of it each second, and up to
+    /// which part. (At a waystone and where nobody fights: all of it.)
+    pub mend: [f32; 3],
+    pub flask: crate::flask::FlaskDef,
     pub xp: Xp,
 }
 
@@ -1208,6 +1225,8 @@ pub struct PropDef {
     pub to: V2,
     #[serde(default)]
     pub mid: bool,
+    /// It breaks, and is of this kind (`breaks.json`).
+    pub breaks: Option<String>,
 }
 
 impl PropDef {
@@ -1547,6 +1566,24 @@ pub struct ExitDef {
     pub arrive: V2,
     #[serde(default)]
     pub after: Vec<String>,
+    /// The door that leads there, solid at all times: x1, z1, x2, z2, thickness. Whoever may go on is
+    /// led on by a press, and nobody walks through it. None: a way without a door.
+    pub door: Option<[f32; 5]>,
+}
+
+impl ExitDef {
+    /// Whether somebody at `p` can go through, give or take `slack`.
+    pub fn near(&self, p: V2, slack: f32) -> bool {
+        let at = V2 {
+            x: self.at[0],
+            z: self.at[1],
+        };
+        let door = self.door.map(|d| {
+            let (a, b) = (V2 { x: d[0], z: d[1] }, V2 { x: d[2], z: d[3] });
+            p.dist(crate::geom::on_segment(p, a, b)) - d[4] / 2.0
+        });
+        p.dist(at) < self.at[2] + slack || door.is_some_and(|d| d < slack)
+    }
 }
 
 /// Something that comes down now and then near players in its zone. Hurts enemies too.
@@ -1698,6 +1735,7 @@ impl Content {
         areas: &[&str],
     ) -> Result<Content, ContentError> {
         let mut all = vec![foes, hero, loot, growth];
+        all.push(BREAKS);
         all.extend(areas);
         // (Without the line ends, which git may change.)
         let hash = all.iter().flat_map(|s| s.bytes()).filter(|b| *b != b'\r');
@@ -1709,6 +1747,8 @@ impl Content {
         let hero = serde_json::from_str(hero).map_err(|e| ContentError::Json("hero", e))?;
         let loot = serde_json::from_str(loot).map_err(|e| ContentError::Json("loot", e))?;
         let growth = serde_json::from_str(growth).map_err(|e| ContentError::Json("growth", e))?;
+        let breaks: BreaksDef =
+            serde_json::from_str(BREAKS).map_err(|e| ContentError::Json("breaks", e))?;
         let defs: Result<Vec<AreaDef>, _> = areas.iter().map(|a| serde_json::from_str(a)).collect();
         let defs = defs.map_err(|e| ContentError::Json("an area", e))?;
         let area = |def: AreaDef| {
@@ -1717,6 +1757,7 @@ impl Content {
                 waters: Waters::new(&def, &ground),
                 ground,
                 stubble: Stubble::new(&def),
+                things: breaks::things(&def, &breaks),
                 def,
             }
         };
@@ -1740,6 +1781,7 @@ impl Content {
             hero,
             loot,
             growth,
+            breaks,
             areas,
             hash: mix(&[hash]) as u32,
         };
@@ -1776,6 +1818,11 @@ impl Content {
     /// What stands behind the key of a text. (Older areas have the words themselves in its place.)
     pub fn said(&self, key: &str) -> Option<&Said> {
         self.texts.get(key)
+    }
+
+    /// The kind of enemy with this key.
+    pub fn foe_named(&self, key: &str) -> Option<&FoeDef> {
+        self.foe_index(key).map(|i| &self.foes[i])
     }
 
     /// The words of an event's name or text.
@@ -1863,9 +1910,10 @@ impl Content {
             }
         }
         ensure(
-            self.hero.chain.len() == 3 && self.hero.skills.len() == 4,
+            self.hero.chain.len() == 3 && self.hero.skills.is_empty(),
             "the hero's kit".into(),
         )?;
+        self.check_skills()?;
         ensure(
             !self.loot.bases.is_empty() && !self.loot.rarities.is_empty(),
             "loot".into(),
@@ -1998,6 +2046,17 @@ impl Content {
                     };
                     ensure(ok, format!("{k}: after what is {x}?"))?;
                 }
+            }
+            ensure(
+                a.things.len() <= breaks::MOST,
+                format!("{k}: {} things that break", a.things.len()),
+            )?;
+            for p in &a.def.props {
+                let kind = |b: &String| self.breaks.kinds.iter().any(|x| x.key == *b);
+                ensure(
+                    p.breaks.as_ref().is_none_or(kind),
+                    format!("{k}: how does a {} break?", p.mesh),
+                )?;
             }
             // However many walls lie there, one gets everywhere.
             if !a.def.topples.is_empty() {

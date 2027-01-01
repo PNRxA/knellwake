@@ -267,6 +267,11 @@ struct Way {
     wipes: u32,
     /// Part of their health that each lost to a pack, bosses left out.
     lost: f32,
+    /// What each of them drank; seconds of fighting without any left; and what they had when a boss woke, 0..=3 (or at
+    /// the end).
+    drunk: f32,
+    dry: f32,
+    left: f32,
     /// The largest part of anybody's health that went within one second, and within three; bosses
     /// left out.
     burst: [f32; 2],
@@ -317,8 +322,16 @@ fn way(
     // Of each: when, and how much they had lost in all by then.
     let mut second = vec![std::collections::VecDeque::from([(0.0, 0.0)]); players];
     let mut burst = [0.0f32; 2];
+    let mut left = None;
+    let have = |t: &Table| {
+        let one = |p: &trial::One| f32::from(p.hero.flask().left) + p.hero.flask().part;
+        t.players.iter().map(one).sum::<f32>() / players as f32
+    };
     t.run(5400.0, |t| {
         let p = &t.players[0];
+        if left.is_none() && p.mirror.area.boss.is_some() {
+            left = Some(have(t));
+        }
         for m in &p.heard[heard.min(p.heard.len())..] {
             wakes += u32::from(matches!(m, ServerMsg::Wake { .. }));
         }
@@ -361,6 +374,9 @@ fn way(
         wipes: wakes,
         lost: lost / packs.max(1) as f32,
         burst,
+        drunk: t.players.iter().map(|p| p.drunk as f32).sum::<f32>() / players as f32,
+        dry: t.players.iter().map(|p| p.dry).sum::<f32>() / players as f32,
+        left: left.unwrap_or_else(|| have(&t)),
     }
 }
 
@@ -379,9 +395,16 @@ fn how_each_map_is() {
         .filter(|a| only.is_empty() || only.split(',').any(|k| k == a.key))
         .collect();
     let mut cases = Vec::new();
-    if std::env::var("FOUR").is_ok() {
-        // (Only what packs cost four, slow ones and good ones, and a slow one alone.)
-        cases.extend([(4, 450.0, NORMAL), (4, 0.0, NORMAL), (1, 450.0, NORMAL)]);
+    if let Ok(who) = std::env::var("WHO") {
+        // (`WHO=1:450,4:0`: players and how slow they are.)
+        for w in who.split(',') {
+            let (n, slow) = w.split_once(':').expect("players:slow");
+            cases.push((n.parse().unwrap(), slow.parse().unwrap(), NORMAL));
+        }
+    } else if std::env::var("FOUR").is_ok() {
+        // (Only what packs cost: slow ones and good ones, alone and together.)
+        cases.extend([1, 2, 3, 4].map(|n| (n, 450.0, NORMAL)));
+        cases.extend([1, 4].map(|n| (n, 0.0, NORMAL)));
     } else {
         for ease in [NORMAL, GENTLE] {
             for slow in [450.0, -1.0] {
@@ -403,14 +426,17 @@ fn how_each_map_is() {
                     let all: Vec<_> = (1..=runs).map(|k| way(&c, a, n, (slow, ease), k)).collect();
                     let mean = |f: &dyn Fn(&Way) -> f32| all.iter().map(f).sum::<f32>() / runs as f32;
                     println!(
-                        "MAP {} players {n} slow {slow} ease {ease} min {:.1} falls {:.2} wipes {:.2} lost {:.0} second {:.0} three {:.0}",
+                        "MAP {} players {n} slow {slow} ease {ease} min {:.1} falls {:.2} wipes {:.2} lost {:.0} second {:.0} three {:.0} drunk {:.1} dry {:.0} left {:.1}",
                         a.key,
                         mean(&|w| w.secs) / 60.0,
                         mean(&|w| w.falls as f32) / n as f32,
                         mean(&|w| w.wipes as f32),
                         mean(&|w| w.lost) * 100.0,
                         all.iter().map(|w| w.burst[0]).fold(0.0, f32::max) * 100.0,
-                        all.iter().map(|w| w.burst[1]).fold(0.0, f32::max) * 100.0
+                        all.iter().map(|w| w.burst[1]).fold(0.0, f32::max) * 100.0,
+                        mean(&|w| w.drunk),
+                        mean(&|w| w.dry),
+                        mean(&|w| w.left)
                     );
                 }
             });
@@ -460,4 +486,34 @@ fn nobody_appears_out_of_nothing_in_the_far_view() {
         assert!(near.is_empty(), "{}: {near:?}", a.key);
     }
     assert!(seen_all > 500, "{seen_all}");
+}
+
+/// A pack costs each of four about what it costs one alone: at least two thirds of it, and not much more. An average over
+/// maps and worlds; a single one says nothing.
+#[test]
+fn a_pack_is_as_hard_for_four_as_for_one() {
+    let c = Content::game().unwrap();
+    let worlds: u64 = 4;
+    let lost = |n: usize| {
+        let maps = ["almonry", "graveyard", "scriptorium"];
+        let all = maps.map(|key| {
+            let area = &c.area_by_key(key).unwrap().def;
+            let one = |seed| way(&c, area, n, (450.0, NORMAL), seed).lost;
+            let mean = (1..=worlds).map(one).sum::<f32>() / worlds as f32;
+            println!("{key}, {n}: {:.1} % a pack", mean * 100.0);
+            mean
+        });
+        all.iter().sum::<f32>() / maps.len() as f32
+    };
+    let (one, four) = std::thread::scope(|s| {
+        let one = s.spawn(|| lost(1));
+        let four = lost(4);
+        (one.join().unwrap(), four)
+    });
+    println!(
+        "alone {:.1} %, each of four {:.1} %",
+        one * 100.0,
+        four * 100.0
+    );
+    assert!((0.67..1.4).contains(&(four / one)), "{one} {four}");
 }

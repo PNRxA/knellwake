@@ -1,6 +1,6 @@
 # Next update
 
-The list from the first play by hand (0.1.1, with a pad). Nothing here is begun. Causes marked "guess" have not been looked into.
+The list from the first play by hand (0.1.1, with a pad). Points marked done are done; nothing else is begun. Causes marked "guess" have not been looked into.
 
 ## How far this goes (decided)
 **The bells go in the whole project**: every act, act 3 and its branches (`act3-later`, `act3-art-later`), the plans for acts 4 to 7, docs, tools, tests, film. Only the game's name stays for now.
@@ -26,30 +26,28 @@ A sketch, to be looked at by the owner before it is built (the words may all cha
 Order: a picture and a few seconds of the new attack, and the words, shown first. Then texts and names, models and icons, sounds and music (credits are there), then the houses in the
 new theme. Before new houses and new texts, so that nothing is made twice. Saved wardens, their steps and things go on. At the end a test looks for the old words, the name apart.
 
-## Faults, first
-1. **Waystone with the pad:** B opens it and it is gone at once; E on the keyboard is fine. (Guess: the same press of B also counts as "back" in the
-   menu that has just opened. Then every window opened with B has it: smith, stash, reading, trade.) Test with real press and release events.
-2. **All doors and gates can be walked through** (seen by hand in act 1; act 2 is made the same way). They have to be solid while shut, for wardens, friends,
-   enemies and bolts, and look it; the press opens them and leads on. A test walks against every one of them on every map, alone and as a guest. Nobody may be
-   caught inside one, and no escort or step may be blocked by it.
-3. **Gates that can't be seen:** the inner gate beside Tamsin Vane, and the one "to the Scriptorium". Check every gate for a picture, shut and open.
-4. **The inner gate, pressed before it may open,** makes the screen dark for a second and leaves one where one was. A way that is shut has to
-   say why ("Locked: ..."), without going dark.
-5. **Enemies that appear out of nothing in view.** Whoever has a fixed place stands there from the start. Whoever comes later comes visibly: out of the
-   ground, through a door, over a wall, with a sound, and can't strike until they are there. (Since 0.1.2 sleeping packs stand there before anybody can see their place, held by a test over all maps.)
+## Faults, first: done
+1 to 5 (the pad's B, doors, gates that can't be seen, the dark before a shut gate, enemies out of nothing) are mended for act 1 and in what all acts share.
+Tests: `crates/sim/tests/doors.rs`, `comes.rs`; `logic/ways.rs`, `view/ways.rs`, `game/ui.rs`; in the client `scripts/smoke.sh doors`.
+Open: the ways out of act 2 have no `door` yet (their maps are not touched): one can still walk past their pictures. What is shut there says why, too, and it does not become dark.
 
 ## Finding one's way and reading things
-6. **Better directions:** an arrow at the edge of the picture and a mark on the place itself for the present step, as in the kettle errand; for steps in
-   another area to the right exit. For side errands too, once one is chosen. Can be switched off.
-7. **Things side by side:** what is looked at beside what is worn, all values, the difference in colour. In bag, stash, trade and on the ground.
-8. **One window with tabs:** bag, skills, map, diary, friends in the window on Select/Tab, LB and RB go from tab to tab (they sort and turn the figure in the bag now:
-   find those another button). Start keeps only settings, inviting and leaving.
-9. **Portraits:** drawn portraits for everybody who speaks, instead of their small figure enlarged. In the look of the game, self-made.
+6. **Better directions: done.** `logic/signpost.rs` says which place, which door and where at the edge; `atlas::next`, both maps, the arrow and the mark all
+   ask there (`game/guide.rs`, `view/signpost.rs`). A test goes through all of act 1, and to each of its errands, by the arrow alone.
+   Open: it points straight at the place, not along the road; a guest is shown the step of the world they are in, as only that can be done there;
+   errands are chosen by a button, not yet in the diary; which one is shown is forgotten when the game is left.
+7. **Things side by side: done.** Bag, stash, smith, trade and on the ground (`game/cards.rs`, `logic/compare.rs`). No thing goes into one of two places yet;
+   if rings come, both have to be shown.
+8. **One window with tabs: done** (`game/window.rs`, `logic/tabs.rs`). Select/Tab opens it, LB and RB turn the tabs, pressing the sticks sorts the bag; Start has only
+   settings, inviting, joining and leaving. Open: a try by hand with a pad, above all whether pressing the sticks is a good place for sorting.
+9. **Portraits: done for act 1** (`tools/artgen/portraits.py`, `view/talk.rs`). Open: figures of their own for Wat, the ghost and the dead monk; the novices look alike.
 
 ## The look of act 1 (chosen: a mix)
 Models, stages and pictures' scripts are on the branch `act1-look` (`tools/artgen/oldhouses.py`, `looks_act1.py`, `scripts/look.sh`).
 **A, crooked old village**, is the base; **B, ruined by the silence**, comes in more and more the nearer the cloister is, so that one sees the silence spread:
 Lych Lane nearly all A, the Almonry mixed, its far end mostly B. A fight among B houses has to be looked at first: it is busier.
+* **The farm of the Lych Lane is done** (docs/STYLE.md, "Crooked houses"): five houses, solid, wall and roof apart, cheaper than before. Open: a walk through it by hand; whether the thatch is too bright;
+  three to five more houses, and the parts of B (broken walls and roofs), for the places nearer the cloister. The piece `farm` is still what the map tool lays out; `farm_now` takes its place at the end.
 * First the farm of the Lych Lane, to be walked about in by hand; then the rest of the lane, then the Almonry (its long rows become plots with single houses).
 * Gatehouse: bent beams, uneven plaster, worn floor. Cloister and Scriptorium: worn floor, uneven stone, things that tell of people.
 * Houses solid, together with fault 2. Wall and roof are parts of their own, so that only what hides somebody fades.
@@ -61,15 +59,14 @@ Settings, Picture, "Camera distance": near (640 x 360), middle (800 x 450), far 
 graphics card, and the drawing cost of the new houses of act 1 at this distance.
 
 ## How it plays
-10. **A healing potion that refills** instead of healing after a fight: a few draughts, filled again by fighting and at waystones, shown beside the skills, a button of its own.
-    Changes the balance of everything: all bosses, packs and the rule for single blows are measured again.
-11. **Skills to choose:** more skills than slots, put into the slots freely, each with variants that change how it works; found or learned on the way, changed at any quiet time.
-    Saves have to be carried over. Belongs with the skill tree.
-12. **Things that break:** crates, jars, fences, carts, tables, hay, shrubs, gravestones: they burst from blows of either side, some burn or fall on enemies, now and then
-    something is in them. The same for all friends. Never what the story or a way needs.
+10. **A flask of broth** instead of healing after a fight: **done** (`flask.rs` in sim and client, `docs/CONTENT.md`, "The flask"). Open: a try by hand, above all the pad's button (the left stick, pressed);
+    sounds of its own (`docs/AUDIO.md`); act 2 has the same rules, but nothing there was tuned for them.
+11. **Skills to choose: done** (`skills.rs` and `crafts.rs` in sim, `game/skills.rs` and `game/crafts.rs` in the client; `docs/CONTENT.md`, "Skills"). Nine skills, three variants each, by level; a tab of their own.
+    Open: a try by hand, above all with the pad; sounds of their own (`docs/AUDIO.md`); the tree has nothing yet that is about the five new ones; act 2 was not tuned for them.
+12. **Things that break: done for act 1** (`crates/sim/src/breaks.rs`, `view/breaks.rs`, `docs/CONTENT.md`, "Things that break"; the map tool puts them, `docs/MAPS.md`). Open: a try by hand; sounds of their own (`docs/AUDIO.md`); act 2 has none yet.
 
 ## From before
-* Groups have it too easy (a pack costs four slow players about 4 % of their health).
+* Groups had it too easy: mended for packs (`docs/CONTENT.md`, "Packs for four"). At bosses four are as they were.
 * An on-screen keyboard for the pad (names, join codes); vibration that can be switched off.
 * Act 3 (branches `act3-later`, `act3-art-later`).
 * A menu for a warden's file kept aside; new tapes for `sight`; sounds not yet heard in the game: the Reeve's own toll, `step/clapper_1`, `thing/hurdle_rattle`.

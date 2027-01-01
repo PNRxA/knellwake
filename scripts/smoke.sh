@@ -9,6 +9,7 @@
 #   scripts/smoke.sh area <key:level> [outdir]   one area, by somebody who comes there with things of that level
 #   FILM=1 FIXED=30 RES=640x360 scripts/smoke.sh tour <outdir>: every picture of the changes of map with reduced flash, for scripts/measure.py flash
 #   scripts/smoke.sh tour                from waystone to waystone through all areas: how long each way is dark, and why
+#   scripts/smoke.sh doors [outdir]      windows opened and closed by B; a shut gate says why; every door and gate of act 1, shut and open
 #   scripts/smoke.sh killed              the game is killed at six moments and begun again: nothing is lost
 #   scripts/smoke.sh broken              breaks one thing after the other on purpose: each check has to notice
 #   scripts/smoke.sh short               title, menus, bag, settings: for CI
@@ -111,6 +112,14 @@ broken)
   try mute "never heard" --smoke=solo --begin=almonry:2 --only=1 --break=mute
   keep; exit $BAD ;;
 tour) "$ROOT/scripts/play.sh" ${WALL:-3600} "$T/tour.log" --smoke=solo $([ -n "${GATES:-}" ] && echo --gates=1 || echo --tour=1) ${FILM:+--film=1 --out=$OUT} --begin=${BEGIN:-gatehouse:7} --seed=5 --shots=none ${QUALITY:+--quality=$QUALITY} --user="$T/u"; RC=$?; keep; exit $RC ;;
+doors)
+  # In the lane (a shut gate, a waystone) and in the gatehouse (stash, smith); the pictures of all doors only once.
+  RC=0
+  for B in ${BEGIN:-gatehouse:7 lych_lane:1}; do
+    "$ROOT/scripts/play.sh" ${WALL:-1500} "$T/doors_${B%:*}.log" --smoke=solo --doors=1 --begin=$B --only=1 --seed=5 --steps=6 --pad=1 --quality=${QUALITY:-2} --user="$T/${B%:*}" ${OUT:+--out=$OUT} || RC=1
+    [ $RC = 0 ] || break
+  done
+  keep; exit $RC ;;
 tapes)
   # From the areas in which these fights are; whoever plays has things of that level.
   mkdir -p "$ROOT/crates/client/tests/tapes"; BAD=0

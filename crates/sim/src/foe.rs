@@ -6,6 +6,7 @@
 
 use knell_protocol::{Act, Angle, EnemyId, EnemySnap, ServerMsg};
 
+use crate::breaks::Open;
 use crate::content::Burden;
 use crate::content::{AttackDef, FoeDef, Mind, Strike, Where};
 use crate::fair::{self, Coming, Runner, Yard};
@@ -39,6 +40,8 @@ const RUSH: f32 = 1.4;
 /// Seconds to get into reach once it is one's turn.
 const PATIENCE: f32 = 3.0;
 pub const RISE: f32 = 0.9;
+/// And whoever comes for the first time, whom nobody can strike meanwhile: quicker, or fights would take longer.
+pub const COMES: f32 = 0.8;
 /// How long a boss takes to stand up when somebody comes.
 const GETS_UP: f32 = 2.7;
 const CHANGE: f32 = 1.6;
@@ -123,6 +126,8 @@ pub struct Foe {
     think: f32,
     /// Out of reach just now.
     pub(crate) aloft: bool,
+    /// Is on its way out of the ground for the first time.
+    pub comes: bool,
     /// Attacks since it last lay down.
     bouts: u8,
     /// Has gone somewhere else with this high water.
@@ -143,6 +148,10 @@ pub struct Foe {
     boss: bool,
     /// A boss has more armour and stands more firmly before more players: so many times.
     stout: f32,
+    /// What it is worth to whoever beats it: less, if it is one of more than there would be for one alone.
+    pub worth: f32,
+    /// Seconds in a place nobody can get to.
+    pub walled: f32,
 }
 
 /// A player, as enemies see them.
@@ -194,6 +203,10 @@ pub struct Mate {
 
 /// ([`Foe::tempo`])
 const CROWDED: f32 = 0.6;
+/// The same for ordinary enemies; and so much harder is each of them thrown off its feet for each further player, or four
+/// who strike at once would never let any of them come to a blow.
+const PACKED: f32 = 0.7;
+const STEADY: f32 = 1.0;
 /// So many times as fast they get to their place in the boat.
 const SEATED: f32 = 2.2;
 /// So far beside the wind one is out of it, in radians.
@@ -205,7 +218,7 @@ pub struct Around<'a> {
     pub yard: Yard<'a>,
     pub runners: &'a [Option<Runner>; 8],
     pub ground: &'a Ground,
-    pub open: u32,
+    pub open: Open,
     pub prey: &'a [Option<Prey>; 8],
     pub flows: &'a [Option<Flow>; 8],
     pub mates: &'a [Mate],
@@ -345,8 +358,11 @@ impl Foe {
             sees: true,
             boss: d.is_boss(),
             stout: 1.0,
+            worth: 1.0,
+            walled: 0.0,
             friend: d.friend,
             aloft: false,
+            comes: false,
             bouts: 0,
             moved: false,
             soaked: 0.0,
@@ -358,12 +374,20 @@ impl Foe {
 
     pub fn begin(&mut self, act: Act, secs: f32) {
         (self.act, self.since, self.until) = (act, 0.0, secs);
+        self.comes = false;
+    }
+
+    /// Comes out of the ground, for everybody to see. Until it is there it can neither strike nor be struck.
+    pub fn come(&mut self) {
+        self.begin(Act::Rise, COMES);
+        self.comes = true;
     }
 
     /// Can't be hit.
     pub fn untouchable(&self) -> bool {
         self.friend
             || self.aloft
+            || self.comes && self.act == Act::Rise
             || matches!(self.act, Act::Hidden | Act::Change | Act::Riding)
             || self.dying.is_some()
     }
@@ -670,6 +694,8 @@ impl Foe {
             self.armour *= stout / self.stout;
             self.armour_max *= stout / self.stout;
             self.stout = stout;
+        } else {
+            self.stout = 1.0 + STEADY * players.saturating_sub(1) as f32;
         }
     }
 
@@ -680,7 +706,7 @@ impl Foe {
         if self.boss {
             1.0 + CROWDED * more as f32
         } else {
-            1.0
+            1.0 + PACKED * more as f32
         }
     }
 
@@ -1332,11 +1358,11 @@ impl Foe {
     }
 
     /// Is pushed, by a blow. (Not while it attacks: everybody has been told where that lands.)
-    pub fn push(&mut self, d: &FoeDef, ground: &Ground, open: u32, by: V2) {
+    pub fn push(&mut self, d: &FoeDef, ground: &Ground, open: Open, by: V2) {
         self.shift(d, ground, open, by * (1.0 / d.weight.max(0.5)));
     }
 
-    pub fn shift(&mut self, d: &FoeDef, ground: &Ground, open: u32, by: V2) {
+    pub fn shift(&mut self, d: &FoeDef, ground: &Ground, open: Open, by: V2) {
         if !matches!(self.act, Act::Windup | Act::Strike | Act::Riding) && d.speed > 0.0 {
             self.pos = if d.flies {
                 self.pos + by

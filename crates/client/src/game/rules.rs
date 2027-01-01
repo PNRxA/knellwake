@@ -117,7 +117,11 @@ fn all(
         out.push(Do::Go(if from_bag {
             Screen::Bag { at: 0 }
         } else {
-            Screen::Pause
+            Screen::Settings {
+                tab: 2,
+                bind: None,
+                from_title: false,
+            }
         }));
     }
     p.hints(&[(p.accept(), "On, off"), (p.back(), "Back")]);

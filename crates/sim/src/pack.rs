@@ -122,6 +122,8 @@ impl Run {
         let mut cut = 0;
         let mut there = 0;
         let mut near = false;
+        let crowd = self.crowd;
+        let mut behind = false;
         for (i, f) in self.foes.iter_mut().filter(mine).enumerate() {
             let d = &c.foes[f.def];
             let keeps = d
@@ -129,9 +131,10 @@ impl Run {
                 .iter()
                 .any(|m| matches!(m, Mind::Keep { .. } | Mind::Tend { .. }));
             let side = if i % 2 == 0 { 1.0 } else { -1.0 };
+            let cuts = !keeps && cut < cutters && d.speed >= 2.6;
             let turn = if keeps {
                 0.15 * side
-            } else if cut < cutters && d.speed >= 2.6 {
+            } else if cuts {
                 // The way back.
                 cut += 1;
                 2.3 * side
@@ -144,9 +147,12 @@ impl Run {
             let slot = area.ground.free(slot, d.radius + 0.1, self.open);
             near |= f.pos.dist(p.pos) < CLOSE || f.act == Act::Stagger;
             there += usize::from(f.pos.dist(slot) < 2.0);
+            behind |= cuts && f.pos.dist(slot) < 2.0;
             f.slot = Some(slot);
         }
-        if near || there * 10 >= n * READY {
+        // (A large pack is soon together: it waits for those who go round.)
+        let behind = behind || cut == 0 || crowd < 2;
+        if near || behind && there * 10 >= n * READY {
             return release(self);
         }
         true
@@ -241,6 +247,49 @@ impl Run {
                 self.spawn(c, g, &def.waves[0], self.crowd, false);
             }
             self.wake(c, g);
+        }
+    }
+
+    /// Whoever was thrown or shoved into a gap that no warden fits into, behind shelves or graves, comes out of it again:
+    /// nobody could ever clear that group.
+    pub(crate) fn walled_in(
+        &mut self,
+        c: &Content,
+        area: &Area,
+        dt: f32,
+        prey: &[Option<Prey>; 8],
+    ) {
+        const WAITS: f32 = 3.0;
+        for f in &mut self.foes {
+            let d = &c.foes[f.def];
+            let walks = d.speed > 0.0 && !d.flies && !d.thing && !d.is_boss();
+            let to = f
+                .target
+                .and_then(|t| Some((prey[t].as_ref()?, self.flows[t].as_ref()?)));
+            let Some((p, way)) = to.filter(|_| walks && f.awake && f.act == Act::Move) else {
+                f.walled = 0.0;
+                continue;
+            };
+            let near = p.pos.dist(f.pos) < 20.0;
+            let shut = near
+                && way.distance(f.pos).is_none()
+                && area.ground.clearance(f.pos, self.open) < c.hero.radius;
+            f.walled = if shut { f.walled + dt } else { 0.0 };
+            if f.walled < WAITS {
+                continue;
+            }
+            let around = (1..=24).flat_map(|k| {
+                (0..16).map(move |i| {
+                    V2::from_angle(i as f32 * std::f32::consts::TAU / 16.0) * (k as f32 * 0.25)
+                })
+            });
+            let mut around = around.map(|off| f.pos + off);
+            let free = around.find(|q| {
+                area.ground.clearance(*q, self.open) >= c.hero.radius && way.distance(*q).is_some()
+            });
+            if let Some(q) = free {
+                (f.pos, f.walled) = (q, 0.0);
+            }
         }
     }
 

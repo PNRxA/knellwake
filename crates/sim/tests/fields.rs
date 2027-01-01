@@ -838,7 +838,7 @@ fn act_out(
     let yard = fair::Yard {
         hero: &c.hero,
         ground,
-        open: 0,
+        open: 0.into(),
         react: fair::REACT,
     };
     let mut on: Vec<Option<Begun>> = vec![None; wants.len()];

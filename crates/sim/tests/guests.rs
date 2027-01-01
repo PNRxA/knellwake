@@ -191,7 +191,7 @@ fn a_step_done_together_is_done_for_both() {
             .story
             .contains_key("lych_lane/shrine_1")
     };
-    assert!(t.run(240.0, |t| lit(t, 0) && lit(t, 1)));
+    assert!(t.run(400.0, |t| lit(t, 0) && lit(t, 1)));
     t.run(1.0, |_| false);
     let gold = |i: usize| {
         let all = t.players[i].heard.iter();

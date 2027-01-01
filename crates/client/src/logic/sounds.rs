@@ -721,6 +721,7 @@ mod tests {
                 .unwrap(),
             include_str!("../game/mod.rs"),
             include_str!("../game/stage.rs"),
+            include_str!("../game/crafts.rs"),
             include_str!("../game/audio.rs"),
             include_str!("../game/menus.rs"),
             include_str!("../game/between.rs"),

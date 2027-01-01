@@ -1,6 +1,8 @@
 //! One figure on the stage: skinned body, weapons, cape. Poses are held on a grid of 12 drawings a second and 16 facings, the root moves every frame
 //! on the pixel grid.
 
+mod sip;
+
 use std::f32::consts::{PI, TAU};
 use std::rc::Rc;
 
@@ -1154,6 +1156,8 @@ pub struct Figure {
     lifts: f32,
     chat: f32,
     burdened: bool,
+    /// Drinks: seconds since, and for how long.
+    sips: (f32, f32),
     /// the old woman of the orchards: 1 = sits in her tree, 0 = stands before it
     perch: f32,
     /// Mother Rook: one of her roots still holds (`View` sees to it)
@@ -1281,6 +1285,7 @@ impl Figure {
                 if matches!(kind, Kind::Warden(_)) {
                     hold("bowl", Bone::Hips, Transform3D::IDENTITY);
                     hold("bowl_full", Bone::Hips, Transform3D::IDENTITY);
+                    hold("flask", Bone::HandL, sip::grip());
                 }
             }
             Kind::Pallbearer => {
@@ -1332,6 +1337,7 @@ impl Figure {
             rides: None,
             bears: false,
             burdened: false,
+            sips: (1.0, 0.0),
             perch: if matches!(kind, Kind::MotherRook | Kind::Buoyman | Kind::EelFather) {
                 1.0
             } else {
@@ -2152,6 +2158,9 @@ impl Figure {
                 }
             }
         }
+        if matches!(self.kind, Kind::Warden(_)) {
+            self.bends_to_drink();
+        }
         if self.kind == Kind::Wheelbearer {
             // his weight goes from leg to leg, the torso drags behind
             let ph = self.pose.phase(&self.assets.lib) * TAU;
@@ -2226,6 +2235,7 @@ impl Figure {
         self.gait += ((if walking { 1.0 } else { 0.0 }) - self.gait) * (1.0 - (-5.0 * dt).exp());
         self.pose.sim(dt);
         self.age += dt;
+        self.holds_flask(dt);
         self.stride(dt, out);
         // capes need every step, the others only their drawings
         self.acc += dt;

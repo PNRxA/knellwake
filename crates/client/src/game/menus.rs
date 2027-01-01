@@ -5,15 +5,19 @@ use knell_sim::loot::describe;
 use knell_sim::{Content, Hero, Place as Slotted, Slot};
 
 use super::between;
+use super::cards::{self, Beside, Look};
 use super::rules;
 use super::shelves::{self, BAR, Board, Which, head_high};
 use super::trade;
 use super::ui::Pen;
+use super::window;
 use crate::logic::bag;
 use crate::logic::buttons::{Action, Bindings, name};
 use crate::logic::fame::bells;
 use crate::logic::saves::{Character, Place, tidy_name};
 use crate::logic::settings::Settings;
+use crate::logic::skills;
+use crate::logic::tabs::{Tab, turn_names, turned};
 use crate::net::tunnel::{Line, tidy_code};
 use crate::net::{HostView, State};
 use crate::view::hud::{
@@ -39,10 +43,16 @@ pub enum Screen {
         bind: Option<Action>,
         from_title: bool,
     },
+    /// The short menu.
     Pause,
     Bag {
         /// Number of the thing whose use is asked for (pad and keys).
         at: usize,
+    },
+    /// Which slot is being filled, and whose variants are listed (0: of what is in it).
+    Skills {
+        slot: usize,
+        shown: u8,
     },
     Tree,
     /// The area one is in, as far as one has seen it; or all places together.
@@ -66,9 +76,11 @@ pub enum Screen {
         typed: String,
         from_title: bool,
     },
-    /// Whom to trade with, or whom to give this thing of the bag.
+    /// Who is here, and what one can do together.
+    Party,
+    /// Whom to give this thing of the bag.
     Friends {
-        gift: Option<usize>,
+        gift: usize,
     },
     /// The rules for selling at once; which one is being changed.
     Rules {
@@ -115,6 +127,10 @@ pub enum Do {
     Drop(usize),
     Learn(u8),
     Forget,
+    /// This skill into this slot; this variant of it; it was looked at.
+    PutSkill(usize, u8),
+    ChooseWay(u8, u8),
+    Looked(u8, u8),
     Stow(Slotted),
     Sell(Slotted),
     /// All of one rarity that is neither worn, a relic, a charm nor being traded.
@@ -189,6 +205,10 @@ pub struct Facts<'a> {
     pub tier: u8,
     /// No enemy is after us: there is time for such things.
     pub at_ease: bool,
+    /// At a waystone that is awake.
+    pub at_stone: bool,
+    /// What lies before us, while nothing else is going on.
+    pub ground: Option<&'a Item>,
     /// There is a Lilypad server.
     pub online: bool,
     pub joining: bool,
@@ -203,7 +223,11 @@ pub struct Facts<'a> {
 pub fn draw(p: &mut Pen, s: &mut Screen, f: &Facts, set: &mut Settings) -> Vec<Do> {
     let mut out = Vec::new();
     match s {
-        Screen::None => trade::request(p, f, set),
+        Screen::None => {
+            window::ground(p, f);
+            trade::request(p, f, set);
+        }
+        Screen::Party => window::party(p, f, set, &mut out),
         Screen::Friends { gift } => trade::friends(p, f, *gift, &mut out),
         Screen::Trade { pages } => trade::table(p, f, set, pages, &mut out),
         Screen::Rules { at, from_bag } => rules::screen(p, f, set, at, *from_bag, &mut out),
@@ -217,8 +241,11 @@ pub fn draw(p: &mut Pen, s: &mut Screen, f: &Facts, set: &mut Settings) -> Vec<D
             bind,
             from_title,
         } => settings(p, f, set, tab, bind, *from_title, &mut out),
-        Screen::Pause => pause(p, f, &mut out),
+        Screen::Pause => window::start(p, f, &mut out),
         Screen::Bag { at } => bag_screen(p, f, at, set, &mut out),
+        Screen::Skills { slot, shown } => {
+            super::skills::screen(p, f, set, slot, shown, &mut out);
+        }
         Screen::Tree => between::tree(p, f, &mut out),
         Screen::Map { all } => between::map(p, f, *all, &mut out),
         Screen::Diary { page } => between::diary(p, f, page, &mut out),
@@ -638,6 +665,10 @@ fn settings(
             *tab = i;
         }
     }
+    if p.ui.pages != 0 && bind.is_none() {
+        *tab = turned(*tab, p.ui.pages, TABS.len());
+        p.ui.focus = *tab;
+    }
     // (The rows are narrower than the tabs: a word and its value belong together.)
     let (x, w) = (x + 40.0, w - 80.0);
     let mut y = 76.0;
@@ -731,6 +762,9 @@ fn settings(
                 "Show a small map in the corner",
                 &mut set.corner_map,
             );
+            y += step;
+            let line = "Show an arrow to the next step";
+            changed |= p.tick(x, y, w, line, &mut set.arrow);
             for (i, (s, v)) in [
                 (
                     "Hide my IP address when hosting (slower)",
@@ -814,85 +848,13 @@ fn settings(
             Screen::Pause
         }));
     }
-    p.hints(&[(accept(p), "Choose"), (back(p), "Back")]);
-}
-
-fn pause(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
-    let w = 200.0;
-    let x = head(p, "Paused", w);
-    let alone = f.state == Some(State::Alone);
-    let away = matches!(f.state, Some(State::Away { .. } | State::Reconnecting));
-    let line = match &f.state {
-        Some(State::Alone) => "The game is paused.",
-        Some(State::Hosting) => "Your friends are still playing.",
-        Some(State::Reconnecting) => "Connection lost. Reconnecting.",
-        _ => "You are in a friend's world. The game goes on.",
-    };
-    p.text(Face::Small, x, 52.0, line, DIM);
-    let mut y = 64.0;
-    let mut b = |p: &mut Pen, s: &str| {
-        let hit = p.button(x, y, w, s);
-        y += 21.0;
-        hit
-    };
-    if b(p, "Go on") || p.ui.back {
-        out.push(Do::Play);
-    }
-    if b(p, "Bag") {
-        out.push(Do::Go(Screen::Bag { at: 0 }));
-    }
-    if f.at_ease && b(p, "Skills") {
-        out.push(Do::Go(Screen::Tree));
-    }
-    if b(p, "Map") {
-        out.push(Do::Go(Screen::Map { all: false }));
-    }
-    if b(p, "Diary") {
-        out.push(Do::Go(Screen::Diary { page: 0 }));
-    }
-    if f.online
-        && !away
-        && b(
-            p,
-            if alone {
-                "Invite friends"
-            } else {
-                "Friends here"
-            },
-        )
-    {
-        out.push(Do::Go(Screen::Invite {
-            shown: false,
-            copied: 9.0,
-        }));
-    }
-    if !f.names.is_empty() && b(p, "Trade") {
-        out.push(Do::Go(Screen::Friends { gift: None }));
-    }
-    if f.online && b(p, "Join a friend") {
-        out.push(Do::Go(Screen::Join {
-            typed: String::new(),
-            from_title: false,
-        }));
-    }
-    if away && b(p, "Leave this game") {
-        out.push(Do::Leave);
-    }
-    if b(p, "Settings") {
-        out.push(Do::Go(Screen::Settings {
-            tab: 0,
-            bind: None,
-            from_title: false,
-        }));
-    }
-    if b(p, "To the title") {
-        out.push(Do::ToTitle);
-    }
-    if b(p, "Quit") {
-        out.push(Do::Quit);
-    }
-    p.lines(x, y + 8.0, w, "Your progress is saved automatically.", DIM);
-    p.hints(&[(accept(p), "Choose"), (back(p), "Go on")]);
+    let [l, r] = turn_names(p.ui.pad);
+    p.hints(&[
+        (accept(p), "Choose"),
+        (l, ""),
+        (r, "Page"),
+        (back(p), "Back"),
+    ]);
 }
 
 /// Every kind of thing has a picture of its own, and so has every relic: `t_` and its key in `loot.json`. Where one is missing
@@ -919,246 +881,6 @@ pub fn slot_icon(s: Slot) -> &'static str {
 
 pub fn rarity_color(r: u8) -> u32 {
     [PALE, 0x8fc4e8, GOLD, GREEN, 0xe08cff][usize::from(r.min(4))]
-}
-
-/// A name in at most two lines of small letters: without its article, if it has to be.
-fn short<'a>(wide: &dyn Fn(Face, &str) -> f32, name: &'a str, w: f32) -> &'a str {
-    let long = wrapped(wide, Face::Small, name, w).len() > 2;
-    name.strip_prefix("The ").filter(|_| long).unwrap_or(name)
-}
-
-/// One line of what is said about a thing.
-struct Row {
-    face: Face,
-    /// How far below the line before.
-    down: f32,
-    right: f32,
-    text: String,
-    color: u32,
-    mark: Mark,
-}
-
-#[derive(PartialEq)]
-enum Mark {
-    None,
-    /// What a thing of this kind always has.
-    Own,
-    /// A line across, below.
-    Rule,
-}
-
-/// Lines no wider than `w`.
-fn wrapped(wide: &dyn Fn(Face, &str) -> f32, face: Face, s: &str, w: f32) -> Vec<String> {
-    let mut all = vec![String::new()];
-    for word in s.split(' ') {
-        let last = all.last_mut().expect("never empty");
-        let more = if last.is_empty() {
-            word.to_owned()
-        } else {
-            format!("{last} {word}")
-        };
-        if last.is_empty() || wide(face, &more) <= w {
-            *last = more;
-        } else {
-            all.push(word.to_owned());
-        }
-    }
-    all
-}
-
-/// All that is said about a thing in a column of this width, from the top; `large`: in larger letters.
-fn rows(
-    wide: &dyn Fn(Face, &str) -> f32,
-    c: &Content,
-    item: &Item,
-    old: Option<&Item>,
-    (w, large): (f32, bool),
-) -> Vec<Row> {
-    let loot = &c.loot;
-    let mut all = Vec::new();
-    let mut say =
-        |(face, down, step): (Face, f32, f32), right: f32, text: &str, color: u32, mark: Mark| {
-            let lines = wrapped(wide, face, text, w - right);
-            let n = lines.len();
-            let mut mark = Some(mark);
-            for (i, text) in lines.into_iter().enumerate() {
-                // (A mark stands at the first line, the rule below the last.)
-                let mine = match &mark {
-                    Some(Mark::Rule) if i + 1 < n => Mark::None,
-                    _ => mark.take().unwrap_or(Mark::None),
-                };
-                let down = if i == 0 { down } else { step };
-                all.push(Row {
-                    face,
-                    down,
-                    right,
-                    text,
-                    color,
-                    mark: mine,
-                });
-            }
-        };
-    let Some(d) = describe(loot, item) else {
-        say(
-            (Face::Small, 10.0, 11.0),
-            0.0,
-            "From another version of the game",
-            DIM,
-            Mark::None,
-        );
-        return all;
-    };
-    let (face, step) = if large {
-        (Face::Head, 16.0)
-    } else {
-        (Face::Small, 11.0)
-    };
-    let rarity = loot
-        .rarities
-        .get(usize::from(item.rarity))
-        .map_or("", |r| r.name.as_str());
-    let color = rarity_color(item.rarity);
-    say((Face::Head, 12.0, 14.0), 0.0, &d.name, color, Mark::None);
-    let kind = format!(
-        "{rarity} {}, level {}",
-        bag::slot_name(d.slot).to_lowercase(),
-        item.level
-    );
-    say((face, 12.0, step), 0.0, &kind, DIM, Mark::Rule);
-    // The sum of each, as in the comparison below; what a thing of this kind always has comes first and has a mark.
-    for (i, (s, v)) in bag::sums(&d).into_iter().enumerate() {
-        let (down, c, mark) = if i == 0 {
-            (19.0, BONE, Mark::Own)
-        } else {
-            (step, PALE, Mark::None)
-        };
-        say((face, down, step), 6.0, &bag::stat_line(s, v), c, mark);
-    }
-    if let Some(t) = &d.text {
-        say((face, step + 2.0, step), 0.0, t, color, Mark::None);
-    }
-    if let Some(o) = old.and_then(|i| describe(loot, i)) {
-        say(
-            (face, step + 4.0, step),
-            0.0,
-            &format!("Instead of {}", o.name),
-            DIM,
-            Mark::None,
-        );
-        let changes = bag::compare(&d, Some(&o));
-        if changes.is_empty() {
-            say((face, step, step), 6.0, "just the same", DIM, Mark::None);
-        }
-        for (s, v) in changes {
-            let c = if v > 0.0 { GREEN } else { HOT };
-            say(
-                (face, step, step),
-                6.0,
-                &bag::change_line(s, v),
-                c,
-                Mark::None,
-            );
-        }
-    }
-    all
-}
-
-/// The same in as few lines as it needs, for where there is little room.
-fn close(
-    wide: &dyn Fn(Face, &str) -> f32,
-    c: &Content,
-    item: &Item,
-    old: Option<&Item>,
-    w: f32,
-) -> Vec<Row> {
-    let Some(d) = describe(&c.loot, item) else {
-        return rows(wide, c, item, None, (w, false));
-    };
-    let mut all: Vec<Row> = Vec::new();
-    let mut line = |right: f32, text: &str, color, mark| {
-        let mut mark = Some(mark);
-        for text in wrapped(wide, Face::Small, text, w - right) {
-            all.push(Row {
-                face: Face::Small,
-                down: 9.0,
-                right,
-                text,
-                color,
-                mark: mark.take().unwrap_or(Mark::None),
-            });
-        }
-    };
-    let color = rarity_color(item.rarity);
-    line(0.0, &d.name, color, Mark::None);
-    let kind = format!("{}, level {}", bag::slot_name(d.slot), item.level);
-    line(0.0, &kind, DIM, Mark::None);
-    let has: Vec<_> = bag::sums(&d)
-        .into_iter()
-        .map(|(s, v)| bag::stat_line(s, v))
-        .collect();
-    line(6.0, &has.join(", "), PALE, Mark::Own);
-    if let Some(t) = &d.text {
-        line(0.0, t, color, Mark::None);
-    }
-    let Some(o) = old.and_then(|i| describe(&c.loot, i)) else {
-        return all;
-    };
-    line(0.0, "Against yours:", DIM, Mark::None);
-    let changes = bag::compare(&d, Some(&o));
-    if changes.is_empty() {
-        line(6.0, "just the same", DIM, Mark::None);
-    }
-    for (gain, color) in [(true, GREEN), (false, HOT)] {
-        let mine = changes.iter().filter(|x| (x.1 > 0.0) == gain);
-        let mine: Vec<_> = mine.map(|(s, v)| bag::change_line(*s, *v)).collect();
-        if !mine.is_empty() {
-            line(6.0, &mine.join(", "), color, Mark::None);
-        }
-    }
-    all
-}
-
-/// What there is room for in a column so wide and high: in large letters if one sits far away, in small ones, or close together.
-fn told(
-    wide: &dyn Fn(Face, &str) -> f32,
-    c: &Content,
-    item: &Item,
-    old: Option<&Item>,
-    (w, high, far): (f32, f32, bool),
-) -> Vec<Row> {
-    let fits = |all: &Vec<Row>| all.iter().map(|r| r.down).sum::<f32>() <= high;
-    let large = (far && w > 170.0).then(|| rows(wide, c, item, old, (w, true)));
-    let plain = || Some(rows(wide, c, item, old, (w, false))).filter(fits);
-    large
-        .filter(fits)
-        .or_else(plain)
-        // (In the smallest window the comparison is left to the bag, where there is more room.)
-        .or_else(|| Some(close(wide, c, item, old, w)).filter(fits))
-        .unwrap_or_else(|| close(wide, c, item, None, w))
-}
-
-/// Name, kind and values of a thing; against what is worn, if that is another one.
-pub fn sheet(
-    p: &mut Pen,
-    f: &Facts,
-    x: f32,
-    y: f32,
-    (w, high): (f32, f32),
-    item: &knell_protocol::Item,
-    against: Option<&knell_protocol::Item>,
-) {
-    let how = (w, high, p.w >= 900.0);
-    let all = told(&|f, s| p.width(f, s), f.content, item, against, how);
-    let mut at = y;
-    for r in all {
-        at += r.down;
-        p.text(r.face, x + r.right, at, &r.text, r.color);
-        match r.mark {
-            Mark::Own => p.fill(x, at - 5.0, 3.0, 3.0, GOLD, 1.0),
-            Mark::Rule => p.fill(x, at + 6.0, w, 1.0, BRASS, 1.0),
-            Mark::None => {}
-        }
-    }
 }
 
 /// A button for each rarity of which there is a heap in the bag, `wide` apart and so many in a row. Asks before it does anything.
@@ -1245,7 +967,11 @@ pub fn size(w: f32, h: f32) -> Size {
     }
 }
 
-/// How the bag is laid out: who wears it, what they wear, what they carry; what is left is for the thing looked at.
+/// Where the things of a tab begin, below the row of tabs and one more line.
+const TOP: f32 = 60.0;
+
+/// How the bag is laid out: who wears it, what they wear, what they carry; what is left is for the thing looked at and what it is held
+/// against.
 pub struct Plan {
     pub figure: f32,
     pub worn: f32,
@@ -1256,28 +982,34 @@ pub struct Plan {
     pub size: Size,
     pub cols: usize,
     pub rows: usize,
+    /// x from the left edge, y, width and height of both cards.
+    pub cards: [f32; 4],
 }
 
 pub fn bag_plan(w: f32, h: f32) -> Plan {
     let z = size(w, h);
     let (figure, worn, cell, cols, high) = match (z.zoom > 1.0, z.wide > 600.0) {
-        (true, _) => (222.0, 172.0, 46.0, 6, 424.0),
-        (_, true) => (138.0, 108.0, 24.0, 8, 262.0),
-        _ => (0.0, 118.0, 24.0, 6, 184.0),
+        (true, _) => (200.0, 56.0, 46.0, 6, 424.0),
+        (_, true) => (134.0, 34.0, 24.0, 7, 250.0),
+        _ => (0.0, 34.0, 24.0, 6, 182.0),
     };
     let head = head_high(cell * cols as f32 - 2.0);
     // (Below them there is always room for a line or three about oneself.)
     let mine = if z.wide > 600.0 { 42.0 } else { 20.0 };
     let rows = ((high - mine - 9.0 - head) / cell).floor();
+    let carried = cell * cols as f32 + 8.0 + BAR;
+    let gap = if figure > 0.0 { 8.0 } else { 0.0 };
+    let from = figure + gap + worn + 8.0 + carried + 8.0;
     Plan {
         figure,
         worn,
-        carried: cell * cols as f32 + 8.0 + BAR,
+        carried,
         high,
         things: rows * cell + 9.0 + head,
         size: Size { cell, ..z },
         cols,
         rows: rows as usize,
+        cards: [from, TOP, z.wide - from, high],
     }
 }
 
@@ -1289,27 +1021,112 @@ pub struct Store {
     pub rows: usize,
     /// From the one to the other.
     pub apart: f32,
-    pub told: f32,
+    pub cards: [f32; 4],
 }
 
 pub fn store_plan(w: f32, h: f32) -> Store {
     let z = size(w, h);
     let (wide, cell, cols) = match (z.zoom > 1.0, z.wide > 600.0) {
-        (true, _) => ((w - 40.0).min(1000.0), 46.0, 8),
-        (_, true) => ((w - 40.0).min(700.0), 24.0, 8),
-        _ => (452.0, 24.0, 6),
+        (true, _) => ((w - 40.0).min(1000.0), 46.0, 6),
+        (_, true) => ((w - 40.0).min(700.0), 24.0, 7),
+        _ => (452.0, 24.0, 5),
     };
     let grid = cell * cols as f32 - 2.0;
     let apart = grid + BAR + 8.0;
     // (Above: title, pages, order. Below: selling all, and the edge.)
-    let rows = ((h - 22.0 - 24.0 - 84.0 - head_high(grid)) / cell).floor();
+    let rows = ((h - 22.0 - 24.0 - 84.0 - head_high(grid)) / cell)
+        .floor()
+        .max(3.0);
+    let below = 80.0 + head_high(grid) + rows * cell + 4.0;
+    let from = 2.0 * apart;
     Store {
         wide,
         size: Size { cell, ..z },
         cols,
-        rows: rows.max(3.0) as usize,
+        rows: rows as usize,
         apart,
-        told: wide - 2.0 * apart,
+        cards: [from, 66.0, wide - from, (h - 31.0).max(below) - 66.0],
+    }
+}
+
+/// How the smith's page is laid out: beside the things the cards, and beside them what the smith can do. In the smallest window the
+/// cards lie over that, as long as one looks at a thing that has not been chosen.
+pub struct Forge {
+    pub cards: [f32; 4],
+    pub panel: [f32; 4],
+    pub over: bool,
+}
+
+pub fn smith_plan(w: f32, h: f32) -> Forge {
+    let wide = store_plan(w, h).wide.max(456.0);
+    let (from, high) = (176.0, h - 70.0 - 30.0);
+    let whole = [from, 70.0, wide - from, high];
+    if wide < 590.0 {
+        return Forge {
+            cards: whole,
+            panel: whole,
+            over: true,
+        };
+    }
+    let panel = ((wide - from) * 0.4).round();
+    Forge {
+        cards: [from, 70.0, wide - from - panel - 8.0, high],
+        panel: [wide - panel, 70.0, panel, high],
+        over: false,
+    }
+}
+
+/// How the table of a trade is laid out: two columns, and the cards beside them; in the smallest window over the other column.
+pub struct Table {
+    pub size: Size,
+    /// How wide a column is.
+    pub col: f32,
+    /// From one column to the next.
+    pub apart: f32,
+    /// How many rows of the bag there are.
+    pub rows: usize,
+    pub top: f32,
+    pub high: f32,
+}
+
+pub fn trade_plan(w: f32, h: f32) -> Table {
+    let z = size(w, h);
+    let cell = if z.zoom == 1.0 && z.wide > 600.0 {
+        28.0
+    } else {
+        z.cell
+    };
+    let size = Size { cell, ..z };
+    let col = cell * 6.0 - 2.0;
+    let rows = if h < 300.0 { 2 } else { 3 };
+    // From above: what one gives (two rows), the gold, the bag.
+    let high = 16.0 + cell * 2.0 + 40.0 + 16.0 + head_high(col) + cell * rows as f32;
+    Table {
+        size,
+        col,
+        apart: col + 12.0,
+        rows,
+        top: 44.0,
+        high,
+    }
+}
+
+impl Table {
+    /// Where the cards lie; `mine`: one looks at something in one's own column.
+    pub fn cards(&self, mine: bool) -> [f32; 4] {
+        let side = 2.0 * self.apart;
+        let left = self.size.wide - side;
+        if left >= 230.0 {
+            return [side, self.top, left, self.high - 4.0];
+        }
+        // (Beside one's own things, or below theirs: what lies under the cards is for afterwards.)
+        let down = if mine {
+            0.0
+        } else {
+            16.0 + self.size.cell * 2.0
+        };
+        let wide = self.size.wide - self.apart;
+        [self.apart, self.top + down, wide, self.high - 4.0 - down]
     }
 }
 
@@ -1335,27 +1152,25 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &mut Settings, out: &
     };
     let z = size(p.w, p.h);
     let big = z.zoom > 1.0;
-    // Who wears all this, what they wear, what they carry, and the thing looked at.
+    // Who wears all this, what they wear, what they carry, and the thing looked at beside what is worn.
     let plan = bag_plan(p.w, p.h);
     let (fw, ww, high) = (plan.figure, plan.worn, plan.high);
-    let w = z.wide;
-    let top = 48.0;
-    let x = head_of(p, "Bag", w, (top + high + 22.0).min(p.h - 36.0));
-    if p.button(x + 46.0, 21.0, 70.0, "Auto-sell") {
+    let (x, w) = window::frame(p, Tab::Bag, out);
+    let top = TOP;
+    if p.button(x + w - 70.0, 17.0, 70.0, "Auto-sell") {
         out.push(Do::Go(Screen::Rules {
             at: None,
             from_bag: true,
         }));
     }
     let heaped = p.ui.shelves.heaps(f, hero, set);
-    let n = heaped.iter().filter(|h| h.0 > 1).count();
-    if n > 0 {
-        let step = if z.wide > 600.0 { 82.0 } else { 66.0 };
-        let hx = x + w - step * n as f32 + 4.0;
+    if heaped.iter().any(|h| h.0 > 1) {
         let s = "Drop all";
         let sw = p.width(Face::Small, s);
-        p.text(Face::Small, hx - sw - 8.0, 32.0, s, DIM);
-        out.extend(heaps(p, f, hero, (hx, 21.0), (9, step), set, false));
+        p.text(Face::Small, x, 50.0, s, DIM);
+        let step = if z.wide > 600.0 { 82.0 } else { 66.0 };
+        let from = x + sw + 8.0;
+        out.extend(heaps(p, f, hero, (from, 39.0), (9, step), set, false));
     }
     let gap = if fw > 0.0 { 8.0 } else { 0.0 };
     if let Some(at) = f.figure.filter(|_| fw > 0.0) {
@@ -1369,62 +1184,32 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &mut Settings, out: &
             godot::prelude::Vector2::new(at.x + (past.abs() - room).max(0.0) * past.signum(), at.y);
         p.picture(x + 1.0, top + 1.0, fw - 2.0, high - 2.0, at, zoom);
     }
-    // worn
+    // worn (its name stands on its card)
     let wx = x + fw + gap;
     p.plate(wx, top, ww, high, EDGE);
     let mut shown = None;
-    let row = ((high - 6.0) / bag::SLOTS.len() as f32).floor();
+    let row = ((high - 8.0) / bag::SLOTS.len() as f32).floor();
     for (i, s) in bag::SLOTS.iter().enumerate() {
         let y = top + 5.0 + row * i as f32;
         let item = bag::worn(f.content, hero, *s);
-        let h = p.spot(wx + 5.0, y, ww - 10.0, row - 3.0);
+        let h = p.spot(
+            wx + 6.0,
+            y,
+            z.cell.min(ww - 10.0) - 2.0,
+            z.cell.min(ww - 10.0) - 2.0,
+        );
+        p.ui.names[h.index] = format!("worn {i}");
         let c = item.as_ref().map_or(0x2a3348, |i| rarity_color(i.rarity));
         let icon = item.as_ref().map(|i| item_icon(p.hud, f.content, i));
         let icon = icon.as_deref().unwrap_or(slot_icon(*s));
-        place(p, wx + 5.0, y, z, Some((icon, c)), h.on);
+        let cell = z.cell.min(ww - 10.0);
+        place(p, wx + 6.0, y, Size { cell, ..z }, Some((icon, c)), h.on);
         if item.is_none() {
-            let side = z.cell - 4.0;
-            p.fill(wx + 6.0, y + 1.0, side, side, PANEL, 0.72);
+            let side = cell - 4.0;
+            p.fill(wx + 7.0, y + 1.0, side, side, PANEL, 0.72);
         }
-        let known = item.as_ref().and_then(|i| describe(&f.content.loot, i));
-        let tx = wx + z.cell + 8.0;
-        let c = c.max(0x4a5468);
-        p.text(
-            Face::Small,
-            tx,
-            y + 10.0,
-            bag::slot_name(*s),
-            if h.on { BONE } else { DIM },
-        );
-        let base = item.as_ref().filter(|_| known.is_some()).and_then(|i| {
-            let all = &f.content.loot.bases;
-            all.iter().find(|b| b.id == i.base)
-        });
-        // (A relic has a name of its own.)
-        let own = known
-            .as_ref()
-            .filter(|_| item.as_ref().is_some_and(|i| i.relic > 0));
-        let below = own
-            .map(|d| d.name.as_str())
-            .or(base.map(|b| b.name.as_str()))
-            .unwrap_or("nothing");
-        let (face, down) = if big {
-            (Face::Head, 27.0)
-        } else {
-            (Face::Small, 21.0)
-        };
-        // (A long name in smaller letters, and in two lines if it has to be.)
-        let wide = wx + ww - 4.0 - tx;
-        let below = short(&|f, s| p.width(f, s), below, wide);
-        if p.width(face, below) <= wide {
-            p.text(face, tx, y + down, below, c);
-        } else {
-            p.lines_of((Face::Small, 9.0), (tx, y + down - 3.0, wide), below, c);
-        }
-        if h.on
-            && let Some(i) = item
-        {
-            shown = Some((i, None));
+        if h.on {
+            shown = Some((item, None, *s));
         }
         if h.hit {
             out.push(Do::TakeOff(*s));
@@ -1459,10 +1244,8 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &mut Settings, out: &
         let slot = describe(&f.content.loot, item).map(|d| d.slot);
         let away = lies.get(i).copied().unwrap_or(false);
         *at = i;
-        shown = Some((
-            item.clone(),
-            slot.and_then(|s| bag::worn(f.content, hero, s)),
-        ));
+        let old = slot.and_then(|s| bag::worn(f.content, hero, s));
+        shown = Some((old, Some(item), slot.unwrap_or(Slot::Weapon)));
         if p.ui.other && !away {
             out.push(Do::Drop(i));
         }
@@ -1470,7 +1253,7 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &mut Settings, out: &
             match f.names.as_slice() {
                 [] => {}
                 [one] => out.push(Do::Give(one.0, i)),
-                _ => out.push(Do::Go(Screen::Friends { gift: Some(i) })),
+                _ => out.push(Do::Go(Screen::Friends { gift: i })),
             }
         }
         if chosen.hit && !away {
@@ -1502,43 +1285,58 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &mut Settings, out: &
             p.text(Face::Small, x, y, s, PALE);
         }
     }
-    // the thing looked at
-    let dx = gx + gw + 8.0;
-    let dw = x + w - dx;
-    p.plate(dx, top, dw, high, EDGE);
+    // the thing looked at, and what is worn there
+    let [dx, dy, dw, dh] = plan.cards;
+    let at = [x + dx, dy, dw, dh];
+    let nothing = |p: &mut Pen, s: &str| {
+        p.plate(at[0], dy, dw, dh, EDGE);
+        p.lines(at[0] + 9.0, dy + 18.0, dw - 18.0, s, DIM);
+    };
+    let roomy = p.w >= 600.0;
+    // (A thing that is about a skill nobody uses now says so, where there is room for it.)
+    let idle = |i: &Item| {
+        let s = skills::idle_thing(f.content, &hero.save, i).filter(|_| roomy);
+        s.map(|s| (s, DIM))
+    };
     match &shown {
-        Some((i, old)) => sheet(
-            p,
-            f,
-            dx + 9.0,
-            top + 6.0,
-            (dw - 16.0, high - 10.0),
-            i,
-            old.as_ref(),
-        ),
-        None => {
-            let t = if hero.save.pack.is_empty() {
-                "Empty. Loot is marked by a column of light."
-            } else {
-                "Select an item to see its details."
+        Some((old, Some(item), _)) => {
+            let l = Look {
+                item,
+                beside: Beside::Worn(old.as_ref()),
+                says: "In the bag",
+                foot: idle(item),
             };
-            p.lines(dx + 9.0, top + 18.0, dw - 18.0, t, DIM);
+            cards::draw(p, f.content, &l, at, true);
         }
+        Some((Some(item), None, s)) => {
+            let l = Look {
+                item,
+                beside: Beside::Itself,
+                says: bag::slot_name(*s),
+                foot: idle(item),
+            };
+            cards::draw(p, f.content, &l, at, true);
+        }
+        Some((None, None, s)) => {
+            let s = format!("{}: nothing worn.", bag::slot_name(*s));
+            nothing(p, &s);
+        }
+        None if hero.save.pack.is_empty() => {
+            nothing(p, "Empty. Loot is marked by a column of light.");
+        }
+        None => nothing(p, "Select an item to see its details."),
     }
-    if p.ui.back {
-        out.push(Do::Play);
-    }
-    let k = set
-        .keys
-        .of(Action::Bag, p.ui.pad)
-        .map_or(String::new(), name);
-    let b = if p.ui.pad { "A" } else { "LMB" };
-    let mut all = vec![(b, "Put on, take off"), ("X", "Drop")];
+    let a = if p.ui.pad { "A" } else { "LMB" };
+    let does = match &shown {
+        Some((_, Some(_), _)) => "Put on",
+        _ => "Take off",
+    };
+    let mut all = vec![(a, does), ("X", "Drop")];
     if let Some(to) = &to {
         all.push((if p.ui.pad { "Y" } else { "G" }, to));
     }
     all.extend(shelves::hints(p.ui.pad));
-    all.push((&k, "Close"));
+    all.push((p.back(), "Close"));
     p.hints(&all);
     aside(p, f, hero, (x, top + high + 2.0, w), out);
 }
@@ -1770,12 +1568,12 @@ fn join(
 }
 
 #[cfg(test)]
-mod tests {
+pub mod tests {
     use super::*;
     use knell_protocol::Affix;
 
     /// How wide the letters of the game are.
-    fn letters() -> impl Fn(Face, &str) -> f32 {
+    pub fn letters() -> impl Fn(Face, &str) -> f32 {
         let all = include_str!("../../../../godot/assets/gen/font.json");
         let all: serde_json::Value = serde_json::from_str(all).unwrap();
         move |f, s| {
@@ -1790,7 +1588,7 @@ mod tests {
     }
 
     /// Of every kind and rarity one with as many properties and as high numbers as there can be, and every relic.
-    fn things(c: &Content) -> Vec<Item> {
+    pub fn things(c: &Content) -> Vec<Item> {
         let mut all = Vec::new();
         for b in &c.loot.bases {
             let of = |rarity: u8, relic: u8, n: usize| {
@@ -1826,78 +1624,40 @@ mod tests {
     }
 
     #[test]
-    fn all_that_is_said_about_a_thing_has_room() {
-        let c = Content::game().unwrap();
-        let wide = letters();
-        let all = things(&c);
-        // The columns there are, how high they are, and whether something is compared there.
-        let mut places = Vec::new();
+    fn as_many_things_are_seen_as_there_is_room_for() {
         for (w, h) in [
             (480.0, 270.0),
             (640.0, 360.0),
             (800.0, 450.0),
             (960.0, 540.0),
         ] {
-            let (bag, store, z) = (bag_plan(w, h), store_plan(w, h), size(w, h));
-            let gap = if bag.figure > 0.0 { 8.0 } else { 0.0 };
-            let left = z.wide - bag.figure - gap - bag.worn - bag.carried - 16.0;
-            let big = w >= 900.0;
-            places.push(("bag", left - 16.0, bag.high - 10.0, big));
-            let below =
-                80.0 + head_high(store.apart - BAR - 8.0) + store.rows as f32 * store.size.cell;
-            places.push((
-                "stash",
-                store.told - 14.0,
-                (h - 30.0).max(below) - 92.0,
-                big,
-            ));
-            // As many as there is room for.
+            let (bag, store) = (bag_plan(w, h), store_plan(w, h));
             let shown = (bag.cols * bag.rows, store.cols * store.rows);
             let least = if w < 600.0 { (24, 18) } else { (42, 48) };
             assert!(shown.0 >= least.0 && shown.1 >= least.1, "{w}: {shown:?}");
-        }
-        let mut bad = std::collections::BTreeMap::new();
-        for (name, w, high, large) in places {
-            for i in &all {
-                let slot = describe(&c.loot, i).unwrap().slot;
-                let other = |o: &&Item| describe(&c.loot, o).unwrap().slot == slot;
-                let old = all.iter().rfind(other);
-                let rows = told(&wide, &c, i, old, (w, high, large));
-                for r in &rows {
-                    assert!(wide(r.face, &r.text) + r.right <= w, "{name}: {}", r.text);
-                }
-                let tall: f32 = rows.iter().map(|r| r.down).sum();
-                if tall > high {
-                    let n = describe(&c.loot, i).unwrap().name;
-                    let e = bad.entry(name).or_insert((0, 0.0, String::new()));
-                    e.0 += 1;
-                    if tall > e.1 {
-                        (e.1, e.2) = (tall, n);
-                    }
-                }
+            // The cards lie beside the things, not over them, and nothing goes over the edge.
+            assert!(
+                bag.cards[0] + bag.cards[2] <= size(w, h).wide
+                    && bag.cards[1] + bag.cards[3] <= h - 24.0
+            );
+            assert!(
+                store.cards[0] >= 2.0 * store.apart && store.cards[1] + store.cards[3] <= h - 20.0
+            );
+            let forge = smith_plan(w, h);
+            assert!(forge.cards[0] >= 6.0 * 27.0 + BAR && forge.cards[2] > 230.0);
+            let table = trade_plan(w, h);
+            assert!(table.top + table.high < h - 18.0, "{w}: {}", table.high);
+            for mine in [true, false] {
+                let [x, y, wide, high] = table.cards(mine);
+                assert!(x + wide <= table.size.wide && y + high <= table.top + table.high);
+                // What one is looking at is never below them.
+                assert!(x >= table.apart, "{w}");
+                let theirs = table.top + 14.0 + 2.0 * table.size.cell;
+                assert!(mine || x >= 2.0 * table.apart || y >= theirs, "{w}");
             }
         }
-        assert!(bad.is_empty(), "too tall: {bad:?} of {}", all.len());
     }
 
-    #[test]
-    fn a_name_has_room_beside_its_picture() {
-        let c = Content::game().unwrap();
-        let wide = letters();
-        let relics = c.loot.relics.iter().map(|r| &r.name);
-        for n in c.loot.bases.iter().map(|b| &b.name).chain(relics) {
-            // (What is left of the box of what is worn, in each of the three sizes.)
-            for w in [
-                118.0 - 24.0 - 12.0,
-                108.0 - 32.0 - 12.0,
-                172.0 - 46.0 - 12.0,
-            ] {
-                let lines = wrapped(&wide, Face::Small, short(&wide, n, w), w);
-                let fits = lines.iter().all(|l| wide(Face::Small, l) <= w);
-                assert!(fits && lines.len() < 3, "{n} in {w}: {lines:?}");
-            }
-        }
-    }
     #[test]
     fn the_line_above_the_things_has_room_for_every_order() {
         use crate::logic::shelf::{ORDERS, Sorting};
@@ -1907,7 +1667,7 @@ mod tests {
         for (w, h) in [(480.0, 270.0), (640.0, 360.0), (960.0, 540.0)] {
             let plans = [bag_plan(w, h).size.cell * bag_plan(w, h).cols as f32];
             let store = store_plan(w, h);
-            let trade = size(w, h).cell * 6.0;
+            let trade = trade_plan(w, h).size.cell * 6.0;
             for wide in [
                 plans[0],
                 store.size.cell * store.cols as f32,

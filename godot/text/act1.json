@@ -29,6 +29,7 @@
   "tamsin_meets": {"who": "Tamsin Vane", "text": "You're the bell I heard. It's cracked. Don't look at me like that, I collect cracked things."},
   "tamsin_work": {"who": "Tamsin Vane", "text": "Bring me what you take off them and I'll make it hit harder. I don't do pretty."},
   "tamsin_iron": {"who": "Tamsin Vane", "text": "The inner gate wants a key nobody has. I can cut one, if somebody brings me the kettle iron out of that oven while it still glows. Run. Cold iron is just a stick."},
+  "shut_almonry_iron": {"who": "", "text": "Locked. Tamsin Vane can cut a key for it"},
   "tamsin_iron_late": {"who": "Tamsin Vane", "text": "Cold. Lovely stick. The oven's still going; get another."},
   "tamsin_gate": {"who": "Tamsin Vane", "text": "Ugly, and it turns. Best thing I've made all winter."},
   "osk_room": {"who": "Brother Osk", "text": "One room, one fire, one kettle. I have slept in abbeys with less. The stair creaks on the fourth step, so we shall hear them."},

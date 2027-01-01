@@ -813,7 +813,7 @@ impl KnellDemo {
                 let face = self.num("face", 0.35);
                 v.cut_to(p);
                 self.stage = Some(match self.args.get("bodies") {
-                    // `--bodies=stand`, run, walk or strike: the two bodies side by side
+                    // `--bodies=stand`, run, walk, strike or sip: the two bodies side by side
                     Some(x) if x == "heads" => {
                         let body = self.num("body", 0.0) as u8;
                         super::demo_harvest::heads(
@@ -1331,6 +1331,16 @@ impl KnellDemo {
                 view.fx.barrel_end(1, true);
             }
         }
+        // everything that breaks nearby does, after so many seconds: --smash=1
+        if let Some(at) = self.args.get("smash").and_then(|a| a.parse::<f32>().ok())
+            && t >= at
+            && t - dt < at
+        {
+            let c = view.middle();
+            if let Some(a) = &mut view.area {
+                a.smash(&mut view.fx, c, 9.0);
+            }
+        }
         // --stops=12:40,24:40: half a second at each place, to see what a road looks like
         if let Some(all) = self.args.get("stops") {
             let i = (t / 0.5) as usize;
@@ -1441,6 +1451,7 @@ impl KnellDemo {
                 }
                 h.talk = Some(super::talk::Talk {
                     who: s.actors.get(i).map(|a| a.id),
+                    face: ["osk", "tamsin", "penny", "dog"][i.min(3)].into(),
                     name: name.into(),
                     text: text.into(),
                     hint: "E  go on".into(),

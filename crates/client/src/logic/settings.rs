@@ -33,6 +33,8 @@ pub struct Settings {
     pub numbers: bool,
     /// The small map in the corner.
     pub corner_map: bool,
+    /// The arrow to the next step, and the mark over its place.
+    pub arrow: bool,
     /// -1 smaller, 0, 1 larger
     pub ui: i8,
     /// Nobody in our world sees anybody's internet address.
@@ -69,6 +71,7 @@ impl Default for Settings {
             outline: false,
             numbers: true,
             corner_map: true,
+            arrow: true,
             ui: 0,
             hide_hosting: false,
             hide_joining: false,

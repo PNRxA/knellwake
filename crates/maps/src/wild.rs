@@ -45,6 +45,10 @@ pub struct Wild {
     pub size: V2,
     /// The first one is where one comes in.
     pub places: Vec<PlaceDef>,
+    /// Places that are built anew when everything else lies where it lies: by the place's key, the
+    /// piece that takes over. Nothing else of the map moves.
+    #[serde(default)]
+    pub rebuilt: Map<String, Value>,
     /// How much there is of each kind of mass.
     pub masses: Map<String, Value>,
     pub packs: Vec<Pack>,
@@ -92,6 +96,8 @@ pub struct Wild {
     pub ways: Vec<WayOut>,
     /// What the ground is made of: the kind that covers all, and that of the trodden ways.
     pub ground: [String; 2],
+    /// What can be broken here, and how much of it there is where one fights.
+    pub breaks: Option<crate::breaks::Breaks>,
     /// Things that stand close together, as text (`godot/stones/<map>.json`): for the recipe's own
     /// seed only.
     #[serde(skip)]
@@ -991,9 +997,7 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
             .get(n)
             .ok_or(format!("{}: no place for the way to {}", w.court, w.to))?;
         let p = land.places[i].at(v2(x, z));
-        exits.push(json!({
-            "at": [short(p.x), short(p.z), short(radius)], "to": w.to, "arrive": at(w.arrive), "after": w.after
-        }));
+        exits.push(w.exit(json!([short(p.x), short(p.z), short(radius)])));
     }
     let ways: Vec<Value> = fires
         .iter()
@@ -1092,6 +1096,21 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
         let props = out.entry("props").or_insert_with(|| json!([]));
         props.as_array_mut().ok_or("props")?.extend(new);
     }
+    for (key, new) in &r.rebuilt {
+        let i = r.places.iter().position(|p| p.key == *key);
+        let i = i.ok_or(format!("rebuilt: where is {key}?"))?;
+        let new = pieces.iter().find(|p| new == p.key.as_str());
+        let new = new.ok_or(format!("rebuilt: {key} as what?"))?;
+        placed[i]["key"] = json!(new.key);
+        let (old, put) = (sites[i].piece, &land.places[i]);
+        rebuild(old, new, put, [&mut out, &mut art, &mut features])?;
+    }
+    if !r.rebuilt.is_empty() {
+        still_free(&out)?;
+    }
+    if let Some(b) = &r.breaks {
+        crate::breaks::furnish(&mut out, b, &way, seed)?;
+    }
     let mut looks = Map::new();
     looks.insert("title".into(), json!(r.name));
     looks.insert("seed".into(), json!(seed));
@@ -1109,6 +1128,75 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
         art: Value::Object(looks),
     };
     Ok((made, Laid { land, way }))
+}
+
+/// Takes away all that one piece has brought, and puts down another in the same place.
+fn rebuild(
+    old: &Piece,
+    new: &Piece,
+    put: &Put,
+    [area, art, features]: [&mut Map<String, Value>; 3],
+) -> Result<(), Fault> {
+    let ((gone, mut looks), (a, mut more)) = (old.placed(put)?, new.placed(put)?);
+    let less = |of: &mut Map<String, Value>, gone: &Map<String, Value>| {
+        for (k, all) in gone {
+            let Some(of) = of.get_mut(k).and_then(Value::as_array_mut) else {
+                continue;
+            };
+            for g in all.as_array().into_iter().flatten() {
+                if let Some(i) = of.iter().position(|v| v == g) {
+                    of.remove(i);
+                }
+            }
+        }
+    };
+    if let Some(Value::Object(f)) = looks.remove("features") {
+        less(features, &f);
+    }
+    if let Some(Value::Object(f)) = more.remove("features") {
+        append(features, f);
+    }
+    less(area, &gone);
+    less(art, &looks);
+    append(area, a);
+    append(art, more);
+    Ok(())
+}
+
+/// Whoever stood somewhere, and whatever lay there, still has room.
+fn still_free(area: &Map<String, Value>) -> Result<(), Fault> {
+    let def: AreaDef = serde_json::from_value(Value::Object(area.clone()))
+        .map_err(|e| format!("what is rebuilt makes no area: {e}"))?;
+    let ground = Ground::new(&def);
+    let flow = ground.flow(def.start, u32::MAX, 4000.0);
+    // (What names a spot, wherever it is written.)
+    fn spots(v: &Value, all: &mut Vec<V2>) {
+        let one = |v: &Value| -> Option<V2> { serde_json::from_value(v.clone()).ok() };
+        match v {
+            Value::Object(o) => {
+                for (k, v) in o {
+                    match k.as_str() {
+                        "at" | "to" | "rest" if one(v).is_some() => all.extend(one(v)),
+                        "points" | "walks" => {
+                            all.extend(v.as_array().into_iter().flatten().filter_map(one));
+                        }
+                        _ => spots(v, all),
+                    }
+                }
+            }
+            Value::Array(a) => a.iter().for_each(|v| spots(v, all)),
+            _ => {}
+        }
+    }
+    let mut all = vec![];
+    for k in ["groups", "finds", "events", "people", "waypoints"] {
+        spots(area.get(k).unwrap_or(&Value::Null), &mut all);
+    }
+    let shut = |p: &&V2| ground.clearance(**p, u32::MAX) < 0.5 || flow.distance(**p).is_none();
+    match all.iter().find(shut) {
+        Some(p) => Err(format!("rebuilt over {}, {}", p.x, p.z)),
+        None => Ok(()),
+    }
 }
 
 /// Whether this is inside of a place that is shut.

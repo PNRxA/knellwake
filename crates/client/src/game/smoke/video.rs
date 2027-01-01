@@ -2,6 +2,8 @@
 //! of what the bot plays, and black for the rest; `f4-60`: counted from when a friend is there, `b0-30`: from when the boss gets up;
 //! `m0-20`: from when the barn burns.
 //! With an empty list nothing is drawn, and the log says second by second what happens: whoever plays alone plays the same again.
+//! `--walk=32,120;36,106`: when the packs near these places are done, whoever plays only walks from one to the next, for a look at a place.
+//! `--smash=1`: and strikes everything that breaks on this walk.
 //! `--show=<what>`: goes through screens at a pace one can follow. `--with=<folder>/<name>:<how many>`: several clients that are all
 //! slower than the clock wait for each other after each frame, so that the world has one time for all of them.
 
@@ -12,7 +14,7 @@ use std::time::{Duration, Instant};
 use godot::classes::{CanvasLayer, ColorRect, Engine, Node, RenderingServer};
 use godot::prelude::*;
 use knell_protocol::Item;
-use knell_sim::{Out, SellRule, Slot};
+use knell_sim::{Content, Hero, Input, Mirror, Out, SellRule, Slot, V2, v2};
 
 use super::super::menus::{Do, Screen};
 use super::super::{Game, HashMap};
@@ -25,6 +27,10 @@ pub struct Video {
     /// From what it counts (0: the start), from, to.
     windows: Vec<(char, f32, f32)>,
     pub show: String,
+    /// Where one only walks, and the place that comes next.
+    walk: Vec<V2>,
+    at: usize,
+    smash: bool,
     n: usize,
     wait: f32,
     /// When a friend was there, and when the boss got up.
@@ -47,8 +53,15 @@ impl Video {
             let (a, b) = s.trim_start_matches(char::is_alphabetic).split_once('-')?;
             Some((from.unwrap_or('0'), a.parse().ok()?, b.parse().ok()?))
         };
+        let place = |s: &str| {
+            let (x, z) = s.split_once(',')?;
+            Some(v2(x.parse().ok()?, z.parse().ok()?))
+        };
+        let walk = args.get("walk").map_or("", String::as_str);
         Some(Self {
+            walk: walk.split(';').filter_map(place).collect(),
             windows: list.split(',').filter_map(one).collect(),
+            smash: args.contains_key("smash"),
             show: args.get("show").cloned().unwrap_or_default(),
             ..Default::default()
         })
@@ -62,6 +75,63 @@ impl Video {
             _ => 0.0,
         };
         Some((zero + w.1, zero + w.2))
+    }
+
+    /// Instead of what the bot means to do.
+    pub fn walks(&mut self, t: f32, c: &Content, h: &Hero, m: &Mirror) -> Option<Input> {
+        let first = self.walk.first()?;
+        let a = c.area(m.area.area)?;
+        let near = |g: &knell_sim::GroupDef| {
+            let zone = v2(g.zone[0], g.zone[1]);
+            self.walk.iter().any(|p| p.dist(zone) < 14.0)
+        };
+        let all = a.def.groups.iter().enumerate();
+        let done = all
+            .filter(|(_, g)| near(g))
+            .all(|(i, _)| m.area.cleared >> i & 1 == 1);
+        if self.at == 0 && !(done && h.pos.dist(*first) < 30.0) {
+            return None;
+        }
+        let to = *self.walk.get(self.at).or(self.walk.last())?;
+        if h.pos.dist(to) < 0.8 && self.at < self.walk.len() {
+            self.at += 1;
+            godot_print!("VIDEO {t:.1}: walked to {}, {}", to.x, to.z);
+        }
+        if self.smash {
+            let ways = h.ways(m);
+            let whole = a.things.iter().enumerate();
+            let near = whole
+                .filter(|(i, _)| !ways.broken.has(*i as u8))
+                .map(|(_, t)| (t.body.off(h.pos), t.body.middle()))
+                .min_by(|a, b| a.0.total_cmp(&b.0));
+            if let Some((off, at)) = near.filter(|n| n.0 < 3.0) {
+                return Some(Input {
+                    go: if off > 1.2 {
+                        (at - h.pos).unit()
+                    } else {
+                        V2::ZERO
+                    },
+                    aim: at,
+                    attack: off < 1.7,
+                    ..Default::default()
+                });
+            }
+        }
+        // (Around the houses, not into them.)
+        let straight = (to - h.pos).unit();
+        let go = if h.pos.dist(to) < 0.4 {
+            V2::ZERO
+        } else if a.ground.clear(h.pos, to, 0.5, u32::MAX) {
+            straight
+        } else {
+            let flow = a.ground.flow(to, u32::MAX, 60.0);
+            flow.next(h.pos).unwrap_or(straight)
+        };
+        Some(Input {
+            go,
+            aim: h.pos + go * 3.0,
+            ..Default::default()
+        })
     }
 
     pub fn over(&self, t: f32) -> bool {
@@ -254,16 +324,18 @@ impl Smoke {
                 if near(9.0) + hits as usize > 0 {
                     let area = g.content.area(m.area.area).map_or("", |a| &a.def.key);
                     godot_print!(
-                        "VIDEO {} {area} near {} hits {hits} hurt {hurt:.0} dodged {dodged} did {did} hp {:.0}{}",
+                        "VIDEO {} {area} near {} hits {hits} hurt {hurt:.0} dodged {dodged} did {did} hp {:.0} broken {}{}",
                         v.second,
                         near(6.0),
                         100.0 * h.hp / h.stats.hp,
+                        m.broken.count(),
                         if h.downed { " DOWN" } else { "" }
                     );
                 }
             }
         }
-        let on = v.draws(t);
+        let near = self.bout.as_ref().is_some_and(|b| b.near);
+        let on = v.draws(t) || near && !self.out.is_empty();
         if on != v.drawn {
             v.drawn = on;
             let frame = Engine::singleton().get_process_frames();

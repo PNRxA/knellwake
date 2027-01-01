@@ -20,6 +20,7 @@ use super::moves::Cue;
 use super::warned::{self, Rim};
 
 mod choir;
+mod crafts;
 mod harvest;
 mod salt;
 
@@ -228,6 +229,7 @@ struct Bolt {
     hue: Hue,
     ramp: u8,
     size: f32,
+    small: bool,
     /// a feather of sheet iron, not a flame
     feather: Option<Gd<MeshInstance3D>>,
     age: f32,
@@ -412,6 +414,7 @@ pub struct Fx {
     /// times of the last impacts, for the reduced-flash budget
     struck: Vec<f32>,
     harvest: harvest::Harvest,
+    crafts: crafts::Crafts,
     nets: Vec<salt::Net>,
     spouts: Vec<salt::Spout>,
     /// pieces of the wall of water, and how many of them are used
@@ -525,6 +528,7 @@ impl Fx {
             charges: vec![],
             struck: vec![],
             harvest: harvest::Harvest::default(),
+            crafts: crafts::Crafts::default(),
             nets: vec![],
             spouts: vec![],
             breaker: vec![],
@@ -1493,7 +1497,14 @@ impl Fx {
                 hue,
                 ramp,
                 size: if hostile { 0.7 } else { 1.0 },
+                small: false,
             });
+        }
+    }
+    /// One of a handful: smaller, and without a great light of its own.
+    pub fn bolt_small(&mut self, id: u32) {
+        if let Some(b) = self.bolts.iter_mut().find(|b| b.id == id) {
+            (b.size, b.small) = (0.7, true);
         }
     }
     pub fn bolt_end(&mut self, id: u32, hit: bool) {
@@ -1504,7 +1515,12 @@ impl Fx {
                 let r = self.a.ramp.steel;
                 self.sparks(b.p, b.dir * -1.0, 7, 4.0, r, 0.4);
             }
-            if hit {
+            if hit && b.small {
+                // (One of a handful: a star, and no great light for each.)
+                self.hit_star(b.p, b.ramp);
+                self.sparks(b.p, b.dir, 7, 6.0, b.ramp, 0.7);
+                self.glow(b.p, 1.8, 1.0, b.hue, 0.25);
+            } else if hit {
                 self.hit_star(b.p, b.ramp);
                 self.sparks(b.p, b.dir, 22, 8.0, b.ramp, 0.7);
                 self.rays(b.p, 7, 0.2, 1.3, 2.0, b.ramp, 0.14);
@@ -2169,6 +2185,7 @@ impl Fx {
         self.tick_harvest(dt);
         self.tick_nets(dt);
         self.tick_spouts(dt);
+        self.tick_crafts(dt);
         self.tick_falling(self.real);
         for (p, r, s, hue) in std::mem::take(&mut self.steady) {
             self.light(p, r, s, hue, false);
@@ -2357,7 +2374,13 @@ impl Fx {
             } else {
                 2.4
             };
-            self.light(p, 3.0 * s, bright, h, true);
+            let small = self.bolts[i].small;
+            let (wide, bright) = if small {
+                (1.4, bright * 0.4)
+            } else {
+                (3.0 * s, bright)
+            };
+            self.light(p, wide, bright, h, true);
             if self.rng.unit() < dt * 40.0 {
                 let v = self.rng.ball() * 0.6 - d * 1.5;
                 self.part(

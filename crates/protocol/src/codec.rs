@@ -71,6 +71,7 @@ mod tests {
             hp: 65535,
             hp_max: 65535,
             bell: 100,
+            way: 2,
         }
     }
 

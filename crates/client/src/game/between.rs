@@ -5,15 +5,20 @@ use knell_protocol::{AreaState, EventState, Item};
 use knell_sim::loot::describe;
 use knell_sim::{Content, FindKind, Hero, Mirror, Place, V2, open_nodes, v2};
 
+use super::cards::{self, Beside, Look};
 use super::menus::{
-    Do, Facts, Screen, Size, head, item_icon, looks, place, rarity_color, sheet, store_plan,
+    Do, Facts, Screen, Size, head, item_icon, looks, place, rarity_color, smith_plan, store_plan,
 };
 use super::shelves::{Board, Which, head_high};
 use super::ui::Pen;
+use super::window;
 use crate::logic::atlas::{self, Next, Seen};
 use crate::logic::bag;
 use crate::logic::chart::Sheet;
 use crate::logic::settings::Settings;
+use crate::logic::signpost;
+use crate::logic::skills;
+use crate::logic::tabs::{Tab, turn_names, turned};
 use crate::net::State;
 use crate::view::hud::{BONE, BRASS, DIM, EDGE, Face, GOLD, GREEN, HOT, Hud, Op, PALE, PANEL, col};
 
@@ -47,20 +52,27 @@ pub fn tree(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
         return out.push(Do::Play);
     };
     let w = 456.0;
-    let x = head(p, "Skills", w);
+    let (fx, fw) = window::frame(p, Tab::Tree, out);
+    let x = (fx + (fw - w) / 2.0).round();
     let (free, learned) = (hero.save.free_points(), &hero.save.learned);
     // (Points that are left when everything is learned are for nothing.)
     let all = open_nodes(f.content, learned).next().is_none();
     let free = if all { 0 } else { free };
     let s = match free {
+        _ if !f.at_ease => "Not while enemies are near".to_string(),
         0 if all => "Everything is learned".to_string(),
         0 => "You get a point each level".to_string(),
         1 => "1 point to spend".to_string(),
         n => format!("{n} points to spend"),
     };
     let sw = p.width(Face::Small, &s);
-    let c = if free > 0 { GREEN } else { DIM };
-    p.text(Face::Small, x + w - sw, 32.0, &s, c);
+    let c = match (f.at_ease, free > 0) {
+        (false, _) => HOT,
+        (_, true) => GREEN,
+        _ => DIM,
+    };
+    p.text(Face::Small, fx + fw - sw, 29.0, &s, c);
+    let free = if f.at_ease { free } else { 0 };
     let open: Vec<u8> = open_nodes(f.content, learned).map(|n| n.id).collect();
     let at = |n: [u8; 2]| {
         (
@@ -131,27 +143,29 @@ pub fn tree(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
         p.fill(dx + 9.0, y, dw - 18.0, 1.0, BRASS, 1.0);
         y += 14.0;
         y += p.lines(dx + 9.0, y, dw - 18.0, &n.text, PALE) + 6.0;
+        // (What is about a skill does nothing while that is in no slot.)
+        if let Some(s) = skills::idle(f.content, &hero.save, &n.effects) {
+            y += p.lines(dx + 9.0, y, dw - 18.0, &s, DIM) + 6.0;
+        }
         let (word, c) = match (has, open.contains(&n.id)) {
             (true, _) => ("Learned", GOLD),
             (_, true) if free > 0 => ("Available", GREEN),
+            (_, true) if !f.at_ease => ("Not while enemies are near", DIM),
             (_, true) => ("Needs a point", DIM),
-            _ => ("Learn a skill above it first", DIM),
+            _ => ("Learn what is above it first", DIM),
         };
         p.lines(dx + 9.0, y, dw - 18.0, word, c);
     }
     let price = hero.save.respec_price(f.content);
-    let can = !learned.is_empty() && price <= hero.save.gold;
-    if p.button_if(dx, 202.0, dw, &format!("Reset skills: {price} gold"), can) {
+    let can = !learned.is_empty() && price <= hero.save.gold && f.at_ease;
+    if p.button_if(dx, 202.0, dw, &format!("Reset the tree: {price} gold"), can) {
         let gold = hero.save.gold;
         out.push(Do::Go(Screen::Ask {
-            question: "Reset all skills?".into(),
+            question: "Reset the tree?".into(),
             warning: format!("You get all points back. It costs {price} of your {gold} gold."),
             yes: Box::new(Do::Forget),
             back: Box::new(Screen::Tree),
         }));
-    }
-    if p.ui.back {
-        out.push(Do::Play);
     }
     p.hints(&[(p.accept(), "Learn"), (p.back(), "Close")]);
 }
@@ -180,6 +194,14 @@ pub fn stone(
             (*tab, *page, *pick) = (i, 0, None);
         }
     }
+    if p.ui.pages != 0 {
+        (*tab, *page, *pick) = (turned(*tab, p.ui.pages, TABS.len()), 0, None);
+        p.ui.fresh = true;
+    }
+    // (Whoever opens a page begins on its tab, or among the things if there are any.)
+    if p.ui.fresh {
+        p.ui.focus = *tab;
+    }
     match *tab {
         0 => travel(p, f, x, out),
         1 => stash(p, f, set, hero, x, page, out),
@@ -190,12 +212,24 @@ pub fn stone(
             if looks(p, f, set, (x + 36.0, 76.0), &mut look) {
                 out.push(Do::Look(look));
             }
-            p.hints(&[(p.accept(), "Choose"), (p.back(), "Close")]);
+            pages(p, "Choose");
         }
     }
+    p.ui.fresh = false;
     if p.ui.back {
         out.push(Do::Play);
     }
+}
+
+/// What the buttons do at a stone.
+fn pages(p: &mut Pen, accept: &str) {
+    let [l, r] = turn_names(p.ui.pad);
+    p.hints(&[
+        (p.accept(), accept),
+        (l, ""),
+        (r, "Page"),
+        (p.back(), "Close"),
+    ]);
 }
 
 fn travel(p: &mut Pen, f: &Facts, x: f32, out: &mut Vec<Do>) {
@@ -222,7 +256,7 @@ fn travel(p: &mut Pen, f: &Facts, x: f32, out: &mut Vec<Do>) {
         let s = "You can travel to any waystone you have found.";
         p.lines(x + 276.0, y + 10.0, 180.0, s, DIM);
     }
-    p.hints(&[(p.accept(), "Go there"), (p.back(), "Close")]);
+    pages(p, "Go there");
 }
 
 /// Something to write on the map.
@@ -242,6 +276,8 @@ enum Sign {
     Exit,
     Friend,
     Goal,
+    /// The present step is to be looked for within so many metres.
+    Search(f32),
     Me,
 }
 
@@ -261,6 +297,8 @@ fn sign(hud: &Hud, o: &mut Vec<Op>, x: f32, y: f32, kind: Sign) {
         (-r..=r).map(row).collect()
     };
     match kind {
+        // (See `ring`: how large it is depends on the map.)
+        Sign::Search(_) => {}
         Sign::Goal => {
             rows(&diamond(6), -6.0, DARK);
             rows(&diamond(5), -5.0, RED);
@@ -342,6 +380,24 @@ fn sign(hud: &Hud, o: &mut Vec<Op>, x: f32, y: f32, kind: Sign) {
     }
 }
 
+/// Round the part in which something is to be looked for: dots, as far as there is paper.
+fn ring(
+    hud: &Hud,
+    o: &mut Vec<Op>,
+    at: (f32, f32),
+    r: f32,
+    (l, t, right, b): (f32, f32, f32, f32),
+) {
+    for i in 0..20 {
+        let (s, c) = (i as f32 * std::f32::consts::TAU / 20.0).sin_cos();
+        let (x, y) = ((at.0 + c * r).round(), (at.1 + s * r).round());
+        if x > l + 1.0 && y > t + 1.0 && x < right - 3.0 && y < b - 3.0 {
+            hud.fill(o, x - 1.0, y - 1.0, 3.0, 3.0, col(DARK, 1.0));
+            hud.fill(o, x, y, 2.0, 2.0, col(RED, 1.0));
+        }
+    }
+}
+
 /// What is to be written on it: whatever has been seen, the friends, and where it goes on.
 fn marks(c: &Content, m: &Mirror, seen: &Seen, built: &[String], next: Option<&Next>) -> Vec<Mark> {
     let Some(a) = c.area(m.area.area) else {
@@ -367,8 +423,15 @@ fn marks(c: &Content, m: &Mirror, seen: &Seen, built: &[String], next: Option<&N
         }
     }
     for (i, e) in a.def.events.iter().enumerate() {
+        // (What is to be looked for is not given away.)
+        if signpost::is_search(c, e) {
+            continue;
+        }
         let done = m.events.get(i).is_some_and(|e| e.0 == EventState::Done);
-        for q in e.points.iter().filter(|q| known(**q) && !done) {
+        // (What somebody carries is no longer where it was.)
+        let held = m.errands.get(&(i as u8)).is_some_and(|x| x.by.is_some());
+        let gone = done || held && e.carry.is_some();
+        for q in e.points.iter().filter(|q| known(**q) && !gone) {
             put(*q, Sign::Task, c.words(&e.name).to_owned());
         }
     }
@@ -381,7 +444,8 @@ fn marks(c: &Content, m: &Mirror, seen: &Seen, built: &[String], next: Option<&N
     }
     // (Told in words above the map, so it may be shown before one has been there.)
     if let Some(at) = next.and_then(|n| n.at) {
-        put(at, Sign::Goal, String::new());
+        let search = next.and_then(|n| n.place?.search);
+        put(at, search.map_or(Sign::Goal, Sign::Search), String::new());
     }
     for f in m.friends.values().filter(|f| f.state.is_some()) {
         put(f.pos, Sign::Friend, f.info.sheet.name.to_string());
@@ -685,8 +749,13 @@ fn vale(p: &mut Pen, f: &Facts, (m, hero, seen): (&Mirror, &Hero, &Seen), out: &
     const BLANK: u32 = 0xdccca6;
     const PAPER: u32 = 0xc2ab7c;
     const FAINT: u32 = 0x8d7a58;
-    let wide = (p.w - 40.0).min(600.0);
-    let x = head(p, "The Vale", wide);
+    let (x, wide) = window::frame(p, Tab::Map, out);
+    let (x, wide) = (
+        x + ((wide - wide.min(600.0)) / 2.0).round(),
+        wide.min(600.0),
+    );
+    let title = p.width(Face::Head, "The Vale");
+    p.text(Face::Head, x + wide - title, 30.0, "The Vale", BONE);
     let y = 44.0;
     // The part of the paper that belongs to the act one plays in.
     let act = f.content.area(m.area.area).map_or(1, |a| a.def.act);
@@ -903,10 +972,7 @@ fn vale(p: &mut Pen, f: &Facts, (m, hero, seen): (&Mirror, &Hero, &Seen), out: &
         out.push(Do::Go(Screen::Map { all: false }));
     }
     p.text(Face::Small, x + 112.0, 303.0, &line, PALE);
-    if p.ui.back {
-        out.push(Do::Play);
-    }
-    p.hints(&[(p.accept(), "This place"), (p.back(), "Close")]);
+    p.hints(&[(p.accept(), "This place"), (p.back(), "Back")]);
 }
 
 /// Where one is, where one has been, and where it goes on. `Facts::pan`: how far the paper has been moved.
@@ -920,17 +986,20 @@ pub fn map(p: &mut Pen, f: &Facts, all: bool, out: &mut Vec<Do>) {
     let Some(a) = f.content.area(m.area.area) else {
         return out.push(Do::Play);
     };
-    let x = head(p, &a.def.name, MAP.0);
-    if p.button(x + MAP.0 - 110.0, 22.0, 110.0, "All places") {
+    let (fx, fw) = window::frame(p, Tab::Map, out);
+    let x = (fx + (fw - MAP.0) / 2.0).round();
+    if p.button(fx + fw - 86.0, 17.0, 86.0, "All places") {
         out.push(Do::Go(Screen::Map { all: true }));
     }
+    p.text(Face::Head, x, 50.0, &a.def.name, BONE);
     if let Some(n) = &f.next {
-        p.lines(x, 54.0, MAP.0, &n.words, GOLD);
+        // (Beside the name, if there is room for it.)
+        let from = p.width(Face::Head, &a.def.name) + 10.0;
+        p.lines(x + from, 50.0, MAP.0 - from, &n.words, GOLD);
     }
     let y = 64.0;
-    if p.ui.back {
-        out.push(Do::Play);
-    }
+    // (In the smallest window less of it.)
+    let tall = MAP.1.min(p.h - 134.0);
     p.hints(&[
         (p.back(), "Close"),
         (if p.ui.pad { "Stick" } else { "WASD" }, "Move the map"),
@@ -960,7 +1029,7 @@ pub fn map(p: &mut Pen, f: &Facts, all: bool, out: &mut Vec<Do>) {
         }
     };
     let (sx, w, dx) = part(mid.0, s.w, MAP.0);
-    let (sy, h, dy) = part(mid.1, s.h, MAP.1);
+    let (sy, h, dy) = part(mid.1, s.h, tall);
     let to = Rect2::new(Vector2::new(x + dx, y + dy), Vector2::new(w, h));
     let from = Rect2::new(Vector2::new(sx, sy), Vector2::new(w, h));
     p.hud.chart(&mut p.o, to, from);
@@ -976,11 +1045,23 @@ pub fn map(p: &mut Pen, f: &Facts, all: bool, out: &mut Vec<Do>) {
         let (mut px, mut py) = at(k.at);
         if !inside((px, py)) {
             // (Where it goes on is shown at the edge, too.)
-            if k.kind != Sign::Goal {
+            if !matches!(k.kind, Sign::Goal | Sign::Search(_)) {
                 continue;
             }
             px = px.clamp(x + dx + 8.0, x + dx + w - 8.0);
             py = py.clamp(y + dy + 8.0, y + dy + h - 8.0);
+            sign(p.hud, &mut p.o, px, py, Sign::Goal);
+            continue;
+        }
+        if let Sign::Search(r) = k.kind {
+            let all = (x + dx, y + dy, x + dx + w, y + dy + h);
+            ring(
+                p.hud,
+                &mut p.o,
+                (px, py),
+                s.pixel(v2(r, 0.0)).0 - s.pixel(V2::ZERO).0,
+                all,
+            );
         }
         sign(p.hud, &mut p.o, px, py, k.kind);
         if k.name.is_empty() {
@@ -1021,8 +1102,8 @@ pub fn map(p: &mut Pen, f: &Facts, all: bool, out: &mut Vec<Do>) {
         (Sign::Chest, "Chest"),
         (Sign::Shrine, "Shrine"),
     ] {
-        sign(p.hud, &mut p.o, lx + 6.0, 302.0, k);
-        p.text(Face::Small, lx + 15.0, 306.0, s, DIM);
+        sign(p.hud, &mut p.o, lx + 6.0, y + tall + 12.0, k);
+        p.text(Face::Small, lx + 15.0, y + tall + 16.0, s, DIM);
         lx += 25.0 + p.width(Face::Small, s);
     }
 }
@@ -1065,14 +1146,18 @@ pub fn corner_map(
         let (px, py) = ((x + q.0 - sx).round(), (y + q.1 - sy).round());
         let within =
             |m: f32| px > x + m && py > y + m && px < x + SIZE.0 - m && py < y + SIZE.1 - m;
+        if let Sign::Search(r) = k.kind {
+            let r = s.pixel(v2(r, 0.0)).0 - s.pixel(V2::ZERO).0;
+            ring(hud, o, (px, py), r, (x, y, x + SIZE.0, y + SIZE.1));
+        }
         if within(6.0) {
             sign(hud, o, px, py, k.kind);
-        } else if k.kind == Sign::Goal {
+        } else if matches!(k.kind, Sign::Goal | Sign::Search(_)) {
             let (px, py) = (
                 px.clamp(x + 7.0, x + SIZE.0 - 7.0),
                 py.clamp(y + 7.0, y + SIZE.1 - 7.0),
             );
-            sign(hud, o, px, py, k.kind);
+            sign(hud, o, px, py, Sign::Goal);
         }
     }
     sign(hud, o, x + SIZE.0 / 2.0, y + SIZE.1 / 2.0, Sign::Me);
@@ -1109,7 +1194,8 @@ pub fn choice(p: &mut Pen, f: &Facts, event: usize, out: &mut Vec<Do>) {
 pub fn diary(p: &mut Pen, f: &Facts, page: &mut usize, out: &mut Vec<Do>) {
     const WIDE: f32 = 400.0;
     const TALL: f32 = 204.0;
-    let x = head(p, "Diary", WIDE);
+    let (fx, fw) = window::frame(p, Tab::Diary, out);
+    let x = (fx + (fw - WIDE) / 2.0).round();
     if let Some(n) = &f.next {
         let s = format!("Next: {}", n.words);
         p.lines(x, 54.0, WIDE, &s, GOLD);
@@ -1159,10 +1245,7 @@ pub fn diary(p: &mut Pen, f: &Facts, page: &mut usize, out: &mut Vec<Do>) {
             *page += 1;
         }
     }
-    if p.ui.back {
-        out.push(Do::Go(Screen::Pause));
-    }
-    p.hints(&[(p.back(), "Back")]);
+    p.hints(&[(p.back(), "Close")]);
 }
 
 /// Things in so many rows and columns. Gives the one with the focus and whether it was chosen.
@@ -1254,46 +1337,52 @@ fn stash(
             }
         }
     }
-    let word = if *sold == 0 {
-        "Buy back ..."
+    // (In the smallest window without a word before them: the question that follows says what they do.)
+    let small = plan.wide < 500.0;
+    let (sell, step, wide) = if small {
+        ("", 49.0, 54.0)
     } else {
-        "Back to the stash"
+        ("Sell all", 68.0, 82.0)
+    };
+    let word = match (*sold == 0, small) {
+        (true, false) => "Buy back ...",
+        (true, true) => "Buy back",
+        (false, false) => "Back to the stash",
+        (false, true) => "Stash",
     };
     // (At the right end, so that there is room for every quality that can be sold.)
-    let bx = rx + grid_wide - 82.0;
-    if p.button(bx, below, 82.0, word) {
+    let bx = rx + grid_wide - wide;
+    if p.button(bx, below, wide, word) {
         *sold = 1 - (*sold).min(1);
     }
-    let sell = "Sell all";
     p.text(Face::Small, x, below + 11.0, sell, DIM);
-    let from = p.width(Face::Small, sell) + 6.0;
+    let from = if small {
+        0.0
+    } else {
+        p.width(Face::Small, sell) + 6.0
+    };
     // (Beside each other as far as there is room before the next button.)
-    let row = (((bx - x - from) / 68.0).floor() as usize).max(1);
-    let all = super::menus::heaps(p, f, hero, (x + from, below), (row, 68.0), set, true);
+    let row = (((bx - x - from) / step).floor() as usize).max(1);
+    let all = super::menus::heaps(p, f, hero, (x + from, below), (row, step), set, true);
     out.extend(all);
 
-    let dx = x + 2.0 * plan.apart;
-    let dw = plan.told;
-    let high = (p.h - 30.0).max(below) - 70.0;
-    let told = |p: &mut Pen, item: &Item, line: &str, c| {
-        p.plate(dx, 70.0, dw, high, EDGE);
-        let old = describe(&f.content.loot, item).and_then(|d| bag::worn(f.content, hero, d.slot));
-        sheet(
-            p,
-            f,
-            dx + 7.0,
-            74.0,
-            (dw - 14.0, high - 22.0),
+    let [dx, dy, dw, high] = plan.cards;
+    let dx = x + dx;
+    let told = |p: &mut Pen, item: &Item, says: &str, line: String, c| {
+        let old = cards::worn_instead(f.content, hero, item);
+        let l = Look {
             item,
-            old.as_ref(),
-        );
-        p.text(Face::Small, dx + 7.0, 70.0 + high - 6.0, line, c);
+            beside: Beside::Worn(old.as_ref()),
+            says,
+            foot: Some((line, c)),
+        };
+        cards::draw(p, f.content, &l, [dx, dy, dw, high], true);
     };
     let mut act = "Move";
     if let Some((item, gold)) = worth {
         act = "Buy back";
         let c = if gold <= s.gold { GOLD } else { HOT };
-        told(p, &item, &format!("Back for {gold} gold"), c);
+        told(p, &item, "Sold", format!("Back for {gold} gold"), c);
     } else if let Some((at, hit)) = looked
         && let Some(item) = s.item(at)
     {
@@ -1305,13 +1394,18 @@ fn stash(
             out.push(Do::Sell(at));
         }
         let line = format!("Sells for {} gold", s.worth(f.content, item));
-        told(p, item, &line, GOLD);
+        let says = match at {
+            Place::Pack(_) => "In the bag",
+            _ => "In the stash",
+        };
+        told(p, item, says, line, GOLD);
     } else {
-        p.plate(dx, 70.0, dw, high, EDGE);
+        p.plate(dx, dy, dw, high, EDGE);
         let s = "Select an item to see its details.";
         p.lines(dx + 7.0, 86.0, dw - 14.0, s, DIM);
     }
-    let mut all = vec![(p.accept(), act), ("X", "Sell")];
+    let [l, r] = turn_names(p.ui.pad);
+    let mut all = vec![(p.accept(), act), ("X", "Sell"), (l, ""), (r, "Page")];
     all.extend(super::shelves::hints(p.ui.pad));
     all.push((p.back(), "Close"));
     p.hints(&all);
@@ -1334,9 +1428,8 @@ fn smith(
         zoom: 1.0,
     };
     p.text(Face::Small, x, 78.0, "Worn", DIM);
-    if let Some((i, true)) = grid(p, f, (x, y), &s.worn, (6, 1), size) {
-        *pick = Some(Place::Worn(i));
-    }
+    let on = grid(p, f, (x, y), &s.worn, (6, 1), size);
+    let mut on = on.map(|(i, hit)| (Place::Worn(i), hit));
     p.text(Face::Small, x, y + 38.0, "Carried", DIM);
     let board = Board {
         which: Which::Bag,
@@ -1345,52 +1438,91 @@ fn smith(
         y: y + 43.0,
         size,
         cols: 6,
-        rows: 5,
+        // (As many as there is room for.)
+        rows: (((p.h - 194.0) / size.cell) as usize).min(5),
         away: &[],
         hides: false,
     };
     let mine = board.draw(p, f, hero, set);
-    if let Some(i) = mine.on.filter(|_| mine.hit) {
-        *pick = Some(Place::Pack(i));
+    on = on.or(mine.on.map(|i| (Place::Pack(i), mine.hit)));
+    if let Some((at, true)) = on {
+        *pick = Some(at);
     }
-    let dx = x + 176.0;
-    p.plate(dx, y - 14.0, 280.0, 166.0, EDGE);
-    p.hints(&[(p.accept(), "Choose"), (p.back(), "Close")]);
+    let plan = smith_plan(p.w, p.h);
+    let of = |[a, b, c, d]: [f32; 4]| [x + a, b, c, d];
+    // (What one looks at; else what has been chosen.)
+    let looked = on.map(|o| o.0).or(pick.filter(|_| !plan.over));
+    let covered = plan.over && looked.is_some() && looked != *pick;
+    if !covered {
+        work(p, f, hero, of(plan.panel), *pick, out);
+    }
+    if !plan.over || covered {
+        match looked.and_then(|at| Some((at, s.item(at)?))) {
+            Some((at, item)) => {
+                let old = cards::worn_instead(f.content, hero, item);
+                let (says, beside) = match at {
+                    Place::Worn(_) => ("At the smith", Beside::Itself),
+                    _ => ("In the bag", Beside::Worn(old.as_ref())),
+                };
+                let l = Look {
+                    item,
+                    beside,
+                    says,
+                    foot: None,
+                };
+                cards::draw(p, f.content, &l, of(plan.cards), true);
+            }
+            None => {
+                let [dx, dy, dw, dh] = of(plan.cards);
+                p.plate(dx, dy, dw, dh, EDGE);
+                let s = "Select an item to see its details.";
+                p.lines(dx + 9.0, dy + 18.0, dw - 18.0, s, DIM);
+            }
+        }
+    }
+    pages(p, "Choose");
+}
+
+/// What the smith can do with the thing that was chosen.
+fn work(
+    p: &mut Pen,
+    f: &Facts,
+    hero: &Hero,
+    [x, y, w, h]: [f32; 4],
+    pick: Option<Place>,
+    out: &mut Vec<Do>,
+) {
+    let s = &hero.save;
+    p.plate(x, y, w, h, EDGE);
+    let (tx, tw) = (x + 9.0, w - 18.0);
     let Some((at, item)) = pick.and_then(|at| Some((at, s.item(at)?))) else {
         let t = "The smith replaces one property of an item with a random new one. Choose an item.";
-        p.lines(dx + 9.0, y + 2.0, 262.0, t, DIM);
+        p.lines(tx, y + 16.0, tw, t, DIM);
         return;
     };
     let name = describe(&f.content.loot, item).map_or(String::new(), |d| d.name);
-    p.text(
-        Face::Head,
-        dx + 9.0,
-        y + 4.0,
-        &name,
-        rarity_color(item.rarity),
-    );
+    let color = rarity_color(item.rarity);
+    let mut y = y + 18.0;
+    y += p.lines_of((Face::Head, 14.0), (tx, y, tw), &name, color);
     let Some(price) = s.reroll_price(f.content, at) else {
         let t = "This item has no properties to replace.";
-        p.lines(dx + 9.0, y + 20.0, 262.0, t, DIM);
+        p.lines(tx, y, tw, t, DIM);
         return;
     };
     let can = price <= s.gold;
     let line = format!("Each try costs {price} gold");
-    p.text(
-        Face::Small,
-        dx + 9.0,
-        y + 17.0,
-        &line,
-        if can { GOLD } else { HOT },
-    );
+    y += p.lines(tx, y, tw, &line, if can { GOLD } else { HOT });
+    const WIDE: f32 = 54.0;
     for (i, a) in item.affixes.iter().enumerate() {
-        let ay = y + 26.0 + 19.0 * i as f32;
         let def = f.content.loot.affixes.iter().find(|d| d.id == a.id);
         let line = def.map_or("?".into(), |d| bag::stat_line(d.stat, f32::from(a.value)));
-        p.text(Face::Small, dx + 9.0, ay + 11.0, &line, PALE);
-        if p.button_if(dx + 188.0, ay, 82.0, "Replace", can) {
+        // (In two lines beside its button, if it has to be.)
+        let lines = p.hud.wrap(Face::Small, &line, tw - WIDE - 4.0).len() as f32;
+        p.lines(tx, y + 5.0, tw - WIDE - 4.0, &line, PALE);
+        if p.button_if(tx + tw - WIDE, y - 6.0, WIDE, "Replace", can) {
             out.push(Do::Reroll(at, i));
         }
+        y += (11.0 * lines + 8.0).max(21.0);
     }
 }
 
@@ -1434,7 +1566,7 @@ fn nights(p: &mut Pen, f: &Facts, hero: &Hero, x: f32, out: &mut Vec<Do>) {
     if !own {
         p.lines(x, y + 12.0, 440.0, "Only the host can choose this.", DIM);
     }
-    p.hints(&[(p.accept(), "Choose"), (p.back(), "Close")]);
+    pages(p, "Choose");
 }
 
 #[cfg(test)]

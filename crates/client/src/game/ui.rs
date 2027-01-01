@@ -4,7 +4,8 @@ use godot::prelude::*;
 
 use super::shelves::{BAR, Region, Shelves};
 use crate::logic::buttons::{Button, Buttons, key};
-use crate::view::hud::{BONE, BRASS, DIM, EDGE, Face, GOLD, Hud, INK, Op, PALE, PANEL, col};
+use crate::logic::tabs;
+use crate::view::hud::{BONE, BRASS, DIM, EDGE, Face, GOLD, GREEN, Hud, INK, Op, PALE, PANEL, col};
 
 #[derive(Default)]
 pub struct Ui {
@@ -30,6 +31,10 @@ pub struct Ui {
     dir: (i32, i32),
     /// A text field has the focus: letters are letters.
     pub writing: bool,
+    /// So many tabs or pages on.
+    pub pages: i32,
+    /// This screen has just been opened, and nobody has moved in it yet.
+    pub fresh: bool,
     /// The next order of the things looked at; the other way round.
     pub sort: bool,
     pub turn: bool,
@@ -48,6 +53,10 @@ pub struct Ui {
     pub sounds: Vec<&'static str>,
     pub t: f32,
     pub pad: bool,
+    /// The mouse was moved last, not the focus.
+    hand: bool,
+    /// Tabs in which there is something new.
+    pub news: Vec<crate::logic::tabs::Tab>,
 }
 
 pub struct Pen<'a> {
@@ -65,8 +74,11 @@ impl Ui {
         self.last.clear();
         self.rects.clear();
         self.regions.clear();
-        self.accept = false;
-        self.click = false;
+        // (The press that opened it neither chooses anything in it nor closes it again.)
+        (self.accept, self.back, self.click) = (false, false, false);
+        (self.other, self.third, self.sort, self.turn) = (false, false, false, false);
+        self.go = (0, 0);
+        (self.pages, self.fresh) = (0, true);
     }
 
     pub fn begin(&mut self, b: &Buttons, pixel: f32, dt: f32) {
@@ -80,6 +92,7 @@ impl Ui {
         self.moved = b.mouse_moved;
         self.click = b.was(Button::Mouse(1));
         self.held = b.is(Button::Mouse(1));
+        self.hand = (self.hand || self.moved) && !self.pad;
         if !self.held {
             self.drag = None;
         }
@@ -104,6 +117,7 @@ impl Ui {
                 self.go = dir;
             }
         }
+        self.hand &= self.go == (0, 0);
         self.accept = b.was(Button::Key(key::ENTER))
             || letters && b.was(Button::Key(key::SPACE))
             || b.was(Button::Pad(0));
@@ -112,8 +126,10 @@ impl Ui {
             || b.was(Button::Key(key::SPECIAL | 8))
             || letters && b.was(Button::Key('X' as i32));
         self.third = b.was(Button::Pad(3)) || letters && b.was(Button::Key('G' as i32));
-        self.sort = b.was(Button::Pad(10)) || letters && b.was(Button::Key('R' as i32));
-        self.turn = b.was(Button::Pad(9)) || letters && b.was(Button::Key('F' as i32));
+        // (Pressing the sticks: the shoulders turn the tabs.)
+        self.sort = b.was(Button::Pad(8)) || letters && b.was(Button::Key('R' as i32));
+        self.turn = b.was(Button::Pad(7)) || letters && b.was(Button::Key('F' as i32));
+        self.pages = if letters { tabs::turns(b) } else { 0 };
         self.wheel(b);
         if self.go.1 != 0 && self.scrolls() {
             // (The row below, or above, comes to where one is.)
@@ -140,6 +156,11 @@ impl Ui {
 
     pub fn in_region(&self) -> bool {
         self.region().is_some()
+    }
+
+    /// The focus is where somebody has led it by pad or keys. (Under a mouse it only passes by.)
+    pub fn leads(&self) -> bool {
+        !self.hand
     }
 
     /// How many things that can have the focus there are so far.
@@ -511,6 +532,52 @@ impl Pen<'_> {
         h.hit
     }
 
+    /// The tabs of the window, between the two buttons that turn them. Not for the cross: they have buttons of their own, and the mouse.
+    pub fn tabs(
+        &mut self,
+        (x, y, each): (f32, f32, f32),
+        all: &[&str],
+        open: usize,
+    ) -> Option<usize> {
+        let [back, on] = tabs::turn_names(self.ui.pad);
+        let wide = |p: &Self, s: &str| p.width(Face::Small, s) + 8.0;
+        // (As wide as with the pad, so that nothing moves when somebody takes the mouse.)
+        let key = wide(self, "LB").max(wide(self, "RB"));
+        let left = x + key - wide(self, back);
+        self.hud.key(&mut self.o, left, y + 4.0, back);
+        let from = x + key + 4.0;
+        let mut chosen = None;
+        for (i, s) in all.iter().enumerate() {
+            let r = Rect2::new(
+                Vector2::new(from + each * i as f32, y),
+                Vector2::new(each - 2.0, 18.0),
+            );
+            let over = !self.ui.pad && r.contains_point(self.ui.mouse);
+            if over && self.ui.click && i != open {
+                chosen = Some(i);
+            }
+            let (x, w) = (r.position.x, r.size.x);
+            let edge = if i == open { GOLD } else { EDGE };
+            self.plate(x, y, w, 18.0, if over { BONE } else { edge });
+            if i == open {
+                self.fill(x + 2.0, y + 2.0, w - 4.0, 14.0, BRASS, 0.75);
+            }
+            let c = if i == open || over { BONE } else { DIM };
+            self.centred(Face::Small, x + w / 2.0, y + 12.0, s, c);
+            if self.ui.news.iter().any(|t| t.name() == *s) {
+                self.fill(x + w - 8.0, y + 3.0, 5.0, 5.0, INK, 1.0);
+                self.fill(x + w - 7.0, y + 4.0, 3.0, 3.0, GREEN, 1.0);
+            }
+        }
+        self.hud.key(
+            &mut self.o,
+            from + each * all.len() as f32 + 2.0,
+            y + 4.0,
+            on,
+        );
+        chosen
+    }
+
     /// Names of buttons and what they do, along the lower edge.
     pub fn hints(&mut self, all: &[(&str, &str)]) {
         let mut x = 12.0;
@@ -518,6 +585,11 @@ impl Pen<'_> {
         for (k, s) in all {
             self.hud.key(&mut self.o, x, y, k);
             x += self.width(Face::Small, k) + 12.0;
+            if s.is_empty() {
+                // (Two buttons for one thing.)
+                x -= 2.0;
+                continue;
+            }
             self.hud
                 .text(&mut self.o, Face::Small, x, y + 8.0, s, col(DIM, 1.0), true);
             x += self.width(Face::Small, s) + 14.0;
@@ -541,6 +613,48 @@ impl Pen<'_> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::logic::buttons::{Action, Bindings};
+
+    /// B opens a window: it stays open until B is pressed again, and that press does nothing in the world. (E likewise.)
+    #[test]
+    fn the_press_that_opens_a_window_does_not_close_it() {
+        let keys = Bindings::default();
+        for b1 in [
+            Button::Pad(1),
+            Button::Pad(0),
+            Button::Key('E' as i32),
+            Button::Mouse(1),
+        ] {
+            for (dt, held) in [(0.004, 40), (0.016, 8), (0.05, 2), (0.4, 0)] {
+                let (mut ui, mut b) = (Ui::default(), Buttons::default());
+                // (As `Game` does it: the frame begins, the world is played, the window that opens is drawn at once.)
+                b.down(b1);
+                if held == 0 {
+                    b.up(b1);
+                }
+                ui.begin(&b, 1.0, dt);
+                for closes in [false, true] {
+                    // It opens, or closes: `Game::go`.
+                    ui.reset();
+                    b.eat();
+                    for f in 0..held + 3 {
+                        let any = ui.back || ui.accept || ui.click || ui.other || ui.third;
+                        assert!(!any, "{b1:?}, {dt} s, frame {f}, {closes}");
+                        assert!(!b.holds(&keys, Action::Use) && !b.holds(&keys, Action::Attack));
+                        b.next();
+                        if f == held {
+                            b.up(b1);
+                        }
+                        ui.begin(&b, 1.0, dt);
+                    }
+                    b.down(b1);
+                    ui.begin(&b, 1.0, dt);
+                    let closed = ui.back || ui.accept || ui.click;
+                    assert!(closed || b1 == Button::Key('E' as i32));
+                }
+            }
+        }
+    }
 
     #[test]
     fn the_bar_at_the_side_follows_the_hand_until_it_is_let_go() {

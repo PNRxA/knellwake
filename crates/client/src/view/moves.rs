@@ -24,6 +24,14 @@ pub enum Act {
     Raise,
     /// a full turn with the blade held out
     Mow,
+    /// a coffin lid held up, for as long as it takes
+    Lid,
+    /// something thrown out with the whole arm
+    Throw,
+    /// a handful from the hip; again and again
+    Sow,
+    /// down on one knee, something set on the ground, and up
+    SetDown,
     // everybody
     Hit,
     Stagger,
@@ -495,6 +503,10 @@ pub fn get(a: Act) -> &'static Move {
         Act::Toll => &TOLL,
         Act::Raise => &RAISE,
         Act::Mow => &MOW,
+        Act::Lid => &LID,
+        Act::Throw => &THROW,
+        Act::Sow => &SOW,
+        Act::SetDown => &SET_DOWN,
         Act::Hit => &HIT,
         Act::Stagger => &STAGGER,
         Act::Kneel => &KNEEL,
@@ -1574,6 +1586,93 @@ static RAISE: Move = Move {
     len: 3.0,
     contact: 0.45,
     blend: 0.12,
+    two_hands: false,
+    ..PLAIN
+};
+
+static LID: Move = Move {
+    clip: "Idle_Shield",
+    keys: &[(0.0, 0.0), (2.4, 0.5)],
+    over: &[
+        (
+            Rot(Chest),
+            &[
+                z(0.0),
+                k(0.08, 14.0, 0.0, 0.0, Out),
+                k(2.4, 14.0, 0.0, 0.0, Lin),
+            ],
+        ),
+        (
+            Rot(UpperR),
+            &[
+                z(0.0),
+                k(0.08, -46.0, 0.0, 26.0, Out),
+                k(2.4, -46.0, 0.0, 26.0, Lin),
+            ],
+        ),
+        (
+            Rot(UpperL),
+            &[
+                z(0.0),
+                k(0.08, -50.0, 0.0, -20.0, Out),
+                k(2.4, -50.0, 0.0, -20.0, Lin),
+            ],
+        ),
+    ],
+    len: 2.4,
+    contact: 0.05,
+    blend: 0.05,
+    two_hands: false,
+    plant: false,
+    ..PLAIN
+};
+static THROW: Move = Move {
+    clip: "OverhandThrow",
+    keys: &[
+        (0.0, 0.10),
+        (0.18, 0.42),
+        (0.26, 0.66),
+        (0.40, 0.84),
+        (0.70, 1.25),
+    ],
+    len: 0.70,
+    contact: 0.24,
+    blend: 0.06,
+    two_hands: false,
+    cues: &[(0.24, Cue::Dust(0.5))],
+    ..PLAIN
+};
+static SOW: Move = Move {
+    clip: "Spell_Simple_Shoot",
+    keys: &[(0.0, 0.0), (0.12, 0.12), (0.24, 0.30), (0.50, 0.50)],
+    over: &[(
+        Rot(Chest),
+        &[
+            z(0.0),
+            k(0.10, 0.0, 26.0, 0.0, Io),
+            k(0.24, 8.0, -24.0, 0.0, Out),
+            z(0.50),
+        ],
+    )],
+    len: 0.50,
+    contact: 0.16,
+    blend: 0.06,
+    two_hands: false,
+    plant: false,
+    ..PLAIN
+};
+static SET_DOWN: Move = Move {
+    clip: "Fixing_Kneeling",
+    keys: &[
+        (0.0, 0.10),
+        (0.24, 0.70),
+        (0.42, 0.95),
+        (0.60, 4.30),
+        (0.85, 4.85),
+    ],
+    len: 0.85,
+    contact: 0.30,
+    blend: 0.08,
     two_hands: false,
     ..PLAIN
 };
@@ -3095,6 +3194,10 @@ pub const ALL: &[Act] = &[
     Act::Toll,
     Act::Raise,
     Act::Mow,
+    Act::Lid,
+    Act::Throw,
+    Act::Sow,
+    Act::SetDown,
     Act::Hit,
     Act::Stagger,
     Act::Kneel,

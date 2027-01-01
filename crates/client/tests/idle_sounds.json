@@ -62,8 +62,7 @@
   "pitcher_monk/drink",
   "step/cow_bolts",
   "weathercock/hop",
-  "windfall/baked",
-  "world/candle"
+  "windfall/baked"
  ],
  "Not wired yet: the mill, its sluice and the lift of the undercroft": [
   "thing/grind_loop",
@@ -76,8 +75,7 @@
   "event/brazier_light",
   "root/grow",
   "thing/beam_fall",
-  "thing/wall_break",
-  "world/door"
+  "thing/wall_break"
  ],
  "The Glasshouse is not released": [
   "event/bud_close",

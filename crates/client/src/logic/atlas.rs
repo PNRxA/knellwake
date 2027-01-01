@@ -2,7 +2,9 @@
 
 use std::collections::BTreeMap;
 
-use knell_sim::{Area, Content, Mirror, V2};
+use knell_sim::{Area, V2};
+
+use super::signpost::{Look, Place, Ways, What};
 
 /// Side of a cell in metres.
 const CELL: f32 = 6.0;
@@ -75,55 +77,74 @@ pub fn is_on(bits: &[u32], cell: usize) -> bool {
 #[derive(Debug, Clone, PartialEq)]
 pub struct Next {
     pub words: String,
-    /// Where that is, if it is one place.
+    /// Where that is.
     pub at: Option<V2>,
+    /// The same, with what the arrow and the mark need.
+    pub place: Option<Place>,
+}
+
+impl Next {
+    fn new(words: String, place: Option<Place>) -> Self {
+        let at = place.map(|p| p.at);
+        Self { words, at, place }
+    }
 }
 
 /// What is said where nothing further is open.
 pub const END: &str = "You have come to the end of the road, for now";
 
-/// What brings the story on. `open`: whether an area is in this release.
-pub fn next(c: &Content, m: &Mirror, me: V2, open: impl Fn(&str) -> bool) -> Option<Next> {
+/// What brings the story on.
+pub fn next(l: &Look, ways: &mut Ways) -> Option<Next> {
+    let (c, m) = (l.c, l.m);
     let a = c.area(m.area.area)?;
-    let say = |words: String, at| Some(Next { words, at });
     let undone = |k: &&String| !m.all_done(c, std::slice::from_ref(*k));
     // (They are in the order of the campaign; the level says nothing, several have the same.)
     let place = |key: &str| c.areas.iter().position(|x| x.def.key == key);
     let later = |to: &str| c.leads(to).is_some() && place(to) > place(&a.def.key);
-    let on = a.def.exits.iter().find(|e| open(&e.to) && later(&e.to));
+    let on = a.def.exits.iter();
+    let on = on
+        .enumerate()
+        .find(|(_, e)| (l.open)(&e.to) && later(&e.to));
     // (Where the release ends the story of the area is still told to its end.)
     let shut = a
         .def
         .exits
         .iter()
         .find(|e| place(&e.to) > place(&a.def.key) && c.leads(&e.to).is_none());
-    let needed = on.iter().flat_map(|e| &e.after);
+    let needed = on.iter().flat_map(|(_, e)| &e.after);
     let told = a
         .def
         .events
         .iter()
         .filter(|e| shut.is_some() && on.is_none() && e.story && !e.side);
     let needed: Vec<&String> = needed.chain(told.map(|e| &e.key)).filter(undone).collect();
+    let step = |i: usize, p: Option<Place>| {
+        let e = &a.def.events[i];
+        let words = format!("{}: {}", c.words(&e.name), c.words(&e.text));
+        Some(Next::new(words, p))
+    };
     // Something to do that the way depends on; the nearest first.
     let events = needed.iter().filter_map(|k| a.def.event(k));
     let events = events.filter(|i| m.ready(c, *i));
-    let far = |i: &usize| {
-        let p = a.def.events[*i].points.iter().map(|p| p.dist(me));
-        p.fold(f32::MAX, f32::min)
-    };
+    let far = |i: &usize| l.event(a, *i).map_or(f32::MAX, |p| p.at.dist(l.me));
     if let Some(i) = events.min_by(|a, b| far(a).total_cmp(&far(b))) {
-        let e = &a.def.events[i];
-        let words = format!("{}: {}", c.words(&e.name), c.words(&e.text));
-        return say(words, e.points.first().copied());
+        let p = l.step(ways, a, i)?;
+        let first = if let What::Event(k) = p.what { k } else { i };
+        return step(first, Some(p));
     }
-    if let Some(e) = on {
+    if let Some((i, e)) = on {
+        let p = l.exit(ways, a, i);
+        // (Behind a gate that something else opens: that is told.)
+        if let What::Event(i) = p.what {
+            return step(i, Some(p));
+        }
         let name = c.leads(&e.to).map_or("", |b| b.def.name.as_str());
         let words = if needed.is_empty() {
             format!("Go on to {name}")
         } else {
             format!("Fight your way through to {name}")
         };
-        return say(words, Some(knell_sim::v2(e.at[0], e.at[1])));
+        return Some(Next::new(words, Some(p)));
     }
     // The end of the way: whoever holds the bell here.
     for (i, g) in a.def.groups.iter().enumerate() {
@@ -132,19 +153,26 @@ pub fn next(c: &Content, m: &Mirror, me: V2, open: impl Fn(&str) -> bool) -> Opt
         if m.area.cleared >> i & 1 == 0
             && let Some(f) = foes.find(|f| f.is_boss())
         {
-            return say(format!("Find and defeat {}", f.name), None);
+            let p = l.reach(ways, a, Look::group(a, i), 3);
+            if let What::Event(i) = p.what {
+                return step(i, Some(p));
+            }
+            return Some(Next::new(format!("Find and defeat {}", f.name), Some(p)));
         }
     }
     // What comes after it is shut: this is as far as it goes in this release.
-    shut.map(|_| Next {
-        words: END.into(),
-        at: None,
-    })
+    shut.map(|_| Next::new(END.into(), None))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use knell_sim::{Content, Mirror};
+
+    fn next(c: &Content, m: &Mirror, me: V2) -> Option<Next> {
+        let open = &|_: &str| true;
+        super::next(&Look { c, m, me, open }, &mut Ways::default())
+    }
 
     #[test]
     fn a_map_fills_as_one_walks_and_stays_filled() {
@@ -172,7 +200,7 @@ mod tests {
         for a in &c.areas {
             let mut m = Mirror::default();
             m.area.area = a.def.id;
-            let n = next(&c, &m, a.def.start, |_| true);
+            let n = next(&c, &m, a.def.start);
             let n = n.unwrap_or_else(|| panic!("{}: nothing to do", a.def.key));
             println!("{}: {}", a.def.key, n.words);
             // Nobody is sent back.
@@ -206,7 +234,7 @@ mod tests {
         let a = c.areas.iter().find(last).expect("something is shut");
         let mut m = Mirror::default();
         (m.area.area, m.area.cleared) = (a.def.id, !0);
-        let words = |m: &Mirror| next(&c, m, a.def.start, |_| true).map(|n| n.words);
+        let words = |m: &Mirror| next(&c, m, a.def.start).map(|n| n.words);
         let events = a.def.events.iter();
         m.events = events
             .map(|e| {

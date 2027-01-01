@@ -39,3 +39,12 @@ pub fn courts() -> Arc<Content> {
 pub fn small(seed: u64) -> Table {
     Table::with(courts(), seed)
 }
+
+/// The four skills everybody had once, whatever the level.
+pub fn four() -> knell_sim::Skills {
+    knell_sim::Skills {
+        slots: [1, 2, 3, 4],
+        had: vec![1, 2, 3, 4],
+        ..Default::default()
+    }
+}

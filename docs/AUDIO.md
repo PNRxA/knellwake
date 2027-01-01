@@ -427,6 +427,33 @@ grants nobody any use outside the game.
 
 Also not verified: which terms applied to the account before that day, and whether the plan carries a separate agreement.
 
+## Wanted
+The flask borrows its sounds: `thing/bottle` as it is lifted, `pitcher_monk/drink` for the gulps, `ui/error` when it is refused. It should have its own: `hero/flask_drink` (a cork, two quick gulps, a breath; 0.7 s, soft enough
+for the middle of a fight), `hero/flask_filled` (a small warm sign that a draught is back; there is none now) and `hero/flask_empty` (a dry shake).
+
+**Things that break** use what there is: `thing/pot_break` (jars, oil), `thing/barrel_burst` (barrels, shelves, stacks, carts), `thing/post` (crates, tables, coffins), `hero/hit_wood`, `hit_cloth`, `hit_straw`, `hit_iron` (stools, crosses, sacks, shrubs, candle stands),
+`thing/straw_search`, `thing/stone_land` and `stone_loose`, `world/fire_start`, `world/fire_out`, `thing/bottle` for the sip of broth. Wanted, short and dry, none longer than 0.8 s:
+
+| Sound | What | Takes |
+| --- | --- | --- |
+| `break/crate` | thin boards split at one blow, a few land | 4 |
+| `break/table` | a thick board cracks, then falls with its legs | 3 |
+| `break/hurdle` | light pales snap, two or three at once | 3 |
+| `break/sack` | cloth tears, grain runs out | 3 |
+| `break/shrub` | dry twigs and leaves torn through | 3 |
+| `break/stone` | a cracked gravestone gives: one crack, then crumbs | 3 |
+| `break/heavy` | a cart or a stack tips over and comes apart, 0.3 s of creaking, then the blow | 3 |
+| `break/creak` | wood that has been struck and still stands | 4 |
+| `break/oil` | a jar bursts and what was in it catches fire in the same moment | 3 |
+| `break/candles` | an iron stand falls, three candles go out | 2 |
+| `break/sip` | a little broth runs into the flask | 2 |
+
+The five new skills borrow theirs, too (`game/crafts.rs`). Wanted, each short and dry, so that ten in a row do not tire:
+`skill/lid_up` (a board lifted, 0.2 s; now `thing/coffin_open`), `skill/lid_catch` (a blow on thick wood, with weight; now `hero/hit_wood`), `skill/sheet_out` and `skill/sheet_pull` (heavy cloth thrown, then drawn tight; now `hero/cloak`, `hero/draw_in`),
+`skill/candle_set` (wax on earth and a wick that catches; now `world/candle`), `skill/candle_leap` (a small flame that jumps, very soft, three takes: it is heard every 0.7 s; now `hero/spark`),
+`skill/salt` (a handful of coarse salt thrown on stone, four takes, 0.15 s: it is heard four times a second; now `relic/chaff`), `skill/ribbon_tie` (a cloth ribbon pulled into a knot; now `thing/rope_tie`), `skill/ribbon_burst` (the thread tears; now `hero/burst`),
+`skill/earth_heaves` (clods thrown up from below, a low thud; now `hero/burst`), `ui/skill_learned` (something new to look at; now only what a level sounds like).
+
 ## Limits
 The plan (Pro) has 304 minutes of music a month and a fixed number of credits. `generate.py` stops 10,000 credits before the plan's end, so that nothing beyond it is ever
 charged. `measure.py` stops at 140 MB in all; music is three quarters of it. New music is encoded a step smaller (`quality` 5 in `prompts.json`).

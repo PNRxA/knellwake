@@ -20,6 +20,7 @@ Only places with `after` have a single way in, with a gate: for bosses and steps
 | `size` | metres each way |
 | `places` | a piece with `land` (the radius it needs), by `tags` or `piece`. `near`: where about, 0 to 1 each way. `way`: it is on the way, in this order. `fire`, `after`. `lit`: its fire burns only after these events |
 | `masses` | how much of `building`, `ruin`, `rock`, `thicket`, `graves`, `water` |
+| `rebuilt` | places that are built anew when all else lies where it lies: `{"farm": "farm_now"}`, the place and the piece that takes over. Nothing else of the map moves; the tool says so if somebody or something no longer has room |
 | `packs` | in the order of the way, each with `waves` (and `place`, as below) and a `mood`: `awake`, `asleep` and `busy` (see 0.35 and 0.6 as far), `walks` (on a round). `off`: beside the way. `at`: in this place. At most 32 |
 | `finds` | how many `chest`, `shrine`, `note`, `gold`, `pot` |
 | `lights` | what stands beside the way every 24 m, so that one finds it without a map |
@@ -27,6 +28,7 @@ Only places with `after` have a single way in, with a gate: for bosses and steps
 | `road` | the main way becomes a road (`kind`, `width`) with pieces of `hedge` on both sides (`off` from its middle, `long`, `gap`: least and most metres) and `fields` more between the fields. No path is ever shut by one. In the looks: `hedges` (`kind`, `shape`) |
 | `rows` | between the places everything is planted: `trees` and what is seldom `between` them (`mesh`, `r`, `of`: how often), `under` a tree (nobody bumps into it), `gap` from tree to tree, `lane` from row to row, `block` (each is shifted a little), `off` ways, free around `fights`. Added last: nothing else moves |
 | `sturdy`, `helpers` | as in an area |
+| `breaks {sets, each}` | what can be broken (`crates/maps/src/breaks.rs`): what stands there anyway and is made of wood, clay or straw becomes breakable, and at each fight heaps (`sets`, by name, in turn) are put down until there are `each` (least, most) things to break within 9 m, rather at walls, never on the way, on a place of an errand, a find, a waystone or where enemies stand. Between two heaps, and between a heap and a wall, there is room for the biggest enemy (1.25 m), or none at all. Comes last, with random numbers of its own: nothing else of a map moves. New things have meshes `br_...`; they are not in the scenery that `area.py` builds, but in its list `breaks`, and what is only strewn makes room for them |
 | `calm`, `chaff` | so many legs at the end of the way are left without packs, for a flight; `chaff`: something as wide as that lies on the floor there, and burns |
 | `tide`, `flats {wade, deep, dry, bank, sunk, mounds, mound, only}` | the water comes over the whole map (or `only` around some places and between them), but for the `dry` places, a `bank` so wide along the way (but not on the legs `sunk`), and some `mounds` |
 | `sluices` with `pool` | a sluice: the shape (metres from the middle of the place) fills while it is shut |
@@ -43,6 +45,8 @@ Only places with `after` have a single way in, with a gate: for bosses and steps
 The looks (`godot/assets/areas/<map>.json`) get: `masses` (each hole in the ground: `kind`, `shape`; `rim` is what grows in from the edge of the map), `ground` (`kind`, `shape`, later ones over earlier ones), `paths` (`kind`, `points`, `width`), `seed`, `pieces`.
 
 Bots play it three ways: one who only looks at what is seen on the way, one who goes to every pack, and four. A person is taken to be somewhere in between, 2.6 times as slow: **a guess, since nobody has played any of it**, so the length of a map is always given as a range (the graveyard: 8 to 20 minutes).
+
+`--keep --plain`: writes the files after looking at the ground only, without bots.
 
 `--cost`: only how much of their health each fight costs one alone and each of four (the mean of eight runs), to set `danger` (how hard they hit) and `sturdy` (how much they stand). Longer fights are fairer than harder blows: with `danger` alone the falls grow faster than the losses.
 
@@ -103,7 +107,7 @@ Written by `tools/maps/<act>.py`, which is shorter to work with. Around their ow
 | `sockets` | where others can be joined: `at` (the middle of a straight part of the edge), `out` (`north`...), `width` (4 m or more) |
 | `spots` | `start`, `fire`, `fight` ([x, z, radius], one is drawn), `exit`, `event`, `find` |
 | `area` | `walk`, `block`, `props`, `rails`, `water`, `patches`, `flats`, `rafts`, `flames`, as in an area |
-| `art` | `courts`, `features`, `windows`, `props`, `lights`, as in the looks of an area |
+| `art` | `courts`, `features`, `windows`, `props`, `lights`, as in the looks of an area; `homes`: [name, x, z, yaw, side] of a crooked house (docs/STYLE.md), whose ground `oldhouses.plan` gives to the piece's `block` |
 
 ## Recipes: `godot/recipes/<map>.json`
 

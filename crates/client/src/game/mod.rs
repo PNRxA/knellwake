@@ -2,17 +2,24 @@
 
 mod audio;
 mod between;
+mod breaks;
 mod broken;
+mod cards;
+mod crafts;
+mod flask;
+mod guide;
 mod menus;
 mod players;
 pub mod poses;
 mod refused;
 mod rules;
 mod shelves;
+mod skills;
 mod smoke;
 mod stage;
 mod trade;
 mod ui;
+mod window;
 
 use std::cell::RefCell;
 use std::collections::HashMap;
@@ -41,8 +48,11 @@ use crate::logic::chart::Sheet;
 use crate::logic::fame::falls;
 use crate::logic::saves::{Character, Place, Saves};
 use crate::logic::settings::Settings;
+use crate::logic::signpost;
 use crate::logic::sounds::{self, Mood, piece};
+use crate::logic::tabs::{self, At, Tab, To};
 use crate::logic::talk::{self, Line, Talk};
+use crate::logic::ways::{self, Way};
 use crate::net::{self, Notice, Session, Show, State};
 use crate::view::hud::{DIM, Face, GOLD, GREEN, HOT, Hud, INK, Label, Slot, col};
 use crate::view::lights::Hue;
@@ -143,6 +153,8 @@ struct Game {
     harvest_in: Option<u8>,
     /// Until what is shut rattles again.
     rattle: f32,
+    /// The door that is being opened.
+    opening: Option<u8>,
     /// In which area we stand, and whether nothing further was open when we came or since.
     ended: Option<(u8, bool)>,
     /// What the rules have sold just now.
@@ -150,6 +162,8 @@ struct Game {
     /// The friend the prompt speaks of.
     beside: Option<knell_protocol::PlayerId>,
     chart: Charts,
+    /// Which way it goes.
+    guide: guide::Guide,
     /// Whom one could ask to speak.
     asks: Option<Line>,
     /// On the way to another map: seconds since, and what is said once it is dark.
@@ -165,6 +179,8 @@ struct Game {
     model: Option<crate::view::Id>,
     /// Time of the figure in the bag.
     turn: f32,
+    /// The tab of the window that was open last.
+    tab: Tab,
     seed: u64,
     smoke: Option<Smoke>,
     /// There was one from the start.
@@ -505,12 +521,14 @@ impl Game {
             harvest: 0.0,
             harvest_in: None,
             rattle: 0.0,
+            opening: None,
             ended: None,
             sales: Default::default(),
             beside: None,
             boss: String::new(),
             chores: 6.0,
             chart: Charts::default(),
+            guide: guide::Guide::default(),
             asks: None,
             going: None,
             loaded: None,
@@ -518,6 +536,7 @@ impl Game {
             parts: [0.0; 6],
             model: None,
             turn: 0.0,
+            tab: Tab::default(),
             seed,
             tested: smoke.is_some(),
             smoke,
@@ -714,6 +733,9 @@ impl Game {
                     self.store();
                 }
             }
+            if let At::Window { tab, .. } = window::at(&s) {
+                self.tab = tab;
+            }
             self.screen = s;
             self.ui.reset();
             self.buttons.eat();
@@ -815,7 +837,10 @@ impl Game {
                     self.audio
                         .say(&self.view, if bag { "ui/bag_open" } else { "ui/confirm" });
                 } else {
-                    self.audio.say(&self.view, "ui/back");
+                    let tab = |s| matches!(window::at(s), At::Window { .. });
+                    let turned = tab(&self.screen) && tab(&s);
+                    self.audio
+                        .say(&self.view, if turned { "ui/move" } else { "ui/back" });
                 }
                 self.go(s);
             }
@@ -908,6 +933,14 @@ impl Game {
                     self.audio.say(&self.view, "ui/forget");
                 }
                 self.go(Screen::Tree);
+            }
+            Do::PutSkill(slot, id) => self.change_skill(|h, m| h.put_skill(m, slot, id)),
+            Do::ChooseWay(id, way) => self.change_skill(|h, m| h.choose_way(m, id, way)),
+            Do::Looked(id, way) => {
+                if let Some(r) = &mut self.run {
+                    r.hero.looked_at(id, way);
+                    r.save_in.get_or_insert(2.0);
+                }
             }
             Do::Stow(at) => {
                 if let Some(r) = &mut self.run {
@@ -1143,6 +1176,19 @@ impl Game {
         }
     }
 
+    fn change_skill(
+        &mut self,
+        how: impl FnOnce(&mut Hero, &knell_sim::Mirror) -> Result<(), knell_sim::Refused>,
+    ) {
+        let Some(r) = &mut self.run else { return };
+        let done = how(&mut r.hero, &r.session.mirror);
+        if done.is_ok() {
+            r.save_in = Some(0.3);
+        }
+        let s = if done.is_ok() { "ui/equip" } else { "ui/error" };
+        self.audio.say(&self.view, s);
+    }
+
     // ---- Every frame ---------------------------------------------------------------------------
 
     fn tick(&mut self, dt: f32) {
@@ -1168,23 +1214,15 @@ impl Game {
         part(0);
         let k = self.hud.pixel_now().max(1.0);
         self.ui.begin(&self.buttons, k, dt);
-        // The menu button and the bag work in the game and lead back to it.
+        // The buttons for the window and for the menu work in the game, and lead back to it.
         if self.run.is_some() {
-            let keys = &self.settings.keys;
-            let menu = self.buttons.hits(keys, Action::Menu);
-            let bag = self.buttons.hits(keys, Action::Bag);
-            let map = self.buttons.hits(keys, Action::Map);
-            let to = match &self.screen {
-                Screen::None if menu => Some(Do::Go(Screen::Pause)),
-                Screen::None if bag => Some(Do::Go(Screen::Bag { at: 0 })),
-                Screen::None if map => Some(Do::Go(Screen::Map { all: false })),
-                Screen::Map { .. } if map => Some(Do::Play),
-                Screen::Bag { .. } if bag => Some(Do::Play),
-                Screen::Pause if menu && !self.ui.back => Some(Do::Play),
-                _ => None,
-            };
-            if let Some(d) = to {
-                self.act(d);
+            let (keys, at) = (&self.settings.keys, window::at(&self.screen));
+            if let Some(to) = tabs::pressed(&self.buttons, keys, at, self.tab) {
+                self.act(match to {
+                    To::World => Do::Play,
+                    To::Start => Do::Go(Screen::Pause),
+                    To::Tab(t) => Do::Go(window::screen(t)),
+                });
                 self.ui.back = false;
             }
         }
@@ -1325,14 +1363,25 @@ impl Game {
         } else {
             (0.12, 0.22)
         };
+        let slow = self.settings.reduced_flash;
         let Some((t, msg)) = &mut self.going else {
+            self.opening = None;
             // (The frame that loaded a map is a long one: it counts as a short one.)
             self.hud.dark = (self.hud.dark - dt.min(0.05) / back).max(0.0);
             return;
         };
+        // (A door swings first. It is only dark once the host has said yes: whoever is refused never sees it dark.
+        // With reduced flash it has to become dark slowly, and so before the answer.)
+        let mut away: f32 = away;
+        if let ClientMsg::Exit { exit } = msg {
+            self.opening = Some(*exit);
+            away = away.max(crate::view::ways::SWING);
+        }
         let before = *t;
         *t += dt;
-        self.hud.dark = (*t / away).min(1.0);
+        if slow {
+            self.hud.dark = (*t / away).min(1.0);
+        }
         if before < away && *t >= away {
             let msg = msg.clone();
             match &mut self.run {
@@ -1340,7 +1389,7 @@ impl Game {
                 None => self.going = None,
             }
         } else if *t > 2.0 + away {
-            // (Nobody has answered: it does not stay dark for ever.)
+            // (Nobody has answered: it does not stay so for ever.)
             self.going = None;
         }
     }
@@ -1474,7 +1523,9 @@ impl Game {
                     x: chest.x,
                     z: chest.z,
                 };
-            let ground = b.hits(keys, Action::Skill3);
+            // (What comes down where one points is meant for the ground there.)
+            let mut placed = skills::BUTTONS.iter().zip(&h.kit.skills);
+            let ground = placed.any(|(a, s)| s.is_placed() && b.hits(keys, *a));
             i.aim = match over {
                 Some(o) => o.1,
                 None if ground => floor,
@@ -1482,15 +1533,11 @@ impl Game {
             };
         }
         i.attack = b.holds(keys, Action::Attack);
-        let skills = [
-            Action::Skill1,
-            Action::Skill2,
-            Action::Skill3,
-            Action::Skill4,
-        ];
-        i.skill = skills.iter().position(|a| b.hits(keys, *a));
+        i.skill = skills::BUTTONS.iter().position(|a| b.hits(keys, *a));
+        i.keep = skills::BUTTONS.map(|a| b.holds(keys, a));
         i.dodge = b.hits(keys, Action::Dodge);
         i.toll = b.hits(keys, Action::Toll);
+        i.drink = b.hits(keys, Action::Drink);
         i.help = b.holds(keys, Action::Use);
         if b.hits(keys, Action::Ping) {
             let at = i.aim;
@@ -1504,6 +1551,8 @@ impl Game {
 
     fn play(&mut self, dt: f32) {
         let input = self.input();
+        // (A bot says by itself what it wants.)
+        let by_hand = self.smoke.as_ref().is_none_or(|s| s.doors.is_some());
         let takes = self.screen == Screen::None
             && (self.buttons.hits(&self.settings.keys, Action::Use)
                 || self.smoke.as_ref().is_some_and(Smoke::takes));
@@ -1596,8 +1645,18 @@ impl Game {
                         }
                         self.loaded = Some((from, from.elapsed(), None));
                     }
+                    let mut refused = false;
                     if matches!(&msg, ServerMsg::Enter { .. } | ServerMsg::No(_)) {
-                        self.going = None;
+                        let asked = self.going.take().map(|g| g.1);
+                        // (The host knows better than we did whether a door opens: it says no, we say why.)
+                        if let (Some(ClientMsg::Exit { exit }), ServerMsg::No(_)) = (asked, &msg) {
+                            let why = c.area(m.area.area).and_then(|a| {
+                                let e = a.def.exits.get(usize::from(exit))?;
+                                ways::missing(&c, m, a, &e.after, v2(e.at[0], e.at[1]))
+                            });
+                            self.stage.shut(why.unwrap_or(ways::REFUSED.into()));
+                            refused = true;
+                        }
                     }
                     if matches!(&msg, ServerMsg::Enter { .. } | ServerMsg::Welcome { .. }) {
                         self.hud.dark = 1.0;
@@ -1608,8 +1667,17 @@ impl Game {
                         let line = a.def.line.clone();
                         self.hud.banner = Some((a.def.name.clone(), line, 0.0));
                     }
-                    self.stage
-                        .world(&mut self.view, &mut self.hud, &c, &r.hero, m, &msg, numbers);
+                    if !refused {
+                        self.stage.world(
+                            &mut self.view,
+                            &mut self.hud,
+                            &c,
+                            &r.hero,
+                            m,
+                            &msg,
+                            numbers,
+                        );
+                    }
                 }
                 Show::Notice(n) => {
                     let (text, color) = match n {
@@ -1650,13 +1718,18 @@ impl Game {
             self.chart.old = true;
             r.save_in.get_or_insert(8.0);
         }
+        if self.screen == Screen::None && self.buttons.hits(&self.settings.keys, Action::Errand) {
+            let (m, me) = (&r.session.mirror, r.hero.pos);
+            let words = self.guide.turn(&c, m, me, &self.built, &r.seen);
+            self.stage.news.push((words, GOLD));
+        }
         // Somebody talks, or there is something to read.
         let lines = self
             .stage
             .sync_people(&mut self.view, &c, r.hero.pos, &r.session.mirror);
         let heard: std::collections::BTreeSet<String> = r.heard.iter().cloned().collect();
         let free = self.stage.loot.nearest(r.hero.pos).is_none() && !r.stone && !r.hero.downed;
-        let press = takes && free && self.smoke.is_none();
+        let press = takes && free && by_hand;
         let fight = r.calm < 1.0;
         let talked = self.talk.open.as_ref().is_some_and(|o| !o.small);
         let came = self
@@ -1664,6 +1737,10 @@ impl Game {
             .step(dt, r.hero.pos, &lines, &heard, (fight, press));
         if talked && self.talk.open.is_none() {
             self.stage.hear("ui/talk_close", 1.0, None);
+        }
+        if came.took {
+            // (Whoever stops listening to somebody does not at once ask a friend for a trade.)
+            self.buttons.eat();
         }
         let takes = takes && !came.took;
         if let Some((key, who)) = came.opened {
@@ -1701,7 +1778,7 @@ impl Game {
             asks.next().map(|(i, _)| i)
         });
         if let Some(event) = self.question.filter(|_| takes && free && !fight)
-            && self.smoke.is_none()
+            && by_hand
         {
             wants = Some(Screen::Choice { event });
         }
@@ -1718,7 +1795,7 @@ impl Game {
         });
         r.stone = stone && r.hero.at_ease(&r.session.mirror);
         let bare = self.stage.loot.nearest(r.hero.pos).is_none();
-        let opens = takes && r.stone && bare && self.smoke.is_none();
+        let opens = takes && r.stone && bare && by_hand;
         if takes
             && !r.hero.downed
             && r.hero.lifting.is_none()
@@ -1774,30 +1851,27 @@ impl Game {
         }
         // (A bot takes whatever there is at every moment, and would go back and forth: it says itself when it wants through.)
         if takes
-            && self.smoke.is_none()
+            && by_hand
             && let Some(a) = c.area(r.session.mirror.area.area)
         {
-            let near = |e: &knell_sim::ExitDef| {
-                let at = V2 {
-                    x: e.at[0],
-                    z: e.at[1],
-                };
-                r.hero.pos.dist(at) < e.at[2] + 1.2
-            };
-            // (What is shut rattles.)
-            self.rattle -= dt;
-            let shut = |e: &knell_sim::ExitDef| near(e) && c.leads(&e.to).is_none();
-            if self.rattle < 0.0 && a.def.exits.iter().any(shut) {
-                self.rattle = 4.0;
-                self.stage.hear("thing/hurdle_rattle", 1.0, None);
-            }
-            if let Some(i) = a.def.exits.iter().position(near)
-                && self.built.contains(&a.def.exits[i].to)
-            {
-                self.going
-                    .get_or_insert((0.0, ClientMsg::Exit { exit: i as u8 }));
+            let m = &r.session.mirror;
+            match ways::here(&c, m, r.hero.pos, |to| self.built.iter().any(|b| b == to)) {
+                Some(Way::On(i)) if self.going.is_none() => {
+                    let e = &a.def.exits[i];
+                    if e.door.is_some() {
+                        self.stage
+                            .hear("world/door", 1.0, Some(v3(v2(e.at[0], e.at[1]))));
+                    }
+                    self.going = Some((0.0, ClientMsg::Exit { exit: i as u8 }));
+                }
+                Some(Way::Shut(_, why)) if self.rattle <= 0.0 => {
+                    self.rattle = 1.2;
+                    self.stage.shut(why);
+                }
+                _ => {}
             }
         }
+        self.rattle -= dt;
         if let Some(s) = wants {
             if came.does == "stash" {
                 self.stage.hear("penny/pack", 1.0, None);
@@ -1819,15 +1893,15 @@ impl Game {
         let still = self.settings.reduced_flash;
         self.stage
             .sync(&mut self.view, &c, &r.hero, &r.session.mirror, dt, still);
+        self.stage
+            .doors(&mut self.view, &c, &r.session.mirror, self.opening);
         let here = r.session.mirror.friends.values();
         let cloak = r.hero.save.sheet.look[0];
         let cloak = (here.count() > 0).then_some(cloak);
         self.stage.numbers(&mut self.hud, dt, cloak);
         r.down = if r.hero.downed { r.down + dt } else { 0.0 };
         // Between fights only: with friends the world goes on, and an enemy may come.
-        if matches!(self.screen, Screen::Stone { .. } | Screen::Tree)
-            && !r.hero.at_ease(&r.session.mirror)
-        {
+        if matches!(self.screen, Screen::Stone { .. }) && !r.hero.at_ease(&r.session.mirror) {
             self.stage
                 .news
                 .push(("Not while enemies are near".into(), HOT));
@@ -2143,6 +2217,7 @@ impl Game {
         }
         hud.labels.clear();
         hud.arrows.clear();
+        (hud.lead, hud.map) = (None, (0.0, 0.0));
         hud.mates.clear();
         (hud.boss, hud.card, hud.plate, hud.prompt) = (None, None, None, None);
         hud.prompt_of = None;
@@ -2156,6 +2231,23 @@ impl Game {
         hud.hp = (h.hp.ceil() as i32, h.stats.hp.round() as i32);
         hud.toll = (h.bell / 100.0).min(1.0);
         hud.bell_key = key_of(Action::Toll);
+        hud.flask = Some(flask::shown(
+            h,
+            key_of(Action::Drink),
+            dt,
+            hud.flask.as_ref(),
+        ));
+        if std::mem::take(&mut self.stage.wants_hint) {
+            let s = format!(
+                "{} drinks from your flask. Blows that land fill it",
+                key_of(Action::Drink)
+            );
+            hud.news.push((s, GOLD, 0.0));
+        }
+        if std::mem::take(&mut self.stage.learned) {
+            let s = format!("{}, Skills: choose what you use", key_of(Action::Bag));
+            hud.news.push((s, GOLD, 0.0));
+        }
         if h.bell >= 200.0 {
             hud.bell_key += "  x2";
         }
@@ -2168,24 +2260,22 @@ impl Game {
             secs: 0.0,
             key: key_of(Action::Attack),
         }];
-        let skills = [
-            Action::Skill1,
-            Action::Skill2,
-            Action::Skill3,
-            Action::Skill4,
-        ];
-        for (i, a) in skills.into_iter().enumerate() {
+        for (i, a) in skills::BUTTONS.into_iter().enumerate() {
             let whole = h.kit.skills[i].cooldown * (1.0 - h.stats.haste);
             // (With a second charge it can be used although it still recovers.)
             let ready = h.ready(i);
             slots.push(Slot {
-                icon: poses::SKILL_ICONS[i],
-                cool: if ready {
+                icon: poses::skill_icon(&h.kit.skills[i].key),
+                cool: if ready || h.skill_in(i).is_none() {
                     0.0
                 } else {
                     (h.cooldowns[i] / whole.max(0.1)).clamp(0.01, 1.0)
                 },
-                secs: h.cooldowns[i],
+                secs: if h.skill_in(i).is_some() {
+                    h.cooldowns[i]
+                } else {
+                    0.0
+                },
                 key: key_of(a),
             });
         }
@@ -2197,9 +2287,10 @@ impl Game {
         });
         hud.slots = slots;
         hud.mates = Stage::mates(m);
-        let next = atlas::next(c, m, h.pos, |k| self.built.iter().any(|b| b == k));
+        self.guide.look(c, m, h.pos, &self.built, dt);
+        let next = self.guide.next.as_ref();
         // The last thing there was to do is done: said once, when the feast is over. (Not whenever one comes back.)
-        let ended = next.as_ref().is_some_and(|n| n.words == atlas::END);
+        let ended = next.is_some_and(|n| n.words == atlas::END);
         if let Some((area, before)) = &mut self.ended {
             if *area != m.area.area {
                 (*area, *before) = (m.area.area, ended);
@@ -2219,13 +2310,18 @@ impl Game {
             && self.screen == Screen::None
         {
             let mut o = Vec::new();
-            let (of, to) = ((&**c, m, &r.seen), (&*self.built, next.as_ref()));
+            let (of, to) = ((&**c, m, &r.seen), (&*self.built, next));
             let right = hud.room(&self.view).0;
             between::corner_map(hud, &mut o, s, of, to, (h.pos, right));
             hud.over.append(&mut o);
+            hud.map = (118.0, 90.0);
         }
         hud.task = self.stage.task.clone().filter(|_| m.area.boss.is_none());
         hud.arrows = self.stage.arrows(m);
+        let talks = self.talk.open.as_ref().is_some_and(|o| !o.small) || self.stage.card.is_some();
+        let busy = self.screen != Screen::None || self.going.is_some() || h.downed;
+        let may = signpost::shown(self.settings.arrow, talks, m.area.boss.is_some(), busy);
+        hud.lead = self.guide.lead(h.pos, may, dt);
         hud.labels = self.stage.labels(c, m);
         if let Some(b) = m.area.boss
             && let (Some(f), Some(id), Some(d)) = (
@@ -2292,7 +2388,7 @@ impl Game {
                         "use" => key_of(Action::Use),
                         "dodge" => key_of(Action::Dodge),
                         "strike" => key_of(Action::Attack),
-                        "tree" => format!("{}, Skills", key_of(Action::Menu)),
+                        "tree" => format!("{}, Tree", key_of(Action::Bag)),
                         _ => return None,
                     })
                 };
@@ -2304,6 +2400,7 @@ impl Game {
                 }
                 hud.talk = Some(crate::view::talk::Talk {
                     who: id,
+                    face: o.line.who.clone(),
                     name: o.line.name.clone(),
                     text: o.line.text.clone(),
                     hint: format!("{}: close", key_of(Action::Use)),
@@ -2379,27 +2476,10 @@ impl Game {
             };
             Some((key_of(Action::Use), s))
         } else {
-            let way = c.area(m.area.area).and_then(|a| {
-                let e = a.def.exits.iter().find(|e| {
-                    h.pos.dist(V2 {
-                        x: e.at[0],
-                        z: e.at[1],
-                    }) < e.at[2] + 1.2
-                })?;
-                let far = !self.built.contains(&e.to);
-                let s = if far {
-                    "The way on is not open yet"
-                } else {
-                    "Go on"
-                };
-                Some((
-                    if far {
-                        "...".into()
-                    } else {
-                        key_of(Action::Use)
-                    },
-                    s.to_string(),
-                ))
+            let way = ways::here(c, m, h.pos, |to| self.built.iter().any(|b| b == to));
+            let way = way.map(|w| match w {
+                Way::On(_) => (key_of(Action::Use), "Go on".to_string()),
+                Way::Shut(_, why) => ("...".into(), why),
             });
             let friend = beside.filter(|_| way.is_none() && r.calm > 1.0);
             self.beside = friend.as_ref().map(|f| f.0);
@@ -2475,14 +2555,17 @@ impl Game {
             changed: self.barter.changed,
             ready: self.barter.ready_in <= 0.0,
             word: self.barter.word.is_some(),
-            next: run.and_then(|r| {
-                let m = &r.session.mirror;
-                atlas::next(&self.content, m, r.hero.pos, |k| {
-                    self.built.iter().any(|b| b == k)
-                })
-            }),
+            next: self.guide.next.clone().filter(|_| run.is_some()),
             tier: run.map_or(0, |r| r.session.mirror.tier),
             at_ease: run.is_some_and(|r| r.hero.at_ease(&r.session.mirror)),
+            at_stone: run.is_some_and(|r| r.stone && r.hero.at_ease(&r.session.mirror)),
+            // (Not in a fight, and not over what somebody says.)
+            ground: run
+                .filter(|r| r.calm > 1.0 && !r.hero.downed && self.talk.open.is_none())
+                .and_then(|r| {
+                    let i = self.stage.loot.nearest(r.hero.pos)?;
+                    Some(&self.stage.loot.things.get(i)?.1)
+                }),
             online: net::server_address(Some(&self.settings.lilypad)).is_some(),
             joining: run.is_some_and(|r| r.session.is_joining()),
             trouble: &self.trouble,
@@ -2490,6 +2573,10 @@ impl Game {
             typed: &typed,
             version,
         };
+        self.ui.news.clear();
+        if run.is_some_and(|r| r.hero.save.unseen(&self.content).next().is_some()) {
+            self.ui.news.push(Tab::Skills);
+        }
         let mut pen = Pen {
             ui: &mut self.ui,
             hud: &self.hud,

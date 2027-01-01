@@ -129,11 +129,46 @@ cleared without it), `stump {..}` (what it leaves instead of dying, and what gro
 
 ## hero.json
 
-The same attack format, `damage` being a part of the weapon's power. `chain`: three blows, `skills`: four, `toll`. A blow charges the bell by `charge_hit`,
-a wound by `charge_hurt`; full at 100. `mend`: seconds without a wound, and the part of health that then comes back each second; half of it comes back whenever a group is cleared.
+The same attack format, `damage` being a part of the weapon's power. `chain`: three blows, `skills`: nine to choose from (see "Skills"), `toll`. A blow charges the bell by `charge_hit`,
+a wound by `charge_hurt`; full at 100. `mend`: seconds without a wound, the part of health that then comes back each second, and up to which part (0.35; at a waystone and in areas without groups all of it).
+
+**The flask** (`flask`, rules in `flask.rs`): `draughts` 3, each `heals` 0.4 of one's health in `secs` 1.2; `sip` 0.6 s at the mouth, walking at `walk` 0.6 of one's speed and striking nothing; `pause` 2.5 s between two. `blow` 0.005 of a draught for each
+blow that lands (hallowed ground 0.3 of that), `foe` 0.02 for each enemy that falls within reach of its experience. Full at a waystone (3 m, nobody after one) and on waking; not when a friend helps one up. Like health and skills it is decided by each player's own
+game at once; the world only tells the friends (`Drink`). What is left is saved (`save.flask`; not there: full), at once with each draught, so leaving the game gives nothing back that the waystone one wakes at would not give.
+A pack fills it by about a quarter of a draught. Nothing in tree, relics or things was built on the healing after a fight: leech, Sap, the Borrowed Shroud, the Lantern of the Drowned, the Last Penny, the Reeve's Scale and Jory's Last Button all heal *in* one, and are
+worth more than before.
 
 **Helping up**: `lift` seconds for one who kneels beside a friend, `lift_many` times as fast with one, two or three. The world counts (`World::help_up`). Light blows (less than 12 % of one's health) don't stop it; heavy ones, a dodge and walking away do, but what was done stays for `lift_grace` seconds and then goes back as slowly as it came.
 In 108 falls in the middle of fights of act 1 (bots, four, middle tier) 80 % got up before, 41 % within ten seconds, and 12 % ended with all four down; now it is 95 %, 73 % and 4 % of 146, after 7 s on the mean instead of 15 (`tests/friends.rs`). A third less damage while kneeling changed nothing in that, so it is not in.
+
+### Skills
+
+`skills` in `hero.json`, the pool: `id` (1 to 9, in saves and messages, never changed), `level`, `text`, `blow` (an attack) and three `ways`, each with `key`, `name`, `text`, `level`, the parts of `blow` that are different (whole parts: a new `own` replaces the old one), and
+`effects` as in the tree that hold while it is in a slot. A skill's `key` is the same in all its variants: whatever tree, relics and charms say `of` it holds for each of them. `growth::forged` makes one as somebody has it; `hero.kit.skills` are the four in the slots.
+`own` is what only skills can do:
+
+| | |
+| --- | --- |
+| `again`, `walk`, `held` | Goes on while it is `active`: falls anew each `again` seconds from where one is and points by then, walking at `walk` of one's speed; with `held` no longer than the button |
+| `gathers [least, most]` | Falls when the button is let go: so many times as hard, from a tap to all of `active` |
+| `trail [every, ahead]` | Leaves its ground ahead meanwhile |
+| `counts` | What one hit counts for bell, flask and leech; a blow is 1. For everything that hits often |
+| `stops`, `returns` | Shots: they end in the first one, or come back |
+| `follows`, `row`, `later` | Ground that goes along; so many places in a row; comes down so many seconds later |
+| `safe`, `back`, `starts`, `ends` | A dash that nothing hits; away from the target; what bursts where it begins and ends (`ends` also for a lid) |
+| `hauls` | Draws us to the farthest it touches. (`push` below 0 draws them) |
+| `stands {secs, every, reach, damage, many, apart, heals, near, waits, bursts}` | Something that stands there. It strikes nobody who sleeps |
+| `guards {answers, nails, heals, lends, idle}` | No blow and no shot gets through while it is `active`; `heals` and `lends` (power, seconds) come with each that is caught; fire on the ground, clouds and nets do. `idle`: the part of the wait if nothing was caught |
+| `ribbon {secs, keeps, least, most, radius, passes, ties, trips}` | Tied to whoever is nearest to where one points |
+
+**Learning** is only the level: nothing about it is saved but what was looked at. `save.skills`: `slots` (by id, 0: none), `ways` (the chosen variants, also of skills in no slot), `had` (known whatever the level), `seen`. An empty slot takes the first skill that is free (`Save::fill_slots`).
+**Saves up to version 5** had the same four skills from level 1 on: they keep them in their slots, `had` whatever their level is, and know at once what their level gives; that has the mark of new things.
+**Changing** (`Hero::put_skill`, `choose_way`): only if `Hero::may_change`, that is `at_ease` and no boss awake in the area. What is new in a slot has no use ready and its whole wait before it; two that change places keep what they have.
+**What decides what**: a skill, its hits and its wait are decided by the player's own game like everything of the warden; the world gets `Hit`s. Friends get a `Cast` (which skill and variant, how large, how long, how many, tied to whom; `then`: what comes at its end) and the variant in `PlayerState`, for the picture only.
+
+`cargo test --release -p knell-sim --test balance -- --ignored --nocapture` plays each skill and variant alone, and with three of the usual ones, through maps of act 1 (`RUNS`, `ONLY`, `MAPS`, `HOW`).
+Bots who notice slowly and overlook one blow in four, through graveyard, cloister, scriptorium and undercroft, six worlds each: with one of them in the place of the leap (or of its plain self) a map takes from 4 % less to 9 % more time than with the usual four; alone it takes 8 to 32 % more, with none 27 %.
+What a bot does badly looks weaker than it is: the lids (a person sees the blow coming), Parting Earth, Full Hand. Below a difference of 10 % in health lost the numbers say nothing.
 
 ## loot.json
 
@@ -164,7 +199,7 @@ Nodes and relics have `effects`:
 | Effect | |
 | --- | --- |
 | `stat {stat, value}` | As on items |
-| `kit {of, damage, cooldown, time, size, stagger, shots, degrees, charges, lasts, leaves}` | Changes attacks of the hero by `key` (or `toll`) |
+| `kit {of, damage, cooldown, time, size, stagger, shots, degrees, charges, lasts, burns}` | Changes attacks of the hero by `key` (or `toll`): of a skill in whatever slot and in whatever variant. `lasts` and `burns`: seconds more of the ground it leaves, and what its wounds are multiplied with |
 | `when {on, of, chance, every, nth, below, do}` | When this happens, that is done |
 
 `on`: `falls` (a blow comes down), `lands` (it hits somebody), `crits`, `kills`, `dodges`, `evades` (a dodge that saved us), `tolls`, `hurt`. `of`: only these attacks; `ground` is hallowed ground.
@@ -181,7 +216,7 @@ What a rule does sets off no other rule, except by killing. The tests refuse a n
 | `waypoints` | Places to come back to; open once somebody has been within 4.5 m. At most 32 |
 | `gates` | A wall until the groups in `after` are cleared. At most 32 gates and 32 groups; the order is on the wire |
 | `groups` | `zone` (x, z, radius) wakes them; they stand there from 15 m farther. `waves`: the next comes when `left` or fewer are alive. `buried`: under the ground until then. `posed`, `lit`: see above. `rest`: where one wakes after it has been cleared |
-| `exits` | To another area, by key. One that does not exist stays shut |
+| `exits` | To another area, by key. One that does not exist stays shut. `door` (x1, z1, x2, z2, thickness; in a recipe beside `arrive`, on the finished map): solid for everybody at all times, drawn as piers and leaves (`view/ways.rs`); a press before it leads on, or says in one line what is missing (`logic/ways.rs`; words of its own: the text `act1/shut_<area>_<key>`). Every exit of act 1 has one, but for the lift |
 | `rails` | Stop feet, but no shots and no eyes, like `water` |
 | `tide {low, rise, high, fall}` | Seconds of each. It goes by the clock of the world, plus what was added by those who call the water |
 | `flats` | `{shape, without, wade, deep}`: ground the tide comes over. From level `wade` (0 to 1) on one wades (0.66 as fast), from `deep` on one swims (0.4), and a current of 4.6 m/s carries everybody to the nearest shore. Never a wall. `without`: stone that stands out |
@@ -208,6 +243,29 @@ What a rule does sets off no other rule, except by killing. The tests refuse a n
 | `events`, more | `gives`: a thing for this slot for certain, besides `loot`. `side`: nobody has to. `options`: the answers of `choose`, as texts. A point with nobody near stays full for its `keep` if no waves come. `name` and `text` may be keys of texts |
 | `groups`, more | `side`: nobody has to clear it. `sight`: how far they see before they are awake, as part of what their kind sees. `walks`: places they go round to until they see somebody. `pack`: they gather out of reach first, up to 2.6 s, on two sides and with one or two behind, then come together; one pack in eight calls the nearest one (`ServerMsg::Called`). In all maps no more wake while 12 + 7 for each player are awake; the last pack may go beyond that. `ground`, `new`: for the check of variety only |
 | `hazards` | With `cloud` and `vents`: a cloud from one of these places. Else: something that comes down near players in `zone`, `every` so many seconds. Enemies are hurt by it, too. `during`: only while this event runs. `sets_fire`; or `gust {metres, secs}`: wind that pushes everybody in the zone who has nothing solid within 2.6 m on the side it comes from |
+
+### Things that break (`breaks.json`, `crates/sim/src/breaks.rs`)
+
+A prop with `"breaks": "crate"` is a thing of that kind: solid like every prop until it is broken, then in nobody's way. At most 256 in an area. Act 1 only, so far.
+**What it is made of says whether it breaks**: wood, clay, straw, cloth and wax do, everywhere in the act; stone and iron hold, but for small gravestones with a crack that one can see.
+
+| Of a kind | |
+| --- | --- |
+| `blows` | so many it holds. One that throws somebody off balance (`stagger` 12 and more: the third of the chain, most skills), and every blast, ring and wave of an enemy, counts twice; a charge bursts everything |
+| `light` | whoever dodges into it bursts it |
+| `holds` | how often something is in it, compared with `gold`, `broth` and `thing`; without it: never |
+| `does` | `falls`: 0.3 s after the last blow it comes down 1.3 m farther on, the way it was struck, on enemies within 1.25 m (34 at level 1, throws them off balance). Players are never hurt by it. `oil`: is on fire. `hay`: catches fire from what burns beside it. `dark`: its light goes out |
+
+- **Fire** (`fire`): a warning on the floor for 0.6 s, then 2.5 s of flames, 1.5 m round. A player loses 4 health each half second (at level 1, `danger` counts), an enemy 5 % of its own, bosses nothing. The jar of oil shows it before:
+  a flame burns at its mouth. `fair.rs` counts such a fire as what is on its way.
+- **Who breaks**: blows, skills, shots, bursts of rules and dodges of players; blows, shots, leaps and charges of enemies; what falls from above; the Toll within 0.6 of its radius, one blow. A shot goes on through what it has broken and
+  ends at what still stands.
+- **Little is in them**, and for each player their own, whoever broke it and wherever they are in the area. For each thing with `holds` 1: 16 % a little gold (0.9 at level 1, growing as all gold does), 10 % 0.05 to 0.1 of a draught of broth, 0.6 % a thing.
+  Measured: everything of 240 crates is some 37 gold and 1.7 draughts; a map has 78 to 249 things, most with less in them. One fight gives more than smashing a whole map.
+- **How hard the act is has stayed**: part of their health lost for each pack, mean of eight runs, without them and with them (`knell-maps <map> --cost`): Lych Lane 5 and 5 % alone, 5 and 5 % with four; Almonry 8, 8 and 6, 8; graveyard 13, 15 and 11, 11;
+  cloister 13, 12 and 10, 8; scriptorium 11, 12 and 15, 15; undercroft 14, 14 and 11, 14; belfry 18, 19 and 20, 19. (The heaps have moved a little since.)
+- Whole again only when the place begins anew: after everybody was down, or in another night. Nothing of it is saved.
+- **Never**: what stands beside a waystone, a door, a gate, somebody who talks, a place of an errand, a find. `crates/sim/tests/breaks.rs` looks at all areas for that, and that nobody is shut in or gets stuck, whatever is broken.
 
 Doors should be 3 m wide or more: large enemies have to get through. The Cloister: lychgate (start) - arcade - garth, a square with a
 well - down to the round ossuary, where they rise around you - refectory, a hall with columns - up the stair to the bell walk with falling masonry - court of the Wheelbearer.
@@ -470,7 +528,26 @@ So gentle needs no longer announcements: less damage is enough. (A bot is slow h
 
 **Somebody who never dodges** is stuck at bosses on normal: 60 tries and more. That is what the offer is for (`hero.struggles`, `NETWORK.md`). `a_careless_bot_falls_and_gets_there` plays on normal, takes it when the game makes it, may fall 1.2 times a map in all (it is 0.5), and has to get past every boss in three tries after that. In 48 fights each on gentle one alone needed more than three tries at Mother Rook once, four together never.
 
-**Packs for four.** Four people lose about 5 % of their health to a pack of their level, slow or good. Another answering enemy in each wave of act 1, and a second one against four, changed nothing of that (14 maps, 6 runs each, `how_each_map_is` with `FOUR=1`), so it is not in.
+**Packs for four.** In 0.1.2 a pack cost each of four about 40 % of what it cost one alone. Two things were behind that: four who strike at once kept every enemy off its feet, and killed it before its first blow. More enemies *alone* made it easier still.
+Now with each further player there are 50 % more of them (`MORE` in `run.rs`), each with 85 % more health (`STURDY`), twice as hard to throw off balance as for one alone, and so on (`STEADY` in `foe.rs`), and with 70 % shorter pauses (`PACKED`). There is always a way out
+as before, and no single blow is harder. Experience, gold and things grow as if there were only 30 % more (`PAID`). `a_pack_is_as_hard_for_four_as_for_one` holds it, on average over maps and worlds.
+
+Health lost to a pack, by each, in per cent (0.45 s slow; before: 16 worlds, after: 12):
+
+| | alone: before, after | two | three | four | draughts alone, left before the boss |
+| --- | --- | --- | --- | --- | --- |
+| lych_lane | 6, 5 | 3, 7 | 3, 6 | 2, 6 | 0.8, 2.9 |
+| almonry | 9, 9 | 6, 10 | 4, 10 | 3, 10 | 1.2, 2.8 |
+| graveyard | 15, 13 | 8, 15 | 6, 13 | 5, 11 | 1.8, 2.8 |
+| cloister | 13, 13 | 8, 14 | 6, 11 | 5, 10 | 1.7, 2.6 |
+| scriptorium | 12, 13 | 8, 14 | 6, 9 | 5, 11 | 1.6, 2.7 |
+| undercroft | 10, 8 | 8, 14 | 8, 11 | 6, 12 | 1.2, 2.7 |
+| belfry_court | 15, 13 | 7, 10 | 7, 9 | 6, 10 | 0.8, 2.9 |
+| mean | 11.4, 10.6 | 6.9, 12.0 | 5.7, 9.9 | 4.6, 10.0 | |
+
+How long a boss of act 1 takes, before and after (0.45 s slow, 16 fights each, `how_often_a_boss_is_tried`): the Heap alone 28 s and 28 s, for four 25 s and 28 s; the Choirmaster 39 and 39, for four 38 and 38; the Wheelbearer 49 and 48, for four 44 and 46.
+
+Drawn from `WHO=1:450,4:450 MAP=almonry RUNS=12 cargo test --release -p knell-sim --test slow how_each -- --ignored --nocapture`.
 
 ## How hard one blow may be (`hits.rs`)
 

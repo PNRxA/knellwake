@@ -13,10 +13,12 @@ use godot::prelude::*;
 use serde::Deserialize;
 
 use super::assets::{Assets, GEN, json, material, param, texture};
+use super::breaks::{self, Piece};
 use super::flora::Flora;
 use super::fx::{Fx, Rng, snap};
 use super::ground::{Ground, Studio};
 use super::hens::Hen;
+use super::homes::{Home, Homes, smoke};
 use super::lights::{Hue, PPM};
 use super::over::Over;
 use super::painter::{Inks, Painter, Recipe};
@@ -61,6 +63,9 @@ struct Lamp {
     flick: u8,
     #[serde(default)]
     flame: Option<[f32; 3]>,
+    /// the light of a thing that breaks, by its number
+    #[serde(default)]
+    of: Option<usize>,
 }
 #[derive(Deserialize, Clone, Debug)]
 pub struct Spawn {
@@ -136,6 +141,12 @@ pub struct Desc {
     /// what lies on top of something: mesh, x y z, stretch, and from which height up it hides somebody behind it
     #[serde(default)]
     roofs: Vec<(String, [f32; 3], [f32; 3], f32)>,
+    /// houses made of parts, see `homes`
+    #[serde(default)]
+    pub homes: Vec<Home>,
+    /// the mouths of chimneys under which somebody lives
+    #[serde(default)]
+    smoke: Vec<[f32; 3]>,
     /// what is mended step by step: mesh, x, z, yaw, there from so many steps on, and until so many
     #[serde(default)]
     grows: Vec<(String, f32, f32, f32, u8, u8)>,
@@ -167,6 +178,9 @@ pub struct Desc {
     /// The solid things as the game has them: mesh, x, z, yaw, scale
     #[serde(default)]
     pub props: Vec<(String, f32, f32, f32, f32)>,
+    /// what breaks, in the order of the game: mesh, x, z, yaw, scale, kind
+    #[serde(default)]
+    pub breaks: Vec<(String, f32, f32, f32, f32, String)>,
     #[serde(default)]
     pub gates: Vec<[f32; 5]>,
     /// which of the gates are a wall of straw: it burns down, and ashes stay
@@ -238,6 +252,31 @@ impl Things {
             node: None,
             faded: 0.0,
         });
+    }
+    /// Another thing in its place, or the same one another way.
+    fn change(
+        &mut self,
+        a: &Assets,
+        root: &mut Gd<Node3D>,
+        i: usize,
+        mesh: Option<&str>,
+        at: Transform3D,
+    ) {
+        let t = &mut self.all[i];
+        t.at = at;
+        if let Some(mesh) = mesh.filter(|m| **m != *t.mesh) {
+            t.mesh = mesh.into();
+            t.faded = 0.0;
+            if let Some(mut old) = t.node.take() {
+                old.queue_free();
+                let n = a.named(mesh, 13.0, t.sub);
+                root.add_child(&n);
+                t.node = Some(n);
+            }
+        }
+        if let Some(n) = &mut t.node {
+            n.set_transform(at);
+        }
     }
     /// Builds what the picture round `c` can show, and takes away what has been left behind.
     fn near(&mut self, a: &Assets, root: &mut Gd<Node3D>, c: V3, half: (f32, f32)) {
@@ -330,9 +369,12 @@ const GATE: f32 = 2.6;
 pub struct Area {
     pub desc: Desc,
     gates: Vec<Gate>,
+    /// the doors to other maps
+    ways: Vec<super::ways::Way>,
     root: Gd<Node3D>,
     live: Ground,
     things: Things,
+    homes: Homes,
     /// what lies in the way and is stepped on
     over: Over,
     /// flocks that still sit there, each with its birds
@@ -356,6 +398,8 @@ pub struct Area {
     wheel: Option<(Gd<MeshInstance3D>, f32, f32)>,
     /// walls of books that fall or have fallen
     fallen: Vec<Topple>,
+    /// what breaks, in the order of the game
+    pieces: Vec<Piece>,
 }
 
 /// The water of the area.
@@ -473,6 +517,84 @@ impl Area {
                 let at = V3::new(h.1, 1.5, h.2 + 0.3);
                 fx.light(at, 2.4 + 0.55 * n, 1.7 + 0.18 * n, Hue::Candle, false);
             }
+        }
+    }
+    /// Thing number `i` holds `left` blows more (0: it is broken). `dir`: the way it was struck, if one sees it happen;
+    /// otherwise it is just so. Says what it is if something has changed.
+    pub fn broke(&mut self, fx: &mut Fx, i: usize, left: u8, dir: Option<V3>) -> Option<&str> {
+        let p = self.pieces.get_mut(i).filter(|p| left < p.left)?;
+        p.left = left;
+        let (a, root) = (&self.assets, &mut self.root);
+        let foot = p.at.origin;
+        let falls = matches!(&*p.kind, "shelf" | "stack" | "cart");
+        match dir {
+            Some(d) if left > 0 => {
+                let at = p.struck(d);
+                self.things.change(a, root, p.thing, None, at);
+                breaks::chips(fx, &p.kind, foot);
+            }
+            Some(d) if falls => p.tips = Some((d, 0.0)),
+            Some(d) => {
+                let wreck = breaks::stuff(&p.kind).wreck;
+                self.things
+                    .change(a, root, p.thing, Some(wreck), p.rests(d));
+                breaks::burst(fx, &p.kind, foot, d);
+            }
+            None if left > 0 => {
+                // (Whoever comes later finds it leaning; which way nobody has told them.)
+                let at = p.struck(V3::BACK);
+                self.things.change(a, root, p.thing, None, at);
+            }
+            None => {
+                let wreck = breaks::stuff(&p.kind).wreck;
+                self.things
+                    .change(a, root, p.thing, Some(wreck), p.rests(V3::ZERO));
+            }
+        }
+        Some(&p.kind)
+    }
+    /// Everything that breaks within `r` of `c` does, away from there: for looking at it (`render.sh tour --smash`).
+    pub fn smash(&mut self, fx: &mut Fx, c: V3, r: f32) {
+        for i in 0..self.pieces.len() {
+            let by = self.pieces[i].at.origin - c;
+            if by.length() < r {
+                self.broke(fx, i, 0, Some(by.normalized_or_zero()));
+            }
+        }
+    }
+    /// How many things here break.
+    pub fn breakable(&self) -> usize {
+        self.pieces.len()
+    }
+    /// Everything stands again.
+    pub fn mend(&mut self) {
+        for (p, d) in self.pieces.iter_mut().zip(&self.desc.breaks) {
+            if p.left == u8::MAX {
+                continue;
+            }
+            (p.left, p.lean, p.tips) = (u8::MAX, Basis::IDENTITY, None);
+            let (a, root) = (&self.assets, &mut self.root);
+            self.things.change(a, root, p.thing, Some(&d.0), p.at);
+        }
+    }
+    /// What falls over just now.
+    fn tip(&mut self, fx: &mut Fx, dt: f32) {
+        for p in &mut self.pieces {
+            let Some((dir, t)) = p.tips else { continue };
+            let t = t + dt;
+            let (a, root) = (&self.assets, &mut self.root);
+            if t < breaks::TIPS {
+                p.tips = Some((dir, t));
+                self.things
+                    .change(a, root, p.thing, None, p.tipping(dir, t));
+                continue;
+            }
+            p.tips = None;
+            let wreck = breaks::stuff(&p.kind).wreck;
+            self.things
+                .change(a, root, p.thing, Some(wreck), p.rests(dir));
+            breaks::burst(fx, &p.kind, p.at.origin + dir * 0.9, dir);
+            fx.dust(p.at.origin + dir * 1.3, 8, 1.1, 2.0, true);
         }
     }
     /// The walls of books that stand, fall and lie here now, all of them, always in the same order.
@@ -613,6 +735,19 @@ impl Area {
             things.add(a, mesh, i, at, *h);
             over.add(a, mesh, at);
         }
+        let mut pieces = Vec::new();
+        for (i, (mesh, x, z, yaw, s, kind)) in desc.breaks.iter().enumerate() {
+            let b =
+                Basis::from_axis_angle(V3::UP, yaw.to_radians()) * Basis::from_scale(V3::splat(*s));
+            let at = Transform3D::new(b, snap(V3::new(*x, 0.0, *z)));
+            pieces.push(Piece::new(kind, things.all.len(), at));
+            // (So that nothing has to be fetched in the middle of a fight.)
+            let s = breaks::stuff(kind);
+            for m in s.bits.iter().map(|b| b.0).chain([s.wreck]) {
+                a.mesh(m);
+            }
+            things.add(a, mesh, 20 + i % 90, at, 0.0);
+        }
         for (i, (mesh, p, s, h)) in desc.roofs.iter().enumerate() {
             let b = Basis::from_scale(V3::new(s[0], s[1], s[2]));
             let at = Transform3D::new(b, snap(V3::new(p[0], p[1], p[2])));
@@ -745,11 +880,12 @@ impl Area {
         }
         Ok(Self {
             gates,
-            desc,
+            ways: vec![],
             root,
             live,
             crows,
             things,
+            homes: Homes::new(a, &desc.homes),
             over,
             took: vec![],
             flora,
@@ -760,9 +896,11 @@ impl Area {
             spill,
             bells: 0,
             fallen: vec![],
+            pieces,
             grown,
             hens,
             wheel,
+            desc,
         })
     }
     pub fn free(mut self) {
@@ -776,6 +914,27 @@ impl Area {
                 g.at = if g.open { 1.0 } else { 0.0 };
                 g.put();
             }
+        }
+    }
+
+    /// The doors to other maps: the wall, where one stands before it, how it stands. Every frame.
+    pub fn ways(&mut self, all: &[([f32; 5], [f32; 2], super::ways::Door)]) {
+        use super::ways::{Way, parts};
+        if self.ways.len() != all.len() {
+            // (Built once, when it is known what there is.)
+            for (wall, from, door) in all.iter().skip(self.ways.len()) {
+                let near = |m: &Place| {
+                    m.0 == "gatehouse_front"
+                        && (m.1 - (wall[0] + wall[2]) / 2.0).hypot(m.2 - wall[1]) < 2.0
+                };
+                let arch = self.desc.place.iter().any(near);
+                let parts = parts(*wall, *from, arch);
+                let way = Way::new(&self.assets, &mut self.root, parts, *door);
+                self.ways.push(way);
+            }
+        }
+        for (w, (_, _, door)) in self.ways.iter_mut().zip(all) {
+            w.set(*door);
         }
     }
 
@@ -943,6 +1102,7 @@ impl Area {
         }
         let from = std::time::Instant::now();
         self.things.near(&self.assets, &mut self.root, centre, half);
+        self.homes.near(&self.assets, &mut self.root, centre, half);
         if let Some(t) = self.took.last_mut() {
             t[1] = from.elapsed().as_secs_f32() * 1000.0;
         }
@@ -952,6 +1112,10 @@ impl Area {
         }
         for f in &mut self.fallen {
             f.tick(fx, dt);
+        }
+        self.tip(fx, dt);
+        for w in &mut self.ways {
+            w.tick(fx, fx.real);
         }
         for g in &mut self.gates {
             let to = if g.open { 1.0 } else { 0.0 };
@@ -1017,6 +1181,13 @@ impl Area {
         }
         for (i, l) in self.desc.lights.iter().enumerate() {
             if !near(l.p[0], l.p[2], l.r + 1.0) {
+                continue;
+            }
+            // (Its candles are out.)
+            if l.of
+                .and_then(|i| self.pieces.get(i))
+                .is_some_and(|p| p.left == 0)
+            {
                 continue;
             }
             let p = V3::new(l.p[0], l.p[1], l.p[2]);
@@ -1101,7 +1272,9 @@ impl Area {
                 _ => {}
             }
         }
+        smoke(fx, &self.desc.smoke, near);
         self.things.part(behind, dt);
+        self.homes.part(behind, dt);
         let turns = self.gates.first().is_none_or(|g| g.open);
         if let Some((n, turned, speed)) = &mut self.wheel {
             // (heavy: it needs a while to stand, and longer to go again)
@@ -1181,6 +1354,71 @@ mod tests {
     use super::super::assets;
     use super::*;
 
+    /// Of a house one sees what stops one, and is stopped by what one sees: its front and its sides, sheds and chimneys too.
+    #[test]
+    fn a_crooked_house_stands_where_its_walls_are() {
+        use knell_sim::{V2, geom::Shape, v2};
+        let gen_ = concat!(env!("CARGO_MANIFEST_DIR"), "/../../godot/assets/gen/");
+        let c = knell_sim::Content::game().unwrap();
+        let mut houses = 0;
+        for a in &c.areas {
+            let path = format!("{gen_}area/{}/area.json", a.def.key);
+            let Ok(text) = std::fs::read(path) else {
+                continue;
+            };
+            let d: Desc = serde_json::from_slice(&text).unwrap();
+            // Every spot of a wall between a doorstep and the eaves.
+            let mut wall: Vec<V2> = vec![];
+            for (name, x, z, yaw, side) in &d.homes {
+                houses += 1;
+                let raw = |k: &str| {
+                    let b = std::fs::read(format!("{gen_}mesh/{name}_{k}.kmsh")).unwrap();
+                    assets::Raw::parse(&b).unwrap()
+                };
+                let (w, r, s) = (raw("w"), raw("r"), raw("s"));
+                let many = (w.i.len() + r.i.len()) / 3;
+                assert!(many < 10_000 && s.i.len() / 3 < 120, "{name}: {many}");
+                let (sin, cos) = yaw.to_radians().sin_cos();
+                let of = |m: &assets::Raw| -> Vec<[V3; 3]> {
+                    let all = m.i.as_chunks::<3>().0.iter();
+                    all.map(|t| t.map(|i| m.v[i as usize])).collect()
+                };
+                for [a, b, c] in of(&w).into_iter().chain(of(&r)) {
+                    for (u, v) in [(0.0, 0.0), (0.33, 0.33), (0.5, 0.0), (0.0, 0.5), (0.5, 0.5)] {
+                        let p = a + (b - a) * u + (c - a) * v;
+                        if p.y > 0.22 && p.y < 1.1 {
+                            let (px, pz) = (p.x * side, p.z);
+                            wall.push(v2(x + cos * px + sin * pz, z - sin * px + cos * pz));
+                        }
+                    }
+                }
+            }
+            if d.homes.is_empty() {
+                continue;
+            }
+            for p in &wall {
+                let out = a.ground.clearance(*p, 0);
+                assert!(out < 0.25, "one walks {out:.2} m into the wall at {p:?}");
+            }
+            for s in &a.def.block {
+                let (lo, hi) = s.bounds();
+                let m = (lo + hi) * 0.5;
+                let (Shape::Poly(_), true) =
+                    (s, d.homes.iter().any(|h| m.dist(v2(h.1, h.2)) < 5.0))
+                else {
+                    continue;
+                };
+                s.edge(0.3, |p, out| {
+                    // (Its back is not drawn; where two parts meet there is no edge.)
+                    let seen = out.z > -0.5 && a.ground.clearance(p + out * 0.4, 0) > 0.0;
+                    let gap = wall.iter().map(|w| w.dist(p)).fold(f32::MAX, f32::min);
+                    assert!(!seen || gap < 0.4, "nothing to be seen at {p:?}: {gap:.2}");
+                });
+            }
+        }
+        assert!(houses >= 5);
+    }
+
     #[test]
     fn the_built_area_reads_back_and_names_known_meshes() {
         let gen_ = concat!(env!("CARGO_MANIFEST_DIR"), "/../../godot/assets/gen/");
@@ -1231,7 +1469,23 @@ mod tests {
                     same && near(p.3, q.yaw) && near(p.4, q.scale),
                     "{again}: {p:?}"
                 );
-                assert!(d.place.iter().any(|m| near(m.1, p.1) && near(m.2, p.2)));
+                let drawn = d.place.iter().any(|m| near(m.1, p.1) && near(m.2, p.2));
+                assert!(drawn != q.breaks.is_some(), "{again}: {p:?}");
+            }
+            // What breaks is drawn by itself, each at the place where the game has it.
+            let things = a.things.iter().map(|t| &a.def.props[t.prop]);
+            assert_eq!(d.breaks.len(), a.things.len(), "{again}");
+            for (p, q) in d.breaks.iter().zip(things) {
+                let same =
+                    near(p.1, q.at.x) && near(p.2, q.at.z) && Some(&p.5) == q.breaks.as_ref();
+                assert!(
+                    same && near(p.3, q.yaw) && near(p.4, q.scale),
+                    "{again}: {p:?}"
+                );
+                assert!(low(&p.0, 0.0), "(it is there)");
+            }
+            for l in d.lights.iter().filter_map(|l| l.of) {
+                assert!(["candles", "oil"].contains(&&*d.breaks[l].5));
             }
             let gates: Vec<_> = a.def.gates.iter().map(|g| g.wall).collect();
             assert_eq!(d.gates, gates, "{again}");
@@ -1257,7 +1511,11 @@ mod tests {
                     .ground
                     .as_ref()
                     .is_some_and(|g| g.is_water(lo.x, lo.z, hi.x, hi.z));
-                if !water && !d.place.iter().any(|m| seen(&m)) {
+                let house = d
+                    .homes
+                    .iter()
+                    .any(|h| (h.1 - lo.x.max(h.1.min(hi.x))).hypot(h.2 - hi.z) < 8.0);
+                if !water && !house && !d.place.iter().any(|m| seen(&m)) {
                     ghosts.push(format!("in {}: {b:?} is invisible", a.def.key));
                 }
             }

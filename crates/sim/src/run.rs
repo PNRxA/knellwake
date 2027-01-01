@@ -6,6 +6,7 @@ use knell_protocol::{
     Act, AreaState, BossInfo, EnemyId, EventState, HitKind, ServerMsg, Zone, ZoneKind,
 };
 
+use crate::breaks::Open;
 use crate::content::{Area, Burden, Content, Mind, Spawn, StartleDef, Strike};
 use crate::errand::EVENT;
 use crate::errand::Going;
@@ -45,6 +46,12 @@ const BOUND: f32 = 7.0;
 const CANDLE: u8 = 40;
 /// Health, armour and poise a boss has more for each further player.
 pub(crate) const BOSSES: f32 = 0.85;
+/// For each further player: so many more of a pack, and so much more health for each of them. (Together with `foe::PACKED`
+/// and `foe::STEADY` a pack costs each of four about what it costs one alone; with the numbers only it cost a third.)
+const MORE: f32 = 0.5;
+const STURDY: f32 = 0.85;
+/// What a pack gives, in experience, gold and things, grows only as if there were so many more.
+const PAID: f32 = 0.3;
 /// Torn ground stays until so many newer furrows are there.
 pub const FURROWS: usize = 6;
 /// A waypoint is open once somebody has been so near.
@@ -117,7 +124,7 @@ pub struct Run {
     /// Index into `Content::areas`.
     pub area: usize,
     pub foes: Vec<Foe>,
-    pub open: u32,
+    pub open: Open,
     pub(crate) stages: Vec<Stage>,
     /// Seconds each group has been without anybody near.
     alone: Vec<f32>,
@@ -201,6 +208,7 @@ pub struct Run {
     pub(crate) creaks: Vec<Option<f32>>,
 
     pub(crate) falling: Vec<Falling>,
+    pub(crate) rubble: crate::breaks::Rubble,
     pub(crate) flows: [Option<Flow>; 8],
     flow_age: [f32; 8],
     /// Gates and water when the ways were found.
@@ -221,7 +229,7 @@ impl Run {
         let mut run = Self {
             area,
             foes: Vec::new(),
-            open: 0,
+            open: Open::default(),
             stages: vec![Stage::Waiting; def.groups.len()],
             alone: vec![0.0; def.groups.len()],
             rest: def.start,
@@ -274,6 +282,7 @@ impl Run {
             heads: [(V2::ZERO, 0.0); 8],
             crushed: BTreeSet::new(),
             falling: Vec::new(),
+            rubble: Default::default(),
             flows: Default::default(),
             flow_age: [9.0; 8],
             ways_for: (0, 0),
@@ -357,7 +366,7 @@ impl Run {
         AreaState {
             area: c.areas[self.area].def.id,
             cleared,
-            open: self.open,
+            open: self.open.gates,
             ways: self.ways,
             boss: boss.map(|f| BossInfo {
                 enemy: f.id,
@@ -376,8 +385,8 @@ impl Run {
         let gates = c.areas[self.area].def.gates.iter().enumerate();
         let ours = u32::MAX.checked_shl(gates.len() as u32).unwrap_or(0);
         // (The rest belongs to the roots.)
-        let roots = self.open & ours;
-        self.open = roots
+        let roots = self.open.gates & ours;
+        self.open.gates = roots
             | gates
                 .filter(|(i, g)| open(*i, g))
                 .fold(0, |b, (i, _)| b | 1 << i);
@@ -447,6 +456,7 @@ impl Run {
         self.nets.clear();
         self.errands_anew(&c.areas[self.area]);
         self.stand(&c.areas[self.area]);
+        self.mend();
         for s in &mut self.stages {
             if *s != Stage::Cleared {
                 *s = Stage::Waiting;
@@ -488,8 +498,11 @@ impl Run {
         self.packs(c, dt, prey);
         self.runners(c, area, prey);
         self.holes(c, dt, prey);
+        self.walled_in(c, area, dt, prey);
         self.row(c, area, dt, prey);
         self.pulls(c, area, dt, prey);
+        self.charges(c, at);
+        self.rubble_step(c, area, at, dt);
         self.act(c, area, at, dt, prey);
         self.quarrel(c, at, dt);
         self.crush(c, at);
@@ -585,8 +598,9 @@ impl Run {
             let Some(def) = c.foe_index(&s.foe) else {
                 continue;
             };
-            let more = if s.more {
-                1.0 + 0.3 * players.saturating_sub(1) as f32
+            // (There is only ever one of a boss.)
+            let more = if s.more && !c.foes[def].is_boss() {
+                1.0 + MORE * players.saturating_sub(1) as f32
             } else {
                 1.0
             };
@@ -602,6 +616,11 @@ impl Run {
                 self.add(c, def, group, at, (players, elite));
                 let f = self.foes.last_mut().expect("just added");
                 f.burden = burden;
+                f.worth = if more > 1.0 {
+                    (1.0 + PAID * players.saturating_sub(1) as f32) / more
+                } else {
+                    1.0
+                };
                 if s.lit {
                     f.lit = c.foes[def].tinder.map(|t| t.secs * 3.0);
                 }
@@ -609,7 +628,7 @@ impl Run {
                     f.begin(Act::Posed, 0.0);
                 } else if awake {
                     f.awake = true;
-                    f.begin(Act::Rise, RISE);
+                    f.come();
                 } else if s.buried {
                     f.begin(Act::Hidden, 0.0);
                 }
@@ -796,7 +815,14 @@ impl Run {
             } = self.falling.swap_remove(i);
             if fire {
                 self.ignite(&c.areas[self.area], at, pos, radius);
+                self.kindle(c, at, pos, radius);
             }
+            let s = crate::breaks::Smash {
+                blows: 2,
+                dir: V2::ZERO,
+                by: None,
+            };
+            self.jolt(c, at, pos, radius, s);
             let hit = self
                 .foes
                 .iter()
@@ -938,16 +964,21 @@ impl Run {
         dead.sort();
         dead.dedup();
         for id in dead {
-            if let Some(i) = self.foes.iter().position(|f| f.id == id) {
-                // (Whoever has hurt it most has done this, too.)
-                let by = self.foes[i]
-                    .anger
-                    .iter()
-                    .enumerate()
-                    .max_by(|a, b| a.1.total_cmp(b.1));
-                let by = by.filter(|b| *b.1 > 0.0).map(|b| b.0);
-                self.die(c, i, by);
-            }
+            self.burnt(c, id);
+        }
+    }
+
+    /// Fire has ended this one.
+    pub(crate) fn burnt(&mut self, c: &Content, id: EnemyId) {
+        if let Some(i) = self.foes.iter().position(|f| f.id == id) {
+            // (Whoever has hurt it most has done this, too.)
+            let by = self.foes[i]
+                .anger
+                .iter()
+                .enumerate()
+                .max_by(|a, b| a.1.total_cmp(b.1));
+            let by = by.filter(|b| *b.1 > 0.0).map(|b| b.0);
+            self.die(c, i, by);
         }
     }
 
@@ -955,7 +986,7 @@ impl Run {
 
     fn find_ways(&mut self, area: &Area, dt: f32, prey: &[Option<Prey>; 8], level: f32) {
         // (Other water, other ways.)
-        let key = (self.open, (level * 8.0) as u8);
+        let key = (self.open.gates, (level * 8.0) as u8);
         if key != self.ways_for {
             self.ways_for = key;
             self.flows = Default::default();
@@ -1366,6 +1397,7 @@ impl Run {
     ) {
         if l.fire {
             self.ignite(area, at, pos, l.radius);
+            self.kindle(c, at, pos, l.radius);
         }
         self.danger(Zone {
             at,
@@ -1419,6 +1451,9 @@ impl Run {
                 });
             }
         }
+        if !area.things.is_empty() {
+            self.stroke(at, (index, i), def, from, dir, &marks);
+        }
         if let Some(arms) = d.arms.filter(|_| def.arms != 0) {
             let it = self.foes.iter_mut().find(|f| f.id == id);
             it.expect("found above").grows(arms.most, -def.arms);
@@ -1440,15 +1475,7 @@ impl Run {
                     lands: at,
                     ends: at + (reach / speed.max(0.1) * 1000.0) as u32,
                 });
-                let n = f32::from(count);
-                // (All around: the last is not on top of the first.)
-                let gap = if degrees >= 360.0 {
-                    degrees / n
-                } else {
-                    degrees / (n - 1.0).max(1.0)
-                };
-                let first = dir.angle() - (gap * (n - 1.0) / 2.0).to_radians();
-                let dirs = (0..count).map(|k| first + (gap * f32::from(k)).to_radians());
+                let dirs = spread(dir, count, degrees);
                 let shots = ServerMsg::Shots {
                     at,
                     enemy: id,
@@ -1537,7 +1564,12 @@ impl Run {
                     if c.foes[kind].flies {
                         new.begin(Act::Move, 0.0);
                     } else {
-                        new.begin(Act::Rise, RISE);
+                        if c.foes[kind].thing {
+                            // (What only grows there, a heart or a root, can be cut at once.)
+                            new.begin(Act::Rise, RISE);
+                        } else {
+                            new.come();
+                        }
                     }
                 }
             }
@@ -1831,6 +1863,12 @@ impl Run {
             .filter(|f| f.pos.dist(pos) < radius + c.foes[f.def].radius);
         let ids: Vec<EnemyId> = near.map(|f| f.id).collect();
         self.blow_away(at, pos, radius);
+        let s = crate::breaks::Smash {
+            blows: 1,
+            dir: V2::ZERO,
+            by: by.by,
+        };
+        self.jolt(c, at, pos, radius * 0.6, s);
         self.startle(c, pos, |s| s.hears);
         // One bound to a bell gives it on to all around.
         let bound = |f: &&Foe| ids.contains(&f.id) && f.burden == Some(Burden::Bellbound);
@@ -1902,6 +1940,19 @@ impl Run {
     }
 }
 
+/// The angles of so many shots at once.
+pub(crate) fn spread(dir: V2, count: u8, degrees: f32) -> impl Iterator<Item = f32> {
+    let n = f32::from(count);
+    // (All around: the last is not on top of the first.)
+    let gap = if degrees >= 360.0 {
+        degrees / n
+    } else {
+        degrees / (n - 1.0).max(1.0)
+    };
+    let first = dir.angle() - (gap * (n - 1.0) / 2.0).to_radians();
+    (0..count).map(move |k| first + (gap * f32::from(k)).to_radians())
+}
+
 /// How a bell is rung.
 #[derive(Debug, Clone, Copy)]
 pub struct Ring {
@@ -1915,7 +1966,7 @@ impl Run {
     pub fn hp_times(&self, c: &Content, players: usize, boss: bool) -> f32 {
         let more = players.saturating_sub(1) as f32;
         let tier = c.growth.tiers[self.tier].hp;
-        let more = 1.0 + more * if boss { BOSSES } else { 0.35 };
+        let more = 1.0 + more * if boss { BOSSES } else { STURDY };
         c.foe_times(self.level).1 * tier * more * c.areas[self.area].def.sturdy
     }
 }
