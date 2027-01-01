@@ -8,18 +8,27 @@ pub enum Tab {
     #[default]
     Bag,
     Skills,
+    Tree,
     Map,
     Diary,
     Friends,
 }
 
 impl Tab {
-    pub const ALL: [Tab; 5] = [Tab::Bag, Tab::Skills, Tab::Map, Tab::Diary, Tab::Friends];
+    pub const ALL: [Tab; 6] = [
+        Tab::Bag,
+        Tab::Skills,
+        Tab::Tree,
+        Tab::Map,
+        Tab::Diary,
+        Tab::Friends,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
             Tab::Bag => "Bag",
             Tab::Skills => "Skills",
+            Tab::Tree => "Tree",
             Tab::Map => "Map",
             Tab::Diary => "Diary",
             Tab::Friends => "Friends",
@@ -202,6 +211,7 @@ mod tests {
             h.press(SELECT, 3);
             for t in [
                 Tab::Skills,
+                Tab::Tree,
                 Tab::Map,
                 Tab::Diary,
                 Tab::Friends,

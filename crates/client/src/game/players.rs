@@ -204,16 +204,10 @@ impl Player {
         on(Action::Toll, i.toll);
         // (Taking things: a press now and then, not held.)
         on(Action::Use, i.help || (self.t * 3.0).fract() < 0.2);
-        let skills = [
-            Action::Skill1,
-            Action::Skill2,
-            Action::Skill3,
-            Action::Skill4,
-        ];
-        for (n, a) in skills.into_iter().enumerate() {
-            on(a, i.skill == Some(n));
+        for (n, a) in super::skills::BUTTONS.into_iter().enumerate() {
+            on(a, i.skill == Some(n) || i.keep[n]);
         }
-        let Some(h) = g.run.as_ref().map(|r| (r.hero.pos, r.hero.aim)) else {
+        let Some(h) = g.run.as_ref().map(|r| (r.hero.pos, r.hero.kit.clone())) else {
             return;
         };
         let to = i.aim - h.0;
@@ -227,7 +221,7 @@ impl Player {
             on(Action::Right, i.go.x > 0.38);
             on(Action::Up, i.go.z < -0.38);
             on(Action::Down, i.go.z > 0.38);
-            let (x, y) = point_at(g, i.aim, i.skill == Some(2));
+            let (x, y) = point_at(g, i.aim, i.skill.is_some_and(|s| h.1.skills[s].is_placed()));
             g.buttons.point(x, y);
         }
         self.hold(g, want);

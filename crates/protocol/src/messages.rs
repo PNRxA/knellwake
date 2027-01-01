@@ -40,7 +40,7 @@ pub enum ClientMsg {
     /// My blow has landed on this enemy.
     Hit {
         enemy: EnemyId,
-        /// 0: the chain, 1-4: a skill.
+        /// 0: the chain, 1-4: the skill in that slot.
         source: u8,
         damage: u16,
         /// How much it puts the enemy off balance.
@@ -50,12 +50,8 @@ pub enum ClientMsg {
         dir: Angle,
         push: u8,
     },
-    /// I use a skill (or the chain): others show it.
-    Cast {
-        source: u8,
-        pos: Pos,
-        aim: Pos,
-    },
+    /// I use a skill: others show it.
+    Cast(Cast),
     /// I drink from my flask: others show it.
     Drink,
     /// I ring the hand bell here.
@@ -150,6 +146,26 @@ pub enum ClientMsg {
         deal: DealId,
         yes: bool,
     },
+}
+
+/// A skill of somebody, as large and as long as tree and relics have made it. Only for the picture: what it does is said by
+/// their `Hit`s.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct Cast {
+    /// `id` in `hero.json`, and which variant (0: the plain one).
+    pub skill: u8,
+    pub way: u8,
+    /// `false`: it begins. `true`: what comes at its end, or in between: the answer of a lid, what was gathered is thrown, a
+    /// ribbon or a candle bursts.
+    pub then: bool,
+    /// How far it reaches, in 1/16 m, how long what it leaves stays, in 1/10 s, and how many there are of it.
+    pub size: u8,
+    pub secs: u8,
+    pub many: u8,
+    /// Whom it is tied to.
+    pub on: Option<EnemyId>,
+    pub pos: Pos,
+    pub aim: Pos,
 }
 
 /// The name of one trade, for ever: by whose world it was judged, and which one it was.
@@ -431,9 +447,7 @@ pub enum ServerMsg {
     Cast {
         at: u32,
         by: PlayerId,
-        source: u8,
-        pos: Pos,
-        aim: Pos,
+        cast: Cast,
     },
     /// They drink from their flask.
     Drink {

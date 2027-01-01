@@ -18,7 +18,8 @@ pub fn at(s: &Screen) -> At {
         Screen::None => At::World,
         Screen::Pause => At::Start,
         Screen::Bag { .. } => tab(Tab::Bag, false),
-        Screen::Tree => tab(Tab::Skills, false),
+        Screen::Skills { .. } => tab(Tab::Skills, false),
+        Screen::Tree => tab(Tab::Tree, false),
         Screen::Map { all } => tab(Tab::Map, *all),
         Screen::Diary { .. } => tab(Tab::Diary, false),
         Screen::Party => tab(Tab::Friends, false),
@@ -29,7 +30,8 @@ pub fn at(s: &Screen) -> At {
 pub fn screen(t: Tab) -> Screen {
     match t {
         Tab::Bag => Screen::Bag { at: 0 },
-        Tab::Skills => Screen::Tree,
+        Tab::Skills => Screen::Skills { slot: 0, shown: 0 },
+        Tab::Tree => Screen::Tree,
         Tab::Map => Screen::Map { all: false },
         Tab::Diary => Screen::Diary { page: 0 },
         Tab::Friends => Screen::Party,
@@ -42,7 +44,7 @@ pub fn frame(p: &mut Pen, now: Tab, out: &mut Vec<Do>) -> (f32, f32) {
     let w = size(p.w, p.h).wide;
     let x = ((p.w - w) / 2.0).round();
     p.plate(x - 14.0, 12.0, w + 28.0, p.h - 36.0, EDGE);
-    let each = if w > 600.0 { 62.0 } else { 50.0 };
+    let each = if w > 600.0 { 62.0 } else { 46.0 };
     let names = Tab::ALL.map(Tab::name);
     let open = Tab::ALL.iter().position(|t| *t == now).unwrap_or(0);
     if let Some(i) = p.tabs((x - 6.0, 16.0, each), &names, open) {

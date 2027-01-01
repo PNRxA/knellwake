@@ -5,10 +5,13 @@ hooded, red-cloaked, carrying a hand bell nobody has been able to ring since.
 
 ## Feel
 Isometric action RPG. Weight, anticipation, impact. Fights of 5-30 enemies, readable at 960x540, and at 640x360. Move with stick/WASD or click; aim with mouse/right stick.
-Dodge has i-frames. Four skills, one basic attack, one **Toll**, and a flask of broth that fights fill again.
+Dodge has i-frames. Four skills out of nine, each plain or in one of three ways, one basic attack, one **Toll**, and a flask of broth that fights fill again.
 
 **Toll** (signature): blows charge the hand bell. Ringing it sends a ring of sound that staggers and cracks armour. When two
 wardens toll within a second of each other it becomes a **peal**: larger, stronger, and it lifts downed friends. Co-op has its own verb.
+
+**Skills**: each plays differently (around, a line, a place, a way through, a guard, a pull, something that stands there, something held, something tied to one of them), and its variants change *how*, never only how much. They come by level, so that nearly every
+level up to 17 brings something. Changed freely when nobody is after one; never in a fight, and never for a blow more. Neutral words: earth, thread, candles, salt, burial. No bells.
 
 ## Areas (each its own shape, light, weather, palette, hazard)
 | # | Area | Light and colour | Shape | Hazard | Boss |
