@@ -36,7 +36,7 @@ def lay_out(A,geo,name,place,lights,wicks,extra):
         if q['breaks']=='oil': lights.append(dict(p=[x,.8,round(z+.12,2)],r=1.5,s=2.0,k=1,cast=0,flick=1,of=i))
     if not out: return
     # what is only strewn makes room for them (never what somebody has put there: that is why it is asked for by name)
-    new=[(p[1],p[2]) for p in out if p[0].startswith('br_') and p[0][3:] not in CRACKED]; GO={'tuft','stones','gravelight','offering','ribbons','thorn_low','pilgrim_pack','camp','bell_shard','ox_bones','habit_heap','fallen_cross','broken_cart','chalk_ring','net_of_bells','skull_heap','book_drift','lectern_down','angel_down','wall_stub','garden_plot','fallen_tree','table_laid','sheaf_wet','bones','drum'}; BIG={'tuft':.45,'stones':.6,'gravelight':.4,'offering':.4,'ribbons':.7,'thorn_low':.3}
+    new=[(p[1],p[2]) for p in out if p[0].startswith('br_') and p[0][3:] not in CRACKED]; GO={'tuft','stones','gravelight','offering','ribbons','thorn_low','pilgrim_pack','camp','crock_broken','ox_bones','habit_heap','fallen_cross','broken_cart','chalk_ring','bowls_tied','skull_heap','book_drift','lectern_down','angel_down','wall_stub','garden_plot','fallen_tree','table_laid','sheaf_wet','bones','drum'}; BIG={'tuft':.45,'stones':.6,'gravelight':.4,'offering':.4,'ribbons':.7,'thorn_low':.3}
     hit=[p for p in place if p[0] in GO and any(np.hypot(p[1]-x,p[2]-z)<BIG.get(p[0],1.15) for x,z in new)]
     for p in hit:
         place.remove(p)
@@ -48,7 +48,7 @@ def finish(v,extra):
     geo['props']=v.get('every') or geo.get('props',[]); lay_out(A,geo,name,place,lights,wicks,extra)
     for p in place+extra.get('breaks',[]):        # no two tables next to each other laid alike
         if p[0]=='trestle_table': p[0]=('trestle_table','table_alms','table_linen')[int(p[1]*.27+p[2]*.13)%3]
-        if name=='almonry': p[0]=dict(table_alms='oh_bare',net_of_bells='oh_bowls').get(p[0],p[0])      # nothing is left to be given out
+        if name=='almonry': p[0]=dict(table_alms='oh_bare',bowls_tied='oh_bowls').get(p[0],p[0])      # nothing is left to be given out
     desc=dict(name=name,title=A.get('title',name),rect=[float(X0),float(Z0),WX,WZ],moon=MOON,look=A.get('look',{}),weather=A.get('weather',{}),place=place,lights=lights,wicks=wicks,walk=[p.tolist() for p in walk],props=[[p['mesh'],*p['at'],p.get('yaw',0),p.get('scale',1)] for p in geo.get('props',[])],straw=[i for i,g in enumerate(geo.get('gates',[])) if g['key']=='straw_wall'],bank=next(([round((g['wall'][0]+g['wall'][2])/2,2),round(abs(g['wall'][2]-g['wall'][0])/2,2),g['wall'][1],3.2] for g in geo.get('gates',[]) if g['key']=='to_sea'),[0,0,0,0]),gates=[g['wall'] for g in geo.get('gates',[])],dry=[c['rect'] for c in A.get('courts',[]) if c.get('north')=='inn'],walls=[[*map(lambda v:round(float(v),3),(*a,*b))] for a,b,_ in runs],spawns=A.get('spawns',geo.get('spawns',[])),**extra)
     json.dump(desc,open(out+'area.json','w')); print(name,W,'x',H,'px',len(place),'modules',len(lights),'lights',len(wicks),'wicks',{f:os.path.getsize(out+f)//1024 for f in os.listdir(out)})
 def build(path,given=None):
@@ -170,14 +170,14 @@ def build(path,given=None):
         x0,z0,x1,z1,_=g['wall']
         if abs(x1-x0)>.1: put('pylon',min(x0,x1)-.1,z0,0,1,1,1,3.6); put('pylon',max(x0,x1)+.1,z0,0,1,1,1,3.6)
         else: put('post',x0,min(z0,z1)-.1,0,1.3,1.3,1.3); put('post',x0,max(z0,z1)+.1,0,1.3,1.3,1.3)
-    HIGH={'pylon':3.6,'tree':4,'tree_b':4,'greatbell':2,'statue_a':3,'statue_b':3,'well':2,'column':1.5}
+    HIGH={'pylon':3.6,'tree':4,'tree_b':4,'great_spit':2,'dry_cup':2,'statue_a':3,'statue_b':3,'well':2,'column':1.5}
     for p in geo.get('props',[]):
         k=p['mesh']; (x,z),yaw,s=p['at'],p.get('yaw',0),p.get('scale',1)
         put(k,x,z,yaw,s,s,s,HIGH.get(k,0))
         if k=='lantern': lights.append(dict(p=[round(x+(-.42 if yaw else .42),3),1.25,round(z+.1,3)],r=2.4,s=2.5,k=1,cast=1,flick=1))
         if k=='brazier': lights.append(dict(p=[x,1.1,z+.1],r=3.0,s=3.1,k=1,cast=1,flick=1,flame=[x,1.08,z]))
     # --- authored things
-    for p in A.get('props',[]): k,x,z=p[:3]; yaw=p[3] if len(p)>3 else 0; s=p[4] if len(p)>4 else 1; put(k,x,z,yaw,s,s,s,p[5] if len(p)>5 else {'pylon':3.6,'tree':4,'tree_b':4,'greatbell':2,'statue_a':3,'statue_b':3,'well':2}.get(k,0))
+    for p in A.get('props',[]): k,x,z=p[:3]; yaw=p[3] if len(p)>3 else 0; s=p[4] if len(p)>4 else 1; put(k,x,z,yaw,s,s,s,p[5] if len(p)>5 else {'pylon':3.6,'tree':4,'tree_b':4,'great_spit':2,'dry_cup':2,'statue_a':3,'statue_b':3,'well':2}.get(k,0))
     unlit=[q['at'] for q in geo.get('props',[]) if q['mesh']=='wayside_shrine']
     for l in A.get('lights',[]):
         if 'candles' in l and any(np.hypot(l['candles'][0]-x,l['candles'][1]-z)<2 for x,z in unlit): continue

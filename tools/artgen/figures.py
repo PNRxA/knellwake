@@ -117,7 +117,7 @@ def fodder(v):
     m.save()
 
 def brute():
-    """the Bell-bearer: a giant sewn from many dead, a cracked church bell jammed over its head, the belly split into a mouth"""
+    """the Wheelbearer: a giant sewn from many dead, a split helm on its head, the belly split into a mouth"""
     m=Model('wheelbearer'); r=np.random.default_rng(3)
     for q,S in ((1,'l'),(-1,'r')):
         m.part='leg'+S; x=.14*q
@@ -181,7 +181,7 @@ def brute():
             for f in (.15,.5,.85): m.add(ell(u*(1-f)+v*f,(.026,.019,.024)),'iron','spine_03' if f>.4 or u is not P[0] else 'Head',2.4)
     m.save()
 def wheel(m,lit=False):
-    """the breaking wheel it was tied to. Axis along z, centre at the origin; lit = second phase, the rim burns"""
+    """the wheel of the great spit, which it turned and was tied to. Axis along z, centre at the origin; lit = second phase, the rim burns"""
     W=lambda x,y,z=0:A([x,y,z]); R_=.82
     for r_,q,b in ((R_,.062,1.2),(R_-.105,.042,.6)): m.add(tube([W(r_*np.sin(t),r_*np.cos(t)) for t in np.linspace(0,2*np.pi,37)],[q]*37,7),'wood',bias=b)
     m.add(tube([W((R_+.055)*np.sin(t),(R_+.055)*np.cos(t)) for t in np.linspace(0,2*np.pi,37)],[.034]*37,6),'ember' if lit else 'iron',bias=.8 if lit else 2.0)
@@ -249,8 +249,6 @@ def candler():
 def snuffer(m):      # long pole with a burning cage
     m.add(cap((0,-.80,0),(0,.90,0),.022,.022),'iron',bias=2.4); m.add(tube([(0,.90,0),(0,1.02,.06),(0,1.04,.16),(0,.96,.20)],[.022,.02,.02,.016],6),'iron',bias=2.6)
     c=A([0,.80,.20]); m.add(ell(c,(.045,.06,.045)),'fire',bias=2.0); [m.add(tube([c+(.02*np.sin(a),.13,.02*np.cos(a)),c+(.085*np.sin(a),.0,.085*np.cos(a)),c+(.03*np.sin(a),-.12,.03*np.cos(a))],[.014]*3,4),'iron',bias=2.2) for a in np.linspace(0,2*np.pi,6,endpoint=False)]
-def bell(m):         # the warden's hand bell: grip at the origin, mouth down (-y)
-    m.add(cap((0,-.07,0),(0,.07,0),.022,.026),'leather',bias=1.6); m.add(tube([(0,-.09,0),(0,-.13,0),(0,-.20,0),(0,-.27,0),(0,-.30,0)],[.03,.075,.095,.13,.145],12),'gold',bias=.4); m.add(tube([(.145*np.sin(t),-.30,.145*np.cos(t)) for t in np.linspace(0,6.28,15)],[.016]*15,5),'gold',bias=1.4); m.add(ell((0,-.31,0),(.04,.04,.04)),'iron',bias=1)
 def bowl(m,full=False):  # the sin-eater's bowl: turned wood, the middle at the origin, open to +y; and what is in it
     m.add(tube([(0,-.115,0),(0,-.10,0),(0,-.085,0),(0,-.03,0),(0,.04,0),(0,.085,0),(0,.095,0),(0,.085,0),(0,.02,0),(0,-.06,0)],[.05,.085,.115,.175,.205,.215,.205,.185,.15,.06],14),'wicker',bias=.6)
     m.add(tube([(.21*np.sin(t),.088,.21*np.cos(t)) for t in np.linspace(0,2*np.pi,17)],[.016]*17,5),'wheat',bias=.4)
@@ -317,4 +315,4 @@ def angel(m):
     m.add(slab([(-.085,1.45),(.085,1.45),(.075,.25),(0,-.10),(-.075,.25)],.03,(0,0,.60),bevel=.5),S,bias=1.9,flat=True); m.add(slab([(-.36,1.52),(0,1.44),(.36,1.52),(.34,1.60),(0,1.54),(-.34,1.60)],.05,(0,0,.60)),S,bias=1.2,flat=True); m.add(cap((0,1.55,.60),(0,1.90,.60),.035,.035),S,bias=.6); m.add(ell((0,1.95,.60),(.06,.06,.06)),S,bias=2)
 if __name__=='__main__':
     [fodder(v) for v in 'abc']; brute(); pallbearer(); candler(); json.dump(CANDLES,open(D+'candler_wicks.json','w'))
-    for n,b in dict(wheel=wheel,wheel_lit=lambda m:wheel(m,True),lid=lid,maul=maul,snuffer=snuffer,bell=bell,bowl=bowl,bowl_full=lambda m:bowl(m,True),feast_table=feast_table,feast_arm=feast_arm,sickle=sickle,fclub=fclub,halberd=halberd,bone=bonep,skull=skullp,rock=rock,blade=blade,angel=angel).items(): weapon(n,b)
+    for n,b in dict(wheel=wheel,wheel_lit=lambda m:wheel(m,True),lid=lid,maul=maul,snuffer=snuffer,bowl=bowl,bowl_full=lambda m:bowl(m,True),feast_table=feast_table,feast_arm=feast_arm,sickle=sickle,fclub=fclub,halberd=halberd,bone=bonep,skull=skullp,rock=rock,blade=blade,angel=angel).items(): weapon(n,b)

@@ -54,7 +54,7 @@
     { "mesh": "tomb", "at": [57.2, 26.6], "r": 0.6, "to": [0.9, 0], "mid": true }, { "mesh": "tomb", "at": [68.8, 26.6], "r": 0.6, "to": [0.9, 0], "mid": true },
     { "mesh": "brazier", "at": [74.6, 16.6], "r": 0.45 }, { "mesh": "brazier", "at": [51.6, 28.4], "r": 0.45 },
     { "mesh": "lantern", "at": [59.8, 9], "r": 0.25 },
-    { "mesh": "greatbell", "at": [69.4, -7.5], "r": 1.35 },
+    { "mesh": "dry_cup", "at": [69.4, -7.5], "r": 1.35 },
     { "mesh": "column", "at": [57.5, -3.5], "r": 0.45 },
     { "mesh": "statue_a", "at": [54, -15.6], "yaw": 14, "r": 0.7 }, { "mesh": "statue_b", "at": [72, -15.6], "yaw": -14, "r": 0.7 },
     { "mesh": "brazier", "at": [58.6, -15.8], "r": 0.45 }, { "mesh": "brazier", "at": [67.4, -15.8], "r": 0.45 },

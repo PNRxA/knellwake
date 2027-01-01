@@ -233,6 +233,58 @@ fn nobody_speaks_of_bells() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// Nor does one stand anywhere, by the names of the models, the icons and the pieces of maps.
+#[test]
+fn no_bell_is_drawn() {
+    // (Of the third act, until it has its turn.)
+    const THIRD: [&str; 2] = ["bo_bell", "tide_bell"];
+    let bell = |text: &str| {
+        let words = old(text, &[]);
+        words
+            .iter()
+            .any(|w| w.contains("bell") || w.contains("clapper"))
+    };
+    let names = std::fs::read_dir(root().join("godot/assets/gen/mesh")).unwrap();
+    let names = names.map(|f| f.unwrap().file_name().into_string().unwrap());
+    let names: Vec<_> = names.filter(|n| bell(n)).collect();
+    let known = |n: &String| THIRD.iter().any(|t| n == &format!("{t}.kmsh"));
+    assert!(names.iter().all(known), "{names:?}");
+
+    let mut looked = vec!["godot/assets/gen/icons.json".to_owned()];
+    looked.extend([1, 2].map(|n| format!("godot/pieces/act{n}.json")));
+    let c = knell_sim::Content::everything().unwrap();
+    for a in c.areas.iter().filter(|a| a.def.act <= 2) {
+        for dir in ["data", "recipes", "assets/areas"] {
+            looked.push(format!("godot/{dir}/{}.json", a.def.key));
+        }
+        looked.push(format!("godot/assets/gen/area/{}/area.json", a.def.key));
+    }
+    // (Small rooms have no recipe. The word is looked for by itself: where one goes from here may be the Bell Chapel.)
+    looked.retain(|p| root().join(p).exists());
+    assert!(looked.len() > 40, "{looked:?}");
+    for p in looked {
+        let mut all = vec![];
+        every(&json(&p), &mut all);
+        let bad: Vec<_> = all
+            .iter()
+            .filter(|s| *s != "bell_chapel" && bell(s))
+            .collect();
+        assert!(bad.is_empty(), "{p}: {bad:?}");
+    }
+}
+/// All words and names of keys in there.
+fn every(v: &Value, out: &mut Vec<String>) {
+    match v {
+        Value::String(s) => out.push(s.clone()),
+        Value::Array(a) => a.iter().for_each(|v| every(v, out)),
+        Value::Object(o) => o.iter().for_each(|(k, v)| {
+            out.push(k.clone());
+            every(v, out);
+        }),
+        _ => {}
+    }
+}
+
 #[test]
 fn an_old_word_would_be_found() {
     assert_eq!(old("The First Bell rings", &[]), ["bell", "rings"]);

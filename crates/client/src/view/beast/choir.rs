@@ -17,7 +17,8 @@ impl Beast {
         let mut more = vec![];
         let first: &[&'static str] = match kind {
             Kind::Novice => &[
-                "nv_body", "nv_head", "nv_arm", "nv_arm", "nv_bell", "nv_foot", "nv_foot",
+                "nv_body", "nv_head", "nv_arm", "nv_arm", "nv_pan", "nv_foot", "nv_foot",
+                "nv_spoon",
             ],
             Kind::NoviceFree => &[
                 "nv_body",
@@ -103,10 +104,11 @@ impl Beast {
             16.0 * (n.t * 3.0 + self.seed).sin() * g,
             0.0,
         );
-        // what it wakes them with held to its chest so that it makes no sound yet
+        // the pan it wakes them with held to its chest so that it makes no sound yet, the spoon beside it
         let mut right = v(-0.10, 0.12, 0.26);
         let mut held = v(10.0, 0.0, 8.0 * bob * g);
-        let left = v(0.15, 0.02 - 0.10 * g, 0.20);
+        let mut left = v(0.15, 0.02 - 0.10 * g, 0.20);
+        let mut spoon = v(-35.0, 0.0, 20.0);
         if self.kind == Kind::NoviceFree {
             // sings, badly and gladly: sways, and holds a light with both hands
             let sway = (n.t * 1.7 + self.seed * 6.0).sin();
@@ -126,8 +128,11 @@ impl Beast {
                 &[(0.3, 0.0), (0.6, 0.6), (1.2, 1.0), (1.6, 0.8), (1.8, 0.0)],
             );
             let shake = (n.u * 23.0).sin() * loud;
-            right = right.lerp(v(-0.22 + 0.10 * shake, 0.62, 0.10), up);
-            held = v(10.0 * (1.0 - up), 0.0, 58.0 * shake);
+            // the pan over its head, leaning back so that one sees it from everywhere, and the spoon comes down on it again and again
+            right = right.lerp(v(-0.24, 0.62 + 0.02 * shake, 0.20), up);
+            held = held.lerp(v(-48.0, 0.0, -12.0 + 9.0 * shake), up);
+            left = left.lerp(v(0.20, 0.66 + 0.05 * shake, 0.24), up);
+            spoon = spoon.lerp(v(-30.0, 0.0, 44.0 - 36.0 * shake), up);
             b.x += -12.0 * up;
             b.z += 7.0 * shake;
             head.x = nod - 34.0 * up;
@@ -141,15 +146,21 @@ impl Beast {
             let from = root * v(s * 0.14, 0.36, 0.0);
             self.at[2 + i] = Some(along(from, root * to - from, front));
         }
-        let from = root * v(-0.14, 0.36, 0.0);
-        let hold = from + (root * right - from).normalized_or_zero() * 0.42;
+        let hand = |s: f32, to: V3| {
+            let from = root * v(s * 0.14, 0.36, 0.0);
+            from + (root * to - from).normalized_or_zero() * 0.42
+        };
+        let hold = hand(-1.0, right);
         // in the air it stands up from the hand, at rest down
         let over = if n.act == Some(Act::Alarm) && (0.2..1.7).contains(&n.u) {
             180.0
         } else {
             0.0
         };
-        self.at[4] = Some(at(hold, e(held.x, 0.0, held.z + over)));
+        self.at[4] = Some(at(hold, e(held.x, held.y, held.z + over)));
+        if self.kind == Kind::Novice {
+            self.at[7] = Some(at(hand(1.0, left), e(spoon.x, spoon.y, spoon.z + over)));
+        }
         for (i, s) in [1.0f32, -1.0].into_iter().enumerate() {
             let (f, h) = tread(ph + 0.5 * i as f32, 0.45, self.stride(n.speed), 0.13);
             let foot = v(s * 0.10, h * g, 0.02) + n.dir * (f * g);

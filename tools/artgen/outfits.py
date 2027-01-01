@@ -123,17 +123,18 @@ def gloves_0():
     m=Model('wear_gloves_0'); forearms(m,'linen',.054,1.4); hands(m,'skin',.066,.1)
     for q,S in Q: [bracelet(m,q,x,.050-.004*k,'sack','lowerarm_'+S,.012,.9) for k,x in enumerate((.62,.67,.72))]
     m.save()
-def gloves_1():           # wound with bell rope to the elbow, thick as a leg
+def gloves_1():           # wound with the rope of a hoist to the elbow, thick as a leg
     m=Model('wear_gloves_1'); forearms(m,'leather',.060); hands(m,'leather',.084,1.4)
     for q,S in Q:
         for k in range(8): bracelet(m,q,.47+.036*k,.088-.0035*k,'sack' if k%3 else 'gold','lowerarm_'+S,.024,[.9,-.2,.4][k%3])
         m.add(tube([(q*.72,Y-.07,-.02),(q*.71,Y-.17,.01),(q*.73,Y-.25,.0)],[.020,.018,.022],5),'sack','lowerarm_'+S,.6); m.add(ell((q*.80,Y+.045,-.05),(.055,.020,.050)),'gold','hand_'+S,.4)
     m.save()
-def gloves_2():           # ringer's gauntlets: cuffs that open like bells
-    m=Model('wear_gloves_2'); forearms(m,'iron',.058); hands(m,'iron',.080,1.0)
+def gloves_2():           # baker's gloves: two mitts quilted thick, scorched, the cuff turned back to the elbow
+    m=Model('wear_gloves_2'); forearms(m,'linen',.060)
     for q,S in Q:
-        m.add(tube([(q*.72,Y,-.066),(q*.64,Y,-.067),(q*.56,Y,-.068),(q*.49,Y,-.070),(q*.455,Y,-.070)],[.052,.074,.092,.128,.152],12),'iron','lowerarm_'+S,1.4); bracelet(m,q,.452,.152,'gold','lowerarm_'+S,.020,.9); bracelet(m,q,.60,.086,'gold','lowerarm_'+S,.012,.4)
-        for k in range(4): m.add(tube([(q*.80,Y+.05,-.105+.032*k),(q*.86,Y+.060,-.105+.032*k)],[.016,.005],5),'steel','hand_'+S,1.4)
+        m.part='arm'+S; m.add(ell((q*.805,Y-.005,-.06),(.120,.078,.098),nu=14,nv=10),'sack','hand_'+S,1.1); m.add(tube([(q*.74,Y+.0,.015),(q*.79,Y+.01,.060),(q*.85,Y+.01,.070)],[.040,.040,.018],7),'sack','hand_'+S,.7); [m.add(tube([(q*(.735+.05*k),Y+.085*np.sin(t),-.06+.104*np.cos(t)) for t in np.linspace(.25,PI-.25,9)],[.010]*9,4),'sack','hand_'+S,-1.) for k in range(4)]
+        m.add(ell((q*.875,Y+.040,-.06),(.040,.034,.050)),'char','hand_'+S,1.6); m.add(tube([(q*.72,Y,-.066),(q*.64,Y,-.067),(q*.57,Y,-.068)],[.074,.094,.104],12),'sack','lowerarm_'+S,.7); m.add(tube([(q*.60,Y,-.068),(q*.52,Y,-.069),(q*.47,Y,-.070)],[.112,.122,.116],12),'red','lowerarm_'+S,.4); bracelet(m,q,.605,.116,'linen','lowerarm_'+S,.014,2.2); bracelet(m,q,.465,.118,'linen','lowerarm_'+S,.014,1.6)
+        m.add(tube([(q*.48,Y-.11,-.07),(q*.47,Y-.17,-.05),(q*.50,Y-.20,-.05),(q*.52,Y-.15,-.07)],[.012]*4,4),'linen','lowerarm_'+S,1.6)
     m.save()
 # ---------------------------------------------------------------------------- boots: shin and foot
 def shins(m,ramp,r=.078,bias=.3):
@@ -163,9 +164,9 @@ def blade_0(m):           # a plain short sword, 1.20
 def blade_1(m):           # sexton's blade: a grave spade ground to an edge, 1.28: narrow neck, broad shoulders, straight foot
     m.add(cap((0,.10,0),(0,.62,0),.030,.030),'wood',bias=1.6); m.add(slab([(-.045,.50),(.045,.50),(.060,.62),(.165,.70),(.180,1.12),(.120,1.24),(0,1.28),(-.120,1.24),(-.180,1.12),(-.165,.70),(-.060,.62)],.024,e=(0,90,0),bevel=.35),'iron',bias=2.2,flat=True)
     m.add(slab([(-.150,1.14),(.150,1.14),(.115,1.235),(0,1.275),(-.115,1.235)],.027,e=(0,90,0)),'steel',bias=1.0,flat=True); m.add(slab([(-.016,.60),(.016,.60),(.012,1.05),(-.012,1.05)],.036,e=(0,90,0)),'gold',bias=.4,flat=True); grip_(m,[(0,.10,-.10),(0,.11,0),(0,.10,.10)],.05,-.30); m.add(tube([(0,-.36,-.11),(0,-.36,.11)],[.028,.028],6),'gold',bias=.6)
-def blade_2(m):           # founder's sword: long and straight, a bell for a pommel, 1.52
+def blade_2(m):           # carver's sword: long and straight, a carving fork for a guard, its prongs along the blade, 1.52
     L=1.52; m.add(slab([(-.075,.17),(.075,.17),(.088,.30),(.070,L-.22),(0,L),(-.070,L-.22),(-.088,.30)],.026,e=(0,90,0),bevel=.45),'steel',bias=.8,flat=True); m.add(slab([(-.018,.2),(.018,.2),(.014,L*.6),(-.014,L*.6)],.032,e=(0,90,0)),'gold',bias=.2,flat=True)
-    m.add(tube([(0,.22,-.27),(0,.15,-.12),(0,.14,0),(0,.15,.12),(0,.22,.27)],[.004,.035,.045,.035,.004],7),'gold',bias=.2); m.add(cap((0,-.24,0),(0,.12,0),.026,.030),'leather',bias=1.2); m.add(tube([(0,-.23,0),(0,-.27,0),(0,-.34,0),(0,-.38,0)],[.03,.055,.070,.095],10),'gold',bias=.8)
+    m.add(tube([(0,.50,-.19),(0,.34,-.205),(0,.20,-.18),(0,.14,-.09),(0,.13,0),(0,.14,.09),(0,.20,.18),(0,.34,.205),(0,.50,.19)],[.003,.022,.032,.038,.046,.038,.032,.022,.003],7),'gold',bias=.5); m.add(cap((0,-.24,0),(0,.12,0),.026,.030),'leather',bias=1.2); m.add(tube([(0,-.23,0),(0,-.26,0)],[.040,.040],8),'gold',bias=.2); m.add(ell((0,-.31,0),(.050,.065,.050)),'bone',bias=.4)
 def blade_3(m):           # thorn brand: long, bowed like a bramble, barbs on its back, 1.74
     n=14; a=np.linspace(0,1,n); c=[(.10*np.sin(t*4.2)*(1-.3*t)-.02,.16+1.58*t) for t in a]; w=[.052*(1-t**3)+.004+.016*np.sin(t*9)**2 for t in a]
     for i in range(n-1): (x,y),(X,Y_)=c[i],c[i+1]; m.add(slab([(x-w[i],y),(x+w[i],y),(X+w[i+1],Y_),(X-w[i+1],Y_)],.022,e=(0,90,0),bevel=.35),'steel' if i%2 else 'iron',bias=[1.6,.6][i%2],flat=True)

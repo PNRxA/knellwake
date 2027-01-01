@@ -79,12 +79,12 @@
   ],
   "pieces": [
     {"at":[98,154],"court":"foot","key":"spit_foot","mirrored":true},
-    {"at":[78,112],"court":"fallen","key":"fallen_bell","mirrored":true},
+    {"at":[78,112],"court":"fallen","key":"fallen_spit","mirrored":true},
     {"at":[26,90],"court":"west","key":"trestle_west","mirrored":false},
     {"at":[70,66],"court":"mid","key":"trestle_mid","mirrored":true},
     {"at":[152,94],"court":"east","key":"trestle_east","mirrored":true},
     {"at":[102,32],"court":"court","key":"court","mirrored":false},
-    {"at":[24,152],"court":"yard","key":"ringers_yard","mirrored":false},
+    {"at":[24,152],"court":"yard","key":"scullery_yard","mirrored":false},
     {"at":[156,150],"court":"scaffold","key":"scaffold","mirrored":false}
   ],
   "props": [

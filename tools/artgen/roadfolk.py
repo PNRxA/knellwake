@@ -71,10 +71,10 @@ def rc_head(m):           # origin where the neck begins, 1.18 high and 0.92 ahe
     stalks(m,(0,.16,.24),.03,.13,.0,.05,11,seed=12,ramp='stubble',th=.018,bias=.6)
 def rc_leg(m): m.add(tube([(0,.05,0),(0,-.30,.02),(0,-.50,-.01),(0,-.72,.0)],[.120,.100,.078,.088],9),'straw',bias=-.2); [rope(m,[(.105*(1-.18*k)*np.sin(t),-.18-.24*k,.105*(1-.18*k)*np.cos(t)) for t in np.linspace(0,2*PI,9)],.034,'stubble',b=.8,k=8) for k in range(3)]; stalks(m,(0,-.64,0),.07,.125,.0,-.17,13,seed=13,ramp='stubble',th=.026,bias=.2); m.add(tube([(0,-.72,0),(0,-.82,.01)],[.090,.100],8),'must',bias=.6)
 def rc_tail(m): rope(m,[(0,.0,0),(0,-.10,-.10),(0,-.45,-.13)],.044,'stubble',b=.4); stalks(m,(0,-.44,-.13),.03,.08,.0,-.26,12,seed=14,ramp='straw',th=.016,bias=.3)
-def rc_ribbon(m):         # sits on the head: a bow one sees from every side, and a bell that is not cracked
+def rc_ribbon(m):         # sits on the head: a bow one sees from every side, and a wooden spoon that is not broken
     m.add(tube([(.215*np.sin(t),.01+.215*np.cos(t),.10) for t in np.linspace(0,2*PI,19)],[.034]*19,6),'red',bias=.8); m.add(tube([(.218*np.sin(t),.01+.218*np.cos(t),.135) for t in np.linspace(0,2*PI,19)],[.018]*19,5),'red',bias=1.8)
     for q in (1,-1): m.add(tube([(0,.24,.10),(q*.13,.36,.08),(q*.27,.35,.06),(q*.25,.23,.08),(0,.23,.10)],[.018,.052,.060,.046,.016],7,flat=.5),'red',bias=1.0+.5*q); m.add(tube([(0,.23,.08),(q*.12,.12,-.04),(q*.20,-.04,-.10)],[.022,.034,.020],6,flat=.4),'red',bias=.4)
-    m.add(ell((0,.25,.10),(.050,.045,.045)),'red',bias=1.6); m.add(tube([(0,-.20,.14),(0,-.235,.14),(0,-.30,.14),(0,-.355,.14)],[.018,.055,.075,.105],12),'gold',bias=1.2); m.add(ell((0,-.365,.14),(.028,.034,.028)),'iron',bias=1.4); m.add(tube([(.10*np.sin(t),-.350,.14+.10*np.cos(t)) for t in np.linspace(0,2*PI,13)],[.012]*13,4),'gold',bias=2.)
+    m.add(ell((0,.25,.10),(.050,.045,.045)),'red',bias=1.6); m.add(tube([(0,-.19,.14),(.01,-.33,.15)],[.018,.016],6),'wicker',bias=1.2); m.add(ell((.012,-.39,.155),(.055,.075,.022)),'wicker',bias=1.); m.add(ell((.012,-.385,.176),(.036,.052,.008)),'wicker',bias=-1.6)
 # ---------------------------------------------------------------- Weathercock: beaten iron, rust-red, as tall as a man when he stretches; turns on his pin
 def plate(m,P,w,ramp,b=0.): m.add(tube(P,w,6,flat=.22),ramp,bias=b)
 def wc_body(m):           # origin at the foot of the pin (the top of the post); beak towards +z

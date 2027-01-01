@@ -283,7 +283,7 @@
   "pieces": [
     {"at":[66,202],"court":"coach","key":"coach","mirrored":true},
     {"at":[54,162],"court":"shrine","key":"road_shrine","mirrored":false},
-    {"at":[102,130],"court":"oak","key":"bell_oak","mirrored":true},
+    {"at":[102,130],"court":"oak","key":"table_oak","mirrored":true},
     {"at":[36,106],"court":"farm","key":"farm_now","mirrored":true},
     {"at":[86,84],"court":"well","key":"well_shrine","mirrored":true},
     {"at":[36,54],"court":"gallows","key":"gallows","mirrored":true},

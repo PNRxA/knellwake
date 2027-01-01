@@ -85,7 +85,7 @@ def manger(m):            # Penny's corner: straw, a rack
 def kettle_stool(m): stool(m); m.add(ell((0,.60,0),(.12,.10,.12)),'bronze',bias=1.); m.add(tube([(.10,.60,0),(.19,.66,0)],[.022,.016],5),'bronze',bias=1.4)
 # ---------------------------------------------------------------- what people have brought with them
 Q8=[(.62,.0),(.34,.0),(.0,.0),(-.34,.0),(-.62,.0),(.40,.52),(.0,.52),(-.40,.52)]      # places of the eight candles of the hearse: x, height above the lower rail (view/area.rs knows them too)
-def hearse(m):            # an iron frame with eight spikes. For every place that has its bells back a candle is lit
+def hearse(m):            # an iron frame with eight spikes. For every table that is laid again a candle is lit
     [m.add(tube([(q*.10,.98,0),(q*.16,.30,z*.14),(q*.34,.02,z*.30)],[.034,.034,.050],6),'iron',bias=1.2) for q in (1,-1) for z in (1,-1)]; m.add(tube([(0,.90,0),(0,1.62,0),(0,1.92,0)],[.040,.034,.010],7),'iron',bias=1.6); m.add(ell((0,1.94,0),(.045,.07,.045)),'gold',bias=.6)
     for w,y in ((.68,1.02),(.46,1.54)): m.add(tube([(-w,y+.03,0),(-w*.9,y,0),(w*.9,y,0),(w,y+.03,0)],[.012,.034,.034,.012],6),'iron',bias=2.)
     m.add(tube([(-.60,1.02,0),(-.22,1.40,0),(0,1.54,0)],[.020]*3,5),'iron',bias=1.2); m.add(tube([(.60,1.02,0),(.22,1.40,0),(0,1.54,0)],[.020]*3,5),'iron',bias=1.2)
