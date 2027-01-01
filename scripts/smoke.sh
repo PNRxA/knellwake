@@ -12,7 +12,8 @@
 #   scripts/smoke.sh doors [outdir]      windows opened and closed by B; a shut gate says why; every door and gate of act 1, shut and open
 #   scripts/smoke.sh killed              the game is killed at six moments and begun again: nothing is lost
 #   scripts/smoke.sh broken              breaks one thing after the other on purpose: each check has to notice
-#   scripts/smoke.sh short               title, menus, bag, settings: for CI
+#   scripts/smoke.sh short               by pad from the first start to joining a friend; then title, menus, bag, settings: for CI
+#   scripts/smoke.sh pad [outdir]        only the first of these
 #   scripts/smoke.sh no_vulkan [outdir]  with OpenGL there is a message instead of the game, and no character is read or written
 #   HOST=almonry:2 GUEST=cloister:4 scripts/smoke.sh together [outdir]   the same, at different points of the story
 #   scripts/smoke.sh trade [outdir]      two clients trade by the buttons; then one of them is killed at each moment of a trade, and nothing is lost or doubled
@@ -43,7 +44,10 @@ keep() {
   [ -n "$OUT" ] && cp "$T"/*.log "$OUT/"
 }
 case $WHAT in
-short) "$ROOT/scripts/play.sh" 400 "$T/short.log" --smoke=look --seed=5 ${THINGS:+--things=$THINGS} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
+pad) FIXED=60 "$ROOT/scripts/play.sh" 400 "$T/pad.log" --smoke=pad --seed=5 --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
+short)
+  FIXED=60 "$ROOT/scripts/play.sh" 400 "$T/pad.log" --smoke=pad --seed=5 --user="$T/p" ${OUT:+--out=$OUT} || { RC=$?; keep; exit $RC; }
+  "$ROOT/scripts/play.sh" 400 "$T/short.log" --smoke=look --seed=5 ${THINGS:+--things=$THINGS} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
 no_vulkan)
   RC=0
   for BY in pad key mouse; do

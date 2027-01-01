@@ -62,6 +62,10 @@ Four skinned pieces (coat, hood, gloves, boots) share the hero's skeleton. Each 
 They carry one class and number, so `resolve` draws them as one figure. Red cloth takes the player's colour; whatever is modelled in `gold` takes the trim of the rarity: bronze, steel, gold, the green of the bell, embers.
 Trails of the sword chain and the leap scale with the blade (`Outfit::sweep`); the whirl keeps the radius that really hits.
 
+## The keyboard on the screen (`game/keys.rs`)
+A plate with a brass edge in the middle of the darkened screen, in the pixels of the texts: what is being written above, the keys below, the buttons at its foot. Names have keys of 29 x 21, codes and numbers larger ones with plain letters twice
+as large (in those of titles C and E look alike, so no code is ever written with them); a code has a place for each of its eight signs. The key with the focus is gold and filled, as buttons are. It has to fit into 480 x 270, the largest letters at 1080p (`everything_has_room_at_the_largest_letters`).
+
 ## Portraits (`tools/artgen/portraits.py`, `faces.py`)
 Everybody who speaks in act 1 has one, `assets/gen/portrait/<who>.kpng`: three pictures of 96 x 96 side by side, calm, eyes shut, speaking. One pixel of theirs is one of the texts. `view/talk.rs` draws them; whoever is not in its
 list `PORTRAITS` is shown by their figure as before, and a test compares list, files and speakers. A head is modelled out of solids that melt together, lit from the left and brought down to the tones of the ramps; eyes, brows, mouth
