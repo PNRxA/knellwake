@@ -221,11 +221,14 @@ between a court and the one north of it. What can hide the hero (`occl`) turns i
 
 ## The Pouring (the words: HUNGER.md)
 `pour.gdshader` finds the height of the wave along the line of sight, so it stands up from the floor and hides feet; dark wine (`plumcloth`) with a torn rim (`shell`), never green, gold or red.
-Behind it a film of every other pixel dries within 2.6 s. `Fx::feast(a, b)` lays the table of two. In the game: `--pour=18.2` pours in that second, `--pour=again` lets friends do it every ten.
+Behind it a film of every other pixel dries within 2.6 s. `Fx::feast(a, b, r)` sends out both waves and lays the table of two. In the game: `--pour=18.2` pours in that second, `--pour=again` lets friends do it every ten.
 `Poured` says whose it was: `Own`, `Friend` (a quarter lower, every other pixel, a darker rim, dry after 1.8 s, no shaking), `Splash` (what nodes and relics do: half as high, hardly any drops) and `Feast`.
+**A Feast has one pale rim**, round all of it: a wave has none where it is inside the other one (`other` in the shader), nor what was poured before once the Feast has come past it (`under`), nothing splashes there, and it has
+no second line behind the first. Inside there are only dark seams, so that the red of warnings is the brightest thing on the floor.
 The table hides nobody: of its cloth one pixel in four is drawn, of the arms and cups every other one (`thin` in `figure.gdshader`), so whoever stands behind it and the rims on the floor are seen through it.
-Reduced flash, 1280 x 720 at 30 a second, raw, most between two pictures: Pouring 7.6 % by night (`crowd --alone`), 8.2 % by day (`harvest --alone`); Feast 8.3 % by night, 7.8 % by day. There the Feast's wave is lower and half-drawn as well
-(before that: 14.2 % and 11.8 %). Measured in the review scenes, not in a fight of the running game.
+Reduced flash, 1280 x 720 at 30 a second, raw, most between two pictures, near: Pouring 7.6 % by night (`crowd --alone`), 8.2 % by day (`harvest --alone`); Feast with both its waves, as in the game, 8.7 % by night and by day, far 3.0 %.
+There the Feast's wave is lower and half-drawn as well. In a fight of the running game (two wardens, the Almonry, far, 26 s with two Feasts; `SOFT=true scripts/video.sh friends ... --pour=again`): during the Feasts 3.3 %, and 5.7 % before
+they had one rim; most of all 7.8 %, when neither pours; still at most 7.6 %.
 
 ## Reduced flash
 Wired through `Fx::soft`. No white figures, crescents and stars capped below white, light swells over 0.1 s to 60 %, a bolt's light over 0.25 s to 0.9 instead of at once to 2.4, lightning redrawn 4 times a second instead of 15,

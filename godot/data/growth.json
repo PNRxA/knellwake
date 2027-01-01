@@ -35,7 +35,7 @@
       "effects": [ { "when": { "on": "lands", "of": ["cleave"], "do": [ { "charge": { "bowl": 6 } } ] } } ] },
     { "id": 12, "key": "wide_pour", "name": "Wide Pour", "branch": "bowl", "at": [3, 1], "after": [11], "text": "The Pouring reaches a third farther and strikes twice as hard.",
       "effects": [ { "kit": { "of": ["pour"], "size": 1.33, "damage": 2 } } ] },
-    { "id": 13, "key": "loaded_nail", "name": "Loaded Nail", "branch": "bowl", "at": [4, 1], "after": [11], "text": "At the first enemy it hits Coffin Nail bursts, and throws those around off balance.",
+    { "id": 13, "key": "loaded_nail", "name": "Loaded Nail", "branch": "bowl", "at": [4, 1], "after": [11], "text": "Coffin Nail bursts on the first enemy it hits. Whoever is near is wounded and thrown off balance.",
       "effects": [ { "when": { "on": "lands", "of": ["coffin_nail"], "every": 1, "do": [ { "splash": { "radius": 2.8, "damage": 0.7, "crack": 40 } } ] } } ] },
     { "id": 14, "key": "second_helping", "name": "Second Helping", "branch": "bowl", "at": [3, 2], "after": [12, 13], "text": "The Pouring comes back after a second, a little weaker.",
       "effects": [ { "when": { "on": "pours", "do": [ { "splash": { "radius": 6, "damage": 1.2, "crack": 60, "after": 1.0 } } ] } } ] },

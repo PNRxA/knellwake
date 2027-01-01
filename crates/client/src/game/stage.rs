@@ -797,11 +797,8 @@ impl Stage {
                 other,
                 ..
             } => {
-                for p in [pos, other] {
-                    view.fx
-                        .pour(v3((*p).into()), c.hero.pour.feast_radius, Poured::Feast);
-                }
-                view.fx.feast(v3((*pos).into()), v3((*other).into()));
+                let (a, b) = (v3((*pos).into()), v3((*other).into()));
+                view.fx.feast(a, b, c.hero.pour.feast_radius);
                 self.hear("world/wave_break", 0.8, None);
                 self.hear("world/shrine_light", 1.0, None);
                 self.speak("cheer");
