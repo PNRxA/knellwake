@@ -217,6 +217,9 @@ def lay_almonry():
     p=Plot("alms_hatch",(66,91)); p.home("oh_alms",65.8,91.55,-1.5); p.wall(57,91,61.5,91); p.wall(70.1,91,75,91); p.lies("oh_bowls",65.3,97.7,82); p.lies("oh_bowls_b",70.6,96.2,35); p.lies("oh_sacks",62.0,92.9,15); p.lies("tuft",70.6,92.0,40); p.done()
     # the long table of the poor, under the open sky: the first thing one sees beyond the gate
     p=Plot("alms_table",(34,124)); p.thing("oh_board",34.6,124.4,.5,-7,[2.5,0],True); p.spot("earth",34.6,124.8,3.9,1.5,651); p.lies("oh_bowls_b",30.6,122.9,-38); p.lies("oh_sacks_b",38.3,122.8,40); p.done()
+    # two beside the road from the gate, so that one comes into a village
+    p=plot("road",(33,104),("oh_far",33.0,104.6,-5)); p.lies("oh_steps",34.1,105.8,8); p.lies("oh_sacks_b",36.2,105.4,-25); p.done()
+    p=plot("gate_row",(21,114),("oh_slim",21.5,114.5,4)); p.done()
     p=plot("lane",(73,82),("oh_slim",72.6,82.2,-6)); p.fence((75.6,82.0),(78.8,81.2)); p.fence((67.2,83.2),(70.0,82.6)); p.done()
     p=plot("south",(50,133),("oh_dwelling",50.2,133.2,5,-1)); p.fence((53.0,133.2),(59.8,133.6)); p.lies("oh_beds",57.3,131.4,3); p.spot("earth",57.3,131.4,2.1,2.1,652); p.lies("oh_steps",49.2,134.5,6); p.done()
     p=plot("pantry",(64,10),("oh_low",62.6,10.5,4,-1),("oh_tall",47.2,10.5,-5)); p.done()

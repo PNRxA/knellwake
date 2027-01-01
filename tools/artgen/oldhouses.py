@@ -229,7 +229,7 @@ def hatch(m,o,ax,u,seed,w=1.7):        # where bread was given out: a flap held 
     for q in (1,-1): timber(m,at(q*(w/2+.05),.94,.04),at(q*(w/2+.05),1.76,.07),.12,.13,n,1.,r=r,seg=1); timber(m,at(q*w*.36,.48,.06),at(q*w*.36,.92,.42),.08,.08,(1,0,0),.7,r=r,seg=1); timber(m,at(q*w*.40,1.02,.42),at(q*w*.43,1.86,.70),.05,.05,n,1.5,r=r,seg=1)
     for z in (.17,.37): timber(m,at(-w/2-.12,.96,z),at(w/2+.12,.95+r.normal(0,.01),z),.20,.07,(0,1,0),1.4,r=r,bend=.01,seg=2)
     for k in range(4): a=-w/2+w/4*(k+.5); q=w/8-.012; P=[at(a-q,1.82,.10),at(a+q,1.82,.10),at(a+q,1.93,.74+r.uniform(-.03,.03)),at(a-q,1.93,.74+r.uniform(-.03,.03))]; raw(m,P,[[0,1,2],[0,2,3]],'wood',r.choice((.5,.9,1.3)),(0,1,0)); raw(m,P[2:]+[P[3]-A([0,.05,0]),P[2]-A([0,.05,0])],[[0,1,2],[0,2,3]],'wood',1.9,(0,0,1))
-    c=at(-w*.18,1.02,.27); brick(m,c,(.30,.02,.13),(0,4,0),'wicker',-1.2); [brick(m,c+A([0,.03,q*.13]),(.32,.045,.015),(0,4,0),'wicker',.7) for q in(1,-1)]; bowl(m,at(w*.24,1.0,.28),.11,r)
+    c=at(-w*.18,1.02,.27); brick(m,c,(.30,.02,.13),(0,4,0),'bark',-1.0); [brick(m,c+A([0,.03,q*.13]),(.32,.045,.015),(0,4,0),'wood',1.9) for q in(1,-1)]; [brick(m,c+A([q*.31,.03,0]),(.015,.045,.13),(0,4,0),'wood',1.4) for q in(1,-1)]; bowl(m,at(w*.24,1.0,.28),.11,r)
 def bowl(m,c,s,r,over=False):          # turned from wood, scraped clean
     a=r.uniform(-7,7); c=A(c,float)
     if over: m.add(ell(c,(s,s*.72,s*.92),(0,0,a),cut=(0,1),nu=9,nv=4),'wood',bias=r.uniform(.6,1.5)); return

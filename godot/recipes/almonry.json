@@ -57,6 +57,8 @@
     {"piece": "alms_green", "at": [47, 57], "r": 6, "takes": []},
     {"piece": "alms_hatch", "at": [66, 91], "r": 8, "takes": [[66, 91]]},
     {"piece": "alms_table", "at": [34, 124], "r": 4.5, "takes": []},
+    {"piece": "alms_road", "at": [33, 104], "r": 6, "takes": []},
+    {"piece": "alms_gate_row", "at": [21, 114], "r": 5, "takes": []},
     {"piece": "alms_lane", "at": [73, 82], "r": 7, "takes": [[73, 82]]},
     {"piece": "alms_south", "at": [50, 133], "r": 9, "takes": [[52.5, 133.2]]},
     {"piece": "alms_pantry", "at": [64, 10], "r": 9, "takes": []},
