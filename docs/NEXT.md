@@ -63,7 +63,9 @@ Lych Lane nearly all A, the Almonry mixed, its far end mostly B. A fight among B
   moved. Open: a walk through it by hand; whether the beam is in the way of anybody's eye; the lanterns, the anvil and the candle frame are still the old, straight ones.
 * **The Cloister is done** (docs/STYLE.md, "The Cloister"): arcades, walls and houses of pale stone, laid round the ground with its steps rounded off; nothing solid, nobody and no step has moved. Open: a walk through it by hand; the iron lamps and braziers, the
   dead trees and the fences are still the old, straight ones; open grass between the places is still mostly grass.
-* **Next: the Scriptorium** (`halls.py` for shelves and beams, `cloisters.py` for what follows the edge of the ground). Then Graveyard, Undercroft and High Table, which have the old blocks still.
+* **The Scriptorium is done** (docs/STYLE.md, "The Scriptorium"): walls of sagging shelves, racks, chained books, heaps, a thing to remember in every room, in brown dark. Nothing solid, nobody and no step has moved. Open: a walk through it by hand; crates, jars,
+  stools and the fallen lectern are still the old, straight ones; the old meshes `shelf...` and `glass` are used by nobody now and can go.
+* **Next: Graveyard, Undercroft and High Table**, which have the old blocks still.
 * Houses solid, together with fault 2. Wall and roof are parts of their own, so that only what hides somebody fades.
 * 8 to 10 houses, none beside its twin. Fewer triangles than in the draft (twice those of today), simpler ones for shadows.
 * Soon and cheap: floors without an even grid, smoke from lived-in chimneys, no more square orange and blue chimneys, a light at the end of each lane.

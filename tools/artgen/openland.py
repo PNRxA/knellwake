@@ -22,14 +22,10 @@ WALLED=dict(
  high_table=dict(north=['far_wall'],south='parapet',side='sidewall',low='ruin',high=3.4))
 # what the same word means there: boards among the books, red tiles where one cooks
 FLOOR=dict(scriptorium=dict(flagstone='plank'),almonry=dict(flagstone='tile'),high_table=dict(flagstone='cobble'))
-SWAP=dict(scriptorium=dict(column='oak_post',lantern='candle_stand',tree='oak_post',tree_b='oak_post'),undercroft=dict(column='vault_pillar'),almonry=dict(column='oak_post'))
+SWAP=dict(scriptorium=dict(column='oak_post',lantern='candle_stand'),undercroft=dict(column='vault_pillar'),almonry=dict(column='oak_post'))
 def inner_wall(name,x0,z0,x1,z1,t):       # a wall that stands free on such a map: (mesh, x, z, yaw, sx, sy, sz, height) ...
-    if name=='cloister': import cloisters; return cloisters.standing(x0,z0,x1,z1,t)
+    if name in('cloister','scriptorium'): import cloisters,stacks; return (cloisters if name=='cloister' else stacks).standing(x0,z0,x1,z1,t)
     L=np.hypot(x1-x0,z1-z0); n=max(1,round(L/BAY)); yaw=float(np.degrees(np.arctan2(-(z1-z0),x1-x0))); yaw=(yaw+90)%180-90; up=abs(yaw)>58; out=[]
-    if name=='scriptorium':
-        for i in range(n): u=(i+.5)/n; x,z=x0+(x1-x0)*u,z0+(z1-z0)*u; out.append(('shelf_side',x,z,round(yaw-90 if yaw>0 else yaw+90,1),1,1,L/n/BAY,2.2) if up else (['shelf','shelf_c','shelf'][i%3],x,z,round(yaw,1),L/n/BAY,.86,1,2.6))
-        if up: x,z=max(((x0,z0),(x1,z1)),key=lambda p:p[1]); out.append(('shelf_end',x,z+.05,0,1,1,1,2.2))
-        return out
     if name=='almonry' and abs(yaw)<4 and round(z0,1) in(16,49,63.4,117):      # the north sides of pantry, kitchens, inner gate and hall
         return [(['oh_bay','oh_bay_d','oh_bay_c','oh_bay_b','oh_bay_d','oh_bay','oh_bay_b','oh_bay_c','oh_bay','oh_bay_b','oh_bay_d'][(i+int(x0))%11] if max(x0,x1)<150 else ['oh_bay_b','oh_bay_c','oh_bay_b','oh_bay_d'][(i+int(x0))%4],x0+(x1-x0)*(i+.5)/n,z0+.1,0,L/n/BAY,1,1,2.2) for i in range(n)]
     return None
@@ -195,7 +191,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
             if d<-1.7 and not south and r.random()<.13: put('cypress' if r.random()<.6 else 'cypress_b',x_+.6,z_-.4,int(r.integers(0,360)),1,1,1,2.6)
             elif d<-1.7 and r.random()<.05: put('tree' if r.random()<.5 else 'tree_b',x_+.5,z_+.3,int(r.integers(0,360)),1,1,1,2.6)
     for k,p in solid:
-        if k!='ruin' or stone: continue
+        if k!='ruin' or stone or name=='scriptorium': continue
         for a in rects(p):
             w=a[2]-a[0]; m=max(1,round(w/BAY))
             for z,t in ((a[3]-.24,.7),(a[1]+.24,1.0)):
@@ -208,6 +204,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
                     z=a[1]+(i+.5)*d/m
                     if float(at(sd,x+(.8 if x>a[0]+1 else -.8),z))>0 and r.random()<.75: put('sidewall' if r.random()<.5 else 'sidewall_b',x,z,0,1,1,round(d/m/BAY,3))
     if stone: stone.lay(lambda x,z:at(sd,x,z),(X0,Z0,X0+WX,Z0+WZ),put,cluster,homes,[e['door'] for e in geo.get('exits',[]) if e.get('door')]+[g['wall'] for g in geo.get('gates',[])],[(c.get('north'),c['rect']) for c in A.get('courts',[])],[m['shape']['poly'] for m in masses if m['kind']=='water'],wins)
+    elif name=='scriptorium': import stacks; stacks.lay(A,lambda x,z:at(sd,x,z),(X0,Z0,X0+WX,Z0+WZ),put,cluster,[e['door'] for e in geo.get('exits',[]) if e.get('door')],wins,lights)
     elif walled:                     # every edge of the free ground gets its wall
         free_=lambda x,z:float(at(sd,x,z))>0; edges=[]
         rings=[np.array(q['poly'] if isinstance(q,dict) else q,float) for q in walk]+[p for k,p in solid if k not in('water','thicket') and not(k=='building' and not indoors)]
@@ -321,8 +318,8 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
     if name=='scriptorium':          # lamps on long chains, where nothing else gives light
         for _ in range(int(WX*WZ/14)):
             x,z=X0+r.uniform(3,WX-3),Z0+r.uniform(3,WZ-3)
-            if walkm(x,z)<1.4 or any((x-l['p'][0])**2+((z-l['p'][2])*1.1)**2<6.4**2 for l in lights): continue
-            put('lamp_hang',x,z,0,1,1,1,0); lights.append(dict(p=[round(x,2),1.7,round(z,2)],r=4.0,s=2.7,k=1,cast=1,flick=1))
+            if walkm(x,z)<1.4 or any((x-l['p'][0])**2+((z-l['p'][2])*1.1)**2<7.9**2 for l in lights) or stacks.open_to_the_sky(x,z): continue
+            put('lamp_hang',x,z,0,1,1,1,0); lights.append(dict(p=[round(x,2),1.7,round(z,2)],r=4.9,s=2.8,k=1,cast=1,flick=1))
     for q in place:                  # a candle on every desk
         if q[0]=='candle_stand': lights.append(dict(p=[q[1],1.1,round(q[2]+.15,2)],r=2.6,s=2.6,k=1,cast=0,flick=1))
         if q[0]=='writing_desk': lights.append(dict(p=[round(q[1]+.5,2),1.2,round(q[2]+.2,2)],r=2.0,s=2.5,k=1,cast=0,flick=1))
@@ -345,4 +342,5 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
     if wild:                 # the night has its grass and flowers too (painter/wild.rs); in a town between walls there is less of it
         import json; from kit import D,RAMP; C=json.load(open(D+'sprites.json')); g['wild']=dict(cells={k:C[k] for k in 'rowan birch bush berry grass tall reed fern heather thistle flower leaf stub apple'.split()},dry=RAMP['wheat'],leaf=RAMP['must'],pale=RAMP['bone'],much=dict(almonry=.7,cloister=.8).get(name,1.),joints=dict(high_table=5.).get(name,1.),pages=C['page'] if name=='scriptorium' else [])
     if stone: stone.swap(place); stone.strew(A,walkm,place,put); [put(*q) for q in stone.LEFT]; g['worn']=stone.worn(A,geo); g['pale']=stone.FLOOR; g['open']=stone.MOON
-    return dict(ground=g,homes=homes,smoke=smoke,roofs=roofs,crows=crows,dark=bool(A.get('dark')),plants=wild)
+    if name=='scriptorium': stacks.swap(place); homes+=[list(b) for b in stacks.OVER]; stacks.rooms(A,geo,place,lights,put,cluster,wins,walkm); g.update(worn=stacks.worn(A,geo),shut=True); A['look']=stacks.LOOK; A['weather']=dict(rain=60)
+    return dict(**(dict(palette='ramps_books',dry=stacks.dry((X0,Z0,WX,WZ))) if name=='scriptorium' else {}),ground=g,homes=homes,smoke=smoke,roofs=roofs,crows=crows,dark=bool(A.get('dark')),plants=wild)

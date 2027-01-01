@@ -28,6 +28,7 @@ def lay_out(A,geo,name,place,lights,wicks,extra):
         (x,z),yaw,s,mesh=q['at'],q.get('yaw',0),q.get('scale',1),q['mesh']; there=next((p for p in place if abs(p[1]-x)<2e-3 and abs(p[2]-z)<2e-3 and not mesh.startswith('br_')),None)
         if there: place.remove(there); mesh=there[0]
         if mesh in CRACKED: mesh='br_'+mesh
+        if name=='scriptorium': import stacks; mesh=stacks.SWAP.get(mesh,mesh)      # (what has been put there for breaking is made by hand, too)
         out.append([mesh,x,z,yaw,s,q['breaks']])
         if q['breaks']=='candles':
             if mesh.startswith('br_'): lights.append(dict(p=[x,1.0,round(z+.15,2)],r=2.2,s=2.4,k=1,cast=0,flick=1))
@@ -49,7 +50,7 @@ def finish(v,extra):
     for p in place+extra.get('breaks',[]):        # no two tables next to each other laid alike
         if p[0]=='trestle_table': p[0]=('trestle_table','table_alms','table_linen')[int(p[1]*.27+p[2]*.13)%3]
         if name=='almonry': p[0]=dict(table_alms='oh_bare',trestle_table='gh_table',bread_basket='gh_basket',bowls_tied='oh_bowls').get(p[0],p[0])      # nothing is left to be given out
-    desc=dict(name=name,title=A.get('title',name),rect=[float(X0),float(Z0),WX,WZ],moon=MOON,look=A.get('look',{}),weather=A.get('weather',{}),place=place,lights=lights,wicks=wicks,walk=[p.tolist() for p in walk],props=[[p['mesh'],*p['at'],p.get('yaw',0),p.get('scale',1)] for p in geo.get('props',[])],straw=[i for i,g in enumerate(geo.get('gates',[])) if g['key']=='straw_wall'],bank=next(([round((g['wall'][0]+g['wall'][2])/2,2),round(abs(g['wall'][2]-g['wall'][0])/2,2),g['wall'][1],3.2] for g in geo.get('gates',[]) if g['key']=='to_sea'),[0,0,0,0]),gates=[g['wall'] for g in geo.get('gates',[])],dry=[c['rect'] for c in A.get('courts',[]) if c.get('north')=='inn'],walls=[[*map(lambda v:round(float(v),3),(*a,*b))] for a,b,_ in runs],spawns=A.get('spawns',geo.get('spawns',[])),**extra)
+    desc=dict(name=name,title=A.get('title',name),rect=[float(X0),float(Z0),WX,WZ],moon=MOON,look=A.get('look',{}),weather=A.get('weather',{}),place=place,lights=lights,wicks=wicks,walk=[p.tolist() for p in walk],props=[[p['mesh'],*p['at'],p.get('yaw',0),p.get('scale',1)] for p in geo.get('props',[])],straw=[i for i,g in enumerate(geo.get('gates',[])) if g['key']=='straw_wall'],bank=next(([round((g['wall'][0]+g['wall'][2])/2,2),round(abs(g['wall'][2]-g['wall'][0])/2,2),g['wall'][1],3.2] for g in geo.get('gates',[]) if g['key']=='to_sea'),[0,0,0,0]),gates=[g['wall'] for g in geo.get('gates',[])],dry=extra.pop('dry',None) or [c['rect'] for c in A.get('courts',[]) if c.get('north')=='inn'],walls=[[*map(lambda v:round(float(v),3),(*a,*b))] for a,b,_ in runs],spawns=A.get('spawns',geo.get('spawns',[])),**extra)
     json.dump(desc,open(out+'area.json','w')); print(name,W,'x',H,'px',len(place),'modules',len(lights),'lights',len(wicks),'wicks',{f:os.path.getsize(out+f)//1024 for f in os.listdir(out)})
 def build(path,given=None):
     A=given[0] if given else json.load(open(path)); name=os.path.splitext(os.path.basename(path))[0]; out=D+f'area/{name}/'; os.makedirs(out,exist_ok=True)

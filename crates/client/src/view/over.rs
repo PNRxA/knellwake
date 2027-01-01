@@ -5,7 +5,7 @@ use godot::prelude::*;
 use super::assets::Assets;
 
 /// All that is low enough for one stride and firm enough to fight on; not tables, carts, baskets
-const LOW: [&str; 13] = [
+const LOW: [&str; 18] = [
     "fallen_tree",
     "fallen_cross",
     "wall_stub",
@@ -19,6 +19,11 @@ const LOW: [&str; 13] = [
     "angel_down",
     "crock_broken",
     "skull_heap",
+    "sc_drift",
+    "sc_flat",
+    "sc_sleeper",
+    "sc_ceiling",
+    "sc_ceiling_b",
 ];
 /// metres of a cell
 const CELL: f32 = 0.12;

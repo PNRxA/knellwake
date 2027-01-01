@@ -40,7 +40,10 @@ impl Canvas<'_> {
         let mut d = Dice::new(seed, sx, sz, 480);
         if !w.pages.is_empty() {
             self.pages(w, &mut b, &mut d, &lush);
-            return b.done();
+            // (only where the roof is gone does anything grow among the books)
+            if !self.ramp.contains(&moss) {
+                return b.done();
+            }
         }
         let mut many = |each: f32, f: &mut dyn FnMut(&mut Dice, f32, f32, usize)| {
             for _ in 0..(WIDE * DEEP * each * w.much) as usize {

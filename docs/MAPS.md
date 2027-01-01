@@ -124,3 +124,4 @@ Maps of rooms and passages are trees: they have no round ways.
 
 The ground is laid out in squares of 2 m, and its steps stop feet. What is seen there need not show them: `cloisters.lay` puts walls along the edge with its steps rounded off (docs/STYLE.md, "The Cloister"). `tools/maps/gaps.py cloister` names
 every wall that stands further in than feet are stopped; after a change of a recipe run `tools/artgen/area.py cloister.json`, and it. The houses of the Cloister stand in `HOUSES` of `cloisters.py`, by metres of the map: if its seed changes, they have to be placed anew.
+The Scriptorium is laid in the same way by `stacks.lay`, and its free walls by `stacks.standing`; its rooms are found by the names of their pieces, but `HOLES` and the beams (`OVER`) stand in metres of the map: if its seed changes, they have to be placed anew.

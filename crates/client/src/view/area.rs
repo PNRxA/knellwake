@@ -207,9 +207,22 @@ struct Thing {
     x: (f32, f32),
     z: f32,
     h: f32,
+    /// it throws no shadow: what lies on the floor of the Scriptorium or hangs high up in it, where hardly any moonlight comes
+    flat: bool,
     node: Option<Gd<MeshInstance3D>>,
     /// 0 whole .. 1 only a grid of it
     faded: f32,
+}
+impl Thing {
+    fn stand(&self, a: &Assets, root: &mut Gd<Node3D>) -> Gd<MeshInstance3D> {
+        let mut n = a.named(&self.mesh, 13.0, self.sub);
+        if self.flat {
+            n.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+        }
+        n.set_transform(self.at);
+        root.add_child(&n);
+        n
+    }
 }
 /// The ground goes on so far beyond the rectangle of the map: whoever stands at its edge sees farther than that.
 const BEYOND: f32 = 12.0;
@@ -231,6 +244,7 @@ impl Things {
         let p = at.origin;
         // whatever is taller than somebody and broader than a post gives way, whether the map says so or not
         let top = (b.position.y + b.size.y) * at.basis.col_b().length();
+        let flat = mesh.starts_with("sc_") && (top < 0.62 || mesh.starts_with("sc_lamp"));
         let h = if p.y < 0.5 && top > 1.5 && half > 0.45 {
             h.max(top * 0.96)
         } else if h > 0.0 && p.y >= 0.5 {
@@ -249,6 +263,7 @@ impl Things {
             x: (p.x - half, p.x + half),
             z: p.z,
             h,
+            flat,
             node: None,
             faded: 0.0,
         });
@@ -301,10 +316,7 @@ impl Things {
             self.built.insert(p);
             for i in self.plots.get(&p).into_iter().flatten() {
                 let t = &mut self.all[*i];
-                let mut n = a.named(&t.mesh, 13.0, t.sub);
-                n.set_transform(t.at);
-                root.add_child(&n);
-                t.node = Some(n);
+                t.node = Some(t.stand(a, root));
                 t.faded = 0.0;
             }
         }
@@ -1442,7 +1454,14 @@ mod tests {
         };
         // What one goes through or under: a gate, a lamp on a rope, a swing, ribbons on a line. The shrine marks a place to
         // travel to; the game wants nothing solid there.
-        const PASSED: [&str; 5] = ["gatehouse_front", "lamp_hang", "swing", "ribbons", "shrine"];
+        const PASSED: [&str; 6] = [
+            "gatehouse_front",
+            "lamp_hang",
+            "sc_lamp",
+            "swing",
+            "ribbons",
+            "shrine",
+        ];
         let mut ghosts = vec![];
         // (What this release keeps shut need not be drawn from its newest data yet.)
         for a in c.areas.iter().filter(|a| c.released(a.def.act)) {
