@@ -1,6 +1,6 @@
 # Hunger instead of bells: the words (decided: the column "New")
 
-**Done: slices 1 to 6** of the order below: the attack, the names that are saved, the words of acts 1 and 2, of what all acts share, of the interface, README and PLAYING, the models and icons of acts 1 and 2, the sounds of all acts, and act 3. The plans still speak of bells. The name of the game, its ids, file names and launcher entry stay.
+**Done: all eight slices** of the order below. Left: the film, which is recorded anew when the maps of act 1 are done, and somebody who listens to the sounds. The name of the game, its ids, file names and launcher entry stay. This file keeps the old words on purpose: it is the one place where one can look them up.
 
 ## The story
 Every evening supper was laid for the dead of Orrow Vale, at seven tables, each with one cup that was filled and never drunk by the living. The dead lay still. One winter night the
@@ -207,7 +207,6 @@ Lines that show the tone (about 45 are to be written; these are samples):
 
    Baker's Gloves are mitts and the Carver's Sword has its fork, worn as well as in the bag. Icons: `cup` (was `bell`), the nodes and things above, Last Penny, Twice-Ground Sword, Pilgrim's Thimble (it looked like a bell).
    A Feast has one pale rim round both waves and none where they run into each other (docs/STYLE.md). `old_words.rs` now also looks at the names of models, icons, pieces and maps.
-   Left of bells in acts 1 and 2: cover and launcher picture (slice 7); the toys in the Gatehouse are changed on the branch that rebuilds it.
 5. **Done.** **Sounds**, in all acts: the bowl, the cups and the cloth instead of bells, and new names (above). `old_words.rs` looks at the names and uses of all sounds, their files, the code that plays them and `tools/audiogen`.
    The full bowl is clearer in a fight than the bell was (measured: docs/AUDIO.md, "The key is D"). Open: somebody has to listen.
 6. **Done.** **Act 3**: words, keys, models, and both side branches. Nothing stands or fights otherwise than before.
@@ -221,8 +220,22 @@ Lines that show the tone (about 45 are to be written; these are samples):
    | `drowned_bell`, `cargo_bells`, `school_bell` | `sunken_table`, `cargo_cups`, `school_pan` | names in the maps only: these three were never drawn, as most maps of act 3 are not |
 
    When the Tidewife or a Buoyman calls, water slops over where rays of bronze went out. `old_words.rs` has no exception for act 3 any more, and also reads the tools that draw and lay out maps.
-7. **Plans**: CAMPAIGN, CONTENT, DESIGN, AUDIO, ASSETS, for acts 4 to 7; cover, launcher, film.
-8. **The test that looks for old words** (`crates/sim/tests/old_words.rs`: so far what slice 3 covers; to be widened to all of git but names, `bellows`, toll as money), and a whole run through acts 1 and 2 with an old warden, alone and as two.
+7. **Done.** **Plans**: CAMPAIGN, CONTENT, DESIGN, AUDIO, ASSETS, STYLE, MAPS, NETWORK, NEXT, acts 4 to 7 too. Where a passage had been built around a bell it is written anew. What the table above did not say, and is in the plans now:
+
+   | Act | Old | New |
+   | --- | --- | --- |
+   | 5 | founders' row; names of the dead in the metal; castings (kind of things) | potters' row; names in the glaze; glazes |
+   | 7 | the tower strikes every 12 s | a clockwork as of a spit, as large as a house, lets go one tooth every 12 s (still "the Stroke") |
+   | 7 | *the seven strokes* of the last fight, a bell swings for each | *the seven courses*, a table lights up for each |
+   | 7 | The Eighth Rope: pull the ropes in order | The Eighth Place: turn up the plates in order |
+   | 7 | the seventh clapper is in the bell in your hand | the seventh cup broke, and a piece of it closes the crack in your bowl (**the owner has not seen this yet**) |
+   | 7 | the way to another night: the bell at the lychgate | the wayside table at the lychgate |
+
+   The **cover** and the launcher picture (`docs/cover.png`, `docs/cover_launcher.png`) had one bell, the pommel of the sword of the first warden. Both are taken anew in the same place, with the Carver's Sword and two laid tables beside the Wheelbearer (`tools/artgen/cover.py`).
+   The game itself shows neither; whatever was given to a launcher by hand has to be given anew.
+   The film's captions (`scripts/video.txt`) are changed; the film itself is of 0.1.1 and is **left** until the maps stand.
+8. **Done.** **The test that looks for old words** (`crates/sim/tests/old_words.rs`): the name and the text of every file of the project, without git; what may stay is listed there with its reason, and a second test fails when an exception is not needed any more.
+   **The whole run** through acts 1 and 2 with wardens of 0.1.2, alone and as two: RUNLINE
 
 Slices 1 to 3 are about half of the work; 4 and 5 a third.
 

@@ -21,6 +21,8 @@
 #   scripts/smoke.sh story [outdir]      friends play a part of the story together, until UNTIL (steps) is done: the barn and the end of act 2;
 #                                        CUT=tithe_barn/flight: the guest is killed just after that step, and comes back;
 #                                        with FRIENDS=2 or 3 there are three or four of them
+#   OLD=crates/client/tests/saves/v5.json scripts/smoke.sh solo | story   the warden is the one in this file, and not new; with friends
+#                                        the host, and with a second file the guest
 #   scripts/smoke.sh together [outdir]   two clients through a Lilypad server on this computer; the guest is killed and comes back
 set -uo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd); WHAT=${1:-short}; OUT=${2:-}; T=$(mktemp -d); PIDS=()
@@ -34,6 +36,8 @@ cut() {
 end() { for p in "${PIDS[@]:-}"; do [ -n "$p" ] && pkill -KILL -s "$p" 2>/dev/null; done; rm -rf "$T"; }
 trap end EXIT INT TERM
 [ -n "$OUT" ] && [ "$WHAT" != area ] && OUT=$(realpath -m "$OUT") && mkdir -p "$OUT"
+# The warden of an older version takes the place of a new one.
+old() { [ -z "${2:-}" ] || { mkdir -p "$1/characters" && cp "$2" "$1/characters/warden-1.json"; } || { echo "no $2"; exit 1; }; }
 keep() {
   if [ -n "${ONLINE:-}" ]; then
     # Over the real server: no code, no key and nobody's address leaves this script. (Such a log is not kept at all.)
@@ -136,7 +140,7 @@ area)
   B=${2:?which area, and what level}; OUT=${3:-}; [ -n "$OUT" ] && OUT=$(realpath -m "$OUT") && mkdir -p "$OUT"
   "$ROOT/scripts/play.sh" 3600 "$T/area_${B%:*}.log" --smoke=solo --seed=${SEED:-5} --steps=${STEPS:-6} --begin=$B --only=1 --limit=${LIMIT:-1500} ${QUALITY:+--quality=$QUALITY} --shots=${SHOTS:-none} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
 solo | hurt | thorough | weak)
-  P=$WHAT; [ "$WHAT" = solo ] && P=good; [ "$WHAT" = hurt ] && P=careless
+  P=$WHAT; [ "$WHAT" = solo ] && P=good; [ "$WHAT" = hurt ] && P=careless; old "$T/u" "${OLD:-}"
   "$ROOT/scripts/play.sh" ${WALL:-9000} "$T/$WHAT.log" --smoke=solo --seed=5 --steps=${STEPS:-6} --player=$P ${BEGIN:+--begin=$BEGIN} ${WEARS:+--wears=1} ${BLIND:+--blind=1} ${QUALITY:+--quality=$QUALITY} ${ACTS:+--acts=all} ${DRAFT:+--draft=$DRAFT} ${SHOTS:+--shots=$SHOTS} --limit=${LIMIT:-6000} --user="$T/u" ${OUT:+--out=$OUT}; RC=$?; keep; exit $RC ;;
 players)
   # Everybody in turn, those who play badly too; what they went through ends up in one table.
@@ -214,10 +218,11 @@ together|trade|story)
     exit $BAD
   fi
   if [ "$WHAT" = story ]; then
-    B=${BEGIN:-tithe_barn:15}; N=(); BAD=0
+    B=${BEGIN:-tithe_barn:15}; N=(); BAD=0; read -r OLD_A OLD_B <<<"${OLD:-}"; old "$T/ada" "$OLD_A"; old "$T/bryn" "$OLD_B"
     for P in "ada host 5 3" "bryn join 9 2" "cyd join 11 1" "dara join 13 0"; do
       [ ${#N[@]} -gt ${FRIENDS:-1} ] && break
-      set -- $P; MORE="--begin=$B --until=${UNTIL:-tithe_barn/flight,threshing_hill/cup} ${STEPS:+--steps=$STEPS}" client "$@"; N+=("${PIDS[-1]}:$1")
+      set -- $P; AT=--begin=$B; [ -d "$T/$1/characters" ] && AT=
+      MORE="$AT --until=${UNTIL:-tithe_barn/flight,threshing_hill/cup} ${STEPS:+--steps=$STEPS}" client "$@"; N+=("${PIDS[-1]}:$1")
     done
     if [ -n "${CUT:-}" ]; then
       # The guest is killed as soon as this step is done: it is theirs. They come back and see the rest through.
@@ -282,5 +287,5 @@ together|trade|story)
   # A code belongs into no log, with or without its dash.
   if grep -qiE "$CODE|${CODE//-/}" "$T"/*.log; then echo "the code is in a log"; exit 1; fi
   echo "host $RA, guest $RB"; [ $RA = 0 ] && [ $RB = 0 ] && [ -z "${LEAK:-}" ] ;;
-*) sed -n 2,24p "$0"; exit 1 ;;
+*) sed -n 2,25p "$0"; exit 1 ;;
 esac
