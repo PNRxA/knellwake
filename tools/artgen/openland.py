@@ -204,7 +204,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
                     z=a[1]+(i+.5)*d/m
                     if float(at(sd,x+(.8 if x>a[0]+1 else -.8),z))>0 and r.random()<.75: put('sidewall' if r.random()<.5 else 'sidewall_b',x,z,0,1,1,round(d/m/BAY,3))
     if stone: stone.lay(lambda x,z:at(sd,x,z),(X0,Z0,X0+WX,Z0+WZ),put,cluster,homes,[e['door'] for e in geo.get('exits',[]) if e.get('door')]+[g['wall'] for g in geo.get('gates',[])],[(c.get('north'),c['rect']) for c in A.get('courts',[])],[m['shape']['poly'] for m in masses if m['kind']=='water'],wins)
-    elif name=='scriptorium': import stacks; stacks.lay(A,lambda x,z:at(sd,x,z),(X0,Z0,X0+WX,Z0+WZ),put,cluster,[e['door'] for e in geo.get('exits',[]) if e.get('door')],wins,lights)
+    elif name=='scriptorium': import stacks; stacks.lay(A,lambda x,z:at(sd,x,z),(X0,Z0,X0+WX,Z0+WZ),put,[e['door'] for e in geo.get('exits',[]) if e.get('door')],wins,lights)
     elif walled:                     # every edge of the free ground gets its wall
         free_=lambda x,z:float(at(sd,x,z))>0; edges=[]
         rings=[np.array(q['poly'] if isinstance(q,dict) else q,float) for q in walk]+[p for k,p in solid if k not in('water','thicket') and not(k=='building' and not indoors)]

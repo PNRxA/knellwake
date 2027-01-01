@@ -10,8 +10,9 @@ import numpy as np
 from kit import *
 from oldhouses import *
 from halls import Stretch,Beam,settled,crooked
-import cloisters
+import cloisters,edges
 from cloisters import join
+from edges import dealt,turned
 # bindings: what a set of volumes is bound in, and how often. Strong red is the warden's and the warnings'
 HIDES=[('leather',.9,5),('bark',.6,5),('wood',.9,4),('mould',.2,4),('capeb',1.5,3),('bronze',.0,3),('plumcloth',-1.2,2),('blueblack',.0,2),('sack',-1.9,2),('moss',-.3,2),('linen',-.2,2),('must',-1.3,1),('orange',-1.2,1)]
 W_=A([w for *_,w in HIDES],float); W_/=W_.sum(); CHAR=[('char',.0,6),('ink',1.5,4),('bark',-1.6,1)]
@@ -449,59 +450,34 @@ THINGS=dict(sc_desk=desk,sc_desk_b=lambda m:desk(m,1),sc_desk_c=lambda m:desk(m,
  sc_heap=lambda m:heap(m,2617,(1.0,.66),.44,30,3))
 # ---------------------------------------------------------------------------------------------------------------- round the ground of the map
 NORTH=dict(sc_books_a=3,sc_books_b=3,sc_books_c=2,sc_books_d=2,sc_books_e=.25,sc_books_f=.25,sc_win=2.2,sc_notes=1.3,sc_door=1.2,sc_nook=1.3,sc_broken=.5,sc_low_c=.25,sc_side_l2=.2,sc_side_r2=.2)      # how often
-def dealt(L,of,r,last,much=None):        # pieces that together are as long as L, no kind twice within three
-    out=[]; left=L
-    while left>1.1 or not out:
-        fit=[k for k in of if WIDE[k]<=left*1.15 and k not in last[-2:]] or [k for k in of if WIDE[k]<=left*1.15] or [min(of,key=lambda k:WIDE[k])]; p=A([(much or {}).get(k,1.)*WIDE[k] for k in fit],float); k=fit[int(r.choice(len(fit),p=p/p.sum()))]; out.append(k); last.append(k); left-=WIDE[k]
-    return out,L/sum(WIDE[k] for k in out)
 def near(A_,x,z,key): return min([np.hypot(p['at'][0]-x,p['at'][1]-z) for p in A_.get('pieces',[]) if p['key']==key],default=99.)
-def lay(A_,at,rect,put,cluster,doors=(),wins=None,lights=None,seed=61):
-    """shelves and walls to the north of the ground, what is low to its south, shelves one looks along at its sides, and heaps of books in every step that is left over (after cloisters.lay)"""
-    import sys; sys.setrecursionlimit(9000); r=RNG(seed); X0,Z0,X1,Z1=rect; q=.1; nx,nz=int((X1-X0)/q),int((Z1-Z0)/q); z,x=np.mgrid[0:nz,0:nx]; free=at(X0+(x+.5)*q,Z0+(z+.5)*q)>0
-    loops,over,deep=cloisters.outline(free,q); last=[]; put_=[]; solid=lambda c,m,to:all(float(at(*(c+m*k)))<-.05 for k in np.arange(.6,to,.5))
-    for P in loops:
-        P=P*q+(X0,Z0); k0=int(np.argmax(np.hypot(*(P-P.mean(0)).T))); P=np.roll(P,-k0,0); P=np.concatenate([P,P[:1]]); V=[P[i] for i in cloisters.straight(P,.60)]
-        for a,b in zip(V,V[1:]):
-            L=np.hypot(*(b-a)); t=(b-a)/max(L,1e-6); m=A([-t[1],t[0]])
-            if L<.7: continue
-            if float(at(*((a+b)/2+m*.8)))>float(at(*((a+b)/2-m*.8))): m=-m
-            into=max(float(at(*(a+(b-a)*k))) for k in np.linspace(.08,.92,max(3,int(L/.3)))); a,b=[p+m*float(np.clip(into+.12,-.3,1.3)) for p in(a,b)]      # (behind every corner of the ground)
-            c=(a+b)/2; kind='north' if m[1]<-.52 else 'south' if m[1]>.60 else 'side'; burnt=near(A_,*c,'burnt_stacks')<19
-            if kind=='north':
-                of=[k for k in NORTH if k[:6] not in('sc_low','sc_sid') and (k!='sc_broken' or r.random()<.5)] if solid(c,m,5.0) else ['sc_low','sc_low_b','sc_low_c']
-                if burnt and of[0]!='sc_low': of=['sc_broken','sc_char_a','sc_char_b','sc_nook']
-            else: of=['sc_low','sc_low_b','sc_low_c'] if kind=='south' else ['sc_side_l','sc_side_l2'] if m[0]<0 else ['sc_side_r','sc_side_r2']
-            if t[0]<0 and kind!='side': a,b,t=b,a,-t
-            seen={k for k,x,z in put_ if np.hypot(x-c[0],z-c[1])<17}; few=[k for k in of if k not in seen]; of=few if any(WIDE[k]<=L*1.15 for k in few) else of; names,s=dealt(L,of,r,last if kind=='north' else [],NORTH); u=0.
-            for k in names:
-                w=WIDE[k]*s; p=a+t*(u+w/2)+m*(.42 if kind=='north' else 0); u+=w
-                if any(min(d[0],d[2])-.8<p[0]<max(d[0],d[2])+.8 and min(d[1],d[3])-.8<p[1]<max(d[1],d[3])+.8 for d in doors): continue
-                sy=r.uniform(.94,1.07)
-                if kind=='side': g=p+m*.36; yaw=float(np.degrees(np.arctan2(t[0],t[1]))); yaw=yaw+180 if abs(yaw)>90 else yaw; put(k,g[0],g[1],round((yaw+180)%360-180,1),1,sy,round(s*1.02,3))
-                elif kind=='south': g=p+m*.30; put(k,g[0],g[1],round(cloisters.turned(t),1),round(s*1.02,3),sy,1)
-                else:
-                    if k[:7]=='sc_char': p=p+m*.45
-                    put(k,p[0],p[1],round(cloisters.turned(t),1),round(s*1.01,3),sy,1); put_.append((k,*p)); n_=A((t[1],-t[0])); n_=n_ if n_[1]>0 else -n_
-                    for of_,u_ in((('sc_win',0.),)): 
-                        if k==of_ and abs(t[1])<.35:
-                            if wins is not None: wins.append(dict(x=round(float(p[0])-.3,2),z=round(float(p[1])+1.9,2),n=2,w=1.0,h=4.6))
-                            if lights is not None: g=p+n_*.9; lights.append(dict(p=[round(float(g[0]),2),1.0,round(float(g[1]),2)],r=2.7,s=1.6,k=5,cast=0,flick=0))
-                    if k=='sc_nook' and lights is not None: g=p+t*(-.5*s)+n_*.7; lights.append(dict(p=[round(float(g[0]),2),.9,round(float(g[1]),2)],r=3.4,s=2.7,k=1,cast=1,flick=1))
-    left=over&(deep>.20); D=np.where(left,deep,0); n=0
-    while True:
-        j,i=np.unravel_index(int(D.argmax()),D.shape); v=D[j,i]
-        if v<.70: break
-        gx,gz=X0+(i+.5)*q,Z0+(j+.5)*q; y,x_=np.ogrid[0:D.shape[0],0:D.shape[1]]; D[np.hypot(x_-i,(y-j)*1.25)*q<3.1]=0; k='sc_heap'; s=round(float(np.clip(v/.62,.62,1.15)),2); put(k,gx,gz,int(r.integers(360)),s,round(s*r.uniform(.9,1.35),2),round(s*r.uniform(.85,1.2),2)); n+=1      # (one mesh, turned any way: the engine draws them in one call)
-    print(len(put_),'stretches to the north,',n,'heaps')
+class Round(edges.Pieces):
+    """shelves and walls to the north of the ground, what is low to its south, shelves one looks along at its sides, and heaps of books in every step that is left over"""
+    seed=61; wide=WIDE; much=NORTH; slack=1.15; apart=17; reach=1.3; behind=.42; beside=.36; longer=1.02; heaps=(.70,3.1); shared=False
+    def __init__(s,A_,wins,lights): s.A_,s.wins,s.lights=A_,wins,lights
+    def north(s,r,c,m,L,solid,here):
+        of=[k for k in NORTH if k[:6] not in('sc_low','sc_sid') and (k!='sc_broken' or r.random()<.5)] if solid(c,m,5.0) else ['sc_low','sc_low_b','sc_low_c']
+        return ['sc_broken','sc_char_a','sc_char_b','sc_nook'] if near(s.A_,*c,'burnt_stacks')<19 and of[0]!='sc_low' else of
+    def side(s,kind,m,c): return ['sc_low','sc_low_b','sc_low_c'] if kind=='south' else ['sc_side_l','sc_side_l2'] if m[0]<0 else ['sc_side_r','sc_side_r2']
+    def turned(s,r,t): yaw=float(np.degrees(np.arctan2(t[0],t[1]))); yaw=yaw+180 if abs(yaw)>90 else yaw; return round((yaw+180)%360-180,1)
+    def moved(s,k,p,m): return p+m*.45 if k[:7]=='sc_char' else p
+    def after(s,r,k,p,t,m,w,scale,here):
+        n_=A((t[1],-t[0])); n_=n_ if n_[1]>0 else -n_
+        if k=='sc_win' and abs(t[1])<.35:
+            if s.wins is not None: s.wins.append(dict(x=round(float(p[0])-.3,2),z=round(float(p[1])+1.9,2),n=2,w=1.0,h=4.6))
+            if s.lights is not None: g=p+n_*.9; s.lights.append(dict(p=[round(float(g[0]),2),1.0,round(float(g[1]),2)],r=2.7,s=1.6,k=5,cast=0,flick=0))
+        if k=='sc_nook' and s.lights is not None: g=p+t*(-.5*scale)+n_*.7; s.lights.append(dict(p=[round(float(g[0]),2),.9,round(float(g[1]),2)],r=3.4,s=2.7,k=1,cast=1,flick=1))
+    def heap(s,r,v,x,z): q=round(float(np.clip(v/.62,.62,1.15)),2); return 'sc_heap',int(r.integers(360)),q,round(q*r.uniform(.9,1.35),2),round(q*r.uniform(.85,1.2),2)      # (one mesh, turned any way: the engine draws them in one call)
+def lay(A_,at,rect,put,doors=(),wins=None,lights=None): edges.lay(Round(A_,wins,lights),at,rect,put,(),doors)
 def standing(x0,z0,x1,z1,t,seed=0):      # shelves that stand free: (mesh, x, z, yaw, sx, sy, sz, height) ...
     L=np.hypot(x1-x0,z1-z0); a,b=A((x0,z0),float),A((x1,z1),float); d=(b-a)/L; r=RNG(int(abs(x0*7+z0*13+x1))+seed); out=[]; up=abs(d[0])<.60; burnt=np.hypot((x0+x1)/2-122,(z0+z1)/2-76)<17
     if (d[0]<0 and not up) or (d[1]<0 and up): a,b,d=b,a,-d
     if up and 24<x0<44 and 100<min(z0,z1)<102: return [(k,x0,101.2+2.45+4.9*i,0,.92,1.,.97,0) for i,k in enumerate((('sc_domino','sc_domino_b'),('sc_domino_b','sc_domino_c'))[int(x0)%2])]      # (the one leans on the other: it was pinned to a shelf that they do)
-    of=['sc_cups_a','sc_cups_b'] if not up and np.hypot((x0+x1)/2-156,(z0+z1)/2-24)<16 else ['sc_rack_a','sc_rack_b','sc_rack_c','sc_rack_d','sc_rack_e'] if up else ['sc_char_a','sc_char_b'] if burnt else ['sc_free_a','sc_free_b','sc_free_c','sc_free_d']; names,s=dealt(L,of,r,[],dict(sc_free_d=.15,sc_rack_c=.2,sc_free_c=.5,sc_char_b=.6,sc_cups_b=.6)); u=0.
+    of=['sc_cups_a','sc_cups_b'] if not up and np.hypot((x0+x1)/2-156,(z0+z1)/2-24)<16 else ['sc_rack_a','sc_rack_b','sc_rack_c','sc_rack_d','sc_rack_e'] if up else ['sc_char_a','sc_char_b'] if burnt else ['sc_free_a','sc_free_b','sc_free_c','sc_free_d']; names,s=dealt(L,of,r,[],WIDE,dict(sc_free_d=.15,sc_rack_c=.2,sc_free_c=.5,sc_char_b=.6,sc_cups_b=.6),1.15); u=0.
     for k in names:
         w=WIDE[k]*s; p=a+d*(u+w/2); u+=w
         if up: out.append((k,p[0],p[1],round(float(np.degrees(np.arctan2(d[0],d[1]))),1),.93,r.uniform(.92,1.10),round(s*1.01,3),0))
-        else: out.append((k,p[0],p[1],round(cloisters.turned(d),1),round(s*1.0,3),r.uniform(.92,1.08),1,0))
+        else: out.append((k,p[0],p[1],round(turned(d),1),round(s*1.0,3),r.uniform(.92,1.08),1,0))
     return out
 # ---------------------------------------------------------------------------------------------------------------- what is in it
 LOOK=dict(moon_tint=[.70,.92,1.06],fog_color=[.130,.100,.085],shaft_color=[.034,.048,.060])

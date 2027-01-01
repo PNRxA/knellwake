@@ -3,12 +3,14 @@ Built like the rooms (halls.py): stretches of five to seven metres, each one mes
 * `arcade`: bays of their own breadth, height and fate (`whole`, `open`: its crown has come down, `stub`: only columns, `blind`: somebody has walled it up), on a low wall that stops feet; behind it
   the walk, and over the walk a roof of slates with holes in it.
 * `wall_`, `low`, `along`, `heap`: walls without arches, what is left of one towards the south, one that one looks along, and what has fallen down.
-`lay` puts them round the ground of an open map (openland.py asks for it): it follows the edge, rounds its steps off and fills what is left over with fallen stone.
+`lay` puts them round the ground of an open map (openland.py asks for it, edges.py does it): along the edge, with its steps rounded off, and fallen stone in what is left over.
 `python3 cloisters.py [name]` writes the meshes. Nothing in here is solid: what stops feet are the edges in the game's data."""
 import numpy as np
 from kit import *
 from oldhouses import *
 from halls import Stretch,settled
+import edges
+from edges import dealt,turned
 PALE=('statue','statue','dust','statue','stone'); OLD=('statue','stone','dust','stone'); DIM=('wall','stone','wall')
 def ashlar(m,a,b,y0,top,seed,z=0.,tone=0.,ramps=PALE,big=1.,skip=None,deep=.34,moss=.035,out=.055,back=True,high=None):
     """hewn stones in courses that wander: each a face of its own, a little out of line, with the light on its upper edge; where nothing lies on it one sees its top"""
@@ -268,84 +270,29 @@ def worn(A,geo):                         # where feet went for seven hundred yea
     return dict(lines=[[[[round(float(x),2),round(float(z),2)] for x,z in p['points']],round(p['width']*.62,2)] for p in A.get('paths',[])],spots=[[p['at'][0],p['at'][1],2.2] for p in A.get('pieces',[])])
 # ---------------------------------------------------------------------------------------------------------------- round the ground of an open map
 WIDE=dict(cl_arc_a=6.75,cl_arc_b=6.75,cl_arc_c=6.75,cl_arc_d=4.5,cl_arc_e=4.5,cl_wall_a=6.6,cl_wall_b=6.4,cl_wall_c=4.4,cl_wall_d=2.3,cl_wall_e=2.3,cl_wall_f=2.4,cl_bones=6.75,cl_free_a=6.55,cl_free_b=4.4,cl_free_c=6.6,cl_free_d=4.5,cl_free_e=4.5,cl_free_f=6.6,cl_arc_t=6.75,cl_low=4.5,cl_low_b=4.5,cl_low_c=2.25,cl_along=4.5,cl_along_b=4.5,cl_along_c=2.25)
-def outline(free,q,R=1.9,off=.28):        # the edge of the free ground with its steps rounded off towards the solid: loops of points in cells, the solid on their right; and what is left before them
-    from scipy import ndimage as nd
-    f=np.pad(free,90); d=nd.distance_transform_edt(~f)*q; big=d<R; C=nd.distance_transform_edt(big)*q>R-off; C|=f; step={}
-    for (dj,di),(a,b) in {(0,1):((0,1),(1,1)),(0,-1):((1,0),(0,0)),(1,0):((1,1),(1,0)),(-1,0):((0,0),(0,1))}.items():
-        for j,i in zip(*np.nonzero(C&~np.roll(C,(-dj,-di),(0,1)))): step.setdefault((j+a[0],i+a[1]),[]).append((j+b[0],i+b[1]))
-    loops=[]
-    while step:
-        s=next(iter(step)); P=[s]; c=s
-        while c in step:
-            o=step[c]; n=o.pop(); 
-            if not o: del step[c]
-            P.append(n); c=n
-            if c==s: break
-        P=A(P[:-1],float)[:,::-1]-90
-        if len(P)>24: loops.append(nd.gaussian_filter1d(P,11.,axis=0,mode='wrap'))
-    return loops,(C&~f)[90:-90,90:-90],d[90:-90,90:-90]
-def within(p,x,z): return sum((az>z)!=(bz>z) and x<(bx-ax)*(z-az)/(bz-az)+ax for (ax,az),(bx,bz) in zip(p,p[1:]+p[:1]))%2==1
-def straight(P,t):                       # fewer points, none further off than t
-    def go(i,j):
-        a,b=P[i],P[j]; e=b-a; L=np.hypot(*e)+1e-9; d=np.abs((P[i+1:j]-a)@A([-e[1],e[0]])/L) if j>i+1 else A([])
-        if not len(d) or d.max()<t: return [i]
-        k=i+1+int(d.argmax()); return go(i,k)+go(k,j)
-    k=int(np.argmax(np.hypot(*(P-P[0]).T))); return go(0,k)+go(k,len(P)-1)+[len(P)-1]      # (it is closed)
-def dealt(L,of,r,last):                  # pieces that together are as long as L, no kind twice within three
-    out=[]; left=L
-    while left>1.1 or not out:
-        fit=[k for k in of if WIDE[k]<=left*1.16 and k not in last[-2:]] or [k for k in of if WIDE[k]<=left*1.16] or [min(of,key=lambda k:WIDE[k])]
-        p=A([WIDE[k]*(2.2 if k[:6]=='cl_arc' else .35 if k=='cl_free_d' else 1) for k in fit]); k=fit[int(r.choice(len(fit),p=p/p.sum()))]; out.append(k); last.append(k); left-=WIDE[k]
-    return out,L/sum(WIDE[k] for k in out)
-def turned(t): return float(np.degrees(np.arctan2(-t[1],t[0])))      # of something whose front looks down the screen
-def lay(at,rect,put,cluster,homes=(),doors=(),courts=(),water=(),wins=None,seed=77):
-    """everything round the ground: arcades and walls to its north, what is low to its south, walls one looks along at its sides, and fallen stone in every step that is left over"""
-    import sys; sys.setrecursionlimit(9000); r=RNG(seed); X0,Z0,X1,Z1=rect; q=.1; nx,nz=int((X1-X0)/q),int((Z1-Z0)/q); z,x=np.mgrid[0:nz,0:nx]; free=at(X0+(x+.5)*q,Z0+(z+.5)*q)>0
-    wet=lambda x,z:any(np.hypot(*(A(w,float)-(x,z)).T).min()<2.4 or within(w,x,z) for w in water)
-    loops,over,deep=outline(free,q); last=[]; put_=[]; houses=[]
-    for n,hx,hz,yaw,side in homes: p=A([put_at for pl in plan(n,hx,hz,yaw,side) for put_at in pl]); houses.append((*p.min(0),*p.max(0)))
-    solid=lambda c,m,to:all(float(at(*(c+m*k)))<-.05 for k in np.arange(.6,to,.5))
-    for P in loops:
-        P=P*q+(X0,Z0); k0=int(np.argmax(np.hypot(*(P-P.mean(0)).T))); P=np.roll(P,-k0,0); P=np.concatenate([P,P[:1]]); I=straight(P,.60); V=[P[i] for i in I]
-        for a,b in zip(V,V[1:]):
-            L=np.hypot(*(b-a)); t=(b-a)/max(L,1e-6); m=A([-t[1],t[0]])
-            if L<.7: continue
-            if wet(*((a+b)/2)): continue
-            if float(at(*((a+b)/2+m*.8)))>float(at(*((a+b)/2-m*.8))): m=-m
-            into=max(float(at(*(a+(b-a)*k))) for k in np.linspace(.08,.92,max(3,int(L/.3)))); a,b=[p+m*float(np.clip(into+.12,-.3,.9)) for p in(a,b)]      # (behind every corner of the ground)
-            c=(a+b)/2; kind='north' if m[1]<-.52 else 'south' if m[1]>.60 else 'side'; here=next((k for k,(x0,z0,x1,z1) in courts if x0-1.5<c[0]<x1+1.5 and abs(c[1]-z0)<1.8),None)
-            if kind=='north':
-                ruin=min(1,.30+.35*(c[0]>100)+r.uniform(-.25,.25)); of=(['cl_arc_a','cl_arc_b','cl_arc_d','cl_arc_e']+(['cl_wall_a','cl_wall_c'] if here is None else [])+(['cl_arc_c','cl_wall_b'] if ruin>.45 else [])) if solid(c,m,5.6) else ['cl_wall_a','cl_wall_b','cl_wall_c'] if solid(c,m,3.6) else ['cl_low','cl_low_b','cl_low_c']
-                if here=='ossuary': of=['cl_bones']
-                if c[1]<110 and c[1]>108 and 123<c[0]<151: of=['cl_arc_t']
-                if of[0]!='cl_low' and L<5.: of=of+['cl_wall_d','cl_wall_e','cl_wall_f']
-            else: of=['cl_low','cl_low_b','cl_low_c'] if kind=='south' else ['cl_along','cl_along_b','cl_along_c']
-            if t[0]<0 and kind!='side': a,b,t=b,a,-t
-            seen={k for k,x,z in put_ if np.hypot(x-c[0],z-c[1])<15}; few=[k for k in of if k not in seen or k=='cl_bones']; of=few if any(WIDE[k]<=L*1.16 for k in few) else of
-            names,s=dealt(L,of,r,last); u=0.
-            for k in names:
-                w=WIDE[k]*s; p=a+t*(u+w/2)+m*(.14 if kind=='north' else 0); u+=w
-                if any(x0-.9<p[0]<x1+.9 and z0-.5<p[1]<z1+1.3 for x0,z0,x1,z1 in houses) or any(min(d[0],d[2])-.8<p[0]<max(d[0],d[2])+.8 and min(d[1],d[3])-.8<p[1]<max(d[1],d[3])+.8 for d in doors): continue
-                sy=r.uniform(.94,1.07)
-                if kind=='side': g=p+m*.27; put(k,g[0],g[1],round(float(np.degrees(np.arctan2(t[0],t[1])))+180*int(r.integers(2)),1),1,sy,round(s*1.03,3))
-                elif kind=='south': g=p+m*.30; put(k,g[0],g[1],round(turned(t),1),round(s*1.02,3),sy,1)
-                else:
-                    put(k,p[0],p[1],round(turned(t),1),round(s*1.01,3),sy,1); put_.append((k,*p))
-                    if wins is not None and k in('cl_arc_a','cl_arc_b','cl_arc_d','cl_arc_t','cl_arc_e') and abs(t[1])<.3 and (here or r.random()<.45): wins.append(dict(x=round(float(p[0])-.2,2),z=round(float(p[1])+1.75,2),n=3 if w>5 else 2,w=1.25,h=4.3))      # (the moon through the arches)
-                    if here!='ossuary' and k[:6]=='cl_arc' and r.random()<.55: g=p-m*.34+t*(r.uniform(-.3,.3)*w); cluster(g[0],g[1],int(r.integers(4,7)),.34)
-    # what is left over of the steps
-    left=over&(deep>.20); D=np.where(left,deep,0); n=0
-    while True:
-        j,i=np.unravel_index(int(D.argmax()),D.shape); v=D[j,i]
-        if v<.42: break
-        gx,gz=X0+(i+.5)*q,Z0+(j+.5)*q; y,x_=np.ogrid[0:D.shape[0],0:D.shape[1]]; D[np.hypot(x_-i,(y-j)*1.25)*q<1.9]=0
-        if wet(gx,gz) or any(x0-.4<gx<x1+.4 and z0-.2<gz<z1+.1 for x0,z0,x1,z1 in houses): continue
-        k=('cl_heap','cl_heap_b','cl_heap','cl_heap_c','thorn_low')[int(r.integers(5))]; s=round(float(np.clip(v/.62,.62,1.15)),2); put(k,gx,gz,int(r.integers(-30,31))+180*int(r.integers(2)),s,round(s*r.uniform(.9,1.3),2),s); n+=1
-    print(len(put_),'stretches to the north,',n,'heaps')
+MUCH={**{k:2.2 for k in WIDE if k[:6]=='cl_arc'},'cl_free_d':.35}      # how often
+class Round(edges.Pieces):
+    """arcades and walls to the north, what is low to the south, walls one looks along at the sides, and fallen stone in every step that is left over"""
+    wide=WIDE; much=MUCH; again=('cl_bones',)
+    def __init__(s,cluster,wins): s.cluster,s.wins=cluster,wins
+    def north(s,r,c,m,L,solid,here):
+        ruin=min(1,.30+.35*(c[0]>100)+r.uniform(-.25,.25)); of=(['cl_arc_a','cl_arc_b','cl_arc_d','cl_arc_e']+(['cl_wall_a','cl_wall_c'] if here is None else [])+(['cl_arc_c','cl_wall_b'] if ruin>.45 else [])) if solid(c,m,5.6) else ['cl_wall_a','cl_wall_b','cl_wall_c'] if solid(c,m,3.6) else ['cl_low','cl_low_b','cl_low_c']
+        if here=='ossuary': of=['cl_bones']
+        if c[1]<110 and c[1]>108 and 123<c[0]<151: of=['cl_arc_t']
+        return of+['cl_wall_d','cl_wall_e','cl_wall_f'] if of[0]!='cl_low' and L<5. else of
+    def side(s,kind,m,c): return ['cl_low','cl_low_b','cl_low_c'] if kind=='south' else ['cl_along','cl_along_b','cl_along_c']
+    def after(s,r,k,p,t,m,w,scale,here):
+        if s.wins is not None and k in('cl_arc_a','cl_arc_b','cl_arc_d','cl_arc_t','cl_arc_e') and abs(t[1])<.3 and (here or r.random()<.45): s.wins.append(dict(x=round(float(p[0])-.2,2),z=round(float(p[1])+1.75,2),n=3 if w>5 else 2,w=1.25,h=4.3))      # (the moon through the arches)
+        if here!='ossuary' and k[:6]=='cl_arc' and r.random()<.55: g=p-m*.34+t*(r.uniform(-.3,.3)*w); s.cluster(g[0],g[1],int(r.integers(4,7)),.34)
+    def heap(s,r,v,x,z): k=('cl_heap','cl_heap_b','cl_heap','cl_heap_c','thorn_low')[int(r.integers(5))]; q=round(float(np.clip(v/.62,.62,1.15)),2); return k,int(r.integers(-30,31))+180*int(r.integers(2)),q,round(q*r.uniform(.9,1.3),2),q
+def lay(at,rect,put,cluster,homes=(),doors=(),courts=(),water=(),wins=None):
+    houses=[]
+    for n,hx,hz,yaw,side in homes: p=A([q for pl in plan(n,hx,hz,yaw,side) for q in pl]); houses.append((*p.min(0),*p.max(0)))
+    edges.lay(Round(cluster,wins),at,rect,put,houses,doors,courts,water)
 def standing(x0,z0,x1,z1,t,seed=0):      # a wall that stands free: (mesh, x, z, yaw, sx, sy, sz, height) ...
     L=np.hypot(x1-x0,z1-z0); a,b=A((x0,z0),float),A((x1,z1),float); d=(b-a)/L; r=RNG(int(abs(x0*7+z0*13+x1))+seed); out=[]; up=abs(d[0])<.53
     if d[0]<0 and not up: a,b,d=b,a,-d
-    of=['cl_along','cl_along_b','cl_along_c'] if up else ['cl_low_c','cl_low'] if L<3.6 else ['cl_free_a','cl_free_b','cl_free_c','cl_free_d','cl_free_e','cl_free_f']; names,s=dealt(L,of,r,[]); u=0.
+    of=['cl_along','cl_along_b','cl_along_c'] if up else ['cl_low_c','cl_low'] if L<3.6 else ['cl_free_a','cl_free_b','cl_free_c','cl_free_d','cl_free_e','cl_free_f']; names,s=dealt(L,of,r,[],WIDE,MUCH); u=0.
     for k in names:
         w=WIDE[k]*s; p=a+d*(u+w/2); u+=w
         if up: out.append((k,p[0],p[1],round(float(np.degrees(np.arctan2(d[0],d[1])))+180*int(r.integers(2)),1),round(min(1.4,t/.74),2),r.uniform(.85,1.1),round(s*1.02,3),0))
