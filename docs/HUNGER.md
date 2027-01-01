@@ -231,7 +231,7 @@ Lines that show the tone (about 45 are to be written; these are samples):
    | 7 | the seventh clapper is in the bell in your hand | the seventh cup broke, and a piece of it closes the crack in your bowl (**the owner has not seen this yet**) |
    | 7 | the way to another night: the bell at the lychgate | the wayside table at the lychgate |
 
-   The **cover** and the launcher picture (`docs/cover.png`, `docs/cover_launcher.png`) had one bell, the pommel of the sword of the first warden. Both are taken anew in the same place, with the Carver's Sword and two laid tables beside the Wheelbearer (`tools/artgen/cover.py`).
+   The **cover** and the launcher picture (`docs/cover.png`, `docs/cover_launcher.png`) had one bell, the pommel of the sword of the first warden. Both are taken anew in the same place, with the Carver's Sword instead (`tools/artgen/cover.py`); the owner wants it without laid tables.
    The game itself shows neither; whatever was given to a launcher by hand has to be given anew.
    The film's captions (`scripts/video.txt`) are changed; the film itself is of 0.1.1 and is **left** until the maps stand.
 8. **Done.** **The test that looks for old words** (`crates/sim/tests/old_words.rs`): the name and the text of every file of the project, without git; what may stay is listed there with its reason, and a second test fails when an exception is not needed any more.

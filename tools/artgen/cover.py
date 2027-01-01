@@ -2,7 +2,7 @@
     python3 cover.py in.png out.png   -> 1920x1080, and out_wide.png 1200x630, out_square.png 1080x1080, out_launcher.png 960x540 (half the first), every pixel of the game a square of pixels
 The first and the last keep the outer 8 % at the top and the bottom free of all that matters: launchers show them on cards of 2:1.
 docs/cover.png is scripts/render.sh beasts <dir> 1280x720 --area=high_table --at=102,33 --who=cover_night --times=1.0
-while the court is cleared round the boss and two laid tables stand beside him, which they don't in the game:
+while the court is cleared round the boss:
     python3 cover.py court godot/assets/gen/area/high_table/area.json    changes that file; take the picture, then `git checkout` it"""
 import json,sys
 import numpy as np
@@ -28,11 +28,9 @@ def cover(src,W,H,k,z,cx=.5,cy=.5,top=12):       # k: pixels of one game pixel; 
     im=Image.open(src).convert('RGB'); im=im.resize((im.width//2,im.height//2),0); w,h=-(-W//k),-(-H//k); x=int((im.width-w)*cx); y=int((im.height-h)*cy); im=im.crop((x,y,x+w,y+h)); m=np.kron(word('Knellwake'),np.ones((z,z),bool))
     im=shade(im,m.shape[0]+6+top); im=put(im,(w-m.shape[1])//2,top,m,(255,236,160),(232,120,44)); return im.resize((w*k,h*k),0).crop((0,0,W,H))
 def half(im): return im.resize((im.width//2,im.height//2),Image.BOX)      # three pixels become one and a half: the letters stay whole, the picture is averaged
-def court(path):                # for the cover only: nothing in the way, and two of the three tables laid and lit, as far from him as the picture goes
+def court(path):                # for the cover only: nothing stands in the way
     d=json.load(open(path)); x0,z0=102,33; near=lambda p: isinstance(p[0],str) and abs(p[1]-x0)<8 and -7<p[2]-z0<6 and p[0].startswith(('br_','angel'))
     for k in ('place','props','breaks'): d[k]=[p for p in d[k] if not near(p)]
-    for q in (-1,1):
-        x,z=x0+4.75*q,z0-2.6; d['place']+=[[m,x,z,-12*q,1.,1.,1.,0] for m in ('trestle','trestle_laid')]; d['lights'].append({'p':[x,1.9,z+.5],'r':2.6,'s':1.6,'k':1})
     json.dump(d,open(path,'w'))
 if __name__=='__main__':
     if sys.argv[1]=='court': sys.exit(court(sys.argv[2]))
