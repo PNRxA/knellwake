@@ -72,6 +72,16 @@ impl Veil {
         let k = j as usize * self.wide + i as usize;
         (i >= 0.0 && j >= 0.0 && (i as usize) < self.wide && k < self.south.len()).then_some(k)
     }
+    /// Whether any of it lies over somebody who stands there, or over a spot on the floor.
+    fn touches(&self, p: V3) -> bool {
+        [-0.35, 0.0, 0.35].iter().any(|x| {
+            (0..10).any(|k| {
+                let up = COVERS * TALL * (k as f32 - 0.5) / 8.0;
+                let over = self.square(p.x + x, p.z - up);
+                over.is_some_and(|i| self.south[i] > p.z + 0.25)
+            })
+        })
+    }
     /// Whether it covers a good part of somebody who stands there.
     fn hides(&self, p: V3) -> bool {
         let mut n = 0;
@@ -187,7 +197,16 @@ impl Homes {
         for h in &mut self.0 {
             for p in &mut h.parts {
                 let Some(n) = p.node.as_mut() else { continue };
-                let hide = seen.iter().any(|w| p.veil.hides(*w));
+                // (A beam is thin: it never covers a good part of anybody, but what it lies across is cut in two.)
+                let beam = p.mesh.starts_with("beam_");
+                let over = |w: &V3| {
+                    if beam {
+                        p.veil.touches(*w)
+                    } else {
+                        p.veil.hides(*w)
+                    }
+                };
+                let hide = seen.iter().any(over);
                 let to = if hide { 1.0 } else { 0.0 };
                 if to != p.faded {
                     p.faded += (to - p.faded).clamp(-dt / 0.25, dt / 0.25);
@@ -237,5 +256,15 @@ mod tests {
         let r = Veil::new(&[a + up, b + up, c + up, a + up, c + up, d + up]);
         assert!(!r.hides(V3::new(0.0, 0.0, -1.0)) && r.hides(V3::new(0.0, 0.0, -5.0)));
         assert!(!Veil::new(&[]).hides(V3::ZERO));
+        // A beam across a room, a hand high, two and a half metres up.
+        let (low, high) = (V3::new(0.0, 2.5, 0.0), V3::new(0.0, 2.7, 0.0));
+        let b = Veil::new(&[a + low, b + low, b + high, a + low, b + high, a + high]);
+        let over = |z: f32| b.touches(V3::new(0.5, 0.0, z));
+        assert!(!over(0.0) && !over(-0.6), "one walks under it");
+        assert!(
+            over(-1.6) && over(-2.6) && over(-3.6),
+            "over the head, the belt, the feet"
+        );
+        assert!(!over(-4.6) && !b.hides(V3::new(0.5, 0.0, -2.6)));
     }
 }
