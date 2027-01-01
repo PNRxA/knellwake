@@ -182,7 +182,7 @@ def lay_lane():
     p.spot("earth",52.0,189.4,4.0,1.7,101); p.lane("mud",1.2,102,(53.0,188.5),(54.4,189.8),(56.2,190.8)); p.thing("oh_supper",50.2,190.3,.5,5,[1.1,0],True); p.candle(50.3,190.2)
     p.lies("oh_sacks_b",54.5,188.3,20); p.lies("oh_steps",52.9,188.2,-8); p.lies("tuft",49.3,188.3,10); p.lies("tuft",47.2,189.0,60); p.lies("stones",54.3,190.9,40); p.done()
     # the charcoal burner's: long, low, its kiln gone out
-    p=Plot("plot_burner",(31,184)); p.home("oh_low",31.6,183.8,7); p.spot("earth",31.4,186.0,4.8,1.9,111); p.lane("mud",1.2,112,(32.6,184.6),(33.4,186.2),(34.6,187.6)); p.thing("woodpile",26.55,181.0,.45,8); p.lies("oh_sacks",28.9,185.5,12); p.lies("tuft",26.4,184.9,0); p.lies("tuft",35.5,184.6,50); p.lies("stones",27.2,186.9,30); p.done()
+    p=Plot("plot_burner",(31,184)); p.home("oh_low",31.6,183.8,7); p.spot("earth",31.4,186.0,4.8,1.9,111); p.lane("mud",1.2,112,(32.6,184.6),(33.4,186.2),(34.6,187.6)); p.thing("woodpile",27.25,180.86,.45,8); p.lies("oh_sacks",28.9,185.5,12); p.lies("tuft",26.4,184.9,0); p.lies("tuft",35.5,184.6,50); p.lies("stones",27.2,186.9,30); p.done()
     # above the first shrine: nobody at home; the garden is dug over
     p=Plot("plot_shrine",(45,155)); p.home("oh_cot",45.6,155.4,6,-1); p.spot("earth",45.0,157.2,3.0,1.2,121); p.lane("mud",1.1,122,(44.6,156.4),(46.6,158.6),(49.0,160.8)); p.lies("oh_steps",44.4,156.3,8); p.lies("oh_beds",39.6,157.6,-5); p.spot("earth",39.6,157.6,2.2,2.3,123); p.fence((37.4,160.4),(36.9,155.2)); p.fence((37.4,160.4),(42.2,160.0)); p.lies("tuft",48.4,156.0,20); p.lies("tuft",41.8,156.2,70); p.done()
     # where thorn has taken a yard back, one house still has a light
@@ -488,4 +488,4 @@ def old_court():
         "features":{k:[off(v) for v in al if court(v[0],v[1])] for k,al in looks["features"].items()}}})
 old_court()
 save("act1")
-import gaps; [gaps.look(n) for n in("lych_lane","almonry")]
+import gaps; [gaps.look(n) for n in("lych_lane","almonry","gatehouse")]

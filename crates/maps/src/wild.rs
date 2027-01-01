@@ -58,6 +58,9 @@ pub struct Wild {
     pub packs: Vec<Pack>,
     /// How many of each: `chest`, `pot`, `gold`, `shrine`, `note`.
     pub finds: Map<String, Value>,
+    /// Finds that chance has put where nobody gets to: from, to. They keep their number, by which a save knows them.
+    #[serde(default)]
+    pub moved: Vec<[V2; 2]>,
     /// Keys of texts for the notes, in turn.
     #[serde(default)]
     pub notes: Vec<String>,
@@ -966,6 +969,11 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
                 }
             }
         }
+    }
+    // What has come to lie where nobody can get to it: by hand, or every other find would lie elsewhere too.
+    for [from, to] in &r.moved {
+        let it = finds.iter_mut().find(|f| f["at"] == at(*from));
+        it.ok_or(format!("moved: nothing lies at {}, {}", from.x, from.z))?["at"] = at(*to);
     }
     let index = |k: &str| r.places.iter().position(|p| p.key == *k);
     let mut events = vec![];

@@ -90,6 +90,7 @@
     {"piece": "alms_emptied", "at": [147, 135], "r": 6, "takes": [[147, 135.2]]},
     {"piece": "alms_table_b", "at": [124, 141], "r": 4.5, "takes": []}
   ],
+  "moved": [[[171, 63], [176.2, 67.5]]],
   "ways": [ { "place": "outer", "to": "gatehouse", "door": [13, 130.2, 13, 135.8, 0.6], "arrive": [25, 25] }, { "place": "gate", "to": "graveyard", "door": [169.2, 63.4, 174.8, 63.4, 0.8], "arrive": [27, 135], "after": ["last", "iron"] } ],
   "art": { "clear": [[149.6, 47.2], [52.9, 33.3]], "wetness": 0.02, "weather": { "rain": 46 } }
 }

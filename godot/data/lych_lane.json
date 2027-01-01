@@ -407,7 +407,7 @@
     {"at":[15.81,135.59],"breaks":"oil","mesh":"br_oil","r":0.24,"yaw":270},
     {"at":[15.78,136.16],"breaks":"crate","mesh":"br_crate","r":0.34,"yaw":248},
     {"at":[50.2,190.3],"mesh":"oh_supper","mid":true,"r":0.5,"to":[1.1,0],"yaw":5},
-    {"at":[26.55,181],"mesh":"woodpile","r":0.45,"yaw":8},
+    {"at":[27.25,180.86],"mesh":"woodpile","r":0.45,"yaw":8},
     {"at":[97.95,77],"mesh":"oh_rack","mid":true,"r":0.45,"to":[0.75,0],"yaw":-12},
     {"at":[16.9,100.6],"mesh":"oh_rack","mid":true,"r":0.45,"to":[0.75,0],"yaw":-10}
   ],

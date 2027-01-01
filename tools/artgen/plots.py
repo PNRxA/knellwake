@@ -3,7 +3,7 @@ house more would throw every tuft of the map anew. Therefore the map is built tw
 second, what chance has strewn from the first; within the plots nothing is strewn but the thorn that grows on what is solid."""
 import copy,json
 import numpy as np
-CHANCE=('thorn_','cypress','hedge','grave_s','tuft','stones','gravelight','ribbons','offering','fallen_','camp','broken_cart','pilgrim_pack','wall_stub','ox_bones','bell_shard','table_laid','net_of_bells','bread_basket','garden_plot','habit_heap','oh_bowls')          # by chance wherever they are, unless the map's own data name them
+CHANCE=('thorn_','cypress','hedge','grave_s','tuft','stones','gravelight','ribbons','offering','fallen_','camp','broken_cart','pilgrim_pack','wall_stub','ox_bones','bell_shard','table_laid','net_of_bells','bread_basket','garden_plot','habit_heap','oh_bowls','gh_basket')          # by chance wherever they are, unless the map's own data name them
 GROWN=('thorn_','cypress','tree','grave0','grave2','column','drum','ruin','sidewall')           # what the solid is made of: inside of a plot it comes from the new map
 def before(A,geo,was):                  # takes back what the map tool has done: what it put down lies at the end of each list, what it took away says where it lay
     A,geo=copy.deepcopy(A),copy.deepcopy(geo)
