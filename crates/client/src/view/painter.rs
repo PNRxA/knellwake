@@ -1248,10 +1248,10 @@ impl Canvas<'_> {
                 let there = self.n1[k] * 0.5 + self.n2[k] * 0.5 > 0.42;
                 self.ramp[k] = self.p.ink.wood;
                 self.lev[k] = match row {
-                    r if r < 1.5 && there => 1.5 + 1.6 * near,
-                    r if r < 6.0 && there => 0.9 + 1.5 * near,
-                    _ => 0.25 + 0.3 * near,
-                } * near.max(0.25);
+                    r if r < 1.5 && there => 2.3 + 1.6 * near,
+                    r if r < 6.0 && there => 1.7 + 1.5 * near,
+                    _ => 0.7 + 0.4 * near,
+                } * near.max(0.45);
             }
         }
     }
@@ -1346,11 +1346,13 @@ impl Canvas<'_> {
                         let way = self.trodden(k);
                         let weft = [0.0, 0.5, 0.15][gy.rem_euclid(3) as usize];
                         let holes = self.n2[k] * 0.6 + self.n3[k] * 0.4 + grain(5, 1, 53) * 0.10;
-                        let rim = d_true + (self.n3[k] - 0.5) * 0.30;
+                        let edge = d_true + (self.n1[k] - 0.5) * 0.7;
+                        let rim = edge + (self.n3[k] - 0.5) * 0.30;
                         let gone = holes > 0.72 - 0.20 * way || rim > 0.0;
-                        let border = (-0.34..-0.22).contains(&d_true);
+                        let border = (-0.34..-0.22).contains(&edge)
+                            && self.n2[k] * 0.5 + self.n3[k] * 0.5 > 0.50;
                         let (ramp, l) = match border {
-                            true => (ink.gold, 1.2 + weft),
+                            true => (ink.gold, 0.9 + weft),
                             false => {
                                 let blot = (self.n1[k] - 0.5) * 2.2;
                                 (ink.leaf, 2.3 + weft + blot + 0.7 * way)
@@ -2635,7 +2637,8 @@ mod tests {
         let sea = Painter::of_area("saltmere");
         let worn = Painter::of_area("gatehouse");
         assert!(worn.recipe.worn.is_some());
-        for p in [painter(), worn, of(OPEN), fields, sea] {
+        let books = Painter::of_area("scriptorium");
+        for p in [painter(), worn, of(OPEN), books, fields, sea] {
             let canvas = |x, z| match (&p.recipe.land, &p.recipe.shore, &p.levels) {
                 (Some(l), ..) => p.by_day(l, x, z),
                 (_, Some(s), Some(l)) => p.at_the_sea(s, l, x, z),
@@ -2644,6 +2647,9 @@ mod tests {
             // (in the fields a corner with the brook, ways, trees and stubble)
             let (ox, oz) = if p.recipe.land.is_some() {
                 (6, -1)
+            } else if p.recipe.shut {
+                // (carpets, boards and the joists behind a wall)
+                (12, 17)
             } else {
                 (0, 0)
             };

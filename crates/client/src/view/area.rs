@@ -1454,11 +1454,10 @@ mod tests {
         };
         // What one goes through or under: a gate, a lamp on a rope, a swing, ribbons on a line. The shrine marks a place to
         // travel to; the game wants nothing solid there.
-        const PASSED: [&str; 7] = [
+        const PASSED: [&str; 6] = [
             "gatehouse_front",
             "lamp_hang",
             "sc_lamp",
-            "sc_lamp_b",
             "swing",
             "ribbons",
             "shrine",

@@ -444,11 +444,11 @@ def innards(m):                          # what was between the covers: nobody c
     for _ in range(26): a,d=r.uniform(0,2*PI),np.sqrt(r.random()); c=A((1.0*d*np.cos(a),.26*(1-d)+.01,.6*d*np.sin(a))); R=ry(r.uniform(0,180))@rx(r.uniform(-14,14)); h=r.uniform(.03,.09); V=[c+R@A(p) for p in((-.10,0,.14),(.10,0,.14),(.10,0,-.14),(-.10,0,-.14),(-.10,h,.14),(.10,h,.14),(.10,h,-.14),(-.10,h,-.14))]; raw(m,V,[[4,5,6],[4,6,7]],'sack',r.uniform(-.4,.5),(0,1,0)); [raw(m,[V[i],V[j],V[j+4],V[i+4]],[[0,1,2],[0,2,3]],'sack',-1.3,tuple(V[i]+V[j]-2*c)) for i,j in((0,1),(1,2),(3,0))]
     [leaf(q,(r.normal(0,.9),0,r.normal(0,.55)),r.uniform(0,180),r) for _ in range(12)]; q.put(m,(0,1,0))
 import props,placeprops,cloisters as _c
-THINGS=dict(sc_desk=desk,sc_desk_b=lambda m:desk(m,1),sc_desk_c=lambda m:desk(m,2),sc_desk_d=lambda m:desk(m,3),sc_lamp=lamp,sc_lamp_b=lambda m:lamp(m,1),sc_stand=stand_wax,sc_stand_b=lambda m:stand_wax(m,1),sc_post=post,sc_post_b=lambda m:post(m,1),sc_post_c=lambda m:post(m,2),sc_tower=tower,sc_tower_b=lambda m:tower(m,1),sc_tower_c=lambda m:tower(m,2),sc_case=case,sc_fall=fall,sc_fall_b=lambda m:fall(m,1),sc_master=master,sc_kettle=kettle,sc_bind=binders,sc_bind_b=lambda m:binders(m,1),
+THINGS=dict(sc_desk=desk,sc_desk_b=lambda m:desk(m,1),sc_desk_c=lambda m:desk(m,2),sc_desk_d=lambda m:desk(m,3),sc_lamp=lamp,sc_stand=stand_wax,sc_stand_b=lambda m:stand_wax(m,1),sc_post=post,sc_post_b=lambda m:post(m,1),sc_post_c=lambda m:post(m,2),sc_tower=tower,sc_tower_c=lambda m:tower(m,2),sc_case=case,sc_fall=fall,sc_fall_b=lambda m:fall(m,1),sc_master=master,sc_kettle=kettle,sc_bind=binders,sc_bind_b=lambda m:binders(m,1),
  sc_ceiling=ceiling,sc_ceiling_b=lambda m:ceiling(m,1),sc_tree=tree,sc_tree_b=lambda m:tree(m,1),sc_chart=chart,sc_opened=opened,sc_soles=soles,sc_gap=gap,sc_tally=tally,sc_flat=flat,sc_sleeper=sleeper,sc_trail=trail,sc_queue=queue,sc_prints=prints,sc_drift=drift,sc_innards=innards,sc_globe=crooked(placeprops.great_globe,3601,.05,.03,0.),sc_press=crooked(placeprops.book_press,3603,-.05,.04,6.),sc_brazier=crooked(props.brazier,3605,.04,.02,0.),sc_barrel=crooked(placeprops.barrel,3607,.05,.03,0.),sc_coffin=crooked(props.coffin,3609,.0,.03,0.),
  sc_heap=lambda m:heap(m,2617,(1.0,.66),.44,30,3))
 # ---------------------------------------------------------------------------------------------------------------- round the ground of the map
-NORTH=dict(sc_books_a=3,sc_books_b=3,sc_books_c=2,sc_books_d=2,sc_books_e=.6,sc_books_f=.6,sc_win=2.2,sc_notes=1.3,sc_door=1.2,sc_nook=1.3,sc_broken=.5,sc_low_c=.25,sc_side_l2=.2,sc_side_r2=.2)      # how often
+NORTH=dict(sc_books_a=3,sc_books_b=3,sc_books_c=2,sc_books_d=2,sc_books_e=.25,sc_books_f=.25,sc_win=2.2,sc_notes=1.3,sc_door=1.2,sc_nook=1.3,sc_broken=.5,sc_low_c=.25,sc_side_l2=.2,sc_side_r2=.2)      # how often
 def dealt(L,of,r,last,much=None):        # pieces that together are as long as L, no kind twice within three
     out=[]; left=L
     while left>1.1 or not out:
@@ -497,7 +497,7 @@ def standing(x0,z0,x1,z1,t,seed=0):      # shelves that stand free: (mesh, x, z,
     L=np.hypot(x1-x0,z1-z0); a,b=A((x0,z0),float),A((x1,z1),float); d=(b-a)/L; r=RNG(int(abs(x0*7+z0*13+x1))+seed); out=[]; up=abs(d[0])<.60; burnt=np.hypot((x0+x1)/2-122,(z0+z1)/2-76)<17
     if (d[0]<0 and not up) or (d[1]<0 and up): a,b,d=b,a,-d
     if up and 24<x0<44 and 100<min(z0,z1)<102: return [(k,x0,101.2+2.45+4.9*i,0,.92,1.,.97,0) for i,k in enumerate((('sc_domino','sc_domino_b'),('sc_domino_b','sc_domino_c'))[int(x0)%2])]      # (the one leans on the other: it was pinned to a shelf that they do)
-    of=['sc_cups_a','sc_cups_b'] if not up and np.hypot((x0+x1)/2-156,(z0+z1)/2-24)<16 else ['sc_rack_a','sc_rack_b','sc_rack_c','sc_rack_d','sc_rack_e'] if up else ['sc_char_a','sc_char_b'] if burnt else ['sc_free_a','sc_free_b','sc_free_c','sc_free_d']; names,s=dealt(L,of,r,[]); u=0.
+    of=['sc_cups_a','sc_cups_b'] if not up and np.hypot((x0+x1)/2-156,(z0+z1)/2-24)<16 else ['sc_rack_a','sc_rack_b','sc_rack_c','sc_rack_d','sc_rack_e'] if up else ['sc_char_a','sc_char_b'] if burnt else ['sc_free_a','sc_free_b','sc_free_c','sc_free_d']; names,s=dealt(L,of,r,[],dict(sc_free_d=.15,sc_rack_c=.2,sc_free_c=.5,sc_char_b=.6,sc_cups_b=.6)); u=0.
     for k in names:
         w=WIDE[k]*s; p=a+d*(u+w/2); u+=w
         if up: out.append((k,p[0],p[1],round(float(np.degrees(np.arctan2(d[0],d[1]))),1),.93,r.uniform(.92,1.10),round(s*1.01,3),0))
@@ -505,14 +505,15 @@ def standing(x0,z0,x1,z1,t,seed=0):      # shelves that stand free: (mesh, x, z,
     return out
 # ---------------------------------------------------------------------------------------------------------------- what is in it
 LOOK=dict(moon_tint=[.70,.92,1.06],fog_color=[.130,.100,.085],shaft_color=[.034,.048,.060])
-SWAP=dict(writing_desk=['sc_desk','sc_desk_b','sc_desk_c','sc_desk_d','sc_desk_c'],lamp_hang=['sc_lamp','sc_lamp','sc_lamp_b'],candle_stand=['sc_stand','sc_stand_b'],oak_post=['sc_post','sc_post_b','sc_post_c'],book_pile=['sc_tower','sc_tower_b','sc_tower_c'],master_desk='sc_master',great_globe='sc_globe',book_press='sc_press',trestle_table=['sc_bind','sc_bind_b'],brazier='sc_brazier',barrel='sc_barrel',
- coffin='sc_coffin',well='gh_well',statue_a='cl_saint_a',statue_b='cl_saint_b',tree='sc_tree',tree_b='sc_tree_b',drum='sc_innards',book_drift='sc_drift',bones='',br_shelf='sc_case',br_books='sc_tower_b')
+SWAP=dict(writing_desk=['sc_desk','sc_desk_b','sc_desk_c','sc_desk_d','sc_desk_c'],lamp_hang='sc_lamp',candle_stand=['sc_stand','sc_stand_b'],oak_post=['sc_post','sc_post_b','sc_post_c'],book_pile=['sc_tower','sc_tower_c'],master_desk='sc_master',great_globe='sc_globe',book_press='sc_press',trestle_table=['sc_bind','sc_bind_b'],brazier='sc_brazier',barrel='sc_barrel',
+ coffin='sc_coffin',well='gh_well',statue_a='cl_saint_a',statue_b='cl_saint_b',tree='sc_tree',tree_b='sc_tree_b',drum='sc_innards',book_drift='sc_drift',bones='',br_shelf='sc_case',br_books='sc_tower')
 def swap(place):
     n={}
     for p in place:
         to=SWAP.get(p[0]); k=p[0]
         if isinstance(to,list): to=to[n.get(k,0)%len(to)]; n[k]=n.get(k,0)+1
         if to is not None: p[0]=to
+        if to=='sc_lamp': p[3]=int(p[1]*47+p[2]*31)%360      # (one mesh, hung askew another way each time)
     place[:]=[p for p in place if p[0]]
 HOLES=[(28.5,27.5,2.6,3.),(124.,81.5,2.4,2.6),(76.5,45.6,1.2,1.7),(99.,119.5,1.6,2.),(163.,84.,1.5,1.9),(47.,110.5,1.4,1.8)]      # where the ceiling has come down: x, z, and how far
 LIE=['sc_trail','sc_gap','sc_sleeper','sc_tally','sc_flat']
@@ -531,7 +532,7 @@ def rooms(A_,geo,place,lights,put,cluster,wins,walkm):      # what each room has
     for i,(x,z,rx_,rz_) in enumerate(HOLES):
         put(('sc_ceiling','sc_ceiling_b')[i>1],x+(-.2 if i!=0 else 4.4),z+(.4 if i!=0 else 4.2),(8,-20,14,-9,24,-15)[i]); wins.append(dict(x=x-.6,z=z,n=3 if i<2 else 2,w=rx_*.9,h=rz_*3.,kind='cloud')); wins.append(dict(x=x+rx_*1.1,z=z+1.2,n=2,w=rx_*.5,h=rz_*1.6,kind='cloud'))
     strew(A_,geo,place,lights,put,walkm)
-def strew(A_,geo,place,lights,put,walkm,step=11.5,seed=83):      # no picture of bare boards: wherever nothing stands for a few metres, somebody has left something. All of it low
+def strew(A_,geo,place,lights,put,walkm,step=14.,seed=83):      # no picture of bare boards: wherever nothing stands for a few metres, somebody has left something. All of it low
     r=RNG(seed); big=lambda n:not n.startswith(('sc_lamp','tuft','stones')); things=[(p[1],p[2],2.5 if p[0].startswith('sc_') else 1.6) for p in place if big(p[0])]+[(q['at'][0],q['at'][1],1.4) for q in geo['props']]+[(q['at'][0],q['at'][1],1.6) for k in('finds','people','waypoints','topples') for q in geo.get(k,[])]; walls=[b['wall'] for b in geo['block'] if 'wall' in b]
     for x0,z0,x1,z1,_ in walls: n=int(np.hypot(x1-x0,z1-z0)/1.)+1; things+=[(x0+(x1-x0)*u,z0+(z1-z0)*u,1.9) for u in np.linspace(0,1,n)]
     lain=[]; n=0; W=A([p for w in geo['walk'] for p in w['poly']]); X0,Z0=W.min(0); X1,Z1=W.max(0)
@@ -540,7 +541,7 @@ def strew(A_,geo,place,lights,put,walkm,step=11.5,seed=83):      # no picture of
             for _ in range(24):
                 x,z=x_+r.uniform(-2.6,2.6),z_+r.uniform(-2.,2.)
                 if walkm(x,z)<1.7 or any(np.hypot(x-a,(z-b)*1.15)<c+1.1 for a,b,c in things): continue
-                of=[k for k in LIE if all(np.hypot(x-a,z-b)>(38 if k!='sc_trail' else 26) for q,a,b in lain if q==k)]
+                of=[k for k in LIE if all(np.hypot(x-a,z-b)>(46 if k!='sc_trail' else 38) for q,a,b in lain if q==k)]
                 if not of: break
                 k=of[n%len(of)]; n+=1; put(k,x,z,int(r.integers(-25,26))+(180 if k in('sc_trail','sc_gap') and r.random()<.5 else 0)); lain.append((k,x,z)); things.append((x,z,3.4)); break
     print(len(lain),'things on bare boards')
