@@ -72,21 +72,16 @@ fn nobody_makes_speeches() {
     }
 }
 
-/// The crooked houses of the farm: whoever runs or shoots against one ends at its wall, from whichever side, and gets away again.
+/// The crooked houses of the farm and beside the lane: whoever runs or shoots against one ends at its wall, from whichever side, and gets away again.
 #[test]
-fn the_houses_of_the_farm_are_solid_and_hold_nobody() {
+fn the_houses_of_the_lane_are_solid_and_hold_nobody() {
     let c = lane();
     let a = c.area_by_key("lych_lane").unwrap();
     let g = &a.ground;
     let home = g.flow(a.def.start, 0, 4000.0);
-    let near = |s: &&geom::Shape| {
-        let (lo, hi) = s.bounds();
-        let turned =
-            matches!(s, geom::Shape::Poly(p) if p.len() == 4 && (p[0].z - p[1].z).abs() > 0.05);
-        turned && lo.x > 14.0 && hi.x < 56.0 && lo.z > 80.0 && hi.z < 120.0
-    };
-    let houses: Vec<_> = a.def.block.iter().filter(near).collect();
-    assert!(houses.len() >= 7, "{} walls", houses.len());
+    let turned = |s: &&geom::Shape| matches!(s, geom::Shape::Poly(p) if p.len() == 4 && (p[0].z - p[1].z).abs() > 0.05);
+    let houses: Vec<_> = a.def.block.iter().filter(turned).collect();
+    assert!(houses.len() >= 20, "{} walls", houses.len());
     for s in &houses {
         let (lo, hi) = s.bounds();
         let m = (lo + hi) * 0.5;

@@ -103,17 +103,22 @@ Maps with `ground` in their looks. The generator puts something on every edge of
 - The gatehouse shows how far one is: eight candles on an iron frame, one for each finished place, and the room grows brighter with each.
 
 ## Crooked houses (`tools/artgen/oldhouses.py`, `view/homes.rs`)
-The look of act 1: houses built by hand that nobody has kept straight. The farm of the Lych Lane has five; the rest of act 1 follows with the same parts.
+The look of act 1: houses built by hand that nobody has kept straight. The Lych Lane is built of them (ten kinds, thirteen houses); the rest of act 1 follows with the same parts.
 - **A new house is a line in `HOMES`**: a body (`gable`, `long`, `barn`, `byre`) with its size, seed and lean, and what is put on it: lean-to, gablet, hood, chimney, doors, windows, ivy; walls of plaster, boards or
   field stones; roofs of thatch, shingles or slabs. All is bent as one at the end (`bent`), so nothing comes apart. A house may be turned by up to 14 degrees and mirrored; no twin stands beside its twin.
 - **Three meshes each**: `_w` walls, `_r` roof with chimney, `_s` a few boxes that only throw the shadow. The first two hold only what the camera can see of them.
 - **What hides somebody gives way, and only that.** A part knows for every quarter of a metre of floor how far south the spot is that covers it (`Veil`); it turns to a grid when a good part of somebody is behind it. So behind a house the
   roof goes and the front stays, and whoever stands before a house changes nothing.
 - **What one sees is solid**: `plan(name)` is the ground a house takes, sheds and chimneys too; the pieces of the map tool ask for it. `a_crooked_house_stands_where_its_walls_are` compares it with the meshes,
-  `the_houses_of_the_farm_are_solid_and_hold_nobody` runs against every wall from 48 sides. Leave 1.6 m between two solid things, or none at all.
+  `the_houses_of_the_lane_are_solid_and_hold_nobody` runs against every wall from 48 sides. Leave 1.6 m between two solid things, or none at all.
+- **Ruined by the silence** (`fallen`, `torn`, `shell`): the same house with something gone. `breach` says where a wall ends, `holed` where a roof does, `rafters` and `rubble` what is left and what came down,
+  `void` is the dark behind a gap. That dark is what keeps a fight before a ruin readable: no lit room, no furniture to be seen in it. What has fallen stays within the plan or below the knee.
+  In the lane only the last two houses are ruins; towards the cloister there are more.
+- Low walls are field stones without mortar (`oh_wall`, `oh_wall_b`, a third of the triangles of `ruin`), in `area.py` for the whole lane.
+- Houses between the places are `plots` (docs/MAPS.md; `Plot` and `lay_lane` in `tools/maps/act1.py`, in metres of the map).
 - Fences are `rails`: they stop feet, not shots. Doors are shut to be seen: a latch, or a beam in irons.
 - Smoke and lit windows only where somebody lives. Around the houses the generator strews nothing of its own.
-- Hunger: tables laid with empty plates, a cold oven, empty sacks, a garden dug over for the last root (`THINGS`).
+- Hunger: tables laid with empty plates, a cold oven, empty sacks, a garden dug over for the last root, a rack without hay, a threshing floor swept to the last grain (`THINGS`).
 
 | | triangles, walls + roof + shadow | KB |
 | --- | --- | --- |
@@ -122,6 +127,11 @@ The look of act 1: houses built by hand that nobody has kept straight. The farm 
 | byre | 2 820 + 834 + 36 | 78 |
 | the far one | 3 679 + 3 216 + 48 | 181 |
 | empty cottage, with a shed | 4 018 + 1 828 + 60 | 163 |
+| tall one, with a stone shed | 5 188 + 2 911 + 60 | 219 |
+| low one, with a shed | 4 289 + 2 753 + 72 | 177 |
+| ruin, fallen in | 4 059 + 2 835 + 48 | 169 |
+| ruin, half gone | 4 488 + 1 860 + 48 | 169 |
+| ruin, four walls and rafters (not placed yet) | 3 756 + 167 + 12 | 78 |
 | before: a house of five bays | 22 000, all of them in the shadow, too | 7 to 28 a part, 5 parts |
 
 Far (960 x 540), picture + shadow map, before and now, at the same places (render.sh, `tour`):
@@ -134,6 +144,17 @@ Far (960 x 540), picture + shadow map, before and now, at the same places (rende
 | 40.5,95.2, behind the dwelling | 77 + 45; 127 000 + 185 000 | 84 + 46; 141 000 + 179 000 |
 
 So five houses cost about what one long one did: a little more in the picture, less in the shadow.
+
+The rest of the lane, counted in the same way (`tour`, far):
+
+| | before: draws; triangles | now: draws; triangles |
+| --- | --- | --- |
+| 52,191, the first house | 82 + 46; 140 000 + 157 000 | 71 + 38; 102 000 + 110 000 |
+| 58,95, by the thorn | 93 + 60; 191 000 + 289 000 | 89 + 50; 186 000 + 224 000 |
+| 113,41, the first ruin | 55 + 39; 66 000 + 228 000 | 63 + 38; 63 000 + 191 000 |
+| 99,33, the second | 85 + 47; 154 000 + 321 000 | 83 + 44; 131 000 + 285 000 |
+| 40,106, the farm | 78 + 54; 79 000 + 104 000 | 79 + 49; 80 000 + 97 000 |
+
 
 ## Things that break (`tools/artgen/breakprops.py`, `view/breaks.rs`)
 What stands is one mesh below 1.45 m; struck, it leans; broken, one flat mesh lies in its place until the place begins anew, and 5 to 14 bits fly for a second or two (`Fx::toss`, never more than 110 in the air).
@@ -250,6 +271,6 @@ At most 64 lights in the picture, 8 per 16 px tile, 8 shadow bodies per light. S
 ## Tools
 - The ramp table holds 128 (`R` = class * 64 + ramp % 64, the rest in `G` as 8 * (ramp / 64)); 61 are used.
 - `tools/artgen/build.sh` rebuilds all generated art. Ramp numbers are baked into the meshes: after a change of the palette always run all of it, and add new ramps at the end.
-- `scripts/render.sh <scene> <outdir> [WxH] ...` renders `gallery crowd boss tour hud beasts harvest harrow outfits` without the game; options are in its head.
+- `scripts/render.sh <scene> <outdir> [WxH] ...` renders `gallery crowd boss tour hud beasts harvest harrow outfits` without the game; options are in its head; `tour --walk=x:z,x:z --speed=6` goes along a road.
 - `scripts/strip.sh` makes contact sheets; `scripts/measure.py crawl|flash|still|reads|colours` gives the numbers above.
 - `*.kpng` are PNG files under another name, so that Godot neither imports nor strips them. An export preset must include `*.kpng,*.kmsh,*.kanm,*.json` under `assets/gen`.

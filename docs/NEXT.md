@@ -54,8 +54,9 @@ Models, stages and pictures' scripts are on the branch `act1-look` (`tools/artge
 **A, crooked old village**, is the base; **B, ruined by the silence**, comes in more and more the nearer the cloister is, so that one sees the silence spread:
 Lych Lane nearly all A, the Almonry mixed, its far end mostly B. A fight among B houses has to be looked at first: it is busier.
 * **The farm of the Lych Lane is done** (docs/STYLE.md, "Crooked houses"): five houses, solid, wall and roof apart, cheaper than before. Open: a walk through it by hand; whether the thatch is too bright;
-  three to five more houses, and the parts of B (broken walls and roofs), for the places nearer the cloister. The piece `farm` is still what the map tool lays out; `farm_now` takes its place at the end.
-* First the farm of the Lych Lane, to be walked about in by hand; then the rest of the lane, then the Almonry (its long rows become plots with single houses).
+  The piece `farm` is still what the map tool lays out; `farm_now` takes its place at the end.
+* **The rest of the Lych Lane is done**: eight houses more, among them the first two ruins, before the last bend; field-stone walls; the barn yard and the garden. Open: a walk through it by hand.
+  Next the Almonry (its long rows become plots with single houses): `oh_tall`, `oh_low`, `oh_cot` for its near half, `oh_fallen`, `oh_torn`, `oh_shell` for the far one; more kinds are a line in `HOMES` each.
 * Gatehouse: bent beams, uneven plaster, worn floor. Cloister and Scriptorium: worn floor, uneven stone, things that tell of people.
 * Houses solid, together with fault 2. Wall and roof are parts of their own, so that only what hides somebody fades.
 * 8 to 10 houses, none beside its twin. Fewer triangles than in the draft (twice those of today), simpler ones for shadows.

@@ -18,6 +18,17 @@
     { "key": "burner", "piece": "charcoal" }
   ],
   "rebuilt": { "farm": "farm_now" },
+  "plots": [
+    { "piece": "plot_first", "at": [52, 188], "r": 8, "takes": [[52, 188]] },
+    { "piece": "plot_burner", "at": [31, 184], "r": 8, "takes": [[31, 182]] },
+    { "piece": "plot_shrine", "at": [45, 155], "r": 9, "takes": [[45, 154], [46, 156]] },
+    { "piece": "plot_thorn", "at": [56, 90], "r": 8, "takes": [[50, 82]] },
+    { "piece": "plot_well", "at": [95, 76], "r": 6.5, "takes": [[94, 75]] },
+    { "piece": "plot_barn", "at": [129, 86], "r": 7, "takes": [] },
+    { "piece": "plot_hill", "at": [113, 37], "r": 8, "takes": [[113, 36], [115, 39]] },
+    { "piece": "plot_bend", "at": [100, 29], "r": 8, "takes": [[96, 29.2]] },
+    { "piece": "plot_barnyard", "at": [23, 101], "r": 3.5, "takes": [] }
+  ],
   "packs": [
     {"key": "horse", "at": "coach", "mood": "busy", "waves": [[{"foe": "gaunt", "n": 2, "within": 0.8, "more": false}]]},
     {"key": "road", "left": 0, "waves": [[{"foe": "gaunt", "n": 5, "within": 2.5}]]},
@@ -66,5 +77,5 @@
   "notes": ["act1/note_coachman", "act1/note_milestone", "act1/note_farm", "act1/note_gallows"],
   "breaks": {"sets": ["fence", "crates", "shrubs", "jars", "cart", "fence", "sacks", "hay", "shrubs", "crate", "oil"], "each": [4, 7]},
   "ways": [ { "place": "gate", "to": "gatehouse", "door": [63.2,15,68.8,15,0.8], "arrive": [6, 24], "after": ["shrine_1", "shrine_2", "shrine_3", "last"] } ],
-  "art": { "wetness": 0.03, "weather": { "rain": 55 } }
+  "art": { "clear": [[67.6, 26.2], [54.2, 164.8]], "wetness": 0.03, "weather": { "rain": 55 } }
 }

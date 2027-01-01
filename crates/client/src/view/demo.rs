@@ -1365,6 +1365,37 @@ impl KnellDemo {
                 }
             }
         }
+        // --walk=12:40,24:40 --speed=6: along these places, to see a road as one goes it
+        if let Some(all) = self.args.get("walk") {
+            let num = |x: &str| x.parse::<f32>().unwrap_or(0.0);
+            let spot = |p: &str| p.split_once(':').map(|(x, z)| (num(x), num(z)));
+            let all: Vec<V3> = all
+                .split(',')
+                .filter_map(spot)
+                .map(|(x, z)| V3::new(x, 0.0, z))
+                .collect();
+            let along = |mut left: f32| {
+                for two in all.windows(2) {
+                    let long = (two[1] - two[0]).length();
+                    if left < long {
+                        return two[0] + (two[1] - two[0]) * (left / long);
+                    }
+                    left -= long;
+                }
+                all.last().copied().unwrap_or(V3::ZERO)
+            };
+            let gone = t * self.args.get("speed").map_or(6.0, |v| num(v));
+            // (Corners are cut a little.)
+            let of = |gone: f32| (along((gone - 1.2).max(0.0)) + along(gone + 1.2)) * 0.5;
+            let (at, next) = (of(gone), of(gone + 0.4));
+            if let Some(me) = view.me {
+                view.place(me, at, yaw_of(next - at));
+            }
+            if t < dt * 1.5 {
+                view.cut_to(at);
+            }
+            view.frame(at);
+        }
         // the sea to show: --tide=0.4, or --tide=run for a quick ebb and flood
         if let Some(a) = self.args.get("tide") {
             let k = a.parse().unwrap_or_else(|_| {
