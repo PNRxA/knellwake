@@ -20,7 +20,7 @@ fn plays(c: &std::sync::Arc<Content>, area: &AreaDef, four: bool) -> (f32, u32) 
         (p.bot.explore, p.bot.thorough, p.bot.lapse) = (true, true, 0.25);
         // What one has learned and found by then. (Without a branch a bot spends no points: once it
         // stood in a map for level 21 with none of its skills, and the map seemed far too hard.)
-        p.bot.branch = Some([Branch::Blade, Branch::Bell, Branch::Rose][usize::from(id.0) % 3]);
+        p.bot.branch = Some([Branch::Blade, Branch::Bowl, Branch::Rose][usize::from(id.0) % 3]);
         let n = (2 * u32::from(area.level)).min(14) * u32::from(area.level > 1);
         let bag = (0..n).filter_map(|_| loot::roll(&c.loot, area.level, (0, 1.0), &mut rng));
         p.bag = bag.collect();

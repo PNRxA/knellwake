@@ -46,7 +46,7 @@ fn what_lies_around_is_found_once_and_for_everybody_near() {
     t.players[0].hero.hp = 20.0;
     t.players[1].hero.hp = 20.0;
     to(&mut t, 18.0);
-    assert!(t.players[0].hero.hp > 60.0 && t.players[0].hero.bell >= 100.0);
+    assert!(t.players[0].hero.hp > 60.0 && t.players[0].hero.bowl >= 100.0);
     assert!(t.players[1].hero.hp < 60.0, "too far away");
     // A pot wants a blow.
     to(&mut t, 22.0);

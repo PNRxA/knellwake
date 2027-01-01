@@ -115,7 +115,7 @@ impl Broken {
         let at = v3(r.hero.pos);
         match self.what.as_str() {
             "bag" if r.save_in.is_none() && r.hero.save.pack.pop().is_some() => self.what.clear(),
-            "nan" if self.t > 9.0 => r.hero.bell = f32::NAN,
+            "nan" if self.t > 9.0 => r.hero.bowl = f32::NAN,
             "lies" if self.t > 9.0 => {
                 r.hero.downed = true;
                 r.hero.act = HeroAct::Downed;

@@ -1,4 +1,4 @@
-//! Things to do that are no fight: events, and the steps of the story. Light, ring, hold, carry,
+//! Things to do that are no fight: events, and the steps of the story. Light, pour, hold, carry,
 //! lead, follow, outrun, defend, choose.
 //!
 //! **None of them can be lost for good**: whatever goes wrong puts it back to its beginning, close
@@ -28,7 +28,7 @@ const BESIDE: f32 = 2.2;
 const AHEAD: f32 = 7.0;
 /// How often everybody is told how it goes.
 const TELL: f32 = 0.25;
-/// Whoever is led and frightened by bells hears one from so far, and runs so many times as fast.
+/// Whoever is led and frightened by Pourings hears one from so far, and runs so many times as fast.
 const HEARS: f32 = 10.0;
 const BOLTS: f32 = 1.7;
 
@@ -155,7 +155,7 @@ impl Run {
                 Self::fill(e, &mut g, dt, prey, dry)
             };
             // Nobody cares any more.
-            // (What was found stays found: `FOR_GOOD`. What rings goes on ringing for its time.)
+            // (What was found stays found: `FOR_GOOD`. What is laid stays laid for its time.)
             let kept =
                 (e.keep >= FOR_GOOD || e.waves.is_empty()) && g.points.iter().any(|p| p.0 >= 1.0);
             let carried = g.by.is_some() || e.lead.is_some() || e.outrun.is_some() || kept;
@@ -173,7 +173,7 @@ impl Run {
             if g.tell <= 0.0 && g.state == EventState::Running || g.state != before {
                 g.tell = TELL;
                 self.out.push((Scope::Area, g.msg(i)));
-                let counts = (e.hold > 0.0 || e.toll > 0.0) && e.keep < FOR_GOOD;
+                let counts = (e.hold > 0.0 || e.pour > 0.0) && e.keep < FOR_GOOD;
                 if e.carry.is_some()
                     || e.lead.is_some()
                     || e.outrun.is_some()
@@ -199,7 +199,7 @@ impl Run {
         }
     }
 
-    /// Points that are filled by standing there, or by Tolls.
+    /// Points that are filled by standing there, or by Pourings.
     fn fill(e: &EventDef, g: &mut Going, dt: f32, prey: &Preys, dry: impl Fn(V2) -> bool) -> bool {
         let mut any = false;
         for (p, at) in g.points.iter_mut().zip(&e.points) {
@@ -342,7 +342,7 @@ impl Run {
             return false;
         }
         if g.front > 0.0 {
-            // Frightened by a bell: off it goes, and waits there.
+            // Frightened by a Pouring: off it goes, and waits there.
             let by = (c.foes[f.def].speed * BOLTS * dt).min(g.front);
             let to = area.ground.slide(pos, g.away * by, body, self.open);
             g.front = if to.dist(pos) < by * 0.3 {
@@ -557,8 +557,8 @@ impl Run {
         }
     }
 
-    /// A bell was rung at `pos`. `peal`: by two at once.
-    pub(crate) fn rung(&mut self, area: &Area, pos: V2, peal: bool) {
+    /// A bowl was emptied at `pos`. `feast`: by two at once.
+    pub(crate) fn poured(&mut self, area: &Area, pos: V2, feast: bool) {
         for (i, e) in area.def.events.iter().enumerate() {
             let over = self.events[i].state == EventState::Done;
             if let Some(l) = e.lead.as_ref().filter(|l| l.bolts > 0.0) {
@@ -568,7 +568,7 @@ impl Run {
                     (g.front, g.away) = (l.bolts, off.unit());
                 }
             }
-            if e.toll <= 0.0 || over || !self.ready(area, e) {
+            if e.pour <= 0.0 || over || !self.ready(area, e) {
                 continue;
             }
             let level = self.level(area, self.now);
@@ -576,7 +576,7 @@ impl Run {
             let keep = e.keep * if e.story { self.patience } else { 1.0 };
             for (p, at) in self.events[i].points.iter_mut().zip(&e.points) {
                 if at.dist(pos) < e.radius + 3.0 && !wet(at) {
-                    p.0 = (p.0 + if peal { 1.0 } else { e.toll }).min(1.0);
+                    p.0 = (p.0 + if feast { 1.0 } else { e.pour }).min(1.0);
                     p.1 = if p.0 >= 1.0 { keep } else { 0.0 };
                 }
             }

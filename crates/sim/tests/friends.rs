@@ -94,7 +94,7 @@ fn falls(key: &str, seed: u64, secs: f32, sum: &mut Falls) {
 #[test]
 fn whoever_falls_in_a_fight_is_helped_up_in_it() {
     let mut sum = Falls::default();
-    for key in ["graveyard", "scriptorium", "belfry_court"] {
+    for key in ["graveyard", "scriptorium", "high_table"] {
         let mut one = Falls::default();
         for seed in 1..=2 {
             falls(key, seed, 240.0, &mut one);

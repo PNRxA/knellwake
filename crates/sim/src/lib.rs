@@ -27,6 +27,7 @@ mod mirror;
 mod pack;
 mod place;
 mod powers;
+mod renamed;
 mod run;
 mod save;
 mod skills;
@@ -52,6 +53,7 @@ pub use mirror::{
     BEHIND, Break, Danger, Errand, Flash, FoeView, Friend, Furrow, Gust, Mirror, Shot, Threat,
     Tide, attack_def,
 };
+pub use renamed::{RENAMED, name_now};
 pub use run::{ECHO, UNSEEN};
 pub use save::{BUY_BACK, Picked, Place, SAVE_VERSION, Save, SaveError, SellRule, Sold, of_tier};
 pub use skills::{

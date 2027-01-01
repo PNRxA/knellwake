@@ -85,7 +85,7 @@ struct Run {
     calm: f32,
     /// Seconds of victory left.
     won: f32,
-    bell: bool,
+    bowl: bool,
     weak: f32,
     under: Option<knell_protocol::EnemyId>,
     /// Seconds on the ground.
@@ -155,7 +155,7 @@ struct Game {
     mended: Option<usize>,
     /// Which of its tunes a map has now.
     turns: sounds::Turns,
-    /// Seconds since the bells of the end; 0: not yet, or over. And in which area that is.
+    /// Seconds since the sounds of the end; 0: not yet, or over. And in which area that is.
     harvest: f32,
     harvest_in: Option<u8>,
     /// Until what is shut rattles again.
@@ -826,7 +826,7 @@ impl Game {
             save_in: None,
             calm: 9.0,
             won: 0.0,
-            bell: false,
+            bowl: false,
             weak: 0.0,
             under: None,
             down: 0.0,
@@ -1584,7 +1584,7 @@ impl Game {
         i.skill = skills::BUTTONS.iter().position(|a| b.hits(keys, *a));
         i.keep = skills::BUTTONS.map(|a| b.holds(keys, a));
         i.dodge = b.hits(keys, Action::Dodge);
-        i.toll = b.hits(keys, Action::Toll);
+        i.pour = b.hits(keys, Action::Pour);
         i.drink = b.hits(keys, Action::Drink);
         i.help = b.holds(keys, Action::Use);
         if b.hits(keys, Action::Ping) {
@@ -1609,9 +1609,9 @@ impl Game {
         r.session.set_ease(self.settings.ease);
         r.played += f64::from(dt);
         r.weak -= dt;
-        if input.toll && r.hero.bell < 100.0 && r.weak <= 0.0 && !r.hero.downed {
+        if input.pour && r.hero.bowl < 100.0 && r.weak <= 0.0 && !r.hero.downed {
             r.weak = 0.8;
-            self.stage.hear("bell/toll_weak", 1.0, None);
+            self.stage.hear("hero/hit_wood", 1.3, None);
         }
         let c = self.content.clone();
         let deals = r.hero.save.deals.clone();
@@ -1857,7 +1857,7 @@ impl Game {
                 match what {
                     Picked::Kept => {
                         self.stage.hear("world/pickup", 1.0, None);
-                        // (The bell it belongs to answers.)
+                        // (The table it belongs to answers.)
                         let mut relics = c.loot.relics.iter();
                         if relics.any(|r| r.id == item.relic && r.key == "first_clapper") {
                             self.stage.hear("step/clapper_1", 1.0, None);
@@ -1933,11 +1933,11 @@ impl Game {
             });
         }
         let Some(r) = &mut self.run else { return };
-        let full = r.hero.bell >= 100.0;
-        if full && !r.bell {
-            self.stage.hear("bell/toll_ready", 1.0, None);
+        let full = r.hero.bowl >= 100.0;
+        if full && !r.bowl {
+            self.stage.hear("pitcher_monk/swell", 1.2, None);
         }
-        r.bell = full;
+        r.bowl = full;
         let still = self.settings.reduced_flash;
         self.stage
             .sync(&mut self.view, &c, &r.hero, &r.session.mirror, dt, still);
@@ -1967,7 +1967,7 @@ impl Game {
         if fight
             && let Some(b) = &mut self.hud.banner
             && b.2 > 0.0
-            && !matches!(b.0.as_str(), "A peal!")
+            && !matches!(b.0.as_str(), "A feast!")
         {
             b.2 = b.2.max(3.6);
         }
@@ -2212,7 +2212,7 @@ impl Game {
         let def = self.content.foes.iter().find(|f| f.key == self.boss);
         let boss = (
             self.boss.as_str(),
-            def.is_some_and(knell_sim::FoeDef::has_bell),
+            def.is_some_and(knell_sim::FoeDef::has_cup),
         );
         let mood = self.mood();
         let up = matches!(mood, Mood::Boss | Mood::BossLate | Mood::Lesser);
@@ -2220,7 +2220,7 @@ impl Game {
         let piece = match own.filter(|_| up) {
             // (The barn burns behind everybody.)
             _ if self.stage.flight && mood != Mood::Defeat => "music/barn_flight".into(),
-            // (The bells of the end have rung.)
+            // (The sounds of the end have died away.)
             _ if self.harvest > 7.0 && mood == Mood::Explore => "music/harvest_home".into(),
             Some(own) => own,
             None => {
@@ -2277,8 +2277,8 @@ impl Game {
         let key_of = |a: Action| self.settings.keys.of(a, pad).map_or(String::new(), name);
         hud.health = h.hp / h.stats.hp;
         hud.hp = (h.hp.ceil() as i32, h.stats.hp.round() as i32);
-        hud.toll = (h.bell / 100.0).min(1.0);
-        hud.bell_key = key_of(Action::Toll);
+        hud.pour = (h.bowl / 100.0).min(1.0);
+        hud.bowl_key = key_of(Action::Pour);
         hud.flask = Some(flask::shown(
             h,
             key_of(Action::Drink),
@@ -2296,8 +2296,8 @@ impl Game {
             let s = format!("{}, Skills: choose what you use", key_of(Action::Bag));
             hud.news.push((s, GOLD, 0.0));
         }
-        if h.bell >= 200.0 {
-            hud.bell_key += "  x2";
+        if h.bowl >= 200.0 {
+            hud.bowl_key += "  x2";
         }
         hud.level = (h.save.sheet.level, h.save.xp / h.needed().max(1.0));
         let low = ((0.35 - hud.health) / 0.35).clamp(0.0, 1.0);
@@ -2346,7 +2346,7 @@ impl Game {
                 *before = true;
                 let more = "What comes after it comes with a later version. All you have left behind still waits for you";
                 hud.banner = Some(("The road ends here for now".into(), more.into(), -1.0));
-                // (Two bells ring to each other, and then there is music.)
+                // (Two tables answer each other, and then there is music.)
                 self.stage.hear("step/two_bells", 1.0, None);
                 (self.harvest, self.harvest_in) = (0.01, Some(m.area.area));
             }
@@ -2432,7 +2432,7 @@ impl Game {
             } else {
                 let key = |k: &str| {
                     Some(match k {
-                        "toll" => key_of(Action::Toll),
+                        "pour" => key_of(Action::Pour),
                         "use" => key_of(Action::Use),
                         "dodge" => key_of(Action::Dodge),
                         "strike" => key_of(Action::Attack),
@@ -2476,7 +2476,7 @@ impl Game {
                 Some(f) => (
                     "You are down".into(),
                     format!(
-                        "{} can help you up ({:.0} m away), or ring a peal. There is no hurry",
+                        "{} can help you up ({:.0} m away), or pour with you. There is no hurry",
                         f.info.sheet.name,
                         f.pos.dist(h.pos)
                     ),

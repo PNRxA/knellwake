@@ -24,13 +24,13 @@ The view knows no rules; it is told who stands where and what happens. Metres, x
 | `kill(id, Death, dir, power)` | the body belongs to the view from then on: `Burst`, `Thrown`, `Fold`, `Dissolve`, `Wheel` |
 | `warn(Shape, at, yaw, s) -> id`, `fx.unwarn(id)` | circle, cone, lane, ring; the front reaches the rim when the blow lands |
 | `charge(id, s)`, `muzzle(id)`, `fx.bolt(id, p, dir, hostile)`, `fx.bolt_end(id, hit)` | projectiles; call `bolt` every frame |
-| `fx.nova(p, r, s)`, `fx.toll(p, r, peal)`, `fx.loot(p, tier) -> id`, `fx.loot_taken(id)` | spells, the Toll, loot beams |
+| `fx.nova(p, r, s)`, `fx.pour(p, r, how)`, `fx.loot(p, tier) -> id`, `fx.loot_taken(id)` | spells, the Pouring, loot beams |
 | `dress(id, Outfit)` | a warden, or their reflection, changes what they wear, or body, hair and skin |
 | `tide(level, turns)` | how high the sea stands, 0..=1; `Some(true)`: about to rise |
 | `choir(singers, kept)` | a green thread with notes from the nearest singer to everybody who cannot die while the choir sings; all of them, whenever they change |
 | `walls(&[Wall])` | every frame, all walls of books: `Stands`, `Falls { left }` (seconds until the first part is down), `Lies` |
 | `barrel(id, p, yaw)`, `fx.barrel_end(id, broken)` | a barrel that rolls; water or dust follows from what lies under it |
-| `bells(n)` | how many of the eight candles burn on the hearse in the gatehouse |
+| `tables(n)` | how many of the eight candles burn on the hearse in the gatehouse |
 | `figure_mut(id)`: `talking`, `swing`, `arms` | somebody speaks (hands and head); the way a censer has swung; which arms The Heap still has |
 | `fx.arm(a, b, s)` | The Heap throws an arm |
 | `nets(&[(id, id)])` | all nets that hang between two figures now; a missing one falls |
@@ -41,7 +41,7 @@ The view knows no rules; it is told who stands where and what happens. Metres, x
 
 **The way on** (`view/signpost.rs`): `hud.lead` is the present step. Out of view an arrow stands at the edge, in view a mark hangs over the place: the red sign of the map, both in the pixels of the texts, nothing that blinks or bobs, half a second to come and to go. `Hud::boxes` lists what else is written there; the arrow slides along the edge past it.
 
-`view::hud::Hud` draws text and gauges on the same grid: `talk` (somebody speaks: name, text letter by letter, and their portrait, or without one their face, cut out of the living picture and enlarged), `health`, `toll`, `slots`, `boss`, `card`, `plate`, `tip`, `number()`. Dim is set by the nova itself.
+`view::hud::Hud` draws text and gauges on the same grid: `talk` (somebody speaks: name, text letter by letter, and their portrait, or without one their face, cut out of the living picture and enlarged), `health`, `pour`, `slots`, `boss`, `card`, `plate`, `tip`, `number()`. Dim is set by the nova itself.
 
 **Kinds**: `Warden(Outfit)` (see below), `Gaunt`, `Mourner`, `Penitent`, `Pallbearer`, `Candler`, `Wheelbearer`. Only wardens wear strong red.
 **Advice for the simulation**: give attackers *below* the hero about 0.7 m more distance than those beside him; whoever stands there covers him.
@@ -59,7 +59,7 @@ The view knows no rules; it is told who stands where and what happens. Metres, x
 
 Every base in `loot.json` that is worn where one can see it has a look of its own (a test asks for it). To add one: a mesh in `tools/artgen/outfits.py`, its key at the **end** of its list in `LOOKS`.
 Four skinned pieces (coat, hood, gloves, boots) share the hero's skeleton. Each owns its region of the body, so nothing lies under anything and nothing can poke through.
-They carry one class and number, so `resolve` draws them as one figure. Red cloth takes the player's colour; whatever is modelled in `gold` takes the trim of the rarity: bronze, steel, gold, the green of the bell, embers.
+They carry one class and number, so `resolve` draws them as one figure. Red cloth takes the player's colour; whatever is modelled in `gold` takes the trim of the rarity: bronze, steel, gold, the green of souls, embers.
 Trails of the sword chain and the leap scale with the blade (`Outfit::sweep`); the whirl keeps the radius that really hits.
 
 ## The keyboard on the screen (`game/keys.rs`)
@@ -202,6 +202,14 @@ They fall to pieces when killed; Old Harrow sinks down first (2.6 s).
 
 Walls are placed by the builder from the polygon edges: tall towards the north, low towards the south. A tall wall hides 1.44 m of floor behind it for each metre of height: leave **4.5 m**
 between a court and the one north of it. What can hide the hero (`occl`) turns into a grid while he is behind it. Slanted edges get a low wall; they are not tested with a real area.
+
+## The Pouring (the words: HUNGER.md)
+`pour.gdshader` finds the height of the wave along the line of sight, so it stands up from the floor and hides feet; dark wine (`plumcloth`) with a torn rim (`shell`), never green, gold or red.
+Behind it a film of every other pixel dries within 2.6 s. `Fx::feast(a, b)` lays the table of two. In the game: `--pour=18.2` pours in that second, `--pour=again` lets friends do it every ten.
+`Poured` says whose it was: `Own`, `Friend` (a quarter lower, every other pixel, a darker rim, dry after 1.8 s, no shaking), `Splash` (what nodes and relics do: half as high, hardly any drops) and `Feast`.
+The table hides nobody: of its cloth one pixel in four is drawn, of the arms and cups every other one (`thin` in `figure.gdshader`), so whoever stands behind it and the rims on the floor are seen through it.
+Reduced flash, 1280 x 720 at 30 a second, raw, most between two pictures: Pouring 7.6 % by night (`crowd --alone`), 8.2 % by day (`harvest --alone`); Feast 8.3 % by night, 7.8 % by day. There the Feast's wave is lower and half-drawn as well
+(before that: 14.2 % and 11.8 %). Measured in the review scenes, not in a fight of the running game.
 
 ## Reduced flash
 Wired through `Fx::soft`. No white figures, crescents and stars capped below white, light swells over 0.1 s to 60 %, a bolt's light over 0.25 s to 0.9 instead of at once to 2.4, lightning redrawn 4 times a second instead of 15,

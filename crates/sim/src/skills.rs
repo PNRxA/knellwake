@@ -123,7 +123,7 @@ pub struct Own {
     pub held: bool,
     /// It only falls when the button is let go, or `active` is over: so many times as hard, from a tap to all of the time.
     pub gathers: Option<[f32; 2]>,
-    /// How much one of its hits counts for the belt: bell, flask and what heals. A blow is 1.
+    /// How much one of its hits counts for the belt: bowl, flask and what heals. A blow is 1.
     pub counts: f32,
     /// While it goes on it leaves its ground ahead: each so many seconds, so many metres away.
     pub trail: Option<[f32; 2]>,

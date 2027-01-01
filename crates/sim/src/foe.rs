@@ -83,7 +83,7 @@ pub struct Foe {
     pub owner: Option<EnemyId>,
     /// Does not end with that one.
     pub stays: bool,
-    /// Seconds somebody has stood in it (a hole); 1 for a runner who has rung.
+    /// Seconds somebody has stood in it (a hole); 1 for a runner who has given the alarm.
     pub(crate) filled: f32,
     /// An attack it has been told to make, and where to.
     pub order: Option<(usize, V2)>,

@@ -86,10 +86,14 @@ pub struct Smoke {
     hurt: (f32, f32),
     least: f32,
     groups: u32,
-    /// Together with a friend: when the bell is rung next, and what has been seen of each other.
-    ring_in: f32,
+    /// Together with a friend: when the bowl is emptied next, and what has been seen of each other.
+    pour_in: f32,
+    /// For a film: the bowl is full and emptied in these seconds (`--pour=12.5,30`).
+    pours: Vec<f32>,
+    /// Friends do it together every ten seconds (`--pour=again`), not only once.
+    again: bool,
     /// The world's clock and ours when that was last looked at, in seconds; and how long nothing else is begun before it.
-    rang: (f64, f32),
+    poured: (f64, f32),
     hush: f32,
     cloak: u8,
     /// A dodge has been pressed in this frame.
@@ -301,7 +305,7 @@ impl Smoke {
         // (Plays well, but does not see everything: as in crates/sim/tests/play.rs.)
         bot.lapse = num("lapse", 0.25);
         bot.branch = Some(match args.get("branch").map(String::as_str) {
-            Some("bell") => knell_sim::Branch::Bell,
+            Some("bowl") => knell_sim::Branch::Bowl,
             Some("rose") => knell_sim::Branch::Rose,
             _ => knell_sim::Branch::Blade,
         });
@@ -344,8 +348,12 @@ impl Smoke {
             hurt: (0.0, 0.0),
             least: 1.0,
             groups: 0,
-            ring_in: f32::MAX,
-            rang: (0.0, 0.0),
+            pour_in: f32::MAX,
+            again: args.get("pour").is_some_and(|l| l == "again"),
+            pours: args.get("pour").map_or(vec![], |l| {
+                l.split(',').filter_map(|s| s.parse().ok()).collect()
+            }),
+            poured: (0.0, 0.0),
             hush: 1.2,
             cloak: num("cloak", 0.0) as u8,
             pressed: false,
@@ -473,10 +481,28 @@ impl Smoke {
         if let Some(w) = self.video.as_mut().and_then(|v| v.walks(t, c, h, m)) {
             return Some(w);
         }
-        if self.ring_in < self.hush {
+        if self.pour_in < self.hush {
             // (Nothing else in hand just before.)
-            (i.attack, i.skill, i.toll) = (false, None, self.ring_in <= 0.0);
+            let now = h.bowl >= 100.0 && (-0.05..=0.0).contains(&self.pour_in);
+            if now && (self.again || !self.pours.is_empty()) {
+                godot_print!("VIDEO {t:.1}: pours");
+            }
+            (i.attack, i.skill, i.pour) = (false, None, now);
             i.dodge = false;
+        }
+        // (For a film they stand apart, so that one sees what lies between them.)
+        let other = m.friends.values().find(|f| f.state.is_some());
+        if let Some(f) = other.filter(|_| self.again && (-1.0..2.6).contains(&self.pour_in)) {
+            let apart = h.pos - f.pos;
+            i.go = if apart.len() < 7.5 && self.pour_in > 0.0 {
+                knell_sim::V2 {
+                    x: if apart.x < 0.0 { -1.0 } else { 1.0 },
+                    z: 0.15,
+                }
+            } else {
+                knell_sim::V2::ZERO
+            };
+            (i.attack, i.skill) = (false, None);
         }
         let down = m
             .friends
@@ -628,7 +654,7 @@ impl Smoke {
         let key = g.content.area(area).map_or("", |a| a.def.key.as_str());
         let name = match (key, phase) {
             ("cloister", 0) if near >= 5 && m.area.cleared != 0 => "garth",
-            ("belfry_court", 1..) => "wheelbearer",
+            ("high_table", 1..) => "wheelbearer",
             // (In the middle of it.)
             ("rowanfall" | "threshing_hill", _) if near >= 4 && hot > 8 => "stubble",
             ("threshing_hill", 2..) => "old_harrow",
@@ -2053,7 +2079,13 @@ impl Smoke {
             }
             51 => {
                 let words = g.guide.next.as_ref().map(|n| n.words.clone());
-                if !words.is_some_and(|w| w.starts_with("The wayside")) {
+                // (Only where there is one: a warden whose game was killed may begin in any area.)
+                let here = g.run.as_ref().map(|r| r.session.mirror.area.area);
+                let area = here.and_then(|a| g.content.area(a));
+                let e = area.and_then(|a| a.def.events.iter().find(|e| !e.story));
+                let want = e.map(|e| g.content.words(&e.name).to_string());
+                let shown = |want: &String| words.is_some_and(|w| w.starts_with(want));
+                if !want.as_ref().is_none_or(shown) {
                     return self.end(g, Err("the errand that was chosen is not shown".into()));
                 }
                 g.buttons.axis(0, 1.0);
@@ -2211,7 +2243,7 @@ impl Smoke {
         }
     }
 
-    /// What friends do for each other does not come up by chance in half a minute: both ring their bells at once, and the guest
+    /// What friends do for each other does not come up by chance in half a minute: both pour at once, and the guest
     /// is made weak, so that she goes down and is helped up.
     fn be_a_friend(&mut self, g: &mut Game) {
         let role = self.role;
@@ -2222,21 +2254,29 @@ impl Smoke {
         let m = &r.session.mirror;
         let friend = m.friends.values().find(|f| f.state.is_some());
         let Some(f) = friend else {
-            self.ring_in = f32::MAX;
+            self.pour_in = f32::MAX;
             return;
         };
-        // Both ring when the clock of the world says so.
+        // Both pour when the clock of the world says so.
         let now = m.now / 1000.0;
-        let to = ring_in(self.rang.0, now);
-        self.hush = hush((now - self.rang.0) as f32, self.t - self.rang.1);
-        self.rang = (now, self.t);
-        let ready = self.together > 4.0 && !self.seen.contains("peal") && !r.hero.downed;
-        self.ring_in = if ready { to } else { f32::MAX };
-        if ready && !(1.0..9.9).contains(&to) {
-            r.hero.bell = 100.0;
+        let to = pour_in(self.poured.0, now);
+        self.hush = hush((now - self.poured.0) as f32, self.t - self.poured.1);
+        self.poured = (now, self.t);
+        let once = !self.seen.contains("feast") || self.again;
+        let ready = self.together > 4.0 && once && !r.hero.downed;
+        self.pour_in = match to {
+            _ if !ready => f32::MAX,
+            // (For a film they stand still until it has run out.)
+            t if self.again && t > 8.3 => -0.5,
+            t => t,
+        };
+        // (For a film each is emptied only once.)
+        let fills = !(1.0..9.9).contains(&to) && !(self.again && to <= 0.0);
+        if ready && fills {
+            r.hero.bowl = 100.0;
         }
         let quiet = r.calm > 1.0 && f.pos.dist(r.hero.pos) < 6.0;
-        let falls = role == Role::Join && self.seen.contains("peal") && quiet;
+        let falls = role == Role::Join && self.seen.contains("feast") && quiet && !self.again;
         let fallen = f.info.downed;
         if fallen {
             self.seen.insert("friend down");
@@ -2269,16 +2309,30 @@ impl Smoke {
             self.seen.insert("helped");
             self.shot("lift");
         }
-        let peal = |b: &(String, String, f32)| b.0 == "A peal!" && b.2 > 0.12;
-        if g.hud.banner.as_ref().is_some_and(peal) {
-            self.seen.insert("peal");
-            self.shot("peal");
+        let feast = |b: &(String, String, f32)| b.0 == "A feast!" && b.2 > 0.12;
+        if g.hud.banner.as_ref().is_some_and(feast) {
+            self.seen.insert("feast");
+            self.shot("feast");
         }
     }
 
     /// While the bot plays: is everything as it should be, and is this a moment for a picture?
     fn watch(&mut self, g: &mut Game, dt: f32) {
         self.be_a_friend(g);
+        let at = self.pours.iter().map(|p| p - self.t);
+        if !self.pours.is_empty() {
+            self.pour_in = f32::MAX;
+        }
+        if let (Some(to), Some(r)) = (at.clone().find(|d| (-0.9..1.2).contains(d)), &mut g.run) {
+            // (Nothing else in hand while it runs out.)
+            self.pour_in = if to < 0.0 { (to - 0.05).min(-0.06) } else { to };
+            if (0.0..0.5).contains(&to) {
+                r.hero.bowl = 100.0;
+            }
+            if to < 0.0 && r.hero.bowl >= 100.0 {
+                self.pour_in = 0.0;
+            }
+        }
         let Some(r) = &g.run else {
             return self.end(g, Err("the game is gone".into()));
         };
@@ -2505,8 +2559,8 @@ impl Smoke {
         if near >= 6 && landed {
             say("crowd");
         }
-        if (0.08..0.3).contains(&h.since) && h.act == HeroAct::Toll {
-            say("toll");
+        if (0.08..0.3).contains(&h.since) && h.act == HeroAct::Pour {
+            say("pour");
         }
         if h.act == HeroAct::Skill1 && h.since > 0.2 {
             say("mown_field");
@@ -2524,7 +2578,7 @@ impl Smoke {
             say("refectory");
         }
         if h.pos.dist(knell_sim::v2(63.0, -7.0)) < 4.0 {
-            say("bell_walk");
+            say("cellarers_walk");
         }
         if h.pos.dist(knell_sim::v2(36.0, -9.0)) < 3.0 {
             say("north_wall");
@@ -2779,7 +2833,7 @@ impl Smoke {
                 }
                 let enough = if self.role == Role::Host {
                     // (And what friends are for has happened.)
-                    let all = ["peal", "friend down", "helped"];
+                    let all = ["feast", "friend down", "helped"];
                     self.friend[2]
                         && self.together > 40.0
                         && all.iter().all(|s| self.seen.contains(s))
@@ -2828,7 +2882,7 @@ impl Smoke {
                     "penitent/telegraph",
                     "wheelbearer/intro",
                     "wheelbearer/telegraph",
-                    "bell/toll_full",
+                    "house/pour",
                     "world/gate",
                     "music/cloister_explore",
                     "music/cloister_combat",
@@ -2879,10 +2933,10 @@ impl Smoke {
 
 const ESC_OR_START: [Button; 2] = [ESC, Button::Pad(6)];
 
-/// Seconds until both ring, every tenth second of the world's clock; 0: now. (However long a frame was, the moment is not
+/// Seconds until both pour, every tenth second of the world's clock; 0: now. (However long a frame was, the moment is not
 /// passed over: on a busy machine a frame takes half a second.)
-fn ring_in(before: f64, now: f64) -> f32 {
-    // (A little longer than one frame: who has just struck can't ring at once.)
+fn pour_in(before: f64, now: f64) -> f32 {
+    // (A little longer than one frame: who has just struck can't pour at once.)
     if (now / 10.0).floor() > (before / 10.0).floor() || now % 10.0 < 0.8 {
         0.0
     } else {
@@ -2890,7 +2944,7 @@ fn ring_in(before: f64, now: f64) -> f32 {
     }
 }
 
-/// So many seconds of the world before they ring nothing else is begun, or somebody is still in the middle of a blow. On a
+/// So many seconds of the world before they pour nothing else is begun, or somebody is still in the middle of a blow. On a
 /// busy machine the world, which goes by the clock, is up to three times as fast as a warden, who goes by frames.
 fn hush(world: f32, ours: f32) -> f32 {
     1.3 * (world / ours.max(0.001)).clamp(1.0, 3.5)
@@ -2910,18 +2964,18 @@ mod tests {
     #[test]
     fn both_ring_together_however_long_a_frame_takes() {
         for frame in [0.016, 0.13, 0.4, 0.9] {
-            let (mut t, mut rang) = (3.0f64, vec![]);
+            let (mut t, mut poured) = (3.0f64, vec![]);
             while t < 64.0 {
-                if ring_in(t, t + frame) <= 0.0 {
-                    rang.push(t + frame);
+                if pour_in(t, t + frame) <= 0.0 {
+                    poured.push(t + frame);
                 }
                 t += frame;
             }
-            assert!(rang.iter().all(|t| t % 10.0 <= frame.max(0.8) + 1e-6));
-            rang.dedup_by_key(|t| (*t / 10.0) as u32);
-            assert_eq!(rang.len(), 6, "{frame}");
+            assert!(poured.iter().all(|t| t % 10.0 <= frame.max(0.8) + 1e-6));
+            poured.dedup_by_key(|t| (*t / 10.0) as u32);
+            assert_eq!(poured.len(), 6, "{frame}");
         }
-        assert!((ring_in(18.0, 18.8) - 1.2).abs() < 1e-3);
+        assert!((pour_in(18.0, 18.8) - 1.2).abs() < 1e-3);
         assert_eq!(hush(0.016, 0.016), 1.3);
         assert!(hush(0.4, 0.133) > 3.8 && hush(9.0, 0.016) < 4.6);
     }

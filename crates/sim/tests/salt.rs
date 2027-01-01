@@ -213,7 +213,7 @@ fn a_crew_keeps_its_rows_strikes_side_after_side_and_loses_the_count() {
 }
 
 #[test]
-fn a_buoyman_is_out_of_reach_until_the_ebb_or_a_toll() {
+fn a_buoyman_is_out_of_reach_until_the_ebb_or_a_pouring() {
     let mut t = field(TIDE);
     let man = put(&mut t, "buoyman", 8.0, 0.0);
     let strike = |t: &mut Table| {
@@ -226,7 +226,7 @@ fn a_buoyman_is_out_of_reach_until_the_ebb_or_a_toll() {
     assert!(strike(&mut t) && !aloft(&t), "at low water");
     live(&mut t, 16.0, |_| false);
     assert!(aloft(&t) && !strike(&mut t), "at high water");
-    let toll = ClientMsg::Toll {
+    let pour = ClientMsg::Pour {
         pos: foe(&t, man).pos.into(),
         radius: 40,
         damage: 1,
@@ -234,9 +234,9 @@ fn a_buoyman_is_out_of_reach_until_the_ebb_or_a_toll() {
         small: false,
     };
     let id = t.players[0].id;
-    t.world.handle(id, toll);
+    t.world.handle(id, pour);
     t.run(0.3, |_| false);
-    assert!(!aloft(&t) && strike(&mut t), "his bell has answered");
+    assert!(!aloft(&t) && strike(&mut t), "his bowl has answered");
     live(&mut t, 6.0, |_| false);
     assert!(aloft(&t), "up again");
     live(&mut t, 16.0, |_| false);

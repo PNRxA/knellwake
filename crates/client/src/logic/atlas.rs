@@ -146,7 +146,7 @@ pub fn next(l: &Look, ways: &mut Ways) -> Option<Next> {
         };
         return Some(Next::new(words, Some(p)));
     }
-    // The end of the way: whoever holds the bell here.
+    // The end of the way: whoever holds the cup here.
     for (i, g) in a.def.groups.iter().enumerate() {
         let foes = g.waves.iter().flatten().map(|s| &s.foe);
         let mut foes = foes.filter_map(|k| c.foes.iter().find(|f| f.key == *k));

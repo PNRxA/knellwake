@@ -130,7 +130,7 @@ impl Land {
 }
 
 /// Roughly normal, mean 0.
-pub(super) fn bell(r: &mut Dice, sd: f32) -> f32 {
+pub(super) fn gauss(r: &mut Dice, sd: f32) -> f32 {
     (r.unit() + r.unit() + r.unit() + r.unit() - 2.0) * 1.732 * sd
 }
 pub(super) fn one(r: &mut Dice, of: &[u8]) -> u8 {
@@ -292,8 +292,8 @@ impl Bed {
                     (2, 0, sub),
                 );
             }
-            let p = at(1.0 + bell(d, 0.05), 1.05);
-            let lev = -1.0 + 3.0 * dot(LIGHT) + l.lift * 0.8 + bell(d, 0.15);
+            let p = at(1.0 + gauss(d, 0.05), 1.05);
+            let lev = -1.0 + 3.0 * dot(LIGHT) + l.lift * 0.8 + gauss(d, 0.15);
             let sway = u8::from(d.unit() < 0.6);
             let c = one(d, cells);
             self.card(d, p, c, l.ramp, lev, (2, sway, sub));
@@ -1268,7 +1268,7 @@ impl Canvas<'_> {
             let ramp = if *red == 1 { t.leafred } else { t.leafgold };
             let mut d = seeded(seed, *x, *z, 440);
             for _ in 0..if *red == 2 { 260 } else { 1000 } {
-                let (a, w) = (d.unit() * TAU, bell(&mut d, 1.05).abs() * 2.0);
+                let (a, w) = (d.unit() * TAU, gauss(&mut d, 1.05).abs() * 2.0);
                 let more = (d.unit() * 3.0).floor() - 1.5;
                 if w > 3.5 {
                     // (farther than the 4.5 m within which a canvas asks for this tree)
@@ -1535,9 +1535,9 @@ impl Canvas<'_> {
             let mut d = seeded(seed, p[0], p[1], 451);
             for _ in 0..26 {
                 let at = [
-                    p[0] + bell(&mut d, 0.7),
+                    p[0] + gauss(&mut d, 0.7),
                     1.9 + d.range(-0.3, 0.8),
-                    p[1] + bell(&mut d, 0.5),
+                    p[1] + gauss(&mut d, 0.5),
                 ];
                 let cell = one(&mut d, &c.leaf);
                 b.card(&mut d, at, cell, t.leafred, 0.5, (2, 1, 15));
@@ -1559,8 +1559,8 @@ impl Canvas<'_> {
         for (x, z, n, wide, dry) in l.tufts.iter().filter(|f| home(f.0, f.1)) {
             let mut d = seeded(seed, *x, *z, 454);
             for _ in 0..*n {
-                let off = bell(&mut d, *wide).clamp(-3.0, 3.0);
-                let at = [x + off, 0.0, z + bell(&mut d, wide.min(0.35) * 0.5)];
+                let off = gauss(&mut d, *wide).clamp(-3.0, 3.0);
+                let at = [x + off, 0.0, z + gauss(&mut d, wide.min(0.35) * 0.5)];
                 let (cell, lev) = (one(&mut d, &c.tall), d.range(-0.6, 0.6));
                 let ramp = if *dry == 1 { t.stubble } else { t.grass };
                 b.card(&mut d, at, cell, ramp, lev, (0, 2, 0));
@@ -1712,7 +1712,7 @@ impl Canvas<'_> {
                         _ => &c.thistle,
                     };
                     let cell = one(d, of);
-                    let at = [x + bell(d, 0.3), 0.0, z + bell(d, 0.2)];
+                    let at = [x + gauss(d, 0.3), 0.0, z + gauss(d, 0.2)];
                     b.card(d, at, cell, t.grass, 0.0, (0, 1, 0));
                 }
             }
@@ -1748,7 +1748,7 @@ impl Canvas<'_> {
                 for _ in 0..8 + (d.unit() * 18.0) as usize {
                     let of = if d.unit() < 0.8 { &c.tall } else { &c.thistle };
                     let cell = one(d, of);
-                    let at = [x + bell(d, 0.42), 0.0, z + bell(d, 0.26)];
+                    let at = [x + gauss(d, 0.42), 0.0, z + gauss(d, 0.26)];
                     let ramp = if d.unit() < 0.35 { t.stubble } else { t.grass };
                     let lev = d.range(-0.6, 1.0);
                     b.card(d, at, cell, ramp, lev, (0, 3, 0));

@@ -46,7 +46,7 @@
   ],
   "events": [
     { "key": "novice", "side": true, "name": "act1/novice_g", "text": "act1/lead_him", "place": "yard", "radius": 2.4, "keep": 9999, "story": true, "loot": 1, "gold": 20, "lead": { "foe": "novice_free", "to": "chapel", "near": 8 } },
-    { "key": "loud", "side": true, "name": "act1/loud", "text": "act1/loud_do", "place": "vault", "radius": 5, "toll": 1, "keep": 9999, "story": true, "gives": "boots", "gold": 30 }
+    { "key": "loud", "side": true, "name": "act1/loud", "text": "act1/loud_do", "place": "vault", "radius": 5, "pour": 1, "keep": 9999, "story": true, "gives": "boots", "gold": 30 }
   ],
   "people": [
     { "who": "osk", "place": "lych", "by": [-2, -4], "yaw": 40, "says": [ { "text": "act1/osk_graves" }, { "text": "act1/osk_fell", "fallen": true } ] }

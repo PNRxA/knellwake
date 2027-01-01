@@ -396,23 +396,23 @@ place("novice_cells",["crypt","yard"],15,{"fire":[8,6],"fight":[[0,4,6]],"event"
 place("choir",["crypt","landmark"],19,{"fire":[13,9],"fight":[[0,-2,8]],"event":[[0,-10]],"find":[[-13,8]]},
   props=[prop("choir_stall",-9,-7,.7,90,[1.2,0],True),prop("choir_stall",-9,0,.7,90,[1.2,0],True),prop("choir_stall",9,-7,.7,-90,[1.2,0],True),prop("choir_stall",9,0,.7,-90,[1.2,0],True),brazier(-5,-13),brazier(5,-13)]+pillars([-14,14],[-10,4]),
   walls=[(-9,-15,9,-15,1.2)],ground=[("flagstone",{"circle":[0,-3,14]})],lights=[(-9,-9.4,8),(9,-9.4,8),(0,-14,9)])
-place("belfry_stair",["crypt","end"],15,{"fire":[-7,6],"fight":[[1,4,7]],"exit":[[0,-9,1.6],[10.6,-1,1.4]],"event":[[0,-3]],"find":[[-10,-5]]},
+place("kitchen_stair",["crypt","end"],15,{"fire":[-7,6],"fight":[[1,4,7]],"exit":[[0,-9,1.6],[10.6,-1,1.4]],"event":[[0,-3]],"find":[[-10,-5]]},
   walls=[(-13,-10,-3,-10,1.3),(3,-10,13,-10,1.3)],props=[brazier(-5,-8),brazier(5,-8),prop("rope_lift",11,2.4,.6)]+pillars([-7,6],[1]),
   ground=[("flagstone",{"circle":[0,-2,13]})],lights=[(-3,-9,8),(3,-9,8)])
 # ---- The belfry court ---------------------------------------------------------------------------------
-place("bell_foot",["bells","start"],14,{"start":[0,6],"fire":[-7,4],"exit":[[0,11,1.5]],"fight":[[0,-4,6]],"event":[[0,0]],"find":[[9,3]]},
+place("spit_foot",["tables","start"],14,{"start":[0,6],"fire":[-7,4],"exit":[[0,11,1.5]],"fight":[[0,-4,6]],"event":[[0,0]],"find":[[9,3]]},
   props=[column(-6,8),column(6,8),lantern(-3,8.6),lantern(3,8.6,180),statue(-9,-6),statue(9,-6,True)],ground=[("flagstone",{"circle":[0,2,13]})],features={"puddles":[[2,-2,2,.6]]})
 def frame(key,extra=(),**k):
-    place(key,["bells","frame"],16,{"fire":[8,9],"fight":[[0,4,7]],"event":[[0,-3]],"find":[[-11,-6]]},
+    place(key,["tables","frame"],16,{"fire":[8,9],"fight":[[0,4,7]],"event":[[0,-3]],"find":[[-11,-6]]},
       props=[prop("bell_frame",0,-6,1.2)]+list(extra),ground=[("flagstone",{"circle":[0,-3,10]})],lights=[(-3,-7,7),(3,-7,7)],**k)
-frame("frame_west",[statue(-8,2),grave(8,-4,1),grave(9,0,2),cart(-7,8,20)])
-frame("frame_mid",[column(-7,-1),column(7,-1),column(-7,6),column(7,6)],features={"puddles":[[0,1,2.4,.7]]})
-frame("frame_east",[tomb(8,1,80),tomb(-8,1,100),tree(10,-7,True)])
-place("scaffold",["bells","yard"],15,{"fire":[0,10],"fight":[[0,3,7]],"event":[[0,0]],"find":[[10,-8]]},
+frame("trestle_west",[statue(-8,2),grave(8,-4,1),grave(9,0,2),cart(-7,8,20)])
+frame("trestle_mid",[column(-7,-1),column(7,-1),column(-7,6),column(7,6)],features={"puddles":[[0,1,2.4,.7]]})
+frame("trestle_east",[tomb(8,1,80),tomb(-8,1,100),tree(10,-7,True)])
+place("scaffold",["tables","yard"],15,{"fire":[0,10],"fight":[[0,3,7]],"event":[[0,0]],"find":[[10,-8]]},
   props=[prop("scaffold",-7,-6,1,0,[2,0],True),prop("scaffold",6,-7,1,0,[2,0],True),barrel(9,2),cart(-8,4,-30),lantern(0,-4)],ground=[("cobble",{"circle":[0,0,13]})])
-place("ringers_yard",["bells","yard"],15,{"fire":[8,8],"fight":[[-1,3,7]],"event":[[-5,-6]],"find":[[9,-7]]},
+place("ringers_yard",["tables","yard"],15,{"fire":[8,8],"fight":[[-1,3,7]],"event":[[-5,-6]],"find":[[9,-7]]},
   walls=[(-10,-9,2,-9,1),(-10,-9,-10,0,1)],props=[prop("pallet",-8,-7,.5,0,[.7,0],True),table_(-3,-5),lantern(0,-7),well(7,-1)],ground=[("cobble",{"circle":[0,0,13]})])
-place("fallen_bell",["bells","landmark"],16,{"fire":[-9,8],"fight":[[3,5,7]],"event":[[0,-7]],"find":[[10,-8]]},
+place("fallen_bell",["tables","landmark"],16,{"fire":[-9,8],"fight":[[3,5,7]],"event":[[0,-7]],"find":[[10,-8]]},
   props=[prop("greatbell",0,-2,1.35),column(-8,-6),column(8,-6),lantern(-4,3)],ground=[("flagstone",{"circle":[0,-2,8]}),("earth",{"circle":[0,0,13]})],art=[["bones",4,1]])
 def old_court():
     here=__file__.rsplit("/",1)[0]
@@ -421,7 +421,7 @@ def old_court():
     m=lambda x,z:[round(x-mx,2),round(z-mz,2)]
     court=lambda x,z: z<-27
     off=lambda v:[round(v[0]-mx,2),round(v[1]-mz,2)]+list(v[2:])
-    P.append({"key":"court","tags":["bells","shut"],"ground":"open","mirror":False,"land":17,
+    P.append({"key":"court","tags":["tables","shut"],"ground":"open","mirror":False,"land":17,
       "spots":{"fire":[0,12],"fight":[[0,0,11]],"exit":[m(63,-50)+[1.6]],"event":[[0,0]],"find":[[-11,8]]},
       "area":{"props":[dict(p,at=m(*p["at"])) for p in a["props"] if court(*p["at"]) and abs(p["at"][0]-mx)<12]},
       "art":{"courts":[dict(c,rect=m(*c["rect"][:2])+m(*c["rect"][2:])) for c in looks["courts"] if c.get("id")=="court"],

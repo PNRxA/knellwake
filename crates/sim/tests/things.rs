@@ -119,9 +119,9 @@ fn at(t: &Table, id: EnemyId) -> V2 {
     all.iter().find(|f| f.id == id).map_or(V2::ZERO, |f| f.pos)
 }
 
-/// Harmless, until a bell rings: then they run away from it, over whoever stands there.
+/// Harmless, until somebody pours: then they run away from it, over whoever stands there.
 #[test]
-fn cattle_run_away_from_a_bell() {
+fn cattle_run_away_from_a_pouring() {
     let mut t = field(r#""groups": []"#);
     let cow = t.world.put(99, "strawbeast", v2(30.0, 0.0)).unwrap();
     let foe = t.world.put(99, "penitent", v2(37.0, 0.0)).unwrap();
@@ -132,7 +132,7 @@ fn cattle_run_away_from_a_bell() {
     let me = from - v2(4.0, 0.0);
     t.world.handle(
         PlayerId(0),
-        ClientMsg::Toll {
+        ClientMsg::Pour {
             pos: me.into(),
             radius: 40,
             damage: 1,
@@ -226,7 +226,7 @@ fn a_weathercock_lives_by_the_wind() {
     assert!(at(&t, cock).x > 37.9, "{:?}", at(&t, cock));
 }
 
-/// The inn's own cattle follow; a bell frightens them, and one fetches them again.
+/// The inn's own cattle follow; a Pouring frightens them, and one fetches them again.
 #[test]
 fn whoever_is_led_can_be_frightened_and_fetched() {
     let mut t = field(
@@ -240,14 +240,14 @@ fn whoever_is_led_can_be_frightened_and_fetched() {
     t.run(2.0, |_| false);
     let was = cow(&t).unwrap();
     assert!(was.x > 14.0, "it follows: {was:?}");
-    let toll = ClientMsg::Toll {
+    let pour = ClientMsg::Pour {
         pos: v2(18.0, 0.0).into(),
         radius: 40,
         damage: 1,
         crack: 1,
         small: false,
     };
-    t.world.handle(PlayerId(0), toll);
+    t.world.handle(PlayerId(0), pour);
     t.run(3.0, |_| false);
     let now = cow(&t).unwrap();
     assert!(now.x < was.x - 6.0, "{was:?} {now:?}");

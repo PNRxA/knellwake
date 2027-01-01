@@ -245,7 +245,7 @@ pub fn bots(c: &Arc<Content>, area: u8, party: Party, seed: u64, most: f32) -> T
         p.bot.explore = true;
         p.bot.thorough = thorough;
         p.bot.lapse = 0.25;
-        p.bot.branch = Some([Branch::Blade, Branch::Bell, Branch::Rose][(i + seed as usize) % 3]);
+        p.bot.branch = Some([Branch::Blade, Branch::Bowl, Branch::Rose][(i + seed as usize) % 3]);
         // What one has found by then.
         let n = if level == 1 {
             0

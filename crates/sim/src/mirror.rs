@@ -886,7 +886,7 @@ impl Mirror {
         all.into_iter().map(|p| (p, says(p))).collect()
     }
 
-    /// How fast a bell fills by itself here: from 0 to 100 each second.
+    /// How fast a bowl fills by itself here: from 0 to 100 each second.
     pub fn hum(&self, c: &Content, at: V2) -> f32 {
         let hums = c.area(self.area.area).into_iter().flat_map(|a| &a.def.hums);
         let near = hums.filter(|h| h.at.dist(at) < h.radius && !self.any_done(c, &h.until));

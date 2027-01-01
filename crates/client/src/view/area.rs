@@ -390,7 +390,7 @@ pub struct Area {
     /// where a brook can stand over its ford: x0 z0 x1 z1
     spill: Option<[f32; 4]>,
     /// how many candles burn on the hearse in the gatehouse
-    pub bells: u8,
+    pub tables: u8,
     /// what comes and goes with the steps of mending
     grown: Vec<(Gd<MeshInstance3D>, u8, u8)>,
     hens: Vec<Hen>,
@@ -491,7 +491,7 @@ impl Area {
             h.here = steps >= h.from;
         }
     }
-    /// One candle for every place that has its bells back; the room grows brighter with each.
+    /// One candle for every place that has its table laid again; the room grows brighter with each.
     fn hearse(&self, fx: &mut Fx, beat: f32) {
         // x and height of the wicks, as in `hearse` of homeprops.py, in the order in which they are lit
         const WICKS: [(f32, f32); 8] = [
@@ -504,7 +504,7 @@ impl Area {
             (0.34, 1.29),
             (0.0, 1.29),
         ];
-        let lit = usize::from(self.bells).min(WICKS.len());
+        let lit = usize::from(self.tables).min(WICKS.len());
         let fire = fx.ramp_fire();
         for h in self.desc.place.iter().filter(|m| m.0 == "hearse") {
             for (i, (x, y)) in WICKS.iter().take(lit).enumerate() {
@@ -894,7 +894,7 @@ impl Area {
             gust: Vector4::ZERO,
             sea,
             spill,
-            bells: 0,
+            tables: 0,
             fallen: vec![],
             pieces,
             grown,
@@ -1167,7 +1167,7 @@ impl Area {
         for (i, w) in self.desc.wicks.iter().enumerate() {
             if near(w.0, w.2, 1.0) {
                 let y = w.1 + [0.16, 0.27, 0.40][usize::from(w.3.min(2))];
-                // A peal goes through the candles: they duck, and flare up behind it.
+                // A Feast goes through the candles: they duck, and flare up behind it.
                 let (lean, push) = fx.swept(V3::new(w.0, 0.0, w.2));
                 fx.flame(
                     V3::new(w.0, y - 0.02, w.2) + push * 0.12,

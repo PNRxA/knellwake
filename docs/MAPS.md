@@ -65,7 +65,7 @@ How dangerous it is: the part of their health a bot loses for each pack that ove
 | `cloister` 2 | 220 x 196 | 225 | 509 | 16 % | 10 to 22 |
 | `scriptorium` 4 | 180 x 150 | 223 | 378 | 19 % | 10 to 16 |
 | `undercroft` 3 | 196 x 164 | 219 | 406 | 21 % | 9 to 18 |
-| `belfry_court` 1 | 180 x 176 | 248 | 413 | 23 % | 11 to 18 |
+| `high_table` 1 | 180 x 176 | 248 | 413 | 23 % | 11 to 18 |
 
 **The maps of act 2**, measured in the same way.
 

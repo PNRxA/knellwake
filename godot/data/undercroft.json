@@ -49,12 +49,12 @@
     {"gold":20,"keep":9999,"key":"lantern","lead":{"ahead":true,"foe":"grey_cloak","near":11,"to":[42,122]},"name":"act1/lantern","points":[[21,26]],"radius":2.4,"story":true,"text":"act1/lantern_do"},
     {"choose":2,"gives":"charm","gold":25,"keep":9999,"key":"wat","name":"act1/wat","options":["act1/wat_end","act1/wat_leave"],"points":[[102,19]],"radius":2.4,"side":true,"story":true,"text":"act1/wat_do"},
     {"gold":35,"keep":9999,"key":"novice","lead":{"foe":"novice_free","near":8,"to":[142,44]},"loot":1,"name":"act1/novice_4","points":[[32,66]],"radius":2.4,"side":true,"story":true,"text":"act1/lead_him"},
-    {"gold":25,"hold":0.3,"keep":9999,"key":"rope","loot":1,"name":"act1/rope","points":[[160,128],[100,94],[66,62],[42,122]],"radius":1.6,"side":true,"story":true,"text":"act1/rope_do"}
+    {"gold":25,"hold":0.3,"keep":9999,"key":"hoist","loot":1,"name":"act1/hoist","points":[[160,128],[100,94],[66,62],[42,122]],"radius":1.6,"side":true,"story":true,"text":"act1/hoist_do"}
   ],
   "exits": [
     {"after":[],"arrive":[156,19.5],"at":[24,14,1.5],"door":[21.8,10.4,26.2,10.4,0.8],"to":"scriptorium"},
-    {"after":["choirmaster","last","lantern"],"arrive":[98,160],"at":[172,15,1.6],"door":[169.2,14,174.8,14,0.8],"to":"belfry_court"},
-    {"after":["rope"],"arrive":[8,3],"at":[182.6,23,1.4],"to":"gatehouse"}
+    {"after":["choirmaster","last","lantern"],"arrive":[98,160],"at":[172,15,1.6],"door":[169.2,14,174.8,14,0.8],"to":"high_table"},
+    {"after":["hoist"],"arrive":[8,3],"at":[182.6,23,1.4],"to":"gatehouse"}
   ],
   "finds": [
     {"at":[69,9],"kind":"chest"},

@@ -27,7 +27,7 @@ const FILES: [&str; 33] = [
     include_str!("../../../godot/data/cloister.json"),
     include_str!("../../../godot/data/scriptorium.json"),
     include_str!("../../../godot/data/undercroft.json"),
-    include_str!("../../../godot/data/belfry_court.json"),
+    include_str!("../../../godot/data/high_table.json"),
     include_str!("../../../godot/data/drove_road.json"),
     include_str!("../../../godot/data/rowan_inn.json"),
     include_str!("../../../godot/data/root_cellar.json"),
@@ -151,7 +151,7 @@ pub struct FoeDef {
     /// gone it is off balance.
     pub warded: Option<f32>,
     /// A hole in the ground: blows do nothing, but whoever stands in it for so long closes it, and
-    /// so does a Toll.
+    /// so does a Pouring.
     #[serde(default)]
     pub closes: f32,
     /// Something that goes round it all the time while it is on its feet.
@@ -166,7 +166,7 @@ pub struct FoeDef {
     pub relic: bool,
     /// Whom it sees grows a crust ([`GazeDef`]).
     pub gaze: Option<GazeDef>,
-    /// Hangs over the water while it is high, out of reach. A Toll brings it down.
+    /// Hangs over the water while it is high, out of reach. A Pouring brings it down.
     #[serde(default)]
     pub aloft: bool,
     /// Always below: nothing reaches it but when it is off balance.
@@ -181,7 +181,7 @@ pub struct FoeDef {
     /// After so many attacks it lies there for so many seconds.
     pub tires: Option<(u8, f32)>,
     /// It weighs what it takes from those it strikes ([`AttackDef::takes`]). When its scales are full
-    /// it does this attack: it counts. A good blow or a Toll meanwhile, and everything spills.
+    /// it does this attack: it counts. A good blow or a Pouring meanwhile, and everything spills.
     pub counts: Option<String>,
     /// Its armour is arms, made of those who fall beside it.
     pub arms: Option<ArmsDef>,
@@ -212,8 +212,8 @@ pub struct FoeDef {
 pub struct Fame {
     /// Stands under the name.
     pub title: String,
-    /// Holds one of the bells, and has a piece of its own. The others are lesser bosses.
-    pub bell: bool,
+    /// Holds one of the cups, and has a piece of its own. The others are lesser bosses.
+    pub cup: bool,
     /// A lesser one with a piece of its own all the same: its name in the audio manifest.
     pub piece: Option<String>,
     /// The large line and the small one.
@@ -235,9 +235,9 @@ impl FoeDef {
         !self.phases.is_empty()
     }
 
-    /// Holds a bell.
-    pub fn has_bell(&self) -> bool {
-        self.fame.as_ref().is_some_and(|f| f.bell)
+    /// Holds one of the cups.
+    pub fn has_cup(&self) -> bool {
+        self.fame.as_ref().is_some_and(|f| f.cup)
     }
 
     /// What the check of the content says about its fame, if something is missing.
@@ -283,18 +283,18 @@ pub struct BeatDef {
     /// The attacks that are the sign for a beat, one after the other; each lands on its beat. A call
     /// that has nobody left to call is left out, for the first of them.
     pub signs: Vec<String>,
-    /// Seconds of silence after a Toll into the sign, and the part of their health the others lose.
+    /// Seconds of silence after a Pouring into the sign, and the part of their health the others lose.
     pub hushed: f32,
     pub part: f32,
 }
 
-/// A Toll, a fire or somebody who drives it (`Strike::Drive`) makes it do its `attack` straight away
+/// A Pouring, a fire or somebody who drives it (`Strike::Drive`) makes it do its `attack` straight away
 /// from there: the same for friend and foe.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StartleDef {
     pub attack: String,
-    /// It hears a Toll from so far, and is afraid of a fire as near as this.
+    /// It hears a Pouring from so far, and is afraid of a fire as near as this.
     pub hears: f32,
     pub fire: f32,
 }
@@ -497,7 +497,7 @@ pub struct AttackDef {
     pub weight: f32,
     /// Goes on without a pause into the attack with this key.
     pub then: Option<String>,
-    /// Blows alone don't interrupt it, only a Toll.
+    /// Blows alone don't interrupt it, only a Pouring.
     #[serde(default)]
     pub firm: bool,
     /// Danger that stays where it came down (a dash: all along its way).
@@ -809,7 +809,7 @@ pub struct HeroDef {
     /// Those in the four slots, as they are with their variants, the tree and what is worn. Only in the kit of a hero.
     #[serde(skip)]
     pub skills: Vec<AttackDef>,
-    pub toll: TollDef,
+    pub pour: PourDef,
     /// Seconds beside a friend until they are up.
     pub lift: f32,
     /// How fast that is with one, two or three who help.
@@ -846,18 +846,18 @@ impl Dodge {
 
 #[derive(Debug, Clone, Copy, Deserialize)]
 #[serde(deny_unknown_fields)]
-pub struct TollDef {
+pub struct PourDef {
     pub radius: f32,
     pub damage: f32,
     /// Armour it takes away.
     pub crack: f32,
-    /// Two tolls within so many seconds and metres are a peal.
-    pub peal_secs: f32,
-    pub peal_apart: f32,
-    pub peal_radius: f32,
-    /// What a peal does compared with a toll.
-    pub peal_times: f32,
-    /// Charge of the bell for each blow that lands, and for each blow taken. Full at 100.
+    /// Two pourings within so many seconds and metres are a Feast.
+    pub feast_secs: f32,
+    pub feast_apart: f32,
+    pub feast_radius: f32,
+    /// What a Feast does compared with a Pouring.
+    pub feast_times: f32,
+    /// Charge of the bowl for each blow that lands, and for each blow taken. Full at 100.
     pub charge_hit: f32,
     pub charge_hurt: f32,
 }
@@ -960,15 +960,15 @@ pub enum Stat {
     Haste,
     /// Percent.
     Crit,
-    /// Percent more charge for the bell.
-    Bell,
+    /// Percent more charge for the bowl.
+    Bowl,
     /// Health for each blow that lands.
     Leech,
     /// Percent more health.
     Vigour,
     /// Percent more gold.
     Greed,
-    /// How much more than one Toll the bell can hold, in percent.
+    /// How much more than one Pouring the bowl can hold, in percent.
     Throat,
 }
 
@@ -1167,7 +1167,7 @@ pub struct PersonDef {
 #[serde(deny_unknown_fields)]
 pub struct SayDef {
     pub text: String,
-    /// What to press, as a text with `{toll}` and the like in it.
+    /// What to press, as a text with `{pour}` and the like in it.
     #[serde(default)]
     pub hint: String,
     #[serde(default)]
@@ -1193,7 +1193,7 @@ pub(crate) fn answer(key: &str) -> (&str, Option<u8>) {
     }
 }
 
-/// Fills the bells of all who are near.
+/// Fills the bowls of all who are near.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct HumDef {
@@ -1314,9 +1314,9 @@ pub struct EventDef {
     /// Seconds for one player to fill a point by standing there; more are faster.
     #[serde(default)]
     pub hold: f32,
-    /// Filled by Tolls instead, by this part each. A peal fills it.
+    /// Filled by Pourings instead, by this part each. A Feast fills it.
     #[serde(default)]
-    pub toll: f32,
+    pub pour: f32,
     /// A full point stays full for so long; one that is not empties in that time.
     pub keep: f32,
     /// Only while the ground there is dry.
@@ -1417,7 +1417,7 @@ pub struct LeadDef {
     /// It knows the way itself, and waits for those who follow. Else it stays behind them.
     #[serde(default)]
     pub ahead: bool,
-    /// A Toll near it frightens it: it runs so many metres away from there, and has to be fetched.
+    /// A Pouring near it frightens it: it runs so many metres away from there, and has to be fetched.
     #[serde(default)]
     pub bolts: f32,
 }
@@ -1538,9 +1538,9 @@ pub struct Spawn {
 pub enum Burden {
     /// Each of its attacks falls a second time on the same place, a moment later.
     Echoing = 1,
-    /// While it stands, blows throw nobody near it off balance; but a Toll that reaches it does,
+    /// While it stands, blows throw nobody near it off balance; but a Pouring that reaches it does,
     /// all of them.
-    Bellbound = 2,
+    Gorged = 2,
     /// Leaves a candle; if nobody snuffs it, it stands up again.
     Candlebound = 3,
 }
@@ -1988,7 +1988,7 @@ impl Content {
                     + u8::from(e.outrun.is_some())
                     + u8::from(e.defend > 0.0)
                     + u8::from(e.choose > 0)
-                    + u8::from(e.hold > 0.0 || e.toll > 0.0);
+                    + u8::from(e.hold > 0.0 || e.pour > 0.0);
                 ensure(kinds == 1, format!("{k}: is one thing to do, not {kinds}"))?;
             }
             // (Whatever looks like a key is one.)

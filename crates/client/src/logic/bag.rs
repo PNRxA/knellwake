@@ -37,11 +37,11 @@ pub fn stat_name(s: Stat) -> (&'static str, bool) {
         Stat::Speed => ("speed", true),
         Stat::Haste => ("shorter cooldowns", true),
         Stat::Crit => ("chance of a critical blow", true),
-        Stat::Bell => ("charge for the bell", true),
+        Stat::Bowl => ("fills the bowl", true),
         Stat::Leech => ("health for each blow", false),
         Stat::Vigour => ("health", true),
         Stat::Greed => ("gold", true),
-        Stat::Throat => ("room in the bell", true),
+        Stat::Throat => ("room in the bowl", true),
     }
 }
 
@@ -385,7 +385,7 @@ mod tests {
             Stat::Speed,
             Stat::Haste,
             Stat::Crit,
-            Stat::Bell,
+            Stat::Bowl,
             Stat::Leech,
             Stat::Vigour,
             Stat::Greed,

@@ -223,6 +223,31 @@ mod tests {
         std::fs::remove_dir_all(dir).ok();
     }
 
+    /// The button that empties the bowl had another name once. Whoever had set it finds it where it was, and with its new name afterwards.
+    #[test]
+    fn the_button_of_the_bowl_is_kept_under_its_old_name() {
+        use super::super::buttons::{Action, Button};
+        let dir = files::scratch("settings-pour");
+        let mut old = serde_json::from_str::<serde_json::Value>(include_str!(
+            "../../tests/saves/settings-v1.json"
+        ))
+        .unwrap();
+        old["keys"]["desk"]["toll"] = serde_json::json!({ "key": 82 });
+        old["keys"]["pad"]["toll"] = serde_json::json!({ "pad": 14 });
+        std::fs::write(path(&dir), old.to_string()).unwrap();
+        for _ in 0..2 {
+            let s = Settings::load(&dir);
+            assert_eq!(s.keys.of(Action::Pour, false), Some(Button::Key(82)));
+            assert_eq!(s.keys.of(Action::Pour, true), Some(Button::Pad(14)));
+            // (And nothing else is lost by it.)
+            assert_eq!((s.master, s.quality), (0.55, 1));
+            s.store(&dir).unwrap();
+        }
+        let now = std::fs::read_to_string(path(&dir)).unwrap();
+        assert!(now.contains("\"pour\"") && !now.contains("\"toll\""));
+        std::fs::remove_dir_all(dir).ok();
+    }
+
     #[test]
     fn texts_grow_only_where_there_is_room() {
         let s = |ui| Settings {

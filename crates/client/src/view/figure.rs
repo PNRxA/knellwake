@@ -110,7 +110,7 @@ pub enum Kind {
     /// eleven of them (`posed`: twelve), only to be seen in the water
     Children,
     // later in the cloister (beast/choir.rs)
-    /// runs and rings a bell, never strikes
+    /// runs and gives the alarm, never strikes
     Novice,
     /// walks on two spades that have become its hands
     Delver,
@@ -118,7 +118,7 @@ pub enum Kind {
     OpenGrave,
     /// bent over the desk at its belly, pages round it
     Scrivener,
-    /// a cope like a bell; `Figure::swing` is where his censer is
+    /// a cope as wide as a tent; `Figure::swing` is where his censer is
     Thurifer,
     /// one of three who sing; the ring over its head says that it does
     Chorister,
@@ -148,7 +148,7 @@ pub enum Kind {
     Drover,
     /// cattle of plaited straw
     StrawBeast,
-    /// one of the three that belong to the inn: a red ribbon, a bell
+    /// one of the three that belong to the inn: a red ribbon
     RibbonCow,
     /// Jory's mother, the twin of that ribbon in her hair
     MumPell,
@@ -1283,6 +1283,8 @@ impl Figure {
                 pose.grip = Some(grip() * V3::new(0.0, -0.18, 0.0));
                 pose.grip_axis = grip().basis.col_b();
                 if matches!(kind, Kind::Warden(_)) {
+                    hold("bowl", Bone::Hips, Transform3D::IDENTITY);
+                    hold("bowl_full", Bone::Hips, Transform3D::IDENTITY);
                     hold("flask", Bone::HandL, sip::grip());
                 }
             }
@@ -1460,7 +1462,7 @@ impl Figure {
             tone(r.skind, 0.7),
             tone(r.skind, -0.6),
         ][usize::from(o.skin.min(4))];
-        // worn, kept, hallowed, ringing (it glows like the bell's own light), relic (like embers)
+        // worn, kept, hallowed, ringing (it glows like what is in the bowl), relic (like embers)
         let trim = |rarity: u8| {
             f32::from([r.bronze, r.steel, r.gold, r.soul, r.ember][usize::from(rarity.min(4))])
         };
@@ -2339,7 +2341,25 @@ impl Figure {
                 g.set_global_transform(self.shown);
             }
         }
-        for h in self.held.iter_mut().filter(|_| self.beast.is_none()) {
+        let shut = self.dead || self.burdened || !self.visible;
+        let bowl = matches!(self.kind, Kind::Warden(_)).then(|| self.bowl());
+        for (i, h) in self
+            .held
+            .iter_mut()
+            .enumerate()
+            .filter(|_| self.beast.is_none())
+        {
+            if let (Some((x, full)), 1 | 2) = (bowl, i) {
+                // (the bowl and what is in it: one of the two is seen)
+                let on = !shut && full == (i == 2);
+                h.node.set_visible(on);
+                h.node.set_global_transform(self.shown * x);
+                if let Some(g) = &mut h.through {
+                    g.set_visible(on);
+                    g.set_global_transform(self.shown * x);
+                }
+                continue;
+            }
             let b = self.gs[h.bone as usize];
             let x = if h.upright {
                 Transform3D::new(h.xf.basis, b.origin + h.xf.origin)
@@ -2709,6 +2729,43 @@ fn charred(name: &str) -> Option<&'static str> {
         "oh_leg_l" => "oh_leg_l_lit",
         _ => return None,
     })
+}
+
+impl Figure {
+    /// Where the bowl of a warden is, before the figure is put into the world, and whether it is full: at the belt, mouth to the body;
+    /// for the Pouring in the left hand, level until the blow and then tipped over.
+    fn bowl(&self) -> (Transform3D, bool) {
+        let (act, t) = phase(self.act);
+        let hips = self.gs[Bone::Hips as usize];
+        let rest = self.assets.lib.rest_g[Bone::Hips as usize];
+        let left = self.assets.lib.rest_g[Bone::HandL as usize]
+            .origin
+            .x
+            .signum();
+        let at = rest.origin + V3::new(left * 0.215, -0.02, 0.10);
+        let turn = Basis::from_axis_angle(V3::BACK, left * 74.0 * DEG)
+            * Basis::from_scale(V3::splat(0.78));
+        let belt = hips * rest.affine_inverse() * Transform3D::new(turn, at);
+        if act != Some(Act::Pour) || !(0.2..1.68).contains(&t) {
+            return (belt, false);
+        }
+        let hand = self.gs[Bone::HandL as usize].origin;
+        let tip = smooth(0.92, 1.10, t) * (1.0 - smooth(1.50, 1.66, t));
+        let b = Basis::from_axis_angle(V3::RIGHT, 118.0 * DEG * tip)
+            * Basis::from_scale(V3::splat(1.25));
+        let at = hand + V3::new(0.0, 0.10, 0.09);
+        (Transform3D::new(b, at), t < 1.12)
+    }
+
+    /// The lip of the bowl while something runs out of it.
+    pub fn pours(&self) -> Option<V3> {
+        let (act, t) = phase(self.act);
+        let on = act == Some(Act::Pour) && (1.0..1.44).contains(&t) && self.visible;
+        on.then(|| {
+            let hand = self.gs[Bone::HandL as usize].origin;
+            self.shown * (hand + V3::new(0.0, 0.03, 0.26))
+        })
+    }
 }
 
 /// 0..1 the warning, then seconds after the blow.

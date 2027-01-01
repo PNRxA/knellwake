@@ -32,7 +32,7 @@ Three people travel with you and live in each safe place: **Tamsin Vane**, smith
 | 4 `cloister`, 4 | H (exists; its last court goes to 7) | garth, round ossuary, refectory, bell walk | 7: as now, **Candler** in the refectory; mini-boss *The Heap* in the ossuary; event *The Mute Bell* |
 | 5 `scriptorium`, 5 | P | tall shelves, lanes 3 m wide, lamps, a wall of books that falls | 6: **Scrivener** alone; Scrivener and Gaunts in a lane; two Candlers across a gallery; Mourners between shelves, lamps out; Scriveners on both ends; Pallbearer in a lane with a Scrivener behind him |
 | 6 `undercroft`, 6 | P | vaults, pillars, dark: one sees as far as one's light; water ankle-deep; side place *the wine cellar* | 7: **Thurifer** alone; Thurifer and Gaunts; three **Choristers** and Gaunts who will not die; Penitents in the dark; Delvers under the choir; Thurifer between Choristers; mini-boss *The Choirmaster* |
-| 7 `belfry_court`, 8 | H (the present court with a stair and a forecourt) | wet slabs, three bell frames, masonry that falls | 4: Pallbearers on the stair; everything the act has, twice, with a rest between; the Wheelbearer |
+| 7 `high_table`, 8 | H (the present court with a stair and a forecourt) | wet slabs, three bell frames, masonry that falls | 4: Pallbearers on the stair; everything the act has, twice, with a rest between; the Wheelbearer |
 
 **Steps**
 1. *Light* three wayside shrines, so that Osk finds the way through the rain. (`lych_lane`)
@@ -141,7 +141,7 @@ times and it comes along; it barks before anything that is hidden.
 
 ## Where the first release ends
 
-Old Harrow lies down, and the **second clapper** lies in the stubble where he stood: taking it up is the last step (`threshing_hill/clapper`), and it is kept. Behind him the way down to the sea is shut by a hurdle, and Brother Osk stands in front of it: *"The road to the sea goes down there. At the moment it is full of fog, and the fog is full of road."* One can go on playing acts 1 and 2, and the second night is open.
+Old Harrow lies down, and the **second clapper** lies in the stubble where he stood: taking it up is the last step (`threshing_hill/cup`), and it is kept. Behind him the way down to the sea is shut by a hurdle, and Brother Osk stands in front of it: *"The road to the sea goes down there. At the moment it is full of fog, and the fog is full of road."* One can go on playing acts 1 and 2, and the second night is open.
 With the update the hurdle is open for whoever has beaten Old Harrow, also with a character saved before, and Osk is gone from there. The switch is one word, see `CONTENT.md`, "Acts".
 
 ## The end of act 3

@@ -7,10 +7,10 @@ use std::collections::{BTreeMap, BTreeSet};
 use serde::{Deserialize, Serialize};
 
 macro_rules! actions {
-    ($($name:ident $label:literal),* $(,)?) => {
+    ($($(#[$m:meta])* $name:ident $label:literal),* $(,)?) => {
         #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
         #[serde(rename_all = "snake_case")]
-        pub enum Action { $($name),* }
+        pub enum Action { $($(#[$m])* $name),* }
         impl Action {
             pub const ALL: &[Action] = &[$(Action::$name),*];
             pub fn label(self) -> &'static str {
@@ -22,7 +22,7 @@ macro_rules! actions {
 actions! {
     Up "Walk up", Down "Walk down", Left "Walk left", Right "Walk right",
     Attack "Attack", Skill1 "Skill 1", Skill2 "Skill 2", Skill3 "Skill 3", Skill4 "Skill 4",
-    Dodge "Dodge", Toll "Toll the bell", Drink "Drink from the flask", Use "Take, help, open", Ping "Point at something", Errand "Which errand is shown", Bag "Bag and other tabs", Map "Map", Menu "Menu",
+    Dodge "Dodge", #[serde(alias = "toll")] Pour "Empty the bowl", Drink "Drink from the flask", Use "Take, help, open", Ping "Point at something", Errand "Which errand is shown", Bag "Bag and other tabs", Map "Map", Menu "Menu",
     Yes "Accept a request", No "Refuse a request",
 }
 
@@ -144,7 +144,7 @@ impl Default for Bindings {
                 (A::Skill3, c('2')),
                 (A::Skill4, c('3')),
                 (A::Dodge, Key(key::SPACE)),
-                (A::Toll, c('Q')),
+                (A::Pour, c('Q')),
                 (A::Drink, c('R')),
                 (A::Use, c('E')),
                 (A::Ping, Mouse(3)),
@@ -166,7 +166,7 @@ impl Default for Bindings {
                 (A::Skill3, Pad(9)),
                 (A::Skill4, Axis(5, false)),
                 (A::Dodge, Pad(0)),
-                (A::Toll, Axis(4, false)),
+                (A::Pour, Axis(4, false)),
                 (A::Drink, Pad(7)),
                 (A::Use, Pad(1)),
                 (A::Ping, Pad(8)),
@@ -392,8 +392,8 @@ mod tests {
     fn a_new_button_changes_places_with_the_old_one() {
         let mut b = Bindings::default();
         let (q, e) = (Button::Key('Q' as i32), Button::Key('E' as i32));
-        b.set(Action::Toll, e);
-        assert_eq!(b.of(Action::Toll, false), Some(e));
+        b.set(Action::Pour, e);
+        assert_eq!(b.of(Action::Pour, false), Some(e));
         assert_eq!(b.of(Action::Use, false), Some(q));
         assert_eq!(b.pad, Bindings::default().pad);
         let text = serde_json::to_string(&b).unwrap();
@@ -409,7 +409,7 @@ mod tests {
         let mut old = Bindings::default();
         old.desk.remove(&Action::Drink);
         old.pad.remove(&Action::Drink);
-        old.desk.insert(Action::Toll, Button::Key('R' as i32));
+        old.desk.insert(Action::Pour, Button::Key('R' as i32));
         old.pad.insert(Action::Ping, Button::Pad(7));
         old.complete();
         assert_eq!(old.of(Action::Drink, false), Some(Button::Key('C' as i32)));

@@ -58,7 +58,7 @@
     {"who": "novice_3", "at": [13.6, 5.4], "yaw": 0, "after": ["cloister/novice"], "says": [{"text": "act1/novice_home"}]},
     {"who": "novice_4", "at": [11.2, 6.6], "yaw": 0, "after": ["scriptorium/novice"], "says": [{"text": "act1/novice_home"}]},
     {"who": "novice_5", "at": [12.8, 6.8], "yaw": 0, "after": ["undercroft/novice"], "says": [{"text": "act1/novice_home"}]},
-    {"who": "novice_6", "at": [14.4, 6.6], "yaw": 0, "after": ["belfry_court/novice"], "says": [{"text": "act1/novice_home"}]}
+    {"who": "novice_6", "at": [14.4, 6.6], "yaw": 0, "after": ["high_table/novice"], "says": [{"text": "act1/novice_home"}]}
   ],
   "exits": [
     {"at": [6, 27, 1.5], "to": "lych_lane", "arrive": [66, 20.5], "door": [3.8, 28.1, 8.2, 28.1, 0.6]},

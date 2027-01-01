@@ -28,7 +28,7 @@ const MERCY: f32 = 0.35;
 const CAUGHT: f32 = 0.6;
 const EARLY: f32 = 0.35;
 const FLINCH: f32 = 0.22;
-/// So much of the bell goes with a part of one's gold, and so many times as much gold comes back when
+/// So much of the bowl goes with a part of one's gold, and so many times as much gold comes back when
 /// it is struck out of the scales.
 const TITHE: f32 = 15.0;
 const MORE: f32 = 1.25;
@@ -53,7 +53,7 @@ pub struct Input {
     /// Held down: the button of each slot. (For skills that go on for as long.)
     pub keep: [bool; 4],
     pub dodge: bool,
-    pub toll: bool,
+    pub pour: bool,
     /// Pressed now: a draught from the flask.
     pub drink: bool,
     /// Held down: help the friend next to us.
@@ -137,17 +137,17 @@ pub enum Out {
         at: V2,
         by: String,
     },
-    /// A rule of tree or relic: something bursts here, or a small bell rings.
+    /// A rule of tree or relic: something bursts here, or a little of the bowl splashes.
     Burst {
         at: V2,
         radius: f32,
     },
-    Chime {
+    Splash {
         at: V2,
         radius: f32,
     },
     Dodge,
-    Toll,
+    Pour,
     /// Our blow or our dodge strikes a thing that breaks: `left` blows more, 0: it is broken.
     Smashed {
         thing: u8,
@@ -188,10 +188,10 @@ pub struct Stats {
     pub speed: f32,
     pub haste: f32,
     pub crit: f32,
-    pub bell: f32,
+    pub bowl: f32,
     pub leech: f32,
-    /// How much the bell holds; a Toll takes 100.
-    pub bell_max: f32,
+    /// How much the bowl holds; a Pouring takes 100.
+    pub bowl_max: f32,
     pub greed: f32,
 }
 
@@ -201,7 +201,7 @@ pub(crate) struct Source {
     pub key: String,
     /// 0: the chain, 1-4: a skill.
     pub number: u8,
-    /// How much it counts for bell and leech.
+    /// How much it counts for bowl and leech.
     pub times: f32,
 }
 
@@ -360,7 +360,7 @@ pub struct Hero {
     pub aim: V2,
     pub hp: f32,
     /// 0 to 100.
-    pub bell: f32,
+    pub bowl: f32,
     pub act: HeroAct,
     pub since: f32,
     pub drinks: crate::flask::Drinking,
@@ -403,7 +403,7 @@ pub struct Hero {
 enum Want {
     Skill(usize),
     Dodge,
-    Toll,
+    Pour,
 }
 
 fn needed(c: &Content, level: u8) -> f32 {
@@ -451,7 +451,7 @@ impl Hero {
             face: 0.0,
             aim: V2::ZERO,
             hp: stats.hp,
-            bell: 0.0,
+            bowl: 0.0,
             act: HeroAct::Idle,
             since: 0.0,
             drinks: Default::default(),
@@ -577,7 +577,7 @@ impl Hero {
         for f in finds.filter(|f| f.kind == FindKind::Shrine) {
             if !self.downed && f.at.dist(self.pos) < BLESSES {
                 self.hp = (self.hp + self.stats.hp * 0.5).min(self.stats.hp);
-                self.bell = 100.0f32.max(self.bell);
+                self.bowl = 100.0f32.max(self.bowl);
                 self.boosts.push(Boost::blessing());
             }
         }
@@ -712,7 +712,7 @@ impl Hero {
         }
         self.kit = Arc::new(kit);
         self.powers = Power::of(&self.content, &self.save, rules);
-        self.bell = self.bell.min(self.stats.bell_max);
+        self.bowl = self.bowl.min(self.stats.bowl_max);
         self.hp = self.stats.hp * part;
     }
 
@@ -754,7 +754,7 @@ impl Hero {
         ok
     }
 
-    /// Fires are remembered, and a bell that wants an answer fills ours.
+    /// Fires are remembered, and a table that waits for a Pouring fills ours.
     fn rest(&mut self, dt: f32, m: &Mirror, c: &Content) {
         let Some(area) = c.area(m.area.area) else {
             return;
@@ -771,14 +771,14 @@ impl Hero {
         let calls = |i: usize| {
             let e = &area.def.events[i];
             let near = |p: &V2| p.dist(self.pos) < e.radius + 2.5;
-            e.toll > 0.0 && e.points.iter().any(near) && m.ready(c, i)
+            e.pour > 0.0 && e.points.iter().any(near) && m.ready(c, i)
         };
-        self.bell = self
-            .bell
-            .max((self.bell + m.hum(c, self.pos) * dt).min(100.0));
-        // (Or whoever comes with an empty bell and finds nobody to fight could not go on.)
+        self.bowl = self
+            .bowl
+            .max((self.bowl + m.hum(c, self.pos) * dt).min(100.0));
+        // (Or whoever comes with an empty bowl and finds nobody to fight could not go on.)
         if self.at_ease(m) && (0..area.def.events.len()).any(calls) {
-            self.bell = (self.bell + 14.0 * dt).min(100.0);
+            self.bowl = (self.bowl + 14.0 * dt).min(100.0);
         }
     }
 
@@ -969,7 +969,7 @@ impl Hero {
             since: (self.since * 50.0).min(255.0) as u8,
             hp: self.hp.ceil().max(0.0) as u16,
             hp_max: self.stats.hp as u16,
-            bell: self.bell as u8,
+            bowl: self.bowl as u8,
             way: self.shown_way(),
         }
     }
@@ -987,8 +987,8 @@ impl Hero {
         self.wants = self.wants.filter(|w| w.1 > 0.0);
         let new = if input.dodge {
             Some(Want::Dodge)
-        } else if input.toll {
-            Some(Want::Toll)
+        } else if input.pour {
+            Some(Want::Pour)
         } else {
             input.skill.filter(|s| *s < 4).map(Want::Skill)
         };
@@ -1045,21 +1045,21 @@ impl Hero {
                 out.push(Out::Dodge);
                 self.happens(On::Dodges, "", self.pos, None, out);
             }
-            Some(Want::Toll) if self.bell >= 100.0 && !busy && !sips => {
+            Some(Want::Pour) if self.bowl >= 100.0 && !busy && !sips => {
                 self.wants = None;
-                self.bell -= 100.0;
+                self.bowl -= 100.0;
                 self.blow = None;
-                self.begin(HeroAct::Toll);
-                out.push(Out::Toll);
-                let t = &c.toll;
-                out.push(Out::Send(ClientMsg::Toll {
+                self.begin(HeroAct::Pour);
+                out.push(Out::Pour);
+                let t = &c.pour;
+                out.push(Out::Send(ClientMsg::Pour {
                     pos: self.pos.into(),
                     radius: (t.radius * 8.0) as u8,
                     damage: (t.damage * self.power()).round() as u16,
                     crack: t.crack as u16,
                     small: false,
                 }));
-                self.happens(On::Tolls, "toll", self.pos, None, out);
+                self.happens(On::Pours, "pour", self.pos, None, out);
             }
             Some(Want::Skill(s)) if self.ready(s) && !busy && !flinches && !sips => {
                 self.wants = None;
@@ -1183,7 +1183,7 @@ impl Hero {
                 self.pos = ground.slide(self.pos, by, r, open);
             }
         } else if self.lifting.is_none() {
-            let slow = if self.act == HeroAct::Toll && self.since < 0.35 {
+            let slow = if self.act == HeroAct::Pour && self.since < 0.35 {
                 0.35
             } else {
                 1.0
@@ -1212,7 +1212,7 @@ impl Hero {
                 self.face += turn(self.face, v.angle()) * (dt * 18.0).min(1.0);
             }
             let holds = match self.act {
-                HeroAct::Toll => self.since < 0.5,
+                HeroAct::Pour => self.since < 0.5,
                 HeroAct::Flinch => self.since < FLINCH,
                 _ => false,
             };
@@ -1498,9 +1498,9 @@ impl Hero {
         self.stats.power * (1.0 + self.boosted(|b| b.power))
     }
 
-    /// The bell takes this much more, if it can hold it.
+    /// The bowl takes this much more, if it can hold it.
     pub(crate) fn charge(&mut self, by: f32) {
-        self.bell = (self.bell + by * self.stats.bell).min(self.stats.bell_max);
+        self.bowl = (self.bowl + by * self.stats.bowl).min(self.stats.bowl_max);
     }
 
     /// Hurts an enemy. `source`: `None` for what a rule does, which sets off no other.
@@ -1521,7 +1521,7 @@ impl Hero {
         self.deal(source, damage, crit, stagger, push, enemy, pos, out);
         self.remembers(enemy, damage);
         let Some(s) = source else { return };
-        let charge = self.kit.toll.charge_hit * s.times;
+        let charge = self.kit.pour.charge_hit * s.times;
         self.charge(charge);
         self.fills(self.content.hero.flask.blow * s.times);
         self.hp = (self.hp + self.stats.leech * s.times).min(self.stats.hp);
@@ -1841,11 +1841,11 @@ impl Hero {
                 let gold = (self.save.gold as f32 * part) as u32;
                 self.save.gold -= gold.min(self.save.gold);
                 self.save.weighed = self.save.weighed.saturating_add(gold);
-                self.bell = (self.bell - TITHE).max(0.0);
+                self.bowl = (self.bowl - TITHE).max(0.0);
                 out.push(Out::Send(ClientMsg::Tithe { enemy }));
             }
             self.pos = ground.slide(self.pos, push, c.hero.radius, open);
-            let charge = c.hero.toll.charge_hurt;
+            let charge = c.hero.pour.charge_hurt;
             self.charge(charge);
             self.happens(On::Hurt, "", self.pos, None, out);
             // Light blows don't stop us.
@@ -1905,9 +1905,9 @@ pub fn stats(c: &Content, save: &Save) -> Stats {
         speed: 1.0 + part(Stat::Speed, 0.35),
         haste: part(Stat::Haste, 0.4),
         crit: h.crit[0] + part(Stat::Crit, 0.6),
-        bell: 1.0 + part(Stat::Bell, 1.5),
+        bowl: 1.0 + part(Stat::Bowl, 1.5),
         leech: of(Stat::Leech),
-        bell_max: 100.0 * (1.0 + part(Stat::Throat, 1.0)),
+        bowl_max: 100.0 * (1.0 + part(Stat::Throat, 1.0)),
         greed: 1.0 + part(Stat::Greed, 9.0),
     }
 }

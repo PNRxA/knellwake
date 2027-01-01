@@ -150,7 +150,7 @@ pub struct Mate {
     pub down: bool,
     /// In another area, or not heard of yet.
     pub away: bool,
-    pub bell: bool,
+    pub bowl: bool,
 }
 
 /// A word in the world, at a place.
@@ -167,7 +167,7 @@ pub struct Label {
 pub struct Tip {
     pub name: String,
     pub kind: String,
-    /// colour of the name: 0 plain, 1 rare, 2 of the bells
+    /// colour of the name: 0 plain, 1 rare, 2 brimming
     pub tier: u8,
     pub lines: Vec<(String, bool)>,
     pub flavour: String,
@@ -182,8 +182,8 @@ impl Tip {
             lines: vec![
                 ("38-52 damage".into(), false),
                 ("+14% stagger".into(), true),
-                ("+9 Toll from each heavy blow".into(), true),
-                ("Killing a shield bearer rings the bell".into(), true),
+                ("+9 to the bowl from each heavy blow".into(), true),
+                ("Killing a shield bearer fills the bowl".into(), true),
             ],
             flavour: "It was made to cut ropes.".into(),
             at: Vector2::new(400.0, 60.0),
@@ -202,12 +202,12 @@ struct Number {
 
 pub struct Hud {
     pub health: f32,
-    /// 0..1; full = the bell can be rung
-    pub toll: f32,
+    /// 0..1; full = the bowl can be emptied
+    pub pour: f32,
     /// Health and its most, as numbers.
     pub hp: (i32, i32),
     pub slots: Vec<Slot>,
-    pub bell_key: String,
+    pub bowl_key: String,
     pub flask: Option<super::hud_flask::Shown>,
     pub mates: Vec<Mate>,
     pub labels: Vec<Label>,
@@ -304,10 +304,10 @@ impl Hud {
         let icons: HashMap<String, [f32; 4]> = json(&format!("{GEN}icons.json"))?;
         Ok(Self {
             health: 1.0,
-            toll: 0.0,
+            pour: 0.0,
             hp: (100, 100),
             slots: Vec::new(),
-            bell_key: "Q".into(),
+            bowl_key: "Q".into(),
             flask: None,
             mates: Vec::new(),
             labels: Vec::new(),
@@ -584,7 +584,7 @@ impl Hud {
             self.edges(&mut o, w, h);
             self.pointers(&mut o, view, w, h);
             self.candle(&mut o, h);
-            self.bell_and_skills(&mut o, w, h);
+            self.bowl_and_skills(&mut o, w, h);
             self.friends(&mut o);
             self.words(&mut o, w, h);
         }
@@ -769,8 +769,8 @@ impl Hud {
             if !m.away {
                 self.fill(o, x + 10.0, y + 14.0, hp, 2.0, col(RED, 1.0));
             }
-            if m.bell {
-                self.icon(o, "bell", x + 107.0, y, 1.0, col(0xffffff, 1.0));
+            if m.bowl {
+                self.icon(o, "bowl_small", x + 108.0, y + 2.0, 1.0, col(0xffffff, 1.0));
             }
         }
     }
@@ -964,7 +964,7 @@ impl Hud {
         self.fill(o, x - 3.0, y + 16.0, part, 1.0, col(GOLD, 1.0));
     }
 
-    fn bell_and_skills(&self, o: &mut Vec<Op>, w: f32, h: f32) {
+    fn bowl_and_skills(&self, o: &mut Vec<Op>, w: f32, h: f32) {
         let n = self.slots.len() as f32;
         let x0 = (w / 2.0 - n * 13.0 - 16.0).round();
         let y = h - 34.0;
@@ -994,40 +994,25 @@ impl Hud {
             }
             self.centred(o, Face::Small, x + 12.0, y + 32.0, &s.key, col(DIM, 1.0));
         }
-        // the hand bell fills with sound
+        // the bowl fills
         let x = x0 + 26.0 * n + 6.0;
-        let full = self.toll >= 0.995;
-        let sway = if full {
-            ((self.t * 9.0).sin() * 1.4).round()
+        let full = self.pour >= 0.995;
+        let name = if full {
+            format!("bowl_over{}", (self.t * 3.0) as usize % 2)
         } else {
-            0.0
+            format!("bowl{}", (self.pour.clamp(0.0, 1.0) * 8.0) as usize)
         };
-        self.icon(
-            o,
-            "bigbell_dark",
-            x + sway,
-            y - 5.0,
-            1.0,
-            col(0xffffff, 1.0),
-        );
-        self.icon(
-            o,
-            "bigbell",
-            x + sway,
-            y - 5.0,
-            self.toll.clamp(0.0, 1.0),
-            col(0xffffff, 1.0),
-        );
-        let c = if full { GREEN } else { DIM };
+        self.icon(o, &name, x, y - 5.0, 1.0, col(0xffffff, 1.0));
+        let c = if full { GOLD } else { DIM };
         self.centred(
             o,
             Face::Small,
             x + 16.0,
             y + 32.0,
             &if full {
-                format!("{}  Toll!", self.bell_key)
+                format!("{}  Pour!", self.bowl_key)
             } else {
-                self.bell_key.clone()
+                self.bowl_key.clone()
             },
             col(c, 1.0),
         );
