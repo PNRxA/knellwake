@@ -122,7 +122,7 @@ those met together share more than 65 % of their energy by band. Keep them loude
 | Chorister | breathes in, a dull vowel around 420 Hz |
 | The Heap | bones cock like a ratchet, below 1.2 kHz |
 | Choirmaster | the baton twice through the air, around 1 kHz |
-| Drover | iron rings shaken, around 4 kHz; `drover/whistle` for the whistle |
+| Drover | the iron rings on his pole rattle dully, 4 kHz and more (they jingled before), and the pole knocks; `drover/whistle` for the whistle |
 | Straw Cattle | snort and tearing straw, around 1.5 kHz: they run |
 | Weathercock | iron feathers fan open, 2 to 4 kHz; `weathercock/crow` for the wind |
 | Toper | a wheezing breath, around 1.2 kHz |

@@ -548,7 +548,8 @@ RECIPES = {
     # Act 1: the new enemies.
     # Act 2: the drove road and the inn.
     "drover/idle": singles("drover/idle", (1, 2), hp=80, lp=6000),
-    "drover/telegraph": [lambda n=n: dsp.highpass(unring(take("drover/telegraph", n, hp=3000, head=-18, max_s=0.5)), 5200) for n in (1, 2, 4)],
+    "drover/telegraph": [lambda n=n, k=k: cut(mix((0, 0, unring(take("drover/telegraph", n, hp=3000, head=-18, max_s=0.5))), (0, -13, layer("hero/hit_wood", k, hp=150, lp=350, max_s=0.25)), (0.2, -16, layer("hero/hit_wood", k, hp=150, lp=350, max_s=0.2))), 0.5, 0.1)
+                         for n, k in ((1, 1), (3, 2), (5, 1))],
     "drover/whistle": [lambda n=n, hz=hz: dsp.hall(dsp.speed(take("drover/whistle", n, hp=800, head=-24), D7 / hz), 0.6, 0.25) for n, hz in WHISTLE],
     "drover/attack": singles("drover/attack", (1, 2, 4), hp=80, head=-22),
     "drover/hurt": singles("drover/hurt", (1, 2, 4), hp=120, lp=6000, max_s=0.35),

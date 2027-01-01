@@ -1831,7 +1831,10 @@
    "loop": false,
    "date": "2026-12-26",
    "credits": 42,
-   "prompt": "The loose iron rings on a long drover's pole jangle in one hard shake. Dry close recording, one event, silent background, no music, no voice."
+   "prompt": "The loose iron rings on a long drover's pole jangle in one hard shake. Dry close recording, one event, silent background, no music, no voice.",
+   "also_from": [
+    "hero/hit_wood"
+   ]
   },
   "drover/whistle": {
    "category": "drover",
