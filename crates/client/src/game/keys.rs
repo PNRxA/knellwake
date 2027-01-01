@@ -410,6 +410,7 @@ mod tests {
                     for s in keyboard::rows(kind, paste).iter().flatten() {
                         let room = s.w * l.key.0 - 8.0;
                         let (f, t) = match s.key {
+                            Key::Sign(c) if kind == Kind::Name => (Face::Head, c.to_string()),
                             // (Codes and numbers in letters twice as large.)
                             Key::Sign(c) => (Face::Head, c.to_string().repeat(2)),
                             k => (Face::Small, label(k, true).to_owned()),

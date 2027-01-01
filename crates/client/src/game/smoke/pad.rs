@@ -301,8 +301,7 @@ pub(super) fn all_reached(g: &Game) -> Result<(), String> {
     if g.screen == Screen::None || g.ui.has_keys() {
         return Ok(());
     }
-    let lost = (0..g.ui.names.len()).find(|i| g.ui.way_to(*i).is_none());
-    lost.map_or(Ok(()), |i| {
+    g.ui.lost().map_or(Ok(()), |i| {
         let s = format!("the cross does not lead to number {i} of {:?}", g.ui.names);
         Err(s)
     })

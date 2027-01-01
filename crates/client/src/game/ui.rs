@@ -252,15 +252,20 @@ impl Ui {
 
     /// Where a press on the cross leads from there.
     fn beyond(&self, focus: usize, go: (i32, i32)) -> usize {
-        let Some(from) = self.last.get(focus).copied() else {
+        Self::leads_to((&self.last, &self.slid), focus, go)
+    }
+
+    /// The same among these things, of which some are changed by left and right.
+    fn leads_to((all, slid): (&[Rect2], &[usize]), focus: usize, go: (i32, i32)) -> usize {
+        let Some(from) = all.get(focus).copied() else {
             return 0;
         };
-        if go.1 == 0 && self.slid.contains(&focus) {
+        if go.1 == 0 && slid.contains(&focus) {
             return focus;
         }
         let (dx, dy) = (go.0 as f32, go.1 as f32);
         let c = from.center();
-        let others = self.last.iter().enumerate().filter(|(i, _)| *i != focus);
+        let others = all.iter().enumerate().filter(|(i, _)| *i != focus);
         let best = others.filter_map(|(i, r)| {
             let d = r.center() - c;
             let along = d.x * dx + d.y * dy;
@@ -278,7 +283,7 @@ impl Ui {
         }
         if dx == 0.0 {
             // From the last to the first, and back.
-            let edge = self.last.iter().enumerate();
+            let edge = all.iter().enumerate();
             let far = edge.min_by(|a, b| (a.1.center().y * dy).total_cmp(&(b.1.center().y * dy)));
             if let Some((i, r)) = far
                 && (r.center().y - c.y).abs() > 2.0
@@ -287,6 +292,21 @@ impl Ui {
             }
         }
         focus
+    }
+
+    /// The first thing in the present picture to which no way leads by the cross alone, if there is one.
+    pub fn lost(&self) -> Option<usize> {
+        let (mut seen, mut i) = (vec![self.focus], 0);
+        while let Some(at) = seen.get(i).copied() {
+            for go in [(-1, 0), (1, 0), (0, -1), (0, 1)] {
+                let next = Self::leads_to((&self.rects, &self.slides), at, go);
+                if !seen.contains(&next) {
+                    seen.push(next);
+                }
+            }
+            i += 1;
+        }
+        (0..self.rects.len()).find(|i| !seen.contains(i))
     }
 
     /// The first press on the shortest way to that thing by the cross alone; (0, 0): there. `None`: no way leads to it.
