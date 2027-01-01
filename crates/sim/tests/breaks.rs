@@ -129,6 +129,48 @@ fn a_shot_bursts_what_is_light_and_is_held_by_what_is_not() {
     assert_eq!(all, [true, true, false, false]);
 }
 
+/// The skills one can choose from, those that strike whoever stands there: a jar 1.6 m away does not hold.
+#[test]
+fn every_skill_that_strikes_bursts_what_is_light() {
+    for (id, way) in [
+        (1, 0),
+        (1, 2),
+        (2, 0),
+        (2, 3),
+        (3, 0),
+        (3, 2),
+        (4, 1),
+        (8, 0),
+        (8, 1),
+    ] {
+        let mut t = field(&[thing("jar", 20.0, 0.0, "")]);
+        t.run(8.0, |_| false);
+        {
+            let p = &mut t.players[0];
+            p.hero.save.sheet.level = 20;
+            p.hero.put_skill(&p.mirror, 0, id).unwrap();
+            p.hero.choose_way(&p.mirror, id, way).unwrap();
+        }
+        put(&mut t, 18.4, 0.0);
+        t.run(16.0, |_| false);
+        let skill = Input {
+            aim: v2(20.0, 0.0),
+            skill: Some(0),
+            keep: [true, false, false, false],
+            ..Default::default()
+        };
+        t.players[0].input = Some(skill);
+        t.frame();
+        let held = Input {
+            skill: None,
+            ..skill
+        };
+        acts(&mut t, 0.6, held);
+        t.run(2.5, |_| false);
+        assert!(broken(&t, 0, 0), "skill {id}, variant {way}");
+    }
+}
+
 #[test]
 fn enemies_burst_it_too() {
     // A blow aimed at somebody behind the jar; a leap or a charge goes through everything.

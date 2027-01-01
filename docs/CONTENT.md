@@ -129,7 +129,7 @@ cleared without it), `stump {..}` (what it leaves instead of dying, and what gro
 
 ## hero.json
 
-The same attack format, `damage` being a part of the weapon's power. `chain`: three blows, `skills`: four, `toll`. A blow charges the bell by `charge_hit`,
+The same attack format, `damage` being a part of the weapon's power. `chain`: three blows, `skills`: nine to choose from (see "Skills"), `toll`. A blow charges the bell by `charge_hit`,
 a wound by `charge_hurt`; full at 100. `mend`: seconds without a wound, the part of health that then comes back each second, and up to which part (0.35; at a waystone and in areas without groups all of it).
 
 **The flask** (`flask`, rules in `flask.rs`): `draughts` 3, each `heals` 0.4 of one's health in `secs` 1.2; `sip` 0.6 s at the mouth, walking at `walk` 0.6 of one's speed and striking nothing; `pause` 2.5 s between two. `blow` 0.005 of a draught for each
@@ -140,6 +140,35 @@ worth more than before.
 
 **Helping up**: `lift` seconds for one who kneels beside a friend, `lift_many` times as fast with one, two or three. The world counts (`World::help_up`). Light blows (less than 12 % of one's health) don't stop it; heavy ones, a dodge and walking away do, but what was done stays for `lift_grace` seconds and then goes back as slowly as it came.
 In 108 falls in the middle of fights of act 1 (bots, four, middle tier) 80 % got up before, 41 % within ten seconds, and 12 % ended with all four down; now it is 95 %, 73 % and 4 % of 146, after 7 s on the mean instead of 15 (`tests/friends.rs`). A third less damage while kneeling changed nothing in that, so it is not in.
+
+### Skills
+
+`skills` in `hero.json`, the pool: `id` (1 to 9, in saves and messages, never changed), `level`, `text`, `blow` (an attack) and three `ways`, each with `key`, `name`, `text`, `level`, the parts of `blow` that are different (whole parts: a new `own` replaces the old one), and
+`effects` as in the tree that hold while it is in a slot. A skill's `key` is the same in all its variants: whatever tree, relics and charms say `of` it holds for each of them. `growth::forged` makes one as somebody has it; `hero.kit.skills` are the four in the slots.
+`own` is what only skills can do:
+
+| | |
+| --- | --- |
+| `again`, `walk`, `held` | Goes on while it is `active`: falls anew each `again` seconds from where one is and points by then, walking at `walk` of one's speed; with `held` no longer than the button |
+| `gathers [least, most]` | Falls when the button is let go: so many times as hard, from a tap to all of `active` |
+| `trail [every, ahead]` | Leaves its ground ahead meanwhile |
+| `counts` | What one hit counts for bell, flask and leech; a blow is 1. For everything that hits often |
+| `stops`, `returns` | Shots: they end in the first one, or come back |
+| `follows`, `row`, `later` | Ground that goes along; so many places in a row; comes down so many seconds later |
+| `safe`, `back`, `starts`, `ends` | A dash that nothing hits; away from the target; what bursts where it begins and ends (`ends` also for a lid) |
+| `hauls` | Draws us to the farthest it touches. (`push` below 0 draws them) |
+| `stands {secs, every, reach, damage, many, apart, heals, near, waits, bursts}` | Something that stands there. It strikes nobody who sleeps |
+| `guards {answers, nails, heals, lends, idle}` | No blow and no shot gets through while it is `active`; `heals` and `lends` (power, seconds) come with each that is caught; fire on the ground, clouds and nets do. `idle`: the part of the wait if nothing was caught |
+| `ribbon {secs, keeps, least, most, radius, passes, ties, trips}` | Tied to whoever is nearest to where one points |
+
+**Learning** is only the level: nothing about it is saved but what was looked at. `save.skills`: `slots` (by id, 0: none), `ways` (the chosen variants, also of skills in no slot), `had` (known whatever the level), `seen`. An empty slot takes the first skill that is free (`Save::fill_slots`).
+**Saves up to version 5** had the same four skills from level 1 on: they keep them in their slots, `had` whatever their level is, and know at once what their level gives; that has the mark of new things.
+**Changing** (`Hero::put_skill`, `choose_way`): only if `Hero::may_change`, that is `at_ease` and no boss awake in the area. What is new in a slot has no use ready and its whole wait before it; two that change places keep what they have.
+**What decides what**: a skill, its hits and its wait are decided by the player's own game like everything of the warden; the world gets `Hit`s. Friends get a `Cast` (which skill and variant, how large, how long, how many, tied to whom; `then`: what comes at its end) and the variant in `PlayerState`, for the picture only.
+
+`cargo test --release -p knell-sim --test balance -- --ignored --nocapture` plays each skill and variant alone, and with three of the usual ones, through maps of act 1 (`RUNS`, `ONLY`, `MAPS`, `HOW`).
+Bots who notice slowly and overlook one blow in four, through graveyard, cloister, scriptorium and undercroft, six worlds each: with one of them in the place of the leap (or of its plain self) a map takes from 4 % less to 9 % more time than with the usual four; alone it takes 8 to 32 % more, with none 27 %.
+What a bot does badly looks weaker than it is: the lids (a person sees the blow coming), Parting Earth, Full Hand. Below a difference of 10 % in health lost the numbers say nothing.
 
 ## loot.json
 
@@ -170,7 +199,7 @@ Nodes and relics have `effects`:
 | Effect | |
 | --- | --- |
 | `stat {stat, value}` | As on items |
-| `kit {of, damage, cooldown, time, size, stagger, shots, degrees, charges, lasts, leaves}` | Changes attacks of the hero by `key` (or `toll`) |
+| `kit {of, damage, cooldown, time, size, stagger, shots, degrees, charges, lasts, burns}` | Changes attacks of the hero by `key` (or `toll`): of a skill in whatever slot and in whatever variant. `lasts` and `burns`: seconds more of the ground it leaves, and what its wounds are multiplied with |
 | `when {on, of, chance, every, nth, below, do}` | When this happens, that is done |
 
 `on`: `falls` (a blow comes down), `lands` (it hits somebody), `crits`, `kills`, `dodges`, `evades` (a dodge that saved us), `tolls`, `hurt`. `of`: only these attacks; `ground` is hallowed ground.

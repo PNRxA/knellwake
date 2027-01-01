@@ -11,7 +11,8 @@ fn content() -> std::sync::Arc<Content> {
 }
 
 /// The same fight, once more: what the character does in it, as text.
-fn fight(save: Save) -> String {
+fn fight(mut save: Save) -> String {
+    save.skills = four();
     let mut t = small(21);
     t.join("Ada");
     let p = &mut t.players[0];
@@ -194,6 +195,7 @@ fn fight(save: Save) -> String {
 fn with(learned: Vec<u8>, relic: Option<&RelicDef>, c: &Content) -> Save {
     let mut s = Save {
         learned,
+        skills: four(),
         ..Default::default()
     };
     s.sheet.level = 25;

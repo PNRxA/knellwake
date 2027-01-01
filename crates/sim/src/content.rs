@@ -557,6 +557,9 @@ pub struct AttackDef {
     /// Hero only: times it can be used more before it has to recover.
     #[serde(default)]
     pub charges: u8,
+    /// Hero only: what a skill does besides its blow.
+    #[serde(default)]
+    pub own: crate::skills::Own,
 }
 
 fn short() -> f32 {
@@ -800,6 +803,11 @@ pub struct HeroDef {
     pub chain: Vec<AttackDef>,
     /// So long after a blow the next one still belongs to the chain.
     pub chain_gap: f32,
+    /// All there are to choose from.
+    #[serde(rename = "skills")]
+    pub pool: Vec<crate::skills::SkillDef>,
+    /// Those in the four slots, as they are with their variants, the tree and what is worn. Only in the kit of a hero.
+    #[serde(skip)]
     pub skills: Vec<AttackDef>,
     pub toll: TollDef,
     /// Seconds beside a friend until they are up.
@@ -1902,9 +1910,10 @@ impl Content {
             }
         }
         ensure(
-            self.hero.chain.len() == 3 && self.hero.skills.len() == 4,
+            self.hero.chain.len() == 3 && self.hero.skills.is_empty(),
             "the hero's kit".into(),
         )?;
+        self.check_skills()?;
         ensure(
             !self.loot.bases.is_empty() && !self.loot.rarities.is_empty(),
             "loot".into(),

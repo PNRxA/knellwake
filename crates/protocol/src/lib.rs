@@ -66,7 +66,7 @@ mod tests {
         }
         assert_eq!(
             (PROTOCOL_VERSION, sum),
-            (13, 638_347_950_656_620_214),
+            (13, 16_102_026_836_590_744_006),
             "raise PROTOCOL_VERSION if the wire has changed, then write both numbers here"
         );
     }

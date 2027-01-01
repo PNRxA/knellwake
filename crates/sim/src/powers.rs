@@ -185,15 +185,20 @@ impl Hero {
                 };
                 for i in 0..count {
                     let dir = V2::from_angle(first + (gap * f32::from(i)).to_radians());
-                    self.flying.push(Flying {
-                        skill: 1,
+                    self.throws(Flying {
+                        id: 0,
                         pos: at,
                         dir,
                         left: reach,
                         speed: 17.0,
                         size: 0.3,
                         damage,
-                        by_rule: true,
+                        stagger: 12.0,
+                        push: 0.6,
+                        stops: false,
+                        returns: None,
+                        home: false,
+                        by: None,
                         // (Not the one it comes from.)
                         hit: victim.into_iter().collect(),
                     });
@@ -205,12 +210,13 @@ impl Hero {
                 damage,
             } => {
                 self.grow(Burning {
-                    skill: 2,
                     pos: at,
                     left: secs,
                     radius,
                     damage,
                     next: 0.25,
+                    number: 0,
+                    follows: false,
                 });
             }
             Do::Bloom {

@@ -1,0 +1,251 @@
+{
+  "version": 1,
+  "save": {
+    "version": 5,
+    "sheet": {
+      "name": "Ada",
+      "level": 3,
+      "look": [
+        0,
+        33,
+        33,
+        2,
+        34,
+        34,
+        0,
+        0
+      ]
+    },
+    "xp": 816.0,
+    "gold": 236,
+    "learned": [
+      1,
+      2
+    ],
+    "worn": [
+      {
+        "base": 41,
+        "rarity": 1,
+        "level": 3,
+        "affixes": [
+          {
+            "id": 4,
+            "value": 2
+          },
+          {
+            "id": 5,
+            "value": 2
+          }
+        ],
+        "relic": 0
+      },
+      {
+        "base": 1,
+        "rarity": 1,
+        "level": 3,
+        "affixes": [
+          {
+            "id": 8,
+            "value": 13
+          },
+          {
+            "id": 9,
+            "value": 3
+          }
+        ],
+        "relic": 0
+      },
+      {
+        "base": 31,
+        "rarity": 1,
+        "level": 3,
+        "affixes": [
+          {
+            "id": 1,
+            "value": 3
+          },
+          {
+            "id": 7,
+            "value": 6
+          }
+        ],
+        "relic": 0
+      },
+      {
+        "base": 21,
+        "rarity": 0,
+        "level": 3,
+        "affixes": [],
+        "relic": 0
+      },
+      {
+        "base": 10,
+        "rarity": 1,
+        "level": 3,
+        "affixes": [
+          {
+            "id": 3,
+            "value": 15
+          },
+          {
+            "id": 4,
+            "value": 3
+          }
+        ],
+        "relic": 0
+      }
+    ],
+    "pack": [
+      {
+        "base": 41,
+        "rarity": 1,
+        "level": 3,
+        "affixes": [
+          {
+            "id": 4,
+            "value": 5
+          },
+          {
+            "id": 6,
+            "value": 6
+          }
+        ],
+        "relic": 0
+      },
+      {
+        "base": 31,
+        "rarity": 0,
+        "level": 3,
+        "affixes": [],
+        "relic": 0
+      },
+      {
+        "base": 2,
+        "rarity": 0,
+        "level": 3,
+        "affixes": [],
+        "relic": 0
+      },
+      {
+        "base": 2,
+        "rarity": 1,
+        "level": 3,
+        "affixes": [
+          {
+            "id": 6,
+            "value": 5
+          },
+          {
+            "id": 1,
+            "value": 4
+          }
+        ],
+        "relic": 0
+      },
+      {
+        "base": 50,
+        "rarity": 0,
+        "level": 3,
+        "affixes": [],
+        "relic": 0
+      },
+      {
+        "base": 21,
+        "rarity": 0,
+        "level": 3,
+        "affixes": [],
+        "relic": 0
+      },
+      {
+        "base": 52,
+        "rarity": 1,
+        "level": 3,
+        "affixes": [
+          {
+            "id": 8,
+            "value": 7
+          },
+          {
+            "id": 5,
+            "value": 4
+          }
+        ],
+        "relic": 0
+      }
+    ],
+    "stash": [],
+    "rules": [],
+    "sold": [],
+    "tier": 0,
+    "ways": [
+      [
+        12,
+        1
+      ]
+    ],
+    "story": {
+      "almonry/iron": 1,
+      "lych_lane/dog": 1,
+      "lych_lane/shrine_1": 1,
+      "lych_lane/shrine_2": 1,
+      "lych_lane/shrine_3": 1
+    },
+    "quiet": [
+      [
+        0,
+        12,
+        15
+      ]
+    ],
+    "at": [
+      12,
+      0
+    ],
+    "mark": 16604011603954733851,
+    "deals": [],
+    "dealt": [],
+    "undealt": [],
+    "judged": [],
+    "asked": false,
+    "drank": false,
+    "weighed": 0
+  },
+  "played": 73.10000381246209,
+  "felled": [],
+  "heard": [
+    "act1/osk_graves"
+  ],
+  "seen": {
+    "graveyard": [
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      0,
+      402653184,
+      4026531840,
+      3758096384,
+      2147483655,
+      31,
+      124,
+      496,
+      1920,
+      7680,
+      30944,
+      124896,
+      1048448,
+      4193792,
+      8386560,
+      16695296,
+      66060288,
+      125829120,
+      0,
+      0,
+      0
+    ]
+  }
+}

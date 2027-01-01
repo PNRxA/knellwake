@@ -885,17 +885,8 @@ impl World {
                 }
                 self.collect(area);
             }
-            ClientMsg::Cast { source, pos, aim } => {
-                self.send(
-                    others(self),
-                    ServerMsg::Cast {
-                        at,
-                        by: id,
-                        source,
-                        pos,
-                        aim,
-                    },
-                );
+            ClientMsg::Cast(cast) => {
+                self.send(others(self), ServerMsg::Cast { at, by: id, cast });
             }
             ClientMsg::Drink => self.send(others(self), ServerMsg::Drink { by: id }),
             ClientMsg::Choose { event, option } => {
@@ -1432,7 +1423,7 @@ impl World {
                 if !p.info.downed {
                     let v = p.state.vel;
                     let act = p.state.act as u8;
-                    let swings = (HeroAct::Swing1 as u8..=HeroAct::Skill4 as u8).contains(&act);
+                    let swings = (HeroAct::Swing1 as u8..=HeroAct::Skill9 as u8).contains(&act);
                     prey[i] = Some(Prey {
                         vel: crate::geom::v2(f32::from(v[0]) / 8.0, f32::from(v[1]) / 8.0),
                         strikes: swings && p.state.since < 14,

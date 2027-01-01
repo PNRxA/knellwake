@@ -5,6 +5,7 @@ mod between;
 mod breaks;
 mod broken;
 mod cards;
+mod crafts;
 mod flask;
 mod guide;
 mod menus;
@@ -13,6 +14,7 @@ pub mod poses;
 mod refused;
 mod rules;
 mod shelves;
+mod skills;
 mod smoke;
 mod stage;
 mod trade;
@@ -932,6 +934,14 @@ impl Game {
                 }
                 self.go(Screen::Tree);
             }
+            Do::PutSkill(slot, id) => self.change_skill(|h, m| h.put_skill(m, slot, id)),
+            Do::ChooseWay(id, way) => self.change_skill(|h, m| h.choose_way(m, id, way)),
+            Do::Looked(id, way) => {
+                if let Some(r) = &mut self.run {
+                    r.hero.looked_at(id, way);
+                    r.save_in.get_or_insert(2.0);
+                }
+            }
             Do::Stow(at) => {
                 if let Some(r) = &mut self.run {
                     let ok = r.hero.save.stow(at);
@@ -1164,6 +1174,19 @@ impl Game {
             Do::Quit => self.quit = true,
             Do::Paste => self.paste(),
         }
+    }
+
+    fn change_skill(
+        &mut self,
+        how: impl FnOnce(&mut Hero, &knell_sim::Mirror) -> Result<(), knell_sim::Refused>,
+    ) {
+        let Some(r) = &mut self.run else { return };
+        let done = how(&mut r.hero, &r.session.mirror);
+        if done.is_ok() {
+            r.save_in = Some(0.3);
+        }
+        let s = if done.is_ok() { "ui/equip" } else { "ui/error" };
+        self.audio.say(&self.view, s);
     }
 
     // ---- Every frame ---------------------------------------------------------------------------
@@ -1500,7 +1523,9 @@ impl Game {
                     x: chest.x,
                     z: chest.z,
                 };
-            let ground = b.hits(keys, Action::Skill3);
+            // (What comes down where one points is meant for the ground there.)
+            let mut placed = skills::BUTTONS.iter().zip(&h.kit.skills);
+            let ground = placed.any(|(a, s)| s.is_placed() && b.hits(keys, *a));
             i.aim = match over {
                 Some(o) => o.1,
                 None if ground => floor,
@@ -1508,13 +1533,8 @@ impl Game {
             };
         }
         i.attack = b.holds(keys, Action::Attack);
-        let skills = [
-            Action::Skill1,
-            Action::Skill2,
-            Action::Skill3,
-            Action::Skill4,
-        ];
-        i.skill = skills.iter().position(|a| b.hits(keys, *a));
+        i.skill = skills::BUTTONS.iter().position(|a| b.hits(keys, *a));
+        i.keep = skills::BUTTONS.map(|a| b.holds(keys, a));
         i.dodge = b.hits(keys, Action::Dodge);
         i.toll = b.hits(keys, Action::Toll);
         i.drink = b.hits(keys, Action::Drink);
@@ -2224,6 +2244,10 @@ impl Game {
             );
             hud.news.push((s, GOLD, 0.0));
         }
+        if std::mem::take(&mut self.stage.learned) {
+            let s = format!("{}, Skills: choose what you use", key_of(Action::Bag));
+            hud.news.push((s, GOLD, 0.0));
+        }
         if h.bell >= 200.0 {
             hud.bell_key += "  x2";
         }
@@ -2236,24 +2260,22 @@ impl Game {
             secs: 0.0,
             key: key_of(Action::Attack),
         }];
-        let skills = [
-            Action::Skill1,
-            Action::Skill2,
-            Action::Skill3,
-            Action::Skill4,
-        ];
-        for (i, a) in skills.into_iter().enumerate() {
+        for (i, a) in skills::BUTTONS.into_iter().enumerate() {
             let whole = h.kit.skills[i].cooldown * (1.0 - h.stats.haste);
             // (With a second charge it can be used although it still recovers.)
             let ready = h.ready(i);
             slots.push(Slot {
-                icon: poses::SKILL_ICONS[i],
-                cool: if ready {
+                icon: poses::skill_icon(&h.kit.skills[i].key),
+                cool: if ready || h.skill_in(i).is_none() {
                     0.0
                 } else {
                     (h.cooldowns[i] / whole.max(0.1)).clamp(0.01, 1.0)
                 },
-                secs: h.cooldowns[i],
+                secs: if h.skill_in(i).is_some() {
+                    h.cooldowns[i]
+                } else {
+                    0.0
+                },
                 key: key_of(a),
             });
         }
@@ -2366,7 +2388,7 @@ impl Game {
                         "use" => key_of(Action::Use),
                         "dodge" => key_of(Action::Dodge),
                         "strike" => key_of(Action::Attack),
-                        "tree" => format!("{}, Skills", key_of(Action::Bag)),
+                        "tree" => format!("{}, Tree", key_of(Action::Bag)),
                         _ => return None,
                     })
                 };
@@ -2551,6 +2573,10 @@ impl Game {
             typed: &typed,
             version,
         };
+        self.ui.news.clear();
+        if run.is_some_and(|r| r.hero.save.unseen(&self.content).next().is_some()) {
+            self.ui.news.push(Tab::Skills);
+        }
         let mut pen = Pen {
             ui: &mut self.ui,
             hud: &self.hud,

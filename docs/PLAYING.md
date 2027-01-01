@@ -28,23 +28,23 @@ All can be changed under Settings, Buttons. The names on the screen are those of
 | Walk | W A S D | left stick |
 | Aim | mouse | right stick; without it the nearest enemy ahead is meant |
 | Attack: three blows, the third is heavy | left button, held | X |
-| Mown Field: a full turn, 3 m | right button | Y |
-| Coffin Nail: flies 13 m | 1 | RB |
-| Hallowed Ground: burns for 4 s where you point | 2 | LB |
-| Warden's Leap: 5.5 m through everybody | 3 | RT |
+| Skill 1 (at first Mown Field) | right button | Y |
+| Skill 2 (at first Coffin Nail) | 1 | RB |
+| Skill 3 | 2 | LB |
+| Skill 4 | 3 | RT |
 | Dodge: nothing hurts for 0.28 s | space | A |
 | Toll the bell, when it is full | Q | LT |
 | Drink from the flask | R | press the left stick |
 | Take, talk, read, help a friend up (hold), go on | E | B |
 | Point at something | middle button | RS |
 | Which errand is shown: the next one, then the story again | F | D-pad down |
-| The window: bag, skills, map, diary, friends | Tab | Back (Select) |
+| The window: bag, skills, tree, map, diary, friends | Tab | Back (Select) |
 | Straight to the map | M | D-pad up |
 | Menu: settings, inviting and joining, leaving | Esc | Start |
 | Accept, refuse what a friend asks | T, N | D-pad right, left |
 
 ### The window and the menu
-**One window** holds the *bag*, the *skills*, the *map*, the *diary* and the *friends*. It opens at the tab that was open last.
+**One window** holds the *bag*, the *skills*, the *tree*, the *map*, the *diary* and the *friends*. It opens at the tab that was open last.
 
 | In the window | Keyboard and mouse | Pad |
 | --- | --- | --- |
@@ -119,8 +119,27 @@ Worn or Kept at least 5 levels below you", and you can see which things of your 
 pick it up; several at once are told of in one line. All rules are off at first. Rewards, gifts, relics (unless a rule names them) and what you have
 dropped yourself are never sold, and the last 20 can be bought back.
 
+## Skills
+There are nine skills and four slots. You begin with Mown Field and Coffin Nail and learn the others by your level, the first two of them already at level 2 and the last at level 8; each has three **ways** besides the plain one, which change how it
+works, and those come up to level 17. A skill you learn while a slot is empty goes into it by itself. What is new has a green mark until you have looked at it.
+
+| Skill | From level | What it does | Its ways (level) |
+| --- | --- | --- | --- |
+| Mown Field | 1 | a full turn that pushes everybody away | Half Moon (5), Walking Field (9), Gleaning (12) |
+| Coffin Nail | 1 | flies straight through everybody | Handful of Nails (4), Nailed Down (7), Drawn Nail (13) |
+| Hallowed Ground | 2 | the ground you point at burns | Walking Ground (6), Turned Earth (9), Row of Graves (15) |
+| Warden's Leap | 2 | through everybody, blade ahead | Heavy Landing (8), Parting Earth (10), Nobody There (14) |
+| Coffin Lid | 3 | held up for a second: the first blow or shot does nothing and is answered | Shut Fast (7), Splinters (11), Slammed Shut (16) |
+| Winding Sheet | 4 | thrown out, it draws everybody to you | Gathered Folds (8), The Other End (12), Tight Knot (17) |
+| Grave Candle | 5 | stands there and strikes the nearest by itself | Three Stubs (10), Vigil Light (11), Waiting Wick (15) |
+| Grave Salt | 6 | thrown ahead for as long as you hold the button | Salt Ring (11), Full Hand (13), Salted Earth (16) |
+| Black Ribbon | 8 | tied to one enemy, keeps a part of what you do to them and bursts with it | Passed On (12), Tied Together (14), Heavy Ribbon (17) |
+
+**To change them**: in the window, under *Skills*, choose a slot, then a skill for it, then one of its ways. It costs nothing and can be done whenever no enemy is after you and no boss is awake. What comes into a slot anew, or in another
+way, has to recover first as if you had just used it. What the tree or a thing says of a skill holds in whatever slot it is; if it is in none, the tree and the thing say so.
+
 ## Between the fights
-Each level gives a point for the **tree** (in the window, under *Skills*; points are spent when no enemy is near). **Waystones** wake when you come near; at one of
+Each level gives a point for the **tree** (in the window, under *Tree*; points are spent when no enemy is near). **Waystones** wake when you come near; at one of
 them you can travel to any other that is awake, or to a friend, put things into the **stash**, sell them for gold, have the
 **smith** change one value of a thing, and begin a harder **night** once the boss has fallen.
 

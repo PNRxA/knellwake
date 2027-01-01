@@ -334,7 +334,8 @@ impl Smoke {
                 }
             }
         }
-        let on = v.draws(t);
+        let near = self.bout.as_ref().is_some_and(|b| b.near);
+        let on = v.draws(t) || near && !self.out.is_empty();
         if on != v.drawn {
             v.drawn = on;
             let frame = Engine::singleton().get_process_frames();

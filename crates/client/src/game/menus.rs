@@ -16,6 +16,7 @@ use crate::logic::buttons::{Action, Bindings, name};
 use crate::logic::fame::bells;
 use crate::logic::saves::{Character, Place, tidy_name};
 use crate::logic::settings::Settings;
+use crate::logic::skills;
 use crate::logic::tabs::{Tab, turn_names, turned};
 use crate::net::tunnel::{Line, tidy_code};
 use crate::net::{HostView, State};
@@ -47,6 +48,11 @@ pub enum Screen {
     Bag {
         /// Number of the thing whose use is asked for (pad and keys).
         at: usize,
+    },
+    /// Which slot is being filled, and whose variants are listed (0: of what is in it).
+    Skills {
+        slot: usize,
+        shown: u8,
     },
     Tree,
     /// The area one is in, as far as one has seen it; or all places together.
@@ -121,6 +127,10 @@ pub enum Do {
     Drop(usize),
     Learn(u8),
     Forget,
+    /// This skill into this slot; this variant of it; it was looked at.
+    PutSkill(usize, u8),
+    ChooseWay(u8, u8),
+    Looked(u8, u8),
     Stow(Slotted),
     Sell(Slotted),
     /// All of one rarity that is neither worn, a relic, a charm nor being traded.
@@ -233,6 +243,9 @@ pub fn draw(p: &mut Pen, s: &mut Screen, f: &Facts, set: &mut Settings) -> Vec<D
         } => settings(p, f, set, tab, bind, *from_title, &mut out),
         Screen::Pause => window::start(p, f, &mut out),
         Screen::Bag { at } => bag_screen(p, f, at, set, &mut out),
+        Screen::Skills { slot, shown } => {
+            super::skills::screen(p, f, set, slot, shown, &mut out);
+        }
         Screen::Tree => between::tree(p, f, &mut out),
         Screen::Map { all } => between::map(p, f, *all, &mut out),
         Screen::Diary { page } => between::diary(p, f, page, &mut out),
@@ -1279,13 +1292,19 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &mut Settings, out: &
         p.plate(at[0], dy, dw, dh, EDGE);
         p.lines(at[0] + 9.0, dy + 18.0, dw - 18.0, s, DIM);
     };
+    let roomy = p.w >= 600.0;
+    // (A thing that is about a skill nobody uses now says so, where there is room for it.)
+    let idle = |i: &Item| {
+        let s = skills::idle_thing(f.content, &hero.save, i).filter(|_| roomy);
+        s.map(|s| (s, DIM))
+    };
     match &shown {
         Some((old, Some(item), _)) => {
             let l = Look {
                 item,
                 beside: Beside::Worn(old.as_ref()),
                 says: "In the bag",
-                foot: None,
+                foot: idle(item),
             };
             cards::draw(p, f.content, &l, at, true);
         }
@@ -1294,7 +1313,7 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &mut Settings, out: &
                 item,
                 beside: Beside::Itself,
                 says: bag::slot_name(*s),
-                foot: None,
+                foot: idle(item),
             };
             cards::draw(p, f.content, &l, at, true);
         }

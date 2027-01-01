@@ -14,7 +14,7 @@ let mut hero = Hero::new(content.clone(), save, seed);  // save: knell_sim::Save
 let mut session = Session::alone(content.clone(), seed, &hero);
 
 // every frame
-let input = Input { go, aim, attack, skill, dodge, toll, help };   // ground metres; aim is a place, not a direction
+let input = Input { go, aim, attack, skill, keep, dodge, toll, help };   // ground metres; aim is a place, not a direction
 for s in session.update(dt, &input, &mut hero) {
     match s {
         Show::World(msg) => ...,     // ServerMsg, to be shown or heard; state has been taken in already
@@ -24,7 +24,7 @@ for s in session.update(dt, &input, &mut hero) {
 }
 ```
 
-`skill`, `dodge`, `toll`: true (or `Some(0..=3)`) in the frame of the press. `attack`, `help`: while held. Presses a little too early
+`skill`, `dodge`, `toll`: true (or `Some(0..=3)`) in the frame of the press. `attack`, `help`, `keep` (each slot's button): while held. Presses a little too early
 are remembered. **Pause**: do not call `update`; only while `session.state() == State::Alone`, since friends play on.
 
 ### What to draw
@@ -33,6 +33,8 @@ are remembered. **Pause**: do not call `update`; only while `session.state() == 
 | --- | --- |
 | Own character | `hero.pos`, `face` (radians, 0 = +x, a quarter turn = +z), `act` and `since` (seconds), `aim`, `hp`/`stats.hp`, `bell` (0-100), `cooldowns`, `ready(i)` and `stock` (some skills have two charges), `downed`, `lifting` |
 | Own shots, burning ground | `hero.flying`, `hero.burning` |
+| What skills leave or hold | `hero.standing` (candles), `hero.stirring()` (earth about to heave), `hero.ribbon`, `hero.guards()` (the lid is up), `hero.holding()` (the slot whose button has to stay down) |
+| Skills | `hero.kit.skills` are those in the four slots (an empty one has no `key`), `hero.skill_in(slot)` which and in what variant. `HeroAct::Skill1` to `Skill9` are the skills by their `id`, not the buttons; `PlayerState::way` is the variant |
 | Enemies | `session.mirror.foes`: `pos`, `face`, and `snap` with `kind`, `act`, `attack`, `since` (1/50 s), `hp` (of 255), `armour` (of 127), `elite` |
 | Friends | `session.mirror.friends`: `info` (name, level, look, area, host, downed), `pos`, `face`, `state`. `state` is `None` while they are in another area or nothing has come yet: don't draw them |
 | Announced attacks | `session.mirror.threats`: `lands - at` is the whole wind-up, progress `(mirror.now - at) / (lands - at)`. Shape: `attack_def(&content, kind, attack)?.strike` from `from` along `dir`, blasts at `marks`. They disappear by themselves, also when called off. A `sweep` is a lane that begins along `dir` and turns by `degrees` during `active` |
@@ -82,7 +84,7 @@ again in the glue.
 `Hit` has the real damage, after armour (`armoured`) and shields (`blocked`); `Out::Struck` comes at once, for sparks, sound and stop
 frames. So: sparks from `Struck`, number from `Hit` (`by == mirror.me` is ours). `Cracked`, `Death` (`xp` is ours, `Hero` has added it),
 `Loot { pos, item }` (ours alone; the world forgets it: the glue keeps what lies around, and puts it into `hero.save.pack` or calls
-`hero.wear(item)`, which returns the old piece), `Toll`, `Peal`, `Cast` (a friend's skill), `Drink` (a friend drinks), `Hurt`, `Downed`, `Lifted`, `Wake`, `Phase`, `Area`, `Joined`, `Left`, `Chat`,
+`hero.wear(item)`, which returns the old piece), `Toll`, `Peal`, `Cast` (a friend's skill: which, in what variant, how large and long; `then`: its end), `Drink` (a friend drinks), `Hurt`, `Downed`, `Lifted`, `Wake`, `Phase`, `Area`, `Joined`, `Left`, `Chat`,
 `Ping`. `Welcome` and `Enter` mean: another world or area, build the place anew.
 Item names and values: `knell_sim::loot::describe`.
 
@@ -102,6 +104,7 @@ A world of one's own begins with `world.begin(&hero.save)` (the session does it)
 ```rust
 let mut hero = Hero::new(content.clone(), Save::read(&content, &text)?, seed);   // SaveError::Newer: leave the file alone
 std::fs::write(.., hero.save.write());                  // write to a new file first, then rename
+hero.put_skill(&mirror, slot, id)?; hero.choose_way(&mirror, id, way)?;   // Err(Refused::Fighting | Unknown); hero.may_change(&mirror) asks
 hero.learn(node_id); hero.forget();                     // open_nodes(&content, &hero.save.learned), save.free_points(), save.respec_price(&content)
 hero.wear(item); hero.reroll(Place::Pack(i), affix);    // save.reroll_price(..): None if there is nothing to reroll
 hero.save.carry(&content, item); .stow(&content, Place::Pack(i)); .sell(&content, Place::Stash(i));
