@@ -6,8 +6,7 @@
   "house/lamp_loop",
   "house/spar",
   "thing/chalk",
-  "thing/post",
-  "thing/straw_search"
+  "thing/post"
  ],
  "Act 3: these enemies and bosses are not in the game yet": [
   "buoyman/slop",
@@ -42,11 +41,12 @@
   "thing/dead_wake",
   "thing/hurdle_open",
   "thing/knock",
-  "world/table_missing",
   "world/flood_loop",
   "world/gull",
   "world/mist_lifts",
-  "world/raft"
+  "world/raft",
+  "world/table_missing",
+  "world/wave_break"
  ],
  "No area has such a floor, and no door such a lock": [
   "hero/step_leaves",
@@ -73,7 +73,8 @@
   "event/brazier_light",
   "root/grow",
   "thing/beam_fall",
-  "thing/wall_break"
+  "thing/wall_break",
+  "world/candle"
  ],
  "The Glasshouse is not released": [
   "event/bud_close",
@@ -81,6 +82,7 @@
   "graftling/leap",
   "graftling/mend",
   "music/mother_vetch_phase3",
+  "pitcher_monk/drink",
   "world/bees_loop",
   "world/bees_scatter",
   "world/glass_fall",

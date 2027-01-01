@@ -735,6 +735,9 @@ mod tests {
             include_str!("../game/between.rs"),
             include_str!("../game/ui.rs"),
             include_str!("../game/trade.rs"),
+            include_str!("../game/flask.rs"),
+            include_str!("../game/breaks.rs"),
+            include_str!("../view/breaks.rs"),
         ];
         let lines = code.iter().flat_map(|c| c.lines());
         let lines = lines.filter(|l| !l.trim_start().starts_with("//"));

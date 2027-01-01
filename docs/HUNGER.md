@@ -218,7 +218,7 @@ Slices 1 to 3 are about half of the work; 4 and 5 a third.
 ## Risks
 * **A warden loses a step** and stands before a gate that stays shut. Hence slice 2 on its own, with real old files.
 * **The branches of act 3** touch the same lines of `foes.json`, `loot.json` and `hero.rs`: they have to be merged up before slice 3, or by hand later.
-* **Sound tells things**: that the bowl is full, a tide turns, a novice calls. Measured, the new ones are as clear as the bells were or clearer, but the novice's pan is less loud; an ear has to say the same.
+* **Sound tells things**: that the bowl is full, a tide turns, a novice calls. Measured in a fight, the full bowl, a friend pointing, the tide and rare drops are clearer now than with bells, the Pouring, level up and downed up to 4 dB less, the novice's pan 10 dB less, but all well above what masks them. An ear has to say the same.
 * **Dark wine on dark ground**: the pale rim carries it. Purple is also the mourners' cloth and act 7's nothing; act 7 has to be looked at when it is made.
 * **Too much food.** One joke in a place is enough; most names in here have none on purpose.
 * A sin-eater and a cupbearer are old folk words and free; nothing is taken from another game. Before the store page: a search for the final names.
