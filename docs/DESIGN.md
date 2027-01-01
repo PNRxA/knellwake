@@ -1,7 +1,7 @@
 # Design
 
-Orrow Vale kept its dead asleep with seven great bells. One winter night all seven went silent, their clappers cut out. You are a **warden**:
-hooded, red-cloaked, with a wooden bowl at the belt. (The story of the bells goes: see HUNGER.md.)
+Every evening supper was laid for the dead of Orrow Vale, at seven tables, and they lay still. One winter night the seven cups were gone and the tables bare, and by morning somebody was at the kitchen window. You are a **warden**, and wardens are
+sin-eaters: hooded, red-cloaked, with a wooden bowl at the belt that takes in what the dead could not leave behind. Dark, with dry humour; nobody eats anybody. (The whole story: `CAMPAIGN.md`; the words: `HUNGER.md`.)
 
 ## Feel
 Isometric action RPG. Weight, anticipation, impact. Fights of 5-30 enemies, readable at 960x540, and at 640x360. Move with stick/WASD or click; aim with mouse/right stick.
@@ -22,7 +22,7 @@ level up to 17 brings something. Changed freely when nobody is after one; never 
 | 4 | The Vetch Glasshouse | humid green, sun through broken panes | tight halls, balconies | spores, creeping roots | Mother Vetch |
 | 5 | The Cinder Kilns | ember orange on black brick, ash | rings around kilns, bridges | heat vents, collapsing floor | the Stoker |
 | 6 | Hartsnow Pass | white glare, blue shadow, blizzard | cliffs, frozen lake | whiteouts, thin ice | the Ninth Hart |
-| 7 | The Undertower | violet void, gold bells | an inverted belfry, turning floors | the floor tolls | the Ringer |
+| 7 | The Underhall | violet void, gold plates | a dining hall upside down, turning floors | the floor turns under you | the Cupbearer |
 
 ## Enemies
 Five or more per area. Two enemies are different only if silhouette, movement **and** tactic differ. Roles to mix: swarm, bruiser, lunger, shooter,

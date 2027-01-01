@@ -97,7 +97,7 @@ No picture of a floor is stored. `area.json` holds a recipe (which kind of groun
 Maps with `ground` in their looks. The generator puts something on every edge of the walkable ground, and the painter does the rest.
 - Without an entry in `WALLED` the land ends in thorn, cypress and ruins (Lych Lane, graveyard). With one, every edge gets a wall: north high, south low, sides from above. `FLOOR` says what `flagstone` means there, `SWAP` what a thing is made of there.
 - Each place has to differ from the others **at first glance**, in light, colour and ground: Lych Lane wet mud and thorn; gatehouse the one warm room; graveyard grass, crosses, candles; almonry red tiles under halls without roofs, one great oven, empty tables; cloister grey slabs and moonlight;
-  scriptorium boards and walls of books; undercroft black, water, as far as one's own lamp (`dark`); belfry cobbles, rounds of pale stone, the most moon.
+  scriptorium boards and walls of books; undercroft black, water, as far as one's own lamp (`dark`); the High Table cobbles, rounds of pale stone, the most moon.
 - **Something to remember on every screen**: along the way somebody really walks, wherever only ground would be seen, the generator lays something low (`LIE`: a fallen tree, a camp with embers, a broken cart ...), never two of a kind within 42 m. Check with stills every 12 m: `tour --stops=x:z,x:z,...`, half a second each.
 - **What one sees is solid, or low**: `the_built_area_reads_back_and_names_known_meshes` lists everything higher than 0.62 m that one could walk through, and everything solid that is invisible. Its list of exceptions only shrinks.
 - The gatehouse shows how far one is: eight candles on an iron frame, one for each finished place, and the room grows brighter with each.
@@ -111,7 +111,7 @@ The look of act 1: houses built by hand that nobody has kept straight. The Lych 
   roof goes and the front stays, and whoever stands before a house changes nothing.
 - **What one sees is solid**: `plan(name)` is the ground a house takes, sheds and chimneys too; the pieces of the map tool ask for it. `a_crooked_house_stands_where_its_walls_are` compares it with the meshes,
   `the_houses_of_the_lane_are_solid_and_hold_nobody` runs against every wall from 48 sides. Leave 1.6 m between two solid things, or none at all.
-- **Ruined by the silence** (`fallen`, `torn`, `shell`): the same house with something gone. `breach` says where a wall ends, `holed` where a roof does, `rafters` and `rubble` what is left and what came down,
+- **Ruined since the tables are bare** (`fallen`, `torn`, `shell`): the same house with something gone. `breach` says where a wall ends, `holed` where a roof does, `rafters` and `rubble` what is left and what came down,
   `void` is the dark behind a gap. That dark is what keeps a fight before a ruin readable: no lit room, no furniture to be seen in it. What has fallen stays within the plan or below the knee.
   In the lane only the last two houses are ruins; in the Almonry the west is whole, two in the middle have fallen in, and in the east only the bakers' house is lit.
 - Low walls are field stones without mortar (`oh_wall`, `oh_wall_b`, a third of the triangles of `ruin`), in `area.py` for the whole lane and the Almonry.
@@ -319,7 +319,7 @@ Texture reads per pixel in `resolve` (648 x 368), mean / 95 % / most, with the p
 | `crowd`, night, 40 enemies and a warden, nothing wet in view | 18.1 / 31 / 56 | 18.1 / 31 / 56 | 17.2 / 30 / 55 |
 | `harvest`, day, plants, 23 figures | 22.7 / 36 / 50 | 22.7 / 36 / 50 | 21.6 / 35 / 49 |
 | `tour`, cloister 66,169, wet stones | 25.7 / 99 / 183 | 16.9 / 24 / 27 | 15.9 / 23 / 26 |
-| `tour`, belfry court 60,60, wet stones | 28.2 / 99 / 146 | 13.6 / 18 / 25 | 12.7 / 17 / 24 |
+| `tour`, High Table 60,60, wet stones | 28.2 / 99 / 146 | 13.6 / 18 / 25 | 12.7 / 17 / 24 |
 
 Near against far, High (648 x 368 and 968 x 548 pixels, 2.2 times as many): reads mean / 95 % / most; draw calls and triangles, picture + shadow map:
 
@@ -327,7 +327,7 @@ Near against far, High (648 x 368 and 968 x 548 pixels, 2.2 times as many): read
 | --- | --- | --- | --- | --- |
 | `crowd` | 17.5 / 27 / 41 | 14.8 / 26 / 42 | 86 + 60; 362 000 + 259 000 | 93 + 60; 377 000 + 274 000 |
 | cloister 66,169 | 25.7 / 99 / 182 | 23.1 / 96 / 182 | 44 + 24; 152 000 + 79 000 | 64 + 27; 180 000 + 95 000 |
-| belfry court 60,60 | 28.2 / 99 / 152 | 29.8 / 99 / 180 | 43 + 13; 56 000 + 28 000 | 56 + 23; 78 000 + 84 000 |
+| High Table 60,60 | 28.2 / 99 / 152 | 29.8 / 99 / 180 | 43 + 13; 56 000 + 28 000 | 56 + 23; 78 000 + 84 000 |
 | lych lane 84,190 | 19.7 / 42 / 162 | 22.5 / 96 / 162 | 48 + 29; 107 000 + 187 000 | 67 + 33; 122 000 + 290 000 |
 | rowanfall 120,90 | 17.5 / 20 / 24 | 17.0 / 20 / 24 | 40 + 22; 176 000 + 70 000 | 54 + 29; 201 000 + 102 000 |
 

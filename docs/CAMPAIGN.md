@@ -14,37 +14,38 @@ A plan. **First release: acts 1 and 2** (see "Where the first release ends"); ac
 
 ## The story in ten lines
 
-Every evening seven bells were rung over Orrow Vale, and the dead slept. One winter night the clappers were gone and the dead got up. You are the last warden, with a cracked hand bell. You go from bell to bell. Where a clapper was thrown, somebody has grown around it; you take it back. Everybody you meet wants the bells to ring again, except
-the dead, and little by little it shows that they say why: *the bells never let us sleep, they only kept us down.* Somebody in a **grey cloak** is always one step ahead: opens gates for you, lights fires, leaves food. In act 4 you see a face, in act 6 you walk side by side, in act 7 you fight: the Ringer, a warden, who cut the clappers out. The end: all seven rung once, as a farewell and not as a lock.
+Every evening supper was laid for the dead of Orrow Vale, at seven tables, each with one cup that no living hand drank from, and the dead lay still. One winter night the seven cups were gone and the tables bare, and the dead came to ask. They do not rage, they queue: they have come to eat. You are the last warden, a sin-eater, with a cracked wooden bowl that takes in
+what they could not leave behind. You go from table to table. Where a cup was thrown, somebody has grown around it and cannot be filled; you take it back. Everybody you meet wants the tables laid again, except the dead, and little by little it shows that they say why: *the supper never fed us, it only kept us quiet.* Somebody in a **grey cloak** is always one step ahead: opens gates for you,
+lights fires, leaves food. In act 4 you see a face, in act 6 you walk side by side, in act 7 you fight: the Cupbearer, a warden who listened to the dead once, and cleared the tables. The end: all seven are laid one last time, and this time the living sit down as well: a farewell and not a sop.
 Three people travel with you and live in each safe place: **Tamsin Vane**, smith, blunt, collects cracked things; **Brother Osk**, healer, talks to the dead and is afraid of them; **Penny**, a mule, the stash. Each act has one voice more, who stays or not, as you choose. Texts are one to three sentences, never in a fight; one can always walk away from them. A diary keeps them.
 
 # Act 1. Saint Ebb's Cloister (levels 1 to 9)
 
-**Mood**: rain, blue night, candle amber. **Teaches**: strike, dodge, Toll, looking at the floor. **Thread**: the bell of Saint Ebb hangs still, and its keeper has become a wheel.
-**Safe place** `gatehouse`: a room above the lychgate with a fire. First only Osk and a kettle; after step 2 Tamsin's anvil and Penny; after step 3 the freed novices, who sing badly; after the Wheelbearer the great bell can be seen from the window, moving a little in the wind. **Voice**: **Maud Tallow**, candle maker, looking for her brother Wat.
+**Mood**: rain, blue night, candle amber. **Teaches**: strike, dodge, the Pouring, looking at the floor. **Thread**: the great table of Saint Ebb is bare, and its cook, who turned the spit for forty years, is bound to the wheel of it.
+**Safe place** `gatehouse`: a room above the lychgate with a fire. First only Osk and a kettle; after step 2 Tamsin's anvil and Penny; after step 3 the freed novices, who sing badly; after the Wheelbearer there is a light to be seen from the window, up where the high table stands laid. **Voice**: **Maud Tallow**, candle maker, looking for her brother Wat.
 
 | Map, level | Made | Shape and ground | Groups on the way (new kinds **bold**) |
 | --- | --- | --- | --- |
-| 1 `lych_lane`, 1 | H | a sunken road uphill between walls; carts, mud, one wayside shrine after another | 6: two **Gaunts** at a cart; five in the road; Gaunts out of the ditch on both sides; three waiting under a tree and a wayside bell to learn the Toll on a **Penitent** alone; Gaunts and him; the gate, with many |
+| 1 `lych_lane`, 1 | H | a sunken road uphill between walls; carts, mud, one wayside shrine after another | 6: two **Gaunts** at a cart; five in the road; Gaunts out of the ditch on both sides; three waiting under a tree, and a wayside table to learn the Pouring at, on a **Penitent** alone; Gaunts and him; the gate, with many |
 | `gatehouse` | H | one room, a stair, a yard | none |
 | 2 `almonry`, 2 | P | small yards and kitchens, many doors; tables, barrels, wash lines | 7: **Novice** with Gaunts; **Mourner** alone; Mourner and Gaunts in a kitchen; two Novices and a yard full of sleepers; Penitent in a doorway; two Mourners in a colonnade; all with the oven burning (fire on the floor) |
-| 3 `graveyard`, 3 | P | open, stones as cover, mounds, a sunken path; side place *the pauper's vault* | 7: **Delver** alone; Delver and Mourners; Penitents among the stones; two Delvers far apart; an echoing Penitent (first burden); **Pallbearers**, four carrying a coffin that breaks open; Delver behind two Pallbearers |
-| 4 `cloister`, 4 | H (exists; its last court goes to 7) | garth, round ossuary, refectory, bell walk | 7: as now, **Candler** in the refectory; mini-boss *The Heap* in the ossuary; event *The Mute Bell* |
+| 3 `graveyard`, 3 | P | open, stones as cover, mounds, a sunken path; side place *the pauper's vault* | 7: **Delver** alone; Delver and Mourners; Penitents among the stones; two Delvers far apart; a twice-served Penitent (first burden); **Pallbearers**, four carrying a coffin that breaks open; Delver behind two Pallbearers |
+| 4 `cloister`, 4 | H (exists; its last court goes to 7) | garth, round ossuary, refectory, cellarer's walk | 7: as now, **Candler** in the refectory; mini-boss *The Heap* in the ossuary; event *The Dry Cup* |
 | 5 `scriptorium`, 5 | P | tall shelves, lanes 3 m wide, lamps, a wall of books that falls | 6: **Scrivener** alone; Scrivener and Gaunts in a lane; two Candlers across a gallery; Mourners between shelves, lamps out; Scriveners on both ends; Pallbearer in a lane with a Scrivener behind him |
 | 6 `undercroft`, 6 | P | vaults, pillars, dark: one sees as far as one's light; water ankle-deep; side place *the wine cellar* | 7: **Thurifer** alone; Thurifer and Gaunts; three **Choristers** and Gaunts who will not die; Penitents in the dark; Delvers under the choir; Thurifer between Choristers; mini-boss *The Choirmaster* |
-| 7 `high_table`, 8 | H (the present court with a stair and a forecourt) | wet slabs, three bell frames, masonry that falls | 4: Pallbearers on the stair; everything the act has, twice, with a rest between; the Wheelbearer |
+| 7 `high_table`, 8 | H (the present court with a stair and a forecourt) | wet slabs, three trestles, one great spit, masonry that falls | 4: Pallbearers on the stair; everything the act has, twice, with a rest between; the Wheelbearer |
 
 **Steps**
 1. *Light* three wayside shrines, so that Osk finds the way through the rain. (`lych_lane`)
 2. *Carry* the glowing kettle iron from the almonry's oven to Tamsin before it is cold (50 s; full hands cannot strike; two can pass it on). She opens the inner gate with it.
 3. *Free* six novices, each in another map; each runs behind you to the next door and has to live. Four are enough; how many live is remembered.
-4. *Choose* in the scriptorium: the book that says how the bells were cast. A dead monk begs you to burn it, Osk asks for it. (`book`: burnt or kept. It speaks again in act 5.)
+4. *Choose* in the scriptorium: the book that says how the seven tables were laid, from the cloth to the cup. A dead monk begs you to burn it, Osk asks for it. (`book`: burnt or kept. It speaks again in act 5.)
 5. *Follow* a lantern through the undercroft. It goes on whether you fight or not, waits at corners, and is gone at the end: the first sight of the grey cloak.
-6. *Ring* the three frames of the court, all within 12 s, to bring the Wheelbearer down from the bell.
+6. *Lay* the three trestles of the court with a Pouring each, all within 12 s, to bring the Wheelbearer down from the spit.
 
-As built: Tamsin waits at the almonry's inner gate and moves into the gatehouse afterwards; the frames have 150 s, not 12, since they stand far apart and each wayside bell there fills one's own; novices are in six maps and none has to be freed; of the side stories *Maud's Brother*, *Six Spoons*, *The Loud Grave* (a Toll in the vault), *The Bell Rope* and *The Hungry Dog* (fed once so far) are there; the barrels of the Wine Cellar roll the way they are struck, over friend and foe; five walls of the Scriptorium come down.
+As built: Tamsin waits at the almonry's inner gate and moves into the gatehouse afterwards; the trestles have 150 s, not 12, since they stand far apart and a wayside table beside each fills one's bowl; novices are in six maps and none has to be freed; of the side stories *Maud's Brother*, *Six Spoons*, *The Loud Grave* (a Pouring in the vault), *The Hoist Rope* and *The Hungry Dog* (fed once so far) are there; the barrels of the Wine Cellar roll the way they are struck, over friend and foe; five walls of the Scriptorium come down.
 
-**Side stories**: *Maud's Brother*: Wat is a Candler in the vault; end him, or leave him his light (`wat`). *Six Spoons*: a ghost in the refectory counts cutlery and is short of six; one is in Tamsin's bag. *The Loud Grave*: a Delver's hole that can only be closed from below. *The Bell Rope*: four lengths of rope mend a lift from the undercroft to the gatehouse. *The Hungry Dog*: give it something three
+**Side stories**: *Maud's Brother*: Wat is a Candler in the vault; end him, or leave him his light (`wat`). *Six Spoons*: a ghost in the refectory counts cutlery and is short of six; one is in Tamsin's bag. *The Loud Grave*: a Delver's hole that can only be closed from below. *The Hoist Rope*: four lengths of rope mend a lift from the undercroft to the gatehouse. *The Hungry Dog*: give it something three
 times and it comes along; it barks before anything that is hidden.
 **Side places**: *The Pauper's Vault*: coffins open in the order in which one passes them; a relic in the last. *The Wine Cellar*: barrels roll when struck, over friend and foe. *The Walled Cell* (cloister, only if a Pallbearer's coffin or a Wheelbearer's stone has broken the wall): one burdened enemy, drawn from the world's seed, and good loot.
 
@@ -52,14 +53,14 @@ times and it comes along; it barks before anything that is hidden.
 
 | Name, key | Silhouette | Movement | Tactic | What the player learns | Attacks |
 | --- | --- | --- | --- | --- | --- |
-| **Novice** `novice` | small, robe too long, hand bell held in both hands | hides behind things; when it sees you it **runs away** from you to the next sleeping group | strikes nobody; reaching them it wakes them all, and they come together with the ones you have | Catch it, or be ready | `alarm` (1.4 s at the goal) |
-| **Delver** `delver` | broad, headless spade-blade shoulders, a lamp at the belt | digs itself from grave to grave (Act::Hidden), comes up to dig | opens **graves**: every 4 s a Gaunt climbs out of each until it is closed: stand in it 1 s, or a Toll. Three open at most | Close the source before you mow | `dig` (1.2 s), `spade` (lane 2.4 x 1.0, 0.7 s) |
+| **Novice** `novice` | small, robe too long, a pan held over the head and a spoon to beat it with | hides behind things; when it sees you it **runs away** from you to the next sleeping group | strikes nobody; reaching them it wakes them all, and they come together with the ones you have | Catch it, or be ready | `alarm` (1.4 s at the goal) |
+| **Delver** `delver` | broad, headless spade-blade shoulders, a lamp at the belt | digs itself from grave to grave (Act::Hidden), comes up to dig | opens **graves**: every 4 s a Gaunt climbs out of each until it is closed: stand in it 1 s, or a Pouring. Three open at most | Close the source before you mow | `dig` (1.2 s), `spade` (lane 2.4 x 1.0, 0.7 s) |
 | **Scrivener** `scrivener` | long, a page nailed over the face, quill as long as an arm | walks backwards, writing | writes a **line of 8 burning letters** on the floor around you, one every 0.2 s; at the last one all go off. Whoever stands where the last will be wipes it out | Attack the end of the sentence, not the writer | `line` (8 letters in 1.6 s, then 0.4 s), `blot` (circle 1.2 m, 0.9 s) |
 | **Thurifer** `thurifer` | round, bent back, a smoking censer on three metres of chain | turns on his own axis while he walks slowly | the censer **always circles** 3 m around him, 1.7 s a turn, lower when he is angry. Close to him it passes overhead | The dangerous place is not beside the enemy | `swing` (sweep, always announced by its own shadow), `drop` (circle 1.5 m ahead, 1.0 s) |
-| **Chorister** `chorister` | three heads taller than a child, mouth much too wide, book held flat; three together, each with its own note | stand still in a triangle, move only when struck | while **all three** sing, none of their side can die (health stays at 1). Any wound or Toll silences one for 4 s | Break the pattern, then strike the others | `note` (ring of 2 m, 0.9 s, only when somebody is beside it) |
+| **Chorister** `chorister` | three heads taller than a child, mouth much too wide, book held flat; three together, each with its own note | stand still in a triangle, move only when struck | while **all three** sing, none of their side can die (health stays at 1). Any wound or Pouring silences one for 4 s | Break the pattern, then strike the others | `note` (ring of 2 m, 0.9 s, only when somebody is beside it) |
 
 **Mini-bosses.** *The Heap* `the_heap` (ossuary): bones that try to be a man; each enemy that falls within 8 m of it becomes an **arm** (six at most), and each arm is one throw or blow. With none left it is small and runs: that is the time. `throw_arm` (blast 1.6 m, 0.9 s), `embrace` (arc 3 m, 1.1 s, needs two arms), `gather` (pulls two bones from the walls, 1.6 s), and as built `rattle` (calls four Gaunts) and below half its health `flail` (ring of 4.2 m, 1.3 s, needs four arms). Drops the key to the walled cell.
-*The Choirmaster* `choirmaster` (undercroft): a thin man on a lectern with wheels; the others strike **only at his beat**, all at once, every 3 s, which is easy to read and hard to stand in; a Toll in the beat breaks it for 6 s and makes them strike each other (each hits the nearest for 35 % of their health, and is seen doing it). `downbeat` (order), `baton` (lane 7 x 0.6 m, 0.7 s), `fermata` (stands still with raised hands 2 s: hit him now and the next beat is silent; else a wave of 9 m goes out on the beat), `voices` (four Gaunts out of the choir stalls, on the beat). Drops the first relic for certain.
+*The Choirmaster* `choirmaster` (undercroft): a thin man on a lectern with wheels; the others strike **only at his beat**, all at once, every 3 s, which is easy to read and hard to stand in; a Pouring into the beat breaks it for 6 s and makes them strike each other (each hits the nearest for 35 % of their health, and is seen doing it). `downbeat` (order), `baton` (lane 7 x 0.6 m, 0.7 s), `fermata` (stands still with raised hands 2 s: hit him now and the next beat is silent; else a wave of 9 m goes out on the beat), `voices` (four Gaunts out of the choir stalls, on the beat). Drops the first relic for certain.
 
 # Act 2. Rowanfall (levels 9 to 17)
 
@@ -78,12 +79,12 @@ times and it comes along; it barks before anything that is hidden.
 | 7 `threshing_hill`, 16 | H (the present floor with a way up) | furrows across the road, wind, three terraces | 4: Rams on terraces; Drover, Rookwife and wind; one of each kind; Old Harrow |
 
 **Steps**
-1. *Lead* three Straw Cattle to the inn (they follow, and bolt at a Toll or fire). (`drove_road`)
+1. *Lead* three Straw Cattle to the inn (they follow, and bolt at a Pouring or fire). (`drove_road`)
 2. *Defend* the mill while a sack of flour is ground: 90 s, three sides, the wheel can be stopped and set going to shut the ford.
 3. *Give* bread at four houses; at each stands somebody dead who is hungrier than those who hide inside. *Choose* each time (`house_1` to `house_4`). The dead who were fed stand aside at the hill.
 4. *Burn* a way through the stubble, when the wind is behind you.
 5. *Outrun* the fire in the tithe barn with Jory on your back (no blows, dodging allowed), 60 m, beams that fall.
-6. *Shut in* Old Harrow: three posts on the hill are to be driven in (a Toll each) so that he cannot leave it.
+6. *Shut in* Old Harrow: three posts on the hill are to be driven in (one bowl each) so that he cannot leave it.
 
 **Side stories**: *The Scarecrow's Hat*. *A Fair Price*: a dead farmer wants to sell his field properly; three signatures, one of them from a Tatterjack. *Nine Rooks*: feed them, or chase them off. Whoever fed them meets no rookwives on the threshing hill: the rooks sit on a wall there and look the other way. *The Drunk*: bring a Toper home without striking him. *What Jory Wrote*: letters to parents, unsent.
 **Side places**: *The Root Cellar*: dark, full of Windfalls: get through without breaking one. *The Hollow Elm*: a stair inside a tree, one Rookwife who only wants to be left alone, and what she keeps.
@@ -92,12 +93,12 @@ times and it comes along; it barks before anything that is hidden.
 
 | Name, key | Silhouette | Movement | Tactic | What the player learns | Attacks |
 | --- | --- | --- | --- | --- | --- |
-| **Drover** `drover` | cloak of straw, wide hat, a goad twice his height | walks behind his herd, whistles it round | his **Straw Cattle** `strawbeast` (big, slow, harmless) do nothing until something startles them: a Toll, fire, his whistle. Then all run 14 m **away from it**, over everybody | A Toll has a direction: use his herd against him | `whistle` (1.3 s; the way they will run is drawn), `goad` (lane 3.4 x 0.6, 0.7 s) |
+| **Drover** `drover` | cloak of straw, wide hat, a goad twice his height | walks behind his herd, whistles it round | his **Straw Cattle** `strawbeast` (big, slow, harmless) do nothing until something startles them: a Pouring, fire, his whistle. Then all run 14 m **away from it**, over everybody | A Pouring has a direction: use his herd against him | `whistle` (1.3 s; the way they will run is drawn), `goad` (lane 3.4 x 0.6, 0.7 s) |
 | **Windfall** `windfall` | a rotten apple the size of a head, with a wormhole for an eye | rolls after you, slowly, downhill faster | bursts into **wasps** (a cloud that follows, 6 s) **if it is struck**. Left alone it only bumps. Fire bakes it: harmless | Not everything wants to be hit | none; `burst` |
 | **Toper** `toper` | a fat man of plaited straw, jug on the finger, always about to fall | reels: a step where he wants, two where he does not | strikes wildly **somewhere**, hard, friends too (three times the damage on them). A push turns him | Stand so that he hits the others | `swipe` (arc 2.2 m, 120 degrees, 0.7 s, direction at random within 80 degrees), `fall` (circle 1.8 m, 1.0 s, then 2 s on the ground) |
 | **Weathercock** `weathercock` | an iron cock on a pole, man-high, red with rust | does not walk; turns with the wind, hops to another post when it is struck | throws feathers of iron **with the wind**, over 13 m; the wind turns by a quarter every 9 s and pushes nobody, but carries fire and shots, yours too | Come from the lee | `feathers` (5 shots, 9 m/s, 0.8 s), `crow` (turns the wind, 1.2 s, all cloth in the map shows it) |
 
-**Mini-bosses.** *The Reeve* `the_reeve`: scales instead of a head, a ledger chained to the belt. Takes a **tithe**: each hit of his takes a tenth of your gold or your bell and lies in the scales; full, he uses it (a Toll of his own). While he counts (3 s, every four hits) one good blow spills all of it, more than he took. `rod` (arc 2.6 m, 0.8 s), `seize` (dash 6 m, 0.9 s, holds), `reckoning` (ring 6 m, 1.4 s).
+**Mini-bosses.** *The Reeve* `the_reeve`: scales instead of a head, a ledger chained to the belt. Takes a **tithe**: each hit of his takes a tenth of your gold or of what is in your bowl, and it lies in the scales; full, he uses it (the Collection: both pans tipped out over the floor). While he counts (3 s, every four hits) one good blow spills all of it, more than he took. `rod` (arc 2.6 m, 0.8 s), `seize` (dash 6 m, 0.9 s, holds), `reckoning` (ring 6 m, 1.4 s).
 *Mother Rook* `mother_rook`: as big as a cart, never lands. The **nest tree** fights for her: branches come down on marks, rooks go out in fours. Fell it: four roots on four sides, each a few blows, and it grows them again after 20 s; then she comes down and is a bird on the ground. `branches` (three blasts of 1.8 m, 1.1 s), `wing` (cone 9 m, 1.0 s, pushes), `peck` (on the ground: lane 3 x 1 m, 0.7 s).
 
 # Act 3. Saltmere (levels 17 to 25)
@@ -163,17 +164,17 @@ Maps: carriage drive, potting shed, fernery, `glasshouse` (exists), orangery, he
 (no body: a queen in one of nine skeps).
 
 ## Act 5. The Cinder Kilns (levels 31 to 37)
-Ember on black; timing, variety of blows. Safe place: **founders' row**, shared by the living and the dead in shifts. Voice: **Bram Ostler**, who cast the last bell. Thread: clappers can be mended only where they were made, and here it is said for the first time what the bells do to the dead. The book of act 1 comes back. Choice: names of the dead in the metal, or plain (`names`).
-Maps: slag heaps, founders' row, brickyard, `kilns`, clay mine, counting house, bell foundry, stoker's floor. More enemies: *Ashen* (falls apart at a blow, can be hurt only while it gathers), *Flue Rat* (in at one kiln door, out at another), *Overseer* (counts: so many of his must fall in time, or all are whole again), *Miscast* (a flawed bell on legs that stuns all near it at each blow). Mini-bosses: *The Foreman* (from a moving cart),
-*The First Casting* (cast anew with what you last used against it).
+Ember on black; timing, variety of blows. Safe place: **potters' row**, shared by the living and the dead in shifts. Voice: **Bram Ostler**, potter, who threw the last cup. Thread: a cup can be mended only where it was fired, and here it is said for the first time what the supper does to the dead. The book of act 1 comes back. Choice: names of the dead in the glaze, or plain (`names`).
+Maps: slag heaps, potters' row, brickyard, `kilns`, clay mine, counting house, cup kiln, stoker's floor. More enemies: *Ashen* (falls apart at a blow, can be hurt only while it gathers), *Flue Rat* (in at one kiln door, out at another), *Overseer* (counts: so many of his must fall in time, or all are whole again), *Misfired* (a cracked crock on legs that stuns all near it at each blow). Mini-bosses: *The Foreman* (from a moving cart),
+*The First Firing* (fired anew with what you last used against it).
 
 ## Act 6. Hartsnow Pass (levels 37 to 43)
-White; reading tracks, trusting light. Safe place: a **hospice** whose fire the grey cloak has kept in. Voice: the grey cloak, who does not give a name, walks with you through one map and fights well. Thread: the dead were carried down here to be rung to rest; the first who heard them still stands in the snow. Choice: they ask you to turn back (`turn_back`; how the last fight begins).
+White; reading tracks, trusting light. Safe place: a **hospice** whose fire the grey cloak has kept in. Voice: the grey cloak, who does not give a name, walks with you through one map and fights well. Thread: the dead were brought down over the pass for a last meal; the first who heard them still stands in the snow. Choice: they ask you to turn back (`turn_back`; how the last fight begins).
 Maps: tree line, hospice, shrine road, `hartsnow`, glacier, ice caves, high saddle, tarn. More enemies: *Wolf-Coat* (goes only for whoever is weakest or alone), *Shrine Keeper* (does nothing unless you strike first), *Cairnwight* (throws the stones it is made of, until a child sits there), *White Hare* (steals a skill's charge and runs). Mini-bosses: *The Old Guide* (ropes himself to one of you), *The Eighth Hart* (only a shadow in a storm).
 
-## Act 7. The Undertower (levels 43 to 50)
-Violet nothing, gold bells; the opposite of everything learned. Safe place: **the last landing**, where all have come who can: who is there depends on what was chosen. Thread: down to the first bell and to who took its clapper. The ending is in `CONTENT.md`.
-Maps: hanging stair, last landing, turned cloister, turned vale (pieces of acts 1 to 3 on the ceiling), `undertower`, counting room, hall of wardens, under the bell. More enemies: *Ropewalker* (cuts what hangs above you), *Hourkeeper* (a ball of still time), *Inheritor* (takes up what the dead leave), *Wardless* (three grey wardens who play like good players). Mini-bosses: *The Escapement*, *The Three*.
+## Act 7. The Underhall (levels 43 to 50)
+Violet nothing, gold plates: a dining hall that hangs upside down under the world, laid for everybody who ever died here; the opposite of everything learned. Safe place: **the last landing**, where all have come who can: who is there depends on what was chosen. Thread: down to the first table and to who took the cup from it. The ending is in `CONTENT.md`.
+Maps: hanging stair, last landing, turned cloister, turned vale (pieces of acts 1 to 3 on the ceiling), `underhall`, counting room, hall of wardens, the head of the table. More enemies: *Ropewalker* (cuts what hangs above you), *Hourkeeper* (a ball of still time), *Inheritor* (takes up what the dead leave), *Wardless* (three grey wardens who play like good players). Mini-bosses: *The Escapement*, *The Three*.
 
 # What all acts share
 
@@ -195,7 +196,7 @@ A map says for each group: its kinds, its ground (`tags` of the court or piece),
 | `do` | What the world does | With several |
 | --- | --- | --- |
 | `clear`, `defend {secs, waves}` | groups as they are; points under attack | more sides |
-| `light {places}`, `ring {places, within}` | as events do now (`points`) | shared out |
+| `light {places}`, `lay {places, within}` | as events do now (`points`) | shared out |
 | `carry {thing, from, to, secs}` | a flag on the player; full hands, no blows; a wound or a dodge drops it | others guard, or pass it on |
 | `free {who}`, `lead {who}`, `follow {who}` | a friendly figure with a way of its own, whom enemies may want | |
 | `outrun {what, speed}` | a line that comes nearer; whoever is caught is put forward, with a wound | nobody has to wait |
@@ -220,7 +221,7 @@ The world carries it out and tells everybody (`ServerMsg::Step`), so that it is 
 | Experience | each level 32 % more than the last: far too steep for this length | a table, 14 to 18 minutes for each level, set from what the main way gives; side stories are about a sixth of it | goes on |
 | Tree | 24 nodes, full at 25 | the same 24, one a level, so the **last one comes with the Tidewife**; act 1 fills 8, act 2 16. From 26 on each level gives **mastery** instead, 1 % of one of three things of one's choice; it stays when the second layer comes | second layer of 24, act 4 |
 | Relics | 14 | 24: eight for each act that fit its lesson, two of them given for certain by mini-bosses; five more only from the second tier on | five to eight an act |
-| Kinds of things | as in `loot.json` | act 1 relics; act 2 **charms** (one slot, small rules of fire and wind); act 3 **sets of two** (mirrored pieces) | act 4 grown affixes, 5 castings, 6 blessings, 7 the clappers |
+| Kinds of things | as in `loot.json` | act 1 relics; act 2 **charms** (one slot, small rules of fire and wind); act 3 **sets of two** (mirrored pieces) | act 4 grown affixes, 5 glazes, 6 blessings, 7 the cups |
 | Tiers | the next opens after the last area | opens at the end of act 3. Enemies then have level 25, 32, 38, 44 **everywhere**, not the level of the act on top, so that all three acts are worth going to, in any order | see below |
 
 **When act 4 appears**: the end of a tier is then the end of act 4, but a tier that is open stays open. Nobody loses or has to do anything again: `story` stands at *act 3, done*, and the gate of the Glasshouse opens in every tier the character has open. Whoever is above level 25 plays act 4 in their tier, or in the first one for the story, lowered as a guest would be. Points and things are never recounted. The migration is a test

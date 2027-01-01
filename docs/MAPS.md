@@ -94,7 +94,7 @@ How dangerous it is: the part of their health a bot loses for each pack that ove
 Act 2: they begin easier than act 1 ends, and climb past it: aimed at 9, 14, 16, 18, 20, 22, 24 %. `rowan_inn` and the side places `root_cellar` and `hollow_elm` are made by hand. The first Rowanfall is a map of the tests now (`crates/sim/tests/data`); a save of version 3 that stood in it, or in the first Saltmere, goes on at the beginning of the Drove Road (`save.rs`, `moved`).
 
 (What is lost a pack is the mean of seven runs; one run differs from the next by several percent.) One after the other (`nobody_leaves_the_levels_of_the_first_act_behind`): about 1700 s hurried and 3200 s everywhere, 75 to 140 minutes for a person; each map is entered at its own level or at most one off. `gatehouse` is made by hand (no enemies). The first cloister is the middle of the new one (piece `abbey`), its court is that of the belfry (`tools/maps/old`).
-`lane.rs` keeps what the first minutes promise: two Gaunts in sight at once, no words before the first blow, a full bell at the first Penitent, short lines. The files of the game have to be what the recipes make (`the_maps_are_made_of_their_recipes`): change the recipe, then `--keep`.
+`lane.rs` keeps what the first minutes promise: two Gaunts in sight at once, no words before the first blow, a full bowl at the first Penitent, short lines. The files of the game have to be what the recipes make (`the_maps_are_made_of_their_recipes`): change the recipe, then `--keep`.
 
 ## Pieces: `godot/pieces/<act>.json`
 

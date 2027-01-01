@@ -2,8 +2,8 @@ music | cloister_combat | 0 | 60 | 0
 music | rowanfall_combat | 57 | 200 | 0
 still | Knellwake
 cut | mood | 1.8 | 3
-cut | gate | 17.5 | 5 | Four skills, a dodge and a bell
-cut | gate | 73.8 | 4.8 | Toll the bell when it is charged
+cut | gate | 17.5 | 5 | Four skills, a dodge and a bowl
+cut | gate | 73.8 | 4.8 | Pour when the bowl is full
 cut | gate | 206.6 | 5
 cut | clo | 194.2 | 4.5
 cut | scr | 138.4 | 3.8

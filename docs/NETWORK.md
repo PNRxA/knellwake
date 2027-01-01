@@ -67,7 +67,7 @@ are remembered. **Pause**: do not call `update`; only while `session.state() == 
 | Things to find | `area.def.finds`, and `mirror.found`: indices of those that are open, broken or taken. `ServerMsg::Found { by, done }` when it happens; what is in it comes as `Loot` and `Gold` |
 | Steps and errands | `mirror.ready(&content, i)`: can be begun now. `mirror.errands[&i]`: `by` (who carries it), `at` (the thing, or the front of what comes), `left` (seconds, 0: nobody counts). `mirror.carries()`: my hands are full. `mirror.story`: what is done in this world. Answer a question with `ClientMsg::Choose` (only the host's counts; show others what is being asked) |
 | Figures on our side | in `mirror.foes`, with `friend`: `Idle`, `Move`, `Stagger` (cowers). No health bar |
-| Elites | `snap.burden`: 0 none, 1 echoing (cracked bell mouth on the back), 2 gorged (still a bell on a chain), 3 candlebound (candle on the head). `Act::Riding`: draw it on the back of whoever is beside it |
+| Elites | `snap.burden`: 0 none, 1 echoing (twice-served: a stack of plates on the back), 2 gorged (a cauldron chained round the neck), 3 candlebound (candle on the head). `Act::Riding`: draw it on the back of whoever is beside it |
 | Held fast | `hero.held` (seconds; a dodge frees) |
 | Furrows, wind | `mirror.furrows`; `mirror.gust` (announced from `at`, blows from `at + windup` of its hazard for `gust.secs`) |
 | How far the world is | `mirror.realm`: `AreaState` of every area somebody has been in, `mirror.tier` |

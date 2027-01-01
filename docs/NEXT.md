@@ -3,33 +3,19 @@
 The list from the first play by hand (0.1.1, with a pad). Points marked done are done; nothing else is begun. Causes marked "guess" have not been looked into.
 
 ## How far this goes (decided)
-**The bells go in the whole project**: every act, act 3 and its branches (`act3-later`, `act3-art-later`), the plans for acts 4 to 7, docs, tools, tests, film. Only the game's name stays for now.
-**Everything else is only for act 1 and the mechanics**: in the other acts nothing changes but what speaks of, shows or sounds like a bell. No new houses, maps, portraits or other work there.
+**Hunger takes its place in the whole project** (below): every act, act 3 and its branches (`act3-later`, `act3-art-later`), the plans for acts 4 to 7, docs, tools, tests, film. Only the game's name stays for now.
+**Everything else is only for act 1 and the mechanics**: in the other acts nothing changes but what belongs to the old theme. No new houses, maps, portraits or other work there.
 What all acts share (skills, the bowl, potion, things, menus, arrow, how doors work) changes for all; act 2 stays playable to its end and its tests green. Wherever a point below says acts
-1 and 2, act 1 is meant, the bells apart.
+1 and 2, act 1 is meant, hunger apart.
 
-## No bells any more: hunger (decided)
-**The owner has said yes (1 January) to the new attack and to the names in `docs/HUNGER.md` (branch `hunger`): everywhere, as listed there.**
-
-Bells are too common a theme. **Every trace goes**, and **hunger** takes their place. **The game stays *Knellwake* for now**: the name, the ids, file names and the launcher's entry are
-not touched; a new name is a question for later. Rough count of what has bells: 200 files, 39 sounds, 12 models, some music, the drawings of act 3, the film.
-
-A sketch, to be looked at by the owner before it is built (the words may all change):
-* **Why the dead are up.** Every evening a supper was laid for the dead of Orrow Vale at seven great tables, and they lay still. One winter night the seven **cups** were gone and the
-  tables bare. Now they come to eat. Later it shows that they say why: *the supper never fed us, it only kept us quiet.*
-* **The warden is a sin-eater**: takes in what the dead leave behind. The hand bell becomes a **wooden bowl** at the belt that fills with every blow that lands.
-* **The Toll becomes the Pouring**: the full bowl is emptied; a dark wave runs out in a ring, throws off balance and cracks armour. Rules and numbers stay as they are.
-* **The peal becomes a Feast**: two who pour within a second share a table for a moment: larger, stronger, and it lifts friends who are down.
-* The clappers become the cups; wayside bells wayside tables; the Belfry Court the court of the high table; the Wheelbearer the keeper who turned the great spit, bound to its wheel.
-  The bread queue, the kettle, *Six Spoons*, the harvest and the Reeve's tithe fit as they are and are drawn closer to it.
-* Charm, relic, skill and thing names with ringing in them get new ones; what they do stays.
-* **Dark, with dry humour**; no gore of eating people.
-
-Order: a picture and a few seconds of the new attack, and the words, shown first. Then texts and names, models and icons, sounds and music (credits are there), then the houses in the
-new theme. Before new houses and new texts, so that nothing is made twice. Saved wardens, their steps and things go on. At the end a test looks for the old words, the name apart.
-
-Done: the attack (Pouring and Feast), the names that are saved, the words of acts 1 and 2 and the interface, their models and icons, the sounds of all acts, and act 3 with both its branches (docs/HUNGER.md, slices 1 to 6). Next: somebody listens to the new sounds (`docs/AUDIO.md` says which are most in doubt), then slice 7, the plans.
-The tapes of `sight` have to be recorded anew (they are of protocol 6, now it is 14).
+## Hunger instead of the old theme: done but for the film
+Decided by the owner, with the attack and the names, on 1 January: everywhere, as listed in `docs/HUNGER.md`. **The game stays *Knellwake* for now**: the name, the ids, file names and the launcher's entry are not touched; a new name is a question for later.
+All eight slices are done: the attack (Pouring and Feast), saved names, words, models, icons and sounds, act 3 with both its branches, the plans of acts 4 to 7, the cover, and a test (`crates/sim/tests/old_words.rs`) that reads every text file and every file name for the old words.
+Saved wardens, their steps and things go on. The plan of the ending says now where the seventh cup is (`docs/CONTENT.md`, "The ending"): the owner has not seen that yet.
+Open:
+* Somebody listens to the new sounds (`docs/AUDIO.md` says which are most in doubt).
+* The film is of 0.1.1 and shows the old attack; its captions in `scripts/video.txt` are changed already. It is recorded anew when the maps of act 1 are done.
+* The tapes of `sight` have to be recorded anew (they are of protocol 6, now it is 14).
 
 ## Faults, first: done
 1 to 5 (the pad's B, doors, gates that can't be seen, the dark before a shut gate, enemies out of nothing) are mended for act 1 and in what all acts share.
@@ -52,7 +38,7 @@ Open: the ways out of act 2 have no `door` yet (their maps are not touched): one
 **The owner has seen the farm and said yes (1 January): the rest of act 1 is built like it.**
 
 Models, stages and pictures' scripts are on the branch `act1-look` (`tools/artgen/oldhouses.py`, `looks_act1.py`, `scripts/look.sh`).
-**A, crooked old village**, is the base; **B, ruined by the silence**, comes in more and more the nearer the cloister is, so that one sees the silence spread:
+**A, crooked old village**, is the base; **B, ruined since the tables are bare**, comes in more and more the nearer the cloister is, so that one sees the hunger spread:
 Lych Lane nearly all A, the Almonry mixed, its far end mostly B. A fight among B houses has to be looked at first: it is busier.
 * **The farm of the Lych Lane is done** (docs/STYLE.md, "Crooked houses"): five houses, solid, wall and roof apart, cheaper than before. Open: a walk through it by hand; whether the thatch is too bright;
   The piece `farm` is still what the map tool lays out; `farm_now` takes its place at the end.
@@ -85,5 +71,5 @@ graphics card, and the drawing cost of the new houses of act 1 at this distance.
 * **Playing by pad alone: done.** A keyboard on the screen for names, codes and gold (`logic/keyboard.rs`, `game/keys.rs`), vibration in three steps (the one table of strengths is in `logic/feel.rs`; only
   `game/feel.rs` tells the engine), and `scripts/smoke.sh pad`, a part of `short`, which goes from the first start to joining with events of a pad only.
   Open: a try by hand with real pads, above all whether the strengths are right, and on Windows and macOS.
-* Act 3 (branches `act3-later`, `act3-art-later`; both are up to date with `hunger` and have no bells).
+* Act 3 (branches `act3-later`, `act3-art-later`; both are up to date with `hunger`).
 * A menu for a warden's file kept aside; new tapes for `sight`; sounds not yet heard in the game: the Reeve's collection, `step/cup_1`, `thing/hurdle_rattle`.

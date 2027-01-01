@@ -64,8 +64,8 @@ voice from the same description. Takes were picked by pitch to fit together, and
 ## The key is D
 All that has a note shares **D minor** with the music (A = 440 Hz). Later areas should stay on D as well (D minor, dorian, phrygian).
 
-**There is no bell any more, nor a chime, nor a gong** (docs/HUNGER.md, slice 5). What carried the notes of the bells is a **wooden bowl**: struck with a spoon and choked at once (`knock`), a bar of wood (`note`),
-or a wet thumb going round its rim (`rim`, `hum`), which swells and is let go. Never a blow with a long, falling tone after it: that is what makes a bell. Around it: clay cups set down, a cloth shaken out, a table top set on
+**No bells**, and nothing else of struck metal that goes on sounding (docs/HUNGER.md, slice 5). What carries the notes is a **wooden bowl**: struck with a spoon and choked at once (`knock`), a bar of wood (`note`),
+or a wet thumb going round its rim (`rim`, `hum`), which swells and is let go. Never a blow with a long, falling tone after it: that is what would make one of those. Around it: clay cups set down, a cloth shaken out, a table top set on
 its trestles, drops, and many people breathing out. Measured over all one-shots: what still fades
 evenly and slowly after a beginning are voices, thumps and the hum, each one note with its overtones. Of struck metal there are left the blows on armour (`hero/hit_iron`), the Weathercock and the Thurifer's censer: dull, and gone within a second.
 
@@ -81,7 +81,7 @@ evenly and slowly after a beginning are voices, thumps and the hum, each one not
 | `bowl/point` | spoon on the rim, twice, D5 A5 | somebody points at a place |
 
 **How clear the full bowl is.** Measured, not guessed: a fight mixed from the game's own files at its own levels (one warden, four or five enemies, music; and the same 1.6 times as dense), the cue laid into it at 60 places, band by band
-against what masks it. The bell that was here before stood 10.8 dB above the mask (median; 6.0 dB in the worst tenth) for 0.33 s, and was heard clearly in 88 % of the places. `bowl/full` stands 16.4 dB above it (11.9) for 0.70 s, in 100 %.
+against what masks it. The sound that was here in 0.1.2 stood 10.8 dB above the mask (median; 6.0 dB in the worst tenth) for 0.33 s, and was heard clearly in 88 % of the places. `bowl/full` stands 16.4 dB above it (11.9) for 0.70 s, in 100 %.
 In a take of the game itself (two wardens, the cloister, with its music) it stood 19 to 24 dB above what else was heard, five times; the fights were thin at those moments.
 In the same way, old and new: Feast 28 and 34 dB, Pouring 25 and 23, friend pointing 11 and 15, turning tide 14 and 16, level up 21 and 20, downed 21 and 18, novice 28 and 18, rare drop 10 and 12, relic 15 and 18.
 
@@ -420,9 +420,9 @@ a bar, these four). They came out in D major.
 `dunes_explore` and `wreck_explore` are at 60 BPM like `saltmere_explore`, `wreck_combat` at 120 like `saltmere_combat`: any can follow any other on a beat. `lightship` has the tempo of `safe_place`.
 `flood_flight` is at 144 BPM. `mother_rook` is at 150 BPM in D minor.
 
-### Is there a bell in the music?
-Looked for in all 54 pieces by measurement: strikes after which three or more narrow partials that belong to no common note fall slowly. All prompts of the pieces with a plan forbid bells and chimes. **None was found, and none was made anew.**
-The search is blunt: of five bells laid into each of four pieces on purpose, 8 dB below the loudest place, it found six of twenty, and one at 16 dB below. So a soft one could be there. Whoever listens may begin where most was found; seen closely
+### No bells in the music?
+Looked for in all 54 pieces by measurement: strikes after which three or more narrow partials that belong to no common note fall slowly. All prompts of the pieces with a plan say *no bells*. **None was found, and none was made anew.**
+The search is blunt: of five struck ones laid into each of four pieces on purpose, 8 dB below the loudest place, it found six of twenty, and one at 16 dB below. So a soft one could be there. Whoever listens may begin where most was found; seen closely
 each of these was strings or a psaltery whose 7th, 11th and 13th overtones lie beside the scale:
 
 | Piece | Seconds | |
