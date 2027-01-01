@@ -1,12 +1,12 @@
 # Knellwake
 
-A co-op action RPG in live 3D pixel art. The bells that kept the dead asleep have gone silent.
+A co-op action RPG in live 3D pixel art. Nobody has laid supper for the dead, and they have come to ask.
 
 ![Cover](docs/cover.png)
 
 **[Download](https://github.com/PNRxA/knellwake/releases/latest)** for Windows, macOS and Linux, and [how to play](docs/PLAYING.md), alone or with friends.
 
-An early version. It has acts 1 and 2: from an overturned coach on the Lych Lane to the belfry of Saint Ebb's, and by the
+An early version. It has acts 1 and 2: from an overturned coach on the Lych Lane to the High Table of Saint Ebb's, and by the
 drove road and the Rowan Inn to Rowanfall and its harvest. Act 3, the coast, comes as an update; wardens go on with what they have.
 What drops is yours alone, and you can give or trade any of it to whoever you play with.
 

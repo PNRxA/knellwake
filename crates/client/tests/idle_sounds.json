@@ -90,7 +90,7 @@
   "world/spores_loop",
   "world/spores_scatter"
  ],
- "Bells: the Pouring uses other sounds until it has its own (docs/HUNGER.md, slice 5)": [
+ "Old sounds: the Pouring uses other sounds until it has its own (docs/HUNGER.md, slice 5)": [
   "bell/chime",
   "bell/toll_full",
   "bell/toll_peal",

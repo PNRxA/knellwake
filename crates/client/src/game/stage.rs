@@ -797,11 +797,8 @@ impl Stage {
                 other,
                 ..
             } => {
-                for p in [pos, other] {
-                    view.fx
-                        .pour(v3((*p).into()), c.hero.pour.feast_radius, Poured::Feast);
-                }
-                view.fx.feast(v3((*pos).into()), v3((*other).into()));
+                let (a, b) = (v3((*pos).into()), v3((*other).into()));
+                view.fx.feast(a, b, c.hero.pour.feast_radius);
                 self.hear("world/wave_break", 0.8, None);
                 self.hear("world/shrine_light", 1.0, None);
                 self.speak("cheer");
@@ -2399,13 +2396,15 @@ impl Stage {
         self.blaze = self.blaze.max(8.0);
     }
 
-    /// Things that stand for how far a task is: the posts for the harrow, and the cup it has left.
+    /// Things that stand for how far a task is: the posts for the harrow, the cup it has left, and what is on the three
+    /// tables of the high court while they are laid.
     fn sync_marks(&mut self, view: &mut View, c: &Content, m: &Mirror) {
         let events = c.area(m.area.area).map_or(&[][..], |a| &a.def.events);
         for (i, e) in events.iter().enumerate() {
             let kinds: [&[&str]; 2] = match e.key.as_str() {
                 "posts" => [&["harrow_post"], &["harrow_post_in"]],
-                "cup" => [&["bell_clapper"], &[]],
+                "cup" => [&["second_cup"], &[]],
+                "trestles" => [&[], &["trestle_laid"]],
                 _ => continue,
             };
             let (state, full) = m
@@ -2414,7 +2413,10 @@ impl Stage {
                 .map_or((EventState::Waiting, &[][..]), |x| (x.0, &x.1[..]));
             let over = state == EventState::Done || m.all_done(c, std::slice::from_ref(&e.key));
             for (k, p) in e.points.iter().enumerate() {
-                let done = over || full.get(k).is_some_and(|x| *x >= 1.0);
+                // (A table stays laid until it is dry again, a post is either in the ground or not.)
+                let table = e.key == "trestles";
+                let least = if table { 0.02 } else { 1.0 };
+                let done = over || full.get(k).is_some_and(|x| *x >= least);
                 // (The cup lies there from the end of the fight on.)
                 let there = e.key != "cup" || m.ready(c, i) || over;
                 let names = kinds[usize::from(done)];
@@ -2425,7 +2427,12 @@ impl Stage {
                 for mut old in self.finds.remove(&key).into_iter().flat_map(|x| x.1) {
                     old.queue_free();
                 }
-                let new = (!names.is_empty()).then(|| view.prop(names, v3(*p), 0.3));
+                // (What is laid lies on the table nearest to where one pours.)
+                let tables = c.area(m.area.area).map_or(&[][..], |a| &a.def.props);
+                let tables = tables.iter().filter(|t| table && t.mesh == "trestle");
+                let on = tables.min_by(|a, b| a.at.dist(*p).total_cmp(&b.at.dist(*p)));
+                let (at, yaw) = on.map_or((*p, 0.3), |t| (t.at, t.yaw.to_radians()));
+                let new = (!names.is_empty()).then(|| view.prop(names, v3(at), yaw));
                 let new = new.flatten().into_iter().collect();
                 self.finds.insert(key, (done, new));
             }

@@ -1,6 +1,6 @@
 # Hunger instead of bells: the words (decided: the column "New")
 
-**Done: slices 1 and 2** of the order below: the attack, its words and its code, and the names that are saved. The rest still speaks of bells. The name of the game, its ids, file names and launcher entry stay.
+**Done: slices 1 to 4** of the order below: the attack, the names that are saved, the words of acts 1 and 2, of what all acts share, of the interface, README and PLAYING, and the models and icons of acts 1 and 2. Sounds, act 3 and the plans still speak of bells. The name of the game, its ids, file names and launcher entry stay.
 
 ## The story
 Every evening supper was laid for the dead of Orrow Vale, at seven tables, each with one cup that was filled and never drunk by the living. The dead lay still. One winter night the
@@ -84,7 +84,7 @@ Tone: dark and dry (*"We're not here for you, dear. Is there soup?"*). Nobody ea
 | branch Bell | branch **Bowl** | |
 | Ringing Steel (11) | Wet Steel | Cleave fills the bowl more |
 | Wide Note (12) | Wide Pour | reaches farther |
-| Struck Nail (13) | Loaded Nail | "...bursts, and throws those around it off balance" |
+| Struck Nail (13) | Loaded Nail | "Coffin Nail bursts on the first enemy it hits. Whoever is near is wounded and thrown off balance." |
 | Echo (14) | Second Helping | the Pouring comes back after a second |
 | Standing Wave (15) | Full Belly | guarded and stronger afterwards |
 | Open Throat (16) | Deep Bowl | holds two |
@@ -170,7 +170,9 @@ Lines that show the tone (about 45 are to be written; these are samples):
 
 * Act 3 keeps `bell_chapel` and its `ring` until slice 6: then they come into the same table, and `SAVE_VERSION` goes up again.
 * An area's pictures take their dice from its name. `dice` in `tools/artgen/kit.py` gives `high_table` the old ones, so nothing in it stands elsewhere.
-* Things, affixes, relics, nodes and the last tier keep their keys until their names change (slice 3): they are saved by number.
+* Things, affixes, relics, nodes and the last tier are saved by number, so nothing had to go over (slice 3). Their keys, and the icons of that name: nodes `ringing_steel`, `wide_note`, `struck_nail`,
+  `echo`, `standing_wave`, `open_throat`, `eighth_bell` (also the tier) are `wet_steel`, `wide_pour`, `loaded_nail`, `second_helping`, `full_belly`, `deep_bowl`, `eighth_cup`; rarity `ringing` is `brimming`;
+  affix `ringers` is `ladles`; things `bell_founder_sword`, `ringer_gloves`, `clapper_charm`, `first_clapper`, `twice_rung_sword` are `carver_sword`, `baker_gloves`, `cup_charm`, `first_cup`, `twice_ground_sword`.
 * Raw recordings are not in git. Whoever has them renames `music/belfry_*` to `music/high_table_*` before `build.py` is run again.
 
 ## What has to be made anew
@@ -185,13 +187,30 @@ Lines that show the tone (about 45 are to be written; these are samples):
 ## Order: 8 slices, each leaves the game green
 1. **Done.** **The attack**: this draft made good (own sounds, chimes as small splashes, `--soft` measured, small Pourings of friends quieter); words in code from `toll`, `peal`, `bell` to `pour`, `feast`, `bowl`. Protocol up.
 2. **Done.** **Saved names**: the table old -> new and its test, *before* any key in the data changes. Then the keys of areas, events and texts.
-   Open, for slice 4 or 5: two Feasts over each other are still many pale lines at once (one crest less each, or paler inside); the sound of a full bowl has to be as clear as the bell was.
-3. **Words of acts 1 and 2 and the interface**: texts, tree, things, foes, README, PLAYING.
-4. **Models and icons of acts 1 and 2**, with the maps they stand in (cloister, high table, lych lane).
+   Open, for slice 5: the sound of a full bowl has to be as clear as the bell was.
+3. **Done.** **Words of acts 1 and 2 and the interface**: texts, tree, things, foes, README, PLAYING.
+   Still under old names, for 5: sounds `bell/*`, `elite/bell_*`, `event/mute_peal`, `step/clapper_*`,
+   `step/two_bells`. No line that is spoken aloud was ever recorded, so none has to be recorded anew.
+4. **Done.** **Models and icons of acts 1 and 2**, with the maps they stand in; nothing in them has moved. New ones are in `tools/artgen/tableprops.py`:
+
+   | Old | New | |
+   | --- | --- | --- |
+   | `wayside_bell` | `wayside_table` | a slab on two stones with a hollow in it, and a plate, a knife and a spoon cut into the stone behind it |
+   | `bell_frame` | `trestle`; over it `trestle_laid` | the great table with three tall seats, bare. While its bowl is not dry, and for good when all three are done, it is laid (`sync_marks` in `stage.rs`) |
+   | `greatbell` | `great_spit` in the high court, `dry_cup` in the cloister | a spit for an ox, one end on the floor; a cup of stone, higher than a man, cracked |
+   | `bell_shard`, `net_of_bells` | `crock_broken`, `bowls_tied` | half of a mixing bowl; bowls and spoons tied up in a net, so that nobody has to lay for anybody |
+   | `bell_clapper` | `second_cup` | in the stubble where Harrow stood |
+   | `bell_far` | `kitchen_far` | the abbot's kitchen with its one great chimney, and no smoke |
+   | `nv_bell` | `nv_pan`, `nv_spoon` | the novice holds the pan over its head and beats it |
+   | (bells on other things) | | the gate of the graveyard has a cold fire basket, the grey cloak empty hooks; in act 2 a bowl in the shrine, bowls on the bar, a cup at the yokes, a spoon at the cow's ribbon |
+
+   Baker's Gloves are mitts and the Carver's Sword has its fork, worn as well as in the bag. Icons: `cup` (was `bell`), the nodes and things above, Last Penny, Twice-Ground Sword, Pilgrim's Thimble (it looked like a bell).
+   A Feast has one pale rim round both waves and none where they run into each other (docs/STYLE.md). `old_words.rs` now also looks at the names of models, icons, pieces and maps.
+   Left of bells in acts 1 and 2: sounds (slice 5), cover and launcher picture (slice 7); the toys in the Gatehouse are changed on the branch that rebuilds it. Act 3 keeps `bo_bell`, `tide_bell` and its data.
 5. **Sounds** (8 recordings, about 65 built), then the listening.
 6. **Act 3**: main and both branches, words, 3 models, the Tidewife's head. The two branches are brought up to date first.
 7. **Plans**: CAMPAIGN, CONTENT, DESIGN, AUDIO, ASSETS, for acts 4 to 7; cover, launcher, film.
-8. **The test that looks for old words** (all of git but names, `bellows`, toll as money), and a whole run through acts 1 and 2 with an old warden, alone and as two.
+8. **The test that looks for old words** (`crates/sim/tests/old_words.rs`: so far what slice 3 covers; to be widened to all of git but names, `bellows`, toll as money), and a whole run through acts 1 and 2 with an old warden, alone and as two.
 
 Slices 1 to 3 are about half of the work; 4 and 5 a third.
 

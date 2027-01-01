@@ -108,10 +108,16 @@ struct Play {
     giant: Option<V3>,
 }
 enum Late {
-    Strike { reach: f32, half: f32, power: f32 },
+    Strike {
+        reach: f32,
+        half: f32,
+        power: f32,
+    },
     Loose(V3),
     NovaGoes(V3, f32),
     PourGoes(bool),
+    /// A friend pours there, and both are one.
+    Joins(V3, V3),
     Loot(V3, u8),
     Spill(V3),
 }
@@ -255,6 +261,18 @@ impl Play {
         }
     }
 
+    /// Whoever a wave reaches is thrown off balance.
+    fn sways(&mut self, view: &mut View, from: V3, r: f32) {
+        for m in &mut self.mobs {
+            let d = m.p - from;
+            if d.length() < r && m.hp > 0.0 && m.kind != Kind::Wheelbearer && m.busy < 0.8 {
+                view.act(m.id, Act::Stagger, 0.8);
+                (m.busy, m.lands, m.act) = (1.1, 0.0, None);
+                m.v += flat(d) * 4.5;
+            }
+        }
+    }
+
     fn hurt(&mut self, view: &mut View, i: usize, dir: V3, power: f32, spell: bool, mine: bool) {
         let m = &mut self.mobs[i];
         if m.hp <= 0.0 {
@@ -370,20 +388,18 @@ impl Play {
                     }
                 }
                 Late::PourGoes(feast) => {
-                    let r = if feast { 7.5 } else { 5.0 };
-                    let how = if feast { Poured::Feast } else { Poured::Own };
-                    view.fx.pour(here, r, how);
+                    // (As in the game: one is always a little later than the other, and there are two waves.)
+                    view.fx.pour(here, 5.0, Poured::Own);
                     if feast {
-                        view.fx.feast(here, here + V3::new(5.0, 0.0, -1.0));
+                        let there = here + V3::new(5.0, 0.0, -1.0);
+                        self.late.push((t + 0.2, Late::Joins(here, there)));
                     }
-                    for m in &mut self.mobs {
-                        let d = m.p - here;
-                        if d.length() < r && m.hp > 0.0 && m.kind != Kind::Wheelbearer {
-                            view.act(m.id, Act::Stagger, 0.8);
-                            (m.busy, m.lands, m.act) = (1.1, 0.0, None);
-                            m.v += flat(d) * 4.5;
-                        }
-                    }
+                    self.sways(view, here, 5.0);
+                }
+                Late::Joins(a, b) => {
+                    view.fx.pour(b, 5.0, Poured::Friend);
+                    view.fx.feast(a, b, 7.5);
+                    self.sways(view, (a + b) * 0.5, 10.0);
                 }
                 Late::Spill(p) => {
                     view.fx.slick(p, 2.4, 7.0);

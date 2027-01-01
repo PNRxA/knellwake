@@ -58,7 +58,7 @@ fn people_say_what_is_due_and_are_never_in_two_places() {
     let said = t.content.said("act1/osk_bowl").unwrap();
     assert!(said.who == "Brother Osk" && !said.text.is_empty());
     // Words of older areas stand for themselves.
-    assert_eq!(t.content.words("The Mute Bell"), "The Mute Bell");
+    assert_eq!(t.content.words("The Dry Cup"), "The Dry Cup");
 }
 
 #[test]
@@ -210,14 +210,14 @@ fn osk_notices_whether_one_has_used_the_bowl() {
         };
         assert_eq!(says(&t), "act1/osk_bowl");
         if poured {
-            let ring = ClientMsg::Pour {
+            let pour = ClientMsg::Pour {
                 pos: point("way_table").into(),
                 radius: 96,
                 damage: 1,
                 crack: 90,
                 small: false,
             };
-            t.world.handle(id, ring);
+            t.world.handle(id, pour);
         }
         let foes = t.world.foes(10).iter();
         let foes: Vec<_> = foes

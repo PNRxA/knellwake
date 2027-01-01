@@ -17,7 +17,7 @@ const LOW: [&str; 13] = [
     "habit_heap",
     "book_drift",
     "angel_down",
-    "bell_shard",
+    "crock_broken",
     "skull_heap",
 ];
 /// metres of a cell

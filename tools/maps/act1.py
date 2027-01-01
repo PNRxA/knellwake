@@ -119,8 +119,8 @@ place("road_shrine",["lane","shrine"],13,{"fire":[4,4],"fight":[[0,8,5]],"event"
   props=[shrine(0,-4.4),lantern(-6,3),prop("milestone",7,-3,.4),tree(-8,-6,False,20)],
   walls=[(-13,-8,-4,-8,.9),(4,-8,13,-8,.9)],
   ground=[("grass",{"circle":[0,0,11]}),("cobble",{"circle":[0,-2,4.5]}),("mud",{"wall":[-13,6,13,2,5]})],lights=[(0,-3.6,7)])
-place("bell_oak",["lane","landmark"],16,{"fire":[-10,8],"fight":[[3,1,5]],"event":[[0,-4]],"find":[[-11,-6]]},
-  props=[prop("tree",0,-8,1.3),prop("wayside_bell",0,-5.4,.6),cart(-9,2,30),lantern(6,7),tree(10,-9,True,40)],
+place("table_oak",["lane","landmark"],16,{"fire":[-10,8],"fight":[[3,1,5]],"event":[[0,-4]],"find":[[-11,-6]]},
+  props=[prop("tree",0,-8,1.3),prop("wayside_table",0,-5.4,.6),cart(-9,2,30),lantern(6,7),tree(10,-9,True,40)],
   walls=[(-14,11,-3,12,.9),(6,12,14,10,.9)],
   ground=[("grass",{"circle":[0,0,15]}),("earth",{"circle":[0,-4,8]}),("mud",{"wall":[0,16,0,2,4.5]})])
 place("ford",["lane","open"],15,{"fight":[[0,0,7]],"event":[[0,0]],"find":[[10,-8]]},
@@ -356,7 +356,7 @@ def old_abbey():
     art["features"]={k:[off(v,0) for v in all if inside(v[0],v[1])] for k,all in looks["features"].items()}
     area={"block":walls+[poly(*[m(*q) for q in p]) for p in solid]+[wall(*m(x0,z0),*m(x1,z1),.9) for x0,z0,x1,z1 in low],"props":props}
     P.append({"key":"abbey","tags":["close","landmark"],"ground":"open","mirror":False,"land":46,
-      # Lychyard, garth, ossuary, refectory, bell walk.
+      # Lychyard, garth, ossuary, refectory, cellarer's walk.
       "spots":{"fire":m(34.5,7),"fight":[m(3,1)+[7],m(34,-3)+[8],m(34,25)+[7],m(63,22)+[8],m(63,-7)+[8]],
                "event":[m(69.4,-5),m(56,22),m(72,22),m(28,8),m(41,31),m(6,7)],"find":[m(25.5,29)]},
       "area":area,"art":art})
@@ -456,21 +456,21 @@ place("choir",["crypt","landmark"],19,{"fire":[13,9],"fight":[[0,-2,8]],"event":
 place("kitchen_stair",["crypt","end"],15,{"fire":[-7,6],"fight":[[1,4,7]],"exit":[[0,-9,1.6],[10.6,-1,1.4]],"event":[[0,-3]],"find":[[-10,-5]]},
   walls=[(-13,-10,-3,-10,1.3),(3,-10,13,-10,1.3)],props=[brazier(-5,-8),brazier(5,-8),prop("rope_lift",11,2.4,.6)]+pillars([-7,6],[1]),
   ground=[("flagstone",{"circle":[0,-2,13]})],lights=[(-3,-9,8),(3,-9,8)])
-# ---- The belfry court ---------------------------------------------------------------------------------
+# ---- The high court ---------------------------------------------------------------------------------
 place("spit_foot",["tables","start"],14,{"start":[0,6],"fire":[-7,4],"exit":[[0,11,1.5]],"fight":[[0,-4,6]],"event":[[0,0]],"find":[[9,3]]},
   props=[column(-6,8),column(6,8),lantern(-3,8.6),lantern(3,8.6,180),statue(-9,-6),statue(9,-6,True)],ground=[("flagstone",{"circle":[0,2,13]})],features={"puddles":[[2,-2,2,.6]]})
 def frame(key,extra=(),**k):
     place(key,["tables","frame"],16,{"fire":[8,9],"fight":[[0,4,7]],"event":[[0,-3]],"find":[[-11,-6]]},
-      props=[prop("bell_frame",0,-6,1.2)]+list(extra),ground=[("flagstone",{"circle":[0,-3,10]})],lights=[(-3,-7,7),(3,-7,7)],**k)
+      props=[prop("trestle",0,-6,1.2)]+list(extra),ground=[("flagstone",{"circle":[0,-3,10]})],lights=[(-3,-7,7),(3,-7,7)],**k)
 frame("trestle_west",[statue(-8,2),grave(8,-4,1),grave(9,0,2),cart(-7,8,20)])
 frame("trestle_mid",[column(-7,-1),column(7,-1),column(-7,6),column(7,6)],features={"puddles":[[0,1,2.4,.7]]})
 frame("trestle_east",[tomb(8,1,80),tomb(-8,1,100),tree(10,-7,True)])
 place("scaffold",["tables","yard"],15,{"fire":[0,10],"fight":[[0,3,7]],"event":[[0,0]],"find":[[10,-8]]},
   props=[prop("scaffold",-7,-6,1,0,[2,0],True),prop("scaffold",6,-7,1,0,[2,0],True),barrel(9,2),cart(-8,4,-30),lantern(0,-4)],ground=[("cobble",{"circle":[0,0,13]})])
-place("ringers_yard",["tables","yard"],15,{"fire":[8,8],"fight":[[-1,3,7]],"event":[[-5,-6]],"find":[[9,-7]]},
+place("scullery_yard",["tables","yard"],15,{"fire":[8,8],"fight":[[-1,3,7]],"event":[[-5,-6]],"find":[[9,-7]]},
   walls=[(-10,-9,2,-9,1),(-10,-9,-10,0,1)],props=[prop("pallet",-8,-7,.5,0,[.7,0],True),table_(-3,-5),lantern(0,-7),well(7,-1)],ground=[("cobble",{"circle":[0,0,13]})])
-place("fallen_bell",["tables","landmark"],16,{"fire":[-9,8],"fight":[[3,5,7]],"event":[[0,-7]],"find":[[10,-8]]},
-  props=[prop("greatbell",0,-2,1.35),column(-8,-6),column(8,-6),lantern(-4,3)],ground=[("flagstone",{"circle":[0,-2,8]}),("earth",{"circle":[0,0,13]})],art=[["bones",4,1]])
+place("fallen_spit",["tables","landmark"],16,{"fire":[-9,8],"fight":[[3,5,7]],"event":[[0,-7]],"find":[[10,-8]]},
+  props=[prop("great_spit",0,-2,1.35),column(-8,-6),column(8,-6),lantern(-4,3)],ground=[("flagstone",{"circle":[0,-2,8]}),("earth",{"circle":[0,0,13]})],art=[["bones",4,1]])
 def old_court():
     here=__file__.rsplit("/",1)[0]
     a=json.load(open(here+"/old/cloister.json")); looks=json.load(open(here+"/old/cloister_looks.json"))

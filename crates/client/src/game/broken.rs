@@ -167,7 +167,7 @@ impl Broken {
         let more = things > self.things && self.things > 0;
         self.things = things;
         match self.when.as_str() {
-            "saving" if fights >= 2 => {
+            "saving" if fights >= 2 && self.things > 0 => {
                 files::HALFWAY.set(die_while_saving).ok();
             }
             "picked" if more && fights >= 2 => die("picked"),

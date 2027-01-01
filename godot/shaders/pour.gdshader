@@ -6,6 +6,8 @@ render_mode unshaded, cull_disabled, skip_vertex_transform, fog_disabled, shadow
 // searched along the line of sight), veins that glow faintly, and behind it a wet film that dries from its edges inwards.
 instance uniform float front = 1.0; instance uniform float size = 6.0; instance uniform float ramp = 52.0; instance uniform float foam = 57.0;
 instance uniform float gone = 0.0; instance uniform float feast = 0.0; instance uniform float cool = 0.0; instance uniform float quiet = 0.0; instance uniform float dry = 0.0; instance uniform float seed = 0.0;
+// Two waves that run together are one: where this one is inside the `other` (metres from its own middle; none: 0), or goes `under` a Feast, it has no pale rim.
+instance uniform vec2 other = vec2(0.0); instance uniform float under = 0.0;
 uniform float tick = 0.0;
 varying vec2 q; varying vec2 wpx; varying vec3 flat_;
 void vertex() { q = VERTEX.xz * 2.0 * size; vec3 w = (MODEL_MATRIX * vec4(VERTEX.x * 2.0 * size, 0.0, VERTEX.z * 2.0 * size, 1.0)).xyz; w.y *= YS; wpx = (mat3(VIEW_MATRIX) * w).xy * PPM; VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz; VERTEX.z += 0.035; flat_ = VERTEX; NORMAL = vec3(0.0, SP, CP); }
@@ -44,10 +46,11 @@ void fragment() {
 		float strings = abs(vn(p * vec2(7.0, 7.0) + seed * 3.0) - 0.5); float ridge = feast > 0.5 ? 0.26 : 0.22;
 		float shown = 0.0;
 		if (d < rim) shown = d < rim * 0.6 ? 6.3 : 4.8;
-		else if (abs(d - ridge) < 0.045 && lace > 0.40) shown = 5.4;
-		else if (quiet < 0.1 && d < 0.80 && strings < 0.05 - 0.05 * d) shown = 5.0 - d * 2.6;
-		bool crest = shown > 0.0;
-		if (crest) { of = foam; lv = shown; }
+		else if (feast < 0.5 && abs(d - ridge) < 0.045 && lace > 0.40) shown = 5.4;
+		else if (quiet < 0.1 && d < (feast > 0.5 ? 0.50 : 0.80) && strings < 0.05 - 0.05 * d) shown = (feast > 0.5 ? 4.2 : 5.0) - d * 2.6;
+		float sunk = dot(other, other) > 0.01 ? max(under, smoothstep(0.1, 0.7, front - length(p - other))) : under;
+		bool crest = shown > 0.0 && sunk < 0.9;
+		if (crest) { of = foam; lv = mix(shown, 2.0, sunk); } else if (shown > 4.0) lv = max(lv, 2.6);      // (a dark seam is left of it)
 		lv -= cool * (crest ? 1.2 : 0.2) + quiet * (crest ? 1.5 : 0.0);
 		if (quiet > 0.1 && !crest && mod(g.x + g.y, 2.0) < 0.5) cls = 22.0;
 		if (d > wave - 0.7 && bay > (wave - d) / 0.7) cls = 22.0;

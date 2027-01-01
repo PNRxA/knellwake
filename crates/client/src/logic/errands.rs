@@ -86,7 +86,7 @@ mod tests {
         m.area.area = area.def.id;
         let far = v2(-500.0, 0.0);
         assert_eq!(task(&c, &m, PlayerId(0), far), None);
-        // One rings: everybody in the area is told by the world.
+        // One begins it: everybody in the area is told by the world.
         m.events = vec![(EventState::Waiting, vec![]); area.def.events.len()];
         m.events[i] = (EventState::Running, vec![1.0, 0.0, 0.0]);
         let one = knell_sim::Errand {

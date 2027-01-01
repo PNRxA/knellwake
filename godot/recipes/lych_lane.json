@@ -6,7 +6,7 @@
   "places": [
     { "key": "coach", "piece": "coach", "near": [0.5, 0.93], "way": true },
     { "key": "shrine", "piece": "road_shrine", "near": [0.42, 0.76], "way": true, "fire": true, "lit": ["shrine_1"] },
-    { "key": "oak", "piece": "bell_oak", "near": [0.62, 0.61], "way": true },
+    { "key": "oak", "piece": "table_oak", "near": [0.62, 0.61], "way": true },
     { "key": "farm", "piece": "farm", "near": [0.28, 0.5], "way": true },
     { "key": "well", "piece": "well_shrine", "near": [0.62, 0.4], "way": true, "fire": true, "lit": ["shrine_2"] },
     { "key": "gallows", "piece": "gallows", "near": [0.3, 0.28], "way": true },

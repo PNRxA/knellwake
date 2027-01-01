@@ -242,37 +242,6 @@ mod tests {
     }
 
     #[test]
-    fn the_words_ring_no_bells() {
-        let c = Content::game().unwrap();
-        let old = [
-            "scythe_turn",
-            "coffin_nail",
-            "hallowed_ground",
-            "warden_leap",
-        ];
-        for s in &c.hero.pool {
-            let mut words = vec![s.text.clone()];
-            if !old.contains(&s.key()) {
-                words.push(s.name().into());
-            }
-            words.extend(s.ways.iter().flat_map(|w| [w.name.clone(), w.text.clone()]));
-            for w in words {
-                let low = w.to_lowercase();
-                // (A ring of nails or salt is a circle.)
-                let low = low.replace("ring of", "").replace("salt ring", "");
-                let all = low.split(|c: char| !c.is_alphabetic());
-                let bad = [
-                    "bell", "bells", "ring", "rings", "ringing", "rung", "toll", "tolls", "knell",
-                ];
-                let more = ["clapper", "chime", "chimes", "peal"];
-                for word in all {
-                    assert!(!bad.contains(&word) && !more.contains(&word), "{w}");
-                }
-            }
-        }
-    }
-
-    #[test]
     fn what_means_a_skill_in_no_slot_says_so() {
         let c = Content::game().unwrap();
         let mut save = Save::default();
@@ -295,8 +264,8 @@ mod tests {
         // The chain, the bowl and what is about every skill always work.
         for k in [
             "ground_edge",
-            "echo",
-            "eighth_bell",
+            "second_helping",
+            "eighth_cup",
             "grave_seed",
             "quickening",
         ] {

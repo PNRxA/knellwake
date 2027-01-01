@@ -476,13 +476,14 @@ fn there_is_something_to_break_where_one_fights() {
 #[test]
 fn nothing_that_is_needed_breaks() {
     // What says something, leads somewhere or gives light, whatever stands near it.
-    const NEVER: [&str; 25] = [
+    const NEVER: [&str; 26] = [
         "lantern",
         "brazier",
         "wayside_shrine",
-        "wayside_bell",
-        "greatbell",
-        "bell_frame",
+        "wayside_table",
+        "great_spit",
+        "dry_cup",
+        "trestle",
         "scaffold",
         "rope_lift",
         "choir_stall",

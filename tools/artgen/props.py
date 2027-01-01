@@ -202,15 +202,6 @@ def coffin(m,open_=False):
     P=[(-.26,-.95),(.26,-.95),(.40,.42),(.22,.95),(-.22,.95),(-.40,.42)]; m.add(slab(P,.20,(0,.22,0),(90,0,0)),'wood',bias=.6,flat=True); m.add(slab([(x*.8,y*.9) for x,y in P],.012,(0,.425,0),(90,0,0)),'ink' if open_ else 'wood',bias=1.4,flat=True)
     if not open_: m.add(box((0,.45,0),(.045,.018,.62)),'bronze',bias=1); m.add(box((0,.45,-.25),(.20,.018,.045)),'bronze',bias=1)
     else: m.add(ell((0,.46,-.62),(.12,.09,.12)),'bone',bias=0); [m.add(tube([(s*.16,.46,-.3+.13*k),(0,.49,-.32+.13*k)],[.02,.02],5),'bone',bias=0) for k in range(4) for s in (1,-1)]
-def greatbell(m):
-    """one of the seven: fallen, cracked, half sunk in the floor"""
-    T=dict(M=(rot((0,20,64)),A([0,.62,0]))); a=lambda s,*q,**k:m.add(s,*q,**{**k,**T})
-    P=[(0,1.55,0),(0,1.50,0),(0,1.35,0),(0,1.0,0),(0,.55,0),(0,.18,0),(0,.0,0)]; a(tube(P,[.05,.42,.60,.70,.78,.98,1.12],26),'bronze',bias=.9)
-    for y,r_,w in ((.02,1.12,.055),(.22,.965,.03),(.30,.93,.03),(1.02,.70,.03),(1.10,.685,.03)): a(tube([(r_*np.sin(t),y,r_*np.cos(t)) for t in np.linspace(0,6.283,33)],[w]*33,6),'bronze',bias=1.9)
-    for k in range(18): t=k*np.pi/9; a(box((.76*np.sin(t),.62,.76*np.cos(t)),(.045,.10,.03),(0,np.degrees(t),0)),'bronze',bias=1.8)
-    a(ell((0,.03,0),(1.03,.10,1.03)),'ink',bias=1); a(tube([(.95*np.sin(2.6),.0,.95*np.cos(2.6)),(.84*np.sin(2.5),.35,.84*np.cos(2.5)),(.80*np.sin(2.7),.7,.80*np.cos(2.7)),(.74*np.sin(2.6),1.0,.74*np.cos(2.6))],[.07,.05,.045,.01],5),'ink',bias=0)
-    a(tube([(-.2,1.5,0),(-.2,1.8,0),(.2,1.8,0),(.2,1.5,0)],[.07]*4,7),'bronze',bias=1.2)
-    r=np.random.default_rng(8); stones(m,r,.2,16,.9,(.4,1.1),big=.16); stones(m,r,-.6,10,.5,(-.9,-.4),big=.16)
 def cart(m):
     m.add(box((0,.52,0),(.95,.05,.50),(0,0,-9),bev=.1),'wood',bias=.8)
     for z in (.48,-.48): [m.add(box((-.8+.32*k,.72-.05*k,z),(.035,.22,.03),(0,0,-9)),'wood',bias=1.0) for k in range(6)]; m.add(box((0,.86,z),(.95,.035,.035),(0,0,-9)),'wood',bias=1.4)
@@ -228,6 +219,6 @@ if __name__=='__main__':
     M=dict(bay=lambda m:bay(m,0),bay_ivy=lambda m:bay(m,1),bay_l=lambda m:bay_half(m,1),bay_r=lambda m:bay_half(m,-1),pier_end=pier_end,rear=rear,rear_skulls=lambda m:rear(m,1),glass=glass,ossuary=ossuary,ossuary_b=lambda m:ossuary(m,1),
      ruin=ruin,ruin_b=lambda m:ruin(m,1),parapet=parapet,parapet_b=lambda m:parapet(m,1,True),railing=railing,sidewall=sidewall,sidewall_b=lambda m:sidewall(m,2),post=post,pylon=pylon)
     P=dict(statue_a=lambda m:statue(m,'sword'),statue_b=lambda m:statue(m,'pray'),tomb=tomb,grave0=lambda m:grave(m,0),grave1=lambda m:grave(m,1),grave2=lambda m:grave(m,2),lantern=lantern,column=column,drum=drum,candle0=lambda m:candle(m,.16),candle1=lambda m:candle(m,.27),candle2=lambda m:candle(m,.40),
-     well=well,tree=tree,tree_b=lambda m:tree(m,4),brazier=brazier,coffin=coffin,coffin_open=lambda m:coffin(m,True),greatbell=greatbell,cart=cart,bones=bones,tuft=tuft)
+     well=well,tree=tree,tree_b=lambda m:tree(m,4),brazier=brazier,coffin=coffin,coffin_open=lambda m:coffin(m,True),cart=cart,bones=bones,tuft=tuft)
     for n,b in M.items(): weapon(n,b,True)
     for n,b in P.items(): weapon(n,b)

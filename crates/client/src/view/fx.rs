@@ -311,6 +311,12 @@ struct Pour {
     t: f32,
     feast: bool,
     quiet: f32,
+    /// The other one of a Feast: where this wave is inside of it there is no rim, and nothing splashes.
+    other: Option<V3>,
+    /// It belongs to a Feast, as one of its waves or as what was poured before. Of those round one middle only the one that is
+    /// farthest out has a rim; `under`: how far this one is behind it, 0 to 1.
+    joined: bool,
+    under: f32,
     node: Gd<MeshInstance3D>,
 }
 /// Whose bowl it was, and how much of it.
@@ -333,6 +339,8 @@ impl Poured {
         }
     }
 }
+/// Waves whose middles are no farther from each other are round the same one.
+const JOINS: f32 = 1.5;
 /// So long the floor stays wet.
 const DRIES: f32 = 2.6;
 impl Pour {
@@ -341,6 +349,11 @@ impl Pour {
     }
     fn dries(&self) -> f32 {
         DRIES * (1.0 - 0.65 * self.quiet)
+    }
+    /// Whether its front at `p` has run into the other one.
+    fn sunk(&self, p: V3) -> bool {
+        let inside = |o: V3| (p - o).length() < self.last - 0.4;
+        self.under > 0.5 || self.other.is_some_and(inside)
     }
     /// How far it has come: fast out of the bowl, slower as it spreads.
     fn front(&self) -> f32 {
@@ -1851,6 +1864,9 @@ impl Fx {
             t: 0.0,
             feast,
             quiet,
+            other: None,
+            joined: false,
+            under: 0.0,
             node,
         });
     }
@@ -1924,8 +1940,32 @@ impl Fx {
             2.6,
         );
     }
-    /// The table of two who pour as one, from the one to the other.
-    pub fn feast(&mut self, a: V3, b: V3) {
+    /// Two who pour as one: their waves, each `r` metres, run into one, and what they had poured already goes under in it.
+    pub fn feast(&mut self, a: V3, b: V3, r: f32) {
+        for p in [a, b] {
+            self.pour(p, r, Poured::Feast);
+        }
+        let n = self.pours.len() - 2;
+        for (i, q) in self.pours.iter_mut().enumerate() {
+            let (to_a, to_b) = ((q.p - a).length(), (q.p - b).length());
+            let before = !q.feast && q.quiet < 1.0 && to_a.min(to_b) < JOINS;
+            if i < n && !before {
+                continue;
+            }
+            q.joined = true;
+            let other = if to_a < to_b { b } else { a };
+            let o = other - q.p;
+            // (On one spot they are one anyway.)
+            if o.length() > 0.3 {
+                q.other = Some(other);
+                let o = Vector2::new(o.x, o.z).to_variant();
+                q.node.set_instance_shader_parameter("other", &o);
+            }
+        }
+        self.table(a, b);
+    }
+    /// The table from the one to the other.
+    fn table(&mut self, a: V3, b: V3) {
         const PIECE: f32 = 1.1;
         let mut way = V3::new(b.x - a.x, 0.0, b.z - a.z);
         let far = way.length();
@@ -2472,6 +2512,9 @@ impl Fx {
             }
             on
         });
+        // (Where the waves of Feasts are by now, and how far out.)
+        let joined = self.pours.iter().filter(|q| q.joined);
+        let joined: Vec<(V3, f32)> = joined.map(|q| (q.p, q.front())).collect();
         for i in 0..self.pours.len() {
             let q = &mut self.pours[i];
             q.t += dt;
@@ -2483,6 +2526,12 @@ impl Fx {
             param(&mut q.node, "gone", ((u - 0.80) / 0.55).clamp(0.0, 1.0));
             let dry = ((q.t - long * 0.6) / q.dries()).clamp(0.0, 1.0);
             param(&mut q.node, "dry", dry);
+            if q.joined {
+                let all = joined.iter().filter(|o| (o.0 - q.p).length() < JOINS);
+                let most = all.map(|o| o.1).fold(front, f32::max);
+                q.under = ((most - front - 0.05) / 0.3).clamp(0.0, 1.0);
+                param(&mut q.node, "under", q.under);
+            }
             if u < 1.0 {
                 // The crest breaks here and there, and throws drops ahead.
                 let (mid, feast) = (q.p, q.feast);
@@ -2492,6 +2541,9 @@ impl Fx {
                     let a = self.rng.range(0.0, TAU);
                     let o = V3::new(a.cos(), 0.0, a.sin());
                     let h = if feast { 0.5 } else { 0.3 };
+                    if self.pours[i].sunk(mid + o * front) {
+                        continue;
+                    }
                     self.drops(mid + o * front + V3::new(0.0, h, 0.0), 1, 1.2, 2.0);
                 }
                 if feast {
@@ -2499,6 +2551,9 @@ impl Fx {
                     for k in 0..8 {
                         let a = k as f32 * TAU / 8.0 + 0.4;
                         let at = mid + V3::new(a.cos() * front, 0.6, a.sin() * front);
+                        if self.pours[i].sunk(at) {
+                            continue;
+                        }
                         let s = 1.3 * (1.1 - u) * if self.soft { 0.6 } else { 1.0 };
                         self.light(at, 1.9, s, Hue::White, false);
                     }

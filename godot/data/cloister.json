@@ -88,7 +88,7 @@
   ],
   "danger": 1.0499999523162842,
   "events": [
-    {"gold":30,"keep":110,"key":"dry_cup","loot":2,"name":"act1/dry_cup","points":[[143.4,89]],"radius":3,"text":"act1/dry_cup_do","pour":0.45,"waves":[[{"at":[150.4,85],"foe":"gaunt","n":5,"within":3}],[{"at":[150.4,85],"foe":"gaunt","n":6,"within":3}],[{"at":[150.4,85],"foe":"mourner","n":2,"within":2},{"at":[150.4,85],"foe":"gaunt","n":4,"within":2}]]},
+    {"gold":30,"keep":110,"key":"dry_cup","loot":2,"name":"act1/dry_cup","points":[[143.4,89]],"pour":0.45,"radius":3,"text":"act1/dry_cup_do","waves":[[{"at":[150.4,85],"foe":"gaunt","n":5,"within":3}],[{"at":[150.4,85],"foe":"gaunt","n":6,"within":3}],[{"at":[150.4,85],"foe":"mourner","n":2,"within":2},{"at":[150.4,85],"foe":"gaunt","n":4,"within":2}]]},
     {"gold":25,"keep":9999,"key":"novice","lead":{"foe":"novice_free","near":8,"to":[196,28]},"loot":1,"name":"act1/novice_2","points":[[199,148]],"radius":2.4,"side":true,"story":true,"text":"act1/lead_him"},
     {"gives":"charm","gold":48,"hold":0.3,"keep":9999,"key":"spoons","name":"act1/spoons","points":[[130,116],[102,102],[115,125],[80,101],[74,172]],"radius":1.4,"side":true,"story":true,"text":"act1/spoons_do"}
   ],
@@ -189,7 +189,7 @@
   "id": 1,
   "key": "cloister",
   "level": 4,
-  "line": "Its bell is silent.",
+  "line": "Its table is bare.",
   "name": "Saint Ebb's Cloister",
   "people": [
     {"at":[29,144],"says":[{"text":"act1/osk_cloister"},{"fallen":true,"text":"act1/osk_fell"}],"who":"osk","yaw":40},
@@ -268,7 +268,7 @@
     {"at":[148.6,110.6],"mesh":"brazier","r":0.45},
     {"at":[125.6,122.4],"mesh":"brazier","r":0.45},
     {"at":[133.8,103],"mesh":"lantern","r":0.25},
-    {"at":[143.4,86.5],"mesh":"greatbell","r":1.35},
+    {"at":[143.4,86.5],"mesh":"dry_cup","r":1.35},
     {"at":[131.5,90.5],"mesh":"column","r":0.45},
     {"at":[128,78.4],"mesh":"statue_a","r":0.7,"yaw":14},
     {"at":[146,78.4],"mesh":"statue_b","r":0.7,"yaw":-14},

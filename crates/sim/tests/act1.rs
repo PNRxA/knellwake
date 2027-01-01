@@ -53,14 +53,14 @@ fn hit(t: &mut Table, enemy: EnemyId, damage: u16) {
 
 fn pour(t: &mut Table) {
     let pos = t.players[0].hero.pos.into();
-    let ring = ClientMsg::Pour {
+    let pour = ClientMsg::Pour {
         pos,
         radius: 48,
         damage: 1,
         crack: 90,
         small: false,
     };
-    t.world.handle(PlayerId(0), ring);
+    t.world.handle(PlayerId(0), pour);
 }
 
 #[test]

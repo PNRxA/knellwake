@@ -54,7 +54,7 @@
     { "mesh": "tomb", "at": [57.2, 26.6], "r": 0.6, "to": [0.9, 0], "mid": true }, { "mesh": "tomb", "at": [68.8, 26.6], "r": 0.6, "to": [0.9, 0], "mid": true },
     { "mesh": "brazier", "at": [74.6, 16.6], "r": 0.45 }, { "mesh": "brazier", "at": [51.6, 28.4], "r": 0.45 },
     { "mesh": "lantern", "at": [59.8, 9], "r": 0.25 },
-    { "mesh": "greatbell", "at": [69.4, -7.5], "r": 1.35 },
+    { "mesh": "dry_cup", "at": [69.4, -7.5], "r": 1.35 },
     { "mesh": "column", "at": [57.5, -3.5], "r": 0.45 },
     { "mesh": "statue_a", "at": [54, -15.6], "yaw": 14, "r": 0.7 }, { "mesh": "statue_b", "at": [72, -15.6], "yaw": -14, "r": 0.7 },
     { "mesh": "brazier", "at": [58.6, -15.8], "r": 0.45 }, { "mesh": "brazier", "at": [67.4, -15.8], "r": 0.45 },
@@ -103,7 +103,7 @@
   "exits": [
     { "at": [63, -50, 1.6], "to": "rowanfall", "arrive": [-6, 7.5], "after": ["court"] }
   ],
-  "events": [ { "key": "dry_cup", "name": "The Mute Bell", "text": "The great bell wants to sound. Ring yours beside it, three times, or once together.", "points": [[69.4, -5]], "radius": 3, "pour": 0.45, "keep": 110, "loot": 2, "gold": 30,
+  "events": [ { "key": "dry_cup", "name": "The Dry Cup", "text": "Pour yours beside it, three times, or once together.", "points": [[69.4, -5]], "radius": 3, "pour": 0.45, "keep": 110, "loot": 2, "gold": 30,
       "waves": [ [ { "foe": "gaunt", "n": 5, "at": [66, -10], "within": 3 } ], [ { "foe": "gaunt", "n": 6, "at": [62, -4], "within": 3 } ], [ { "foe": "mourner", "n": 2, "at": [68, -13], "within": 2 }, { "foe": "gaunt", "n": 4, "at": [70, 0], "within": 2 } ], [ { "foe": "gaunt", "n": 7, "at": [63, -8], "within": 4 } ] ] } ],
   "hazards": [
     { "key": "masonry", "zone": { "poly": [[52,-17],[74,-17],[74,4],[52,4]] }, "every": [3.5, 7], "radius": 1.5, "windup": 1.5, "damage": 22, "near": 3 }

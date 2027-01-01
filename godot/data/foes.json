@@ -90,7 +90,7 @@
     ],
     "fame": {
       "title": "bound to what broke him", "cup": true,
-      "fall": ["The first bell rings", "The Wheelbearer has laid down his wheel"],
+      "fall": ["The first table is laid", "The Wheelbearer has let go of his wheel"],
       "changes": [
         { "line": "He calls those who lie below", "sound": "wheelbearer/phase" },
         { "line": "The floor itself obeys the wheel", "sound": "wheelbearer/phase" }
@@ -221,7 +221,7 @@
     ],
     "fame": {
       "title": "who ploughs what nobody will sow", "cup": true,
-      "fall": ["The second bell rings", "Old Harrow lies down in his own furrow"],
+      "fall": ["The second table is laid", "Old Harrow lies down in his own furrow"],
       "changes": [
         { "line": "What was bound in sheaves gets up for him", "sound": "old_harrow/idle" },
         { "line": "Old Harrow is alight. Keep off the stubble", "sound": "old_harrow/ignite" }
@@ -337,7 +337,7 @@
     ],
     "fame": {
       "title": "who will not let the drowned go", "cup": true,
-      "fall": ["The third bell rings", "The Tidewife lets the water go"],
+      "fall": ["The third table is laid", "The Tidewife lets the water go"],
       "changes": [
         { "line": "She calls the water", "sound": "tidewife/call" },
         { "line": "She calls the drowned", "sound": "tidewife/call" }
@@ -465,7 +465,7 @@
     ],
     "fame": {
       "title": "who grows again what she has lost", "cup": true,
-      "fall": ["The fourth bell rings", "Mother Vetch lets her children go"],
+      "fall": ["The fourth table is laid", "Mother Vetch lets her children go"],
       "changes": [
         { "line": "She comes apart, and every part is hers", "sound": "mother_vetch/part" },
         { "line": "Her heart is open", "sound": "mother_vetch/exposed" }
@@ -508,7 +508,7 @@
     ]
   },
   {
-    "id": 50, "act": 1, "key": "open_grave", "name": "Open Grave", "role": "stand in it, or ring, and it is closed", "thing": true, "closes": 1.0,
+    "id": 50, "act": 1, "key": "open_grave", "name": "Open Grave", "role": "stand in it, or pour, and it is closed", "thing": true, "closes": 1.0,
     "radius": 0.9, "hp": 50, "poise": 999, "speed": 0, "turn": 1, "weight": 900, "xp": 3, "loot": 0, "sight": 30, "mind": [],
     "attacks": [ { "key": "climb", "strike": { "call": { "foe": 1, "count": 1, "radius": 0.8, "most": 4, "stays": true } }, "range": [0, 30], "firm": true, "windup": 1.0, "recover": 0.2, "cooldown": 2.64 } ]
   },

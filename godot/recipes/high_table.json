@@ -1,8 +1,8 @@
 {
   "id": 16,
   "key": "high_table",
-  "name": "The Belfry Court",
-  "line": "Three frames, and one great wheel.",
+  "name": "The High Table",
+  "line": "Three trestles, and one great spit.",
   "level": 7, "danger": 1.4,
   "pieces": "act1",
   "seed": 1,
@@ -12,12 +12,12 @@
   "masses": {"building": 4, "ruin": 5, "thicket": 0, "graves": 1, "rock": 0, "water": 1},
   "places": [
     {"key": "foot", "piece": "spit_foot", "near": [0.5, 0.93], "way": true, "fire": true},
-    {"key": "fallen", "piece": "fallen_bell", "near": [0.5, 0.68], "way": true},
+    {"key": "fallen", "piece": "fallen_spit", "near": [0.5, 0.68], "way": true},
     {"key": "west", "piece": "trestle_west", "near": [0.17, 0.55], "way": true},
     {"key": "mid", "piece": "trestle_mid", "near": [0.45, 0.42], "way": true, "fire": true},
     {"key": "east", "piece": "trestle_east", "near": [0.82, 0.55], "way": true},
     {"key": "court", "piece": "court", "near": [0.5, 0.13], "after": ["trestles"], "fire": false},
-    {"key": "yard", "piece": "ringers_yard", "near": [0.12, 0.88]},
+    {"key": "yard", "piece": "scullery_yard", "near": [0.12, 0.88]},
     {"key": "scaffold", "piece": "scaffold", "near": [0.88, 0.85]}
   ],
   "packs": [

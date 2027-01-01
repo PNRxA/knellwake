@@ -430,7 +430,7 @@ impl Chooser {
             _ => roll % count.max(1),
         };
         self.last.insert(name.to_owned(), (i, now));
-        // (Steps and blows of the same file still differ a little; ringing ones are in tune.)
+        // (Steps and blows of the same file still differ a little; those with a note are in tune.)
         let tuned = name.starts_with("bell/") || name.starts_with("ui/") || rank == 3;
         let wobble = if tuned {
             1.0

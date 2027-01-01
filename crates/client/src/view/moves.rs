@@ -2031,7 +2031,7 @@ static CHANT: Move = Move {
 const BACK: [f32; 3] = [0.0, 1.66, -0.40];
 const BACK_ROT: [f32; 3] = [-20.0, 0.0, 0.0];
 
-/// Kneels under the wheel, head down; a hand comes off the floor; he looks up into the light, stands and lets the wheel ring on the stones.
+/// Kneels under the wheel, head down; a hand comes off the floor; he looks up into the light, stands and lets the wheel strike the stones.
 static W_INTRO: Move = Move {
     clip: "Idle",
     keys: &[(0.0, 0.0), (4.2, 2.4)],
