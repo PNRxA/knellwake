@@ -64,7 +64,7 @@ fn hit(w: &mut World, id: PlayerId, enemy: EnemyId, damage: u16, stagger: u8, di
     w.handle(id, m);
 }
 
-fn ring(pos: V2) -> ClientMsg {
+fn pour(pos: V2) -> ClientMsg {
     ClientMsg::Pour {
         pos: pos.into(),
         radius: 48,
@@ -208,7 +208,7 @@ fn armour_holds_until_a_pouring_cracks_it() {
     let f = foe(&w, g);
     assert_eq!((f.hp, f.armour), (f.hp_max - 20.0, f.armour_max - 50.0));
     w.drain();
-    w.handle(me, ring(HERE));
+    w.handle(me, pour(HERE));
     let out: Vec<_> = w.drain().into_iter().map(|m| m.1).collect();
     assert!(
         has(&out, |m| matches!(m, ServerMsg::Cracked { .. })),
@@ -220,7 +220,7 @@ fn armour_holds_until_a_pouring_cracks_it() {
     assert_eq!(foe(&w, g).hp, before - 50.0);
     // Too far away for the next one.
     let far = w.put(1, "gaunt", v2(5.0, 7.0)).unwrap();
-    w.handle(me, ring(HERE));
+    w.handle(me, pour(HERE));
     assert_ne!(foe(&w, far).act, Act::Stagger);
 }
 
@@ -256,10 +256,10 @@ fn two_pourings_are_a_feast_that_lifts_friends() {
     stand(&mut w, bryn, HERE + v2(3.0, 0.0));
     stand(&mut w, cass, HERE + v2(5.0, 0.0));
     w.handle(cass, ClientMsg::Downed);
-    w.handle(cass, ring(HERE));
+    w.handle(cass, pour(HERE));
     w.drain();
     let pour = |w: &mut World, id, x| {
-        w.handle(id, ring(HERE + v2(x, 0.0)));
+        w.handle(id, pour(HERE + v2(x, 0.0)));
         w.drain().into_iter().map(|m| m.1).collect::<Vec<_>>()
     };
     // Whoever is down can't pour, and one alone is no Feast.

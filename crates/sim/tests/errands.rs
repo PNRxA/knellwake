@@ -41,7 +41,7 @@ const FLIGHT: &str = r#""points": [[8, 0]], "radius": 3, "outrun": { "to": [36, 
 const DEFEND: &str = r#""points": [[20, 0]], "radius": 3, "defend": 25, "waves": [[{ "foe": "gaunt", "n": 3, "at": [32, 0], "within": 3 }]]"#;
 const CHOOSE: &str = r#""points": [[8, 0]], "radius": 2, "choose": 2"#;
 const LIGHT: &str = r#""points": [[8, 0], [14, 5], [20, -5]], "radius": 1.5, "hold": 2"#;
-const RING: &str = r#""points": [[8, 0], [24, 0]], "radius": 3, "pour": 1.0"#;
+const POUR: &str = r#""points": [[8, 0], [24, 0]], "radius": 3, "pour": 1.0"#;
 const ALL: [(&str, &str); 9] = [
     ("carry", CARRY),
     ("free", FREE),
@@ -51,7 +51,7 @@ const ALL: [(&str, &str); 9] = [
     ("defend", DEFEND),
     ("choose", CHOOSE),
     ("light", LIGHT),
-    ("ring", RING),
+    ("pour", POUR),
 ];
 
 fn table(job: &str, players: usize) -> Table {

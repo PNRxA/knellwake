@@ -1,0 +1,244 @@
+//! Bells are gone from the game (docs/HUNGER.md). This looks for the words that spoke of them, in all that players read.
+//!
+//! So far: acts 1 and 2, what all acts share, the interface, README and PLAYING. To look at more, add a line to [`sources`];
+//! to forbid another word, add it to [`OLD`]; what may stay stands in [`STAYS`], or beside the one source that may say it.
+
+use std::path::{Path, PathBuf};
+
+use serde_json::Value;
+
+/// Whole words, in any case.
+const OLD: &[&str] = &[
+    "bell",
+    "bells",
+    "belfry",
+    "belfries",
+    "bellbound",
+    "carillon",
+    "chime",
+    "chimed",
+    "chimes",
+    "chiming",
+    "clapper",
+    "clappers",
+    "ding",
+    "dong",
+    "founder",
+    "foundry",
+    "gong",
+    "knell",
+    "knells",
+    "peal",
+    "pealed",
+    "pealing",
+    "peals",
+    "rang",
+    "ring",
+    "ringer",
+    "ringers",
+    "ringing",
+    "rings",
+    "rung",
+    "toll",
+    "tolled",
+    "tolling",
+    "tolls",
+];
+
+/// What may stand anywhere: the name of the crates, and rings that are circles. (`Knellwake` and `bellows` are other words.)
+const STAYS: &[&str] = &[
+    "knell-client",
+    "libknell_client",
+    "ring of",
+    "salt ring",
+    "salt_ring",
+    "in a ring",
+];
+
+struct Source {
+    what: String,
+    texts: Vec<String>,
+    /// What this one alone may say.
+    stays: &'static [&'static str],
+}
+
+fn root() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
+}
+fn read(path: &str) -> String {
+    std::fs::read_to_string(root().join(path)).unwrap_or_else(|e| panic!("{path}: {e}"))
+}
+fn json(path: &str) -> Value {
+    serde_json::from_str(&read(path)).unwrap()
+}
+
+/// The values of these fields, however deep.
+fn fields(v: &Value, names: &[&str], out: &mut Vec<String>) {
+    fn all(v: &Value, out: &mut Vec<String>) {
+        match v {
+            Value::String(s) => out.push(s.clone()),
+            Value::Array(a) => a.iter().for_each(|v| all(v, out)),
+            _ => {}
+        }
+    }
+    match v {
+        Value::Object(o) => {
+            for (k, v) in o {
+                if names.contains(&k.as_str()) {
+                    all(v, out);
+                }
+                fields(v, names, out);
+            }
+        }
+        Value::Array(a) => a.iter().for_each(|v| fields(v, names, out)),
+        _ => {}
+    }
+}
+
+/// What stands between quotes in a file of the client and is no key: it has a space in it, or begins with a capital.
+fn shown(code: &str) -> Vec<String> {
+    // (Tests stand at the end of a file.)
+    let code = code.split("#[cfg(test)]").next().unwrap();
+    let c: Vec<char> = code.chars().collect();
+    let (mut i, mut out) = (0, vec![]);
+    while i < c.len() {
+        match c[i] {
+            '/' if c.get(i + 1) == Some(&'/') => {
+                while i < c.len() && c[i] != '\n' {
+                    i += 1;
+                }
+            }
+            // '"' and '\"'
+            '\'' if c.get(i + 2) == Some(&'\'') => i += 2,
+            '\'' if c.get(i + 1) == Some(&'\\') => i += 3,
+            '"' => {
+                let mut s = String::new();
+                i += 1;
+                while i < c.len() && c[i] != '"' {
+                    if c[i] == '\\' {
+                        i += 1;
+                    }
+                    s.extend(c.get(i));
+                    i += 1;
+                }
+                if s.contains(' ') || s.starts_with(char::is_uppercase) {
+                    out.push(s);
+                }
+            }
+            _ => {}
+        }
+        i += 1;
+    }
+    out
+}
+
+fn files(dir: &Path, out: &mut Vec<PathBuf>) {
+    for f in std::fs::read_dir(dir).unwrap() {
+        let p = f.unwrap().path();
+        if p.is_dir() {
+            files(&p, out);
+        } else if p.extension().is_some_and(|e| e == "rs") {
+            out.push(p);
+        }
+    }
+}
+
+/// Everything that is looked at.
+fn sources() -> Vec<Source> {
+    let mut all = vec![];
+    let mut add = |what: &str, texts, stays| {
+        all.push(Source {
+            what: what.into(),
+            texts,
+            stays,
+        });
+    };
+    // (A toll is money there.)
+    for (act, stays) in [("act1", &[][..]), ("act2", &["the toll board"])] {
+        let path = format!("godot/text/{act}.json");
+        let mut texts = vec![];
+        fields(&json(&path), &["who", "text"], &mut texts);
+        add(&path, texts, stays);
+    }
+    // What all acts share, keys too: they are what the code calls these things.
+    for file in ["growth", "hero", "loot"] {
+        let path = format!("godot/data/{file}.json");
+        let mut texts = vec![];
+        fields(&json(&path), &["key", "name", "text"], &mut texts);
+        add(&path, texts, &[]);
+    }
+    // Names of foes, what stands under them, and what is said when they fall or change, in every act.
+    let mut texts = vec![];
+    let names = ["name", "title", "fall", "line", "role"];
+    fields(&json("godot/data/foes.json"), &names, &mut texts);
+    add("godot/data/foes.json", texts, &[]);
+    // Maps, as far as they are of these acts.
+    let c = knell_sim::Content::everything().unwrap();
+    for a in c.areas.iter().filter(|a| a.def.act <= 2) {
+        // (Places in a recipe lie in a ring and are called so.)
+        for (dir, names) in [
+            ("data", &["key", "name", "line"][..]),
+            ("recipes", &["name", "line"]),
+        ] {
+            let path = format!("godot/{dir}/{}.json", a.def.key);
+            if root().join(&path).exists() {
+                let mut texts = vec![];
+                fields(&json(&path), names, &mut texts);
+                add(&path, texts, &["toll"]);
+            }
+        }
+    }
+    let mut code = vec![];
+    files(&root().join("crates/client/src"), &mut code);
+    for p in code {
+        let texts = shown(&std::fs::read_to_string(&p).unwrap());
+        add(&p.display().to_string(), texts, &[]);
+    }
+    for path in ["README.md", "docs/PLAYING.md"] {
+        add(path, vec![read(path)], &[]);
+    }
+    all
+}
+
+/// The old words in `text`, without what may stay.
+fn old(text: &str, stays: &[&str]) -> Vec<String> {
+    let mut low = text.to_lowercase();
+    for s in STAYS.iter().chain(stays) {
+        low = low.replace(s, " ");
+    }
+    low.split(|c: char| !c.is_alphabetic())
+        .filter(|w| OLD.contains(w))
+        .map(String::from)
+        .collect()
+}
+
+#[test]
+fn nobody_speaks_of_bells() {
+    let mut bad = vec![];
+    for s in sources() {
+        assert!(s.what.ends_with(".rs") || !s.texts.is_empty(), "{}", s.what);
+        for t in &s.texts {
+            let words = old(t, s.stays);
+            if !words.is_empty() {
+                let short: String = t.chars().take(120).collect();
+                bad.push(format!("{}: {words:?} in {short:?}", s.what));
+            }
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+#[test]
+fn an_old_word_would_be_found() {
+    assert_eq!(old("The First Bell rings", &[]), ["bell", "rings"]);
+    assert_eq!(old("clapper_charm", &[]), ["clapper"]);
+    assert_eq!(old("The toll board", &["the toll board"]), [""; 0]);
+    assert!(old("Knellwake: a pair of bellows in a ring of fire", &[]).is_empty());
+    let code = "// \"The bell\"\nlet a = ('\"', \"bell\", \"Ring the \\\"bell\\\"\");\n#[cfg(test)] \"The toll\"";
+    assert_eq!(shown(code), ["Ring the \"bell\""]);
+    // And the interface is really read.
+    let all: Vec<_> = sources().into_iter().flat_map(|s| s.texts).collect();
+    for s in ["Seven tables are bare. Bring a bowl.", "A feast!"] {
+        assert!(all.iter().any(|t| t == s), "{s}");
+    }
+}

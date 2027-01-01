@@ -10,7 +10,7 @@ mod feel;
 mod flask;
 mod guide;
 mod keys;
-mod menus;
+pub(crate) mod menus;
 mod players;
 pub mod poses;
 mod refused;
@@ -1859,7 +1859,7 @@ impl Game {
                         self.stage.hear("world/pickup", 1.0, None);
                         // (The table it belongs to answers.)
                         let mut relics = c.loot.relics.iter();
-                        if relics.any(|r| r.id == item.relic && r.key == "first_clapper") {
+                        if relics.any(|r| r.id == item.relic && r.key == "first_cup") {
                             self.stage.hear("step/clapper_1", 1.0, None);
                         }
                         self.stage.news.extend(name.map(|n| (n, color)));

@@ -237,4 +237,23 @@ mod tests {
         // a word that is wider than the box stands alone, it does not vanish
         assert_eq!(lines("a bbbbbbbb c", 3.0, |s| s.len() as f32).len(), 3);
     }
+
+    #[test]
+    fn what_is_said_has_room_at_the_largest_letters() {
+        let c = knell_sim::Content::everything().unwrap();
+        let wide = crate::game::menus::tests::letters();
+        // (The box is as wide at 480 x 270, the largest letters at 1080p, as at 640 x 360, those at 720p.)
+        let room = 436.0 - 12.0 - SQUARE - 10.0;
+        let (mut most, mut said) = (0, 0);
+        for a in &c.areas {
+            for s in a.def.people.iter().flat_map(|p| &p.says) {
+                let t = c.said(&s.text).unwrap();
+                let n = lines(&t.text, room, |s| wide(Face::Small, s)).len();
+                // (Below the third line stands which button closes it.)
+                assert!(n <= 3, "{}: {n} lines", s.text);
+                (most, said) = (most.max(n), said + 1);
+            }
+        }
+        assert!(most > 1 && said > 100, "{most} {said}");
+    }
 }

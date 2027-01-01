@@ -137,8 +137,8 @@
   "id": 16,
   "key": "high_table",
   "level": 7,
-  "line": "Three frames, and one great wheel.",
-  "name": "The Belfry Court",
+  "line": "Three trestles, and one great spit.",
+  "name": "The High Table",
   "people": [
     {"at":[102,156],"says":[{"text":"act1/osk_high_table"},{"after":["trestles"],"text":"act1/osk_court"},{"fallen":true,"text":"act1/osk_fell"}],"who":"osk","yaw":40}
   ],

@@ -165,7 +165,7 @@ them you can travel to any other that is awake, or to a friend, put things into 
 ## The acts
 This version has acts 1 and 2. Act 3 comes as an update, and wardens keep everything.
 **Saint Ebb's Cloister**, eight maps: the Lych Lane, the Gatehouse, the Almonry, the Sisters' Graveyard, the Cloister, the
-Scriptorium, the Undercroft and the Belfry Court. The Gatehouse is the safe place; people you have helped move in there, a
+Scriptorium, the Undercroft and the High Table. The Gatehouse is the safe place; people you have helped move in there, a
 smith and a mule with your stash among them.
 * Shrines are lit by standing beside them. Some things want you to empty your bowl beside them. What has to be done in a time shows it.
 * While enough Choristers sing, nobody near them dies: green threads show whom they hold. Strike the singers.

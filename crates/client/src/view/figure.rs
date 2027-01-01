@@ -1462,7 +1462,7 @@ impl Figure {
             tone(r.skind, 0.7),
             tone(r.skind, -0.6),
         ][usize::from(o.skin.min(4))];
-        // worn, kept, hallowed, ringing (it glows like what is in the bowl), relic (like embers)
+        // worn, kept, hallowed, brimming (it glows like what is in the bowl), relic (like embers)
         let trim = |rarity: u8| {
             f32::from([r.bronze, r.steel, r.gold, r.soul, r.ember][usize::from(rarity.min(4))])
         };

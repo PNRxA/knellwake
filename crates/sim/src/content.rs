@@ -423,7 +423,7 @@ pub enum Mind {
     Ride { reach: f32 },
     /// Walks about without any aim.
     Potter {},
-    /// Strikes nobody: runs to the next pack that is not awake and rings (its attack `alarm`). When
+    /// Strikes nobody: runs to the next pack that is not awake and makes a noise there (its attack `alarm`). When
     /// there is none it only keeps away.
     Runs {},
     /// Sits in a boat that is not there any more: eight in two rows (`crew.rs`).

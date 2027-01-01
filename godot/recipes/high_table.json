@@ -1,8 +1,8 @@
 {
   "id": 16,
   "key": "high_table",
-  "name": "The Belfry Court",
-  "line": "Three frames, and one great wheel.",
+  "name": "The High Table",
+  "line": "Three trestles, and one great spit.",
   "level": 7, "danger": 1.4,
   "pieces": "act1",
   "seed": 1,

@@ -232,7 +232,7 @@ impl Run {
         self.foes.retain(|f| !away.contains(&f.id));
     }
 
-    /// Somebody rings: all around wake, however many are awake already.
+    /// Somebody makes a noise: all around wake, however many are awake already.
     pub(crate) fn alarm(&mut self, c: &Content, pos: V2, radius: f32) {
         self.out
             .push((Scope::Area, ServerMsg::Called { pos: pos.into() }));

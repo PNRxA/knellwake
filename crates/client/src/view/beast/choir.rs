@@ -85,7 +85,7 @@ impl Beast {
         }
     }
 
-    // --- Novice: never strikes; it runs with its habit gathered up, and rings --------------------------------------------------------------------
+    // --- Novice: never strikes; it runs with its habit gathered up, and wakes the others --------------------------------------------------------------------
     pub(super) fn novice(&mut self, n: &Now) {
         let g = n.gait;
         let ph = self.dist;
@@ -103,9 +103,9 @@ impl Beast {
             16.0 * (n.t * 3.0 + self.seed).sin() * g,
             0.0,
         );
-        // the bell held to its chest so that it makes no sound yet
+        // what it wakes them with held to its chest so that it makes no sound yet
         let mut right = v(-0.10, 0.12, 0.26);
-        let mut ring = v(10.0, 0.0, 8.0 * bob * g);
+        let mut held = v(10.0, 0.0, 8.0 * bob * g);
         let left = v(0.15, 0.02 - 0.10 * g, 0.20);
         if self.kind == Kind::NoviceFree {
             // sings, badly and gladly: sways, and holds a light with both hands
@@ -117,7 +117,7 @@ impl Beast {
                 9.0 * sway,
             );
             right = v(0.0, 0.16, 0.30);
-            ring = V3::ZERO;
+            held = V3::ZERO;
         }
         if n.act == Some(Act::Alarm) {
             let up = tr(n.u, &[(0.0, 0.0), (0.35, 1.0), (1.55, 1.0), (1.9, 0.0)]);
@@ -127,7 +127,7 @@ impl Beast {
             );
             let shake = (n.u * 23.0).sin() * loud;
             right = right.lerp(v(-0.22 + 0.10 * shake, 0.62, 0.10), up);
-            ring = v(10.0 * (1.0 - up), 0.0, 58.0 * shake);
+            held = v(10.0 * (1.0 - up), 0.0, 58.0 * shake);
             b.x += -12.0 * up;
             b.z += 7.0 * shake;
             head.x = nod - 34.0 * up;
@@ -143,13 +143,13 @@ impl Beast {
         }
         let from = root * v(-0.14, 0.36, 0.0);
         let hold = from + (root * right - from).normalized_or_zero() * 0.42;
-        // in the air the bell hangs up from the hand, at rest down
+        // in the air it stands up from the hand, at rest down
         let over = if n.act == Some(Act::Alarm) && (0.2..1.7).contains(&n.u) {
             180.0
         } else {
             0.0
         };
-        self.at[4] = Some(at(hold, e(ring.x, 0.0, ring.z + over)));
+        self.at[4] = Some(at(hold, e(held.x, 0.0, held.z + over)));
         for (i, s) in [1.0f32, -1.0].into_iter().enumerate() {
             let (f, h) = tread(ph + 0.5 * i as f32, 0.45, self.stride(n.speed), 0.13);
             let foot = v(s * 0.10, h * g, 0.02) + n.dir * (f * g);
