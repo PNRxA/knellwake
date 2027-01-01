@@ -368,13 +368,14 @@ def swap(place):
     place[:]=[p for p in place if p[0]]
 breaking=lambda was,now:now
 LEFT=[]
-HALLS=((63,52,90,80),(90,96,132,116),(14,76,46,104),(34,54,58,68),(138,82,166,104),(84,144,112,164),(92,18,112,46),(122,8,172,30),(118,62,140,84),(54,98,80,106))      # (where there were rooms the floor is of slabs; what lies between them is yard)
+HALLS=((63,52,90,80),(90,96,132,116),(14,82,33,104),(34,54,58,68),(138,82,166,104),(84,144,112,164),(92,18,112,46),(122,8,172,30),(118,62,140,84),(54,98,80,106))      # (where there were rooms the floor is of slabs; what lies between them is yard)
 def patched(A_,seed=83):                 # and wherever nobody walks, grass and earth have come in
     r=RNG(seed); lines=[(A(p['points'],float),p['width']/2) for p in A_.get('paths',[])]; way=lambda x,z:min(np.hypot(*(P-(x,z)).T).min()-w for P,w in lines); out=[]
     spot=lambda kind,x,z,a,b:out.append(dict(kind=kind,shape=dict(poly=[list(p) for p in blob(x,z,a,b,int(r.integers(1e6)))])))
     for x0,z0,x1,z1 in HALLS:            # laid in long uneven fields, so that no edge of a room is straight
         for x in np.arange(x0+2.5,x1,4.6):
             for z in np.arange(z0+2,z1,3.6): r.random()<.90 and spot('flagstone',x+r.normal(0,.6),z+r.normal(0,.5),r.uniform(2.9,4.2),r.uniform(2.2,3.2))
+    spot('cobble',33,82.4,6.4,4.6); spot('grass',30.4,83.2,3.4,2.5)      # (here one fights beside the pale floor of the first table: it ends before that)
     for _ in range(230):
         x,z=r.uniform(3,177),r.uniform(5,172); far=min(way(x,z),9.)
         if far<1. or np.hypot(x-102,z-32)<10.5: continue
@@ -384,7 +385,7 @@ def patched(A_,seed=83):                 # and wherever nobody walks, grass and 
 PLATES=(('trestle_west',1.2,5.2),('trestle_mid',1.2,6.4),('trestle_east',1.2,5.2),('spit_foot',-1.5,7.5),('scaffold',1.,4.2),('court',.4,8.6))
 KEEP=json.load(open(D+'../../data/high_table.json')); KEEP=[q['at'] for k in('finds','props','waypoints','people') for q in KEEP.get(k,[])]      # where something is found, stands or breaks
 LIT=((95.2,14.75,1.38,2,2.1),(106.9,14.72,1.38,2,2.1))      # candles on the keeper's table: somebody has lit them again today
-FLOOR,MOON=.9,.50; BEAMS=[]
+FLOOR,MOON=.5,.45; BEAMS=[]
 def benches(A_,at,place,put):            # what one sat on, beside the long tables: some of it still stands there, some has been pushed away
     r=RNG(89); ways=[(A(p['points'],float),p['width']/2) for p in A_.get('paths',[])]
     for w in A_['hedges']:
@@ -398,7 +399,10 @@ def benches(A_,at,place,put):            # what one sat on, beside the long tabl
                 put('cl_bench',p[0],p[1],round(turned(d)+r.normal(0,4),1))
 def strew(A_,at,place,put):              # before the keeper nothing lies about that one could take for a warning, or lose one in
     place[:]=[p for p in place if not(np.hypot(p[1]-102,p[2]-32)<11.5 and p[0] in('ht_napkin','ht_scree','oh_bowls','oh_bowls_b','cl_arch_down','cl_footing','tuft'))]; benches(A_,at,place,put)
-worn=cloisters.worn
+def worn(A_,geo):                        # the ways are narrower than elsewhere: what is pale lights up when somebody strikes, and here one fights on them
+    return dict(lines=[[[[round(float(x),2),round(float(z),2)] for x,z in p['points']],round(p['width']*WAY,2)] for p in A_.get('paths',[])],spots=[])
+WAY=.30
+CLOUDS=2                                 # which clouds there are (the seed of the painted ground): with these the moon stands over the keeper's court and not where the packs wait, where every stroke would light up the pale floor
 if __name__=='__main__':
     import sys
     pick=lambda n:len(sys.argv)<2 or any(a in n for a in sys.argv[1:])

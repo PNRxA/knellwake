@@ -345,7 +345,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
     wild=not indoors or name=='scriptorium'
     if wild:                 # the night has its grass and flowers too (painter/wild.rs); in a town between walls there is less of it
         import json; from kit import D,RAMP; C=json.load(open(D+'sprites.json')); g['wild']=dict(cells={k:C[k] for k in 'rowan birch bush berry grass tall reed fern heather thistle flower leaf stub apple'.split()},dry=RAMP['wheat'],leaf=RAMP['must'],pale=RAMP['bone'],much=dict(almonry=.7,cloister=.8).get(name,1.),joints=dict(high_table=5.,graveyard=5.).get(name,1.),pages=C['page'] if name=='scriptorium' else [])
-    if stone: stone.swap(place); stone.strew(A,walkm,place,put); [put(*q) for q in stone.LEFT]; g['worn']=stone.worn(A,geo); g['pale']=stone.FLOOR; g['open']=stone.MOON
+    if stone: stone.swap(place); stone.strew(A,walkm,place,put); [put(*q) for q in stone.LEFT]; g['worn']=stone.worn(A,geo); g['pale']=stone.FLOOR; g['open']=stone.MOON; g['seed']=getattr(stone,'CLOUDS',g['seed'])
     if name=='high_table': [cluster(x,z,n,.10,raised=y,r=r_) for x,z,y,n,r_ in stone.LIT]
     if name=='scriptorium': stacks.swap(place); homes+=[list(b) for b in stacks.OVER]; stacks.rooms(A,geo,place,lights,put,cluster,wins,walkm); g.update(worn=stacks.worn(A,geo),shut=True); A['look']=stacks.LOOK; A['weather']=dict(rain=60)
     return dict(**(dict(palette='ramps_books',dry=stacks.dry((X0,Z0,WX,WZ))) if name=='scriptorium' else {}),ground=g,homes=homes,smoke=smoke,roofs=roofs,crows=crows,dark=bool(A.get('dark')),plants=wild)
