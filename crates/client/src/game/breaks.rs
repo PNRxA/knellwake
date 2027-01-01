@@ -70,18 +70,11 @@ impl Stage {
     fn crunches(&mut self, kind: &str, left: u8, at: Vector3) {
         let name = match (stuff(kind).sound, left) {
             (s, 0) => s,
-            ("thing/stone_land", _) => "thing/stone_loose",
+            ("break/stone", _) => "thing/stone_loose",
             ("thing/straw_search", _) => "hero/hit_straw",
-            _ => "hero/hit_wood",
+            _ => "break/creak",
         };
         self.hear(name, 1.0, Some(at));
-        if left == 0 {
-            match kind {
-                "oil" => self.hear("world/fire_start", 1.0, Some(at)),
-                "candles" => self.hear("world/fire_out", 1.0, Some(at)),
-                _ => {}
-            }
-        }
     }
 
     /// A little broth was in it.
@@ -90,6 +83,6 @@ impl Stage {
         if numbers {
             hud.number_in(up(p, 0.9), "+broth", 0, GREEN);
         }
-        self.hear("thing/bottle", 1.0, Some(v3(p)));
+        self.hear("break/sip", 1.0, Some(v3(p)));
     }
 }

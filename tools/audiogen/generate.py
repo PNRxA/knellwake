@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Ask ElevenLabs for the raw takes named in prompts.json.
 
-  generate.py bell/ hero/dodge      every missing take of the names with these prefixes
+  generate.py bowl/ hero/dodge      every missing take of the names with these prefixes
   generate.py --more 2 gaunt/idle   two takes on top of those already there
   generate.py 'mother_rook/send$'   this name alone
   generate.py --dry-run ''          what it would cost

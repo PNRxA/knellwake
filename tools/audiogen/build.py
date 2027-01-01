@@ -2,7 +2,7 @@
 """Raw takes -> the files the game ships, and godot/assets/audio/manifest.json.
 
   build.py                 everything
-  build.py bell ui/move    names with these prefixes
+  build.py bowl ui/move    names with these prefixes
 
 RECIPES is the record of which take became which file and what was done to it. What one-shots go
 through: high-pass, trim, optional edits, loudness match (loudest 400 ms) with a limiter, 5 ms or longer
@@ -21,7 +21,7 @@ RAW = os.path.join(ROOT, "out", "audiogen", "raw")
 OUT = os.path.join(ROOT, "godot", "assets", "audio")
 CEILING = -2.0  # dBTP aimed at before the Vorbis encoder, which overshoots a little
 # Loudest 400 ms (LUFS) of the one-shots of a category; beds by integrated loudness.
-TARGET = {"hero": -20, "bell": -17, "gaunt": -20, "mourner": -20, "penitent": -20, "wheelbearer": -17,
+TARGET = {"hero": -20, "bowl": -17, "bowl/splash": -21, "break": -19, "skill": -20, "gaunt": -20, "mourner": -20, "penitent": -20, "wheelbearer": -17,
           "world": -22, "ui": -26, "relic": -22, "nest_root": -19,
           "hurdle_ram": -20, "gleaner": -20, "pressman": -20, "rookwife": -20, "tatterjack": -20, "old_harrow": -17,
           "stookling": -23, "salt_saint": -20, "oarsman": -20, "buoyman": -20, "wrackman": -20, "harbourmaster": -18, "eel_father": -17, "windfall": -21, "toper": -20, "the_reeve": -18, "mother_rook": -17, "drover": -20, "strawbeast": -19, "weathercock": -20, "novice": -21, "people": -22, "dog": -22, "penny": -22, "house": -22, "step": -19, "thing": -19, "the_heap": -18, "choirmaster": -18,
@@ -90,63 +90,160 @@ def damp(x, tau):
     return x * np.exp(-np.arange(len(x)) / SR / tau)
 
 
-# The hand bell. Clean strikes and the partial that is heard as their note.
-HAND = {2: 764.8, 3: 720.5, 4: 725.7, 6: 735.3, 8: 552.3, 10: 726.7, 12: 648.6, 13: 556.1}
-LOW = {2: 282.6, 3: 280.6, 4: 272.4, 5: 271.4, 8: 272.9, 9: 267.6}
-GREAT = {1: 265.5, 2: 268.3, 3: 267.5, 4: 261.3}  # the great bell of the Cloister
+# A big wooden bowl struck with a spoon: the note that is heard in each take. A second one, 2.6 times as high, is taken out of it
+# (it is what would make it ring), and it is choked as wood is.
+KNOCK = {1: 505.0, 2: 448.0, 3: 463.0, 4: 467.0, 5: 469.0, 6: 453.0}
+# A wet thumb on the rim of a wooden bowl: takes, the note, and from where to where it is steady.
+RIM = {1: (152.0, 0.6, 3.9), 4: (301.0, 1.0, 3.95), 5: (471.0, 0.9, 3.8)}
 
 
-def hand(n, hz):
-    return tuned("bell/src_full", n, HAND[n], hz)
+def knock(n, hz, ring=0.1):
+    from scipy import signal
+    x = tuned("bowl/src_knock", n, KNOCK[n], hz)
+    for f in (hz * 2.35, hz * 2.58, hz * 2.66):
+        if f < 18000:
+            x = signal.lfilter(*signal.iirnotch(f, 6, SR), x)
+    return norm(cut(damp(x, ring), min(0.45, len(x) / SR), 0.1))
 
 
-def tower(n, hz):
-    return tuned("bell/src_low", n, LOW[n], hz)
+def steady(x, f, hz):
+    """The held note near `f` brought to `hz` for as long as it lasts: a thumb speeds up and slows down."""
+    from scipy import signal
+    from scipy.ndimage import uniform_filter1d
+    band = signal.sosfiltfilt(signal.butter(2, (f * 0.9, f * 1.1), "bandpass", fs=SR, output="sos"), x)
+    now = np.gradient(np.unwrap(np.angle(signal.hilbert(band, 2 ** 18)[:len(x)]))) * SR / 2 / np.pi
+    w = int(0.25 * SR)
+    now = np.clip(uniform_filter1d(now, w, mode="nearest"), f * 0.94, f * 1.06)
+    now = np.median(now) * (now / np.median(now)) ** 0.7  # (A little of it stays, or no thumb is heard.)
+    at = np.cumsum(now / hz)  # where each sample is to be heard
+    return np.interp(np.arange(at[0], at[-1]), at, x)
+
+
+def rim(hz, seconds, rise=0.3, fall=0.5):
+    """One held note of the rim. It swells and is let go: never a blow that dies away."""
+    n = 1 if hz < 200 else 4 if hz < 400 else 5
+    f, a, b = RIM[n]
+    x = dsp.highpass(raw("bowl/src_rim", n), 90)[int(a * SR):int(b * SR)]
+    x = steady(x, f, hz)
+    w = int(0.08 * SR)
+    x = x / (dsp.smooth(x ** 2, w) + 1e-4)
+    while len(x) < seconds * SR:  # the thumb goes round once more: joined where the two waves fit best
+        k = int(0.15 * SR)
+        s = max(range(0, int(0.3 * SR), 3), key=lambda s: float(x[-k:] @ x[s:s + k]))
+        t = np.linspace(0, 1, k)
+        x = np.concatenate([x[:-k], x[-k:] * (1 - t) + x[s:s + k] * t, x[s + k:]])
+    return norm(dsp.fades(x[:int(seconds * SR)], rise, fall))
+
+
+def hum(hz, seconds, rise=0.3, fall=0.5, bright=-9):
+    """The rim as one hears it from near: with its octave, and a little of the fifth above that."""
+    return norm(mix((0, 0, rim(hz, seconds, rise, fall)), (0, bright, rim(hz * 2, seconds, rise * 1.2, fall)), (0, bright - 7, rim(hz * 3, seconds, rise * 1.4, fall))))
 
 
 def choir(n):
-    return tuned("bell/src_choir", n, 293.9, D4)
+    return tuned("people/src_choir", n, 293.9, D4)
 
 
-def weak(n, rattle):
-    """Cracked: the strike beside a copy of itself 80 cents sharp, both choked at once, and a loose rattle."""
-    a, b = hand(n, D5), hand(n, D5 * 2 ** (80 / 1200))
-    r = norm(dsp.lowpass(dsp.speed(take("bell/src_weak", rattle), 0.5), 3000))
-    return cut(mix((0, 0, damp(a, 0.07)), (0.004, -3, damp(b, 0.06)), (0, -9, damp(r, 0.12))), 0.6, 0.2)
+def slow(name, n, ratio, lp=3000, **kw):
+    """Something small made big."""
+    return norm(dsp.lowpass(dsp.speed(take(name, n, **kw), ratio), lp))
 
 
-def full(n, low):
-    return cut(mix((0, 0, hand(n, D5)), (0, -5, tower(low, D4))), 3.4, 1.6)
+def cups(*ns, apart=0.09):
+    """Thick clay cups, set down one after the other."""
+    return mix(*((apart * i * (1 + 0.15 * (i % 2)), -1.5 * (i % 3), damp(layer("bowl/src_cups" if n > 0 else "bowl/src_cup", abs(n), hp=120, lp=7000, head=-20), 0.09)) for i, n in enumerate(ns)))
 
 
-def peal(a, b, low):
-    return cut(mix((0, 0, hand(a, D5)), (0.17, -1, hand(b, A5)), (0, -2, tower(low, D3)), (0, -6, tower(low, D4)),
-                   (0.62, -5, hand(b, D5)), (0.80, -6, hand(a, A5)), (0.05, -14, choir(1))), 5.0, 2.4)
+def table(n, ratio=1.0):
+    return slow("bowl/src_table", n, ratio, hp=45, head=-16)
+
+
+def pour(n, k, w, weight):
+    """A full bowl thrown out: its weight, the wet slap, the low wave that runs off, and the last drops out of it."""
+    return cut(mix((0, 0, table(weight, 0.75)), (0, 0, slow("bowl/src_pour", n, 0.62, 5000, hp=70, head=-14)), (0, -5, layer("bowl/src_pour", k, hp=150, lp=8000, head=-14)),
+                   (0.02, -3, slow("world/src_gulp", 1 + n % 5, 0.9, 1600, hp=60, head=-12, max_s=0.7)), (0.06, -3, layer("bowl/src_wave", w, hp=45, lp=3000, head=-18)),
+                   (0.74, -11, layer("bowl/src_drops", 1 + k % 2 * 3, hp=150, max_s=0.3))), 1.15, 0.4)
+
+
+def feast(a, b, w):
+    """Two bowls at once; then a cloth is shaken out over a long table, cups are set down, and many breathe out."""
+    x = mix((0, 0, pour(a, b, w, 3)), (0.14, -1, pour(b, a, 1 + w % 4, 5)), (0, -2, table(1, 0.5)),
+            (0.35, -3, hum(D3, 3.6, 0.9, 1.4)), (0.55, -7, rim(A5 / 4, 3.3, 0.9, 1.4)), (0.75, -6, rim(D4, 3.0, 0.9, 1.3)),
+            (0.62, -2, slow("bowl/src_cloth", 1 + a % 5, 0.8, 6000, hp=70, head=-20)), (1.12, -2, table(2, 0.85)),
+            (1.18, -3, cups(1, 3, -2, 5, 6, -3, 4, apart=0.1)), (1.0, -6, norm(dsp.speed(choir(1 + a % 2), 1))), (1.5, -5, layer("bowl/src_breath", 1 + a % 4, hp=80, lp=5000, head=-26)),
+            (3.35, -7, cups(-4)))
+    return cut(x, 4.5, 1.1)
+
+
+def full(n, d):
+    """The bowl is full: a drop that does not go in any more, a spoon on the rim, and the rim itself begins to hum."""
+    return cut(mix((0, 0, layer("bowl/src_spoon", n, hp=200)), (0, -2, knock(n, D5, 0.06)), (0.03, -4, layer("bowl/src_drops", d, hp=200, max_s=0.25)),
+                   (0.04, 0, hum(D4, 0.95, 0.12, 0.3, -2))), 1.0, 0.2)
 
 
 def note(hz):
-    x = tuned("bell/src_marimba", 4, 263.4, hz)
+    x = tuned("ui/src_wood", 4, 263.4, hz)
     from scipy import signal
     b, a = signal.iirnotch(hz * 331.5 / 263.4, 8, SR)  # its own major third would fight a minor tune
-    return norm(signal.lfilter(b, a, x))
+    x = damp(norm(signal.lfilter(b, a, x)), 0.16)  # dry, as wood is: nothing of it rings on
+    return norm(mix((0, 0, x), (0, -13, layer("bowl/src_spoon", 6, hp=250, lp=5000, max_s=0.1))))
 
 
 def two_notes(first, second):
     return cut(mix((0, 0, note(first)), (0.24, 0, note(second))), 1.2, 0.5)
 
 
-def great(n, hz):
-    """The Mute Bell. `hz` is its prime: at D3 its hum is D2, far below every other bell."""
-    return tuned("event/src_great", n, GREAT[n], hz)
+def far_tables(*laid):
+    """Tables that lay themselves, each at its own distance: the farther, the duller. 13 s."""
+    one = lambda k, hz: mix((0, -3, layer("bowl/src_cloth", 1 + k, hp=90, head=-20)), (0.45, 0, table(1 + k, 0.7)), (0.5, -3, cups(1 + k, 5, -3)), (0.3, 0, hum(hz, 3.4, 0.9, 1.6)))  # noqa: E731
+    x = mix(*((t, 0, norm(dsp.lowpass(one(k, hz), lp))) for k, (t, hz, lp) in enumerate(laid)))
+    return cut(dsp.hall(cut(x, 12.0, 3.0), 2.4, 0.5, 1800), 13.0, 3.5)
+
+
+def stone(n, ratio=0.45, lp=2000, **kw):
+    """The Dry Cup itself: higher than a man."""
+    return slow("event/src_stone", n, ratio, lp, hp=90, **kw)
+
+
+def fill(n, seconds, up=1.0):
+    """Something deep fills up. `up` above 1: it rises as it gets full."""
+    x = slow("event/src_fill", n, 1.5, 2500, hp=45, head=-26, level=0.4)
+    r = np.linspace(1, up, len(x) * 2)
+    pos = np.cumsum(r)
+    x = np.interp(pos[pos < len(x) - 1], np.arange(len(x)), x)
+    return norm(dsp.fades(x[:int(seconds * SR)], 0.1, 0.4))
+
+
+def hits(name, n, at, seconds=0.15):
+    """Single blows out of a take that holds a row of them."""
+    x = dsp.highpass(raw(name, n), 250)
+    return [norm(damp(dsp.fades(x[int((t - 0.006) * SR):int((t + seconds) * SR)], 0.002, 0.03), 0.07)) for t in at]
+
+
+def alarm():
+    """A spoon beaten on a pan in fear, 1.4 s to the millisecond, faster and louder. Each blow is choked: a pan, held tight."""
+    blows = hits("novice/src_pan", 3, (0.24, 0.57, 0.88)) + hits("novice/src_pan", 2, (0.24, 0.64, 1.13))
+    y, t, i = np.zeros(int(1.4 * SR)), 0.0, 0
+    while t < 1.36:
+        x = blows[i % len(blows)][:len(y) - int(t * SR)]
+        y[int(t * SR):int(t * SR) + len(x)] += x * (0.5 + 0.5 * t / 1.4) * (1 if i % 2 else 0.8)
+        t += 0.15 - 0.055 * t / 1.4
+        i += 1
+    return dsp.fades(y, 0, 0.01)
+
+
+def unring(x, tau=0.15, low=1000):
+    """A rattle of iron without the tones in it that would make it jingle."""
+    from scipy import signal
+    for f in [f for f, _ in dsp.partials(x, 8, low=low, start=0.0, seconds=0.5)][:5]:
+        x = signal.lfilter(*signal.iirnotch(f, 6, SR), x)
+    return norm(damp(x, tau))
+
+
+CS4 = D4 * 2 ** (-1 / 12)  # the Reeve's: a half-tone below everybody else
 
 
 SUNG = {("d", 1): 293.6, ("d", 2): 294.2, ("d", 3): 294.4, ("f", 3): 347.6, ("a", 1): 440.8, ("a", 2): 437.4, ("a", 3): 437.7}
-
-
-def far_bells(*strokes):
-    """Each from its own distance: the farther, the duller. 13 s."""
-    x = mix(*((t, 0, norm(dsp.lowpass(b, hz))) for t, b, hz in strokes))
-    return cut(dsp.hall(cut(x, 12.0, 4.0), 3.0, 0.5, 1800), 13.0, 3.5)
 
 
 def giant(name, n, ratio, **kw):
@@ -194,17 +291,6 @@ def turn(seconds, *parts):
     return y
 
 
-def alarm():
-    """A small bell shaken in fear, 1.4 s to the millisecond, faster and louder."""
-    y, t, i = np.zeros(int(1.4 * SR)), 0.0, 0
-    while t < 1.36:
-        x = damp(hand((8, 4)[i % 2], D6 * (1, 0.985)[i % 2]), 0.09)[:len(y) - int(t * SR)]
-        y[int(t * SR):int(t * SR) + len(x)] += x * (0.5 + 0.5 * t / 1.4)
-        t += 0.15 - 0.055 * t / 1.4
-        i += 1
-    return dsp.fades(y, 0, 0.01)
-
-
 def letter(hz, k):
     x = mix((0, 0, note(hz)), (0, -6, layer("hero/spark", 1, hp=2500, max_s=0.12)), (0.01, -9, layer("scrivener/telegraph", 2 + k, hp=2500, lp=8000, max_s=0.15)))
     return cut(x, 0.4, 0.2)
@@ -220,7 +306,7 @@ def upbeat():
 
 
 def downbeat(n, k):
-    return cut(mix((0, 0, layer("choirmaster/src_stomp", n, hp=55, head=-12, max_s=0.5)), (0, -2, damp(tower(k, D3), 0.45)), (0, -4, tap(4))), 1.2, 0.6)
+    return cut(mix((0, 0, layer("choirmaster/src_stomp", n, hp=55, head=-12, max_s=0.5)), (0, -1, table(k, 0.55)), (0, -1, knock(5, D3, 0.3)), (0, -4, tap(4))), 1.2, 0.6)
 
 
 def fermata():
@@ -231,7 +317,7 @@ def fermata():
 
 
 def shrine(n, hz):
-    return cut(mix((0, -2, layer("step/shrine", n, hp=150, lp=6000, max_s=1.0)), (0, -4, layer("world/candle", 2, hp=150, lp=6000, max_s=0.4)), (0.25, 0, hand(13, hz)), (0.25, -8, note(hz))), 2.6, 1.3)
+    return cut(mix((0, -2, layer("step/shrine", n, hp=150, lp=6000, max_s=1.0)), (0, -4, layer("world/candle", 2, hp=150, lp=6000, max_s=0.4)), (0.15, 0, hum(hz, 2.0, 0.4, 1.0)), (0.25, -2, note(hz))), 2.2, 1.0)
 
 
 def murmur(who, n, start, end, ratio=1.0):
@@ -305,17 +391,15 @@ RECIPES = {
     # The body alone: the voice is voice_a or voice_b.
     "hero/hurt": [lambda n=n, k=k: mix((0, 0, layer("hero/src_fall", n, hp=60, lp=2500, max_s=0.3)), (0, -2, layer("hero/hit_flesh", k, lp=1200, max_s=0.25)))
                   for n, k in ((1, 2), (2, 3), (3, 6), (4, 7))],
-    "hero/downed": [lambda n=n, k=k: mix((0, 0, layer("hero/src_fall", n, hp=50)), (0.38, -9, layer_slow("bell/src_weak", k, 0.5)))
-                    for n, k in ((2, 3), (4, 2))],
-    "hero/revive": [lambda: cut(mix((0, -4, choir(2)),
-                                    (0.1, -10, hand(2, D5))), 2.6, 1.0)],
-    "hero/level_up": [lambda: cut(mix((0, 0, tuned("hero/level_up", 3, 585.9, D5)), (0, -8, hand(4, D5))), 2.5, 0.8)],
-    "bell/toll_weak": [lambda: weak(2, 2), lambda: weak(10, 3), lambda: weak(4, 4), lambda: weak(8, 5)],
-    "bell/toll_full": [lambda: full(10, 4), lambda: full(6, 3), lambda: full(8, 5), lambda: full(4, 2),
-                       lambda: full(13, 8), lambda: full(12, 9)],
-    "bell/toll_peal": [lambda: peal(10, 8, 4), lambda: peal(6, 10, 5), lambda: peal(4, 2, 3),
-                       lambda: peal(13, 10, 8), lambda: peal(12, 6, 9)],
-    "bell/toll_ready": [lambda: cut(hand(2, D6), 1.2, 0.6)],
+    "hero/downed": [lambda n=n, k=k: mix((0, 0, layer("hero/src_fall", n, hp=50)), (0.34, -3, layer("bowl/src_roll", k, hp=120, lp=6000)))
+                        for n, k in ((2, 1), (4, 4))],
+    "hero/revive": [lambda: cut(mix((0, -4, choir(2)), (0, -5, hum(D4, 2.2, 0.5, 1.0)), (0.1, -9, note(D4)), (0.3, -9, note(D5))), 2.6, 1.0)],
+    "hero/level_up": [lambda: cut(mix((0, 0, note(D4)), (0.11, 0, note(A5 / 2)), (0.22, 0, note(D5)), (0.22, -6, cups(3, -2)), (0.2, -3, hum(D4, 2.1, 0.35, 1.0, -4)), (0.2, -7, rim(A5 / 2, 2.0, 0.4, 1.0)), (0.1, -4, choir(1))), 2.5, 0.9)],
+    "bowl/weak": [lambda n=n, k=k, d=d: cut(mix((0, 0, knock(n, hz, 0.05)), (0, -3, layer("bowl/src_spoon", k, hp=120)), (0.13, -7, layer("bowl/src_drops", d, hp=150, max_s=0.18))), 0.36, 0.12)
+                       for n, k, d, hz in ((2, 2, 1, 233.0), (4, 4, 4, 220.0), (5, 6, 2, 247.0), (6, 3, 5, 226.0))],
+    "bowl/pour": [lambda a=a: pour(*a) for a in ((1, 3, 2, 3), (2, 5, 4, 1), (3, 7, 2, 5), (5, 4, 4, 2), (7, 1, 2, 4))],
+    "bowl/feast": [lambda a=a: feast(*a) for a in ((3, 2, 2), (5, 1, 4), (2, 7, 2), (7, 3, 4))],
+    "bowl/full": [lambda: full(1, 1), lambda: full(5, 4)],
     "gaunt/idle": singles("gaunt/idle", (1, 2), hp=90, level=0.4),
     "gaunt/telegraph": singles("gaunt/telegraph", (2, 3, 4), head=-20, max_s=0.4, lp=4500),
     "gaunt/attack": singles("gaunt/attack", (1, 3, 4), head=-24),
@@ -345,13 +429,10 @@ RECIPES = {
     "world/chest": singles("world/chest", (1,), head=-24),
     "world/gold": singles("world/gold", (1, 2, 4, 6), head=-22, lp=6500, max_s=0.4),
     "world/drop_common": singles("world/drop_common", (2, 3), hp=80, max_s=0.25),
-    "world/drop_magic": [lambda: cut(mix((0, 0, norm(take("world/drop_magic", 2))), (0.03, -9, hand(4, A6))), 0.8, 0.4),
-                         lambda: cut(mix((0, 0, norm(take("world/drop_magic", 1))), (0.03, -9, hand(2, A6))), 0.8, 0.4)],
-    "world/drop_rare": [lambda: cut(mix((0, 0, norm(take("world/drop_rare", 1, max_s=0.4))), (0.08, -4, hand(4, D6)),
-                                        (0.24, -4, hand(2, A6))), 1.6, 0.8)],
-    "world/drop_relic": [lambda: cut(mix((0, 0, norm(take("world/drop_relic", 2, hp=40))), (0.05, -3, tower(3, D3)),
-                                         (0.12, -3, choir(1)), (0.18, -5, hand(4, D5)), (0.42, -6, hand(2, A5)),
-                                         (0.66, -7, hand(4, D6))), 3.6, 1.4)],
+    "world/drop_magic": [lambda n=n, k=k, c=c: cut(mix((0, 0, layer("world/drop_common", n, hp=80, max_s=0.25)), (0.05, -1, layer("bowl/src_cup", c, hp=250, max_s=0.2)), (0.05, -3, knock(k, A5, 0.07)), (0.12, -9, rim(A5, 0.5, 0.1, 0.3))), 0.7, 0.3) for n, k, c in ((2, 2, 2), (3, 4, 4))],
+    "world/drop_rare": [lambda: cut(mix((0, 0, layer("bowl/src_cup", 2, hp=150)), (0, -3, note(D5)), (0.16, 0, layer("bowl/src_cup", 4, hp=150)), (0.16, -1, note(A5)), (0.18, -3, rim(D5, 1.1, 0.2, 0.5)), (0.24, -5, rim(A5, 1.05, 0.25, 0.5)), (0.3, -10, rim(D6, 0.9, 0.3, 0.5))), 1.4, 0.5)],
+    "world/drop_relic": [lambda: cut(mix((0, 0, table(4, 0.7)), (0.02, -4, cups(1, 5)), (0.1, -2, hum(D3, 3.0, 0.6, 1.2)), (0.18, -2, rim(D4, 2.9, 0.5, 1.2)), (0.3, -4, rim(A5 / 2, 2.7, 0.5, 1.2)), (0.5, -5, rim(D5, 2.4, 0.5, 1.2)),
+                                             (0.12, -2, choir(1)), (0.16, -2, note(D5)), (0.40, -2, note(A5)), (0.40, -7, layer("bowl/src_cup", 4, hp=150))), 3.4, 1.2)],
     "world/pickup": singles("world/pickup", (1, 2), hp=100, max_s=0.3),
     "world/player_joined": [lambda: two_notes(D4, A5 / 2)],
     "world/player_left": [lambda: two_notes(A5 / 2, D4)],
@@ -440,23 +521,24 @@ RECIPES = {
     "world/spores_scatter": singles("world/spores_scatter", (1, 3), hp=200, lp=6000, head=-22),
     "world/bees_scatter": singles("world/bees_scatter", (2,), hp=150),
     "world/glass_fall": singles("world/glass_fall", (1, 3), hp=100, lp=9000),
-    "elite/appear": [lambda: dsp.hall(cut(mix((0, 0, damp(tower(5, D3), 0.7)), (0, -8, layer("elite/src_crack", 1, hp=150, lp=2500))), 1.6, 0.8), 1.2, 0.4)],
-    "elite/echo": [lambda n=n: dsp.hall(cut(mix((0, 0, damp(hand(n, D4), 0.12)), (0.005, -3, damp(hand(n, D4 * 2 ** (80 / 1200)), 0.1))), 0.5, 0.2), 0.7, 0.8, 2000) for n in (10, 13)],
-    "elite/bell_sway": [lambda n=n: mix((0, 0, layer_slow("elite/src_chain", n, 0.7)), (0.05, -6, cut(damp(hand(2, D5), 0.15), 0.8, 0.3))) for n in (1, 3)],
-    "elite/bell_ward": [lambda n=n, k=k: cut(mix((0, 0, damp(hand(n, D5), 0.09)), (0, -2, layer("pallbearer/attack", k, hp=70, lp=1000, max_s=0.25))), 0.45, 0.2) for n, k in ((8, 1), (13, 2))],
-    "elite/bell_break": [lambda n=n, k=k: cut(mix((0, 0, layer("elite/src_crack", n, hp=120, lp=8000)), (0, -1, damp(tower(k, D4), 0.5)), (0.1, -8, layer("elite/src_chain", 2, hp=300, lp=6000))), 1.8, 0.7) for n, k in ((2, 8), (4, 5))],
+    "elite/appear": [lambda: dsp.hall(cut(mix((0, 0, table(1, 0.55)), (0.34, -1, table(5, 0.5)), (0.05, -4, hum(D3, 1.5, 0.5, 0.7)), (0.1, -10, slow("elite/src_cauldron", 3, 0.6, 1800, hp=100))), 1.7, 0.7), 1.0, 0.4)],
+    "elite/echo": [lambda n=n, k=k: dsp.hall(cut(mix((0, 0, layer("elite/src_plates", n, hp=120, lp=7000)), (0, -3, table(k, 1.0))), 0.5, 0.2), 0.35, 0.3, 2000) for n, k in ((1, 2), (5, 4), (3, 1))],
+    "elite/cauldron_sway": [lambda n=n: dsp.lowpass(damp(layer("elite/src_cauldron", n, hp=90, head=-22), 0.3), 2600) for n in (1, 2, 4)],
+    "elite/cauldron_ward": [lambda n=n, k=k: cut(mix((0, 0, damp(layer("elite/src_burst", n, hp=100, lp=2200, max_s=0.25), 0.06)), (0, -2, layer("pallbearer/attack", k, hp=70, lp=1000, max_s=0.25))), 0.4, 0.15) for n, k in ((1, 1), (3, 2))],
+    "elite/cauldron_burst": [lambda n=n, k=k: cut(mix((0, 0, layer("elite/src_burst", n, hp=70, lp=6000)), (0, -2, table(k, 0.6)), (0.05, 0, slow("bowl/src_pour", k, 0.55, 4500, hp=70, head=-14)), (0.2, -4, layer("bowl/src_wave", 2, hp=70, lp=3000, head=-18)), (0.55, -8, layer("bowl/src_splash", n + 2, hp=150, lp=6000))), 1.5, 0.5)
+                                 for n, k in ((2, 3), (4, 5), (1, 2))],
     "elite/snuff": singles("elite/snuff", (1, 2), hp=150),
     "elite/stand_up": [lambda n=n, k=k: mix((0, -1, layer("elite/stand_up", 2, hp=100, max_s=0.9)), (0.35, 0, layer("elite/stand_up", n, hp=90)), (0.3, -4, layer("world/fire_start", k, hp=80))) for n, k in ((1, 1), (3, 3))],
-    "event/begin": [lambda: cut(mix((0, 0, tower(9, D4)), (0.35, -3, hand(12, A5 / 2)), (0.1, -6, choir(2))), 3.0, 1.4)],
-    "event/done": [lambda: cut(mix((0, 0, tower(8, D4)), (0, -1, hand(10, D5)), (0.22, -2, hand(13, A5)), (0.44, -3, hand(4, D6)), (0.1, -3, choir(1)), (0.66, -6, hand(2, A6))), 4.0, 1.8)],
-    "event/lost": [lambda: cut(mix((0, 0, damp(tower(9, A5 / 4), 0.6)), (0.5, 0, damp(tower(9, D3), 0.7))), 2.4, 1.0)],
-    "event/mute_strain": [lambda n=n: dsp.hall(cut(norm(dsp.lowpass(dsp.speed(take("event/src_strain", n, hp=60), 0.45), 2000)), 3.2, 1.2), 1.8, 0.4) for n in (2, 3)],
-    "event/mute_answer_1": [lambda: cut(mix((0, 0, damp(dsp.lowpass(great(1, D3), 500), 0.5)), (0, -6, norm(dsp.lowpass(dsp.speed(take("event/src_strain", 1, hp=60), 0.5), 1500)))), 3.0, 1.4)],
-    "event/mute_answer_2": [lambda: cut(mix((0, 0, damp(dsp.lowpass(great(3, D3), 1400), 1.3)), (0, -10, norm(dsp.lowpass(dsp.speed(take("event/src_strain", 4, hp=60), 0.6), 1800)))), 4.5, 2.0)],
-    "event/mute_answer_3": [lambda: cut(mix((0, 0, great(2, D3)), (0, -7, tower(8, D4))), 8.0, 4.0)],
-    "event/mute_peal": [lambda: cut(mix((0, 0, great(2, D3)), (1.1, -2, great(3, A5 / 4)), (2.2, -1, great(1, D3)), (0, -5, tower(8, D4)), (0.2, -7, hand(10, D5)), (0.45, -8, hand(13, A5)), (1.1, -8, tower(9, A5 / 2)),
-                                        (1.3, -9, hand(6, A5)), (2.2, -7, tower(4, D4)), (2.4, -9, hand(12, D5)), (2.6, -10, hand(4, D6)), (0.3, -8, choir(1)), (2.2, -6, choir(2))), 11.0, 5.5)],
-    "event/mute_silent": [lambda: dsp.hall(cut(mix((0, 0, damp(dsp.lowpass(great(4, D3), 900), 0.22)), (0.15, -5, norm(dsp.lowpass(dsp.speed(take("event/src_strain", 3, hp=60, max_s=0.8), 0.5), 1200)))), 1.8, 0.8), 1.5, 0.3)],
+    "event/begin": [lambda: cut(mix((0, 0, layer("bowl/src_cloth", 4, hp=80, head=-20)), (0.3, 0, table(4, 0.8)), (0.3, -2, note(D4)), (0.55, -2, note(A5 / 2)), (0.3, -3, hum(D4, 2.1, 0.6, 1.0)), (0.5, -6, rim(A5 / 2, 1.9, 0.6, 1.0)), (0.1, -6, choir(2))), 2.7, 1.1)],
+    "event/done": [lambda: cut(mix((0, 0, table(3, 0.8)), (0.02, -3, cups(1, 3, -2, 5)), (0, 0, note(D4)), (0.16, 0, note(A5 / 2)), (0.32, 0, note(D5)), (0.48, -1, note(A5)), (0.3, -2, hum(D4, 2.8, 0.6, 1.4)), (0.4, -6, rim(A5 / 2, 2.6, 0.6, 1.4)), (0.5, -6, rim(D5, 2.4, 0.6, 1.3)), (0.1, -2, choir(1))), 3.6, 1.5)],
+    "event/lost": [lambda: cut(mix((0, 0, note(A5 / 4 * 2)), (0.35, 0, note(D4)), (0.35, -3, slide(hum(D4, 1.5, 0.2, 0.9), 0.84)), (0.5, -2, layer("bowl/src_cloth", 5, hp=80, lp=3000, head=-20)), (0.9, -6, layer("bowl/src_drops", 4, hp=120))), 2.0, 0.8)],
+    "event/dry_strain": [lambda n=n: dsp.hall(cut(stone(n), 3.2, 1.2), 1.2, 0.3) for n in (2, 4, 1)],
+    "event/dry_answer_1": [lambda: dsp.hall(cut(mix((0, 0, table(1, 0.42)), (0.1, -3, stone(3, 0.5, 1500)), (0.9, -8, slow("bowl/src_drops", 1, 0.6, 2500, hp=90)), (1.35, -10, slow("bowl/src_drops", 4, 0.55, 2500, hp=90))), 2.6, 1.0), 1.0, 0.3)],
+    "event/dry_answer_2": [lambda: cut(mix((0, 0, table(1, 0.42)), (0.1, -7, stone(3, 0.5, 1500)), (0.2, 0, fill(1, 3.0, 1.35)), (0.9, -5, hum(D3, 2.4, 1.2, 0.5))), 3.6, 0.8)],
+    "event/dry_answer_3": [lambda: cut(mix((0, 0, table(1, 0.42)), (0.1, 0, fill(4, 3.0, 1.8)), (0.6, 0, hum(D3, 4.2, 1.5, 1.8, -4)), (1.0, -5, rim(D4, 3.6, 1.2, 1.7)), (2.6, -2, pour(3, 7, 4, 3))), 5.0, 1.8)],
+    "event/dry_feast": [lambda: cut(mix((0, 0, table(1, 0.42)), (0.12, -2, table(5, 0.4)), (0.1, -2, fill(4, 3.0, 2.0)), (0.5, -2, hum(D3, 7.6, 2.0, 3.0, -4)), (1.3, -6, rim(A5 / 4, 6.6, 1.8, 2.8)), (1.8, -4, rim(D4, 6.2, 1.5, 2.8)), (2.4, -8, rim(A5 / 2, 5.4, 1.5, 2.6)),
+                                        (2.9, 0, feast(3, 2, 2)), (2.9, -2, slow("bowl/src_pour", 5, 0.4, 2500, hp=60, head=-14)), (2.6, -4, choir(1)), (4.6, -5, choir(2)), (4.0, -4, layer("bowl/src_breath", 3, hp=80, lp=4000, head=-26))), 9.0, 3.0)],
+    "event/dry_silent": [lambda: dsp.hall(cut(mix((0, 0, norm(dsp.fades(fill(2, 1.4, 0.55), 0.01, 0.9))), (0.3, -3, stone(5, 0.5, 1200, max_s=0.9))), 2.0, 0.9), 1.0, 0.3)],
     "event/brazier_light": [lambda n=n, k=k: mix((0, 0, layer("event/brazier_light", n, hp=60, head=-9)), (0, -1, layer("world/fire_start", k, hp=60))) for n, k in ((1, 1), (3, 3))],
     "event/brazier_out": singles("event/brazier_out", (2,), hp=70),
     "event/haul": singles("event/haul", (1, 2, 4), hp=80, lp=6000, head=-22),
@@ -466,11 +548,11 @@ RECIPES = {
     # Act 1: the new enemies.
     # Act 2: the drove road and the inn.
     "drover/idle": singles("drover/idle", (1, 2), hp=80, lp=6000),
-    "drover/telegraph": singles("drover/telegraph", (1, 2, 4), hp=1500, head=-18, max_s=0.5),
+    "drover/telegraph": [lambda n=n: dsp.highpass(unring(take("drover/telegraph", n, hp=3000, head=-18, max_s=0.5)), 3800) for n in (1, 2, 4)],
     "drover/whistle": [lambda n=n, hz=hz: dsp.hall(dsp.speed(take("drover/whistle", n, hp=800, head=-24), D7 / hz), 0.6, 0.25) for n, hz in WHISTLE],
     "drover/attack": singles("drover/attack", (1, 2, 4), hp=80, head=-22),
     "drover/hurt": singles("drover/hurt", (1, 2, 4), hp=120, lp=6000, max_s=0.35),
-    "drover/death": [lambda n=n, k=k: mix((0, 0, layer("drover/death", n, hp=70, lp=7000)), (0.5, -6, layer("drover/telegraph", k, hp=800))) for n, k in ((1, 2), (2, 1))],
+    "drover/death": [lambda n=n, k=k: mix((0, 0, layer("drover/death", n, hp=70, lp=7000)), (0.5, -6, unring(layer("drover/telegraph", k, hp=800), 0.25))) for n, k in ((1, 2), (2, 1))],
     "strawbeast/idle": [lambda n=n, k=k: mix((0, -2, norm(dsp.speed(take("strawbeast/content", n, hp=70, head=-20), 0.74))), (0, -7, layer("strawbeast/idle", k, hp=400, lp=6000))) for n, k in ((1, 1), (2, 2), (3, 4))],
     "strawbeast/telegraph": [lambda n=n, k=k: cut(mix((0, 0, layer("strawbeast/telegraph", n, hp=70, lp=5000, head=-14)), (0, -6, layer("strawbeast/death", k, hp=1500, lp=7000, max_s=0.4))), 0.58, 0.15) for n, k in ((2, 1), (4, 3))],
     "strawbeast/attack": [lambda n=n, k=k: mix((0, 0, layer("strawbeast/attack", n, hp=50, level=0.4)), (0.1, -3, layer("hurdle_ram/charge", k, hp=50)), (0, -9, layer("strawbeast/death", 2, hp=500, lp=5000))) for n, k in ((1, 2), (3, 4))],
@@ -493,10 +575,10 @@ RECIPES = {
     "thing/field_gate": [lambda: mix((0, -5, norm(dsp.speed(take("weathercock/idle", 2, hp=300, lp=4500, max_s=0.9), 0.8))), (0.75, 0, layer("thing/field_gate", 1, hp=70)))],
     "thing/straw_search": singles("thing/straw_search", (1, 2), hp=200, lp=6000),
     "world/wind_turn": [lambda n=n, k=k: mix((0, 0, dsp.fades(layer("world/wind_turn", n, hp=80, lp=6000), 0.1, 0.3)), (0.7, -5, layer("world/gust", k, hp=80)), (0.75, -6, layer("tatterjack/idle", k, hp=150))) for n, k in ((2, 2), (3, 3))],
-    "world/bell_missing": [lambda n=n: dsp.hall(take("world/bell_missing", n, hp=120, lp=2500), 1.6, 0.8, 1500) for n in (1, 3)],
-    "step/cow_home": [lambda: cut(mix((0, 0, layer("strawbeast/content", 3, hp=80, head=-20)), (0.5, -4, note(D5)), (0.68, -4, note(A5)), (0.68, -12, hand(2, D5))), 2.0, 0.6)],
+    "world/table_missing": [lambda n=n: cut(dsp.hall(take("world/table_missing", n, hp=120, lp=2500, head=-26), 1.6, 0.8, 1500), 3.9, 1.0) for n in (1, 2, 4)],
+    "step/cow_home": [lambda: cut(mix((0, 0, layer("strawbeast/content", 3, hp=80, head=-20)), (0.5, -4, note(D5)), (0.68, -4, note(A5))), 1.8, 0.6)],
     "step/cow_bolts": [lambda: mix((0, 0, layer("strawbeast/telegraph", 1, hp=80, head=-16)), (0.35, -4, layer("strawbeast/attack", 4, hp=60, max_s=1.1, fade=0.4)))],
-    "step/someone_home": [lambda: cut(mix((0, 0, note(D4)), (0.16, 0, note(369.99)), (0.32, 0, note(A5 / 2)), (0.48, -1, hand(10, D5)), (0.48, -8, layer("house/roof_mend", 2, hp=150, lp=5000))), 2.4, 1.1)],
+    "step/someone_home": [lambda: cut(mix((0, 0, note(D4)), (0.16, 0, note(369.99)), (0.32, 0, note(A5 / 2)), (0.48, 0, note(D5)), (0.48, -5, cups(-2, -4)), (0.48, -8, layer("house/roof_mend", 2, hp=150, lp=5000)), (0.3, -10, hum(D4, 1.7, 0.5, 0.9))), 2.2, 0.9)],
     # Act 2: orchards to threshing hill.
     "windfall/idle": [lambda n=n: cut(norm(dsp.lowpass(dsp.speed(take("skepbearer/bees", n, hp=250), 1.35), 1600)), 0.8, 0.3) for n in (1, 2)],
     "windfall/bump": singles("windfall/bump", (2, 3), hp=80, lp=4000, max_s=0.3),
@@ -519,7 +601,7 @@ RECIPES = {
     "the_reeve/count": [lambda: dsp.fades(dsp.speed(mix((0, 0, take("the_reeve/count", 1, hp=300, lp=8000)), (0, -2, take("the_reeve/count", 2, hp=300, lp=8000))), 0.88)[:int(3 * SR)], 0, 0.02)],
     "the_reeve/spill": [lambda: mix((0, 0, layer("the_reeve/spill", 3, hp=70, max_s=0.6)), (0.05, 0, layer("the_reeve/tithe", 1, hp=250, lp=8000)), (0.22, -1, layer("world/gold", 2, hp=300, lp=7500)),
                                     (0.4, -2, layer("the_reeve/tithe", 2, hp=250, lp=8000)), (0.6, -4, layer("world/gold_spent", 2, hp=300, lp=7500)), (0.85, -6, layer("the_reeve/tithe", 3, hp=300, lp=7500)))],
-    "the_reeve/reckoning": [lambda: cut(mix((0, 0, layer("the_reeve/reckoning", 3, hp=60)), (0, -5, damp(tower(9, D4 * 2 ** (-1 / 12)), 0.9)), (0, -6, layer("the_reeve/attack", 1, hp=300, lp=6000, head=-14))), 2.2, 1.1)],
+    "the_reeve/reckoning": [lambda: cut(mix((0, 0, layer("the_reeve/src_tip", 3, hp=70, lp=6000, head=-16)), (0, 0, table(5, 0.5)), (0, -4, layer("the_reeve/attack", 1, hp=300, lp=6000, head=-14)), (0.05, -3, hum(CS4, 1.9, 0.25, 1.0, -5))), 2.0, 0.8)],
     "the_reeve/hurt": singles("the_reeve/hurt", (1, 2, 4), hp=120, lp=7000, max_s=0.35),
     "the_reeve/death": [lambda: mix((0, 0, layer("the_reeve/death", 1, hp=50)), (0.35, -3, layer("the_reeve/death", 3, hp=200, lp=7500)), (1.7, -6, layer("the_reeve/tithe", 2, hp=300, lp=7000)))],
     "mother_rook/intro": [lambda: mix((0, 0, giant("mother_rook/intro", 3, 0.55, max_s=0.6)), (0.0, -2, norm(dsp.speed(take("mother_rook/wing", 2, hp=60), 0.8))), (0.75, -2, layer("mother_rook/branches", 1, hp=90)),
@@ -539,7 +621,7 @@ RECIPES = {
     "thing/beam_fall": singles("thing/beam_fall", (1, 3), hp=55),
     "thing/knock": singles("thing/knock", (1,), hp=80),
     "thing/post": singles("thing/post", (2, 3), hp=55),
-    "step/post_in": [lambda: cut(mix((0, 0, layer("thing/post", 1, hp=55)), (0, -1, damp(tower(8, D4), 0.9))), 2.0, 1.0)],
+    "step/post_in": [lambda: cut(mix((0, 0, layer("thing/post", 1, hp=55)), (0, -2, table(1, 0.6)), (0.02, -2, knock(4, D4, 0.16)), (0.08, -7, hum(D4, 1.1, 0.25, 0.6)), (0.05, -6, layer("bowl/src_splash", 3, hp=150, lp=6000))), 1.4, 0.5)],
     "step/bread": [lambda: mix((0, 0, layer("house/oven", 1, hp=100, head=-12, max_s=0.4)), (0.25, -3, note(A5 / 2)), (0.4, -3, note(D5)))],
     # Act 3.
     "salt_saint/idle": singles("salt_saint/idle", (1, 2), hp=150, lp=7000),
@@ -557,12 +639,12 @@ RECIPES = {
     "oarsman/lost": singles("oarsman/lost", (1,), hp=80),
     "oarsman/hurt": singles("oarsman/hurt", (1, 2, 5), hp=90, head=-20, max_s=0.4),
     "oarsman/death": singles("oarsman/death", (1, 3), hp=60),
-    "buoyman/idle": [lambda n=n, k=k: mix((0, 0, layer("buoyman/idle", n, hp=120, lp=5000)), (0.5, -9, cut(damp(tower(k, D4), 0.35), 1.1, 0.5))) for n, k in ((1, 9), (3, 5))],
+    "buoyman/idle": [lambda n=n, k=k: mix((0, 0, layer("buoyman/idle", n, hp=120, lp=5000)), (0.5, -7, layer("world/src_cask", k, hp=70, lp=2500, head=-16))) for n, k in ((1, 2), (3, 4))],
     "buoyman/telegraph": singles("buoyman/telegraph", (1, 3, 4), hp=500, lp=2200, head=-14, level=0.5, max_s=0.48),
     "buoyman/attack": singles("buoyman/attack", (1, 2), hp=50, lp=7000),
-    "buoyman/clang": [lambda n=n: cut(mix((0, 0, damp(tower(n, D4), 0.5)), (0.004, -3, damp(tower(n, D4 * 2 ** (70 / 1200)), 0.4)), (0, -6, layer("elite/src_chain", 1, hp=300, lp=6000))), 1.8, 0.8) for n in (5, 9)],
+    "buoyman/slop": [lambda n=n, k=k: cut(mix((0, 0, layer("world/src_cask", n, hp=55, head=-14)), (0.02, -3, slow("world/src_gulp", k, 0.9, 2500, hp=80, head=-14, max_s=0.8)), (0.12, -2, slow("bowl/src_pour", k, 0.7, 5000, hp=100, head=-14))), 1.3, 0.5) for n, k in ((1, 1), (5, 4))],
     "buoyman/hurt": singles("buoyman/hurt", (1, 4, 5), hp=80, lp=6000, max_s=0.35),
-    "buoyman/death": [lambda n=n, k=k: mix((0, 0, layer("buoyman/death", n, hp=60)), (0.12, -5, cut(damp(tower(k, D4), 0.25), 0.9, 0.4)), (0.3, -5, layer("buoyman/attack", k - 5, hp=60))) for n, k in ((1, 8), (3, 9))],
+    "buoyman/death": [lambda n=n, k=k: mix((0, 0, layer("buoyman/death", 1 if n == 1 else 3, hp=60)), (0.12, -1, layer("world/src_cask", k, hp=60, head=-14)), (0.3, -4, layer("buoyman/attack", n, hp=60))) for n, k in ((1, 2), (2, 4))],
     "wrackman/idle": singles("wrackman/idle", (1, 2), hp=120, lp=6000),
     "wrackman/telegraph": [lambda a=a, b=b, c=c: cut(mix((0, -4, layer("wrackman/telegraph", a, hp=120, lp=1100, head=-14, max_s=0.2)), (0.17, -2, layer("wrackman/telegraph", b, hp=120, lp=1100, head=-14, max_s=0.2)),
                                                          (0.32, 0, layer("wrackman/telegraph", c, hp=120, lp=1100, head=-14, max_s=0.25))), 0.55, 0.12) for a, b, c in ((1, 2, 3), (4, 5, 1), (3, 2, 4))],
@@ -603,13 +685,14 @@ RECIPES = {
     "world/gull": singles("world/gull", (2, 3), hp=500),
     "world/mist_lifts": singles("world/mist_lifts", (1,), hp=80, fade=0.8),
     "step/ebb_way": [lambda: cut(mix((0, 0, note(A5 / 2)), (0.2, 0, note(D4)), (0, -5, layer("world/tide_out", 1, hp=150, lp=5000, max_s=1.8, fade=0.8))), 1.8, 0.8)],
-    "step/drowned_bell": [lambda: cut(mix((0, 0, dsp.lowpass(great(3, D3), 700)), (0, -3, dsp.lowpass(hand(13, D4), 900)), (0.1, -9, layer("strandling/telegraph", 3, hp=100, lp=1500)), (0.9, -12, layer("strandling/telegraph", 5, hp=100, lp=1500))), 5.5, 2.8)],
-    "step/three_bells": [lambda: far_bells((0, great(2, D3), 4000), (3.5, tower(9, A5 / 4), 2600), (7.0, tower(8, D4), 1500))],
+    "step/drowned_table": [lambda: cut(mix((0, 0, slow("bowl/src_table", 3, 0.5, 600, hp=45, head=-16)), (0.1, 0, dsp.lowpass(hum(D3, 3.6, 0.9, 1.8, -5), 700)), (0.5, -5, dsp.lowpass(cups(1, 5, -3), 900)),
+                                           (0.1, -9, layer("strandling/telegraph", 3, hp=100, lp=1500)), (0.9, -12, layer("strandling/telegraph", 5, hp=100, lp=1500))), 4.5, 2.2)],
+    "step/three_tables": [lambda: far_tables((0, D3, 4000), (3.5, A5 / 4, 2600), (7.0, D4, 1500))],
     "novice/idle": singles("novice/idle", (1, 2), hp=120),
     "novice/telegraph": singles("novice/telegraph", (1, 2, 4), hp=150, head=-18, max_s=0.4),
     "novice/alarm": [alarm],
     "novice/hurt": singles("novice/hurt", (1, 2, 4), hp=150, head=-22, max_s=0.42),
-    "novice/death": [lambda n=n, k=k: mix((0, 0, layer("novice/death", n, hp=70)), (0.3, -6, layer_slow("elite/src_chain", k, 0.9))) for n, k in ((1, 1), (2, 3))],
+    "novice/death": [lambda n=n, k=k, r=r: mix((0, 0, norm(dsp.speed(take("hero/src_fall", n, hp=80, lp=3500), r))), (0.2, -2, damp(layer("novice/src_fall", k, hp=180, lp=6000, head=-20), 0.3))) for n, k, r in ((1, 1, 1.1), (3, 3, 1.15), (2, 4, 1.05), (4, 2, 1.2))],
     "delver/idle": [lambda n=n, k=k: mix((0, 0, layer("delver/idle", n, hp=100, lp=6000)), (0.35, -5, layer("delver/dive", k, hp=150, max_s=0.6))) for n, k in ((1, 1), (2, 3))],
     "delver/telegraph": singles("delver/telegraph", (1, 2, 4), hp=1200, lp=6000, head=-14, level=0.4, max_s=0.5),
     "delver/attack": [lambda n=n, k=k: mix((0, 0, layer("delver/attack", n, hp=70, lp=7000, max_s=0.4)), (0, -3, layer("thing/grave_close", k, hp=60, max_s=0.3))) for n, k in ((1, 2), (2, 3), (4, 2))],
@@ -651,7 +734,7 @@ RECIPES = {
     "choirmaster/intro": singles("choirmaster/intro", (1,), hp=80, level=0.3),
     "choirmaster/idle": singles("choirmaster/idle", (1, 2), hp=150, lp=6000, level=0.3),
     "choirmaster/upbeat": [upbeat],
-    "choirmaster/downbeat": [lambda: downbeat(3, 8), lambda: downbeat(2, 5)],
+    "choirmaster/downbeat": [lambda: downbeat(3, 1), lambda: downbeat(2, 5)],
     "choirmaster/telegraph": [lambda a=a, b=b: cut(mix((0, -3, layer("choirmaster/telegraph", a, hp=600, head=-14)), (0.16, 0, norm(dsp.speed(take("choirmaster/telegraph", b, hp=600, head=-14), 1.25)))), 0.4, 0.12) for a, b in ((1, 2), (3, 4), (4, 1))],
     "choirmaster/attack": singles("choirmaster/attack", (1, 4), hp=120),
     "choirmaster/fermata": [fermata],
@@ -687,10 +770,10 @@ RECIPES = {
     "step/book_keep": singles("step/book_keep", (1,), hp=80, level=0.2),
     "step/plea": [lambda: dsp.hall(take("step/plea", 3, hp=150), 1.4, 0.4)],
     "step/lantern_out": singles("step/lantern_out", (1,), hp=150, lp=7000),
-    "step/frame_1": [lambda: cut(mix((0, 0, tower(8, D4)), (0, -8, layer("event/src_strain", 1, hp=100, lp=3000, max_s=0.8))), 4.5, 2.2)],
-    "step/frame_2": [lambda: cut(mix((0, 0, tower(9, A5 / 2)), (0, -10, damp(tower(8, D4), 1.0))), 4.5, 2.2)],
-    "step/frame_3": [lambda: cut(mix((0, 0, tower(5, D5)), (0, -3, tower(8, D4)), (0, -4, tower(9, A5 / 2)), (0, -5, tower(4, D3))), 5.5, 2.8)],
-    "step/frames_lost": [lambda: cut(mix((0, 0, damp(tower(8, D4), 0.25)), (0.25, 0, damp(tower(9, A5 / 2), 0.2))), 1.4, 0.6)],
+    "step/trestle_1": [lambda: cut(mix((0, 0, table(1, 0.8)), (0.06, -3, layer("bowl/src_cloth", 1, hp=80, head=-20)), (0.05, -3, note(D4)), (0.08, -1, hum(D4, 1.9, 0.4, 0.9)), (0.3, -6, cups(1, -2))), 2.2, 0.9)],
+    "step/trestle_2": [lambda: cut(mix((0, 0, table(2, 0.8)), (0.06, -3, layer("bowl/src_cloth", 2, hp=80, head=-20)), (0.05, -3, note(A5 / 2)), (0.08, -1, hum(A5 / 2, 1.9, 0.4, 0.9)), (0.3, -6, cups(3, -4)), (0.1, -9, rim(D4, 1.8, 0.4, 0.9))), 2.2, 0.9)],
+    "step/trestle_3": [lambda: cut(mix((0, 0, table(3, 0.7)), (0.06, -3, layer("bowl/src_cloth", 4, hp=80, head=-20)), (0.05, -3, note(D5)), (0.08, -2, rim(D5, 2.7, 0.4, 1.3)), (0.3, -4, cups(1, 5, -2, 6)), (0.1, -1, hum(D4, 2.8, 0.5, 1.4)), (0.15, -4, rim(A5 / 2, 2.7, 0.5, 1.4)), (0.2, -7, choir(1))), 3.2, 1.3)],
+    "step/trestles_lost": [lambda: cut(mix((0, 0, layer("bowl/src_cloth", 5, hp=80, lp=4000, head=-18)), (0.12, 0, norm(dsp.lowpass(cups(6, 1, 4, -3, apart=0.07), 3000))), (0.5, -2, table(4, 0.8))), 1.2, 0.5)],
     "thing/coffin_open": singles("thing/coffin_open", (1, 2, 4), hp=80, level=0.2),
     "thing/barrel_burst": [lambda n=n, k=k: mix((0, 0, layer("thing/barrel_burst", n, hp=60)), (0.03, -3, layer("pressman/cask_burst", k, hp=100))) for n, k in ((1, 2), (3, 4))],
     "thing/shelf_fall": [lambda: mix((0, -4, layer("mother_vetch/telegraph", 2, hp=80, lp=2500)), (0.45, 0, layer("thing/shelf_fall", 3, hp=55, head=-14)), (0.75, -1, layer("thing/shelf_fall", 1, hp=55, head=-14)),
@@ -706,9 +789,9 @@ RECIPES = {
     "ui/diary": singles("ui/diary", (2,), hp=300, lp=6500, max_s=1.1),
     "ui/talk_open": singles("ui/src_book", (3,), hp=250, lp=5000, max_s=0.4),
     "ui/talk_close": singles("ui/src_book", (1,), hp=250, lp=4000, head=-18, max_s=0.25),
-    "ui/choice": [lambda: cut(mix((0, 0, damp(tower(8, D3), 1.0)), (0, -6, hand(13, D5)), (0.02, -8, tower(9, A5 / 4))), 3.0, 1.6)],
-    "ui/step_done": [lambda: cut(mix((0, 0, note(D4)), (0.18, 0, note(A5 / 2)), (0.36, -2, hand(10, D5)), (0.36, -7, tower(8, D4))), 2.4, 1.2)],
-    "ui/side_done": [lambda: cut(mix((0, 0, note(A5 / 2)), (0.16, 0, note(D5)), (0.16, -10, hand(2, D5))), 1.3, 0.7)],
+    "ui/choice": [lambda: cut(mix((0, 0, table(2, 0.8)), (0.02, -4, layer("bowl/src_cup", 4, hp=150)), (0.02, -2, note(D4)), (0.05, -3, hum(D3, 1.9, 0.5, 1.0)), (0.1, -9, rim(A5 / 2, 1.8, 0.5, 1.0))), 2.2, 1.0)],
+    "ui/step_done": [lambda: cut(mix((0, 0, note(D4)), (0.18, 0, note(A5 / 2)), (0.36, 0, note(D5)), (0.36, -7, cups(-2, 5)), (0.3, -8, hum(D4, 1.6, 0.4, 0.8))), 2.0, 0.9)],
+    "ui/side_done": [lambda: cut(mix((0, 0, note(A5 / 2)), (0.16, 0, note(D5)), (0.16, -9, layer("bowl/src_cup", 2, hp=200))), 1.1, 0.5)],
     "pallbearer/idle": singles("pallbearer/idle", (1, 3), hp=70, head=-26),
     "pallbearer/telegraph": [lambda a=a, b=b: cut(mix((0, 0, layer("pallbearer/telegraph", a, hp=60, head=-16, max_s=0.2)),
                                                       (0.2, 0, layer("pallbearer/telegraph", b, hp=60, head=-16, max_s=0.3)),
@@ -772,7 +855,7 @@ RECIPES = {
     "tidewife/spout_warn": singles("tidewife/spout_warn", (3, 4), hp=70, level=0.4, head=-20),
     "tidewife/spout": singles("tidewife/spout", (1, 2, 5), hp=40),
     "tidewife/wave": singles("tidewife/wave", (2, 3), hp=50, head=-24, fade=0.3),
-    "tidewife/call": [lambda: cut(mix((0, 0, tower(8, D3)), (0, -4, tower(4, D4)), (0.3, -3, choir(1)), (0.5, -6, layer("world/tide_in", 2, hp=200, lp=5000))), 3.6, 1.6)],
+    "tidewife/call": [lambda: cut(mix((0, -1, table(1, 0.45)), (0, 0, hum(D3, 3.2, 0.5, 1.5, -3)), (0.05, -2, rim(D4, 3.1, 0.5, 1.5)), (0.3, -2, choir(1)), (0.2, -3, slow("world/src_gulp", 3, 0.8, 2000, hp=70, head=-14)), (0.5, -6, layer("world/tide_in", 2, hp=200, lp=5000))), 3.4, 1.4)],
     "tidewife/stranded": singles("tidewife/stranded", (3, 4), hp=50, head=-22),
     "tidewife/hurt": [lambda n=n, k=k: mix((0, 0, layer("tidewife/hurt", n, hp=60, max_s=0.5)), (0, -4, layer("pallbearer/lid", k, hp=70, max_s=0.3))) for n, k in ((1, 1), (3, 2))],
     "tidewife/death": singles("tidewife/death", (2,), hp=40, fade=0.5),
@@ -780,7 +863,8 @@ RECIPES = {
     "hero/step_wade": singles("hero/step_wade", (1, 3, 5, 7, 9), hp=100, lp=7000, head=-22, max_s=0.5),
     "world/tide_in": singles("world/tide_in", (2,), hp=100, lp=8000, head=-28, fade=0.4),
     "world/tide_out": singles("world/tide_out", (1,), hp=100, lp=8000, head=-28, fade=0.4),
-    "world/tide_warn": [lambda: cut(mix((0, 0, tower(5, D4)), (0, -6, hand(13, D5)), (1.25, -4, tower(9, D4)), (1.25, -11, hand(10, D5)), (2.2, -8, tower(5, D4))), 4.0, 1.6)],
+    "world/tide_warn": [lambda: cut(mix((0, 0, layer("world/src_cask", 5, hp=70, head=-14)), (0.42, -1, layer("world/src_cask", 6, hp=70, head=-14)), (0.0, -3, note(D4)), (0.42, -3, note(D5)), (0.5, -1, hum(D4, 2.0, 0.5, 0.9, 0)), (0.7, -2, slow("world/src_gulp", 1, 0.85, 2500, hp=80, head=-16)),
+                                        (1.5, -3, layer("world/src_cask", 5, hp=70, head=-14)), (1.92, -3, layer("world/src_cask", 6, hp=70, head=-14))), 3.0, 0.9)],
     "world/raft": singles("world/raft", (1, 3), hp=70, head=-24),
     "stookling/idle": singles("stookling/idle", (1, 2, 4), hp=500, lp=7000, head=-22, max_s=0.6),
     "stookling/telegraph": singles("stookling/telegraph", (1, 2, 5), hp=1500, head=-18, max_s=0.3),
@@ -872,14 +956,14 @@ RECIPES = {
     "world/smith": singles("world/smith", (1, 4), hp=100, lp=9000),
     "world/stash": singles("world/stash", (2,), hp=60, head=-24),
     "world/gold_spent": singles("world/gold_spent", (2, 4), lp=6500, head=-22),
-    "world/waypoint": [lambda: cut(mix((0, -2, tower(3, D4)), (0.12, 0, hand(10, D5)), (0.45, -3, hand(8, A5)), (0.1, -6, choir(2))), 3.4, 1.6)],
-    "world/travel": [lambda: cut(mix((0, 0, layer("world/travel_src", 2, hp=70)), (0.05, -3, choir(2)), (0.25, -4, tower(4, D3)), (0.25, -8, hand(6, D5))), 2.8, 1.4)],
-    "bell/chime": [lambda: cut(damp(hand(2, A5), 0.6), 1.2, 0.6), lambda: cut(damp(hand(10, D6), 0.6), 1.2, 0.6), lambda: cut(damp(hand(4, D5), 0.6), 1.2, 0.6)],
-    "bell/echo": [lambda: dsp.fades(dsp.lowpass(full(10, 4), 1300), 0.02, 1.2)],
-    "ui/learn": [lambda: cut(mix((0, -4, layer("ui/learn_src", 3, hp=150, max_s=0.5)), (0.08, 0, note(D5)), (0.2, 0, note(A5)), (0.2, -8, hand(2, A5))), 1.0, 0.5)],
+    "world/waypoint": [lambda: cut(mix((0, 0, table(3, 0.8)), (0.1, -2, hum(D4, 2.6, 0.5, 1.2)), (0.25, -6, rim(A5 / 2, 2.4, 0.5, 1.2)), (0.12, -2, note(D5)), (0.45, -3, note(A5)), (0.45, -8, layer("bowl/src_cup", 2, hp=150)), (0.1, -5, choir(2))), 3.0, 1.3)],
+    "world/travel": [lambda: cut(mix((0, 0, layer("world/travel_src", 2, hp=70)), (0.05, -3, choir(2)), (0.2, -5, hum(D4, 2.3, 0.7, 1.2)), (0.1, -5, layer("bowl/src_cloth", 2, hp=90, head=-20))), 2.8, 1.4)],
+    "bowl/splash": singles("bowl/src_splash", (1, 3, 4, 5, 6, 9), hp=150, lp=7500, head=-16, max_s=0.3),
+    "bowl/again": [lambda a=a: dsp.hall(dsp.lowpass(pour(*a), 1100), 0.6, 0.4) for a in ((3, 7, 4, 3), (5, 4, 2, 1))],
+    "ui/learn": [lambda: cut(mix((0, -4, layer("ui/learn_src", 3, hp=150, max_s=0.5)), (0.08, 0, note(D5)), (0.2, 0, note(A5)), (0.2, -8, layer("bowl/src_cup", 2, hp=200))), 0.8, 0.4)],
     "ui/forget": singles("ui/forget", (2,), hp=150, lp=7000, max_s=0.6),
     "ui/move": singles("ui/move", (1, 3), max_s=0.08, hp=200, lp=6000),
-    "ui/confirm": [lambda: mix((0, 0, norm(take("ui/confirm", 2, hp=100, max_s=0.2))), (0.01, -10, cut(hand(2, D6), 0.35, 0.3)))],
+    "ui/confirm": [lambda: cut(mix((0, 0, layer("bowl/src_spoon", 6, hp=180, lp=6000)), (0.012, -6, layer("bowl/src_cup", 2, hp=250, lp=6000, max_s=0.15))), 0.2, 0.08)],
     "ui/back": singles("ui/back", (6,), hp=80, max_s=0.2),
     "ui/bag_open": singles("ui/bag_open", (2,), hp=120, head=-26),
     "ui/bag_close": singles("ui/bag_close", (2,), hp=100),
@@ -914,8 +998,8 @@ RECIPES = {
     "mother_rook/send_warn": [lambda n=n: cut(giant("mother_rook/send_warn", n, 0.55), 0.95, 0.2) for n in (1, 4)],
     "mother_rook/send": singles("mother_rook/send", (1, 2), hp=200, lp=7000, head=-20),
     "mother_rook/flap": singles("mother_rook/flap", (1, 3, 4), hp=60, head=-24),
-    "the_reeve/own_toll_warn": singles("the_reeve/own_toll_warn", (1,), hp=300, lp=7000, level=0.3),
-    "the_reeve/own_toll": [lambda: cut(mix((0, 0, damp(tower(8, D4 * 2 ** (-1 / 12)), 1.2)), (0, -3, damp(tower(5, D4 * 2 ** (-1 / 12) / 2), 1.5)), (0, -5, layer("the_reeve/full", 2, hp=300, lp=7000)), (0.3, -9, layer("the_reeve/tithe", 2, hp=300, lp=7000))), 2.6, 1.0)],
+    "the_reeve/collection_warn": singles("the_reeve/collection_warn", (1,), hp=300, lp=7000, level=0.3),
+    "the_reeve/collection": [lambda: cut(mix((0, 0, layer("the_reeve/src_tip", 1, hp=90, lp=7000, head=-16)), (0, -1, table(3, 0.55)), (0.1, -3, hum(CS4, 2.1, 0.35, 1.0, -7)), (0.05, -6, layer("the_reeve/full", 2, hp=300, lp=5000, max_s=0.5)), (0.3, -7, layer("the_reeve/tithe", 2, hp=300, lp=7000))), 2.3, 0.8)],
     "the_reeve/summon": [lambda a=a, b=b: mix((0, 0, layer("the_reeve/summon", a, hp=60)), (0.42, -1, layer("the_reeve/attack", b, hp=120, max_s=0.4)), (0.70, 0, layer("the_reeve/attack", b, hp=120, max_s=0.5))) for a, b in ((1, 1), (2, 3))],
     "the_reeve/full": singles("the_reeve/full", (3,), hp=100, lp=8000),
     "the_reeve/sway": [lambda n=n, k=k: mix((0, -4, layer("the_reeve/sway", n, hp=150)), (0.25, -3, layer("the_reeve/idle", k, hp=400, lp=7000))) for n, k in ((2, 1), (3, 2), (4, 3))],
@@ -950,9 +1034,40 @@ RECIPES = {
     "hero/hit_straw": singles("hero/hit_straw", (1, 2, 3, 4, 7, 8), hp=120, lp=8000, head=-18, max_s=0.26),
     "hero/hit_wood": singles("hero/hit_wood", (1, 2, 3, 6, 7, 8), hp=90),
     "hero/hit_cloth": singles("hero/hit_cloth", (1, 3, 4, 6, 8), hp=100, lp=7000, head=-24, max_s=0.28),
-    "step/clapper_1": [lambda: cut(mix((0, -6, layer("pallbearer/lid", 1, hp=80, max_s=0.4)), (0.5, 0, great(3, D3)), (0.5, -9, note(D4))), 6.0, 3.0)],
-    "step/clapper_2": [lambda: cut(mix((0, -5, layer("hero/hit_straw", 4, hp=200, lp=6000)), (0.5, 0, tower(3, A5 / 4)), (0.5, -4, tower(4, A5 / 2)), (0.5, -9, note(A5 / 2))), 6.0, 3.0)],
-    "step/two_bells": [lambda: far_bells((0, great(1, D3), 4500), (3.0, tower(4, A5 / 4), 3500), (6.0, great(3, D3), 2500))],
+    "step/cup_1": [lambda: cut(mix((0, -4, layer("bowl/src_cloth", 3, hp=90, head=-20)), (0.1, -4, layer("bowl/src_cup", 4, hp=120)), (0.7, 0, slow("bowl/src_table", 1, 0.55, 1800, hp=45, head=-16)), (0.75, -6, norm(dsp.lowpass(cups(1, 5, -3, 2), 2500))),
+                                       (0.6, 0, hum(D3, 3.6, 0.9, 1.8, -5)), (0.9, -7, choir(1)), (0.7, -9, note(D4))), 4.5, 1.8)],
+    "step/cup_2": [lambda: cut(mix((0, -5, layer("hero/hit_straw", 4, hp=200, lp=6000)), (0.1, -4, layer("bowl/src_cup", 2, hp=120)), (0.7, 0, slow("bowl/src_table", 2, 0.6, 1800, hp=45, head=-16)), (0.75, -6, norm(dsp.lowpass(cups(3, 6, -2, 4), 2500))),
+                                       (0.6, 0, hum(A5 / 4, 3.6, 0.9, 1.8, -3)), (0.7, -6, note(A5 / 2)), (0.9, -8, layer("bowl/src_breath", 2, hp=90, lp=4000, head=-26))), 4.5, 1.8)],
+    "step/two_tables": [lambda: far_tables((0, D3, 4500), (3.0, A5 / 4, 3500), (6.0, D3, 2500))],
+    # Slice 5 of docs/HUNGER.md: the bowl, the flask, what breaks, and the five skills that had borrowed theirs.
+    "bowl/pour_friend": [lambda a=a: dsp.hall(dsp.lowpass(cut(mix((0, 0, layer("bowl/src_pour", a[0], hp=150, head=-14)), (0, -2, slow("bowl/src_pour", a[1], 0.7, 4000, hp=120, head=-14)), (0.05, -3, layer("bowl/src_wave", a[2], hp=90, lp=2500, head=-18))), 0.9, 0.35), 4200), 0.7, 0.5)
+                             for a in ((4, 2, 4), (6, 3, 2), (1, 7, 4))],
+    "bowl/point": [lambda: cut(mix((0, 0, layer("bowl/src_spoon", 1, hp=250)), (0, -1, knock(1, D5, 0.06)), (0.13, 0, norm(dsp.speed(layer("bowl/src_spoon", 3, hp=250), 1.3))), (0.13, 0, knock(5, A5, 0.07))), 0.5, 0.2)],
+    "ui/skill_learned": [lambda: cut(mix((0, -3, layer("bowl/src_cloth", 2, hp=150, lp=6000, head=-16, max_s=0.5)), (0.10, 0, note(D4)), (0.22, 0, note(D5)), (0.34, 0, note(A5)), (0.34, -8, cups(-2, -4)), (0.25, -9, rim(D5, 0.8, 0.2, 0.4))), 1.2, 0.5)],
+    "hero/flask_drink": [lambda n=n, g=g: cut(mix((0, 0, layer("hero/flask_drink", n, hp=90, lp=7000, head=-16, max_s=0.25)), (0.16, -1, norm(dsp.speed(layer("hero/flask_drink", g, hp=90, lp=6000, head=-16, max_s=0.2), 0.9))), (0.34, -2, norm(dsp.speed(layer("hero/flask_drink", g, hp=90, lp=6000, head=-16, max_s=0.2), 1.05))), (0.5, -8, layer("gaunt/src_breath", 1, hp=500, lp=4000, max_s=0.2))), 0.7, 0.12) for n, g in ((2, 5), (4, 6), (1, 3))],
+    "hero/flask_filled": [lambda n=n: cut(mix((0, 0, layer("break/sip", 3, hp=90, lp=6000)), (0.12, 0, layer("hero/flask_filled", n, hp=90, lp=6000, head=-18)), (0.16, -5, note(D4)), (0.24, -6, note(A5 / 2))), 0.7, 0.35) for n in (1, 4)],
+    "hero/flask_empty": singles("hero/flask_empty", (1, 3, 5), hp=110, lp=8000, head=-20, max_s=0.4),
+    "break/crate": [lambda n=n, k=k: cut(mix((0, 0, layer("break/crate", n, hp=80, head=-18)), (0.02, -5, layer("break/hurdle", k, hp=300, lp=7000)), (0.17, -7, layer("break/creak", k, hp=150, lp=6000)), (0.02, -7, layer("thing/post", 1 + k % 2, hp=80, max_s=0.2))), 0.55, 0.2) for n, k in ((2, 1), (3, 2), (4, 5), (6, 3))],
+    "break/table": [lambda n=n, k=k: cut(mix((0, 0, layer("break/table", n, hp=60, head=-18)), (0.03, -3, table(k))), 0.7, 0.25) for n, k in ((1, 2), (2, 3), (5, 1))],
+    "break/hurdle": [lambda n=n, k=k: cut(mix((0, 0, layer("break/hurdle", n, hp=200, lp=8000, head=-18)), (0.05, -4, layer("break/hurdle", k, hp=200, lp=6500, head=-18)), (0, -3, layer("hero/hit_wood", n, hp=100, max_s=0.25))), 0.45, 0.2) for n, k in ((1, 2), (3, 5), (2, 4))],
+    "break/sack": singles("break/sack", (1, 3, 5), hp=90, lp=8000, head=-20, max_s=0.7),
+    "break/shrub": singles("break/shrub", (1, 3, 4), hp=150, lp=8500, head=-20, max_s=0.35),
+    "break/stone": singles("break/stone", (2, 3, 4), hp=60, head=-18, max_s=0.7),
+    "break/heavy": [lambda n=n, k=k: cut(mix((0, -2, layer("break/heavy", n, hp=50, head=-22)), (0.3, 0, layer("break/crate", k, hp=70, head=-18)), (0.3, 0, table(1 + k % 5, 0.75)), (0.42, -5, layer("break/hurdle", 1 + k % 3, hp=250, lp=6000)), (0.62, -7, layer("break/creak", k, hp=120, lp=5000))), 1.05, 0.3) for n, k in ((2, 2), (4, 3), (1, 6))],
+    "break/creak": singles("break/creak", (1, 3, 4, 5), hp=100, lp=7000, head=-20, max_s=0.4),
+    "break/oil": [lambda n=n, k=k: cut(mix((0, 0, layer("thing/pot_break", k, hp=120, max_s=0.4)), (0, -3, layer("break/oil", n, hp=80, head=-18)), (0.06, -1, layer("world/fire_start", 1 + n % 3, hp=60, max_s=0.7))), 0.8, 0.3) for n, k in ((3, 2), (4, 4), (5, 5))],
+    "break/candles": [lambda n=n, k=k: cut(mix((0, 0, damp(layer("hero/hit_iron", n, hp=120, lp=3000), 0.05)), (0.02, -2, layer("break/candles", k, hp=200, lp=7000)), (0.08, -3, layer("break/creak", n, hp=150, lp=3000)), (0.2, -6, layer("world/fire_out", 1, hp=500, lp=7000, max_s=0.4))), 0.65, 0.25) for n, k in ((1, 1), (4, 3))],
+    "break/sip": singles("break/sip", (1, 3, 4), hp=100, lp=7000, head=-22, max_s=0.35),
+    "skill/lid_up": singles("skill/lid_up", (1, 2, 4, 5), hp=80, lp=6000, head=-20, max_s=0.26),
+    "skill/lid_catch": singles("skill/lid_catch", (1, 2, 4, 6), hp=60, lp=6500, head=-18, max_s=0.3),
+    "skill/sheet_out": [lambda n=n, k=k: cut(mix((0, 0, layer("skill/sheet_out", n, hp=90, head=-20)), (0, -6, layer("skill/sheet_pull", k, hp=600, lp=5000, head=-20))), 0.42, 0.15) for n, k in ((1, 2), (3, 4), (5, 5))],
+    "skill/sheet_pull": singles("skill/sheet_pull", (1, 2, 3, 4), hp=120, lp=7000, head=-20, max_s=0.5),
+    "skill/candle_set": [lambda n=n, k=k: cut(mix((0, 0, layer("skill/candle_set", n, hp=80, lp=5000, head=-16, max_s=0.25)), (0.1, -2, layer("world/candle", k, hp=150, lp=7000, max_s=0.4))), 0.55, 0.2) for n, k in ((2, 2), (4, 3), (5, 2))],
+    "skill/candle_leap": singles("skill/candle_leap", (2, 3, 5, 7), hp=160, lp=5000, head=-20, max_s=0.25),
+    "skill/salt": singles("skill/salt", (2, 4, 6, 7, 8), hp=400, lp=9000, head=-12, max_s=0.17, fade=0.05),
+    "skill/ribbon_tie": singles("skill/ribbon_tie", (2, 3, 4), hp=110, lp=7000, head=-20, max_s=0.35),
+    "skill/ribbon_burst": [lambda n=n, k=k: cut(mix((0, 0, layer("skill/ribbon_burst", n, hp=110, lp=8000, head=-18)), (0.02, 0, layer("skill/sheet_pull", k, hp=500, lp=7000, head=-10, max_s=0.25)), (0.02, -3, layer("hero/burst", 1 + n, hp=60, lp=2500, max_s=0.3))), 0.45, 0.2) for n, k in ((1, 1), (4, 3), (3, 2))],
+    "skill/earth_heaves": [lambda n=n, k=k: cut(mix((0, 0, layer("skill/earth_heaves", n, hp=45, lp=7000, head=-18)), (0, -2, table(k, 0.7))), 0.75, 0.3) for n, k in ((1, 1), (2, 3), (4, 5))],
 }
 # Loops whose length is exact, made by hand: name -> sound. They repeat without a gap from any start.
 # More variants of what is heard most: takes chosen by measurement (colour near that of the first variants, attack, length).
@@ -1036,7 +1151,6 @@ MORE = {
     "tatterjack/attack": singles("tatterjack/attack", (7,), hp=120, lp=8500, head=-20),
     "tatterjack/death": singles("tatterjack/death", (4, 5,), hp=80, lp=9000),
     "novice/idle": singles("novice/idle", (3, 4,), hp=120),
-    "novice/death": singles("novice/death", (4, 6,), hp=70),
     "novice/telegraph": singles("novice/telegraph", (5,), hp=150, head=-18, max_s=0.4),
     "delver/idle": singles("delver/idle", (3, 4, 5,), hp=100, lp=6000),
     "delver/hurt": singles("delver/hurt", (4, 6, 7,), hp=100, lp=7000, max_s=0.4),
@@ -1056,7 +1170,7 @@ MORE = {
     "drover/idle": singles("drover/idle", (3, 5, 6,), hp=80, lp=6000),
     "drover/hurt": singles("drover/hurt", (5, 7, 8,), hp=120, lp=6000, max_s=0.35),
     "drover/attack": singles("drover/attack", (3, 6,), hp=80, head=-22),
-    "drover/death": singles("drover/death", (3, 4,), hp=70, lp=7000),
+    "drover/death": [lambda n=n: norm(dsp.lowpass(unring(take("drover/death", n, hp=70, lp=7000), 0.6, 2500), 3800)) for n in (3, 4)],
     "strawbeast/hurt": singles("strawbeast/hurt", (2, 4, 5, 7,), hp=120, lp=5000, max_s=0.35),
     "strawbeast/attack": singles("strawbeast/attack", (5, 6, 7,), hp=50, level=0.4),
     "strawbeast/telegraph": singles("strawbeast/telegraph", (3, 6,), hp=70, lp=5000, head=-14),
@@ -1245,7 +1359,7 @@ def main():
             xs, q = [bed_level(EXACT[name](), 12)], 6
         else:
             cat = name.split("/")[0]
-            xs, q = [finish(f(), TARGET[cat]) for f in RECIPES[name]], 5
+            xs, q = [finish(f(), TARGET.get(name, TARGET[cat])) for f in RECIPES[name]], 5
         for i, x in enumerate(xs):
             rel = name + (f"_{i + 1:02d}" if len(xs) > 1 else "") + ".ogg"
             dsp.encode(x, os.path.join(OUT, rel), q)
@@ -1265,7 +1379,10 @@ def main():
         done[name] = entry(name, spec, ["res://assets/audio/" + rel], [info.pop("seconds")], {name}, **info)
         print(name, done[name]["seconds"], info)
     sounds = {k: v for k, v in {**old.get("sounds", {}), **done}.items() if k in RECIPES or k in LOOPS or k in EXACT or k in book["music"]}
-    parts = {n: book["sounds"][n]["prompt"] for n in sorted({p for v in sounds.values() for p in v.get("also_from", [])})}
+    for k, v in sounds.items():  # what it is for and how loud may change without mixing it anew
+        spec = next(book[p][k] for p in ("sounds", "built", "music") if k in book[p])
+        v["use"], v["volume_db"] = spec["use"], spec["volume_db"]
+    parts = {n: book["sounds"][n]["prompt"] for n in sorted({p for v in sounds.values() for p in v.get("also_from", [])} & set(book["sounds"]))}
     man = {"version": 1, "licence": "Not MIT: see LICENSE-AUDIO.md", "source": "ElevenLabs", "key": "D minor",
            "auditioned": False, "sounds": dict(sorted(sounds.items())), "raw_material_prompts": parts}
     os.makedirs(OUT, exist_ok=True)
@@ -1274,12 +1391,11 @@ def main():
         f.write("\n")
 
 
-PITCH = {"bell/toll_weak": "D5, sour (a second partial 80 cents sharp)", "bell/toll_full": "D5 over D4",
-         "bell/toll_peal": "D5 and A5 over D3 and D4", "bell/toll_ready": "D6", "bell/chime": "A5, D6 or D5", "bell/echo": "D5 over D4, muffled",
-         "event/mute_answer_1": "D3, hum D2, choked", "event/mute_answer_2": "D3, hum D2, half free", "event/mute_answer_3": "D3, hum D2", "event/mute_peal": "D and A in five octaves",
+PITCH = {"bowl/full": "D4 and D5: the rim hums", "bowl/feast": "D3, A3, D4", "bowl/point": "D5 A5", "bowl/weak": "a dull knock near A3",
+         "event/dry_answer_2": "D3, half", "event/dry_answer_3": "D3, D4", "event/dry_feast": "D and A in three octaves", "ui/skill_learned": "D4 D5 A5",
          "chorister/note_1_loop": "D4", "chorister/note_2_loop": "F4", "chorister/note_3_loop": "A4", "chorister/attack": "D4, F4, A4", "choirmaster/downbeat": "D3",
-         "choirmaster/fermata": "D3 D4 F4 A4", "step/shrine_1": "D4", "step/shrine_2": "F4", "step/shrine_3": "A4", "step/frame_1": "D4", "step/frame_2": "A4",
-         "step/frame_3": "D5 over D3, D4 and A4", "drover/whistle": "D7", "buoyman/clang": "D4, cracked", "house/foghorn": "D3", "step/ebb_way": "A4 D4", "step/drowned_bell": "D3 D4, under water", "step/three_bells": "D3, A3, D4", "the_reeve/reckoning": "C#4: a half-tone below every bell, on purpose", "step/post_in": "D4", "step/bread": "A4 D5", "step/cow_home": "D5 A5", "step/someone_home": "D4 F#4 A4 D5", "ui/choice": "D3", "ui/step_done": "D4 A4 D5", "ui/side_done": "A4 D5",
+         "choirmaster/fermata": "D3 D4 F4 A4", "step/shrine_1": "D4", "step/shrine_2": "F4", "step/shrine_3": "A4", "step/trestle_1": "D4", "step/trestle_2": "A4",
+         "step/trestle_3": "D5 over D4 and A4", "drover/whistle": "D7", "house/foghorn": "D3", "step/ebb_way": "A4 D4", "step/drowned_table": "D3, under water", "step/three_tables": "D3, A3, D4", "the_reeve/reckoning": "C#4: a half-tone below everything else, on purpose", "step/post_in": "D4", "step/bread": "A4 D5", "step/cow_home": "D5 A5", "step/someone_home": "D4 F#4 A4 D5", "ui/choice": "D3", "ui/step_done": "D4 A4 D5", "ui/side_done": "A4 D5",
          **{f"scrivener/letter_{i + 1}": n for i, n in enumerate("D4 E4 F4 G4 A4 Bb4 C5 D5".split())}}
 
 

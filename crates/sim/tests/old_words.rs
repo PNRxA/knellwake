@@ -1,6 +1,7 @@
 //! Bells are gone from the game (docs/HUNGER.md). This looks for the words that spoke of them, in all that players read.
 //!
-//! So far: acts 1 and 2, what all acts share, the interface, README and PLAYING. To look at more, add a line to [`sources`];
+//! So far: acts 1 and 2, what all acts share, the interface, README and PLAYING; and of all acts the sounds, by their names,
+//! their files and the tools that make them. To look at more, add a line to [`sources`];
 //! to forbid another word, add it to [`OLD`]; what may stay stands in [`STAYS`], or beside the one source that may say it.
 
 use std::path::{Path, PathBuf};
@@ -272,6 +273,76 @@ fn no_bell_is_drawn() {
         assert!(bad.is_empty(), "{p}: {bad:?}");
     }
 }
+/// No sound is called after one, in any act: not in the lists, not on the disk, not in the code that plays them, and not in the
+/// tools. (That none sounds like one is measured: docs/AUDIO.md.)
+#[test]
+fn no_bell_is_heard() {
+    // (A "ring" can be a circle, and the tools say of wood that it must not ring.)
+    let bell = |text: &str, stays: &[&str]| -> Vec<String> {
+        let mut words = old(text, stays);
+        words.retain(|w| !w.starts_with("ring") && w != "rang" && w != "rung");
+        words
+    };
+    let mut names = vec![];
+    let audio = json("godot/assets/audio/manifest.json");
+    for (key, s) in audio["sounds"].as_object().unwrap() {
+        names.push(key.clone());
+        // (What it was asked for may say that there are to be no bells in it.)
+        fields(s, &["use", "files", "also_from", "pitch"], &mut names);
+    }
+    every(&json("godot/assets/audio/places.json"), &mut names);
+    every(&json("crates/client/tests/idle_sounds.json"), &mut names);
+    fn walk(dir: &Path, out: &mut Vec<String>) {
+        for f in std::fs::read_dir(dir).unwrap() {
+            let p = f.unwrap().path();
+            out.push(p.file_name().unwrap().to_str().unwrap().into());
+            if p.is_dir() {
+                walk(&p, out);
+            }
+        }
+    }
+    walk(&root().join("godot/assets/audio"), &mut names);
+    let asked = json("tools/audiogen/prompts.json");
+    for part in ["sounds", "built", "music"] {
+        for (key, s) in asked[part].as_object().unwrap() {
+            names.push(key.clone());
+            fields(s, &["use"], &mut names);
+            if part == "sounds" {
+                names.push(s["prompt"].as_str().unwrap().replace("no bells", ""));
+            }
+        }
+    }
+    // (The ledger says what was paid for, and when: recordings nobody uses any more keep their names there.)
+    for e in json("tools/audiogen/ledger.json").as_array().unwrap() {
+        let n = e["name"].as_str().unwrap();
+        if ["sounds", "music"].iter().any(|p| !asked[p][n].is_null()) {
+            names.push(n.into());
+        }
+    }
+    let mut code = vec![];
+    files(&root().join("crates/client/src"), &mut code);
+    for p in code {
+        let text = std::fs::read_to_string(&p).unwrap();
+        let keys = text.split('"').skip(1).step_by(2);
+        names.extend(keys.filter(|k| k.contains('/')).map(String::from));
+    }
+    for f in std::fs::read_dir(root().join("tools/audiogen")).unwrap() {
+        let p = f.unwrap().path();
+        if p.extension().is_some_and(|e| e == "py" || e == "md") {
+            names.push(std::fs::read_to_string(&p).unwrap());
+        }
+    }
+    assert!(names.len() > 4000, "{}", names.len());
+    // (The Low Chapel keeps its old key until act 3 has its turn.)
+    let bad: Vec<_> = names
+        .iter()
+        .map(|n| (bell(n, &["bell_chapel"]), n))
+        .filter(|b| !b.0.is_empty())
+        .map(|(w, n)| (w, n.chars().take(100).collect::<String>()))
+        .collect();
+    assert!(bad.is_empty(), "{bad:#?}");
+}
+
 /// All words and names of keys in there.
 fn every(v: &Value, out: &mut Vec<String>) {
     match v {

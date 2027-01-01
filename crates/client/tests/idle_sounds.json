@@ -10,7 +10,7 @@
   "thing/straw_search"
  ],
  "Act 3: these enemies and bosses are not in the game yet": [
-  "buoyman/clang",
+  "buoyman/slop",
   "eel_father/spray",
   "eel_father/stranded",
   "eel_father/wave_loop",
@@ -35,14 +35,14 @@
   "house/foghorn",
   "music/epilogue",
   "music/flood_flight",
-  "step/drowned_bell",
+  "step/drowned_table",
   "step/ebb_way",
-  "step/three_bells",
+  "step/three_tables",
   "thing/bottle",
   "thing/dead_wake",
   "thing/hurdle_open",
   "thing/knock",
-  "world/bell_missing",
+  "world/table_missing",
   "world/flood_loop",
   "world/gull",
   "world/mist_lifts",
@@ -54,12 +54,10 @@
   "thing/key"
  ],
  "Not wired yet: no moment in the messages tells it, or nobody has got to it": [
-  "bell/echo",
   "dog/found",
-  "elite/bell_ward",
+  "elite/cauldron_ward",
   "event/brazier_out",
   "hero/proj_charge",
-  "pitcher_monk/drink",
   "step/cow_bolts",
   "weathercock/hop",
   "windfall/baked"
@@ -89,11 +87,5 @@
   "world/spores_burn",
   "world/spores_loop",
   "world/spores_scatter"
- ],
- "Old sounds: the Pouring uses other sounds until it has its own (docs/HUNGER.md, slice 5)": [
-  "bell/chime",
-  "bell/toll_full",
-  "bell/toll_peal",
-  "bell/toll_weak"
  ]
 }

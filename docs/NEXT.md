@@ -28,7 +28,7 @@ A sketch, to be looked at by the owner before it is built (the words may all cha
 Order: a picture and a few seconds of the new attack, and the words, shown first. Then texts and names, models and icons, sounds and music (credits are there), then the houses in the
 new theme. Before new houses and new texts, so that nothing is made twice. Saved wardens, their steps and things go on. At the end a test looks for the old words, the name apart.
 
-Done: the attack (Pouring and Feast), the names that are saved, the words of acts 1 and 2 and the interface, and their models and icons (docs/HUNGER.md, slices 1 to 4). Next: slice 5, sounds. New recordings for the attack: docs/AUDIO.md, "Wanted".
+Done: the attack (Pouring and Feast), the names that are saved, the words of acts 1 and 2 and the interface, their models and icons, and the sounds of all acts (docs/HUNGER.md, slices 1 to 5). Next: somebody listens to the new sounds (`docs/AUDIO.md` says which are most in doubt), then slice 6, act 3.
 The tapes of `sight` have to be recorded anew (they are of protocol 6, now it is 14).
 
 ## Faults, first: done
@@ -70,11 +70,10 @@ Settings, Picture, "Camera distance": near (640 x 360), middle (800 x 450), far 
 graphics card, and the drawing cost of the new houses of act 1 at this distance.
 
 ## How it plays
-10. **A flask of broth** instead of healing after a fight: **done** (`flask.rs` in sim and client, `docs/CONTENT.md`, "The flask"). Open: a try by hand, above all the pad's button (the left stick, pressed);
-    sounds of its own (`docs/AUDIO.md`); act 2 has the same rules, but nothing there was tuned for them.
+10. **A flask of broth** instead of healing after a fight: **done** (`flask.rs` in sim and client, `docs/CONTENT.md`, "The flask"). Open: a try by hand, above all the pad's button (the left stick, pressed). Act 2 has the same rules, but nothing there was tuned for them.
 11. **Skills to choose: done** (`skills.rs` and `crafts.rs` in sim, `game/skills.rs` and `game/crafts.rs` in the client; `docs/CONTENT.md`, "Skills"). Nine skills, three variants each, by level; a tab of their own.
-    Open: a try by hand, above all with the pad; sounds of their own (`docs/AUDIO.md`); the tree has nothing yet that is about the five new ones; act 2 was not tuned for them.
-12. **Things that break: done for act 1** (`crates/sim/src/breaks.rs`, `view/breaks.rs`, `docs/CONTENT.md`, "Things that break"; the map tool puts them, `docs/MAPS.md`). Open: a try by hand; sounds of their own (`docs/AUDIO.md`); act 2 has none yet.
+    Open: a try by hand, above all with the pad; the tree has nothing yet that is about the five new ones; act 2 was not tuned for them.
+12. **Things that break: done for act 1** (`crates/sim/src/breaks.rs`, `view/breaks.rs`, `docs/CONTENT.md`, "Things that break"; the map tool puts them, `docs/MAPS.md`). Open: a try by hand; act 2 has none yet.
 
 ## From before
 * Groups had it too easy: mended for packs (`docs/CONTENT.md`, "Packs for four"). At bosses four are as they were.
@@ -82,4 +81,4 @@ graphics card, and the drawing cost of the new houses of act 1 at this distance.
   `game/feel.rs` tells the engine), and `scripts/smoke.sh pad`, a part of `short`, which goes from the first start to joining with events of a pad only.
   Open: a try by hand with real pads, above all whether the strengths are right, and on Windows and macOS.
 * Act 3 (branches `act3-later`, `act3-art-later`).
-* A menu for a warden's file kept aside; new tapes for `sight`; sounds not yet heard in the game: the Reeve's own toll, `step/clapper_1`, `thing/hurdle_rattle`.
+* A menu for a warden's file kept aside; new tapes for `sight`; sounds not yet heard in the game: the Reeve's collection, `step/cup_1`, `thing/hurdle_rattle`.
