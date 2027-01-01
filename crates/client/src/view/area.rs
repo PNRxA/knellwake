@@ -1403,11 +1403,12 @@ mod tests {
             for s in &a.def.block {
                 let (lo, hi) = s.bounds();
                 let m = (lo + hi) * 0.5;
-                let (Shape::Poly(_), true) =
-                    (s, d.homes.iter().any(|h| m.dist(v2(h.1, h.2)) < 5.0))
-                else {
+                // (A part of a house is a rectangle that is turned a little; thorn lies square.)
+                let house = |p: &[knell_sim::V2]| p.len() == 4 && (p[0].z - p[1].z).abs() > 0.01;
+                let near = d.homes.iter().any(|h| m.dist(v2(h.1, h.2)) < 5.0);
+                if !near || !matches!(s, Shape::Poly(p) if house(p)) {
                     continue;
-                };
+                }
                 s.edge(0.3, |p, out| {
                     // (Its back is not drawn; where two parts meet there is no edge.)
                     let seen = out.z > -0.5 && a.ground.clearance(p + out * 0.4, 0) > 0.0;

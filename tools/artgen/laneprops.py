@@ -83,10 +83,10 @@ def oak(m):               # alone in its field for four hundred years: a trunk l
                 c=t+r.normal(0,(.17,.09,.15)); a,b=r.uniform(0,PI,2); u=.085*A([np.cos(a),.35*np.sin(b),np.sin(a)]); v=.052*A([-np.sin(a),.5*np.cos(b),np.cos(a)])
                 m.add((A([c-u,c+v,c+u,c-v]),A([[0,1,2],[0,2,3]])),['leather','leafgold','leafred'][int(r.choice(3,p=[.66,.24,.10]))],bias=r.uniform(-1.5,.2) if r.random()<.8 else 1.,flat=True)
     m.add(ell((.10,1.45,.52),(.17,.30,.06)),'ink',bias=0); m.add(tube([(.10+.20*np.sin(t),1.45+.34*np.cos(t),.55) for t in np.linspace(0,2*PI,15)],[.055]*15,6),'bark',bias=.8); [m.add(ell((r.uniform(-.7,.7),r.uniform(.05,1.2),r.uniform(.42,.66)),(.18,.12,.06),nu=8,nv=5),'moss',bias=r.uniform(-1,.3)) for _ in range(9)]
-def hedge(m,v=0):         # nobody has cut it for years; 1.7 m of it along x
-    r=np.random.default_rng(660+v)
-    for i in range(9): x=-.78+.195*i; m.add(ell((x,.46+r.uniform(-.05,.08),r.uniform(-.10,.10)),(r.uniform(.24,.33),r.uniform(.46,.60),r.uniform(.36,.46)),(0,r.uniform(0,60),0),nu=9,nv=7),'moss',bias=r.uniform(-1.9,-.9))
-    for i in range(26): a=r.uniform(-1.2,1.2); m.add(ell((r.uniform(-.85,.85),.62+.42*np.cos(a),.40*np.sin(a)),(r.uniform(.07,.14),r.uniform(.04,.08),r.uniform(.06,.11)),(r.uniform(-30,30),0,r.uniform(-30,30)),nu=7,nv=5),'moss',bias=r.uniform(-.9,.5))
+def hedge(m,v=0):         # nobody has cut it for years; 1.7 m of it along x. It sags and bulges between its ends, which meet those of the next
+    r=np.random.default_rng(660+v); sway=lambda x:(.17,-.15)[v]*np.cos(x/.85*PI/2)**2*(1 if v else 1+.9*x); tall=lambda x:1-(.26,.10)[v]*np.exp(-((x-(.30,-.45)[v])/.28)**2)+(.02,.16)[v]*np.exp(-((x-(-.4,.35)[v])/.25)**2)
+    for i in range(9): x=-.78+.195*i; m.add(ell((x,(.46+r.uniform(-.05,.08))*tall(x),r.uniform(-.10,.10)+sway(x)),(r.uniform(.24,.33),r.uniform(.46,.60)*tall(x),r.uniform(.36,.46)*r.uniform(.8,1.05)),(0,r.uniform(0,60),0),nu=9,nv=7),'moss',bias=r.uniform(-1.9,-.9))
+    for i in range(26): a=r.uniform(-1.2,1.2); x=r.uniform(-.85,.85); m.add(ell((x,(.62+.42*np.cos(a))*tall(x),.40*np.sin(a)+sway(x)),(r.uniform(.07,.14),r.uniform(.04,.08),r.uniform(.06,.11)),(r.uniform(-30,30),0,r.uniform(-30,30)),nu=7,nv=5),'moss',bias=r.uniform(-.9,.5))
     for i in range(7): x=r.uniform(-.8,.8); m.add(tube([(x,.85,r.uniform(-.1,.2)),(x+r.normal(0,.1),1.15,r.uniform(-.1,.2)),(x+r.normal(0,.2),1.15+r.uniform(.12,.35),r.uniform(-.1,.3))],[.022,.016,.003],4),'bark',bias=.9)
     [m.add(ell((r.uniform(-.8,.8),r.uniform(.45,.95),.40+r.uniform(-.05,.05)),(.026,.028,.026),nu=6,nv=5),'red',bias=-.2) for _ in range(6 if v else 2)]
 def gatehouse_front(m):   # the goal of the whole road: an arch, a room over it, and light in its windows. 9 m wide, the way through goes to -z

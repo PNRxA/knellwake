@@ -199,6 +199,63 @@ def lay_lane():
     # the barn yard of the farm: a floor of clay, swept to the last grain, and a rack without a blade
     p=Plot("plot_barnyard",(23,101)); p.spot("mud",23.6,102.4,2.5,1.7,181); p.lies("oh_threshing",23.6,102.4,6); p.thing("oh_rack",16.9,100.6,.45,-10,[.75,0],True); p.lies("tuft",18.9,101.0,0); p.lies("stones",26.6,104.4,15); p.done()
 lay_lane()
+
+# The Almonry: single houses where its long rows were (recipe, `plots`). In its west somebody still lives, in the middle two have fallen in, and towards the cloister
+# hardly one is whole. Hunger shows more than in the lane: this is where bread was given out. What a house takes of the map is checked by tools/maps/gaps.py.
+def lay_almonry():
+    def plot(key,at,*homes,**more):        # homes: name, x, z, yaw, side; round each some earth is trodden, and grass grows at its corners
+        p=Plot("alms_"+key,at); [p.home(*h) for h in homes]
+        for i,(n,x,z,yaw,*_) in enumerate(homes): k=sum(map(ord,key))+i*7; p.spot("earth",x,z+1.3,2.6+(k%5)*.3,1.0+(k%3)*.15,600+k); p.lies("tuft",x-2.6-(k%4)*.2,z+.75,k*37%360); k%3 and p.lies("stones",x+2.7,z+1.0,k*53%360)
+        return p
+    # --- the near half
+    p=plot("west",(35,94),("oh_tall",35.3,94.4,5,-1)); p.lies("oh_steps",34.4,95.6,-6); p.lies("oh_sacks_b",38.7,95.0,25); p.done()
+    p=plot("bend",(49,85),("oh_low",49.6,85.6,-5)); p.lies("oh_sacks",46.4,87.0,-15); p.lies("oh_bowls_b",50.6,87.3,8); p.done()
+    p=plot("corner",(58,81),("oh_cot",57.9,82.2,7)); p.lies("oh_steps",58.9,83.4,10); p.done()
+    p=plot("upper",(64,61),("oh_wide",64.4,60.7,-4,-1)); p.thing("oh_oven",60.15,61.0,.8,12); p.lies("oh_sacks_b",67.9,61.9,-20); p.done()
+    p=plot("green",(47,57),("oh_far",47.0,57.4,6)); p.lies("oh_steps",48.2,58.6,-8); p.done()
+    # where bread was given out: the hatch is open, the tray is empty, and the line of bowls still waits before it
+    p=Plot("alms_hatch",(66,91)); p.home("oh_alms",65.8,91.55,-1.5); p.wall(57,91,61.5,91); p.wall(70.1,91,75,91); p.lies("oh_bowls",65.3,97.7,82); p.lies("oh_bowls_b",70.6,96.2,35); p.lies("oh_sacks",62.0,92.9,15); p.lies("tuft",70.6,92.0,40); p.done()
+    # the long table of the poor, under the open sky: the first thing one sees beyond the gate
+    p=Plot("alms_table",(34,124)); p.thing("oh_board",34.6,124.4,.5,-7,[2.5,0],True); p.spot("earth",34.6,124.8,3.9,1.5,651); p.lies("oh_bowls_b",30.6,122.9,-38); p.lies("oh_sacks_b",38.3,122.8,40); p.done()
+    # two beside the road from the gate, so that one comes into a village
+    p=plot("road",(33,104),("oh_far",33.0,104.6,-5)); p.lies("oh_steps",34.1,105.8,8); p.lies("oh_sacks_b",36.2,105.4,-25); p.done()
+    p=plot("gate_row",(21,114),("oh_slim",21.5,114.5,4)); p.done()
+    p=plot("lane",(73,82),("oh_slim",72.6,82.2,-6)); p.fence((75.6,82.0),(78.8,81.2)); p.fence((67.2,83.2),(70.0,82.6)); p.done()
+    p=plot("south",(50,133),("oh_dwelling",50.2,133.2,5,-1)); p.fence((53.0,133.2),(59.8,133.6)); p.lies("oh_beds",57.3,131.4,3); p.spot("earth",57.3,131.4,2.1,2.1,652); p.lies("oh_steps",49.2,134.5,6); p.done()
+    p=plot("pantry",(64,10),("oh_low",62.6,10.5,4,-1),("oh_tall",47.2,10.5,-5)); p.done()
+    p=plot("orchard",(83,8),("oh_cot",83.6,8.6,-6,-1)); p.lies("oh_bowls_b",82.4,10.4,-10); p.done()
+    p=plot("wash",(20,38),("oh_dwelling",19.6,38.5,-4)); p.lies("oh_sacks",16.2,40.0,10); p.lies("oh_steps",20.6,39.7,4); p.done()
+    p=plot("stairs",(33,37),("oh_slim",32.6,37.0,7,-1)); p.done()
+    # --- the middle: a hamlet in the thorn; the first two that have fallen in look east
+    p=Plot("alms_middle",(104,92)); p.mass("thicket",(84,106),(84,110),(86,110),(86,112),(90,112),(90,114),(94,114),(94,112),(96,112),(96,110),(98,110),(98,106),(100,106),(100,102),(102,102),(102,100),(112,100),(112,96),(114,96),(114,90),(112,90),(112,86),(114,86),(114,84),(116,84),(116,80),(118,80),(118,76),(120,76),(120,74),(122,74),(122,70),(124,70),(124,68),(126,68),(126,58),(128,58),(128,54),(126,54),(126,52),(124,52),(124,54),(122,54),(122,58),(124,58),(124,60),(122,60),(122,62),(120,62),(120,64),(118,64),(118,66),(116,66),(116,68),(112,68),(112,70),(110,70),(110,72),(108,72),(108,76),(106,76),(106,80),(104,80),(104,82),(102,82),(102,84),(98,84),(98,86),(96,86),(96,92),(98,92),(98,96),(94,96),(94,98),(88,98),(88,100),(86,100),(86,106))
+    p.home("oh_barn",104.6,93.4,5,-1); p.done()
+    p=plot("crossing",(91,114),("oh_far",91.7,113.6,4,-1)); p.lies("oh_sacks_b",94.9,114.6,-30); p.done()
+    p=plot("row",(106,100),("oh_wide",105.4,100.5,4)); p.lies("oh_steps",104.9,101.7,0); p.lies("oh_bowls_b",109.8,101.5,-6); p.done()
+    p=plot("first",(112,86),("oh_fallen",112.3,86.3,-5)); p.lies("oh_sacks_b",115.9,87.0,30); p.done()
+    p=plot("second",(123,71),("oh_torn",122.9,70.6,6,-1)); p.done()
+    p=plot("kitchens",(105,41),("oh_slim",105.3,40.8,5)); p.done()
+    p=plot("vale",(82,44),("oh_low",82.6,44.5,-5)); p.lies("oh_bowls_b",80.8,46.6,15); p.done()
+    p=plot("top",(98,28),("oh_tall",98.2,28.6,6,-1)); p.lies("oh_steps",99.0,29.8,8); p.done()
+    # --- the bakers' house, with the great oven before it: its fire is the last one that burns
+    p=Plot("alms_bakers",(132,18)); p.mass("thicket",(125,15),(139,15),(139,20.2),(125,20.2)); p.home("oh_bake",131.6,20.85,1.5); p.lies("oh_sacks",138.9,21.9,-12); p.lies("tuft",126.0,21.3,0); p.done()
+    # --- the far half
+    p=Plot("alms_copse",(132,104)); p.mass("thicket",(122,104),(122,108),(124,108),(124,110),(128,110),(128,108),(130,108),(130,106),(132,106),(132,104),(136,104),(136,106),(140,106),(140,104),(142,104),(142,100),(140,100),(140,98),(128,98),(128,100),(126,100),(126,102),(124,102),(124,104)); p.home("oh_torn_b",126.0,110.4,-6); p.home("oh_fallen_b",137.6,106.4,5); p.spot("earth",126.4,111.6,2.8,1.0,661); p.spot("earth",137.4,107.8,3.3,1.0,662); p.lies("tuft",123.4,111.2,10); p.lies("stones",140.9,107.4,40); p.done()
+    p=plot("brewers",(148,109),("oh_barn",148.4,111.9,-4)); p.thing("oh_oven",143.35,111.3,.8,-10); p.done()
+    p=plot("garden",(150,73),("oh_shell",150.2,76.2,-5)); p.mass("thicket",(144,72),(144,74),(146,74),(146,76),(154,76),(154,70),(146,70),(146,72)); p.done()
+    p=plot("north",(113,10),("oh_shell_b",113.0,10.4,4,-1)); p.done()
+    p=plot("behind",(131,4),("oh_cot",130.6,4.7,5)); p.done()
+    p=plot("field",(152,6),("oh_fallen",151.6,6.6,-5,-1)); p.done()
+    p=plot("sleepers",(174,8),("oh_torn",174.6,8.5,-6)); p.done()
+    p=plot("porters",(114,48),("oh_torn_b",113.9,48.2,5,-1)); p.done()
+    p=plot("pans",(165,50),("oh_torn",164.9,50.4,-7,-1)); p.done()
+    p=plot("gate",(171,46),("oh_fallen_b",171.2,46.2,6,-1)); p.done()
+    p=plot("east",(183,28),("oh_shell",183.0,28.4,-4,-1)); p.done()
+    p=plot("steps",(171,105),("oh_shell_b",172.0,106.2,-5)); p.done()
+    p=plot("lastfield",(183,112),("oh_fallen",181.8,111.9,4)); p.done()
+    p=plot("emptied",(147,135),("oh_torn",147.0,135.2,5)); p.lies("oh_sacks_b",150.6,136.2,-25); p.done()
+    # the second table stands south of the hall; nobody has sat there this winter
+    p=Plot("alms_table_b",(124,141)); p.thing("oh_board",124.6,141.2,.5,4,[2.5,0],True); p.spot("earth",124.6,141.5,3.9,1.6,671); p.lies("oh_bowls",124.2,143.7,3); p.lies("oh_sacks",129.4,140.6,20); p.done()
+lay_almonry()
 place("well_shrine",["lane","shrine"],16,{"fire":[6,5],"fight":[[0,6,6]],"event":[[0,-2]],"find":[[-10,-7]]},
   props=[shrine(0,-4.4),well(-6,1),tree(9,-7,False,60),tree(-10,7,True,10),tomb(8,-1,80),lantern(6,-6)],
   walls=[(-12,-9,-4,-9,.9),(4,-9,12,-9,.9)],
@@ -431,3 +488,4 @@ def old_court():
         "features":{k:[off(v) for v in al if court(v[0],v[1])] for k,al in looks["features"].items()}}})
 old_court()
 save("act1")
+import gaps; [gaps.look(n) for n in("lych_lane","almonry")]
