@@ -28,7 +28,7 @@ A sketch, to be looked at by the owner before it is built (the words may all cha
 Order: a picture and a few seconds of the new attack, and the words, shown first. Then texts and names, models and icons, sounds and music (credits are there), then the houses in the
 new theme. Before new houses and new texts, so that nothing is made twice. Saved wardens, their steps and things go on. At the end a test looks for the old words, the name apart.
 
-Done: the attack (Pouring and Feast), the names that are saved, the words of acts 1 and 2 and the interface, their models and icons, and the sounds of all acts (docs/HUNGER.md, slices 1 to 5). Next: somebody listens to the new sounds (`docs/AUDIO.md` says which are most in doubt), then slice 6, act 3.
+Done: the attack (Pouring and Feast), the names that are saved, the words of acts 1 and 2 and the interface, their models and icons, the sounds of all acts, and act 3 with both its branches (docs/HUNGER.md, slices 1 to 6). Next: somebody listens to the new sounds (`docs/AUDIO.md` says which are most in doubt), then slice 7, the plans.
 The tapes of `sight` have to be recorded anew (they are of protocol 6, now it is 14).
 
 ## Faults, first: done
@@ -83,5 +83,5 @@ graphics card, and the drawing cost of the new houses of act 1 at this distance.
 * **Playing by pad alone: done.** A keyboard on the screen for names, codes and gold (`logic/keyboard.rs`, `game/keys.rs`), vibration in three steps (the one table of strengths is in `logic/feel.rs`; only
   `game/feel.rs` tells the engine), and `scripts/smoke.sh pad`, a part of `short`, which goes from the first start to joining with events of a pad only.
   Open: a try by hand with real pads, above all whether the strengths are right, and on Windows and macOS.
-* Act 3 (branches `act3-later`, `act3-art-later`).
+* Act 3 (branches `act3-later`, `act3-art-later`; both are up to date with `hunger` and have no bells).
 * A menu for a warden's file kept aside; new tapes for `sight`; sounds not yet heard in the game: the Reeve's collection, `step/cup_1`, `thing/hurdle_rattle`.

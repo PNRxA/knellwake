@@ -331,7 +331,7 @@ The six enemies and the Tidewife are above. Beyond `idle`, `telegraph`, `attack`
 | `salt_saint/gaze_loop`, `crust`, `crust_burst`, `wash` | as long as its line of light lies on you; each layer; the fifth; water or cover takes it off. `attack` is `pillar` |
 | `oarsman/attack` | `stroke`: once for a row of four, on the first sample; left row, then the right one **1.2 s** later |
 | `oarsman/ram`, `lost` | `ram`; the row is broken |
-| `buoyman/attack`, `slop` | `weight` lands; `clang` (in the data, until slice 6): his cask runs over |
+| `buoyman/attack`, `slop` | `weight` lands; `slop`: his cask runs over |
 | `wrackman/attack`, `haul`, `cut` | `tie`; `haul`; a blow on the weed |
 | `harbourmaster/attack`, `open`, `whistle`, `wet` | `key`; `open`; `whistle`; he stands in water |
 | `eel_father/wave_loop`, `attack`, `coil`, `spray`, `stranded` | from the place of the wave; `bite`; `coil`; `spray`; four misses |
@@ -354,7 +354,7 @@ The six enemies and the Tidewife are above. Beyond `idle`, `telegraph`, `attack`
 | `salt_pans` | `world/salt_pans_loop` | `dunes_explore`, `saltmere_combat`; `mini_boss` |
 | `wreck_field`, `drowned_village` | `world/wreck_field_loop`, `world/drowned_village_loop` | `wreck_explore`, `wreck_combat` |
 | `sea_wall` | `world/sea_wall_loop` | `wreck_combat`; the Eel Father and the flight: `flood_flight` |
-| `bell_chapel` | `world/crypt_loop` | `wreck_explore`, `wreck_combat`; `tidewife`, `tidewife_high` |
+| `low_chapel` | `world/crypt_loop` | `wreck_explore`, `wreck_combat`; `tidewife`, `tidewife_high` |
 
 ## The Vetch Glasshouse
 | Sound | Attack or moment |

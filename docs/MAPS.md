@@ -89,7 +89,7 @@ How dangerous it is: the part of their health a bot loses for each pack that ove
 | `wreck_field` 3 | 228 x 196 | 504 | 758 | 18 % | 6 % | 22 to 33 |
 | `drowned_village` 4 | 228 x 196 | 401 | 610 | 20 % | 3 % | 17 to 26 |
 | `sea_wall` 3 | 376 x 124 | 179 | 256 | 21 % | 27 % | 8 to 11 |
-| `bell_chapel` 2 | 212 x 188 | 262 | 457 | 18 % | 12 % | 11 to 20 |
+| `low_chapel` 2 | 212 x 188 | 262 | 457 | 18 % | 12 % | 11 to 20 |
 
 Act 2: they begin easier than act 1 ends, and climb past it: aimed at 9, 14, 16, 18, 20, 22, 24 %. `rowan_inn` and the side places `root_cellar` and `hollow_elm` are made by hand. The first Rowanfall is a map of the tests now (`crates/sim/tests/data`); a save of version 3 that stood in it, or in the first Saltmere, goes on at the beginning of the Drove Road (`save.rs`, `moved`).
 

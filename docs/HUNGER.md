@@ -1,6 +1,6 @@
 # Hunger instead of bells: the words (decided: the column "New")
 
-**Done: slices 1 to 5** of the order below: the attack, the names that are saved, the words of acts 1 and 2, of what all acts share, of the interface, README and PLAYING, the models and icons of acts 1 and 2, and the sounds of all acts. Act 3 and the plans still speak of bells. The name of the game, its ids, file names and launcher entry stay.
+**Done: slices 1 to 6** of the order below: the attack, the names that are saved, the words of acts 1 and 2, of what all acts share, of the interface, README and PLAYING, the models and icons of acts 1 and 2, the sounds of all acts, and act 3. The plans still speak of bells. The name of the game, its ids, file names and launcher entry stay.
 
 ## The story
 Every evening supper was laid for the dead of Orrow Vale, at seven tables, each with one cup that was filled and never drunk by the living. The dead lay still. One winter night the
@@ -168,7 +168,8 @@ Lines that show the tone (about 45 are to be written; these are samples):
 | texts of act 2 | `clapper` and `_do` | `cup` and `_do` |
 | not saved: groups, pieces | `ringer`, `two_bells`, `under_bell`, `ringers`, `bell_walk`; `belfry_stair`, `bell_foot`, `frame_west`, `frame_mid`, `frame_east` | `spoon`, `two_pans`, `under_spit`, `scullery`, `cellarers_walk`; `kitchen_stair`, `spit_foot`, `trestle_west`, `trestle_mid`, `trestle_east` |
 
-* Act 3 keeps `bell_chapel` and its `ring` until slice 6: then they come into the same table, and `SAVE_VERSION` goes up again.
+* Act 3 (slice 6; `SAVE_VERSION` 8, `PROTOCOL_VERSION` stays): area and files `bell_chapel` are `low_chapel`, its step `ring` is `table`, texts `ring`, `ring_do`, `wick_rung` are `table`, `table_do`, `wick_laid`. Not saved: the piece
+  `bell_shaft` is `well_shaft`, the attack `clang` is `slop`. No release has act 3, so only wardens of those who build the game have these names; `v5-act3.json` and `v7-act3.json` in `crates/client/tests/saves` are two such files.
 * An area's pictures take their dice from its name. `dice` in `tools/artgen/kit.py` gives `high_table` the old ones, so nothing in it stands elsewhere.
 * Things, affixes, relics, nodes and the last tier are saved by number, so nothing had to go over (slice 3). Their keys, and the icons of that name: nodes `ringing_steel`, `wide_note`, `struck_nail`,
   `echo`, `standing_wave`, `open_throat`, `eighth_bell` (also the tier) are `wet_steel`, `wide_pour`, `loaded_nail`, `second_helping`, `full_belly`, `deep_bowl`, `eighth_cup`; rarity `ringing` is `brimming`;
@@ -182,7 +183,7 @@ Lines that show the tone (about 45 are to be written; these are samples):
 ## What has to be made anew
 * **Sounds: done** (docs/AUDIO.md): 48 new recordings instead of about 8, as the flask, what breaks and five skills got theirs, too.
 * **Music: 0 of 54.** All were looked through by measurement, and no bell was found; what to listen to first stands in docs/AUDIO.md.
-* **Models: 11** (`bell`, `bell_clapper`, `bell_far`, `bell_frame`, `bell_shard`, `greatbell`, `wayside_bell`, `nv_bell`; act 3 `bo_bell`, `tide_bell`, `net_of_bells`), and changes to 5: founder's sword,
+* **Models: 11** (`bell`, `bell_clapper`, `bell_far`, `bell_frame`, `bell_shard`, `greatbell`, `wayside_bell`, `nv_bell`; act 3 `bo_bell`, `tide_bell`), and changes to 5: founder's sword,
   ringer's gloves, the Wheelbearer's wheel, the heap of elites' burdens, the Tidewife's head. `toll_arm`, `toll_bar`, `toll_booth`, `toll_post` stay.
 * **Icons: about 9**; the cover, the launcher picture and the film of 0.1.1 (two of its captions speak of bells, and it shows the old ring).
 
@@ -206,10 +207,20 @@ Lines that show the tone (about 45 are to be written; these are samples):
 
    Baker's Gloves are mitts and the Carver's Sword has its fork, worn as well as in the bag. Icons: `cup` (was `bell`), the nodes and things above, Last Penny, Twice-Ground Sword, Pilgrim's Thimble (it looked like a bell).
    A Feast has one pale rim round both waves and none where they run into each other (docs/STYLE.md). `old_words.rs` now also looks at the names of models, icons, pieces and maps.
-   Left of bells in acts 1 and 2: cover and launcher picture (slice 7); the toys in the Gatehouse are changed on the branch that rebuilds it. Act 3 keeps `bo_bell`, `tide_bell` and its data.
+   Left of bells in acts 1 and 2: cover and launcher picture (slice 7); the toys in the Gatehouse are changed on the branch that rebuilds it.
 5. **Done.** **Sounds**, in all acts: the bowl, the cups and the cloth instead of bells, and new names (above). `old_words.rs` looks at the names and uses of all sounds, their files, the code that plays them and `tools/audiogen`.
    The full bowl is clearer in a fight than the bell was (measured: docs/AUDIO.md, "The key is D"). Open: somebody has to listen.
-6. **Act 3**: main and both branches, words, 3 models, the Tidewife's head. The two branches are brought up to date first.
+6. **Done.** **Act 3**: words, keys, models, and both side branches. Nothing stands or fights otherwise than before.
+
+   | Old | New | |
+   | --- | --- | --- |
+   | `tide_bell` | `tide_bowl` | a wide bowl hangs low between the two posts, full of sea, with a spoon in it |
+   | `bo_buoy`, `bo_bell` | `bo_cask`, `bo_dipper` | the Buoyman hangs from an open cask that slops, a dipper swings in its bail |
+   | `tw_buoy` | `tw_copper` | the Tidewife's head: a ship's copper, its lid half open, and eyes in it |
+   | `sister` | the same | holds a spoon and not the end of a rope |
+   | `drowned_bell`, `cargo_bells`, `school_bell` | `sunken_table`, `cargo_cups`, `school_pan` | names in the maps only: these three were never drawn, as most maps of act 3 are not |
+
+   When the Tidewife or a Buoyman calls, water slops over where rays of bronze went out. `old_words.rs` has no exception for act 3 any more, and also reads the tools that draw and lay out maps.
 7. **Plans**: CAMPAIGN, CONTENT, DESIGN, AUDIO, ASSETS, for acts 4 to 7; cover, launcher, film.
 8. **The test that looks for old words** (`crates/sim/tests/old_words.rs`: so far what slice 3 covers; to be widened to all of git but names, `bellows`, toll as money), and a whole run through acts 1 and 2 with an old warden, alone and as two.
 

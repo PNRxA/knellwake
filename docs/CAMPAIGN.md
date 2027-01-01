@@ -102,7 +102,7 @@ times and it comes along; it barks before anything that is hidden.
 
 # Act 3. Saltmere (levels 17 to 25)
 
-**Mood**: pale pink dawn in mirror water. **Teaches**: waiting for the right time, choosing the ground. **Thread**: a bell under water and a woman who calls the sea.
+**Mood**: pale pink dawn in mirror water. **Teaches**: waiting for the right time, choosing the ground. **Thread**: a table under water and a woman who calls the sea to it.
 **Safe place** `lightship`: a stranded lightship; at high water it floats, and after every second step it lies somewhere else, with another view. **Voice**: **Captain Ysolde Fenn**, dead, knows it, wants to finish her last round.
 
 | Map, level | Made | Shape and ground; the water | Groups on the way |
@@ -114,7 +114,7 @@ times and it comes along; it barks before anything that is hidden.
 | 4 `wreck_field`, 20 | P | hulls to walk through at ebb, their decks at flood; side place *the captain's cabin* | 7: **Oarsmen**; Creelmen in a hull; **Buoymen** above; Oarsmen and Buoyman; Netmenders between masts; Cocklers under a deck; Oarsmen in two boats |
 | 5 `drowned_village`, 22 | P | streets at ebb, roofs and planks at flood; side place *the school* | 7: **Shallow Twin** at a mirror of water; Twin and Angler; Wrackmen in an alley; **Strandlings** with the flood; Buoymen over roofs; Saint in the church; Twins, two |
 | 6 `sea_wall`, 23 | H | 180 m of wall, storm on one side, flats on the other | 5: Oarsmen; Strandlings at the steps; Netmenders on the wall; mini-boss *The Eel Father*; then flight |
-| 7 `bell_chapel`, 24 | H (nave and basin of now, a crypt before them) | a nave without a roof, a crypt that fills and empties | 5: Buoymen in the crypt; Saints along the nave; Anglers and Twins; all kinds; the Tidewife |
+| 7 `low_chapel`, 24 | H (nave and basin of now, a crypt before them) | a nave without a roof, a crypt that fills and empties | 5: Buoymen in the crypt; Saints along the nave; Anglers and Twins; all kinds; the Tidewife |
 
 **Steps**
 1. *Follow* the ebb out to the lightship: the way is dry for just so long. (`dunes`)
@@ -122,7 +122,7 @@ times and it comes along; it barks before anything that is hidden.
 3. *Light* the lamp and *guide*: the beam is held on a raft of fishers for 60 s, one turns it, the others keep the deck.
 4. *Choose* at the sluice of the drowned village: open it (the streets dry for good, its dead wake and are to be fought) or leave them under water in peace, and take the long way over the roofs (`sluice`).
 5. *Outrun* the spring tide along the sea wall.
-6. *Ring* the drowned bell in the crypt at lowest water, which calls her.
+6. *Lay* the drowned table in the crypt with a Pouring at lowest water, which calls her (`low_chapel/table`).
 
 **Side stories**: *Fenn's Last Round*: bring her the names of her crew (Oarsmen drop them); then she can go, or stays for the lamp (`fenn`). *The School*: eleven children stand in the reflection; there are twelve. *Salt for the Table*: Jory asks for it in a letter. *Nine Bottles*: a love story in the wrong order. *The Wrong Lighthouse*: somebody makes lights on the sandbank at night.
 **Side places**: *The Captain's Cabin*: under water but for the lowest ebb, about 40 s; what one does not carry out stays. *The School*: desks, chalk, a door that opens only in the reflection. *The Seal Cave* (seed): reached by letting oneself be carried by the current.
@@ -133,7 +133,7 @@ times and it comes along; it barks before anything that is hidden.
 | --- | --- | --- | --- | --- | --- |
 | **Salt Saint** `salt_saint` | a figure from a church front, white, arms open, face worn away | stands; is somewhere else when the water has been over it | whom it **sees** for 1.5 s grows a crust: every step 10 % slower, up to 40 %, but also 10 % harder to hurt; at five layers it bursts and wounds. Water washes it off at once, so does breaking its view | Use cover; or carry the crust into a fight on purpose | `gaze` (no mark: a line of light to you), `pillar` (circle 1.6 m, 1.0 s) |
 | **Oarsman** `oarsman` | bench-broad shoulders, no legs, an oar; **eight in two rows**, as if the boat were still there | all together, one stroke forward, a pause, one stroke | strike **on the count**: left row, right row, 1.2 s apart, always | Go through on the off beat; break the row and the count is lost | `stroke` (row of lanes 3 x 1 m, 0.8 s), `ram` (all eight: dash 5 m, 1.2 s) |
-| **Buoyman** `buoyman` | drowned man, swollen, hanging from his own bell buoy by the neck | drifts; hangs **as high as the water stands** | out of reach at high water and drops weights; at low water he lies there and can be cut | Some enemies are a matter of time | `weight` (circle 1.5 m, 1.1 s), `clang` (ring 3 m, 1.0 s, on the ground) |
+| **Buoyman** `buoyman` | drowned man, swollen, hanging by the neck from a cask that floats | drifts; hangs **as high as the water stands** | out of reach at high water and drops weights; at low water he lies there and can be cut | Some enemies are a matter of time | `weight` (circle 1.5 m, 1.1 s), `slop` (ring 3 m, 1.0 s, on the ground) |
 | **Wrackman** `wrackman` | a heap of weed with a hook at the end of one arm | shuffles towards deeper water | throws **six metres of weed** that ties you to him for 8 s: neither gets further away, both are pulled; it can be cut (three blows on the weed) or used: he is dragged along by your dodge | A rope has two ends | `tie` (lane 7 x 0.6 m, 0.9 s), `haul` (pulls 4 m, 1.0 s) |
 
 **Mini-bosses.** *The Harbourmaster* `harbourmaster` (salt pans): brass coat, keys instead of fingers. Opens and shuts **sluices**: the water of single basins goes up and down as he likes; stands dry himself, and is helpless where he gets wet. The wheels can be turned by the players, too. `key` (thrust, lane 4 x 0.8 m, 0.8 s), `open` (a basin fills in 3 s, 1.4 s), `whistle` (Cocklers).
@@ -141,12 +141,12 @@ times and it comes along; it barks before anything that is hidden.
 
 ## Where the first release ends
 
-Old Harrow lies down, and the **second clapper** lies in the stubble where he stood: taking it up is the last step (`threshing_hill/cup`), and it is kept. Behind him the way down to the sea is shut by a hurdle, and Brother Osk stands in front of it: *"The road to the sea goes down there. At the moment it is full of fog, and the fog is full of road."* One can go on playing acts 1 and 2, and the second night is open.
+Old Harrow lies down, and the **second cup** lies in the stubble where he stood: taking it up is the last step (`threshing_hill/cup`), and it is kept. Behind him the way down to the sea is shut by a hurdle, and Brother Osk stands in front of it: *"The road to the sea goes down there. At the moment it is full of fog, and the fog is full of road."* One can go on playing acts 1 and 2, and the second night is open.
 With the update the hurdle is open for whoever has beaten Old Harrow, also with a character saved before, and Osk is gone from there. The switch is one word, see `CONTENT.md`, "Acts".
 
 ## The end of act 3
 
-The Tidewife falls at lowest water, and for the first time in the game **three bells answer each other**: the Cloister's, Rowanfall's, hers, each with one stroke, far apart. The mist over Saltmere lifts, and it is day for as long as one stays. At the lightship all are on deck who came along or were let live; each has one sentence, by what was chosen. Fenn sails, or lights the lamp. Tamsin hangs three clappers over the
+The Tidewife falls at lowest water, and for the first time in the game **three tables light up, one after another**, far apart: the Cloister's, Rowanfall's, hers. The mist over Saltmere lifts, and it is day for as long as one stays. At the lightship all are on deck who came along or were let live; each has one sentence, by what was chosen. Fenn sails, or lights the lamp. Tamsin hangs three cups over the
 anvil: *"Three. That will do for tonight."* The dead of the three maps lie down where they stand, and nothing gets up in them until somebody wants it to. Then the names of those who played, how long, how many novices lived, what was chosen; the credits; and back to the deck, where one can go on.
 **What stays open**: the grey cloak stands on the other side of the water, puts a lantern down, and goes. Behind the chapel is the **carriage gate** of the Vetch Glasshouse: shut, and grown over from inside by roots as thick as a man, with a light in the glass far behind. No button and no "coming soon": Osk, standing there, says: *"It has not finished growing. Nor have you."* The diary's last line: *The gate to the
 Glasshouse is grown shut. Something behind it is moving.* When act 4 comes, the roots are cut from inside in the first scene.
