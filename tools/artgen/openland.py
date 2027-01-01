@@ -344,5 +344,5 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
     wild=not indoors or name=='scriptorium'
     if wild:                 # the night has its grass and flowers too (painter/wild.rs); in a town between walls there is less of it
         import json; from kit import D,RAMP; C=json.load(open(D+'sprites.json')); g['wild']=dict(cells={k:C[k] for k in 'rowan birch bush berry grass tall reed fern heather thistle flower leaf stub apple'.split()},dry=RAMP['wheat'],leaf=RAMP['must'],pale=RAMP['bone'],much=dict(almonry=.7,cloister=.8).get(name,1.),joints=dict(high_table=5.).get(name,1.),pages=C['page'] if name=='scriptorium' else [])
-    if stone: stone.swap(place); [put(*q) for q in stone.LEFT]; g['worn']=stone.worn(A,geo); g['pale']=stone.FLOOR; g['open']=stone.MOON
+    if stone: stone.swap(place); stone.strew(A,walkm,place,put); [put(*q) for q in stone.LEFT]; g['worn']=stone.worn(A,geo); g['pale']=stone.FLOOR; g['open']=stone.MOON
     return dict(ground=g,homes=homes,smoke=smoke,roofs=roofs,crows=crows,dark=bool(A.get('dark')),plants=wild)

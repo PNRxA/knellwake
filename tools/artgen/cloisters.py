@@ -149,6 +149,21 @@ def chest(m):                            # an abbot on his own tomb, worn to a s
 def bench(m):                            # forty brothers, seven hundred years: two hollows, polished
     U=np.linspace(-.95,.95,15); dip=lambda x:.075*(np.exp(-((x+.42)/.19)**2)+np.exp(-((x-.44)/.21)**2)); P=A([[(x,(.43-dip(x)*k)*t+(.28 if t==0 else 0),z+.02*np.sin(x*4)) for x in U] for z,k,t in((-.20,.4,1),(0,1,1),(.20,.9,1),(.21,.0,0))]); V,F,C=cells(P); raw(m,V,F,'statue',[(1.2,1.7,.1)[a]+(1.1 if dip((U[b]+U[b+1])/2)>.04 and a<2 else 0) for a,b in C],(0,1,.5))
     [brick(m,(x,.15,.0),(.13,.16,.15),(0,t,0),'dust',.2) for x,t in((-.68,4),(.70,-6))]; bowl(m,(.02,.43,-.03),.10,RNG(1351))
+def arch_down(m,v=0):                    # an arch that lies in the grass as it fell, its columns beside it; one steps over it
+    r=RNG(1361+v); w,h=((1.25,1.9),(1.05,1.5))[v]; T=np.linspace(-1,1,11); P=[A((w*np.sin(t*PI/2),-.2-rise(np.sin(t*PI/2),h))) for t in T]
+    for i,(a,b) in enumerate(zip(P,P[1:])):
+        if i in((2,),(4,7))[v]: continue
+        c=(a+b)/2+r.normal(0,.05,2); d=b-a; slid=.22*(i>5)*(v==0); brick(m,(c[0]*1.1+slid,.09+r.uniform(-.03,.03),c[1]*1.05+slid*.6),(np.hypot(*d)/2+.02,.11,.20),(r.uniform(-7,7),turned(d)+r.uniform(-9,9),r.uniform(-7,7)),r.choice(('statue','dust','statue')),.75+r.uniform(-.5,.4))
+    for q,t,L in ((-1,1.45,.9),(1,1.15,.62)): c=A((q*(w+.05),0,.55+.1*q)); drum(m,c,r,.13,L,t); d=A((np.cos(t),0,np.sin(t))); drum(m,c+d*(L*.5+.34)+(q*.12,0,0),r,.125,.44,t+r.uniform(-.5,.5)); m.add(ell(c-d*(L/2+.16)+(0,.13,0),(.22,.14,.22),(50,30*q,10),pw=3.,nu=8,nv=4),'dust',bias=.7)
+    for _ in range(9): q=r.uniform(.06,.13); brick(m,(r.normal(0,.9),q*.35,r.normal(-.7,.8)),(q*1.2,q*.5,q),(r.uniform(-12,12),r.uniform(0,90),r.uniform(-12,12)),r.choice(PALE),.3+r.uniform(-.6,.5))
+def footings(m,v=0):                     # where a wall once stood: its lowest course in the grass, and a corner of the next one
+    r=RNG(1365+v); g=noise(1367+v,.9)
+    for p,q in (((-2.4,0),(2.3,.12)),((2.3,.1),(2.45,-1.9)))[:2-v]:
+        p,q=A(p,float),A(q,float); L=np.hypot(*(q-p)); d=(q-p)/L; u=0.
+        while u<L:
+            k=r.uniform(.28,.62); c=p+d*(u+k/2)+A((-d[1],d[0]))*.08*g([u,0,0]); u+=k; n=g([u*.9,3,0])
+            if n<-.25: continue
+            H=.05 if n<.8 else .10; brick(m,(c[0],H*.6,c[1]),(k/2-.015,H,.20),(r.uniform(-5,5),turned(d)+r.uniform(-7,7),r.uniform(-5,5)),r.choice(PALE),.55+r.uniform(-.6,.4)); r.random()<.4 and brick(m,(c[0]+r.normal(0,.1),.05,c[1]+r.uniform(.28,.42)),(.11,.06,.08),(0,r.uniform(0,90),r.uniform(-9,9)),r.choice(PALE),.2)
 def shoesrow(m):                         # by the door, in a row, the smallest last
     r=RNG(1371); [sandals(m,-1.1+.42*i+r.normal(0,.04),r.normal(0,.05),1372+i) for i in range(6) if i!=3]
 def scree(m,v=0): r=RNG(1381+v); [brick(m,(r.normal(0,.34),q*.35,r.normal(0,.24)),(q*1.2,q*.5,q),(r.uniform(-14,14),r.uniform(0,90),r.uniform(-14,14)),r.choice(PALE),.3+r.uniform(-.7,.5)) for q in r.uniform(.07,.17,7)]
@@ -157,7 +172,8 @@ def paled(of,seed,lean=.05,sag=.03,twist=4.,more=-.1):        # a thing of the o
     def b(m): crooked(of,seed,lean,sag,twist)(m); [u.__setitem__((u[:,0]==RAMP['wall'],1),u[u[:,0]==RAMP['wall'],1]+more) or u.__setitem__((u[:,0]==RAMP['wall'],0),RAMP['statue']) for u in m.U]
     return b
 import props
-SWAP=dict(column=['cl_pillar_a','cl_pillar_c','cl_pillar_b'],tomb='cl_tomb',grave0='cl_grave_a',grave1='cl_grave_b',grave2='cl_grave_c',statue_a='cl_saint_a',statue_b='cl_saint_b',well='gh_well',trough='oh_trough',drum='cl_heap_b',stones=['cl_scree','cl_scree_b'],table_alms='oh_bare',table_laid='oh_supper',trestle_table='gh_table',bread_basket='gh_basket',bench='cl_bench',lantern='cl_lantern')
+A_=lambda v:np.array(v,float)
+SWAP=dict(column=['cl_pillar_a','cl_pillar_c','cl_pillar_b'],tomb='cl_tomb',grave0='cl_grave_a',grave1='cl_grave_b',grave2='cl_grave_c',statue_a='cl_saint_a',statue_b='cl_saint_b',well='gh_well',trough='oh_trough',drum='cl_heap_b',stones=['cl_scree','cl_scree_b'],table_alms='oh_bare',table_laid='oh_bowls_b',trestle_table='gh_table',bread_basket='gh_basket',bench='cl_bench',lantern='cl_lantern',pylon='cl_pylon',wall_stub='cl_footing',fallen_cross='cl_arch_down')
 # what tells of them, put down by hand: mesh, x, z, yaw. All of it low enough to step over
 LEFT=[('cl_bench',93.0,90.55,2),('cl_bench',146.6,109.75,-3),('cl_bench',80.5,86.9,1),('cl_bench',99.2,111.9,-4),('cl_bench',155.8,66.3,3),('oh_bowls',131.0,110.0,1),('oh_bowls',142.6,110.15,-2),('oh_bowls_b',129.5,122.9,2),('oh_bowls_b',112.0,126.9,-3),('cl_sandals',124.6,85.75,3),('cl_sandals',151.6,66.35,-4),('oh_bowls_b',71.6,167.5,3)]
 def swap(place):
@@ -221,7 +237,7 @@ MESHES=dict(
  cl_free_d=lambda:wall_('cl_free_d',4.5,1109,1.55,gap=(2.0,3.4),lean=.04,sag=.1),
  cl_arc_e=lambda:arcade('cl_arc_e',[(2.20,.86,'whole'),(2.30,.95,'open')],947,2.48,holed(.45,1.05,948),.045,.12,-.02),
 )
-THINGS=dict(**{f'cl_pillar_{k}':(lambda m,v=v:pillar(m,v)) for v,k in enumerate('abc')},cl_tomb=chest,cl_bench=bench,cl_sandals=shoesrow,cl_scree=scree,cl_scree_b=lambda m:scree(m,1),cl_grave_a=paled(lambda m:props.grave(m,0),1401,.09),cl_grave_b=paled(lambda m:props.grave(m,1),1403,-.07),cl_grave_c=paled(lambda m:props.grave(m,2),1405,.05),
+THINGS=dict(**{f'cl_pillar_{k}':(lambda m,v=v:pillar(m,v)) for v,k in enumerate('abc')},cl_tomb=chest,cl_bench=bench,cl_sandals=shoesrow,cl_scree=scree,cl_arch_down=arch_down,cl_arch_down_b=lambda m:arch_down(m,1),cl_footing=footings,cl_footing_b=lambda m:footings(m,1),cl_pylon=paled(props.pylon,1413,.02,.0,2.),cl_scree_b=lambda m:scree(m,1),cl_grave_a=paled(lambda m:props.grave(m,0),1401,.09),cl_grave_b=paled(lambda m:props.grave(m,1),1403,-.07),cl_grave_c=paled(lambda m:props.grave(m,2),1405,.05),
  cl_saint_a=paled(lambda m:props.statue(m,'sword'),1407,-.03,.02,3.,.0),cl_saint_b=paled(lambda m:props.statue(m,'pray'),1409,.045,.02,3.,.0),cl_lantern=paled(props.lantern,1411,.035,.0,3.),cl_heap=lambda m:heap(m,1003),cl_heap_b=lambda m:heap(m,1011,(.70,.50),.36,11,1),cl_heap_c=lambda m:heap(m,1019,(1.15,.60),.46,18,2))
 # the houses; `homes` of the looks say where they stand (tools/maps/act1.py)
 STONE=dict(
@@ -230,11 +246,24 @@ STONE=dict(
  cl_guest_b=lambda n:house(n,6.5,4.3,2.20,1.7,1223,.045,.30,0,(1.2,),(6.2,),gap=(2.6,5.2),hole=(.38,.86)),
  cl_dorter=lambda n:house(n,9.2,4.9,2.65,2.0,1237,.03,.42,.16,(3.0,4.7),(2.2,9.0),gap=(5.6,8.2),hole=(.58,.92),ivy=(-.9,)),
  cl_warm=lambda n:house(n,7.4,4.6,2.35,2.1,1249,-.045,.34,.72,(1.2,3.1),(.3,7.1),chim=-.34),
+ cl_fire=lambda n:house(n,7.2,4.5,2.5,1.9,1271,.035,.38,.24,(3.4,5.3),(.3,6.9),chim=.28,lit=(3.4,),ivy=(3.2,)),
  cl_small=lambda n:house(n,5.2,4.4,2.40,1.8,1259,.05,.26,.34,(3.9,),(.3,),chim=.25),
 )
 HOMES.update(STONE)
 # where they stand: all of them within what is solid on the map anyway, so nothing that stops feet has moved
-HOUSES=[('cl_cellar',69,166.7,0,1),('cl_guest',130.5,167.7,0,1),('cl_guest_b',138.3,167.65,-1,1),('cl_small',123,85.1,1,1),('cl_warm',70,141.6,1,1),('cl_warm',98,157.6,-1,-1),('cl_dorter',155.1,165.6-100,0,1),('cl_guest',138,65.6,1,-1)]
+HOUSES=[('cl_cellar',69,166.7,0,1),('cl_guest',130.5,167.7,0,1),('cl_guest_b',138.3,167.65,-1,1),('cl_small',123,85.1,1,1),('cl_warm',70,141.6,1,1),('cl_warm',98,157.6,-1,-1),('cl_dorter',155.1,165.6-100,0,1),('cl_fire',138,65.6,1,-1)]
+def strew(A,at,place,put,seed=91):        # on the way through the grass there is no picture without a trace of what stood there: where neither wall nor house is near, something of it lies in the grass
+    r=RNG(seed); STONE_=('cl_','grave','angel'); near=[(p[1],p[2]) for p in place if p[0].startswith(STONE_) and not p[0].startswith(('cl_scree','cl_lantern'))]; all_=[(p[1],p[2]) for p in place if not p[0].startswith(('tuft','stones','cl_scree'))]; n=0; of=['cl_arch_down','cl_footing','cl_arch_down_b','cl_footing_b']
+    for w in A.get('paths',[]):
+        P=A_(w['points']); L=np.hypot(*np.diff(P,axis=0).T); T=np.concatenate([[0],np.cumsum(L)])
+        for u in np.arange(3,T[-1],3.):
+            c=A_([np.interp(u,T,P[:,k]) for k in(0,1)])
+            if any(abs(c[0]-x)<7.5 and -6.5<z-c[1]<5. for x,z in near): continue
+            for _ in range(40):
+                a=r.uniform(0,2*PI); q=w['width']/2+r.uniform(1.6,4.2); x,z=c[0]+q*np.cos(a),c[1]+q*np.sin(a)*.8
+                if float(at(x,z))<2.4 or any(np.hypot(x-e,z-f)<2.7 for e,f in all_) or min(np.hypot(*(P-(x,z)).T))<w['width']/2+1.2: continue
+                put(of[n%4],x,z,int(r.integers(-28,29))); near.append((x,z)); all_.append((x,z)); n+=1; break
+    print(n,'traces in the grass')
 def worn(A,geo):                         # where feet went for seven hundred years: along the ways of the map, and where the brothers stood
     return dict(lines=[[[[round(float(x),2),round(float(z),2)] for x,z in p['points']],round(p['width']*.62,2)] for p in A.get('paths',[])],spots=[[p['at'][0],p['at'][1],2.2] for p in A.get('pieces',[])])
 # ---------------------------------------------------------------------------------------------------------------- round the ground of an open map
@@ -292,6 +321,7 @@ def lay(at,rect,put,cluster,homes=(),doors=(),courts=(),water=(),wins=None,seed=
                 if of[0]!='cl_low' and L<5.: of=of+['cl_wall_d','cl_wall_e','cl_wall_f']
             else: of=['cl_low','cl_low_b','cl_low_c'] if kind=='south' else ['cl_along','cl_along_b','cl_along_c']
             if t[0]<0 and kind!='side': a,b,t=b,a,-t
+            seen={k for k,x,z in put_ if np.hypot(x-c[0],z-c[1])<15}; few=[k for k in of if k not in seen or k=='cl_bones']; of=few if any(WIDE[k]<=L*1.16 for k in few) else of
             names,s=dealt(L,of,r,last); u=0.
             for k in names:
                 w=WIDE[k]*s; p=a+t*(u+w/2)+m*(.14 if kind=='north' else 0); u+=w

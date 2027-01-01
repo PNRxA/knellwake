@@ -17,7 +17,7 @@ def covers(s,x,z): return bool(inside(s["poly"],np.array(x),np.array(z))) if "po
 def shift(s,x,z): return {"poly":[[a+x,b+z] for a,b in s["poly"]]} if "poly" in s else {"wall":[s["wall"][0]+x,s["wall"][1]+z,s["wall"][2]+x,s["wall"][3]+z,s["wall"][4]]}
 def walls_within(name,room):       # what of a room built by hand stands where one can walk: its walls and posts, between a doorstep and the eaves
     R=json.loads(subprocess.run([sys.executable,"halls.py","--room",name],cwd=HERE+"/../artgen",capture_output=True,check=True).stdout); R=[(*r,1,1,1)[:7] if len(r)>3 else (*r,0,1,1,1) for r in R]; bad=[]      # (asked from outside: both folders have a `kit`)
-    if name=="cloister": R=[p for p in json.load(open(G+f"assets/gen/area/{name}/area.json"))["place"] if p[0].startswith(("cl_arc","cl_wall","cl_low","cl_along","cl_bones","cl_free"))]      # (its walls are laid by cloisters.py)
+    if name=="cloister": R=[p for p in json.load(open(G+f"assets/gen/area/{name}/area.json"))["place"] if p[0].startswith(("cl_arc","cl_wall","cl_low","cl_along","cl_bones","cl_free")) and "down" not in p[0]]      # (its walls are laid by cloisters.py)
     for m,x,z,yaw,sx,sy,sz,*_ in R:
         if m.startswith(("tuft","stones","oh_")): continue      # (low, one steps over it)
         b=open(G+f"assets/gen/mesh/{m}.kmsh","rb").read(); n=int.from_bytes(b[4:8],"little"); h=json.loads(b[8:8+n]); v=np.frombuffer(b,"<u2",h["nv"]*3,8+n).reshape(-1,3)/65535*h["size"]+h["lo"]; a=np.radians(yaw); v=v*[sx,sy,sz]; v=v[(v[:,1]>.3)&(v[:,1]<1.2)]
