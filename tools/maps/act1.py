@@ -151,10 +151,54 @@ def lay_farm():
     for q in (("oh_beds",43.2,112.4,4),("oh_sacks",24.8,98.2,-7),("oh_sacks_b",50.6,114.3,30),("bones",24.8,112.4,0),("oh_steps",39.2,101.0,-14),("oh_steps",47.6,96.6,10),("tuft",18.6,97.9,0),("tuft",45.9,96.9,40),("tuft",27.6,88.9,0),("stones",37.0,103.0,20),("stones",46.2,117.2,80),("tuft",38.0,101.0,10),("tuft",44.0,114.9,70),("tuft",33.0,88.0,0)): lies(*q)
     spot("earth",36,108,11.5,8.2,1); spot("earth",29,100.5,7,5.5,2); spot("grass",24.0,111.5,3.6,2.4,3); spot("grass",38.0,113.8,2.6,1.7,4); spot("grass",45.6,107.6,3.0,1.3,5); spot("grass",36.6,101.2,1.3,1.6,6); spot("grass",25.4,102.6,2.2,1.3,7); spot("grass",30.2,107.2,2.0,1.0,8); spot("grass",44.0,103.6,1.7,.7,14)
     lane("mud",2.0,41,(52,104.2),(47,105.6),(42,106),(37.4,105.8),(33.6,103.6),(32.6,98.6),(33.6,94.6),(35.4,91.6),(36.2,86.6)); lane("mud",1.7,42,(35,105.4),(33.4,110),(32.6,114.6),(32.6,121)); lane("mud",1.4,43,(33.4,102),(28.6,100.2),(24.4,99.0),(20.4,98.2)); lane("mud",1.1,44,(43.4,106.4),(44.9,109.4),(45.2,112),(47.6,114.6)); lane("mud",1.1,45,(48.6,100.4),(48.8,97.4)); lane("mud",1.1,46,(34.8,92.2),(31.8,90.4),(30.6,89.4))
-    spot("gravel",41.6,101.0,2.2,.5,9); spot("earth",36.2,99.2,1.0,.7,12); spot("grass",43.2,112.5,2.2,2.2,13); [g.append(("mud",{"poly":[[X(a),Z(b)] for a,b in oldhouses.blob(43.2,112.4-1.25+.82*k,1.42,.29,60+k,16,.10)]})) for k in range(4)]
+    spot("gravel",41.6,101.0,2.2,.5,9); spot("earth",36.2,99.2,1.0,.7,12); spot("grass",43.2,112.5,2.2,2.2,13); spot("earth",43.2,112.4,1.9,1.9,60)
     place("farm_now",["rebuilt"],17,{},props=props,ground=g,art=art,features={"puddles":[[X(34.2),Z(107.6),1.1,.38],[X(28.6),Z(103.6),.8,.3],[X(48.6),Z(103.8),.9,.3],[X(33.8),Z(116.4),.7,.3]]})
     p=P[-1]; p["art"]["lights"]=[{"candles":[X(43.5),Z(100.6),1,.1,.74]}]; p["area"]["block"]=block; p["area"]["rails"]=rails; p["art"]["homes"]=homes; p["art"]["masses"]=[{"kind":"home","shape":b} for b in block]
 lay_farm()
+# Houses between the places (recipe of the Lych Lane, `plots`; docs/MAPS.md): all in metres of the map, round `at`. The same kit as at the farm; the Almonry can use it as it is.
+class Plot:
+    def __init__(s,key,at): s.key,s.at=key,at; s.homes=[]; s.block=[]; s.art=[]; s.rails=[]; s.props=[]; s.g=[]; s.masses=[]; s.lights=[]; s.puddles=[]
+    def to(s,x,z): return round(x-s.at[0],2),round(z-s.at[1],2)
+    def home(s,name,x,z,yaw,side=1): X,Z=s.to(x,z); s.homes.append([name,X,Z,yaw,side]); s.block.extend(poly(*q) for q in oldhouses.plan(name,X,Z,yaw,side))
+    def fence(s,*p): s.rails.extend(wall(*s.to(*a),*s.to(*b),.30) for a,b in zip(p,p[1:]))
+    def wall(s,x0,z0,x1,z1): s.block.append(wall(*s.to(x0,z0),*s.to(x1,z1),.9))
+    def thing(s,mesh,x,z,r,yaw=0,to=None,mid=False): s.props.append(prop(mesh,*s.to(x,z),r,yaw,to,mid))
+    def lies(s,mesh,x,z,yaw=0,k=1): s.art.append([mesh,*s.to(x,z),yaw,k])
+    def spot(s,kind,x,z,rx,rz,seed): s.g.append((kind,{"poly":[[*s.to(a,b)] for a,b in oldhouses.blob(x,z,rx,rz,seed)]}))
+    def lane(s,kind,w,seed,*p): s.g.extend((kind,{"circle":[*s.to(a,b),q]}) for a,b,q in oldhouses.trodden(p,w,seed))
+    def mass(s,kind,*p): P_=[s.to(*q) for q in p]; s.block.append(poly(*P_)); s.masses.append({"kind":kind,"shape":poly(*P_)})
+    def candle(s,x,z,y=.74): s.lights.append({"candles":[*s.to(x,z),1,.1,y]})
+    def done(s):
+        place(s.key,["plot"],1,{},props=s.props,ground=s.g,art=s.art,features={"puddles":[[*s.to(x,z),a,b] for x,z,a,b in s.puddles]} if s.puddles else None,mirror=False); p=P[-1]
+        if s.block: p["area"]["block"]=s.block
+        if s.rails: p["area"]["rails"]=s.rails
+        if s.homes: p["art"]["homes"]=s.homes
+        if s.lights: p["art"]["lights"]=s.lights
+        solid=s.masses+[{"kind":"home","shape":b} for b in s.block if "poly" in b and not any(m["shape"]==b for m in s.masses)]
+        if solid: p["art"]["masses"]=solid
+def lay_lane():
+    # the first house after the coach: somebody still lives there, and lays the table every evening
+    p=Plot("plot_first",(52,188)); p.home("oh_tall",51.6,187.6,-6)
+    p.spot("earth",52.0,189.4,4.0,1.7,101); p.lane("mud",1.2,102,(53.0,188.5),(54.4,189.8),(56.2,190.8)); p.thing("oh_supper",50.2,190.3,.5,5,[1.1,0],True); p.candle(50.3,190.2)
+    p.lies("oh_sacks_b",54.5,188.3,20); p.lies("oh_steps",52.9,188.2,-8); p.lies("tuft",49.3,188.3,10); p.lies("tuft",47.2,189.0,60); p.lies("stones",54.3,190.9,40); p.done()
+    # the charcoal burner's: long, low, its kiln gone out
+    p=Plot("plot_burner",(31,184)); p.home("oh_low",31.6,183.8,7); p.spot("earth",31.4,186.0,4.8,1.9,111); p.lane("mud",1.2,112,(32.6,184.6),(33.4,186.2),(34.6,187.6)); p.thing("woodpile",26.55,181.0,.45,8); p.lies("oh_sacks",28.9,185.5,12); p.lies("tuft",26.4,184.9,0); p.lies("tuft",35.5,184.6,50); p.lies("stones",27.2,186.9,30); p.done()
+    # above the first shrine: nobody at home; the garden is dug over
+    p=Plot("plot_shrine",(45,155)); p.home("oh_cot",45.6,155.4,6,-1); p.spot("earth",45.0,157.2,3.0,1.2,121); p.lane("mud",1.1,122,(44.6,156.4),(46.6,158.6),(49.0,160.8)); p.lies("oh_steps",44.4,156.3,8); p.lies("oh_beds",39.6,157.6,-5); p.spot("earth",39.6,157.6,2.2,2.3,123); p.fence((37.4,160.4),(36.9,155.2)); p.fence((37.4,160.4),(42.2,160.0)); p.lies("tuft",48.4,156.0,20); p.lies("tuft",41.8,156.2,70); p.done()
+    # where thorn has taken a yard back, one house still has a light
+    p=Plot("plot_thorn",(56,90)); p.mass("thicket",(38,78),(38,82),(40,82),(40,86),(42,86),(42,88),(52,88),(52,86),(54,86),(54,88),(56,88),(56,90),(58,90),(58,92),(62,92),(62,90),(64,90),(64,84),(62,84),(62,82),(54,82),(54,78),(52,78),(52,76),(50,76),(50,74),(46,74),(46,76),(40,76),(40,78)); p.home("oh_tall",59.4,91.1,5,-1)
+    p.spot("earth",58.8,93.0,3.0,1.0,131); p.lane("mud",1.1,132,(58.4,93.2),(57.4,95.0),(56.0,96.4)); p.lies("oh_steps",58.5,92.5,10); p.lies("oh_sacks",62.0,93.2,-20); p.lies("tuft",56.4,92.6,0); p.done()
+    # a byre by the well, its door barred
+    p=Plot("plot_well",(95,76)); p.home("oh_byre",94.4,76.6,-6,-1); p.spot("earth",93.6,78.2,3.4,1.1,141); p.thing("oh_rack",97.95,77.0,.45,-12,[.75,0],True); p.lies("tuft",91.6,77.3,0); p.lies("tuft",97.0,77.6,80); p.lies("bones",97.6,79.4,30); p.done()
+    # the barn of the hay field stands empty, and its floor is swept
+    p=Plot("plot_barn",(129,86)); p.home("oh_barn",129.4,87.3,-7,-1); p.spot("earth",128.6,89.0,4.4,1.3,151); p.lies("oh_threshing",126.4,90.2,-10); p.lies("oh_sacks",134.2,89.4,15); p.lies("tuft",124.6,88.2,0); p.lies("tuft",134.0,88.6,40); p.done()
+    # the first house that the silence has been in: its roof lies in it, and nobody has carried a stone away
+    p=Plot("plot_hill",(113,37)); p.home("oh_fallen",113.4,38.0,-6); p.spot("earth",113.6,39.4,3.4,1.2,161); p.spot("grass",111.0,39.0,1.0,.5,162); p.fence((118.4,39.6),(121.0,41.4)); p.lies("oh_sacks_b",110.8,39.6,-30); p.lies("stones",116.9,39.4,10); p.lies("tuft",110.0,38.9,0); p.lies("tuft",117.4,38.7,60); p.done()
+    # and by the last bend one that is half gone
+    p=Plot("plot_bend",(100,29)); p.home("oh_torn",100.4,29.8,-8); p.spot("earth",100.8,31.3,3.0,1.1,171); p.lies("bones",104.0,31.4,0); p.lies("stones",103.8,30.0,70); p.lies("tuft",97.9,30.7,30); p.done()
+    # the barn yard of the farm: a floor of clay, swept to the last grain, and a rack without a blade
+    p=Plot("plot_barnyard",(23,101)); p.spot("mud",23.6,102.4,2.5,1.7,181); p.lies("oh_threshing",23.6,102.4,6); p.thing("oh_rack",16.9,100.6,.45,-10,[.75,0],True); p.lies("tuft",18.9,101.0,0); p.lies("stones",26.6,104.4,15); p.done()
+lay_lane()
 place("well_shrine",["lane","shrine"],16,{"fire":[6,5],"fight":[[0,6,6]],"event":[[0,-2]],"find":[[-10,-7]]},
   props=[shrine(0,-4.4),well(-6,1),tree(9,-7,False,60),tree(-10,7,True,10),tomb(8,-1,80),lantern(6,-6)],
   walls=[(-12,-9,-4,-9,.9),(4,-9,12,-9,.9)],

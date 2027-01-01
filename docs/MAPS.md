@@ -21,6 +21,7 @@ Only places with `after` have a single way in, with a gate: for bosses and steps
 | `places` | a piece with `land` (the radius it needs), by `tags` or `piece`. `near`: where about, 0 to 1 each way. `way`: it is on the way, in this order. `fire`, `after`. `lit`: its fire burns only after these events |
 | `masses` | how much of `building`, `ruin`, `rock`, `thicket`, `graves`, `water` |
 | `rebuilt` | places that are built anew when all else lies where it lies: `{"farm": "farm_now"}`, the place and the piece that takes over. Nothing else of the map moves; the tool says so if somebody or something no longer has room |
+| `plots` | pieces put down anywhere when the map is done, breakable things too: `piece`, `at` (its origin, in metres of the map), `takes` (what lies at these spots goes: masses, walls, hedges, single things; the tool says so if there is nothing), `r` (so far round it nothing is strewn by chance). Nothing else moves, neither on the ground nor in the picture: the looks keep what was there before, and `area.py` strews that map first and builds on it then (`tools/artgen/plots.py`). `art.clear` names what chance has put in the way |
 | `packs` | in the order of the way, each with `waves` (and `place`, as below) and a `mood`: `awake`, `asleep` and `busy` (see 0.35 and 0.6 as far), `walks` (on a round). `off`: beside the way. `at`: in this place. At most 32 |
 | `finds` | how many `chest`, `shrine`, `note`, `gold`, `pot` |
 | `lights` | what stands beside the way every 24 m, so that one finds it without a map |

@@ -496,8 +496,8 @@ def beds(m):                           # a kitchen garden: four long beds with w
         P=A([[(x0+u,(.13 if abs(q)==1 else .21)*(1+.14*g([u*2,q,0]))*(1-.35*(abs(u)>L-.05)),z+d*q) for u in U] for q in Q]); V,F,C=cells(P); raw(m,V,F,'earth',[(.9,1.5,.5)[a]+r.choice((-.25,0,.25)) for a,b in C],(0,1,.2))
         for q in (1,-1):                # the edge: stakes, and withies round them
             for u in np.linspace(-L,L,6): m.add(tube([(x0+u,-.02,z+q*(d+.04)),(x0+u+r.normal(0,.015),.21+r.uniform(0,.07),z+q*(d+.05))],[.026,.020],4),'wood',bias=1.3)
-            for y,b in ((.06,-1.9),(.15,-1.0)): m.add(tube([(x0+u,y+r.normal(0,.008),z+q*(d+.045+.022*(-1)**i)) for i,u in enumerate(np.linspace(-L-.03,L+.03,5))],[.042]*5,4),'wicker',bias=b)
-        for q in (1,-1): m.add(tube([(x0+q*(L+.03),.10,z-d-.03),(x0+q*(L+.06),.11,z+d+.03)],[.055,.055],4),'wicker',bias=-1.3)
+            for y,b in ((.06,-2.6),(.15,-1.9)): m.add(tube([(x0+u,y+r.normal(0,.008),z+q*(d+.045+.022*(-1)**i)) for i,u in enumerate(np.linspace(-L-.03,L+.03,5))],[.042]*5,4),'wicker',bias=b)
+        for q in (1,-1): m.add(tube([(x0+q*(L+.03),.10,z-d-.03),(x0+q*(L+.06),.11,z+d+.03)],[.055,.055],4),'wicker',bias=-2.1)
         dug=(1,4,2,0)[k]; X=np.linspace(-L+.2,L-.2,6)
         for i,u in enumerate(X):       # in one place of each bed somebody has dug; what came up lies beside it
             if i in(dug,(dug+3)%6 if k%2 else dug): m.add(ell((x0+u,.215,z),(.15,.012,.13),nu=8,nv=3),'ink',bias=.5); m.add(ell((x0+u+.19,.22,z+.05),(.10,.07,.10),nu=6,nv=4),'earth',bias=1.9); continue

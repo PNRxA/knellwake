@@ -15,6 +15,8 @@ def lay_out(A,geo,name,place,lights,wicks,extra):
         W=[h['shape']['wall'] for h in A.get('hedges',[]) if h['kind']=='hedge']
         def within(x,z): return any(np.hypot(x0+(x1-x0)*u-x,z0+(z1-z0)*u-z)<.3 for x0,z0,x1,z1,_ in W for u in [np.clip(((x-x0)*(x1-x0)+(z-z0)*(z1-z0))/max((x1-x0)**2+(z1-z0)**2,1e-9),0,1)])
         place[:]=[p for p in place if not(p[0] in('ruin','ruin_b','sidewall','sidewall_b') and within(p[1],p[2]))]
+        for p in place:          # and its walls are laid by hand, without mortar (oldhouses.py)
+            if p[0] in('ruin','ruin_b'): p[0]='oh_wall' if p[0]=='ruin' else 'oh_wall_b'; p[5]=1; p[7]=.9
     out=[]
     for i,q in enumerate(p for p in geo.get('props',[]) if p.get('breaks')):
         (x,z),yaw,s,mesh=q['at'],q.get('yaw',0),q.get('scale',1),q['mesh']; there=next((p for p in place if abs(p[1]-x)<2e-3 and abs(p[2]-z)<2e-3 and not mesh.startswith('br_')),None)
@@ -42,11 +44,15 @@ def finish(v,extra):
         if p[0]=='trestle_table': p[0]=('trestle_table','table_alms','table_linen')[int(p[1]*.27+p[2]*.13)%3]
     desc=dict(name=name,title=A.get('title',name),rect=[float(X0),float(Z0),WX,WZ],moon=MOON,look=A.get('look',{}),weather=A.get('weather',{}),place=place,lights=lights,wicks=wicks,walk=[p.tolist() for p in walk],props=[[p['mesh'],*p['at'],p.get('yaw',0),p.get('scale',1)] for p in geo.get('props',[])],straw=[i for i,g in enumerate(geo.get('gates',[])) if g['key']=='straw_wall'],bank=next(([round((g['wall'][0]+g['wall'][2])/2,2),round(abs(g['wall'][2]-g['wall'][0])/2,2),g['wall'][1],3.2] for g in geo.get('gates',[]) if g['key']=='to_sea'),[0,0,0,0]),gates=[g['wall'] for g in geo.get('gates',[])],dry=[c['rect'] for c in A.get('courts',[]) if c.get('north')=='inn'],walls=[[*map(lambda v:round(float(v),3),(*a,*b))] for a,b,_ in runs],spawns=A.get('spawns',geo.get('spawns',[])),**extra)
     json.dump(desc,open(out+'area.json','w')); print(name,W,'x',H,'px',len(place),'modules',len(lights),'lights',len(wicks),'wicks',{f:os.path.getsize(out+f)//1024 for f in os.listdir(out)})
-def build(path):
-    A=json.load(open(path)); name=os.path.splitext(os.path.basename(path))[0]; out=D+f'area/{name}/'; os.makedirs(out,exist_ok=True)
-    geo=A.get('geometry',{})
+def build(path,given=None):
+    A=given[0] if given else json.load(open(path)); name=os.path.splitext(os.path.basename(path))[0]; out=D+f'area/{name}/'; os.makedirs(out,exist_ok=True)
+    geo=given[1] if given else A.get('geometry',{})
     if isinstance(geo,str): geo=json.load(open(os.path.join(os.path.dirname(path),geo)))
     if not geo or 'walk' not in geo: geo={**json.load(open(HERE+f'../../godot/data/{name}.json')),**geo}
+    if A.get('plots'):        # built twice: what chance has strewn stays where it was before the plots (plots.py)
+        import plots,copy; z=A.pop('plots'); was=plots.before(A,geo,z['before']); said=copy.deepcopy((A,geo)); both=[]
+        for g in (was,(A,geo)): build(path,g); both.append(json.load(open(out+'area.json')))
+        d=plots.merged(*both,*said,z['zones']); json.dump(d,open(out+'area.json','w')); print(name,len(d['place']),'modules',len(d['lights']),'lights',os.path.getsize(out+'area.json')//1024,'KB'); return
     if name=='root_cellar': A.update(title='The Root Cellar',margin=[5.,5.,5.,4.],moon=[-.42,.78,-.46],courts=[dict(id='cellar',rect=[0,0,26,11],floor='cobble',north='inn',south='inn',bays=['vault_wall','vault_wall_b','vault_wall','vault_wall_c']),dict(id='stair',rect=[10.6,10.9,15.4,16],floor='slab',north='none',south='none')],props=[['straw_blown',5,5.4,10],['straw_blown',20.4,4.4,-20],['apple_crates',22.6,8.4,12],['straw_blown',12.2,8.6,0],['basket',14.8,1.0],['sheaf',2.0,1.2,30]],wetness=.12)
     if name=='hollow_elm': A.update(title='The Hollow Elm',margin=[5.,5.,5.,4.],moon=[-.42,.78,-.46],courts=[dict(id='elm',rect=[.6,-.4,17.4,16.4],floor='garden'),dict(id='way',rect=[6.8,15.6,11.2,18.4],floor='garden')],features={},wetness=0.,indoors=True,masses=[],ground=[dict(kind='earth',shape=dict(poly=[[-2,-3],[20,-3],[20,20],[-2,20]]))],lights=[dict(candles=[9,1.9,9,.9]),dict(candles=[13.4,6.2,5,.3]),dict(candles=[3.6,8.4,5,.3]),dict(candles=[6.6,13.6,4,.25])],props=[['feather_heap',12.6,8.4,20],['feather_heap',5.6,4.0,120],['bone_charm',9,-.1,0]])
     every=geo.get('props',[]); geo['props']=[p for p in every if not p['mesh'].startswith('br_')]      # (put there for breaking: `lay_out`)

@@ -1,6 +1,6 @@
 //! From a recipe for a landscape to an area: places, packs in the open, and things to find.
 
-use knell_sim::geom::Rng;
+use knell_sim::geom::{Rng, Shape};
 use knell_sim::{AreaDef, Flow, Ground, V2, v2};
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
@@ -49,6 +49,10 @@ pub struct Wild {
     /// piece that takes over. Nothing else of the map moves.
     #[serde(default)]
     pub rebuilt: Map<String, Value>,
+    /// What is put down when the whole map is done, breakable things too: houses between the
+    /// places. Nothing else of the map moves.
+    #[serde(default)]
+    pub plots: Vec<Plot>,
     /// How much there is of each kind of mass.
     pub masses: Map<String, Value>,
     pub packs: Vec<Pack>,
@@ -106,6 +110,19 @@ pub struct Wild {
     pub secs: [f32; 2],
     #[serde(default)]
     pub art: Map<String, Value>,
+}
+
+/// A piece that stands anywhere in a map that is done.
+#[derive(Debug, Clone, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct Plot {
+    pub piece: String,
+    pub at: V2,
+    /// So far round it the builder of pictures strews anew; what lies further off stays as it was.
+    pub r: f32,
+    /// What lies at these spots goes: masses, walls, hedges, single things. Nothing that breaks.
+    #[serde(default)]
+    pub takes: Vec<V2>,
 }
 
 /// Lengths in metres, least and most.
@@ -1111,6 +1128,7 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
     if let Some(b) = &r.breaks {
         crate::breaks::furnish(&mut out, b, &way, seed)?;
     }
+    let was = plots(r, pieces, [&mut out, &mut art, &mut features])?;
     let mut looks = Map::new();
     looks.insert("title".into(), json!(r.name));
     looks.insert("seed".into(), json!(seed));
@@ -1122,6 +1140,9 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
         }
     }
     looks.insert("features".into(), Value::Object(features));
+    if let Some(was) = was {
+        looks.insert("plots".into(), was);
+    }
     looks.extend(r.art.clone());
     let made = Made {
         area: Value::Object(out),
@@ -1161,6 +1182,91 @@ fn rebuild(
     append(area, a);
     append(art, more);
     Ok(())
+}
+
+/// Puts down the plots, and says what was there before: the builder of pictures strews the map as it was, and only then
+/// builds on it (`tools/artgen/area.py`), so that not one stone elsewhere moves.
+fn plots(
+    r: &Wild,
+    pieces: &[Piece],
+    [area, art, features]: [&mut Map<String, Value>; 3],
+) -> Result<Option<Value>, Fault> {
+    if r.plots.is_empty() {
+        return Ok(None);
+    }
+    let before = [area.clone(), art.clone(), features.clone()];
+    let mut gone: [Map<String, Value>; 3] = Default::default();
+    let near = |v: &Value, p: V2| {
+        let q: Option<V2> = serde_json::from_value(v.clone()).ok();
+        q.is_some_and(|q| q.dist(p) < 0.5)
+    };
+    let covers = |v: &Value, p: V2| {
+        let s: Option<Shape> = serde_json::from_value(v.clone()).ok();
+        s.is_some_and(|s| s.contains(p))
+    };
+    for plot in &r.plots {
+        for p in &plot.takes {
+            let mut n = 0;
+            let mut less =
+                |of: usize, all: &mut Map<String, Value>, k: &str, it: &dyn Fn(&Value) -> bool| {
+                    let was = before[of].get(k).and_then(Value::as_array);
+                    let now = all.get_mut(k).and_then(Value::as_array_mut);
+                    for (i, v) in was.into_iter().flatten().enumerate().filter(|v| it(v.1)) {
+                        // (Counted as they lay at first: that is how they are put back.)
+                        let list = gone[of].entry(k).or_insert_with(|| json!([]));
+                        let list = list.as_array_mut().into_iter();
+                        list.for_each(|l| l.push(json!([i, v])));
+                        n += 1;
+                    }
+                    now.into_iter().for_each(|a| a.retain(|v| !it(v)));
+                };
+            less(0, area, "block", &|v| covers(v, *p));
+            less(0, area, "props", &|v| {
+                v.get("breaks").is_none() && near(&v["at"], *p)
+            });
+            for k in ["masses", "hedges"] {
+                less(1, art, k, &|v| covers(&v["shape"], *p));
+            }
+            less(1, art, "props", &|v| near(&json!([v[1], v[2]]), *p));
+            less(2, features, "puddles", &|v| near(&json!([v[0], v[1]]), *p));
+            if n == 0 {
+                return Err(format!(
+                    "{}: nothing to take at {}, {}",
+                    plot.piece, p.x, p.z
+                ));
+            }
+        }
+    }
+    for plot in &r.plots {
+        let piece = pieces.iter().find(|p| p.key == plot.piece);
+        let piece = piece.ok_or(format!("plots: what is {}?", plot.piece))?;
+        let put = Put {
+            by: plot.at,
+            mirrored: false,
+        };
+        let (a, mut looks) = piece.placed(&put)?;
+        if let Some(Value::Object(f)) = looks.remove("features") {
+            append(features, f);
+        }
+        append(area, a);
+        append(art, looks);
+    }
+    still_free(area)?;
+    let mut was = Map::new();
+    for ((name, then), gone) in ["area", "art", "features"].iter().zip(&before).zip(gone) {
+        let mut one = Map::new();
+        for (k, v) in then.iter().filter_map(|(k, v)| Some((k, v.as_array()?))) {
+            let gone = gone.get(k).cloned().unwrap_or(json!([]));
+            one.insert(k.clone(), json!({ "many": v.len(), "gone": gone }));
+        }
+        was.insert((*name).into(), Value::Object(one));
+    }
+    let zones: Vec<Value> = r
+        .plots
+        .iter()
+        .map(|p| json!([p.at.x, p.at.z, p.r]))
+        .collect();
+    Ok(Some(json!({ "zones": zones, "before": was })))
 }
 
 /// Whoever stood somewhere, and whatever lay there, still has room.
