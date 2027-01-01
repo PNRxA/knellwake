@@ -283,7 +283,7 @@ fn migrate(v: &mut Value) -> Result<(), SaveError> {
         o.insert("skills".into(), had);
         o.insert("version".into(), 6.into());
     }
-    // 6: steps of the story had names that spoke of bells; 7: only those of the third act. (An older game would not know the
+    // 6: steps of the story had the names of `renamed.rs`; 7: only those of the third act. (An older game would not know the
     // new ones, and shut every gate behind them.)
     if version < 8
         && let Some(o) = v.as_object_mut()

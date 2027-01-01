@@ -1,8 +1,8 @@
-//! Bells are gone from the game (docs/HUNGER.md). This looks for the words that spoke of them, in all that players read.
+//! Bells are gone from the game (docs/HUNGER.md). This looks for the words that spoke of them: [`no_old_word_is_left`] in the name and
+//! the text of every file that belongs to the project, and [`nobody_speaks_of_bells`] more strictly in all that players read, where
+//! nothing rings either.
 //!
-//! So far: acts 1 to 3, what all acts share, the interface, README and PLAYING; the sounds, by their names, their files and the
-//! tools that make them; and the tools that draw and lay out maps. The plans in docs are still to come. To look at more, add a line to [`sources`];
-//! to forbid another word, add it to [`OLD`]; what may stay stands in [`STAYS`], or beside the one source that may say it.
+//! What may stay, and why, is in [`WHOLE`], [`PHRASES`] and [`HERE`].
 
 use std::path::{Path, PathBuf};
 
@@ -238,144 +238,249 @@ fn nobody_speaks_of_bells() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
-/// Nor does one stand anywhere, by the names of the models, the icons and the pieces of maps.
-#[test]
-fn no_bell_is_drawn() {
-    let bell = |text: &str| {
-        let words = old(text, &[]);
-        words
+/// Files that say what was, and have to.
+const WHOLE: &[&str] = &[
+    "docs/HUNGER.md",                // the table old -> new
+    "crates/sim/src/renamed.rs",     // the same for what is saved, and its test
+    "crates/sim/tests/renamed.rs",   //
+    "crates/sim/tests/old_words.rs", // this
+    "crates/client/tests/saves/",    // wardens and settings of older versions
+    "crates/sim/tests/data/save_",   //
+    "tools/audiogen/ledger.json",    // what was paid for, by the names of that time
+];
+
+/// What may stand anywhere.
+const PHRASES: &[&str] = &[
+    // What sounds are asked not to have in them: in a sentence, and in the lists of the music.
+    "no bells",
+    "no chimes",
+    "\"bells\"",
+    "\"chimes\"",
+    // Two pieces of wood that a player strikes together.
+    "wooden clappers",
+    // The crates, and what is named after them: knell-sim, libknell_client, knell.gdextension.
+    "knell-",
+    "knell_",
+    "knell.gdextension",
+    "knell.render",
+    "grep -q knell",
+    // A toll as money: the Reeve's gate on the road and what is built there.
+    "toll gate",
+    "toll_",
+    "_toll\"",
+];
+
+/// What may stand in these files alone (by the beginning of their path).
+const HERE: &[(&str, &[&str])] = &[
+    // The place of the toll gate in the maps of act 2, and the board beside it.
+    ("godot/data/rowanfall.json", &["toll"]),
+    ("godot/recipes/", &["\"toll\"", "\"toll/"]),
+    ("godot/assets/areas/", &["\"toll\""]),
+    ("godot/text/act2.json", &["the toll board"]),
+    // The button has been saved under this name.
+    ("crates/client/src/logic/buttons.rs", &["alias = \"toll\""]),
+    (
+        "crates/client/src/logic/settings.rs",
+        &["[\"toll\"]", "\\\"toll\\\""],
+    ),
+];
+
+/// Names that are gone and have none of these words in them.
+const NAMES: &[&str] = &[
+    "undertower",
+    "wide note",
+    "struck nail",
+    "standing wave",
+    "open throat",
+    "twice rung",
+    "miscast",
+    "first casting",
+    "eighth rope",
+    "rope loft",
+    "founders row",
+];
+
+/// Whether a word, in small letters, speaks of a bell, alone or as a part (`greatbell`, `BellTower`).
+fn speaks(w: &str) -> bool {
+    let other = ["bellow", "belly", "bellies", "labell", "umbell", "rebell"];
+    let parts = [
+        "belfr", "clapper", "chime", "chiming", "carillon", "campan", "gong",
+    ];
+    let mut rest = w;
+    while let Some(i) = rest.find("bell") {
+        if !other.iter().any(|o| w.contains(o)) {
+            return true;
+        }
+        rest = &rest[i + 4..];
+    }
+    let whole = ["peal", "knell", "toll"];
+    let ends = ["", "s", "ed", "ing"];
+    parts.iter().any(|p| w.contains(p))
+        || whole
             .iter()
-            .any(|w| w.contains("bell") || w.contains("clapper"))
+            .any(|p| w.strip_prefix(p).is_some_and(|e| ends.contains(&e)))
+        || w.ends_with("toll")
+        || ["rang", "ringer", "ringers", "foundry"].contains(&w)
+}
+
+/// The old words in a line of `path`, or in the path itself.
+fn left(path: &str, line: &str) -> Vec<String> {
+    let mut low = line.to_lowercase();
+    let word = |c: char| c.is_ascii_alphabetic();
+    let found = |low: &str| -> Vec<String> {
+        let mut all: Vec<_> = low
+            .split(|c| !word(c))
+            .filter(|w| speaks(w))
+            .map(String::from)
+            .collect();
+        // (Nearly no line has one of these: only then it is worth a copy.)
+        if NAMES
+            .iter()
+            .any(|n| low.contains(n.split(' ').next().unwrap()))
+        {
+            let plain = low.replace(['_', '-'], " ").replace('\'', "");
+            all.extend(
+                NAMES
+                    .iter()
+                    .filter(|n| plain.contains(**n))
+                    .map(|n| n.to_string()),
+            );
+        }
+        all
     };
-    let names = std::fs::read_dir(root().join("godot/assets/gen/mesh")).unwrap();
-    let names = names.map(|f| f.unwrap().file_name().into_string().unwrap());
-    let names: Vec<_> = names.filter(|n| bell(n)).collect();
-    assert!(names.is_empty(), "{names:?}");
+    if found(&low).is_empty() {
+        return vec![];
+    }
+    let here = HERE
+        .iter()
+        .filter(|h| path.starts_with(h.0))
+        .flat_map(|h| h.1);
+    for s in PHRASES.iter().chain(here) {
+        low = low.replace(s, " ");
+    }
+    found(&low)
+}
 
-    let mut looked = vec!["godot/assets/gen/icons.json".to_owned()];
-    looked.extend([1, 2, 3].map(|n| format!("godot/pieces/act{n}.json")));
-    let c = knell_sim::Content::everything().unwrap();
-    for a in &c.areas {
-        for dir in ["data", "recipes", "assets/areas"] {
-            looked.push(format!("godot/{dir}/{}.json", a.def.key));
+/// Every file of the project: all in its folder but what `.gitignore` names. (So no git is needed.)
+fn project() -> Vec<String> {
+    let ignored = read(".gitignore");
+    let ignored: Vec<_> = ignored
+        .lines()
+        .map(str::trim)
+        .filter(|l| !l.is_empty())
+        .collect();
+    let skip = |path: &str, name: &str| {
+        name == ".git"
+            || ignored.iter().any(|i| match i.strip_prefix('*') {
+                Some(end) => name.ends_with(end),
+                None => {
+                    let i = i.trim_end_matches('/');
+                    if i.contains('/') {
+                        path == i.trim_start_matches('/')
+                    } else {
+                        name == i
+                    }
+                }
+            })
+    };
+    let (mut all, mut dirs) = (vec![], vec![String::new()]);
+    while let Some(dir) = dirs.pop() {
+        for f in std::fs::read_dir(root().join(&dir)).unwrap() {
+            let f = f.unwrap();
+            let name = f.file_name().into_string().unwrap();
+            let path = if dir.is_empty() {
+                name.clone()
+            } else {
+                format!("{dir}/{name}")
+            };
+            if skip(&path, &name) {
+                continue;
+            }
+            if f.file_type().unwrap().is_dir() {
+                dirs.push(path);
+            } else {
+                all.push(path);
+            }
         }
-        looked.push(format!("godot/assets/gen/area/{}/area.json", a.def.key));
     }
-    // (Small rooms have no recipe, and not every map of act 3 is drawn.)
-    looked.retain(|p| root().join(p).exists());
-    assert!(looked.len() > 60, "{looked:?}");
-    for p in looked {
-        let mut all = vec![];
-        every(&json(&p), &mut all);
-        let bad: Vec<_> = all.iter().filter(|s| bell(s)).collect();
-        assert!(bad.is_empty(), "{p}: {bad:?}");
-    }
+    all.retain(|p| !WHOLE.iter().any(|w| p.starts_with(w)));
+    all.sort();
+    all
+}
 
-    // The tools that draw them and lay out the maps, and the code that shows them, comments too.
-    let mut tools = vec![];
-    files(&root().join("crates/client/src"), &mut tools);
-    for dir in ["tools/artgen", "tools/maps", "tools/maps/old"] {
-        for f in std::fs::read_dir(root().join(dir)).unwrap() {
-            tools.push(f.unwrap().path());
+#[test]
+fn no_old_word_is_left() {
+    let (all, mut read, mut bad) = (project(), 0, vec![]);
+    for path in &all {
+        for w in left(path, path) {
+            bad.push(format!("{path}: its name has {w:?}"));
         }
-    }
-    tools.retain(|p| {
-        p.extension()
-            .is_some_and(|e| e == "py" || e == "rs" || e == "json")
-    });
-    assert!(tools.len() > 100, "{}", tools.len());
-    let mut bad = vec![];
-    for p in tools {
-        let text = std::fs::read_to_string(&p).unwrap();
-        for (n, line) in text.lines().enumerate().filter(|(_, l)| bell(l)) {
-            bad.push(format!("{}:{}: {line:.120}", p.display(), n + 1));
+        // (Pictures, sounds and meshes are no text.)
+        let Ok(text) = String::from_utf8(std::fs::read(root().join(path)).unwrap()) else {
+            continue;
+        };
+        if text.contains('\0') {
+            continue;
+        }
+        read += 1;
+        for (n, line) in text.lines().enumerate() {
+            let words = left(path, line);
+            if !words.is_empty() {
+                // (A whole map can be one line.)
+                let low = line.to_lowercase();
+                let at = low.find(&words[0]).unwrap_or(0);
+                let some: String = low
+                    .chars()
+                    .skip(low[..at].chars().count().saturating_sub(40))
+                    .take(100)
+                    .collect();
+                bad.push(format!("{path}:{}: {words:?} in {some:?}", n + 1));
+            }
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
-}
-/// No sound is called after one, in any act: not in the lists, not on the disk, not in the code that plays them, and not in the
-/// tools. (That none sounds like one is measured: docs/AUDIO.md.)
-#[test]
-fn no_bell_is_heard() {
-    // (A "ring" can be a circle, and the tools say of wood that it must not ring.)
-    let bell = |text: &str, stays: &[&str]| -> Vec<String> {
-        let mut words = old(text, stays);
-        words.retain(|w| !w.starts_with("ring") && w != "rang" && w != "rung");
-        words
-    };
-    let mut names = vec![];
-    let audio = json("godot/assets/audio/manifest.json");
-    for (key, s) in audio["sounds"].as_object().unwrap() {
-        names.push(key.clone());
-        // (What it was asked for may say that there are to be no bells in it.)
-        fields(s, &["use", "files", "also_from", "pitch"], &mut names);
+    // It has really looked.
+    assert!(
+        all.len() > 3000 && read > 450,
+        "{} files, {read} of text",
+        all.len()
+    );
+    for p in [
+        "README.md",
+        ".github/workflows/ci.yml",
+        "docs/CONTENT.md",
+        "tools/audiogen/prompts.json",
+    ] {
+        assert!(all.iter().any(|a| a == p), "{p}");
     }
-    every(&json("godot/assets/audio/places.json"), &mut names);
-    every(&json("crates/client/tests/idle_sounds.json"), &mut names);
-    fn walk(dir: &Path, out: &mut Vec<String>) {
-        for f in std::fs::read_dir(dir).unwrap() {
-            let p = f.unwrap().path();
-            out.push(p.file_name().unwrap().to_str().unwrap().into());
-            if p.is_dir() {
-                walk(&p, out);
-            }
-        }
-    }
-    walk(&root().join("godot/assets/audio"), &mut names);
-    let asked = json("tools/audiogen/prompts.json");
-    for part in ["sounds", "built", "music"] {
-        for (key, s) in asked[part].as_object().unwrap() {
-            names.push(key.clone());
-            fields(s, &["use"], &mut names);
-            if part == "sounds" {
-                names.push(s["prompt"].as_str().unwrap().replace("no bells", ""));
-            }
-        }
-    }
-    // (The ledger says what was paid for, and when: recordings nobody uses any more keep their names there.)
-    for e in json("tools/audiogen/ledger.json").as_array().unwrap() {
-        let n = e["name"].as_str().unwrap();
-        if ["sounds", "music"].iter().any(|p| !asked[p][n].is_null()) {
-            names.push(n.into());
-        }
-    }
-    let mut code = vec![];
-    files(&root().join("crates/client/src"), &mut code);
-    for p in code {
-        let text = std::fs::read_to_string(&p).unwrap();
-        let plain = |k: &&str| {
-            let odd =
-                |c: char| !(c.is_ascii_lowercase() || c.is_ascii_digit() || "_/{}".contains(c));
-            k.contains('/') && !k.contains(odd)
-        };
-        names.extend(text.split('"').filter(plain).map(String::from));
-    }
-    for f in std::fs::read_dir(root().join("tools/audiogen")).unwrap() {
-        let p = f.unwrap().path();
-        if p.extension().is_some_and(|e| e == "py" || e == "md") {
-            names.push(std::fs::read_to_string(&p).unwrap());
-        }
-    }
-    assert!(names.len() > 6000, "{}", names.len());
-    let bad: Vec<_> = names
-        .iter()
-        .map(|n| (bell(n, &[]), n))
-        .filter(|b| !b.0.is_empty())
-        .map(|(w, n)| (w, n.chars().take(100).collect::<String>()))
-        .collect();
-    assert!(bad.is_empty(), "{bad:#?}");
 }
 
-/// All words and names of keys in there.
-fn every(v: &Value, out: &mut Vec<String>) {
-    match v {
-        Value::String(s) => out.push(s.clone()),
-        Value::Array(a) => a.iter().for_each(|v| every(v, out)),
-        Value::Object(o) => o.iter().for_each(|(k, v)| {
-            out.push(k.clone());
-            every(v, out);
-        }),
-        _ => {}
+#[test]
+fn what_may_stay_is_still_there() {
+    for w in WHOLE {
+        let (dir, name) = w.rsplit_once('/').unwrap();
+        let mut files = std::fs::read_dir(root().join(dir)).unwrap();
+        let there = files.any(|f| f.unwrap().file_name().to_str().unwrap().starts_with(name));
+        assert!(there, "{w}");
+    }
+    let all: Vec<_> = project()
+        .into_iter()
+        .filter_map(|p| {
+            let text = std::fs::read_to_string(root().join(&p)).ok()?;
+            Some((p, text.to_lowercase()))
+        })
+        .collect();
+    for s in PHRASES {
+        assert!(all.iter().any(|(_, t)| t.contains(s)), "{s}");
+    }
+    for (path, some) in HERE {
+        for s in *some {
+            assert!(
+                all.iter()
+                    .any(|(p, t)| p.starts_with(path) && t.contains(s)),
+                "{path}: {s}"
+            );
+        }
     }
 }
 
@@ -387,6 +492,36 @@ fn an_old_word_would_be_found() {
     assert!(old("Knellwake: a pair of bellows in a ring of fire", &[]).is_empty());
     let code = "// \"The bell\"\nlet a = ('\"', \"bell\", \"Ring the \\\"bell\\\"\");\n#[cfg(test)] \"The toll\"";
     assert_eq!(shown(code), ["Ring the \"bell\""]);
+    for text in [
+        "the GreatBell",
+        "nv_bell",
+        "Two bells",
+        "a belfry",
+        "it tolled",
+        "the last peal",
+        "OwnToll",
+        "Wide-Note",
+        "struck_nail",
+        "no bell",
+    ] {
+        assert!(!left("docs/X.md", text).is_empty(), "{text}");
+    }
+    for text in [
+        "Knellwake",
+        "knell-sim",
+        "KnellDemo",
+        "Bellowsman",
+        "his belly",
+        "labelled",
+        "the toll gate",
+        "No bells.",
+        "an appeal",
+        "campaign",
+        "company",
+    ] {
+        assert!(left("docs/X.md", text).is_empty(), "{text}");
+    }
+    assert_eq!(left("docs/X.md", "a \"toll\""), ["toll"]);
     // And the interface is really read.
     let all: Vec<_> = sources().into_iter().flat_map(|s| s.texts).collect();
     for s in ["Seven tables are bare. Bring a bowl.", "A feast!"] {

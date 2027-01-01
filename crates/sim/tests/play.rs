@@ -356,3 +356,105 @@ fn a_map_of_the_area() {
         }
     }
 }
+
+/// Wardens that version 0.1.2 has written: in the middle of the first act, and at the end of the second. (Never change them.)
+const OLD: [&str; 2] = [
+    include_str!("../../client/tests/saves/v5.json"),
+    include_str!("../../client/tests/saves/v5-act2-end.json"),
+];
+
+/// Goes on with an old warden, alone or with a friend who is new, until the second cup is taken. `from`: put back there, with all
+/// that came later undone. What was done stays done.
+fn goes_on(old: &str, from: Option<(&str, u8, &[&str])>, players: usize, seed: u64) {
+    let c = Content::game().unwrap();
+    let mut file: serde_json::Value = serde_json::from_str(old).unwrap();
+    let s = &mut file["save"];
+    if let Some((area, way, undone)) = from {
+        let of = |id: &serde_json::Value| &c.area(id.as_u64().unwrap() as u8).unwrap().def;
+        let here = &c.area_by_key(area).unwrap().def;
+        let order = |id: u8| c.areas.iter().position(|a| a.def.id == id).unwrap();
+        let before = |d: &AreaDef| order(d.id) < order(here.id);
+        // (By the names of today; in the file are those of then.)
+        let story = s["story"].as_object_mut().unwrap();
+        story.retain(|k, _| {
+            let now = name_now(k);
+            !now.contains(':') && !undone.iter().any(|u| now.starts_with(u))
+        });
+        s["quiet"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|q| before(of(&q[1])));
+        s["ways"]
+            .as_array_mut()
+            .unwrap()
+            .retain(|w| before(of(&w[0])));
+        (s["at"], s["tier"]) = (serde_json::json!([here.id, way]), 0.into());
+    }
+    let save = Save::read(&c, &s.to_string()).unwrap();
+    let had: Vec<_> = save.story.keys().cloned().collect();
+    println!("{} steps done, level {}:", had.len(), save.sheet.level);
+    let mut t = Table::with(c.clone(), seed);
+    t.world.begin(&save);
+    for i in 0..players {
+        t.join(["Ada", "Bryn"][i]);
+        let bot = &mut t.players[i].bot;
+        (bot.explore, bot.lapse) = (true, SKILLED);
+        bot.branch = Some([Branch::Blade, Branch::Bowl][i]);
+    }
+    t.players[0].hero = Hero::new(c.clone(), save, 3);
+    let (mut told, cup) = (0, "threshing_hill/cup");
+    let done = t.run(12_000.0, |t| {
+        let (p, story) = (&t.players[0], t.world.story());
+        for k in &had {
+            assert!(story.contains_key(k), "{k} is lost");
+        }
+        if p.mirror.area.area != told {
+            told = p.mirror.area.area;
+            println!(
+                "  {:5.0} s: {}, {} steps, level {}, {} falls",
+                t.time,
+                c.area(told).unwrap().def.key,
+                story.len(),
+                p.hero.save.sheet.level,
+                t.players.iter().map(|p| p.downs).sum::<u32>()
+            );
+        }
+        // (Whose own story has gaps before it, as a new friend's has, does not get it: docs/CAMPAIGN.md, "Friends".)
+        p.hero.save.story.contains_key(cup)
+    });
+    let falls: Vec<_> = t.players.iter().map(|p| p.downs).collect();
+    println!(
+        "{players} players: {:.0} s, falls {falls:?}, done {done}",
+        t.time
+    );
+    let p = &t.players[0];
+    let (at, steps) = (p.hero.pos, t.world.story());
+    assert!(done, "stuck at {at:?} in {told} with {steps:?}");
+}
+
+#[test]
+fn a_warden_of_an_older_version_plays_on_to_the_end() {
+    // From the almonry on, through both acts.
+    goes_on(OLD[0], None, 1, 61);
+    goes_on(OLD[0], None, 2, 62);
+    // In the court of the Wheelbearer, whose trestles are done and were called frames then: nobody asks for them again.
+    let second = [
+        "drove_road",
+        "mill_brook",
+        "orchards",
+        "rookery",
+        "root_cellar",
+        "hollow_elm",
+        "rowanfall",
+        "tithe_barn",
+        "threshing_hill",
+    ];
+    goes_on(OLD[1], Some(("high_table", 0, &second)), 1, 63);
+    // Before Old Harrow, without the last cup.
+    goes_on(
+        OLD[1],
+        Some(("threshing_hill", 0, &["threshing_hill/cup"])),
+        2,
+        64,
+    );
+}
