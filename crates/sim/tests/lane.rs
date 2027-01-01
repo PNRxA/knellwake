@@ -106,6 +106,11 @@ fn solid(c: &Content, key: &str, least: usize) {
                     p = g.slide(p, (m - p).unit() * step, r, 0);
                     assert!(!s.contains(p), "in the wall at {p:?}");
                 }
+                // (Something else was in the way: this is about the houses.)
+                let next = v2(p.x.clamp(lo.x, hi.x), p.z.clamp(lo.z, hi.z));
+                if p.dist(next) > r + 0.3 {
+                    continue;
+                }
                 // (Pressed into a corner, one still comes away.)
                 let was = p;
                 for _ in 0..150 {
