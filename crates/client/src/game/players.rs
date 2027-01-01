@@ -30,7 +30,7 @@ pub enum Who {
     Pad,
     /// Keyboard and mouse only.
     Desk,
-    /// Goes to the title in the worst moments, and comes back.
+    /// Goes to the title in the worst moments, and comes back. Lets itself be beaten once, as one of them is to lie on the ground.
     Quitter,
     /// Carries as much as there is room for, and wants more.
     Packrat,
@@ -139,8 +139,10 @@ pub struct Player {
     calm_again: f32,
     /// How often a screen was open and the world stood still.
     pauses: u32,
-    /// How often there was no room for a thing.
-    refused: u32,
+    /// Whether a rule has sold what was picked up.
+    sold: bool,
+    /// Has pressed everything there is, and plays like anybody else now.
+    mashed: bool,
 }
 
 /// Where the pointer goes to mean this place.
@@ -167,8 +169,21 @@ impl Player {
             was: None,
             calm_again: 0.0,
             pauses: 0,
-            refused: 0,
+            sold: false,
+            mashed: false,
         }
+    }
+
+    /// Whether whoever leaves an area now has seen it through. Who presses everything there is may walk out by the way they came,
+    /// or begin with another warden: that says nothing yet. Afterwards they have to be in a fight first. `hurt`: since then.
+    pub fn sees_through(&self, hurt: f32) -> bool {
+        self.who != Who::Masher && (!self.mashed || hurt > 0.0)
+    }
+
+    /// Wants to fall now. (Whoever plays well and has a flask does not.)
+    pub fn gives_in(&self) -> bool {
+        let had = |m: &str| self.moments.contains(&m);
+        self.who == Who::Quitter && had("fight") && had("things about") && !had("down")
     }
 
     /// Plays by buttons, not straight into the hero.
@@ -307,6 +322,7 @@ impl Player {
                 self.t = 121.0;
                 // From here on by keyboard and mouse.
                 self.who = Who::Desk;
+                self.mashed = true;
             }
             Who::Pad | Who::Desk => {
                 if let (Some(i), Screen::None) = (input, &g.screen) {
@@ -341,8 +357,9 @@ impl Player {
                     let known = r.began + g.stage.found as usize;
                     let gone = r.sold + g.stage.left as usize;
                     self.missing = known as i64 - gone as i64 - here as i64;
-                } else if g.stage.news.iter().any(|n| n.0.contains(" sold: ")) {
-                    self.refused += 1;
+                } else {
+                    // (Not by the news: they are on the screen and gone from the list before the next frame begins.)
+                    self.sold = g.sales.any();
                 }
             }
             _ => {}
@@ -418,6 +435,7 @@ impl Player {
         let new = now.iter().find(|n| n.1 && !self.moments.contains(&n.0));
         if let Some((name, _)) = new {
             self.moments.push(name);
+            godot::global::godot_print!("SMOKE: leaves for the title: {name}");
             let slot = r.slot as u32;
             let had = owned(g).ok_or("nobody there")?;
             g.act(super::Do::Go(Screen::Pause));
@@ -436,7 +454,7 @@ impl Player {
         match self.who {
             Who::Quitter => self.moments.len() >= 3,
             Who::Idler => self.pauses >= 5,
-            Who::Packrat => self.refused > 0,
+            Who::Packrat => self.sold,
             _ => true,
         }
     }
@@ -490,5 +508,33 @@ impl Player {
             return Err("down for ten seconds, and nothing happens".into());
         }
         Ok(())
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn whoever_mashes_the_keys_has_not_seen_an_area_through_by_leaving_it() {
+        let mut p = Player::new(Who::Masher, 5);
+        assert!(!p.sees_through(0.0) && !p.sees_through(30.0));
+        (p.who, p.mashed) = (Who::Desk, true);
+        assert!(!p.sees_through(0.0) && p.sees_through(30.0));
+        // For everybody else it is a fault if nothing has hurt: they are asked.
+        assert!(Player::new(Who::Desk, 5).sees_through(0.0));
+    }
+
+    #[test]
+    fn the_quitter_falls_after_the_first_two_moments_and_only_once() {
+        let mut p = Player::new(Who::Quitter, 5);
+        assert!(!p.gives_in());
+        p.moments = vec!["things about"];
+        assert!(!p.gives_in());
+        p.moments.push("fight");
+        assert!(p.gives_in() && !p.done());
+        p.moments.push("down");
+        assert!(!p.gives_in() && p.done());
+        assert!(!Player::new(Who::Good, 5).gives_in());
     }
 }

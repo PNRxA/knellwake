@@ -163,6 +163,11 @@ impl Sales {
         self.since += dt;
     }
 
+    /// Whether a rule has sold anything since the game was started.
+    pub fn any(&self) -> bool {
+        self.count > 0
+    }
+
     /// The line, its colour, and whether it is to be heard.
     pub fn sold(&mut self, name: String, color: u32, gold: u32) -> (String, u32, bool) {
         let more = self.count > 0 && self.since < Self::APART;
@@ -321,11 +326,13 @@ mod tests {
     #[test]
     fn what_is_sold_in_quick_succession_is_one_line() {
         let mut s = Sales::default();
+        assert!(!s.any());
         assert_eq!(
             s.sold("Mud Boots".into(), 7, 4),
             ("Mud Boots sold: 4 gold".into(), 7, true)
         );
         s.pass(0.2);
+        assert!(s.any());
         let (line, _, heard) = s.sold("Road Coat".into(), 7, 5);
         assert_eq!((line.as_str(), heard), ("2 things sold: 9 gold", false));
         assert_eq!(
