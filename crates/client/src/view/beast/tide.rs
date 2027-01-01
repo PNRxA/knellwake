@@ -658,7 +658,7 @@ impl Beast {
                 let a = PI * k;
                 v(
                     from * half * a.cos(),
-                    2.9 * rise * a.sin().powf(0.7) + 0.25 * (rise - 1.0),
+                    2.9 * rise * a.sin().max(0.0).powf(0.7) + 0.25 * (rise - 1.0),
                     over + 0.25 * (k * 9.0).sin(),
                 )
             };
