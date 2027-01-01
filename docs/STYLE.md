@@ -160,6 +160,8 @@ The real game with `--smoke=solo`, one player, one fight each, every step of 1/3
 
 Far (960 x 540), 38 s of Mother Rook, 1141 pictures: still at most 4.0 %, over 0.1 s 4.9 %, raw 7.7 %: flashes are as large as before, the picture is larger.
 
+The skills (`--crafts`, 18 of the 36, one fight in the Lych Lane each, 79 pictures of each): still at most 3.1 %, over 0.1 s 4.7 % (Half Moon), raw 4.1 % (Warden's Leap); more than 3 changes in a second on 1.5 % (Grave Salt).
+
 What is above a tenth over 0.1 s is a large warning that spreads over the floor, or a ring that runs outwards, once each time. The change of a map is not in the table: its fade is in `game/mod.rs`.
 Review scenes with `--soft`, raw: at most 9.7 % (nova, night), 9.5 % in the stubble; at dawn on open water 9.5 % (spouts), 8.3 % (breaker), 7.8 % at most for the other attacks of the Tidewife that were measured, under 3 % for her people.
 These were taken before the points above.

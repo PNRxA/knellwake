@@ -43,8 +43,10 @@ fn plan(z: Size) -> Plan {
         w if w > 600.0 => (32.0, 1.0, 10.0),
         _ => (24.0, 1.0, 0.0),
     };
-    let slots = 53.0 + air;
-    let pool = slots + cell + 23.0 + air;
+    // (The names of the buttons are not to touch the heading below them.)
+    let tight = if air == 0.0 { 4.0 } else { 0.0 };
+    let slots = 53.0 + air - tight;
+    let pool = slots + cell + 23.0 + air + tight;
     Plan {
         cell,
         zoom,
