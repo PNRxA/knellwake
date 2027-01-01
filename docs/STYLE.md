@@ -171,6 +171,31 @@ The Almonry, in the same way:
 | mean of 90 places all over the map | 72 + 41; 144 000 + 187 000 | 76 + 42; 151 000 + 164 000 |
 | the dearest of them | 362 000 + 483 000 triangles | 272 000 + 374 000 |
 
+The Gatehouse, in the same way, 28 places all over it (three candles lit on the frame):
+
+| | before: draws; triangles | now: draws; triangles |
+| --- | --- | --- |
+| 14,2, before the hearth | 58 + 52; 160 000 + 135 000 | 58 + 41; 87 000 + 65 000 |
+| 18,10, on the steps | 56 + 60; 129 000 + 155 000 | 55 + 52; 72 000 + 80 000 |
+| 15,22, by the well | 40 + 73; 106 000 + 178 000 | 50 + 75; 70 000 + 98 000 |
+| mean of all | 48 + 51; 111 000 + 127 000 | 48 + 46; 69 000 + 67 000 |
+| the dearest of them | 168 000 + 180 000 triangles | 94 000 + 98 000 |
+
+
+## Rooms built by hand (`tools/artgen/halls.py`)
+The insides of act 1. The Gatehouse is the first; Cloister and Scriptorium follow with the same tools.
+- **A room is a line in `ROOMS`**, and `area.py` then puts up that instead of bays: `pieces` (what stands round it), `open` (edges that get field stones and fences; where a door of the map is, nothing), `beams`, `swap` (what its things are made of),
+  `floors` (other floors within one), `ways`, `spots`, `candles`. The game's data know nothing of it: nobody, no step and no solid line moves, so saves do not either.
+- **Walls come in stretches, not in bays** (`Stretch`): five to nine metres as one mesh, out of `plaster`, `planks`, `masonry`, `window`, `shelf`, `joists`, `post`, `brace`, `plate`, bent as a whole by `settled`. Two that lean against each other are two houses that
+  were joined; no two are equally high. One draw call for three bays, and about half the triangles of the old ones.
+- What lies on the floor and never hides anybody (rugs, sacks of straw) is one mesh (`rags`): one draw call, not five.
+- What is cut off so that one sees in (`side`, `sill`) ends raggedly: posts sawn at any height, stones, a plate with a length missing. `front` is the same house from its yard: a low front and a roof of slabs, no higher than the floor behind it allows
+  (a metre of height covers 1.44 m).
+- **Beams** (`Beam`, names with `beam_`) are two parts of a `home`. They are thin, so they never cover "a good part" of anybody; they give way at a touch instead (`Veil::touches`), before whoever lives and before every rim of a warning, each half on its own.
+  Their posts stand on the walls, outside of the ground one walks on.
+- **Worn floors** (`worn` in the recipe of the ground, `view/painter.rs`): `walks` finds the shortest ways between the places named in `ways`, round everything solid; there stones and boards are paler and smoother, and nothing grows. Joints wander by up to a quarter of a
+  metre, one stone in nine has sunk in, one in seven is cracked, a board may have split. All of it in the painted square: no mesh, no draw call. A map without `worn` is painted to the pixel as before (`what_is_painted` prints a number for each map).
+- `crooked(of, seed)` makes of a thing that stood straight one that somebody without a plane has made. `tools/maps/gaps.py <map>` looks at a room against the last commit, and whether a wall or post stands further in than feet are stopped.
 
 ## Things that break (`tools/artgen/breakprops.py`, `view/breaks.rs`)
 What stands is one mesh below 1.45 m; struck, it leans; broken, one flat mesh lies in its place until the place begins anew, and 5 to 14 bits fly for a second or two (`Fx::toss`, never more than 110 in the air).

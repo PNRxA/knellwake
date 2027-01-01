@@ -89,13 +89,5 @@ def second_cup(m):        # one of the seven, half in the threshing floor where 
     k.add(ell((0,1.17,0),(.435,.012,.435),nu=18,nv=4),'gold',bias=-2.4); k.add(ell((-.05,1.18,0),(.37,.010,.39),nu=18,nv=4),'ink',bias=.5); k.add(ell((-.12,1.19,0),(.17,.006,.20),nu=12,nv=3),'plumcloth',bias=.2); lay(m,k,rz(58)@ry(20),(.46,.16,-.05),floor=-.04); r=RNG(2212)
     for _ in range(40): a=r.uniform(0,6.28); q=r.uniform(.25,.85); x,z=-.10+q*np.cos(a)*1.15,q*np.sin(a)*.8; b=a+r.normal(0,.9); m.add(tube([(x,.03,z),(x+.12*np.cos(b),.10,z+.12*np.sin(b)),(x+.26*np.cos(b),.02,z+.26*np.sin(b))],[.012,.014,.005],4),'straw' if r.random()<.7 else 'stubble',bias=r.uniform(-.6,1.2))
     [m.add(ell((-.15+r.normal(0,.35),.02,r.normal(0,.22)),(r.uniform(.08,.16),r.uniform(.04,.09),r.uniform(.06,.12)),nu=8,nv=5),'earth',bias=r.uniform(-.4,.9)) for _ in range(9)]
-def kitchen_far(m):       # what one sees from the window: the abbot's kitchen in the rain, eight sides and one great chimney, and no smoke
-    o=[(np.sin(PI/8+k*PI/4),np.cos(PI/8+k*PI/4)) for k in range(8)]
-    def ring8(R0,y0,R1,y1,ramp,b):
-        for k in range(8): (a,c),(d,e)=o[k],o[(k+1)%8]; m.add((A([(a*R0,y0,c*R0),(d*R0,y0,e*R0),(d*R1,y1,e*R1),(a*R1,y1,c*R1)]),A([[0,1,2],[0,2,3]])),ramp,bias=b+.5*(a+d)*-.5,flat=True)
-    ring8(3.5,0,3.4,4.6,'blueblack',-1.3); ring8(3.75,4.6,1.25,8.6,'blueblack',-.6); ring8(1.25,8.6,1.15,10.4,'blueblack',-1.2); ring8(1.45,10.4,.2,12.3,'blueblack',-.5)
-    [m.add(box((3.5*a,3.0,3.5*c),(.34,3.0,.34),(0,45,0),bev=.05),'blueblack',bias=-.9) for a,c in o if c>-.5]; [m.add(box((1.24*a,9.5,1.24*c),(.13,.62,.10)),'ink',bias=0) for a,c in ((0,1),(.7,.7),(-.7,.7))]
-    for a in (-.9,0,.9): m.add(slab([(-.32,1.3),(.32,1.3),(.32,2.9),(0,3.5),(-.32,2.9)],.05,(3.25*np.sin(a),0,3.28*np.cos(a)),(0,np.degrees(a),0)),'ink',bias=0,flat=True)
-    m.add(tube([(0,12.3,0),(0,13.0,0)],[.07,.05],5),'iron',bias=.4); m.add(box((3.9,1.6,-.6),(1.6,1.6,1.4),bev=.02),'blueblack',bias=-1.5); r=RNG(1350); [m.add(ell((-4.6+.62*i,.35,3.6+r.normal(0,.2)),(r.uniform(.5,.8),r.uniform(.6,1.2),.5),nu=9,nv=6),'moss',bias=-2.2) for i in range(16)]        # a hedge before it
 if __name__=='__main__':
-    for n,b in dict(wayside_table=wayside_table,trestle=trestle,trestle_laid=trestle_laid,great_spit=great_spit,dry_cup=dry_cup,crock_broken=crock_broken,bowls_tied=bowls_tied,second_cup=second_cup,kitchen_far=kitchen_far).items(): weapon(n,b)
+    for n,b in dict(wayside_table=wayside_table,trestle=trestle,trestle_laid=trestle_laid,great_spit=great_spit,dry_cup=dry_cup,crock_broken=crock_broken,bowls_tied=bowls_tied,second_cup=second_cup).items(): weapon(n,b)

@@ -132,11 +132,11 @@ def runner(m):            # a long mat of rags, 4.6 m
     r=np.random.default_rng(940); C=['wicker','red','sack','capeb','wicker','plumcloth','red','sack','must','capeb']
     for k in range(46): x=-2.25+.10*k; m.add(box((x,.012,r.normal(0,.012)),(.050,.012,.72)),C[(k//2+k//7)%10],bias=r.uniform(-1.0,-.1))
     [m.add(box((q*2.36,.010,-.68+.085*k),(.05,.008,.012)),'sack',bias=.6) for q in (1,-1) for k in range(17)]
-def toys(m):              # a horse, a cart, three knights and a bell; somebody has been called away to eat
+def toys(m):              # a horse, a cart, three knights and a bowl as small as theirs; somebody has been called away to eat
     m.add(box((0,.13,0),(.10,.045,.035),(0,30,0),bev=.2),'wood',bias=1.8); m.add(box((.07,.20,-.05),(.030,.055,.024),(0,30,20),bev=.2),'wood',bias=1.8); [m.add(tube([(x,.0,z),(x*.9,.11,z*.9)],[.012]*2,4),'wood',bias=1.) for x,z in ((.08,-.02),(.05,-.07),(-.05,.06),(-.08,.02))]
     m.add(box((-.34,.09,.10),(.10,.035,.065),(0,-20,0),bev=.1),'red',bias=.4); [m.add(tube([(-.34+dx,.05,.10+dz-.01),(-.34+dx,.05,.10+dz+.01)],[.045]*2,9),'wood',bias=1.4) for dx in (-.07,.07) for dz in (-.08,.08)]
     for x,z,c in ((.30,.14,'capeb'),(.40,.02,'red'),(.36,-.16,'gold')): m.add(tube([(x,0,z),(x,.10,z)],[.032,.022],7),c,bias=.6); m.add(ell((x,.125,z),(.022,.026,.022),nu=7,nv=5),'wax',bias=.6)
-    m.add(tube([(.05,0,.26),(.05,.05,.26),(.05,.075,.26)],[.050,.032,.012],9),'gold',bias=.8)
+    m.add(tube([(.05,0,.26),(.05,.02,.26),(.05,.05,.26)],[.028,.046,.054],9),'wood',bias=1.6); m.add(ell((.05,.05,.26),(.044,.004,.044),nu=8,nv=3),'ink')
 if __name__=='__main__':
     M=dict(inn_wall=lambda m:inn_wall(m,0),inn_window=lambda m:inn_wall(m,1),inn_shelf=lambda m:inn_wall(m,2),inn_pegs=lambda m:inn_wall(m,3),inn_side=inn_side,inn_rail=inn_rail)
     P=dict(hearth=hearth,table=table,bench=bench,stool=stool,bunk=bunk,anvil=anvil,workbench=workbench,rug=rug,trestle_table=table,table_alms=table_alms,table_linen=table_linen,pallet=bunk,kettle=kettle_stool,woodpile=woodpile,herbs=herbs,trapdoor=trapdoor,manger=manger,kettle_stool=kettle_stool,

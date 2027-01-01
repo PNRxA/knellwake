@@ -48,7 +48,7 @@ def finish(v,extra):
     geo['props']=v.get('every') or geo.get('props',[]); lay_out(A,geo,name,place,lights,wicks,extra)
     for p in place+extra.get('breaks',[]):        # no two tables next to each other laid alike
         if p[0]=='trestle_table': p[0]=('trestle_table','table_alms','table_linen')[int(p[1]*.27+p[2]*.13)%3]
-        if name=='almonry': p[0]=dict(table_alms='oh_bare',bowls_tied='oh_bowls').get(p[0],p[0])      # nothing is left to be given out
+        if name=='almonry': p[0]=dict(table_alms='oh_bare',trestle_table='gh_table',bread_basket='gh_basket',bowls_tied='oh_bowls').get(p[0],p[0])      # nothing is left to be given out
     desc=dict(name=name,title=A.get('title',name),rect=[float(X0),float(Z0),WX,WZ],moon=MOON,look=A.get('look',{}),weather=A.get('weather',{}),place=place,lights=lights,wicks=wicks,walk=[p.tolist() for p in walk],props=[[p['mesh'],*p['at'],p.get('yaw',0),p.get('scale',1)] for p in geo.get('props',[])],straw=[i for i,g in enumerate(geo.get('gates',[])) if g['key']=='straw_wall'],bank=next(([round((g['wall'][0]+g['wall'][2])/2,2),round(abs(g['wall'][2]-g['wall'][0])/2,2),g['wall'][1],3.2] for g in geo.get('gates',[]) if g['key']=='to_sea'),[0,0,0,0]),gates=[g['wall'] for g in geo.get('gates',[])],dry=[c['rect'] for c in A.get('courts',[]) if c.get('north')=='inn'],walls=[[*map(lambda v:round(float(v),3),(*a,*b))] for a,b,_ in runs],spawns=A.get('spawns',geo.get('spawns',[])),**extra)
     json.dump(desc,open(out+'area.json','w')); print(name,W,'x',H,'px',len(place),'modules',len(lights),'lights',len(wicks),'wicks',{f:os.path.getsize(out+f)//1024 for f in os.listdir(out)})
 def build(path,given=None):
@@ -124,7 +124,9 @@ def build(path,given=None):
             m_=('elm_in_low' if np.cos(a)<-.25 else 'elm_in_b' if i%4==1 else 'elm_in'); put(m_,x,z,round(float(-np.degrees(a)),1),1,1,1,0 if m_=='elm_in_low' else 2.4)
             if m_=='elm_in_b': lights.append(dict(p=[round(9+7.7*np.sin(a),2),1.2,round(8-7.6*np.cos(a),2)],r=2.3,s=2.4,k=1,cast=0,flick=1))
         [put('elm_in_low',x,16.8,90) for x in(6.5,11.5)]
-    for a,b,n in ([] if wide or name=='hollow_elm' else runs):
+    import halls; room=halls.ROOMS.get(name)
+    if room: halls.put_up(name,geo,runs,put,cluster)      # a room built by hand: crooked walls in long stretches, no bays
+    for a,b,n in ([] if wide or room or name=='hollow_elm' else runs):
         c=(a+b)/2; L=np.hypot(*(b-a)); cc=court(*(c-n*.5)); r=np.random.default_rng(int(abs(a[0]*13+a[1]*7+b[0]))+5)
         if n[1]<-.8:      # north
             xa,xb=sorted((a[0],b[0])); z=c[1]; far=at(sd,np.linspace(xa+.2,xb-.2,9),np.full(9,z-3.0)).max()>0 or at(sd,np.linspace(xa+.2,xb-.2,9),np.full(9,z-1.6)).max()>0
@@ -188,7 +190,11 @@ def build(path,given=None):
         else: lights.append({**dict(k=1,cast=0,flick=0),**l})
     if wide: import openland; return finish(locals(),openland.build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster))
     # the floor, moonlight and fog are painted in the game, from this (view/painter.rs)
-    f=A.get('fog',{}); return finish(locals(),dict(ground=dict(seed=dice(name),courts=[dict(rect=c['rect'],floor=c.get('floor','slab')) for c in courts],features=A.get('features',{}),wetness=A.get('wetness',.05),windows=[dict(x=w['x'],z=w['z'],n=w.get('n',3),w=w.get('w',1.36),h=w.get('h',4.5)) for w in A.get('windows',[])],fog=dict(inner=f.get('inner',3.2),outer=f.get('outer',.2),amount=f.get('amount',1.)))))
+    f=A.get('fog',{}); more={}
+    if room:
+        more=dict(homes=[list(b) for b in room['beams']]); courts=[dict(rect=list(r),floor=f) for r,f in room.get('floors',())]+courts
+        halls.swap(name,place)
+    return finish(locals(),dict(**more,ground=dict(seed=dice(name),courts=[dict(rect=c['rect'],floor=c.get('floor','slab')) for c in courts],features=A.get('features',{}),wetness=A.get('wetness',.05),**(dict(worn=halls.worn(name,geo)) if room else {}),windows=[dict(x=w['x'],z=w['z'],n=w.get('n',3),w=w.get('w',1.36),h=w.get('h',4.5)) for w in A.get('windows',[])],fog=dict(inner=f.get('inner',3.2),outer=f.get('outer',.2),amount=f.get('amount',1.)))))
 if __name__=='__main__':
     S_=HERE+'../../godot/assets/areas/'
     for f in (sys.argv[1:] or sorted(os.listdir(S_))):

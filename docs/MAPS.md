@@ -113,7 +113,7 @@ Written by `tools/maps/<act>.py`, which is shorter to work with. Around their ow
 ## Recipes: `godot/recipes/<map>.json`
 
 `courts` in their order: first the main way, then branches (`from`). Each has `tags` or a `piece`, `after` (its way in is shut until these are cleared), `fire`, `event`, `hazards`, `new` (what there is besides a fight) and a `group`: `waves` as in an area, but instead of `at` a
-`place` as seen by whoever comes in: `middle`, `far`, `left`, `right`, `near`, `behind`. `ways`: exits to other maps. `secs`: how long a bot alone may take. `tide`, `art`, `passage`: into the files as they are.
+`place` as seen by whoever comes in: `middle`, `far`, `left`, `right`, `near`, `behind`. `ways`: exits to other maps. `moved`: [from, to] of a find that chance has put where nobody gets to (it keeps its number). `secs`: how long a bot alone may take. `tide`, `art`, `passage`: into the files as they are.
 
 The looks get a list `pieces`: which piece lies where (`at`, `mirrored`), so that something can be hung on a piece by its name.
 
