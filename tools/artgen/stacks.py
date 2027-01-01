@@ -136,7 +136,7 @@ def stand_(s,u0,bays,tone=0.):
 def sc_notes():      # everything that is overdue
     W,H=5.2,2.75; s=Stretch('sc_notes',W,H,2023,-.035,.18,-.01); clay(s,0,W,[(4.5,2.1,.34,.26),(.5,1.1,.28,.3)],.5); pinned(s,1.2,3.3,1.15,2.2,13); sums(s.m,3.75,1.45,2024); frame(s,(.05,.9,3.55,W-.05),((4.9,.7,3.7,2.2),)); s.shelf(2.3,.92,1.5,((-.5,'bowl'),(-.2,'bowl'),(.15,'over'),(.5,'bowl')),.03); return s
 def sc_door():       # where the brothers went up to bed; shut with a beam, and with shelves moved half before it
-    W,H=4.6,2.70; s=Stretch('sc_door',W,H,2039,.045,.12,.02); clay(s,0,W,[(.6,1.9,.3,.34)],.45); raw(s.m,[(1.0,0,.02),(2.1,0,.02),(2.1,1.72,.02),(1.0,1.72,.02)],[[0,1,2],[0,2,3]],'ink',1,(0,0,1)); door(s.m,(0,0,.08),(1,0,0),1.55,.92,1.62,2040,bar=True,step=False); stand_(s,2.75,[(1.8,2.2,'bare')]); frame(s,(.05,2.45,W-.05),((.25,.7,.85,2.0),)); sums(s.m,2.18,1.5,2041,n=5); return s
+    W,H=4.6,2.70; s=Stretch('sc_door',W,H,2039,.045,.12,.02); clay(s,0,2.78,[(.6,1.9,.3,.34)],.45); door(s.m,(0,0,.08),(1,0,0),1.55,.92,1.62,2040,bar=True,step=False); stand_(s,2.75,[(1.8,2.2,'bare')]); frame(s,(.05,2.45,W-.05),((.25,.7,.85,2.0),)); sums(s.m,2.18,1.5,2041,n=5); return s
 def sc_nook():       # a niche in the wall: candles that have run down over the stones for a hundred years, and a bowl before them
     W,H=4.4,2.60; s=Stretch('sc_nook',W,H,2053,-.04,.14,.0); clay(s,0,W,[(3.7,1.0,.36,.3)],.55); x=1.7; raw(s.m,[(x-.62,.60,.035),(x+.62,.60,.035),(x+.58,1.45,.035),(x,1.80,.035),(x-.58,1.45,.035)],[[0,1,2],[0,2,3],[0,3,4]],'ink',1.3,(0,0,1)); cloisters.ring(s.m,x,.58,1.15,.60,2054,z=.08,tone=.2); timber(s.m,(x-.80,.60,.16),(x+.80,.58,.16),.15,.36,(0,0,1),1.2,r=s.r); wax(s.m,(x-.12,.67,.18),s.r,8,.17); bowl(s.m,(x+.42,.67,.22),.11,s.r)
     for k,h in((-.5,.30),(-.25,.48),(.02,.36),(.2,.22)): s.m.add(tube([(x+k,.60,.34),(x+k+.02,.60-h*.6,.35),(x+k,.60-h,.35)],[.045,.030,.012],5),'wax',bias=-.3)
@@ -541,7 +541,7 @@ def strew(A_,geo,place,lights,put,walkm,step=14.,seed=83):      # no picture of 
             for _ in range(24):
                 x,z=x_+r.uniform(-2.6,2.6),z_+r.uniform(-2.,2.)
                 if walkm(x,z)<1.7 or any(np.hypot(x-a,(z-b)*1.15)<c+1.1 for a,b,c in things): continue
-                of=[k for k in LIE if all(np.hypot(x-a,z-b)>(46 if k!='sc_trail' else 38) for q,a,b in lain if q==k)]
+                laid=near(A_,x,z,'reading_garden')<15 or near(A_,x,z,'burnt_stacks')<17; of=[k for k in LIE if not(laid and k in('sc_gap','sc_tally')) and all(np.hypot(x-a,z-b)>(46 if k!='sc_trail' else 38) for q,a,b in lain if q==k)]
                 if not of: break
                 k=of[n%len(of)]; n+=1; put(k,x,z,int(r.integers(-25,26))+(180 if k in('sc_trail','sc_gap') and r.random()<.5 else 0)); lain.append((k,x,z)); things.append((x,z,3.4)); break
     print(len(lain),'things on bare boards')
