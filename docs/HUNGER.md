@@ -1,6 +1,6 @@
 # Hunger instead of bells: the words (decided: the column "New")
 
-**Done: slices 1 and 2** of the order below: the attack, its words and its code, and the names that are saved. The rest still speaks of bells. The name of the game, its ids, file names and launcher entry stay.
+**Done: slices 1 to 3** of the order below: the attack, the names that are saved, and the words of acts 1 and 2, of what all acts share, of the interface, README and PLAYING. Models, icons, sounds, act 3 and the plans still speak of bells. The name of the game, its ids, file names and launcher entry stay.
 
 ## The story
 Every evening supper was laid for the dead of Orrow Vale, at seven tables, each with one cup that was filled and never drunk by the living. The dead lay still. One winter night the
@@ -170,7 +170,9 @@ Lines that show the tone (about 45 are to be written; these are samples):
 
 * Act 3 keeps `bell_chapel` and its `ring` until slice 6: then they come into the same table, and `SAVE_VERSION` goes up again.
 * An area's pictures take their dice from its name. `dice` in `tools/artgen/kit.py` gives `high_table` the old ones, so nothing in it stands elsewhere.
-* Things, affixes, relics, nodes and the last tier keep their keys until their names change (slice 3): they are saved by number.
+* Things, affixes, relics, nodes and the last tier are saved by number, so nothing had to go over (slice 3). Their keys, and the icons of that name: nodes `ringing_steel`, `wide_note`, `struck_nail`,
+  `echo`, `standing_wave`, `open_throat`, `eighth_bell` (also the tier) are `wet_steel`, `wide_pour`, `loaded_nail`, `second_helping`, `full_belly`, `deep_bowl`, `eighth_cup`; rarity `ringing` is `brimming`;
+  affix `ringers` is `ladles`; things `bell_founder_sword`, `ringer_gloves`, `clapper_charm`, `first_clapper`, `twice_rung_sword` are `carver_sword`, `baker_gloves`, `cup_charm`, `first_cup`, `twice_ground_sword`.
 * Raw recordings are not in git. Whoever has them renames `music/belfry_*` to `music/high_table_*` before `build.py` is run again.
 
 ## What has to be made anew
@@ -186,12 +188,14 @@ Lines that show the tone (about 45 are to be written; these are samples):
 1. **Done.** **The attack**: this draft made good (own sounds, chimes as small splashes, `--soft` measured, small Pourings of friends quieter); words in code from `toll`, `peal`, `bell` to `pour`, `feast`, `bowl`. Protocol up.
 2. **Done.** **Saved names**: the table old -> new and its test, *before* any key in the data changes. Then the keys of areas, events and texts.
    Open, for slice 4 or 5: two Feasts over each other are still many pale lines at once (one crest less each, or paler inside); the sound of a full bowl has to be as clear as the bell was.
-3. **Words of acts 1 and 2 and the interface**: texts, tree, things, foes, README, PLAYING.
+3. **Done.** **Words of acts 1 and 2 and the interface**: texts, tree, things, foes, README, PLAYING.
+   Still under old names, for 4 and 5: the icons drawn with a bell in them (`bell`, and those of the nodes and things above), `nv_bell` in the novice's hand, sounds `bell/*`, `elite/bell_*`, `event/mute_peal`, `step/clapper_*`,
+   `step/two_bells`. No line that is spoken aloud was ever recorded, so none has to be recorded anew.
 4. **Models and icons of acts 1 and 2**, with the maps they stand in (cloister, high table, lych lane).
 5. **Sounds** (8 recordings, about 65 built), then the listening.
 6. **Act 3**: main and both branches, words, 3 models, the Tidewife's head. The two branches are brought up to date first.
 7. **Plans**: CAMPAIGN, CONTENT, DESIGN, AUDIO, ASSETS, for acts 4 to 7; cover, launcher, film.
-8. **The test that looks for old words** (all of git but names, `bellows`, toll as money), and a whole run through acts 1 and 2 with an old warden, alone and as two.
+8. **The test that looks for old words** (`crates/sim/tests/old_words.rs`: so far what slice 3 covers; to be widened to all of git but names, `bellows`, toll as money), and a whole run through acts 1 and 2 with an old warden, alone and as two.
 
 Slices 1 to 3 are about half of the work; 4 and 5 a third.
 

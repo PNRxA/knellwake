@@ -28,7 +28,7 @@ A sketch, to be looked at by the owner before it is built (the words may all cha
 Order: a picture and a few seconds of the new attack, and the words, shown first. Then texts and names, models and icons, sounds and music (credits are there), then the houses in the
 new theme. Before new houses and new texts, so that nothing is made twice. Saved wardens, their steps and things go on. At the end a test looks for the old words, the name apart.
 
-Done: the attack (Pouring and Feast) and the names that are saved (docs/HUNGER.md, slices 1 and 2). Next: slice 3, the words of acts 1 and 2. New recordings for the attack: docs/AUDIO.md, "Wanted".
+Done: the attack (Pouring and Feast), the names that are saved, and the words of acts 1 and 2 and the interface (docs/HUNGER.md, slices 1 to 3). Next: slice 4, models and icons. New recordings for the attack: docs/AUDIO.md, "Wanted".
 The tapes of `sight` have to be recorded anew (they are of protocol 6, now it is 14).
 
 ## Faults, first: done

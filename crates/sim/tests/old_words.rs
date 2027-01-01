@@ -179,6 +179,7 @@ fn sources() -> Vec<Source> {
         for (dir, names) in [
             ("data", &["key", "name", "line"][..]),
             ("recipes", &["name", "line"]),
+            ("assets/areas", &["title"]),,
         ] {
             let path = format!("godot/{dir}/{}.json", a.def.key);
             if root().join(&path).exists() {
