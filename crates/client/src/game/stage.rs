@@ -462,6 +462,9 @@ impl Stage {
                     self.hear("hero/proj_impact", 1.0, at);
                 }
             }
+            Out::Smashed { thing, left, dir } => {
+                self.smashes(view, hero, me, (*thing, *left, *dir));
+            }
             Out::Hurt { amount } => {
                 let heavy = *amount > hero.stats.hp * 0.12;
                 let dir = -Vector3::new(hero.face.cos(), 0.0, hero.face.sin());
@@ -580,6 +583,7 @@ impl Stage {
             }
             ServerMsg::Wake { .. } => {
                 self.clear(view, false);
+                view.mend();
                 self.enter(view, hero);
                 hud.banner = Some((
                     "You wake".into(),
@@ -851,6 +855,7 @@ impl Stage {
                 }
                 self.hear("world/gold", 1.0, Some(v3(p)));
             }
+            ServerMsg::Broth { pos, .. } => self.trickles(view, hud, (*pos).into(), numbers),
             ServerMsg::No(why) => {
                 let s = match why {
                     knell_protocol::No::Fighting => "Not while enemies are near",
@@ -909,6 +914,7 @@ impl Stage {
         self.sync_foes(view, c, hero, m, dt);
         self.sync_threats(view, c, m, still);
         self.sync_shots(view, c, hero, m, dt, still);
+        self.sync_breaks(view, c, hero, m);
         self.sync_ground(view, c, hero, m, dt, still);
         self.sync_friends(view, c, m, dt);
         self.sync_water(view, c, m);
@@ -1761,7 +1767,7 @@ impl Stage {
         for b in &mut self.bolts {
             b.pos += b.dir * (19.0 * dt);
             b.left -= 19.0 * dt;
-            let wall = ground.is_some_and(|g| g.clearance(b.pos, m.area.open) < 0.0);
+            let wall = ground.is_some_and(|g| g.clearance(b.pos, m.open()) < 0.0);
             if wall {
                 b.left = 0.0;
             }
@@ -1848,6 +1854,12 @@ impl Stage {
                 let id = 20_000
                     + (key.1.unsigned_abs() * 131 + key.2.unsigned_abs() * 7 + z.at) % 10_000;
                 burn(view, id, p, radius, false, still);
+                if matches!(z.kind, ZoneKind::Thing(_)) {
+                    // (Spilled oil and hay: real flames, which come and go down quickly but not at once.)
+                    let over = f32::from(z.life) / 1000.0 + left;
+                    let k = (-left / 0.3).min(over / 0.5).clamp(0.0, 1.0);
+                    view.fx.blaze(v3(p), radius * 0.6, 1.0 * k, 12, 0.4);
+                }
             }
         }
         self.zones.retain(|k| on.contains(k));

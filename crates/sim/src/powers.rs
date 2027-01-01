@@ -323,6 +323,8 @@ impl Hero {
                     ..
                 } => {
                     out.push(Out::Burst { at: p.at, radius });
+                    let near = |q: V2, r: f32| q.dist(p.at) < radius + r * 0.5;
+                    self.bursts(m, stagger, false, p.at, near, out);
                     for (id, f) in m.foes.iter().filter(|f| f.1.can_be_hit()) {
                         let r = c.foe(f.snap.kind).map_or(0.4, |d| d.radius);
                         let off = f.pos - p.at;

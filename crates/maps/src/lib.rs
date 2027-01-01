@@ -4,6 +4,7 @@
 //! What comes out are ordinary files: the ground for the game (`godot/data`), the looks for the
 //! builder of pictures (`godot/assets/areas`). docs/MAPS.md describes pieces and recipes.
 
+pub mod breaks;
 pub mod check;
 pub mod draw;
 pub mod join;

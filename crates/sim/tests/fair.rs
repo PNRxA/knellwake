@@ -105,7 +105,7 @@ fn dance(
     let yard = Yard {
         hero: &c.hero,
         ground,
-        open: 0,
+        open: 0.into(),
         react: 0.0,
     };
     let end = t.time + secs;

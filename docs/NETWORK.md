@@ -55,11 +55,13 @@ are remembered. **Pause**: do not call `update`; only while `session.state() == 
 | Beat | the telegraph of `downbeat`, `voices` (1.125 s) and `fermata` (2.0 s) lands on the beat, within 35 ms; beats are where the time of the world divides by 3000 ms. `Cancel` for him: that beat is silent. `Cracked` for him: a Toll has broken it, 6 s of silence |
 | A rope | `ClientMsg::Tied { enemy, on }` (the hero says by itself that it was caught, or has cut it), `ServerMsg::Tied { player, enemy, on }`: `mirror.ties` |
 | The Reeve's scales | `ClientMsg::Tithe { enemy }` (the hero says by itself that it was struck), `ServerMsg::Scales { enemy, full }` (0 to 4: `mirror.scales`), `ServerMsg::Spill { at, enemy }`: everything comes back, and more. What he has taken is `save.weighed` until then, and comes back in any case when one leaves |
+| Things that break | `area.things` (in the order of the props), `mirror.broken` and `mirror.took(i)`: what is broken, and how many blows others have taken. `mirror.broke`: what has happened in this frame, with the direction. For one's own blows and dodges `Out::Smashed` comes at once; the same word of the world later changes nothing. **What is in the way**: `hero.ways(&mirror)` for the own hero (what we have just broken ourselves is gone already), `mirror.open()` for all else; both go where a plain number for the gates went before (`Ground::clearance` and the like) |
 | Being helped up | `ServerMsg::Lifting { player, part }`, ten times a second while it changes: `mirror.lifts` (0 to 1), for friends and for oneself. `ClientMsg::Lift` is gone: `HeroAct::Help` in one's state is enough, the world counts |
 | Wind | The `face` of any Weathercock (kind 54) is where the wind blows to: all of them look the same way. Cloth and straw in the picture should follow it. It turns by a quarter when `crow` lands |
 | From post to post | `Act::Hopping`, 0.55 s; `pos` goes along, the height of the jump is the picture's |
 | Quarrel | `ServerMsg::Quarrel { at, by, enemy }`, 0.4 s ahead, after a Toll into the beat: `by` turns to `enemy` and strikes it, the blow lands at `at` (then `enemy` staggers and loses 35 % of its health). Their `act` is `Stagger` all the while: the figure should play the blow instead until `at`. Each is struck once; `by` already faces the right way in the snapshots |
 | Nets | `mirror.nets(&content)`: from where to where |
+| Burning oil and hay | a danger with `ZoneKind::Thing(i)`: announced until `at + windup`, then burning, as all others |
 | Roots | An enemy (`foe` in `roots`) and a bit in `area.open`, after those of the gates. `Act::Rise`: it is growing, the way is still open |
 | Events | `mirror.events`: state, and how full each point is (0 to 1), in the order of the content |
 | Things to find | `area.def.finds`, and `mirror.found`: indices of those that are open, broken or taken. `ServerMsg::Found { by, done }` when it happens; what is in it comes as `Loot` and `Gold` |
@@ -174,6 +176,12 @@ Each trade has a name for ever (`DealId`: the mark of the host's save and a numb
 A world without a host among its players (the dedicated server) judges from memory: if it ends in just that moment only the other one of the two knows.
 
 **What the world looks at**: no more than 24 things and 999,999,999 gold on a side (types and `MOST_GOLD`), every thing known to this version, with affixes that exist, each once (`trade::known`). It does not see the bags: whether somebody has what they lay out is found out when it is put aside, by their own game. There are no broken numbers on the wire, since there are no fractions.
+
+### What is broken
+
+The world counts the blows and is always right. `ClientMsg::Smash { area, thing, blows, dir }` says what a player has struck, `ServerMsg::Broke { at, thing, by, dir, left }` tells everybody in the area (at most 13 bytes, once for each blow). Whoever comes into
+an area hears `Rubble` first: one bit for each broken thing, at most 32 bytes, and those that have taken blows. As nothing ever becomes whole but when the place begins anew (`Wake`, `Enter`, `Welcome`), the own hero may go through what they have broken
+before the world has answered. A guest who loses the world goes on with what was broken (`World::keep_broken`). `Broth` is a sip out of one of them, for one player alone.
 
 ## Below it
 

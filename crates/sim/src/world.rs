@@ -489,6 +489,12 @@ impl World {
         }
     }
 
+    /// What was broken where the world goes on. After `go_on`.
+    pub fn keep_broken(&mut self, broken: crate::breaks::Broken) {
+        let (c, start) = (self.content.clone(), self.start);
+        self.run(start).wreck(&c, broken);
+    }
+
     pub fn story(&self) -> &BTreeMap<String, u8> {
         &self.story
     }
@@ -572,7 +578,7 @@ impl World {
     /// A place near `at` for the player in this seat, so that not all stand in one heap.
     fn beside(&self, area: usize, at: V2, seat: usize) -> V2 {
         let c = &self.content;
-        let open = self.runs.get(&area).map_or(0, |r| r.open);
+        let open = self.runs.get(&area).map_or(0.into(), |r| r.open);
         let off = V2::from_angle(seat as f32 * 2.4) * if seat == 0 { 0.0 } else { 1.3 };
         let g = &c.areas[area].ground;
         let p = g.free(at + off, c.hero.radius + 0.1, open);
@@ -640,6 +646,7 @@ impl World {
             let done = (0..128u8).filter(|i| run.found >> i & 1 == 1).collect();
             all.push(ServerMsg::Found { by: None, done });
         }
+        all.extend(run.rubble_msg());
         for (at, cells) in since {
             for some in cells.chunks(96) {
                 all.push(ServerMsg::Fire {
@@ -816,6 +823,25 @@ impl World {
                 }
                 self.collect(area);
             }
+            ClientMsg::Smash {
+                area: there,
+                thing,
+                blows,
+                dir,
+            } => {
+                let s = crate::breaks::Smash {
+                    blows: blows.min(2),
+                    dir: dir.into(),
+                    by: Some(seat),
+                };
+                if there == c.areas[area].def.id
+                    && let Some(run) = self.runs.get_mut(&area)
+                    && run.within_reach(c, thing, here)
+                {
+                    run.smash(c, at, thing, s);
+                }
+                self.collect(area);
+            }
             ClientMsg::Tithe { enemy } => {
                 if let Some(run) = self.runs.get_mut(&area) {
                     run.tithe(c, enemy);
@@ -898,6 +924,7 @@ impl World {
                 if let Some(run) = self.runs.get_mut(&area) {
                     run.ignite(&c.areas[area], at, pos.into(), 1.0);
                     run.spark(pos.into());
+                    run.kindle(c, at, pos.into(), 1.0);
                 }
                 self.collect(area);
             }
@@ -1161,6 +1188,40 @@ impl World {
         }
     }
 
+    /// A thing is broken: what was in it, for each who is here their own.
+    fn spills(&mut self, area: usize, thing: u8) {
+        let c = self.content.clone();
+        let place = &c.areas[area];
+        let Some(def) = c.breaks_as(place, thing).filter(|d| d.holds > 0.0) else {
+            return;
+        };
+        let at = place.things[usize::from(thing)].body.middle();
+        let level = self.runs.get(&area).map_or(1, |r| r.level);
+        let (b, luck) = (&c.breaks, c.growth.tiers[self.tier].luck);
+        let mut all = Vec::new();
+        for p in self.seats.iter_mut().flatten().filter(|p| p.area == area) {
+            let id = p.info.id;
+            if p.luck.unit() < b.gold.chance * def.holds {
+                let amount = b.gold.amount * p.luck.range(0.6, 1.4) * f32::from(level).sqrt();
+                let (pos, amount) = (at.into(), amount.round().max(1.0) as u16);
+                all.push((id, ServerMsg::Gold { pos, amount }));
+            }
+            if p.luck.unit() < b.broth.chance * def.holds {
+                let part = p.luck.range(b.broth.part[0], b.broth.part[1]);
+                let (pos, part) = (at.into(), (part * 255.0).round() as u8);
+                all.push((id, ServerMsg::Broth { pos, part }));
+            }
+            let much = (b.thing * def.holds, luck);
+            for item in loot::drops(&c.loot, much, level, &mut p.luck) {
+                let (pos, gift) = (p.luck.around(at, 0.8).into(), false);
+                all.push((id, ServerMsg::Loot { pos, item, gift }));
+            }
+        }
+        for (to, m) in all {
+            self.tell(to, m);
+        }
+    }
+
     /// Passes on what has happened in an area, and shares out what the dead leave.
     fn collect(&mut self, area: usize) {
         let Some(run) = self.runs.get_mut(&area) else {
@@ -1171,6 +1232,7 @@ impl World {
         let chosen = std::mem::take(&mut run.chosen);
         let shoved = std::mem::take(&mut run.shoved);
         let gifts = std::mem::take(&mut run.gifts);
+        let spilled = std::mem::take(&mut run.rubble.spilled);
         for (scope, m) in out {
             let to = match scope {
                 Scope::Near(at) => self.near(area, at),
@@ -1192,6 +1254,9 @@ impl World {
         }
         for (i, seat) in gifts {
             self.found(area, i, seat);
+        }
+        for thing in spilled {
+            self.spills(area, thing);
         }
         for (i, option) in chosen {
             self.goes_on(area, i, option + 1);

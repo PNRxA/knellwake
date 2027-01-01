@@ -375,7 +375,10 @@ impl Run {
             }
             return there;
         }
-        if g.way.as_ref().is_none_or(|w| w.open != self.open) {
+        if g.way
+            .as_ref()
+            .is_none_or(|w| w.open.gates != self.open.gates)
+        {
             g.way = Some(area.ground.flow(d.to, self.open, 3000.0));
         }
         let step = c.foes[f.def].speed * dt;

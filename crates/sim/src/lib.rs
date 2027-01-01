@@ -7,6 +7,7 @@
 
 mod beat;
 mod bot;
+mod breaks;
 mod cloud;
 mod content;
 mod crafts;
@@ -36,6 +37,7 @@ pub mod trial;
 mod world;
 
 pub use bot::Bot;
+pub use breaks::{Body, BreakDef, BreaksDef, Broken, Does, Open, Smash, Thing};
 pub use cloud::Cloud;
 pub use content::*;
 pub use crafts::{Ribbon, Stood};
@@ -47,8 +49,8 @@ pub use ground::{Flow, Ground};
 pub use growth::{Effect, build, forged, open_nodes, points, sheltered};
 pub use hero::{Burning, Flying, Hero, Input, Out, Stats, Works, stats};
 pub use mirror::{
-    BEHIND, Danger, Errand, Flash, FoeView, Friend, Furrow, Gust, Mirror, Shot, Threat, Tide,
-    attack_def,
+    BEHIND, Break, Danger, Errand, Flash, FoeView, Friend, Furrow, Gust, Mirror, Shot, Threat,
+    Tide, attack_def,
 };
 pub use run::{ECHO, UNSEEN};
 pub use save::{BUY_BACK, Picked, Place, SAVE_VERSION, Save, SaveError, SellRule, Sold, of_tier};

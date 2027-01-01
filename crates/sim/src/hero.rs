@@ -11,6 +11,7 @@ use knell_protocol::{
     Angle, ClientMsg, EnemyId, HeroAct, Item, Laid, PlayerId, PlayerState, ServerMsg,
 };
 
+use crate::breaks::Open;
 use crate::content::{AttackDef, Content, FindKind, HeroDef, On, Slot, Stat, Strike, Where};
 use crate::flask::WAYSTONE;
 use crate::geom::{Rng, V2, turn, v2};
@@ -147,6 +148,12 @@ pub enum Out {
     },
     Dodge,
     Toll,
+    /// Our blow or our dodge strikes a thing that breaks: `left` blows more, 0: it is broken.
+    Smashed {
+        thing: u8,
+        left: u8,
+        dir: V2,
+    },
     /// The flask goes to the mouth; or it does not, and why.
     Drink,
     Dry(crate::flask::Dry),
@@ -318,6 +325,7 @@ pub struct Hero {
     pub kit: Arc<HeroDef>,
     pub(crate) powers: Vec<Power>,
     pub(crate) pending: Vec<Pending>,
+    pub(crate) mine: crate::breaks::Mine,
     /// Seconds until something that goes round can hit us again.
     brushed: f32,
     /// Where we have gone down since we began to play: area and place.
@@ -423,6 +431,7 @@ impl Hero {
             kit: Arc::new(kit),
             powers: Power::of(&content, &save, rules),
             pending: Vec::new(),
+            mine: Default::default(),
             brushed: 0.0,
             falls: Vec::new(),
             laid: Laid::default(),
@@ -537,6 +546,7 @@ impl Hero {
                 let gold = f32::from(*amount) * self.stats.greed;
                 self.save.gold = self.save.gold.saturating_add(gold.round() as u32);
             }
+            ServerMsg::Broth { part, .. } if !self.downed => self.fills(f32::from(*part) / 255.0),
             ServerMsg::TierOpen { tier } => self.save.tier = self.save.tier.max(*tier),
             ServerMsg::Realm { areas, .. } => {
                 for a in areas.iter() {
@@ -641,6 +651,7 @@ impl Hero {
         (self.blow, self.dodging, self.wants) = (None, None, None);
         self.lets_go_of_all();
         self.pending.clear();
+        self.mine_anew();
         self.bleeds.clear();
     }
 
@@ -843,6 +854,11 @@ impl Hero {
         !falls
     }
 
+    /// Where a dodge takes us just now.
+    pub(crate) fn rolls_to(&self) -> Option<V2> {
+        self.dodging.map(|d| d.0)
+    }
+
     pub(crate) fn dodges(&self) -> bool {
         self.dodging.is_some()
     }
@@ -868,7 +884,7 @@ impl Hero {
         let Some(area) = content.area(m.area.area) else {
             return out;
         };
-        let (ground, open) = (&area.ground, m.area.open);
+        let (ground, open) = (&area.ground, self.ways(m));
         self.since += dt;
         self.unhurt += dt;
         self.spare |= self.unhurt > 4.0 && self.at_ease(m);
@@ -912,6 +928,11 @@ impl Hero {
             self.rest(dt, m, &content);
             self.help(input, m);
             self.grow_crust(dt, m, &content);
+            let open = if self.dodges() {
+                self.rolls_through(m, &mut out)
+            } else {
+                open
+            };
             self.walk(dt, input, m, ground, open);
             self.hang(dt, m, &content, ground, open);
             self.stay_out(dt, m, ground, open);
@@ -1085,6 +1106,7 @@ impl Hero {
             haul: None,
         };
         self.blow = Some(b);
+        self.winds_up();
         let Some(s) = skill else {
             out.push(Out::Swing(link));
             return self.begin([HeroAct::Swing1, HeroAct::Swing2, HeroAct::Swing3][link]);
@@ -1123,7 +1145,7 @@ impl Hero {
         }
     }
 
-    fn walk(&mut self, dt: f32, input: &Input, m: &Mirror, ground: &Ground, open: u32) {
+    fn walk(&mut self, dt: f32, input: &Input, m: &Mirror, ground: &Ground, open: Open) {
         let (content, c) = (self.content.clone(), self.kit.clone());
         let (h, r) = (&*c, c.radius);
         let wind = m.wind(&content, self.pos);
@@ -1212,7 +1234,7 @@ impl Hero {
     }
 
     /// Two who stand still on the same spot drift apart, each a little, until one can tell them from each other.
-    fn make_room(&mut self, dt: f32, m: &Mirror, ground: &Ground, open: u32) {
+    fn make_room(&mut self, dt: f32, m: &Mirror, ground: &Ground, open: Open) {
         const APART: f32 = 0.95;
         const DRIFT: f32 = 0.7;
         let still = |f: &&crate::mirror::Friend| {
@@ -1269,7 +1291,7 @@ impl Hero {
     }
 
     /// On a rope: no farther than it reaches. (Whoever dodges drags him along.)
-    fn hang(&mut self, dt: f32, m: &Mirror, c: &Content, ground: &Ground, open: u32) {
+    fn hang(&mut self, dt: f32, m: &Mirror, c: &Content, ground: &Ground, open: Open) {
         let Some((enemy, _)) = self.tied else { return };
         let f = m.foes.get(&enemy);
         let rope = f.and_then(|f| c.foe(f.snap.kind)?.attacks.iter().find_map(|a| a.ties));
@@ -1286,7 +1308,7 @@ impl Hero {
     }
 
     /// Whoever helps kneels beside the friend, not on them, and looks at them.
-    fn kneel_beside(&mut self, dt: f32, m: &Mirror, ground: &Ground, open: u32) {
+    fn kneel_beside(&mut self, dt: f32, m: &Mirror, ground: &Ground, open: Open) {
         let friend = self.lifting.and_then(|l| m.friends.get(&l.0));
         let Some(f) = friend else { return };
         let off = self.pos - f.pos;
@@ -1304,7 +1326,7 @@ impl Hero {
     }
 
     /// Nobody stands inside a boss. (Smaller ones make room by themselves.)
-    fn stay_out(&mut self, dt: f32, m: &Mirror, ground: &Ground, open: u32) {
+    fn stay_out(&mut self, dt: f32, m: &Mirror, ground: &Ground, open: Open) {
         for f in m.foes.values() {
             let Some(d) = self.content.foe(f.snap.kind).filter(|d| d.is_boss()) else {
                 continue;
@@ -1330,7 +1352,7 @@ impl Hero {
         dt: f32,
         keep: &[bool; 4],
         m: &Mirror,
-        (ground, open): (&Ground, u32),
+        (ground, open): (&Ground, Open),
         out: &mut Vec<Out>,
     ) {
         let (content, c) = (self.content.clone(), self.kit.clone());
@@ -1424,6 +1446,9 @@ impl Hero {
                 })
                 .map(|(id, f)| (*id, f.pos))
                 .collect();
+            let (dir, me) = (b.dir, self.pos);
+            let near = |p: V2, r: f32| lands && def.touches(from, dir, &b.marks, t, p, r);
+            self.bursts(m, def.stagger, true, me, near, out);
             for (id, pos) in hits {
                 b.hit.push(id);
                 if let Some((enemy, cuts)) = self.tied.filter(|t| t.0 == id) {
@@ -1549,7 +1574,7 @@ impl Hero {
     }
 
     /// Our shots and burning ground.
-    fn fly(&mut self, dt: f32, m: &Mirror, ground: &Ground, open: u32, out: &mut Vec<Out>) {
+    fn fly(&mut self, dt: f32, m: &Mirror, ground: &Ground, open: Open, out: &mut Vec<Out>) {
         let (c, here) = (self.content.clone(), self.pos);
         let radius = |kind: u8| c.foe(kind).map_or(0.4, |d| d.radius);
         let mut flying = std::mem::take(&mut self.flying);
@@ -1572,7 +1597,8 @@ impl Hero {
                     stopped = f.stops;
                 }
             }
-            let free = ground.air(f.pos, open) > 0.0;
+            let stops = self.shot_stops(m, (before, f.pos), f.size, f.stagger, out);
+            let free = !stops && ground.air(f.pos, open) > 0.0;
             if let Some(far) = f.returns.filter(|_| f.left <= 0.0 || !free) {
                 // (Twice as far at most: we may have gone on meanwhile.)
                 (f.returns, f.home, f.left) = (None, true, far * 2.0);
@@ -1615,7 +1641,7 @@ impl Hero {
     }
 
     /// Whatever touches us now.
-    fn suffer(&mut self, dt: f32, m: &mut Mirror, ground: &Ground, open: u32, out: &mut Vec<Out>) {
+    fn suffer(&mut self, dt: f32, m: &mut Mirror, ground: &Ground, open: Open, out: &mut Vec<Out>) {
         let c = self.content.clone();
         let now = m.now;
         // (Kind to the player: a little thinner than the body.)

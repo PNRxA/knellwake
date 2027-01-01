@@ -3,6 +3,7 @@
 //! `m0-20`: from when the barn burns.
 //! With an empty list nothing is drawn, and the log says second by second what happens: whoever plays alone plays the same again.
 //! `--walk=32,120;36,106`: when the packs near these places are done, whoever plays only walks from one to the next, for a look at a place.
+//! `--smash=1`: and strikes everything that breaks on this walk.
 //! `--show=<what>`: goes through screens at a pace one can follow. `--with=<folder>/<name>:<how many>`: several clients that are all
 //! slower than the clock wait for each other after each frame, so that the world has one time for all of them.
 
@@ -29,6 +30,7 @@ pub struct Video {
     /// Where one only walks, and the place that comes next.
     walk: Vec<V2>,
     at: usize,
+    smash: bool,
     n: usize,
     wait: f32,
     /// When a friend was there, and when the boss got up.
@@ -59,6 +61,7 @@ impl Video {
         Some(Self {
             walk: walk.split(';').filter_map(place).collect(),
             windows: list.split(',').filter_map(one).collect(),
+            smash: args.contains_key("smash"),
             show: args.get("show").cloned().unwrap_or_default(),
             ..Default::default()
         })
@@ -93,6 +96,26 @@ impl Video {
         if h.pos.dist(to) < 0.8 && self.at < self.walk.len() {
             self.at += 1;
             godot_print!("VIDEO {t:.1}: walked to {}, {}", to.x, to.z);
+        }
+        if self.smash {
+            let ways = h.ways(m);
+            let whole = a.things.iter().enumerate();
+            let near = whole
+                .filter(|(i, _)| !ways.broken.has(*i as u8))
+                .map(|(_, t)| (t.body.off(h.pos), t.body.middle()))
+                .min_by(|a, b| a.0.total_cmp(&b.0));
+            if let Some((off, at)) = near.filter(|n| n.0 < 3.0) {
+                return Some(Input {
+                    go: if off > 1.2 {
+                        (at - h.pos).unit()
+                    } else {
+                        V2::ZERO
+                    },
+                    aim: at,
+                    attack: off < 1.7,
+                    ..Default::default()
+                });
+            }
         }
         // (Around the houses, not into them.)
         let straight = (to - h.pos).unit();
@@ -301,10 +324,11 @@ impl Smoke {
                 if near(9.0) + hits as usize > 0 {
                     let area = g.content.area(m.area.area).map_or("", |a| &a.def.key);
                     godot_print!(
-                        "VIDEO {} {area} near {} hits {hits} hurt {hurt:.0} dodged {dodged} did {did} hp {:.0}{}",
+                        "VIDEO {} {area} near {} hits {hits} hurt {hurt:.0} dodged {dodged} did {did} hp {:.0} broken {}{}",
                         v.second,
                         near(6.0),
                         100.0 * h.hp / h.stats.hp,
+                        m.broken.count(),
                         if h.downed { " DOWN" } else { "" }
                     );
                 }

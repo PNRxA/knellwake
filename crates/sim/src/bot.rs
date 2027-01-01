@@ -186,7 +186,7 @@ impl Bot {
                 _ if f.snap.act == Act::Idle
                     && off > 5.0
                     && self.after.is_none_or(|a| a.0 != f.snap.id)
-                    && !area.ground.sees(h.pos, f.pos, m.area.open) =>
+                    && !area.ground.sees(h.pos, f.pos, m.open()) =>
                 {
                     return None;
                 }
@@ -516,7 +516,7 @@ impl Bot {
             let i = *i as u8;
             f.after.is_empty() && !m.found.contains(&i) && !self.leaves.contains(&(area.def.id, i))
         });
-        let open = m.area.open;
+        let open = m.open();
         let seen = left.filter(|(_, f)| {
             let off = f.at.dist(h.pos);
             off < SEES
@@ -616,7 +616,7 @@ impl Bot {
         let to = same.or(free.min_by(near)).or(left.min_by(near));
         self.spot = to.map(|(k, _)| (i, k));
         let p = to.map_or(&e.points[0], |t| t.1);
-        Some((area.ground.free(*p, 0.5, m.area.open), e.radius * 0.6))
+        Some((area.ground.free(*p, 0.5, m.open()), e.radius * 0.6))
     }
 
     /// Whether a bell here wants an answer that has not been given.
@@ -815,7 +815,7 @@ impl Bot {
                 } else {
                     0.0
                 };
-                sum += if a.ground.clearance(p, m.area.open) < 0.4 {
+                sum += if a.ground.clearance(p, m.open()) < 0.4 {
                     4.0
                 } else {
                     0.0
@@ -859,7 +859,7 @@ impl Bot {
         let Some(area) = c.area(m.area.area) else {
             return V2::ZERO;
         };
-        let (g, open, level) = (&area.ground, m.area.open, m.level(c));
+        let (g, open, level) = (&area.ground, m.open(), m.level(c));
         if g.clear(h.pos, goal, 0.35, open) && area.waters.dry(h.pos, goal, level) {
             return (goal - h.pos).unit();
         }

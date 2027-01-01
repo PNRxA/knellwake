@@ -146,6 +146,13 @@ pub enum ClientMsg {
         deal: DealId,
         yes: bool,
     },
+    /// I have struck something of the place that can break (by index in this area), so hard, that way.
+    Smash {
+        area: u8,
+        thing: u8,
+        blows: u8,
+        dir: Angle,
+    },
 }
 
 /// A skill of somebody, as large and as long as tree and relics have made it. Only for the picture: what it does is said by
@@ -622,6 +629,24 @@ pub enum ServerMsg {
         at: u32,
         enemy: EnemyId,
     },
+    /// Something of the place was struck, that way, and holds `left` blows more. 0: it is broken, for everybody.
+    Broke {
+        at: u32,
+        thing: u8,
+        by: Option<PlayerId>,
+        dir: Angle,
+        left: u8,
+    },
+    /// For who comes in: all that is broken here (one bit for each), and how many blows others have taken.
+    Rubble {
+        broken: List<u8, 32>,
+        cracked: List<(u8, u8), 64>,
+    },
+    /// Yours alone, and already in your flask: this part of a draught, of 255.
+    Broth {
+        pos: Pos,
+        part: u8,
+    },
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
@@ -685,6 +710,8 @@ pub enum ZoneKind {
     Attack { kind: u8, attack: u8 },
     /// Under a wall that comes down (`topples` of the area, by index): one for each of its parts.
     Topple(u8),
+    /// Oil or hay that burns, by index among the things that break.
+    Thing(u8),
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

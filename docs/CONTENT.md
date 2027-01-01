@@ -244,6 +244,29 @@ What a rule does sets off no other rule, except by killing. The tests refuse a n
 | `groups`, more | `side`: nobody has to clear it. `sight`: how far they see before they are awake, as part of what their kind sees. `walks`: places they go round to until they see somebody. `pack`: they gather out of reach first, up to 2.6 s, on two sides and with one or two behind, then come together; one pack in eight calls the nearest one (`ServerMsg::Called`). In all maps no more wake while 12 + 7 for each player are awake; the last pack may go beyond that. `ground`, `new`: for the check of variety only |
 | `hazards` | With `cloud` and `vents`: a cloud from one of these places. Else: something that comes down near players in `zone`, `every` so many seconds. Enemies are hurt by it, too. `during`: only while this event runs. `sets_fire`; or `gust {metres, secs}`: wind that pushes everybody in the zone who has nothing solid within 2.6 m on the side it comes from |
 
+### Things that break (`breaks.json`, `crates/sim/src/breaks.rs`)
+
+A prop with `"breaks": "crate"` is a thing of that kind: solid like every prop until it is broken, then in nobody's way. At most 256 in an area. Act 1 only, so far.
+**What it is made of says whether it breaks**: wood, clay, straw, cloth and wax do, everywhere in the act; stone and iron hold, but for small gravestones with a crack that one can see.
+
+| Of a kind | |
+| --- | --- |
+| `blows` | so many it holds. One that throws somebody off balance (`stagger` 12 and more: the third of the chain, most skills), and every blast, ring and wave of an enemy, counts twice; a charge bursts everything |
+| `light` | whoever dodges into it bursts it |
+| `holds` | how often something is in it, compared with `gold`, `broth` and `thing`; without it: never |
+| `does` | `falls`: 0.3 s after the last blow it comes down 1.3 m farther on, the way it was struck, on enemies within 1.25 m (34 at level 1, throws them off balance). Players are never hurt by it. `oil`: is on fire. `hay`: catches fire from what burns beside it. `dark`: its light goes out |
+
+- **Fire** (`fire`): a warning on the floor for 0.6 s, then 2.5 s of flames, 1.5 m round. A player loses 4 health each half second (at level 1, `danger` counts), an enemy 5 % of its own, bosses nothing. The jar of oil shows it before:
+  a flame burns at its mouth. `fair.rs` counts such a fire as what is on its way.
+- **Who breaks**: blows, skills, shots, bursts of rules and dodges of players; blows, shots, leaps and charges of enemies; what falls from above; the Toll within 0.6 of its radius, one blow. A shot goes on through what it has broken and
+  ends at what still stands.
+- **Little is in them**, and for each player their own, whoever broke it and wherever they are in the area. For each thing with `holds` 1: 16 % a little gold (0.9 at level 1, growing as all gold does), 10 % 0.05 to 0.1 of a draught of broth, 0.6 % a thing.
+  Measured: everything of 240 crates is some 37 gold and 1.7 draughts; a map has 78 to 249 things, most with less in them. One fight gives more than smashing a whole map.
+- **How hard the act is has stayed**: part of their health lost for each pack, mean of eight runs, without them and with them (`knell-maps <map> --cost`): Lych Lane 5 and 5 % alone, 5 and 5 % with four; Almonry 8, 8 and 6, 8; graveyard 13, 15 and 11, 11;
+  cloister 13, 12 and 10, 8; scriptorium 11, 12 and 15, 15; undercroft 14, 14 and 11, 14; belfry 18, 19 and 20, 19. (The heaps have moved a little since.)
+- Whole again only when the place begins anew: after everybody was down, or in another night. Nothing of it is saved.
+- **Never**: what stands beside a waystone, a door, a gate, somebody who talks, a place of an errand, a find. `crates/sim/tests/breaks.rs` looks at all areas for that, and that nobody is shut in or gets stuck, whatever is broken.
+
 Doors should be 3 m wide or more: large enemies have to get through. The Cloister: lychgate (start) - arcade - garth, a square with a
 well - down to the round ossuary, where they rise around you - refectory, a hall with columns - up the stair to the bell walk with falling masonry - court of the Wheelbearer.
 From the bell walk a gate opens back into the garth.

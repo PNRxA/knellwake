@@ -6,6 +6,7 @@
 
 use knell_protocol::{Cast, ClientMsg, EnemyId};
 
+use crate::breaks::Open;
 use crate::content::{AttackDef, On, Strike};
 use crate::geom::{V2, turn};
 use crate::ground::Ground;
@@ -163,6 +164,8 @@ impl Hero {
         out: &mut Vec<Out>,
     ) {
         let c = self.content.clone();
+        let near = |p: V2, r: f32| p.dist(at) < radius + r * 0.5;
+        self.bursts(m, stagger, false, at, near, out);
         for (id, f) in m.foes.iter().filter(|f| f.1.can_be_hit()) {
             let r = c.foe(f.snap.kind).map_or(0.4, |d| d.radius);
             let off = f.pos - at;
@@ -180,7 +183,7 @@ impl Hero {
         (at, dir): (V2, V2),
         marks: &[V2],
         m: &Mirror,
-        (ground, open): (&Ground, u32),
+        (ground, open): (&Ground, Open),
         out: &mut Vec<Out>,
     ) {
         let kit = self.kit.clone();
@@ -384,7 +387,7 @@ impl Hero {
         &mut self,
         dt: f32,
         m: &Mirror,
-        (ground, open): (&Ground, u32),
+        (ground, open): (&Ground, Open),
         out: &mut Vec<Out>,
     ) {
         for (enemy, damage) in std::mem::take(&mut self.owed) {
@@ -416,7 +419,7 @@ impl Hero {
         }
     }
 
-    fn stands(&mut self, dt: f32, m: &Mirror, (ground, open): (&Ground, u32), out: &mut Vec<Out>) {
+    fn stands(&mut self, dt: f32, m: &Mirror, (ground, open): (&Ground, Open), out: &mut Vec<Out>) {
         let mut heals: f32 = 0.0;
         let mut all = std::mem::take(&mut self.standing);
         all.retain_mut(|s| {
@@ -531,6 +534,7 @@ impl Hero {
             if tick > b.tick {
                 b.tick = tick;
                 b.hit.clear();
+                self.winds_up();
                 let (at, dir) = (self.pos, b.dir);
                 out.push(Out::Again { slot, at, dir });
             }
