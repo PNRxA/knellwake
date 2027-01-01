@@ -1,5 +1,5 @@
 {
-  "id": 38, "act": 3, "key": "bell_chapel", "name": "The Bell Chapel", "line": "Something below is ringing by itself.", "level": 24, "danger": 2.8, "sturdy": 2.4, "helpers": ["salt_saint", "creelman"], "pieces": "act3", "seed": 2, "secs": [200, 700],
+  "id": 38, "act": 3, "key": "low_chapel", "name": "The Low Chapel", "line": "Something below is laying the table by itself.", "level": 24, "danger": 2.8, "sturdy": 2.4, "helpers": ["salt_saint", "creelman"], "pieces": "act3", "seed": 2, "secs": [200, 700],
   "size": [212, 188],
   "ground": ["flagstone", "wet_sand"],
   "masses": { "ruin": 7, "building": 2, "water": 2 },
@@ -12,8 +12,8 @@
     { "key": "crypt", "piece": "crypt_hall", "near": [0.3, 0.12], "way": true },
     { "key": "choir", "piece": "choir_wet", "near": [0.5, 0.42], "way": true, "fire": true },
     { "key": "east", "piece": "nave_east", "near": [0.62, 0.84], "way": true },
-    { "key": "shaft", "piece": "bell_shaft", "near": [0.86, 0.62], "way": true, "fire": true },
-    { "key": "basin", "piece": "basin", "near": [0.72, 0.17], "after": ["ring", "last"], "lit": ["tidewife"], "fire": true },
+    { "key": "shaft", "piece": "well_shaft", "near": [0.86, 0.62], "way": true, "fire": true },
+    { "key": "basin", "piece": "basin", "near": [0.72, 0.17], "after": ["table", "last"], "lit": ["tidewife"], "fire": true },
     { "key": "votive", "piece": "votive_room", "near": [0.94, 0.94] },
     { "key": "yard", "piece": "sexton_yard", "near": [0.05, 0.08] }
   ],
@@ -26,7 +26,7 @@
     {"key": "choir", "at": "choir", "mood": "busy", "left": 1, "waves": [[{"foe": "chorister", "n": 3, "within": 2, "place": "far", "more": false}, {"foe": "netmender", "n": 2, "within": 2, "more": false}, {"foe": "gaunt", "n": 8, "within": 4}], [{"foe": "salt_saint", "n": 2, "within": 3, "place": "far", "more": false}, {"foe": "wrackman", "n": 2, "within": 2, "place": "left"}]]},
     {"key": "rowers", "left": 1, "waves": [[{"foe": "oarsman", "n": 8, "within": 1.5, "more": false}], [{"foe": "grey_angler", "n": 2, "within": 2, "place": "far"}, {"foe": "strandling", "n": 3, "within": 3, "place": "behind"}]]},
     {"key": "east", "at": "east/0", "left": 1, "waves": [[{"foe": "shallow_twin", "n": 3, "within": 4}, {"foe": "grey_angler", "n": 2, "within": 3, "place": "far"}, {"foe": "gaunt", "n": 7, "within": 3}], [{"foe": "salt_saint", "n": 1, "within": 1, "place": "far", "more": false}, {"foe": "oarsman", "n": 8, "within": 1.5, "place": "left", "more": false}]]},
-    {"key": "last", "at": "shaft", "new": ["ring"], "left": 0, "waves": [[{"foe": "salt_saint", "n": 2, "within": 4, "place": "far", "more": false}, {"foe": "buoyman", "n": 2, "within": 3}, {"foe": "wrackman", "n": 2, "within": 2}, {"foe": "cockler", "n": 7, "within": 3}], [{"foe": "netmender", "n": 2, "within": 2, "place": "left", "more": false}, {"foe": "shallow_twin", "n": 2, "within": 2, "place": "right"}, {"foe": "strandling", "n": 3, "within": 3, "place": "far"}, {"foe": "gaunt", "n": 6, "within": 3}]]},
+    {"key": "last", "at": "shaft", "new": ["table"], "left": 0, "waves": [[{"foe": "salt_saint", "n": 2, "within": 4, "place": "far", "more": false}, {"foe": "buoyman", "n": 2, "within": 3}, {"foe": "wrackman", "n": 2, "within": 2}, {"foe": "cockler", "n": 7, "within": 3}], [{"foe": "netmender", "n": 2, "within": 2, "place": "left", "more": false}, {"foe": "shallow_twin", "n": 2, "within": 2, "place": "right"}, {"foe": "strandling", "n": 3, "within": 3, "place": "far"}, {"foe": "gaunt", "n": 6, "within": 3}]]},
     {"key": "tidewife", "at": "basin", "new": ["tidewife"], "left": 0, "waves": [[{"foe": "tidewife", "n": 1, "within": 0, "more": false}]]},
     {"key": "votive", "at": "votive", "off": true, "mood": "asleep", "left": 1, "waves": [[{"foe": "shallow_twin", "n": 2, "within": 3}, {"foe": "gaunt", "n": 8, "within": 4}]]},
     {"key": "yard", "at": "yard", "off": true, "mood": "asleep", "left": 1, "waves": [[{"foe": "gaunt", "n": 12, "within": 4, "buried": true}, {"foe": "mourner", "n": 2, "within": 2}]]},
@@ -35,10 +35,10 @@
     {"key": "strays_c", "off": true, "left": 1, "waves": [[{"foe": "salt_saint", "n": 1, "within": 1, "more": false}, {"foe": "creelman", "n": 2, "within": 2}, {"foe": "gaunt", "n": 6, "within": 3}]]}
   ],
   "events": [
-    { "key": "ring", "name": "act3/ring", "text": "act3/ring_do", "place": "shaft", "radius": 3.4, "pour": 1, "dry": true, "keep": 9999, "story": true, "after": ["last"], "gold": 50 }
+    { "key": "table", "name": "act3/table", "text": "act3/table_do", "place": "shaft", "radius": 3.4, "pour": 1, "dry": true, "keep": 9999, "story": true, "after": ["last"], "gold": 50 }
   ],
   "people": [
-    { "who": "lampman", "place": "porch", "by": [-2, -3.6], "yaw": 60, "says": [ { "text": "act3/wick_chapel" }, { "text": "act3/wick_rung", "after": ["tidewife"] } ] },
+    { "who": "lampman", "place": "porch", "by": [-2, -3.6], "yaw": 60, "says": [ { "text": "act3/wick_chapel" }, { "text": "act3/wick_laid", "after": ["tidewife"] } ] },
     { "who": "sister", "place": "shaft", "by": [5, -4], "yaw": 200, "says": [ { "text": "act3/nun" }, { "text": "act3/nun_after", "after": ["tidewife"] } ] },
     { "who": "osk", "place": "basin", "by": [4.4, -17.4], "yaw": 190, "after": ["tidewife"], "says": [ { "text": "act3/osk_gate" } ] }
   ],

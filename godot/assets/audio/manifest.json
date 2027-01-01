@@ -677,7 +677,7 @@
   },
   "buoyman/slop": {
    "category": "buoyman",
-   "use": "attack `clang`, later `slop`: his cask runs over",
+   "use": "attack `slop`: his cask runs over",
    "files": [
     "res://assets/audio/buoyman/slop_01.ogg",
     "res://assets/audio/buoyman/slop_02.ogg"

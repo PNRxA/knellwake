@@ -54,13 +54,13 @@
     {"at":[68,30],"court":"crypt","key":"crypt_hall","mirrored":true},
     {"at":[102,82],"court":"choir","key":"choir_wet","mirrored":true},
     {"at":[132,150],"court":"east","key":"nave_east","mirrored":false},
-    {"at":[182,116],"court":"shaft","key":"bell_shaft","mirrored":false},
+    {"at":[182,116],"court":"shaft","key":"well_shaft","mirrored":false},
     {"at":[154,40],"court":"basin","key":"basin","mirrored":false},
     {"at":[188,164],"court":"votive","key":"votive_room","mirrored":true},
     {"at":[26,26],"court":"yard","key":"sexton_yard","mirrored":false}
   ],
   "seed": 2,
-  "title": "The Bell Chapel",
+  "title": "The Low Chapel",
   "weather": {"spray":10},
   "wetness": 0.25
 }

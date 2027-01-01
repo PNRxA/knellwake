@@ -24,7 +24,7 @@
   ],
   "danger": 2.799999952316284,
   "events": [
-    {"after":["last"],"dry":true,"gold":50,"keep":9999,"key":"ring","name":"act3/ring","points":[[182,113.4]],"radius":3.4,"story":true,"text":"act3/ring_do","pour":1}
+    {"after":["last"],"dry":true,"gold":50,"keep":9999,"key":"table","name":"act3/table","points":[[182,113.4]],"radius":3.4,"story":true,"text":"act3/table_do","pour":1}
   ],
   "exits": [
     {"after":[],"arrive":[349.4,44],"at":[14,155,1.4],"to":"sea_wall"},
@@ -98,7 +98,7 @@
     {"deep":0.65,"shape":{"circle":[154,39,17.5]},"wade":0.65,"without":[{"circle":[145,31,4.6]},{"circle":[145,47,4.6]},{"circle":[163,31,4.6]},{"circle":[163,47,4.6]}]}
   ],
   "gates": [
-    {"after":["ring","last"],"key":"to_basin","wall":[150.6,70,157.4,70,0.8]}
+    {"after":["table","last"],"key":"to_basin","wall":[150.6,70,157.4,70,0.8]}
   ],
   "groups": [
     {"ground":"open","key":"porch","left":1,"new":[],"pack":true,"rest":[89,90],"side":false,"sight":1,"walks":[],"waves":[[{"at":[57,121],"foe":"strandling","n":3,"within":3},{"at":[57,121],"foe":"gaunt","n":9,"within":4}],[{"at":[57.98,116.56],"foe":"wrackman","n":2,"within":2},{"at":[52.71,119.33],"foe":"cockler","n":7,"within":3}]],"zone":[57,121,7]},
@@ -109,7 +109,7 @@
     {"ground":"open","key":"choir","left":1,"new":[],"pack":true,"rest":[89,90],"side":false,"sight":0.6,"walks":[],"waves":[[{"at":[103.4,88.53],"foe":"chorister","more":false,"n":3,"within":2},{"at":[103,84],"foe":"netmender","more":false,"n":2,"within":2},{"at":[103,84],"foe":"gaunt","n":8,"within":4}],[{"at":[103.4,88.53],"foe":"salt_saint","more":false,"n":2,"within":3},{"at":[107.59,84.3],"foe":"wrackman","n":2,"within":2}]],"zone":[103,84,7]},
     {"ground":"open","key":"rowers","left":1,"new":[],"pack":true,"rest":[167,125],"side":false,"sight":1,"walks":[],"waves":[[{"at":[145,141],"foe":"oarsman","more":false,"n":8,"within":1.5}],[{"at":[149.22,139.31],"foe":"grey_angler","n":2,"within":2},{"at":[139.48,143.21],"foe":"strandling","n":3,"within":3}]],"zone":[145,141,7]},
     {"ground":"open","key":"east","left":1,"new":[],"pack":true,"rest":[167,125],"side":false,"sight":1,"walks":[],"waves":[[{"at":[132,153],"foe":"shallow_twin","n":3,"within":4},{"at":[134.56,156.76],"foe":"grey_angler","n":2,"within":3},{"at":[132,153],"foe":"gaunt","n":7,"within":3}],[{"at":[134.56,156.76],"foe":"salt_saint","more":false,"n":1,"within":1},{"at":[136.16,151.02],"foe":"oarsman","more":false,"n":8,"within":1.5}]],"zone":[132,153,7]},
-    {"ground":"open","key":"last","left":0,"new":["ring"],"pack":true,"rest":[167,125],"side":false,"sight":1,"walks":[],"waves":[[{"at":[186.2,122.76],"foe":"salt_saint","more":false,"n":2,"within":4},{"at":[182,121],"foe":"buoyman","n":2,"within":3},{"at":[182,121],"foe":"wrackman","n":2,"within":2},{"at":[182,121],"foe":"cockler","n":7,"within":3}],[{"at":[184.41,117.07],"foe":"netmender","more":false,"n":2,"within":2},{"at":[180.89,125.47],"foe":"shallow_twin","n":2,"within":2},{"at":[186.2,122.76],"foe":"strandling","n":3,"within":3},{"at":[182,121],"foe":"gaunt","n":6,"within":3}]],"zone":[182,121,7]},
+    {"ground":"open","key":"last","left":0,"new":["table"],"pack":true,"rest":[167,125],"side":false,"sight":1,"walks":[],"waves":[[{"at":[186.2,122.76],"foe":"salt_saint","more":false,"n":2,"within":4},{"at":[182,121],"foe":"buoyman","n":2,"within":3},{"at":[182,121],"foe":"wrackman","n":2,"within":2},{"at":[182,121],"foe":"cockler","n":7,"within":3}],[{"at":[184.41,117.07],"foe":"netmender","more":false,"n":2,"within":2},{"at":[180.89,125.47],"foe":"shallow_twin","n":2,"within":2},{"at":[186.2,122.76],"foe":"strandling","n":3,"within":3},{"at":[182,121],"foe":"gaunt","n":6,"within":3}]],"zone":[182,121,7]},
     {"ground":"open","key":"tidewife","left":0,"new":["tidewife"],"pack":true,"rest":[154,61],"side":false,"sight":1,"walks":[],"waves":[[{"at":[154,40],"foe":"tidewife","more":false,"n":1,"within":0}]],"zone":[154,40,7]},
     {"ground":"open","key":"votive","left":1,"new":[],"pack":true,"rest":[167,125],"side":true,"sight":0.35,"walks":[],"waves":[[{"at":[188,166],"foe":"shallow_twin","n":2,"within":3},{"at":[188,166],"foe":"gaunt","n":8,"within":4}]],"zone":[188,166,7]},
     {"ground":"open","key":"yard","left":1,"new":[],"pack":true,"rest":[22,91],"side":true,"sight":0.35,"walks":[],"waves":[[{"at":[26,27],"buried":true,"foe":"gaunt","n":12,"within":4},{"at":[26,27],"foe":"mourner","n":2,"within":2}]],"zone":[26,27,7]},
@@ -121,12 +121,12 @@
   "helpers": ["salt_saint","creelman"],
   "hums": [],
   "id": 38,
-  "key": "bell_chapel",
+  "key": "low_chapel",
   "level": 24,
-  "line": "Something below is ringing by itself.",
-  "name": "The Bell Chapel",
+  "line": "Something below is laying the table by itself.",
+  "name": "The Low Chapel",
   "people": [
-    {"at":[22,150.4],"says":[{"text":"act3/wick_chapel"},{"after":["tidewife"],"text":"act3/wick_rung"}],"who":"lampman","yaw":60},
+    {"at":[22,150.4],"says":[{"text":"act3/wick_chapel"},{"after":["tidewife"],"text":"act3/wick_laid"}],"who":"lampman","yaw":60},
     {"at":[187,112],"says":[{"text":"act3/nun"},{"after":["tidewife"],"text":"act3/nun_after"}],"who":"sister","yaw":200},
     {"after":["tidewife"],"at":[158.4,22.6],"says":[{"text":"act3/osk_gate"}],"who":"osk","yaw":190}
   ],
@@ -153,7 +153,7 @@
     {"at":[40,78],"mesh":"crypt_pillar","r":0.55},
     {"at":[43,88],"mesh":"tomb","mid":true,"r":0.6,"to":[0.9,0],"yaw":90},
     {"at":[26,87],"mesh":"tomb","mid":true,"r":0.6,"to":[0.9,0],"yaw":90},
-    {"at":[34,91],"mesh":"tide_bell","r":0.5},
+    {"at":[34,91],"mesh":"tide_bowl","r":0.5},
     {"at":[78,25],"mesh":"crypt_pillar","r":0.55},
     {"at":[78,35],"mesh":"crypt_pillar","r":0.55},
     {"at":[72,25],"mesh":"crypt_pillar","r":0.55},
@@ -181,7 +181,7 @@
     {"at":[132,139.4],"mesh":"altar_drowned","mid":true,"r":0.8,"to":[1,0]},
     {"at":[126,158],"mesh":"chapel_bench","mid":true,"r":0.3,"to":[1,0]},
     {"at":[138,158],"mesh":"chapel_bench","mid":true,"r":0.3,"to":[1,0]},
-    {"at":[182,109.6],"mesh":"drowned_bell","r":2.0},
+    {"at":[182,109.6],"mesh":"sunken_table","r":2.0},
     {"at":[173,107],"mesh":"crypt_pillar","r":0.55},
     {"at":[191,107],"mesh":"crypt_pillar","r":0.55},
     {"at":[172,119],"mesh":"crypt_pillar","r":0.55},

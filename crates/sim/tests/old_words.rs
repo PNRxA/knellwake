@@ -1,7 +1,7 @@
 //! Bells are gone from the game (docs/HUNGER.md). This looks for the words that spoke of them, in all that players read.
 //!
-//! So far: acts 1 and 2, what all acts share, the interface, README and PLAYING; and of all acts the sounds, by their names,
-//! their files and the tools that make them. To look at more, add a line to [`sources`];
+//! So far: acts 1 to 3, what all acts share, the interface, README and PLAYING; the sounds, by their names, their files and the
+//! tools that make them; and the tools that draw and lay out maps. The plans in docs are still to come. To look at more, add a line to [`sources`];
 //! to forbid another word, add it to [`OLD`]; what may stay stands in [`STAYS`], or beside the one source that may say it.
 
 use std::path::{Path, PathBuf};
@@ -155,7 +155,11 @@ fn sources() -> Vec<Source> {
         });
     };
     // (A toll is money there.)
-    for (act, stays) in [("act1", &[][..]), ("act2", &["the toll board"])] {
+    for (act, stays) in [
+        ("act1", &[][..]),
+        ("act2", &["the toll board"]),
+        ("act3", &[]),
+    ] {
         let path = format!("godot/text/{act}.json");
         let mut texts = vec![];
         fields(&json(&path), &["who", "text"], &mut texts);
@@ -173,9 +177,9 @@ fn sources() -> Vec<Source> {
     let names = ["name", "title", "fall", "line", "role"];
     fields(&json("godot/data/foes.json"), &names, &mut texts);
     add("godot/data/foes.json", texts, &[]);
-    // Maps, as far as they are of these acts.
+    // Maps.
     let c = knell_sim::Content::everything().unwrap();
-    for a in c.areas.iter().filter(|a| a.def.act <= 2) {
+    for a in &c.areas {
         // (Places in a recipe lie in a ring and are called so.)
         for (dir, names) in [
             ("data", &["key", "name", "line"][..]),
@@ -237,8 +241,6 @@ fn nobody_speaks_of_bells() {
 /// Nor does one stand anywhere, by the names of the models, the icons and the pieces of maps.
 #[test]
 fn no_bell_is_drawn() {
-    // (Of the third act, until it has its turn.)
-    const THIRD: [&str; 2] = ["bo_bell", "tide_bell"];
     let bell = |text: &str| {
         let words = old(text, &[]);
         words
@@ -248,30 +250,48 @@ fn no_bell_is_drawn() {
     let names = std::fs::read_dir(root().join("godot/assets/gen/mesh")).unwrap();
     let names = names.map(|f| f.unwrap().file_name().into_string().unwrap());
     let names: Vec<_> = names.filter(|n| bell(n)).collect();
-    let known = |n: &String| THIRD.iter().any(|t| n == &format!("{t}.kmsh"));
-    assert!(names.iter().all(known), "{names:?}");
+    assert!(names.is_empty(), "{names:?}");
 
     let mut looked = vec!["godot/assets/gen/icons.json".to_owned()];
-    looked.extend([1, 2].map(|n| format!("godot/pieces/act{n}.json")));
+    looked.extend([1, 2, 3].map(|n| format!("godot/pieces/act{n}.json")));
     let c = knell_sim::Content::everything().unwrap();
-    for a in c.areas.iter().filter(|a| a.def.act <= 2) {
+    for a in &c.areas {
         for dir in ["data", "recipes", "assets/areas"] {
             looked.push(format!("godot/{dir}/{}.json", a.def.key));
         }
         looked.push(format!("godot/assets/gen/area/{}/area.json", a.def.key));
     }
-    // (Small rooms have no recipe. The word is looked for by itself: where one goes from here may be the Bell Chapel.)
+    // (Small rooms have no recipe, and not every map of act 3 is drawn.)
     looked.retain(|p| root().join(p).exists());
-    assert!(looked.len() > 40, "{looked:?}");
+    assert!(looked.len() > 60, "{looked:?}");
     for p in looked {
         let mut all = vec![];
         every(&json(&p), &mut all);
-        let bad: Vec<_> = all
-            .iter()
-            .filter(|s| *s != "bell_chapel" && bell(s))
-            .collect();
+        let bad: Vec<_> = all.iter().filter(|s| bell(s)).collect();
         assert!(bad.is_empty(), "{p}: {bad:?}");
     }
+
+    // The tools that draw them and lay out the maps, and the code that shows them, comments too.
+    let mut tools = vec![];
+    files(&root().join("crates/client/src"), &mut tools);
+    for dir in ["tools/artgen", "tools/maps", "tools/maps/old"] {
+        for f in std::fs::read_dir(root().join(dir)).unwrap() {
+            tools.push(f.unwrap().path());
+        }
+    }
+    tools.retain(|p| {
+        p.extension()
+            .is_some_and(|e| e == "py" || e == "rs" || e == "json")
+    });
+    assert!(tools.len() > 100, "{}", tools.len());
+    let mut bad = vec![];
+    for p in tools {
+        let text = std::fs::read_to_string(&p).unwrap();
+        for (n, line) in text.lines().enumerate().filter(|(_, l)| bell(l)) {
+            bad.push(format!("{}:{}: {line:.120}", p.display(), n + 1));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 /// No sound is called after one, in any act: not in the lists, not on the disk, not in the code that plays them, and not in the
 /// tools. (That none sounds like one is measured: docs/AUDIO.md.)
@@ -337,10 +357,9 @@ fn no_bell_is_heard() {
         }
     }
     assert!(names.len() > 6000, "{}", names.len());
-    // (The Low Chapel keeps its old key until act 3 has its turn.)
     let bad: Vec<_> = names
         .iter()
-        .map(|n| (bell(n, &["bell_chapel"]), n))
+        .map(|n| (bell(n, &[]), n))
         .filter(|b| !b.0.is_empty())
         .map(|(w, n)| (w, n.chars().take(100).collect::<String>()))
         .collect();

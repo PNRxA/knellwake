@@ -728,7 +728,7 @@
     "mind": [ { "potter": {} } ],
     "attacks": [
       { "key": "weight", "strike": { "blast": { "radius": 1.5, "at": "target" } }, "range": [0, 9], "far": 1, "water": true, "windup": 1.1, "recover": 0.8, "cooldown": 3.2, "damage": 28, "push": 1 },
-      { "key": "clang", "strike": { "ring": { "inner": 0, "radius": 3 } }, "range": [0, 2.8], "near": 2, "water": false, "windup": 1.0, "recover": 0.9, "cooldown": 3, "damage": 26, "push": 2 }
+      { "key": "slop", "strike": { "ring": { "inner": 0, "radius": 3 } }, "range": [0, 2.8], "near": 2, "water": false, "windup": 1.0, "recover": 0.9, "cooldown": 3, "damage": 26, "push": 2 }
     ]
   },
   {

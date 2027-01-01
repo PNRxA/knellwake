@@ -9629,7 +9629,7 @@
    "volume_db": -9
   },
   "buoyman/slop": {
-   "use": "attack `clang`, later `slop`: his cask runs over",
+   "use": "attack `slop`: his cask runs over",
    "volume_db": -3
   },
   "salt_saint/wash": {
