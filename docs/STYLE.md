@@ -145,6 +145,17 @@ Far (960 x 540), picture + shadow map, before and now, at the same places (rende
 
 So five houses cost about what one long one did: a little more in the picture, less in the shadow.
 
+The rest of the lane, counted in the same way (`tour`, far):
+
+| | before: draws; triangles | now: draws; triangles |
+| --- | --- | --- |
+| 52,191, the first house | 82 + 46; 140 000 + 157 000 | 71 + 38; 102 000 + 110 000 |
+| 58,95, by the thorn | 93 + 60; 191 000 + 289 000 | 89 + 50; 186 000 + 224 000 |
+| 113,41, the first ruin | 55 + 39; 66 000 + 228 000 | 63 + 38; 63 000 + 191 000 |
+| 99,33, the second | 85 + 47; 154 000 + 321 000 | 83 + 44; 131 000 + 285 000 |
+| 40,106, the farm | 78 + 54; 79 000 + 104 000 | 79 + 49; 80 000 + 97 000 |
+
+
 ## Things that break (`tools/artgen/breakprops.py`, `view/breaks.rs`)
 What stands is one mesh below 1.45 m; struck, it leans; broken, one flat mesh lies in its place until the place begins anew, and 5 to 14 bits fly for a second or two (`Fx::toss`, never more than 110 in the air).
 Wood, clay, straw and cloth look whole; stones that will not hold have a crack. A jar of oil has a flame at its mouth. Everything within 9 m broken at once, far view, draw calls before, in that moment, afterwards:
@@ -252,6 +263,6 @@ At most 64 lights in the picture, 8 per 16 px tile, 8 shadow bodies per light. S
 ## Tools
 - The ramp table holds 128 (`R` = class * 64 + ramp % 64, the rest in `G` as 8 * (ramp / 64)); 61 are used.
 - `tools/artgen/build.sh` rebuilds all generated art. Ramp numbers are baked into the meshes: after a change of the palette always run all of it, and add new ramps at the end.
-- `scripts/render.sh <scene> <outdir> [WxH] ...` renders `gallery crowd boss tour hud beasts harvest harrow outfits` without the game; options are in its head.
+- `scripts/render.sh <scene> <outdir> [WxH] ...` renders `gallery crowd boss tour hud beasts harvest harrow outfits` without the game; options are in its head; `tour --walk=x:z,x:z --speed=6` goes along a road.
 - `scripts/strip.sh` makes contact sheets; `scripts/measure.py crawl|flash|still|reads|colours` gives the numbers above.
 - `*.kpng` are PNG files under another name, so that Godot neither imports nor strips them. An export preset must include `*.kpng,*.kmsh,*.kanm,*.json` under `assets/gen`.

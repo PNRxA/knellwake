@@ -79,9 +79,7 @@ fn the_houses_of_the_lane_are_solid_and_hold_nobody() {
     let a = c.area_by_key("lych_lane").unwrap();
     let g = &a.ground;
     let home = g.flow(a.def.start, 0, 4000.0);
-    let turned = |s: &&geom::Shape| {
-        matches!(s, geom::Shape::Poly(p) if p.len() == 4 && (p[0].z - p[1].z).abs() > 0.05)
-    };
+    let turned = |s: &&geom::Shape| matches!(s, geom::Shape::Poly(p) if p.len() == 4 && (p[0].z - p[1].z).abs() > 0.05);
     let houses: Vec<_> = a.def.block.iter().filter(turned).collect();
     assert!(houses.len() >= 20, "{} walls", houses.len());
     for s in &houses {
