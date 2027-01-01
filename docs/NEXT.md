@@ -9,6 +9,8 @@ What all acts share (skills, the bowl, potion, things, menus, arrow, how doors w
 1 and 2, act 1 is meant, the bells apart.
 
 ## No bells any more: hunger (decided)
+**The owner has said yes (1 January) to the new attack and to the names in `docs/HUNGER.md` (branch `hunger`): everywhere, as listed there.**
+
 Bells are too common a theme. **Every trace goes**, and **hunger** takes their place. **The game stays *Knellwake* for now**: the name, the ids, file names and the launcher's entry are
 not touched; a new name is a question for later. Rough count of what has bells: 200 files, 39 sounds, 12 models, some music, the drawings of act 3, the film.
 
@@ -43,6 +45,8 @@ Open: the ways out of act 2 have no `door` yet (their maps are not touched): one
 9. **Portraits: done for act 1** (`tools/artgen/portraits.py`, `view/talk.rs`). Open: figures of their own for Wat, the ghost and the dead monk; the novices look alike.
 
 ## The look of act 1 (chosen: a mix)
+**The owner has seen the farm and said yes (1 January): the rest of act 1 is built like it.**
+
 Models, stages and pictures' scripts are on the branch `act1-look` (`tools/artgen/oldhouses.py`, `looks_act1.py`, `scripts/look.sh`).
 **A, crooked old village**, is the base; **B, ruined by the silence**, comes in more and more the nearer the cloister is, so that one sees the silence spread:
 Lych Lane nearly all A, the Almonry mixed, its far end mostly B. A fight among B houses has to be looked at first: it is busier.
