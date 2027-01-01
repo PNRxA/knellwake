@@ -132,7 +132,7 @@ def tomb_(m,v):
         M=rot((0,2,-3)); q.fit=lambda p,_=None:A(p,float)@M.T; block(q,.98,.62,.46,2311,-.1); raw(q,[(-.86,.60,-.36),(.86,.60,-.36),(.86,.60,.36),(-.86,.60,.36)],[[0,1,2],[0,2,3]],'ink',.8,(0,1,0)); [brick(q,(x,.66,z),(a,.055,b),(0,t,0),'statue',1.) for x,z,a,b,t in((-.93,0,.06,.46,1),(.0,-.42,.94,.06,0))]
         brick(q,(.34,.40,.66),(.84,.06,.42),(52,10,-5),'statue',.9); brick(q,(-.62,.72,.02),(.34,.06,.50),(0,-8,3),'statue',1.1); join(m,q); bowl(m,(-.62,.80,.10),.13,r); spoonlet(m,(-.50,.80,-.12),30)
     if v==1:                            # laid as a table: the cloth has grown grey, for each of them a bowl, and one is missing
-        block(m,.92,.66,.42,2321,-.2); U=np.linspace(-1.08,1.08,10); g=noise(2322,2.5); P=A([[(x,y+.02*g([x,z,0]),z+(.03*np.sin(x*9+k) if k in(0,4) else 0)) for x in U] for k,(z,y) in enumerate(((.60,.36+.0),(.56,.72),(.0,.74),(-.52,.72),(-.55,.5)))]); P[0][:,1]+=.10*np.abs(np.sin(U*3.1)); V,F,C=cells(P); raw(m,V,F,'sack',[(-2.2,-1.1,-1.3,-2.)[j]+(.35 if (i+j)%3==0 else 0) for j,i in C],(0,1,.4)); [bowl(m,(x,.76,z),.125,r,k==4) for k,(x,z) in enumerate(((-.80,.22),(-.42,-.20),(-.02,.24),(.38,-.16),(.78,.20)))]; m.add(tube([(.0,.74,-.12),(.0,.92,-.12)],[.05,.04],6),'wax',bias=.5); [spoonlet(m,(x,.78,z),t) for x,z,t in((-.60,.20,80),(.20,.24,100))]
+        block(m,.92,.66,.42,2321,-.2); U=np.linspace(-1.08,1.08,10); g=noise(2322,2.5); P=A([[(x,y+.02*g([x,z,0]),z+(.03*np.sin(x*9+k) if k in(0,4) else 0)) for x in U] for k,(z,y) in enumerate(((.60,.36+.0),(.56,.72),(.0,.74),(-.52,.72),(-.55,.5)))]); P[0][:,1]+=.10*np.abs(np.sin(U*3.1)); V,F,C=cells(P); raw(m,V,F,'sack',[(-2.2,-1.1,-1.3,-2.)[j]+.35*g([i*1.9,j*.5,0]) for j,i in C],(0,1,.4)); [bowl(m,(x,.76,z),.125,r,k==4) for k,(x,z) in enumerate(((-.80,.22),(-.42,-.20),(-.02,.24),(.38,-.16),(.78,.20)))]; m.add(tube([(.0,.74,-.12),(.0,.92,-.12)],[.05,.04],6),'wax',bias=.5); [spoonlet(m,(x,.78,z),t) for x,z,t in((-.60,.20,80),(.20,.24,100))]
     if v==2:                            # she lies on it as she lay down, a sister with a bowl on her breast that hands have worn bright; one end has sunk in
         M=rot((1,-3,5)); q.fit=lambda p,_=None:A(p,float)@M.T; block(q,1.0,.56,.48,2331,.0); brick(q,(0,.62,0),(1.08,.07,.56),(0,1,0),'dust',.8); q.add(tube([(-.42,.74,0),(.10,.78,0),(.88,.73,0)],[.20,.17,.16],8,flat=.6,up=(0,1,0)),'statue',bias=.7); q.add(ell((-.64,.80,0),(.17,.13,.15),nu=9,nv=6),'statue',bias=1.0); brick(q,(-.70,.71,0),(.20,.05,.24),(0,5,0),'dust',.5); [q.add(tube([(-.36,.80,k*.20),(-.12,.90,k*.15),(-.02,.92,k*.05)],[.055,.05,.04],5),'statue',bias=1.) for k in(1,-1)]; bowl(q,(.03,.90,0),.13,r); join(m,q)
     if v==3:                            # a slab on six feet, two of them gone; under it somebody has slept
@@ -222,6 +222,7 @@ def porch(name,seed=2661,W=4.9,D=4.6,he=3.05,rise_=1.5):      # between them: th
     h=House(name,seed,rolled(W,he+rise_,-.02,.40,seed,'x',D,he,-1.,.12)); m=h.w; r=RNG(seed); X=Model('q'); X.skinned=False; X.fit=lambda v,_=None:h.fit(A(v,float)+(-W/2,0,0)); c=W/2-.05; hole_=lambda u,y:abs(u-c)<.98 and y<1.55+rise((u-c)/.98,.86)
     ashlar(X,0,W,0,lambda u:he-.1,seed+1,skip=hole_,tone=.05,moss=.06,high=he); ring(X,c,1.0,1.50,.92,seed+2,z=.12,tone=1.5); [column(X,c+q*1.22,.0,2.0,r,w=.13,z=.20,tone=1.1,lean=q*.03) for q in(1,-1)]
     raw(X,[(c-1.05,0,-1.3),(c+1.05,0,-1.3),(c+1.05,2.5,-1.3),(c-1.05,2.5,-1.3)],[[0,1,2],[0,2,3]],'ink',.9,(0,0,1)); raw(X,[(c-.62,.0,-1.25),(c+.45,.0,-1.25),(c+.40,1.15,-1.25),(c-.05,1.62,-1.25),(c-.55,1.20,-1.25)],[[0,1,2],[0,2,3],[0,3,4]],'fire',-.9,(0,0,1)); raw(X,[(c-.36,.0,-1.2),(c+.22,.0,-1.2),(c+.18,.70,-1.2),(c-.08,.98,-1.2),(c-.32,.72,-1.2)],[[0,1,2],[0,2,3],[0,3,4]],'fire',.5,(0,0,1))
+    sh=lambda P,z=-1.15:raw(X,[(c-.16+x,y,z) for x,y in P],[[0,i,i+1] for i in range(1,len(P)-1)],'char',.6,(0,0,1)); sh([(-.22,.28),(.16,.28),(.15,.56),(.04,.70),(-.10,.70),(-.20,.58)]); sh([(-.10,.68),(.02,.68),(.06,.80),(.0,.93),(-.10,.92),(-.15,.80)]); sh([(.10,.58),(.30,.60),(.30,.66),(.10,.66)]); sh([(.24,.66),(.40,.66),(.44,.76),(.20,.76)])      # somebody sits in there and eats; one sees only the shadow
     for k in range(4): brick(X,(c+r.normal(0,.03),.16-.05*k,-.15-.27*k),(.92-.04*k,.05,.14),(0,r.uniform(-2,2),r.uniform(-2,2)),'statue',1.1-.5*k)
     for q,a in ((-1,62),(1,-16)):      # its two wings, bronze gone green; one stands open, the other hangs from one hinge
         R=ry(a*-q if q<0 else a); o=A((c+q*.94,.05,-.10)); w=.90; P=lambda x,y,z=0:tuple(o+R@A((-q*x,y+(.0 if q<0 else -.05*x),z))); raw(X,[P(0,0),P(w,0),P(w,2.10),P(w*.5,1.96),P(0,1.50)],[[0,1,2],[0,2,3],[0,3,4]],'bronze',-.1 if q<0 else .25,(0,0,1)); [raw(X,[P(.05,y-.03,.02),P(w-.04,y-.03,.02),P(w-.04,y+.03,.02),P(.05,y+.03,.02)],[[0,1,2],[0,2,3]],'iron',1.2,(0,0,1)) for y in(.35,.95,1.45)]
@@ -301,7 +302,7 @@ def ledger(m,v=0):                      # a stone in the floor, over somebody: w
     q(0,-.38*l,.20,.014); [q(r.normal(0,.03),.05*l+.15*i,w*r.uniform(.35,.62),.013,r.normal(0,3)) for i in range(4)]; split and q(.08,.30,.5,.012,24)
     for _ in range(12): i=int(r.integers(n)); u=r.random(); x,z=(A(P[i])*(1-u)+A(P[(i+1)%n])*u)*1.03; raw(m,[(x-.05,0,z),(x+.05,0,z),(x+r.normal(0,.05),r.uniform(.09,.19),z)],[[0,1,2]],'moss',r.uniform(-.3,1.1),(0,.5,1))
 def spread(m,v=0):                      # a cloth on the grass, bowls round it, and where they sat the grass has not got up again. They have eaten nothing: there was nothing
-    r=RNG(2721+v); g=noise(2722+v,1.1); L,D=((2.5,.72),(1.5,.66))[v]; n=14; U=np.linspace(-L,L,n); Z=(-D,-D*.35,D*.35,D); P=A([[(x+.10*g([z*3,x,0]),.035+.022*abs(g([x*2,z*2,0])),z+.10*g([x*1.2,z,4])) for x in U] for z in Z]); V,F,C=cells(P); raw(m,V,F,'sack',[-1.55+.5*((i*5+j*3)%4==0)-.5*((i+j)%5==0) for j,i in C],(0,1,0))
+    r=RNG(2721+v); g=noise(2722+v,1.1); L,D=((2.5,.72),(1.5,.66))[v]; n=14; U=np.linspace(-L,L,n); Z=(-D,-D*.35,D*.35,D); P=A([[(x+.10*g([z*3,x,0]),.035+.022*abs(g([x*2,z*2,0])),z+.10*g([x*1.2,z,4])+r.normal(0,.05)*(abs(z)==D)) for x in U] for z in Z]); V,F,C=cells(P); raw(m,V,F,'sack',[-1.45+.42*g([i*1.7,j*.35,0]) for j,i in C],(0,1,0))
     for i in range((6,4)[v]): x=-L+2*L*(i+.5)/(6,4)[v]+r.normal(0,.06); z=D*.62*(1 if i%2 else -1); bowl(m,(x,.05,z),r.uniform(.14,.17),r,i==3); spoonlet(m,(x+.20,.06,z-.05),r.uniform(20,110))
     m.add(tube([(.1,.04,0),(.12,.16,0)],[.055,.042],6),'wax',bias=.5); m.add(tube([(-.35,.04,.05),(-.36,.10,.05)],[.055,.045],6),'wax',bias=.1)
 def remains(m,v=0):                     # somebody who has not got up again, and why should they: the bowl beside them is empty
@@ -342,6 +343,7 @@ class Round(edges.Pieces):
         k=s.what(*(c+m*1.3)); pale=r.random()<1.25*s.near(c)
         if k=='graves': return []
         if np.hypot(c[0]-184,c[1]-76)<13: return ['cl_bones'] if L>5 else ['cl_wall_d','cl_wall_e']      # (the vault: who had no grave of their own)
+        if k=='ruin' and abs(m[0])>.35: return ['cl_free_a','cl_free_b','cl_free_e','cl_free_c','cl_wall_d','cl_wall_f']      # (a walk with a roof stands across the picture, or one sees what it is made of)
         if k=='ruin': return ['cl_arc_b','cl_arc_c','cl_arc_d','cl_arc_e','cl_wall_a','cl_wall_b'] if solid(c,m,5.6) else ['cl_wall_b','cl_wall_d','cl_wall_e','cl_wall_f'] if solid(c,m,2.6) else ['cl_low','cl_low_c']
         if r.random()<.16: return []
         return ['cl_wall_a','cl_wall_b','cl_wall_d','cl_wall_f','cl_low_c'] if pale and solid(c,m,3.) else ['gr_field_a','gr_field_b','gr_field_c','gr_field_d','gr_field_f'] if solid(c,m,1.6) else ['gr_knee','gr_knee_c']
@@ -390,14 +392,14 @@ def swap(place):
         if was[:7]=='cypress' and gone(x,z,.9): continue
         if was in('statue_a','statue_b'): p[0]=ANGELS[n%5]; n+=1
         elif was=='tomb':
-            p[0]='gr_tomb_b' if abs(x-126)<1 and abs(z-93)<1 else tombs[k%4]; k+=1; p[3]=p[3] if abs(p[3])<45 else p[3]-180 if p[3]>90 else p[3]
+            p[0]='gr_tomb_b' if abs(x-126)<1 and abs(z-93)<1 else tombs[k%4] if abs((p[3]+90)%180-90)<45 else tombs[k%2*2]; k+=1; p[3]=p[3] if abs(p[3])<45 else p[3]-180 if p[3]>90 else p[3]
         elif was=='column': p[0]='cl_pillar_b' if z<60 else SWAP[was][c%3]; c+=1
         elif was[:5]=='grave' and was[5:] in'012': p[0]='gr_tall_'+'badcbcad'[h%8]; h+=1
         elif was in SWAP: p[0]=chosen(was,x,z)
         out.append(p)
     place[:]=[p for p in out if p[0]]
     for i,p in enumerate(q for q in place if q[0]=='gr_yew' and q[7]>=4): p[0]='gr_yew_bowls' if i%4==1 else p[0]      # (only those one can walk up to)
-LEFT=[('gr_scrub',147.5,9.3,40),('gr_spread',80.2,134.2,4),('gr_spread_b',27.6,69.6,-6),('oh_bowls_b',72.2,56.9,2),('oh_bowls',138.0,57.4,-2),('gr_spread_b',184.0,77.2,3),('oh_bowls_b',176.2,115.2,-3),('cl_bench',123.4,98.6,2),('cl_bench',128.9,98.4,-3),('cl_bench',123.1,103.2,-2),('cl_bench',129.0,103.4,3)]
+LEFT=[('gr_scrub',147.5,9.3,40),('gr_spread',82.4,133.4,4),('gr_spread_b',27.6,69.6,-6),('oh_bowls_b',72.2,56.9,2),('oh_bowls',138.0,57.4,-2),('gr_spread_b',184.0,77.2,3),('oh_bowls_b',176.2,115.2,-3),('cl_bench',123.4,98.6,2),('cl_bench',128.9,98.4,-3),('cl_bench',123.1,103.2,-2),('cl_bench',129.0,103.4,3)]
 LEFT+=[(f'gr_ledger{k}',x,z,t) for k,x,z,t in(('',124.6,96.2,-4),('_b',127.3,97.0,5),('_c',125.9,100.6,2),('_b',123.9,104.4,-8),('',128.2,104.9,7),('_c',119.9,98.6,11),('_b',132.2,98.2,-9),('',66.6,57.4,8),('_c',78.2,57.0,-6),('_b',69.3,59.0,-11),('',136.9,60.6,-5),('_c',139.1,67.2,9),('_b',137.1,71.4,4),('_c',173.6,119.4,6),('',180.2,121.2,-7),('_b',176.4,126.6,10),('',165.6,20.6,-9),('_b',173.9,21.4,7),('_c',181.0,73.4,-12),('',187.0,79.6,8))]
 def patched(A_,seed=97):                 # where the floor is gone: what grows there has pushed the slabs aside
     r=RNG(seed); ways=[A(p['points'],float) for p in A_.get('paths',[])]; out=[]
