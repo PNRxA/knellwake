@@ -323,8 +323,12 @@ fn no_bell_is_heard() {
     files(&root().join("crates/client/src"), &mut code);
     for p in code {
         let text = std::fs::read_to_string(&p).unwrap();
-        let keys = text.split('"').skip(1).step_by(2);
-        names.extend(keys.filter(|k| k.contains('/')).map(String::from));
+        let plain = |k: &&str| {
+            let odd =
+                |c: char| !(c.is_ascii_lowercase() || c.is_ascii_digit() || "_/{}".contains(c));
+            k.contains('/') && !k.contains(odd)
+        };
+        names.extend(text.split('"').filter(plain).map(String::from));
     }
     for f in std::fs::read_dir(root().join("tools/audiogen")).unwrap() {
         let p = f.unwrap().path();
@@ -332,7 +336,7 @@ fn no_bell_is_heard() {
             names.push(std::fs::read_to_string(&p).unwrap());
         }
     }
-    assert!(names.len() > 4000, "{}", names.len());
+    assert!(names.len() > 6000, "{}", names.len());
     // (The Low Chapel keeps its old key until act 3 has its turn.)
     let bad: Vec<_> = names
         .iter()

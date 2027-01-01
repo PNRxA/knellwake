@@ -20,9 +20,9 @@ CFG=$ROOT/godot/override.cfg
 printf '[editor]\nmovie_writer/video_quality=0.95\nmovie_writer/mix_rate=48000\n[display]\nwindow/size/viewport_width=1920\nwindow/size/viewport_height=1080\n' >"$CFG"
 end() { for p in "${PIDS[@]:-}"; do [ -n "$p" ] && pkill -KILL -s "$p" 2>/dev/null; done; rm -rf "$T"; pgrep -f -- "--write-movie $OUT" >/dev/null || rm -f "$CFG"; }
 trap end EXIT; trap 'exit 130' INT TERM
-# (No music: that is laid under the whole film.)
+# (No music: that is laid under the whole film. MUSIC=0.7: with it, as loud as it comes, for a take that is heard as the game is.)
 run() { # <user> <log> <role> <seconds> <film or nothing> [...]
-  local U=$T/$1 LOG=$2 ROLE=$3 S=$4 FILM=$5 R=1920x1080; shift 5; mkdir -p "$U"; echo "{\"music\":0.0,\"quality\":2,\"reduced_flash\":${SOFT:-false}}" >"$U/settings.json"
+  local U=$T/$1 LOG=$2 ROLE=$3 S=$4 FILM=$5 R=1920x1080; shift 5; mkdir -p "$U"; echo "{\"music\":${MUSIC:-0.0},\"quality\":2,\"reduced_flash\":${SOFT:-false}}" >"$U/settings.json"
   [ -n "$FILM" ] || R=320x180
   RES=$R FIXED=60 ENGINE="${FILM:+--write-movie $FILM}" setsid "$ROOT/scripts/play.sh" "${WALL:-7200}" "$LOG" --smoke="$ROLE" --video="$S" \
     --seed="${SEED:-5}" --limit="${LIMIT:-900}" --lapse=0.08 --reaction=320 --user="$U" "$@" & PIDS+=($!)
