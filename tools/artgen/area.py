@@ -27,8 +27,9 @@ def lay_out(A,geo,name,place,lights,wicks,extra):
     for i,q in enumerate(p for p in geo.get('props',[]) if p.get('breaks')):
         (x,z),yaw,s,mesh=q['at'],q.get('yaw',0),q.get('scale',1),q['mesh']; there=next((p for p in place if abs(p[1]-x)<2e-3 and abs(p[2]-z)<2e-3 and not mesh.startswith('br_')),None)
         if there: place.remove(there); mesh=there[0]
-        if mesh in CRACKED: mesh='br_'+mesh
+        if mesh in CRACKED and name!='graveyard': mesh='br_'+mesh
         if name=='scriptorium': import stacks; mesh=stacks.SWAP.get(mesh,mesh)      # (what has been put there for breaking is made by hand, too)
+        if name=='graveyard': import graves; mesh=graves.breaking(q['mesh'],mesh)
         out.append([mesh,x,z,yaw,s,q['breaks']])
         if q['breaks']=='candles':
             if mesh.startswith('br_'): lights.append(dict(p=[x,1.0,round(z+.15,2)],r=2.2,s=2.4,k=1,cast=0,flick=1))

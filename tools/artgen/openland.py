@@ -24,7 +24,7 @@ WALLED=dict(
 FLOOR=dict(scriptorium=dict(flagstone='plank'),almonry=dict(flagstone='tile'),high_table=dict(flagstone='cobble'))
 SWAP=dict(scriptorium=dict(column='oak_post',lantern='candle_stand'),undercroft=dict(column='vault_pillar'),almonry=dict(column='oak_post'))
 def inner_wall(name,x0,z0,x1,z1,t):       # a wall that stands free on such a map: (mesh, x, z, yaw, sx, sy, sz, height) ...
-    if name in('cloister','scriptorium'): import cloisters,stacks; return (cloisters if name=='cloister' else stacks).standing(x0,z0,x1,z1,t)
+    if name in('cloister','scriptorium','graveyard'): import cloisters,stacks,graves; return dict(cloister=cloisters,scriptorium=stacks,graveyard=graves)[name].standing(x0,z0,x1,z1,t)
     L=np.hypot(x1-x0,z1-z0); n=max(1,round(L/BAY)); yaw=float(np.degrees(np.arctan2(-(z1-z0),x1-x0))); yaw=(yaw+90)%180-90; up=abs(yaw)>58; out=[]
     if name=='almonry' and abs(yaw)<4 and round(z0,1) in(16,49,63.4,117):      # the north sides of pantry, kitchens, inner gate and hall
         return [(['oh_bay','oh_bay_d','oh_bay_c','oh_bay_b','oh_bay_d','oh_bay','oh_bay_b','oh_bay_c','oh_bay','oh_bay_b','oh_bay_d'][(i+int(x0))%11] if max(x0,x1)<150 else ['oh_bay_b','oh_bay_c','oh_bay_b','oh_bay_d'][(i+int(x0))%4],x0+(x1-x0)*(i+.5)/n,z0+.1,0,L/n/BAY,1,1,2.2) for i in range(n)]
@@ -125,6 +125,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
     near=lambda x,z,k,far:any(np.hypot(p['at'][0]-x,p['at'][1]-z)<far for p in key(k)); wins=[]
     walled=WALLED.get(name); indoors=bool(A.get('indoors')); stone=None
     if name=='cloister': import cloisters as stone      # arcades, walls and houses set by hand (cloisters.py)
+    if name=='graveyard': import graves as stone        # field stones, leaning tombs, a broken crypt (graves.py)
     for k,p in solid:
         if k=='building' and not indoors and not stone:
             all_=rects(p); front=max(all_,key=lambda a:(a[3],a[2]-a[0]))
@@ -139,7 +140,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
     for q in geo.get('rails',[]) if homes else []:      # their fences
         x0,z0,x1,z1,t=q['wall']; L=np.hypot(x1-x0,z1-z0); m=max(1,round(L/2.4)); yaw=round(float(np.degrees(np.arctan2(-(z1-z0),x1-x0))),1)
         for i in range(m): u=(i+.5)/m; put(['oh_fence','oh_fence_b','oh_fence_c'][int(r.integers(3))],x0+(x1-x0)*u,z0+(z1-z0)*u,yaw+(180 if abs(yaw)>90 else 0),round(L/m/2.4,3))
-    for p in key('lost_chapel'):
+    for p in key('lost_chapel') if not stone else ():
         x,z=p['at']; n=7
         for i in range(n):
             X=x-8+16*(i+.5)/n; put('glass' if i in(1,3,5) else 'bay_ivy' if i==0 else 'bay_l' if i==6 else 'bay',X,z-10.1,0,16/n/BAY,1,1,4.4 if i in(1,3,5) else 3.0)
@@ -203,8 +204,9 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
                 for i in range(m):
                     z=a[1]+(i+.5)*d/m
                     if float(at(sd,x+(.8 if x>a[0]+1 else -.8),z))>0 and r.random()<.75: put('sidewall' if r.random()<.5 else 'sidewall_b',x,z,0,1,1,round(d/m/BAY,3))
-    if stone: stone.lay(lambda x,z:at(sd,x,z),(X0,Z0,X0+WX,Z0+WZ),put,cluster,homes,[e['door'] for e in geo.get('exits',[]) if e.get('door')]+[g['wall'] for g in geo.get('gates',[])],[(c.get('north'),c['rect']) for c in A.get('courts',[])],[m['shape']['poly'] for m in masses if m['kind']=='water'],wins)
-    elif name=='scriptorium': import stacks; stacks.lay(A,lambda x,z:at(sd,x,z),(X0,Z0,X0+WX,Z0+WZ),put,cluster,[e['door'] for e in geo.get('exits',[]) if e.get('door')],wins,lights)
+    if name=='graveyard': stone.lay(lambda x,z:at(sd,x,z),(X0,Z0,X0+WX,Z0+WZ),put,what,[e['door'] for e in geo.get('exits',[]) if e.get('door')]+[g['wall'] for g in geo.get('gates',[])]); wins+=stone.BEAMS
+    elif stone: stone.lay(lambda x,z:at(sd,x,z),(X0,Z0,X0+WX,Z0+WZ),put,cluster,homes,[e['door'] for e in geo.get('exits',[]) if e.get('door')]+[g['wall'] for g in geo.get('gates',[])],[(c.get('north'),c['rect']) for c in A.get('courts',[])],[m['shape']['poly'] for m in masses if m['kind']=='water'],wins)
+    elif name=='scriptorium': import stacks; stacks.lay(A,lambda x,z:at(sd,x,z),(X0,Z0,X0+WX,Z0+WZ),put,[e['door'] for e in geo.get('exits',[]) if e.get('door')],wins,lights)
     elif walled:                     # every edge of the free ground gets its wall
         free_=lambda x,z:float(at(sd,x,z))>0; edges=[]
         rings=[np.array(q['poly'] if isinstance(q,dict) else q,float) for q in walk]+[p for k,p in solid if k not in('water','thicket') and not(k=='building' and not indoors)]
@@ -336,11 +338,12 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
     print(small,'small',len(mounds),'mounds',len(place),'things',len(roofs),'roof pieces')
     if name=='high_table': f=A.setdefault('features',{}); f['roses']=list(f.get('roses',[]))+[[p['at'][0],round(p['at'][1]+dz,2),R_] for k_,dz,R_ in(('trestle_west',1.2,5.2),('trestle_mid',1.2,6.4),('trestle_east',1.2,5.2),('spit_foot',-1.5,7.5),('scaffold',1.,4.2)) for p in key(k_)]      # the court is laid in rounds of pale stone, one under every table
     if name=='cloister': A['ground']=A['ground']+[dict(kind='cobble' if c.get('floor')=='cobble' else 'flagstone',shape=dict(poly=[[x0-.6,z0-.6],[x1+.6,z0-.6],[x1+.6,z1+.6],[x0-.6,z1+.6]])) for c in A.get('courts',[]) if c.get('floor')!='garden' for x0,z0,x1,z1 in [c['rect']]]      # the courts keep the floors they had
+    if name=='graveyard': A['ground']=stone.patched(A)
     pools=[m['shape']['poly'] for m in masses if m['kind']=='water']; A['ground']=A['ground']+[dict(kind='water',shape=dict(poly=p)) for p in pools]      # still water: it stops one, but it is ground to be painted
     g=dict(seed=int(A.get('seed',1)),features={k:v for k,v in A.get('features',{}).items()},wetness=A.get('wetness',.05),windows=wins,fog=dict(inner=1.0,outer=-1.8,amount=.9),ground=[dict(kind=FLOOR.get(name,{}).get(q['kind'],q['kind']),shape=q['shape']) for q in A['ground']],paths=A.get('paths',[]),holes=[b['poly'] for b in geo.get('block',[]) if 'poly' in b and b['poly'] not in pools],open=A.get('open',dict(high_table=.74,cloister=.34).get(name,0.)),flood=.44 if A.get('dark') else 0.,mounds=mounds,indoors=indoors)
     wild=not indoors or name=='scriptorium'
     if wild:                 # the night has its grass and flowers too (painter/wild.rs); in a town between walls there is less of it
-        import json; from kit import D,RAMP; C=json.load(open(D+'sprites.json')); g['wild']=dict(cells={k:C[k] for k in 'rowan birch bush berry grass tall reed fern heather thistle flower leaf stub apple'.split()},dry=RAMP['wheat'],leaf=RAMP['must'],pale=RAMP['bone'],much=dict(almonry=.7,cloister=.8).get(name,1.),joints=dict(high_table=5.).get(name,1.),pages=C['page'] if name=='scriptorium' else [])
+        import json; from kit import D,RAMP; C=json.load(open(D+'sprites.json')); g['wild']=dict(cells={k:C[k] for k in 'rowan birch bush berry grass tall reed fern heather thistle flower leaf stub apple'.split()},dry=RAMP['wheat'],leaf=RAMP['must'],pale=RAMP['bone'],much=dict(almonry=.7,cloister=.8).get(name,1.),joints=dict(high_table=5.,graveyard=5.).get(name,1.),pages=C['page'] if name=='scriptorium' else [])
     if stone: stone.swap(place); stone.strew(A,walkm,place,put); [put(*q) for q in stone.LEFT]; g['worn']=stone.worn(A,geo); g['pale']=stone.FLOOR; g['open']=stone.MOON
     if name=='scriptorium': stacks.swap(place); homes+=[list(b) for b in stacks.OVER]; stacks.rooms(A,geo,place,lights,put,cluster,wins,walkm); g.update(worn=stacks.worn(A,geo),shut=True); A['look']=stacks.LOOK; A['weather']=dict(rain=60)
     return dict(**(dict(palette='ramps_books',dry=stacks.dry((X0,Z0,WX,WZ))) if name=='scriptorium' else {}),ground=g,homes=homes,smoke=smoke,roofs=roofs,crows=crows,dark=bool(A.get('dark')),plants=wild)

@@ -15,10 +15,29 @@ def inside(p,x,z):
 def line(w,x,z): x0,z0,x1,z1,t=w; u=np.clip(((x-x0)*(x1-x0)+(z-z0)*(z1-z0))/max((x1-x0)**2+(z1-z0)**2,1e-9),0,1); return np.hypot(x0+(x1-x0)*u-x,z0+(z1-z0)*u-z)-t/2
 def covers(s,x,z): return bool(inside(s["poly"],np.array(x),np.array(z))) if "poly" in s else line(s["wall"],x,z)<=0 if "wall" in s else np.hypot(x-s["circle"][0],z-s["circle"][1])<s["circle"][2]
 def shift(s,x,z): return {"poly":[[a+x,b+z] for a,b in s["poly"]]} if "poly" in s else {"wall":[s["wall"][0]+x,s["wall"][1]+z,s["wall"][2]+x,s["wall"][3]+z,s["wall"][4]]}
+def graves(d):                     # everything that stands there, houses and tombs, too: but for what is stepped over, and what hangs
+    homes=[[f"{n}_w",x,z,yaw,side,1,1] for n,x,z,yaw,side in d["homes"]]
+    return homes+[p for p in d["place"] if p[0].startswith(("gr_","cl_")) and not p[0].startswith(("gr_scrub","gr_spire","gr_fresh","gr_rail","gr_pit","gr_heap","cl_heap","cl_scree","cl_arch_down","cl_footing","cl_sandals","cl_bench"))]
+def unseen(name,room):             # the other way round: wherever feet are stopped, something has to stand there that shows it
+    d=json.load(open(G+f"assets/gen/area/{name}/area.json")); geo=json.load(open(G+f"data/{name}.json")); tall={}; P=[]; bad=[]
+    for m,x,z,yaw,sx,sy,sz,*_ in d["place"]+[[f"{n}_{k}",x,z,yaw,side,1,1] for n,x,z,yaw,side in d["homes"] for k in "wr"]:      # (a roof hides what lies behind it, 1.44 m for each metre of height: nobody sees an edge there)
+        if m not in tall: b=open(G+f"assets/gen/mesh/{m}.kmsh","rb").read(); n=int.from_bytes(b[4:8],"little"); h=json.loads(b[8:8+n]); v=np.frombuffer(b,"<u2",h["nv"]*3,8+n).reshape(-1,3)/65535*h["size"]+h["lo"]; v=v[v[:,1]>.22]; v=np.concatenate([v-[0,0,1]*v[:,1:2]*1.44*k for k in(0,.25,.5,.75,1)]) if m.endswith("_r") else v; tall[m]=v[np.unique(np.round(v[:,[0,2]]/.25),axis=0,return_index=True)[1]] if len(v) else v
+        v=tall[m]*[sx,sy,sz]; a=np.radians(yaw); len(v) and P.append(np.stack([x+np.cos(a)*v[:,0]+np.sin(a)*v[:,2],z-np.sin(a)*v[:,0]+np.cos(a)*v[:,2]],1))
+    for b in d.get("breaks",[]): P.append(np.array([[b[1],b[2]]]))
+    from scipy.spatial import cKDTree
+    T=cKDTree(np.concatenate(P)); doors=[e["door"] for e in geo.get("exits",[]) if e.get("door")]+[g["wall"] for g in geo.get("gates",[])]
+    for p in geo["props"]:
+        if T.query(p["at"])[0]>p["r"]+.25: bad.append(f"{p['mesh']} at {p['at']} stops one, and nothing is seen there")
+    S=[(a[0]+(b[0]-a[0])*u,a[1]+(b[1]-a[1])*u) for q in [w["poly"] for w in geo["walk"]]+[b["poly"] for b in geo["block"] if "poly" in b] for a,b in zip(q,q[1:]+q[:1]) for u in (np.arange(0,1,1/max(1,np.hypot(b[0]-a[0],b[1]-a[1]))))]+[(w[0]+(w[2]-w[0])*u,w[1]+(w[3]-w[1])*u) for w in [b["wall"] for b in geo["block"] if "wall" in b] for u in np.linspace(0,1,max(2,int(np.hypot(w[2]-w[0],w[3]-w[1]))))]
+    for x,z in S:
+        if max(room(x+i,z+j) for i in(-.6,0,.6) for j in(-.6,0,.6))<=0 or any(line(w,np.array(x),np.array(z))<1 for w in doors): continue
+        if T.query([x,z])[0]>1.35: bad.append(f"the edge at {x:.1f}, {z:.1f} stops one, and nothing is seen within {T.query([x,z])[0]:.1f} m")
+    return bad
 def walls_within(name,room):       # what of a room built by hand stands where one can walk: its walls and posts, between a doorstep and the eaves
     R=json.loads(subprocess.run([sys.executable,"halls.py","--room",name],cwd=HERE+"/../artgen",capture_output=True,check=True).stdout); R=[(*r,1,1,1)[:7] if len(r)>3 else (*r,0,1,1,1) for r in R]; bad=[]      # (asked from outside: both folders have a `kit`)
     if name=="cloister": R=[p for p in json.load(open(G+f"assets/gen/area/{name}/area.json"))["place"] if p[0].startswith(("cl_arc","cl_wall","cl_low","cl_along","cl_bones","cl_free")) and "down" not in p[0]]      # (its walls are laid by cloisters.py)
     if name=="scriptorium": R=[p for p in json.load(open(G+f"assets/gen/area/{name}/area.json"))["place"] if p[0].startswith(("sc_books","sc_win","sc_notes","sc_door","sc_nook","sc_broken","sc_low","sc_side","sc_free","sc_char","sc_cups","sc_rack","sc_domino"))]      # (by stacks.py)
+    if name=="graveyard": R=graves(json.load(open(G+f"assets/gen/area/{name}/area.json")))
     for m,x,z,yaw,sx,sy,sz,*_ in R:
         if m.startswith(("tuft","stones","oh_")): continue      # (low, one steps over it)
         b=open(G+f"assets/gen/mesh/{m}.kmsh","rb").read(); n=int.from_bytes(b[4:8],"little"); h=json.loads(b[8:8+n]); v=np.frombuffer(b,"<u2",h["nv"]*3,8+n).reshape(-1,3)/65535*h["size"]+h["lo"]; a=np.radians(yaw); v=v*[sx,sy,sz]; v=v[(v[:,1]>.3)&(v[:,1]<1.2)]
@@ -75,5 +94,6 @@ def look(name):
         if i+1!=home and big[i]*Q*Q>.5 and (d0[s][parts[s]==i+1]>.45).any(): bad.append(f"cut off: {X0+(s[1].start+s[1].stop)/2*Q:.1f}, {Z0+(s[0].start+s[0].stop)/2*Q:.1f}, {big[i]*Q*Q:.0f} square metres")
     bad+=[f"twins: {a[0]} at {a[1]:.0f}, {a[2]:.0f} and {b[1]:.0f}, {b[2]:.0f}" for i,a in enumerate(homes) for b in homes[:i] if a[0]==b[0] and abs(a[1]-b[1])<24 and abs(a[2]-b[2])<20]
     bad+=walls_within(name,lambda x,z:at(d1,x,z))
+    if name=="graveyard": bad+=unseen(name,lambda x,z:at(d1,x,z))
     print(f"{name}: {len(homes)} houses in {len(plots)} plots;",f"{len(bad)} faults" if bad else "every gap is wide enough, or shut"); [print("  ",b) for b in bad]; return not bad
-if __name__=="__main__": sys.exit(0 if all([look(n) for n in sys.argv[1:] or ("lych_lane","almonry","gatehouse","cloister","scriptorium")]) else 1)
+if __name__=="__main__": sys.exit(0 if all([look(n) for n in sys.argv[1:] or ("lych_lane","almonry","gatehouse","cloister","scriptorium","graveyard")]) else 1)

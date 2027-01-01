@@ -207,7 +207,8 @@ struct Thing {
     x: (f32, f32),
     z: f32,
     h: f32,
-    /// it throws no shadow: what lies on the floor of the Scriptorium or hangs high up in it, where hardly any moonlight comes
+    /// it throws no shadow: what lies on the floor of the Scriptorium or hangs high up in it, where hardly any moonlight comes,
+    /// and what is no higher than a knee among the graves
     flat: bool,
     node: Option<Gd<MeshInstance3D>>,
     /// 0 whole .. 1 only a grid of it
@@ -244,7 +245,8 @@ impl Things {
         let p = at.origin;
         // whatever is taller than somebody and broader than a post gives way, whether the map says so or not
         let top = (b.position.y + b.size.y) * at.basis.col_b().length();
-        let flat = mesh.starts_with("sc_") && (top < 0.62 || mesh.starts_with("sc_lamp"));
+        let low = mesh.starts_with("sc_") || mesh.starts_with("gr_");
+        let flat = low && top < 0.62 || mesh.starts_with("sc_lamp");
         let h = if p.y < 0.5 && top > 1.5 && half > 0.45 {
             h.max(top * 0.96)
         } else if h > 0.0 && p.y >= 0.5 {
