@@ -55,7 +55,12 @@ ramps=list(R)+list(X); json.dump({n:i for i,n in enumerate(ramps)},open(D+'ramps
 # on a field of straw the straw folk have to stand out: the field is browner and cooler than they are
 DAY['stubble']='2e2230 4a3440 65493f 82623f 9f8050 bb9d63 d3ba80 eadbae'
 base={n:[rgb[names.index(c)] for c in R[n].split()] for n in R}|{n:hexs(X[n]) for n in X}
-for file,over in (('ramps',{}),('ramps_day',DAY),('ramps_dawn',DAWN)):
+# among the books: no sky, so the shade is brown and not blue; stone is the colour of dust
+BOOKS=dict(
+ statue='0e0b0c 221b1c 352c2b 4b403c 675a52 86776b ab9c8b d6c9b2',
+ wood='0c0809 170f0f 271818 3b2521 54372b 75503a 9a7152 c49a72',bark='0c0809 181110 271b19 3b2b26 554037 74594a 957864 bfa387',earth='0c0809 150e0e 211716 32241f 4a382e 6a5342 8c715a b39a7c',leather='0c0809 1a0f0d 2c1713 43211a 603123 824631 a66446 cf9a72',
+ stone='0e0b0c 1b1516 2b2323 40363 5a4c46 77675d 98877a bcae9e'.replace('40363 ','403633 '),wall='0e0b0c 161112 221b1c 332a2a 4a3e3b 65564f 84736a a89a8d',plumcloth='140c12 24151f 3a2232 543247 70485e 8f657a b08c9a d3b9bf')
+for file,over in (('ramps',{}),('ramps_day',DAY),('ramps_dawn',DAWN),('ramps_books',BOOKS)):
     im=np.zeros((128,8,3),np.uint8)
     for i,n in enumerate(ramps): im[i]=hexs(over[n]) if n in over else base[n]
     Image.fromarray(im).save(D+f'tex/{file}.kpng','PNG')

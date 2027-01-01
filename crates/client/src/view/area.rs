@@ -1442,7 +1442,15 @@ mod tests {
         };
         // What one goes through or under: a gate, a lamp on a rope, a swing, ribbons on a line. The shrine marks a place to
         // travel to; the game wants nothing solid there.
-        const PASSED: [&str; 5] = ["gatehouse_front", "lamp_hang", "swing", "ribbons", "shrine"];
+        const PASSED: [&str; 7] = [
+            "gatehouse_front",
+            "lamp_hang",
+            "sc_lamp",
+            "sc_lamp_b",
+            "swing",
+            "ribbons",
+            "shrine",
+        ];
         let mut ghosts = vec![];
         // (What this release keeps shut need not be drawn from its newest data yet.)
         for a in c.areas.iter().filter(|a| c.released(a.def.act)) {

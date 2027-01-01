@@ -70,7 +70,7 @@ impl Topple {
         let parts = (0..many.max(1))
             .map(|i| {
                 let off = (i as f32 - (many.max(1) - 1) as f32 * 0.5) * WIDE;
-                let mut n = a.named(["shelf_fall", "shelf_fall_b"][i % 2], 13.0, 30);
+                let mut n = a.named(["sc_fall", "sc_fall_b"][i % 2], 13.0, 30);
                 n.set_position(snap(at + side * off));
                 root.add_child(&n);
                 (n, i as f32 * NEXT, wall.state == State::Lies)

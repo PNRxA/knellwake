@@ -203,6 +203,9 @@ pub struct Recipe {
     /// under a roof: nothing grows
     #[serde(default)]
     indoors: bool,
+    /// a room in a house: behind its walls are the joists of other rooms, not the land
+    #[serde(default)]
+    shut: bool,
     /// how much of the floor stands under water, 0..1
     #[serde(default)]
     flood: f32,
@@ -1214,6 +1217,9 @@ impl Canvas<'_> {
 
     /// Ground beyond the walls: earth and rough grass that sink into the dark.
     fn beyond(&mut self) {
+        if self.p.recipe.shut {
+            return self.attic();
+        }
         let mut g: Vec<bool> = (0..BW * BH)
             .map(|k| self.n1[k] * 0.6 + self.n2[k] * 0.4 > 0.5)
             .collect();
@@ -1226,6 +1232,27 @@ impl Canvas<'_> {
                 self.lev[k] = if under { 1.0 } else { 2.2 } + (self.n3[k] - 0.5) * 1.2;
             }
             self.lev[k] -= ((-self.s[k] - 2.5) / 3.5).clamp(0.0, 1.0) * 2.0;
+        }
+    }
+
+    /// Behind the walls of a house: joists in the dark, soon lost in it.
+    fn attic(&mut self) {
+        for j in 0..BH {
+            let y = self.gy + j as i32;
+            for i in 0..BW {
+                let k = j * BW + i;
+                // (none quite level, and some are missing)
+                let sway = (self.n1[k] - 0.5) * 16.0;
+                let row = (y as f32 + sway).rem_euclid(34.0);
+                let near = 1.0 - ((-self.s[k] - 0.3) / 3.2).clamp(0.0, 1.0);
+                let there = self.n1[k] * 0.5 + self.n2[k] * 0.5 > 0.42;
+                self.ramp[k] = self.p.ink.wood;
+                self.lev[k] = match row {
+                    r if r < 1.5 && there => 1.5 + 1.6 * near,
+                    r if r < 6.0 && there => 0.9 + 1.5 * near,
+                    _ => 0.25 + 0.3 * near,
+                } * near.max(0.25);
+            }
         }
     }
 
@@ -1314,6 +1341,26 @@ impl Canvas<'_> {
                         }
                     }
                     (Kind::Water, _) => (ink.water, 1.6, 255),
+                    (Kind::Carpet, _) if !self.worn.is_empty() => {
+                        // three hundred years of feet: brown where it was red, the boards to be seen where everybody went, its border in tatters
+                        let way = self.trodden(k);
+                        let weft = [0.0, 0.5, 0.15][gy.rem_euclid(3) as usize];
+                        let holes = self.n2[k] * 0.6 + self.n3[k] * 0.4 + grain(5, 1, 53) * 0.10;
+                        let rim = d_true + (self.n3[k] - 0.5) * 0.30;
+                        let gone = holes > 0.72 - 0.20 * way || rim > 0.0;
+                        let border = (-0.34..-0.22).contains(&d_true);
+                        let (ramp, l) = match border {
+                            true => (ink.gold, 1.2 + weft),
+                            false => {
+                                let blot = (self.n1[k] - 0.5) * 2.2;
+                                (ink.leaf, 2.3 + weft + blot + 0.7 * way)
+                            }
+                        };
+                        if !gone {
+                            self.cloth.push((k, ramp, l));
+                        }
+                        (ramp, l, 0)
+                    }
                     (Kind::Carpet, _) => {
                         // (its edge is straight whatever the ground does)
                         let e = d_true;
