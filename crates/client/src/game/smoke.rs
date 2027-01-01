@@ -2890,27 +2890,36 @@ impl Smoke {
                 self.end(g, Err(s));
             }
             _ if won => {
-                let missing: Vec<_> = [
-                    "hero/blade_1",
+                // (Whoever begins in act 2 does not meet the Wheelbearer any more, and may begin behind the wall of straw.)
+                let first = [
                     "hero/hit_bone",
                     "gaunt/telegraph",
                     "penitent/telegraph",
                     "wheelbearer/intro",
                     "wheelbearer/telegraph",
-                    "house/pour",
-                    "world/gate",
+                    "world/fire_start",
                     "music/cloister_explore",
                     "music/cloister_combat",
                     "music/wheelbearer",
+                    "hero/step_wet_stone",
+                ];
+                let second = [
+                    "hero/blade_1",
+                    "bowl/full",
+                    "bowl/pour",
                     "old_harrow/stamp",
-                    "world/fire_start",
+                    "world/gate",
                     "world/gust",
                     "music/victory",
-                    "hero/step_wet_stone",
-                ]
-                .into_iter()
-                .filter(|s| !g.audio.played.contains_key(*s))
-                .collect();
+                ];
+                let act = |k: &str| g.content.areas.iter().find(|a| a.def.key == k);
+                let begun = self.begin.as_ref().and_then(|b| act(&b.0));
+                let late = begun.is_some_and(|a| a.def.act > 1);
+                let first = first.into_iter().filter(|_| !late);
+                let missing: Vec<_> = first
+                    .chain(second)
+                    .filter(|s| !g.audio.played.contains_key(*s))
+                    .collect();
                 let left = bodies.saturating_sub(alive + 1);
                 let s = format!(
                     "area cleared after {:.0} s, level {level}, {:.0} damage taken, {} downs, {} things in the bag, {} kinds and {} attacks seen, up to {} enemies near",

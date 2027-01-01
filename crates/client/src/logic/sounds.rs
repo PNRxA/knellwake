@@ -108,9 +108,14 @@ pub struct Hush {
 
 pub fn hush(name: &str) -> Option<Hush> {
     match name {
-        "event/mute_peal" => Some(Hush {
+        "event/dry_feast" => Some(Hush {
             db: 8.0,
             music_only: false,
+        }),
+        // (Only the music: what the enemies announce has to be heard as well.)
+        "bowl/feast" => Some(Hush {
+            db: 5.0,
+            music_only: true,
         }),
         "mother_vetch/hum" => Some(Hush {
             db: 8.0,
@@ -185,7 +190,7 @@ pub fn of_attack(kind: &str, attack: &str) -> ((String, f32), Option<(String, f3
         ("weathercock", "crow") => own("weathercock/crow"),
         ("the_reeve", "count") => own("the_reeve/count"),
         ("mother_rook", "send") => own("mother_rook/send_warn"),
-        ("the_reeve", "collection") => own("the_reeve/own_toll_warn"),
+        ("the_reeve", "collection") => own("the_reeve/collection_warn"),
         ("old_harrow", "gather") => own("old_harrow/gather_warn"),
         _ => of_foe(kind, "telegraph"),
     };
@@ -198,7 +203,7 @@ pub fn of_attack(kind: &str, attack: &str) -> ((String, f32), Option<(String, f3
         ("wheelbearer", _) => own("wheelbearer/sweep"),
         ("stookling", "flare") => own("stookling/flare"),
         ("windfall", "bump") => own("windfall/bump"),
-        ("the_reeve", "collection") => own("the_reeve/own_toll"),
+        ("the_reeve", "collection") => own("the_reeve/collection"),
         ("the_reeve", "seize" | "reckoning" | "summon") => own(&format!("the_reeve/{attack}")),
         ("mother_rook", "wing" | "branches" | "flap" | "roots" | "send") => {
             own(&format!("mother_rook/{attack}"))
@@ -318,10 +323,10 @@ pub fn of_drop(rarity: u8) -> &'static str {
 fn rank(name: &str) -> u8 {
     match name {
         n if n.starts_with("voice_") && !n.ends_with("/effort") && !n.ends_with("/dodge") => 3,
+        // (The handful out of the bowl comes often, the Pouring, the Feast and the full bowl are to be heard.)
+        "bowl/splash" => 1,
         n if n.starts_with("event/") || n.starts_with("elite/") => 2,
-        n if n.starts_with("bell/") || n.ends_with("/telegraph") || n.ends_with("/windup") => 3,
-        // (The Pouring, until it has sounds of its own.)
-        "house/pour" | "world/wave_break" => 3,
+        n if n.starts_with("bowl/") || n.ends_with("/telegraph") || n.ends_with("/windup") => 3,
         "hero/hurt" | "hero/downed" | "hero/revive" | "wheelbearer/intro" | "wheelbearer/phase" => {
             3
         }
@@ -341,7 +346,9 @@ fn gap(name: &str) -> f64 {
         "voice_a/hurt" | "voice_b/hurt" => 0.6,
         "voice_a/cough" | "voice_b/cough" => 2.0,
         "hero/after_blow" | "hero/burst" => 0.15,
-        "house/pour" | "world/gold" => 0.25,
+        "bowl/splash" | "world/gold" => 0.25,
+        "skill/salt" => 0.18,
+        "skill/candle_leap" => 0.3,
         "windfall/sting" => 0.5,
         "relic/scale" | "relic/quill" | "relic/chaff" => 0.6,
         "ui/trade_lay" => 0.15,
@@ -431,7 +438,7 @@ impl Chooser {
         };
         self.last.insert(name.to_owned(), (i, now));
         // (Steps and blows of the same file still differ a little; those with a note are in tune.)
-        let tuned = name.starts_with("bell/") || name.starts_with("ui/") || rank == 3;
+        let tuned = name.starts_with("ui/") || rank == 3;
         let wobble = if tuned {
             1.0
         } else {
@@ -592,10 +599,10 @@ pub fn murmur(who: &str, key: &str) -> &'static str {
     table().people.get(who).map_or("ui/page", String::as_str)
 }
 
-/// What is heard when a place of a task is done (the `n`th, from 1 on); `None`: the ring alone tells.
+/// What is heard when a place of a task is done (the `n`th, from 1 on); `None`: the mark alone tells.
 pub fn of_point(event: &str, n: usize) -> Option<String> {
     match event {
-        "trestles" => Some(format!("step/frame_{}", n.clamp(1, 3))),
+        "trestles" => Some(format!("step/trestle_{}", n.clamp(1, 3))),
         "spoons" => Some("thing/spoon".into()),
         "hoist" => Some("thing/rope_tie".into()),
         "posts" => Some("step/post_in".into()),
@@ -728,6 +735,9 @@ mod tests {
             include_str!("../game/between.rs"),
             include_str!("../game/ui.rs"),
             include_str!("../game/trade.rs"),
+            include_str!("../game/flask.rs"),
+            include_str!("../game/breaks.rs"),
+            include_str!("../view/breaks.rs"),
         ];
         let lines = code.iter().flat_map(|c| c.lines());
         let lines = lines.filter(|l| !l.trim_start().starts_with("//"));
@@ -793,7 +803,7 @@ mod tests {
         }
         asked.extend((1..9).map(|n| format!("scrivener/letter_{n}")));
         asked.insert("the_reeve/sway".into());
-        asked.extend((1..=3).map(|n| format!("event/mute_answer_{n}")));
+        asked.extend((1..=3).map(|n| format!("event/dry_answer_{n}")));
         for f in &c.foes {
             for a in &f.attacks {
                 let (warns, lands) = of_attack(&f.key, &a.key);

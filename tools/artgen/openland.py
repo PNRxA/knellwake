@@ -336,7 +336,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
         if q[0] in('tree','tree_b') and walkm(q[1],q[2])>-3: wins.append(dict(x=round(q[1]+2.0,2),z=round(q[2]+.2,2),n=1,w=4.6,h=4.4,kind='leaves'))
     print(len(plots),'burying places',lit,'lights on the way',len(crows),'flocks',len(wins),'rents')
     print(small,'small',len(mounds),'mounds',len(place),'things',len(roofs),'roof pieces')
-    if name=='high_table': f=A.setdefault('features',{}); f['roses']=list(f.get('roses',[]))+[[p['at'][0],round(p['at'][1]+dz,2),R_] for k_,dz,R_ in(('trestle_west',1.2,5.2),('trestle_mid',1.2,6.4),('trestle_east',1.2,5.2),('spit_foot',-1.5,7.5),('scaffold',1.,4.2)) for p in key(k_)]      # the court is laid in rounds of pale stone, one under every bell
+    if name=='high_table': f=A.setdefault('features',{}); f['roses']=list(f.get('roses',[]))+[[p['at'][0],round(p['at'][1]+dz,2),R_] for k_,dz,R_ in(('trestle_west',1.2,5.2),('trestle_mid',1.2,6.4),('trestle_east',1.2,5.2),('spit_foot',-1.5,7.5),('scaffold',1.,4.2)) for p in key(k_)]      # the court is laid in rounds of pale stone, one under every table
     if name=='cloister': A['ground']=A['ground']+[dict(kind='cobble' if c.get('floor')=='cobble' else 'flagstone',shape=dict(poly=[[x0-.6,z0-.6],[x1+.6,z0-.6],[x1+.6,z1+.6],[x0-.6,z1+.6]])) for c in A.get('courts',[]) if c.get('floor')!='garden' for x0,z0,x1,z1 in [c['rect']]]      # the courts keep the floors they had
     if name=='graveyard': A['ground']=stone.patched(A)
     pools=[m['shape']['poly'] for m in masses if m['kind']=='water']; A['ground']=A['ground']+[dict(kind='water',shape=dict(poly=p)) for p in pools]      # still water: it stops one, but it is ground to be painted

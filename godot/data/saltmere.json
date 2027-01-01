@@ -119,7 +119,7 @@
     {"at":[14.6,138.2],"mesh":"gatepost","r":0.35},
     {"at":[14.6,143.8],"mesh":"gatepost","r":0.35},
     {"at":[17,145.4],"mesh":"lamp_post","r":0.25},
-    {"at":[27,132],"mesh":"tide_bell","r":0.5},
+    {"at":[27,132],"mesh":"tide_bowl","r":0.5},
     {"at":[30,147],"mesh":"eel_rack","mid":true,"r":0.5,"to":[1.2,0],"yaw":20},
     {"at":[62,161],"mesh":"stake_row","mid":true,"r":0.3,"to":[2,0]},
     {"at":[74,161],"mesh":"stake_row","mid":true,"r":0.3,"to":[2,0]},

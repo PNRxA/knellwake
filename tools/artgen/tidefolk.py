@@ -1,4 +1,4 @@
-"""Who one meets in the third act: the salt saint out of a church front, oarsmen without legs, the buoyman under his bell, the wrackman,
+"""Who one meets in the third act: the salt saint out of a church front, oarsmen without legs, the buoyman under his cask, the wrackman,
 the Harbourmaster with keys for fingers, the Eel Father. Stiff parts, put together by view/beast/tide.rs. Origins are said at each part."""
 import numpy as np
 from kit import *
@@ -44,12 +44,15 @@ def om_arm_u(m): m.add(tube([(0,.02,0),(0,-.14,0),(0,-.29,0)],[.072,.066,.054],8
 def om_arm_l(m): m.add(tube([(0,.02,0),(0,-.14,0),(0,-.27,0)],[.050,.050,.036],8),'drown',bias=1.); m.add(ell((0,-.32,.005),(.040,.056,.036)),'drown',bias=1.4); band(m,(0,-.05,0),.052,'blueblack',.022,bias=-.8)
 def om_oar(m):        # 2.7 m; origin at the grip, the blade towards -y
     m.add(tube([(0,.62,0),(0,-1.30,0)],[.026,.024],7),'wood',bias=1.2); m.add(tube([(0,.62,0),(0,.36,0)],[.034,.030],7),'leather',bias=.6); m.add(tube([(0,-1.24,0),(0,-1.42,0),(0,-1.80,0),(0,-2.06,0)],[.026,.085,.105,.070],8,flat=.22,up=(0,0,1)),'wax',bias=.6); [m.add(tube([(-.095,y,.0),(0,y+.02,.026),(.095,y,.0)],[.016]*3,4),'red' if 0 else 'rust',bias=.4) for y in (-1.70,-1.78)]
-# ---------------------------------------------------------------- Buoyman: hangs from his bell buoy. The buoy's origin is its water line
-def bo_buoy(m):
-    cone(m,[(.46,.12,.12,0),(.20,.42,.42,0),(-.02,.56,.56,0),(-.26,.44,.44,0),(-.44,.14,.14,0)],'rust',.3,n=18,tear=(0,0,0)); m.add(ell((0,-.02,0),(.54,.24,.54),nu=16,nv=8),'rust',bias=-.4); m.add(tube([(.565*np.sin(t),.0,.565*np.cos(t)) for t in np.linspace(0,2*PI,25)],[.036]*25,6),'wax',bias=.2); hair(m,(0,-.06,0),13,.34,.47,45,'weed',.026,1.)
-    for a in np.radians([45,135,225,315]): m.add(tube([(.36*np.sin(a),.24,.36*np.cos(a)),(.17*np.sin(a),1.12,.17*np.cos(a))],[.024,.020],5),'iron',bias=.6)
-    m.add(tube([(.18*np.sin(t),1.12,.18*np.cos(t)) for t in np.linspace(0,2*PI,13)],[.026]*13,5),'iron',bias=1.); m.add(tube([(0,1.12,0),(0,1.30,0)],[.05,.06],7),'iron',bias=.6); m.add(ell((0,1.37,0),(.075,.085,.075)),'fire',bias=.4); r=RNG(46); [m.add(ell((.50*np.sin(a),r.uniform(-.2,.1),.50*np.cos(a)),(.05,.035,.04),nu=6,nv=4),'shell',bias=r.uniform(-.8,1.)) for a in r.uniform(0,6.28,11)]
-def bo_bell(m): m.add(tube([(0,0,0),(0,-.05,0),(0,-.12,0),(0,-.25,0),(0,-.33,0)],[.03,.085,.11,.13,.19],12),'bronze',bias=1.); m.add(tube([(.19*np.sin(t),-.33,.19*np.cos(t)) for t in np.linspace(0,2*PI,17)],[.018]*17,5),'gold',bias=.8); m.add(tube([(0,-.1,0),(0,-.40,0)],[.014,.030],6),'iron',bias=.6)
+# ---------------------------------------------------------------- Buoyman: hangs from a cask that floats. The cask's origin is its water line
+def bo_cask(m):       # open above, and full: what is in it slops over. A bail over it for the dipper, a light on top
+    R=lambda y:.40+.14*(1-(y/.46)**2); ys=np.linspace(-.46,.42,7); m.add(tube([(0,y,0) for y in ys],[R(y) for y in ys],18),'wood',bias=.9); [m.add(tube([(R(y)*1.006*np.sin(a),y,R(y)*1.006*np.cos(a)) for y in ys],[.010]*7,4),'ink',bias=.8) for a in np.linspace(0,2*PI,14,endpoint=False)]
+    for y,w,c,b in ((-.37,.030,'iron',.8),(-.17,.026,'iron',.4),(.15,.026,'iron',1.),(.35,.032,'iron',1.6)): m.add(tube([(R(y)*1.01*np.sin(t),y,R(y)*1.01*np.cos(t)) for t in np.linspace(0,2*PI,25)],[w]*25,6),c,bias=b)
+    m.add(ell((0,.425,0),(.375,.030,.375),nu=16,nv=5),'drown',bias=1.1); r=RNG(46); [m.add(ell((.30*np.sin(a),.445,.30*np.cos(a)),(r.uniform(.04,.08),.022,.05),nu=7,nv=4),'foam',bias=.8) for a in r.uniform(0,6.28,7)]; hair(m,(0,-.06,0),13,.34,.50,45,'weed',.026,1.)
+    for q in (1,-1): m.add(tube([(q*.45,.28,0),(q*.44,.62,0),(q*.30,.98,0),(0,1.13,0)],[.030,.028,.026,.030],6),'iron',bias=1.)
+    m.add(tube([(0,1.12,0),(0,1.30,0)],[.05,.06],7),'iron',bias=.6); m.add(ell((0,1.37,0),(.075,.085,.075)),'fire',bias=.4); [m.add(ell((.53*np.sin(a),r.uniform(-.2,.1),.53*np.cos(a)),(.05,.035,.04),nu=6,nv=4),'shell',bias=r.uniform(-.8,1.)) for a in r.uniform(0,6.28,11)]
+def bo_dipper(m):     # hangs in the bail by its crook, and is never empty
+    m.add(tube([(0,-.03,-.03),(0,.02,0),(0,-.02,.035),(0,-.20,.045),(0,-.46,.045)],[.014,.016,.016,.016,.018],6),'iron',bias=1.4); m.add(tube([(0,-.56,-.06),(0,-.55,-.06),(0,-.50,-.06),(0,-.42,-.06)],[.05,.10,.125,.13],12),'bronze',bias=1.); m.add(tube([(.13*np.sin(t),-.42,-.06+.13*np.cos(t)) for t in np.linspace(0,2*PI,15)],[.014]*15,5),'gold',bias=.8); m.add(ell((0,-.428,-.06),(.112,.010,.112),nu=12,nv=4),'drown',bias=1.6)
 def bo_body(m):       # origin at the shoulders, hangs downwards: oilskin, a harness, a skirt of net
     m.add(tube([(0,.06,-.02),(0,-.10,-.01),(0,-.36,0),(0,-.58,0)],[.10,.225,.215,.185],12,flat=.80),'leafgold',bias=-0.7); cone(m,[(-.48,.20,.17,0),(-.72,.25,.21,0),(-.96,.27,.23,0)],'leafgold',-1.0,n=16,tear=(0,.04,.0,.07)); [m.add(tube([(q*.15,.04,-.02),(q*.10,-.25,.195),(-q*.12,-.52,.165)],[.026]*3,6),'leather',bias=.6) for q in (1,-1)]
     m.add(tube([(.205*np.sin(t),-.55,.165*np.cos(t)) for t in np.linspace(0,2*PI,17)],[.030]*17,6),'leather',bias=.2); m.add(tube([(.05*np.sin(t),-.26+.05*np.cos(t),.205) for t in np.linspace(0,2*PI,11)],[.014]*11,5),'iron',bias=1.4); hair(m,(0,-.60,0),8,.45,.19,47,'weed',.020,1.)

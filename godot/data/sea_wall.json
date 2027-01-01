@@ -13,7 +13,7 @@
   ],
   "exits": [
     {"after":[],"arrive":[194.2,71],"at":[18,45,1.4],"to":"drowned_village"},
-    {"after":["eel","flood"],"arrive":[20,155],"at":[354,44,1.8],"to":"bell_chapel"}
+    {"after":["eel","flood"],"arrive":[20,155],"at":[354,44,1.8],"to":"low_chapel"}
   ],
   "finds": [
     {"at":[11,115],"kind":"chest"},

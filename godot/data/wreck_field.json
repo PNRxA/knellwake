@@ -165,7 +165,7 @@
     {"at":[114,100],"mesh":"mast_fallen","mid":true,"r":0.4,"to":[-3,0],"yaw":-60},
     {"at":[126,89],"mesh":"mast_step","r":0.6},
     {"at":[138,100],"mesh":"mast_step","r":0.6},
-    {"at":[87,20],"mesh":"cargo_bells","r":1.0},
+    {"at":[87,20],"mesh":"cargo_cups","r":1.0},
     {"at":[95,19],"mesh":"fish_barrel","r":0.45},
     {"at":[96.2,19.4],"mesh":"fish_barrel","r":0.45},
     {"at":[100,22],"mesh":"cargo_crate","r":0.7},

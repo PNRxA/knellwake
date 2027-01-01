@@ -53,11 +53,11 @@ impl Stage {
             "scythe_turn" => ("hero/swing_heavy", 0.9),
             "coffin_nail" => ("hero/proj_shoot", 1.0),
             "hallowed_ground" => ("hero/area_cast", 1.0),
-            "coffin_lid" => ("thing/coffin_open", 1.4),
-            "winding_sheet" => ("hero/cloak", 0.8),
-            "grave_candle" => ("world/candle", 1.0),
+            "coffin_lid" => ("skill/lid_up", 1.0),
+            "winding_sheet" => ("skill/sheet_out", 1.0),
+            "grave_candle" => ("skill/candle_set", 1.0),
             "grave_salt" => ("hero/cloak", 1.3),
-            "black_ribbon" => ("thing/rope_tie", 1.2),
+            "black_ribbon" => ("skill/ribbon_tie", 1.0),
             _ => ("hero/swing_heavy", 1.0),
         };
         self.hear(sound, pitch, None);
@@ -120,17 +120,17 @@ impl Stage {
             ("winding_sheet", Strike::Lane { length, width }) => {
                 let to = from + dir * *length;
                 view.fx.sheet(v3(from), v3(to), width / 2.0);
-                self.hear("hero/draw_in", 1.0, Some(v3(from)));
+                self.hear("skill/sheet_pull", 1.0, Some(v3(from)));
             }
             ("winding_sheet", Strike::Blast { radius, .. }) => {
                 view.fx.folds(v3(at), *radius);
-                self.hear("hero/draw_in", 1.0, Some(v3(at)));
+                self.hear("skill/sheet_pull", 1.0, Some(v3(at)));
             }
             ("grave_salt", _) => {
                 let handful = if own.gathers.is_some() { 3.2 } else { 1.0 };
                 view.fx
                     .salt(v3(from), turn, half(d), d.reach(), handful * much);
-                self.hear("relic/chaff", 1.2, Some(v3(from)));
+                self.hear("skill/salt", 1.0, Some(v3(from)));
             }
             ("hallowed_ground", _) if own.row > 1 => {
                 let r = d.wide();
@@ -164,7 +164,7 @@ impl Stage {
         match key {
             "hallowed_ground" | "warden_leap" => {
                 view.fx.heaves(p, r);
-                self.hear("hero/burst", 0.8, Some(p));
+                self.hear("skill/earth_heaves", 1.0, Some(p));
             }
             "coffin_lid" => {
                 view.fx.runs_out(p, r, ramp.bone);
@@ -177,7 +177,7 @@ impl Stage {
             }
             _ => {
                 view.fx.runs_out(p, r, ramp.soul);
-                self.hear("hero/burst", 1.2, Some(p));
+                self.hear("skill/ribbon_burst", 1.0, Some(p));
             }
         }
     }
@@ -277,8 +277,10 @@ impl Stage {
         let sound = match d.key.as_str() {
             "coffin_nail" => "hero/proj_shoot",
             "hallowed_ground" => "hero/area_cast",
-            "grave_candle" => "world/candle",
-            "black_ribbon" => "thing/rope_tie",
+            "grave_candle" => "skill/candle_set",
+            "coffin_lid" => "skill/lid_up",
+            "winding_sheet" => "skill/sheet_out",
+            "black_ribbon" => "skill/ribbon_tie",
             _ => "hero/cloak",
         };
         self.hear(sound, 1.0, Some(v3(pos)));

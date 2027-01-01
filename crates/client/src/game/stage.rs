@@ -406,12 +406,12 @@ impl Stage {
             }
             Out::Flame { from, to } => {
                 view.fx.flame_leaps(up(*from, 0.9), up(*to, 1.0));
-                self.hear("hero/spark", 1.0, Some(v3(*from)));
+                self.hear("skill/candle_leap", 1.0, Some(v3(*from)));
             }
             Out::Caught { at } => {
                 let dir = Vector3::new(hero.face.cos(), 0.4, hero.face.sin());
                 view.fx.knocks(up(*at, 1.0), dir);
-                self.hear("hero/hit_wood", 0.8, Some(v3(*at)));
+                self.hear("skill/lid_catch", 1.0, Some(v3(*at)));
             }
             Out::Passes { from, to } => {
                 view.fx.thread(up(*from, 1.0), up(*to, 1.0));
@@ -426,6 +426,10 @@ impl Stage {
                 let what = if *way == 0 { "New skill" } else { "New way" };
                 self.news.push((format!("{what}: {name}"), GOLD));
                 self.learned = true;
+                // (A new level speaks first. Several at once are one.)
+                if self.lands.iter().all(|l| l.1 != "ui/skill_learned") {
+                    self.lands.push((1.1, "ui/skill_learned", v3(hero.pos)));
+                }
             }
             Out::Struck {
                 enemy,
@@ -525,7 +529,7 @@ impl Stage {
             }
             Out::Splash { at, radius } => {
                 view.fx.pour(v3(*at), *radius, Poured::Splash);
-                self.hear("house/pour", 1.5, Some(v3(*at)));
+                self.hear(splash(*radius), 1.0, Some(v3(*at)));
             }
             // What skills and relics do of their own accord, and what one hears of it.
             // (What is worn has a sound of its own, and that instead of the one of its rule.)
@@ -548,8 +552,7 @@ impl Stage {
             Out::Pour => {
                 self.begin_own(view, hero, HeroAct::Pour);
                 view.fx.pour(here, hero.kit.pour.radius, Poured::Own);
-                self.hear("house/pour", 0.8, None);
-                self.hear("world/wave_break", 1.15, None);
+                self.hear("bowl/pour", 1.0, None);
             }
             Out::Level(l) => {
                 let gold = view.assets.ramp.gold;
@@ -783,11 +786,10 @@ impl Stage {
                 let (p, r) = (v3((*pos).into()), f32::from(*radius) / 8.0);
                 if *small {
                     view.fx.pour(p, r, Poured::Splash);
-                    self.hear("house/pour", 1.5, Some(p));
+                    self.hear(splash(r), 1.0, Some(p));
                 } else {
                     view.fx.pour(p, r, Poured::Friend);
-                    self.hear("house/pour", 0.8, Some(p));
-                    self.hear("world/wave_break", 1.15, Some(p));
+                    self.hear("bowl/pour_friend", 1.0, Some(p));
                 }
             }
             ServerMsg::Feast {
@@ -799,8 +801,7 @@ impl Stage {
             } => {
                 let (a, b) = (v3((*pos).into()), v3((*other).into()));
                 view.fx.feast(a, b, c.hero.pour.feast_radius);
-                self.hear("world/wave_break", 0.8, None);
-                self.hear("world/shrine_light", 1.0, None);
+                self.hear("bowl/feast", 1.0, None);
                 self.speak("cheer");
                 let name = |p: &PlayerId| {
                     let f = m.friends.get(p).map(|f| f.info.sheet.name.to_string());
@@ -934,7 +935,7 @@ impl Stage {
                 });
                 view.fx
                     .rays(up(at, 0.3), 8, 0.2, 1.4, 2.0, view.assets.ramp.gold, 0.3);
-                self.hear("bell/toll_ready", 1.0, None);
+                self.hear("bowl/point", 1.0, None);
             }
             ServerMsg::Chat { from, text } => {
                 let who = m
@@ -1211,7 +1212,7 @@ impl Stage {
                 let gorged = f.snap.burden == Burden::Gorged as u8 && f.snap.act == Does::Move;
                 let s = match b.met {
                     false => Some("elite/appear"),
-                    true if gorged && b.sways < 0.0 => Some("elite/bell_sway"),
+                    true if gorged && b.sways < 0.0 => Some("elite/cauldron_sway"),
                     true => None,
                 };
                 if let Some(s) = s {
@@ -1230,7 +1231,7 @@ impl Stage {
                 let burden = f.snap.burden;
                 let s = match f.snap.act {
                     Does::Stagger if def.key == "chorister" => Some("chorister/silenced"),
-                    Does::Stagger if burden == Burden::Gorged as u8 => Some("elite/bell_break"),
+                    Does::Stagger if burden == Burden::Gorged as u8 => Some("elite/cauldron_burst"),
                     Does::Rise if burden == Burden::Candlebound as u8 => Some("elite/stand_up"),
                     _ => None,
                 };
@@ -2486,14 +2487,20 @@ impl Stage {
                     d.key.starts_with("shrine_") && on
                 };
                 let nth = (0..area.def.events.len()).filter(lit).count();
+                // (The last place of a task is done in the same moment as the task, and is heard as well.)
+                let last = sounds::of_point(&e.key, e.points.len());
+                let last = last.filter(|_| state == EventState::Done);
+                if let Some(s) = last {
+                    self.hear(s, 1.0, None);
+                }
                 let s = if e.key.starts_with("shrine_") && state == EventState::Done {
                     ["step/shrine_1", "step/shrine_2", "step/shrine_3"][nth.clamp(1, 3) - 1]
                 } else if dry_cup {
-                    "event/mute_peal"
+                    "event/dry_feast"
                 } else if e.key == "dry_cup" && state == EventState::Waiting {
-                    "event/mute_silent"
+                    "event/dry_silent"
                 } else if e.key == "trestles" && state == EventState::Waiting {
-                    "step/frames_lost"
+                    "step/trestles_lost"
                 } else if e.lead.as_ref().is_some_and(|l| l.ahead) && state == EventState::Done {
                     "step/lantern_out"
                 } else if e.lead.is_some() && state == EventState::Running {
@@ -2511,7 +2518,7 @@ impl Stage {
                     self.hear("thing/put", 1.0, None);
                     "people/tree_down"
                 } else if e.key == "cup" && state == EventState::Done {
-                    "step/clapper_2"
+                    "step/cup_2"
                 } else if e.key != "dog"
                     && e.carry.is_some_and(|x| x.secs <= 0.0)
                     && state == EventState::Done
@@ -2548,7 +2555,7 @@ impl Stage {
                 let was = std::mem::replace(&mut self.answer, part);
                 if part > was + 0.2 {
                     let n = ((part * 3.0).round() as usize).clamp(1, 3);
-                    self.hear(format!("event/mute_answer_{n}"), 1.0, None);
+                    self.hear(format!("event/dry_answer_{n}"), 1.0, None);
                 }
             }
             if n > before
@@ -2585,7 +2592,7 @@ impl Stage {
                 self.strain -= dt;
                 if self.strain < 0.0 {
                     self.strain = view.fx.rng.range(6.0, 10.0);
-                    self.hear("event/mute_strain", 1.0, e.points.first().map(|p| v3(*p)));
+                    self.hear("event/dry_strain", 1.0, e.points.first().map(|p| v3(*p)));
                 }
             }
         }
@@ -2901,6 +2908,15 @@ impl Stage {
                 .map(|p| (up(p.at, 0.5), GOLD, "!".to_string())),
         );
         all
+    }
+}
+
+/// A handful out of the bowl, or the whole Pouring once more (Second Helping), by how far it goes.
+fn splash(radius: f32) -> &'static str {
+    if radius > 5.0 {
+        "bowl/again"
+    } else {
+        "bowl/splash"
     }
 }
 

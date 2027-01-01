@@ -28,7 +28,7 @@
     "school": {"loops": {"world/drowned_village_loop": 1.0}, "explore": ["music/wreck_explore"], "combat": ["music/wreck_combat"], "steps": "wet_stone"},
     "drowned_village": {"loops": {"world/drowned_village_loop": 1.0}, "explore": ["music/wreck_explore"], "combat": ["music/wreck_combat"], "steps": "wet_stone"},
     "sea_wall": {"loops": {"world/sea_wall_loop": 1.0}, "explore": ["music/wreck_explore"], "combat": ["music/wreck_combat"], "steps": "wet_stone"},
-    "bell_chapel": {"loops": {"world/crypt_loop": 1.0}, "explore": ["music/wreck_explore"], "combat": ["music/wreck_combat"], "steps": "wet_stone"},
+    "low_chapel": {"loops": {"world/crypt_loop": 1.0}, "explore": ["music/wreck_explore"], "combat": ["music/wreck_combat"], "steps": "wet_stone"},
     "glasshouse": {"loops": {"world/glasshouse_loop": 1.0}, "explore": ["music/glasshouse_explore"], "combat": ["music/glasshouse_combat"], "steps": "grass"}
   },
   "people": {

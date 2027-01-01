@@ -119,7 +119,7 @@ cleared without it), `stump {..}` (what it leaves instead of dying, and what gro
 | Mother Rook | lesser boss | nearly out of reach while one of the four roots of her tree stands (blows do 3 %); branches fall on marks, a wing pushes, rooks come in fours | Cut the four roots: she lies on the ground for 5 s, and fights as a bird until they grow again after 22 s |
 | Salt Saint | zoner | stands, arms open; after the highest water it stands somewhere else | Break its view, or stand in water; the crust also protects, up to the fifth layer |
 | Oarsman | pack | eight in two rows, a boat that is not there | Left row, right row, 1.2 s apart: go through on the off beat, or throw two of them off balance |
-| Buoyman | shooter | hangs from his own bell as high as the water stands, drops weights | Wait for the ebb, or answer with a Pouring: he comes down for 5 s |
+| Buoyman | shooter | hangs from a cask as high as the water stands, drops weights | Wait for the ebb, or answer with a Pouring: he comes down for 5 s |
 | Wrackman | bruiser | shuffles, throws a rope of weed | It has two ends: dodge, and he is dragged; three blows cut it |
 | The Harbourmaster | lesser boss | thrusts with his keys, opens sluices where you stand | He never walks into water. Turn a wheel while he stands in a dry pool: helpless for 4.5 s |
 | The Eel Father | lesser boss | a wave that bites | After three bites he lies there for 6 s |
@@ -291,14 +291,14 @@ channels at low tide float at high tide: so every state of the water shuts one w
 | **Shallow Twin** | your own outline in wet glass, upside-down hood | does your steps mirrored: you go left, it goes right | does nothing by itself; **answers** each of your blows with one of its own | Steer it with your feet; strike, then step |
 | **Strandling** | long drowned swimmer, hair like weed, no legs to speak of | fast and nearly unseen in water; lies gasping on dry ground | drags at the feet at every shore while the water is high | Time is a weapon: wait for the ebb |
 
-**The Tidewife** (boss): three men tall, ribs of a ship under a skirt of nets, a bell buoy where the head should be, an anchor on a chain. The chapel floor is a basin with four stone islands. **She calls
+**The Tidewife** (boss): three men tall, ribs of a ship under a skirt of nets, a ship's copper where the head should be, its lid half open, an anchor on a chain. The chapel floor is a basin with four stone islands. **She calls
 the water.** Low: she wades heavily, swings the anchor, and drags it back through the line it has drawn. High: she dives and circles the islands, throws up spouts under your feet and sends a wave across
 that one meets on another island or with a dodge. When the ebb takes her by surprise she lies stranded: that is the time to hit her. Each phase the water changes faster; in the last one it no longer goes quite away.
 
 **Way through** (the groups in `saltmere.json`): landing - causeway - saltern; quay to the east; the sands between them, which only the ebb leaves dry, with a sandbank and a boat; the nave of the chapel - its gate opens when saltern, quay
 and nave are cleared - the basin. The sands need not be cleared for the gate.
 
-**Things** (new meshes): `causeway_stone`, `groyne`, `raft` (3 x 6 m), `mooring_post`, `boat_wreck`, `chapel_pillar`, `tide_bell` (rings at the turn), `eel_rack`, `salt_pan`, `lamp_post`, `creel` (is an enemy that stands still).
+**Things** (new meshes): `causeway_stone`, `groyne`, `raft` (3 x 6 m), `mooring_post`, `boat_wreck`, `chapel_pillar`, `tide_bowl` (each flood fills it), `eel_rack`, `salt_pan`, `lamp_post`, `creel` (is an enemy that stands still).
 
 # The Vetch Glasshouse (area 4)
 

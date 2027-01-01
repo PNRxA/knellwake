@@ -753,10 +753,18 @@ mod tests {
     /// today, the file of before is kept beside it, and the new one is read as it is.
     #[test]
     fn a_warden_from_before_the_new_names_keeps_everything() {
-        let game = Content::game().unwrap();
-        for (text, steps, fallen) in [
-            (include_str!("../../tests/saves/v5-act2-end.json"), 48, 2),
-            (include_str!("../../tests/saves/v5.json"), 5, 0),
+        // (The last two have been through the third act, which no release has yet: crates/sim/tests/renamed.rs.)
+        let (game, all) = (Content::game().unwrap(), Content::everything().unwrap());
+        for (game, text, steps, fallen) in [
+            (
+                &game,
+                include_str!("../../tests/saves/v5-act2-end.json"),
+                48,
+                2,
+            ),
+            (&game, include_str!("../../tests/saves/v5.json"), 5, 0),
+            (&all, include_str!("../../tests/saves/v5-act3.json"), 65, 3),
+            (&all, include_str!("../../tests/saves/v7-act3.json"), 65, 3),
         ] {
             let dir = files::scratch("names");
             let s = Saves::new(&dir);

@@ -32,6 +32,12 @@ pub const RENAMED: &[(&str, &str)] = &[
     ("act1/be_4", "act1/ht_4"),
     ("act2/clapper", "act2/cup"),
     ("act2/clapper_do", "act2/cup_do"),
+    // The third act, since version 8 of the saves.
+    ("bell_chapel", "low_chapel"),
+    ("bell_chapel/ring", "low_chapel/table"),
+    ("act3/ring", "act3/table"),
+    ("act3/ring_do", "act3/table_do"),
+    ("act3/wick_rung", "act3/wick_laid"),
 ];
 
 /// What `name` is called today, with its tier in front if it had one (`1:area/event`).

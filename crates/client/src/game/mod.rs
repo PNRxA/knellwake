@@ -1611,7 +1611,7 @@ impl Game {
         r.weak -= dt;
         if input.pour && r.hero.bowl < 100.0 && r.weak <= 0.0 && !r.hero.downed {
             r.weak = 0.8;
-            self.stage.hear("hero/hit_wood", 1.3, None);
+            self.stage.hear("bowl/weak", 1.0, None);
         }
         let c = self.content.clone();
         let deals = r.hero.save.deals.clone();
@@ -1860,7 +1860,7 @@ impl Game {
                         // (The table it belongs to answers.)
                         let mut relics = c.loot.relics.iter();
                         if relics.any(|r| r.id == item.relic && r.key == "first_cup") {
-                            self.stage.hear("step/clapper_1", 1.0, None);
+                            self.stage.hear("step/cup_1", 1.0, None);
                         }
                         self.stage.news.extend(name.map(|n| (n, color)));
                         // (What is rare is safe at once, whatever happens next.)
@@ -1935,7 +1935,7 @@ impl Game {
         let Some(r) = &mut self.run else { return };
         let full = r.hero.bowl >= 100.0;
         if full && !r.bowl {
-            self.stage.hear("pitcher_monk/swell", 1.2, None);
+            self.stage.hear("bowl/full", 1.0, None);
         }
         r.bowl = full;
         let still = self.settings.reduced_flash;
@@ -2285,6 +2285,9 @@ impl Game {
             dt,
             hud.flask.as_ref(),
         ));
+        if hud.flask.as_ref().is_some_and(|f| f.filled <= 0.0) {
+            self.stage.hear("hero/flask_filled", 1.0, None);
+        }
         if std::mem::take(&mut self.stage.wants_hint) {
             let s = format!(
                 "{} drinks from your flask. Blows that land fill it",
@@ -2347,7 +2350,7 @@ impl Game {
                 let more = "What comes after it comes with a later version. All you have left behind still waits for you";
                 hud.banner = Some(("The road ends here for now".into(), more.into(), -1.0));
                 // (Two tables answer each other, and then there is music.)
-                self.stage.hear("step/two_bells", 1.0, None);
+                self.stage.hear("step/two_tables", 1.0, None);
                 (self.harvest, self.harvest_in) = (0.01, Some(m.area.area));
             }
         } else {

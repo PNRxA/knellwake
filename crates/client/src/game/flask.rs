@@ -45,8 +45,7 @@ impl Stage {
         view.fx
             .glow(at + Vector3::new(0.0, 1.2, 0.0), 2.6, 1.5, Hue::Candle, 0.8);
         let place = (!mine).then_some(at);
-        self.hear("thing/bottle", 0.8, place);
-        self.hear("pitcher_monk/drink", if mine { 1.0 } else { 0.7 }, place);
+        self.hear("hero/flask_drink", 1.0, place);
     }
 
     /// The same for oneself, and how much it gives.
@@ -71,7 +70,7 @@ impl Stage {
             Dry::Whole => ("Not hurt", GOLD),
         };
         hud.number_in(up(hero.pos, 2.2), text, 0, color);
-        self.hear("ui/error", 0.7, None);
+        self.hear("hero/flask_empty", 1.0, None);
     }
 
     /// The hint at the first wound of somebody who has never drunk.

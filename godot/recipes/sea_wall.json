@@ -47,7 +47,7 @@
   "notes": ["act3/note_wall", "act3/note_storm", "act3/note_eel", "act3/note_steps"],
   "ways": [
     { "place": "start", "to": "drowned_village", "arrive": [194.2, 71] },
-    { "place": "tower", "to": "bell_chapel", "arrive": [20, 155], "after": ["eel", "flood"] }
+    { "place": "tower", "to": "low_chapel", "arrive": [20, 155], "after": ["eel", "flood"] }
   ],
   "art": { "wetness": 0.25, "weather": { "spray": 10 } }
 }

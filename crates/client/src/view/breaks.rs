@@ -35,26 +35,20 @@ pub fn stuff(kind: &str) -> Stuff {
                 0.05,
                 "thing/pot_break",
             ),
-            "oil" => (
-                "br_wreck_oil",
-                &[("br_bit_shard", 6)],
-                2,
-                0.08,
-                "thing/pot_break",
-            ),
+            "oil" => ("br_wreck_oil", &[("br_bit_shard", 6)], 2, 0.08, "break/oil"),
             "sack" => (
                 "br_wreck_sack",
                 &[("br_bit_rag", 4), ("br_bit_straw", 4)],
                 6,
                 0.04,
-                "hero/hit_cloth",
+                "break/sack",
             ),
             "shrub" => (
                 "br_wreck_leaf",
                 &[("br_bit_leaf", 7), ("br_bit_twig", 5)],
                 1,
                 0.03,
-                "hero/hit_straw",
+                "break/shrub",
             ),
             "hay" => (
                 "br_wreck_straw",
@@ -63,19 +57,13 @@ pub fn stuff(kind: &str) -> Stuff {
                 0.08,
                 "thing/straw_search",
             ),
-            "stone" => (
-                "br_wreck_stone",
-                &[("rock", 5)],
-                5,
-                0.12,
-                "thing/stone_land",
-            ),
+            "stone" => ("br_wreck_stone", &[("rock", 5)], 5, 0.12, "break/stone"),
             "candles" => (
                 "br_wreck_wax",
                 &[("br_bit_wax", 4)],
                 1,
                 0.05,
-                "hero/hit_iron",
+                "break/candles",
             ),
             "books" => (
                 "br_wreck_books",
@@ -89,7 +77,7 @@ pub fn stuff(kind: &str) -> Stuff {
                 &[(WOOD, 5), ("loose_book", 4), ("loose_book_b", 3)],
                 8,
                 0.18,
-                "thing/barrel_burst",
+                "break/heavy",
             ),
             "barrel" => (
                 "br_wreck_iron",
@@ -103,13 +91,14 @@ pub fn stuff(kind: &str) -> Stuff {
                 &[(WOOD, 9), ("br_bit_rag", 3)],
                 9,
                 0.2,
-                "thing/barrel_burst",
+                "break/heavy",
             ),
             "stool" | "cross" | "fence" => {
-                ("br_wreck_wood_b", &[(WOOD, 5)], 1, 0.05, "hero/hit_wood")
+                ("br_wreck_wood_b", &[(WOOD, 5)], 1, 0.05, "break/hurdle")
             }
-            // crate, table, bed, coffin
-            _ => ("br_wreck_wood", &[(WOOD, 7)], 4, 0.09, "thing/post"),
+            "table" => ("br_wreck_wood", &[(WOOD, 7)], 4, 0.09, "break/table"),
+            // crate, bed, coffin
+            _ => ("br_wreck_wood", &[(WOOD, 7)], 4, 0.09, "break/crate"),
         };
     Stuff {
         wreck,

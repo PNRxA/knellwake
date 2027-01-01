@@ -145,55 +145,7 @@
    "use": "the hero is hit",
    "prompt": "A short breathy grunt of pain from an armoured fighter hit in the ribs, with a dull body thud. Dry close recording, silent background, no music, no words."
   },
-  "hero/downed": {
-   "seconds": 1.8,
-   "variants": 1,
-   "takes": 3,
-   "volume_db": -3,
-   "use": "the hero goes down",
-   "prompt": "A cloaked fighter collapses onto wet stone, a last breath, heavy body fall and a small hand bell clattering dully. Dry close recording, silent background, no music, no words."
-  },
-  "hero/revive": {
-   "seconds": 2.0,
-   "variants": 1,
-   "takes": 5,
-   "volume_db": -4,
-   "use": "a downed hero stands up",
-   "prompt": "A deep gasp of air coming back to life, then a warm soft glowing swell of small chimes. Dry close recording, silent background, no music, no words."
-  },
-  "hero/level_up": {
-   "seconds": 2.6,
-   "variants": 1,
-   "takes": 3,
-   "volume_db": -4,
-   "use": "level up",
-   "prompt": "A short uplifting rise of warm low bronze chimes and a soft wordless choir breath, ending in a gentle glow, in D."
-  },
-  "bell/src_weak": {
-   "seconds": 1.5,
-   "variants": 0,
-   "takes": 5,
-   "volume_db": 0,
-   "use": "raw material",
-   "prompt": "A cracked old bronze hand bell struck once, a dull flat broken clank that dies at once, dead tone. Dry close recording, one event, silent background, no music, no voice."
-  },
-  "bell/src_full": {
-   "seconds": 5,
-   "variants": 0,
-   "takes": 19,
-   "volume_db": 0,
-   "use": "raw material",
-   "prompt": "A large bronze church hand bell struck once with a wooden clapper, low warm full tone with a long clean ringing decay. Dry close recording, one event, silent background, no music, no voice."
-  },
-  "bell/src_low": {
-   "seconds": 6,
-   "variants": 0,
-   "takes": 10,
-   "volume_db": 0,
-   "use": "raw material",
-   "prompt": "A deep bronze church tower bell struck once, a solemn low hum tone with a very long decay. Dry close recording, one event, silent background, no music, no voice."
-  },
-  "bell/src_choir": {
+  "people/src_choir": {
    "seconds": 3.5,
    "variants": 0,
    "takes": 3,
@@ -201,21 +153,13 @@
    "use": "raw material",
    "prompt": "A small wordless female and male choir singing one open chord on the vowel ah in D, swelling warm and radiant, then fading away. No drums, no boom."
   },
-  "bell/src_marimba": {
+  "ui/src_wood": {
    "seconds": 1.5,
    "variants": 0,
    "takes": 4,
    "volume_db": 0,
    "use": "raw material",
    "prompt": "One single soft low wooden marimba note, warm and round, short decay. Dry close recording, one event, silent background, no music, no voice."
-  },
-  "bell/src_shimmer": {
-   "seconds": 3,
-   "variants": 0,
-   "takes": 2,
-   "volume_db": 0,
-   "use": "raw material",
-   "prompt": "A bronze singing bowl rubbed and swelling, a smooth pure rising shimmer that fades away. Dry close recording, one event, silent background, no music, no voice."
   },
   "gaunt/idle": {
    "seconds": 1.8,
@@ -476,30 +420,6 @@
    "use": "common item falls",
    "prompt": "A small leather item dropped on stone, a soft short thud. Dry close recording, one event, silent background, no music, no voice."
   },
-  "world/drop_magic": {
-   "seconds": 0.8,
-   "variants": 2,
-   "takes": 3,
-   "volume_db": -10,
-   "use": "second rarity falls",
-   "prompt": "A small steel item lands on stone with one soft clear glassy ting. Dry close recording, one event, silent background, no music, no voice."
-  },
-  "world/drop_rare": {
-   "seconds": 1.4,
-   "variants": 1,
-   "takes": 3,
-   "volume_db": -7,
-   "use": "third rarity falls",
-   "prompt": "A fine metal item lands on stone and two warm glass bells answer with a short glow, in D. Dry close recording, one event, silent background, no music, no voice."
-  },
-  "world/drop_relic": {
-   "seconds": 1.5,
-   "variants": 1,
-   "takes": 3,
-   "volume_db": -2,
-   "use": "rarest item falls",
-   "prompt": "A heavy precious metal relic lands on stone with a deep soft resonant boom."
-  },
   "world/pickup": {
    "seconds": 0.5,
    "variants": 2,
@@ -531,14 +451,6 @@
    "volume_db": -18,
    "use": "focus moves",
    "prompt": "A tiny soft wooden tick, very short. Dry close recording, one event, silent background, no music, no voice."
-  },
-  "ui/confirm": {
-   "seconds": 0.5,
-   "variants": 1,
-   "takes": 3,
-   "volume_db": -11,
-   "use": "confirm",
-   "prompt": "A soft wooden knock with a small warm bronze tap, short and positive. Dry close recording, one event, silent background, no music, no voice."
   },
   "ui/back": {
    "seconds": 0.5,
@@ -2460,7 +2372,7 @@
    "variants": 2,
    "takes": 3,
    "volume_db": -8,
-   "use": "the Toll blows a cloud away",
+   "use": "a Pouring blows a cloud away",
    "prompt": "A cloud of dry dust and tiny seeds is blown apart by a push of air. Dry close recording, one event, silent background, no music, no voice."
   },
   "world/bees_loop": {
@@ -2477,7 +2389,7 @@
    "variants": 1,
    "takes": 2,
    "volume_db": -7,
-   "use": "the Toll scatters the bees",
+   "use": "a Pouring scatters the bees",
    "prompt": "A swarm of bees is blown apart, the buzz splits up and flies off in all directions. Dry close recording, one event, silent background, no music, no voice."
   },
   "world/glass_fall": {
@@ -2487,22 +2399,6 @@
    "volume_db": -7,
    "use": "a pane falls somewhere",
    "prompt": "One old window pane falls and shatters on tiles in a big hall. Dry close recording, one event, silent background, no music, no voice."
-  },
-  "elite/src_crack": {
-   "seconds": 1.6,
-   "variants": 0,
-   "takes": 4,
-   "volume_db": 0,
-   "use": "raw material",
-   "prompt": "A heavy bronze bell cracks and breaks apart in one blow, metal pieces drop. Dry close recording, one event, silent background, no music, no voice."
-  },
-  "elite/src_chain": {
-   "seconds": 1.0,
-   "variants": 0,
-   "takes": 3,
-   "volume_db": 0,
-   "use": "raw material",
-   "prompt": "A small bronze bell on an iron chain swings once against a chest, dull clank and chain links. Dry close recording, one event, silent background, no music, no voice."
   },
   "elite/candle_loop": {
    "seconds": 5,
@@ -2528,22 +2424,6 @@
    "volume_db": -2,
    "use": "nobody snuffed it: it stands up again",
    "prompt": "A dead man's bones and joints crack back into place, he gets up, one deep gasp of air through a dry throat, a flame roars up. Dry close recording, silent background, no music, no words."
-  },
-  "event/src_great": {
-   "seconds": 9,
-   "variants": 0,
-   "takes": 4,
-   "volume_db": 0,
-   "use": "raw material",
-   "prompt": "A gigantic ancient church bell, many tons of bronze, struck once with a great clapper, an immense deep note with a very long slow beating decay, recorded in the belfry."
-  },
-  "event/src_strain": {
-   "seconds": 3,
-   "variants": 0,
-   "takes": 4,
-   "volume_db": 0,
-   "use": "raw material",
-   "prompt": "A gigantic bronze bell without a clapper strains on its old oak beam, heavy creaking wood, a deep dull metal groan that never becomes a note. Dry close recording, one event, silent background, no music, no voice."
   },
   "event/brazier_light": {
    "seconds": 1.3,
@@ -2616,14 +2496,6 @@
    "volume_db": -9,
    "use": "takes a hit",
    "prompt": "A young man's short frightened yelp, hoarse and dead. Dry close recording, silent background, no music, no words."
-  },
-  "novice/death": {
-   "seconds": 1.1,
-   "variants": 2,
-   "takes": 3,
-   "volume_db": -7,
-   "use": "dies",
-   "prompt": "A small person in a heavy robe falls, a small hand bell rolls away on stone with dull clinks. Dry close recording, one event, silent background, no music, no voice."
   },
   "delver/idle": {
    "seconds": 1.4,
@@ -2814,7 +2686,7 @@
    "variants": 3,
    "takes": 4,
    "volume_db": -3,
-   "use": "breathes in: the ring of its note follows",
+   "use": "breathes in: the circle of its note follows",
    "prompt": "A strange child-like singer with a far too wide mouth breathes in deeply and sharply through the mouth. Dry close recording, silent background, no music, no words."
   },
   "chorister/hurt": {
@@ -2974,7 +2846,7 @@
    "variants": 1,
    "takes": 3,
    "volume_db": -2,
-   "use": "a Toll in the beat: he has lost it for 6 s",
+   "use": "a Pouring in the beat: he has lost it for 6 s",
    "prompt": "A thin old man cries out in outrage, stumbles and drops loose sheets and a stick on stone. Dry close recording, silent background, no music, no words."
   },
   "choirmaster/hurt": {
@@ -3709,14 +3581,6 @@
    "use": "the scales are struck: all of it, and more, is yours",
    "prompt": "Big brass scales knocked over, hundreds of coins burst out and rain on stone. Dry close recording, one event, silent background, no music, no voice."
   },
-  "the_reeve/reckoning": {
-   "seconds": 1.4,
-   "variants": 1,
-   "takes": 3,
-   "volume_db": -1,
-   "use": "his own Toll",
-   "prompt": "A huge brass scale pan struck like a gong with an iron ledger, a flat ugly crash that spreads. Dry close recording, one event, silent background, no music, no voice."
-  },
   "the_reeve/hurt": {
    "seconds": 0.6,
    "variants": 3,
@@ -3943,7 +3807,7 @@
    "variants": 2,
    "takes": 3,
    "volume_db": -3,
-   "use": "a post is driven in by a Toll",
+   "use": "a post is driven in by a Pouring",
    "prompt": "A big oak post rammed deep into dry ground by one mighty blow. Dry close recording, one event, silent background, no music, no voice."
   },
   "world/wind_turn": {
@@ -3953,14 +3817,6 @@
    "volume_db": -4,
    "use": "the wind turns by a quarter",
    "prompt": "Strong wind over a field dies for a moment and comes back from the other side, dry grass and hanging cloth swing round with it. Dry close recording, one event, silent background, no music, no voice."
-  },
-  "world/bell_missing": {
-   "seconds": 2.2,
-   "variants": 2,
-   "takes": 4,
-   "volume_db": -9,
-   "use": "far off, now and then, where the evening bell should be: nothing rings",
-   "prompt": "Far away an old bell rope is pulled in a wooden belfry, a beam creaks and knocks once, then silence, no bell sounds. Dry close recording, one event, silent background, no music, no voice."
   },
   "world/drove_road_loop": {
    "seconds": 20,
@@ -4585,7 +4441,7 @@
    "variants": 1,
    "takes": 1,
    "volume_db": -14,
-   "use": "ambience: the crypt of the bell chapel",
+   "use": "ambience: the crypt of the low chapel",
    "prompt": "A flooded crypt by the sea, water rises and falls slowly through a gate, deep echoing gurgles and drops, constant level, no music, no people.",
    "loop": true
   },
@@ -4658,7 +4514,7 @@
    "variants": 3,
    "takes": 5,
    "volume_db": -9,
-   "use": "A Pair of Bellows: three seconds of wind after the bell",
+   "use": "A Pair of Bellows: three seconds of wind after a Pouring",
    "prompt": "A big leather blacksmith's bellows pushed down hard once, a strong blast of air and creaking leather. Dry close recording, one event, silent background, no music, no voice."
   },
   "relic/chaff": {
@@ -4805,12 +4661,12 @@
    "use": "flaps on the ground",
    "prompt": "A giant bird with a broken wing thrashes its feathers against the ground, two heavy flaps. Dry close recording, one event, silent background, no music, no voice."
   },
-  "the_reeve/own_toll_warn": {
+  "the_reeve/collection_warn": {
    "seconds": 0.9,
    "variants": 1,
    "takes": 3,
    "volume_db": -3,
-   "use": "his Toll: he lifts the full scales",
+   "use": "attack `collection`: he lifts the full scales",
    "prompt": "A heavy pan full of coins is hoisted up on a chain, links and coins rattle, louder and louder. Dry close recording, one event, silent background, no music, no voice."
   },
   "the_reeve/summon": {
@@ -5094,6 +4950,390 @@
    "volume_db": -6,
    "use": "blow lands on a thin figure in heavy cloth",
    "prompt": "A sword cuts through heavy hanging cloth and hits something thin beneath, a ripping thud. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "bowl/src_knock": {
+   "seconds": 1.0,
+   "variants": 1,
+   "takes": 6,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A large thick wooden bowl struck once with a wooden spoon, one round hollow woody note, short and warm, no metal. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "bowl/src_rim": {
+   "seconds": 4.0,
+   "variants": 1,
+   "takes": 6,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A wet thumb rubs round the rim of a huge hollow wooden bowl until the wood sings: one single low steady humming tone with a little grainy friction, swelling slowly, constant pitch, no metal, no glass. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "bowl/src_pour": {
+   "seconds": 1.6,
+   "variants": 1,
+   "takes": 7,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A big bowl of thick dark wine thrown out in one go onto a stone floor: a heavy wet slap, full and deep, then the liquid runs off in all directions. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "bowl/src_wave": {
+   "seconds": 1.5,
+   "variants": 1,
+   "takes": 4,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A low heavy wave of thick liquid rushes outward over stone flags in a ring, a deep wet whoosh that runs away. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "bowl/src_splash": {
+   "seconds": 0.5,
+   "variants": 1,
+   "takes": 9,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A small handful of water thrown on stone, one short soft splat. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "bowl/src_cloth": {
+   "seconds": 1.6,
+   "variants": 1,
+   "takes": 5,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A long heavy linen tablecloth is shaken out once over a long wooden table and sinks down, one big soft flap of cloth. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "bowl/src_cups": {
+   "seconds": 0.9,
+   "variants": 1,
+   "takes": 6,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "Several thick clay cups set down together on a heavy oak table, dull clay and wood clack, very short. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "bowl/src_cup": {
+   "seconds": 0.5,
+   "variants": 1,
+   "takes": 6,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "One small thick clay cup set down firmly on a wooden table, one dull short tock. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "bowl/src_spoon": {
+   "seconds": 0.5,
+   "variants": 1,
+   "takes": 6,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A hard wooden spoon taps once on the rim of a hollow wooden bowl, one bright dry wooden tock. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "bowl/src_drops": {
+   "seconds": 0.6,
+   "variants": 1,
+   "takes": 5,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "Two heavy drops fall into an empty wooden bowl, plip, plop, hollow and small. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "bowl/src_breath": {
+   "seconds": 3.0,
+   "variants": 1,
+   "takes": 4,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "Many people sitting in a big stone hall breathe out together, one long low relieved sigh, no words. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "bowl/src_roll": {
+   "seconds": 1.5,
+   "variants": 1,
+   "takes": 5,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A wooden bowl falls on wet stone, spins round on its rim faster and faster and settles, hollow wooden clatter. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "bowl/src_table": {
+   "seconds": 1.0,
+   "variants": 1,
+   "takes": 5,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A very heavy oak table top is set down hard on its trestles, one deep wooden thud, short. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "novice/src_pan": {
+   "seconds": 1.6,
+   "variants": 1,
+   "takes": 7,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A frightened person beats a small dented iron frying pan very fast with a wooden spoon, a dull flat panicked clatter, no ringing tone. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "novice/src_fall": {
+   "seconds": 1.0,
+   "variants": 1,
+   "takes": 4,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A small iron frying pan and a wooden spoon fall on stone, a dull flat clatter, and lie still at once. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "elite/src_cauldron": {
+   "seconds": 1.2,
+   "variants": 1,
+   "takes": 5,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A heavy iron cauldron full of thick soup sways on a short chain against somebody's chest, a slow slosh and a dull chain rattle. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "elite/src_burst": {
+   "seconds": 1.5,
+   "variants": 1,
+   "takes": 5,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A full iron cauldron splits open in one blow, a dull heavy crack, thick soup gushes out over stone, pieces thud down. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "elite/src_plates": {
+   "seconds": 0.7,
+   "variants": 1,
+   "takes": 6,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A tall stack of clay and wooden plates jolts once on somebody's back, a short dull clatter of crockery. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "event/src_stone": {
+   "seconds": 3.0,
+   "variants": 1,
+   "takes": 5,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A gigantic stone cup, higher than a man, strains on its stone foot, a deep slow grinding groan of stone. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "event/src_fill": {
+   "seconds": 4.0,
+   "variants": 1,
+   "takes": 4,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A gigantic hollow stone vessel fills up with liquid from below, a deep rising gurgle and rumble that gets fuller and higher. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/src_cask": {
+   "seconds": 1.0,
+   "variants": 1,
+   "takes": 6,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "A big empty wooden cask floating on the sea bumps hard against a wooden pole once, one deep hollow wooden boom with a slop of water. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/src_gulp": {
+   "seconds": 1.5,
+   "variants": 1,
+   "takes": 5,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "The sea is sucked away through a narrow harbour gate in one huge deep hollow gulp. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "world/table_missing": {
+   "seconds": 4.0,
+   "variants": 1,
+   "takes": 4,
+   "volume_db": -9,
+   "use": "far off, now and then, where supper should be laid: nobody sits down",
+   "prompt": "Far away in a big empty stone dining hall a wooden bench is pulled over the floor, one empty wooden plate is set down on a long table, then silence. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "the_reeve/src_tip": {
+   "seconds": 1.6,
+   "variants": 1,
+   "takes": 5,
+   "volume_db": 0,
+   "use": "raw material",
+   "prompt": "Two huge scale pans are tipped out over a wooden floor, a heavy load of coins and iron weights crashes down, dull and ugly, no ringing. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/flask_drink": {
+   "seconds": 0.9,
+   "variants": 1,
+   "takes": 6,
+   "volume_db": -8,
+   "use": "a draught from the flask",
+   "prompt": "A small cork is pulled, two quick soft gulps from a leather flask, a short breath out. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/flask_filled": {
+   "seconds": 0.8,
+   "variants": 1,
+   "takes": 5,
+   "volume_db": -12,
+   "use": "a draught is back in the flask",
+   "prompt": "A little warm broth is poured into a leather flask and a cork is pushed in, small, soft and round. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "hero/flask_empty": {
+   "seconds": 0.5,
+   "variants": 1,
+   "takes": 5,
+   "volume_db": -9,
+   "use": "the flask is lifted and there is nothing in it, or nothing is needed",
+   "prompt": "An empty leather flask is shaken twice, dry leather, one last drop. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "break/crate": {
+   "seconds": 0.8,
+   "variants": 1,
+   "takes": 6,
+   "volume_db": -6,
+   "use": "a crate, a bed or a coffin breaks",
+   "prompt": "A light wooden crate of thin boards is smashed in one blow, boards split and a few land. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "break/table": {
+   "seconds": 0.8,
+   "variants": 1,
+   "takes": 5,
+   "volume_db": -6,
+   "use": "a table breaks",
+   "prompt": "A thick wooden table top cracks in the middle and falls with its legs, heavy and dry. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "break/hurdle": {
+   "seconds": 0.6,
+   "variants": 1,
+   "takes": 5,
+   "volume_db": -7,
+   "use": "a fence, a stool or a cross breaks",
+   "prompt": "Two or three light wooden fence pales snap at once, dry and bright. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "break/sack": {
+   "seconds": 0.8,
+   "variants": 1,
+   "takes": 5,
+   "volume_db": -8,
+   "use": "a sack breaks",
+   "prompt": "A full cloth sack is ripped open, coarse cloth tears and grain runs out on the floor. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "break/shrub": {
+   "seconds": 0.5,
+   "variants": 1,
+   "takes": 5,
+   "volume_db": -9,
+   "use": "a shrub is torn through",
+   "prompt": "A blade tears through a dry bush, twigs snap and dead leaves rustle, short. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "break/stone": {
+   "seconds": 0.8,
+   "variants": 1,
+   "takes": 5,
+   "volume_db": -6,
+   "use": "a gravestone gives",
+   "prompt": "A cracked old gravestone breaks in one blow, one hard stone crack, then a few crumbs. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "break/heavy": {
+   "seconds": 1.2,
+   "variants": 1,
+   "takes": 5,
+   "volume_db": -4,
+   "use": "a cart, a stack or a shelf comes apart",
+   "prompt": "A loaded wooden cart tips over, a short creak and then it crashes down and comes apart, heavy timber and wheels. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "break/creak": {
+   "seconds": 0.5,
+   "variants": 1,
+   "takes": 6,
+   "volume_db": -9,
+   "use": "struck, and it still stands",
+   "prompt": "A wooden chest is struck once and does not break, a dull knock and a short creak of boards. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "break/oil": {
+   "seconds": 0.9,
+   "variants": 1,
+   "takes": 5,
+   "volume_db": -5,
+   "use": "a jar of oil bursts and burns",
+   "prompt": "A clay jar full of lamp oil bursts on stone and the oil catches fire in the same moment, shards and a quick whoosh of flame. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "break/candles": {
+   "seconds": 0.8,
+   "variants": 1,
+   "takes": 4,
+   "volume_db": -8,
+   "use": "a candle stand falls and goes out",
+   "prompt": "A heavy iron candle stand falls over on stone with a dull clank, three candle flames go out with a small hiss. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "break/sip": {
+   "seconds": 0.6,
+   "variants": 1,
+   "takes": 4,
+   "volume_db": -10,
+   "use": "a little broth runs into the flask",
+   "prompt": "A little warm broth runs quickly into a leather flask, small and wet. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "skill/lid_up": {
+   "seconds": 0.5,
+   "variants": 1,
+   "takes": 5,
+   "volume_db": -9,
+   "use": "Coffin Lid: it is lifted",
+   "prompt": "A heavy wooden coffin lid is lifted quickly with both hands, a short scrape of wood. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "skill/lid_catch": {
+   "seconds": 0.5,
+   "variants": 1,
+   "takes": 6,
+   "volume_db": -5,
+   "use": "Coffin Lid: it has caught a blow",
+   "prompt": "A hard blow lands on a thick wooden board held up as a shield, a deep solid wooden thump. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "skill/sheet_out": {
+   "seconds": 0.6,
+   "variants": 1,
+   "takes": 5,
+   "volume_db": -8,
+   "use": "Winding Sheet: thrown",
+   "prompt": "A long heavy linen sheet is thrown out quickly, one strong flap of cloth in the air. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "skill/sheet_pull": {
+   "seconds": 0.6,
+   "variants": 1,
+   "takes": 5,
+   "volume_db": -7,
+   "use": "Winding Sheet: drawn tight",
+   "prompt": "A long linen sheet is pulled tight with a jerk, a short cloth drag and a snap. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "skill/candle_set": {
+   "seconds": 0.8,
+   "variants": 1,
+   "takes": 5,
+   "volume_db": -8,
+   "use": "Grave Candle: set up and lit",
+   "prompt": "A thick wax candle is pushed into earth and its wick catches fire, a soft thud and a small flare. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "skill/candle_leap": {
+   "seconds": 0.5,
+   "variants": 1,
+   "takes": 7,
+   "volume_db": -15,
+   "use": "Grave Candle: a flame leaps; every 0.7 s, so very soft",
+   "prompt": "A tiny candle flame jumps through the air, one very soft short flutter of fire. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "skill/salt": {
+   "seconds": 0.5,
+   "variants": 1,
+   "takes": 8,
+   "volume_db": -12,
+   "use": "Grave Salt: one handful; four in a second",
+   "prompt": "A handful of coarse salt is thrown hard on stone, one very short bright sandy spray. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "skill/ribbon_tie": {
+   "seconds": 0.5,
+   "variants": 1,
+   "takes": 5,
+   "volume_db": -8,
+   "use": "Black Ribbon: tied",
+   "prompt": "A silk ribbon is whipped round and pulled into a knot, a short whisper of cloth and a tight tug. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "skill/ribbon_burst": {
+   "seconds": 0.5,
+   "variants": 1,
+   "takes": 5,
+   "volume_db": -5,
+   "use": "Black Ribbon: it tears and bursts",
+   "prompt": "A tight silk ribbon tears apart, a short ripping snap with a low thump. Dry close recording, one event, silent background, no music, no voice."
+  },
+  "skill/earth_heaves": {
+   "seconds": 0.9,
+   "variants": 1,
+   "takes": 5,
+   "volume_db": -5,
+   "use": "Hallowed Ground and the leap: the earth is thrown up",
+   "prompt": "The ground heaves from below, clods of wet earth are thrown up and fall, one low thud. Dry close recording, one event, silent background, no music, no voice."
   }
  },
  "music": {
@@ -7683,7 +7923,7 @@
    "takes": 3,
    "pick": 3,
    "volume_db": -10,
-   "use": "act 1, the belfry court",
+   "use": "act 1, the high table",
    "bpm": 72,
    "quality": 5,
    "loop": true,
@@ -8267,7 +8507,7 @@
    "takes": 4,
    "pick": 4,
    "volume_db": -8,
-   "use": "act 1, the belfry court and the scriptorium, fight: 144 BPM",
+   "use": "act 1, the high table and the scriptorium, fight: 144 BPM",
    "bpm": 144,
    "quality": 5,
    "loop": true,
@@ -8834,7 +9074,7 @@
    "seconds": 70.0,
    "takes": 2,
    "volume_db": -8,
-   "use": "the end of act 2: the second clapper is home, names. Played once",
+   "use": "the end of act 2: the second cup is home, names. Played once",
    "bpm": 72,
    "quality": 5,
    "prompt": "Composition plan, 3 parts of 7 bars: after the last fight, wind over a quiet field at sunset; tired, grateful, proud and a little sad; solo fiddle, low whistle, warm strings, soft wordless choir",
@@ -8972,28 +9212,28 @@
   }
  },
  "built": {
-  "bell/toll_weak": {
-   "use": "the Toll rung with little charge",
+  "bowl/weak": {
+   "use": "the button pressed while the bowl is not full: it sounds empty",
    "volume_db": -5
   },
-  "bell/toll_full": {
-   "use": "the Toll rung fully charged",
+  "bowl/pour": {
+   "use": "the Pouring: a full bowl emptied around you",
    "volume_db": 0
   },
-  "bell/toll_peal": {
-   "use": "two wardens toll within a second",
+  "bowl/feast": {
+   "use": "two pour within a second: a table for a moment",
    "volume_db": 2
   },
-  "bell/toll_ready": {
-   "use": "the hand bell is fully charged",
-   "volume_db": -14
-  },
-  "bell/chime": {
-   "use": "skill or relic: a small bell strikes",
+  "bowl/full": {
+   "use": "the bowl is full",
    "volume_db": -9
   },
-  "bell/echo": {
-   "use": "skill: the Toll comes back after a second",
+  "bowl/splash": {
+   "use": "skill or relic: a small splash out of the bowl; often, so quiet",
+   "volume_db": -3
+  },
+  "bowl/again": {
+   "use": "Second Helping: the Pouring comes back after a second",
    "volume_db": -5
   },
   "hero/heal": {
@@ -9041,7 +9281,7 @@
    "volume_db": -5
   },
   "voice_a/cheer": {
-   "use": "warden, woman: a new level, or a peal",
+   "use": "warden, woman: a new level, or a Feast",
    "volume_db": -7
   },
   "voice_b/hurt": {
@@ -9065,7 +9305,7 @@
    "volume_db": -5
   },
   "voice_b/cheer": {
-   "use": "warden, man: a new level, or a peal",
+   "use": "warden, man: a new level, or a Feast",
    "volume_db": -7
   },
   "candler/rekindle": {
@@ -9073,8 +9313,8 @@
    "volume_db": -4
   },
   "world/tide_warn": {
-   "use": "bell buoy: the tide turns in 6 seconds",
-   "volume_db": -3
+   "use": "a cask knocks and the sea is drawn in: the tide turns in 6 seconds",
+   "volume_db": -1
   },
   "tidewife/idle": {
    "use": "now and then",
@@ -9110,19 +9350,19 @@
    "volume_db": -7
   },
   "elite/echo": {
-   "use": "echoing: the second blow falls, together with the sound of the attack",
+   "use": "twice-served: the second blow falls and the stack of plates jolts, together with the sound of the attack",
    "volume_db": -5
   },
-  "elite/bell_sway": {
-   "use": "bellbound: now and then as it walks",
+  "elite/cauldron_sway": {
+   "use": "gorged: now and then as it walks, the cauldron round its neck",
    "volume_db": -12
   },
-  "elite/bell_ward": {
-   "use": "bellbound: a blow that should have staggered does not",
+  "elite/cauldron_ward": {
+   "use": "gorged: a blow that should have staggered does not",
    "volume_db": -8
   },
-  "elite/bell_break": {
-   "use": "bellbound: a Toll has reached it, all fall",
+  "elite/cauldron_burst": {
+   "use": "gorged: a Pouring has burst the cauldron, all fall",
    "volume_db": 0
   },
   "event/begin": {
@@ -9137,28 +9377,28 @@
    "use": "an event is over without success",
    "volume_db": -7
   },
-  "event/mute_strain": {
-   "use": "the Mute Bell wants to sound and cannot: now and then while the event runs",
+  "event/dry_strain": {
+   "use": "the Dry Cup wants to be filled and grinds: now and then while the event runs",
    "volume_db": -5
   },
-  "event/mute_answer_1": {
-   "use": "the first Toll beside it: it stirs",
+  "event/dry_answer_1": {
+   "use": "the first Pouring beside it: a dead blow, a few drops",
    "volume_db": -4
   },
-  "event/mute_answer_2": {
-   "use": "the second Toll: it nearly sounds",
+  "event/dry_answer_2": {
+   "use": "the second: it half fills",
    "volume_db": -2
   },
-  "event/mute_answer_3": {
-   "use": "the third Toll: it rings",
+  "event/dry_answer_3": {
+   "use": "the third: it is full",
    "volume_db": 1
   },
-  "event/mute_peal": {
-   "use": "a peal beside it: the great bell answers both wardens. Quieter than 0 dB for everything else while it lasts",
+  "event/dry_feast": {
+   "use": "a Feast beside it: the great cup runs over. Everything else is quieter while it lasts",
    "volume_db": 3
   },
-  "event/mute_silent": {
-   "use": "it falls silent again",
+  "event/dry_silent": {
+   "use": "it runs dry again",
    "volume_db": -6
   },
   "scrivener/letter_1": {
@@ -9194,8 +9434,8 @@
    "volume_db": -7
   },
   "novice/alarm": {
-   "use": "attack `alarm`: rings wildly for 1.4 s; stop it if he is caught",
-   "volume_db": -2
+   "use": "attack `alarm`: beats a spoon on a pan for 1.4 s; stop it if he is caught",
+   "volume_db": -1
   },
   "thurifer/swing_loop": {
    "use": "the censer going round: exactly one turn, 1.7 s; loudest at 0.85 s, when it passes in front",
@@ -9218,7 +9458,7 @@
    "loop": true
   },
   "chorister/attack": {
-   "use": "attack `note`: the ring of its note",
+   "use": "attack `note`: the circle of its note",
    "volume_db": -4
   },
   "chorister/silenced": {
@@ -9249,20 +9489,20 @@
    "use": "the third: A4",
    "volume_db": -5
   },
-  "step/frame_1": {
-   "use": "the first of the three bell frames that is rung: D4",
+  "step/trestle_1": {
+   "use": "the first of the three trestles that is laid: D4",
    "volume_db": -1
   },
-  "step/frame_2": {
+  "step/trestle_2": {
    "use": "the second: A4",
    "volume_db": -1
   },
-  "step/frame_3": {
-   "use": "the third: D5, and they all ring on",
+  "step/trestle_3": {
+   "use": "the third: D5, and the whole table with it",
    "volume_db": 0
   },
-  "step/frames_lost": {
-   "use": "12 s are over: they fall silent",
+  "step/trestles_lost": {
+   "use": "12 s are over: the cloth is off again",
    "volume_db": -6
   },
   "ui/talk_open": {
@@ -9388,8 +9628,8 @@
    "use": "a fisherwoman: with a new text, one murmur",
    "volume_db": -9
   },
-  "buoyman/clang": {
-   "use": "attack `clang`: his own bell, cracked",
+  "buoyman/slop": {
+   "use": "attack `slop`: his cask runs over",
    "volume_db": -3
   },
   "salt_saint/wash": {
@@ -9400,28 +9640,28 @@
    "use": "the way over the flats is dry, or will soon be shut",
    "volume_db": -6
   },
-  "step/drowned_bell": {
-   "use": "Ring the drowned bell: under water, it calls her",
+  "step/drowned_table": {
+   "use": "the drowned table is laid: under water, it calls her",
    "volume_db": 0
   },
-  "step/three_bells": {
-   "use": "the end of act 3: the Cloister's bell, Rowanfall's and hers answer each other, one stroke each, at 0, 3.5 and 7 s",
+  "step/three_tables": {
+   "use": "the end of act 3: the Cloister's table, Rowanfall's and hers are laid one after another, far apart, at 0, 3.5 and 7 s",
    "volume_db": 1
   },
-  "step/clapper_1": {
-   "use": "the first clapper is taken up: the Cloister's bell answers, one stroke",
+  "step/cup_1": {
+   "use": "the first cup is taken up: the Cloister's table answers",
    "volume_db": 0
   },
-  "step/clapper_2": {
-   "use": "Old Harrow's clapper is taken up out of the stubble: Rowanfall's bell answers, one stroke",
+  "step/cup_2": {
+   "use": "the second cup is taken up out of the stubble: Rowanfall's table answers",
    "volume_db": 0
   },
-  "step/two_bells": {
-   "use": "the end of act 2: the Cloister's bell and Rowanfall's answer each other, at 0, 3 and 6 s",
+  "step/two_tables": {
+   "use": "the end of act 2: the Cloister's table and Rowanfall's are laid far away, at 0, 3 and 6 s",
    "volume_db": 1
   },
-  "the_reeve/own_toll": {
-   "use": "attack `own_toll`: a bell made of coins, a half-tone below yours",
+  "the_reeve/collection": {
+   "use": "attack `collection`: both pans are tipped out over the floor, a half-tone below you",
    "volume_db": -1
   },
   "ui/trade_agree": {
@@ -9430,6 +9670,54 @@
   },
   "ui/trade_done": {
    "use": "the trade is done: things have changed hands",
+   "volume_db": -7
+  },
+  "hero/downed": {
+   "use": "the hero goes down",
+   "volume_db": -3
+  },
+  "hero/revive": {
+   "use": "a downed hero stands up",
+   "volume_db": -4
+  },
+  "hero/level_up": {
+   "use": "level up",
+   "volume_db": -4
+  },
+  "world/drop_magic": {
+   "use": "second rarity falls",
+   "volume_db": -10
+  },
+  "world/drop_rare": {
+   "use": "third rarity falls",
+   "volume_db": -5
+  },
+  "world/drop_relic": {
+   "use": "rarest item falls",
+   "volume_db": -2
+  },
+  "novice/death": {
+   "use": "dies",
+   "volume_db": -7
+  },
+  "ui/confirm": {
+   "use": "confirm",
+   "volume_db": -11
+  },
+  "bowl/pour_friend": {
+   "use": "a friend pours",
+   "volume_db": -4
+  },
+  "bowl/point": {
+   "use": "somebody points at a place",
+   "volume_db": -7
+  },
+  "the_reeve/reckoning": {
+   "use": "attack `reckoning`: his own Pouring, of coins and iron",
+   "volume_db": -1
+  },
+  "ui/skill_learned": {
+   "use": "a skill, or a variant of one, can be chosen now",
    "volume_db": -7
   }
  }

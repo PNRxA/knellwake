@@ -5,7 +5,7 @@ use super::*;
 
 /// Pieces of the Eel Father between head and tail.
 const EEL: usize = 11;
-/// Links from the buoy down to whoever hangs from it.
+/// Links from the cask down to whoever hangs from it.
 const HANG: usize = 4;
 /// Links of the chain on his weight.
 const DROP: usize = 5;
@@ -18,7 +18,7 @@ impl Beast {
                 "om_body", "om_head", "om_oar", "om_arm_u", "om_arm_l", "om_arm_u", "om_arm_l",
             ],
             Kind::Buoyman => {
-                let mut p = vec!["bo_body", "bo_head", "bo_buoy", "bo_bell", "bo_weight"];
+                let mut p = vec!["bo_body", "bo_head", "bo_cask", "bo_dipper", "bo_weight"];
                 p.extend(["bo_arm_u", "bo_arm_l", "bo_arm_u", "bo_arm_l"]);
                 p.extend(["bo_leg", "bo_leg"]);
                 p.extend(["sea_link"; HANG + DROP]);
@@ -191,7 +191,7 @@ impl Beast {
         self.shocked(n, y, 0.5);
     }
 
-    // --- Buoyman: at high water his buoy swims above everybody's head and he hangs below it; at low water he has to carry it --------------
+    // --- Buoyman: at high water his cask swims above everybody's head and he hangs below it; at low water he has to carry it --------------
     pub(super) fn buoyman(&mut self, n: &Now) {
         let g = n.gait;
         let ph = self.dist;
@@ -203,15 +203,15 @@ impl Beast {
             0.0,
             6.0 * g * (ph * TAU).sin() * (1.0 - up),
         );
-        // up there he trails behind his buoy
+        // up there he trails behind his cask
         b += v(-16.0 * g * n.dir.z, 0.0, 12.0 * g * n.dir.x) * up;
         let mut y = 1.36 + (0.95 + swell) * up - 0.05 * g * (1.0 - up) * (ph * TAU * 2.0).cos();
-        let mut buoy_tilt = v(rock * 0.6 * up, 0.0, rock * up);
+        let mut cask_tilt = v(rock * 0.6 * up, 0.0, rock * up);
         let mut left = v(0.30, -0.50, 0.24);
         let mut right = v(-0.30, -0.50, 0.24);
         // the weight: how far below his hands
         let mut let_go = 0.34;
-        let mut ring = 0.0;
+        let mut swing = 0.0;
         match n.act {
             Some(Act::DropWeight) => {
                 // he takes it up to his chest, holds it out, and lets go
@@ -226,9 +226,9 @@ impl Beast {
                 let floor = (y - 0.75).max(0.3);
                 let_go = 0.34 + (floor - 0.34) * gone - 0.12 * lift;
                 b.x += 18.0 * lift - 10.0 * gone;
-                buoy_tilt.x += 14.0 * lift - 18.0 * gone;
+                cask_tilt.x += 14.0 * lift - 18.0 * gone;
             }
-            Some(Act::Clang) => {
+            Some(Act::Slop) => {
                 // on the ground he swings the whole thing off his back and round him
                 let back = tr(n.u, &[(0.0, 0.0), (0.72, 1.0), (0.90, 1.0), (1.0, 0.0)]);
                 let hit = tr(n.u, &[(0.90, 0.0), (1.0, 1.0), (1.2, 1.0), (1.8, 0.0)]);
@@ -236,23 +236,23 @@ impl Beast {
                 b.y = -50.0 * back + 60.0 * hit;
                 left = left.lerp(v(0.30, 0.30, -0.10), (back + hit).min(1.0));
                 right = right.lerp(v(-0.30, 0.30, -0.10), (back + hit).min(1.0));
-                ring = hit * (1.0 - tr(n.u, &[(1.0, 0.0), (1.8, 1.0)]));
+                swing = hit * (1.0 - tr(n.u, &[(1.0, 0.0), (1.8, 1.0)]));
                 y -= 0.12 * hit;
-                buoy_tilt.x += -20.0 * back + 40.0 * hit;
+                cask_tilt.x += -20.0 * back + 40.0 * hit;
             }
             Some(Act::Hit) => {
                 let k = tr(n.u, &[(0.0, 0.0), (0.2, 1.0), (1.0, 0.0)]);
                 b.x -= 14.0 * k;
-                ring = 0.5 * k;
+                swing = 0.5 * k;
             }
             Some(Act::Stagger) => {
-                // the water has gone from under him: he sits, the buoy on top
+                // the water has gone from under him: he sits, the cask on top
                 let k = tr(n.u, &[(0.0, 0.0), (0.3, 1.0), (4.2, 1.0), (4.9, 0.0)]);
                 y -= 0.46 * k;
                 b.x += 14.0 * k;
                 left = left.lerp(v(0.46, -0.62, 0.10), k);
                 right = right.lerp(v(-0.46, -0.62, 0.10), k);
-                ring = 0.5 * (1.0 - sm(n.u));
+                swing = 0.5 * (1.0 - sm(n.u));
             }
             _ => {}
         }
@@ -260,10 +260,10 @@ impl Beast {
         self.at[0] = Some(root);
         let look = 20.0 * (n.t * 0.5 + self.seed * 6.0).sin() * (1.0 - g);
         self.at[1] = Some(root * at(v(0.0, 0.05, 0.02), e(12.0 * up - 0.7 * b.x, look, 0.0)));
-        // the buoy: straight above him, or on his back
-        let above = at(v(0.0, y + 1.28, 0.0), e(buoy_tilt.x, 0.0, buoy_tilt.z));
-        let back = root * at(v(0.0, -0.02, -0.56), e(-34.0 + buoy_tilt.x, 0.0, 0.0));
-        let buoy = X::new(
+        // the cask: straight above him, or on his back
+        let above = at(v(0.0, y + 1.28, 0.0), e(cask_tilt.x, 0.0, cask_tilt.z));
+        let back = root * at(v(0.0, -0.02, -0.56), e(-34.0 + cask_tilt.x, 0.0, 0.0));
+        let cask = X::new(
             {
                 let (p, q) = (above.basis, back.basis);
                 let a = p.col_a() * up + q.col_a() * (1.0 - up);
@@ -272,10 +272,10 @@ impl Beast {
             },
             back.origin.lerp(above.origin, up),
         );
-        self.at[2] = Some(buoy);
-        let clap = 13.0 * (n.t * 1.6 + self.seed * 3.0).sin() * (0.4 + 0.6 * up)
-            + 40.0 * ring * (n.u * 24.0).sin();
-        self.at[3] = Some(buoy * at(v(0.0, 1.04, 0.0), e(clap, 0.0, 0.5 * clap)));
+        self.at[2] = Some(cask);
+        let tip = 13.0 * (n.t * 1.6 + self.seed * 3.0).sin() * (0.4 + 0.6 * up)
+            + 40.0 * swing * (n.u * 24.0).sin();
+        self.at[3] = Some(cask * at(v(0.0, 1.04, 0.0), e(tip, 0.0, 0.5 * tip)));
         for (i, (s, h)) in [(1.0f32, left), (-1.0, right)].into_iter().enumerate() {
             let (a, k) = limb(
                 root * v(s * 0.23, -0.06, 0.0),
@@ -298,7 +298,7 @@ impl Beast {
             self.at[9 + i] = Some(leg);
         }
         // the chain he hangs by, and the one in his hands
-        let top = buoy * v(0.0, -0.40, 0.0);
+        let top = cask * v(0.0, -0.40, 0.0);
         let neck = root * v(0.0, 0.02, -0.16);
         for i in 0..HANG {
             let (p, q) = (

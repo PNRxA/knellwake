@@ -72,14 +72,14 @@ pub enum Kind {
     Twin(Outfit),
     /// a drowned swimmer
     Strandling,
-    /// the boss: ribs of a ship, a bell buoy for a head
+    /// the boss: ribs of a ship, a ship's copper for a head
     Tidewife,
     // the third act (beast/tide.rs)
     /// white, out of a church front, open arms, no face
     SaltSaint,
     /// rows through the air, eight in two rows
     Oarsman,
-    /// `aloft`: his buoy swims above everybody and he hangs from it
+    /// `aloft`: his cask swims above everybody and he hangs from it
     Buoyman,
     /// a heap of weed with a hook
     Wrackman,
@@ -105,7 +105,7 @@ pub enum Kind {
     SluiceKeeper,
     /// forty years on one wall
     Mason,
-    /// rang for the drowned, then was one
+    /// laid for the drowned, then was one
     Sister,
     /// eleven of them (`posed`: twelve), only to be seen in the water
     Children,
