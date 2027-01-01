@@ -23,9 +23,13 @@ def merged(old,new,A,geo,zones):
     chance=lambda p:(p[0].startswith(CHANCE) or p[0].startswith(GROWN)) and not at(*p[:3])
     grown=lambda p:p[0].startswith(GROWN) and not p[0].startswith('hedge')
     walls=lambda p:p[0].startswith(('ruin','sidewall'))
-    there=[p for p in old['place'] if chance(p) and not walls(p) and not within(p[1],p[2])]; lost=[p for p in old['place'] if chance(p) and within(p[1],p[2])]
+    # thorn where there was a building before: all of it is new, however far from the houses in it
+    def inside(q,x,z): return sum((az>z)!=(bz>z) and x<(bx-ax)*(z-az)/(bz-az)+ax for (ax,az),(bx,bz) in zip(q,q[1:]+q[:1]))%2==1
+    wild=[q for m in A.get('masses',[]) if m['kind']=='thicket' for q in [m['shape']['poly']] if not any(p[0].startswith('thorn_') and inside(q,p[1],p[2]) for p in old['place'])]; anew=lambda p:within(p[1],p[2]) or any(inside(q,p[1],p[2]) for q in wild)
+    lines=[h['shape']['wall'] for h in A.get('hedges',[])]; stays=lambda p:not p[0].startswith('hedge') or any(np.hypot(x0+(x1-x0)*u-p[1],z0+(z1-z0)*u-p[2])<.2 for x0,z0,x1,z1,_ in lines for u in [np.clip(((p[1]-x0)*(x1-x0)+(p[2]-z0)*(z1-z0))/max((x1-x0)**2+(z1-z0)**2,1e-9),0,1)])      # (a hedge that made room for a house is gone all along)
+    there=[p for p in old['place'] if chance(p) and not walls(p) and not within(p[1],p[2]) and stays(p)]; lost=[p for p in old['place'] if chance(p) and within(p[1],p[2])]
     same={(p[1],p[2],p[0][:8]):p for p in old['place']}; kept=lambda p:same.get((p[1],p[2],p[0][:8]),p)      # (what stood there looks as it did)
-    place=[kept(p) for p in new['place'] if not chance(p) or walls(p) or grown(p) and within(p[1],p[2])]+there
+    place=[kept(p) for p in new['place'] if not chance(p) or walls(p) or grown(p) and anew(p)]+there
     yards=[np.array(m['shape']['poly']) for m in A.get('masses',[]) if m['kind']=='home']      # nothing grows before a house so that one could not see it
     place=[p for p in place if not(grown(p) and not at(*p[:3]) and within(p[1],p[2]) and any(y[:,0].min()-.5<p[1]<y[:,0].max()+.5 and y[:,1].max()-1.5<p[2]<y[:,1].max()+1.7 for y in yards))]
     # what chance has put in the way (`clear` in the looks: looked at and named one by one), and what has come to lie inside a hedge or a stack

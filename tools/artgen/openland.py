@@ -17,7 +17,6 @@ def rects(p):             # a stepped outline as few upright boxes: bands betwee
 WALLED=dict(
  hollow_elm=dict(north=['elm_in'],south='elm_in_low',side='elm_in_low',low='elm_in_low',high=2.4),
  cloister=dict(north=['bay','bay_l','bay','bay_ivy','bay'],south='parapet',side='sidewall',low='ruin',high=3.0),
- almonry=dict(north=['house','house','house_lit','house','house_door','house_lit'],south='parapet',side='sidewall',low='ruin',high=2.9,roof='shingles',building='house'),
  scriptorium=dict(north=['shelf','shelf','shelf_b','shelf','shelf_c'],south='shelf_low',side='shelf_side',low='shelf_low',high=3.3,glass=5),
  undercroft=dict(north=['vault_wall','vault_wall','vault_wall_b','vault_wall','vault_wall_c'],south='vault_low',side='vault_side',low='vault_low',high=2.8),
  high_table=dict(north=['far_wall'],south='parapet',side='sidewall',low='ruin',high=3.4))
@@ -30,8 +29,10 @@ def inner_wall(name,x0,z0,x1,z1,t):       # a wall that stands free on such a ma
         for i in range(n): u=(i+.5)/n; x,z=x0+(x1-x0)*u,z0+(z1-z0)*u; out.append(('shelf_side',x,z,round(yaw-90 if yaw>0 else yaw+90,1),1,1,L/n/BAY,2.2) if up else (['shelf','shelf_c','shelf'][i%3],x,z,round(yaw,1),L/n/BAY,.86,1,2.6))
         if up: x,z=max(((x0,z0),(x1,z1)),key=lambda p:p[1]); out.append(('shelf_end',x,z+.05,0,1,1,1,2.2))
         return out
-    if name=='almonry' and not up and abs(yaw)<4 and L>4: return [(['house','house_lit','house'][i%3],x0+(x1-x0)*(i+.5)/n,z0+.0,0,L/n/BAY,.80,1,2.2) for i in range(n)]
+    if name=='almonry' and abs(yaw)<4 and round(z0,1) in(16,49,63.4,117):      # the north sides of pantry, kitchens, inner gate and hall
+        return [(['oh_bay','oh_bay_d','oh_bay_c','oh_bay_b','oh_bay_d','oh_bay','oh_bay_b','oh_bay_c','oh_bay','oh_bay_b','oh_bay_d'][(i+int(x0))%11] if max(x0,x1)<150 else ['oh_bay_b','oh_bay_c','oh_bay_b','oh_bay_d'][(i+int(x0))%4],x0+(x1-x0)*(i+.5)/n,z0+.1,0,L/n/BAY,1,1,2.2) for i in range(n)]
     return None
+def of_stone(h): x0,z0,x1,z1,_=h['shape']['wall']; return int(x0*3+z0*7+x1)%5>2      # the Almonry's yards: some have a wall of field stones round them, the others a hedge
 def wayside(name,A,geo,place,lights,walkm,free,taken,r,X0,Z0,WX,WZ,put,ps,way):
     # no picture without something to remember: wherever a way shows only ground for a screen's width, something lies beside it
     SMALL={'tuft','stones','gravelight','offering','lamp_hang','parapet','parapet_b','vault_low','shelf_low','thorn_low','candle_stand','lantern','post'}
@@ -106,6 +107,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
             if (az>z)!=(bz>z) and x<(bx-ax)*(z-az)/(bz-az)+ax: v=not v
         return v
     solid=[(m['kind'],poly(m)) for m in masses]
+    if name=='almonry': solid.sort(key=lambda q:q[0]!='home')      # (its houses stand in the thorn: none grows through their floors)
     def what(x,z):
         for k,p in solid:
             if p[:,0].min()<=x<=p[:,0].max() and p[:,1].min()<=z<=p[:,1].max() and inside(p,x,z): return k
@@ -157,9 +159,18 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
         if q: p[0]=q; p[7]={'oak_post':1.5,'vault_pillar':1.5}.get(q,0)
     for p in place:
         if p[0]=='haycock': p[0]='haycock_wet'
-    for h in A.get('hedges',[]) if not walled or name=='almonry' else []:
+    for h in A.get('hedges',[]) if not walled else []:
         x0,z0,x1,z1,t=h['shape']['wall']; L=np.hypot(x1-x0,z1-z0); m=max(1,round(L/1.45)); yaw=round(float(np.degrees(np.arctan2(-(z1-z0),x1-x0))),1)
-        for i in range(m): u=(i+.5)/m; put('hedge' if r.random()<.6 else 'hedge_b',x0+(x1-x0)*u,z0+(z1-z0)*u,yaw+int(r.integers(2))*180,round(L/m/1.45,3),round(r.uniform(.85,1.15),2),round(r.uniform(.9,1.05),2),.9)
+        for i in range(m): u=(i+.5)/m; q=['hedge' if r.random()<.6 else 'hedge_b',x0+(x1-x0)*u,z0+(z1-z0)*u,yaw+int(r.integers(2))*180,round(L/m/1.45,3),round(r.uniform(.72,1.22),2),round(r.uniform(.9,1.05),2),.9]; q[3]=round(q[3]+(q[6]-.975)*80,1); name=='almonry' and of_stone(h) or put(*q)      # (no piece as high as the next, none quite in line)
+    if name=='almonry':              # along its edges, where they are straight for a while, somebody has laid field stones; the rest is thorn
+        for q in walk:
+            q=np.array(q['poly'] if isinstance(q,dict) else q,float); g_=np.random.default_rng(dice(name)+7)
+            for a,b in zip(q,np.roll(q,-1,0)):
+                L=np.hypot(*(b-a)); t=(b-a)/max(L,1e-6); c=(a+b)/2; m=np.array([t[1],-t[0]]); m=-m if float(at(sd,*(c+m*.5)))>0 else m; n_=max(1,round(L/BAY)); skip=g_.random(n_)
+                for i in range(n_ if L>=5.5 else 0):
+                    x,z=a+(b-a)*(i+.5)/n_+m*.12
+                    if skip[i]<.28 or any(k=='home' and p[:,0].min()-1.3<x<p[:,0].max()+1.3 and p[:,1].min()-1.3<z<p[:,1].max()+1.3 for k,p in solid): continue
+                    put('oh_wall' if skip[i]<.68 else 'oh_wall_b',x,z,round(float(np.degrees(np.arctan2(-t[1],t[0])))%180+(skip[i]-.64)*16,1),round(L/n_/BAY,3),1,1,.9)
     for p in key('hay_field'):       # left behind when it began to rain, or when something else began
         x,z=p['at']; q=-1 if p['mirrored'] else 1; put('oh_harrow',x+5.2*q,z+4.4,24*q,.8,.8,.8,.4); crows.append([round(x-3.5*q,2),round(z+3.0,2),7]); crows.append([round(x+2.5*q,2),round(z-6.0,2),5]); [put('sheaf_wet',x+a*q,z+b,int(r.integers(0,360))) for a,b in ((-5.5,-1.5),(-6.3,-.9),(6.4,-2.2))]
     for p in key('lych_foot'):
@@ -172,6 +183,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
             if not -5.6<d<-.42: continue
             k=what(x_,z_)
             if k in('building','home','water','graves') or walled and k!='thicket': continue
+            if name=='almonry' and d<-2.1 and (int(round(x/step*2))*7+j*3)%10>2: continue      # (houses stand in it, and far more edge is in a picture than in the lane: behind the first two rows it is thin)
             if any(abs(x_-p['at'][0])<8.6 and -12.6<z_-p['at'][1]<-9.0 for p in key('lost_chapel')): continue
             south=float(at(sd,x_,z_-1.6))>0             # right in front of somebody who stands behind it: stay low
             if k=='ruin' and r.random()<.45:

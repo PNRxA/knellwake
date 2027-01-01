@@ -1123,7 +1123,7 @@ pub fn make(r: &Wild, pieces: &[Piece], seed: u64) -> Result<(Made, Laid), Fault
         rebuild(old, new, put, [&mut out, &mut art, &mut features])?;
     }
     if !r.rebuilt.is_empty() {
-        still_free(&out)?;
+        still_free(&out, &[])?;
     }
     if let Some(b) = &r.breaks {
         crate::breaks::furnish(&mut out, b, &way, seed)?;
@@ -1251,7 +1251,7 @@ fn plots(
         append(area, a);
         append(art, looks);
     }
-    still_free(area)?;
+    still_free(area, &shut_spots(&before[0])?)?;
     let mut was = Map::new();
     for ((name, then), gone) in ["area", "art", "features"].iter().zip(&before).zip(gone) {
         let mut one = Map::new();
@@ -1269,8 +1269,17 @@ fn plots(
     Ok(Some(json!({ "zones": zones, "before": was })))
 }
 
-/// Whoever stood somewhere, and whatever lay there, still has room.
-fn still_free(area: &Map<String, Value>) -> Result<(), Fault> {
+/// Whoever stood somewhere, and whatever lay there, still has room. (Not asked of what had none before.)
+fn still_free(area: &Map<String, Value>, before: &[V2]) -> Result<(), Fault> {
+    let now = shut_spots(area)?;
+    match now.iter().find(|p| !before.contains(p)) {
+        Some(p) => Err(format!("rebuilt over {}, {}", p.x, p.z)),
+        None => Ok(()),
+    }
+}
+
+/// Spots that mean something and that nobody can stand on or get to.
+fn shut_spots(area: &Map<String, Value>) -> Result<Vec<V2>, Fault> {
     let def: AreaDef = serde_json::from_value(Value::Object(area.clone()))
         .map_err(|e| format!("what is rebuilt makes no area: {e}"))?;
     let ground = Ground::new(&def);
@@ -1298,11 +1307,8 @@ fn still_free(area: &Map<String, Value>) -> Result<(), Fault> {
     for k in ["groups", "finds", "events", "people", "waypoints"] {
         spots(area.get(k).unwrap_or(&Value::Null), &mut all);
     }
-    let shut = |p: &&V2| ground.clearance(**p, u32::MAX) < 0.5 || flow.distance(**p).is_none();
-    match all.iter().find(shut) {
-        Some(p) => Err(format!("rebuilt over {}, {}", p.x, p.z)),
-        None => Ok(()),
-    }
+    all.retain(|p| ground.clearance(*p, u32::MAX) < 0.5 || flow.distance(*p).is_none());
+    Ok(all)
 }
 
 /// Whether this is inside of a place that is shut.

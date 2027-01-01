@@ -72,16 +72,25 @@ fn nobody_makes_speeches() {
     }
 }
 
-/// The crooked houses of the farm and beside the lane: whoever runs or shoots against one ends at its wall, from whichever side, and gets away again.
+/// The crooked houses of the lane and of the Almonry: whoever runs or shoots against one ends at its wall, from whichever side, and gets away again.
 #[test]
 fn the_houses_of_the_lane_are_solid_and_hold_nobody() {
-    let c = lane();
-    let a = c.area_by_key("lych_lane").unwrap();
+    solid(&lane(), "lych_lane", 20);
+}
+
+#[test]
+fn the_houses_of_the_almonry_are_solid_and_hold_nobody() {
+    let c = Content::with_area(include_str!("../../../godot/data/almonry.json")).unwrap();
+    solid(&c, "almonry", 45);
+}
+
+fn solid(c: &Content, key: &str, least: usize) {
+    let a = c.area_by_key(key).unwrap();
     let g = &a.ground;
     let home = g.flow(a.def.start, 0, 4000.0);
     let turned = |s: &&geom::Shape| matches!(s, geom::Shape::Poly(p) if p.len() == 4 && (p[0].z - p[1].z).abs() > 0.05);
     let houses: Vec<_> = a.def.block.iter().filter(turned).collect();
-    assert!(houses.len() >= 20, "{} walls", houses.len());
+    assert!(houses.len() >= least, "{} walls", houses.len());
     for s in &houses {
         let (lo, hi) = s.bounds();
         let m = (lo + hi) * 0.5;
