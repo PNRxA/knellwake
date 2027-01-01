@@ -295,7 +295,7 @@ def dealt(L,of,r,last):                  # pieces that together are as long as L
     out=[]; left=L
     while left>1.1 or not out:
         fit=[k for k in of if WIDE[k]<=left*1.16 and k not in last[-2:]] or [k for k in of if WIDE[k]<=left*1.16] or [min(of,key=lambda k:WIDE[k])]
-        p=A([WIDE[k]*(2.2 if k[:6]=='cl_arc' else 1) for k in fit]); k=fit[int(r.choice(len(fit),p=p/p.sum()))]; out.append(k); last.append(k); left-=WIDE[k]
+        p=A([WIDE[k]*(2.2 if k[:6]=='cl_arc' else .35 if k=='cl_free_d' else 1) for k in fit]); k=fit[int(r.choice(len(fit),p=p/p.sum()))]; out.append(k); last.append(k); left-=WIDE[k]
     return out,L/sum(WIDE[k] for k in out)
 def turned(t): return float(np.degrees(np.arctan2(-t[1],t[0])))      # of something whose front looks down the screen
 def lay(at,rect,put,cluster,homes=(),doors=(),courts=(),water=(),wins=None,seed=77):

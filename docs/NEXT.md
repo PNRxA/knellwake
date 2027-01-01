@@ -34,6 +34,7 @@ The tapes of `sight` have to be recorded anew (they are of protocol 6, now it is
 ## Faults, first: done
 1 to 5 (the pad's B, doors, gates that can't be seen, the dark before a shut gate, enemies out of nothing) are mended for act 1 and in what all acts share.
 Tests: `crates/sim/tests/doors.rs`, `comes.rs`; `logic/ways.rs`, `view/ways.rs`, `game/ui.rs`; in the client `scripts/smoke.sh doors`.
+Mended since: whoever stood at the first waystone of the undercroft could not travel, as the Grey Cloak waits beside it and counted as an enemy (`at_peace` in `world.rs`; `one_gets_away_from_every_waystone`).
 Open: the ways out of act 2 have no `door` yet (their maps are not touched): one can still walk past their pictures. What is shut there says why, too, and it does not become dark.
 
 ## Finding one's way and reading things
@@ -60,7 +61,9 @@ Lych Lane nearly all A, the Almonry mixed, its far end mostly B. A fight among B
   whether it is too dark now that most windows are.
 * **The Gatehouse is done** (docs/STYLE.md, "Rooms built by hand"): three crooked houses joined, a beam across that gives way, a floor worn where people walk, a table laid with empty bowls, and the yard with the front of the same house. Nothing solid and nobody has
   moved. Open: a walk through it by hand; whether the beam is in the way of anybody's eye; the lanterns, the anvil and the candle frame are still the old, straight ones.
-* **Next: Cloister and Scriptorium**, with the same tools (`tools/artgen/halls.py`): worn floor, uneven stone, things that tell of people. Both are fought in: after the floor, first of all a fight under a beam, with its warnings, has to be looked at.
+* **The Cloister is done** (docs/STYLE.md, "The Cloister"): arcades, walls and houses of pale stone, laid round the ground with its steps rounded off; nothing solid, nobody and no step has moved. Open: a walk through it by hand; the iron lamps and braziers, the
+  dead trees and the fences are still the old, straight ones; open grass between the places is still mostly grass.
+* **Next: the Scriptorium** (`halls.py` for shelves and beams, `cloisters.py` for what follows the edge of the ground). Then Graveyard, Undercroft and High Table, which have the old blocks still.
 * Houses solid, together with fault 2. Wall and roof are parts of their own, so that only what hides somebody fades.
 * 8 to 10 houses, none beside its twin. Fewer triangles than in the draft (twice those of today), simpler ones for shadows.
 * Soon and cheap: floors without an even grid, smoke from lived-in chimneys, no more square orange and blue chimneys, a light at the end of each lane.
