@@ -225,7 +225,7 @@ A great library gone quiet and hungry: shelves that sag and lean, timber and pla
   people walk, and behind the walls of a room that is `shut` one sees joists in the dark, not land.
 - What is lower than 0.62 m here, and the lamps, throw no shadow (`flat` in `view/area.rs`): half of the draw calls of the shadow map.
 
-Far, 132 places all over the map, before: 66 + 34 draws and 134 000 + 165 000 triangles on average, 205 000 + 296 000 at the dearest of them; now 66 + 31 draws and 73 000 + 37 000, 87 000 + 55 000 at the dearest. Reduced flash in two fights there (14 s): at most 7.7 % raw, 5.0 % still, 6.8 % still over 0.1 s, nowhere more than 3 changes in a second.
+Far, 132 places all over the map, before: 66 + 34 draws and 134 000 + 165 000 triangles on average, 205 000 + 296 000 at the dearest of them; now 66 + 31 draws and 73 000 + 37 000, 86 000 + 55 000 at the dearest. Reduced flash in two fights there (14 s): at most 7.7 % raw, 5.0 % still, 6.8 % still over 0.1 s, nowhere more than 3 changes in a second.
 
 ## Things that break (`tools/artgen/breakprops.py`, `view/breaks.rs`)
 What stands is one mesh below 1.45 m; struck, it leans; broken, one flat mesh lies in its place until the place begins anew, and 5 to 14 bits fly for a second or two (`Fx::toss`, never more than 110 in the air).
