@@ -131,6 +131,11 @@ Far (960 x 540), picture + shadow map, before and now, at the same places (rende
 
 So five houses cost about what one long one did: a little more in the picture, less in the shadow.
 
+## Things that break (`tools/artgen/breakprops.py`, `view/breaks.rs`)
+What stands is one mesh below 1.45 m; struck, it leans; broken, one flat mesh lies in its place until the place begins anew, and 5 to 14 bits fly for a second or two (`Fx::toss`, never more than 110 in the air).
+Wood, clay, straw and cloth look whole; stones that will not hold have a crack. A jar of oil has a flame at its mouth. Everything within 9 m broken at once, far view, draw calls before, in that moment, afterwards:
+Almonry 66, 77, 68; undercroft 26, 36, 25; graveyard 66, 75, 73; scriptorium 43, 53, 43; in the shadow up to 7 more for that moment (`render.sh tour --smash=1`). Reduced flash, oil and a cart in the lane: most 9.0 % raw, 6.4 % still.
+
 ## Daylight and open country
 An area with `"palette": "ramps_day"` and `"land": true` (`rowanfall.json`): `tools/artgen/land.py` puts up hedges, dry-stone walls, hurdles, ropes, barns and trees and writes the recipe; ground, shade and plants are painted in the game.
 - `resolve` has a branch for the sun: warm light, shade filled by a violet sky, no shafts, lamps at half strength. Crowns, hedges and walls throw their shade into the painted square. The sun lamp takes the direction of `moon`.

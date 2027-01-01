@@ -46,6 +46,8 @@ The looks (`godot/assets/areas/<map>.json`) get: `masses` (each hole in the grou
 
 Bots play it three ways: one who only looks at what is seen on the way, one who goes to every pack, and four. A person is taken to be somewhere in between, 2.6 times as slow: **a guess, since nobody has played any of it**, so the length of a map is always given as a range (the graveyard: 8 to 20 minutes).
 
+`--keep --plain`: writes the files after looking at the ground only, without bots.
+
 `--cost`: only how much of their health each fight costs one alone and each of four (the mean of eight runs), to set `danger` (how hard they hit) and `sturdy` (how much they stand). Longer fights are fairer than harder blows: with `danger` alone the falls grow faster than the losses.
 
 How dangerous it is: the part of their health a bot loses for each pack that overlooks one blow in four (`Bot::lapse` 0.25), at the level of the map. Aim: 10 to 15 % alone, and no single blow beyond the limits in `CONTENT.md`, "How hard one blow may be". (The columns "Lost a pack" and "Each of four" below are from before those limits.) The mean of three runs, since one is much like dice. The tool always counts with the experience of the long campaign (`CONTENT.md`, "Acts"). It also sends bots three levels above the map (there should still be something to do) and two below (possible, but hard: in the graveyard 43 % a pack and 8 falls in three runs).

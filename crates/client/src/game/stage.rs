@@ -1862,6 +1862,12 @@ impl Stage {
                 let id = 20_000
                     + (key.1.unsigned_abs() * 131 + key.2.unsigned_abs() * 7 + z.at) % 10_000;
                 burn(view, id, p, radius, false, still);
+                if matches!(z.kind, ZoneKind::Thing(_)) {
+                    // (Spilled oil and hay: real flames, which come and go down quickly but not at once.)
+                    let over = f32::from(z.life) / 1000.0 + left;
+                    let k = (-left / 0.3).min(over / 0.5).clamp(0.0, 1.0);
+                    view.fx.blaze(v3(p), radius * 0.6, 1.0 * k, 12, 0.4);
+                }
             }
         }
         self.zones.retain(|k| on.contains(k));

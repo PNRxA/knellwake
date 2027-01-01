@@ -232,6 +232,9 @@ A prop with `"breaks": "crate"` is a thing of that kind: solid like every prop u
 - **Who breaks**: blows, skills, shots, bursts of rules and dodges of players; blows, shots, leaps and charges of enemies; what falls from above; the Toll within 0.6 of its radius, one blow. A shot goes on through what it has broken and
   ends at what still stands.
 - **Little is in them**, and for each player their own, whoever broke it and wherever they are in the area. For each thing with `holds` 1: 16 % a little gold (0.9 at level 1, growing as all gold does), 10 % 0.05 to 0.1 of a draught of broth, 0.6 % a thing.
+  Measured: everything of 240 crates is some 37 gold and 1.7 draughts; a map has 78 to 249 things, most with less in them. One fight gives more than smashing a whole map.
+- **How hard the act is has stayed**: part of their health lost for each pack, mean of eight runs, without them and with them (`knell-maps <map> --cost`): Lych Lane 5 and 5 % alone, 5 and 5 % with four; Almonry 8, 8 and 6, 8; graveyard 13, 15 and 11, 11;
+  cloister 13, 12 and 10, 8; scriptorium 11, 12 and 15, 15; undercroft 14, 14 and 11, 14; belfry 18, 19 and 20, 19. (The heaps have moved a little since.)
 - Whole again only when the place begins anew: after everybody was down, or in another night. Nothing of it is saved.
 - **Never**: what stands beside a waystone, a door, a gate, somebody who talks, a place of an errand, a find. `crates/sim/tests/breaks.rs` looks at all areas for that, and that nobody is shut in or gets stuck, whatever is broken.
 
