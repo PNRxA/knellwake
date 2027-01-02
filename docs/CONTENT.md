@@ -228,6 +228,8 @@ One skill beside three others, without nodes and with its two, in all four varia
 Mixed Company with Four Courses: 8 to 12 %, Four Courses for the first four 3 %. **The lid is what bots play worst**: they seldom hold it up at the right moment, so these numbers say little about 31 and 32, and about 34 with Tied Together.
 None of the nine skills and 27 variants was far from the others without nodes (145 to 174 s, the same order as before), so none of their own numbers was changed.
 
+Reduced flash, both kinds of linked candles in a fight (14 s, 1280 x 720 at 30 a second): at most 2.6 % raw, 0.9 % still. `--smoke=solo --crafts=7:0 --nodes=39,40` shows a skill with nodes of the tree.
+
 They also lead on: 32 to 4 and 5, 34 to 8, 36 to 14 and 15, 37 to 17, 38 to 18, 40 to 24 and 25, 42 to 28.
 `tiers`: the whole world once more, harder; the next one opens when the last boss falls. `prices`: gold for the smith, forgetting, what things are sold for.
 

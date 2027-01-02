@@ -2032,12 +2032,13 @@ impl Smoke {
                 g.act(super::Do::Go(Screen::Tree));
             }
             23 => self.press(g, DOWN),
-            24 => {
-                self.shot("tree");
+            24 => self.shot("tree"),
+            25 => {
+                // (Chosen and seen in the same picture.)
                 let new = g.ui.names.iter().position(|n| n == "Lit at Both Ends");
                 g.ui.focus = new.unwrap_or(0);
+                self.shot("tree_node");
             }
-            25 => self.shot("tree_node"),
             26..=33 if n.is_multiple_of(2) => {
                 g.act(super::Do::Go(Screen::Stone {
                     tab: (n - 26) / 2,
