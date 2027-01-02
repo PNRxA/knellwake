@@ -202,6 +202,14 @@ impl Smoke {
         if d.fight && d.met && hot && (d.walks() || matches!(g.screen, Screen::Trade { .. })) {
             d.fought += dt;
         }
+        // (At the table nobody defends themselves: after some ten seconds one of the two would lie there, and then a trade is off, as
+        // it should be. This is about the table, so what the blows take is given back.)
+        if d.fight
+            && d.met
+            && let Some(r) = g.run.as_mut().filter(|r| !r.hero.downed)
+        {
+            r.hero.hp = r.hero.stats.hp;
+        }
         if d.walks() {
             d.since = 0.0;
         }
@@ -223,6 +231,19 @@ impl Smoke {
                 let s = "the offer has changed, and a word still stands";
                 return self.end(g, Err(s.into()));
             }
+        }
+        let stage = |t: &Option<TradeView>| t.as_ref().map(|t| (t.stage, t.with));
+        if stage(&d.last) != stage(&now)
+            && let Some(r) = &g.run
+        {
+            let hp = r.hero.hp / r.hero.stats.hp * 100.0;
+            godot_print!(
+                "SMOKE: trade {:?} at {:.2} s, step {}, dt {dt:.3}, health {hp:.0}%, calm {:.1}",
+                stage(&now),
+                self.t,
+                d.n,
+                r.calm
+            );
         }
         d.last = now;
         d.lone = if there { 0.0 } else { d.lone + dt };
@@ -433,7 +454,10 @@ impl Smoke {
             (false, 17) if stage.is_none() && d.since > 0.8 => {
                 let said = |n: &(String, u32, f32)| n.0.contains("does not want to trade");
                 if !g.hud.news.iter().any(said) {
-                    return Err("nobody says that they do not want to".into());
+                    let all: Vec<_> = g.hud.news.iter().map(|n| n.0.as_str()).collect();
+                    let down = g.run.as_ref().is_some_and(|r| r.hero.downed);
+                    let s = "nobody says that they do not want to";
+                    return Err(format!("{s}, but {all:?}; down: {down}"));
                 }
                 is(d.had.0 + 1 - more, d.had.1 + 10)?
             }
