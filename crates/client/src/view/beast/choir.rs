@@ -20,15 +20,26 @@ impl Beast {
                 "nv_body", "nv_head", "nv_arm", "nv_arm", "nv_pan", "nv_foot", "nv_foot",
                 "nv_spoon",
             ],
-            Kind::NoviceFree => &[
-                "nv_body",
-                "nf_head",
-                "nv_arm",
-                "nv_arm",
-                "maud_light",
-                "nv_foot",
-                "nv_foot",
-            ],
+            Kind::NoviceFree(one) => {
+                const HEADS: [&str; 7] = [
+                    "nf_head",
+                    "nf_head_1",
+                    "nf_head_2",
+                    "nf_head_3",
+                    "nf_head_4",
+                    "nf_head_5",
+                    "nf_head_6",
+                ];
+                more = vec![
+                    HEADS[usize::from(one).min(6)],
+                    "nv_arm",
+                    "nv_arm",
+                    "maud_light",
+                    "nv_foot",
+                    "nv_foot",
+                ];
+                &["nv_body"]
+            }
             Kind::Delver => &[
                 "dl_body", "dl_head", "dl_arm", "dl_spade", "dl_arm", "dl_spade", "dl_leg",
                 "dl_leg",
@@ -109,7 +120,7 @@ impl Beast {
         let mut held = v(10.0, 0.0, 8.0 * bob * g);
         let mut left = v(0.15, 0.02 - 0.10 * g, 0.20);
         let mut spoon = v(-35.0, 0.0, 20.0);
-        if self.kind == Kind::NoviceFree {
+        if matches!(self.kind, Kind::NoviceFree(_)) {
             // sings, badly and gladly: sways, and holds a light with both hands
             let sway = (n.t * 1.7 + self.seed * 6.0).sin();
             b.z += 6.0 * sway * (1.0 - g);

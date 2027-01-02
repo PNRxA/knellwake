@@ -2,6 +2,7 @@
 //! on the pixel grid.
 
 mod sip;
+mod stays;
 
 use std::f32::consts::{PI, TAU};
 use std::rc::Rc;
@@ -137,8 +138,14 @@ pub enum Kind {
     Maud,
     /// somebody who is always a little ahead
     GreyCloak,
-    /// one of the novices, no longer in a hurry
-    NoviceFree,
+    /// her brother: a rod of candles across his shoulders, wax on his head (`figure/stays.rs`, as the next two)
+    Wat,
+    /// counts the spoons of the refectory; nothing of him reaches the floor
+    Ghost,
+    /// a copyist on his knees
+    DeadMonk,
+    /// one of the novices, no longer in a hurry; 1 to 6: each with the wreath of their own portrait
+    NoviceFree(u8),
     /// the mule
     Penny,
     /// `posed`: somebody has fed it
@@ -224,7 +231,16 @@ impl Kind {
             "tamsin" => Self::Tamsin,
             "maud" => Self::Maud,
             "grey_cloak" => Self::GreyCloak,
-            "novice_free" => Self::NoviceFree,
+            "wat" => Self::Wat,
+            "ghost" => Self::Ghost,
+            "dead_monk" => Self::DeadMonk,
+            "novice_free" => Self::NoviceFree(0),
+            "novice_1" => Self::NoviceFree(1),
+            "novice_2" => Self::NoviceFree(2),
+            "novice_3" => Self::NoviceFree(3),
+            "novice_4" => Self::NoviceFree(4),
+            "novice_5" => Self::NoviceFree(5),
+            "novice_6" => Self::NoviceFree(6),
             "penny" => Self::Penny,
             "dog" => Self::Dog,
             "drover" => Self::Drover,
@@ -271,7 +287,7 @@ impl Kind {
             _ => return None,
         })
     }
-    /// One of the living.
+    /// Nobody one fights: the living, and those of the dead one talks to.
     pub fn is_friend(self) -> bool {
         matches!(
             self,
@@ -279,7 +295,10 @@ impl Kind {
                 | Self::Tamsin
                 | Self::Maud
                 | Self::GreyCloak
-                | Self::NoviceFree
+                | Self::Wat
+                | Self::Ghost
+                | Self::DeadMonk
+                | Self::NoviceFree(_)
                 | Self::Penny
                 | Self::Dog
                 | Self::Jory
@@ -873,7 +892,50 @@ fn spec(k: Kind) -> &'static Spec {
             eye: [0.0; 3],
             posture: &[(Head, [-14.0, 0.0, 0.0])],
         },
-        Kind::NoviceFree => &Spec {
+        Kind::Wat => &Spec {
+            mesh: "wat",
+            scale: 1.12,
+            idle: "Idle",
+            walk: "Walk_Formal",
+            run: "Walk_Formal",
+            stride: (1.2, 1.2),
+            run_from: 99.0,
+            weapon: None,
+            radius: 0.3,
+            eye: [0.0; 3],
+            posture: &[
+                (Spine, [9.0, 0.0, 0.0]),
+                (Chest, [13.0, 0.0, 0.0]),
+                (Head, [-44.0, 0.0, 5.0]),
+            ],
+        },
+        Kind::Ghost => &Spec {
+            mesh: "ghost",
+            scale: 1.0,
+            idle: "Idle",
+            walk: "Walk_Formal",
+            run: "Walk_Formal",
+            stride: (1.2, 1.2),
+            run_from: 99.0,
+            weapon: None,
+            radius: 0.28,
+            eye: [0.0; 3],
+            posture: &[(Chest, [9.0, 0.0, 0.0]), (Head, [-34.0, 0.0, 4.0])],
+        },
+        Kind::DeadMonk => &Spec {
+            mesh: "dead_monk",
+            scale: 1.04,
+            idle: "Idle",
+            walk: "Walk_Formal",
+            run: "Walk_Formal",
+            stride: (1.2, 1.2),
+            run_from: 99.0,
+            weapon: None,
+            radius: 0.34,
+            eye: [0.0; 3],
+            posture: &[(Head, [-30.0, 0.0, 0.0])],
+        },
+        Kind::NoviceFree(_) => &Spec {
             mesh: "nv_body",
             scale: 0.95,
             radius: 0.24,
@@ -1234,6 +1296,11 @@ fn grip() -> Transform3D {
     )
 }
 
+/// something held upright, so far before the wrist
+fn in_hand(before: f32) -> Transform3D {
+    Transform3D::new(Basis::IDENTITY, V3::new(0.0, 0.02, before))
+}
+
 impl Figure {
     pub fn new(assets: &Rc<Assets>, kind: Kind, sub: usize, parent: &mut Gd<Node3D>) -> Self {
         let spec = spec(kind);
@@ -1265,7 +1332,10 @@ impl Figure {
                 node,
                 bone,
                 xf,
-                upright: matches!(name, "lid" | "basket_arm"),
+                upright: matches!(
+                    name,
+                    "lid" | "basket_arm" | "wat_light" | "ghost_fan" | "monk_quill"
+                ),
                 through: None,
             });
         };
@@ -1297,6 +1367,19 @@ impl Figure {
                 );
             }
             Kind::Jory => hold("ladle", Bone::HandL, grip()),
+            Kind::Wat => hold("wat_light", Bone::HandR, in_hand(0.06)),
+            Kind::Ghost => {
+                // (Half turned, so that one sees it from before and from beside.)
+                let b = Basis::from_axis_angle(V3::UP, 42.0 * DEG);
+                let at = V3::new(0.0, 0.02, 0.05);
+                hold("ghost_fan", Bone::HandL, Transform3D::new(b, at));
+            }
+            Kind::DeadMonk => {
+                // (It stands off to the side: one should see his face.)
+                let b = Basis::from_euler(EulerOrder::YXZ, V3::new(0.0, -35.0, 38.0) * DEG);
+                let at = V3::new(-0.05, 0.03, 0.05);
+                hold("monk_quill", Bone::HandR, Transform3D::new(b, at));
+            }
             Kind::FarmerDead => hold(
                 "farmer_hat",
                 Bone::HandR,
@@ -1405,6 +1488,20 @@ impl Figure {
                 });
             }
             f.dress(o);
+        }
+        if kind == Kind::Ghost {
+            for (name, gone) in stays::FADES {
+                let mut node = assets.named(name, cls, sub);
+                node.set_custom_aabb(Aabb::new(V3::splat(-4.0), V3::splat(8.0)));
+                param(&mut node, "thin", gone);
+                parent.add_child(&node);
+                rs.instance_attach_skeleton(node.get_instance(), skeleton);
+                f.skins.push(Skin {
+                    node,
+                    through: None,
+                });
+            }
+            f.each(|m| m.set_cast_shadows_setting(ShadowCastingSetting::OFF));
         }
         if kind.is_reflection() {
             // hangs upside down in the wet floor: a picture, no body
@@ -2029,7 +2126,7 @@ impl Figure {
         let back = self.pose.velocity().dot(fwd) < -0.3 * v;
         // (4: stands and talks)
         let want = match self.loco {
-            _ if self.talking && v < 0.30 && s.weapon.is_none() => 4,
+            _ if self.talking && v < 0.30 && s.weapon.is_none() && !self.kind.stays() => 4,
             4 => 0,
             0 | 255 if v > 0.30 => 1 + u8::from(v > s.run_from),
             1 if v < 0.16 => 0,
@@ -2083,7 +2180,7 @@ impl Figure {
                 self.pose.offsets.push((b, e * DEG));
             }
         }
-        if self.kind.is_friend() && s.weapon.is_some() {
+        if self.kind.is_friend() && s.weapon.is_some() && !self.kind.stays() {
             // whoever holds something talks with the other hand
             self.chat += (f32::from(u8::from(self.talking)) - self.chat) * 0.12;
             let (c, t) = (self.chat, self.age);
@@ -2110,10 +2207,14 @@ impl Figure {
             self.pose.offsets.truncate(s.posture.len());
             self.gestures(matches!(want, 0 | 4));
         }
+        if self.kind.stays() {
+            self.keeps_busy();
+        }
         if self.kind.is_friend() {
             // Whoever speaks lifts their face: we look down on them, and see it large beside their words.
             self.lifts += (f32::from(u8::from(self.talking)) - self.lifts) * 0.15;
             if s.weapon.is_none()
+                && !self.kind.stays()
                 && !matches!(
                     self.kind,
                     Kind::Jory | Kind::Villager(0 | 2) | Kind::Hungry(_)

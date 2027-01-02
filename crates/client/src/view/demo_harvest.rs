@@ -361,14 +361,39 @@ pub fn beasts(v: &mut View, c: V3, who: &str, what: &str, face: f32, dress: usiz
     if who == "more" {
         for (k, x, z) in [
             (Kind::Maud, -2.8, 0.2),
-            (Kind::NoviceFree, -1.2, 1.0),
-            (Kind::NoviceFree, -0.3, 0.6),
-            (Kind::NoviceFree, 0.5, 1.2),
+            (Kind::NoviceFree(1), -1.2, 1.0),
+            (Kind::NoviceFree(2), -0.3, 0.6),
+            (Kind::NoviceFree(3), 0.5, 1.2),
             (Kind::GreyCloak, 2.4, 0.0),
             (Kind::Candle, 1.4, 1.6),
             (Kind::Osk, -4.4, 0.4),
         ] {
             s.add(v, k, c + V3::new(x, 0.0, z), face, vec![]);
+        }
+        return s;
+    }
+    if who == "stay" {
+        // (the three of the dead one talks to, and somebody living for the measure)
+        for (k, x) in [
+            (Kind::Wat, -2.4),
+            (Kind::Ghost, -0.6),
+            (Kind::DeadMonk, 1.1),
+            (Kind::Maud, 2.8),
+        ] {
+            s.add(v, k, c + V3::new(x, 0.0, 0.4), face, vec![]);
+        }
+        return s;
+    }
+    if who == "novices" {
+        for i in 1..=6u8 {
+            let x = f32::from(i) * 0.9 - 3.2;
+            s.add(
+                v,
+                Kind::NoviceFree(i),
+                c + V3::new(x, 0.0, 0.4),
+                face,
+                vec![],
+            );
         }
         return s;
     }
