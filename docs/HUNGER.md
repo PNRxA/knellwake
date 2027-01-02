@@ -239,7 +239,7 @@ Lines that show the tone (about 45 are to be written; these are samples):
    By bots in `knell-sim` (a test now, `a_warden_of_an_older_version_plays_on_to_the_end`): alone 2946 s, no fall; with a new friend 2884 s, one fall; the warden of `v5-act2-end.json` put back before the Wheelbearer 1734 s, no fall, and nobody asks for the trestles again; before Old Harrow, as two, 344 s, one fall.
    In the real client (`OLD=... scripts/smoke.sh solo` and `story`): alone 3059 s, no fall, level 18; two such wardens 3215 s, eight and five falls on a busy machine, level 18, and both have every step. Every step of the old files is known and every gate is open that was (`renamed.rs`). No fault was found.
    Two are not in more trouble than one: in twelve whole runs each way by bots in `knell-sim` neither one nor two ever fell, and each of two lost their health 17 times over where one alone lost it 19 times (`one_old_warden_and_two_of_them` in `tests/play.rs`, which only measures).
-   If they look only once in 250, 500 or 1000 ms while the world goes on, each of two falls 0.2, 2 or 6 times, one alone 0.2, 1 or 10 times. In the busy run both clients stood still for 0.5 to 1.8 s in the ten seconds before every fall: that was the machine.
+   If they look only once in 250 or 500 ms while the world goes on, each of two falls 0.2 or 2 times, one alone 0.3 or once (six runs each; half of the falls of two came in one of them, at Mother Rook). In the busy run the client had stood still for 0.5 to 1.8 s at a time in the ten seconds before each of the 13 falls: most likely that was the machine.
 
 Slices 1 to 3 are about half of the work; 4 and 5 a third.
 
