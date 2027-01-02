@@ -24,7 +24,7 @@ use crate::view::lights::Hue;
 use crate::view::outfit::Outfit;
 use crate::view::topple::{State, Wall};
 use crate::view::ways::Door;
-use crate::view::{Act, Death, Id, Kind, View, moves};
+use crate::view::{Act, Death, Id, Kind, View, finds, moves};
 
 /// Numbers of the barrels among what rolls.
 const BARRELS: u32 = 70_000;
@@ -2061,7 +2061,9 @@ impl Stage {
     /// Chests, pots, gold, shrines and notes. Only those nearby are there at all: a map may have a hundred.
     fn sync_finds(&mut self, view: &mut View, c: &Content, at: V2, m: &Mirror) {
         const SEEN: f32 = 24.0;
-        let finds = c.area(m.area.area).map_or(&[][..], |a| &a.def.finds);
+        let area = c.area(m.area.area);
+        let finds = area.map_or(&[][..], |a| &a.def.finds);
+        let act = area.map_or(0, |a| a.def.act);
         for (i, f) in finds.iter().enumerate() {
             let done = m.found.contains(&(i as u8));
             let far = f.at.dist(at);
@@ -2077,16 +2079,7 @@ impl Stage {
                 continue;
             }
             let yaw = (i as f32 * 2.4).sin() * 0.5;
-            let names: &[&[&str]] = match (f.kind, done) {
-                (FindKind::Chest, false) => &[&["find_chest", "coffin"]],
-                (FindKind::Chest, true) => &[&["find_chest_open", "coffin_open"]],
-                (FindKind::Pot, false) => &[&["find_pot", "cask"]],
-                (FindKind::Gold, false) => &[&["find_gold", "offering"]],
-                (FindKind::Pot | FindKind::Gold, true) => &[],
-                (FindKind::Shrine, false) => &[&["wayside_shrine", "shrine"]],
-                (FindKind::Shrine, true) => &[&["wayside_shrine", "shrine"], &["shrine_flames"]],
-                (FindKind::Note, _) => &[&["find_note", "milestone"]],
-            };
+            let names = finds::meshes(f.kind, done, act, i);
             let there = names.iter().filter_map(|n| view.prop(n, v3(f.at), yaw));
             self.finds.insert(i, (done, there.collect()));
             // It happened just now, before our eyes.

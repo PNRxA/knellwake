@@ -28,6 +28,7 @@ pub mod cloth;
 pub mod demo;
 mod demo_harvest;
 pub mod figure;
+pub mod finds;
 mod flora;
 pub mod fx;
 mod ground;
