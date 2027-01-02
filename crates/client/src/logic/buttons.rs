@@ -181,29 +181,66 @@ impl Default for Bindings {
     }
 }
 
+/// Buttons for what is without one, if its own is taken: those at hand first. More of them than there are actions, so that one is
+/// always free. (Without Escape and Start, which always lead to the menu, and without the sticks.)
+fn spare(pad: bool) -> Vec<Button> {
+    if !pad {
+        let all = "CGVXFBHZYJKLUIOP4567890".chars();
+        return all.map(|c| Button::Key(c as i32)).collect();
+    }
+    // (Those after the triggers are only on some pads.)
+    let all = [12, 8, 11, 13, 14, 7, 2, 3, 0, 1, 9, 10, 4].map(Button::Pad);
+    let triggers = [5, 4].map(|a| Button::Axis(a, false));
+    let more = (15..=20).map(Button::Pad);
+    all.into_iter().chain(triggers).chain(more).collect()
+}
+
+/// Gives this action, which has none, a button that nothing else has: its own, or a spare one.
+fn give(mine: &mut BTreeMap<Action, Button>, a: Action, pad: bool) {
+    let own = Bindings::default().of(a, pad);
+    let mut all = own.into_iter().chain(spare(pad));
+    if let Some(b) = all.find(|b| !mine.values().any(|x| x == b)) {
+        mine.insert(a, b);
+    }
+}
+
 impl Bindings {
-    /// A file from an older version may lack something.
+    /// A file from an older version may lack something, and one of an unfinished version may have two on one button. What somebody
+    /// has chosen stays; the others get what is free, so that nothing is without a button or shares one.
     pub fn complete(&mut self) {
         let whole = Self::default();
-        for (mine, all) in [(&mut self.desk, whole.desk), (&mut self.pad, whole.pad)] {
-            for (a, b) in all {
-                // (Not if somebody has given that button to something else.)
-                if !mine.values().any(|x| *x == b) {
-                    mine.entry(a).or_insert(b);
+        for (pad, mine) in [(false, &mut self.desk), (true, &mut self.pad)] {
+            // (Escape and Start always lead to the menu.)
+            if let Some(menu) = mine.get(&Action::Menu).copied() {
+                mine.retain(|a, b| *a == Action::Menu || *b != menu);
+            }
+            for a in Action::ALL {
+                let Some(b) = mine.get(a).copied() else {
+                    continue;
+                };
+                // (Of two, the one for which it was chosen keeps it.)
+                let shared = mine.iter().any(|(x, y)| x != a && *y == b);
+                if shared && whole.of(*a, pad) == Some(b) {
+                    mine.remove(a);
                 }
             }
-        }
-        // (The flask is newer than many of these files, and nobody can do without it.)
-        for (mine, some) in [
-            (
-                &mut self.desk,
-                ["F", "C", "G", "V", "X"].map(|k| Button::Key(i32::from(k.as_bytes()[0]))),
-            ),
-            (&mut self.pad, [12, 8, 11, 13, 14].map(Button::Pad)),
-        ] {
-            let free = some.into_iter().find(|b| !mine.values().any(|x| x == b));
-            if let Some(b) = free {
-                mine.entry(Action::Drink).or_insert(b);
+            let mut taken = BTreeSet::new();
+            mine.retain(|_, b| taken.insert(*b));
+            // (First whatever can have its own, then the flask, which nobody can do without.)
+            let lacks = |mine: &BTreeMap<Action, Button>| {
+                let mut all: Vec<Action> = Action::ALL.to_vec();
+                all.retain(|a| !mine.contains_key(a));
+                all.sort_by_key(|a| *a != Action::Drink);
+                all
+            };
+            for a in lacks(mine) {
+                let own = whole.of(a, pad);
+                if let Some(b) = own.filter(|b| !mine.values().any(|x| x == b)) {
+                    mine.insert(a, b);
+                }
+            }
+            for a in lacks(mine) {
+                give(mine, a, pad);
             }
         }
     }
@@ -221,8 +258,16 @@ impl Bindings {
         };
         let old = all.insert(a, b);
         let other = all.iter().find(|(x, y)| **x != a && **y == b).map(|x| *x.0);
-        if let (Some(o), Some(old)) = (other, old) {
-            all.insert(o, old);
+        match (other, old) {
+            (Some(o), Some(old)) => {
+                all.insert(o, old);
+            }
+            // (There was none to change for.)
+            (Some(o), None) => {
+                all.remove(&o);
+                give(all, o, b.is_pad());
+            }
+            _ => {}
         }
     }
 }
@@ -414,6 +459,94 @@ mod tests {
         old.complete();
         assert_eq!(old.of(Action::Drink, false), Some(Button::Key('C' as i32)));
         assert_eq!(old.of(Action::Drink, true), Some(Button::Pad(8)));
+    }
+
+    fn each_has_its_own(b: &Bindings) {
+        for (pad, all) in [(false, &b.desk), (true, &b.pad)] {
+            let of: BTreeSet<Button> = all.values().copied().collect();
+            assert_eq!(of.len(), Action::ALL.len(), "{all:?}");
+            for a in Action::ALL {
+                assert!(all.contains_key(a) && of.iter().all(|x| x.is_pad() == pad));
+            }
+        }
+    }
+
+    /// As 0.1.2 had them: without flask and errands.
+    fn older() -> Bindings {
+        let mut b = Bindings::default();
+        for all in [&mut b.desk, &mut b.pad] {
+            all.retain(|a, _| ![Action::Drink, Action::Errand].contains(a));
+        }
+        b
+    }
+
+    /// Whatever somebody has put on whichever button in an older version: that stays, and everything else has a button of its own.
+    #[test]
+    fn older_files_leave_nothing_without_a_button() {
+        let mut some: Vec<Button> = Bindings::default().desk.into_values().collect();
+        some.extend(Bindings::default().pad.into_values());
+        some.extend([Button::Pad(15), Button::Key('C' as i32), Button::Mouse(4)]);
+        for a in Action::ALL {
+            for b in some.iter().filter(|b| older().of(*a, b.is_pad()).is_some()) {
+                for c in &some {
+                    let mut old = older();
+                    old.set(*a, *b);
+                    old.set(Action::Attack, *c);
+                    let chosen = old.clone();
+                    old.complete();
+                    each_has_its_own(&old);
+                    for pad in [false, true] {
+                        for x in Action::ALL {
+                            let was = chosen.of(*x, pad);
+                            assert!(was.is_none() || was == old.of(*x, pad), "{x:?}");
+                        }
+                    }
+                    let whole = old.clone();
+                    old.complete();
+                    assert_eq!(old, whole);
+                }
+            }
+        }
+        // The attack on the left stick, and something on F: what has become free is for the flask.
+        let mut old = older();
+        old.set(Action::Attack, Button::Pad(7));
+        old.set(Action::Bag, Button::Key('F' as i32));
+        old.complete();
+        assert_eq!(old.of(Action::Drink, true), Some(Button::Pad(2)));
+        assert_eq!(old.of(Action::Errand, true), Some(Button::Pad(12)));
+        assert_eq!(old.of(Action::Errand, false), Some(Button::Key('C' as i32)));
+    }
+
+    /// From a file of an unfinished version: an action without a button was given one that another had, and both kept it.
+    #[test]
+    fn two_on_one_button_are_told_apart() {
+        let (m, t) = (Button::Key('M' as i32), Button::Key('T' as i32));
+        let mut old = Bindings::default();
+        old.desk.insert(Action::Errand, m);
+        old.desk.insert(Action::Pour, t);
+        old.desk.insert(Action::Use, t);
+        old.complete();
+        each_has_its_own(&old);
+        assert_eq!(old.of(Action::Errand, false), Some(m), "it was chosen");
+        assert_eq!(old.of(Action::Pour, false), Some(t));
+    }
+
+    #[test]
+    fn a_button_for_something_without_one_is_not_shared() {
+        for (a, b) in [
+            (Action::Errand, Button::Key('M' as i32)),
+            (Action::Errand, Button::Pad(9)),
+            (Action::Drink, Button::Pad(0)),
+        ] {
+            let mut k = Bindings::default();
+            k.desk.remove(&a);
+            k.pad.remove(&a);
+            k.set(a, b);
+            assert_eq!(k.of(a, b.is_pad()), Some(b));
+            k.complete();
+            each_has_its_own(&k);
+            assert_eq!(k.of(a, b.is_pad()), Some(b));
+        }
     }
 
     #[test]
