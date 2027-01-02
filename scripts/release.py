@@ -31,7 +31,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path(os.environ.get("RELEASE_ROOT") or Path(__file__).resolve().parent.parent)
-CRATES = ("knell-client", "knell-protocol", "knell-server", "knell-sim")
+CRATES = tuple(sorted("knell-" + p.parent.name for p in (ROOT / "crates").glob("*/Cargo.toml")))
 # System -> its program, inside the folder that is in each zip.
 MAIN = {"linux-x86_64": "knellwake.x86_64", "windows-x86_64": "knellwake.exe"}
 MACOS = {"macos-universal": "Knellwake.app/Contents/MacOS/Knellwake"}

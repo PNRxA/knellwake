@@ -1797,7 +1797,7 @@ dependencies = [
 
 [[package]]
 name = "knell-maps"
-version = "0.1.2"
+version = "0.2.0"
 dependencies = [
  "knell-protocol",
  "knell-sim",

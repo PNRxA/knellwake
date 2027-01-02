@@ -22,7 +22,7 @@ import release  # noqa: E402
 REPO = Path(__file__).resolve().parent.parent
 FILES = ("Cargo.toml", "Cargo.lock", "godot/project.godot", "godot/export_presets.cfg",
          "crates/protocol/src/lib.rs") + tuple(
-             f"crates/{c}/Cargo.toml" for c in ("client", "protocol", "server", "sim"))
+             f"crates/{c}/Cargo.toml" for c in ("client", "maps", "protocol", "server", "sim"))
 NOBODY = "127.0.0.1:9"  # a port where no Lilypad server listens
 # A GitHub in the file $FAKE_GH: releases (newest first), tags, what breaks. Notes every call.
 FAKE_GH = f"""#!{sys.executable}
@@ -141,6 +141,7 @@ class Release(unittest.TestCase):
         for path, old, new in (
             ("Cargo.toml", '"1.2.3"', '"1.2.4"'),
             ("Cargo.lock", 'knell-sim"\nversion = "1.2.3"', 'knell-sim"\nversion = "1.2.4"'),
+            ("Cargo.lock", 'knell-maps"\nversion = "1.2.3"', 'knell-maps"\nversion = "1.2.4"'),
             ("godot/project.godot", '"1.2.3"', '"1.2.4"'),
             ("godot/export_presets.cfg", 'application/bundle_',
              'application/short_version="1.2.4"\napplication/bundle_'),
