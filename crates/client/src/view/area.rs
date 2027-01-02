@@ -938,7 +938,7 @@ impl Area {
             // (Built once, when it is known what there is.)
             for (wall, from, door) in all.iter().skip(self.ways.len()) {
                 let near = |m: &Place| {
-                    m.0 == "gatehouse_front"
+                    ["gatehouse_front", "ht_high_m"].contains(&&*m.0)
                         && (m.1 - (wall[0] + wall[2]) / 2.0).hypot(m.2 - wall[1]) < 2.0
                 };
                 let arch = self.desc.place.iter().any(near);

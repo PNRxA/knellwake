@@ -214,9 +214,9 @@ def uptable(name,L,seed,what):           # the same, seen from its end: from z=-
     return m
 # ---------------------------------------------------------------------------------------------------------------- the place of the keeper: what the whole map is named after
 def middle(name='ht_high_m',W=6.2,seed=3601):    # the door, and over it a window like a plate, set for seven. Who sat in the middle went through there to fetch more
-    s=Stretch(name,W,8.0,seed,.0,.10,.0,.06); m=s.m; r=s.r; c=W/2; e=noise(seed+5,1.4); R=1.66; cy=4.55; w=2.15; sp=1.55; h=1.15; gab=lambda u:min(6.95-.50*abs(u-c-.3)**1.25+.25*e([u*2.5,0,0]),(4.3+1.3*u+.2*e([u*3,2,0])) if u<1.2 else 99)
-    hole=lambda u,y:abs(u-c)<w and y<sp+rise((u-c)/w,h) or np.hypot(u-c,y-cy)<R; ashlar(m,0,W,0,gab,seed+1,skip=hole,tone=.05,moss=.03,big=1.25,high=7.1); ring(m,c,w,sp,h,seed+2,z=.18,tone=1.6); ring(m,c,w+.32,sp,h+.30,seed+3,keep=lambda t:t<.35 or t>.7,z=.06,tone=.8)
-    for q in (1,-1): shaft(m,c+q*(w+.34),0,1.75,r,z=.28,w=.13); brick(m,(c+q*(w+.34),1.91,.24),(.34,.10,.26),(0,0,q*3),'statue',1.4)
+    s=Stretch(name,W,8.0,seed,.0,.10,.0,.06); m=s.m; r=s.r; c=W/2; e=noise(seed+5,1.4); R=1.66; cy=4.72; w=2.12; sp=1.86; h=1.0; gab=lambda u:min(7.1-.50*abs(u-c-.3)**1.25+.25*e([u*2.5,0,0]),(4.3+1.3*u+.2*e([u*3,2,0])) if u<1.2 else 99)
+    hole=lambda u,y:abs(u-c)<w and y<sp+rise((u-c)/w,h) or np.hypot(u-c,y-cy)<R; ashlar(m,0,W,0,gab,seed+1,skip=hole,tone=.05,moss=.03,big=1.25,high=7.25); ring(m,c,w,sp,h,seed+2,z=.18,tone=1.6); ring(m,c,w+.32,sp,h+.30,seed+3,keep=lambda t:t<.35 or t>.7,z=.06,tone=.8)
+    for q in (1,-1): shaft(m,c+q*(w+.34),0,2.0,r,z=.28,w=.13); brick(m,(c+q*(w+.34),2.16,.24),(.34,.10,.26),(0,0,q*3),'statue',1.4)
     quad(m,[(c-w-.1,0,-1.3),(c+w+.1,0,-1.3),(c+w+.1,sp+h,-1.3),(c-w-.1,sp+h,-1.3)],'ink',.9); [brick(m,(c+r.normal(0,.03),.03+.03*k,-.30-.34*k),(w-.06,.05,.18),(0,r.uniform(-1,1),0),'statue',.9-.5*k) for k in range(3)]
     n=18; T=np.linspace(0,2*PI,n+1)          # its rim of wedges
     for i in range(n):
