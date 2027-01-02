@@ -9,7 +9,8 @@
 #   scripts/smoke.sh area <key:level> [outdir]   one area, by somebody who comes there with things of that level
 #   FILM=1 FIXED=30 RES=640x360 scripts/smoke.sh tour <outdir>: every picture of the changes of map with reduced flash, for scripts/measure.py flash
 #   scripts/smoke.sh tour                from waystone to waystone through all areas: how long each way is dark, and why
-#   scripts/smoke.sh doors [outdir]      windows opened and closed by B; a shut gate says why; every door and gate of act 1, shut and open
+#   scripts/smoke.sh doors [outdir]      windows opened and closed by B; a shut gate says why; every door and gate of act 1, shut and open;
+#                                        BEGIN=scriptorium:5: there the way out is pressed while it is shut
 #   scripts/smoke.sh killed              the game is killed at six moments and begun again: nothing is lost
 #   scripts/smoke.sh broken              breaks one thing after the other on purpose: each check has to notice
 #   scripts/smoke.sh short               by pad from the first start to joining a friend; then title, menus, bag, settings: for CI

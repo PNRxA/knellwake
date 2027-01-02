@@ -11,6 +11,16 @@ Everything is in `crates/client/src/view` (Rust) and `godot/shaders`. The GDScri
 Rules that keep it still: figures stand on the pixel grid (`fx::snap`), poses are held at 12 drawings a second in 16 facings while the root moves every frame, the ground
 has one texel per pixel, and every dither pattern is anchored to the **world**, never to the screen.
 
+## The side light falls on (`outward`, `facing` in `common.gdshaderinc`)
+All faces of our meshes run against the clock (the builder turns them so that their normals look outwards). The engine takes such faces for backs, and turns their `NORMAL` over before `fragment()` sees it: `resolve` then lit every wall, figure and roof from
+behind. A wall beside a fire stayed blue, its top glowed from the candle below it, and the moon, which stands in the north-west, lay on the fronts and not on the tops.
+- **One rule**: `facing` takes the normal as the mesh has it, if the global shader value `outward` is set. `Area::load` sets it for the maps in `OUTWARD` (`view/area.rs`), the eight of act 1; a test compares that list with the game's. It holds for houses, things, the warden, their cloak and all
+  enemies there. The maps of acts 2 and 3 were painted with light from behind and stay as they are, to the pixel; whoever wants it there adds their names and looks at each of them again.
+- No mesh was changed for it, and it does not matter which way round the faces of a new one are. Nothing more is drawn or read.
+- Measured before and after: draws and triangles are the same (73 places, and 567 on a grid, far); reduced flash in twelve packs and one boss's fight is the same but for one square of 144 more or less (raw at most 6.2 %, before 6.2 %); more than 3 changes in a second in one fight, on one square (`almonry/last`, before too).
+  Still at most 9.0 %, but 10.2 % in one picture at `cloister/stair` (before: 9.4 %, and 10.9 % there); still over 0.1 s above a tenth in two to six pictures of eight of these fights, when a bowl is poured out, at most 11.6 % (before: nine fights, 12.0 %).
+- The dark behind an arch or a broken wall (`ink` on a thing that stands) takes no light there: a pool of light on it would make a wall of a hole.
+
 ## View API (`view::View`)
 The view knows no rules; it is told who stands where and what happens. Metres, x right, z down the screen; yaw 0 looks down the screen.
 
@@ -122,6 +132,7 @@ The look of act 1: houses built by hand that nobody has kept straight. The Lych 
 - The hedge of lane and Almonry (`laneprops.py`) sags and bulges between its ends, and no piece is as high as the next; as many triangles as before, and the solid line is where it was.
 - Fences are `rails`: they stop feet, not shots. Doors are shut to be seen: a latch, or a beam in irons.
 - Smoke and lit windows only where somebody lives. Around the houses the generator strews nothing of its own.
+- As most windows of the Almonry are dark, its stones are a little paler than in the lane (`pale`), and more moon comes through the clouds (`RENTS`, both in `openland.py`), but nowhere within 14 m of a pack: there a pale floor would flash with every stroke.
 - Hunger: tables laid with empty plates, a cold oven, empty sacks, a garden dug over for the last root, a rack without hay, a threshing floor swept to the last grain (`THINGS`).
   In the Almonry a table of five metres with nothing on it, a hatch with an empty tray, baskets without bread, bowls in a line on the ground: all low, or solid, and none of it bright.
 
@@ -196,7 +207,7 @@ The insides of act 1: the Gatehouse is a room of this sort, the Cloister, the Sc
   Their posts stand on the walls, outside of the ground one walks on.
 - **Worn floors** (`worn` in the recipe of the ground, `view/painter.rs`): `walks` finds the shortest ways between the places named in `ways`, round everything solid; there stones and boards are paler and smoother, and nothing grows. Joints wander by up to a quarter of a
   metre, one stone in nine has sunk in, one in seven is cracked, a board may have split. All of it in the painted square: no mesh, no draw call. A map without `worn` is painted to the pixel as before (`what_is_painted` prints a number for each map).
-  On an open map its ways are those of the map (`cloisters.worn`). `pale` in the same recipe makes slabs, cobbles and gravel so many steps lighter: only the Cloister has it.
+  On an open map its ways are those of the map (`cloisters.worn`). `pale` in the same recipe makes slabs, cobbles and gravel so many steps lighter (`FLOOR` of a map's generator).
 - `crooked(of, seed)` makes of a thing that stood straight one that somebody without a plane has made. `tools/maps/gaps.py <map>` looks at a room against the last commit, and whether a wall or post stands further in than feet are stopped.
 
 ## The Cloister (`tools/artgen/cloisters.py`)
@@ -286,8 +297,7 @@ The cellars under the abbey, where one sees only as far as one's lamp: everythin
 - **Each place has one thing**: the choir behind the Choirmaster (rows of skulls, all with their mouths open, a bowl for each), one bay of the vault that still stands in the pool with candles floating round it, four tuns with a small door in them, the novices' cells with their days
   scratched in the wall, the larder on both sides of the stair to the High Table.
 - **Its own shade**: `"palette": "ramps_cellar"` (`CELLAR` in `palette.py`): shade is the black of a pond, stone the colour of tallow. Floors are trodden mud, slabs where there were rooms (`HALLS`), cobbles here and there.
-- **Lamplight on walls**: `lit` turns the faces of these meshes over when they are written. The engine turns the normal of a face that runs against the clock, so that on the meshes of all other maps lamplight falls on the side that is turned away from it, and a wall beside a fire stays blue.
-  Those are as they were. Whoever builds a new map should do as here.
+- Here one first saw that lamplight fell on the wrong side of walls; now it is right on all of act 1 ("The side light falls on").
 - Nothing is strewn where one fights (`fought`). What is lower than 0.62 m throws no shadow here, either, nor do the heaps.
 - Candles are drawn by squares of 40 m now, on every map (`CANDLES` in `view/area.rs`); before, all candles of a map were drawn in every picture, 330 triangles each.
 

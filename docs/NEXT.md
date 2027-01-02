@@ -18,6 +18,7 @@ Open:
 
 ## Faults, first: done
 1 to 5 (the pad's B, doors, gates that can't be seen, the dark before a shut gate, enemies out of nothing) are mended for act 1 and in what all acts share.
+`scripts/smoke.sh doors` said of any map but the lane that a shut gate had let one through: the check was wrong, not a gate. All eleven gates and ways that wait for something are tried in `a_gate_stays_shut_until_the_last_thing_it_waits_for_is_done`, in three seconds.
 Tests: `crates/sim/tests/doors.rs`, `comes.rs`; `logic/ways.rs`, `view/ways.rs`, `game/ui.rs`; in the client `scripts/smoke.sh doors`.
 Mended since: whoever stood at the first waystone of the undercroft could not travel, as the Grey Cloak waits beside it and counted as an enemy (`at_peace` in `world.rs`; `one_gets_away_from_every_waystone`).
 Open: the ways out of act 2 have no `door` yet (their maps are not touched): one can still walk past their pictures. What is shut there says why, too, and it does not become dark.
@@ -42,8 +43,8 @@ Lych Lane nearly all A, the Almonry mixed, its far end mostly B. A fight among B
 * **The farm of the Lych Lane is done** (docs/STYLE.md, "Crooked houses"): five houses, solid, wall and roof apart, cheaper than before. Open: a walk through it by hand; whether the thatch is too bright;
   The piece `farm` is still what the map tool lays out; `farm_now` takes its place at the end.
 * **The rest of the Lych Lane is done**: eight houses more, among them the first two ruins, before the last bend; field-stone walls; the barn yard and the garden. Open: a walk through it by hand.
-* **The Almonry is done**: 39 houses where its long rows were, whole in the west, fallen in towards the cloister, halls without roofs, and hunger wherever one looks. Open: a walk through it by hand;
-  whether it is too dark now that most windows are.
+* **The Almonry is done**: 39 houses where its long rows were, whole in the west, fallen in towards the cloister, halls without roofs, and hunger wherever one looks. It was rather dark:
+  its stones are paler now, and more moon comes in where no pack waits. Open: a walk through it by hand.
 * **The Gatehouse is done** (docs/STYLE.md, "Rooms built by hand"): three crooked houses joined, a beam across that gives way, a floor worn where people walk, a table laid with empty bowls, and the yard with the front of the same house. Nothing solid and nobody has
   moved. Open: a walk through it by hand; whether the beam is in the way of anybody's eye; the lanterns, the anvil and the candle frame are still the old, straight ones.
 * **The Cloister is done** (docs/STYLE.md, "The Cloister"): arcades, walls and houses of pale stone, laid round the ground with its steps rounded off; nothing solid, nobody and no step has moved. Open: a walk through it by hand; the iron lamps and braziers, the
@@ -56,6 +57,7 @@ Lych Lane nearly all A, the Almonry mixed, its far end mostly B. A fight among B
   fences that break are still the old ones; large floors between the tables are mostly floor; `far_wall` is used by nobody now and can go.
 * **The Undercroft is done** (docs/STYLE.md, "The Undercroft"), and with it all seven maps of act 1: low arches with earth on them, squat pillars, casks, bones stacked like firewood, a choir of skulls, one bay of the vault that still stands in black water. Nothing solid, nobody and no step has
   moved. Open: a walk through it by hand; crates, jars, stacks and the shelf of books that breaks are still the old ones; the lift to the gatehouse, too; the meshes `vault_low` and `vault_side` are used by nobody now and can go (`vault_wall` stands in the root cellar; `vault_pillar` is still the name in the data).
+* **Light falls on the right side of things: done for act 1** (docs/STYLE.md, "The side light falls on"): walls beside a fire are warm, and the moon lies on tops, no longer on fronts. Open: acts 2 and 3 are lit from behind as before, as they are not to change.
 * Houses solid, together with fault 2. Wall and roof are parts of their own, so that only what hides somebody fades.
 * 8 to 10 houses, none beside its twin. Fewer triangles than in the draft (twice those of today), simpler ones for shadows.
 * Soon and cheap: floors without an even grid, smoke from lived-in chimneys, no more square orange and blue chimneys, a light at the end of each lane.
