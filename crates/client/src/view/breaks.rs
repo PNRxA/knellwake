@@ -13,10 +13,10 @@ type V3 = Vector3;
 /// How long something heavy takes to fall over. (`fall.secs` in `breaks.json`.)
 pub const TIPS: f32 = 0.3;
 
-/// What it is made of: what is left lying, the bits that fly (mesh, how many), how much dust, how much it shakes the picture
-/// for whoever struck it, and the sound.
+/// What it is made of: what is left lying (one of these), the bits that fly (mesh, how many), how much dust, how much it
+/// shakes the picture for whoever struck it, and the sound. All of it is made by `tools/artgen/loose.py`.
 pub struct Stuff {
-    pub wreck: &'static str,
+    pub wrecks: &'static [&'static str],
     pub bits: &'static [(&'static str, usize)],
     pub dust: usize,
     pub shake: f32,
@@ -25,83 +25,100 @@ pub struct Stuff {
 
 /// By kind (`breaks.json`).
 pub fn stuff(kind: &str) -> Stuff {
-    const WOOD: &str = "br_bit_plank";
-    let (wreck, bits, dust, shake, sound): (_, &'static [(&'static str, usize)], _, _, _) =
-        match kind {
-            "jar" => (
-                "br_wreck_clay",
-                &[("br_bit_shard", 7)],
-                3,
-                0.05,
-                "thing/pot_break",
-            ),
-            "oil" => ("br_wreck_oil", &[("br_bit_shard", 6)], 2, 0.08, "break/oil"),
-            "sack" => (
-                "br_wreck_sack",
-                &[("br_bit_rag", 4), ("br_bit_straw", 4)],
-                6,
-                0.04,
-                "break/sack",
-            ),
-            "shrub" => (
-                "br_wreck_leaf",
-                &[("br_bit_leaf", 7), ("br_bit_twig", 5)],
-                1,
-                0.03,
-                "break/shrub",
-            ),
-            "hay" => (
-                "br_wreck_straw",
-                &[("br_bit_straw", 12)],
-                7,
-                0.08,
-                "thing/straw_search",
-            ),
-            "stone" => ("br_wreck_stone", &[("rock", 5)], 5, 0.12, "break/stone"),
-            "candles" => (
-                "br_wreck_wax",
-                &[("br_bit_wax", 4)],
-                1,
-                0.05,
-                "break/candles",
-            ),
-            "books" => (
-                "br_wreck_books",
-                &[("loose_book", 3), ("loose_book_b", 3)],
-                4,
-                0.05,
-                "hero/hit_cloth",
-            ),
-            "shelf" => (
-                "br_wreck_books",
-                &[(WOOD, 5), ("loose_book", 4), ("loose_book_b", 3)],
-                8,
-                0.18,
-                "break/heavy",
-            ),
-            "barrel" => (
-                "br_wreck_iron",
-                &[("stave", 7), ("hoop", 1)],
-                4,
-                0.12,
-                "thing/barrel_burst",
-            ),
-            "stack" | "cart" => (
-                "br_wreck_wood_b",
-                &[(WOOD, 9), ("br_bit_rag", 3)],
-                9,
-                0.2,
-                "break/heavy",
-            ),
-            "stool" | "cross" | "fence" => {
-                ("br_wreck_wood_b", &[(WOOD, 5)], 1, 0.05, "break/hurdle")
-            }
-            "table" => ("br_wreck_wood", &[(WOOD, 7)], 4, 0.09, "break/table"),
-            // crate, bed, coffin
-            _ => ("br_wreck_wood", &[(WOOD, 7)], 4, 0.09, "break/crate"),
-        };
+    const WOOD: &str = "lo_bit_plank";
+    const CLAY: &str = "lo_bit_shard";
+    const RAG: &str = "lo_bit_rag";
+    type Bits = &'static [(&'static str, usize)];
+    let (wrecks, bits, dust, shake, sound): (&'static [&'static str], Bits, _, _, _) = match kind {
+        "jar" => (
+            &["lo_w_clay_a", "lo_w_clay_b"],
+            &[(CLAY, 7)],
+            3,
+            0.05,
+            "thing/pot_break",
+        ),
+        "oil" => (&["lo_w_oil"], &[(CLAY, 6)], 2, 0.08, "break/oil"),
+        "sack" => (
+            &["lo_w_sack_a", "lo_w_sack_b"],
+            &[(RAG, 4), ("br_bit_straw", 4)],
+            6,
+            0.04,
+            "break/sack",
+        ),
+        "shrub" => (
+            &["lo_w_leaf"],
+            &[("br_bit_leaf", 7), ("br_bit_twig", 5)],
+            1,
+            0.03,
+            "break/shrub",
+        ),
+        "hay" => (
+            &["lo_w_straw"],
+            &[("br_bit_straw", 12)],
+            7,
+            0.08,
+            "thing/straw_search",
+        ),
+        "stone" => (&["lo_w_stone"], &[("rock", 5)], 5, 0.12, "break/stone"),
+        "candles" => (
+            &["lo_w_wax"],
+            &[("br_bit_wax", 4)],
+            1,
+            0.05,
+            "break/candles",
+        ),
+        "books" => (
+            &["lo_w_books"],
+            &[("loose_book", 3), ("loose_book_b", 3)],
+            4,
+            0.05,
+            "hero/hit_cloth",
+        ),
+        "shelf" => (
+            &["lo_w_books"],
+            &[(WOOD, 5), ("loose_book", 4), ("loose_book_b", 3)],
+            8,
+            0.18,
+            "break/heavy",
+        ),
+        "barrel" => (
+            &["lo_w_barrel_a", "lo_w_barrel_b"],
+            &[("stave", 7), ("hoop", 1)],
+            4,
+            0.12,
+            "thing/barrel_burst",
+        ),
+        "stack" => (
+            &["lo_w_stack"],
+            &[(WOOD, 9), (RAG, 3)],
+            9,
+            0.2,
+            "break/heavy",
+        ),
+        "cart" => (
+            &["lo_w_cart"],
+            &[(WOOD, 9), (RAG, 3)],
+            9,
+            0.2,
+            "break/heavy",
+        ),
+        "stool" => (&["lo_w_stool"], &[(WOOD, 5)], 1, 0.05, "break/hurdle"),
+        "cross" => (&["lo_w_cross"], &[(WOOD, 5)], 1, 0.05, "break/hurdle"),
+        "fence" => (&["lo_w_fence"], &[(WOOD, 5)], 1, 0.05, "break/hurdle"),
+        "table" => (&["lo_w_table"], &[(WOOD, 7)], 4, 0.09, "break/table"),
+        "bed" => (&["lo_w_bed"], &[(WOOD, 7)], 4, 0.09, "break/crate"),
+        "coffin" => (&["lo_w_coffin"], &[(WOOD, 7)], 4, 0.09, "break/crate"),
+        // crate
+        _ => (
+            &["lo_w_crate_a", "lo_w_crate_b", "lo_w_crate_c"],
+            &[(WOOD, 7)],
+            4,
+            0.09,
+            "break/crate",
+        ),
+    };
     Stuff {
-        wreck,
+        wrecks,
         bits,
         dust,
         shake,
@@ -116,6 +133,8 @@ pub struct Piece {
     pub thing: usize,
     /// How it was put there.
     pub at: Transform3D,
+    /// What will be left of it: told by where it stands, so that everybody sees the same.
+    pub wreck: &'static str,
     /// Blows it still holds, as shown.
     pub left: u8,
     /// How far it leans by now.
@@ -126,10 +145,13 @@ pub struct Piece {
 
 impl Piece {
     pub fn new(kind: &str, thing: usize, at: Transform3D) -> Self {
+        let of = stuff(kind).wrecks;
+        let (x, z) = ((at.origin.x * 3.0) as usize, (at.origin.z * 3.0) as usize);
         Self {
             kind: kind.into(),
             thing,
             at,
+            wreck: of[(x + z * 5) % of.len()],
             left: u8::MAX,
             lean: Basis::IDENTITY,
             tips: None,
@@ -165,7 +187,11 @@ impl Piece {
             0.12
         };
         let yaw = self.at.origin.x * 7.3 + self.at.origin.z * 3.1;
-        let turn = Basis::from_axis_angle(V3::UP, yaw);
+        // (What is long lies where it stood, and not across it.)
+        let turn = match &*self.kind {
+            "bed" | "coffin" | "table" | "fence" => self.at.basis.orthonormalized(),
+            _ => Basis::from_axis_angle(V3::UP, yaw),
+        };
         let big = if far > 0.5 { 1.35 } else { 1.0 };
         let b = turn * Basis::from_scale(V3::new(big, 1.0, big));
         Transform3D::new(b, self.at.origin + dir * far)
@@ -202,13 +228,66 @@ mod tests {
         let c = knell_sim::Content::game().unwrap();
         for k in &c.breaks.kinds {
             let s = stuff(&k.key);
-            assert!(there(s.wreck), "{}: {}", k.key, s.wreck);
+            assert!(!s.wrecks.is_empty(), "{}", k.key);
+            assert!(s.wrecks.iter().all(|w| there(w)), "{}", k.key);
             assert!(s.bits.iter().all(|b| there(b.0)), "{}", k.key);
             // (Together no more than a third of what may fly at once.)
             assert!(s.bits.iter().map(|b| b.1).sum::<usize>() <= 14, "{}", k.key);
             assert!(s.shake <= 0.2);
         }
         assert!((c.breaks.fall.secs - TIPS).abs() < 1e-3);
+    }
+
+    /// What was made by hand for act 1 is as broad and as high as what stood there before: what stops feet and what hides
+    /// somebody is told by the game, and has to be true of what one sees.
+    #[test]
+    fn a_crooked_thing_is_as_large_as_the_straight_one() {
+        use crate::view::assets::Raw;
+        let gen_ = concat!(env!("CARGO_MANIFEST_DIR"), "/../../godot/assets/gen/");
+        // half its width, its height, half its depth
+        let size = |m: &str| {
+            let b = std::fs::read(format!("{gen_}mesh/{m}.kmsh")).unwrap();
+            let all = Raw::parse(&b).unwrap().v;
+            let most = |f: fn(&V3) -> f32| all.iter().map(f).fold(0.0, f32::max);
+            [
+                most(|v| v.x.abs()),
+                most(|v| v.y),
+                most(|v| v.z.abs()),
+                all.len() as f32,
+            ]
+        };
+        #[derive(serde::Deserialize)]
+        struct Built {
+            #[serde(default)]
+            breaks: Vec<(String, f32, f32, f32, f32, String)>,
+        }
+        let c = knell_sim::Content::game().unwrap();
+        let (mut off, mut sorts) = (vec![], std::collections::BTreeSet::new());
+        for a in &c.areas {
+            let path = format!("{gen_}area/{}/area.json", a.def.key);
+            let Ok(text) = std::fs::read(path) else {
+                continue;
+            };
+            let built: Built = serde_json::from_slice(&text).unwrap();
+            let old = a.def.props.iter().filter(|p| p.breaks.is_some());
+            let old: Vec<_> = old.collect();
+            assert_eq!(old.len(), built.breaks.len(), "{}", a.def.key);
+            for (p, b) in old.iter().zip(&built.breaks) {
+                // (A plain box is left nowhere.)
+                assert!(!b.0.starts_with("br_"), "{}: {}", a.def.key, b.0);
+                if b.0.starts_with("lo_") {
+                    sorts.insert((p.mesh.clone(), b.0.clone()));
+                }
+            }
+        }
+        for (was, is) in &sorts {
+            let (a, b) = (size(was), size(is));
+            if (0..3).any(|i| (a[i] - b[i]).abs() > 0.13) || b[3] > 6000.0 {
+                off.push(format!("{was} {a:?}, {is} {b:?}"));
+            }
+        }
+        assert!(off.is_empty(), "{}", off.join("\n"));
+        assert!(sorts.len() > 40, "{}", sorts.len());
     }
 
     #[test]

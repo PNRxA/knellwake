@@ -235,6 +235,12 @@ impl Thing {
         n
     }
 }
+/// What throws no shadow: in the rooms and among the graves, and of all that stands about in act 1 (`lo_`), whatever is no
+/// higher than a knee.
+fn lies_low(mesh: &str, top: f32) -> bool {
+    let of = |all: &[&str]| all.iter().any(|k| mesh.starts_with(k));
+    of(&["sc_", "gr_", "ht_", "uc_", "lo_"]) && top < 0.62 || of(&["sc_lamp", "uc_heap"])
+}
 /// The ground goes on so far beyond the rectangle of the map: whoever stands at its edge sees farther than that.
 const BEYOND: f32 = 12.0;
 /// Candles are drawn in one call for each square of so many metres.
@@ -257,10 +263,7 @@ impl Things {
         let p = at.origin;
         // whatever is taller than somebody and broader than a post gives way, whether the map says so or not
         let top = (b.position.y + b.size.y) * at.basis.col_b().length();
-        let low = ["sc_", "gr_", "ht_", "uc_"]
-            .iter()
-            .any(|k| mesh.starts_with(k));
-        let flat = low && top < 0.62 || ["sc_lamp", "uc_heap"].iter().any(|k| mesh.starts_with(k));
+        let flat = lies_low(mesh, top);
         let h = if p.y < 0.5 && top > 1.5 && half > 0.45 {
             h.max(top * 0.96)
         } else if h > 0.0 && p.y >= 0.5 {
@@ -284,7 +287,7 @@ impl Things {
             faded: 0.0,
         });
     }
-    /// Another thing in its place, or the same one another way.
+    /// Another thing in its place, or the same one another way. What is left of something lies low.
     fn change(
         &mut self,
         a: &Assets,
@@ -298,9 +301,14 @@ impl Things {
         if let Some(mesh) = mesh.filter(|m| **m != *t.mesh) {
             t.mesh = mesh.into();
             t.faded = 0.0;
+            let b = a.mesh(mesh).get_aabb();
+            t.flat = lies_low(mesh, (b.position.y + b.size.y) * at.basis.col_b().length());
             if let Some(mut old) = t.node.take() {
                 old.queue_free();
-                let n = a.named(mesh, 13.0, t.sub);
+                let mut n = a.named(mesh, 13.0, t.sub);
+                if t.flat {
+                    n.set_cast_shadows_setting(ShadowCastingSetting::OFF);
+                }
                 root.add_child(&n);
                 t.node = Some(n);
             }
@@ -563,9 +571,8 @@ impl Area {
             }
             Some(d) if falls => p.tips = Some((d, 0.0)),
             Some(d) => {
-                let wreck = breaks::stuff(&p.kind).wreck;
                 self.things
-                    .change(a, root, p.thing, Some(wreck), p.rests(d));
+                    .change(a, root, p.thing, Some(p.wreck), p.rests(d));
                 breaks::burst(fx, &p.kind, foot, d);
             }
             None if left > 0 => {
@@ -574,9 +581,8 @@ impl Area {
                 self.things.change(a, root, p.thing, None, at);
             }
             None => {
-                let wreck = breaks::stuff(&p.kind).wreck;
                 self.things
-                    .change(a, root, p.thing, Some(wreck), p.rests(V3::ZERO));
+                    .change(a, root, p.thing, Some(p.wreck), p.rests(V3::ZERO));
             }
         }
         Some(&p.kind)
@@ -618,9 +624,8 @@ impl Area {
                 continue;
             }
             p.tips = None;
-            let wreck = breaks::stuff(&p.kind).wreck;
             self.things
-                .change(a, root, p.thing, Some(wreck), p.rests(dir));
+                .change(a, root, p.thing, Some(p.wreck), p.rests(dir));
             breaks::burst(fx, &p.kind, p.at.origin + dir * 0.9, dir);
             fx.dust(p.at.origin + dir * 1.3, 8, 1.1, 2.0, true);
         }
@@ -768,12 +773,13 @@ impl Area {
             let b =
                 Basis::from_axis_angle(V3::UP, yaw.to_radians()) * Basis::from_scale(V3::splat(*s));
             let at = Transform3D::new(b, snap(V3::new(*x, 0.0, *z)));
-            pieces.push(Piece::new(kind, things.all.len(), at));
+            let piece = Piece::new(kind, things.all.len(), at);
             // (So that nothing has to be fetched in the middle of a fight.)
             let s = breaks::stuff(kind);
-            for m in s.bits.iter().map(|b| b.0).chain([s.wreck]) {
+            for m in s.bits.iter().map(|b| b.0).chain([piece.wreck]) {
                 a.mesh(m);
             }
+            pieces.push(piece);
             things.add(a, mesh, 20 + i % 90, at, 0.0);
         }
         for (i, (mesh, p, s, h)) in desc.roofs.iter().enumerate() {
