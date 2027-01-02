@@ -3,10 +3,10 @@
 #   scripts/video.sh scout <name> [...]              draws nothing: out/video/<name>.log says second by second what happens
 #   scripts/video.sh take <name> <seconds> [...]     the same again, with these seconds as a film: out/video/<name>.avi
 #   scripts/video.sh friends <name> <seconds> <2|3> [...]   two or three clients in one world; the first of them is filmed
-#   scripts/video.sh cut <list> <out.mp4>            puts takes together (scripts/video.py); scripts/video.txt is the list of the film of 0.1.1
+#   scripts/video.sh cut <list> <out.mp4>            puts takes together (scripts/video.py); scripts/video.txt is the list of the newest film, with its takes
 # Seconds as `17-23,73.4-79`, `f3-40`, `b0-20`, `m0-30` (crates/client/src/game/smoke/video.rs). The rest goes to the client:
 #   scripts/video.sh take gate 17-23 --begin=gatehouse:5 --name=Ada --looks=1:2:1 --cloak=1 --gear=3:3,11:2,21:3,31:2,41:2
-#   scripts/video.sh take bag 4-17 --begin=rowan_inn:11 --show=bag        (also mood, new, rules, tree, travel)
+#   scripts/video.sh take bag 4-17 --begin=rowan_inn:11 --show=bag        (also mood, new, rules, skills, stash, tree, travel)
 #   scripts/video.sh take farm 96.4-111.4 --begin=lych_lane:1 --only=1 --walk='33,121;36,106'      when the packs there are done, only walks from place to place
 # SOFT=true: with reduced flash, for scripts/measure.py still. --camera=0, 1 or 2: near, middle or far (as it comes).
 # First: cargo build --release -p knell-client; cargo build -p knell-client --example pond

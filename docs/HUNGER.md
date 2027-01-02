@@ -1,6 +1,6 @@
 # Hunger instead of bells: the words (decided: the column "New")
 
-**Done: all eight slices** of the order below. Left: the film, which is recorded anew when the maps of act 1 are done, and somebody who listens to the sounds. The name of the game, its ids, file names and launcher entry stay. This file keeps the old words on purpose: it is the one place where one can look them up.
+**Done: all eight slices** of the order below. The film is recorded anew, too (`scripts/video.txt`). Left: somebody who listens to the sounds. The name of the game, its ids, file names and launcher entry stay. This file keeps the old words on purpose: it is the one place where one can look them up.
 
 ## The story
 Every evening supper was laid for the dead of Orrow Vale, at seven tables, each with one cup that was filled and never drunk by the living. The dead lay still. One winter night the
@@ -233,7 +233,7 @@ Lines that show the tone (about 45 are to be written; these are samples):
 
    The **cover** and the launcher picture (`docs/cover.png`, `docs/cover_launcher.png`) had one bell, the pommel of the sword of the first warden. Both are taken anew in the same place, with the Carver's Sword instead (`tools/artgen/cover.py`); the owner wants it without laid tables.
    The game itself shows neither; whatever was given to a launcher by hand has to be given anew.
-   The film's captions (`scripts/video.txt`) are changed; the film itself is of 0.1.1 and is **left** until the maps stand.
+   The film is recorded anew in the new look, with the bowl and the Pouring (`scripts/video.txt`).
 8. **Done.** **The test that looks for old words** (`crates/sim/tests/old_words.rs`): the name and the text of every file of the project, without git; what may stay is listed there with its reason, and a second test fails when an exception is not needed any more.
    **The whole run** through acts 1 and 2 with wardens of 0.1.2, alone and as two: the warden of `v5.json` (level 3, the kettle iron carried, three shrines lit) goes on from there to the second cup.
    By bots in `knell-sim` (a test now, `a_warden_of_an_older_version_plays_on_to_the_end`): alone 2946 s, no fall; with a new friend 2884 s, one fall; the warden of `v5-act2-end.json` put back before the Wheelbearer 1734 s, no fall, and nobody asks for the trestles again; before Old Harrow, as two, 344 s, one fall.

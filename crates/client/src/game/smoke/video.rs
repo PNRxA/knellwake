@@ -4,6 +4,10 @@
 //! With an empty list nothing is drawn, and the log says second by second what happens: whoever plays alone plays the same again.
 //! `--walk=32,120;36,106`: when the packs near these places are done, whoever plays only walks from one to the next, for a look at a place.
 //! `--smash=1`: and strikes everything that breaks on this walk.
+//! `--slots=7:0,5:0,6:0,8:0`: these skills are in the slots, each in this way; `--learned=39,40`: this of the tree first.
+//! `--pair=1`: a second candle goes to the other side of whoever is near, so that they stand in the fire between the two.
+//! `--crowd=4`: a full bowl is poured as soon as so many stand around, as people do.
+//! Whoever opens their world with `--name=` shows its code for a moment (on the server of the test only: scripts/video.sh).
 //! `--show=<what>`: goes through screens at a pace one can follow. `--with=<folder>/<name>:<how many>`: several clients that are all
 //! slower than the clock wait for each other after each frame, so that the world has one time for all of them.
 
@@ -22,6 +26,9 @@ use super::{ENTER, Smoke};
 use crate::logic::buttons::{Button, key};
 use crate::view::outfit::Outfit;
 
+/// The Grave Candle.
+const CANDLE: u8 = 7;
+
 #[derive(Default)]
 pub struct Video {
     /// From what it counts (0: the start), from, to.
@@ -31,6 +38,23 @@ pub struct Video {
     walk: Vec<V2>,
     at: usize,
     smash: bool,
+    /// Skills in the slots, with their ways; and what is learned first.
+    slots: Vec<(u8, u8)>,
+    learned: Vec<u8>,
+    /// So many have to stand around for the bowl to be poured; 0: as the bot likes.
+    crowd: usize,
+    pouring: bool,
+    /// Two candles stand so that there is somebody between them.
+    pair: bool,
+    linked: bool,
+    /// On the way through a door.
+    goes: bool,
+    /// A friend is down.
+    fallen: bool,
+    /// The code of the world has been shown.
+    code: bool,
+    /// Which ways are open.
+    open: u32,
     n: usize,
     wait: f32,
     /// When a friend was there, and when the boss got up.
@@ -58,9 +82,19 @@ impl Video {
             Some(v2(x.parse().ok()?, z.parse().ok()?))
         };
         let walk = args.get("walk").map_or("", String::as_str);
+        let slots = args.get("slots").map_or("", String::as_str);
+        let learned = args.get("learned").map_or("", String::as_str);
+        let craft = |s: &str| {
+            let (a, b) = s.split_once(':').unwrap_or((s, "0"));
+            Some((a.parse().ok()?, b.parse().ok()?))
+        };
         Some(Self {
             walk: walk.split(';').filter_map(place).collect(),
             windows: list.split(',').filter_map(one).collect(),
+            slots: slots.split(',').filter_map(craft).collect(),
+            learned: learned.split(',').filter_map(|n| n.parse().ok()).collect(),
+            crowd: args.get("crowd").and_then(|n| n.parse().ok()).unwrap_or(0),
+            pair: args.contains_key("pair"),
             smash: args.contains_key("smash"),
             show: args.get("show").cloned().unwrap_or_default(),
             ..Default::default()
@@ -79,6 +113,35 @@ impl Video {
 
     /// Instead of what the bot means to do.
     pub fn walks(&mut self, t: f32, c: &Content, h: &Hero, m: &Mirror) -> Option<Input> {
+        let close = |f: &&knell_sim::FoeView| f.can_be_hit() && f.pos.dist(h.pos) < 4.5;
+        let many = m.foes.values().filter(close).count();
+        if self.crowd > 0 && h.bowl >= 100.0 && many >= self.crowd && h.busy() <= 0.0 {
+            return Some(Input {
+                aim: h.pos + V2::from_angle(h.face),
+                pour: true,
+                ..Default::default()
+            });
+        }
+        let one = h.standing.iter().find(|s| s.def.links > 0.0);
+        let free = (0..4).find(|s| h.save.skills.slots[*s] == CANDLE && h.ready(*s));
+        if let (true, Some(one), Some(slot), None) = (self.pair, one, free, h.linked())
+            && h.busy() <= 0.0
+        {
+            let awake = |f: &&knell_sim::FoeView| f.can_be_hit() && !f.is_calm();
+            let all = m.foes.values().filter(awake);
+            let all = all.filter(|f| (1.0..5.0).contains(&f.pos.dist(one.pos)));
+            let by = all.min_by(|a, b| a.pos.dist(h.pos).total_cmp(&b.pos.dist(h.pos)));
+            if let Some(f) = by {
+                let aim = f.pos + (f.pos - one.pos).unit() * 2.0;
+                let mut i = Input {
+                    aim,
+                    skill: Some(slot),
+                    ..Default::default()
+                };
+                i.keep[slot] = true;
+                return Some(i);
+            }
+        }
         let first = self.walk.first()?;
         let a = c.area(m.area.area)?;
         let near = |g: &knell_sim::GroupDef| {
@@ -282,6 +345,24 @@ impl Smoke {
         for item in things(g, gear, level) {
             h.wear(item);
         }
+        if let Some(v) = self.video.as_ref().filter(|v| !v.learned.is_empty()) {
+            h.save.learned.clear();
+            for n in &v.learned {
+                if !h.learn(*n) {
+                    return Err(format!("{n} of the tree can't be learned yet"));
+                }
+            }
+        }
+        if let Some(v) = self.video.as_ref().filter(|v| !v.slots.is_empty()) {
+            let s = &mut h.save.skills;
+            s.slots = [0; 4];
+            for (to, (id, way)) in s.slots.iter_mut().zip(&v.slots) {
+                *to = *id;
+                s.ways.retain(|w| w.0 != *id);
+                s.ways.push((*id, *way));
+            }
+            h.dress();
+        }
         c.save = h.save.clone();
         g.saves.store(0, &c)?;
         g.places = g.saves.all();
@@ -306,6 +387,50 @@ impl Smoke {
             if g.stage.flight {
                 v.flight.get_or_insert(t);
             }
+            if v.open != m.area.open {
+                godot_print!(
+                    "VIDEO {t:.1}: ways open {:b}, at {:.0} {:.0}",
+                    m.area.open,
+                    h.pos.x,
+                    h.pos.z
+                );
+                v.open = m.area.open;
+            }
+            let pours = h.act == knell_protocol::HeroAct::Pour;
+            if pours && !v.pouring {
+                let all = m.foes.values().filter(|f| f.can_be_hit());
+                let many = all.filter(|f| f.pos.dist(h.pos) < 4.5).count();
+                godot_print!("VIDEO {t:.1}: pours, {many} around");
+            }
+            v.pouring = pours;
+            if h.linked().is_some() != v.linked {
+                v.linked = !v.linked;
+                let (a, b) = h.linked().unwrap_or_default();
+                godot_print!(
+                    "VIDEO {t:.1}: fire between two candles {:.1} m apart",
+                    a.dist(b)
+                );
+            }
+            if g.going.is_some() != v.goes {
+                v.goes = g.going.is_some();
+                let how = if v.goes { "opens" } else { "is behind us" };
+                godot_print!("VIDEO {t:.1}: a door {how}");
+            }
+            let fallen = m.friends.values().any(|f| f.info.downed);
+            if fallen != v.fallen {
+                let how = if fallen { "down" } else { "up again" };
+                godot_print!("VIDEO {t:.1}: a friend is {how}");
+                v.fallen = fallen;
+            }
+            // (The next step waits, too.)
+            let code = r.session.hosting().is_some_and(|h| h.code.is_some());
+            if code
+                && !v.code
+                && let Screen::Invite { shown, .. } = &mut g.screen
+            {
+                godot_print!("VIDEO {t:.1}: shows the code");
+                (*shown, v.code, self.wait) = (true, true, 2.6);
+            }
             if let Some(b) = m.area.boss {
                 if v.boss.is_none() || v.phase != b.phase {
                     let key = g.content.foe(b.kind).map_or("", |f| f.key.as_str());
@@ -324,10 +449,13 @@ impl Smoke {
                 if near(9.0) + hits as usize > 0 {
                     let area = g.content.area(m.area.area).map_or("", |a| &a.def.key);
                     godot_print!(
-                        "VIDEO {} {area} near {} hits {hits} hurt {hurt:.0} dodged {dodged} did {did} hp {:.0} broken {}{}",
+                        "VIDEO {} {area} near {} hits {hits} hurt {hurt:.0} dodged {dodged} did {did} at {:.0},{:.0} hp {:.0} bowl {:.0} broken {}{}",
                         v.second,
                         near(6.0),
+                        h.pos.x,
+                        h.pos.z,
                         100.0 * h.hp / h.stats.hp,
+                        h.bowl,
                         m.broken.count(),
                         if h.downed { " DOWN" } else { "" }
                     );
@@ -437,7 +565,8 @@ impl Smoke {
                 return Some(1.2);
             }
             ("bag", 2..=6) => {
-                let base = [3, 11, 21, 31, 41][n - 2];
+                // (The long weapon last: the picture makes room for it, and the warden is half out of it.)
+                let base = [11, 21, 31, 41, 3][n - 2];
                 let all = &g.run.as_ref()?.hero.save.pack;
                 let of = all.iter().enumerate().filter(|(_, i)| i.base == base);
                 let best = of.max_by_key(|(_, i)| i.rarity)?.0;
@@ -455,6 +584,26 @@ impl Smoke {
             ("bag", 10 | 11) => {
                 self.press(g, ENTER);
                 return Some(0.9);
+            }
+            // (As if one had put things away for a long time.)
+            ("stash", 1) => {
+                let h = &mut g.run.as_mut()?.hero;
+                let level = h.save.sheet.level;
+                let mut rng = knell_sim::geom::Rng::new(31);
+                let mut roll = |i: u8| {
+                    let luck = (usize::from(i % 4), 1.5);
+                    knell_sim::loot::roll(&g.content.loot, level - i % 4, luck, &mut rng)
+                };
+                h.save.stash = (0..90).filter_map(&mut roll).collect();
+                h.save.pack = (0..24).filter_map(&mut roll).collect();
+                h.save.gold = 640;
+                g.go(super::super::menus::STASH);
+                return Some(1.0);
+            }
+            ("stash", 2..=5) => {
+                g.ui.focus = g.ui.names.iter().position(|n| n == "bag 0")?;
+                self.press(g, ENTER);
+                return Some(0.45);
             }
             ("rules", 1) => {
                 let h = &mut g.run.as_mut()?.hero;
@@ -491,14 +640,43 @@ impl Smoke {
                 at: None,
                 from_bag: true,
             }),
+            // (Two old skills make room for two new ones, and one of them gets another way.)
+            ("skills", 1) => {
+                let h = &mut g.run.as_mut()?.hero;
+                h.save.skills.slots = [1, 2, 3, 4];
+                let all = (1..=9).flat_map(|s| (0..=3).map(move |w| (s, w)));
+                h.save.skills.seen = all.collect();
+                h.dress();
+                g.go(Screen::Skills { slot: 0, shown: 0 });
+            }
+            ("skills", 2..=9) => {
+                let way = [
+                    "slot 2",
+                    "coffin lid",
+                    "slot 3",
+                    "winding sheet",
+                    "slot 4",
+                    "grave candle",
+                    "three stubs",
+                    "slot 1",
+                ];
+                self.press_named(g, way[n - 2])?;
+                return Some(0.7);
+            }
             ("tree", 1) => {
                 let h = &mut g.run.as_mut()?.hero;
                 h.save.learned.clear();
+                h.save.skills.slots = [5, 6, 7, 8];
+                h.dress();
                 g.go(Screen::Tree);
             }
             ("tree", _) => {
-                g.act(Do::Learn(*[1, 11, 2, 12, 3, 13, 21, 22].get(n - 2)?));
-                return Some(0.4);
+                let node = *[39, 40, 41, 42, 31, 32, 35, 36, 1, 3, 11, 12].get(n - 2)?;
+                let name = &g.content.growth.tree.iter().find(|x| x.id == node)?.name;
+                g.ui.focus = g.ui.names.iter().position(|n| n == name)?;
+                g.act(Do::Learn(node));
+                // (One reads the first two.)
+                return Some(if n < 4 { 1.3 } else { 0.35 });
             }
             ("travel", 1) => {
                 let r = g.run.as_mut()?;
