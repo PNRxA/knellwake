@@ -528,6 +528,14 @@ impl Smoke {
                 self.to_friend
             };
         }
+        if self.player.gives_in() {
+            // (Goes up to them and does nothing else.)
+            i = Input {
+                go: i.go,
+                aim: i.aim,
+                ..Input::default()
+            };
+        }
         // (Those who play by hand get this through the buttons.)
         self.meant = Some(i);
         (!self.player.by_hand()).then_some(i)
@@ -1099,7 +1107,14 @@ impl Smoke {
             return self.tour(g, dt);
         }
         let meant = self.meant.take();
+        let mashes = self.player.who == Who::Masher;
         let ok = self.player.before(g, meant, dt);
+        self.bot.careless = self.player.who == Who::Careless || self.player.gives_in();
+        if mashes && self.player.who != Who::Masher {
+            // (What counts is what comes now.)
+            self.hurt = (0.0, 0.0);
+            godot_print!("SMOKE: all keys were pressed; from here on it is played");
+        }
         let ok = ok.and_then(|()| self.player.check(g, dt));
         if let Err(s) = ok {
             return self.end(g, Err(s));
@@ -2514,7 +2529,12 @@ impl Smoke {
                 "SMOKE: heard in {was}: {}",
                 heard.into_iter().collect::<Vec<_>>().join(", ")
             );
-            if self.only {
+            if let Some(r) = &g.run {
+                let (to, level) = (&self.stay, r.hero.save.sheet.level);
+                let to = to.as_ref().map_or("", |s| &s.0);
+                godot_print!("SMOKE: now in {to}, at level {level}");
+            }
+            if self.only && self.player.sees_through(self.hurt.1) {
                 if !self.player.done() {
                     let s = format!(
                         "left before all was tried: only {:?}",

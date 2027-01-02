@@ -15,7 +15,6 @@ Saved wardens, their steps and things go on. The plan of the ending says now whe
 Open:
 * Somebody listens to the new sounds (`docs/AUDIO.md` says which are most in doubt).
 * The film is of 0.1.1 and shows the old attack; its captions in `scripts/video.txt` are changed already. It is recorded anew when the maps of act 1 are done.
-* The tapes of `sight` have to be recorded anew (they are of protocol 6, now it is 14).
 
 ## Faults, first: done
 1 to 5 (the pad's B, doors, gates that can't be seen, the dark before a shut gate, enemies out of nothing) are mended for act 1 and in what all acts share.
@@ -77,4 +76,4 @@ graphics card, and the drawing cost of the new houses of act 1 at this distance.
   `game/feel.rs` tells the engine), and `scripts/smoke.sh pad`, a part of `short`, which goes from the first start to joining with events of a pad only.
   Open: a try by hand with real pads, above all whether the strengths are right, and on Windows and macOS.
 * Act 3 (branches `act3-later`, `act3-art-later`; both are up to date with `hunger`).
-* A menu for a warden's file kept aside; new tapes for `sight`; sounds not yet heard in the game: the Reeve's collection, `step/cup_1`, `thing/hurdle_rattle`.
+* A menu for a warden's file kept aside; sounds not yet heard in the game: the Reeve's collection, `step/cup_1`, `thing/hurdle_rattle`.

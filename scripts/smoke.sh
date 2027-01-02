@@ -131,7 +131,7 @@ doors)
 tapes)
   # From the areas in which these fights are; whoever plays has things of that level.
   mkdir -p "$ROOT/crates/client/tests/tapes"; BAD=0
-  for B in ${BEGIN:-cloister:4 high_table:7 rowanfall:9}; do
+  for B in ${BEGIN:-cloister:4 high_table:7 threshing_hill:16 rowanfall:9}; do
     "$ROOT/scripts/play.sh" 3000 "$T/tapes_${B%:*}.log" --smoke=solo --seed=${SEED:-5} --steps=6 --shots=none --begin=$B --only=1 --limit=1500 --tapes="$ROOT/crates/client/tests/tapes" --user="$T/${B%:*}" || BAD=1
   done
   keep; exit $BAD ;;
