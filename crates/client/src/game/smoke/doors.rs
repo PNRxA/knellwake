@@ -130,6 +130,11 @@ impl Smoke {
             if f > 900 {
                 return Err(format!("{name}: does not get there"));
             }
+            // (Away from the guards of a gate: with enemies near one can't go on.)
+            let here = c.area(r.session.mirror.area.area);
+            if let Some(w) = here.and_then(|a| a.def.waypoints.first()) {
+                r.hero.pos = w.at;
+            }
             if g.going.is_none() && g.hud.dark <= 0.0 && f % 60 == 1 {
                 g.act(Do::Travel(*area, 0));
             }
