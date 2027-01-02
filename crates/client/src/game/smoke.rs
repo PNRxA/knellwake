@@ -1318,7 +1318,7 @@ impl Smoke {
                                 Self::all_ways(g, self.gates.is_some() || self.doors.is_some())?;
                             }
                             if self.doors.is_some() {
-                                doors::with_friends_at_home(g)?;
+                                doors::with_friends_at_home(g, &key)?;
                             }
                             Ok(())
                         })

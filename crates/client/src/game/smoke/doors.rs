@@ -22,20 +22,32 @@ pub struct Doors {
     hand: usize,
     held: bool,
     stood: Option<V2>,
+    /// the map whose shut way is pressed: whoever is in another one has been let through
+    before: Option<u8>,
     windows: u32,
     news: Option<String>,
 }
 
-/// Smith and stash are in the gatehouse once the almonry's gate has its key.
-pub fn with_friends_at_home(g: &Game) -> Result<(), String> {
+/// Smith and stash are in the gatehouse once the almonry's gate has its key; and where one begins, the way out that waits for something is
+/// still shut, while all else is done.
+pub fn with_friends_at_home(g: &Game, begin: &str) -> Result<(), String> {
     let crate::logic::saves::Place::Taken(mut w) = g.saves.load(0) else {
         return Err("nobody there".into());
     };
     w.save.story.insert("almonry/iron".into(), 1);
-    // (And the gate of the lane is still shut.)
-    w.save
-        .story
-        .retain(|k, _| !k.starts_with("lych_lane/shrine"));
+    let a = g.content.area_by_key(begin).ok_or("where?")?;
+    let after: Vec<_> = a.def.exits.iter().flat_map(|e| &e.after).collect();
+    let (steps, guards): (Vec<_>, Vec<_>) =
+        after.into_iter().partition(|k| a.def.event(k).is_some());
+    for k in &steps {
+        w.save.story.remove(&format!("{begin}/{k}"));
+    }
+    // (Where it waits for nothing but its guards, they are there again.)
+    for i in guards.iter().filter(|_| steps.is_empty()) {
+        let bit = a.def.groups.iter().position(|g| g.key == **i);
+        let here = w.save.quiet.iter_mut().filter(|q| q.1 == a.def.id);
+        here.for_each(|q| q.2 &= !bit.map_or(0, |b| 1 << b));
+    }
     g.saves.store(0, &w)
 }
 
@@ -173,7 +185,7 @@ impl Smoke {
             0 => ("waystone", a.def.waypoints.first().map(|w| w.at)),
             1 => ("stash", person("stash")),
             2 => ("smith", person("smith")),
-            // (In the lane; the other places are there.)
+            // (Shut in the lane and wherever else one begins; where no way out waits for anything there is none.)
             _ => (
                 "gate",
                 gate.map(|i| v2(a.def.exits[i].at[0], a.def.exits[i].at[1])),
@@ -225,7 +237,7 @@ impl Smoke {
             if g.hud.dark > 0.0 && f > 30 {
                 return Err("dark before a shut gate".into());
             }
-            if a.def.key != "lych_lane" {
+            if *x.before.get_or_insert(a.def.id) != a.def.id {
                 return Err("a shut gate has let one through".into());
             }
             if let Some(s) = g.hud.news.iter().find(|n| n.0.contains("Shut")) {

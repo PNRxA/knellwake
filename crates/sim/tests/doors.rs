@@ -247,3 +247,115 @@ fn one_gets_away_from_every_waystone() {
     }
     assert!(held.is_empty(), "nobody gets away from {held:?}");
 }
+
+/// Anna before every gate and every way out of act 1 that waits for something, at each point of it: the story is as far as it is for
+/// whoever comes there; then nothing is missing but one of the things it waits for, each in turn; then nothing at all.
+/// Host and mirror agree, whoever asks stays, whoever runs against it stays, and there is no way round. (The same place opens in the end,
+/// or the test would say nothing.)
+#[test]
+fn a_gate_stays_shut_until_the_last_thing_it_waits_for_is_done() {
+    let c = Content::game().unwrap();
+    let areas: Vec<_> = c.areas.iter().filter(|a| a.def.act == 1).collect();
+    let mut seen = 0;
+    for (n, a) in areas.iter().enumerate() {
+        let exits = a.def.exits.iter().enumerate().map(|(i, e)| {
+            // (Before the lift one stands where it hangs.)
+            let at = v2(e.at[0], e.at[1]);
+            let wall = e.door.unwrap_or([at.x - 0.5, at.z, at.x + 0.5, at.z, 0.0]);
+            (e.to.clone(), wall, &e.after, Some(i))
+        });
+        let gates = a.def.gates.iter().enumerate();
+        let gates = gates.filter(|(_, g)| g.pool.is_none() && g.lever.is_none());
+        let gates = gates.map(|(i, g)| (g.key.clone(), g.wall, &g.after, None::<usize>, i));
+        let all = exits.map(|(name, wall, after, exit)| (name, wall, after, exit, 0));
+        for (name, wall, after, exit, gate) in all.chain(gates) {
+            if after.is_empty() {
+                continue;
+            }
+            seen += 1;
+            // What is done here: nothing; all but one; all.
+            let but = after.iter().map(|k| Some(Some(k)));
+            for missing in [None].into_iter().chain(but).chain([Some(None)]) {
+                let name = format!("{} to {name}, missing: {missing:?}", a.def.key);
+                let mut save = Save::default();
+                for (i, b) in areas.iter().enumerate() {
+                    let here = i == n;
+                    let done = |k: &String| {
+                        i < n || here && missing.is_some_and(|m| m.is_none_or(|m| m != k))
+                    };
+                    let groups = b.def.groups.iter().enumerate();
+                    let bits = groups.filter(|(_, g)| done(&g.key));
+                    let bits = bits.fold(0u32, |b, (i, _)| b | 1 << i);
+                    save.quiet.push((0, b.def.id, bits));
+                    for e in b.def.events.iter().filter(|e| e.story && done(&e.key)) {
+                        save.story.insert(format!("{}/{}", b.def.key, e.key), 1);
+                    }
+                }
+                let opens = missing == Some(None);
+                let (at, out, long) = middle(wall);
+                let along = v2(out.z, -out.x);
+                let spots = (-4..=4).map(|k| at + along * (k as f32 / 8.0 * (long - 1.2).max(0.0)));
+                let sides = if exit.is_some() { 3 } else { 2 };
+                let mut through = 0;
+                for (k, spot) in spots.enumerate() {
+                    for side in 0..sides {
+                        let mut t = Table::new(5);
+                        t.world.begin(&save);
+                        let id = t.join("Anna");
+                        t.world.open_ways(&[(a.def.id, 1)]);
+                        t.players[0].passive = true;
+                        let area = a.def.id;
+                        t.world.handle(id, ClientMsg::Travel { area, way: 0 });
+                        t.run(0.1, |_| false);
+                        assert_eq!(t.players[0].mirror.area.area, area, "{name}");
+                        let m = &t.players[0].mirror;
+                        assert_eq!(m.all_done(&c, after), opens, "{name}: what one is told");
+                        let Some(exit) = exit else {
+                            // A gate within the map: nobody runs through it, and there is no way round.
+                            assert_eq!(m.area.open >> gate & 1 == 1, opens, "{name}: the gate");
+                            let off = out * if side == 0 { 1.6 } else { -1.6 };
+                            let mask = if opens { u32::MAX } else { !(1 << gate) };
+                            let way = a.ground.flow(spot + off, mask, 2000.0);
+                            let round = way.distance(spot - off).is_some();
+                            assert!(opens || !round, "{name}: a way round it");
+                            let p = &mut t.players[0];
+                            p.hero.pos = spot + off;
+                            t.world.stand(id, spot + off);
+                            for f in 0..90 {
+                                let go = off.unit() * -1.0;
+                                t.players[0].input = Some(knell_sim::Input {
+                                    go,
+                                    aim: spot - off,
+                                    dodge: f % 40 == 5,
+                                    ..Default::default()
+                                });
+                                t.frame();
+                            }
+                            let p = t.players[0].hero.pos;
+                            let past = (p - at).dot(off.unit()) < 0.0;
+                            assert!(opens || !past, "{name}: runs to {p:?} at {k}");
+                            through += u32::from(past);
+                            continue;
+                        };
+                        // A way out: before it, in it, and where one is led on.
+                        let e = &a.def.exits[exit];
+                        let to = v2(e.at[0], e.at[1]);
+                        let p = [spot, spot + (to - at), to][side];
+                        t.world.stand(id, p);
+                        t.players[0].hero.pos = p;
+                        t.world.handle(id, ClientMsg::Exit { exit: exit as u8 });
+                        t.frame();
+                        t.frame();
+                        let here = t.players[0].mirror.area.area;
+                        assert!(opens || here == area, "{name}: let through at {p:?}");
+                        through += u32::from(here != area);
+                    }
+                }
+                // (The way to act 2 stays shut as long as that is not released.)
+                let built = exit.is_none_or(|i| c.leads(&a.def.exits[i].to).is_some());
+                assert!(!opens || !built || through > 5, "{name}: {through}");
+            }
+        }
+    }
+    assert_eq!(seen, 11, "ways that wait for something");
+}
