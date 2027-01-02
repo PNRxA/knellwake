@@ -101,6 +101,15 @@ fn named(g: &Game, s: &str) -> bool {
 fn coded(g: &Game, s: &str) -> bool {
     matches!(&g.screen, Screen::Join { typed, .. } if typed == s)
 }
+fn slots(g: &Game) -> [u8; 4] {
+    g.run.as_ref().map_or([0; 4], |r| r.hero.save.skills.slots)
+}
+fn fills(g: &Game, n: usize) -> bool {
+    matches!(g.screen, Screen::Skills { slot, .. } if slot == n)
+}
+fn on(g: &Game, name: &str) -> bool {
+    g.ui.names.get(g.ui.focus).is_some_and(|n| n == name)
+}
 fn felt(g: &Game, what: &str) -> u32 {
     g.shaker.hands.told.get(what).copied().unwrap_or(0)
 }
@@ -165,6 +174,17 @@ fn script() -> Vec<Want> {
         Is("the bag", |g| tab(g, Tab::Bag)),
         Press(RB),
         Is("the skills", |g| tab(g, Tab::Skills)),
+        // (Two are known, in the first two slots.)
+        Button("Slot 3"),
+        Is("the slot is chosen, and nothing is in it yet", |g| {
+            fills(g, 2) && slots(g) == [1, 2, 0, 0] && on(g, "Mown Field")
+        }),
+        Button("Slot 1"),
+        Is("one is among the skills, not further", |g| {
+            fills(g, 0) && slots(g) == [1, 2, 0, 0] && on(g, "Mown Field")
+        }),
+        Press(A),
+        Is("its variants", |g| on(g, "Plain")),
         Press(RB),
         Is("the tree", |g| tab(g, Tab::Tree)),
         Press(RB),
