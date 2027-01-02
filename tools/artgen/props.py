@@ -53,34 +53,6 @@ def rear(m,v=0):        # wall behind the walk, dark
     if v==0: m.add(slab(P,.04,(0,0,.17)),'ink',bias=2,flat=True)
     if v==1:            # a niche with skulls
         m.add(slab(P,.04,(0,0,.17)),'ink',bias=1,flat=True); [m.add(ell((-.17+.17*(k%3),.52+.17*(k//3),.24),(.08,.085,.07)),'bone',bias=-1.4) for k in range(7)]
-def glass(m,seed=0):
-    """church wall with a great traceried window lit from inside"""
-    r=np.random.default_rng(90+seed); k=0; y=0
-    def inside(x,y): 
-        if y<.95 or y>3.75: return False
-        h=1.0 if y<2.35 else np.sqrt(max(0,1-((y-2.35)/1.4)**1.7)); return abs(x)<.82*h
-    while y<4.3:
-        q=.27; x=-BAY/2-(k%2)*.15
-        while x<BAY/2-.02:
-            w=r.uniform(.28,.46);a,c=max(x,-BAY/2),min(x+w,BAY/2); mid=(a+c)/2
-            if c-a>.05 and not (inside(mid,y+.13) and inside(a+.05,y+.13) and inside(c-.05,y+.13)): m.add(box((mid,y+q/2,r.uniform(-.01,.015)),((c-a)/2-.008,q/2-.008,.17),bev=.18),'wall',bias=r.choice((-.5,-.2,.0,.3)))
-            x+=w
-        y+=q;k+=1
-    E=[(-.82,.95),(-.82,2.35),(-.76,2.8),(-.58,3.25),(-.30,3.58),(0,3.75),(.30,3.58),(.58,3.25),(.76,2.8),(.82,2.35),(.82,.95)]
-    m.add(tube([(x*1.02,y,.17) for x,y in E],[.075]*len(E),7),'wall',bias=1.7); m.add(box((0,.92,.2),(.98,.06,.16)),'wall',bias=1.8)
-    # panes: small quarries of glass, each its own colour
-    n=0
-    for yy in np.arange(1.0,3.7,.17):
-        for xx in np.arange(-.76,.77,.19):
-            if not inside(xx,yy+.05): continue
-            n+=1; mid_=abs(xx)<.27; ro=np.hypot(xx,yy-2.75)
-            ramp='ember' if ro<.20 else ('soul' if .20<ro<.36 else ('fire' if mid_ and 1.2<yy<2.3 else ('gore' if (n*7)%5==0 else 'glassb')))
-            m.add(slab([(xx-.085,yy-.075),(xx+.085,yy-.075),(xx+.085,yy+.075),(xx-.085,yy+.075)],.01,(0,0,.03)),ramp,bias=[-1.4,-.6,.2,-.9][(n*5+int(yy*9))%4]+(.6 if mid_ else 0),flat=True)
-    for x in (-.275,.275): m.add(tube([(x,.95,.10),(x,2.45,.10),(0 if False else x*.55,2.9,.10)],[.034,.034,.026],5),'wall',bias=1.0)
-    m.add(tube([(.36*np.sin(t),2.75+.36*np.cos(t),.10) for t in np.linspace(0,6.283,19)],[.034]*19,5),'wall',bias=1.0)
-    for s in (1,-1): m.add(tube([(s*.82,2.35,.10),(s*.62,2.62,.10),(s*.36,2.75,.10)],[.03]*3,5),'wall',bias=.9)
-    m.add(box((-BAY/2,1.2,.22),(.20,1.2,.24),bev=.12),'wall',bias=.6); m.add(box((-BAY/2,2.62,.16),(.17,.30,.20),(-18,0,0),bev=.12),'wall',bias=1.2); m.add(box((-BAY/2,3.4,.10),(.14,.75,.14),bev=.12),'wall',bias=.3)      # buttress
-    for x in np.arange(-.98,1.1,.45): m.add(box((x,4.42,.02),(.15,.16,.18),bev=.15),'wall',bias=.8)
 def ossuary(m,seed=0):
     """wall packed with skulls and long bones between stone ribs"""
     r=np.random.default_rng(120+seed); m.add(box((0,1.3,-.10),(BAY/2,1.3,.10),bev=.05),'ink',bias=2)
@@ -216,7 +188,7 @@ def tuft(m,seed=0):
     r=np.random.default_rng(seed)
     for k in range(16): a=r.uniform(0,6.28); q=r.uniform(0,.22); l=r.uniform(.14,.34); m.add(tube([(q*np.cos(a),0,q*np.sin(a)*.7),(q*np.cos(a)*1.3,l*.6,q*np.sin(a)*.8),(q*np.cos(a)*1.9,l,q*np.sin(a)*1.1)],[.018,.014,.003],4),'moss',bias=r.uniform(-.4,1.6))
 if __name__=='__main__':
-    M=dict(bay=lambda m:bay(m,0),bay_ivy=lambda m:bay(m,1),bay_l=lambda m:bay_half(m,1),bay_r=lambda m:bay_half(m,-1),pier_end=pier_end,rear=rear,rear_skulls=lambda m:rear(m,1),glass=glass,ossuary=ossuary,ossuary_b=lambda m:ossuary(m,1),
+    M=dict(bay=lambda m:bay(m,0),bay_ivy=lambda m:bay(m,1),bay_l=lambda m:bay_half(m,1),bay_r=lambda m:bay_half(m,-1),pier_end=pier_end,rear=rear,rear_skulls=lambda m:rear(m,1),ossuary=ossuary,ossuary_b=lambda m:ossuary(m,1),
      ruin=ruin,ruin_b=lambda m:ruin(m,1),parapet=parapet,parapet_b=lambda m:parapet(m,1,True),railing=railing,sidewall=sidewall,sidewall_b=lambda m:sidewall(m,2),post=post,pylon=pylon)
     P=dict(statue_a=lambda m:statue(m,'sword'),statue_b=lambda m:statue(m,'pray'),tomb=tomb,grave0=lambda m:grave(m,0),grave1=lambda m:grave(m,1),grave2=lambda m:grave(m,2),lantern=lantern,column=column,drum=drum,candle0=lambda m:candle(m,.16),candle1=lambda m:candle(m,.27),candle2=lambda m:candle(m,.40),
      well=well,tree=tree,tree_b=lambda m:tree(m,4),brazier=brazier,coffin=coffin,coffin_open=lambda m:coffin(m,True),cart=cart,bones=bones,tuft=tuft)

@@ -349,6 +349,29 @@ Far, before the things there are to break (mean of so many places):
 
 Everything within 9 m broken at once, at six such places: in that moment 2 to 4 draws more in the picture than with the old things at most, afterwards up to 3, in the shadow 5 to 10 fewer; triangles fewer every time.
 
+## Ironwork and what one finds (`tools/artgen/ironwork.py`, `view/finds.rs`)
+The last straight things of act 1: lamps (three sorts), braziers (two), the anvil, the coach, the cart whose axle has gone, the fallen lectern, chests and pots. Made of the parts of `loose.py` and by its rules; act 2 keeps the old meshes (`lantern`, `brazier`, `anvil`, `broken_cart`, `find_...`).
+- **Light and flame stay**: the pane of a lamp hangs .40 to the side at 1.70 m, a fire burns at 1.08 m, where `area.py` puts the light. What stands for `lantern`, `brazier` and so on is in `loose.OLD` like everything else; the map's data do not change.
+- **Chests and pots** are put there by the game and not by the map: `finds::meshes` says which, by act. A chest is boards between two straps of bronze with a lock of gold, open it has one piece left in it; all three pots keep the red line round the belly, by which one tells them from the
+  jars that only break. As large as those of act 2 (`what_one_finds_in_act_one_is_as_large_as_elsewhere`). Of pots that stand together every second one is another: two sorts in one picture.
+- **Hay is wet**: the ramp of its field (`mould`) and not that of straw.
+- The door of the crypt is two wings of boards in straps of iron (`porch` in `graves.py`).
+
+Triangles, before and now: lamp 1 518, 364 to 478; brazier 3 428, 606 and 769; anvil 588, 378; coach 9 484, 2 158; broken cart 4 376, 1 324; lectern 3 168, 422; chest 996, 698 (open 708, 769); pot 426, 159 to 254. The front of the crypt's porch has 838 instead of 703.
+Far, before every lamp, fire, coach, cart, lectern and haycock (mean of so many places):
+
+| | places | before: draws; triangles | now: draws; triangles |
+| --- | --- | --- | --- |
+| Gatehouse | 3 | 46.3 + 49.0; 67 000 + 72 100 | 46.3 + 49.0; 65 000 + 70 100 |
+| Lych Lane | 24 | 72.6 + 39.9; 107 600 + 183 900 | 72.8 + 40.1; 105 500 + 181 200 |
+| Almonry | 18 | 72.3 + 43.3; 82 500 + 131 400 | 72.6 + 43.3; 80 000 + 127 900 |
+| Graveyard | 8 | 72.0 + 44.8; 68 000 + 63 900 | 72.0 + 44.8; 63 400 + 59 000 |
+| Cloister | 35 | 72.0 + 43.1; 66 100 + 53 400 | 72.1 + 43.1; 63 400 + 49 500 |
+| Scriptorium | 6 | 67.0 + 30.5; 52 200 + 40 800 | 67.0 + 30.2; 48 500 + 37 000 |
+| High Table | 3 | 62.7 + 25.0; 58 800 + 39 500 | 63.0 + 24.7; 55 900 + 35 200 |
+
+At the worst of these places 3 draws more than before. Haycocks: mean luminance 0.13 before, 0.075 now, on a field of 0.033. Six places of act 2 with lamps, fires, an anvil, a broken cart and the walls of the root cellar: not one pixel differs.
+
 ## Things that break (`tools/artgen/loose.py`, `view/breaks.rs`)
 What stands is one mesh below 1.45 m; struck, it leans; broken, one flat mesh lies in its place until the place begins anew, and 5 to 14 bits fly for a second or two (`Fx::toss`, never more than 110 in the air).
 Wood, clay, straw and cloth look whole; stones that will not hold have a crack. A jar of oil has a flame at its mouth. Everything within 9 m broken at once, far view, draw calls before, in that moment, afterwards:

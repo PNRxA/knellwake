@@ -240,7 +240,7 @@ MESHES=dict(
  cl_arc_e=lambda:arcade('cl_arc_e',[(2.20,.86,'whole'),(2.30,.95,'open')],947,2.48,holed(.45,1.05,948),.045,.12,-.02),
 )
 THINGS=dict(**{f'cl_pillar_{k}':(lambda m,v=v:pillar(m,v)) for v,k in enumerate('abc')},cl_tomb=chest,cl_bench=bench,cl_sandals=shoesrow,cl_scree=scree,cl_arch_down=arch_down,cl_arch_down_b=lambda m:arch_down(m,1),cl_footing=footings,cl_footing_b=lambda m:footings(m,1),cl_pylon=paled(props.pylon,1413,.02,.0,2.),cl_scree_b=lambda m:scree(m,1),cl_grave_a=paled(lambda m:props.grave(m,0),1401,.09),cl_grave_b=paled(lambda m:props.grave(m,1),1403,-.07),cl_grave_c=paled(lambda m:props.grave(m,2),1405,.05),
- cl_saint_a=paled(lambda m:props.statue(m,'sword'),1407,-.03,.02,3.,.0),cl_saint_b=paled(lambda m:props.statue(m,'pray'),1409,.045,.02,3.,.0),cl_lantern=paled(props.lantern,1411,.035,.0,3.),cl_heap=lambda m:heap(m,1003),cl_heap_b=lambda m:heap(m,1011,(.70,.50),.36,11,1),cl_heap_c=lambda m:heap(m,1019,(1.15,.60),.46,18,2))
+ cl_saint_a=paled(lambda m:props.statue(m,'sword'),1407,-.03,.02,3.,.0),cl_saint_b=paled(lambda m:props.statue(m,'pray'),1409,.045,.02,3.,.0),cl_heap=lambda m:heap(m,1003),cl_heap_b=lambda m:heap(m,1011,(.70,.50),.36,11,1),cl_heap_c=lambda m:heap(m,1019,(1.15,.60),.46,18,2))
 # the houses; `homes` of the looks say where they stand (tools/maps/act1.py)
 STONE=dict(
  cl_cellar=lambda n:house(n,11.0,4.9,2.45,1.95,1201,.02,.46,.30,(1.3,5.6,7.6,9.7),(.3,4.5,10.7),chim=.30,ivy=(4.6,)),
