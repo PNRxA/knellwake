@@ -1417,9 +1417,16 @@ impl Hero {
                 // (One beside the other, as far as there is ground.)
                 let gap = def.wide() * 1.7;
                 let place = |i: u8| self.pos + b.dir * (gap * (0.75 + f32::from(i)));
-                let all = (0..own.row).map(place);
-                all.filter(|p| ground.clear(self.pos, *p, 0.05, open))
-                    .collect()
+                let there = |p: &V2| ground.clear(self.pos, *p, 0.05, open);
+                let mut all: Vec<V2> = (0..own.row).map(place).filter(there).collect();
+                if all.is_empty() {
+                    // (A wall just ahead: one, as near to it as there is ground.)
+                    let near = (0..=20)
+                        .rev()
+                        .map(|i| self.pos + b.dir * (gap * 0.0375 * i as f32));
+                    all.extend(near.into_iter().find(there));
+                }
+                all
             } else {
                 vec![at]
             };

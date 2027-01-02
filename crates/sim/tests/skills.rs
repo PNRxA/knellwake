@@ -534,6 +534,12 @@ fn mown_field() {
     assert_eq!(n, 4);
     assert!(near(sum, 5.0), "{sum}");
     assert!(l.h.pos.dist(HERE) > 1.5);
+    // (And no more than four are seen: one falls, three again.)
+    let again = |out: &[Out]| {
+        let all = out.iter().filter(|o| matches!(o, Out::Again { .. }));
+        all.count()
+    };
+    assert_eq!(again(&out), 3);
     // Gleaning: the others come back sooner, this one does not.
     let mut l = Lab::with(1, 3);
     for i in 0..3 {
@@ -616,6 +622,31 @@ fn hallowed_ground() {
     let out = l.uses(ahead(3.0), 0.5);
     assert_eq!(l.h.burning.len(), 3);
     assert_eq!([0, 1].map(|i| times(&l, &out, i)), [1, 1]);
+}
+
+/// With a wall just ahead Row of Graves still has one grave, on this side of it.
+#[test]
+fn a_row_of_graves_before_a_wall() {
+    let mut l = Lab::with(3, 3);
+    let c = l.c.clone();
+    let area = c.area(1).unwrap();
+    let clear = |to: V2| area.ground.clear(l.h.pos, to, 0.05, l.m.open());
+    // (Wherever a wall is from where we stand, we go up to it.)
+    let (dir, wall) = (0..32)
+        .map(|i| V2::from_angle(i as f32 * std::f32::consts::TAU / 32.0))
+        .find_map(|d| {
+            let far = (4..200).map(|k| k as f32 * 0.1);
+            let far = far.into_iter().find(|k| !clear(HERE + d * *k))?;
+            Some((d, HERE + d * far))
+        })
+        .unwrap();
+    l.h.pos = wall - dir * 1.6;
+    l.h.cooldowns = [0.0; 4];
+    l.foe(0, wall - dir * 0.7);
+    let out = l.uses(wall, 0.5);
+    assert_eq!(l.h.burning.len(), 1);
+    assert!(l.h.burning[0].pos.dist(l.h.pos) < 1.7);
+    assert_eq!(times(&l, &out, 0), 1);
 }
 
 #[test]
@@ -853,7 +884,7 @@ fn grave_salt() {
     let (short, _, _) = one(0, 0.8);
     let (long, behind, l) = one(0, 9.0f32.min(3.9));
     assert!((2..=4).contains(&short.0), "{short:?}");
-    assert!((10..=11).contains(&long.0) && behind == 0, "{long:?}");
+    assert!(long.0 == 10 && behind == 0, "{long:?}");
     assert!(l.h.busy() <= 0.0);
     // One walks slowly, and turns with where one points.
     let mut l = Lab::with(8, 0);
@@ -946,6 +977,17 @@ fn black_ribbon() {
     assert!(out.iter().any(|o| matches!(o, Out::Passes { .. })));
     let on = l.h.ribbon.as_ref().map(|r| r.enemy.0);
     assert!(on.is_some_and(|e| e == 1 || e == 2) && times(&l, &out, 1) == 0);
+    // Tied anew while the old one holds: that one bursts with what it has kept, and there is one again.
+    for way in [0, 1] {
+        let mut l = ties(way);
+        l.uses(ahead(4.0), 0.5);
+        nails(&mut l, 5);
+        (l.h.cooldowns[0], l.h.stock[0]) = (0.0, 1);
+        let out = l.uses(ahead(4.0), 0.5);
+        let (n, sum) = struck(&l, &out, 1);
+        assert!(n == 1 && sum > 2.9, "{way}: {sum}");
+        assert_eq!(l.h.ribbon.as_ref().map(|r| r.enemy), Some(EnemyId(0)));
+    }
     // Tied Together: the others get a part at once.
     let mut l = ties(2);
     l.uses(ahead(4.0), 0.5);
