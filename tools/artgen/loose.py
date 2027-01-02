@@ -298,8 +298,8 @@ def wain(m,v=0):                         # 0: what went out for the harvest and 
     board(m,(-.80,.50,.30),(-.86,.02,.34),.07,.06,(0,0,1),.9,'wood',r)
     m.fit=lambda x,_=None:f((A(x,float)-(0,.52,0))@M.T+(0,.52,0))
     if v==0:
-        for x,z,a,c,b,s in((-.50,.05,10,'plumcloth',-.3,1.3),(.08,-.10,60,'heather',.1,1.15),(.50,.10,120,'leather',.4,1.1)): put_in(m,lambda m:folds(m,[(0,.30),(.07,.33,.1),(.19,.25,.4),(.28,.14,.6),(.31,.02,.8)],10,b,r,flat=.95,wob=.11,ramp=c,deep=.14),(x,.565,z),(0,a,0),s)
-        P=A([[(-.10+.34*u,(.84,.80,.60,.44)[j]+.03*np.sin(6*u+j),(.18,.50,.60,.61)[j]) for u in np.linspace(0,1,5)] for j in range(4)]); V,F,C=cells(P); raw(m,V,F,'plumcloth',[(.5,.1,-.4)[j]+.3*(i%2) for j,i in C],(0,.5,1))
+        for x,z,a,c,b,s in((-.50,.05,10,'plumcloth',-1.4,1.3),(.08,-.10,60,'heather',-.5,1.15),(.50,.10,120,'leather',.2,1.1)): put_in(m,lambda m:folds(m,[(0,.30),(.07,.33,.1),(.19,.25,.4),(.28,.14,.6),(.31,.02,.8)],10,b,r,flat=.95,wob=.11,ramp=c,deep=.14),(x,.565,z),(0,a,0),s)
+        P=A([[(-.10+.34*u,(.84,.80,.60,.44)[j]+.03*np.sin(6*u+j),(.18,.50,.60,.61)[j]) for u in np.linspace(0,1,5)] for j in range(4)]); V,F,C=cells(P); raw(m,V,F,'plumcloth',[(-.6,-1.,-1.5)[j]+.3*(i%2) for j,i in C],(0,.5,1))
     else:
         for x,z,o in((-.70,.20,0),(-.52,-.22,1),(-.30,.10,0),(.05,-.28,1),(.55,.28,0),(.62,-.05,0),(.70,-.30,1)): bowl(m,(x,.575,z),.10*r.uniform(.9,1.05),r,o)
         straws(m,[(r.uniform(-.8,.8),.58,r.uniform(-.4,.4)) for _ in range(18)],r,.15,tone=-2.6,w=.012)
@@ -437,11 +437,11 @@ OLD=dict(br_crate=CR,br_crate_b=CR[1:]+CR[:1],br_jar=JA,br_jar_b=JA[1:]+JA[:1],b
     br_shrub=['lo_shrub_a','lo_shrub_b'],br_shrub_b=['lo_shrub_c','lo_shrub_a'],br_candles=['lo_lights_a','lo_lights_b'],br_stack=['lo_stack_a','lo_stack_b'],br_cart=['lo_handcart_a','lo_handcart_b'],cart=['lo_wain_a','lo_wain_b'],gr_cart=['lo_wain_b','lo_wain_a'],coffin=['lo_coffin_a','lo_coffin_b','lo_coffin_c'],sc_coffin=['lo_coffin_c','lo_coffin_a','lo_coffin_b'],coffin_open=['gr_coffin'],
     pallet=['lo_bed_a','lo_bed_b','lo_bed_c'],br_hay=['lo_hay_a','lo_hay_b'],haycock_wet=['lo_haycock_a','lo_haycock_b'],beehive=['lo_hive'],cask_stack=['lo_casks'],eel_rack=['lo_rack'],rope_lift=['lo_lift'])
 MIXED=('haycock_wet','barrel','sc_barrel')      # (so many of them stand together that one sort would be seen as one: neighbours differ)
-def chosen(mesh,x,z): of=OLD[mesh]; return of[(int(x//PART)*3+int(z//PART)*5+(int(x*3)+int(z*3)*3)%2*(mesh in MIXED))%len(of)]
+def chosen(mesh,x,z,part=PART): of=OLD[mesh]; return of[(int(x//part)*3+int(z//part)*5+(int(x*3)+int(z*3)*3)%2*(mesh in MIXED))%len(of)]
 def put(name,things):                    # area.py, last of all: the old thing's name goes, the place stays
     if name in ACT1:
         for p in things:
-            if p[0] in OLD: p[0]=chosen(p[0],p[1],p[2])
+            if p[0] in OLD: p[0]=chosen(p[0],p[1],p[2],44. if name=='undercroft' else PART)      # (down there it is too dark to tell many apart)
 def over(name):                          # (see `TURN`)
     f=D+f'mesh/{name}.kmsh'; b=open(f,'rb').read(); n=int.from_bytes(b[4:8],'little'); h=json.loads(b[8:8+n]); k='<u2' if h['nv']<65536 else '<u4'; z=h['ni']*int(k[2]); F=np.frombuffer(b[-z:],k).reshape(-1,3); open(f,'wb').write(b[:-z]+F[:,::-1].astype(k).tobytes())
 if __name__=='__main__':

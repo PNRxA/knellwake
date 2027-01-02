@@ -31,7 +31,7 @@ Open: the ways out of act 2 have no `door` yet (their maps are not touched): one
    if rings come, both have to be shown.
 8. **One window with tabs: done** (`game/window.rs`, `logic/tabs.rs`). Select/Tab opens it, LB and RB turn the tabs, pressing the sticks sorts the bag; Start has only
    settings, inviting, joining and leaving. Open: a try by hand with a pad, above all whether pressing the sticks is a good place for sorting.
-9. **Portraits: done for act 1** (`tools/artgen/portraits.py`, `view/talk.rs`). Open: figures of their own for Wat, the ghost and the dead monk; the novices look alike.
+9. **Portraits: done for act 1** (`tools/artgen/portraits.py`, `view/talk.rs`). Wat, the ghost and the dead monk have figures of their own now, and each of the six novices has the wreath of their portrait. Open: a look at all of them by hand.
 
 ## The look of act 1 (chosen: a mix)
 **The owner has seen the farm and said yes (1 January): the rest of act 1 is built like it.**
@@ -47,15 +47,17 @@ Lych Lane nearly all A, the Almonry mixed, its far end mostly B. A fight among B
 * **The Gatehouse is done** (docs/STYLE.md, "Rooms built by hand"): three crooked houses joined, a beam across that gives way, a floor worn where people walk, a table laid with empty bowls, and the yard with the front of the same house. Nothing solid and nobody has
   moved. Open: a walk through it by hand; whether the beam is in the way of anybody's eye; the lanterns, the anvil and the candle frame are still the old, straight ones.
 * **The Cloister is done** (docs/STYLE.md, "The Cloister"): arcades, walls and houses of pale stone, laid round the ground with its steps rounded off; nothing solid, nobody and no step has moved. Open: a walk through it by hand; the iron lamps and braziers, the
-  dead trees and the fences are still the old, straight ones; open grass between the places is still mostly grass.
-* **The Scriptorium is done** (docs/STYLE.md, "The Scriptorium"): walls of sagging shelves, racks, chained books, heaps, a thing to remember in every room, in brown dark. Nothing solid, nobody and no step has moved. Open: a walk through it by hand; crates, jars,
-  stools and the fallen lectern are still the old, straight ones; the old meshes `shelf...` and `glass` are used by nobody now and can go.
-* **The Graveyard is done** (docs/STYLE.md, "The Graveyard"): field-stone walls, leaning stones, angels, a broken crypt, a chapel without a roof, a hut under coffin lids; nothing solid, nobody and no step has moved. Open: a walk through it by hand; carts, coffins, jars, crates and the
+  dead trees are still the old, straight ones; open grass between the places is still mostly grass.
+* **The Scriptorium is done** (docs/STYLE.md, "The Scriptorium"): walls of sagging shelves, racks, chained books, heaps, a thing to remember in every room, in brown dark. Nothing solid, nobody and no step has moved. Open: a walk through it by hand;
+  the fallen lectern is still the old, straight one; the old meshes `shelf...` and `glass` are used by nobody now and can go.
+* **The Graveyard is done** (docs/STYLE.md, "The Graveyard"): field-stone walls, leaning stones, angels, a broken crypt, a chapel without a roof, a hut under coffin lids; nothing solid, nobody and no step has moved. Open: a walk through it by hand; the
   washing lines are still nearly the old ones; large meadows between the places are mostly grass.
-* **The High Table is done** (docs/STYLE.md, "The High Table"): a great hall without a roof, long tables laid for the dead and laid with nothing, the keeper's wall with six of them at the table. Nothing solid, nobody and no step has moved. Open: a walk through it by hand; crates, jars, carts and
-  fences that break are still the old ones; large floors between the tables are mostly floor; `far_wall` is used by nobody now and can go.
+* **The High Table is done** (docs/STYLE.md, "The High Table"): a great hall without a roof, long tables laid for the dead and laid with nothing, the keeper's wall with six of them at the table. Nothing solid, nobody and no step has moved. Open: a walk through it by hand;
+  large floors between the tables are mostly floor; `far_wall` is used by nobody now and can go.
 * **The Undercroft is done** (docs/STYLE.md, "The Undercroft"), and with it all seven maps of act 1: low arches with earth on them, squat pillars, casks, bones stacked like firewood, a choir of skulls, one bay of the vault that still stands in black water. Nothing solid, nobody and no step has
-  moved. Open: a walk through it by hand; crates, jars, stacks and the shelf of books that breaks are still the old ones; the lift to the gatehouse, too; the meshes `vault_low` and `vault_side` are used by nobody now and can go (`vault_wall` stands in the root cellar; `vault_pillar` is still the name in the data).
+  moved. Open: a walk through it by hand; the meshes `vault_low` and `vault_side` are used by nobody now and can go (`vault_wall` stands in the root cellar; `vault_pillar` is still the name in the data).
+* **What stands about and breaks is done** (docs/STYLE.md, "What stands about"): crates, jars, barrels, sacks, stools, tables, beds, fences, carts, coffins, hay and the lift, in all eight maps, as large as before; what is left of them, too. Open: a try by hand;
+  the broken cart, the coach, iron lamps and braziers, and the chests and pots one finds (act 2 has the same) are still the old ones; of `breakprops.py` no map uses anything any more but the flying leaves, straws, twigs and wax.
 * Houses solid, together with fault 2. Wall and roof are parts of their own, so that only what hides somebody fades.
 * 8 to 10 houses, none beside its twin. Fewer triangles than in the draft (twice those of today), simpler ones for shadows.
 * Soon and cheap: floors without an even grid, smoke from lived-in chimneys, no more square orange and blue chimneys, a light at the end of each lane.

@@ -71,6 +71,14 @@ Everybody who speaks in act 1 has one, `assets/gen/portrait/<who>.kpng`: three p
 list `PORTRAITS` is shown by their figure as before, and a test compares list, files and speakers. A head is modelled out of solids that melt together, lit from the left and brought down to the tones of the ramps; eyes, brows, mouth
 and folds are set by hand (`stamp`, `dab`, `stroke`, at places of the face). To look at some: `python3 portraits.py osk,maud out.png calm,shut,say`. Clothes and colours are those of the figure.
 
+## Those of act 1 who have stayed (`tools/artgen/people.py`, `view/figure/stays.rs`)
+Three of the dead one talks to, each told by his outline alone at the far view, and each with something to do while nobody asks. Spoken to, they turn to whoever asks, and their hands join in.
+- **Wat**: long and bent, a rod of hardening candles across his shoulders, a cap of wax with lights on it, bandaged thumbs. He shelters his light with one hand; every nine seconds he looks after the others and nods.
+- **The ghost of the refectory** has no feet and no shadow: below the girdle he is two pieces more, each more thinly drawn (`FADES`). He holds six spoons like a fan, goes from one to the next with a finger, shakes his head and begins again.
+- **The dead copyist** kneels among his pages, a white quill in his hands; he rocks, and now and then his forehead goes down to them. He has no legs: the figure is let down by `KNEELS`, and his habit ends there.
+- The six novices at home differ by their wreaths and skulls (`NOVICES` in people.py, the flowers of their portraits): at most five draw calls more in the picture of the gatehouse once all six are there, and as many in the shadow (not counted).
+To look at them: `render.sh beasts <out> --who=stay` (or `wat`, `ghost`, `dead_monk`, `novices`).
+
 ## How much one sees
 Settings, Picture, "Camera distance", each player for themselves: near 640 x 360, middle 800 x 450, far 960 x 540 (the normal view), wider in wide windows. A figure has the same pixels in all three.
 `fit` in `view/mod.rs` gives size and magnification. A whole number (near; far at 1080p and 4K, or within 4 % of one) is enlarged as it is; anything else goes through `sharp.gdshader`: square pixels with
@@ -305,7 +313,33 @@ The cellars under the abbey, where one sees only as far as one's lamp: everythin
 Reduced flash: a whole fight with a boss where the Choirmaster stands (24 s, `render.sh boss --area=undercroft --at=142,52 --camera=far --soft`; the demo only has the Wheelbearer): at most 4.9 % raw, 6.1 % still, 6.8 % still over 0.1 s. Four packs (12 s each, `render.sh pack --soft`): at most 6.2 % raw, 4.3 % still;
 still over 0.1 s 8.0 %, 9.4 %, 10.2 % and 11.1 %, the last two in five pictures each, when a bowl is poured out (before: 16.0 % in fifteen, and 10.4 % raw). Nowhere more than 3 changes in a second.
 
-## Things that break (`tools/artgen/breakprops.py`, `view/breaks.rs`)
+## What stands about (`tools/artgen/loose.py`)
+Crates, jars, barrels, sacks, stools, tables, beds, fences, shrubs, candle stands, hay, carts, coffins and the lift: meshes `lo_...`, in the eight maps of act 1 and nowhere else.
+- **The old thing's name goes, the place stays.** The map's data still say `br_crate` or `cart`; `put`, which `area.py` calls last of all, writes another mesh into `area.json` for whatever is in `OLD`. Nothing else in that file changes, neither place nor turn.
+- **As large as before**: within 13 cm in breadth, height and depth (`a_crooked_thing_is_as_large_as_the_straight_one`). So what stops feet, what hides somebody and what breaks stay true.
+- **Which of them stands where** follows from the place on the map (`chosen`), and so does what is left of it (`Piece::new`): everybody sees the same. Within 22 m there are no more sorts than before, as every sort costs a draw call; only barrels and haycocks, of which many stand together, differ from their neighbours.
+- **Parts**: `board` (never equally broad, its end splintered if asked), `lathe` (thrown or stuffed by hand, a shade for every face), `folds` (sacks), `solid`, `wheel`, `put_in` (something built by itself, set down in something else), `leans` (how it has settled). Flat faces, seen from all sides.
+- Hunger in small things: bowls in the straw of a crate, a tap with nothing behind it, a cart with seven empty bowls, a spoon on a coffin.
+- **What is left** (`lo_w_...`) is told by kind: a coffin opens to both sides, a cart leaves its wheels, a barrel opens like a flower. What was long lies where it stood. What is lower than 0.62 m throws no shadow (`lies_low` in `view/area.rs`).
+- **Lamplight**: the faces run as those of every other map do; `TURN` at the head of the file turns them all over when they are written, as `lit` does in the Undercroft.
+- Triangles, before and now: crate 1 944, 336 to 604; barrel 840 to 1 374, 273 to 293; stack 6 236, 1 540 to 1 960; cart 3 204, 1 144 to 1 313; haycock 2 360, 873 to 953; bed 1 800, 372 to 443; lift 1 040, 974. Jars, stools, coffins and candle stands cost about what they did.
+
+Far, before the things there are to break (mean of so many places):
+
+| | places | before: draws; triangles | now: draws; triangles |
+| --- | --- | --- | --- |
+| Gatehouse | 5 | 42.0 + 47.2; 64 200 + 69 900 | 42.0 + 43.2; 61 700 + 65 300 |
+| Lych Lane | 45 | 71.3 + 42.0; 111 600 + 206 900 | 70.7 + 39.8; 108 500 + 201 900 |
+| Almonry | 60 | 75.2 + 45.7; 109 200 + 155 000 | 75.0 + 43.0; 104 200 + 146 800 |
+| Graveyard | 60 | 77.2 + 46.2; 65 300 + 64 500 | 76.7 + 45.2; 64 600 + 63 200 |
+| Cloister | 41 | 70.4 + 42.2; 64 700 + 54 600 | 69.9 + 39.7; 60 400 + 48 300 |
+| Scriptorium | 60 | 65.7 + 32.9; 48 900 + 40 000 | 65.4 + 30.9; 48 000 + 37 800 |
+| Undercroft | 48 | 37.8 + 25.0; 50 700 + 36 400 | 37.8 + 23.3; 49 800 + 33 900 |
+| High Table | 26 | 67.2 + 29.8; 53 300 + 44 000 | 66.9 + 27.0; 48 900 + 37 100 |
+
+Everything within 9 m broken at once, at six such places: in that moment 2 to 4 draws more in the picture than with the old things at most, afterwards up to 3, in the shadow 5 to 10 fewer; triangles fewer every time.
+
+## Things that break (`tools/artgen/loose.py`, `view/breaks.rs`)
 What stands is one mesh below 1.45 m; struck, it leans; broken, one flat mesh lies in its place until the place begins anew, and 5 to 14 bits fly for a second or two (`Fx::toss`, never more than 110 in the air).
 Wood, clay, straw and cloth look whole; stones that will not hold have a crack. A jar of oil has a flame at its mouth. Everything within 9 m broken at once, far view, draw calls before, in that moment, afterwards:
 Almonry 66, 77, 68; undercroft 26, 36, 25; graveyard 66, 75, 73; scriptorium 43, 53, 43; in the shadow up to 7 more for that moment (`render.sh tour --smash=1`). Reduced flash, oil and a cart in the lane: most 9.0 % raw, 6.4 % still.
