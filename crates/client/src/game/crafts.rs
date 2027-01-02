@@ -6,6 +6,7 @@ use knell_protocol::{Cast, EnemyId, PlayerId};
 use knell_sim::{AttackDef, Content, Hero, LINKED, Mirror, Strike, V2, linked};
 
 use super::stage::{Bolt, Stage, burn, up, v3, yaw};
+use crate::logic::casts;
 use crate::view::View;
 use crate::view::lights::Hue;
 
@@ -26,6 +27,7 @@ pub struct Theirs {
     secs: f32,
     /// Until it does something the next time.
     next: f32,
+    trail: casts::Trail,
 }
 
 fn known<'a>(c: &'a Content, cast: &Cast) -> Option<&'a AttackDef> {
@@ -293,10 +295,10 @@ impl Stage {
         let mut marks = vec![at];
         let secs = f32::from(cast.secs) / 10.0;
         if let Some(s) = d.own.stands.filter(|s| s.many > 1) {
-            let many = cast.many & !LINKED;
+            let many = casts::many(cast);
             marks = (0..many)
                 .map(|i| {
-                    let a = f32::from(i) * std::f32::consts::TAU / f32::from(many.max(1));
+                    let a = f32::from(i) * std::f32::consts::TAU / f32::from(many);
                     at + V2::from_angle(dir.angle() + a) * s.apart
                 })
                 .collect();
@@ -325,6 +327,8 @@ impl Stage {
                 }
             }
         }
+        let last = self.theirs.iter().filter(|x| x.by == by);
+        let before = last.map(|x| x.trail.before + x.trail.n).max().unwrap_or(0);
         let whole = if d.own.again > 0.0 { d.active } else { secs };
         self.theirs.push(Theirs {
             by,
@@ -339,6 +343,10 @@ impl Stage {
             },
             secs: whole + d.own.later,
             next: 0.0,
+            trail: casts::Trail {
+                before,
+                ..Default::default()
+            },
         });
     }
 
@@ -395,7 +403,18 @@ impl Stage {
                         view.act(id, crate::view::Act::Mow, 2.0);
                     }
                 }
-                return since < d.active && (still_does || since < 0.3);
+                let goes_on = since < d.active && (still_does || since < 0.3);
+                if let (Some([every, ahead]), Some(l)) = (own.trail, d.leaves) {
+                    let aim = state.map_or(dir, |s| V2::from(s.aim));
+                    let at = (goes_on && still_does).then(|| pos + aim * ahead);
+                    x.trail.step(dt, since, at, (every, l.secs));
+                    for (n, p, _) in &x.trail.all {
+                        let id = 41_000 + u32::from(x.by.0) * 20 + n % 20;
+                        burn(view, id, *p, l.radius, true, still);
+                    }
+                    return goes_on || !x.trail.all.is_empty();
+                }
+                return goes_on;
             }
             if own.later > since {
                 for (i, p) in x.marks.iter().enumerate() {
@@ -423,7 +442,7 @@ impl Stage {
                     // (Whom it really strikes is said by the wounds; this is where the flame goes.)
                     x.next = s.every / x.marks.len().max(1) as f32;
                     let k = (since / x.next) as usize % x.marks.len().max(1);
-                    let p = x.marks[k];
+                    let p = x.marks.get(k).copied().unwrap_or(x.at);
                     let near = m.foes.values().filter(|f| f.can_be_hit() && !f.is_calm());
                     let near = near.filter(|f| f.pos.dist(p) < s.reach);
                     let near = near.min_by(|a, b| a.pos.dist(p).total_cmp(&b.pos.dist(p)));
@@ -439,7 +458,6 @@ impl Stage {
             }
             if d.leaves.is_some() && since < x.secs {
                 let r = d.leaves.map_or(size, |l| l.radius).max(size);
-                let r = if own.trail.is_some() { 1.5 } else { r };
                 for (i, p) in x.marks.iter().enumerate() {
                     let p = if own.follows { pos } else { *p };
                     let id = 41_000 + u32::from(x.by.0) * 20 + i as u32;
@@ -477,10 +495,11 @@ impl Stage {
     ) {
         match d.strike {
             Strike::Shots { degrees, .. } => {
-                let n = f32::from(x.cast.many.max(1));
+                let many = casts::many(&x.cast);
+                let n = f32::from(many);
                 // (Tree and relics may have added some: then they fly at least so far apart.)
                 let degrees = degrees.max(if n > 1.0 { 26.0 } else { 0.0 });
-                for i in 0..x.cast.many.max(1) {
+                for i in 0..many {
                     let off = (f32::from(i) - (n - 1.0) / 2.0) * degrees / (n - 1.0).max(1.0);
                     let dir = V2::from_angle(dir.angle() + off.to_radians());
                     self.nail(from, dir, size, d.own.returns);

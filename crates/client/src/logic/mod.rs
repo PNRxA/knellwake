@@ -3,6 +3,7 @@
 pub mod atlas;
 pub mod bag;
 pub mod buttons;
+pub mod casts;
 pub mod chart;
 pub mod compare;
 pub mod errands;
