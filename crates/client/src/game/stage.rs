@@ -626,6 +626,8 @@ impl Stage {
         match msg {
             ServerMsg::Welcome { .. } | ServerMsg::Enter { .. } => {
                 self.clear(view, true);
+                // (The area may have been there already, from the last world. What is broken in this one is said next.)
+                view.mend();
                 self.enter(view, hero);
                 self.cleared = m.area.cleared;
             }

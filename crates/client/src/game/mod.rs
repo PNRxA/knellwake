@@ -760,6 +760,7 @@ impl Game {
         {
             godot_error!("area: {e}");
         }
+        self.view.mend();
         self.view.gates(0, true);
         self.places = self.saves.all();
         self.go(Screen::Title);
@@ -834,6 +835,8 @@ impl Game {
             began,
             sold: 0,
         });
+        // (What somebody else has followed is nothing to this one.)
+        self.guide = guide::Guide::default();
         self.trouble.clear();
         self.go(Screen::None);
     }
