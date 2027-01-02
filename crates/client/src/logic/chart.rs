@@ -248,8 +248,6 @@ impl Sheet {
                 "sidewall",
                 "parapet",
                 "vault_wall",
-                "vault_side",
-                "vault_low",
                 "crypt_w",
                 "bay",
                 "house",

@@ -1,4 +1,4 @@
-"""What stands by the Lych Lane: an overturned coach and its horse, wayside shrines, an oak, milestones, gibbets."""
+"""What stands by the Lych Lane: the horse of the overturned coach (the coach: ironwork.py), wayside shrines, an oak, milestones, gibbets."""
 import numpy as np
 from kit import *
 from figures import weapon
@@ -10,28 +10,6 @@ def lay(m,k,R,at=(0,0,0),floor=0.):       # puts a finished model into another o
 def wheel(m,c,R,ramp='wood',gone=(),spokes=10):
     c=A(c,float); P=lambda t,q=1.:c+(q*R*np.sin(t),q*R*np.cos(t),0); m.add(tube([P(t) for t in np.linspace(0,2*PI,25)],[.050]*25,6),ramp,bias=1.5); m.add(tube([P(t,1.07) for t in np.linspace(0,2*PI,25)],[.022]*25,5),'iron',bias=1.8)
     [m.add(tube([c,P(t)],[.034,.024],5),ramp,bias=1.) for i,t in enumerate(np.linspace(0,2*PI,spokes+1)[:-1]) if i not in gone]; m.add(tube([c+(0,0,-.11),c+(0,0,.11)],[.10,.10],8),'iron',bias=1.2)
-def coach_up(m):          # upright, 3.4 m long, the horses in front at +x
-    side=[(-1.18,.98),(-1.02,.62),(-.55,.46),(.55,.46),(1.00,.60),(1.16,.95),(1.10,1.96),(-1.10,1.96)]
-    m.add(slab(side,.62,(0,0,0),bevel=.02),'capeb',bias=1.0,flat=True)
-    for q in (1,-1):      # panels, a window with its blind, gilt lines, a door
-        z=q*.64; m.add(slab([(x*.94,y*.985+.02) for x,y in side],.012,(0,0,z)),'cape',bias=.2,flat=True)
-        for x in (-.76,.76): m.add(box((x,1.52,z+q*.02),(.21,.25,.015)),'ink',bias=2.); [m.add(box((x+a,1.52+b,z+q*.035),(c,d,.014)),'gold',bias=-.3) for a,b,c,d in ((0,.27,.24,.022),(0,-.27,.24,.022),(.23,0,.022,.27),(-.23,0,.022,.27))]
-        m.add(tube([(-1.14,1.10,z+q*.03),(1.12,1.10,z+q*.03)],[.026]*2,5),'gold',bias=.1); m.add(tube([(-1.0,.72,z+q*.03),(-.5,.55,z+q*.03),(.5,.55,z+q*.03),(1.0,.70,z+q*.03)],[.022]*4,5),'gold',bias=-.6)
-    m.add(box((0,1.20,-.66),(.36,.66,.012)),'ink',bias=.6)                                                                    # the door on the upper side stands open
-    m.add(slab([(-.35,0),(.35,0),(.35,1.30),(-.35,1.30)],.03,(-.40,.56,-.98),(0,72,0)),'cape',bias=.9,flat=True); m.add(box((-.41,1.52,-1.02),(.02,.22,.20)),'ink',bias=2.)
-    m.add(ell((0,1.98,0),(1.20,.17,.70),pw=3.4),'leather',bias=-.2); [m.add(tube([(x,2.08,-.55),(x,2.24,-.55),(x,2.24,.55),(x,2.08,.55)],[.020]*4,5),'iron',bias=1.8) for x in (-.95,-.3,.35,.95)]; [m.add(tube([(-.98,2.24,z),(.98,2.24,z)],[.020]*2,5),'iron',bias=1.8) for z in (.55,-.55)]
-    m.add(box((-.45,2.28,.05),(.36,.17,.30),(0,8,0),bev=.12),'wicker',bias=-.6); m.add(tube([(-.45,2.10,.36),(-.45,2.47,.36),(-.45,2.47,-.27),(-.45,2.10,-.27)],[.022]*4,5),'leather',bias=1.6)
-    m.add(box((1.42,1.42,0),(.26,.06,.50),(0,0,-6),bev=.2),'leather',bias=1.2); m.add(box((1.60,1.16,0),(.05,.28,.52),(0,0,-14)),'wood',bias=.6); m.add(box((1.35,1.12,0),(.20,.28,.42)),'wood',bias=-.4)
-    m.add(box((0,.42,0),(1.42,.05,.10)),'wood',bias=.8); [m.add(tube([(x,.42,-.86),(x,.42,.86)],[.05]*2,6),'iron',bias=1.2) for x in (-1.02,1.18)]
-    for z in (.84,-.84): wheel(m,(-1.02,.62,z),.60,gone=(2,3) if z<0 else ()); wheel(m,(1.18,.48,z),.44,spokes=8)
-    m.add(tube([(1.10,1.78,-.74),(1.10,1.98,-.74)],[.085,.075],6),'fire',bias=.9); m.add(tube([(1.10,1.98,-.74),(1.10,2.10,-.74)],[.11,.02],6),'gold',bias=.2); m.add(box((1.10,1.74,-.74),(.10,.035,.10)),'gold',bias=.0)
-def coach_wreck(m):       # on its side, the roof towards us; one lamp still burns
-    k=Model('k'); coach_up(k); lay(m,k,rot((81,0,0))@rot((0,0,3)),(0,.72,-1.15)); r=np.random.default_rng(601)
-    m.add(tube([(1.45,.16,-.2),(2.15,.30,.15),(2.55,.10,.5)],[.055,.05,.045],6),'wood',bias=1.3); m.add(tube([(2.55,.10,.62),(2.9,.05,1.0)],[.045,.02],6),'wood',bias=1.8)      # the shaft has snapped
-    wheel_=Model('w'); wheel(wheel_,(0,0,0),.44,gone=(1,),spokes=8); lay(m,wheel_,rot((78,20,0)),(-1.9,.12,1.45))
-    m.add(box((.55,.17,1.55),(.36,.17,.24),(4,-24,3),bev=.14),'wicker',bias=-1.4); m.add(box((.35,.30,1.30),(.36,.03,.24),(-52,-24,0),bev=.14),'wicker',bias=-1.)
-    for i,c in enumerate(('linen','red','sack','linen','plumcloth')): x,z=.5+r.uniform(-.7,.9),1.95+r.uniform(-.15,.55); a=r.uniform(0,6); m.add(ell((x,.035,z),(r.uniform(.18,.32),.045,r.uniform(.10,.18)),(0,a*57,0),nu=9,nv=6),c,bias=r.uniform(-.2,1.1)); m.add(ell((x+.13*np.sin(a),.07,z+.1*np.cos(a)),(.12,.05,.09),nu=7,nv=5),c,bias=r.uniform(.2,1.2))
-    for _ in range(9): m.add(box((r.uniform(-1.9,1.9),.025,r.uniform(1.0,1.9)),(r.uniform(.06,.24),.02,.035),(0,r.uniform(0,180),0)),r.choice(['wood','cape']),bias=r.uniform(.4,1.6))
 def dead_horse(m):        # lies on its side as if asleep, the harness still on; back to the north, legs towards us
     b='leather'; q=-.5
     m.add(ell((-.42,.30,-.08),(.50,.31,.42),(0,6,0),nu=18,nv=12),b,bias=q+.1); m.add(ell((.10,.29,-.05),(.56,.29,.40),nu=18,nv=12),b,bias=q); m.add(ell((.55,.28,-.10),(.40,.29,.38),(0,-8,0),nu=16,nv=11),b,bias=q+.1)
@@ -121,5 +99,5 @@ def find_gold(m):
     r=np.random.default_rng(680); m.add(ell((0,.05,0),(.17,.10,.14)),'leather',bias=1.3); m.add(tube([(.12,.09,.05),(.19,.07,.08)],[.07,.075],8),'leather',bias=1.7); [m.add(tube([(x,.018,z),(x+r.uniform(-.008,.008),.036,z)],[.042,.042],9),'gold',bias=r.uniform(-.2,1.4)) for x,z in ((.25,.10),(.31,.03),(.22,.19),(.36,.15),(.30,.24),(.16,.22),(.42,.08))]
 def find_note(m): m.add(slab([(-.15,-.20),(.15,-.19),(.14,.20),(-.14,.19)],.008,(0,.05,0),(-78,18,0)),'wax',bias=.8,flat=True); [m.add(box((-.02+.02*i,.075+.010*i,.09-.055*i),(.085-.012*(i%2),.004,.008),(0,18,0)),'ink') for i in range(4)]; m.add(ell((.10,.07,.12),(.035,.018,.03)),'red',bias=.4); m.add(ell((.17,.05,-.10),(.10,.06,.08)),'wall',bias=1.)
 if __name__=='__main__':
-    P=dict(coach_wreck=coach_wreck,dead_horse=dead_horse,gibbet=gibbet,milestone=milestone,wayside_shrine=wayside_shrine,shrine_flames=shrine_flames,oak=oak,hedge=hedge,hedge_b=lambda m:hedge(m,1),gatehouse_front=gatehouse_front,bread_heel=bread_heel,grey_thread=grey_thread,find_chest=lambda m:chest_(m,False),find_chest_open=lambda m:chest_(m,True),find_pot=find_pot,find_gold=find_gold,find_note=find_note)
+    P=dict(dead_horse=dead_horse,gibbet=gibbet,milestone=milestone,wayside_shrine=wayside_shrine,shrine_flames=shrine_flames,oak=oak,hedge=hedge,hedge_b=lambda m:hedge(m,1),gatehouse_front=gatehouse_front,bread_heel=bread_heel,grey_thread=grey_thread,find_chest=lambda m:chest_(m,False),find_chest_open=lambda m:chest_(m,True),find_pot=find_pot,find_gold=find_gold,find_note=find_note)
     for n,b in P.items(): weapon(n,b)
