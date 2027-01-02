@@ -19,6 +19,12 @@ use crate::skills::{Burst, RibbonDef, Stands};
 const SET: f32 = 0.5;
 /// How fast nails fly that go to all sides, and how far.
 const NAILS: (f32, f32) = (17.0, 7.0);
+/// Fire from one candle to the other: how often it wounds, how wide it is to each side, and over how many metres it goes.
+pub const LINK: (f32, f32, f32) = (0.5, 0.45, 10.0);
+/// Added to `many` of a [`Cast`]: these go together with those that were set before.
+pub const LINKED: u8 = 128;
+/// A ribbon that has just been tied is not pulled open by a button pressed twice.
+const TIED: f32 = 0.5;
 /// So near to the place one points at somebody is meant.
 const MEANT: f32 = 3.5;
 
@@ -30,6 +36,8 @@ pub struct Stood {
     pub left: f32,
     pub since: f32,
     pub def: Stands,
+    /// Those that were set at once have the same number.
+    pub set: u32,
     next: f32,
     by: Source,
 }
@@ -133,7 +141,9 @@ impl Hero {
         let secs = secs.into_iter().flatten().next().unwrap_or(d.active);
         let many = match d.strike {
             Strike::Shots { count, .. } => count,
-            _ => own.stands.map_or(own.row, |s| s.many),
+            _ => own
+                .stands
+                .map_or(own.row, |s| s.many | if s.links > 0.0 { LINKED } else { 0 }),
         };
         out.push(Out::Send(ClientMsg::Cast(Cast {
             skill,
@@ -233,7 +243,10 @@ impl Hero {
             self.burst(&by, self.pos, b, m, out);
         }
         if let Some(s) = own.stands {
-            self.standing.retain(|x| x.slot != slot);
+            // (Only one of them at a time, or that one and the last.)
+            let last = self.standing.iter().map(|x| x.set).max().unwrap_or(0);
+            self.standing
+                .retain(|x| x.slot != slot || s.links > 0.0 && x.set == last);
             for i in 0..s.many {
                 let a = dir.angle() + f32::from(i) * std::f32::consts::TAU / f32::from(s.many);
                 let to = at + V2::from_angle(a) * s.apart;
@@ -245,6 +258,7 @@ impl Hero {
                     // (Not all in the same moment.)
                     next: 0.35 + s.every * f32::from(i) / f32::from(s.many),
                     def: s,
+                    set: last + 1,
                     by: by.clone(),
                 });
             }
@@ -349,6 +363,7 @@ impl Hero {
             if let Some(b) = &mut self.blow {
                 b.caught = true;
             }
+            self.happens(On::Catches, &kit.skills[slot].key, self.pos, None, out);
             return self.shows(slot, true, (self.pos, self.aim), 1.0, None, m, out);
         }
         let by = self.source(slot);
@@ -376,6 +391,8 @@ impl Hero {
             });
         }
         let size = g.answers.map_or(1.0, |b| b.radius);
+        // (After the answer: what it lends is for what one does then.)
+        self.happens(On::Catches, &kit.skills[slot].key, self.pos, None, out);
         self.shows(slot, true, (self.pos, self.aim), size, None, m, out);
         if let Some(b) = &mut self.blow {
             (b.caught, b.over) = (true, Some(b.since));
@@ -455,9 +472,65 @@ impl Hero {
             !over
         });
         self.standing = all;
+        self.links_step(dt, m, out);
         if heals > 0.0 && !self.downed {
             self.hp = (self.hp + self.stats.hp * heals * dt).min(self.stats.hp);
         }
+    }
+
+    /// The two between which there is fire, if candles of two sets stand at once.
+    pub fn linked(&self) -> Option<(V2, V2)> {
+        linked(
+            self.standing
+                .iter()
+                .filter(|s| s.def.links > 0.0)
+                .map(|s| (s.set, s.pos)),
+        )
+    }
+
+    /// Whoever is between two candles burns.
+    fn links_step(&mut self, dt: f32, m: &Mirror, out: &mut Vec<Out>) {
+        let Some((a, b)) = self.linked() else {
+            self.link_in = 0.0;
+            return;
+        };
+        self.link_in -= dt;
+        if self.link_in > 0.0 {
+            return;
+        }
+        self.link_in += LINK.0;
+        let Some((by, part)) = self.standing.last().map(|s| (s.by.clone(), s.def.links)) else {
+            return;
+        };
+        let c = self.content.clone();
+        for (id, f) in m.foes.iter().filter(|(_, f)| awake(f)) {
+            let r = c.foe(f.snap.kind).map_or(0.4, |d| d.radius);
+            let along = (b - a).unit();
+            let part_of = (f.pos - a).dot(along).clamp(0.0, (b - a).len());
+            if f.pos.dist(a + along * part_of) < LINK.1 + r {
+                self.wound(Some(&by), part, 3.0, V2::ZERO, *id, f.pos, out);
+            }
+        }
+    }
+
+    /// The button of this skill pulls a ribbon open just now.
+    pub fn unties(&self, slot: usize) -> bool {
+        let r = self.ribbon.as_ref().filter(|_| self.is_tied(slot));
+        r.is_some_and(|r| r.left < r.def.secs - TIED)
+    }
+
+    /// A ribbon is tied that this button pulls open, now or in a moment.
+    pub(crate) fn is_tied(&self, slot: usize) -> bool {
+        let r = self.ribbon.as_ref();
+        r.is_some_and(|r| r.slot == slot && r.def.unties > 0.0)
+    }
+
+    /// It bursts now, and some of the time it had left comes off the wait.
+    pub(crate) fn pulls_open(&mut self, m: &Mirror, out: &mut Vec<Out>) {
+        let Some(r) = self.ribbon.take() else { return };
+        let c = &mut self.cooldowns[r.slot];
+        *c = (*c - r.left * r.def.unties).max(0.0);
+        self.ribbon_bursts(&r, m, out);
     }
 
     fn ribbon_step(&mut self, dt: f32, m: &Mirror, out: &mut Vec<Out>) {
@@ -505,6 +578,10 @@ impl Hero {
                 return;
             }
         }
+        self.ribbon_bursts(&r, m, out);
+    }
+
+    fn ribbon_bursts(&mut self, r: &Ribbon, m: &Mirror, out: &mut Vec<Out>) {
         let power = self.power().max(1.0);
         let damage = (r.kept / power).clamp(r.def.least, r.def.most);
         let b = Burst {
@@ -565,6 +642,16 @@ impl Hero {
     pub(crate) fn falls(&mut self, key: &str, at: V2, out: &mut Vec<Out>) {
         self.happens(On::Falls, key, at, None, out);
     }
+}
+
+/// Of things that stand, each with the number of its set: one of the last set and one of that before, as far from each other as
+/// the fire reaches.
+pub fn linked(all: impl Iterator<Item = (u32, V2)> + Clone) -> Option<(V2, V2)> {
+    let last = all.clone().map(|s| s.0).max()?;
+    let of = |new: bool| all.clone().filter(move |s| (s.0 == last) == new);
+    let pairs = of(false).flat_map(|a| of(true).map(move |b| (a.1, b.1)));
+    let pairs = pairs.filter(|p| p.0.dist(p.1) < LINK.2);
+    pairs.max_by(|x, y| x.0.dist(x.1).total_cmp(&y.0.dist(y.1)))
 }
 
 /// Outwards; or together (negative), but not past each other.

@@ -112,6 +112,24 @@ impl Fx {
             .push((top + V3::new(0.0, 0.2, 0.0), 2.6, 1.1, Hue::Candle));
     }
 
+    /// Fire that hangs between two candles like a string of lights. Every frame. In gold: what burns on the floor in red is theirs.
+    pub fn fire_between(&mut self, a: V3, b: V3) {
+        let gold = self.a.ramp.gold;
+        let n = ((b - a).length() / 0.55).ceil().max(2.0) as usize;
+        let at = |i: usize| {
+            let u = i as f32 / n as f32;
+            a.lerp(b, u) + V3::UP * (0.78 - 0.9 * u * (1.0 - u))
+        };
+        for i in 0..n {
+            self.stroke(at(i), at(i + 1), 2.0, gold, 3.6);
+            if i > 0 {
+                // (Each at its own pace, never all at once: nothing of it flickers as a whole.)
+                self.flame(at(i), 8.0, 3.0, i as f32 * 0.83, gold, 0.4);
+            }
+        }
+        self.mark(a.lerp(b, 0.5), 0.3, 0.3, 0.4);
+    }
+
     /// Its flame leaps over to somebody.
     pub fn flame_leaps(&mut self, a: V3, b: V3) {
         let fire = self.a.ramp.fire;

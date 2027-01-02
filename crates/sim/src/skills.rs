@@ -217,6 +217,9 @@ pub struct Stands {
     #[serde(default)]
     pub waits: f32,
     pub bursts: Option<Burst>,
+    /// Two of them can stand at once, and whoever is between them is wounded for so much (see `crafts::LINK`).
+    #[serde(default)]
+    pub links: f32,
 }
 
 fn single() -> u8 {
@@ -267,6 +270,9 @@ pub struct RibbonDef {
     pub ties: Option<Ties>,
     /// Each so many seconds they stumble.
     pub trips: Option<Trips>,
+    /// Above 0: it bursts when the button is pressed again, and this part of the time it had left comes off its wait.
+    #[serde(default)]
+    pub unties: f32,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Deserialize)]
@@ -287,11 +293,48 @@ pub struct Trips {
 
 impl Own {
     /// What tree and relics change about it, besides the blow.
-    pub(crate) fn change(&mut self, damage: f32, size: f32, stagger: f32) {
-        for b in [&mut self.starts, &mut self.ends].into_iter().flatten() {
+    pub(crate) fn change(&mut self, by: &crate::growth::Change) {
+        let (damage, size) = (by.damage, by.size);
+        let bursts = [
+            self.starts.as_mut(),
+            self.ends.as_mut(),
+            self.guards.as_mut().and_then(|g| g.answers.as_mut()),
+            self.stands.as_mut().and_then(|s| s.bursts.as_mut()),
+        ];
+        for b in bursts.into_iter().flatten() {
             b.damage *= damage;
             b.radius *= size;
-            b.stagger *= stagger;
+            b.stagger *= by.stagger;
+        }
+        if let Some(g) = &mut self.guards {
+            g.nail_damage *= damage;
+            g.heals *= damage;
+            g.lends[0] *= damage;
+        }
+        if let Some(s) = &mut self.stands {
+            s.damage *= damage;
+            s.reach *= size;
+            s.stagger *= by.stagger;
+            s.secs += by.lasts;
+            s.links += by.links;
+        }
+        if let Some(r) = &mut self.ribbon {
+            for part in [&mut r.keeps, &mut r.least, &mut r.most] {
+                *part *= damage;
+            }
+            if let Some(t) = &mut r.ties {
+                t.part *= damage;
+            }
+            if let Some(t) = &mut r.trips {
+                t.damage *= damage;
+            }
+            r.radius *= size;
+            r.stagger *= by.stagger;
+            r.secs += by.lasts;
+            r.unties = r.unties.max(by.unties);
+        }
+        if self.walk > 0.0 {
+            self.walk = self.walk.max(by.walk);
         }
     }
 }

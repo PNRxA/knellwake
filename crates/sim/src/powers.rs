@@ -17,6 +17,8 @@ const PENDING: usize = 40;
 pub(crate) struct Power {
     pub rule: Rule,
     count: u32,
+    /// What has come so far, for a rule that wants several different ones.
+    row: Vec<String>,
     ready_in: f32,
     /// Seconds until it is said again that it works: some do many times a second.
     pub(crate) quiet: f32,
@@ -85,6 +87,7 @@ impl Power {
             by: whose(&rule),
             rule,
             count: 0,
+            row: Vec::new(),
             ready_in: 0.0,
             quiet: 0.0,
         };
@@ -123,6 +126,7 @@ impl Hero {
         out: &mut Vec<Out>,
     ) {
         let part = self.hp / self.stats.hp;
+        let up = self.blow.as_ref().map_or(0.0, |b| b.since);
         let mut all = Vec::new();
         for p in &mut self.powers {
             let r = &p.rule;
@@ -132,6 +136,19 @@ impl Hero {
             }
             if r.chance < 1.0 && self.rng.unit() >= r.chance {
                 continue;
+            }
+            if r.early > 0.0 && up > r.early {
+                continue;
+            }
+            if r.turns > 1 {
+                if p.row.iter().any(|o| o == of) {
+                    p.row.clear();
+                }
+                p.row.push(of.to_owned());
+                if p.row.len() < usize::from(r.turns) {
+                    continue;
+                }
+                p.row.clear();
             }
             p.count += 1;
             if r.nth > 1 && !p.count.is_multiple_of(r.nth) {
@@ -153,6 +170,12 @@ impl Hero {
         for d in all {
             self.perform(d, at, victim, out);
         }
+    }
+
+    /// Which of the slots count already for a rule that wants several different skills in a row.
+    pub fn in_a_row(&self) -> [bool; 4] {
+        let has = |k: &str| self.powers.iter().any(|p| p.row.iter().any(|o| o == k));
+        [0, 1, 2, 3].map(|i| has(&self.kit.skills[i].key))
     }
 
     fn perform(&mut self, what: Do, at: V2, victim: Option<EnemyId>, out: &mut Vec<Out>) {

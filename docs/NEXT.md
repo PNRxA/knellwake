@@ -69,7 +69,8 @@ graphics card, and the drawing cost of the new houses of act 1 at this distance.
 ## How it plays
 10. **A flask of broth** instead of healing after a fight: **done** (`flask.rs` in sim and client, `docs/CONTENT.md`, "The flask"). Open: a try by hand, above all the pad's button (the left stick, pressed). Act 2 has the same rules, but nothing there was tuned for them.
 11. **Skills to choose: done** (`skills.rs` and `crafts.rs` in sim, `game/skills.rs` and `game/crafts.rs` in the client; `docs/CONTENT.md`, "Skills"). Nine skills, three variants each, by level; a tab of their own.
-    Open: a try by hand, above all with the pad; the tree has nothing yet that is about the five new ones; act 2 was not tuned for them.
+    The tree has twelve nodes more: two for each of the five new ones, and two for a mixed set (`docs/CONTENT.md`, "growth.json"; measured there). Old saves keep all they had learned.
+    Open: a try by hand, above all with the pad, and above all *At the Last Knock*, which bots play badly; act 2 was not tuned for them.
 12. **Things that break: done for act 1** (`crates/sim/src/breaks.rs`, `view/breaks.rs`, `docs/CONTENT.md`, "Things that break"; the map tool puts them, `docs/MAPS.md`). Open: a try by hand; act 2 has none yet.
 
 ## From before

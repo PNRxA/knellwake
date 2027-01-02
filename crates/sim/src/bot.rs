@@ -6,7 +6,7 @@ use knell_protocol::{Act, ClientMsg, EventState, Item};
 use crate::content::{Branch, Content, FindKind, Strike};
 use crate::geom::{Rng, V2, turn, v2};
 use crate::ground::Flow;
-use crate::growth::open_nodes;
+use crate::growth::{idle, open_nodes};
 use crate::hero::{Hero, Input, Stats};
 use crate::mirror::{Mirror, attack_def};
 use crate::tide::Depth;
@@ -98,12 +98,13 @@ impl Bot {
     pub fn learn(&mut self, c: &Content, h: &mut Hero) {
         while let Some(branch) = self.branch.filter(|_| h.save.free_points() > 0) {
             let mine = |n: &&crate::content::NodeDef| n.branch == branch;
-            let node = open_nodes(c, &h.save.learned)
-                .filter(mine)
-                .map(|n| n.id)
-                .next();
+            // (What is about a skill in no slot comes last.)
+            let works = |n: &&crate::content::NodeDef| idle(c, &h.save, &n.effects).is_none();
+            let all = || open_nodes(c, &h.save.learned);
+            let node = all().filter(works).find(mine);
             // (Its own branch is learned: from the others, too.)
-            let node = node.or_else(|| open_nodes(c, &h.save.learned).map(|n| n.id).next());
+            let node = node.or_else(|| all().find(works));
+            let node = node.or_else(|| all().next()).map(|n| n.id);
             if !node.is_some_and(|n| h.learn(n)) {
                 break;
             }
@@ -400,7 +401,22 @@ impl Bot {
         let slots = (0..h.kit.skills.len()).filter(|s| h.ready(*s));
         let good =
             slots.filter_map(|s| Some((self.worth(c, h, m, (s, foe, to.len() > reach))?, s)));
-        if !closes && let Some((_, s)) = good.min_by_key(|g| g.0) {
+        // A ribbon is pulled open when there is enough in it, or nobody far from it.
+        let opens = (0..h.kit.skills.len()).find(|s| h.unties(*s));
+        let opens = opens.filter(|_| {
+            h.ribbon.as_ref().is_some_and(|r| {
+                // (What ties others is worth more tied.)
+                if r.others.iter().any(|o| m.foes.contains_key(o)) {
+                    return false;
+                }
+                let near = m.foes.values().filter(|f| f.can_be_hit());
+                let near = near.filter(|f| f.pos.dist(r.pos) < r.def.radius).count();
+                near >= 3 || near >= 2 && r.full(h.stats.power) > 0.3
+            })
+        });
+        if let Some(s) = opens {
+            input.skill = Some(s);
+        } else if !closes && let Some((_, s)) = good.min_by_key(|g| g.0) {
             input.skill = Some(s);
             input.keep[s] = true;
         }
@@ -438,7 +454,10 @@ impl Bot {
             // (In a crowd it is up before one has seen every blow.)
             let slams = own.ends.is_some() && off < 3.2;
             let crowd = around(h.pos, 3.5) >= 2;
-            return (crowd && (slams || Self::strikes_soon(h, m, 700.0))).then_some(3);
+            // (If it pays to be late, it is late.)
+            let pays = h.powers.iter().any(|p| p.rule.early > 0.0);
+            let soon = if pays { 290.0 } else { 700.0 };
+            return (crowd && (slams || Self::strikes_soon(h, m, soon))).then_some(3);
         }
         if own.ribbon.is_some() {
             let some = around(foe.pos, 5.0) >= 3;

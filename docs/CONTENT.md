@@ -189,7 +189,46 @@ or helps a friend is at most two levels ahead (`nobody_runs_away_from_the_level_
 
 ## growth.json
 
-`tree`: 24 nodes in three branches (`blade`, `bowl`, `rose`), one point for each level after the first. `after`: one of these has to be learned before. `at`: column and row in the picture.
+`tree`: 36 nodes in three branches (`blade`, `bowl`, `rose`), one point for each level after the first. `after`: one of these has to be learned before; empty: a beginning. `at`: column and row in the picture, three columns to a branch.
+**There are fewer points than nodes, and that is meant**: about 8 at the end of act 1, about 24 at the end of act 2, all 36 only from level 37 on. Forgetting everything gives all points back for 25 gold each, as before.
+The ids 1 to 28 are those of before, where they were. **31 to 42** are the third column of each branch: two nodes for each of the five newer skills, a plain one and one that changes how it is used, and two for a mixed set.
+Lower in the tree they are only *added* to `after` of those of before (`nothing_of_before_has_moved`), so whatever somebody had learned can still be learned: no new version of saves. `SAVE_VERSION` stays 8, `PROTOCOL_VERSION` 14.
+Whoever plays the newer skills never has to go through a node that is about an old one: lid, sheet, candle and salt are beginnings, and what leads to the ribbon and to the mixed two is about chain, bowl, lid or sheet.
+
+| Node | After | What it does |
+| --- | --- | --- |
+| 31 Good Oak | | Coffin Lid: two fifths more of what it gives back (blow, nails, slam; health and strength with Shut Fast), a quarter sooner |
+| 32 At the Last Knock | 31 | caught in the first 0.34 s: four seconds sooner, and a third stronger for three seconds (not the answer itself). Held up early it is as before |
+| 33 Widow's Yard | 2, 3, 32 | Black Ribbon: half as much again (also what the others get), a quarter farther |
+| 34 Pulled Bow | 33 | the button once more: it bursts at once, and half the time it had left comes off its wait |
+| 35 Wide Linen | | Winding Sheet: a quarter larger, a third harder |
+| 36 Both Corners | 35 | two uses, and 4 for the bowl for each it touches |
+| 37 Mixed Company | 12, 13, 36 | each of the first four brings the newer five back a second sooner, and the other way round. Nothing with only one kind, and it says so |
+| 38 Four Courses | 37, 14, 15 | four different ones in a row: a splash of 4.5 m, and two seconds off all four. One twice begins anew; a stroke over the slot shows which count |
+| 39 Tallow to Spare | | Grave Candle: three seconds longer, a third harder |
+| 40 Lit at Both Ends | 39 | two uses, a quarter sooner, two at once, and whoever is awake between them burns (0.35 each half second, over at most 10 m) |
+| 41 Coarse Salt | | Grave Salt: a fifth farther, a quarter harder |
+| 42 Sower's Walk | 41 | one walks at full speed while casting, guarded by a quarter for three seconds |
+
+**Measured** (`cargo test --release -p knell-sim --test balance -- --ignored --nocapture`; `sets_of`, `what_nodes`; `RUNS`, `SETS`, `ONLY`, `MORE`): the slow and careless bots from above on the six maps of act 1 with fights in them, each at its own level, so with 1 to 6 points.
+Seconds with somebody after one, for each map, against the best set of before (eight runs of each map; below 4 % the numbers say nothing):
+
+| Set | Points as one has them | Six more |
+| --- | --- | --- |
+| the first four: rose / rose and blade / blade / bowl | 118 s / +2 / +11 / +15 % | +5 / +11 / 84 s / +8 % |
+| lid, sheet, candle, salt: with what there was before / with theirs | +5 / +1 % | +10 / +13 % |
+| sheet, candle, salt, ribbon: before / now | +8 / +5 % | +6 / +12 % |
+| lid, ribbon, candle, sheet | +5 % | +13 % |
+| field, nail, candle, salt | -1 % | +10 % |
+| field, ground, sheet, candle | +6 % | +12 % |
+| field, leap, lid, ribbon | +12 % | +18 % |
+
+With very many points the general ends of the branches (The Last Word above all) are worth more to everybody than what is about one skill; that was so before.
+One skill beside three others, without nodes and with its two, in all four variants: sheet 10 to 14 % less time, candle 9 to 18, salt 7 to 16, ribbon 3 to 17, lid 1 to 7. (The old ones, as a measure: nail 8 to 24, ground 10 to 14; Second Swath alone 12 to 14, Long Stride alone 2 to 14.)
+Mixed Company with Four Courses: 8 to 12 %, Four Courses for the first four 3 %. **The lid is what bots play worst**: they seldom hold it up at the right moment, so these numbers say little about 31 and 32, and about 34 with Tied Together.
+None of the nine skills and 27 variants was far from the others without nodes (145 to 174 s, the same order as before), so none of their own numbers was changed.
+
+They also lead on: 32 to 4 and 5, 34 to 8, 36 to 14 and 15, 37 to 17, 38 to 18, 40 to 24 and 25, 42 to 28.
 `tiers`: the whole world once more, harder; the next one opens when the last boss falls. `prices`: gold for the smith, forgetting, what things are sold for.
 
 **Bag and stash have no end.** `save.rules` (`SellRule`: `rarities` by number, `slots`, `below` so many levels under one's own, `worse` than what is worn; all of it has to be so) sell what is picked up: `hero.pick(item, free)`, where `free` is false for what one has dropped oneself and for rewards (`ServerMsg::Loot { gift }`). A relic is only meant by a rule that names rarity 4, and what the game does not know by none. Sales, by hand too, are the last 20 in `save.sold`; `save.buy_back(i)` takes one back for what it went for. `tests/bag.rs`.
@@ -199,10 +238,13 @@ Nodes and relics have `effects`:
 | Effect | |
 | --- | --- |
 | `stat {stat, value}` | As on items |
-| `kit {of, damage, cooldown, time, size, stagger, shots, degrees, charges, lasts, burns}` | Changes attacks of the hero by `key` (or `pour`): of a skill in whatever slot and in whatever variant. `lasts` and `burns`: seconds more of the ground it leaves, and what its wounds are multiplied with |
-| `when {on, of, chance, every, nth, below, do}` | When this happens, that is done |
+| `kit {of, damage, cooldown, time, size, stagger, shots, degrees, charges, lasts, burns, walk, links, unties}` | Changes attacks of the hero by `key` (or `pour`): of a skill in whatever slot and in whatever variant. `lasts` and `burns`: seconds more of the ground it leaves, and what its wounds are multiplied with |
+| `when {on, of, chance, every, nth, below, early, turns, do}` | When this happens, that is done. `early`: with `catches`, only if the lid was not up longer. `turns`: only when so many different ones of `of` have come in a row |
 
-`on`: `falls` (a blow comes down), `lands` (it hits somebody), `crits`, `kills`, `dodges`, `evades` (a dodge that saved us), `pours`, `hurt`. `of`: only these attacks; `ground` is hallowed ground.
+`damage` and `size` also hold for what is not the blow itself: the answer of a lid, the flame and the bursting of a candle, all that a ribbon gives. `lasts` also for candle and ribbon. `walk`: at least at this part of one's speed while it goes on. `links`: two sets of candles,
+fire between them (`crafts::linked`). `unties`: the button pulls the ribbon open, and this part of the time left comes off the wait. Friends see a linked candle by 128 in `many` of the `Cast`.
+
+`on`: `begins` (the button of a skill), `falls` (a blow comes down), `lands` (it hits somebody), `crits`, `kills`, `dodges`, `evades` (a dodge that saved us), `pours`, `hurt`, `catches` (a lid). `of`: only these attacks; `ground` is hallowed ground.
 `do`: `blast`, `shots`, `grow` (hallowed ground), `bloom` (all hallowed ground bursts), `bleed`, `splash` (a little of the bowl), `heal`, `charge` (the bowl), `cool` (cooldowns), `boost`, `spark` (sets fire to stubble).
 What a rule does sets off no other rule, except by killing. The tests refuse a node or relic that changes nothing in a fight.
 

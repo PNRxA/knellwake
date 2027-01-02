@@ -1,7 +1,7 @@
 //! What the window says about a skill: its numbers, and whether something in the tree or on a thing means it. Only words; what
 //! is drawn is in `game/skills.rs`.
 
-use knell_sim::{AttackDef, Content, Effect, Save, Strike};
+use knell_sim::{AttackDef, Content, Effect, Idle, Save, Strike};
 
 /// One line: what it is, and how much.
 pub type Line = (&'static str, String);
@@ -101,6 +101,10 @@ pub fn numbers(d: &AttackDef, power: f32, haste: f32) -> Vec<Line> {
                 format!("{}, {} around", hits(b.damage), metres(b.radius)),
             ));
         }
+        if s.links > 0.0 {
+            let much = format!("{} every half second", hits(s.links));
+            all.push(("Between two", much));
+        }
         if s.heals > 0.0 {
             let part = format!("{:.1} % a second", s.heals * 100.0);
             all.push(("Heals", format!("{part}, within {}", metres(s.near))));
@@ -170,38 +174,15 @@ fn exact(s: f32) -> String {
     format!("{} s", s.trim_end_matches('0').trim_end_matches('.'))
 }
 
-/// The skills these effects are about, by id. (Not those that are about everything.)
-fn about(c: &Content, effects: &[Effect]) -> Vec<u8> {
-    let of = |e: &Effect| match e {
-        Effect::Kit(k) => k.of.clone(),
-        Effect::When(r) => r.of.clone(),
-        Effect::Stat { .. } => Vec::new(),
-    };
-    let names: Vec<String> = effects.iter().flat_map(of).collect();
-    // (Something else of it always works.)
-    if names
-        .iter()
-        .any(|n| c.hero.pool.iter().all(|s| s.key() != n))
-    {
-        return Vec::new();
-    }
-    let mut all: Vec<u8> = Vec::new();
-    for s in &c.hero.pool {
-        if names.iter().any(|n| n == s.key()) {
-            all.push(s.id);
-        }
-    }
-    all
-}
-
 /// Said beside what is only about skills that are in no slot just now.
 pub fn idle(c: &Content, save: &Save, effects: &[Effect]) -> Option<String> {
-    let of = about(c, effects);
-    if of.is_empty() || of.iter().any(|s| save.skills.slots.contains(s)) {
-        return None;
-    }
-    let name = c.hero.skill(of[0])?.name();
-    Some(format!("You do not use {name} now: it is in no slot."))
+    Some(match knell_sim::idle(c, save, effects)? {
+        Idle::Skill(s) => {
+            let name = c.hero.skill(s)?.name();
+            format!("You do not use {name} now: it is in no slot.")
+        }
+        Idle::Partner => "It needs one of the first and one of the others in your slots.".into(),
+    })
 }
 
 /// The same for a thing.
@@ -234,6 +215,14 @@ mod tests {
                 // No two lines say the same, and none is a number without a meaning.
                 assert!(all.iter().all(|l| !l.1.contains("NaN") && !l.1.is_empty()));
             }
+        }
+        // With all that the tree adds there is still room for it.
+        let mut save = Save::default();
+        save.sheet.level = 40;
+        save.learned = c.growth.tree.iter().map(|n| n.id).collect();
+        for (id, way) in save.known(&c) {
+            let all = numbers(&knell_sim::forged(&c, &save, id, way).unwrap(), 40.0, 0.0);
+            assert!(all.len() <= 7, "{id}/{way}: {all:?}");
         }
         let usual = c.hero.skill(1).unwrap().with(0);
         assert_eq!(numbers(usual, 100.0, 0.0)[0], ("Damage", "190".into()));
@@ -271,6 +260,16 @@ mod tests {
         ] {
             assert_eq!(idle(&c, &save, node(k)), None, "{k}");
         }
+        // The same for the newer ones, and for what needs one of each kind.
+        for k in ["wide_linen", "sowers_walk", "last_knock"] {
+            assert_eq!(idle(&c, &save, node(k)), None, "{k}");
+        }
+        assert!(idle(&c, &save, node("pulled_bow")).is_some());
+        assert!(idle(&c, &save, node("mixed_company")).is_some());
+        assert_eq!(idle(&c, &save, node("four_courses")), None);
+        save.skills.slots = [5, 2, 7, 8];
+        assert_eq!(idle(&c, &save, node("mixed_company")), None);
+        save.skills.slots = [5, 6, 7, 8];
         let s = idle(&c, &save, node("long_stride")).unwrap();
         assert!(s.contains("Warden's Leap"), "{s}");
     }

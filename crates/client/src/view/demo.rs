@@ -1470,6 +1470,8 @@ impl KnellDemo {
                 cool,
                 secs: cool * 6.0,
                 key: "1".into(),
+                again: false,
+                counts: false,
             })
             .to_vec();
             h.hp = ((h.health * 240.0) as i32, 240);

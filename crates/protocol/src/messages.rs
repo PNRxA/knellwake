@@ -165,7 +165,8 @@ pub struct Cast {
     /// `false`: it begins. `true`: what comes at its end, or in between: the answer of a lid, what was gathered is thrown, a
     /// ribbon or a candle bursts.
     pub then: bool,
-    /// How far it reaches, in 1/16 m, how long what it leaves stays, in 1/10 s, and how many there are of it.
+    /// How far it reaches, in 1/16 m, how long what it leaves stays, in 1/10 s, and how many there are of it (128 is
+    /// added if fire goes from these to those that were set before: `LINKED` in `crafts.rs`).
     pub size: u8,
     pub secs: u8,
     pub many: u8,
