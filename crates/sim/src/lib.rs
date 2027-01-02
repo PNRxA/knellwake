@@ -41,13 +41,13 @@ pub use bot::Bot;
 pub use breaks::{Body, BreakDef, BreaksDef, Broken, Does, Open, Smash, Thing};
 pub use cloud::Cloud;
 pub use content::*;
-pub use crafts::{Ribbon, Stood};
+pub use crafts::{LINKED, Ribbon, Stood, linked};
 pub use fire::{BARE, BURNS, CATCHES, FIRE_HURTS, Stubble};
 pub use flask::{Dry, FlaskDef, Held};
 pub use foe::{FAR, Foe, HEAVY, NEAR, Prey, ahead_of};
 pub use geom::{V2, mix, v2};
 pub use ground::{Flow, Ground};
-pub use growth::{Effect, build, forged, open_nodes, points, sheltered};
+pub use growth::{Effect, Idle, build, forged, idle, open_nodes, points, sheltered};
 pub use hero::{Burning, Flying, Hero, Input, Out, Stats, Works, stats};
 pub use mirror::{
     BEHIND, Break, Danger, Errand, Flash, FoeView, Friend, Furrow, Gust, Mirror, Shot, Threat,

@@ -158,7 +158,10 @@ works, and those come up to level 17. A skill you learn while a slot is empty go
 way, has to recover first as if you had just used it. What the tree or a thing says of a skill holds in whatever slot it is; if it is in none, the tree and the thing say so.
 
 ## Between the fights
-Each level gives a point for the **tree** (in the window, under *Tree*; points are spent when no enemy is near). **Waystones** wake when you come near; at one of
+Each level gives a point for the **tree** (in the window, under *Tree*; points are spent when no enemy is near). It has 36 nodes, and about 8 points by the end of act 1: one chooses. All points come back for 25 gold each.
+Each skill has something there. Some of it changes what you do: hold up the Coffin Lid at the last moment and it is ready again soon; press the button of the Black Ribbon once more and it bursts at once (its slot has a
+golden edge meanwhile); set two Grave Candles and there is fire between them; walk as fast as ever while you cast Grave Salt. *Four Courses* wants four different skills one after the other: a golden stroke over a slot says that it counts already.
+**Waystones** wake when you come near; at one of
 them you can travel to any other that is awake, or to a friend, put things into the **stash**, sell them for gold, have the
 **smith** change one value of a thing, and begin a harder **night** once the boss has fallen.
 

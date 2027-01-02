@@ -1,5 +1,5 @@
 //! Every skill and every variant once, in a real fight: for pictures, a film, and to see that nothing about them breaks.
-//! `--crafts=1`: all of them; `--crafts=7:0,7:3`: only these. Nobody dies of it: whoever shows them is never down.
+//! `--crafts=1`: all of them; `--crafts=7:0,7:3`: only these; `--nodes=39,40`: with this of the tree. Nobody dies of it: whoever shows them is never down.
 
 use godot::prelude::godot_print;
 use knell_sim::{Content, FoeView, Hero, Input, Mirror, V2};
@@ -9,6 +9,7 @@ use super::super::Game;
 #[derive(Default)]
 pub struct Bout {
     list: Vec<(u8, u8)>,
+    nodes: Vec<u8>,
     at: usize,
     /// Seconds since this one was begun, or `None`: it is still waiting for somebody.
     since: Option<f32>,
@@ -51,7 +52,7 @@ fn moments(h: &Hero) -> [f32; 3] {
 }
 
 impl Bout {
-    pub fn new(list: &str) -> Self {
+    pub fn new(list: &str, nodes: &str) -> Self {
         let one = |s: &str| {
             let (a, b) = s.split_once(':')?;
             Some((a.parse().ok()?, b.parse().ok()?))
@@ -59,6 +60,7 @@ impl Bout {
         let some: Vec<_> = list.split(',').filter_map(one).collect();
         let all = (1..=9).flat_map(|s| (0..=3).map(move |w| (s, w)));
         Self {
+            nodes: nodes.split(',').filter_map(|n| n.parse().ok()).collect(),
             list: if some.is_empty() { all.collect() } else { some },
             ..Default::default()
         }
@@ -72,11 +74,11 @@ impl Bout {
             h.save.sheet.level = 20;
         }
         // (Weak enough that somebody is left to show the next one on.)
-        // (And without tree and relics, or one would see what those do.)
+        // (And without relics, and of the tree only what was asked for, or one would see what those do.)
         let relics = h.save.worn.iter().any(|i| i.relic != 0);
-        if relics || !h.save.learned.is_empty() {
+        if relics || h.save.learned != self.nodes {
             h.save.worn.retain(|i| i.relic == 0);
-            h.save.learned.clear();
+            h.save.learned.clone_from(&self.nodes);
             h.dress();
             self.laid &= self.since.is_some();
         }
@@ -117,7 +119,7 @@ impl Bout {
             s.ways = vec![(id, way)];
             h.dress();
             h.save.skills.slots = [id, 0, 0, 0];
-            (h.cooldowns, h.stock) = ([0.0; 4], [1, 0, 0, 0]);
+            (h.cooldowns, h.stock) = ([0.0; 4], [1 + h.kit.skills[0].charges, 0, 0, 0]);
             self.laid = true;
         }
         if h.act.skill_id().is_some() && self.since.is_none() {
@@ -141,6 +143,14 @@ impl Bout {
             // (What works by itself or remembers blows is helped along with the blade.)
             let helps = own.ribbon.is_some() && t > 0.6;
             let to = aim - h.pos;
+            // A second candle on the other side: they stand in the fire between the two.
+            if own.stands.is_some_and(|s| s.links > 0.0) && (0.9..1.0).contains(&t) {
+                return Input {
+                    aim: h.pos + to.unit() * 1.5 - to.unit().side() * 2.8,
+                    skill: Some(0),
+                    ..Input::default()
+                };
+            }
             let go = helps && to.len() > 1.6;
             return Input {
                 aim,
@@ -178,8 +188,14 @@ impl Bout {
             enough && far
         };
         if let Some(f) = near.filter(|_| now) {
+            let to = (f.pos - h.pos).unit();
+            let two = own.stands.is_some_and(|s| s.links > 0.0);
             return Input {
-                aim: f.pos,
+                aim: if two {
+                    h.pos + to * 1.5 + to.side() * 2.8
+                } else {
+                    f.pos
+                },
                 skill: Some(0),
                 keep: [own.held, false, false, false],
                 ..Input::default()

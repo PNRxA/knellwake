@@ -47,13 +47,64 @@ pub fn stones(
     all
 }
 
+/// How the tree lies: how far one column is from the next, how far its branches are apart, where the text begins, how wide all is.
+struct Grove {
+    col: f32,
+    gap: f32,
+    text: f32,
+    wide: f32,
+}
+
+/// From one row to the next, the size of a node, and how high the plate with the text is.
+const ROW: f32 = 34.0;
+const NODE: f32 = 24.0;
+const TOLD: f32 = 164.0;
+
+fn grove(wide: f32) -> Grove {
+    if wide >= 600.0 {
+        Grove {
+            col: 36.0,
+            gap: 16.0,
+            text: 368.0,
+            wide: 612.0,
+        }
+    } else {
+        Grove {
+            col: 27.0,
+            gap: 10.0,
+            text: 272.0,
+            wide: 452.0,
+        }
+    }
+}
+
+impl Grove {
+    /// Where a node lies, from the left edge of all. (Three columns are one branch.)
+    fn at(&self, n: [u8; 2]) -> (f32, f32) {
+        let branch = f32::from(n[0] / 3);
+        let x = self.col * f32::from(n[0]) + self.gap * branch;
+        (x, 60.0 + ROW * f32::from(n[1]))
+    }
+}
+
+/// What is said under its text: whether it can be learned.
+fn standing(has: bool, open: bool, free: usize, at_ease: bool) -> (&'static str, u32) {
+    match (has, open) {
+        (true, _) => ("Learned", GOLD),
+        (_, true) if free > 0 => ("Available", GREEN),
+        (_, true) if !at_ease => ("Not while enemies are near", DIM),
+        (_, true) => ("Needs a point", DIM),
+        _ => ("Learn what is above it first", DIM),
+    }
+}
+
 pub fn tree(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
     let Some(hero) = f.hero else {
         return out.push(Do::Play);
     };
-    let w = 456.0;
     let (fx, fw) = window::frame(p, Tab::Tree, out);
-    let x = (fx + (fw - w) / 2.0).round();
+    let g = grove(fw);
+    let x = (fx + (fw - g.wide) / 2.0).round();
     let (free, learned) = (hero.save.free_points(), &hero.save.learned);
     // (Points that are left when everything is learned are for nothing.)
     let all = open_nodes(f.content, learned).next().is_none();
@@ -75,27 +126,27 @@ pub fn tree(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
     let free = if f.at_ease { free } else { 0 };
     let open: Vec<u8> = open_nodes(f.content, learned).map(|n| n.id).collect();
     let at = |n: [u8; 2]| {
-        (
-            x + 4.0 + 36.0 * f32::from(n[0]),
-            60.0 + 34.0 * f32::from(n[1]),
-        )
+        let (nx, ny) = g.at(n);
+        (x + nx, ny)
     };
     for (i, name) in ["Blade", "Bowl", "Rose"].iter().enumerate() {
-        p.text(Face::Small, x + 4.0 + 108.0 * i as f32, 54.0, name, GOLD);
+        p.text(Face::Small, at([3 * i as u8, 0]).0, 54.0, name, GOLD);
     }
     let nodes = &f.content.growth.tree;
-    // The ways first, under the nodes.
-    for n in nodes {
-        let (x1, y1) = at(n.at);
-        for before in nodes.iter().filter(|b| n.after.contains(&b.id)) {
-            let (x0, y0) = at(before.at);
-            let on = learned.contains(&before.id);
-            let c = if on { GOLD } else { 0x55637f };
-            // Down, across, down: never aslant.
-            let (cx0, cx1, mid) = (x0 + 12.0, x1 + 12.0, y0 + 29.0);
-            p.fill(cx0, y0 + 24.0, 1.0, mid - y0 - 23.0, c, 1.0);
-            p.fill(cx0.min(cx1), mid, (cx0 - cx1).abs() + 1.0, 1.0, c, 1.0);
-            p.fill(cx1, mid, 1.0, (y1 - mid).max(1.0), c, 1.0);
+    // The ways first, under the nodes; those that are open over those that are not.
+    for open in [false, true] {
+        let c = if open { GOLD } else { 0x55637f };
+        for n in nodes {
+            let (x1, y1) = at(n.at);
+            let before = nodes.iter().filter(|b| n.after.contains(&b.id));
+            for before in before.filter(|b| learned.contains(&b.id) == open) {
+                let (x0, y0) = at(before.at);
+                // Down, across, down: never aslant.
+                let (cx0, cx1, mid) = (x0 + 12.0, x1 + 12.0, y0 + 29.0);
+                p.fill(cx0, y0 + 24.0, 1.0, mid - y0 - 23.0, c, 1.0);
+                p.fill(cx0.min(cx1), mid, (cx0 - cx1).abs() + 1.0, 1.0, c, 1.0);
+                p.fill(cx1, mid, 1.0, (y1 - mid).max(1.0), c, 1.0);
+            }
         }
     }
     let mut shown = None;
@@ -103,7 +154,8 @@ pub fn tree(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
         let (nx, ny) = at(n.at);
         let has = learned.contains(&n.id);
         let can = open.contains(&n.id) && free > 0;
-        let h = p.spot(nx, ny, 24.0, 24.0);
+        let h = p.spot(nx, ny, NODE, NODE);
+        p.ui.names[h.index] = n.name.clone();
         if h.on {
             p.fill(nx - 1.0, ny - 1.0, 26.0, 26.0, BONE, 1.0);
             shown = Some(n);
@@ -127,8 +179,8 @@ pub fn tree(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
             }
         }
     }
-    let (dx, dw) = (x + 294.0, w - 294.0);
-    p.plate(dx, 46.0, dw, 150.0, EDGE);
+    let (dx, dw) = (x + g.text, g.wide - g.text);
+    p.plate(dx, 46.0, dw, TOLD, EDGE);
     if let Some(n) = shown {
         let has = learned.contains(&n.id);
         let mut y = 62.0;
@@ -147,18 +199,18 @@ pub fn tree(p: &mut Pen, f: &Facts, out: &mut Vec<Do>) {
         if let Some(s) = skills::idle(f.content, &hero.save, &n.effects) {
             y += p.lines(dx + 9.0, y, dw - 18.0, &s, DIM) + 6.0;
         }
-        let (word, c) = match (has, open.contains(&n.id)) {
-            (true, _) => ("Learned", GOLD),
-            (_, true) if free > 0 => ("Available", GREEN),
-            (_, true) if !f.at_ease => ("Not while enemies are near", DIM),
-            (_, true) => ("Needs a point", DIM),
-            _ => ("Learn what is above it first", DIM),
-        };
+        let (word, c) = standing(has, open.contains(&n.id), free, f.at_ease);
         p.lines(dx + 9.0, y, dw - 18.0, word, c);
     }
     let price = hero.save.respec_price(f.content);
     let can = !learned.is_empty() && price <= hero.save.gold && f.at_ease;
-    if p.button_if(dx, 202.0, dw, &format!("Reset the tree: {price} gold"), can) {
+    if p.button_if(
+        dx,
+        46.0 + TOLD + 8.0,
+        dw,
+        &format!("Reset the tree: {price} gold"),
+        can,
+    ) {
         let gold = hero.save.gold;
         out.push(Do::Go(Screen::Ask {
             question: "Reset the tree?".into(),
@@ -1571,6 +1623,10 @@ fn nights(p: &mut Pen, f: &Facts, hero: &Hero, x: f32, out: &mut Vec<Do>) {
 
 #[cfg(test)]
 mod tests {
+    use super::super::menus::{size, tests::letters};
+    use super::super::ui::Ui;
+    use super::*;
+
     #[test]
     fn every_node_has_a_picture_of_its_own() {
         let c = knell_sim::Content::game().unwrap();
@@ -1582,6 +1638,103 @@ mod tests {
         let all: serde_json::Value = serde_json::from_str(&all).unwrap();
         for n in &c.growth.tree {
             assert!(all.get(format!("n_{}", n.key)).is_some(), "{}", n.key);
+        }
+    }
+
+    /// On every size of window: no node lies over another, each is its own column's, and the cross alone leads to all of them, from
+    /// one to its neighbour with a single press.
+    #[test]
+    fn the_tree_is_walked_with_the_cross() {
+        let c = Content::game().unwrap();
+        let nodes = &c.growth.tree;
+        let (up, down, left, right) = ((0, -1), (0, 1), (-1, 0), (1, 0));
+        for (w, h) in [
+            (480.0, 270.0),
+            (640.0, 360.0),
+            (800.0, 450.0),
+            (960.0, 540.0),
+        ] {
+            let g = grove(size(w, h).wide);
+            let rect = |x, y, w, h| Rect2::new(Vector2::new(x, y), Vector2::new(w, h));
+            let mut all: Vec<Rect2> = nodes
+                .iter()
+                .map(|n| rect(g.at(n.at).0, g.at(n.at).1, NODE, NODE))
+                .collect();
+            let reset = rect(g.text, 46.0 + TOLD + 8.0, g.wide - g.text, 17.0);
+            assert!(reset.end().y < h - 24.0 && g.wide <= size(w, h).wide);
+            all.push(reset);
+            for (i, a) in all.iter().enumerate() {
+                assert!(a.end().y < h - 24.0, "{w}: below the window");
+                for b in &all[i + 1..] {
+                    assert!(!a.grow(1.0).intersects(*b), "{w}: {a:?} {b:?}");
+                }
+            }
+            let press = |from: usize, go| Ui::leads_to((&all, &[]), from, go);
+            let is = |at: [u8; 2]| nodes.iter().position(|n| n.at == at);
+            for (i, n) in nodes.iter().enumerate() {
+                let [col, row] = n.at;
+                let beside = (col + 1..9).find_map(|c| is([c, row]));
+                if let Some(to) = beside {
+                    assert_eq!((press(i, right), press(to, left)), (to, i), "{}", n.name);
+                }
+                if let Some(to) = is([col, row + 1]) {
+                    assert_eq!((press(i, down), press(to, up)), (to, i), "{}", n.name);
+                }
+            }
+            let mut seen = vec![0];
+            let mut at = 0;
+            while let Some(i) = seen.get(at).copied() {
+                for go in [up, down, left, right] {
+                    let to = press(i, go);
+                    if !seen.contains(&to) {
+                        seen.push(to);
+                    }
+                }
+                at += 1;
+            }
+            assert_eq!(seen.len(), all.len(), "{w}");
+        }
+    }
+
+    /// Name, text and everything that is said below it has room on the plate beside the tree.
+    #[test]
+    fn what_a_node_says_fits_beside_the_tree() {
+        let c = Content::game().unwrap();
+        let wide = letters();
+        let lines = |s: &str, w: f32| {
+            let (mut n, mut line) = (1, String::new());
+            for word in s.split(' ') {
+                let more = if line.is_empty() {
+                    word.to_owned()
+                } else {
+                    format!("{line} {word}")
+                };
+                if wide(Face::Small, &more) > w && !line.is_empty() {
+                    (n, line) = (n + 1, word.to_owned());
+                } else {
+                    line = more;
+                }
+            }
+            n as f32 * 11.0
+        };
+        let mut save = knell_sim::Save::default();
+        for (w, h) in [(480.0, 270.0), (640.0, 360.0), (960.0, 540.0)] {
+            let g = grove(size(w, h).wide);
+            let room = g.wide - g.text - 18.0;
+            for n in &c.growth.tree {
+                assert!(wide(Face::Head, &n.name) <= room, "{w}: {}", n.name);
+                let mut high = 14.0 + 20.0 + lines(&n.text, room) + 6.0;
+                for slots in [[1, 2, 3, 4], [5, 6, 7, 8], [6, 7, 8, 9]] {
+                    save.skills.slots = slots;
+                    let idle = skills::idle(&c, &save, &n.effects);
+                    let more = idle.map_or(0.0, |s| lines(&s, room) + 6.0);
+                    high = high.max(14.0 + 20.0 + lines(&n.text, room) + 6.0 + more);
+                }
+                let (word, _) = standing(false, false, 0, true);
+                let (long, _) = standing(false, true, 0, false);
+                high += lines(word, room).max(lines(long, room));
+                assert!(high <= TOLD, "{w}: {} needs {high}", n.name);
+            }
         }
     }
 }

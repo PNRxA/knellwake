@@ -375,6 +375,8 @@ pub struct Hero {
     pub burning: Vec<Burning>,
     /// What stands there for us, and what we have tied to somebody.
     pub standing: Vec<crate::crafts::Stood>,
+    /// Until the fire between two of them wounds again.
+    pub(crate) link_in: f32,
     pub ribbon: Option<crate::crafts::Ribbon>,
     pub(crate) dues: Vec<crate::crafts::Due>,
     /// Those who are tied together, and what they still get of our last blows.
@@ -462,6 +464,7 @@ impl Hero {
             thrown: 0,
             burning: Vec::new(),
             standing: Vec::new(),
+            link_in: 0.0,
             ribbon: None,
             dues: Vec::new(),
             owed: Vec::new(),
@@ -1061,6 +1064,13 @@ impl Hero {
                 }));
                 self.happens(On::Pours, "pour", self.pos, None, out);
             }
+            // (That needs no hand: the ribbon is tied already.)
+            Some(Want::Skill(s)) if self.unties(s) => {
+                self.wants = None;
+                self.pulls_open(m, out);
+            }
+            // (Pressed twice while it was being tied: that is not kept for later.)
+            Some(Want::Skill(s)) if self.is_tied(s) => self.wants = None,
             Some(Want::Skill(s)) if self.ready(s) && !busy && !flinches && !sips => {
                 self.wants = None;
                 if !self.finds_somebody(s, m) {
@@ -1112,6 +1122,8 @@ impl Hero {
             return self.begin([HeroAct::Swing1, HeroAct::Swing2, HeroAct::Swing3][link]);
         };
         out.push(Out::Skill(s));
+        let key = self.kit.skills[s].key.clone();
+        self.happens(On::Begins, &key, self.pos, None, out);
         let id = self.skill_in(s).map_or(1, |s| s.0);
         self.begin(HeroAct::skill(id));
         let d = &self.kit.skills[s];

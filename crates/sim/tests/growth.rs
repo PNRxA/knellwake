@@ -217,11 +217,13 @@ fn with(learned: Vec<u8>, relic: Option<&RelicDef>, c: &Content) -> Save {
 #[test]
 fn every_node_and_relic_changes_the_fight() {
     let c = content();
-    assert_eq!(c.growth.tree.len(), 24);
+    // (Those about the newer skills, which nobody has here: `tree.rs`.)
+    let about: Vec<&NodeDef> = c.growth.tree.iter().filter(|n| n.id < 31).collect();
+    assert_eq!((about.len(), c.growth.tree.len()), (24, 36));
     assert_eq!(c.loot.relics.len(), 18);
     let bare = fight(with(vec![], None, &c));
     assert!(bare.lines().count() > 200 && bare == fight(with(vec![], None, &c)));
-    for n in &c.growth.tree {
+    for n in about {
         // The way there, with and without the last step.
         let mut way = vec![n.id];
         while let Some(before) = c

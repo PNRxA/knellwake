@@ -376,7 +376,9 @@ impl Smoke {
             naked: None,
             fled: false,
             air: (0, 0),
-            bout: args.get("crafts").map(|l| crafts::Bout::new(l)),
+            bout: args
+                .get("crafts")
+                .map(|l| crafts::Bout::new(l, args.get("nodes").map_or("", |n| n))),
             tapes: args.get("tapes").cloned().unwrap_or_default(),
             reels: Vec::new(),
             inputs: VecDeque::new(),
@@ -1844,6 +1846,10 @@ impl Smoke {
             }
             89 => {
                 ok(g.screen == Screen::Tree, "RB does not lead on to the tree")?;
+                // (The cross alone leads to each node, from wherever one is.)
+                for n in &g.content.clone().growth.tree {
+                    self.focus(g, &n.name)?;
+                }
                 send(pad(LB, true));
                 send(pad(LB, false));
             }
@@ -2012,17 +2018,27 @@ impl Smoke {
                 if let Some(r) = &mut g.run {
                     r.hero.save.sheet.level = 9;
                     r.hero.save.gold = 640;
-                    for n in [1, 3, 5, 21, 22] {
+                    // (Some of it learned, old and new, and two points left.)
+                    r.hero.save.learned.clear();
+                    for n in [1, 3, 39, 41, 35, 21] {
                         r.hero.learn(n);
                     }
+                    r.hero.save.skills.slots = [1, 7, 3, 6];
+                    r.hero.dress();
                     let some = r.hero.save.pack.split_off(6);
                     r.hero.save.stash.extend(some);
                     r.hero.save.ways = vec![(1, 7)];
                 }
                 g.act(super::Do::Go(Screen::Tree));
             }
-            23 | 24 => self.press(g, DOWN),
-            25 => self.shot("tree"),
+            23 => self.press(g, DOWN),
+            24 => self.shot("tree"),
+            25 => {
+                // (Chosen and seen in the same picture.)
+                let new = g.ui.names.iter().position(|n| n == "Lit at Both Ends");
+                g.ui.focus = new.unwrap_or(0);
+                self.shot("tree_node");
+            }
             26..=33 if n.is_multiple_of(2) => {
                 g.act(super::Do::Go(Screen::Stone {
                     tab: (n - 26) / 2,

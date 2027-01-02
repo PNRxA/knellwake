@@ -10,7 +10,7 @@ use godot::prelude::*;
 use knell_protocol::{
     Act as Does, EnemyId, EventState, HeroAct, Item, PlayerId, ServerMsg, ZoneKind,
 };
-use knell_sim::{Burden, Content, FindKind, Hero, Mirror, Out, Strike, V2, attack_def};
+use knell_sim::{Burden, Content, FindKind, Hero, Mirror, Out, Strike, V2, Works, attack_def};
 
 use super::poses::{self, Shown};
 use crate::logic::bag::Around;
@@ -28,6 +28,8 @@ use crate::view::{Act, Death, Id, Kind, View, moves};
 
 /// Numbers of the barrels among what rolls.
 const BARRELS: u32 = 70_000;
+/// The coffin lid, by its `id` in `hero.json`.
+const LID_ID: u8 = 5;
 
 pub fn v3(p: V2) -> Vector3 {
     Vector3::new(p.x, 0.0, p.z)
@@ -540,7 +542,14 @@ impl Stage {
                 }
             }
             Out::Works { .. } if self.own_sound > 0.0 => {}
-            Out::Works { at, how } => self.hear(sounds::of_rule(*how), 1.0, Some(v3(*at))),
+            Out::Works { at, how } => {
+                // (Caught at the last moment: one has to see that it was.)
+                if *how == Works::Cool && hero.act.skill_id() == Some(LID_ID) {
+                    let bone = view.assets.ramp.bone;
+                    view.fx.twinkle(up(*at, 1.1), 14, 0.6, bone);
+                }
+                self.hear(sounds::of_rule(*how), 1.0, Some(v3(*at)));
+            }
             Out::Evaded => self.hear("hero/dodge", 1.3, None),
             Out::Drink => self.drinks(view, hud, hero, numbers),
             Out::Dry(why) => self.refuses(hud, hero, *why),

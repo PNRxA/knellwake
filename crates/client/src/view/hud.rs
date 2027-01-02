@@ -138,6 +138,10 @@ pub struct Slot {
     pub secs: f32,
     /// What the button is called.
     pub key: String,
+    /// It does something else meanwhile: a ribbon is pulled open.
+    pub again: bool,
+    /// It counts already for something that wants several different ones in a row.
+    pub counts: bool,
 }
 
 /// A friend, or their place.
@@ -972,7 +976,12 @@ impl Hud {
         for (i, s) in self.slots.iter().enumerate() {
             let x = x0 + 26.0 * i as f32;
             let ready = s.cool <= 0.0;
-            self.plate(o, x, y, 24.0, 24.0, if ready { EDGE } else { 0x1a2038 });
+            let edge = match (s.again, ready) {
+                (true, _) => GOLD,
+                (_, true) => EDGE,
+                _ => 0x1a2038,
+            };
+            self.plate(o, x, y, 24.0, 24.0, edge);
             self.icon(
                 o,
                 s.icon,
@@ -991,6 +1000,10 @@ impl Hud {
                 let from = (x + 12.0 - wide / 2.0).round().max(x + 2.0);
                 self.fill(o, from, y + 7.0, wide.min(20.0), 11.0, col(INK, 1.0));
                 self.centred(o, Face::Small, x + 12.0, y + 16.0, &left, col(PALE, 1.0));
+            }
+            if s.counts {
+                self.fill(o, x + 8.0, y - 5.0, 8.0, 3.0, col(INK, 1.0));
+                self.fill(o, x + 9.0, y - 4.0, 6.0, 1.0, col(GOLD, 1.0));
             }
             self.centred(o, Face::Small, x + 12.0, y + 32.0, &s.key, col(DIM, 1.0));
         }

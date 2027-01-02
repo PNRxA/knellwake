@@ -256,7 +256,11 @@ impl Ui {
     }
 
     /// The same among these things, of which some are changed by left and right.
-    fn leads_to((all, slid): (&[Rect2], &[usize]), focus: usize, go: (i32, i32)) -> usize {
+    pub(super) fn leads_to(
+        (all, slid): (&[Rect2], &[usize]),
+        focus: usize,
+        go: (i32, i32),
+    ) -> usize {
         let Some(from) = all.get(focus).copied() else {
             return 0;
         };

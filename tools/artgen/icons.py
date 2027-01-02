@@ -215,6 +215,33 @@ def f(a): [(paint(a,(x>o)&(x<o+5.2)&(y>3+d)&(y<13+d),'U2'),paint(a,(x>o)&(x<o+2)
 thing('mud_boots',f)
 def f(a): [(paint(a,(x>o)&(x<o+5.2)&(y>3+d)&(y<13+d),'M3'),paint(a,(x>o+.4)&(x<o+2)&(y>3+d)&(y<13+d),'M5'),paint(a,(x>o)&(x<o+8.6)&(y>=11.4+d)&(y<15.6+d)&(x-o<4+1.4*(y-10.4-d)),'M3'),paint(a,(x>o+4.6)&(x<o+8.4)&(np.abs(y-12.9-d)<.45),'M5'),paint(a,(x>o)&(x<o+8.6)&(y>=15.2+d)&(y<16.2+d),'M2'),disc(a,o+2.6,4.2+d,2.6,'M4'),disc(a,o+2.1,3.7+d,1.1,'M5'),paint(a,(x>o)&(x<o+5.2)&(np.abs(y-10-d)<.6),'A3')) for o,d in ((9,-1.2),(2,2))]
 thing('greaves',f)
+# the five newer skills in the tree: two each, and two for whoever mixes old and new
+def lid(a,cx,cy,h,c='U3',d='U2',e='U4'):
+    u=(y-cy)/h; w=np.where(u<-.22,.30+.52*(u+.5)/.28*.5+.02,.56-.33*(u+.22)/.72)*h*.56; m=(np.abs(u)<.5)&(np.abs(x-cx)<w); paint(a,m,d); paint(a,m&(x<cx),c); paint(a,m&(np.abs(x-cx)>w-1.),e); return m
+def f(a): lid(a,10,10,16.6); [line(a,10+s*.4,4,10+s*1.2,16.4,.4,'K1') for s in (-4,4)]; [disc(a,10+s*4.3,q,.95,'M5') for s in (-1,1) for q in (6.6,)]; [disc(a,10+s*2.6,15.6,.85,'M4') for s in (-1,1)]; paint(a,(np.abs(x-10)<.9)&(y>4.6)&(y<13.6),'M4'); paint(a,(np.abs(y-7.4)<.9)&(np.abs(x-10)<2.8),'M4')
+node('good_oak',f)
+def f(a): lid(a,7.4,11,15.); [line(a,13.4+p*1.6,8.6+q*1.6,13.4+p*5.,8.6+q*5.,.75,c) for p,q,c in ((1,-.15,'A6'),(.75,-.95,'A5'),(.75,.75,'A5'),(-.1,-1.25,'A4'))]; disc(a,12.9,8.8,1.6,'WW')
+node('last_knock',f)
+def f(a): disc(a,7.6,7.6,6.2,'N2'); [ring(a,7.6,7.6,q,.42,'M4') for q in (5.9,3.7)]; disc(a,7.6,7.6,1.7,'R4'); line(a,8,12.6,17.4,12.6,1.5,'N2'); line(a,8,11.6,17.4,11.6,.45,'M4'); paint(a,(x>2)&(x<18.4)&(y>15)&(y<18.4),'A3'); paint(a,(x>2)&(x<18.4)&(y>15)&(y<16),'A5'); [paint(a,(np.abs(x-4.5-3*i)<.5)&(y>16)&(y<18.4-(i%2)),'K1') for i in range(5)]
+node('widows_yard',f)
+def f(a): [(paint(a,np.abs(np.hypot((x-10-s*4.2)/4.,(y-6.2)/3.)-.84)<.26,'N2'),paint(a,np.abs(np.hypot((x-10-s*4.2)/4.,(y-6.2)/3.)-.98)<.11,'M4')) for s in (-1,1)]; disc(a,10,6.8,1.9,'R4'); line(a,9,8,5,17,1.3,'N2'); line(a,11,8,13.6,15.4,1.3,'N2'); paint(a,(np.abs(x-14)<1.6)&(y>11.4)&(y<14.2),'A5'); [line(a,14,15,q,18.4,.6,'A5') for q in (11.8,14,16.2)]
+node('pulled_bow',f)
+def f(a): c=6.4+.9*np.sin(x*.8); m=(x>1.6)&(x<18.4)&(y>c-3)&(y<c+8.6+.7*np.sin(x*1.3)); paint(a,m,'B4'); paint(a,m&(np.sin(x*.8)>.45),'B5'); paint(a,m&(np.sin(x*.8)<-.6),'B3'); paint(a,m&(np.abs(y-c-6.2)<.5),'R4'); [disc(a,q,3.8,1.2,'A4') for q in (3,10,17)]
+node('wide_linen',f)
+def f(a): [(line(a,cx,3.4,cx-s*3.,15.6,2.5,'B4'),line(a,cx-s*.9,3.6,cx-s*3.4,15.,.8,'B5'),line(a,cx+s*1.3,4.6,cx-s*1.4,15.6,.6,'B3'),disc(a,cx,3.6,2.,'B3')) for cx,s in ((6.2,-1),(13.8,1))]; drop(a,10,17.6,'L2',1.05); paint(a,(np.abs(x-9.7)<.4)&(y>15.6)&(y<17.6),'L3')
+node('both_corners',f)
+def f(a): dish(a,10,11.4,7.4,5.4); sword(a,5.6,11.6,1.8,2.4,1.1); line(a,10.4,11,10.4,6.8,1.5,'B4'); line(a,9.8,11,9.8,6.8,.5,'B5'); flame(a,10.4,7.,5.6,2.4); line(a,14.4,11,17.2,3.4,1.1,'U3'); disc(a,17.3,3.2,1.5,'M5')
+node('mixed_company',f)
+def f(a): [(paint(a,np.hypot((x-cx)/4.1,(y-cy)/2.9)<1,'M3'),paint(a,np.hypot((x-cx)/4.1,(y-cy+.5)/2.3)<1,'M5'),paint(a,np.hypot((x-cx)/2.5,(y-cy+.3)/1.3)<1,c)) for cx,cy,c in ((5.3,5.2,'R4'),(14.7,5.2,'S4'),(5.3,14.4,'A4'),(14.7,14.4,'L2'))]
+node('four_courses',f)
+def f(a): paint(a,(np.abs(x-10)<3.5)&(y>7)&(y<17.4),'B4'); paint(a,(x>6.5)&(x<8.8)&(y>7)&(y<17.4),'B5'); paint(a,(x>12)&(x<13.5)&(y>7)&(y<17.4),'B3'); [(paint(a,(np.abs(x-q)<.9)&(y>7)&(y<r),'B5'),disc(a,q,r,1.1,'B5')) for q,r in ((6.2,12.4),(13.6,10.6),(10.2,14.2))]; paint(a,np.hypot((x-10)/7.2,(y-17.4)/1.8)<1,'B3'); flame(a,10,7.6,6.6,3.)
+node('tallow_to_spare',f)
+def f(a): [(line(a,cx,16.6,cx,9.6,1.7,'B4'),line(a,cx-.7,16.6,cx-.7,9.6,.5,'B5'),paint(a,np.hypot((x-cx)/3.,(y-17.2)/1.2)<1,'U3'),flame(a,cx,9.,7.4,2.9)) for cx in (4.2,15.8)]; [disc(a,q,10.4+.9*np.sin((q-4)/12*3.1416)*2,.9,c) for q,c in ((7.4,'A5'),(10,'A6'),(12.6,'A5'))]
+node('both_ends',f)
+def f(a): [(paint(a,(np.abs(x-cx)<r)&(np.abs(y-cy)<r),'M4'),paint(a,(x-cx>-r)&(x-cx<r)&(y-cy>-r)&(y-cy<-r*.2),'M5'),paint(a,(x-cx>r*.35)&(x-cx<r)&(np.abs(y-cy)<r),'M3')) for cx,cy,r in ((6,13.4,3.3),(13.4,14.2,2.7),(10.6,7.4,2.8),(4.4,6.2,1.5),(16.2,6.8,1.6),(15,2.8,1.))]
+node('coarse_salt',f)
+def f(a): paint(a,np.hypot((x-6.2)/3.2,(y-13.)/5.)<1,'U3'); paint(a,np.hypot((x-5.4)/1.6,(y-11.6)/3.2)<1,'U4'); paint(a,np.hypot((x-6)/2.6,(y-17.6)/1.5)<1,'U2'); paint(a,np.hypot((x-13)/3.,(y-7.4)/4.6)<1,'U3'); paint(a,np.hypot((x-12.3)/1.4,(y-6.2)/2.9)<1,'U4'); paint(a,np.hypot((x-13)/2.4,(y-11.8)/1.4)<1,'U2'); [disc(a,q,r,.85,'M5') for q,r in ((11,15.4),(14.4,16.6),(17.4,14.2),(2.4,5.6),(5.2,3.4),(7.6,6.2),(17.6,3.2))]
+node('sowers_walk',f)
 # the flask of broth, 22x28: a round belly in a net of cord, a cork; `flask`: the broth in it, `flask_dark`: empty
 # ---------------------------------------------------------------- the skills one can choose: a lid, a shroud, a candle, salt, a ribbon
 a=new(); m=(np.abs(x-10)<np.where(y<7,2.6+.75*(y-2),6.6-.33*(y-7)))&(y>2)&(y<18.4); paint(a,m,'U2'); paint(a,m&(x<8.4),'U3'); paint(a,m&(np.abs(np.abs(x-10)-np.where(y<7,1.7+.75*(y-2),5.7-.33*(y-7)))<.55),'U4'); paint(a,(np.abs(x-10)<.95)&(y>5)&(y<14.6),'M4'); paint(a,(np.abs(y-8)<.95)&(np.abs(x-10)<3.1),'M4'); paint(a,(np.abs(x-9.6)<.4)&(y>5)&(y<14.6),'M5'); I['lid']=outline(a)
@@ -230,7 +257,7 @@ def flask(full):
     c='U4' if full else 'N2'; paint(a,belly&(r>7.6)&(X_<11),c); paint(a,neck&(X_<10),c); paint(a,(np.abs(X_-11)<4)&(np.abs(Y_-10.2)<1),'R4' if full else 'N2'); paint(a,(np.abs(X_-11)<2)&(Y_>1.6)&(Y_<5.4),'M4' if full else 'N2'); paint(a,(np.abs(X_-10)<.9)&(Y_>1.6)&(Y_<5),'M5' if full else 'N3')
     return outline(a)
 I['flask']=flask(True); I['flask_dark']=flask(False)
-W=256; at=np.zeros((256,W,4),np.uint8); J={}; X0=1;Y0=1;h=0
+W=256; at=np.zeros((288,W,4),np.uint8); J={}; X0=1;Y0=1;h=0
 for n,a in I.items():
     if X0+a.shape[1]+1>W: X0=1;Y0+=h+1;h=0
     at[Y0:Y0+a.shape[0],X0:X0+a.shape[1]]=a; J[n]=[X0,Y0,a.shape[1],a.shape[0]]; X0+=a.shape[1]+1; h=max(h,a.shape[0])

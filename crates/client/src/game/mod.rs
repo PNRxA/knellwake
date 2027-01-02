@@ -2310,7 +2310,10 @@ impl Game {
             cool: 0.0,
             secs: 0.0,
             key: key_of(Action::Attack),
+            again: false,
+            counts: false,
         }];
+        let counts = h.in_a_row();
         for (i, a) in skills::BUTTONS.into_iter().enumerate() {
             let whole = h.kit.skills[i].cooldown * (1.0 - h.stats.haste);
             // (With a second charge it can be used although it still recovers.)
@@ -2328,6 +2331,8 @@ impl Game {
                     0.0
                 },
                 key: key_of(a),
+                again: h.unties(i),
+                counts: counts[i],
             });
         }
         slots.push(Slot {
@@ -2335,6 +2340,8 @@ impl Game {
             cool: (h.dodge_in / h.kit.dodge.cooldown).clamp(0.0, 1.0),
             secs: h.dodge_in.max(0.0),
             key: key_of(Action::Dodge),
+            again: false,
+            counts: false,
         });
         hud.slots = slots;
         hud.mates = Stage::mates(m);

@@ -3,7 +3,7 @@
 
 use godot::prelude::*;
 use knell_protocol::{Cast, EnemyId, PlayerId};
-use knell_sim::{AttackDef, Content, Hero, Mirror, Strike, V2};
+use knell_sim::{AttackDef, Content, Hero, LINKED, Mirror, Strike, V2, linked};
 
 use super::stage::{Bolt, Stage, burn, up, v3, yaw};
 use crate::view::View;
@@ -194,6 +194,9 @@ impl Stage {
                 self.shines(view, id, s.pos, s.def.near);
             }
         }
+        if let Some((a, b)) = hero.linked() {
+            view.fx.fire_between(v3(a), v3(b));
+        }
         if hero.guards()
             && let Some(id) = self.me
             && let Some(f) = view.figure(id)
@@ -290,9 +293,10 @@ impl Stage {
         let mut marks = vec![at];
         let secs = f32::from(cast.secs) / 10.0;
         if let Some(s) = d.own.stands.filter(|s| s.many > 1) {
-            marks = (0..cast.many)
+            let many = cast.many & !LINKED;
+            marks = (0..many)
                 .map(|i| {
-                    let a = f32::from(i) * std::f32::consts::TAU / f32::from(cast.many.max(1));
+                    let a = f32::from(i) * std::f32::consts::TAU / f32::from(many.max(1));
                     at + V2::from_angle(dir.angle() + a) * s.apart
                 })
                 .collect();
@@ -306,11 +310,21 @@ impl Stage {
         if d.key == "hallowed_ground" && d.own.row <= 1 && d.own.later <= 0.0 {
             view.fx.nova_of_friend(v3(at), size, d.windup);
         }
-        self.theirs.retain(|x| {
-            // (A ribbon that goes on, a candle set anew: there is only one of each.)
-            let one = d.own.ribbon.is_some() || d.own.stands.is_some();
-            !(one && x.by == by && x.cast.skill == cast.skill)
-        });
+        // (A ribbon that goes on, a candle set anew: there is only one of each, or this one and the last.)
+        let one = d.own.ribbon.is_some() || d.own.stands.is_some();
+        let mut stay = usize::from(d.own.stands.is_some() && cast.many & LINKED != 0);
+        let mut i = self.theirs.len();
+        while i > 0 {
+            i -= 1;
+            let x = &self.theirs[i];
+            if one && x.by == by && x.cast.skill == cast.skill {
+                if stay == 0 {
+                    self.theirs.remove(i);
+                } else {
+                    stay -= 1;
+                }
+            }
+        }
         let whole = if d.own.again > 0.0 { d.active } else { secs };
         self.theirs.push(Theirs {
             by,
@@ -338,6 +352,8 @@ impl Stage {
         still: bool,
     ) {
         let mut all = std::mem::take(&mut self.theirs);
+        // (Two sets of candles of one friend have numbers of their own.)
+        let mut sets: Vec<PlayerId> = Vec::new();
         all.retain_mut(|x| {
             let Some(d) = known(c, &x.cast).cloned() else {
                 return false;
@@ -395,8 +411,10 @@ impl Stage {
             }
             if let Some(s) = own.stands {
                 let left = 1.0 - since / x.secs.max(0.1);
+                let set = sets.iter().filter(|b| **b == x.by).count() as u32;
+                sets.push(x.by);
                 for (i, p) in x.marks.iter().enumerate() {
-                    let id = THEIRS + u32::from(x.by.0) * 10 + i as u32;
+                    let id = THEIRS + u32::from(x.by.0) * 10 + set.min(1) * 5 + i as u32;
                     let sleeps = s.every <= 0.0;
                     view.fx.grave_candle(id, v3(*p), left, s.many > 1, sleeps);
                 }
@@ -431,6 +449,20 @@ impl Stage {
             }
             false
         });
+        for by in sets
+            .iter()
+            .enumerate()
+            .filter(|(i, b)| sets[..*i].contains(b))
+        {
+            let theirs = all.iter().filter(|x| x.by == *by.1 && x.t > x.wait);
+            let theirs = theirs.filter(|x| x.cast.many & LINKED != 0);
+            let places = theirs
+                .enumerate()
+                .flat_map(|(i, x)| x.marks.iter().map(move |p| (i as u32, *p)));
+            if let Some((a, b)) = linked(places) {
+                view.fx.fire_between(v3(a), v3(b));
+            }
+        }
         self.theirs = all;
     }
 

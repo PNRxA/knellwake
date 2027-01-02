@@ -112,6 +112,15 @@ pub struct Change {
     /// What the wounds of that ground are multiplied with.
     #[serde(default = "one")]
     pub burns: f32,
+    /// What goes on while one walks: at least at this part of one's speed.
+    #[serde(default)]
+    pub walk: f32,
+    /// Two of what stands there can stand at once, and whoever is between them is wounded for so much, again and again.
+    #[serde(default)]
+    pub links: f32,
+    /// A ribbon bursts when its button is pressed again, and this part of the time it had left comes off its wait.
+    #[serde(default)]
+    pub unties: f32,
 }
 
 fn one() -> f32 {
@@ -138,6 +147,12 @@ pub struct Rule {
     /// Only below this part of health.
     #[serde(default = "one")]
     pub below: f32,
+    /// Of `catches`: only if the lid had not been up for longer than so many seconds.
+    #[serde(default)]
+    pub early: f32,
+    /// Only when so many different ones of `of` have come one after the other, none twice. Then it begins anew.
+    #[serde(default)]
+    pub turns: u8,
     #[serde(rename = "do")]
     pub does: Vec<Do>,
 }
@@ -145,6 +160,8 @@ pub struct Rule {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize)]
 #[serde(rename_all = "snake_case")]
 pub enum On {
+    /// The button of a skill is pressed, and it can be used.
+    Begins,
     /// A blow falls, whether it hits or not. At the place where it falls.
     Falls,
     /// It hits somebody. At that place, once for each of them.
@@ -157,6 +174,8 @@ pub enum On {
     Evades,
     Pours,
     Hurt,
+    /// A lid has caught something.
+    Catches,
 }
 
 /// What a rule does, at the place where its cause was. Damage is a part of the weapon's power. None
@@ -273,7 +292,7 @@ impl Change {
         a.windup *= self.time;
         a.recover *= self.time;
         a.stagger *= self.stagger;
-        a.own.change(self.damage, self.size, self.stagger);
+        a.own.change(self);
         let k = self.size;
         match &mut a.strike {
             Strike::Arc { reach, .. } => *reach *= k,
@@ -324,6 +343,58 @@ pub fn open_nodes<'a>(c: &'a Content, learned: &'a [u8]) -> impl Iterator<Item =
             && (n.after.is_empty() || n.after.iter().any(|a| learned.contains(a)))
     };
     c.growth.tree.iter().filter(next)
+}
+
+/// The skills these effects are about, by id. (Not those that are about everything.)
+fn about(c: &Content, effects: &[Effect]) -> Vec<u8> {
+    let of = |e: &Effect| match e {
+        Effect::Kit(k) => k.of.clone(),
+        Effect::When(r) => r.of.clone(),
+        Effect::Stat { .. } => Vec::new(),
+    };
+    let names: Vec<String> = effects.iter().flat_map(of).collect();
+    let skill = |n: &String| c.hero.pool.iter().find(|s| s.key() == n);
+    // (Something else of it always works.)
+    let all: Option<Vec<u8>> = names.iter().map(|n| Some(skill(n)?.id)).collect();
+    let mut all = all.unwrap_or_default();
+    all.sort_unstable();
+    all.dedup();
+    all
+}
+
+/// Why something does nothing just now.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Idle {
+    /// This skill is in no slot.
+    Skill(u8),
+    /// One skill brings back another, and there is none of the one kind or of the other.
+    Partner,
+}
+
+/// Whether what these effects are about is in no slot.
+pub fn idle(c: &Content, save: &crate::save::Save, effects: &[Effect]) -> Option<Idle> {
+    let there = |of: &[String]| {
+        let all = c
+            .hero
+            .pool
+            .iter()
+            .filter(|s| of.iter().any(|o| o == s.key()));
+        all.into_iter().any(|s| save.skills.slots.contains(&s.id))
+    };
+    let about = about(c, effects);
+    if let Some(first) = about.first()
+        && !about.iter().any(|s| save.skills.slots.contains(s))
+    {
+        return Some(Idle::Skill(*first));
+    }
+    let works = |e: &Effect| match e {
+        Effect::When(r) if !r.of.is_empty() => r.does.iter().any(|d| match d {
+            Do::Cool { of, .. } if !of.is_empty() => there(&r.of) && there(of),
+            _ => true,
+        }),
+        _ => true,
+    };
+    (!effects.is_empty() && !effects.iter().any(works)).then_some(Idle::Partner)
 }
 
 /// How many points a level gives in all.
