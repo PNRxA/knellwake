@@ -97,15 +97,17 @@ def main(listed, takes, out):
     gain = -16.0 - float(re.findall(r"I:\s+(-?[\d.]+) LUFS", first)[-1])
     print(f"{at:.1f} s; as a whole {gain:+.1f} dB")
     mix.append(f"[mix]volume={gain}dB,alimiter=limit=0.8:level=disabled:attack=3:release=80,aresample={RATE}[a]")
-    mix.append(f"[0:v]fade=in:d=0.5,fade=out:st={at - 0.9}:d=0.9[v]")
-    # Twice, so that the whole film stays below 50 MB and the lively cuts get most of it.
+    # The sound by itself: together with the second pass ffmpeg waited for itself for ever.
+    subprocess.run(["ffmpeg", "-v", "error", "-y", *args, "-filter_complex", ";".join(mix), "-map", "[a]", "-t", f"{at:.5f}", tmp / "sound.wav"], check=True)
+    # The picture twice, so that the whole film stays below 50 MB and the lively cuts get most of it.
     rate = min(7000, int(47e6 * 8 / at / 1000) - 192)
-    film = ["-c:v", "libx264", "-preset", "slow", "-b:v", f"{rate}k", "-maxrate", f"{rate * 2}k", "-bufsize", f"{rate * 4}k",
-        "-profile:v", "high", "-pix_fmt", "yuv420p", "-passlogfile", tmp / "pass"]
-    for n in (1, 2):
-        to = ["-an", "-f", "null", "-"] if n == 1 else ["-map", "[a]", "-c:a", "aac", "-b:a", "192k", "-map_metadata", "-1", "-movflags", "+faststart", out]
-        graph = mix[-1] if n == 1 else ";".join(mix)
-        subprocess.run(["ffmpeg", "-v", "error", "-y", *args, "-filter_complex", graph, "-map", "[v]", *film, "-pass", str(n), *to], check=True)
+    film = ["-an", "-vf", f"fps={FPS},fade=in:d=0.5,fade=out:st={at - 0.9}:d=0.9", "-c:v", "libx264", "-preset", "slow", "-b:v", f"{rate}k",
+        "-maxrate", f"{rate * 2}k", "-bufsize", f"{rate * 4}k", "-profile:v", "high", "-pix_fmt", "yuv420p", "-passlogfile", tmp / "pass",
+        "-fps_mode", "passthrough"]
+    for n, to in [(1, ["-f", "null", "-"]), (2, [tmp / "film.mp4"])]:
+        subprocess.run(["ffmpeg", "-v", "error", "-y", *args[:6], *film, "-pass", str(n), *to], check=True)
+    subprocess.run(["ffmpeg", "-v", "error", "-y", "-i", tmp / "film.mp4", "-i", tmp / "sound.wav", "-c:v", "copy", "-c:a", "aac", "-b:a", "192k",
+        "-map_metadata", "-1", "-movflags", "+faststart", out], check=True)
 
 
 main(*sys.argv[1:])
