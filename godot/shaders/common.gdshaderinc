@@ -12,6 +12,11 @@ const float CP = 0.768375;
 // wherever somebody stands in front of him (class 1, sub 127).
 const float THROUGH = 6.0;
 const vec3 SUN = vec3(-0.62, 0.62, 0.42);     // the drawing light: every figure is modelled from the top left
+// Whether lamps and the moon fall on the side of a thing that really looks at them. All faces of our meshes run against the clock: the engine takes
+// them for backs and turns their NORMAL over before fragment() sees it, so that a wall is lit from behind. On the maps of act 1
+// (`OUTWARD` in view/area.rs) `facing` puts that right; the others were painted with it as it was, and stay so.
+global uniform bool outward;
+vec3 facing(vec3 turned, vec3 n, mat4 view) { return normalize(outward ? mat3(view) * n : turned); }
 // What lies in a mirror: the figure as the eye sees it, turned over at its feet and laid onto the floor. (True optics would show the soles of its
 // boots; nobody would know themselves.) z = where the figure stands
 vec3 mirrored(vec3 w, float z) {

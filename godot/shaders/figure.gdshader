@@ -53,5 +53,5 @@ void fragment() {
 	if (flip > 0.5) { fg = 0.0; l = clamp(dot(n, normalize(SUN)) > 0.30 ? 3.9 + 0.4 * bias : 2.3 + 0.4 * bias, 1.0, 5.0); }      // two flat tones, resolve lays the water over them
 	if (flash > 0.45) { r = flash_ramp; l = 4.0; fg = 2.0; }
 	if (ghost) fg = 4.0;
-	NORMAL = normalize(NORMAL); ROUGHNESS = 1.0; ALBEDO = pack(cls, sub, r, l, fg);
+	NORMAL = facing(NORMAL, n, VIEW_MATRIX); ROUGHNESS = 1.0; ALBEDO = pack(cls, sub, r, l, fg);
 }

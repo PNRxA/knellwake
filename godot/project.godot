@@ -16,6 +16,13 @@ window/size/viewport_width=1280
 window/size/viewport_height=720
 window/stretch/mode="disabled"
 
+[shader_globals]
+
+outward={
+"type": "bool",
+"value": false
+}
+
 [rendering]
 
 renderer/rendering_method="forward_plus"

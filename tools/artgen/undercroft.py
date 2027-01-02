@@ -422,14 +422,12 @@ def strew(A_,at,place,put):              # within a few steps of the ways, and n
     print(n,'things beside the ways')
 LOOK=dict(moon_tint=[.74,.98,.90],fog_color=[.060,.085,.075],shaft_color=[.030,.050,.050])
 WAY=.45; FLOOR,MOON=.1,0.; BEAMS=[dict(x=24.3,z=12.4,n=1,w=3.4,h=3.6,kind='cloud'),dict(x=172.3,z=16.6,n=1,w=3.2,h=3.4,kind='cloud'),dict(x=110.4,z=101.,n=1,w=3.0,h=4.6,kind='cloud')]; CLOUDS=3; FLOOD=.24; HOUSES=[]
-def lit(name):                           # the other way round: the engine turns the normal of a face over that runs against the clock, and then lamplight falls on its back. In the open hardly anybody sees that; down here there is no other light
-    f=D+f'mesh/{name}.kmsh'; b=open(f,'rb').read(); n=int.from_bytes(b[4:8],'little'); h=json.loads(b[8:8+n]); k='<u2' if h['nv']<65536 else '<u4'; z=h['ni']*int(k[2]); F=np.frombuffer(b[-z:],k).reshape(-1,3); open(f,'wb').write(b[:-z]+F[:,::-1].astype(k).tobytes())
 if __name__=='__main__':
     import sys
     pick=lambda n:len(sys.argv)<2 or any(a in n for a in sys.argv[1:])
     for n,b in MESHES.items():
-        if pick(n): x=b(); x.m.save(False if n.startswith(FREE) else 50) if isinstance(x,Stretch) else x.save(False); lit(n)
+        if pick(n): x=b(); x.m.save(False if n.startswith(FREE) else 50) if isinstance(x,Stretch) else x.save(False)
     for n,b in THINGS.items():
-        if pick(n): m=Model(n); m.skinned=False; b(m); m.save(False); lit(n)
+        if pick(n): m=Model(n); m.skinned=False; b(m); m.save(False)
     for n,b in BEAMS_.items():
-        if pick(n): b().save(); [lit(f'{n}_{k}') for k in 'wrs']
+        if pick(n): b().save()

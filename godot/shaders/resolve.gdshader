@@ -24,7 +24,7 @@ uniform float dim = 0.0;        // 1 while a great spell burns: everything it do
 uniform float tick = 0.0;       // counts 12ths of a second
 uniform float roofed = 0.0;      // with day: under a roof the shade is brown and warm, dust hangs in it
 uniform float dawn = 0.0;       // with day: light from a pale sky, open water shows that sky
-uniform float sky_ramp = 0.0; uniform vec2 skin_ramps = vec2(-5.0); uniform bool masked = false; uniform sampler2D mirror : filter_nearest, repeat_disable;   // one texel per 16 px tile: something may be mirrored here
+uniform float ink_ramp = -5.0; uniform float sky_ramp = 0.0; uniform vec2 skin_ramps = vec2(-5.0); uniform bool masked = false; uniform sampler2D mirror : filter_nearest, repeat_disable;   // one texel per 16 px tile: something may be mirrored here
 uniform vec2 org;               // world pixel in the corner of the picture: patterns stick to the world, not to the glass
 uniform bool reflections = true;
 uniform bool shafts = true;
@@ -105,6 +105,7 @@ vec3 shade(ivec2 p, vec2 vs, mat4 ip, mat4 iv, out vec3 wp, out float cls, out f
 	if (day > 0.5) for (int i = 0; i < 7; i++) k[i] *= i == 6 || i == 3 ? 0.0 : (i == 2 ? 0.8 : (dawn > 0.5 || roofed > 0.5 ? 1.0 : 0.5));
 	ivec2 wpix = p + ivec2(org); float cut = ground ? bayer(wpix) * 0.24 + 0.38 : 0.5; int st = 0, kind = 0;
 	for (int i = 1; i < 7; i++) { int q = clamp(int(floor(k[i] + cut)), 0, i == 2 ? 4 : 3); if (q > st) { st = q; kind = i; } }
+	if (outward && cls == 13.0 && ramp == ink_ramp) st = 0;      // the dark behind an arch or a broken wall is no wall: no lamp is seen on it
 	rc++; float mo = moon > 0.0 ? window(wp) * open_ * moon * (ground ? 1.0 : clamp(dot(wn, moon_dir) * 1.4 + 0.75, 0.0, 1.0)) : 0.0; bool moonlit = mo > 0.5;
 	if (day > 0.5) {
 		float lv_in = lv; bool by = false; bool leaf = cls > 22.5; if (leaf) moonlit = moon > 0.5; bool pool = wet > 1.5 || glass;

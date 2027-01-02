@@ -7,7 +7,9 @@ use std::rc::Rc;
 
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
 use godot::classes::multi_mesh::TransformFormat;
-use godot::classes::{MeshInstance3D, MultiMesh, MultiMeshInstance3D, Node3D, ShaderMaterial};
+use godot::classes::{
+    MeshInstance3D, MultiMesh, MultiMeshInstance3D, Node3D, RenderingServer, ShaderMaterial,
+};
 use godot::obj::NewAlloc;
 use godot::prelude::*;
 use serde::Deserialize;
@@ -51,6 +53,18 @@ pub struct Weather {
 }
 /// mesh, x, z, yaw in degrees, scale x y z, height that can hide a figure (0 = never fades)
 type Place = (String, f32, f32, f32, f32, f32, f32, f32);
+
+/// The maps of act 1: there lamps and the moon fall on the side of a thing that looks at them (`outward` in `common.gdshaderinc`).
+const OUTWARD: [&str; 8] = [
+    "lych_lane",
+    "gatehouse",
+    "almonry",
+    "graveyard",
+    "cloister",
+    "scriptorium",
+    "undercroft",
+    "high_table",
+];
 
 /// A gateway that is part of the picture: how far from its middle the leaves of a door hang in it.
 fn gateway(mesh: &str) -> Option<f32> {
@@ -699,6 +713,8 @@ impl Area {
         ] {
             resolve.set_shader_parameter(k, &v(x));
         }
+        RenderingServer::singleton()
+            .global_shader_parameter_set("outward", &OUTWARD.contains(&name).to_variant());
         resolve.set_shader_parameter("day", &desc.day.to_variant());
         let gloom = if desc.dark { 1.0f32 } else { 0.0 };
         resolve.set_shader_parameter("gloom", &gloom.to_variant());
@@ -712,6 +728,7 @@ impl Area {
         }
         resolve.set_shader_parameter("dawn", &desc.dawn.to_variant());
         resolve.set_shader_parameter("sky_ramp", &f32::from(a.ramp.sky).to_variant());
+        resolve.set_shader_parameter("ink_ramp", &f32::from(a.ramp.ink).to_variant());
         let skins = Vector2::new(f32::from(a.ramp.skin), f32::from(a.ramp.skind));
         resolve.set_shader_parameter("skin_ramps", &skins.to_variant());
         if let Some(mut sun) = stage.try_get_node_as::<Node3D>("Sun") {
@@ -1451,6 +1468,16 @@ mod tests {
             }
         }
         assert!(houses >= 5);
+    }
+
+    /// The maps of the other acts were painted with light from behind, and stay as they are.
+    #[test]
+    fn light_falls_on_the_right_side_in_act_one_and_only_there() {
+        let c = knell_sim::Content::game().unwrap();
+        for a in &c.areas {
+            let right = OUTWARD.contains(&&*a.def.key);
+            assert_eq!(right, a.def.act == 1, "{}", a.def.key);
+        }
     }
 
     #[test]

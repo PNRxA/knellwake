@@ -20,5 +20,5 @@ void fragment() {
 	if (UV.y > 0.93 - 0.20 * tooth * (0.4 + h2)) l -= 0.9;
 	if (flip > 0.5) l = inside ? 2.2 : 3.4;
 	if (flash > 0.45) { r = r_white; l = 4.0; }
-	ALBEDO = pack(cls, sub, over >= 0.0 ? over : r, l, flag); NORMAL = normalize(NORMAL);
+	ALBEDO = pack(cls, sub, over >= 0.0 ? over : r, l, flag); NORMAL = facing(NORMAL, n, VIEW_MATRIX);
 }
