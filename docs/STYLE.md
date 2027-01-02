@@ -252,6 +252,31 @@ The Sisters' Graveyard: dark grass, leaning stones, a few warm islands; field st
 
 Reduced flash in two fights there (12 s each, `render.sh pack --soft`): at most 2.3 % raw, 1.2 to 3.3 % still, 3.3 % still over 0.1 s, nowhere more than 3 changes in a second.
 
+## The High Table (`tools/artgen/hightable.py`)
+The highest hall of the act and its last: the roof has gone, the windows stand open, the ribs of the vault reach for what they held.
+- **Free walls are tables.** What the map calls a wall, 1.1 m broad and up to 18 m long, is a long table where it lies across the picture: `DEAD` has a cloth, a bowl for each and lights burnt down, `NOTHING` is bare and paler where the plates stood, short ones
+  have been turned over to hide behind (`overturned`). Some that run up the picture are tables seen from their end (`UPRIGHT`), the others broken walls. One table is two or three pieces of two sorts.
+- **`hall`** is a stretch of the great wall: bays with what is in them (`trace`, a window with some of its tracery; `open`; `feast`, the supper painted on the wall, its faces scratched out; `hearth`; `server`; `rack`, everything washed up and put away), a shaft between two bays, and on it
+  what is left of its ribs (`rib`). Where the solid behind it is less than 6.4 m deep stand the lower walls of the Cloister, to the south a railing (`low_`), at the sides `side_`, in the steps what fell out of the vault.
+- **The keeper's place**: the door under a window like a plate with seven bowls of glass, four of them left; to both sides of it the high table with places for six: five have sat down, one has put its head on the table, one holds its bowl up for more, one chair is free. It is seen whole at the
+  upper end of the court; in its middle, where one fights, there is only floor: nothing is strewn there (`strew`). The leaves of the way out hang in that door; `Area::ways` knows by the mesh's name that it needs no piers of its own.
+- **`plates`** in the recipe of the ground (`plate` in `view/painter.rs`): rounds of worn stones, rings about a middle, with a hollow for each of seven bowls. They took the place of the perfect rosettes here; no other map has them. Where a stone is missing one sees the floor below.
+- Floors: slabs in uneven fields where rooms were (`HALLS`), cobbles in the yards, grass and earth wherever nobody walks (`patched`).
+- The part of the map decides which sorts of wall there are (`Round.north`). What is lower than 0.62 m throws no shadow here, either.
+- Which clouds there are is chosen (`CLOUDS`): the moon stands over the keeper's court and not where the packs wait, as every stroke lights up a pale floor in the moon. `MOON` and `FLOOR` are lower than in the Cloister for the same reason.
+
+| far | before: draws; triangles | now: draws; triangles |
+| --- | --- | --- |
+| 102,19, the keeper's wall | 50 + 17; 137 000 + 106 000 | 48 + 16; 74 000 + 34 000 |
+| 118,106, the long table laid for the dead | 69 + 39; 169 000 + 226 000 | 70 + 36; 73 000 + 54 000 |
+| 54,104, the kitchen and the bare table | 80 + 44; 170 000 + 335 000 | 69 + 27; 74 000 + 28 000 |
+| 22,149, the scullery | 70 + 28; 100 000 + 126 000 | 67 + 29; 81 000 + 51 000 |
+| mean of 132 places all over the map | 67 + 30; 129 000 + 162 000 | 67 + 26; 72 000 + 40 000 |
+| the dearest of them | 319 000 + 428 000 triangles | 92 000 + 65 000 |
+
+Reduced flash, the keeper's whole fight (24 s, `render.sh boss --area=high_table --at=102,28 --camera=far --soft`): at most 4.9 % raw, 4.3 % still, 7.1 % still over 0.1 s. Two packs there (12 s each, `render.sh pack --soft`): 4.9 % raw, 4.7 % still; still over 0.1 s
+8.3 %, and 11.5 % in two pictures of one of them, when a bowl is poured out (before: 12.3 % in four). Nowhere more than 3 changes in a second.
+
 ## Things that break (`tools/artgen/breakprops.py`, `view/breaks.rs`)
 What stands is one mesh below 1.45 m; struck, it leans; broken, one flat mesh lies in its place until the place begins anew, and 5 to 14 bits fly for a second or two (`Fx::toss`, never more than 110 in the air).
 Wood, clay, straw and cloth look whole; stones that will not hold have a crack. A jar of oil has a flame at its mouth. Everything within 9 m broken at once, far view, draw calls before, in that moment, afterwards:
