@@ -219,7 +219,7 @@ The world carries it out and tells everybody (`ServerMsg::Step`), so that it is 
 | --- | --- | --- | --- |
 | Level at the end | 12 (bots, four maps) | about 25 after act 3; 40 is the highest and is reached in the harder tiers | 50 |
 | Experience | each level 32 % more than the last: far too steep for this length | a table, 14 to 18 minutes for each level, set from what the main way gives; side stories are about a sixth of it | goes on |
-| Tree | 24 nodes, full at 25 | the same 24, one a level, so the **last one comes with the Tidewife**; act 1 fills 8, act 2 16. From 26 on each level gives **mastery** instead, 1 % of one of three things of one's choice; it stays when the second layer comes | second layer of 24, act 4 |
+| Tree | 24 nodes, full at 25 | the same 24, one a level, so the **last one comes with the Tidewife**; act 1 fills 8, act 2 16. (**36 by now**, for the newer skills: one chooses, and all are full at 37; this row has to be thought over before act 3.) From 26 on each level gives **mastery** instead, 1 % of one of three things of one's choice; it stays when the second layer comes | second layer of 24, act 4 |
 | Relics | 14 | 24: eight for each act that fit its lesson, two of them given for certain by mini-bosses; five more only from the second tier on | five to eight an act |
 | Kinds of things | as in `loot.json` | act 1 relics; act 2 **charms** (one slot, small rules of fire and wind); act 3 **sets of two** (mirrored pieces) | act 4 grown affixes, 5 glazes, 6 blessings, 7 the cups |
 | Tiers | the next opens after the last area | opens at the end of act 3. Enemies then have level 25, 32, 38, 44 **everywhere**, not the level of the act on top, so that all three acts are worth going to, in any order | see below |
