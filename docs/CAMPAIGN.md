@@ -251,6 +251,6 @@ with characters saved by this release, kept in the repository.
 
 | Act | Enemies to make | Mini-bosses | People |
 | --- | --- | --- | --- |
-| 1 | `novice` `delver` `scrivener` `thurifer` `chorister` | `the_heap` `choirmaster` | `tamsin` `osk` `penny` (mule) `maud` `novice_free` `dog` `grey_cloak` |
+| 1 | `novice` `delver` `scrivener` `thurifer` `chorister` | `the_heap` `choirmaster` | `tamsin` `osk` `penny` (mule) `maud` `novice_free` `dog` `grey_cloak` `wat` `ghost` `dead_monk` |
 | 2 | `drover` `strawbeast` `windfall` `toper` `weathercock` | `the_reeve` `mother_rook` (and `nest_tree`) | `jory` `villager` (three) `hungry_dead` |
 | 3 | `salt_saint` `oarsman` `buoyman` `wrackman` | `harbourmaster` `eel_father` | `fenn` `fisher` (two) |

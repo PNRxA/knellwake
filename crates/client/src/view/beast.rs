@@ -228,7 +228,7 @@ impl Beast {
             | Kind::TheHeap
             | Kind::Choirmaster
             | Kind::Candle
-            | Kind::NoviceFree => Self::choir_parts(kind)?,
+            | Kind::NoviceFree(_) => Self::choir_parts(kind)?,
             _ => Self::salt_parts(kind)?,
         };
         let at = vec![None; parts.len()];
@@ -275,7 +275,7 @@ impl Beast {
                     1.35
                 }
             }
-            Kind::Novice | Kind::NoviceFree => 0.95,
+            Kind::Novice | Kind::NoviceFree(_) => 0.95,
             Kind::Delver => 1.0,
             Kind::Thurifer | Kind::Chorister => 0.8,
             Kind::TheHeap => 1.5,
@@ -414,7 +414,7 @@ impl Beast {
             Kind::ToperHome => self.toper(n, true),
             Kind::Scarecrow => self.waits(n),
             Kind::NineRooks => self.nine(n),
-            Kind::Novice | Kind::NoviceFree => self.novice(n),
+            Kind::Novice | Kind::NoviceFree(_) => self.novice(n),
             Kind::Delver => self.delver(n),
             Kind::OpenGrave => self.grave(n),
             Kind::Scrivener => self.scrivener(n),
@@ -1607,7 +1607,7 @@ impl Beast {
 mod tests {
     use super::*;
 
-    const ALL: [Kind; 47] = [
+    const ALL: [Kind; 48] = [
         Kind::Children,
         Kind::SaltSaint,
         Kind::Oarsman,
@@ -1627,7 +1627,8 @@ mod tests {
         Kind::Windfall,
         Kind::Toper,
         Kind::ToperHome,
-        Kind::NoviceFree,
+        Kind::NoviceFree(0),
+        Kind::NoviceFree(6),
         Kind::Novice,
         Kind::Delver,
         Kind::OpenGrave,

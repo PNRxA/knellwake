@@ -2006,12 +2006,7 @@ impl Stage {
                     }
                     // (Somebody without a figure of their own is a hooded traveller.)
                     // (The novices at home are the ones that were freed.)
-                    let who = if p.who.starts_with("novice_") {
-                        "novice_free"
-                    } else {
-                        &p.who
-                    };
-                    let kind = Kind::by_name(who).unwrap_or(Kind::Warden(Outfit::plain(3)));
+                    let kind = Kind::by_name(&p.who).unwrap_or(Kind::Warden(Outfit::plain(3)));
                     let id = view.spawn(kind, v3(p.at), p.yaw.to_radians());
                     self.people
                         .insert(p.who.clone(), (id, p.at, p.yaw.to_radians()));
