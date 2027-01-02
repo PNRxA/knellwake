@@ -30,6 +30,7 @@ def lay_out(A,geo,name,place,lights,wicks,extra):
         if mesh in CRACKED and name!='graveyard': mesh='br_'+mesh
         if name=='scriptorium': import stacks; mesh=stacks.SWAP.get(mesh,mesh)      # (what has been put there for breaking is made by hand, too)
         if name=='graveyard': import graves; mesh=graves.breaking(q['mesh'],mesh)
+        if name=='undercroft': import undercroft; mesh=undercroft.BREAKS.get(mesh,mesh)
         out.append([mesh,x,z,yaw,s,q['breaks']])
         if q['breaks']=='candles':
             if mesh.startswith('br_'): lights.append(dict(p=[x,1.0,round(z+.15,2)],r=2.2,s=2.4,k=1,cast=0,flick=1))
@@ -40,6 +41,7 @@ def lay_out(A,geo,name,place,lights,wicks,extra):
     # what is only strewn makes room for them (never what somebody has put there: that is why it is asked for by name)
     new=[(p[1],p[2]) for p in out if p[0].startswith('br_') and p[0][3:] not in CRACKED]; GO={'tuft','stones','gravelight','offering','ribbons','thorn_low','pilgrim_pack','camp','crock_broken','ox_bones','habit_heap','fallen_cross','broken_cart','chalk_ring','bowls_tied','skull_heap','book_drift','lectern_down','angel_down','wall_stub','garden_plot','fallen_tree','table_laid','sheaf_wet','bones','drum'}; BIG={'tuft':.45,'stones':.6,'gravelight':.4,'offering':.4,'ribbons':.7,'thorn_low':.3}
     if name=='high_table': GO|={'ht_scree','oh_bowls','oh_bowls_b','ht_napkin','cl_footing','cl_arch_down','gr_bones','ht_heap'}; BIG.update(ht_scree=.6,ht_heap=.9)      # (what they have become there: hightable.py)
+    if name=='undercroft': GO|={'oh_bowls','oh_bowls_b','gr_bones','uc_heap','uc_skulls','uc_root','uc_root_b','uc_shards','uc_wax','uc_keystone'}; BIG.update(uc_heap=.9)      # (undercroft.py)
     hit=[p for p in place if p[0] in GO and any(np.hypot(p[1]-x,p[2]-z)<BIG.get(p[0],1.15) for x,z in new)]
     for p in hit:
         place.remove(p)

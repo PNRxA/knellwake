@@ -60,7 +60,12 @@ BOOKS=dict(
  statue='0e0b0c 221b1c 352c2b 4b403c 675a52 86776b ab9c8b d6c9b2',
  wood='0c0809 170f0f 271818 3b2521 54372b 75503a 9a7152 c49a72',bark='0c0809 181110 271b19 3b2b26 554037 74594a 957864 bfa387',earth='0c0809 150e0e 211716 32241f 4a382e 6a5342 8c715a b39a7c',leather='0c0809 1a0f0d 2c1713 43211a 603123 824631 a66446 cf9a72',
  stone='0e0b0c 1b1516 2b2323 40363 5a4c46 77675d 98877a bcae9e'.replace('40363 ','403633 '),wall='0e0b0c 161112 221b1c 332a2a 4a3e3b 65564f 84736a a89a8d',plumcloth='140c12 24151f 3a2232 543247 70485e 8f657a b08c9a d3b9bf')
-for file,over in (('ramps',{}),('ramps_day',DAY),('ramps_dawn',DAWN),('ramps_books',BOOKS)):
+# under the abbey: wet stone that has never seen the sky. Its shade is the black of a pond, its light the colour of tallow
+CELLAR=dict(
+ stone='0a0e0e 141b19 1f2825 2d3731 414a3f 5d6152 817f6a ada588',statue='0a0e0e 1c2421 2b342f 3f4840 5b6051 7c7a65 a39b80 d3c7a2',wall='0a0e0e 0f1514 18201d 242d29 353f37 4d5547 6c6c5a 918b73',dust='1c2421 232c28 333c36 4b5347 6a6d5b 8f8a73 b6ac8e dccfab',
+ earth='0b0d0c 120f0e 1d1714 2c231d 40342a 5c4a3a 7e6850 a58c6c',wood='0c0908 180e0d 2a1715 42231f 5f3229 824a38 a66f50 cc9f7a',bark='0b0d0c 14110f 211a16 32271f 48392c 63503d 867055 ae9676',
+ bone='0c0d0c 29261f 48433a 74694f a8977a d8c89f f5ebcb ffffff',moss='0a0f0d 11201a 1c3127 2d4636 47603f 687a49 909a5c b9b77a',water='060a0c 0a1113 101b1d 182729 263c3c 40605a 72918a b0c9b4')
+for file,over in (('ramps',{}),('ramps_day',DAY),('ramps_dawn',DAWN),('ramps_books',BOOKS),('ramps_cellar',CELLAR)):
     im=np.zeros((128,8,3),np.uint8)
     for i,n in enumerate(ramps): im[i]=hexs(over[n]) if n in over else base[n]
     Image.fromarray(im).save(D+f'tex/{file}.kpng','PNG')

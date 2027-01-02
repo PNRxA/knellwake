@@ -6,7 +6,7 @@ tools/artgen/halls.py), no wall and no post of it may stand further in than wher
 import json,os,subprocess,sys
 import numpy as np
 from scipy import ndimage as nd
-HERE=os.path.dirname(os.path.abspath(__file__)); G=HERE+"/../../godot/"; Q=.1; WIDE=1.6; TWICE=("graveyard","high_table")      # (these are looked at from both sides)
+HERE=os.path.dirname(os.path.abspath(__file__)); G=HERE+"/../../godot/"; Q=.1; WIDE=1.6; TWICE=("graveyard","high_table","undercroft")      # (these are looked at from both sides)
 def inside(p,x,z):
     r=np.zeros(np.shape(x),bool)
     for (ax,az),(bx,bz) in zip(p,p[1:]+p[:1]):
@@ -17,7 +17,7 @@ def covers(s,x,z): return bool(inside(s["poly"],np.array(x),np.array(z))) if "po
 def shift(s,x,z): return {"poly":[[a+x,b+z] for a,b in s["poly"]]} if "poly" in s else {"wall":[s["wall"][0]+x,s["wall"][1]+z,s["wall"][2]+x,s["wall"][3]+z,s["wall"][4]]}
 def graves(d):                     # everything that stands there, houses and tombs, too: but for what is stepped over, and what hangs
     homes=[[f"{n}_w",x,z,yaw,side,1,1] for n,x,z,yaw,side in d["homes"]]
-    return homes+[p for p in d["place"] if p[0].startswith(("gr_","cl_","ht_")) and not p[0].startswith(("ht_heap","gr_scrub","gr_spire","gr_fresh","gr_rail","gr_pit","gr_heap","cl_heap","cl_scree","cl_arch_down","cl_footing","cl_sandals","cl_bench"))]
+    return homes+[p for p in d["place"] if p[0].startswith(("gr_","cl_","ht_","uc_")) and not p[0].startswith(("ht_heap","gr_scrub","gr_spire","gr_fresh","gr_rail","gr_pit","gr_heap","cl_heap","cl_scree","cl_arch_down","cl_footing","cl_sandals","cl_bench","uc_heap","uc_skulls","uc_root","uc_shards","uc_wax","uc_keystone"))]
 def unseen(name,room):             # the other way round: wherever feet are stopped, something has to stand there that shows it
     d=json.load(open(G+f"assets/gen/area/{name}/area.json")); geo=json.load(open(G+f"data/{name}.json")); tall={}; P=[]; bad=[]
     for m,x,z,yaw,sx,sy,sz,*_ in d["place"]+[[f"{n}_{k}",x,z,yaw,side,1,1] for n,x,z,yaw,side in d["homes"] for k in "wr"]:      # (a roof hides what lies behind it, 1.44 m for each metre of height: nobody sees an edge there)
@@ -93,7 +93,8 @@ def look(name):
     for i,s in enumerate(nd.find_objects(parts)):
         if i+1!=home and big[i]*Q*Q>.5 and (d0[s][parts[s]==i+1]>.45).any(): bad.append(f"cut off: {X0+(s[1].start+s[1].stop)/2*Q:.1f}, {Z0+(s[0].start+s[0].stop)/2*Q:.1f}, {big[i]*Q*Q:.0f} square metres")
     bad+=[f"twins: {a[0]} at {a[1]:.0f}, {a[2]:.0f} and {b[1]:.0f}, {b[2]:.0f}" for i,a in enumerate(homes) for b in homes[:i] if a[0]==b[0] and abs(a[1]-b[1])<24 and abs(a[2]-b[2])<20]
-    bad+=walls_within(name,lambda x,z:at(d1,x,z))
+    f_=f.copy(); [cut(f_,[w[:2],w[2:4]],w[4],lambda x,z:line(w,x,z)<0) for w in [e["door"] for e in geo.get("exits",[]) if e.get("door")]]; d2=nd.distance_transform_edt(f_)*Q      # (a door to another map stops one, too: what stands in it is its frame)
+    bad+=walls_within(name,lambda x,z:at(d2,x,z))
     if name in TWICE: bad+=unseen(name,lambda x,z:at(d1,x,z))
     print(f"{name}: {len(homes)} houses in {len(plots)} plots;",f"{len(bad)} faults" if bad else "every gap is wide enough, or shut"); [print("  ",b) for b in bad]; return not bad
-if __name__=="__main__": sys.exit(0 if all([look(n) for n in sys.argv[1:] or ("lych_lane","almonry","gatehouse","cloister","scriptorium","graveyard","high_table")]) else 1)
+if __name__=="__main__": sys.exit(0 if all([look(n) for n in sys.argv[1:] or ("lych_lane","almonry","gatehouse","cloister","scriptorium","graveyard","high_table","undercroft")]) else 1)
