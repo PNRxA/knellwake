@@ -36,6 +36,9 @@ cut() {
 }
 end() { for p in "${PIDS[@]:-}"; do [ -n "$p" ] && pkill -KILL -s "$p" 2>/dev/null; done; rm -rf "$T"; }
 trap end EXIT INT TERM
+# No run knows a server but those that are told to (ONLINE=1: by hand only, .github/workflows/online.yml): a released game has the address
+# of the real one built in, and that is somebody else's machine. This address is a port where nobody listens, and it goes before any other.
+case ${ONLINE:+$WHAT} in together|trade|story) ;; *) export LILYPAD_SERVER=127.0.0.1:9 ;; esac
 [ -n "$OUT" ] && [ "$WHAT" != area ] && OUT=$(realpath -m "$OUT") && mkdir -p "$OUT"
 # The warden of an older version takes the place of a new one.
 old() { [ -z "${2:-}" ] || { mkdir -p "$1/characters" && cp "$2" "$1/characters/warden-1.json"; } || { echo "no $2"; exit 1; }; }

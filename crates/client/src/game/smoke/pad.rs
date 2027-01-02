@@ -313,8 +313,9 @@ impl Smoke {
         let Some(mut x) = self.pads.take() else {
             return;
         };
-        if !std::mem::replace(&mut self.by_hand, true) && g.server().is_none() {
-            // (A port where nobody listens.)
+        if !std::mem::replace(&mut self.by_hand, true) {
+            // (A port where nobody listens, whatever address was built in: a released game knows the real server, and that is somebody
+            // else's machine.)
             g.settings.lilypad = "127.0.0.1:9".into();
         }
         let how = self.pad_step(g, &mut x);
