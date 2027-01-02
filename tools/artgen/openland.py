@@ -21,6 +21,8 @@ WALLED=dict(
  undercroft=dict(north=['vault_wall','vault_wall','vault_wall_b','vault_wall','vault_wall_c'],south='vault_low',side='vault_side',low='vault_low',high=2.8),
  high_table=dict(north=['far_wall'],south='parapet',side='sidewall',low='ruin',high=3.4))
 # what the same word means there: boards among the books, red tiles where one cooks
+# More moon in the dark parts of the Almonry, but nowhere within 14 m of a pack: there a pale floor would flash with every stroke.
+RENTS=[(173,151),(151,149),(189,119),(133,143),(181,101),(181,39),(117,149),(86,10),(165,135),(29,149),(7,55),(141,127),(149,8),(12,79),(165,95),(93,143),(125,101),(67,143),(61,119),(149,79),(61,45),(117,63),(125,7),(37,77),(77,63),(45,31),(117,31),(61,79),(76,23),(187,71),(157,39),(37,9),(29,47),(87,39),(37,126),(109,111),(51,63),(29,95),(13,39),(85,111)]
 FLOOR=dict(scriptorium=dict(flagstone='plank'),almonry=dict(flagstone='tile'))
 SWAP=dict(scriptorium=dict(column='oak_post',lantern='candle_stand'),undercroft=dict(column='vault_pillar'),almonry=dict(column='oak_post'))
 def inner_wall(name,x0,z0,x1,z1,t):       # a wall that stands free on such a map: (mesh, x, z, yaw, sx, sy, sz, height) ...
@@ -334,6 +336,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
         x,z=X0+r.uniform(2,WX-2),Z0+r.uniform(0,WZ-6)
         if any((x-w['x'])**2+((z-w['z'])*1.2)**2<11.5**2 for w in wins): continue
         big=r.random()<(.75 if name=='high_table' else .35); wins.append(dict(x=round(x,2),z=round(z,2),n=int(r.integers(2,5)),w=round(r.uniform(2.0,3.2) if big else r.uniform(1.2,1.9),2),h=round(r.uniform(6,9.5) if big else r.uniform(3.6,6.2),2),kind='cloud'))
+    if name=='almonry': wins+=[dict(x=x,z=z,n=3,w=2.7,h=7.2,kind='cloud') for x,z in RENTS]
     for q in place:
         if q[0] in('tree','tree_b') and walkm(q[1],q[2])>-3: wins.append(dict(x=round(q[1]+2.0,2),z=round(q[2]+.2,2),n=1,w=4.6,h=4.4,kind='leaves'))
     print(len(plots),'burying places',lit,'lights on the way',len(crows),'flocks',len(wins),'rents')
@@ -346,6 +349,7 @@ def build(A,geo,name,walk,at,sd,X0,Z0,WX,WZ,place,lights,put,cluster):
     wild=not indoors or name=='scriptorium'
     if wild:                 # the night has its grass and flowers too (painter/wild.rs); in a town between walls there is less of it
         import json; from kit import D,RAMP; C=json.load(open(D+'sprites.json')); g['wild']=dict(cells={k:C[k] for k in 'rowan birch bush berry grass tall reed fern heather thistle flower leaf stub apple'.split()},dry=RAMP['wheat'],leaf=RAMP['must'],pale=RAMP['bone'],much=dict(almonry=.7,cloister=.8).get(name,1.),joints=dict(high_table=5.,graveyard=5.).get(name,1.),pages=C['page'] if name=='scriptorium' else [])
+    if name=='almonry': g['pale']=1.      # its floors are paler than in the lane: most of its windows are dark
     if stone: stone.swap(place); stone.strew(A,walkm,place,put); [put(*q) for q in stone.LEFT]; g['worn']=stone.worn(A,geo); g['pale']=stone.FLOOR; g['open']=stone.MOON; g['seed']=getattr(stone,'CLOUDS',g['seed'])
     if name=='high_table': [cluster(x,z,n,.10,raised=y,r=r_) for x,z,y,n,r_ in stone.LIT]
     if name=='undercroft': homes+=[list(b) for b in stone.OVER]; stone.lights(place,cluster,lights.append); g['flood']=stone.FLOOD; A['look']=stone.LOOK
