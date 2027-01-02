@@ -685,7 +685,8 @@ impl Mirror {
                 snap: *e,
                 friend: c.foe(e.kind).is_some_and(|d| d.friend),
                 aloft: false,
-                comes: e.act == Act::Rise,
+                // (What only grows there can be struck at once, as in the world: `Foe::come`.)
+                comes: e.act == Act::Rise && !c.foe(e.kind).is_some_and(|d| d.thing),
                 grazes: c
                     .foe(e.kind)
                     .is_some_and(|d| d.thing && d.last.is_some() || d.startles.is_some()),

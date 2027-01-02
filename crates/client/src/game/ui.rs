@@ -182,6 +182,11 @@ impl Ui {
         !self.hand
     }
 
+    /// To another thing of this picture that may not have been drawn yet: this press does not count for it as well.
+    pub fn leads_on(&mut self, to: usize) {
+        (self.focus, self.accept) = (to, false);
+    }
+
     /// How many things that can have the focus there are so far.
     pub fn spots(&self) -> usize {
         self.rects.len()

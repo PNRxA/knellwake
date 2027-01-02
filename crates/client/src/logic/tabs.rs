@@ -95,18 +95,23 @@ fn steps(b: Button) -> bool {
 pub fn pressed(b: &Buttons, k: &Bindings, at: At, last: Tab) -> Option<To> {
     let hits = |a| b.hits(k, a);
     let (window, start, back) = (hits(Action::Bag), hits(Action::Menu), goes_back(b));
+    // (The cross moves about in a tab, whatever else it is bound to. Only on the open map there is nothing for it to do.)
+    let leads = |a, free: bool| {
+        let own = [false, true].into_iter().filter_map(|pad| k.of(a, pad));
+        own.into_iter().any(|x| b.was(x) && (free || !steps(x)))
+    };
     match at {
         At::World if start => Some(To::Start),
         At::World if window => Some(To::Tab(last)),
         At::World if hits(Action::Map) => Some(To::Tab(Tab::Map)),
         At::Window { tab, part: true } if back => Some(To::Tab(tab)),
-        At::Window { .. } if back || window => Some(To::World),
+        At::Window { .. } if back => Some(To::World),
         At::Window { tab, part } => {
-            // (The cross moves about in a tab. Only on the open map there is nothing for it to do.)
             let free = tab == Tab::Map && !part;
-            let own = |pad| k.of(Action::Map, pad).filter(|x| b.was(*x));
-            let map = [false, true].into_iter().filter_map(own);
-            if map.into_iter().any(|x| free || !steps(x)) {
+            if leads(Action::Bag, free) {
+                return Some(To::World);
+            }
+            if leads(Action::Map, free) {
                 return Some(if tab == Tab::Map {
                     To::World
                 } else {
@@ -121,7 +126,7 @@ pub fn pressed(b: &Buttons, k: &Bindings, at: At, last: Tab) -> Option<To> {
         }
         // (Escape is both; back is for the menu itself to say.)
         At::Start if start && !back => Some(To::World),
-        At::Start if window => Some(To::Tab(last)),
+        At::Start if leads(Action::Bag, false) => Some(To::Tab(last)),
         _ => None,
     }
 }
@@ -282,6 +287,27 @@ mod tests {
         h.k.set(Action::Map, Button::Pad(5));
         h.at = on(Tab::Bag);
         assert_eq!(h.press(Button::Pad(5), 2), on(Tab::Map));
+    }
+
+    /// Whoever opens the window with the cross can still move about in it, and B leads out.
+    #[test]
+    fn a_window_on_the_cross_is_not_closed_by_moving_about() {
+        for (x, back) in [
+            (UP, B),
+            (Button::Key(key::DOWN), Button::Key(key::ESCAPE)),
+            (Button::Pad(13), START),
+        ] {
+            let mut h = Hand::new();
+            h.k.set(Action::Bag, x);
+            assert_eq!(h.press(x, 2), on(Tab::Bag));
+            for tab in Tab::ALL.into_iter().filter(|t| *t != Tab::Map) {
+                h.at = on(tab);
+                assert_eq!(h.press(x, 2), on(tab), "{x:?}");
+            }
+            assert_ne!(h.press(back, 2), on(Tab::Friends));
+            h.at = At::Start;
+            assert_eq!(h.press(x, 2), At::Start, "and in the short menu");
+        }
     }
 
     #[test]

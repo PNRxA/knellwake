@@ -125,7 +125,7 @@ pub fn screen(
             (*slot, *shown) = (i, (*id).max(1));
             // (On to what could be in it.)
             if p.ui.leads() {
-                p.ui.focus = SLOTS + place(c, *shown);
+                p.ui.leads_on(SLOTS + place(c, *shown));
             }
             p.ui.sounds.push("ui/move");
         }
@@ -200,7 +200,7 @@ pub fn screen(
             } else if slots[*slot] == s.id {
                 if p.ui.leads() {
                     let way = hero.save.way_of(c, s.id);
-                    p.ui.focus = SLOTS + c.hero.pool.len() + usize::from(way);
+                    p.ui.leads_on(SLOTS + c.hero.pool.len() + usize::from(way));
                 }
                 p.ui.sounds.push("ui/move");
             } else {

@@ -34,12 +34,13 @@ impl Figure {
             self.pose.offsets.truncate(self.spec.posture.len());
             self.bends_to_drink();
         }
+        let seen = on && self.visible && !self.tucked;
         if let Some(h) = self.held.iter_mut().find(|h| h.bone == Bone::HandL)
-            && h.node.is_visible() != (on && self.visible)
+            && h.node.is_visible() != seen
         {
-            h.node.set_visible(on && self.visible);
+            h.node.set_visible(seen);
             if let Some(g) = &mut h.through {
-                g.set_visible(on && self.visible);
+                g.set_visible(seen);
             }
         }
     }

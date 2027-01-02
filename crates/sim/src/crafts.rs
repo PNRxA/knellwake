@@ -266,6 +266,10 @@ impl Hero {
         if let Some(r) = own.ribbon
             && let Some((enemy, pos)) = self.meant(def.range[1] + 1.0, m)
         {
+            // (There is only one: what the last one has kept is not lost.)
+            if let Some(old) = self.ribbon.take() {
+                self.ribbon_bursts(&old, m, out);
+            }
             self.ribbon = Some(Ribbon {
                 slot,
                 enemy,
@@ -606,7 +610,9 @@ impl Hero {
             self.face += turn(self.face, b.dir.angle()) * 0.35;
         }
         let since = b.since - def.windup;
-        if own.again > 0.0 && since > 0.0 {
+        // (Not while it recovers: nothing of it strikes any more.)
+        let goes_on = since > 0.0 && since < def.active;
+        if own.again > 0.0 && goes_on {
             let tick = (since / own.again) as u32;
             if tick > b.tick {
                 b.tick = tick;
@@ -616,7 +622,7 @@ impl Hero {
                 out.push(Out::Again { slot, at, dir });
             }
         }
-        if let Some([every, ahead]) = own.trail.filter(|_| since > 0.0) {
+        if let Some([every, ahead]) = own.trail.filter(|_| goes_on) {
             let n = (since / every) as u32 + 1;
             if n > b.left_behind {
                 b.left_behind = n;

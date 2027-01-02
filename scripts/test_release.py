@@ -23,6 +23,7 @@ REPO = Path(__file__).resolve().parent.parent
 FILES = ("Cargo.toml", "Cargo.lock", "godot/project.godot", "godot/export_presets.cfg",
          "crates/protocol/src/lib.rs") + tuple(
              f"crates/{c}/Cargo.toml" for c in ("client", "protocol", "server", "sim"))
+NOBODY = "127.0.0.1:9"  # a port where no Lilypad server listens
 # A GitHub in the file $FAKE_GH: releases (newest first), tags, what breaks. Notes every call.
 FAKE_GH = f"""#!{sys.executable}
 import hashlib, json, os, sys
@@ -457,8 +458,35 @@ class Workflows(unittest.TestCase):
             self.assertEqual(r.stderr, "")
             self.assertEqual(r.stdout.splitlines(), [f"{file}:{lines[0]}"])
         self.assertNotIn("LILYPAD", self.FILES["ci.yml"].read_text())
-        gets = [s["name"] for s in self.jobs["build"]["steps"] if "LILYPAD_SERVER" in s.get("env", {})]
-        self.assertEqual(gets, ["Build the game"])
+        gets = {s["name"]: s["env"]["LILYPAD_SERVER"] for s in self.jobs["build"]["steps"]
+                if "LILYPAD_SERVER" in s.get("env", {})}
+        self.assertEqual(gets, {"Build the game": "${{ steps.online.outputs.address }}",
+                                "What is in the packages starts": NOBODY})
+
+    def test_only_the_online_test_meets_the_real_server(self):
+        """The owner's rule: neither CI nor a release opens a world on it or joins through it."""
+        for name in ("ci.yml", "release.yml"):
+            self.assertNotIn("ONLINE=", self.FILES[name].read_text())
+            self.assertNotIn("ONLINE:", self.FILES[name].read_text())
+        # Whatever starts the released game gets the address where nobody is.
+        for job in ("build", "macos"):
+            plays = [s for s in self.jobs[job]["steps"] if "smoke" in s.get("run", "")]
+            self.assertEqual([s["env"]["LILYPAD_SERVER"] for s in plays], [NOBODY])
+
+    def test_smoke_runs_know_no_server_but_by_hand(self):
+        """smoke.sh itself, with a game that only says which server it was told of."""
+        with tempfile.TemporaryDirectory() as tmp:
+            scripts = Path(tmp) / "scripts"
+            scripts.mkdir()
+            shutil.copy(REPO / "scripts/smoke.sh", scripts)
+            (scripts / "play.sh").write_text('#!/bin/bash\necho "told $LILYPAD_SERVER"\n')
+            (scripts / "play.sh").chmod(0o755)
+            for what in ("short", "pad", "solo", "doors"):
+                for more in ({}, {"ONLINE": "1"}):
+                    env = {**os.environ, "LILYPAD_SERVER": "real.invalid:1/key", **more}
+                    r = subprocess.run(["bash", str(scripts / "smoke.sh"), what], env=env,
+                                       text=True, capture_output=True)
+                    self.assertEqual(set(re.findall("told (.*)", r.stdout)), {NOBODY}, what)
 
 
 class Scripts(unittest.TestCase):

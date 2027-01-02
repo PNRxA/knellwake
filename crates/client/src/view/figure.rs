@@ -2442,7 +2442,7 @@ impl Figure {
                 g.set_global_transform(self.shown);
             }
         }
-        let shut = self.dead || self.burdened || !self.visible;
+        let shut = self.dead || self.burdened || self.tucked || !self.visible;
         let bowl = matches!(self.kind, Kind::Warden(_)).then(|| self.bowl());
         for (i, h) in self
             .held

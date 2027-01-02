@@ -2,8 +2,10 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use knell_protocol::{Act, ClientMsg, EnemyId};
-use knell_sim::{Branch, Content, UNSEEN, V2, v2};
+use knell_protocol::{
+    Act, Angle, AreaState, ClientMsg, EnemyId, EnemySnap, List, PlayerId, ServerMsg, Snapshot,
+};
+use knell_sim::{Branch, Content, Mirror, UNSEEN, V2, v2};
 
 mod common;
 use common::Table;
@@ -73,7 +75,8 @@ fn watch(area: u8, players: usize) -> usize {
                     d.key
                 );
                 if act == Act::Rise {
-                    assert!(!f.can_be_hit(), "{}", d.key);
+                    // (Things that grow there can be struck at once.)
+                    assert_eq!(f.can_be_hit(), d.thing, "{}", d.key);
                     // (Not those who had begun before one came near.)
                     if f.snap.since < 8 {
                         coming.insert(*id, (t.time, f.pos));
@@ -117,4 +120,51 @@ fn nobody_is_struck_before_they_are_there() {
     assert!(f.untouchable());
     f.begin(Act::Move, 0.0);
     assert!(!f.untouchable());
+}
+
+/// What grows there, a root or a heart, can be cut while it still rises: for whoever strikes, too, and not only in the world.
+#[test]
+fn what_rises_is_struck_only_if_it_is_a_thing() {
+    let c = Content::game().unwrap();
+    let mut m = Mirror::default();
+    let area = AreaState {
+        area: 1,
+        cleared: 0,
+        open: 0,
+        ways: 0,
+        boss: None,
+    };
+    let hello = ServerMsg::Welcome {
+        you: PlayerId(0),
+        at: 1000,
+        pos: v2(0.0, 0.0).into(),
+        area,
+        players: List::default(),
+        zones: List::default(),
+    };
+    m.take(&c, &hello);
+    let kinds = ["nest_root", "heartroot", "gaunt"];
+    let e = |(i, key): (usize, &&str)| EnemySnap {
+        id: EnemyId(i as u16),
+        kind: c.foes.iter().find(|d| d.key == **key).unwrap().id,
+        burden: 0,
+        pos: v2(i as f32, 0.0).into(),
+        face: Angle(0),
+        hp: 255,
+        act: Act::Rise,
+        attack: 0,
+        since: 0,
+        armour: 0,
+        lit: false,
+        elite: false,
+    };
+    let snap = Snapshot {
+        at: 1100,
+        area: 1,
+        enemies: kinds.iter().enumerate().map(e).collect(),
+        ..Default::default()
+    };
+    m.take(&c, &ServerMsg::Snapshot(snap));
+    let hit: Vec<bool> = m.foes.values().map(|f| f.can_be_hit()).collect();
+    assert_eq!(hit, [true, true, false]);
 }

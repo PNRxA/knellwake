@@ -44,4 +44,5 @@ has ended; if a Mac is still being waited for, *Cancel workflow* first. Files th
 folder are what [Lily Launcher](https://github.com/PNRxA/lily-launcher) looks for.
 
 The address of the Lilypad server is built into the released game only, by one step of `release.yml` (the repository variable
-`LILYPAD_SERVER` replaces it). Nothing is signed by a known developer; the `.app` has the "ad-hoc" signature that Apple's processors demand.
+`LILYPAD_SERVER` replaces it). No check of CI or of a release meets that server: `scripts/smoke.sh` and the step that
+starts the packages give the game an address where nobody listens (`scripts/test_release.py` looks). Only `online.yml`, started by hand, plays over it. Nothing is signed by a known developer; the `.app` has the "ad-hoc" signature that Apple's processors demand.

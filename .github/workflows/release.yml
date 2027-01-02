@@ -155,7 +155,11 @@ jobs:
           echo "ENGINE=$PWD/$G" >> "$GITHUB_ENV"
       - name: Export and pack
         run: GODOT=$ENGINE scripts/export.sh "$PLATFORM" out/native
+      # (Nothing here may meet the real online server, which the game knows by now: this address, where nobody listens, goes before the one
+      # that is built in. What two play over it is tried by hand, with online.yml.)
       - name: What is in the packages starts
+        env:
+          LILYPAD_SERVER: "127.0.0.1:9"
         run: |
           mkdir -p out/try out/user
           PY=$(command -v python3 || command -v python); DIR=out/try/knellwake-$VERSION-$PLATFORM

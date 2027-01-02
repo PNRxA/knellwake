@@ -628,7 +628,12 @@ impl Run {
                     f.begin(Act::Posed, 0.0);
                 } else if awake {
                     f.awake = true;
-                    f.come();
+                    if c.foes[def].thing {
+                        // (As when they are called: it can be cut at once.)
+                        f.begin(Act::Rise, RISE);
+                    } else {
+                        f.come();
+                    }
                 } else if s.buried {
                     f.begin(Act::Hidden, 0.0);
                 }
