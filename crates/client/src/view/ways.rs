@@ -32,8 +32,8 @@ pub struct Part {
 }
 
 /// What a door is made of. `wall` as in the data, `from`: where one stands before it, `arch`: there is a gateway
-/// in the picture already, and it needs leaves only.
-pub fn parts(wall: [f32; 5], from: [f32; 2], arch: bool) -> Vec<Part> {
+/// in the picture already, and it needs leaves only; they hang so far from its middle.
+pub fn parts(wall: [f32; 5], from: [f32; 2], arch: Option<f32>) -> Vec<Part> {
     let mid = [(wall[0] + wall[2]) / 2.0, (wall[1] + wall[3]) / 2.0];
     let (dx, dz) = (wall[2] - wall[0], wall[3] - wall[1]);
     let half = dx.hypot(dz) / 2.0;
@@ -45,7 +45,7 @@ pub fn parts(wall: [f32; 5], from: [f32; 2], arch: bool) -> Vec<Part> {
     // (Seen from behind, or from its end, a tall one would hide who stands before it.)
     let low = nz * side < 0.5;
     let post = half - 0.40;
-    let hinge = if arch { 1.92 } else { post - 0.34 };
+    let hinge = arch.unwrap_or(post - 0.34);
     let along = |d: f32| [mid[0] + ax * d, mid[1] + az * d];
     let part = |mesh, d: f32, yaw, long, swing| Part {
         mesh,
@@ -65,7 +65,7 @@ pub fn parts(wall: [f32; 5], from: [f32; 2], arch: bool) -> Vec<Part> {
             ..part("way_beam", 0.0, yaw, hinge / 2.0, 0.0)
         },
     ];
-    if !arch {
+    if arch.is_none() {
         // (Whoever looks from the south sees the piers of the one behind them only from above.)
         let pier = if nz * side < -0.5 {
             "way_pier_low"
@@ -166,7 +166,7 @@ mod tests {
                     n += 1;
                     continue;
                 };
-                for arch in [false, true] {
+                for arch in [None, Some(1.92)] {
                     let all = parts(wall, [e.at[0], e.at[1]], arch);
                     assert!(all.iter().all(|p| there(p.mesh)), "{name}");
                     // Shut there is something from one end to the other, and open it looks different.

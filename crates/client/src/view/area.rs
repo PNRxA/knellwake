@@ -2,7 +2,7 @@
 
 use super::pose::smooth;
 use super::topple::{Topple, Wall};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
 use godot::classes::geometry_instance_3d::ShadowCastingSetting;
@@ -51,6 +51,16 @@ pub struct Weather {
 }
 /// mesh, x, z, yaw in degrees, scale x y z, height that can hide a figure (0 = never fades)
 type Place = (String, f32, f32, f32, f32, f32, f32, f32);
+
+/// A gateway that is part of the picture: how far from its middle the leaves of a door hang in it.
+fn gateway(mesh: &str) -> Option<f32> {
+    match mesh {
+        "gatehouse_front" | "ht_high_m" | "uc_stair" | "uc_stair_b" => Some(1.92),
+        // (the two towers before the Cloister have moved apart)
+        "gr_gate" => Some(2.42),
+        _ => None,
+    }
+}
 #[derive(Deserialize, Clone, Debug)]
 struct Lamp {
     p: [f32; 3],
@@ -208,7 +218,7 @@ struct Thing {
     z: f32,
     h: f32,
     /// it throws no shadow: what lies on the floor of the Scriptorium or hangs high up in it, where hardly any moonlight comes,
-    /// and what is no higher than a knee among the graves and the long tables
+    /// and what is no higher than a knee among the graves, the long tables and the casks
     flat: bool,
     node: Option<Gd<MeshInstance3D>>,
     /// 0 whole .. 1 only a grid of it
@@ -227,6 +237,8 @@ impl Thing {
 }
 /// The ground goes on so far beyond the rectangle of the map: whoever stands at its edge sees farther than that.
 const BEYOND: f32 = 12.0;
+/// Candles are drawn in one call for each square of so many metres.
+const CANDLES: f32 = 40.0;
 /// metres of a square of things
 const PLOT: f32 = 8.0;
 
@@ -245,8 +257,10 @@ impl Things {
         let p = at.origin;
         // whatever is taller than somebody and broader than a post gives way, whether the map says so or not
         let top = (b.position.y + b.size.y) * at.basis.col_b().length();
-        let low = ["sc_", "gr_", "ht_"].iter().any(|k| mesh.starts_with(k));
-        let flat = low && top < 0.62 || mesh.starts_with("sc_lamp");
+        let low = ["sc_", "gr_", "ht_", "uc_"]
+            .iter()
+            .any(|k| mesh.starts_with(k));
+        let flat = low && top < 0.62 || ["sc_lamp", "uc_heap"].iter().any(|k| mesh.starts_with(k));
         let h = if p.y < 0.5 && top > 1.5 && half > 0.45 {
             h.max(top * 0.96)
         } else if h > 0.0 && p.y >= 0.5 {
@@ -795,11 +809,16 @@ impl Area {
                 .collect();
             crows.push((V3::new(*x, 0.0, *z), birds));
         }
-        for size in 0..3u8 {
-            let of: Vec<_> = desc.wicks.iter().filter(|w| w.3 == size).collect();
-            if of.is_empty() {
-                continue;
-            }
+        // (by size and by part of the map: what is far away is not drawn at all)
+        let part = |w: &(f32, f32, f32, u8, f32)| {
+            let to = |v: f32| (v / CANDLES).floor() as i32;
+            (w.3.min(2), to(w.0), to(w.2))
+        };
+        let mut lit: BTreeMap<_, Vec<_>> = BTreeMap::new();
+        for w in &desc.wicks {
+            lit.entry(part(w)).or_default().push(w);
+        }
+        for ((size, ..), of) in &lit {
             let (mut node, mut mm) = a.batch(
                 &a.mesh(&format!("candle{size}")),
                 &a.figure_material(),
@@ -807,13 +826,15 @@ impl Area {
             );
             node.set_instance_shader_parameter("sub", &120.0f32.to_variant());
             root.add_child(&node);
+            let (mut lo, mut hi) = (V3::splat(f32::MAX), V3::splat(f32::MIN));
             for (i, w) in of.iter().enumerate() {
-                mm.set_instance_transform(
-                    i as i32,
-                    Transform3D::new(Basis::IDENTITY, snap(V3::new(w.0, w.1, w.2))),
-                );
+                let p = snap(V3::new(w.0, w.1, w.2));
+                (lo, hi) = (lo.coord_min(p), hi.coord_max(p));
+                mm.set_instance_transform(i as i32, Transform3D::new(Basis::IDENTITY, p));
             }
             mm.set_visible_instance_count(of.len() as i32);
+            let size = hi - lo + V3::splat(1.6);
+            node.set_custom_aabb(Aabb::new(lo - V3::splat(0.6), size));
         }
         let [x, w, z, d] = desc.bank;
         resolve.set_shader_parameter("bank", &Vector4::new(x, w, z, d).to_variant());
@@ -937,11 +958,9 @@ impl Area {
         if self.ways.len() != all.len() {
             // (Built once, when it is known what there is.)
             for (wall, from, door) in all.iter().skip(self.ways.len()) {
-                let near = |m: &Place| {
-                    ["gatehouse_front", "ht_high_m"].contains(&&*m.0)
-                        && (m.1 - (wall[0] + wall[2]) / 2.0).hypot(m.2 - wall[1]) < 2.0
-                };
-                let arch = self.desc.place.iter().any(near);
+                let near = |m: &Place| (m.1 - (wall[0] + wall[2]) / 2.0).hypot(m.2 - wall[1]) < 2.0;
+                let mut here = self.desc.place.iter().filter(|m| near(m));
+                let arch = here.find_map(|m| gateway(&m.0));
                 let parts = parts(*wall, *from, arch);
                 let way = Way::new(&self.assets, &mut self.root, parts, *door);
                 self.ways.push(way);
