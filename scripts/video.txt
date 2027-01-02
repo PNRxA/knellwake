@@ -1,30 +1,59 @@
-music | cloister_combat | 0 | 60 | 0
-music | rowanfall_combat | 57 | 200 | 0
-still | Knellwake
-cut | mood | 1.8 | 3
-cut | gate | 17.5 | 5 | Four skills, a dodge and a bowl
-cut | gate | 73.8 | 4.8 | Pour when the bowl is full
-cut | gate | 206.6 | 5
-cut | clo | 194.2 | 4.5
-cut | scr | 138.4 | 3.8
-cut | dro | 103.6 | 3.6
-cut | orc | 102.2 | 3.8
-cut | mil | 134.5 | 4
-cut | und | 69.2 | 4.8
-cut | bel | 159.8 | 5.2
-cut | row | 177.6 | 4
-cut | roo | 117.2 | 5.8
-cut | coop | 20.6 | 5 | Join friends with a code
-cut | coop | 29 | 4.6 | Help each other up
-cut | coop | 43.8 | 5.2
-cut | barn | 197.3 | 6.2 | Out of the burning barn
-cut | new | 3.4 | 4.2 | Choose how your warden looks | 965
-cut | bag | 6.2 | 4.4 | What you wear is what you see | 950
-cut | bag | 10.7 | 4.5 | Unlimited bag and stash | 950
-cut | rules | 6.2 | 4.6 | Sell by your own rules | 965
-cut | trade | 10.4 | 5.2 | Trade anything | 965
-cut | tree | 6.9 | 3.3
-cut | travel | 6 | 4.8 | Travel between waystones | 965
-cut | mil | 170.4 | 5.2
-still | Knellwake | Out now: github.com/PNRxA/knellwake | Windows, macOS, Linux
-cut | mood | 3.4 | 4.5
+# The film of the update after 0.1.2. First its takes, each `scripts/video.sh take <name> <seconds> <the rest>` (LIMIT=260; where a take has a number, it is the same game again with other seconds):
+#   lane 126-131.5 --begin=lych_lane:2 --only=1 --cloak=1 --crowd=3
+#   gate3 5.2-11 --begin=gatehouse:1 --only=1 --cloak=1
+#   alm 25.3-31 --begin=almonry:4 --only=1 --slots=5,6,1,2 --learned=31,35 --cloak=1 --crowd=4
+#   alm2 145.4-148.5 --begin=almonry:4 --only=1 --slots=5,6,1,2 --learned=31,35 --cloak=1 --crowd=4
+#   gra 160.4-167 --begin=graveyard:5 --only=1 --slots=7,6,1,5 --learned=1 --cloak=1 --crowd=4
+#   gra3 71.8-76.6 --begin=graveyard:5 --only=1 --slots=7,6,1,5 --learned=1 --cloak=1 --crowd=4
+#   clo 130.5-136.5 --begin=cloister:6 --only=1 --slots=7,8,6,5 --cloak=1 --crowd=4
+#   scr 91-95.5,135.3-140 --begin=scriptorium:6 --only=1 --slots=8,1,6,2 --cloak=1 --crowd=4
+#   und3 29.2-32.6 --begin=undercroft:8 --only=1 --slots=9,8,7,6 --learned=39,40 --cloak=1 --crowd=4
+#   und 124.5-129.2 --begin=undercroft:8 --only=1 --slots=9,8,7,6 --learned=39,40 --cloak=1 --crowd=4
+#   hig 64-69,171.5-175,179-183 --begin=high_table:8 --only=1 --slots=9,5,1,6 --cloak=1 --crowd=4
+#   li2 55.4-59.6 --begin=cloister:7 --slots=7,8,5,1 --learned=39,40 --cloak=1 --crowd=5 --pair=1
+#   smash 36.4-41 --begin=almonry:4 --slots=5,6,1,2 --learned=31,35 --cloak=1 --crowd=4 --smash=1 --walk='78,90;72,96;78,98'
+#   orc 165.4-170 --begin=orchards:11 --slots=8,6,5,1 --crowd=4 --cloak=1
+#   skills 5.8-12.6 --begin=gatehouse:13 --show=skills --name=Ada --looks=1:2:1 --cloak=1 --gear=3:3,11:2,21:3,31:2,41:2
+#   tree2 6.4-13.6 --begin=gatehouse:13 --show=tree --name=Ada --looks=1:2:1 --cloak=1 --gear=3:3,11:2,21:3,31:2,41:2
+#   stash 6-8.6 --begin=gatehouse:13 --show=stash --name=Ada --looks=1:2:1 --cloak=1 --gear=3:3,11:2,21:3,31:2,41:2
+#   bag3 5.8-10.6 --begin=graveyard:13 --show=bag --name=Ada --looks=1:2:1 --cloak=1 --gear=3:3,11:2,21:3,31:2,41:2
+#   new 1.8-7.4 --show=new --cloak=1
+#   mood 1.6-9 --show=mood --cloak=1
+# and `scripts/video.sh friends <name> <seconds> <the rest>`:
+#   coop 6.4-9.2,12.6-17,23.8-27.2 2 --begin=graveyard:6 --only=1 --slots=7,8,6,1
+#   trade 11.3-19 2 --begin=gatehouse:8 --trade=1
+music | cloister_combat | 0 | 31 | 0
+music | undercroft_combat | 29 | 48 | 0
+music | wheelbearer | 46 | 62 | 0
+music | rowanfall_combat | 59.5 | 200 | 0 | 4
+still | Knellwake | Nobody has laid supper for the dead. | They have come to ask.
+cut | mood | 3.3 | 3
+cut | lane | 126.2 | 4.8 | Act 1 in a new look, seen from farther away
+cut | gate3 | 5.9 | 2 | A fire, a kettle, a door that holds
+cut | alm2 | 146.5 | 1.9
+cut | gra | 160.9 | 2.9 | Every blow fills your bowl
+cut | gra | 163.8 | 3 | Full? Pour it out!
+cut | und3 | 29.4 | 2.9
+cut | alm | 27.6 | 2.1 | New skill: Coffin Lid
+cut | scr | 136.9 | 2 | New skill: Winding Sheet
+cut | gra3 | 71.9 | 2.5 | New skill: Grave Candle
+cut | scr | 92.5 | 2.3 | New skill: Grave Salt
+cut | hig | 63.42 | 2.5 | New skill: Black Ribbon
+cut | skills | 6.9 | 3.8 | Nine skills, four buttons: swap them freely | 935
+cut | tree2 | 7.7 | 4.2 | A bigger tree with 36 nodes | 935
+cut | li2 | 56.1 | 3 | One of them: fire between two candles
+cut | smash | 36.8 | 2.4 | Most things break
+cut | und | 125.8 | 3.2
+cut | hig | 172.4 | 2.2 | The Wheelbearer waits at the High Table
+cut | hig | 179.1 | 3.6
+cut | orc | 165.5 | 4.2 | Act 2: the harvest of Rowanfall | 880 | -5
+cut | coop | 6.8 | 2.2 | Join friends with a code | 935
+cut | coop | 13.4 | 3.4 | Help each other up | 880 | -4
+cut | coop | 23.6 | 3.4 | Pour together and it is a feast | 880 | -4
+cut | trade | 12.4 | 3 | Trade anything | 935
+cut | new | 3.3 | 3.2 | Choose how you look | 935
+cut | bag3 | 7.8 | 2.8 | What you wear is what you see | 935
+cut | stash | 6.1 | 2.3 | Bag and stash have no end | 780
+cut | clo | 134 | 2.5
+still | Knellwake | github.com/PNRxA/knellwake | Windows, macOS, Linux
+cut | mood | 4 | 4.6

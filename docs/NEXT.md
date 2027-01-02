@@ -8,13 +8,13 @@ The list from the first play by hand (0.1.1, with a pad). Points marked done are
 What all acts share (skills, the bowl, potion, things, menus, arrow, how doors work) changes for all; act 2 stays playable to its end and its tests green. Wherever a point below says acts
 1 and 2, act 1 is meant, hunger apart.
 
-## Hunger instead of the old theme: done but for the film
+## Hunger instead of the old theme: done
 Decided by the owner, with the attack and the names, on 1 January: everywhere, as listed in `docs/HUNGER.md`. **The game stays *Knellwake* for now**: the name, the ids, file names and the launcher's entry are not touched; a new name is a question for later.
 All eight slices are done: the attack (Pouring and Feast), saved names, words, models, icons and sounds, act 3 with both its branches, the plans of acts 4 to 7, the cover, and a test (`crates/sim/tests/old_words.rs`) that reads every text file and every file name for the old words.
 Saved wardens, their steps and things go on. The plan of the ending says now where the seventh cup is (`docs/CONTENT.md`, "The ending"): the owner has not seen that yet.
 Open:
 * Somebody listens to the new sounds (`docs/AUDIO.md` says which are most in doubt).
-* The film is of 0.1.1 and shows the old attack; its captions in `scripts/video.txt` are changed already. It is recorded anew when the maps of act 1 are done.
+* The film is recorded anew (86 s; its takes and cuts are in `scripts/video.txt`, the film itself is not in the repository). Open: somebody watches and hears it.
 
 ## Faults, first: done
 1 to 5 (the pad's B, doors, gates that can't be seen, the dark before a shut gate, enemies out of nothing) are mended for act 1 and in what all acts share.
