@@ -458,3 +458,135 @@ fn a_warden_of_an_older_version_plays_on_to_the_end() {
         64,
     );
 }
+
+/// How one old warden fares and how two of them do, from the middle of the first act to the end of the second: falls of each on
+/// each map, the mean of `RUNS` worlds. `STALL=250`: they look, and change what they do, only
+/// once in so many ms, while the world goes on, as in two games on a machine that is too busy for them. `RAREST=1`: they wear what
+/// is rarest whatever its level, as the bot of the client does (`wear` in `game/smoke.rs`), and not what makes them strongest.
+#[test]
+#[ignore = "only measures"]
+fn one_old_warden_and_two_of_them() {
+    let runs = std::env::var("RUNS").ok().and_then(|n| n.parse().ok());
+    let runs: u64 = runs.unwrap_or(4);
+    let number = |k: &str| std::env::var(k).ok().and_then(|n| n.parse::<f32>().ok());
+    let (stall, rarest) = (
+        number("STALL").unwrap_or(0.0) / 1000.0,
+        number("RAREST").is_some(),
+    );
+    let c = Content::game().unwrap();
+    let save = Save::read(
+        &c,
+        &serde_json::from_str::<serde_json::Value>(OLD[0]).unwrap()["save"].to_string(),
+    )
+    .unwrap();
+    // Falls of all and seconds on each map.
+    type Fared = std::collections::BTreeMap<usize, (u32, f32)>;
+    let run = |players: usize, seed: u64| -> (f32, Vec<u32>, f32, Fared) {
+        let mut t = Table::with(c.clone(), seed);
+        t.world.begin(&save);
+        for i in 0..players {
+            t.join(["Ada", "Bryn"][i]);
+            t.players[i].hero = Hero::new(c.clone(), save.clone(), seed + i as u64);
+            let bot = &mut t.players[i].bot;
+            *bot = Bot::new(seed * 10 + i as u64);
+            bot.lapse = SKILLED;
+            bot.branch = Some(Branch::Blade);
+        }
+        let (mut all, mut before, mut done) = (Fared::new(), 0, false);
+        // How often their whole health each has lost.
+        let (mut lost, mut hurt) = (0.0, vec![0.0; players]);
+        let mut held = vec![(0.0, Input::default()); players];
+        while !done && t.time < 12_000.0 {
+            for (p, held) in t.players.iter_mut().zip(&mut held) {
+                if rarest && p.hero.at_ease(&p.mirror) {
+                    let slot = |i: &knell_protocol::Item| loot::describe(&c.loot, i).unwrap().slot;
+                    for item in std::mem::take(&mut p.bag) {
+                        let mut worn = p.hero.save.worn.iter();
+                        let worn = worn.find(|w| slot(w) == slot(&item));
+                        if worn.is_none_or(|w| (item.rarity, item.level) > (w.rarity, w.level)) {
+                            p.hero.wear(item);
+                        }
+                    }
+                }
+                if stall <= 0.0 {
+                    continue;
+                }
+                if held.0 <= t.time {
+                    let i = p.bot.think(stall, &c, &p.hero, &p.mirror);
+                    *held = (t.time + stall, i);
+                }
+                p.input = Some(held.1);
+            }
+            t.frame();
+            let p = &t.players[0];
+            let here = c.areas.iter().position(|a| a.def.id == p.mirror.area.area);
+            let falls = t.players.iter().map(|p| p.downs).sum::<u32>();
+            let one = all.entry(here.unwrap_or_default()).or_default();
+            (one.0, one.1) = (one.0 + falls - before, one.1 + trial::FRAME);
+            before = falls;
+            for (p, had) in t.players.iter().zip(&mut hurt) {
+                lost += (p.hurt - *had) / p.hero.stats.hp / players as f32;
+                *had = p.hurt;
+            }
+            let p = &t.players[0];
+            done = p.hero.save.story.contains_key("threshing_hill/cup");
+        }
+        let falls: Vec<_> = t.players.iter().map(|p| p.downs).collect();
+        println!(
+            "  {players} players, world {seed}: {:.0} s, falls {falls:?}, each lost {lost:.1} times their health, least {:?}, done {done}",
+            t.time,
+            t.players
+                .iter()
+                .map(|p| (p.least * 100.0).round())
+                .collect::<Vec<_>>()
+        );
+        (t.time, falls, lost, all)
+    };
+    let next = std::sync::atomic::AtomicU64::new(0);
+    let told = std::sync::Mutex::new(vec![]);
+    std::thread::scope(|s| {
+        for _ in 0..3 {
+            s.spawn(|| {
+                loop {
+                    let i = next.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+                    if i >= runs * 2 {
+                        return;
+                    }
+                    let players = 1 + (i % 2) as usize;
+                    let got = run(players, 100 + i / 2);
+                    told.lock().unwrap().push((players, got));
+                }
+            });
+        }
+    });
+    let told = told.into_inner().unwrap();
+    for players in [1, 2] {
+        let mine: Vec<_> = told
+            .iter()
+            .filter(|t| t.0 == players)
+            .map(|t| &t.1)
+            .collect();
+        let (n, each) = (mine.len() as f32, (mine.len() * players) as f32);
+        let falls: u32 = mine.iter().flat_map(|m| &m.1).sum();
+        let secs = mine.iter().map(|m| m.0).sum::<f32>() / n;
+        let lost = mine.iter().map(|m| m.2).sum::<f32>() / n;
+        println!(
+            "{players} players: {:.2} falls each, each lost {lost:.1} times their health, {secs:.0} s",
+            falls as f32 / each
+        );
+        for (i, a) in c.areas.iter().enumerate() {
+            let (f, s) = mine
+                .iter()
+                .filter_map(|m| m.3.get(&i))
+                .fold((0, 0.0), |x, y| (x.0 + y.0, x.1 + y.1));
+            if s > 0.0 {
+                println!(
+                    "  {}: {:.2} falls each, {:.0} s",
+                    a.def.key,
+                    f as f32 / each,
+                    s / n
+                );
+            }
+        }
+    }
+}
