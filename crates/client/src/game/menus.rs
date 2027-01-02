@@ -1109,6 +1109,15 @@ pub fn place(p: &mut Pen, x: f32, y: f32, z: Size, icon: Option<(&str, u32)>, on
     }
 }
 
+/// So much of the picture one warden takes to each side of their middle, however they turn: plated, the shoulders are the widest.
+const BODY: f32 = 30.0;
+
+/// By how much a picture that shows `half` to each side moves for a weapon whose tip is `past` from the middle of the warden.
+/// They themselves always stay whole in it.
+fn makes_room(past: f32, half: f32) -> f32 {
+    (past.abs() + 5.0 - half).clamp(0.0, (half - BODY).max(0.0)) * past.signum()
+}
+
 fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &mut Settings, out: &mut Vec<Do>) {
     let Some(hero) = f.hero else {
         out.push(Do::Play);
@@ -1141,11 +1150,10 @@ fn bag_screen(p: &mut Pen, f: &Facts, at: &mut usize, set: &mut Settings, out: &
         p.plate(x, top, fw, high, EDGE);
         // (The whole of them, from the horns to the feet.)
         let zoom = if big { 3.0 } else { 2.0 };
-        // (And the whole weapon, wherever it points: they make room for it.)
-        let room = (fw - 2.0) / zoom / 2.0 - 5.0;
+        // (And as much of the weapon as there is room for, wherever it points.)
         let past = f.point.map_or(0.0, |t| t.x - at.x);
-        let at =
-            godot::prelude::Vector2::new(at.x + (past.abs() - room).max(0.0) * past.signum(), at.y);
+        let to = at.x + makes_room(past, (fw - 2.0) / zoom / 2.0);
+        let at = godot::prelude::Vector2::new(to, at.y);
         p.picture(x + 1.0, top + 1.0, fw - 2.0, high - 2.0, at, zoom);
     }
     // worn (its name stands on its card)
@@ -1572,6 +1580,24 @@ pub mod tests {
             all.extend(mine.map(|r| of(4, r.id, 3)));
         }
         all
+    }
+
+    #[test]
+    fn the_warden_is_whole_in_the_picture_whatever_they_hold() {
+        for (w, h) in [(640.0, 360.0), (960.0, 540.0), (1920.0, 1080.0)] {
+            let zoom = if size(w, h).zoom > 1.0 { 3.0 } else { 2.0 };
+            let half = (bag_plan(w, h).figure - 2.0) / zoom / 2.0;
+            for past in -120..=120 {
+                let past = past as f32;
+                let by = makes_room(past, half);
+                assert!(by.abs() + BODY <= half, "{past} at {w}: {by}");
+                // Only towards the weapon, and only if it would not fit otherwise; then as far as they can.
+                assert!(by * past >= 0.0);
+                let whole = past.abs() + 5.0 <= half + by.abs();
+                let most = by.abs() + BODY == half;
+                assert!(if by == 0.0 { whole } else { whole || most });
+            }
+        }
     }
 
     #[test]

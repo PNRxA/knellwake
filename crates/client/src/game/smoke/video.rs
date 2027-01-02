@@ -565,7 +565,7 @@ impl Smoke {
                 return Some(1.2);
             }
             ("bag", 2..=6) => {
-                // (The long weapon last: the picture makes room for it, and the warden is half out of it.)
+                // (The long weapon last: not all of it has room in the picture.)
                 let base = [11, 21, 31, 41, 3][n - 2];
                 let all = &g.run.as_ref()?.hero.save.pack;
                 let of = all.iter().enumerate().filter(|(_, i)| i.base == base);
