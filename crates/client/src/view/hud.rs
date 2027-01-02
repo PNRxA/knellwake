@@ -161,6 +161,7 @@ pub struct Mate {
 #[derive(Clone, Debug)]
 pub struct Label {
     pub at: V3,
+    /// Several lines stand below each other, the last one at the place.
     pub text: String,
     pub color: u32,
     /// Below the text: 0 to 1.
@@ -268,6 +269,30 @@ pub struct Hud {
     t: f32,
     k: f32,
     on: bool,
+}
+
+/// From one line of a label to the next.
+const LINE: f32 = 12.0;
+
+/// Names on the same spot stand above each other, and what belongs to one of them stays together: how high the last of so many lines
+/// stands that are at most `wide` and want to be at `(x, y)`.
+fn above(taken: &mut Vec<Rect2>, (x, y): (f32, f32), wide: f32, lines: usize, below: f32) -> f32 {
+    let high = 9.0 + LINE * (lines.max(1) - 1) as f32;
+    let size = Vector2::new(wide, high + below);
+    let place = |y: f32| Rect2::new(Vector2::new(x - wide / 2.0, y - high), size);
+    let mut y = y;
+    // (Each time above another one of them, and never down again. Those that only touch are free: else it would stop at the first.)
+    for _ in 0..taken.len() {
+        let Some(t) = taken
+            .iter()
+            .find(|t| t.intersects_exclude_borders(place(y)))
+        else {
+            break;
+        };
+        y = t.position.y - below;
+    }
+    taken.push(place(y));
+    y
 }
 
 /// How much of the upper edge the small map takes, with a little air.
@@ -517,26 +542,22 @@ impl Hud {
         let mut taken: Vec<Rect2> = Vec::new();
         for l in &self.labels {
             let p = view.to_window(l.at) / self.k;
-            let (x, mut y) = (p.x.round(), p.y.round());
-            // Names on the same spot stand above each other.
-            let lw = self.width(Face::Small, &l.text) + 6.0;
-            let tall = if l.bar.is_some() { 19.0 } else { 12.0 };
-            let place =
-                |y: f32| Rect2::new(Vector2::new(x - lw / 2.0, y - 9.0), Vector2::new(lw, tall));
-            for _ in 0..6 {
-                let Some(t) = taken.iter().find(|t| t.intersects(place(y))) else {
-                    break;
-                };
-                y = t.position.y + 9.0 - tall;
+            let lines: Vec<_> = l.text.split('\n').collect();
+            let wide = |s: &&str| self.width(Face::Small, s);
+            let lw = lines.iter().map(wide).fold(0.0, f32::max) + 6.0;
+            let below = if l.bar.is_some() { 10.0 } else { 3.0 };
+            let x = p.x.round();
+            let y = above(&mut taken, (x, p.y.round()), lw, lines.len(), below);
+            for (i, text) in lines.iter().enumerate() {
+                let y = y - LINE * (lines.len() - 1 - i) as f32;
+                if l.plate {
+                    let tw = self.width(Face::Small, text) + 8.0;
+                    let left = (x - tw / 2.0).round();
+                    self.fill(&mut o, left, y - 9.0, tw, LINE, col(INK, 0.72));
+                    self.fill(&mut o, left, y + 2.0, tw, 1.0, col(l.color, 0.8));
+                }
+                self.centred(&mut o, Face::Small, x, y, text, col(light(l.color), 1.0));
             }
-            taken.push(place(y));
-            if l.plate {
-                let tw = self.width(Face::Small, &l.text) + 8.0;
-                let left = (x - tw / 2.0).round();
-                self.fill(&mut o, left, y - 9.0, tw, 12.0, col(INK, 0.72));
-                self.fill(&mut o, left, y + 2.0, tw, 1.0, col(l.color, 0.8));
-            }
-            self.centred(&mut o, Face::Small, x, y, &l.text, col(light(l.color), 1.0));
             if let Some(b) = l.bar {
                 self.fill(&mut o, x - 17.0, y + 3.0, 34.0, 4.0, col(INK, 1.0));
                 let bw = (32.0 * b.clamp(0.0, 1.0)).round();
@@ -1263,5 +1284,41 @@ mod upper_edge {
                 assert!(lines.len() < 5, "{what} at {w}: {lines:?}");
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod labels {
+    use super::*;
+
+    #[test]
+    fn what_is_said_stays_together_and_what_else_stands_there_goes_above_it() {
+        // (Wherever they want to be: the camera and the size of the letters only change how far they are from each other.)
+        for apart in 0..80 {
+            let mut taken = Vec::new();
+            let all = [(3, 3.0), (2, 3.0), (1, 10.0), (4, 3.0), (1, 3.0)];
+            for (i, (lines, below)) in all.into_iter().enumerate() {
+                let want = 300.0 - (i * apart) as f32 / 4.0;
+                let y = above(&mut taken, (100.0, want.round()), 90.0, lines, below);
+                assert!(y <= want.round(), "never down");
+                let r = taken[i];
+                assert_eq!(r.position.y, y - 9.0 - LINE * (lines - 1) as f32);
+                assert_eq!(r.end().y, y + below);
+            }
+            for (i, a) in taken.iter().enumerate() {
+                assert!(
+                    !taken[..i].iter().any(|b| b.intersects_exclude_borders(*a)),
+                    "{apart}"
+                );
+            }
+        }
+        // Who stands beside them stays where they are; and there may be many.
+        let mut taken = Vec::new();
+        above(&mut taken, (100.0, 300.0), 90.0, 3, 3.0);
+        assert_eq!(above(&mut taken, (200.0, 300.0), 90.0, 3, 3.0), 300.0);
+        for _ in 0..20 {
+            above(&mut taken, (100.0, 300.0), 90.0, 1, 3.0);
+        }
+        assert_eq!(taken.last().unwrap().end().y, 303.0 - 36.0 - 19.0 * LINE);
     }
 }

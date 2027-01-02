@@ -2431,17 +2431,14 @@ impl Game {
             let id = self.stage.person(&o.line.who);
             if o.small {
                 // In a fight: over the head, as short as it is.
-                let wide = hud.wrap(Face::Small, &o.line.text, 170.0);
-                for (i, text) in wide.iter().enumerate() {
-                    let high = 2.3 + 0.36 * (wide.len() - 1 - i) as f32;
-                    hud.labels.push(Label {
-                        at: up(o.line.at, high),
-                        text: text.clone(),
-                        color: 0xf6ecca,
-                        bar: None,
-                        plate: true,
-                    });
-                }
+                // (One label with all its lines: several, each at a height in the world, would lie on each other from afar.)
+                hud.labels.push(Label {
+                    at: up(o.line.at, 2.3),
+                    text: hud.wrap(Face::Small, &o.line.text, 170.0).join("\n"),
+                    color: 0xf6ecca,
+                    bar: None,
+                    plate: true,
+                });
             } else {
                 let key = |k: &str| {
                     Some(match k {
