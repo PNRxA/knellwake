@@ -97,7 +97,7 @@ No picture of a floor is stored. `area.json` holds a recipe (which kind of groun
 Maps with `ground` in their looks. The generator puts something on every edge of the walkable ground, and the painter does the rest.
 - Without an entry in `WALLED` the land ends in thorn, cypress and ruins (Lych Lane; the graveyard has walls of its own, `graves.py`). With one, every edge gets a wall: north high, south low, sides from above. `FLOOR` says what `flagstone` means there, `SWAP` what a thing is made of there.
 - Each place has to differ from the others **at first glance**, in light, colour and ground: Lych Lane wet mud and thorn; gatehouse the one warm room; graveyard grass, crosses, candles; almonry red tiles under halls without roofs, one great oven, empty tables; cloister grey slabs and moonlight;
-  scriptorium boards and walls of books; undercroft black, water, as far as one's own lamp (`dark`); the High Table cobbles, rounds of pale stone, the most moon.
+  scriptorium boards and walls of books; undercroft pond-black, mud, water, as far as one's own lamp (`dark`); the High Table cobbles, rounds of pale stone, the most moon.
 - **Something to remember on every screen**: along the way somebody really walks, wherever only ground would be seen, the generator lays something low (`LIE`: a fallen tree, a camp with embers, a broken cart ...), never two of a kind within 42 m. Check with stills every 12 m: `tour --stops=x:z,x:z,...`, half a second each.
 - **What one sees is solid, or low**: `the_built_area_reads_back_and_names_known_meshes` lists everything higher than 0.62 m that one could walk through, and everything solid that is invisible. Its list of exceptions only shrinks.
 - The gatehouse shows how far one is: eight candles on an iron frame, one for each finished place, and the room grows brighter with each.
@@ -276,6 +276,34 @@ The highest hall of the act and its last: the roof has gone, the windows stand o
 
 Reduced flash, the keeper's whole fight (24 s, `render.sh boss --area=high_table --at=102,28 --camera=far --soft`): at most 4.9 % raw, 4.3 % still, 7.1 % still over 0.1 s. Two packs there (12 s each, `render.sh pack --soft`): 4.9 % raw, 4.7 % still; still over 0.1 s
 8.3 %, and 11.5 % in two pictures of one of them, when a bowl is poured out (before: 12.3 % in four). Nowhere more than 3 changes in a second.
+
+## The Undercroft (`tools/artgen/undercroft.py`)
+The cellars under the abbey, where one sees only as far as one's lamp: everything worth looking at lies within a few steps of the ways. Low, broad and crooked, with the earth of the court coming in from above.
+- **`vault`** is a stretch of wall: low round arches (`wedges`) between squat half pillars that still hold the stumps of their ribs, and behind each arch what was put away there (`inside`: `skulls`, `bowls`, `casks`, `dark`, `sitter`, `brick`, `roots`, `shore`, `niche`). Over it one sees the
+  cut through the ground: earth, stones, roots. Where somebody could stand behind it there is `stub`, to the south and round the pool `kerb`, at the sides `flank`, in the steps what fell out of the vault.
+- **Free walls are what fills a cellar** (`KINDS`): `casks` on their bed, `ossuary`, bones stacked like firewood with the heads on top, `crocks` in a trough for salt, and `carcass`, a length of the vault that came down in one piece. They are seen from all sides, as most lie aslant.
+- **Pillars**: four, round and fat, strapped and propped, patched with a light in it, fallen; a part of the map has two of them. Between some, one arch of the vault is left (`span`, a pair of beams as in the Scriptorium, which gives way at a touch).
+- **Each place has one thing**: the choir behind the Choirmaster (rows of skulls, all with their mouths open, a bowl for each), one bay of the vault that still stands in the pool with candles floating round it, four tuns with a small door in them, the novices' cells with their days
+  scratched in the wall, the larder on both sides of the stair to the High Table.
+- **Its own shade**: `"palette": "ramps_cellar"` (`CELLAR` in `palette.py`): shade is the black of a pond, stone the colour of tallow. Floors are trodden mud, slabs where there were rooms (`HALLS`), cobbles here and there.
+- **Lamplight on walls**: `lit` turns the faces of these meshes over when they are written. The engine turns the normal of a face that runs against the clock, so that on the meshes of all other maps lamplight falls on the side that is turned away from it, and a wall beside a fire stays blue.
+  Those are as they were. Whoever builds a new map should do as here.
+- Nothing is strewn where one fights (`fought`). What is lower than 0.62 m throws no shadow here, either, nor do the heaps.
+- Candles are drawn by squares of 40 m now, on every map (`CANDLES` in `view/area.rs`); before, all candles of a map were drawn in every picture, 330 triangles each.
+
+| far | before: draws; triangles | now: draws; triangles |
+| --- | --- | --- |
+| 142,45, the choir | 36 + 39; 142 000 + 187 000 | 42 + 34; 70 000 + 51 000 |
+| 66,60, the nave | 28 + 38; 91 000 + 141 000 | 40 + 39; 53 000 + 46 000 |
+| 110,107, the pool | 31 + 25; 92 000 + 82 000 | 37 + 22; 44 000 + 33 000 |
+| 160,131, the wine cellar | 33 + 30; 105 000 + 93 000 | 37 + 28; 41 000 + 34 000 |
+| 24,20, the foot of the stair | 35 + 25; 143 000 + 104 000 | 39 + 22; 50 000 + 31 000 |
+| 44,116, before the tombs | 39 + 34; 118 000 + 114 000 | 45 + 30; 68 000 + 39 000 |
+| mean of 147 places all over the map | 34.3 + 26.6; 107 000 + 108 000 | 36.1 + 22.6; 51 000 + 35 000 |
+| the dearest of them | 182 000 + 214 000 triangles | 83 000 + 55 000 |
+
+Reduced flash: a whole fight with a boss where the Choirmaster stands (24 s, `render.sh boss --area=undercroft --at=142,52 --camera=far --soft`; the demo only has the Wheelbearer): at most 4.9 % raw, 6.1 % still, 6.8 % still over 0.1 s. Four packs (12 s each, `render.sh pack --soft`): at most 6.2 % raw, 4.3 % still;
+still over 0.1 s 8.0 %, 9.4 %, 10.2 % and 11.1 %, the last two in five pictures each, when a bowl is poured out (before: 16.0 % in fifteen, and 10.4 % raw). Nowhere more than 3 changes in a second.
 
 ## Things that break (`tools/artgen/breakprops.py`, `view/breaks.rs`)
 What stands is one mesh below 1.45 m; struck, it leans; broken, one flat mesh lies in its place until the place begins anew, and 5 to 14 bits fly for a second or two (`Fx::toss`, never more than 110 in the air).

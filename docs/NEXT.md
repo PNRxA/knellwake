@@ -55,7 +55,8 @@ Lych Lane nearly all A, the Almonry mixed, its far end mostly B. A fight among B
   washing lines are still nearly the old ones; large meadows between the places are mostly grass.
 * **The High Table is done** (docs/STYLE.md, "The High Table"): a great hall without a roof, long tables laid for the dead and laid with nothing, the keeper's wall with six of them at the table. Nothing solid, nobody and no step has moved. Open: a walk through it by hand; crates, jars, carts and
   fences that break are still the old ones; large floors between the tables are mostly floor; `far_wall` is used by nobody now and can go.
-* **Next: the Undercroft**, which has the old blocks still. It can be laid by `edges.lay`: it needs a `Pieces` with its own walls.
+* **The Undercroft is done** (docs/STYLE.md, "The Undercroft"), and with it all seven maps of act 1: low arches with earth on them, squat pillars, casks, bones stacked like firewood, a choir of skulls, one bay of the vault that still stands in black water. Nothing solid, nobody and no step has
+  moved. Open: a walk through it by hand; crates, jars, stacks and the shelf of books that breaks are still the old ones; the lift to the gatehouse, too; the meshes `vault_low` and `vault_side` are used by nobody now and can go (`vault_wall` stands in the root cellar; `vault_pillar` is still the name in the data).
 * Houses solid, together with fault 2. Wall and roof are parts of their own, so that only what hides somebody fades.
 * 8 to 10 houses, none beside its twin. Fewer triangles than in the draft (twice those of today), simpler ones for shadows.
 * Soon and cheap: floors without an even grid, smoke from lived-in chimneys, no more square orange and blue chimneys, a light at the end of each lane.
